@@ -406,32 +406,15 @@ namespace TheBuryProject.Services
                 var preciosCambiaron =
                     existing.PrecioCompra != producto.PrecioCompra ||
                     existing.PrecioVenta != producto.PrecioVenta;
+                var anterior = (existing.PrecioCompra, existing.PrecioVenta, existing.PrecioCompraUsd, existing.PrecioVentaUsd);
+                CambioPrecioEvento? evento = null;
 
                 if (preciosCambiaron)
                 {
                     var usuario = _currentUserService.GetUsername();
 
-                    // Referencias en USD (null en modo pesos).
-                    var compraNuevaUsd = referencia.UsdDe(producto.PrecioCompra, existing.PrecioCompra, existing.PrecioCompraUsd);
+                    // Referencia en USD (null en modo pesos).
                     var ventaNuevaUsd = referencia.UsdDe(producto.PrecioVenta, existing.PrecioVenta, existing.PrecioVentaUsd);
-
-                    var historial = await _precioHistoricoService.RegistrarCambioAsync(
-                        productoId: existing.Id,
-                        precioCompraAnterior: existing.PrecioCompra,
-                        precioCompraNuevo: producto.PrecioCompra,
-                        precioVentaAnterior: existing.PrecioVenta,
-                        precioVentaNuevo: producto.PrecioVenta,
-                        motivoCambio: null,
-                        usuarioModificacion: usuario
-                    );
-
-                    if (referencia.Dolarizado)
-                    {
-                        historial.PrecioCompraAnteriorUsd = existing.PrecioCompraUsd;
-                        historial.PrecioCompraNuevoUsd = compraNuevaUsd;
-                        historial.PrecioVentaAnteriorUsd = existing.PrecioVentaUsd;
-                        historial.PrecioVentaNuevoUsd = ventaNuevaUsd;
-                    }
 
                     // B7: si cambió el precio de venta, el cambio también queda como evento de precio individual
                     // (el mismo modelo que lee y revierte el historial del catálogo). Se agrega al contexto y se
@@ -443,7 +426,7 @@ namespace TheBuryProject.Services
                             ? Math.Round((producto.PrecioVenta - existing.PrecioVenta) / existing.PrecioVenta * 100m, 2, MidpointRounding.AwayFromZero)
                             : 0m;
 
-                        _context.CambioPrecioEventos.Add(new CambioPrecioEvento
+                        evento = new CambioPrecioEvento
                         {
                             Fecha = ahora,
                             Usuario = usuario,
@@ -467,7 +450,8 @@ namespace TheBuryProject.Services
                                     CreatedBy = usuario
                                 }
                             }
-                        });
+                        };
+                        _context.CambioPrecioEventos.Add(evento);
                     }
 
                     _logger.LogInformation(
@@ -524,7 +508,23 @@ namespace TheBuryProject.Services
                 var caracteristicasNuevas = NormalizarCaracteristicas(producto.Caracteristicas).ToList();
                 SincronizarCaracteristicas(existing, caracteristicasNuevas);
 
-                await _context.SaveChangesAsync();
+                try
+                {
+                    // Acá se validan la versión de fila y la cotización declarada: si algo se rechaza, no se escribió nada.
+                    await _context.SaveChangesAsync();
+                }
+                catch
+                {
+                    // Lo pendiente no puede quedar en el contexto para colarse en un guardado posterior.
+                    DescartarEdicion(existing, evento);
+                    throw;
+                }
+
+                // El historial se registra solo para un cambio que se guardó, con los importes que quedaron en la base.
+                // Así tampoco queda cuando el llamador captura el error y confirma su propia transacción.
+                if (preciosCambiaron)
+                    await RegistrarHistorialAsync(existing, anterior, referencia);
+
                 if (propia != null)
                     await propia.CommitAsync();
 
@@ -542,6 +542,44 @@ namespace TheBuryProject.Services
                 _logger.LogError(ex, "Error al actualizar producto {Id}", producto.Id);
                 throw;
             }
+        }
+
+        private async Task RegistrarHistorialAsync(
+            Producto guardado,
+            (decimal Compra, decimal Venta, decimal? CompraUsd, decimal? VentaUsd) anterior,
+            ReferenciaMonetaria referencia)
+        {
+            var historial = await _precioHistoricoService.RegistrarCambioAsync(
+                productoId: guardado.Id,
+                precioCompraAnterior: anterior.Compra,
+                precioCompraNuevo: guardado.PrecioCompra,
+                precioVentaAnterior: anterior.Venta,
+                precioVentaNuevo: guardado.PrecioVenta,
+                motivoCambio: null,
+                usuarioModificacion: _currentUserService.GetUsername());
+
+            if (!referencia.Dolarizado)
+                return;
+
+            historial.PrecioCompraAnteriorUsd = anterior.CompraUsd;
+            historial.PrecioCompraNuevoUsd = guardado.PrecioCompraUsd;
+            historial.PrecioVentaAnteriorUsd = anterior.VentaUsd;
+            historial.PrecioVentaNuevoUsd = guardado.PrecioVentaUsd;
+            await _context.SaveChangesAsync();
+        }
+
+        private void DescartarEdicion(Producto producto, CambioPrecioEvento? evento)
+        {
+            if (evento != null)
+            {
+                foreach (var detalle in evento.Detalles.ToList())
+                    _context.Entry(detalle).State = EntityState.Detached;
+                _context.Entry(evento).State = EntityState.Detached;
+            }
+
+            foreach (var caracteristica in producto.Caracteristicas.ToList())
+                _context.Entry(caracteristica).State = EntityState.Detached;
+            _context.Entry(producto).State = EntityState.Detached;
         }
 
         public async Task<Producto> ActualizarComisionAsync(int id, decimal porcentaje)

@@ -16,8 +16,14 @@ namespace TheBuryProject.Services.Moneda
         /// </summary>
         public string Token => Dolarizado ? $"{Epoca}:{CotizacionId}" : string.Empty;
 
-        /// <summary>Referencia en USD de un importe en pesos; null en modo pesos.</summary>
-        public decimal? Usd(decimal pesos) => Dolarizado ? ConversionPrecios.AUsd(pesos, Compra!.Value) : null;
+        /// <summary>
+        /// Referencia en USD de un importe en pesos; null en modo pesos. Parte de los pesos al centavo, igual que la
+        /// proyección al guardar: los historiales tienen que coincidir exactamente con lo que quedó en el registro.
+        /// </summary>
+        public decimal? Usd(decimal pesos) => Dolarizado
+            ? ConversionPrecios.AUsd(
+                decimal.Round(pesos, ConversionPrecios.DecimalesPesos, MidpointRounding.AwayFromZero), Compra!.Value)
+            : null;
 
         /// <summary>
         /// Referencia del valor nuevo de un precio existente: si el importe en pesos no cambió se conserva la referencia

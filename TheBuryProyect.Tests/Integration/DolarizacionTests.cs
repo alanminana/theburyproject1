@@ -566,6 +566,70 @@ public sealed class DolarizacionTests : IDisposable
         Assert.Equal(110_000m, (await ProductoAsync(_productoId)).PrecioVenta);
     }
 
+    [Theory]
+    [InlineData("cotizacion-vieja")]
+    [InlineData("version-de-fila")]
+    public async Task EdicionRechazada_DentroDeUnaTransaccionAjenaQueConfirma_NoDejaNada_YElContextoSirve(string causa)
+    {
+        await ActivarAsync(1000m);
+        var tokenViejo = (await ReferenciaMonetaria.LeerAsync(_context)).Token;
+        await RevaluarAsync(1100m);
+        _context.ChangeTracker.Clear();
+        var edicion = await ProductoAsync(_productoId);
+        edicion.PrecioVenta = 130_000m;
+        if (causa == "version-de-fila")
+        {
+            await DeclararAsync();
+            edicion.RowVersion = [9, 9, 9, 9, 9, 9, 9, 9];
+        }
+        else
+        {
+            _context.IngresoEnPesosDeclarado = tokenViejo;
+        }
+
+        var servicio = new ProductoService(
+            _context, NullLogger<ProductoService>.Instance,
+            new PrecioHistoricoService(_context, NullLogger<PrecioHistoricoService>.Instance),
+            new UsuarioDePrueba(), new PrecioVigenteResolver(_context));
+
+        await using (var ajena = await _context.Database.BeginTransactionAsync())
+        {
+            await Assert.ThrowsAnyAsync<InvalidOperationException>(() => servicio.UpdateAsync(edicion));
+            // El llamador decide seguir con otra cosa y confirmar su transacción.
+            await ajena.CommitAsync();
+        }
+
+        // Sin limpiar el contexto: un guardado posterior no puede arrastrar restos de la edición rechazada.
+        Assert.Equal(0, await _context.SaveChangesAsync());
+        Assert.Equal(0, await _context.PreciosHistoricos.AsNoTracking().CountAsync());
+        Assert.Equal(0, await _context.CambioPrecioEventos.AsNoTracking().CountAsync());
+        Assert.Equal(110_000m, (await ProductoAsync(_productoId)).PrecioVenta);
+    }
+
+    [Fact]
+    public async Task EdicionAceptada_RegistraHistorialConLasReferenciasQueQuedaronGuardadas()
+    {
+        await ActivarAsync(1000m);
+        await DeclararAsync();
+        var edicion = await ProductoAsync(_productoId);
+        edicion.PrecioVenta = 123_456.789m;
+        var servicio = new ProductoService(
+            _context, NullLogger<ProductoService>.Instance,
+            new PrecioHistoricoService(_context, NullLogger<PrecioHistoricoService>.Instance),
+            new UsuarioDePrueba(), new PrecioVigenteResolver(_context));
+
+        await servicio.UpdateAsync(edicion);
+
+        var producto = await ProductoAsync(_productoId);
+        var historial = await _context.PreciosHistoricos.AsNoTracking().SingleAsync();
+        Assert.Equal((100_000m, producto.PrecioVenta), (historial.PrecioVentaAnterior, historial.PrecioVentaNuevo));
+        Assert.Equal(((decimal?)100m, producto.PrecioVentaUsd), (historial.PrecioVentaAnteriorUsd, historial.PrecioVentaNuevoUsd));
+        Assert.Equal((producto.PrecioCompraUsd, producto.PrecioCompraUsd),
+            (historial.PrecioCompraAnteriorUsd, historial.PrecioCompraNuevoUsd));
+        var detalle = await _context.CambioPrecioEventos.AsNoTracking().SelectMany(e => e.Detalles).SingleAsync();
+        Assert.Equal(producto.PrecioVentaUsd, detalle.PrecioNuevoUsd);
+    }
+
     // ------------------------------------------------------------------ cambios directos, lotes e historiales
 
     [Fact]
