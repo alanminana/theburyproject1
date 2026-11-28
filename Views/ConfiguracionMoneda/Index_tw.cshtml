@@ -40,7 +40,7 @@
         <h1 class="cfgpago-title">Moneda y cotizaciones</h1>
         <p class="cfgpago-sub">
             Cotización de referencia del ERP. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.
-            Nada de esta pantalla modifica precios, costos ni operaciones.
+            Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.
         </p>
     </header>
 
@@ -91,17 +91,7 @@
         </section>
     }
 
-    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="modo-titulo">
-        <h2 id="modo-titulo" class="text-base font-semibold text-slate-100">Modo monetario</h2>
-        <p class="mt-1 text-sm text-slate-300">
-            Modo actual: <strong data-modo-actual>@(Model.Estado.Configuracion.Modo == ModoMonetario.Dolarizado ? "Dolarizado" : "Pesos")</strong>.
-            Los precios y costos se administran en pesos.
-        </p>
-        <p class="mt-1 text-sm text-slate-400">
-            Activar y desactivar la dolarización requiere un proceso de conversión con vista previa y confirmación,
-            que todavía no está disponible en esta versión.
-        </p>
-    </section>
+    @await Component.InvokeAsync("Dolarizacion", new { estado = Model.Estado })
 
     <div class="moneda-columnas">
         <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="manual-titulo">

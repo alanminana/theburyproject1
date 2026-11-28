@@ -1,0 +1,161 @@
+@model TheBuryProject.ViewModels.DolarizacionViewModel
+@using System.Globalization
+@using TheBuryProject.Models.Constants
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Helpers
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    var dolarizado = Model.Configuracion.Modo == ModoMonetario.Dolarizado;
+    var aplicada = Model.Configuracion.CompraAplicada;
+    var consultada = Model.Consultada.Cotizacion?.Compra;
+    var pendiente = dolarizado && consultada is { } c && c != aplicada;
+    var esSuperAdmin = User.IsInRole(Roles.SuperAdmin);
+    var puedeActivar = esSuperAdmin && User.TienePermiso("moneda", "activate");
+    var puedeAplicar = User.TienePermiso("moneda", "revalue");
+    var puedeConfigurar = User.TienePermiso("moneda", "configure");
+    string Pesos(decimal? valor) => valor is { } v ? "$ " + v.ToString("#,##0.00##", cultura) : "—";
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
+    string Operacion(TipoConversionMonetaria tipo) => tipo switch
+    {
+        TipoConversionMonetaria.Activacion => "Activación",
+        TipoConversionMonetaria.Revaluacion => "Revaluación",
+        _ => "Reversión"
+    };
+}
+
+<section class="card-erp-panel p-4 sm:p-5" aria-labelledby="modo-titulo" data-moneda-modo="@(dolarizado ? "dolarizado" : "pesos")">
+    <h2 id="modo-titulo" class="text-base font-semibold text-slate-100">Dolarización de precios y costos</h2>
+    @if (dolarizado)
+    {
+        <p class="mt-2 text-sm text-slate-300">
+            Modo actual: <strong>dolarizado</strong>. La referencia de costos y precios está en dólares y los importes en pesos
+            se calculan con la cotización aplicada.
+        </p>
+    }
+    else
+    {
+        <p class="mt-2 text-sm text-slate-300">Modo actual: <strong>pesos</strong>. Los precios y costos se administran en pesos.</p>
+    }
+
+    <dl class="moneda-resumen">
+        <div>
+            <dt>Cotización consultada</dt>
+            <dd>@Pesos(consultada)</dd>
+            <dd class="moneda-ayuda">
+                @(Model.Consultada.Estado == EstadoCotizacionDolar.Desactualizada ? "Desactualizada" :
+                  Model.Consultada.Estado == EstadoCotizacionDolar.Vigente ? "Vigente" : "Sin cotización válida")
+            </dd>
+        </div>
+        <div>
+            <dt>Cotización aplicada a los precios</dt>
+            <dd>@(dolarizado ? Pesos(aplicada) : "Ninguna")</dd>
+            <dd class="moneda-ayuda">
+                @if (dolarizado && Model.Configuracion.AplicadaUtc is { } cuando)
+                {
+                    <text>Aplicada el @Fecha(cuando)</text>
+                }
+                else
+                {
+                    <text>Los precios no dependen del dólar</text>
+                }
+            </dd>
+        </div>
+    </dl>
+
+    @if (pendiente)
+    {
+        <p class="dolar-card__alerta">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">price_change</span>
+            <span>La cotización consultada es distinta de la aplicada: los precios en pesos todavía usan @Pesos(aplicada).</span>
+        </p>
+    }
+    @if (Model.BloqueoDeInstalacion != null)
+    {
+        <p class="mt-3 text-sm text-amber-300">@Model.BloqueoDeInstalacion</p>
+    }
+
+    <div class="mt-3 flex flex-wrap gap-2">
+        @if (!dolarizado && puedeActivar)
+        {
+            <a class="btn-erp-primary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+               asp-route-tipo="@TipoConversionMonetaria.Activacion">Revisar activación</a>
+        }
+        @if (dolarizado && puedeAplicar)
+        {
+            <a class="btn-erp-primary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+               asp-route-tipo="@TipoConversionMonetaria.Revaluacion">Revisar aplicación de la cotización</a>
+        }
+        @if (dolarizado && puedeActivar)
+        {
+            <a class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+               asp-route-tipo="@TipoConversionMonetaria.Reversion">Revisar reversión a pesos</a>
+        }
+        @if (dolarizado && User.TienePermiso("precios", "view"))
+        {
+            <a class="btn-erp-secondary no-underline" asp-controller="PreciosDolares" asp-action="Index">Precios en dólares</a>
+        }
+    </div>
+    @if (!puedeActivar)
+    {
+        <p class="mt-2 moneda-ayuda">Solo un SuperAdmin puede activar o revertir la dolarización.</p>
+    }
+
+    <form asp-controller="ConversionMoneda" asp-action="GuardarRevaluacion" method="post" class="mt-4">
+        <input type="hidden" name="rowVersion"
+               value="@(Model.Configuracion.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
+        <fieldset class="moneda-grupo" disabled="@(!puedeConfigurar)">
+            <legend>Cómo se aplica una cotización nueva a los precios</legend>
+            <label class="moneda-opcion">
+                <input type="radio" name="automatica" value="false" checked="@(!Model.Configuracion.RevaluacionAutomatica)" />
+                La aplica un usuario después de revisar la vista previa
+            </label>
+            <label class="moneda-opcion">
+                <input type="radio" name="automatica" value="true" checked="@Model.Configuracion.RevaluacionAutomatica" />
+                Sola, apenas haya una cotización vigente distinta
+            </label>
+            @if (puedeConfigurar)
+            {
+                <button type="submit" class="btn-erp-secondary">Guardar forma de aplicación</button>
+            }
+        </fieldset>
+    </form>
+
+    <h3 class="mt-5 text-sm font-semibold text-slate-100">Conversiones realizadas</h3>
+    @if (Model.Conversiones.Count == 0)
+    {
+        <p class="mt-1 text-sm text-slate-400">Todavía no se hizo ninguna conversión.</p>
+    }
+    else
+    {
+        <div class="mt-2 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de conversiones realizadas">
+            <table class="moneda-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">Fecha</th>
+                        <th scope="col" data-card="half">Operación</th>
+                        <th scope="col" data-card="half" class="num">Cotización aplicada</th>
+                        <th scope="col" data-card="half">Usuario</th>
+                        <th scope="col">Motivo</th>
+                        <th scope="col">Detalle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var conversion in Model.Conversiones)
+                    {
+                        <tr>
+                            <td>@Fecha(conversion.FechaUtc)</td>
+                            <td>@Operacion(conversion.Tipo)@(conversion.Automatica ? " automática" : "")</td>
+                            <td class="num">@Pesos(conversion.CompraAplicada)</td>
+                            <td>@conversion.Usuario</td>
+                            <td class="motivo">@conversion.Motivo</td>
+                            <td>
+                                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConversionMoneda"
+                                   asp-action="Detalle" asp-route-id="@conversion.Id">Ver importes<span class="sr-only"> de la conversión @conversion.Id</span></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

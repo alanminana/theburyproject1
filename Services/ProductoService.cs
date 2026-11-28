@@ -4,6 +4,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Models;
 using TheBuryProject.ViewModels;
 
@@ -401,7 +402,13 @@ namespace TheBuryProject.Services
                 {
                     var usuario = _currentUserService.GetUsername();
 
-                    await _precioHistoricoService.RegistrarCambioAsync(
+                    // Referencias en USD (null en modo pesos). Si otro proceso revalúa en el medio, el RowVersion del
+                    // producto rechaza el guardado.
+                    var referencia = await ReferenciaMonetaria.LeerAsync(_context);
+                    var compraNuevaUsd = referencia.UsdDe(producto.PrecioCompra, existing.PrecioCompra, existing.PrecioCompraUsd);
+                    var ventaNuevaUsd = referencia.UsdDe(producto.PrecioVenta, existing.PrecioVenta, existing.PrecioVentaUsd);
+
+                    var historial = await _precioHistoricoService.RegistrarCambioAsync(
                         productoId: existing.Id,
                         precioCompraAnterior: existing.PrecioCompra,
                         precioCompraNuevo: producto.PrecioCompra,
@@ -410,6 +417,14 @@ namespace TheBuryProject.Services
                         motivoCambio: null,
                         usuarioModificacion: usuario
                     );
+
+                    if (referencia.Dolarizado)
+                    {
+                        historial.PrecioCompraAnteriorUsd = existing.PrecioCompraUsd;
+                        historial.PrecioCompraNuevoUsd = compraNuevaUsd;
+                        historial.PrecioVentaAnteriorUsd = existing.PrecioVentaUsd;
+                        historial.PrecioVentaNuevoUsd = ventaNuevaUsd;
+                    }
 
                     // B7: si cambió el precio de venta, el cambio también queda como evento de precio individual
                     // (el mismo modelo que lee y revierte el historial del catálogo). Se agrega al contexto y se
@@ -438,6 +453,9 @@ namespace TheBuryProject.Services
                                     ProductoId = existing.Id,
                                     PrecioAnterior = existing.PrecioVenta,
                                     PrecioNuevo = producto.PrecioVenta,
+                                    PrecioAnteriorUsd = existing.PrecioVentaUsd,
+                                    PrecioNuevoUsd = ventaNuevaUsd,
+                                    PrecioBaseAnteriorUsd = existing.PrecioVentaUsd,
                                     CreatedAt = ahora,
                                     CreatedBy = usuario
                                 }

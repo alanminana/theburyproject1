@@ -1,0 +1,146 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using TheBuryProject.Data;
+using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
+using Xunit;
+
+namespace TheBuryProject.Tests.Concurrency;
+
+// Exclusión real entre conexiones de la conversión monetaria sobre SQL Server efímero (sp_getapplock).
+// Mismo gate que los demás harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL (catálogo "qa_fin_conc*").
+
+public sealed class DolarizacionSqlHostFixture : ConcSqlHostFixture
+{
+    protected override string SufijoCatalogo => "_dolarizacion";
+
+    protected override void ConfigurarServicios(IServiceCollection services)
+    {
+        // La compuerta real solo admite la base del laboratorio; acá se prueba la concurrencia.
+        services.RemoveAll<ICompuertaDolarizacion>();
+        services.AddSingleton<ICompuertaDolarizacion, CompuertaAbierta>();
+    }
+
+    private sealed class CompuertaAbierta : ICompuertaDolarizacion
+    {
+        public string? MotivoDeBloqueo(AppDbContext context) => null;
+    }
+}
+
+public class DolarizacionSqlServerTests : IClassFixture<DolarizacionSqlHostFixture>
+{
+    private static readonly TimeSpan EsperaCompuerta = TimeSpan.FromSeconds(30);
+    private readonly DolarizacionSqlHostFixture _fx;
+
+    public DolarizacionSqlServerTests(DolarizacionSqlHostFixture fx) => _fx = fx;
+
+    [SqlServerConcFact]
+    public async Task ConversionContraConversionYContraEscrituraDePrecio_SeExcluyen()
+    {
+        var servicioId = await PrepararAsync();
+
+        // 1) Activación detenida con el bloqueo exclusivo tomado, antes de registrar la conversión.
+        var vista = await PrevisualizarAsync(TipoConversionMonetaria.Activacion);
+        Assert.True(vista.PuedeEjecutarse, string.Join(" ", vista.Bloqueos));
+        var compuerta = new GatePlan("antes-de-registrar-la-conversion",
+            sql => sql.Contains("INSERT INTO [ConversionesMonetarias]", StringComparison.Ordinal));
+        var primera = EjecutarAsync(vista, compuerta);
+        Assert.True(await Task.WhenAny(compuerta.Reached.Task, primera, Task.Delay(EsperaCompuerta)) == compuerta.Reached.Task,
+            "La activación no llegó a la compuerta");
+
+        // 2) Otra activación (doble envío desde otra instancia) y una carga de precio en pesos sin declarar cotización.
+        var segunda = EjecutarAsync(vista, null);
+        var escritura = EscribirPrecioEnPesosAsync(servicioId, 7_777m);
+        var terminoAntes = await Task.WhenAny(segunda, escritura, Task.Delay(TimeSpan.FromSeconds(4)));
+        Assert.False(terminoAntes == segunda || terminoAntes == escritura, "Algo se intercaló con la conversión en curso");
+
+        compuerta.Release.TrySetResult();
+        var resultadoPrimera = await primera;
+        var resultadoSegunda = await segunda;
+        var errorEscritura = await escritura;
+
+        Assert.True(resultadoPrimera.Exitoso, resultadoPrimera.Mensaje);
+        Assert.False(resultadoSegunda.Exitoso);
+        // La escritura esperó y, al entrar, ya vio el modo dolarizado: sin cotización declarada no pasa.
+        Assert.IsType<ProyeccionPreciosException>(errorEscritura);
+
+        using var scope = _fx.Services.CreateScope();
+        var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(1, await contexto.ConversionesMonetarias.CountAsync());
+        var servicio = await contexto.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == servicioId);
+        Assert.Equal((5_000m, (decimal?)5m), (servicio.Precio, servicio.PrecioUsd));
+    }
+
+    private async Task<int> PrepararAsync()
+    {
+        using var scope = _fx.Services.CreateScope();
+        var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var servicio = await contexto.ServiciosVentaPrecios.OrderBy(s => s.Id).FirstOrDefaultAsync();
+        if (servicio == null)
+        {
+            servicio = new ServicioVentaPrecio { Tipo = TipoServicioVenta.EnvioCiudad };
+            contexto.ServiciosVentaPrecios.Add(servicio);
+        }
+
+        servicio.Precio = 5_000m;
+        servicio.Costo = 3_000m;
+        var ahora = _fx.Reloj.GetUtcNow().UtcDateTime;
+        contexto.CotizacionesDolar.Add(new DolarCotizacion
+        {
+            Tipo = TipoDolar.Oficial, Fuente = FuenteCotizacionDolar.DolarApi, Origen = OrigenCotizacionDolar.Automatica,
+            Compra = 1_000m, Venta = 1_050m, FechaDatoUtc = ahora.AddMinutes(-5),
+            RegistradaUtc = ahora, UltimaVerificacionUtc = ahora
+        });
+        await contexto.SaveChangesAsync();
+        return servicio.Id;
+    }
+
+    private async Task<VistaPreviaConversion> PrevisualizarAsync(TipoConversionMonetaria tipo)
+    {
+        using var scope = _fx.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IConversionMonetariaService>().PrevisualizarAsync(tipo);
+    }
+
+    private Task<ResultadoConversion> EjecutarAsync(VistaPreviaConversion vista, GatePlan? compuerta) => Task.Run(async () =>
+    {
+        ConcGateInterceptor.Plan.Value = compuerta;
+        try
+        {
+            using var scope = _fx.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IConversionMonetariaService>().EjecutarAsync(
+                new PedidoConversion(vista.Tipo, vista.Huella, Guid.NewGuid(), "Prueba de concurrencia", false),
+                new ActorConversion("qaconc", EsSuperAdmin: true));
+        }
+        finally
+        {
+            ConcGateInterceptor.Plan.Value = null;
+        }
+    });
+
+    private Task<Exception?> EscribirPrecioEnPesosAsync(int servicioId, decimal precio) => Task.Run(async () =>
+    {
+        try
+        {
+            using var scope = _fx.Services.CreateScope();
+            var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            // Se lee ANTES de que la conversión confirme (con RCSI ve los valores viejos) y se intenta guardar.
+            var fila = new ServicioVentaPrecio { Id = servicioId };
+            var persistida = await contexto.ServiciosVentaPrecios.AsNoTracking().IgnoreQueryFilters()
+                .Where(s => s.Id == servicioId).Select(s => new { s.Tipo, s.RowVersion, s.Costo }).FirstOrDefaultAsync();
+            fila.Tipo = persistida!.Tipo;
+            fila.RowVersion = persistida.RowVersion;
+            fila.Costo = persistida.Costo;
+            contexto.Attach(fila);
+            fila.Precio = precio;
+            await contexto.SaveChangesAsync();
+            return (Exception?)null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    });
+}

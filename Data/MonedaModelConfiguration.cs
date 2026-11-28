@@ -8,8 +8,55 @@ namespace TheBuryProject.Data
         /// <summary>Fecha fija del dato sembrado: un valor dinámico generaría una migración nueva en cada compilación.</summary>
         private static readonly DateTime FechaSemilla = new(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc);
 
+        private static readonly (Type Entidad, string[] Propiedades)[] ReferenciasUsd =
+        [
+            (typeof(Producto),
+                ["PrecioCompraUsd", "CostoEnvioUsd", "PercepcionesCompraUsd", "OtrosCostosCompraUsd", "PrecioVentaUsd"]),
+            (typeof(ProductoPrecioLista), ["PrecioUsd", "CostoUsd"]),
+            (typeof(ServicioVentaPrecio), ["PrecioUsd", "CostoUsd"]),
+            (typeof(PriceChangeItem), ["PrecioAnteriorUsd", "PrecioNuevoUsd", "CostoUsd"]),
+            (typeof(CambioPrecioDetalle),
+                ["PrecioAnteriorUsd", "PrecioNuevoUsd", "PrecioBaseAnteriorUsd", "ListaPrecioAnteriorUsd", "ListaCostoAnteriorUsd"]),
+            (typeof(PrecioHistorico),
+                ["PrecioCompraAnteriorUsd", "PrecioCompraNuevoUsd", "PrecioVentaAnteriorUsd", "PrecioVentaNuevoUsd"])
+        ];
+
         public static void ConfigurarMoneda(this ModelBuilder modelBuilder)
         {
+            foreach (var (entidad, propiedades) in ReferenciasUsd)
+                foreach (var propiedad in propiedades)
+                    modelBuilder.Entity(entidad).Property(propiedad).HasPrecision(19, 8);
+
+            modelBuilder.Entity<ConversionMonetaria>(entity =>
+            {
+                entity.ToTable("ConversionesMonetarias");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.CompraAnterior).HasPrecision(18, 4);
+                entity.Property(e => e.CompraAplicada).HasPrecision(18, 4);
+                entity.Property(e => e.Usuario).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.Motivo).IsRequired().HasMaxLength(500);
+                entity.Property(e => e.Huella).IsRequired().HasMaxLength(64);
+                entity.HasQueryFilter(e => !e.IsDeleted);
+                // Un mismo pedido (doble envío, reintento) no puede aplicarse dos veces.
+                entity.HasIndex(e => e.ClaveOperacion).IsUnique();
+                entity.HasIndex(e => e.FechaUtc);
+            });
+
+            modelBuilder.Entity<ConversionMonetariaItem>(entity =>
+            {
+                entity.ToTable("ConversionesMonetariasItems");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Campo).IsRequired().HasMaxLength(40);
+                entity.Property(e => e.ArsAnterior).HasPrecision(18, 2);
+                entity.Property(e => e.ArsResultante).HasPrecision(18, 2);
+                entity.Property(e => e.UsdAnterior).HasPrecision(19, 8);
+                entity.Property(e => e.Usd).HasPrecision(19, 8);
+                entity.HasQueryFilter(e => !e.Conversion.IsDeleted);
+                entity.HasIndex(e => new { e.ConversionId, e.Entidad, e.RegistroId });
+                entity.HasOne(e => e.Conversion).WithMany(c => c.Items)
+                    .HasForeignKey(e => e.ConversionId).OnDelete(DeleteBehavior.Restrict);
+            });
+
             modelBuilder.Entity<ConfiguracionMoneda>(entity =>
             {
                 entity.ToTable("ConfiguracionesMoneda", t =>
@@ -17,10 +64,13 @@ namespace TheBuryProject.Data
                     t.HasCheckConstraint("CK_ConfiguracionesMoneda_FilaUnica", $"[Id] = {ConfiguracionMoneda.IdUnico}"));
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.VariacionMaximaPorcentaje).HasPrecision(5, 2);
+                entity.Property(e => e.CompraAplicada).HasPrecision(18, 4);
                 entity.HasData(new
                 {
                     Id = ConfiguracionMoneda.IdUnico,
                     Modo = Models.Enums.ModoMonetario.Pesos,
+                    EpocaMonetaria = 0,
+                    RevaluacionAutomatica = false,
                     ActualizacionAutomatica = false,
                     FuenteAutomatica = Models.Enums.FuenteCotizacionDolar.DolarApi,
                     FrecuenciaMinutos = 180,

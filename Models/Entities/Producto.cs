@@ -87,6 +87,14 @@ namespace TheBuryProject.Models.Entities
         [Range(0, double.MaxValue, ErrorMessage = "El precio de venta debe ser mayor o igual a 0")]
         public decimal PrecioVenta { get; set; }
 
+        // Referencia en USD (dolarización). En modo pesos son null. En modo dolarizado son la fuente de verdad y las
+        // columnas en pesos son su proyección a la cotización aplicada (ver Data/ProyeccionPrecios.cs).
+        public decimal? PrecioCompraUsd { get; set; }
+        public decimal? CostoEnvioUsd { get; set; }
+        public decimal? PercepcionesCompraUsd { get; set; }
+        public decimal? OtrosCostosCompraUsd { get; set; }
+        public decimal? PrecioVentaUsd { get; set; }
+
         /// <summary>
         /// Porcentaje de IVA aplicable al producto (ej: 21, 10.5, 27)
         /// </summary>

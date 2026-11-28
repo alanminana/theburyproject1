@@ -381,6 +381,7 @@
     <!-- App JS -->
     <script src="~/js/csrf-fetch.js" asp-append-version="true"></script>
     <script src="~/js/csp-actions.js" asp-append-version="true"></script>
+    @await Component.InvokeAsync("TokenMonetario")
     <script src="~/js/fecha-defaults.js" asp-append-version="true"></script>
     <script src="~/js/shared-ui.js" asp-append-version="true"></script>
     @if (NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString()))

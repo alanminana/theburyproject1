@@ -45,6 +45,20 @@ namespace TheBuryProject.Models.Enums
         Rechazada = 4
     }
 
+    public enum TipoConversionMonetaria
+    {
+        Activacion = 1,
+        Revaluacion = 2,
+        Reversion = 3
+    }
+
+    public enum EntidadConvertida
+    {
+        Producto = 1,
+        PrecioLista = 2,
+        ServicioVenta = 3
+    }
+
     public enum EstadoCotizacionDolar
     {
         SinCotizacion = 0,

@@ -14,6 +14,22 @@ namespace TheBuryProject.Models.Entities
         /// <summary>Solo lo cambiará el proceso de conversión controlado; esta pantalla no lo edita.</summary>
         public ModoMonetario Modo { get; set; } = ModoMonetario.Pesos;
 
+        /// <summary>Aumenta en cada activación y reversión. Una reversión de precios no puede cruzar períodos.</summary>
+        public int EpocaMonetaria { get; set; }
+
+        /// <summary>
+        /// Cotización APLICADA a los precios (distinta de la consultada): todas las columnas en pesos corresponden a ella.
+        /// Estos tres datos son null en modo pesos.
+        /// </summary>
+        public int? CotizacionAplicadaId { get; set; }
+
+        public decimal? CompraAplicada { get; set; }
+
+        public DateTime? AplicadaUtc { get; set; }
+
+        /// <summary>Aplicar sola cada cotización vigente a los precios. Si es false, la aplica un usuario.</summary>
+        public bool RevaluacionAutomatica { get; set; }
+
         public bool ActualizacionAutomatica { get; set; }
 
         public FuenteCotizacionDolar FuenteAutomatica { get; set; } = FuenteCotizacionDolar.DolarApi;
