@@ -163,7 +163,8 @@ Ninguna es una publicación del BCRA ni del Banco Nación. La elección de fuent
 2. Mientras rige, tiene prioridad: las automáticas se registran pero no la reemplazan.
 3. Al vencer o quitarse, rige la última automática de la fuente configurada. Si esa fuente no tiene datos, se conserva la
    carga vencida por fecha, marcada como desactualizada; una carga **quitada** no vuelve a usarse (queda «sin cotización»).
-4. Una carga nueva reemplaza a la anterior; el historial no se borra.
+4. Una carga nueva reemplaza a la anterior; el historial no se borra. Las cargas se procesan de a una (la segunda se
+   valida contra la primera) y la base admite una sola carga abierta.
 5. Si difiere más que el límite respecto de la cotización efectiva, exige confirmación explícita.
 
 La antigüedad máxima inicial es 96 h porque el oficial no publica fines de semana ni feriados.

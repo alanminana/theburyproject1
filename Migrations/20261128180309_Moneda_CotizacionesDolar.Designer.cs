@@ -12,7 +12,7 @@ using TheBuryProject.Data;
 namespace TheBuryProyect.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261128173441_Moneda_CotizacionesDolar")]
+    [Migration("20261128180309_Moneda_CotizacionesDolar")]
     partial class Moneda_CotizacionesDolar
     {
         /// <inheritdoc />
@@ -5071,6 +5071,10 @@ namespace TheBuryProyect.Migrations
                     b.HasIndex("RegistradaUtc");
 
                     b.HasIndex("Tipo", "Fuente", "FechaDatoUtc");
+
+                    b.HasIndex(new[] { "Origen" }, "UX_CotizacionesDolar_ManualAbierta")
+                        .IsUnique()
+                        .HasFilter("[Origen] = 2 AND [ManualFinalizadaUtc] IS NULL AND [IsDeleted] = 0");
 
                     b.HasIndex(new[] { "Tipo", "Fuente", "FechaDatoUtc", "Compra", "Venta" }, "UX_CotizacionesDolar_Publicacion")
                         .IsUnique()

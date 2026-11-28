@@ -283,6 +283,61 @@ public sealed class DolarCotizacionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Manual_CargasSimultaneas_SeSerializan_YLaSegundaValidaContraLaPrimera()
+    {
+        Publicar(1000m, 1050m);
+        await ActualizarAsync();
+        await using var contextoA = new AppDbContext(_opciones);
+        await using var contextoB = new AppDbContext(_opciones);
+        await _candado.EsperarCargaManualAsync(CancellationToken.None);
+
+        // Cada una está dentro del 15 % respecto de 1000, pero entre sí difieren mucho más.
+        var cargas = new[] { Cargar(contextoA, 1140m), Cargar(contextoB, 860m) };
+        Assert.All(cargas, c => Assert.False(c.IsCompleted));
+        _candado.LiberarCargaManual();
+        var resultados = await Task.WhenAll(cargas);
+
+        Assert.Single(resultados, r => r.Exitoso);
+        Assert.Single(resultados, r => !r.Exitoso && r.Mensaje.Contains("varía"));
+        Assert.Equal(1, await _context.CotizacionesDolar.CountAsync(
+            c => c.Origen == OrigenCotizacionDolar.Manual && c.ManualFinalizadaUtc == null));
+
+        Task<ResultadoOperacionDolar> Cargar(AppDbContext contexto, decimal compra) => Crear(contexto).CargarManualAsync(
+            new CargaManualDolar(compra, null, null, "Carga simultánea", false), "tester");
+    }
+
+    [Fact]
+    public async Task Manual_LaBaseNoAdmiteDosCargasAbiertas()
+    {
+        Assert.True((await CargarManualAsync(1600m)).Exitoso);
+
+        _context.CotizacionesDolar.Add(new DolarCotizacion
+        {
+            Tipo = TipoDolar.Oficial, Fuente = FuenteCotizacionDolar.Manual, Origen = OrigenCotizacionDolar.Manual,
+            Compra = 1610m, FechaDatoUtc = Ahora, RegistradaUtc = Ahora, UltimaVerificacionUtc = Ahora
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task VariacionAnomala_DespuesDeConfirmarUna_LaSiguienteVuelveANotificar()
+    {
+        Publicar(1000m, 1050m);
+        await ActualizarAsync();
+        Publicar(1500m, 1550m);
+        await ActualizarAsync();
+        var rechazo = (await _servicio.ObtenerEstadoAsync()).RechazoConfirmable!;
+        Assert.True((await _servicio.ConfirmarRechazadaAsync(rechazo.Id, "supervisor")).Exitoso);
+        _context.ChangeTracker.Clear();
+        Publicar(2300m, 2400m);
+
+        await ActualizarAsync();
+
+        Assert.Equal(4, _notificaciones.PorRol.Count); // dos roles por cada una de las dos anomalías
+    }
+
+    [Fact]
     public async Task Programada_NoConsultaSiEstaDesactivada()
     {
         Publicar(1575m, 1625m);

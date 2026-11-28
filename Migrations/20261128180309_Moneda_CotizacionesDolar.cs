@@ -107,6 +107,13 @@ namespace TheBuryProyect.Migrations
                 columns: new[] { "Tipo", "Fuente", "FechaDatoUtc" });
 
             migrationBuilder.CreateIndex(
+                name: "UX_CotizacionesDolar_ManualAbierta",
+                table: "CotizacionesDolar",
+                column: "Origen",
+                unique: true,
+                filter: "[Origen] = 2 AND [ManualFinalizadaUtc] IS NULL AND [IsDeleted] = 0");
+
+            migrationBuilder.CreateIndex(
                 name: "UX_CotizacionesDolar_Publicacion",
                 table: "CotizacionesDolar",
                 columns: new[] { "Tipo", "Fuente", "FechaDatoUtc", "Compra", "Venta" },

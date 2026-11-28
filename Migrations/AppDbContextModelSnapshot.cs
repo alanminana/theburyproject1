@@ -5069,6 +5069,10 @@ namespace TheBuryProject.Migrations
 
                     b.HasIndex("Tipo", "Fuente", "FechaDatoUtc");
 
+                    b.HasIndex(new[] { "Origen" }, "UX_CotizacionesDolar_ManualAbierta")
+                        .IsUnique()
+                        .HasFilter("[Origen] = 2 AND [ManualFinalizadaUtc] IS NULL AND [IsDeleted] = 0");
+
                     b.HasIndex(new[] { "Tipo", "Fuente", "FechaDatoUtc", "Compra", "Venta" }, "UX_CotizacionesDolar_Publicacion")
                         .IsUnique()
                         .HasFilter("[Origen] = 1 AND [IsDeleted] = 0");

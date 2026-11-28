@@ -9,14 +9,22 @@ using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services.Moneda
 {
-    /// <summary>Impide dos consultas simultáneas a los proveedores dentro del proceso (registrar como singleton).</summary>
+    /// <summary>
+    /// Candados del proceso (registrar como singleton): impide dos consultas simultáneas a los proveedores y serializa
+    /// las cargas manuales. Son independientes para que una consulta lenta no frene una carga manual.
+    /// </summary>
     public sealed class DolarActualizacionCandado
     {
-        private readonly SemaphoreSlim _semaforo = new(1, 1);
+        private readonly SemaphoreSlim _consulta = new(1, 1);
+        private readonly SemaphoreSlim _cargaManual = new(1, 1);
 
-        public bool IntentarTomar() => _semaforo.Wait(0);
+        public bool IntentarTomar() => _consulta.Wait(0);
 
-        public void Liberar() => _semaforo.Release();
+        public void Liberar() => _consulta.Release();
+
+        public Task EsperarCargaManualAsync(CancellationToken cancellationToken) => _cargaManual.WaitAsync(cancellationToken);
+
+        public void LiberarCargaManual() => _cargaManual.Release();
     }
 
     /// <summary>
@@ -177,8 +185,9 @@ namespace TheBuryProject.Services.Moneda
                     _logger.LogWarning("Actualización del dólar desde {Fuente} con resultado {Resultado}: {Mensaje}",
                         fuente, intento.Resultado, intento.Mensaje);
 
-                    // Solo se notifica el cambio de estado, para no repetir el aviso en cada reintento.
-                    if (anterior == null || anterior.Resultado != intento.Resultado)
+                    // Solo se notifica el cambio de estado, para no repetir el aviso en cada reintento. Un rechazo ya
+                    // confirmado es un problema resuelto: el siguiente vuelve a avisarse.
+                    if (anterior == null || anterior.Resultado != intento.Resultado || anterior.ConfirmadoUtc != null)
                         await NotificarProblemaAsync(intento.Mensaje);
                 }
                 else
@@ -324,8 +333,12 @@ namespace TheBuryProject.Services.Moneda
             return true;
         }
 
-        public async Task<ResultadoOperacionDolar> CargarManualAsync(
-            CargaManualDolar carga, string usuario, CancellationToken cancellationToken = default)
+        public Task<ResultadoOperacionDolar> CargarManualAsync(
+            CargaManualDolar carga, string usuario, CancellationToken cancellationToken = default) =>
+            ConCandadoManualAsync(() => RegistrarCargaManualAsync(carga, usuario, cancellationToken), cancellationToken);
+
+        private async Task<ResultadoOperacionDolar> RegistrarCargaManualAsync(
+            CargaManualDolar carga, string usuario, CancellationToken cancellationToken)
         {
             var ahora = _reloj.AhoraUtc;
             var compra = decimal.Round(carga.Compra, 4, MidpointRounding.AwayFromZero);
@@ -351,6 +364,8 @@ namespace TheBuryProject.Services.Moneda
                         "Revisalo y, si es correcto, marcá la confirmación de variación.");
             }
 
+            await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+
             var anteriores = await _context.CotizacionesDolar
                 .Where(c => c.Origen == OrigenCotizacionDolar.Manual && c.ManualFinalizadaUtc == null)
                 .ToListAsync(cancellationToken);
@@ -359,6 +374,9 @@ namespace TheBuryProject.Services.Moneda
                 anterior.ManualFinalizadaUtc = ahora;
                 anterior.ManualFinalizadaPor = Recortar(usuario, 100);
             }
+
+            // Se cierran antes de insertar la nueva: la base admite una sola carga abierta.
+            await _context.SaveChangesAsync(cancellationToken);
 
             _context.CotizacionesDolar.Add(new DolarCotizacion
             {
@@ -382,11 +400,39 @@ namespace TheBuryProject.Services.Moneda
                 Recortar($"Anterior: {previo}. Nuevo: {Pesos(compra)}, {vigencia}. Motivo: {motivo}", 1000));
 
             await _context.SaveChangesAsync(cancellationToken);
+            await transaccion.CommitAsync(cancellationToken);
             return ResultadoOperacionDolar.Ok($"Cotización manual registrada ({Pesos(compra)}), vigente {vigencia}.");
         }
 
-        public async Task<ResultadoOperacionDolar> FinalizarManualAsync(
-            int cotizacionId, string usuario, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Serializa las operaciones sobre la carga manual: la validación contra la cotización efectiva y el reemplazo
+        /// deben verse como una sola operación. Entre instancias, el índice único y el rowversion frenan al segundo.
+        /// </summary>
+        private async Task<ResultadoOperacionDolar> ConCandadoManualAsync(
+            Func<Task<ResultadoOperacionDolar>> operacion, CancellationToken cancellationToken)
+        {
+            await _candado.EsperarCargaManualAsync(cancellationToken);
+            try
+            {
+                return await operacion();
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogWarning(ex, "Conflicto al modificar la cotización manual");
+                return ResultadoOperacionDolar.Falla("Otro usuario modificó la cotización manual. Recargá la página y volvé a intentar.");
+            }
+            finally
+            {
+                _candado.LiberarCargaManual();
+            }
+        }
+
+        public Task<ResultadoOperacionDolar> FinalizarManualAsync(
+            int cotizacionId, string usuario, CancellationToken cancellationToken = default) =>
+            ConCandadoManualAsync(() => QuitarCargaManualAsync(cotizacionId, usuario, cancellationToken), cancellationToken);
+
+        private async Task<ResultadoOperacionDolar> QuitarCargaManualAsync(
+            int cotizacionId, string usuario, CancellationToken cancellationToken)
         {
             var ahora = _reloj.AhoraUtc;
             var cotizacion = await _context.CotizacionesDolar

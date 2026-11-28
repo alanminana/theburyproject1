@@ -48,6 +48,10 @@ namespace TheBuryProject.Data
                 entity.HasIndex(e => new { e.Tipo, e.Fuente, e.FechaDatoUtc, e.Compra, e.Venta }, "UX_CotizacionesDolar_Publicacion")
                     .IsUnique()
                     .HasFilter("[Origen] = 1 AND [IsDeleted] = 0");
+                // Una sola carga manual abierta (origen manual sin finalizar), aun con cargas concurrentes.
+                entity.HasIndex(e => e.Origen, "UX_CotizacionesDolar_ManualAbierta")
+                    .IsUnique()
+                    .HasFilter("[Origen] = 2 AND [ManualFinalizadaUtc] IS NULL AND [IsDeleted] = 0");
             });
 
             modelBuilder.Entity<DolarActualizacionIntento>(entity =>
