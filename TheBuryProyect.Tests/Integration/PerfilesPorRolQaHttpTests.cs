@@ -158,6 +158,7 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         new object[] { "configuracion.update", Array.Empty<string>() },
         new object[] { "configuracion.managepunitorio", Array.Empty<string>() },
         new object[] { "configuracion.recalcularscoringglobal", Array.Empty<string>() },
+        new object[] { "moneda.configure", Array.Empty<string>() },
     };
 
     [Theory]
@@ -197,6 +198,8 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         {
             "usuarios.delete", "roles.delete", "configuracion.update", "configuracion.managepunitorio",
             "configuracion.retroactivepunitorio", "configuracion.recalcularscoringglobal",
+            // Dolarización fase 1: valor restrictivo por defecto, pendiente de aprobación del propietario (D-12).
+            "moneda.configure",
         };
         var noAprobadas = faltan.Except(aprobadas, StringComparer.OrdinalIgnoreCase).ToList();
         Assert.True(noAprobadas.Count == 0, "Administrador carece de permisos fuera de la lista aprobada: " + string.Join(", ", noAprobadas));

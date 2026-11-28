@@ -1,0 +1,117 @@
+/* dolar-cotizacion.css — tarjeta de cotizaciones (Dashboard y Configuración → Moneda y cotizaciones). */
+
+.dolar-card { container-type: inline-size; container-name: dolar; }
+
+.dolar-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.dolar-card__link { margin-inline-start: auto; }
+
+.dolar-card__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin-block-start: 0.75rem; }
+
+/* El diseño depende del ancho real de la tarjeta: en el Dashboard comparte fila con la columna lateral. */
+@container dolar (min-width: 30rem) {
+    .dolar-card__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dolar-card__efectiva { grid-column: 1 / -1; }
+}
+@container dolar (min-width: 40rem) {
+    .dolar-card__grid { grid-template-columns: 1.15fr 1fr 1fr; }
+    .dolar-card__efectiva { grid-column: auto; }
+}
+
+.dolar-card__bloque {
+    min-width: 0;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 0.75rem;
+}
+.dolar-card__efectiva {
+    border-color: color-mix(in srgb, var(--pal-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--pal-accent) 6%, transparent);
+}
+
+.dolar-card__rotulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem;
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--pal-neutral-300);
+}
+.dolar-card__nota { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--pal-neutral-400); }
+
+.dolar-card__valor {
+    margin-block-start: 0.25rem;
+    font-size: 1.5rem;
+    line-height: 1.9rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+
+/* Compra y venta lado a lado si entran; si no, se apilan: un importe nunca se parte. */
+.dolar-card__precios { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-block-start: 0.5rem; }
+.dolar-card__precios > div { flex: 1 1 auto; }
+.dolar-card__precios dt { font-size: 0.75rem; color: var(--pal-neutral-400); }
+.dolar-card__precios dd {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--pal-neutral-100, #f5f5f5);
+    white-space: nowrap;
+}
+
+.dolar-card__insignias { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-block-start: 0.375rem; }
+.dolar-card__meta { margin-block-start: 0.25rem; font-size: 0.75rem; color: var(--pal-neutral-400); }
+.dolar-card__pie { margin-block-start: 0.75rem; font-size: 0.75rem; color: var(--pal-neutral-400); }
+.dolar-card__alerta {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-block-start: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--pal-warning-500) 30%, transparent);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
+    font-size: 0.8125rem;
+    color: var(--pal-warning-400);
+}
+
+/* ── Pantalla de configuración ─────────────────────────────────────────── */
+
+.moneda-columnas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+@media (min-width: 1100px) { .moneda-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.moneda-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 640px) { .moneda-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.moneda-campo-ancho { grid-column: 1 / -1; }
+
+.moneda-campo { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.moneda-campo > label, .moneda-grupo > legend { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
+.moneda-input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.5rem;
+    background: var(--pal-neutral-800);
+    color: #fff;
+    font-size: 1rem;
+}
+.moneda-input:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 1px; }
+.moneda-input:user-invalid, .moneda-input.input-validation-error { border-color: var(--pal-danger-500); }
+.moneda-input:read-only, .moneda-input:disabled { opacity: 0.7; }
+.moneda-ayuda { font-size: 0.75rem; color: var(--pal-neutral-400); }
+.moneda-opcion { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
+.moneda-opcion input { width: 1.125rem; height: 1.125rem; flex: none; accent-color: var(--pal-accent); }
+
+.moneda-tabla { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8125rem; }
+.moneda-tabla th { padding: 0.5rem 0.75rem; font-size: 0.75rem; text-transform: uppercase; color: var(--pal-neutral-400); }
+.moneda-tabla td { padding: 0.625rem 0.75rem; border-block-start: 1px solid var(--pal-neutral-800); vertical-align: top; color: var(--pal-neutral-200, #e5e5e5); }
+.moneda-tabla .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.moneda-tabla .motivo { max-width: 22rem; overflow-wrap: anywhere; }

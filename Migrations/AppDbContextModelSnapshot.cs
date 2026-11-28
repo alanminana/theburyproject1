@@ -2753,6 +2753,77 @@ namespace TheBuryProject.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ConfiguracionMoneda", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("ActualizacionAutomatica")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FrecuenciaMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FuenteAutomatica")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HorasVigenciaDato")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Modo")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("VariacionMaximaPorcentaje")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConfiguracionesMoneda", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConfiguracionesMoneda_FilaUnica", "[Id] = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ActualizacionAutomatica = false,
+                            CreatedAt = new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedBy = "System",
+                            FrecuenciaMinutos = 180,
+                            FuenteAutomatica = 1,
+                            HorasVigenciaDato = 96,
+                            IsDeleted = false,
+                            Modo = 0,
+                            VariacionMaximaPorcentaje = 15m
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.ConfiguracionMora", b =>
                 {
                     b.Property<int>("Id")
@@ -4864,6 +4935,148 @@ namespace TheBuryProject.Migrations
                         .HasFilter("IsDeleted = 0");
 
                     b.ToTable("DocumentosGenerados", (string)null);
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.DolarActualizacionIntento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CompraRecibida")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("ConfirmadoPor")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("ConfirmadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Disparador")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FechaDatoRecibidaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Fuente")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Mensaje")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Resultado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<decimal?>("VariacionPorcentaje")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("VentaRecibida")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("IntentosActualizacionDolar", (string)null);
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.DolarCotizacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Compra")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaDatoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Fuente")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ManualFinalizadaPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("ManualFinalizadaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ManualHastaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Origen")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RegistradaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UltimaVerificacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("Venta")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegistradaUtc");
+
+                    b.HasIndex("Tipo", "Fuente", "FechaDatoUtc");
+
+                    b.HasIndex(new[] { "Tipo", "Fuente", "FechaDatoUtc", "Compra", "Venta" }, "UX_CotizacionesDolar_Publicacion")
+                        .IsUnique()
+                        .HasFilter("[Origen] = 1 AND [IsDeleted] = 0");
+
+                    b.ToTable("CotizacionesDolar", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CotizacionesDolar_CompraPositiva", "[Compra] > 0");
+                        });
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.EmpresaConfiguracion", b =>

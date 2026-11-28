@@ -170,6 +170,7 @@ builder.Services.AddVentaServices();
 builder.Services.AddCreditoServices();
 builder.Services.AddTicketServices();
 builder.Services.AddMercadoLibreModule(builder.Configuration);
+builder.Services.AddMonedaModule();
 
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
 builder.Services.AddScoped<IMarcaService, MarcaService>();
