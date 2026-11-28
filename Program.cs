@@ -80,9 +80,21 @@ var defaultConnectionString = ProductionSecrets.ConnectionString(builder.Configu
 if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration["MercadoLibre:ClientId"]))
     ProductionSecrets.Require(builder.Configuration["MercadoLibre:ClientSecret"], "MercadoLibre:ClientSecret");
 
+// Laboratorio de dolarización: la copia de trabajo marcada solo puede usar su base exclusiva (ver LaboratorioGuard).
+// En Testing no se valida la cadena al arrancar porque las pruebas reemplazan el DbContext; el interceptor sigue puesto,
+// así que una conexión real armada con el registro de abajo también se rechaza.
+var esLaboratorio = LaboratorioGuard.EsLaboratorio(
+    builder.Configuration, builder.Environment.ContentRootPath, AppContext.BaseDirectory);
+if (esLaboratorio && !builder.Environment.IsEnvironment("Testing"))
+{
+    LaboratorioGuard.VerificarArranque(builder.Environment.EnvironmentName, defaultConnectionString);
+}
+
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
     options.UseSqlServer(defaultConnectionString);
+    if (esLaboratorio)
+        options.AddInterceptors(LaboratorioGuard.Interceptor);
 });
 
 // Si tu app ya inyecta AppDbContext en servicios/scopes (MVC), crealo desde el factory:

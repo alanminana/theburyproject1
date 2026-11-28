@@ -354,6 +354,11 @@ namespace TheBuryProject.Services.Moneda
             if (carga.HastaUtc is { } hasta && hasta <= ahora)
                 return ResultadoOperacionDolar.Falla("La vigencia de la carga manual debe terminar en el futuro.");
 
+            // La validación y el reemplazo son una sola operación, también entre instancias: el bloqueo se toma antes de
+            // leer la cotización efectiva y dura hasta el commit.
+            await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual, cancellationToken: cancellationToken);
+
             var estado = await ObtenerEstadoAsync(cancellationToken);
             if (estado.Efectiva.Cotizacion is { } actual && !carga.ConfirmaVariacion)
             {
@@ -363,8 +368,6 @@ namespace TheBuryProject.Services.Moneda
                         $"El valor cargado varía {variacion.ToString("0.##", Cultura)} % respecto de {Pesos(actual.Compra)}. " +
                         "Revisalo y, si es correcto, marcá la confirmación de variación.");
             }
-
-            await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
 
             var anteriores = await _context.CotizacionesDolar
                 .Where(c => c.Origen == OrigenCotizacionDolar.Manual && c.ManualFinalizadaUtc == null)
@@ -405,8 +408,8 @@ namespace TheBuryProject.Services.Moneda
         }
 
         /// <summary>
-        /// Serializa las operaciones sobre la carga manual: la validación contra la cotización efectiva y el reemplazo
-        /// deben verse como una sola operación. Entre instancias, el índice único y el rowversion frenan al segundo.
+        /// Serializa las operaciones sobre la carga manual dentro del proceso. Entre instancias lo hace
+        /// <see cref="MonedaBloqueo.CargaManual"/>; el índice único y el rowversion quedan como última defensa.
         /// </summary>
         private async Task<ResultadoOperacionDolar> ConCandadoManualAsync(
             Func<Task<ResultadoOperacionDolar>> operacion, CancellationToken cancellationToken)
@@ -415,6 +418,10 @@ namespace TheBuryProject.Services.Moneda
             try
             {
                 return await operacion();
+            }
+            catch (MonedaOcupadaException ex)
+            {
+                return ResultadoOperacionDolar.Falla(ex.Message);
             }
             catch (DbUpdateException ex)
             {
@@ -435,6 +442,9 @@ namespace TheBuryProject.Services.Moneda
             int cotizacionId, string usuario, CancellationToken cancellationToken)
         {
             var ahora = _reloj.AhoraUtc;
+            await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual, cancellationToken: cancellationToken);
+
             var cotizacion = await _context.CotizacionesDolar
                 .FirstOrDefaultAsync(c => c.Id == cotizacionId, cancellationToken);
 
@@ -447,6 +457,7 @@ namespace TheBuryProject.Services.Moneda
                 $"Se quitó la prioridad de la carga manual {cotizacion.Id} ({Pesos(cotizacion.Compra)}).");
 
             await _context.SaveChangesAsync(cancellationToken);
+            await transaccion.CommitAsync(cancellationToken);
             return ResultadoOperacionDolar.Ok("Se quitó la cotización manual. Vuelve a regir la última automática.");
         }
 

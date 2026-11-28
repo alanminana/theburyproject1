@@ -22,8 +22,12 @@ modificó ningún cálculo, precio, costo, deuda ni regla fiscal. Las decisiones
 | Base | LocalDB `TheBuryDolar_dev` (nueva, solo datos de prueba) |
 | Puerto de laboratorio | 5330 |
 
-El worktree comparte el `UserSecretsId` con el checkout principal, cuyos secretos apuntan a la base real. Todo comando que
-ejecute la aplicación desde aquí debe fijar antes `ConnectionStrings__DefaultConnection` con `Database=TheBuryDolar_dev`.
+El worktree comparte el `UserSecretsId` con el checkout principal, cuyos secretos apuntan a la base real. Además de fijar
+`ConnectionStrings__DefaultConnection`, la copia de laboratorio se marca con el archivo local `.laboratorio-dolarizacion`
+(ignorado por Git; crearlo vacío en la raíz del worktree). Con la marca, [LaboratorioGuard](../../Data/LaboratorioGuard.cs)
+solo admite `TheBuryDolar_dev` en `(localdb)\MSSQLLocalDB` y entorno Development: aborta el arranque con cualquier otra cadena
+y rechaza cada conexión a otra base, también con `dotnet ef … --connection`. Sin la marca no cambia nada.
+Límites: cubre la aplicación y el CLI de EF; no cubre herramientas externas como `sqlcmd`, y borrar la marca la desactiva.
 
 ## 3. Arquitectura monetaria actual
 
@@ -163,8 +167,9 @@ Ninguna es una publicación del BCRA ni del Banco Nación. La elección de fuent
 2. Mientras rige, tiene prioridad: las automáticas se registran pero no la reemplazan.
 3. Al vencer o quitarse, rige la última automática de la fuente configurada. Si esa fuente no tiene datos, se conserva la
    carga vencida por fecha, marcada como desactualizada; una carga **quitada** no vuelve a usarse (queda «sin cotización»).
-4. Una carga nueva reemplaza a la anterior; el historial no se borra. Las cargas se procesan de a una (la segunda se
-   valida contra la primera) y la base admite una sola carga abierta.
+4. Una carga nueva reemplaza a la anterior; el historial no se borra. Las cargas se procesan de a una, también entre instancias
+   (bloqueo de aplicación en SQL Server tomado antes de validar): la segunda se valida contra la primera. La base admite una
+   sola carga abierta.
 5. Si difiere más que el límite respecto de la cotización efectiva, exige confirmación explícita.
 
 La antigüedad máxima inicial es 96 h porque el oficial no publica fines de semana ni feriados.
