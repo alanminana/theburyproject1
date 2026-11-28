@@ -502,6 +502,70 @@ public sealed class DolarizacionTests : IDisposable
             (historial.PrecioVentaAnteriorUsd, historial.PrecioVentaNuevoUsd, historial.EpocaMonetaria));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Dolarizado_ActualizacionParcial_NoPisaLaReferenciaDeLoQueNoSeEnvio(bool enDolares)
+    {
+        await ActivarAsync(1000m);
+        var guardado = await _context.ServiciosVentaPrecios.AsNoTracking().OrderBy(s => s.Id).FirstAsync();
+        await DeclararAsync();
+        // Entidad adjunta con solo la identidad: el resto queda en su valor predeterminado y EF no lo escribe.
+        var parcial = new ServicioVentaPrecio { Id = guardado.Id, Tipo = guardado.Tipo, RowVersion = guardado.RowVersion };
+        _context.Attach(parcial);
+        if (enDolares)
+            parcial.PrecioUsd = 8m;
+        else
+            parcial.Precio = 8_000m;
+
+        await _context.SaveChangesAsync();
+
+        _context.ChangeTracker.Clear();
+        var fila = await _context.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == guardado.Id);
+        Assert.Equal((8_000m, (decimal?)8m), (fila.Precio, fila.PrecioUsd));
+        Assert.Equal((guardado.Costo, guardado.CostoUsd), (fila.Costo, fila.CostoUsd));
+    }
+
+    [Fact]
+    public async Task Dolarizado_ActualizacionParcialQueLlevaUnImporteACero_EscribeAmbasColumnas()
+    {
+        await ActivarAsync(1000m);
+        var guardado = await _context.ServiciosVentaPrecios.AsNoTracking().OrderBy(s => s.Id).FirstAsync();
+        var parcial = new ServicioVentaPrecio { Id = guardado.Id, Tipo = guardado.Tipo, RowVersion = guardado.RowVersion };
+        _context.Attach(parcial);
+        parcial.CostoUsd = 0m;
+
+        await _context.SaveChangesAsync();
+
+        var fila = await _context.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == guardado.Id);
+        Assert.Equal((0m, (decimal?)0m), (fila.Costo, fila.CostoUsd));
+        Assert.Equal((guardado.Precio, guardado.PrecioUsd), (fila.Precio, fila.PrecioUsd));
+    }
+
+    [Fact]
+    public async Task Dolarizado_EdicionDeProductoRechazada_NoDejaHistorialNiEventos()
+    {
+        await ActivarAsync(1000m);
+        var tokenViejo = (await ReferenciaMonetaria.LeerAsync(_context)).Token;
+        await RevaluarAsync(1100m);
+        _context.ChangeTracker.Clear();
+        var edicion = await ProductoAsync(_productoId);
+        edicion.PrecioVenta = 130_000m;
+        _context.IngresoEnPesosDeclarado = tokenViejo;
+        var servicio = new ProductoService(
+            _context, NullLogger<ProductoService>.Instance,
+            new PrecioHistoricoService(_context, NullLogger<PrecioHistoricoService>.Instance),
+            new UsuarioDePrueba(), new PrecioVigenteResolver(_context));
+
+        // Sin transacción del llamador: el propio servicio tiene que dejar todo o nada.
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => servicio.UpdateAsync(edicion));
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(0, await _context.PreciosHistoricos.CountAsync());
+        Assert.Equal(0, await _context.CambioPrecioEventos.CountAsync());
+        Assert.Equal(110_000m, (await ProductoAsync(_productoId)).PrecioVenta);
+    }
+
     // ------------------------------------------------------------------ cambios directos, lotes e historiales
 
     [Fact]

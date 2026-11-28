@@ -375,6 +375,15 @@ namespace TheBuryProject.Services
         {
             try
             {
+                // Historial, evento y producto se guardan todos o ninguno, también sin transacción del llamador: una
+                // edición rechazada no puede dejar un historial de un cambio que no ocurrió. El bloqueo se toma antes de
+                // leer para que los importes del historial correspondan a la cotización con la que se guardan.
+                var propia = _context.Database.CurrentTransaction == null
+                    ? await _context.Database.BeginTransactionAsync()
+                    : null;
+                await using var _ = propia;
+                var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+
                 var existing = await _context.Productos
                     .Include(p => p.Caracteristicas.Where(c => !c.IsDeleted))
                     .FirstOrDefaultAsync(p => p.Id == producto.Id && !p.IsDeleted);
@@ -402,9 +411,7 @@ namespace TheBuryProject.Services
                 {
                     var usuario = _currentUserService.GetUsername();
 
-                    // Referencias en USD (null en modo pesos). Si otro proceso revalúa en el medio, el RowVersion del
-                    // producto rechaza el guardado.
-                    var referencia = await ReferenciaMonetaria.LeerAsync(_context);
+                    // Referencias en USD (null en modo pesos).
                     var compraNuevaUsd = referencia.UsdDe(producto.PrecioCompra, existing.PrecioCompra, existing.PrecioCompraUsd);
                     var ventaNuevaUsd = referencia.UsdDe(producto.PrecioVenta, existing.PrecioVenta, existing.PrecioVentaUsd);
 
@@ -518,6 +525,8 @@ namespace TheBuryProject.Services
                 SincronizarCaracteristicas(existing, caracteristicasNuevas);
 
                 await _context.SaveChangesAsync();
+                if (propia != null)
+                    await propia.CommitAsync();
 
                 _logger.LogInformation("Producto actualizado: {Codigo} - {Nombre}", existing.Codigo, existing.Nombre);
                 return existing;

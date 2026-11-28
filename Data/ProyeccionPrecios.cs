@@ -117,13 +117,21 @@ namespace TheBuryProject.Data
                 {
                     var pesos = entry.Property(par.Pesos);
                     var usd = entry.Property(par.Usd);
+
+                    // Solo cuenta lo que EF va a escribir: en una entidad adjunta a medias, lo no enviado queda en su
+                    // valor predeterminado y no es un cambio.
+                    var pesosEnviado = nuevo || pesos.IsModified;
+                    var usdEnviado = nuevo || usd.IsModified;
+                    if (!pesosEnviado && !usdEnviado)
+                        continue;
+
                     var pesosActual = (decimal)pesos.CurrentValue!;
                     var usdActual = (decimal?)usd.CurrentValue;
                     var pesosBase = persistido == null ? (decimal?)null : Valor(persistido, par.Pesos);
                     var usdBase = persistido == null ? null : ValorOpcional(persistido, par.Usd);
 
-                    var cambioUsd = usdActual.HasValue && usdActual != usdBase;
-                    var cambioPesos = nuevo || pesosActual != pesosBase;
+                    var cambioUsd = usdEnviado && usdActual.HasValue && usdActual != usdBase;
+                    var cambioPesos = nuevo || (pesosEnviado && pesosActual != pesosBase);
 
                     if (cambioUsd)
                     {
@@ -138,15 +146,13 @@ namespace TheBuryProject.Data
                             throw new ProyeccionPreciosException(
                                 "El importe en pesos no coincide con la referencia en dólares a la cotización aplicada. " + MensajeToken);
 
-                        Asignar(usd, referenciaUsd);
-                        Asignar(pesos, proyectado);
+                        EscribirPar(entry, pesos, proyectado, usd, referenciaUsd);
                         derivoDesdeUsd = true;
                     }
                     else if (cambioPesos)
                     {
                         // La base guarda pesos al centavo: se redondea acá para que la referencia corresponda a lo guardado.
                         pesosActual = decimal.Round(pesosActual, ConversionPrecios.DecimalesPesos, MidpointRounding.AwayFromZero);
-                        Asignar(pesos, pesosActual);
 
                         // Un cero nuevo (campo sin usar) no es un importe ingresado por nadie.
                         if (!(nuevo && pesosActual == 0m) && !tokenVerificado)
@@ -160,17 +166,24 @@ namespace TheBuryProject.Data
                             throw new ProyeccionPreciosException(
                                 "Con la cotización aplicada ese importe no puede guardarse en dólares sin perder centavos.");
 
-                        Asignar(usd, ConversionPrecios.AUsd(pesosActual, referencia.Compra.Value));
+                        EscribirPar(entry, pesos, pesosActual, usd, ConversionPrecios.AUsd(pesosActual, referencia.Compra.Value));
                     }
-                    else if (usdActual != usdBase)
+                    else if (usdEnviado && usdActual != usdBase)
                     {
                         // Entidad desconectada que no trae la referencia: se conserva la guardada.
                         Asignar(usd, usdBase);
                     }
                 }
 
-                if (derivoDesdeUsd && entry.Entity is ProductoPrecioLista lista)
-                    Asignar(entry.Property(nameof(ProductoPrecioLista.MargenValor)), lista.Precio - lista.Costo);
+                if (derivoDesdeUsd && entry.Entity is ProductoPrecioLista)
+                {
+                    var margen = entry.Property(nameof(ProductoPrecioLista.MargenValor));
+                    Asignar(margen,
+                        Efectivo(entry, persistido, nameof(ProductoPrecioLista.Precio))
+                        - Efectivo(entry, persistido, nameof(ProductoPrecioLista.Costo)));
+                    if (!nuevo)
+                        margen.IsModified = true;
+                }
             }
         }
 
@@ -235,6 +248,28 @@ namespace TheBuryProject.Data
 
         private static decimal? ValorOpcional(object entidad, string propiedad) =>
             (decimal?)entidad.GetType().GetProperty(propiedad)!.GetValue(entidad);
+
+        /// <summary>
+        /// Escribe las dos columnas del par juntas. Se fuerzan como modificadas: en una entidad adjunta a medias el valor
+        /// calculado puede coincidir con el predeterminado del objeto y EF dejaría en la base el valor anterior.
+        /// </summary>
+        private static void EscribirPar(
+            EntityEntry entry, PropertyEntry pesos, decimal valorPesos, PropertyEntry usd, decimal valorUsd)
+        {
+            Asignar(pesos, valorPesos);
+            Asignar(usd, valorUsd);
+            if (entry.State != EntityState.Modified)
+                return;
+
+            pesos.IsModified = true;
+            usd.IsModified = true;
+        }
+
+        /// <summary>El valor que va a quedar guardado: el del objeto si se escribe, o el que ya estaba.</summary>
+        private static decimal Efectivo(EntityEntry entry, object? persistido, string propiedad) =>
+            persistido == null || entry.Property(propiedad).IsModified
+                ? (decimal)entry.Property(propiedad).CurrentValue!
+                : Valor(persistido, propiedad);
 
         private static void Asignar(PropertyEntry propiedad, decimal? valor)
         {
