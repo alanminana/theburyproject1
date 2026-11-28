@@ -104,7 +104,8 @@
                     <p class="dolar-card__meta">
                         @if (serie.Dato is { } dato)
                         {
-                            <text>Actualizado el <time datetime="@Iso(dato.FechaDatoUtc)">@Fecha(dato.FechaDatoUtc)</time></text>
+                            <span data-dolar-fuente>@NombreFuente(dato.Fuente)</span>
+                            <text> · dato del <time datetime="@Iso(dato.FechaDatoUtc)">@Fecha(dato.FechaDatoUtc)</time></text>
                             @if (serie.Informativo && Model.EstadoBlue == EstadoCotizacionDolar.Desactualizada)
                             {
                                 <span class="text-amber-300"> · desactualizado</span>
@@ -120,11 +121,11 @@
         </div>
 
         <p class="dolar-card__pie">
-            Fuente: <strong>@NombreFuente(Model.Configuracion.FuenteAutomatica)</strong> ·
+            Fuente automática configurada: <strong>@NombreFuente(Model.Configuracion.FuenteAutomatica)</strong> ·
             Actualización automática @(Model.Configuracion.ActualizacionAutomatica ? "activada" : "desactivada")
             @if (Model.UltimoIntento is { } intento)
             {
-                <text> · Última consulta <time datetime="@Iso(intento.FechaUtc)">@Fecha(intento.FechaUtc)</time></text>
+                <text> · Última consulta a @NombreFuente(intento.Fuente) el <time datetime="@Iso(intento.FechaUtc)">@Fecha(intento.FechaUtc)</time></text>
             }
         </p>
         @if (Model.UltimoIntentoFallido)

@@ -197,9 +197,9 @@ La activación y la reversión tendrán un permiso propio en la fase 2. La tarje
 | R10 | Un salto cambiario real queda retenido hasta que alguien lo confirme | notificación y pantalla de confirmación; límite configurable |
 | R11 | Candado solo dentro del proceso: dos instancias podrían consultar a la vez | hoy hay una instancia; el índice único evita duplicados |
 
-## 9. Decisiones pendientes
+## 9. Decisiones
 
-Ver [decisiones-pendientes.md](decisiones-pendientes.md).
+Ver [decisiones-pendientes.md](decisiones-pendientes.md): D-01 a D-14 aprobadas el 2026-11-28; C-00 a C-15 pendientes.
 
 ## 10. Plan
 
