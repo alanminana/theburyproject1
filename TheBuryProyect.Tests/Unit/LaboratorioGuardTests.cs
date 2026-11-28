@@ -73,11 +73,13 @@ public sealed class LaboratorioGuardTests : IDisposable
             .Build()));
     }
 
-    [Fact]
-    public async Task ElInterceptorRechazaAbrirOtraBase()
+    [Theory]
+    [InlineData("NoExiste_laboratorio")]
+    [InlineData("master")]
+    public async Task ElInterceptorRechazaAbrirOtraBase(string baseDestino)
     {
         var opciones = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=NoExiste_laboratorio;Trusted_Connection=True")
+            .UseSqlServer($@"Server=(localdb)\MSSQLLocalDB;Database={baseDestino};Trusted_Connection=True")
             .AddInterceptors(LaboratorioGuard.Interceptor)
             .Options;
         await using var contexto = new AppDbContext(opciones);

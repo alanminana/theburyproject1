@@ -121,18 +121,12 @@ namespace TheBuryProject.Data
                 return ValueTask.FromResult(result);
             }
 
+            // Sin excepciones, tampoco para «master»: el interceptor no distingue la conexión administrativa de EF de un
+            // «--connection» que apunte a master. Por eso la base del laboratorio se crea una vez por fuera de la aplicación.
             private static void Verificar(DbConnection connection)
             {
-                var cadena = connection.ConnectionString;
-                if (EsBaseDeLaboratorio(cadena))
-                    return;
-
-                // EF abre «master» solo para crear la base del laboratorio cuando todavía no existe.
-                if (TryLeer(cadena, out var leida) && EsServidorExclusivo(leida)
-                    && string.Equals(leida.InitialCatalog, "master", StringComparison.OrdinalIgnoreCase))
-                    return;
-
-                throw Rechazo(cadena);
+                if (!EsBaseDeLaboratorio(connection.ConnectionString))
+                    throw Rechazo(connection.ConnectionString);
             }
         }
     }

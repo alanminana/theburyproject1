@@ -26,7 +26,9 @@ El worktree comparte el `UserSecretsId` con el checkout principal, cuyos secreto
 `ConnectionStrings__DefaultConnection`, la copia de laboratorio se marca con el archivo local `.laboratorio-dolarizacion`
 (ignorado por Git; crearlo vacío en la raíz del worktree). Con la marca, [LaboratorioGuard](../../Data/LaboratorioGuard.cs)
 solo admite `TheBuryDolar_dev` en `(localdb)\MSSQLLocalDB` y entorno Development: aborta el arranque con cualquier otra cadena
-y rechaza cada conexión a otra base, también con `dotnet ef … --connection`. Sin la marca no cambia nada.
+y rechaza cada conexión a otra base, también con `dotnet ef … --connection`, incluida `master`. Por eso la base del
+laboratorio se crea una vez por fuera: `sqlcmd -S "(localdb)\MSSQLLocalDB" -Q "CREATE DATABASE TheBuryDolar_dev"`.
+Sin la marca no cambia nada.
 Límites: cubre la aplicación y el CLI de EF; no cubre herramientas externas como `sqlcmd`, y borrar la marca la desactiva.
 
 ## 3. Arquitectura monetaria actual
