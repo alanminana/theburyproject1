@@ -28,9 +28,14 @@ public sealed partial class DolarizacionTests
             IVA = 17_355.37m, Total = 100_000m
         });
         await _context.SaveChangesAsync();
+        await SembrarOperacionesFinancierasAsync(ventaId);
         _context.ChangeTracker.Clear();
         var antes = await FotoDeOperacionesAsync();
-        Assert.Contains(antes, fila => fila.StartsWith("Facturas|", StringComparison.Ordinal));
+        // Una tabla vacía no demostraría nada: cada tipo de operación tiene que tener filas.
+        Assert.All(
+            new[] { "Ventas", "VentaDetalles", "Facturas", "Creditos", "Cuotas", "Cotizaciones", "CotizacionDetalles",
+                "Devoluciones", "DevolucionDetalles", "MovimientosStock" },
+            tabla => Assert.Contains(antes, fila => fila.StartsWith(tabla + "|", StringComparison.Ordinal)));
 
         await ActivarAsync(1000m);
         Assert.Equal(antes, await FotoDeOperacionesAsync());
@@ -41,6 +46,47 @@ public sealed partial class DolarizacionTests
             await Conversiones().PrevisualizarAsync(TipoConversionMonetaria.Reversion))).Exitoso);
 
         Assert.Equal(antes, await FotoDeOperacionesAsync());
+    }
+
+    /// <summary>Crédito con cuotas fijas en pesos, cotización, devolución y movimiento de stock anteriores.</summary>
+    private async Task SembrarOperacionesFinancierasAsync(int ventaId)
+    {
+        var clienteId = (await _context.Ventas.AsNoTracking().SingleAsync(v => v.Id == ventaId)).ClienteId!.Value;
+        var credito = new Credito
+        {
+            ClienteId = clienteId, Numero = "CRE-1", MontoSolicitado = 90_000m, MontoAprobado = 90_000m,
+            TasaInteres = 5m, CantidadCuotas = 3, MontoCuota = 33_000m, TotalAPagar = 99_000m, SaldoPendiente = 99_000m
+        };
+        credito.Cuotas = Enumerable.Range(1, 3).Select(n => new Cuota
+        {
+            NumeroCuota = n, MontoCapital = 30_000m, MontoInteres = 3_000m, MontoTotal = 33_000m,
+            FechaVencimiento = DateTime.UtcNow.AddMonths(n)
+        }).ToList();
+        _context.Creditos.Add(credito);
+        _context.Cotizaciones.Add(new Cotizacion
+        {
+            Numero = "COT-1", Fecha = DateTime.UtcNow, ClienteId = clienteId, Subtotal = 100_000m, TotalBase = 100_000m,
+            Detalles =
+            {
+                new CotizacionDetalle
+                {
+                    ProductoId = _productoId, CodigoProductoSnapshot = "A1", NombreProductoSnapshot = "Producto uno",
+                    Cantidad = 1, PrecioUnitarioSnapshot = 100_000m, Subtotal = 100_000m
+                }
+            }
+        });
+        _context.Devoluciones.Add(new Devolucion
+        {
+            VentaId = ventaId, ClienteId = clienteId, NumeroDevolucion = "DEV-1", Descripcion = "prueba",
+            TotalDevolucion = 100_000m, Estado = EstadoDevolucion.Completada,
+            Detalles = { new DevolucionDetalle { ProductoId = _productoId, Cantidad = 1, PrecioUnitario = 100_000m, Subtotal = 100_000m } }
+        });
+        _context.MovimientosStock.Add(new MovimientoStock
+        {
+            ProductoId = _productoId, Tipo = TipoMovimiento.Salida, Cantidad = 1, StockAnterior = 1, StockNuevo = 0,
+            CostoUnitarioAlMomento = 70_000m, CostoTotalAlMomento = 70_000m, FuenteCosto = "VentaDetalleSnapshot"
+        });
+        await _context.SaveChangesAsync();
     }
 
     private async Task<List<string>> FotoDeOperacionesAsync()

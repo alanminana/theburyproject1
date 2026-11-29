@@ -16,13 +16,10 @@ public sealed class DolarizacionOperacionesSqlHostFixture : DolarizacionSqlHostF
     protected override string SufijoCatalogo => "_dolarizacion_op";
 }
 
-public class DolarizacionOperacionesSqlServerTests : IClassFixture<DolarizacionOperacionesSqlHostFixture>
+public class DolarizacionOperacionesSqlServerTests
+    : DolarizacionOperacionesBase, IClassFixture<DolarizacionOperacionesSqlHostFixture>
 {
-    private static readonly TimeSpan Espera = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan Intercalado = TimeSpan.FromSeconds(4);
-    private readonly DolarizacionOperacionesSqlHostFixture _fx;
-
-    public DolarizacionOperacionesSqlServerTests(DolarizacionOperacionesSqlHostFixture fx) => _fx = fx;
+    public DolarizacionOperacionesSqlServerTests(DolarizacionOperacionesSqlHostFixture fx) : base(fx) { }
 
     /// <summary>
     /// La revaluación cambia la versión de fila de todos los productos y la salida de stock actualiza el producto. Sin
@@ -72,10 +69,6 @@ public class DolarizacionOperacionesSqlServerTests : IClassFixture<DolarizacionO
         Assert.Equal([100m, 120m], costos);
     }
 
-    private static async Task AlcanzarAsync(GatePlan compuerta, Task operacion) =>
-        Assert.True(await Task.WhenAny(compuerta.Reached.Task, operacion, Task.Delay(Espera)) == compuerta.Reached.Task,
-            $"No se llegó a la compuerta {compuerta.Nombre}");
-
     private Task<Exception?> SalidaAsync(int productoId, GatePlan? compuerta) => Task.Run(async () =>
     {
         ConcGateInterceptor.Plan.Value = compuerta;
@@ -95,8 +88,22 @@ public class DolarizacionOperacionesSqlServerTests : IClassFixture<DolarizacionO
             ConcGateInterceptor.Plan.Value = null;
         }
     });
+}
 
-    private Task<ResultadoConversion> RevaluarAsync(GatePlan? compuerta) => Task.Run(async () =>
+/// <summary>Cotizaciones, revaluaciones y compuertas comunes a las pruebas de operaciones contra conversiones.</summary>
+public abstract class DolarizacionOperacionesBase
+{
+    protected static readonly TimeSpan Espera = TimeSpan.FromSeconds(30);
+    protected static readonly TimeSpan Intercalado = TimeSpan.FromSeconds(4);
+    protected readonly DolarizacionSqlHostFixture _fx;
+
+    protected DolarizacionOperacionesBase(DolarizacionSqlHostFixture fx) => _fx = fx;
+
+    private protected static async Task AlcanzarAsync(GatePlan compuerta, Task operacion) =>
+        Assert.True(await Task.WhenAny(compuerta.Reached.Task, operacion, Task.Delay(Espera)) == compuerta.Reached.Task,
+            $"No se llegó a la compuerta {compuerta.Nombre}");
+
+    private protected Task<ResultadoConversion> RevaluarAsync(GatePlan? compuerta) => Task.Run(async () =>
     {
         using var previo = _fx.Services.CreateScope();
         var motor = previo.ServiceProvider.GetRequiredService<IConversionMonetariaService>();
@@ -116,7 +123,7 @@ public class DolarizacionOperacionesSqlServerTests : IClassFixture<DolarizacionO
         }
     });
 
-    private async Task ActivarSiHaceFaltaAsync()
+    protected async Task ActivarSiHaceFaltaAsync()
     {
         using var scope = _fx.Services.CreateScope();
         var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -133,7 +140,7 @@ public class DolarizacionOperacionesSqlServerTests : IClassFixture<DolarizacionO
         Assert.True(resultado.Exitoso, resultado.Mensaje);
     }
 
-    private async Task NuevaCotizacionAsync(decimal compra)
+    protected async Task NuevaCotizacionAsync(decimal compra)
     {
         using var scope = _fx.Services.CreateScope();
         var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -148,7 +155,7 @@ public class DolarizacionOperacionesSqlServerTests : IClassFixture<DolarizacionO
         await contexto.SaveChangesAsync();
     }
 
-    private async Task<int> SembrarProductoAsync()
+    protected async Task<int> SembrarProductoAsync()
     {
         using var scope = _fx.Services.CreateScope();
         var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
