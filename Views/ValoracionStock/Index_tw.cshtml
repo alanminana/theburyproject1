@@ -77,6 +77,8 @@
     </nav>
 }
 
+@await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "El costo promedio y el último costo de compra son históricos en pesos y no se recalculan con la cotización." })
+
 <section class="card-erp-panel mb-4 p-4" aria-labelledby="vsg-titulo">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
