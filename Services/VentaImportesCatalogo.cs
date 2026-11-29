@@ -82,11 +82,14 @@ internal sealed class VentaImportesCatalogo
         Venta venta, VentaViewModel pedido, List<VentaDetalle> lineas, TipoServicioVenta? tipoEnvio, decimal importeEnvio)
     {
         var texto = new StringBuilder();
+        var tarjeta = venta.DatosTarjeta;
         texto.Append(CultureInfo.InvariantCulture,
-            $"{venta.Id}|{Convert.ToBase64String(pedido.RowVersion ?? [])}|{(int)pedido.TipoPago}|{venta.Total:0.00}|{(int?)tipoEnvio}|{importeEnvio:0.00}");
+            $"{venta.Id}|{Convert.ToBase64String(pedido.RowVersion ?? [])}|{venta.ClienteId}|{(int)pedido.TipoPago}|{venta.Subtotal:0.00}|{venta.IVA:0.00}|{venta.Descuento:0.00}|{venta.AjusteMedioPagoMonto:0.00}|{venta.Total:0.00}|{(int?)tipoEnvio}|{importeEnvio:0.00}");
+        texto.Append(CultureInfo.InvariantCulture,
+            $"|{(int?)tarjeta?.TipoTarjeta},{tarjeta?.CantidadCuotas},{tarjeta?.RecargoAplicado:0.00}");
         foreach (var linea in lineas
                      .Select(d => string.Create(CultureInfo.InvariantCulture,
-                         $"{d.ProductoId},{d.Cantidad},{d.PrecioUnitario:0.00},{d.Descuento:0.00},{d.SubtotalFinal:0.00},{(int?)d.TipoArmado},{d.ArmadoPrecioUnitario:0.00}"))
+                         $"{d.ProductoId},{d.Cantidad},{d.PrecioUnitario:0.00},{d.Descuento:0.00},{d.SubtotalFinal:0.00},{d.PorcentajeIVA:0.00},{d.SubtotalFinalNeto:0.00},{d.SubtotalFinalIVA:0.00},{(int?)d.TipoArmado},{d.ArmadoPrecioUnitario:0.00}"))
                      .Order(StringComparer.Ordinal))
             texto.Append('|').Append(linea);
 

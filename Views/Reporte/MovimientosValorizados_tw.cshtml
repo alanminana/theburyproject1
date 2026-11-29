@@ -198,8 +198,8 @@
                                     <p class="font-mono text-xs text-slate-500">@item.ProductoCodigo</p>
                                 </td>
                                 <td class="px-4 py-3 text-right text-slate-300">@item.Cantidad.ToString("N2")</td>
-                                <td class="px-4 py-3 text-right text-slate-300">$@item.CostoUnitarioAlMomento.ToString("N2")</td>
-                                <td class="px-4 py-3 text-right text-slate-100">$@item.CostoTotalAlMomento.ToString("N2")</td>
+                                <td class="px-4 py-3 text-right text-slate-300">@(item.CostoUnitarioAlMomento > 0 ? "$" + item.CostoUnitarioAlMomento.ToString("N2") : "—")</td>
+                                <td class="px-4 py-3 text-right text-slate-100">@(item.CostoTotalAlMomento > 0 ? "$" + item.CostoTotalAlMomento.ToString("N2") : "—")</td>
                                 <td class="px-4 py-3 text-right font-semibold @ImpactoColor(item.ImpactoValorizado)">$@item.ImpactoValorizado.ToString("N2")</td>
                                 <td class="px-4 py-3 text-slate-400">@item.FuenteCosto</td>
                                 <td class="px-4 py-3 text-slate-400">

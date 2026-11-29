@@ -123,7 +123,7 @@ namespace TheBuryProject.Services
                     var recargoDebitoAplicado = ResolverRecargoDebitoAplicado(v);
                     // H10/D5: ganancia y margen sobre neto sin IVA (docs/reportes-ganancia-devoluciones.md).
                     var ingresoNeto = VentasNetas.CalcularIngresoNeto(v, recargoDebitoAplicado, detallesValidos);
-                    var (ingresoSinCosto, ganancia) = Rentabilidad(ingresoNeto, costo, detallesValidos);
+                    var (ingresoSinCosto, ganancia) = Rentabilidad(v, ingresoNeto, costo, detallesValidos);
 
                     return new VentaReporteItemViewModel
                     {
@@ -960,7 +960,7 @@ namespace TheBuryProject.Services
                 .ToList();
             var ingresoNeto = VentasNetas.CalcularIngresoNeto(venta, ResolverRecargoDebitoAplicado(venta), detalles);
             var costo = detalles.Sum(CalcularCostoTotalDetalle) + CostoServiciosVenta.Total(venta);
-            return Rentabilidad(ingresoNeto, costo, detalles).Ganancia;
+            return Rentabilidad(venta, ingresoNeto, costo, detalles).Ganancia;
         }
 
         internal static bool TieneCostoRegistrado(VentaDetalle detalle) =>
@@ -971,7 +971,7 @@ namespace TheBuryProject.Services
         /// línea tiene costo, la venta entera queda fuera (no hay con qué calcularla).
         /// </summary>
         private static (decimal IngresoSinCosto, decimal Ganancia) Rentabilidad(
-            decimal ingresoNeto, decimal costo, IReadOnlyCollection<VentaDetalle> detalles)
+            Venta venta, decimal ingresoNeto, decimal costo, IReadOnlyCollection<VentaDetalle> detalles)
         {
             var sinCosto = detalles.Where(d => !TieneCostoRegistrado(d)).ToList();
             if (sinCosto.Count == 0)
@@ -979,7 +979,9 @@ namespace TheBuryProject.Services
             if (sinCosto.Count == detalles.Count)
                 return (ingresoNeto, 0m);
 
-            var ingresoSinCosto = sinCosto.Sum(VentasNetas.NetoDeLinea);
+            var ingresoSinCosto = Math.Clamp(
+                VentasNetas.IngresoNetoDeLineas(venta, ResolverRecargoDebitoAplicado(venta), detalles, sinCosto),
+                0m, Math.Max(0m, ingresoNeto));
             return (ingresoSinCosto, ingresoNeto - ingresoSinCosto - costo);
         }
 

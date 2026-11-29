@@ -681,7 +681,7 @@ public class DevolucionService : IDevolucionService
 
             // Procesar stock según acción recomendada en cada detalle
             var referencia = devolucion.NumeroDevolucion; // H-02: el número ya lleva el prefijo configurado; antes salía "DEV-DEV-…"
-            var costosVentaPorProducto = await ObtenerCostosVentaPorProductoAsync(devolucion.VentaId);
+            var lineasVenta = await ObtenerLineasVentaPorProductoAsync(devolucion.VentaId);
 
             var reintegros = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.ReintegrarStock)
@@ -689,12 +689,7 @@ public class DevolucionService : IDevolucionService
                 .ToList();
             var costosReintegros = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.ReintegrarStock)
-                .Select(d => new MovimientoStockCostoLinea(
-                    d.ProductoId,
-                    d.Cantidad,
-                    referencia,
-                    costosVentaPorProducto.GetValueOrDefault(d.ProductoId),
-                    "VentaDetalleSnapshot"))
+                .Select(d => CostoDeReingreso(lineasVenta, d, referencia))
                 .ToList();
 
             var cuarentenas = devolucion.Detalles
@@ -703,12 +698,7 @@ public class DevolucionService : IDevolucionService
                 .ToList();
             var costosCuarentenas = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.Cuarentena)
-                .Select(d => new MovimientoStockCostoLinea(
-                    d.ProductoId,
-                    d.Cantidad,
-                    referencia,
-                    costosVentaPorProducto.GetValueOrDefault(d.ProductoId),
-                    "VentaDetalleSnapshot"))
+                .Select(d => CostoDeReingreso(lineasVenta, d, referencia))
                 .ToList();
 
             if (reintegros.Count > 0)
@@ -1008,42 +998,18 @@ public class DevolucionService : IDevolucionService
             estadoDestino, devolucion.NumeroDevolucion, detalles.Count);
     }
 
-    private async Task<Dictionary<int, decimal>> ObtenerCostosVentaPorProductoAsync(int ventaId)
-    {
-        var detalles = await _context.VentaDetalles
+    private async Task<ILookup<int, VentaDetalle>> ObtenerLineasVentaPorProductoAsync(int ventaId) =>
+        (await _context.VentaDetalles
             .AsNoTracking()
             .Where(d => d.VentaId == ventaId && !d.IsDeleted)
-            .Select(d => new
-            {
-                d.ProductoId,
-                d.Cantidad,
-                d.CostoUnitarioAlMomento,
-                d.CostoTotalAlMomento
-            })
-            .ToListAsync();
+            .ToListAsync())
+        .ToLookup(d => d.ProductoId);
 
-        return detalles
-            .GroupBy(d => d.ProductoId)
-            .ToDictionary(
-                g => g.Key,
-                g =>
-                {
-                    var cantidad = g.Sum(d => d.Cantidad);
-                    // D-09: si alguna línea del producto no tiene costo registrado, no hay un costo cierto que reponer.
-                    if (cantidad <= 0 || g.Any(d => !VentasNetas.TieneCostoRegistrado(
-                            d.CostoTotalAlMomento, d.CostoUnitarioAlMomento)))
-                        return 0m;
-
-                    var totalCosto = g.Sum(d =>
-                        d.CostoTotalAlMomento > 0m
-                            ? d.CostoTotalAlMomento
-                            : d.CostoUnitarioAlMomento * d.Cantidad);
-
-                    return totalCosto > 0m
-                        ? Math.Round(totalCosto / cantidad, 2, MidpointRounding.AwayFromZero)
-                        : 0m;
-                });
-    }
+    /// <summary>Costo con el que vuelve al stock lo devuelto: el mismo que usa la rentabilidad.</summary>
+    private static MovimientoStockCostoLinea CostoDeReingreso(
+        ILookup<int, VentaDetalle> lineasVenta, DevolucionDetalle detalle, string? referencia) =>
+        VentasNetas.CostoDeDevolucion(lineasVenta[detalle.ProductoId], detalle.Cantidad)
+            .ComoLineaDeMovimiento(detalle.ProductoId, detalle.Cantidad, referencia);
 
     #endregion
 

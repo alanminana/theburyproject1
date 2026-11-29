@@ -14,6 +14,14 @@
     const estado = document.getElementById('venta-importes-estado');
     const filas = dialog.querySelector('[data-importes-filas]');
     const moneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+    const conSigno = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', signDisplay: 'exceptZero' });
+
+    /** Importe nuevo y, debajo, cuánto cambió respecto del guardado. */
+    function celdaNueva(nuevo, diferencia) {
+        const el = celda('td', moneda.format(nuevo), 'vci-importe');
+        el.append(celda('small', conSigno.format(diferencia)));
+        return el;
+    }
 
     function celda(etiqueta, texto, clase) {
         const el = document.createElement(etiqueta);
@@ -31,11 +39,13 @@
             fila.append(
                 concepto,
                 celda('td', moneda.format(cambio.anterior), 'vci-importe'),
-                celda('td', moneda.format(cambio.nuevo), 'vci-importe'));
+                celdaNueva(cambio.nuevo, cambio.diferencia));
             return fila;
         }));
         dialog.querySelector('[data-importes-total-anterior]').textContent = moneda.format(comparacion.totalAnterior);
-        dialog.querySelector('[data-importes-total-nuevo]').textContent = moneda.format(comparacion.totalNuevo);
+        const totalNuevo = dialog.querySelector('[data-importes-total-nuevo]');
+        totalNuevo.textContent = moneda.format(comparacion.totalNuevo);
+        totalNuevo.append(celda('small', conSigno.format(comparacion.diferencia)));
     }
 
     /** Resuelve true solo si se eligió aceptar. Esc y "No guardar todavía" resuelven false. */

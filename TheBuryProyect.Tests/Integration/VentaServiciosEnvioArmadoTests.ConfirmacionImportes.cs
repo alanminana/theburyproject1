@@ -135,6 +135,48 @@ public partial class VentaServiciosEnvioArmadoTests
         Assert.Equal(venta.Total, (await CargarVentaAsync(venta.Id)).Total);
     }
 
+    [Fact]
+    public async Task Confirmacion_InformaLasDiferencias_YConservaElDescuentoDeLaLinea()
+    {
+        var (venta, cliente, producto) = await SeedPendienteAsync();
+        // Descuento del 10 % ya guardado: el usuario de la prueba no tiene permiso de descuentos, así que se conserva.
+        await _context.Database.ExecuteSqlRawAsync(
+            "UPDATE VentaDetalles SET Descuento = 10, Subtotal = 1800 WHERE VentaId = {0}", venta.Id);
+        await CambiarPrecioAsync(producto.Id, 1_250m);
+        var rechazo = await Assert.ThrowsAsync<CambioDeImportesSinConfirmarException>(
+            () => _service.UpdateAsync(venta.Id, Edicion(venta, cliente.Id, producto.Id)));
+        _context.ChangeTracker.Clear();
+
+        var cambio = Assert.Single(rechazo.Comparacion.Cambios);
+        Assert.Equal(250m, cambio.Diferencia);
+        Assert.Equal(rechazo.Comparacion.TotalNuevo - rechazo.Comparacion.TotalAnterior, rechazo.Comparacion.Diferencia);
+        var confirmada = Edicion(venta, cliente.Id, producto.Id);
+        confirmada.ConfirmacionImportes = rechazo.Comparacion.Huella;
+        await _service.UpdateAsync(venta.Id, confirmada);
+
+        var guardada = await CargarVentaAsync(venta.Id);
+        var linea = guardada.Detalles.Single(d => !d.IsDeleted);
+        Assert.Equal((10m, 2_250m), (linea.Descuento, linea.Subtotal));
+        Assert.Equal(rechazo.Comparacion.TotalNuevo, guardada.Total);
+    }
+
+    [Fact]
+    public async Task Confirmacion_NoValeSiCambiaElCliente_AunqueLosImportesSeanIguales()
+    {
+        var (venta, cliente, producto) = await SeedPendienteAsync();
+        var (otroCliente, _) = await SeedBaseAsync();
+        await CambiarPrecioAsync(producto.Id, 1_250m);
+        var rechazo = await Assert.ThrowsAsync<CambioDeImportesSinConfirmarException>(
+            () => _service.UpdateAsync(venta.Id, Edicion(venta, cliente.Id, producto.Id)));
+        _context.ChangeTracker.Clear();
+
+        var distinta = Edicion(venta, otroCliente.Id, producto.Id);
+        distinta.ConfirmacionImportes = rechazo.Comparacion.Huella;
+
+        await Assert.ThrowsAsync<CambioDeImportesSinConfirmarException>(() => _service.UpdateAsync(venta.Id, distinta));
+        Assert.Equal(cliente.Id, (await CargarVentaAsync(venta.Id)).ClienteId);
+    }
+
     private async Task<(Venta Venta, Cliente Cliente, Producto Producto)> SeedPendienteAsync()
     {
         var (cliente, producto) = await SeedBaseAsync();

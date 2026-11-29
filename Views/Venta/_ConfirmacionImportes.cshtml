@@ -17,6 +17,8 @@
     .vci-tabla tbody th { font-weight: 600; overflow-wrap: anywhere; }
     .vci-tabla tbody th small { display: block; font-weight: 400; color: var(--pal-neutral-400); }
     .vci-tabla .vci-importe { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .vci-tabla thead .vci-importe { white-space: normal; }
+    .vci-tabla .vci-importe small { display: block; font-weight: 400; color: var(--pal-neutral-300); }
     .vci-tabla tfoot th, .vci-tabla tfoot td { border-bottom: 0; font-weight: 700; color: #fff; }
     .vci-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
     @@media (max-width: 480px) {
@@ -37,7 +39,7 @@
                     <tr>
                         <th scope="col">Concepto</th>
                         <th scope="col" class="vci-importe">Guardado</th>
-                        <th scope="col" class="vci-importe">Nuevo</th>
+                        <th scope="col" class="vci-importe">Nuevo y diferencia</th>
                     </tr>
                 </thead>
                 <tbody data-importes-filas></tbody>

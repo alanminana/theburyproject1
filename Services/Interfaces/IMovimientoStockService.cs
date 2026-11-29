@@ -8,7 +8,17 @@ namespace TheBuryProject.Services.Interfaces
         decimal Cantidad,
         string? Referencia,
         decimal CostoUnitario,
-        string? FuenteCosto);
+        string? FuenteCosto,
+        decimal CostoTotal = 0m)
+    {
+        /// <summary>Costo congelado en la venta; en cero significa que la venta no lo registró.</summary>
+        public const string FuenteSnapshotDeVenta = "VentaDetalleSnapshot";
+
+        /// <summary>Costo de lo devuelto cuando parte de las unidades vendidas no tenía costo registrado.</summary>
+        public const string FuenteCostoParcial = "CostoParcialRegistrado";
+
+        public const string FuenteSinCostoRegistrado = "SinCostoRegistrado";
+    };
 
     /// <summary>
     /// Servicio centralizado para gestión de movimientos y stock.

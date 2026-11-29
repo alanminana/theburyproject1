@@ -5,7 +5,13 @@ public sealed record ComparacionImportesViewModel(
     string Huella,
     decimal TotalAnterior,
     decimal TotalNuevo,
-    IReadOnlyList<CambioImporteViewModel> Cambios);
+    IReadOnlyList<CambioImporteViewModel> Cambios)
+{
+    public decimal Diferencia => TotalNuevo - TotalAnterior;
+}
 
 /// <summary>Un precio unitario del catálogo (producto, armado o envío) distinto del guardado.</summary>
-public sealed record CambioImporteViewModel(string Concepto, string Detalle, decimal Anterior, decimal Nuevo);
+public sealed record CambioImporteViewModel(string Concepto, string Detalle, decimal Anterior, decimal Nuevo)
+{
+    public decimal Diferencia => Nuevo - Anterior;
+}

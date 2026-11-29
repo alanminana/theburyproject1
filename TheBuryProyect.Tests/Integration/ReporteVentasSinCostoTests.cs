@@ -15,7 +15,7 @@ namespace TheBuryProject.Tests.Integration;
 /// D-09: una venta sin costo registrado se identifica. No se le estima el costo con el actual del producto (que cambia
 /// con cada revaluación) ni su ingreso se convierte en ganancia. Los totales de venta no cambian.
 /// </summary>
-public sealed class ReporteVentasSinCostoTests : IDisposable
+public sealed partial class ReporteVentasSinCostoTests : IDisposable
 {
     private static readonly DateTime Hoy = new(2026, 10, 15);
 

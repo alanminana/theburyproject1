@@ -3,6 +3,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services
 {
@@ -168,7 +169,10 @@ namespace TheBuryProject.Services
                     neto += netoDetalle;
                     netoSinCosto += Math.Round(
                         netoDetalle * ProporcionSinCosto(lineasProducto), 2, MidpointRounding.AwayFromZero);
-                    costo += CostoUnitarioPromedio(lineasProducto) * det.Cantidad;
+                    costo += CostoDeDevolucion(
+                        (lineasProducto ?? [])
+                            .Select(l => (l.Cantidad, l.CostoTotalAlMomento, l.CostoUnitarioAlMomento)).ToList(),
+                        det.Cantidad).Total;
                 }
 
                 if (d.Detalles.Count == 0 && ventas.TryGetValue(d.VentaId, out var venta) && venta.Total > 0m)
@@ -230,6 +234,83 @@ namespace TheBuryProject.Services
             return SinIva(bruto, detalle.PorcentajeIVA);
         }
 
+        /// <summary>
+        /// Ingreso neto de algunas líneas de la venta, incluida su parte del recargo o descuento del medio de pago, que la
+        /// venta discrimina solo en la cabecera. Se reparte como al guardar la venta: por alícuota y por importe, con el
+        /// criterio fiscal de la venta (en V2 un descuento no alcanza a los servicios). El recargo de débito queda fuera,
+        /// igual que en <see cref="CalcularIngresoNeto"/>.
+        /// </summary>
+        public static decimal IngresoNetoDeLineas(
+            Venta venta, decimal recargoDebitoAplicado,
+            IReadOnlyCollection<VentaDetalle> todas, IReadOnlyCollection<VentaDetalle> seleccion)
+        {
+            static decimal Bruto(VentaDetalle d) => d.SubtotalFinal > 0m ? d.SubtotalFinal : d.Subtotal;
+
+            var netoDeLineas = seleccion.Sum(NetoDeLinea);
+            var envio = venta.Envio is { IsDeleted: false, IncluidoEnTotal: true } e ? e.CostoEnvio ?? 0m : 0m;
+            var servicios = todas.Sum(d => d.ArmadoSubtotal) + envio;
+            var ajuste = venta.Total - recargoDebitoAplicado - todas.Sum(Bruto) - servicios;
+            if (Math.Abs(ajuste) < 0.005m)
+                return netoDeLineas;
+
+            var criterio = CriterioFiscalRegistry.Resolver(venta);
+            var bases = todas.Select(d => (d.PorcentajeIVA, Bruto: Bruto(d))).ToList();
+            if (servicios > 0m && !(ajuste < 0m && criterio.DescuentoDeMedioSoloSobreProductos))
+                bases.Add((criterio.AlicuotaServicios, servicios));
+
+            var parte = criterio.Repartir(bases, Math.Abs(ajuste)).Sum(p =>
+            {
+                var baseDeLaAlicuota = bases.Where(b => b.PorcentajeIVA == p.Porcentaje).Sum(b => b.Bruto);
+                return baseDeLaAlicuota > 0m
+                    ? p.Neto * seleccion.Where(d => d.PorcentajeIVA == p.Porcentaje).Sum(Bruto) / baseDeLaAlicuota
+                    : 0m;
+            });
+
+            return Math.Round(netoDeLineas + Math.Sign(ajuste) * parte, 2, MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>
+        /// Costo de lo devuelto de un producto. La devolución no dice de qué línea salió cada unidad, así que el costo
+        /// REGISTRADO se reparte entre todas las unidades vendidas; las líneas sin costo registrado no suman costo y no se
+        /// les estima ninguno. Es el único criterio de la rentabilidad y del kardex.
+        /// </summary>
+        public sealed record CostoDevuelto(decimal Unitario, decimal Total, OrigenCostoDevuelto Origen)
+        {
+            public MovimientoStockCostoLinea ComoLineaDeMovimiento(int productoId, decimal cantidad, string? referencia) =>
+                new(productoId, cantidad, referencia,
+                    Math.Round(Unitario, 2, MidpointRounding.AwayFromZero),
+                    Origen == OrigenCostoDevuelto.Parcial
+                        ? MovimientoStockCostoLinea.FuenteCostoParcial
+                        : MovimientoStockCostoLinea.FuenteSnapshotDeVenta,
+                    Math.Round(Total, 2, MidpointRounding.AwayFromZero));
+        }
+
+        public enum OrigenCostoDevuelto
+        {
+            Registrado,
+            Parcial,
+            SinRegistro
+        }
+
+        public static CostoDevuelto CostoDeDevolucion(IEnumerable<VentaDetalle> lineasProducto, decimal cantidad) =>
+            CostoDeDevolucion(
+                lineasProducto.Select(d => (d.Cantidad, d.CostoTotalAlMomento, d.CostoUnitarioAlMomento)).ToList(),
+                cantidad);
+
+        private static CostoDevuelto CostoDeDevolucion(
+            IReadOnlyCollection<(int Cantidad, decimal Total, decimal Unitario)> lineas, decimal cantidad)
+        {
+            var unidades = lineas.Sum(l => l.Cantidad);
+            var conCosto = lineas.Count(l => TieneCostoRegistrado(l.Total, l.Unitario));
+            if (unidades <= 0 || conCosto == 0)
+                return new CostoDevuelto(0m, 0m, OrigenCostoDevuelto.SinRegistro);
+
+            var registrado = lineas.Sum(l => l.Total > 0m ? l.Total : l.Unitario * l.Cantidad);
+            return new CostoDevuelto(
+                registrado / unidades, registrado * cantidad / unidades,
+                conCosto == lineas.Count ? OrigenCostoDevuelto.Registrado : OrigenCostoDevuelto.Parcial);
+        }
+
         public static decimal SinIva(decimal bruto, decimal porcentajeIva) =>
             porcentajeIva > 0m
                 ? Math.Round(bruto / (1m + porcentajeIva / 100m), 2, MidpointRounding.AwayFromZero)
@@ -270,22 +351,6 @@ namespace TheBuryProject.Services
                 return Math.Round(importe * neto / bruto, 2, MidpointRounding.AwayFromZero);
 
             return SinIva(importe, lineasProducto[0].PorcentajeIVA);
-        }
-
-        private static decimal CostoUnitarioPromedio(List<LineaVenta>? lineasProducto)
-        {
-            if (lineasProducto == null || lineasProducto.Count == 0)
-                return 0m;
-
-            var unidades = lineasProducto.Sum(l => l.Cantidad);
-            if (unidades <= 0)
-                return 0m;
-
-            // Las líneas sin costo registrado suman unidades pero no costo.
-            var costo = lineasProducto.Sum(l => l.CostoTotalAlMomento > 0m
-                ? l.CostoTotalAlMomento
-                : l.CostoUnitarioAlMomento * l.Cantidad);
-            return costo / unidades;
         }
     }
 }

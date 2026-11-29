@@ -697,8 +697,8 @@ namespace TheBuryProject.Services
             return (true, "Cantidad válida");
         }
 
-        private const string FuenteSnapshotDeVenta = "VentaDetalleSnapshot";
-        private const string FuenteSinCostoRegistrado = "SinCostoRegistrado";
+        private const string FuenteSnapshotDeVenta = MovimientoStockCostoLinea.FuenteSnapshotDeVenta;
+        private const string FuenteSinCostoRegistrado = MovimientoStockCostoLinea.FuenteSinCostoRegistrado;
 
         private static void CompletarCostoMovimiento(
             MovimientoStock movimiento,
@@ -726,7 +726,8 @@ namespace TheBuryProject.Services
             }
 
             // D-09: una devolución o anulación de una venta sin costo registrado no se valoriza con el costo actual.
-            if (movimiento.FuenteCosto != FuenteSinCostoRegistrado && producto?.PrecioCompra > 0m)
+            if (movimiento.FuenteCosto is not (FuenteSinCostoRegistrado or MovimientoStockCostoLinea.FuenteCostoParcial)
+                && producto?.PrecioCompra > 0m)
             {
                 movimiento.CostoUnitarioAlMomento = RedondearMoneda(producto.PrecioCompra);
                 movimiento.CostoTotalAlMomento = RedondearMoneda(producto.PrecioCompra * Math.Abs(movimiento.Cantidad));
@@ -736,7 +737,7 @@ namespace TheBuryProject.Services
 
             movimiento.CostoUnitarioAlMomento = 0m;
             movimiento.CostoTotalAlMomento = 0m;
-            if (movimiento.FuenteCosto != FuenteSinCostoRegistrado)
+            if (movimiento.FuenteCosto is not (FuenteSinCostoRegistrado or MovimientoStockCostoLinea.FuenteCostoParcial))
                 movimiento.FuenteCosto = FuenteCostoNoInformado;
         }
 
@@ -757,6 +758,10 @@ namespace TheBuryProject.Services
 
             if (costo.CostoUnitario > 0m)
                 movimiento.CostoUnitarioAlMomento = costo.CostoUnitario;
+
+            // Total ya calculado por quien informa: evita perder centavos al multiplicar un unitario redondeado.
+            if (costo.CostoTotal > 0m)
+                movimiento.CostoTotalAlMomento = costo.CostoTotal;
 
             if (!string.IsNullOrWhiteSpace(costo.FuenteCosto))
                 movimiento.FuenteCosto = costo.FuenteCosto!;
