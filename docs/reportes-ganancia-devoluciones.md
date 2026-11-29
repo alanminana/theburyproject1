@@ -11,9 +11,15 @@ Fuente única del cálculo: `Services/VentasNetas.cs`. Usada por `ReporteService
   - Costo: `CostoTotalAlMomento`; si falta, `CostoUnitarioAlMomento × cantidad`. **Nunca** el costo actual del producto.
 - **Sin costo registrado (D-09):** una línea con unitario y total en cero se identifica. Su neto no es ganancia ni
   entra en la base del margen, y se informa aparte (pantalla, PDF y una columna del Excel). Si ninguna línea de la venta
-  tiene costo, la venta entera queda fuera de la ganancia. En una devolución, la parte de esas líneas (proporcional al
-  importe vendido de ese producto) tampoco resta ganancia. Ventas totales, IVA y reparto fiscal no cambian y no se
-  escribe ningún dato histórico. Reponer stock de esas ventas registra el movimiento como `SinCostoRegistrado`.
+  tiene costo, la venta entera queda fuera de la ganancia. En una venta mixta, esas líneas se llevan además su parte
+  del recargo o descuento del medio de pago (por alícuota y por importe, con el criterio fiscal de la venta: en V2 un
+  descuento no alcanza a los servicios); el recargo de débito sigue fuera de todo. En una devolución, la parte de esas
+  líneas (proporcional al importe vendido de ese producto) tampoco resta ganancia. Ventas totales, IVA y reparto
+  fiscal no cambian y no se escribe ningún dato histórico.
+- **Costo de lo devuelto** (rentabilidad y kardex, una sola función): el costo **registrado** de ese producto en la
+  venta, repartido entre todas las unidades vendidas. El movimiento de stock queda como `VentaDetalleSnapshot`,
+  `CostoParcialRegistrado` (algunas líneas sin costo) o `SinCostoRegistrado` (ninguna). Un costo desconocido se
+  muestra como «—», no como $ 0,00. La anulación de una venta repone cada línea con su propio costo.
 - **Ganancia neta del período** = Σ ganancia de ventas − (neto devuelto − costo de lo devuelto).
 - **Margen** = ganancia neta / (Σ ingreso neto − neto devuelto).
 - Se usa `Total − IVA` y no `Subtotal` porque las ventas de cotización antiguas tienen `Subtotal == Total`.

@@ -1,6 +1,6 @@
 # Fase 3 — integración comercial de la dolarización
 
-Fecha: 2026-11-28 · Rama: `task/dolarizacion-fase3-20261128` (apilada sobre la fase 2) · Una migración, solo aditiva:
+Fecha: 2026-11-29 · Rama: `task/dolarizacion-fase3-20261128` (apilada sobre la fase 2) · Una migración, solo aditiva:
 `Moneda_TrazabilidadOperaciones` (cinco columnas que admiten NULL).
 
 **La activación y la revaluación siguen limitadas al laboratorio** hasta la aprobación integral de esta fase. Esta rama
@@ -10,7 +10,7 @@ no cambia la compuerta.
 
 | Área | Comportamiento |
 |---|---|
-| Ventas nuevas | Cobran y facturan en pesos. En modo dolarizado guardan la cotización aplicada y el equivalente en USD de precio y costo de cada línea |
+| Ventas nuevas | Cobran y facturan en pesos. En modo dolarizado guardan la cotización aplicada y el equivalente en USD de precio y costo de cada línea, y no se crean si cambió algo de lo que estaba en pantalla sin confirmarlo (abajo) |
 | Ventas pendientes | Si al volver a guardarlas cambió un precio del catálogo, hay que confirmarlo (D-06, abajo) |
 | Cotizaciones y presupuestos | Sin cambios de reglas ni de vigencias (D-07). Guardan cotización y equivalentes. Al convertir, la venta usa el precio que ya correspondía y la cotización del momento; la cotización original no se modifica |
 | Compras y proveedores | La recepción no cambia costos ni referencias: la actualización es manual (D-10). No se tocaron pantallas de Proveedores |
@@ -26,13 +26,25 @@ Una prueba compara **todas las tablas** de la base antes y después de activar, 
 de productos, precios, servicios, cotizaciones del dólar, configuración monetaria, auditoría y notificaciones no cambia
 ninguna fila.
 
+## Cambio de cotización mientras se prepara una operación
+
+Requisito 12 del pedido original: no modificar en silencio el importe que se está por confirmar. **Solo en modo
+dolarizado**; en pesos nada cambia. No se tocan plazos de vigencia ni reglas de conversión.
+
+| Operación | Control |
+|---|---|
+| Alta de venta (y líneas agregadas al editar) | Compara el precio en pantalla de cada producto, armado y envío con el que se va a guardar. Si difiere, no crea nada y pide la confirmación descrita abajo |
+| Guardar presupuesto | El total de la simulación tiene que ser el recalculado. Si no, no guarda, vuelve a simular, actualiza las tarjetas y deja el aviso visible |
+| Convertir presupuesto con **precio actual** | La cotización del dólar de la vista previa tiene que seguir vigente. Con **precio cotizado** no cambia nada |
+
 ## Confirmación de importes en ventas pendientes (D-06)
 
 Al guardar la edición, el ERP compara con lo guardado los precios que salen del catálogo: producto, armado y envío. Si
-alguno cambió, **no guarda nada** y muestra precio guardado, precio nuevo y total antes y después.
+alguno cambió, **no guarda nada** y muestra precio anterior, precio nuevo, la diferencia y el total antes y después.
+Los descuentos guardados y las reglas fiscales no cambian.
 
-- La aceptación es una huella de todo lo que se está por guardar. Deja de valer si el importe vuelve a cambiar o si
-  cambia la venta.
+- La aceptación es una huella de todo lo que se está por guardar (cliente, medio de pago, tarjeta, descuento, neto,
+  IVA, total, envío y cada línea). Deja de valer si el importe vuelve a cambiar o si cambia la venta.
 - Se compara por producto y por servicio, no por línea: quitar y volver a agregar un producto no la evita.
 - No piden confirmación: cambiar cantidades, elegir o quitar servicios o productos, ni un cambio de solo costo.
 - En la pantalla de edición, aceptar no guarda: después hay que usar el botón de guardar o confirmar que se quería.
@@ -45,10 +57,13 @@ alguno cambió, **no guarda nada** y muestra precio guardado, precio nuevo y tot
 
 Una línea sin costo congelado ya no toma el costo actual del producto: se marca como sin costo registrado y su ingreso
 queda fuera de la ganancia y del margen, con un aviso y el importe excluido. No se escribe ni se modifica ningún dato.
-También se aplica al kardex valorizado y al costo de las devoluciones.
+En una venta mixta, las líneas sin costo se llevan además su parte del recargo o descuento del medio de pago, así no
+aparecen ganancias ni pérdidas que no existen. El costo de lo devuelto es el mismo en la rentabilidad y en el kardex:
+el registrado, repartido entre las unidades vendidas. Un movimiento con costo parcial queda marcado como tal, y un
+costo desconocido se muestra como «—», no como $ 0,00.
 
 - **Rige también en modo pesos**, así que los informes de períodos viejos pueden mostrar otra ganancia que antes.
-- Un producto cuyo costo real era cero se muestra igual: el sistema no distingue ese caso de un costo no cargado.
+- Un costo real igual a cero no se distingue de uno no cargado: el ERP guarda cero en los dos casos (D-15, pendiente).
 
 Detalle en `docs/reportes-ganancia-devoluciones.md`.
 
@@ -97,18 +112,58 @@ del catálogo:
 3. archivar auditoría antigua en otra base, sin borrarla;
 4. si el catálogo se acerca a 20.000 productos, optimizar la aplicación antes de usarla en horario de venta.
 
-## Validación
+## Matriz del requerimiento original
 
-Se completa en la descripción de la PR, con el commit exacto.
+Referencias a las secciones del pedido. **Hecho** = implementado y con pruebas; **Parcial** = ver la nota.
+
+| § | Requisito | Estado | Fase | Nota |
+|---|---|---|---|---|
+| 5 | Relevamiento y fuentes de verdad | Hecho | 0 | `relevamiento-y-diseno.md` |
+| 6 | Configuración «Moneda y cotizaciones», desactivada al inicio | Hecho | 1 y 2 | |
+| 7 | APIs (DolarAPI y Bluelytics), fallas, carga manual | Hecho | 1 | Sin consultas desde el navegador ni cambio automático de fuente |
+| 8 | Dashboard de dólar | Hecho | 1 | Pendiente la aprobación visual del propietario (#385) |
+| 9 | Conversión masiva con vista previa, auditoría y concurrencia | Hecho | 2 | |
+| 10 | Reversión y, aparte, recuperación técnica | Hecho | 2 | |
+| 11 | Costos, precios y listas en USD con equivalente en pesos | Parcial | 2 | La edición directa en USD está en «Precios en dólares»; las pantallas de Inventario siguen en pesos y derivan el USD |
+| 12 | Ventas: cotización aplicada, referencias, sin cambios silenciosos, históricos fijos | Hecho | 3 | |
+| 13 | Presupuestos: mismas reglas, con trazabilidad, sin recalcular históricos | Hecho | 3 | La trazabilidad se guarda; los documentos y PDF no la imprimen |
+| 14 | Dos modalidades de financiación | Parcial | 3 y 4 | La de pesos fijos es la actual y no cambia con la dolarización. La referenciada en USD: propuesta, sin implementar |
+| 15 | Compras y proveedores en pesos; costo en USD según reglas vigentes | Hecho | 3 | La recepción no cambia costos: actualización manual (D-10) |
+| 16 | Caja y tesorería en pesos | Hecho | 3 | Una conversión no modifica caja |
+| 17 | Devoluciones y anulaciones en pesos con el importe original | Hecho | 3 | |
+| 18 | Facturación en pesos y CriterioFiscalV2 | Hecho | 3 | Sin cambios de reglas fiscales; suite fiscal completa |
+| 19 | Reportes que diferencien USD, equivalentes, históricos y rentabilidad | **Parcial** | 3 | Hechos: rentabilidad histórica correcta, valuación actual con la cotización indicada, importes históricos sin recalcular. **No hay** reportes con columnas en USD, cotización por operación ni «rentabilidad estimada actual»; los datos quedan guardados desde esta fase |
+| 20 | Mercado Libre en pesos, sin publicaciones ni sincronización | Hecho | 2 y 3 | Con precio automático no se puede convertir; en modo dolarizado no se publica solo |
+| 21 | Permisos y auditoría | Hecho | 1 a 3 | |
+| 22 | Cálculo centralizado, precisión, migraciones no destructivas, CSP y accesibilidad | Hecho | 1 a 3 | |
+| 24 | Escenarios obligatorios | Parcial | 1 a 3 | Cubiertos salvo créditos referenciados y sus pagos parciales (fase 4) |
+
+## Escenarios de validación de esta ronda
+
+| Escenario | Dónde se comprueba |
+|---|---|
+| Activar no cambia precios | `DolarizacionTests` y laboratorio |
+| Suba y baja del dólar, automático y manual, reversión, recuperación | `DolarizacionTests` (incluida la recuperación) y laboratorio de las fases 2 y 3 |
+| Venta durante una revaluación | SQL Server: `DolarizacionVentaSqlServerTests` y `DolarizacionOperacionesSqlServerTests` |
+| Cuotas fijas en pesos, presupuestos, devoluciones, caja y comprobantes intactos | `Conversiones_NoModificanOperacionesNiComprobantes` (todas las tablas) |
+| Presupuestos vigentes y vencidos | Pruebas de conversión existentes, sin cambios de reglas |
+| Compras | `Recepcionar_Dolarizado_NoModificaElCostoNiSuReferenciaEnDolares` |
+| Devoluciones parciales y totales con costo completo, parcial y desconocido | `ReporteVentasSinCostoTests` y `DevolucionServiceTests` |
+| Dolarización desactivada | Suite completa (el modo por defecto es pesos) y `AltaEnPesos_SigueComoSiempre` |
+| Permisos y auditoría | Pruebas de las fases 1 y 2 |
+
+Los resultados con el commit exacto están en la descripción de la PR.
 
 ## Límites conocidos
 
 - Los equivalentes en USD son informativos y todavía no se muestran en pantallas ni reportes.
 - Las operaciones guardadas antes de esta fase no tienen cotización ni equivalentes, y no se completan.
-- La confirmación de importes no cubre ventas creadas o confirmadas sin editar.
+- Confirmar una venta ya guardada no recalcula precios, así que no pide confirmación.
+- La conversión de presupuesto con precio actual se probó en el servicio, no en el navegador.
 - En el navegador se probó el rechazo y el reintento del guardado del borrador de crédito; un reintento que termine
   guardando solo está cubierto por las pruebas del servicio (el cliente de prueba no reunía los requisitos de crédito).
 - Safari real no se probó.
+- El reporte de movimientos valorizados muestra las fechas en UTC; ya era así.
 - Al rechazar un guardado, la pantalla de edición de venta muestra el cartel de error muy alto en escritorio y pierde
   el número de la venta en las migas. Es del manejo de errores que ya tenía la pantalla; no se modificó.
 - Créditos referenciados en USD: no implementados (C-00 a C-15 pendientes).

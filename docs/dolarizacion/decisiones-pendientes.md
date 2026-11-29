@@ -33,6 +33,14 @@ La activación efectiva de la dolarización queda bloqueada fuera del laboratori
 - Se mantienen los bloqueos por la sincronización automática de precios de Mercado Libre.
 - La activación sigue bloqueada fuera del laboratorio hasta la aprobación integral de la fase 3.
 
+**Planteada durante la fase 3, sin decidir:**
+
+| # | Tema | Alternativas | Recomendación |
+|---|---|---|---|
+| D-15 | Costo real igual a cero (por ejemplo, mercadería bonificada). El ERP guarda cero tanto si el costo no se cargó como si es cero, así que no se puede distinguir en lo ya registrado | **A.** tratar todo cero como «sin costo registrado» (comportamiento actual). **B.** agregar en el producto una marca «costo cero confirmado», que se congele en las ventas nuevas | A mientras no haya mercadería bonificada; B solo si aparece el caso. Nunca se reclasifica lo anterior |
+
+Propuesta de la fase 4 (C-00 a C-15): [fase-4-propuesta.md](fase-4-propuesta.md).
+
 Nota de procedencia para D-12: la documentación de DolarAPI se contradice sobre el origen del oficial (Ámbito / DolarHoy).
 La pantalla identifica al proveedor consultado; no puede afirmar de dónde obtiene el proveedor cada valor.
 
