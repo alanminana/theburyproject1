@@ -164,7 +164,7 @@ namespace TheBuryProject.Services.Moneda
                     var usdPosterior = tipo == TipoConversionMonetaria.Reversion ? (decimal?)null : item.Usd;
                     if (Leer<decimal>(registro.Entidad, par.Pesos) != item.ArsResultante
                         || Leer<decimal?>(registro.Entidad, par.Usd) != usdPosterior)
-                        modificados.Add($"{registro.Descripcion} ({par.Pesos})");
+                        modificados.Add($"{registro.Descripcion} ({Helpers.NombreImporte.De(par.Pesos)})");
                 }
             }
 
