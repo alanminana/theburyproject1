@@ -275,10 +275,26 @@ test.describe('Sin ventas.discount', () => {
             page.on('request', (r) => { if (r.method() === 'POST' && /\/Venta\/Edit\//i.test(r.url())) posts.push(r.postData() ?? ''); });
             await irAlPaso(page, 'revision');
             await page.locator('#btn-guardar-sin-confirmar').click();
+
+            // D-06: la línea se guardó a $1.000 y el producto vale hoy otro precio. No se guarda sin confirmarlo, y la
+            // pantalla que vuelve a mostrarse sigue sin recibir el descuento guardado.
+            const dialogo = page.locator('#venta-importes-dialog');
+            await expect(dialogo).toBeVisible({ timeout: 20_000 });
+            await expect(dialogo.locator('tbody')).toContainText('1.000,00');
+            expect(await page.evaluate(() => window.ventaInicial.detalles.every((d) => d.descuento === 0))).toBeTruthy();
+            expect(Number(await page.locator('#hdn-descuento').inputValue())).toBe(0);
+            await dialogo.getByRole('button', { name: 'Aceptar los importes nuevos' }).click();
+            await irAlPaso(page, 'revision');
+            await page.locator('#btn-guardar-sin-confirmar').click();
+
             await page.waitForURL(/\/Venta\/Details\/\d+/, { timeout: 20_000 });
-            expect(posts.length).toBe(1);
-            expect(posts[0]).toMatch(/Detalles%5B0%5D\.Id=\d+/);                          // la línea viaja identificada
-            expect(posts[0]).toMatch(/Detalles%5B0%5D\.Descuento=0(&|$)/);                // y sin descuento
+            expect(posts.length).toBe(2);
+            expect(posts[0]).toMatch(/ConfirmacionImportes=(&|$)/);                       // el primero no confirma nada
+            expect(posts[1]).toMatch(/ConfirmacionImportes=[0-9A-F]{64}(&|$)/);
+            for (const post of posts) {
+                expect(post).toMatch(/Detalles%5B0%5D\.Id=\d+/);                          // la línea viaja identificada
+                expect(post).toMatch(/Detalles%5B0%5D\.Descuento=0(&|$)/);                // y sin descuento
+            }
         } finally {
             await context.close();
         }
