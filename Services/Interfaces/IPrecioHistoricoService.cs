@@ -34,6 +34,20 @@ namespace TheBuryProject.Services.Interfaces
         Task<List<PrecioHistorico>> GetHistorialByProductoIdAsync(int productoId);
 
         /// <summary>
+        /// Registro de historial SIN guardar, para quien lo escribe en el mismo guardado que el cambio de precio.
+        /// </summary>
+        PrecioHistorico PrepararCambio(
+            int productoId,
+            decimal precioCompraAnterior,
+            decimal precioCompraNuevo,
+            decimal precioVentaAnterior,
+            decimal precioVentaNuevo,
+            string? motivoCambio,
+            string usuarioModificacion) => Services.PrecioHistoricoService.NuevoCambio(
+                productoId, precioCompraAnterior, precioCompraNuevo, precioVentaAnterior, precioVentaNuevo,
+                motivoCambio, usuarioModificacion);
+
+        /// <summary>
         /// Obtiene el �ltimo cambio de precio de un producto
         /// </summary>
         /// <param name="productoId">ID del producto</param>

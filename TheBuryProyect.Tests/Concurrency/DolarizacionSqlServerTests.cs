@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -72,6 +73,56 @@ public class DolarizacionSqlServerTests : IClassFixture<DolarizacionSqlHostFixtu
         Assert.Equal(1, await contexto.ConversionesMonetarias.CountAsync());
         var servicio = await contexto.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == servicioId);
         Assert.Equal((5_000m, (decimal?)5m), (servicio.Precio, servicio.PrecioUsd));
+    }
+
+    [SqlServerConcFact]
+    public async Task EdicionRechazada_EnTransaccionDelLlamadorQueConfirma_NoDejaRestos_ConLaConexionDeProduccion()
+    {
+        int productoId;
+        using (var alta = _fx.Services.CreateScope())
+        {
+            var contexto = alta.ServiceProvider.GetRequiredService<AppDbContext>();
+            var sufijo = Guid.NewGuid().ToString("N")[..8];
+            var producto = new Producto
+            {
+                Codigo = "QA-ED-" + sufijo, Nombre = "Producto de prueba",
+                Categoria = new Categoria { Codigo = "QC" + sufijo, Nombre = "Categoría " + sufijo },
+                Marca = new Marca { Codigo = "QM" + sufijo, Nombre = "Marca " + sufijo },
+                PrecioCompra = 100m, PrecioVenta = 200m, PorcentajeIVA = 21m
+            };
+            contexto.Productos.Add(producto);
+            // La base es compartida con la otra prueba, que la deja dolarizada.
+            contexto.IngresoEnPesosDeclarado = (await ReferenciaMonetaria.LeerAsync(contexto)).Token;
+            await contexto.SaveChangesAsync();
+            productoId = producto.Id;
+        }
+
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            // Producción usa MARS, y con MARS EF no crea savepoints dentro de una transacción ajena.
+            contexto.Database.SetConnectionString(new SqlConnectionStringBuilder(contexto.Database.GetConnectionString())
+            {
+                MultipleActiveResultSets = true
+            }.ConnectionString);
+            var edicion = await contexto.Productos.AsNoTracking().SingleAsync(p => p.Id == productoId);
+            edicion.PrecioVenta = 260m;
+            edicion.RowVersion = [9, 9, 9, 9, 9, 9, 9, 9];
+            var modo = await ReferenciaMonetaria.LeerAsync(contexto);
+            contexto.IngresoEnPesosDeclarado = modo.Token;
+
+            await using var ajena = await contexto.Database.BeginTransactionAsync();
+            await Assert.ThrowsAnyAsync<InvalidOperationException>(
+                () => scope.ServiceProvider.GetRequiredService<IProductoService>().UpdateAsync(edicion));
+            await ajena.CommitAsync();
+        }
+
+        using var lectura = _fx.Services.CreateScope();
+        var base_ = lectura.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(200m, await base_.Productos.Where(p => p.Id == productoId).Select(p => p.PrecioVenta).SingleAsync());
+        Assert.Equal(0, await base_.PreciosHistoricos.CountAsync(h => h.ProductoId == productoId));
+        Assert.Equal(0, await base_.CambioPrecioEventos.CountAsync(e => e.Detalles.Any(d => d.ProductoId == productoId)));
+        Assert.Equal(0, await base_.CambioPrecioEventos.CountAsync(e => !e.Detalles.Any()));
     }
 
     private async Task<int> PrepararAsync()

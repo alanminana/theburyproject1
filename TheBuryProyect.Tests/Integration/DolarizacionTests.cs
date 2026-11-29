@@ -606,6 +606,51 @@ public sealed class DolarizacionTests : IDisposable
         Assert.Equal(110_000m, (await ProductoAsync(_productoId)).PrecioVenta);
     }
 
+    [Theory]
+    [InlineData("INSERT")]
+    [InlineData("UPDATE")]
+    public async Task FalloDelHistorial_DentroDeUnaTransaccionAjenaQueConfirma_NuncaDejaUnaEdicionAMedias(string momento)
+    {
+        await ActivarAsync(1000m);
+        _context.ChangeTracker.Clear();
+        await DeclararAsync();
+        var edicion = await ProductoAsync(_productoId);
+        edicion.PrecioVenta = 130_000m;
+        await _context.Database.ExecuteSqlRawAsync(
+            $"CREATE TRIGGER falla_historial BEFORE {momento} ON PreciosHistoricos BEGIN SELECT RAISE(ABORT, 'falla'); END");
+        var servicio = new ProductoService(
+            _context, NullLogger<ProductoService>.Instance,
+            new PrecioHistoricoService(_context, NullLogger<PrecioHistoricoService>.Instance),
+            new UsuarioDePrueba(), new PrecioVigenteResolver(_context));
+
+        var fallo = false;
+        await using (var ajena = await _context.Database.BeginTransactionAsync())
+        {
+            try { await servicio.UpdateAsync(edicion); }
+            catch (DbUpdateException) { fallo = true; }
+            await ajena.CommitAsync();
+        }
+
+        await _context.Database.ExecuteSqlRawAsync("DROP TRIGGER falla_historial");
+        Assert.Equal(0, await _context.SaveChangesAsync());
+        var producto = await ProductoAsync(_productoId);
+        var historiales = await _context.PreciosHistoricos.AsNoTracking().ToListAsync();
+        var eventos = await _context.CambioPrecioEventos.AsNoTracking().CountAsync();
+        if (fallo)
+        {
+            Assert.Equal(100_000m, producto.PrecioVenta);
+            Assert.Empty(historiales);
+            Assert.Equal(0, eventos);
+        }
+        else
+        {
+            // Solo es aceptable si la edición quedó entera, historial con referencias incluido.
+            Assert.Equal(130_000m, producto.PrecioVenta);
+            Assert.Equal(producto.PrecioVentaUsd, Assert.Single(historiales).PrecioVentaNuevoUsd);
+            Assert.Equal(1, eventos);
+        }
+    }
+
     [Fact]
     public async Task EdicionAceptada_RegistraHistorialConLasReferenciasQueQuedaronGuardadas()
     {

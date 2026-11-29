@@ -408,6 +408,7 @@ namespace TheBuryProject.Services
                     existing.PrecioVenta != producto.PrecioVenta;
                 var anterior = (existing.PrecioCompra, existing.PrecioVenta, existing.PrecioCompraUsd, existing.PrecioVentaUsd);
                 CambioPrecioEvento? evento = null;
+                var historial = preciosCambiaron ? PrepararHistorial(existing, producto, anterior, referencia) : null;
 
                 if (preciosCambiaron)
                 {
@@ -508,22 +509,30 @@ namespace TheBuryProject.Services
                 var caracteristicasNuevas = NormalizarCaracteristicas(producto.Caracteristicas).ToList();
                 SincronizarCaracteristicas(existing, caracteristicasNuevas);
 
+                if (historial != null)
+                    _context.PreciosHistoricos.Add(historial);
+
+                // Si la transacción es del llamador, un guardado que falla a mitad no puede dejarle nada para confirmar.
+                // Con MARS, EF no crea este punto de restauración por su cuenta y quedan filas sueltas.
+                var ajena = propia == null ? _context.Database.CurrentTransaction : null;
+                if (ajena != null)
+                    await ajena.CreateSavepointAsync(PuntoDeEdicion);
+
                 try
                 {
-                    // Acá se validan la versión de fila y la cotización declarada: si algo se rechaza, no se escribió nada.
+                    // Producto, evento e historial van en un único guardado. Acá se validan además la versión de fila y
+                    // la cotización declarada.
                     await _context.SaveChangesAsync();
                 }
                 catch
                 {
+                    if (ajena != null)
+                        await ajena.RollbackToSavepointAsync(PuntoDeEdicion);
+
                     // Lo pendiente no puede quedar en el contexto para colarse en un guardado posterior.
-                    DescartarEdicion(existing, evento);
+                    DescartarEdicion(existing, evento, historial);
                     throw;
                 }
-
-                // El historial se registra solo para un cambio que se guardó, con los importes que quedaron en la base.
-                // Así tampoco queda cuando el llamador captura el error y confirma su propia transacción.
-                if (preciosCambiaron)
-                    await RegistrarHistorialAsync(existing, anterior, referencia);
 
                 if (propia != null)
                     await propia.CommitAsync();
@@ -544,32 +553,42 @@ namespace TheBuryProject.Services
             }
         }
 
-        private async Task RegistrarHistorialAsync(
-            Producto guardado,
+        /// <summary>
+        /// Historial de la edición con los importes tal como van a quedar guardados (en dólares, pesos al centavo y la
+        /// misma referencia que deriva la proyección). Se escribe en el mismo guardado que el producto.
+        /// </summary>
+        private PrecioHistorico PrepararHistorial(
+            Producto existente, Producto nuevo,
             (decimal Compra, decimal Venta, decimal? CompraUsd, decimal? VentaUsd) anterior,
             ReferenciaMonetaria referencia)
         {
-            var historial = await _precioHistoricoService.RegistrarCambioAsync(
-                productoId: guardado.Id,
-                precioCompraAnterior: anterior.Compra,
-                precioCompraNuevo: guardado.PrecioCompra,
-                precioVentaAnterior: anterior.Venta,
-                precioVentaNuevo: guardado.PrecioVenta,
+            decimal Guardado(decimal pesos) => referencia.Dolarizado
+                ? decimal.Round(pesos, ConversionPrecios.DecimalesPesos, MidpointRounding.AwayFromZero)
+                : pesos;
+
+            var historial = _precioHistoricoService.PrepararCambio(
+                existente.Id,
+                anterior.Compra, Guardado(nuevo.PrecioCompra),
+                anterior.Venta, Guardado(nuevo.PrecioVenta),
                 motivoCambio: null,
-                usuarioModificacion: _currentUserService.GetUsername());
+                _currentUserService.GetUsername());
 
-            if (!referencia.Dolarizado)
-                return;
+            if (referencia.Dolarizado)
+            {
+                historial.PrecioCompraAnteriorUsd = anterior.CompraUsd;
+                historial.PrecioCompraNuevoUsd = referencia.UsdDe(Guardado(nuevo.PrecioCompra), anterior.Compra, anterior.CompraUsd);
+                historial.PrecioVentaAnteriorUsd = anterior.VentaUsd;
+                historial.PrecioVentaNuevoUsd = referencia.UsdDe(Guardado(nuevo.PrecioVenta), anterior.Venta, anterior.VentaUsd);
+            }
 
-            historial.PrecioCompraAnteriorUsd = anterior.CompraUsd;
-            historial.PrecioCompraNuevoUsd = guardado.PrecioCompraUsd;
-            historial.PrecioVentaAnteriorUsd = anterior.VentaUsd;
-            historial.PrecioVentaNuevoUsd = guardado.PrecioVentaUsd;
-            await _context.SaveChangesAsync();
+            return historial;
         }
 
-        private void DescartarEdicion(Producto producto, CambioPrecioEvento? evento)
+        private void DescartarEdicion(Producto producto, CambioPrecioEvento? evento, PrecioHistorico? historial)
         {
+            if (historial != null)
+                _context.Entry(historial).State = EntityState.Detached;
+
             if (evento != null)
             {
                 foreach (var detalle in evento.Detalles.ToList())
@@ -581,6 +600,8 @@ namespace TheBuryProject.Services
                 _context.Entry(caracteristica).State = EntityState.Detached;
             _context.Entry(producto).State = EntityState.Detached;
         }
+
+        private const string PuntoDeEdicion = "edicion_producto";
 
         public async Task<Producto> ActualizarComisionAsync(int id, decimal porcentaje)
         {

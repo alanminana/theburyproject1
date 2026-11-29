@@ -34,6 +34,27 @@ namespace TheBuryProject.Services
 
         #region Registro y reversión
 
+        /// <summary>Registro de historial sin guardar, para quien lo escribe junto con el cambio de precio.</summary>
+        internal static PrecioHistorico NuevoCambio(
+            int productoId,
+            decimal precioCompraAnterior,
+            decimal precioCompraNuevo,
+            decimal precioVentaAnterior,
+            decimal precioVentaNuevo,
+            string? motivoCambio,
+            string usuarioModificacion) => new()
+        {
+            ProductoId = productoId,
+            PrecioCompraAnterior = precioCompraAnterior,
+            PrecioCompraNuevo = precioCompraNuevo,
+            PrecioVentaAnterior = precioVentaAnterior,
+            PrecioVentaNuevo = precioVentaNuevo,
+            MotivoCambio = motivoCambio,
+            FechaCambio = DateTime.UtcNow,
+            UsuarioModificacion = usuarioModificacion,
+            PuedeRevertirse = true
+        };
+
         public async Task<PrecioHistorico> RegistrarCambioAsync(
             int productoId,
             decimal precioCompraAnterior,
@@ -45,18 +66,9 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var historial = new PrecioHistorico
-                {
-                    ProductoId = productoId,
-                    PrecioCompraAnterior = precioCompraAnterior,
-                    PrecioCompraNuevo = precioCompraNuevo,
-                    PrecioVentaAnterior = precioVentaAnterior,
-                    PrecioVentaNuevo = precioVentaNuevo,
-                    MotivoCambio = motivoCambio,
-                    FechaCambio = DateTime.UtcNow,
-                    UsuarioModificacion = usuarioModificacion,
-                    PuedeRevertirse = true
-                };
+                var historial = NuevoCambio(
+                    productoId, precioCompraAnterior, precioCompraNuevo, precioVentaAnterior, precioVentaNuevo,
+                    motivoCambio, usuarioModificacion);
 
                 _context.PreciosHistoricos.Add(historial);
                 await _context.SaveChangesAsync();
