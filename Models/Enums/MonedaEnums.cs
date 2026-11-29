@@ -49,7 +49,10 @@ namespace TheBuryProject.Models.Enums
     {
         Activacion = 1,
         Revaluacion = 2,
-        Reversion = 3
+        Reversion = 3,
+
+        /// <summary>Restaura exactamente el estado anterior a una conversión confirmada por error.</summary>
+        Recuperacion = 4
     }
 
     public enum EntidadConvertida

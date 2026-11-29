@@ -16,22 +16,9 @@
         EntidadConvertida.PrecioLista => "Precio de lista",
         _ => "Envío o armado"
     };
-    string Campo(string campo) => campo switch
-    {
-        "PrecioCompra" => "Costo",
-        "CostoEnvio" => "Costo de envío",
-        "PercepcionesCompra" => "Percepciones",
-        "OtrosCostosCompra" => "Otros costos",
-        "PrecioVenta" => "Precio de venta",
-        "Precio" => "Precio",
-        _ => campo
-    };
-    var operacion = conversion.Tipo switch
-    {
-        TipoConversionMonetaria.Activacion => "Activación",
-        TipoConversionMonetaria.Revaluacion => "Revaluación",
-        _ => "Reversión"
-    };
+    var operacion = NombreImporte.Operacion(conversion.Tipo);
+    var puedeRecuperar = conversion.Tipo != TipoConversionMonetaria.Recuperacion
+        && User.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) && User.TienePermiso("moneda", "activate");
 }
 
 @section Styles {
@@ -42,7 +29,19 @@
     <header>
         <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index">Volver a Moneda y cotizaciones</a>
         <h1 class="moneda-titulo">Conversión @conversion.Id · @operacion</h1>
-        <p class="moneda-subtitulo">Registro de auditoría: no se edita.</p>
+        <p class="moneda-subtitulo">
+            Registro de auditoría: no se edita.
+            @if (conversion.RecuperaConversionId is { } recuperada)
+            {
+                <text> Dejó sin efecto la conversión @recuperada.</text>
+            }
+        </p>
+        @if (puedeRecuperar)
+        {
+            <a class="btn-erp-secondary btn-erp-sm no-underline mt-2" asp-action="Recuperar" asp-route-id="@conversion.Id">
+                ¿Se confirmó por error? Recuperar el estado anterior
+            </a>
+        }
     </header>
 
     <section class="card-erp-panel p-4 sm:p-5" aria-label="Datos de la conversión">
@@ -84,7 +83,7 @@
                     {
                         <tr>
                             <td>@Entidad(item.Entidad), registro @item.RegistroId</td>
-                            <td>@Campo(item.Campo)</td>
+                            <td>@NombreImporte.De(item.Campo)</td>
                             <td class="num">@Ars(item.ArsAnterior)</td>
                             <td class="num">@Usd(item.UsdAnterior)</td>
                             <td class="num">@Usd(item.Usd)</td>

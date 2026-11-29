@@ -25,7 +25,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> VistaPrevia(
             TipoConversionMonetaria tipo, int pagina = 1, CancellationToken cancellationToken = default)
         {
-            if (!Enum.IsDefined(tipo))
+            if (!Enum.IsDefined(tipo) || tipo == TipoConversionMonetaria.Recuperacion)
                 return NotFound();
             if (!PuedeEjecutar(tipo))
                 return Forbid();
@@ -50,6 +50,50 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "moneda", Accion = "revalue")]
         public Task<IActionResult> AplicarCotizacion(ConfirmarConversionViewModel pedido, CancellationToken cancellationToken) =>
             EjecutarAsync(TipoConversionMonetaria.Revaluacion, pedido, cancellationToken);
+
+        [HttpGet]
+        public async Task<IActionResult> Recuperar(int id, int pagina = 1, CancellationToken cancellationToken = default)
+        {
+            if (!PuedeEjecutar(TipoConversionMonetaria.Reversion))
+                return Forbid();
+
+            var modelo = await ArmarRecuperacionAsync(id, pagina, cancellationToken);
+            return modelo == null ? NotFound() : View("Recuperar_tw", modelo);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "moneda", Accion = "activate")]
+        public async Task<IActionResult> Recuperar(
+            int id, ConfirmarConversionViewModel pedido, CancellationToken cancellationToken)
+        {
+            if (ModelState.IsValid && !pedido.Confirmo)
+                ModelState.AddModelError(nameof(pedido.Confirmo), "Marcá la confirmación para continuar.");
+
+            if (ModelState.IsValid)
+            {
+                var resultado = await _conversiones.RecuperarAsync(
+                    new PedidoRecuperacion(id, pedido.Huella!, pedido.ClaveOperacion, pedido.Motivo!),
+                    Actor(), cancellationToken);
+
+                if (resultado.Exitoso)
+                {
+                    TempData["Success"] = resultado.Mensaje;
+                    return RedirectToAction("Index", "ConfiguracionMoneda");
+                }
+
+                ModelState.AddModelError(string.Empty, resultado.Mensaje);
+            }
+
+            var modelo = await ArmarRecuperacionAsync(id, 1, cancellationToken);
+            if (modelo == null)
+                return NotFound();
+
+            modelo.Confirmacion.Motivo = pedido.Motivo;
+            ModelState.Remove(nameof(pedido.Huella));
+            ModelState.Remove(nameof(pedido.ClaveOperacion));
+            return View("Recuperar_tw", modelo);
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -79,9 +123,29 @@ namespace TheBuryProject.Controllers
                     conversion, items, total, pagina, FilasPorPagina));
         }
 
-        private bool PuedeEjecutar(TipoConversionMonetaria tipo) => tipo == TipoConversionMonetaria.Revaluacion
-            ? User.TienePermiso("moneda", "revalue")
-            : User.TienePermiso("moneda", "activate") && User.IsInRole(Roles.SuperAdmin);
+        private bool PuedeEjecutar(TipoConversionMonetaria tipo) =>
+            User.IsInRole(Roles.SuperAdmin)
+            && User.TienePermiso("moneda", tipo == TipoConversionMonetaria.Revaluacion ? "revalue" : "activate");
+
+        private ActorConversion Actor() => new(User.Identity?.Name ?? "Desconocido", User.IsInRole(Roles.SuperAdmin));
+
+        private async Task<VistaPreviaRecuperacionViewModel?> ArmarRecuperacionAsync(
+            int id, int pagina, CancellationToken cancellationToken)
+        {
+            var vista = await _conversiones.PrevisualizarRecuperacionAsync(id, cancellationToken);
+            if (vista == null)
+                return null;
+
+            var paginas = Math.Max(1, (int)Math.Ceiling(vista.Filas.Count / (double)FilasPorPagina));
+            return new VistaPreviaRecuperacionViewModel
+            {
+                Vista = vista,
+                Pagina = Math.Clamp(pagina, 1, paginas),
+                TotalPaginas = paginas,
+                FilasPorPagina = FilasPorPagina,
+                Confirmacion = new ConfirmarConversionViewModel { Huella = vista.Huella, ClaveOperacion = Guid.NewGuid() }
+            };
+        }
 
         private async Task<VistaPreviaConversionViewModel> ArmarAsync(
             TipoConversionMonetaria tipo, int pagina, CancellationToken cancellationToken)
@@ -108,7 +172,7 @@ namespace TheBuryProject.Controllers
             {
                 var resultado = await _conversiones.EjecutarAsync(
                     new PedidoConversion(tipo, pedido.Huella!, pedido.ClaveOperacion, pedido.Motivo!, pedido.AceptaDesactualizada),
-                    new ActorConversion(User.Identity?.Name ?? "Desconocido", User.IsInRole(Roles.SuperAdmin)),
+                    Actor(),
                     cancellationToken);
 
                 if (resultado.Exitoso)

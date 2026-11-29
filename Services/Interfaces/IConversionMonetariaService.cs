@@ -11,6 +11,12 @@ namespace TheBuryProject.Services.Interfaces
 
         Task<ResultadoConversion> EjecutarAsync(PedidoConversion pedido, ActorConversion actor, CancellationToken cancellationToken = default);
 
+        /// <summary>Qué restauraría recuperar una conversión y qué lo impide. Null si no existe.</summary>
+        Task<VistaPreviaRecuperacion?> PrevisualizarRecuperacionAsync(int conversionId, CancellationToken cancellationToken = default);
+
+        /// <summary>Devuelve exactamente el estado anterior a la última conversión, si nada cambió después.</summary>
+        Task<ResultadoConversion> RecuperarAsync(PedidoRecuperacion pedido, ActorConversion actor, CancellationToken cancellationToken = default);
+
         /// <summary>Aplica la cotización vigente si la revaluación automática está habilitada. Null si no correspondía.</summary>
         Task<ResultadoConversion?> RevaluarSiCorrespondeAsync(CancellationToken cancellationToken = default);
 

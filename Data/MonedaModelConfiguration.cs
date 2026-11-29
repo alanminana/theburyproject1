@@ -39,6 +39,10 @@ namespace TheBuryProject.Data
                 entity.HasQueryFilter(e => !e.IsDeleted);
                 // Un mismo pedido (doble envío, reintento) no puede aplicarse dos veces.
                 entity.HasIndex(e => e.ClaveOperacion).IsUnique();
+                entity.Property(e => e.HuellaPosterior).HasMaxLength(64);
+                entity.Property(e => e.MarcaHistoriales).HasMaxLength(80);
+                // Una conversión se recupera una sola vez.
+                entity.HasIndex(e => e.RecuperaConversionId).IsUnique().HasFilter("[RecuperaConversionId] IS NOT NULL");
                 entity.HasIndex(e => e.FechaUtc);
             });
 
@@ -51,6 +55,7 @@ namespace TheBuryProject.Data
                 entity.Property(e => e.ArsResultante).HasPrecision(18, 2);
                 entity.Property(e => e.UsdAnterior).HasPrecision(19, 8);
                 entity.Property(e => e.Usd).HasPrecision(19, 8);
+                entity.Property(e => e.MargenAnterior).HasPrecision(18, 2);
                 entity.HasQueryFilter(e => !e.Conversion.IsDeleted);
                 entity.HasIndex(e => new { e.ConversionId, e.Entidad, e.RegistroId });
                 entity.HasOne(e => e.Conversion).WithMany(c => c.Items)

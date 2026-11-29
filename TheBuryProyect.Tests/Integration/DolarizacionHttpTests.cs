@@ -15,7 +15,7 @@ namespace TheBuryProject.Tests.Integration;
 /// cotización que viaja con los formularios.
 /// </summary>
 [Collection("HttpIntegration.4")]
-public class DolarizacionHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
+public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
     private const string UsuarioSinPermisos = "usuario-inexistente-sin-permisos";
     private readonly CustomWebApplicationFactory _factory;

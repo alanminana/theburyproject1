@@ -3664,6 +3664,9 @@ namespace TheBuryProject.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AplicadaAnteriorUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("Automatica")
                         .HasColumnType("bit");
 
@@ -3677,6 +3680,9 @@ namespace TheBuryProject.Migrations
                     b.Property<decimal>("CompraAplicada")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("CotizacionAnteriorId")
+                        .HasColumnType("int");
 
                     b.Property<bool>("CotizacionDesactualizada")
                         .HasColumnType("bit");
@@ -3693,6 +3699,9 @@ namespace TheBuryProject.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("EpocaAnterior")
+                        .HasColumnType("int");
+
                     b.Property<int>("EpocaMonetaria")
                         .HasColumnType("int");
 
@@ -3707,8 +3716,16 @@ namespace TheBuryProject.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("HuellaPosterior")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("MarcaHistoriales")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<string>("Motivo")
                         .IsRequired()
@@ -3719,6 +3736,9 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("Productos")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RecuperaConversionId")
                         .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
@@ -3751,6 +3771,10 @@ namespace TheBuryProject.Migrations
 
                     b.HasIndex("FechaUtc");
 
+                    b.HasIndex("RecuperaConversionId")
+                        .IsUnique()
+                        .HasFilter("[RecuperaConversionId] IS NOT NULL");
+
                     b.ToTable("ConversionesMonetarias", (string)null);
                 });
 
@@ -3780,6 +3804,10 @@ namespace TheBuryProject.Migrations
 
                     b.Property<int>("Entidad")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("MargenAnterior")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("RegistroId")
                         .HasColumnType("int");

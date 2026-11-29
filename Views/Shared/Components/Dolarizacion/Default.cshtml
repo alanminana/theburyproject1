@@ -11,16 +11,10 @@
     var pendiente = dolarizado && consultada is { } c && c != aplicada;
     var esSuperAdmin = User.IsInRole(Roles.SuperAdmin);
     var puedeActivar = esSuperAdmin && User.TienePermiso("moneda", "activate");
-    var puedeAplicar = User.TienePermiso("moneda", "revalue");
+    var puedeAplicar = esSuperAdmin && User.TienePermiso("moneda", "revalue");
     var puedeConfigurar = User.TienePermiso("moneda", "configure");
     string Pesos(decimal? valor) => valor is { } v ? "$ " + v.ToString("#,##0.00##", cultura) : "—";
     string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
-    string Operacion(TipoConversionMonetaria tipo) => tipo switch
-    {
-        TipoConversionMonetaria.Activacion => "Activación",
-        TipoConversionMonetaria.Revaluacion => "Revaluación",
-        _ => "Reversión"
-    };
 }
 
 <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="modo-titulo" data-moneda-modo="@(dolarizado ? "dolarizado" : "pesos")">
@@ -144,7 +138,7 @@
                     {
                         <tr>
                             <td>@Fecha(conversion.FechaUtc)</td>
-                            <td>@Operacion(conversion.Tipo)@(conversion.Automatica ? " automática" : "")</td>
+                            <td>@NombreImporte.Operacion(conversion.Tipo)@(conversion.Automatica ? " automática" : "")</td>
                             <td class="num">@Pesos(conversion.CompraAplicada)</td>
                             <td>@conversion.Usuario</td>
                             <td class="motivo">@conversion.Motivo</td>

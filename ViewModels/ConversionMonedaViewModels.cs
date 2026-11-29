@@ -36,6 +36,22 @@ namespace TheBuryProject.ViewModels
             Vista.Filas.Skip((Pagina - 1) * FilasPorPagina).Take(FilasPorPagina);
     }
 
+    public sealed class VistaPreviaRecuperacionViewModel
+    {
+        public required VistaPreviaRecuperacion Vista { get; init; }
+
+        public required ConfirmarConversionViewModel Confirmacion { get; init; }
+
+        public int Pagina { get; init; }
+
+        public int TotalPaginas { get; init; }
+
+        public int FilasPorPagina { get; init; }
+
+        public IEnumerable<FilaRecuperacion> FilasDePagina =>
+            Vista.Filas.Skip((Pagina - 1) * FilasPorPagina).Take(FilasPorPagina);
+    }
+
     public sealed record DetalleConversionViewModel(
         ConversionMonetaria Conversion,
         IReadOnlyList<ConversionMonetariaItem> Items,

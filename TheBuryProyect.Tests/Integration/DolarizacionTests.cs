@@ -18,7 +18,7 @@ namespace TheBuryProject.Tests.Integration;
 /// Fase 2: referencia en USD, proyección centralizada, activación, revaluación, reversión y su efecto sobre cambios
 /// directos, lotes e historiales. SQLite en memoria; la exclusión entre conexiones se prueba en SQL Server.
 /// </summary>
-public sealed class DolarizacionTests : IDisposable
+public sealed partial class DolarizacionTests : IDisposable
 {
     private const string Motivo = "Operación de prueba";
     private static readonly ActorConversion SuperAdmin = new("dueño", EsSuperAdmin: true);

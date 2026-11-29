@@ -19,15 +19,6 @@
     string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
     string Usd(decimal valor) => "US$ " + valor.ToString("#,##0.00######", cultura);
     string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
-    string Campo(string campo) => campo switch
-    {
-        "PrecioCompra" => "Costo",
-        "CostoEnvio" => "Costo de envío",
-        "PercepcionesCompra" => "Percepciones",
-        "OtrosCostosCompra" => "Otros costos",
-        "PrecioVenta" => "Precio de venta",
-        _ => campo
-    };
 }
 
 @section Styles {
@@ -144,7 +135,7 @@
                         {
                             <tr>
                                 <td class="motivo">@fila.Descripcion</td>
-                                <td>@Campo(fila.Campo)</td>
+                                <td>@NombreImporte.De(fila.Campo)</td>
                                 <td class="num">@Ars(fila.ArsAnterior)</td>
                                 <td class="num">@Usd(fila.Usd)</td>
                                 <td class="num">@Ars(fila.ArsResultante)</td>

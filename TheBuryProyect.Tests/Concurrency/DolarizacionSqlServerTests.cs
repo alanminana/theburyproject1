@@ -73,6 +73,19 @@ public class DolarizacionSqlServerTests : IClassFixture<DolarizacionSqlHostFixtu
         Assert.Equal(1, await contexto.ConversionesMonetarias.CountAsync());
         var servicio = await contexto.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == servicioId);
         Assert.Equal((5_000m, (decimal?)5m), (servicio.Precio, servicio.PrecioUsd));
+
+        // 3) La recuperación sobre los decimales que devuelve SQL Server vuelve exactamente a pesos.
+        var motor = scope.ServiceProvider.GetRequiredService<IConversionMonetariaService>();
+        var conversionId = (int)resultadoPrimera.ConversionId!;
+        var recuperacion = await motor.PrevisualizarRecuperacionAsync(conversionId);
+        Assert.True(recuperacion!.PuedeEjecutarse, string.Join(" ", recuperacion.Bloqueos));
+        var recuperada = await motor.RecuperarAsync(
+            new PedidoRecuperacion(conversionId, recuperacion.Huella, Guid.NewGuid(), "Prueba de recuperación"),
+            new ActorConversion("qaconc", EsSuperAdmin: true));
+        Assert.True(recuperada.Exitoso, recuperada.Mensaje);
+        var restaurado = await contexto.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == servicioId);
+        Assert.Equal((5_000m, (decimal?)null), (restaurado.Precio, restaurado.PrecioUsd));
+        Assert.Equal(ModoMonetario.Pesos, (await contexto.ConfiguracionesMoneda.AsNoTracking().SingleAsync()).Modo);
     }
 
     [SqlServerConcFact]

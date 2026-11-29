@@ -20,7 +20,7 @@ namespace TheBuryProject.Services.Moneda
     /// historial de listas cerrado, las ventas, las deudas, la caja y los comprobantes no se tocan.
     /// </para>
     /// </summary>
-    public sealed class ConversionMonetariaService : IConversionMonetariaService
+    public sealed partial class ConversionMonetariaService : IConversionMonetariaService
     {
         public const string MotivoAutomatico = "Revaluación automática por cambio de cotización.";
         public const string TituloAvisoRevaluacion = "La cotización no se aplicó a los precios";
@@ -60,29 +60,23 @@ namespace TheBuryProject.Services.Moneda
             TipoConversionMonetaria tipo, CancellationToken cancellationToken = default) =>
             ArmarVistaPreviaAsync(tipo, cancellationToken);
 
-        public async Task<ResultadoConversion> EjecutarAsync(
+        public Task<ResultadoConversion> EjecutarAsync(
             PedidoConversion pedido, ActorConversion actor, CancellationToken cancellationToken = default)
         {
             var motivo = (pedido.Motivo ?? string.Empty).Trim();
-            if (!Enum.IsDefined(pedido.Tipo))
-                return ResultadoConversion.Falla("Operación inválida.");
+            // La recuperación tiene su propio camino: restaura valores, no convierte con una cotización.
+            if (!Enum.IsDefined(pedido.Tipo) || pedido.Tipo == TipoConversionMonetaria.Recuperacion)
+                return Task.FromResult(ResultadoConversion.Falla("Operación inválida."));
             if (motivo.Length is < 5 or > 500)
-                return ResultadoConversion.Falla("Indicá el motivo de la operación (entre 5 y 500 caracteres).");
-            if (pedido.Tipo != TipoConversionMonetaria.Revaluacion && (!actor.EsSuperAdmin || actor.Automatica))
-                return ResultadoConversion.Falla("Solo un SuperAdmin puede activar o revertir la dolarización.");
-            if (pedido.ClaveOperacion == Guid.Empty)
-                return ResultadoConversion.Falla("Falta la identificación de la operación. Volvé a abrir la vista previa.");
+                return Task.FromResult(ResultadoConversion.Falla("Indicá el motivo de la operación (entre 5 y 500 caracteres)."));
+            // Activar, revertir y revaluar a mano lo hace solo un SuperAdmin; la revaluación automática la habilita él.
+            if (!actor.Automatica && !actor.EsSuperAdmin
+                || actor.Automatica && pedido.Tipo != TipoConversionMonetaria.Revaluacion)
+                return Task.FromResult(ResultadoConversion.Falla(
+                    "Solo un SuperAdmin puede activar, revertir o revaluar la dolarización."));
 
-            // Nada leído antes puede reutilizarse: todo se vuelve a leer bajo el bloqueo.
-            _context.ChangeTracker.Clear();
-            try
+            return EnTransaccionExclusivaAsync(pedido.ClaveOperacion, async () =>
             {
-                await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
-                await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.Precios, cancellationToken: cancellationToken);
-
-                if (await _context.ConversionesMonetarias.AnyAsync(c => c.ClaveOperacion == pedido.ClaveOperacion, cancellationToken))
-                    return ResultadoConversion.Falla("Esa operación ya se aplicó. No se repitió.");
-
                 var vista = await ArmarVistaPreviaAsync(pedido.Tipo, cancellationToken);
                 if (!vista.PuedeEjecutarse)
                     return ResultadoConversion.Falla(string.Join(" ", vista.Bloqueos));
@@ -94,13 +88,40 @@ namespace TheBuryProject.Services.Moneda
                         "La cotización está desactualizada: tenés que aceptarlo expresamente. No se aplicó nada.");
 
                 var conversion = await AplicarAsync(vista, pedido, motivo, actor, cancellationToken);
+                return new ResultadoConversion(true, Mensaje(pedido.Tipo, conversion.CompraAplicada, vista), conversion.Id);
+            }, cancellationToken);
+        }
+
+        /// <summary>
+        /// Una operación completa y exclusiva sobre los precios: se confirma solo si terminó bien. Un mismo pedido no se
+        /// repite.
+        /// </summary>
+        private async Task<ResultadoConversion> EnTransaccionExclusivaAsync(
+            Guid claveOperacion, Func<Task<ResultadoConversion>> operacion, CancellationToken cancellationToken)
+        {
+            if (claveOperacion == Guid.Empty)
+                return ResultadoConversion.Falla("Falta la identificación de la operación. Volvé a abrir la vista previa.");
+
+            // Nada leído antes puede reutilizarse: todo se vuelve a leer bajo el bloqueo.
+            _context.ChangeTracker.Clear();
+            try
+            {
+                await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+                await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.Precios, cancellationToken: cancellationToken);
+
+                if (await _context.ConversionesMonetarias.AnyAsync(c => c.ClaveOperacion == claveOperacion, cancellationToken))
+                    return ResultadoConversion.Falla("Esa operación ya se aplicó. No se repitió.");
+
+                var resultado = await operacion();
+                if (!resultado.Exitoso)
+                    return resultado;
+
+                // El estado en que quedó todo permite saber después si algo cambió (recuperación exacta).
+                await SellarAsync(resultado.ConversionId!.Value, cancellationToken);
                 await transaccion.CommitAsync(cancellationToken);
 
-                _logger.LogInformation(
-                    "Conversión monetaria {Id} ({Tipo}) aplicada por {Usuario} a {Compra}: {Importes} importes",
-                    conversion.Id, conversion.Tipo, actor.Usuario, conversion.CompraAplicada, vista.Filas.Count);
-
-                return new ResultadoConversion(true, Mensaje(pedido.Tipo, conversion.CompraAplicada, vista), conversion.Id);
+                _logger.LogInformation("Conversión monetaria {Id} aplicada: {Mensaje}", resultado.ConversionId, resultado.Mensaje);
+                return resultado;
             }
             catch (MonedaOcupadaException ex)
             {
@@ -129,6 +150,16 @@ namespace TheBuryProject.Services.Moneda
                 // Las entidades seguidas pueden tener valores no confirmados.
                 _context.ChangeTracker.Clear();
             }
+        }
+
+        private async Task SellarAsync(int conversionId, CancellationToken cancellationToken)
+        {
+            var conversion = await _context.ConversionesMonetarias
+                .SingleAsync(c => c.Id == conversionId, cancellationToken);
+            conversion.HuellaPosterior =
+                HuellaDeEstado(await LeerAlcanceAsync(seguimiento: false, cancellationToken));
+            conversion.MarcaHistoriales = await MarcaDeHistorialesAsync(cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         public async Task<ResultadoConversion?> RevaluarSiCorrespondeAsync(CancellationToken cancellationToken = default)
@@ -320,9 +351,11 @@ namespace TheBuryProject.Services.Moneda
                         if (resultado > MontoArgentinoAttribute.Maximo && ars <= MontoArgentinoAttribute.Maximo)
                             sobreElTope++;
 
+                        // Lo que no se detalla tiene que poder deducirse al recuperar: ceros, o importes que no cambian.
                         var seInforma = tipo == TipoConversionMonetaria.Revaluacion
                             ? resultado != ars
-                            : ars != 0m || resultado != 0m;
+                            : ars != 0m || resultado != 0m
+                              || tipo == TipoConversionMonetaria.Reversion && usdAnterior is > 0m;
                         if (seInforma)
                             filas.Add(new FilaConversion(
                                 registro.Tipo, registro.Entidad.Id, registro.Descripcion, par.Pesos,
@@ -384,11 +417,7 @@ namespace TheBuryProject.Services.Moneda
             if (tipo != TipoConversionMonetaria.Reversion && _compuerta.MotivoDeBloqueo(_context) is { } compuerta)
                 bloqueos.Add(compuerta);
 
-            if (await _context.MercadoLibreConfiguraciones.AsNoTracking()
-                    .AnyAsync(m => !m.IsDeleted && m.SyncAutomaticaPrecio, cancellationToken))
-                bloqueos.Add(
-                    "Mercado Libre tiene activa la sincronización automática de precios. Desactivala para que no se " +
-                    "publique nada sin revisión.");
+            await BloquearPorMercadoLibreAsync(bloqueos, cancellationToken);
 
             if (tipo == TipoConversionMonetaria.Revaluacion)
                 return;
@@ -408,6 +437,15 @@ namespace TheBuryProject.Services.Moneda
                 bloqueos.Add(
                     $"Hay {incompatibles} precio(s) de lista con vigencia futura o vencida marcados como vigentes. " +
                     "Resolvelos antes de convertir.");
+        }
+
+        private async Task BloquearPorMercadoLibreAsync(List<string> bloqueos, CancellationToken cancellationToken)
+        {
+            if (await _context.MercadoLibreConfiguraciones.AsNoTracking()
+                    .AnyAsync(m => !m.IsDeleted && m.SyncAutomaticaPrecio, cancellationToken))
+                bloqueos.Add(
+                    "Mercado Libre tiene activa la sincronización automática de precios. Desactivala para que no se " +
+                    "publique nada sin revisión.");
         }
 
         private async Task<(int Total, IReadOnlyList<VentaSinCosto> Muestra)> VentasSinCostoAsync(
@@ -440,9 +478,11 @@ namespace TheBuryProject.Services.Moneda
             var tipo = pedido.Tipo;
             var ahora = _reloj.AhoraUtc;
             var esperado = new Dictionary<(Type, int, string), (decimal Ars, decimal? Usd)>();
+            var margenes = new Dictionary<(EntidadConvertida, int), decimal>();
 
             foreach (var registro in await LeerAlcanceAsync(seguimiento: true, cancellationToken))
             {
+                var cambianPesos = false;
                 foreach (var par in ProyeccionPrecios.Pares[registro.Entidad.GetType()])
                 {
                     var ars = Leer<decimal>(registro.Entidad, par.Pesos);
@@ -461,20 +501,32 @@ namespace TheBuryProject.Services.Moneda
                         nuevoUsd = tipo == TipoConversionMonetaria.Reversion ? null : usdAnterior;
                     }
 
+                    cambianPesos |= nuevoArs != ars;
                     Escribir(registro.Entidad, par.Pesos, nuevoArs);
                     Escribir(registro.Entidad, par.Usd, nuevoUsd);
                     esperado[(registro.Entidad.GetType(), registro.Entidad.Id, par.Pesos)] = (nuevoArs, nuevoUsd);
                 }
 
-                if (tipo != TipoConversionMonetaria.Activacion && registro.Entidad is ProductoPrecioLista lista)
+                // El margen en pesos solo se recalcula si cambiaron los importes; el anterior queda guardado.
+                if (cambianPesos && registro.Entidad is ProductoPrecioLista lista)
+                {
+                    margenes[(registro.Tipo, lista.Id)] = lista.MargenValor;
                     lista.MargenValor = lista.Precio - lista.Costo;
+                }
             }
 
             var configuracion = await _context.ConfiguracionesMoneda
                 .SingleAsync(c => c.Id == ConfiguracionMoneda.IdUnico, cancellationToken);
             var dolarizado = tipo != TipoConversionMonetaria.Reversion;
+            var (epocaAnterior, cotizacionAnteriorId, aplicadaAnterior) =
+                (configuracion.EpocaMonetaria, configuracion.CotizacionAplicadaId, configuracion.AplicadaUtc);
             if (tipo != TipoConversionMonetaria.Revaluacion)
-                configuracion.EpocaMonetaria++;
+            {
+                // Un número nunca usado: después de una recuperación el período actual puede ser menor al último.
+                var mayorUsada = await _context.ConversionesMonetarias
+                    .MaxAsync(c => (int?)c.EpocaMonetaria, cancellationToken) ?? 0;
+                configuracion.EpocaMonetaria = Math.Max(configuracion.EpocaMonetaria, mayorUsada) + 1;
+            }
             configuracion.Modo = dolarizado ? ModoMonetario.Dolarizado : ModoMonetario.Pesos;
             configuracion.CotizacionAplicadaId = dolarizado ? cotizacion.Id : null;
             configuracion.CompraAplicada = dolarizado ? cotizacion.Compra : null;
@@ -494,6 +546,9 @@ namespace TheBuryProject.Services.Moneda
                 CompraAnterior = vista.Referencia.Compra,
                 CompraAplicada = cotizacion.Compra,
                 EpocaMonetaria = configuracion.EpocaMonetaria,
+                EpocaAnterior = epocaAnterior,
+                CotizacionAnteriorId = cotizacionAnteriorId,
+                AplicadaAnteriorUtc = aplicadaAnterior,
                 Huella = vista.Huella,
                 ClaveOperacion = pedido.ClaveOperacion,
                 Productos = vista.Productos,
@@ -507,7 +562,8 @@ namespace TheBuryProject.Services.Moneda
                     ArsAnterior = f.ArsAnterior,
                     UsdAnterior = f.UsdAnterior,
                     Usd = f.Usd,
-                    ArsResultante = f.ArsResultante
+                    ArsResultante = f.ArsResultante,
+                    MargenAnterior = margenes.TryGetValue((f.Entidad, f.RegistroId), out var margen) ? margen : null
                 }).ToList()
             };
             _context.ConversionesMonetarias.Add(conversion);

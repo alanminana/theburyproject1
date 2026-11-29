@@ -40,6 +40,22 @@ namespace TheBuryProject.Models.Entities
 
         public Guid ClaveOperacion { get; set; }
 
+        // Estado inmediatamente anterior y resultante: lo necesario para recuperar la conversión con exactitud.
+        public int EpocaAnterior { get; set; }
+
+        public int? CotizacionAnteriorId { get; set; }
+
+        public DateTime? AplicadaAnteriorUtc { get; set; }
+
+        /// <summary>Resumen de todos los importes vigentes tal como quedaron.</summary>
+        public string? HuellaPosterior { get; set; }
+
+        /// <summary>Último historial, evento y lote de precios existentes al confirmar.</summary>
+        public string? MarcaHistoriales { get; set; }
+
+        /// <summary>En una recuperación, la conversión que dejó sin efecto.</summary>
+        public int? RecuperaConversionId { get; set; }
+
         public int Productos { get; set; }
 
         public int PreciosLista { get; set; }
@@ -70,6 +86,9 @@ namespace TheBuryProject.Models.Entities
         public decimal Usd { get; set; }
 
         public decimal ArsResultante { get; set; }
+
+        /// <summary>Margen en pesos del precio de lista antes de la operación, cuando se recalculó.</summary>
+        public decimal? MargenAnterior { get; set; }
 
         public virtual ConversionMonetaria Conversion { get; set; } = null!;
     }

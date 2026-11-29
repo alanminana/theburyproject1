@@ -58,6 +58,37 @@ namespace TheBuryProject.Services.Moneda
         public bool PuedeEjecutarse => Bloqueos.Count == 0;
     }
 
+    /// <summary>Un importe que la recuperación devuelve a como estaba antes de la conversión.</summary>
+    public sealed record FilaRecuperacion(
+        EntidadConvertida Entidad,
+        int RegistroId,
+        string Descripcion,
+        string Campo,
+        decimal ArsActual,
+        decimal? UsdActual,
+        decimal ArsRestaurado,
+        decimal? UsdRestaurado);
+
+    public sealed class VistaPreviaRecuperacion
+    {
+        /// <summary>La conversión que se quiere dejar sin efecto.</summary>
+        public required TheBuryProject.Models.Entities.ConversionMonetaria Original { get; init; }
+
+        public required bool VuelveADolarizado { get; init; }
+
+        public required IReadOnlyList<string> Bloqueos { get; init; }
+
+        public required IReadOnlyList<string> Advertencias { get; init; }
+
+        public required IReadOnlyList<FilaRecuperacion> Filas { get; init; }
+
+        public required string Huella { get; init; }
+
+        public bool PuedeEjecutarse => Bloqueos.Count == 0;
+    }
+
+    public sealed record PedidoRecuperacion(int ConversionId, string Huella, Guid ClaveOperacion, string Motivo);
+
     public sealed record PedidoConversion(
         TipoConversionMonetaria Tipo,
         string Huella,
