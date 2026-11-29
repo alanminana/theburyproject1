@@ -93,9 +93,7 @@ public sealed class CotizacionService : ICotizacionService
         if ((await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Dolarizado
             && request.TotalMostrado != simulacion.TotalBase)
         {
-            throw new InvalidOperationException(
-                $"Los precios cambiaron desde la simulación: el total ahora es $ {simulacion.TotalBase:N2}. " +
-                "No se guardó la cotización: volvé a simular, revisá los importes y guardá de nuevo.");
+            throw new Exceptions.CotizacionPreciosCambiadosException(simulacion.TotalBase);
         }
 
         if (simulacion.TotalBase > MontoArgentinoAttribute.Maximo)

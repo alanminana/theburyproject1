@@ -15,9 +15,9 @@ public sealed partial class CotizacionServicePersistenceTests
         var pedido = await ConTotalMostradoAsync(Request(clienteId: _cliente.Id));
         var atrasado = Copiar(pedido, diferencia is null ? null : pedido.TotalMostrado + diferencia);
 
-        var rechazo = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CrearAsync(atrasado, "carlos"));
+        await Assert.ThrowsAsync<TheBuryProject.Services.Exceptions.CotizacionPreciosCambiadosException>(
+            () => _service.CrearAsync(atrasado, "carlos"));
 
-        Assert.Contains("volvé a simular", rechazo.Message);
         Assert.Equal(0, await _context.Cotizaciones.CountAsync());
     }
 
