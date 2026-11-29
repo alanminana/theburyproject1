@@ -691,6 +691,9 @@ namespace TheBuryProject.Services
             return (true, "Cantidad válida");
         }
 
+        private const string FuenteSnapshotDeVenta = "VentaDetalleSnapshot";
+        private const string FuenteSinCostoRegistrado = "SinCostoRegistrado";
+
         private static void CompletarCostoMovimiento(
             MovimientoStock movimiento,
             Producto? producto,
@@ -716,7 +719,8 @@ namespace TheBuryProject.Services
                 return;
             }
 
-            if (producto?.PrecioCompra > 0m)
+            // D-09: una devolución o anulación de una venta sin costo registrado no se valoriza con el costo actual.
+            if (movimiento.FuenteCosto != FuenteSinCostoRegistrado && producto?.PrecioCompra > 0m)
             {
                 movimiento.CostoUnitarioAlMomento = RedondearMoneda(producto.PrecioCompra);
                 movimiento.CostoTotalAlMomento = RedondearMoneda(producto.PrecioCompra * Math.Abs(movimiento.Cantidad));
@@ -726,7 +730,8 @@ namespace TheBuryProject.Services
 
             movimiento.CostoUnitarioAlMomento = 0m;
             movimiento.CostoTotalAlMomento = 0m;
-            movimiento.FuenteCosto = FuenteCostoNoInformado;
+            if (movimiento.FuenteCosto != FuenteSinCostoRegistrado)
+                movimiento.FuenteCosto = FuenteCostoNoInformado;
         }
 
         private static decimal RedondearMoneda(decimal value) =>
@@ -749,6 +754,9 @@ namespace TheBuryProject.Services
 
             if (!string.IsNullOrWhiteSpace(costo.FuenteCosto))
                 movimiento.FuenteCosto = costo.FuenteCosto!;
+
+            if (costo.CostoUnitario <= 0m && costo.FuenteCosto == FuenteSnapshotDeVenta)
+                movimiento.FuenteCosto = FuenteSinCostoRegistrado;
         }
 
         /// <summary>

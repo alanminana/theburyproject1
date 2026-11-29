@@ -123,7 +123,7 @@ namespace TheBuryProject.Services
                     var recargoDebitoAplicado = ResolverRecargoDebitoAplicado(v);
                     // H10/D5: ganancia y margen sobre neto sin IVA (docs/reportes-ganancia-devoluciones.md).
                     var ingresoNeto = VentasNetas.CalcularIngresoNeto(v, recargoDebitoAplicado, detallesValidos);
-                    var ganancia = ingresoNeto - costo;
+                    var (ingresoSinCosto, ganancia) = Rentabilidad(ingresoNeto, costo, detallesValidos);
 
                     return new VentaReporteItemViewModel
                     {
@@ -147,7 +147,9 @@ namespace TheBuryProject.Services
                         IngresoNeto = ingresoNeto,
                         Costo = costo,
                         Ganancia = ganancia,
-                        MargenPorcentaje = CalcularMargenPorcentaje(ganancia, ingresoNeto),
+                        MargenPorcentaje = CalcularMargenPorcentaje(ganancia, ingresoNeto - ingresoSinCosto),
+                        SinCostoRegistrado = detallesValidos.Any(d => !TieneCostoRegistrado(d)),
+                        IngresoNetoSinCosto = ingresoSinCosto,
                         CantidadProductos = detallesValidos.Sum(d => (int)d.Cantidad)
                     };
                 }).ToList();
@@ -169,10 +171,16 @@ namespace TheBuryProject.Services
                 var totalDevoluciones = devoluciones.Sum(d => d.Bruto);
                 var totalDevolucionesNeto = devoluciones.Sum(d => d.Neto);
                 var totalCostoDevuelto = devoluciones.Sum(d => d.Costo);
+                var totalIngresoSinCosto = ventasItems.Sum(v => v.IngresoNetoSinCosto);
+                var totalDevolucionesSinCosto = devoluciones.Sum(d => d.NetoSinCosto);
 
                 // Ganancia neta = ganancia de las ventas - (neto devuelto - costo devuelto). Margen sobre el ingreso neto de devoluciones.
-                var totalGanancia = totalGananciaVentas - (totalDevolucionesNeto - totalCostoDevuelto);
-                var margenPromedio = CalcularMargenPorcentaje(totalGanancia, totalIngresoNeto - totalDevolucionesNeto);
+                // D-09: lo vendido (y devuelto) sin costo registrado no entra en la ganancia ni en el margen.
+                var totalGanancia = totalGananciaVentas
+                    - (totalDevolucionesNeto - totalDevolucionesSinCosto - totalCostoDevuelto);
+                var margenPromedio = CalcularMargenPorcentaje(
+                    totalGanancia,
+                    totalIngresoNeto - totalIngresoSinCosto - (totalDevolucionesNeto - totalDevolucionesSinCosto));
 
                 // Ventas por tipo de pago
                 var ventasPorTipoPago = ventasItems
@@ -205,6 +213,9 @@ namespace TheBuryProject.Services
                     TotalGanancia = totalGanancia,
                     MargenPromedio = margenPromedio,
                     CantidadVentas = ventasItems.Count,
+                    CantidadVentasSinCosto = ventasItems.Count(v => v.SinCostoRegistrado),
+                    TotalIngresoNetoSinCosto = totalIngresoSinCosto,
+                    TotalDevolucionesNetoSinCosto = totalDevolucionesSinCosto,
                     CantidadProductosVendidos = ventasItems.Sum(v => v.CantidadProductos),
                     TicketPromedio = VentasNetas.CalcularTicketPromedio(
                         totalVentas, ventasItems.Count, devoluciones, ventasItems.Select(v => v.Id).ToHashSet()),
@@ -919,7 +930,8 @@ namespace TheBuryProject.Services
                             Etiqueta = g.Key,
                             Monto = g.Sum(d => d.SubtotalFinal > 0m ? d.SubtotalFinal : d.Subtotal),
                             Cantidad = (int)g.Sum(d => d.Cantidad),
-                            Ganancia = g.Sum(d => VentasNetas.NetoDeLinea(d) - CalcularCostoTotalDetalle(d))
+                            Ganancia = g.Where(TieneCostoRegistrado)
+                                .Sum(d => VentasNetas.NetoDeLinea(d) - CalcularCostoTotalDetalle(d))
                         })
                         .OrderByDescending(v => v.Monto)
                         .ToList(),
@@ -946,9 +958,29 @@ namespace TheBuryProject.Services
             var detalles = venta.Detalles
                 .Where(d => !d.IsDeleted && d.Producto != null && !d.Producto.IsDeleted)
                 .ToList();
-            return VentasNetas.CalcularIngresoNeto(venta, ResolverRecargoDebitoAplicado(venta), detalles)
-                   - detalles.Sum(CalcularCostoTotalDetalle)
-                   - CostoServiciosVenta.Total(venta);
+            var ingresoNeto = VentasNetas.CalcularIngresoNeto(venta, ResolverRecargoDebitoAplicado(venta), detalles);
+            var costo = detalles.Sum(CalcularCostoTotalDetalle) + CostoServiciosVenta.Total(venta);
+            return Rentabilidad(ingresoNeto, costo, detalles).Ganancia;
+        }
+
+        internal static bool TieneCostoRegistrado(VentaDetalle detalle) =>
+            VentasNetas.TieneCostoRegistrado(detalle.CostoTotalAlMomento, detalle.CostoUnitarioAlMomento);
+
+        /// <summary>
+        /// Ganancia de una venta según D-09: el ingreso de las líneas sin costo registrado no es ganancia. Si ninguna
+        /// línea tiene costo, la venta entera queda fuera (no hay con qué calcularla).
+        /// </summary>
+        private static (decimal IngresoSinCosto, decimal Ganancia) Rentabilidad(
+            decimal ingresoNeto, decimal costo, IReadOnlyCollection<VentaDetalle> detalles)
+        {
+            var sinCosto = detalles.Where(d => !TieneCostoRegistrado(d)).ToList();
+            if (sinCosto.Count == 0)
+                return (0m, ingresoNeto - costo);
+            if (sinCosto.Count == detalles.Count)
+                return (ingresoNeto, 0m);
+
+            var ingresoSinCosto = sinCosto.Sum(VentasNetas.NetoDeLinea);
+            return (ingresoSinCosto, ingresoNeto - ingresoSinCosto - costo);
         }
 
         internal static decimal CalcularCostoDetalles(IEnumerable<VentaDetalle> detalles) =>
@@ -960,11 +992,8 @@ namespace TheBuryProject.Services
             if (detalle.CostoTotalAlMomento > 0m)
                 return detalle.CostoTotalAlMomento;
 
-            var costoUnitario = detalle.CostoUnitarioAlMomento > 0m
-                ? detalle.CostoUnitarioAlMomento
-                : detalle.Producto?.PrecioCompra ?? 0m;
-
-            return costoUnitario * detalle.Cantidad;
+            // Nunca el costo actual del producto: sin costo congelado la línea no tiene costo registrado.
+            return detalle.CostoUnitarioAlMomento * detalle.Cantidad;
         }
 
         internal static decimal ResolverRecargoDebitoAplicado(Venta venta)
@@ -1275,9 +1304,9 @@ namespace TheBuryProject.Services
                 {
                     var producto = g.First().Producto;
                     var montoTotal = g.Sum(d => d.SubtotalFinal > 0m ? d.SubtotalFinal : d.Subtotal);
-                    var montoNeto = g.Sum(VentasNetas.NetoDeLinea);
                     var costoTotal = g.Sum(CalcularCostoTotalDetalle);
-                    var gananciaTotal = montoNeto - costoTotal;
+                    var netoConCosto = g.Where(TieneCostoRegistrado).Sum(VentasNetas.NetoDeLinea);
+                    var gananciaTotal = netoConCosto - costoTotal;
 
                     return new ProductoMasVendidoViewModel
                     {
@@ -1288,7 +1317,8 @@ namespace TheBuryProject.Services
                         CantidadVendida = (int)g.Sum(d => d.Cantidad),
                         MontoTotal = montoTotal,
                         GananciaTotal = gananciaTotal,
-                        MargenPromedio = CalcularMargenPorcentaje(gananciaTotal, montoNeto)
+                        MargenPromedio = CalcularMargenPorcentaje(gananciaTotal, netoConCosto),
+                        SinCostoRegistrado = g.Any(d => !TieneCostoRegistrado(d))
                     };
                 })
                 .ToList();
@@ -1352,6 +1382,9 @@ namespace TheBuryProject.Services
                 var encabezados = new List<string> { "Nº Venta", "Fecha", "Cliente", "Vendedor", "Tipo Pago", "Subtotal Neto" };
                 if (incluirDescuentos) encabezados.Add("Descuento ($)");
                 encabezados.AddRange(new[] { "IVA", "Recargo débito", "Total", "Ganancia", "Margen %" });
+                // D-09: la columna aparece solo si hay importes sin costo registrado que quedaron fuera de la ganancia.
+                var haySinCosto = reporte.CantidadVentasSinCosto > 0 || reporte.TotalDevolucionesNetoSinCosto != 0m;
+                if (haySinCosto) encabezados.Add("Neto sin costo registrado");
                 for (var i = 0; i < encabezados.Count; i++)
                     worksheet.Cell(1, i + 1).Value = encabezados[i];
 
@@ -1361,6 +1394,7 @@ namespace TheBuryProject.Services
                 var colTotal = colIva + 2;
                 var colGanancia = colIva + 3;
                 var colMargen = colIva + 4;
+                var colSinCosto = colIva + 5;
 
                 // Estilo de encabezados
                 var headerRange = worksheet.Range(1, 1, 1, ultimaColumna);
@@ -1383,6 +1417,7 @@ namespace TheBuryProject.Services
                     worksheet.Cell(row, colTotal).Value = venta.Total;
                     worksheet.Cell(row, colGanancia).Value = venta.Ganancia;
                     worksheet.Cell(row, colMargen).Value = venta.MargenPorcentaje;
+                    if (haySinCosto) worksheet.Cell(row, colSinCosto).Value = venta.IngresoNetoSinCosto;
                     row++;
                 }
 
@@ -1395,19 +1430,29 @@ namespace TheBuryProject.Services
                 worksheet.Cell(row, colRecargo).Value = reporte.TotalRecargoDebito;
                 worksheet.Cell(row, colTotal).Value = reporte.TotalVentas;
                 worksheet.Cell(row, colGanancia).Value = reporte.TotalGananciaVentas;
-                worksheet.Cell(row, colMargen).Value = CalcularMargenPorcentaje(reporte.TotalGananciaVentas, reporte.TotalIngresoNeto);
+                worksheet.Cell(row, colMargen).Value = CalcularMargenPorcentaje(
+                    reporte.TotalGananciaVentas, reporte.TotalIngresoNeto - reporte.TotalIngresoNetoSinCosto);
+                if (haySinCosto) worksheet.Cell(row, colSinCosto).Value = reporte.TotalIngresoNetoSinCosto;
 
                 // H10/D3: devoluciones del período (por fecha de efecto, C13) y totales netos. Ganancia y margen sin IVA.
                 row++;
                 worksheet.Cell(row, 5).Value = "Devoluciones del período:";
                 worksheet.Cell(row, colTotal).Value = -reporte.TotalDevoluciones;
-                worksheet.Cell(row, colGanancia).Value = -(reporte.TotalDevolucionesNeto - reporte.TotalCostoDevuelto);
+                worksheet.Cell(row, colGanancia).Value = -(reporte.TotalDevolucionesNeto
+                    - reporte.TotalDevolucionesNetoSinCosto - reporte.TotalCostoDevuelto);
+                if (haySinCosto) worksheet.Cell(row, colSinCosto).Value = -reporte.TotalDevolucionesNetoSinCosto;
                 row++;
                 worksheet.Cell(row, 5).Value = "NETO (ventas - devoluciones):";
                 worksheet.Cell(row, 5).Style.Font.Bold = true;
                 worksheet.Cell(row, colTotal).Value = reporte.TotalVentasNetas;
                 worksheet.Cell(row, colGanancia).Value = reporte.TotalGanancia;
                 worksheet.Cell(row, colMargen).Value = reporte.MargenPromedio;
+                if (haySinCosto)
+                {
+                    worksheet.Cell(row, colSinCosto).Value =
+                        reporte.TotalIngresoNetoSinCosto - reporte.TotalDevolucionesNetoSinCosto;
+                    worksheet.Range(2, colSinCosto, row, colSinCosto).Style.NumberFormat.Format = "$#,##0.00";
+                }
 
                 // Formatear columnas monetarias y porcentuales
                 worksheet.Range(2, 6, row, colGanancia).Style.NumberFormat.Format = "$#,##0.00";  // Subtotal neto, [Descuento], IVA, Recargo, Total, Ganancia
@@ -1647,6 +1692,12 @@ namespace TheBuryProject.Services
                                 row.RelativeItem().Text($"Ganancia (sin IVA): ${reporte.TotalGanancia:N2}").Bold();
                                 row.RelativeItem().Text($"Margen: {reporte.MargenPromedio:N1}%").Bold();
                             });
+
+                            if (reporte.CantidadVentasSinCosto > 0 || reporte.TotalDevolucionesNetoSinCosto != 0m)
+                                col.Item().Text(
+                                    $"Sin costo registrado: {reporte.CantidadVentasSinCosto} venta(s). Neto fuera de la ganancia y " +
+                                    $"del margen: ${reporte.TotalIngresoNetoSinCosto - reporte.TotalDevolucionesNetoSinCosto:N2}. " +
+                                    "No se estima ningún costo.").FontSize(8);
 
                             col.Item().PaddingVertical(5);
 

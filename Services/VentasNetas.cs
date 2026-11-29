@@ -73,7 +73,16 @@ namespace TheBuryProject.Services
         /// recargo/descuento del medio de pago; es <c>Devolucion.TotalDevolucion</c>), <see cref="Neto"/> = esa misma
         /// porción sin IVA y <see cref="Costo"/> = costo de la venta original de las unidades devueltas.
         /// </summary>
-        public sealed record DevolucionNeta(int DevolucionId, int VentaId, DateTime Fecha, decimal Bruto, decimal Neto, decimal Costo);
+        public sealed record DevolucionNeta(
+            int DevolucionId, int VentaId, DateTime Fecha, decimal Bruto, decimal Neto, decimal Costo,
+            decimal NetoSinCosto = 0m);
+
+        /// <summary>
+        /// D-09: una línea sin costo congelado (unitario y total en cero) es una línea «sin costo registrado». No se le
+        /// estima ninguno con el costo actual del producto: se identifica y queda fuera de la ganancia.
+        /// </summary>
+        public static bool TieneCostoRegistrado(decimal costoTotal, decimal costoUnitario) =>
+            costoTotal > 0m || costoUnitario > 0m;
 
         /// <summary>
         /// Devoluciones que restan cuya FECHA DE EFECTO cae en [<paramref name="desde"/>, <paramref name="hastaExclusivo"/>),
@@ -124,8 +133,7 @@ namespace TheBuryProject.Services
                 .Where(vd => !vd.IsDeleted && ventaIdsConDevolucion.Contains(vd.VentaId))
                 .Select(vd => new LineaVenta(
                     vd.VentaId, vd.ProductoId, vd.Cantidad, vd.PorcentajeIVA, vd.SubtotalFinal, vd.SubtotalFinalNeto,
-                    vd.CostoTotalAlMomento, vd.CostoUnitarioAlMomento,
-                    vd.Producto != null ? vd.Producto.PrecioCompra : 0m))
+                    vd.CostoTotalAlMomento, vd.CostoUnitarioAlMomento))
                 .ToListAsync();
             var lineasPorVentaProducto = lineas
                 .GroupBy(l => (l.VentaId, l.ProductoId))
@@ -152,16 +160,21 @@ namespace TheBuryProject.Services
             var resultado = new List<DevolucionNeta>(devoluciones.Count);
             foreach (var d in devoluciones)
             {
-                decimal neto = 0m, costo = 0m;
+                decimal neto = 0m, costo = 0m, netoSinCosto = 0m;
                 foreach (var det in d.Detalles)
                 {
                     lineasPorVentaProducto.TryGetValue((d.VentaId, det.ProductoId), out var lineasProducto);
-                    neto += NetoDeImporte(det.Subtotal, lineasProducto);
+                    var netoDetalle = NetoDeImporte(det.Subtotal, lineasProducto);
+                    neto += netoDetalle;
+                    netoSinCosto += Math.Round(
+                        netoDetalle * ProporcionSinCosto(lineasProducto), 2, MidpointRounding.AwayFromZero);
                     costo += CostoUnitarioPromedio(lineasProducto) * det.Cantidad;
                 }
 
                 if (d.Detalles.Count == 0 && ventas.TryGetValue(d.VentaId, out var venta) && venta.Total > 0m)
                     neto = Math.Round(d.TotalDevolucion * Math.Max(0m, venta.Total - Math.Max(0m, venta.IVA)) / venta.Total, 2, MidpointRounding.AwayFromZero);
+
+                var netoDeLineas = neto;
 
                 if (recargosDebito.TryGetValue(d.VentaId, out var recargo))
                 {
@@ -179,7 +192,11 @@ namespace TheBuryProject.Services
                     neto -= Math.Round(netoRecargo * fraccion, 2, MidpointRounding.AwayFromZero);
                 }
 
-                resultado.Add(new DevolucionNeta(d.Id, d.VentaId, d.Fecha, d.TotalDevolucion, neto, costo));
+                // El ajuste del recargo se reparte en la misma proporción entre lo que tiene costo y lo que no.
+                if (netoSinCosto != 0m && netoDeLineas != 0m && neto != netoDeLineas)
+                    netoSinCosto = Math.Round(neto * netoSinCosto / netoDeLineas, 2, MidpointRounding.AwayFromZero);
+
+                resultado.Add(new DevolucionNeta(d.Id, d.VentaId, d.Fecha, d.TotalDevolucion, neto, costo, netoSinCosto));
             }
 
             return resultado;
@@ -220,7 +237,26 @@ namespace TheBuryProject.Services
 
         private sealed record LineaVenta(
             int VentaId, int ProductoId, int Cantidad, decimal PorcentajeIVA, decimal SubtotalFinal, decimal SubtotalFinalNeto,
-            decimal CostoTotalAlMomento, decimal CostoUnitarioAlMomento, decimal PrecioCompra);
+            decimal CostoTotalAlMomento, decimal CostoUnitarioAlMomento);
+
+        /// <summary>
+        /// Parte de lo devuelto de un producto que corresponde a líneas sin costo registrado (por importe vendido). La
+        /// devolución no dice de qué línea salió cada unidad, así que se reparte igual que el costo promedio.
+        /// </summary>
+        private static decimal ProporcionSinCosto(List<LineaVenta>? lineasProducto)
+        {
+            if (lineasProducto == null || lineasProducto.Count == 0)
+                return 0m;
+
+            var sin = lineasProducto.Where(l => !TieneCostoRegistrado(l.CostoTotalAlMomento, l.CostoUnitarioAlMomento)).ToList();
+            if (sin.Count == 0)
+                return 0m;
+
+            var total = lineasProducto.Sum(l => l.SubtotalFinal);
+            return total > 0m
+                ? sin.Sum(l => l.SubtotalFinal) / total
+                : (decimal)sin.Sum(l => l.Cantidad) / Math.Max(1, lineasProducto.Sum(l => l.Cantidad));
+        }
 
         /// <summary>Neto de un importe devuelto con la proporción neto/bruto de las líneas de ese producto en la venta original.</summary>
         private static decimal NetoDeImporte(decimal importe, List<LineaVenta>? lineasProducto)
@@ -245,9 +281,10 @@ namespace TheBuryProject.Services
             if (unidades <= 0)
                 return 0m;
 
+            // Las líneas sin costo registrado suman unidades pero no costo.
             var costo = lineasProducto.Sum(l => l.CostoTotalAlMomento > 0m
                 ? l.CostoTotalAlMomento
-                : (l.CostoUnitarioAlMomento > 0m ? l.CostoUnitarioAlMomento : l.PrecioCompra) * l.Cantidad);
+                : l.CostoUnitarioAlMomento * l.Cantidad);
             return costo / unidades;
         }
     }

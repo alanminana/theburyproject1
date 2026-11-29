@@ -61,6 +61,11 @@ namespace TheBuryProject.ViewModels
         public decimal TotalGanancia { get; set; }
         public decimal MargenPromedio { get; set; }
         public int CantidadVentas { get; set; }
+
+        /// <summary>Ventas con alguna línea sin costo registrado: ese ingreso no entra en la ganancia ni en el margen.</summary>
+        public int CantidadVentasSinCosto { get; set; }
+        public decimal TotalIngresoNetoSinCosto { get; set; }
+        public decimal TotalDevolucionesNetoSinCosto { get; set; }
         public int CantidadProductosVendidos { get; set; }
         public decimal TicketPromedio { get; set; }
 
@@ -97,6 +102,10 @@ namespace TheBuryProject.ViewModels
         public decimal Ganancia { get; set; }
         public decimal MargenPorcentaje { get; set; }
         public int CantidadProductos { get; set; }
+
+        /// <summary>Alguna línea no tiene costo registrado.</summary>
+        public bool SinCostoRegistrado { get; set; }
+        public decimal IngresoNetoSinCosto { get; set; }
     }
 
     /// <summary>
@@ -112,6 +121,7 @@ namespace TheBuryProject.ViewModels
         public decimal MontoTotal { get; set; }
         public decimal GananciaTotal { get; set; }
         public decimal MargenPromedio { get; set; }
+        public bool SinCostoRegistrado { get; set; }
     }
 
     /// <summary>

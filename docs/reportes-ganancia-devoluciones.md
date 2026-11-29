@@ -8,7 +8,12 @@ Fuente única del cálculo: `Services/VentasNetas.cs`. Usada por `ReporteService
 - **Devoluciones** = Σ `TotalDevolucion` (ya valuada por el importe realmente cobrado, ver `DevolucionService.ImporteCobradoDeLinea`) de devoluciones en estado Aprobada o Completada, por su **fecha de efecto** (C13, 2026-11-20): con criterio fiscal V2 en la venta es `FechaAprobacion` (el mismo instante en que se emite la nota de crédito o se decide el reintegro); con V1 y en registros sin aprobación es `FechaDevolucion`, para no reimputar períodos ya informados. Nunca por la fecha de la venta. Con V2, una devolución dada de alta el 30/09 y aprobada el 02/10 resta en octubre: no modifica septiembre a posteriori. Pendientes y rechazadas no restan.
 - **Ventas netas** = brutas − devoluciones.
 - **Ganancia por venta** = `(Total − IVA − neto del recargo de débito) − costo`.
-  - Costo: `CostoTotalAlMomento`; si falta, `CostoUnitarioAlMomento × cantidad`; si falta, `PrecioCompra × cantidad`.
+  - Costo: `CostoTotalAlMomento`; si falta, `CostoUnitarioAlMomento × cantidad`. **Nunca** el costo actual del producto.
+- **Sin costo registrado (D-09):** una línea con unitario y total en cero se identifica. Su neto no es ganancia ni
+  entra en la base del margen, y se informa aparte (pantalla, PDF y una columna del Excel). Si ninguna línea de la venta
+  tiene costo, la venta entera queda fuera de la ganancia. En una devolución, la parte de esas líneas (proporcional al
+  importe vendido de ese producto) tampoco resta ganancia. Ventas totales, IVA y reparto fiscal no cambian y no se
+  escribe ningún dato histórico. Reponer stock de esas ventas registra el movimiento como `SinCostoRegistrado`.
 - **Ganancia neta del período** = Σ ganancia de ventas − (neto devuelto − costo de lo devuelto).
 - **Margen** = ganancia neta / (Σ ingreso neto − neto devuelto).
 - Se usa `Total − IVA` y no `Subtotal` porque las ventas de cotización antiguas tienen `Subtotal == Total`.
@@ -18,7 +23,7 @@ Fuente única del cálculo: `Services/VentasNetas.cs`. Usada por `ReporteService
 - Descuentos y recargos que no son de débito quedan dentro de `Total`/`IVA`.
 - Envío y armados son ingreso sin costo.
 - Factura emitida o no: no cambia nada, se leen los campos de la venta.
-- Producto sin costo: costo 0.
+- Producto vendido con costo cero: no se distingue de un costo no registrado, así que se informa como tal.
 - Venta cancelada: no suma ni resta.
 - Recargo de débito: se excluye de la ganancia de la venta y, de forma simétrica, la parte proporcional del recargo se descuenta del neto devuelto (devolución total de una venta con débito deja ganancia 0, no negativa).
 - Filtro común (`VentasNetas.Comerciales()`): ventas comerciales, no eliminadas y de cliente no eliminado, igual en Reporte y Dashboard.

@@ -1027,7 +1027,9 @@ public class DevolucionService : IDevolucionService
                 g =>
                 {
                     var cantidad = g.Sum(d => d.Cantidad);
-                    if (cantidad <= 0)
+                    // D-09: si alguna línea del producto no tiene costo registrado, no hay un costo cierto que reponer.
+                    if (cantidad <= 0 || g.Any(d => !VentasNetas.TieneCostoRegistrado(
+                            d.CostoTotalAlMomento, d.CostoUnitarioAlMomento)))
                         return 0m;
 
                     var totalCosto = g.Sum(d =>
