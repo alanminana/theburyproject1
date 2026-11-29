@@ -971,6 +971,9 @@ namespace TheBuryProject.Services
                 ConservarDescuentosPersistidosSinPermiso(venta, viewModel);
             }
 
+            // D-06: los importes guardados se toman antes de que la edición recree las líneas.
+            var importesGuardados = VentaImportesCatalogo.Capturar(venta);
+
             ActualizarDatosVenta(venta, viewModel);
             await ValidarTrazabilidadDetallesVMAsync(viewModel.Detalles);
             ActualizarDetalles(venta, viewModel.Detalles);
@@ -989,6 +992,9 @@ namespace TheBuryProject.Services
             // Efectivo/Transferencia: la misma regla que Create y que la conversión de la cotización (H10, D4).
             await AplicarAjusteMedioUnPagoAsync(venta, envioServicio);
             DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
+            // Con los totales ya definitivos, y antes de las validaciones que dependen de ellos (cheque, nota de crédito,
+            // crédito): si cambió un precio del catálogo, el usuario ve la comparación y no un error derivado.
+            ExigirConfirmacionDeImportes(venta, viewModel, importesGuardados, envioServicio);
             await SincronizarEnvioEdicionAsync(venta, viewModel);
             await ValidarChequeContraVentaAsync(venta, viewModel);
             await CalcularComisionesAsync(venta);
@@ -1079,6 +1085,18 @@ namespace TheBuryProject.Services
             }
 
             return _mapper.Map<VentaViewModel>(venta);
+        }
+
+        private void ExigirConfirmacionDeImportes(
+            Venta venta, VentaViewModel viewModel, VentaImportesCatalogo guardados, decimal importeEnvio)
+        {
+            var comparacion = guardados.Comparar(venta, viewModel, importeEnvio);
+            if (comparacion == null || string.Equals(comparacion.Huella, viewModel.ConfirmacionImportes, StringComparison.Ordinal))
+                return;
+
+            // Lo recalculado queda en memoria: se descarta para que ningún guardado posterior de la solicitud lo persista.
+            _context.ChangeTracker.Clear();
+            throw new CambioDeImportesSinConfirmarException(comparacion);
         }
 
         public async Task<bool> DeleteAsync(int id)
