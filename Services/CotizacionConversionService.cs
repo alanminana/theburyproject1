@@ -94,6 +94,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         int cotizacionId,
         CancellationToken cancellationToken = default)
     {
+        // Se lee ANTES que los precios: si cambia en el medio, la referencia queda vieja y la conversión se rechaza.
+        var referenciaVista = (await ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Token;
+
         var cotizacion = await _context.Cotizaciones
             .Include(c => c.Detalles)
             .FirstOrDefaultAsync(c => c.Id == cotizacionId, cancellationToken);
@@ -219,6 +222,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             ClienteFaltante = clienteFaltante,
             CotizacionVencida = vencida,
             HayCambiosDePrecios = hayCambiosDePrecios,
+            ReferenciaMonetaria = referenciaVista,
             HayProductosTrazables = hayProductosTrazables,
             TotalCotizado = cotizacion.TotalSeleccionado ?? cotizacion.TotalBase,
             ImporteEnvio = cotizacion.ImporteEnvio,
@@ -511,6 +515,16 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             return CotizacionConversionResultado.Fallido(cotizacionId, productosInactivos);
 
         // Evaluar advertencias según política de precios y opciones del request
+        // Con precio ACTUAL en modo dolarizado, aceptar las advertencias vale para la cotización del dólar que se vio.
+        // Con el precio cotizado el importe sale de la cotización guardada y el dólar no lo cambia.
+        if (!request.UsarPrecioCotizado)
+        {
+            var vigente = await ReferenciaMonetaria.LeerAsync(_context, cancellationToken);
+            if (vigente.Dolarizado && request.ReferenciaVista != vigente.Token)
+                return CotizacionConversionResultado.Fallido(cotizacionId,
+                    ["La cotización del dólar cambió desde la vista previa: los precios actuales son otros. No se convirtió nada: volvé a abrir la vista previa y revisalos."]);
+        }
+
         var advertencias = EvaluarAdvertencias(cotizacion, preciosActuales, request);
         if (advertencias.Count > 0 && !request.ConfirmarAdvertencias)
             return CotizacionConversionResultado.Fallido(cotizacionId,

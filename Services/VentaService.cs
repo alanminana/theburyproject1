@@ -308,6 +308,8 @@ namespace TheBuryProject.Services
                 // H10 (D4): Efectivo/Transferencia cobran el plan de 1 pago configurado, igual que la venta del cotizador.
                 await AplicarAjusteMedioUnPagoAsync(venta, envioServicio);
                 DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
+                // En modo dolarizado, un cambio de cotización mientras se preparaba la venta se confirma antes de crearla.
+                await ExigirConfirmacionDeImportesAsync(venta, viewModel, VentaImportesCatalogo.VentaNueva(), envioServicio);
                 await ValidarChequeContraVentaAsync(venta, viewModel);
                 await CalcularComisionesAsync(venta);
                 await NormalizarYValidarNotaCreditoAsync(venta);
@@ -995,7 +997,7 @@ namespace TheBuryProject.Services
             DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
             // Con los totales ya definitivos, y antes de las validaciones que dependen de ellos (cheque, nota de crédito,
             // crédito): si cambió un precio del catálogo, el usuario ve la comparación y no un error derivado.
-            ExigirConfirmacionDeImportes(venta, viewModel, importesGuardados, envioServicio);
+            await ExigirConfirmacionDeImportesAsync(venta, viewModel, importesGuardados, envioServicio);
             await SincronizarEnvioEdicionAsync(venta, viewModel);
             await ValidarChequeContraVentaAsync(venta, viewModel);
             await CalcularComisionesAsync(venta);
@@ -1088,10 +1090,11 @@ namespace TheBuryProject.Services
             return _mapper.Map<VentaViewModel>(venta);
         }
 
-        private void ExigirConfirmacionDeImportes(
+        private async Task ExigirConfirmacionDeImportesAsync(
             Venta venta, VentaViewModel viewModel, VentaImportesCatalogo guardados, decimal importeEnvio)
         {
-            var comparacion = guardados.Comparar(venta, viewModel, importeEnvio);
+            var dolarizado = (await ReferenciaMonetaria.LeerAsync(_context)).Dolarizado;
+            var comparacion = guardados.Comparar(venta, viewModel, importeEnvio, dolarizado);
             if (comparacion == null || string.Equals(comparacion.Huella, viewModel.ConfirmacionImportes, StringComparison.Ordinal))
                 return;
 

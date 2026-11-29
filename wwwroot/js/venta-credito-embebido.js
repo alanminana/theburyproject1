@@ -160,7 +160,7 @@
         // D-06: el borrador no se guardó porque cambiaron precios. Con la aceptación, se reintenta con la huella.
         if (data?.confirmacionImportes && window.TheBury?.confirmarImportes) {
             if (await window.TheBury.confirmarImportes(data.confirmacionImportes)) return asegurarBorradorPersistido();
-            mostrarError('No se guardó nada: la venta conserva los importes anteriores.');
+            mostrarError('No se guardó nada: faltó aceptar los importes nuevos.');
             return false;
         }
 

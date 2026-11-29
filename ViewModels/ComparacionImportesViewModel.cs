@@ -1,13 +1,16 @@
 namespace TheBuryProject.ViewModels;
 
-/// <summary>D-06: importes guardados de una venta pendiente frente a los que quedarían al guardarla ahora.</summary>
+/// <summary>
+/// Importes que se tenían (los guardados de una venta pendiente, D-06, o los mostrados mientras se prepara) frente a
+/// los que quedarían al guardar ahora. <c>TotalAnterior</c> es null cuando la venta todavía no se guardó nunca.
+/// </summary>
 public sealed record ComparacionImportesViewModel(
     string Huella,
-    decimal TotalAnterior,
+    decimal? TotalAnterior,
     decimal TotalNuevo,
     IReadOnlyList<CambioImporteViewModel> Cambios)
 {
-    public decimal Diferencia => TotalNuevo - TotalAnterior;
+    public decimal? Diferencia => TotalNuevo - TotalAnterior;
 }
 
 /// <summary>Un precio unitario del catálogo (producto, armado o envío) distinto del guardado.</summary>

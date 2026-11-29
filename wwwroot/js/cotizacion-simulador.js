@@ -1531,6 +1531,8 @@
         try {
             const payload = construirPayloadGuardado();
             huellaEnviada = JSON.stringify(payload);
+            // Lo que hay en pantalla: en modo dolarizado el servidor no guarda si ese total ya cambió.
+            payload.totalMostrado = state.ultimaSimulacion.totalBase;
 
             data = await fetchJson(urls.guardar, {
                 method: 'POST',

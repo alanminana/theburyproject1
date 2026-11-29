@@ -32,13 +32,13 @@
         data-comparacion="@(Model.ImportesAConfirmar == null ? null : JsonSerializer.Serialize(Model.ImportesAConfirmar, new JsonSerializerOptions(JsonSerializerDefaults.Web)))">
     <div class="vci-cuerpo">
         <h2 id="vci-titulo" class="vci-titulo">Cambiaron los precios de esta venta</h2>
-        <p id="vci-texto" class="vci-texto">Desde que se guardó la venta cambiaron estos precios. Todavía no se guardó nada.</p>
-        <div class="vci-tabla" tabindex="0" role="region" aria-label="Importes guardados y nuevos">
+        <p id="vci-texto" class="vci-texto">Estos precios cambiaron respecto de los que tenía la venta. Todavía no se guardó nada.</p>
+        <div class="vci-tabla" tabindex="0" role="region" aria-label="Importes anteriores y nuevos">
             <table>
                 <thead>
                     <tr>
                         <th scope="col">Concepto</th>
-                        <th scope="col" class="vci-importe">Guardado</th>
+                        <th scope="col" class="vci-importe">Anterior</th>
                         <th scope="col" class="vci-importe">Nuevo y diferencia</th>
                     </tr>
                 </thead>

@@ -220,6 +220,10 @@
         <input type="hidden" asp-for="RowVersion" />
         @* D-06: la completa venta-confirmacion-importes.js solo cuando se aceptan importes nuevos; nace vacía. *@
         <input type="hidden" name="ConfirmacionImportes" id="venta-confirmacion-importes" value="" />
+        @* Precios de armado y envío con los que se arma la pantalla. Al volver a mostrarla se conservan los enviados,
+           para que una diferencia no aceptada se siga preguntando. *@
+        <input type="hidden" name="PreciosServiciosMostrados"
+               value="@(Model.PreciosServiciosMostrados ?? string.Join(';', serviciosVenta.Select(s => $"{(int)s.Tipo}:{s.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)}")))" />
         @if (esEdicion)
         {
             <input type="hidden" asp-for="Id" />

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 using Xunit;
@@ -35,7 +36,7 @@ public class DolarizacionVentaSqlServerTests : DolarizacionOperacionesBase, ICla
         await NuevaCotizacionAsync(1_100m);
         var antesDeGuardar = new GatePlan("antes-de-guardar-la-venta",
             sql => sql.Contains("INSERT INTO [Ventas]", StringComparison.Ordinal));
-        var primeraVenta = VenderAsync(clienteId, productoId, antesDeGuardar);
+        var primeraVenta = VenderAsync(clienteId, productoId, 200m, antesDeGuardar);
         await AlcanzarAsync(antesDeGuardar, primeraVenta);
         var revaluacion = RevaluarAsync(null);
         Assert.False(await Task.WhenAny(revaluacion, Task.Delay(Intercalado)) == revaluacion,
@@ -52,14 +53,19 @@ public class DolarizacionVentaSqlServerTests : DolarizacionOperacionesBase, ICla
             sql => sql.Contains("INSERT INTO [ConversionesMonetarias]", StringComparison.Ordinal));
         var segundaRevaluacion = RevaluarAsync(antesDeConfirmar);
         await AlcanzarAsync(antesDeConfirmar, segundaRevaluacion);
-        var segundaVenta = VenderAsync(clienteId, productoId, null);
+        var segundaVenta = VenderAsync(clienteId, productoId, 200m, null);
         Assert.False(await Task.WhenAny(segundaVenta, Task.Delay(Intercalado)) == segundaVenta,
             "La venta no esperó a la revaluación");
         antesDeConfirmar.Release.TrySetResult();
         var ultima = await segundaRevaluacion;
         Assert.True(ultima.Exitoso, ultima.Mensaje);
-        var (segundaId, errorSegunda) = await segundaVenta;
-        Assert.Null(errorSegunda);
+        // Se preparó mostrando $ 200: al esperar la revaluación no se crea en silencio con $ 240.
+        var (_, errorSegunda) = await segundaVenta;
+        var rechazo = Assert.IsType<CambioDeImportesSinConfirmarException>(errorSegunda);
+        var cambio = Assert.Single(rechazo.Comparacion.Cambios);
+        Assert.Equal((200m, 240m), (cambio.Anterior, cambio.Nuevo));
+        var (segundaId, errorConfirmada) = await VenderAsync(clienteId, productoId, 200m, null, rechazo.Comparacion.Huella);
+        Assert.Null(errorConfirmada);
 
         using var scope = _fx.Services.CreateScope();
         var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -76,7 +82,8 @@ public class DolarizacionVentaSqlServerTests : DolarizacionOperacionesBase, ICla
         Assert.Equal((240m, (decimal?)0.2m, (decimal?)1_200m), await LineaAsync(segundaId));
     }
 
-    private Task<(int VentaId, Exception? Error)> VenderAsync(int clienteId, int productoId, GatePlan? compuerta) =>
+    private Task<(int VentaId, Exception? Error)> VenderAsync(
+        int clienteId, int productoId, decimal precioMostrado, GatePlan? compuerta, string? confirmacion = null) =>
         Task.Run(async () =>
         {
             ConcGateInterceptor.Plan.Value = compuerta;
@@ -86,8 +93,8 @@ public class DolarizacionVentaSqlServerTests : DolarizacionOperacionesBase, ICla
                 var venta = await scope.ServiceProvider.GetRequiredService<IVentaService>().CreateAsync(new VentaViewModel
                 {
                     ClienteId = clienteId, FechaVenta = DateTime.UtcNow, TipoPago = TipoPago.Efectivo,
-                    Estado = EstadoVenta.Presupuesto,
-                    Detalles = [new VentaDetalleViewModel { ProductoId = productoId, Cantidad = 1, PrecioUnitario = 1m }]
+                    Estado = EstadoVenta.Presupuesto, ConfirmacionImportes = confirmacion,
+                    Detalles = [new VentaDetalleViewModel { ProductoId = productoId, Cantidad = 1, PrecioUnitario = precioMostrado }]
                 });
                 return (venta.Id, (Exception?)null);
             }

@@ -8,8 +8,12 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Services;
 
 /// <summary>
-/// D-06: distingue, al editar una venta pendiente, un importe que cambió porque cambió el catálogo (hay que
+/// D-06 y requisito de cotización durante la venta: distingue un importe que cambió porque cambió el catálogo (hay que
 /// confirmarlo) de uno que cambió porque el usuario cambió la venta (no hace falta).
+/// <para>
+/// La referencia es lo guardado. En modo dolarizado, para lo que todavía no estaba guardado (venta nueva o línea
+/// agregada) es lo que el formulario tenía en pantalla: una revaluación mientras se prepara no puede pasar en silencio.
+/// </para>
 /// <para>
 /// Se compara por producto y por servicio, nunca por identificador de línea: la edición borra y recrea todas las líneas,
 /// así que quitar y volver a agregar un producto no puede saltear la confirmación.
@@ -17,14 +21,14 @@ namespace TheBuryProject.Services;
 /// </summary>
 internal sealed class VentaImportesCatalogo
 {
-    private readonly decimal _total;
+    private readonly decimal? _total;
     private readonly Dictionary<int, (string Nombre, decimal[] Precios)> _productos;
     private readonly Dictionary<(int ProductoId, TipoServicioVenta Tipo), (string Nombre, decimal[] Precios)> _armados;
     private readonly (TipoServicioVenta Tipo, decimal Precio)? _envio;
 
-    private VentaImportesCatalogo(Venta venta)
+    private VentaImportesCatalogo(Venta venta, bool guardada)
     {
-        _total = venta.Total;
+        _total = guardada ? venta.Total : null;
         var lineas = Activas(venta).ToList();
         _productos = lineas
             .GroupBy(d => d.ProductoId)
@@ -40,38 +44,67 @@ internal sealed class VentaImportesCatalogo
     }
 
     /// <summary>Se llama con la venta tal como está guardada, antes de tocar sus líneas.</summary>
-    public static VentaImportesCatalogo Capturar(Venta venta) => new(venta);
+    public static VentaImportesCatalogo Capturar(Venta venta) => new(venta, guardada: true);
+
+    /// <summary>Una venta que todavía no existe: no hay importes guardados, solo lo mostrado.</summary>
+    public static VentaImportesCatalogo VentaNueva() => new(new Venta(), guardada: false);
 
     /// <summary>
     /// Compara con la venta ya recalculada. Devuelve null si ningún precio del catálogo cambió.
     /// La huella cubre todo lo que se está por guardar: confirmar vale para ese resultado y para ningún otro.
     /// </summary>
-    public ComparacionImportesViewModel? Comparar(Venta venta, VentaViewModel pedido, decimal importeEnvio)
+    public ComparacionImportesViewModel? Comparar(Venta venta, VentaViewModel pedido, decimal importeEnvio, bool dolarizado)
     {
         var lineas = Activas(venta).ToList();
         var cambios = new List<CambioImporteViewModel>();
+        var serviciosMostrados = dolarizado ? ServiciosMostrados(pedido.PreciosServiciosMostrados) : [];
 
         foreach (var linea in lineas.GroupBy(d => d.ProductoId).Select(g => g.First()))
         {
             var nuevo = Redondear(linea.PrecioUnitario);
-            if (_productos.TryGetValue(linea.ProductoId, out var previo) && previo.Precios.Any(p => p != nuevo))
-                cambios.Add(new("Precio del producto", previo.Nombre, previo.Precios.First(p => p != nuevo), nuevo));
+            if (_productos.TryGetValue(linea.ProductoId, out var previo))
+            {
+                if (previo.Precios.Any(p => p != nuevo))
+                    cambios.Add(new("Precio del producto", previo.Nombre, previo.Precios.First(p => p != nuevo), nuevo));
+            }
+            else if (dolarizado)
+            {
+                var mostrados = (pedido.Detalles ?? [])
+                    .Where(d => d.ProductoId == linea.ProductoId).Select(d => Redondear(d.PrecioUnitario)).ToList();
+                if (mostrados.Any(p => p != nuevo))
+                    cambios.Add(new("Precio del producto", Nombre(linea), mostrados.First(p => p != nuevo), nuevo));
+            }
         }
 
         foreach (var linea in lineas.Where(d => d.TipoArmado.HasValue)
                      .GroupBy(d => (d.ProductoId, d.TipoArmado!.Value)).Select(g => g.First()))
         {
             var nuevo = Redondear(linea.ArmadoPrecioUnitario);
-            if (_armados.TryGetValue((linea.ProductoId, linea.TipoArmado!.Value), out var previo)
-                && previo.Precios.Any(p => p != nuevo))
+            if (_armados.TryGetValue((linea.ProductoId, linea.TipoArmado!.Value), out var previo))
+            {
+                if (previo.Precios.Any(p => p != nuevo))
+                    cambios.Add(new("Precio del armado",
+                        $"{linea.TipoArmado.Value.NombreVisible()} · {previo.Nombre}",
+                        previo.Precios.First(p => p != nuevo), nuevo));
+            }
+            else if (serviciosMostrados.TryGetValue(linea.TipoArmado.Value, out var mostrado) && mostrado != nuevo)
+            {
                 cambios.Add(new("Precio del armado",
-                    $"{linea.TipoArmado.Value.NombreVisible()} · {previo.Nombre}",
-                    previo.Precios.First(p => p != nuevo), nuevo));
+                    $"{linea.TipoArmado.Value.NombreVisible()} · {Nombre(linea)}", mostrado, nuevo));
+            }
         }
 
         var tipoEnvio = pedido.TieneEnvio ? pedido.Envio?.TipoEnvio : null;
-        if (_envio is { } envio && tipoEnvio == envio.Tipo && envio.Precio != Redondear(importeEnvio))
-            cambios.Add(new("Precio del envío", envio.Tipo.NombreVisible(), envio.Precio, Redondear(importeEnvio)));
+        if (_envio is { } envio && tipoEnvio == envio.Tipo)
+        {
+            if (envio.Precio != Redondear(importeEnvio))
+                cambios.Add(new("Precio del envío", envio.Tipo.NombreVisible(), envio.Precio, Redondear(importeEnvio)));
+        }
+        else if (tipoEnvio is { } elegido && serviciosMostrados.TryGetValue(elegido, out var envioMostrado)
+                 && envioMostrado != Redondear(importeEnvio))
+        {
+            cambios.Add(new("Precio del envío", elegido.NombreVisible(), envioMostrado, Redondear(importeEnvio)));
+        }
 
         return cambios.Count == 0
             ? null
@@ -95,6 +128,15 @@ internal sealed class VentaImportesCatalogo
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(texto.ToString())));
     }
+
+    private static Dictionary<TipoServicioVenta, decimal> ServiciosMostrados(string? texto) =>
+        (texto ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(par => par.Split(':'))
+            .Where(par => par.Length == 2 && int.TryParse(par[0], out _)
+                && decimal.TryParse(par[1], NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+            .GroupBy(par => (TipoServicioVenta)int.Parse(par[0], CultureInfo.InvariantCulture))
+            .ToDictionary(g => g.Key, g => Redondear(decimal.Parse(g.Last()[1], CultureInfo.InvariantCulture)));
 
     private static IEnumerable<VentaDetalle> Activas(Venta venta) => venta.Detalles.Where(d => !d.IsDeleted);
 

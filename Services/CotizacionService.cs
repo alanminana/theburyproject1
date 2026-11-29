@@ -90,6 +90,14 @@ public sealed class CotizacionService : ICotizacionService
             throw new InvalidOperationException(error);
         }
 
+        if ((await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Dolarizado
+            && request.TotalMostrado != simulacion.TotalBase)
+        {
+            throw new InvalidOperationException(
+                $"Los precios cambiaron desde la simulación: el total ahora es $ {simulacion.TotalBase:N2}. " +
+                "No se guardó la cotización: volvé a simular, revisá los importes y guardá de nuevo.");
+        }
+
         if (simulacion.TotalBase > MontoArgentinoAttribute.Maximo)
             throw new InvalidOperationException("El total de la cotización no puede superar $20.000.000.");
 

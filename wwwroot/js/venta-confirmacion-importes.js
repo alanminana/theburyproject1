@@ -1,6 +1,6 @@
 /**
  * venta-confirmacion-importes.js (D-06)
- * Muestra los precios guardados frente a los nuevos de una venta pendiente. No calcula nada: la comparación y su
+ * Muestra los precios que tenía la venta (guardados o en pantalla) frente a los vigentes. No calcula nada: la comparación y su
  * huella vienen del servidor. Aceptar solo escribe la huella en el formulario; el guardado sigue siendo el de siempre
  * y el servidor vuelve a comparar, así que si los importes cambian otra vez, se vuelve a preguntar.
  */
@@ -42,10 +42,13 @@
                 celdaNueva(cambio.nuevo, cambio.diferencia));
             return fila;
         }));
-        dialog.querySelector('[data-importes-total-anterior]').textContent = moneda.format(comparacion.totalAnterior);
+        // Una venta que todavía no se guardó no tiene un total anterior.
+        const sinTotalAnterior = comparacion.totalAnterior === null || comparacion.totalAnterior === undefined;
+        dialog.querySelector('[data-importes-total-anterior]').textContent =
+            sinTotalAnterior ? '—' : moneda.format(comparacion.totalAnterior);
         const totalNuevo = dialog.querySelector('[data-importes-total-nuevo]');
         totalNuevo.textContent = moneda.format(comparacion.totalNuevo);
-        totalNuevo.append(celda('small', conSigno.format(comparacion.diferencia)));
+        if (!sinTotalAnterior) totalNuevo.append(celda('small', conSigno.format(comparacion.diferencia)));
     }
 
     /** Resuelve true solo si se eligió aceptar. Esc y "No guardar todavía" resuelven false. */
@@ -73,7 +76,7 @@
             if (!estado) return;
             estado.textContent = acepto
                 ? 'Aceptaste los importes nuevos. Todavía falta guardar: volvé a usar el botón de guardar o confirmar la venta.'
-                : 'No se guardó nada. La venta conserva los importes anteriores.';
+                : 'No se guardó nada.';
             estado.classList.remove('hidden');
         });
     }

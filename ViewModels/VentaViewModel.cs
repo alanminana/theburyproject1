@@ -19,6 +19,12 @@ namespace TheBuryProject.ViewModels
         /// <summary>D-06: huella de la comparación de importes que el usuario aceptó. Solo la usa la edición.</summary>
         public string? ConfirmacionImportes { get; set; }
 
+        /// <summary>
+        /// Precios de armado y envío que el formulario tenía en pantalla ("tipo:precio;..."). Solo se compara con los
+        /// vigentes en modo dolarizado; nunca se usa para calcular un importe.
+        /// </summary>
+        public string? PreciosServiciosMostrados { get; set; }
+
         /// <summary>D-06: comparación pendiente de confirmar al volver a mostrar el formulario.</summary>
         [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
         public ComparacionImportesViewModel? ImportesAConfirmar { get; set; }
