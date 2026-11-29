@@ -6,6 +6,7 @@ using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
 using TheBuryProject.Validation;
@@ -159,6 +160,8 @@ public sealed class CotizacionService : ICotizacionService
                 cotizacion.OpcionesPago.Add(CrearPagoSimulado(opcion, plan, seleccion));
             }
         }
+
+        (await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Sellar(cotizacion);
 
         _context.Cotizaciones.Add(cotizacion);
 

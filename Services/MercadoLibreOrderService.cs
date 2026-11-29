@@ -6,6 +6,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Models.DTOs;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 using TheBuryProject.Services;
 
@@ -614,6 +615,7 @@ namespace TheBuryProject.Services
                 venta.Subtotal = subtotalNeto;
                 venta.IVA = totalIva;
                 venta.Total = total;
+                (await Moneda.ReferenciaMonetaria.LeerAsync(_context, ct)).Sellar(venta, venta.Detalles);
 
                 _context.Ventas.Add(venta);
                 await _context.SaveChangesAsync(ct);

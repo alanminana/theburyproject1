@@ -5,6 +5,7 @@ using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Models;
 using TheBuryProject.Services.Validators;
 using TheBuryProject.ViewModels;
@@ -705,6 +706,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 linea.ArmadoCostoUnitarioEstandar = await ServiciosVentaPrecios.ObtenerCostoAsync(_context, linea.TipoArmado!.Value);
             if (venta.Envio is { IncluidoEnTotal: true, TipoEnvio: not null } envioConvertido)
                 envioConvertido.CostoEstandarServicio = await ServiciosVentaPrecios.ObtenerCostoAsync(_context, envioConvertido.TipoEnvio!.Value);
+
+            // Con el precio que quedó en la venta (el cotizado o el vigente) y la cotización del dólar de ahora.
+            (await ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Sellar(venta, venta.Detalles);
 
             _context.Ventas.Add(venta);
             cotizacionEnTx.Estado = EstadoCotizacion.ConvertidaAVenta;

@@ -10,7 +10,7 @@ using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.Tests.Integration;
 
-public sealed class CotizacionServicePersistenceTests : IDisposable
+public sealed partial class CotizacionServicePersistenceTests : IDisposable
 {
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _context;

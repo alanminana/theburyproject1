@@ -78,6 +78,10 @@ namespace TheBuryProject.Models.Entities
         [Column(TypeName = "decimal(18,2)")]
         public decimal CostoTotalAlMomento { get; set; }
 
+        /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
+        public decimal? PrecioUnitarioUsd { get; set; }
+        public decimal? CostoUnitarioUsd { get; set; }
+
         [Column(TypeName = "decimal(5,2)")]
         public decimal ComisionPorcentajeAplicada { get; set; } = 0m;
 

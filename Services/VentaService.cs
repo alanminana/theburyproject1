@@ -8,6 +8,7 @@ using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Documentos;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -5126,6 +5127,8 @@ namespace TheBuryProject.Services
                 if (VentaDetalleProductoSnapshot.NecesitaCaptura(detalle))
                     VentaDetalleProductoSnapshot.Capturar(detalle, productoCosto);
             }
+
+            (await Moneda.ReferenciaMonetaria.LeerAsync(_context)).Sellar(venta, detalles);
         }
 
         private static (decimal Porcentaje, int? AlicuotaId, string? AlicuotaNombre) CrearSnapshotIva(Producto? producto)

@@ -3849,6 +3849,10 @@ namespace TheBuryProject.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("CotizacionAplicada")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -4025,6 +4029,10 @@ namespace TheBuryProject.Migrations
                     b.Property<decimal>("PrecioUnitarioSnapshot")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PrecioUnitarioUsd")
+                        .HasPrecision(19, 8)
+                        .HasColumnType("decimal(19,8)");
 
                     b.Property<int>("ProductoId")
                         .HasColumnType("int");
@@ -11860,6 +11868,10 @@ namespace TheBuryProject.Migrations
                     b.Property<int?>("ClienteId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("CotizacionAplicada")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<int?>("CotizacionOrigenId")
                         .HasColumnType("int");
 
@@ -12126,6 +12138,10 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
 
+                    b.Property<decimal?>("CostoUnitarioUsd")
+                        .HasPrecision(19, 8)
+                        .HasColumnType("decimal(19,8)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -12188,6 +12204,10 @@ namespace TheBuryProject.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
+
+                    b.Property<decimal?>("PrecioUnitarioUsd")
+                        .HasPrecision(19, 8)
+                        .HasColumnType("decimal(19,8)");
 
                     b.Property<string>("ProductoCodigoAlMomento")
                         .HasMaxLength(50)
