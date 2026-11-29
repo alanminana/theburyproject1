@@ -27,23 +27,33 @@ public sealed class DolarizacionRendimientoSqlHostFixture : DolarizacionSqlHostF
     protected override string SufijoCatalogo => "_dolarizacion_perf";
 }
 
-public class DolarizacionRendimientoSqlServerTests : IClassFixture<DolarizacionRendimientoSqlHostFixture>
+// Sin IClassFixture: xUnit crearía la base aunque la medición esté omitida.
+public class DolarizacionRendimientoSqlServerTests
 {
-    private readonly DolarizacionRendimientoSqlHostFixture _fx;
+    private readonly DolarizacionRendimientoSqlHostFixture _fx = new();
     private readonly ITestOutputHelper _salida;
     private int _categoriaId;
     private int _marcaId;
     private int[] _listas = [];
     private decimal _compra = 1_000m;
 
-    public DolarizacionRendimientoSqlServerTests(DolarizacionRendimientoSqlHostFixture fx, ITestOutputHelper salida)
-    {
-        _fx = fx;
-        _salida = salida;
-    }
+    public DolarizacionRendimientoSqlServerTests(ITestOutputHelper salida) => _salida = salida;
 
     [SqlServerRendimientoFact]
     public async Task CrecimientoDeLaAuditoria_Con1000_5000Y20000Productos()
+    {
+        await _fx.InitializeAsync();
+        try
+        {
+            await MedirCrecimientoAsync();
+        }
+        finally
+        {
+            await _fx.DisposeAsync();
+        }
+    }
+
+    private async Task MedirCrecimientoAsync()
     {
         await SembrarBaseAsync();
         var sembrados = 0;

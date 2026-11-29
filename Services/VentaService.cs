@@ -295,10 +295,6 @@ namespace TheBuryProject.Services
                 // de la caja de la apertura activa (bypass admin; estricto: sin padrón ⇒ solo admin).
                 await ValidarVendedorHabilitadoEnCajaAsync(venta.VendedorUserId, aperturaActiva.CajaId);
 
-                // FIN-S-002: usar venta.Estado (fijado por el servidor arriba) para determinar
-                // el prefijo del número; nunca viewModel.Estado que viene del cliente.
-                venta.Numero = await _numberGenerator.GenerarNumeroAsync(venta.Estado);
-
                 AgregarDetalles(venta, viewModel.Detalles);
 
                 await AplicarPrecioVigenteADetallesAsync(venta);
@@ -310,6 +306,11 @@ namespace TheBuryProject.Services
                 DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
                 // En modo dolarizado, un cambio de cotización mientras se preparaba la venta se confirma antes de crearla.
                 await ExigirConfirmacionDeImportesAsync(venta, viewModel, VentaImportesCatalogo.VentaNueva(), envioServicio);
+                // El número se reserva recién acá: la reserva se confirma sola, así que pedir una confirmación de importes
+                // antes no puede dejar un hueco en la numeración.
+                // FIN-S-002: usar venta.Estado (fijado por el servidor arriba) para determinar
+                // el prefijo del número; nunca viewModel.Estado que viene del cliente.
+                venta.Numero = await _numberGenerator.GenerarNumeroAsync(venta.Estado);
                 await ValidarChequeContraVentaAsync(venta, viewModel);
                 await CalcularComisionesAsync(venta);
                 await NormalizarYValidarNotaCreditoAsync(venta);

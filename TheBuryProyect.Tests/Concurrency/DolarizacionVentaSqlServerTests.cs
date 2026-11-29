@@ -69,6 +69,12 @@ public class DolarizacionVentaSqlServerTests : DolarizacionOperacionesBase, ICla
 
         using var scope = _fx.Services.CreateScope();
         var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // El intento rechazado no consume numeración: las dos ventas creadas quedan correlativas (MARS como en producción).
+        var numeros = await contexto.Ventas.AsNoTracking().Where(v => v.Id == primeraId || v.Id == segundaId)
+            .OrderBy(v => v.Id).Select(v => v.Numero).ToListAsync();
+        var correlativos = numeros.Select(n => int.Parse(n[(n.LastIndexOf('-') + 1)..])).ToList();
+        Assert.Equal(correlativos[0] + 1, correlativos[1]);
+
         async Task<(decimal, decimal?, decimal?)> LineaAsync(int ventaId)
         {
             var venta = await contexto.Ventas.AsNoTracking().Include(v => v.Detalles).SingleAsync(v => v.Id == ventaId);
