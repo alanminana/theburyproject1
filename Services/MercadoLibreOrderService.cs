@@ -422,6 +422,8 @@ namespace TheBuryProject.Services
         public async Task<MercadoLibreOrderProcessResult> CrearVentaInternaAsync(
             int orderId, string usuario, CancellationToken ct = default)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             var orden = await _context.MercadoLibreOrders
                 .Include(o => o.Items)
                 .FirstOrDefaultAsync(o => o.Id == orderId, ct)
@@ -1037,6 +1039,8 @@ namespace TheBuryProject.Services
         public async Task DecidirDevolucionAsync(
             int orderId, MercadoLibreDevolucionEstado decision, string? nota, string usuario, CancellationToken ct = default)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             if (decision == MercadoLibreDevolucionEstado.Ninguna)
                 throw new InvalidOperationException("Decisión de devolución inválida.");
 
@@ -1175,6 +1179,8 @@ namespace TheBuryProject.Services
             string usuario,
             CancellationToken ct = default)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             var claim = await _context.MercadoLibreClaims
                 .Include(c => c.Order).ThenInclude(o => o.Venta).ThenInclude(v => v!.Detalles)
                 .Include(c => c.Order).ThenInclude(o => o.Items)

@@ -619,6 +619,8 @@ public class DevolucionService : IDevolucionService
 
     public async Task<Devolucion> CompletarDevolucionAsync(int id, byte[] rowVersion)
     {
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         var devolucion = await ObtenerDevolucionAsync(id);
         if (devolucion == null)
         {

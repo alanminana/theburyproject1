@@ -3472,6 +3472,9 @@ namespace TheBuryProject.Data
         /// <summary>Solo para el motor de conversión, que toma el bloqueo exclusivo y verifica su propia integridad.</summary>
         internal bool ProyeccionSuspendida { get; set; }
 
+        /// <summary>La operación comercial en curso ya retiene el bloqueo compartido de precios en esta conexión.</summary>
+        internal bool PreciosAsegurados { get; set; }
+
         private string? TokenMonetarioDeclarado()
         {
             if (IngresoEnPesosDeclarado != null)

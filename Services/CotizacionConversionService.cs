@@ -442,6 +442,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         string usuario,
         CancellationToken cancellationToken = default)
     {
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         // Validación previa fuera de la transacción
         var cotizacion = await _context.Cotizaciones
             .Include(c => c.Detalles)

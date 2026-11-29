@@ -38,6 +38,8 @@ public sealed class CotizacionService : ICotizacionService
         string usuario,
         CancellationToken cancellationToken = default)
     {
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Simulacion);
 

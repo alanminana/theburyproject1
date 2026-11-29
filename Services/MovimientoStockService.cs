@@ -241,6 +241,8 @@ namespace TheBuryProject.Services
             int? ordenCompraId = null,
             Guid? requestId = null)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             // Idempotencia (QA-PRD-P1 B4): mismo RequestId = reintento de la misma intención, se devuelve
             // el movimiento ya registrado. Sin RequestId (flujos internos) cada llamada es un movimiento.
             if (requestId.HasValue)
@@ -477,6 +479,8 @@ namespace TheBuryProject.Services
             int? ordenCompraId = null,
             IReadOnlyList<MovimientoStockCostoLinea>? costos = null)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             if (entradas == null || entradas.Count == 0)
                 return new List<MovimientoStock>();
 
@@ -572,6 +576,8 @@ namespace TheBuryProject.Services
             string? usuarioActual = null,
             IReadOnlyList<MovimientoStockCostoLinea>? costos = null)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             if (salidas == null || salidas.Count == 0)
                 return new List<MovimientoStock>();
 

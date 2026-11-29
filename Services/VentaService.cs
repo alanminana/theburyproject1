@@ -225,6 +225,8 @@ namespace TheBuryProject.Services
 
         public async Task<VentaViewModel> CreateAsync(VentaViewModel viewModel)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             ValidarTipoPagoTarjetaNoPermitidoEnVentaNueva(viewModel.TipoPago);
 
             if (!PuedeAplicarDescuentos())
@@ -899,6 +901,8 @@ namespace TheBuryProject.Services
 
         public async Task<VentaViewModel?> UpdateAsync(int id, VentaViewModel viewModel)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             _logger.LogDebug(
                 "UpdateAsync venta {Id} start. Detalles:{Detalles} RowVersion:{RowVersionLength} TipoPago:{TipoPago}",
                 id,
@@ -1121,6 +1125,8 @@ namespace TheBuryProject.Services
 
         public async Task<bool> ConfirmarVentaAsync(int id)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
@@ -1278,6 +1284,8 @@ namespace TheBuryProject.Services
         /// </summary>
         public async Task<bool> ConfirmarVentaCreditoAsync(int id)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
@@ -1605,6 +1613,8 @@ namespace TheBuryProject.Services
         private async Task<bool> CancelarVentaCoreAsync(
             int id, string motivo, Func<Venta, Task<bool>>? esElegible, DateTime? limiteActividadUtc)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             ValidarLongitudMotivo(motivo, MaxLongitudMotivoCancelacion);
 
             using var transaction = await _context.Database.BeginTransactionAsync();
