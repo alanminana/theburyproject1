@@ -52,6 +52,7 @@ namespace TheBuryProject.Controllers
             EjecutarAsync(TipoConversionMonetaria.Revaluacion, pedido, cancellationToken);
 
         [HttpGet]
+        [PermisoRequerido(Modulo = "moneda", Accion = "activate")]
         public async Task<IActionResult> Recuperar(int id, int pagina = 1, CancellationToken cancellationToken = default)
         {
             if (!PuedeEjecutar(TipoConversionMonetaria.Reversion))

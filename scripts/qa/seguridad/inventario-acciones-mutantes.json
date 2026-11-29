@@ -1980,6 +1980,37 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "ConversionMoneda.Recuperar:POST",
+    "controller": "ConversionMoneda",
+    "accion": "Recuperar",
+    "verbo": "POST",
+    "ruta": "/ConversionMoneda/Recuperar",
+    "permisos": [
+      "moneda.activate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "pedido",
+        "tipo": "ConfirmarConversionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "ConversionMoneda.Revertir:POST",
     "controller": "ConversionMoneda",
     "accion": "Revertir",

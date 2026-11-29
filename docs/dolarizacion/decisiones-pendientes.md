@@ -23,8 +23,15 @@ D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-00 a C-15 (
 
 La activación efectiva de la dolarización queda bloqueada fuera del laboratorio hasta completar la fase 3.
 
-**A confirmar:** el texto de la aprobación de D-12 no menciona los permisos de la fase 1. Siguen como se implementaron
-(ver y actualizar: SuperAdmin y Administrador; configurar: SuperAdmin).
+**Aprobado después (2026-11-28):**
+
+- Administrador puede consultar y actualizar cotizaciones.
+- Solo SuperAdmin configura, activa, revierte y autoriza revaluaciones manuales.
+- Una cotización vencida impide activar y revaluar automáticamente.
+- La revaluación manual y la reversión con cotización vencida requieren aceptación expresa.
+- La reversión se mantiene disponible fuera del laboratorio.
+- Se mantienen los bloqueos por la sincronización automática de precios de Mercado Libre.
+- La activación sigue bloqueada fuera del laboratorio hasta la aprobación integral de la fase 3.
 
 Nota de procedencia para D-12: la documentación de DolarAPI se contradice sobre el origen del oficial (Ámbito / DolarHoy).
 La pantalla identifica al proveedor consultado; no puede afirmar de dónde obtiene el proveedor cada valor.

@@ -86,6 +86,34 @@ public sealed partial class DolarizacionTests
     }
 
     [Theory]
+    [InlineData(TipoConversionMonetaria.Revaluacion)]
+    [InlineData(TipoConversionMonetaria.Reversion)]
+    public async Task Recuperar_NoVuelveAAceptarFormulariosAbiertosAntesDeLaConversion(TipoConversionMonetaria tipo)
+    {
+        await ActivarAsync(1000m);
+        var tokenAbiertoAntes = (await ReferenciaMonetaria.LeerAsync(_context)).Token;
+        await CotizarAsync(1100m);
+        var conversion = await EjecutarVistaAsync(tipo);
+        Assert.True((await RecuperarAsync(conversion)).Exitoso);
+        var modelo = await ProductoAsync(_productoId);
+        Producto Alta() => new()
+        {
+            Codigo = "PEND", Nombre = "Alta pendiente", CategoriaId = modelo.CategoriaId, MarcaId = modelo.MarcaId,
+            PrecioVenta = 1_000m
+        };
+
+        // Un alta no tiene versión de fila que la frene: solo la declaración de la cotización.
+        _context.IngresoEnPesosDeclarado = tokenAbiertoAntes;
+        _context.Productos.Add(Alta());
+        await Assert.ThrowsAsync<TheBuryProject.Data.ProyeccionPreciosException>(() => _context.SaveChangesAsync());
+
+        _context.ChangeTracker.Clear();
+        await DeclararAsync();
+        _context.Productos.Add(Alta());
+        await _context.SaveChangesAsync();
+    }
+
+    [Theory]
     [InlineData("precio-editado", "importe(s) cambiaron")]
     [InlineData("alta-de-producto", "nuevos o dados de baja")]
     [InlineData("baja-de-producto", "ya no están vigentes")]

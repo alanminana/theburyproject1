@@ -40,7 +40,9 @@ public class EscrituraDePreciosArquitecturaTests
             .Where(f => f.Texto.Contains("ProyeccionSuspendida = true"))
             .Select(f => Path.GetFileName(f.Ruta));
 
-        Assert.Equal(["ConversionMonetariaService.cs"], quienes);
+        // Las dos partes de la misma clase: conversión y recuperación.
+        Assert.Equal(["ConversionMonetariaService.Recuperacion.cs", "ConversionMonetariaService.cs"],
+            quienes.Order(StringComparer.Ordinal));
     }
 
     [Fact]

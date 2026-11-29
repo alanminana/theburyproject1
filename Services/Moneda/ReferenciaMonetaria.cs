@@ -6,15 +6,17 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Services.Moneda
 {
     /// <summary>Estado monetario con el que se calculan y guardan los precios en este momento.</summary>
-    public sealed record ReferenciaMonetaria(bool Dolarizado, decimal? Compra, int Epoca, int? CotizacionId)
+    public sealed record ReferenciaMonetaria(
+        bool Dolarizado, decimal? Compra, int Epoca, int? CotizacionId, int UltimaConversionId = 0)
     {
         public static readonly ReferenciaMonetaria Pesos = new(false, null, 0, null);
 
         /// <summary>
         /// Lo que debe declarar quien ingresa un precio en pesos en modo dolarizado: identifica la cotización con la que
-        /// se le mostraron los importes. Vacío en modo pesos.
+        /// se le mostraron los importes. Vacío en modo pesos. Incluye la última conversión registrada, que nunca
+        /// retrocede: una recuperación repite cotización y período, pero no vuelve a aceptar formularios anteriores.
         /// </summary>
-        public string Token => Dolarizado ? $"{Epoca}:{CotizacionId}" : string.Empty;
+        public string Token => Dolarizado ? $"{Epoca}:{CotizacionId}:{UltimaConversionId}" : string.Empty;
 
         /// <summary>
         /// Referencia en USD de un importe en pesos; null en modo pesos. Parte de los pesos al centavo, igual que la
@@ -44,7 +46,11 @@ namespace TheBuryProject.Services.Moneda
             var fila = await context.ConfiguracionesMoneda
                 .AsNoTracking()
                 .Where(c => c.Id == ConfiguracionMoneda.IdUnico)
-                .Select(c => new { c.Modo, c.CompraAplicada, c.EpocaMonetaria, c.CotizacionAplicadaId })
+                .Select(c => new
+                {
+                    c.Modo, c.CompraAplicada, c.EpocaMonetaria, c.CotizacionAplicadaId,
+                    UltimaConversionId = context.ConversionesMonetarias.IgnoreQueryFilters().Max(x => (int?)x.Id)
+                })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (fila == null)
@@ -56,7 +62,8 @@ namespace TheBuryProject.Services.Moneda
             if (fila.CompraAplicada is not > 0m)
                 throw new InvalidOperationException("El modo dolarizado no tiene una cotización aplicada. No se guardó nada.");
 
-            return new ReferenciaMonetaria(true, fila.CompraAplicada, fila.EpocaMonetaria, fila.CotizacionAplicadaId);
+            return new ReferenciaMonetaria(
+                true, fila.CompraAplicada, fila.EpocaMonetaria, fila.CotizacionAplicadaId, fila.UltimaConversionId ?? 0);
         }
 
         /// <summary>

@@ -1,11 +1,11 @@
 # Fase 2 — dolarización de precios y costos
 
-Fecha: 2026-11-28 · Rama: `task/dolarizacion-fase2-20261128` (apilada sobre la fase 1) · Migración:
-`Moneda_ReferenciasUsd` (solo agrega columnas y dos tablas).
+Fecha: 2026-11-28 · Rama: `task/dolarizacion-fase2-20261128` (apilada sobre la fase 1) · Migraciones, solo
+aditivas: `Moneda_ReferenciasUsd` (columnas y dos tablas) y `Moneda_RecuperacionConversiones` (columnas y un índice).
 
 **La activación y la revaluación solo funcionan en el laboratorio.** `CompuertaSoloLaboratorio` exige Development y la
 base `TheBuryDolar_dev` en LocalDB. Está en el código: ningún permiso ni configuración lo habilita en otra
-instalación. Se quita en la fase 3. La reversión no pasa por la compuerta.
+instalación. Sigue bloqueada hasta la aprobación integral de la fase 3. La reversión no pasa por la compuerta.
 
 ## Modelo
 
@@ -29,8 +29,8 @@ Toda escritura con EF pasa por `Data/ProyeccionPrecios.cs` al guardar:
 | ninguno | la referencia se conserva |
 | los dos y no coinciden | se rechaza |
 
-La declaración la agrega `token-monetario.js` a cada envío de formulario en modo dolarizado. Sin ella, o con una
-anterior, no se guarda: un formulario abierto antes de una revaluación o de una reversión no se convierte en un precio
+La declaración la agrega `token-monetario.js` a cada envío de formulario en modo dolarizado. Identifica período,
+cotización y última conversión (que nunca retrocede). Sin ella, o con una anterior, no se guarda: un formulario abierto antes de una revaluación o de una reversión no se convierte en un precio
 nuevo en silencio.
 
 Las operaciones que leen, calculan y escriben toman el bloqueo compartido `moneda:precios` **antes de leer**; las
@@ -59,6 +59,30 @@ La aplicación automática (opcional, desactivada) corre solo con una cotizació
 acción manual sobre la cotización. Si queda bloqueada, lo registra y avisa a SuperAdmin una vez mientras el aviso no
 se lea.
 
+## Recuperación de una conversión confirmada por error
+
+No es la reversión: no convierte con ninguna cotización. Devuelve importes, referencias en USD, márgenes de lista,
+modo, cotización aplicada y período a como estaban antes de la **última** conversión (desde su detalle,
+«Recuperar el estado anterior»). Tiene vista previa, huella, motivo, clave de operación, auditoría propia, bloqueo
+exclusivo y verificación de integridad. Solo SuperAdmin.
+
+Se rechaza entera si desde la conversión:
+
+- cambió, se agregó o se dio de baja cualquier producto, precio de lista vigente o servicio (también un cambio de
+  importes que la conversión no había tocado);
+- se registró cualquier cambio de precio, historial o lote, aunque los importes hayan vuelto al mismo valor;
+- hubo otra conversión. Una recuperación no se puede recuperar.
+
+Ventas y cotizaciones posteriores **no** la bloquean: se informan y conservan sus importes. Al recuperar se desactiva
+la aplicación automática, para que la misma cotización no vuelva a aplicarse sola.
+
+Fuera del laboratorio permite volver a pesos (recuperar una activación), pero no recuperar una revaluación ni una
+reversión, porque eso dejaría precios dolarizados.
+
+El período vuelve al anterior, así los historiales previos recuperan su validez; las conversiones siguientes toman
+siempre un número nunca usado. Las conversiones registradas antes de esta función no se pueden recuperar. Las fechas
+de última modificación de los registros no se restauran.
+
 ## Cambios directos, lotes e historiales
 
 - Una reversión solo vale dentro del período en que se hizo el cambio: activar o desactivar la bloquea, en cualquier
@@ -79,8 +103,8 @@ puede habilitar y el webhook no publica precios. Las publicaciones manuales revi
 
 ## Permisos
 
-`moneda.activate` (activar y revertir; además exige el rol SuperAdmin) y `moneda.revalue` (aplicar la cotización):
-sembrados solo para SuperAdmin. Elegir la aplicación automática: `moneda.configure`. Editar en dólares:
+`moneda.activate` (activar, revertir y recuperar) y `moneda.revalue` (aplicar la cotización a mano): sembrados solo
+para SuperAdmin, y el servicio exige además ese rol. La aplicación automática no necesita usuario. Elegir la aplicación automática: `moneda.configure`. Editar en dólares:
 `precios.apply` (productos y listas) y `configuracion.update` (envío y armado).
 
 ## Límites conocidos
@@ -94,8 +118,6 @@ sembrados solo para SuperAdmin. Elegir la aplicación automática: `moneda.confi
 - Una revaluación cambia la versión de fila de los productos: una operación en curso que guarde el mismo producto
   (por ejemplo, confirmar una venta que descuenta stock) puede fallar por concurrencia y haber que reintentarla. No
   hay prueba específica de ese cruce; se aborda en la fase 3.
-- La recuperación técnica de una conversión ya confirmada (restaurar los valores exactos del registro) no está
-  implementada. Un fallo durante la conversión no deja efecto porque es una sola transacción.
 - Los importes de la auditoría identifican cada registro por su número interno.
 - La auditoría guarda una fila por importe que cambia en cada revaluación: con revaluaciones automáticas frecuentes,
   la tabla crece en proporción a la cantidad de precios.
