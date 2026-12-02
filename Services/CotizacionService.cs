@@ -513,6 +513,7 @@ public sealed class CotizacionService : ICotizacionService
             DniClienteLibre = cotizacion.DniClienteLibre,
             TelefonoClienteLibre = cotizacion.TelefonoClienteLibre,
             Observaciones = cotizacion.Observaciones,
+            CotizacionAplicada = cotizacion.CotizacionAplicada,
             Subtotal = cotizacion.Subtotal,
             DescuentoTotal = cotizacion.DescuentoTotal,
             TotalBase = cotizacion.TotalBase,

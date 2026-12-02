@@ -1,0 +1,111 @@
+@model TheBuryProject.ViewModels.ReporteVentasResultadoViewModel
+@{
+    var u = Model.ReferenciaUsd!;
+    var hayActual = u.CotizacionActual.HasValue;
+    static string Ars(decimal? v) => v.HasValue ? $"${v.Value:N2}" : "—";
+    static string Usd(decimal? v) => TheBuryProject.Helpers.FormatoUsd.TextoOGuion(v);
+    var operaciones = Model.Ventas.Where(v => v.CotizacionAplicada.HasValue).ToList();
+}
+
+<section class="card-erp-panel" id="reporte-referencia-usd" aria-labelledby="referencia-usd-titulo">
+    <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
+        <h2 id="referencia-usd-titulo" class="font-semibold text-slate-100 flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-xl" aria-hidden="true">currency_exchange</span>
+            Referencia en dólares
+        </h2>
+        <p class="mt-1 text-sm text-slate-400">
+            Los importes históricos en pesos no cambian. La referencia en US$ divide cada importe por la cotización guardada con la operación.
+            @if (hayActual)
+            {
+                <text>La <strong>rentabilidad estimada actual</strong> es esa ganancia en US$ valuada a la cotización aplicada hoy ($@u.CotizacionActual!.Value.ToString("N2") por dólar); no usa costos ni precios actuales.</text>
+            }
+            else
+            {
+                <text>El ERP está en modo pesos: no hay cotización aplicada, así que no se calculan equivalentes actuales.</text>
+            }
+        </p>
+    </div>
+
+    <div class="px-6 py-4 space-y-4">
+        <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="card-erp-metric">
+                <dt class="text-xs text-slate-400 uppercase tracking-wide">Rentabilidad histórica</dt>
+                <dd class="mt-1 text-xl font-bold text-slate-100" id="referencia-ganancia-historica">@(u.HayReferencia ? Ars(u.GananciaHistorica) : "—")</dd>
+                <dd class="text-xs text-slate-500 mt-1">Ventas de estas operaciones: @(u.HayReferencia ? Ars(u.TotalVentasHistorico) : "—")</dd>
+            </div>
+            <div class="card-erp-metric">
+                <dt class="text-xs text-slate-400 uppercase tracking-wide">Ganancia en US$ (referencia)</dt>
+                <dd class="mt-1 text-xl font-bold text-slate-100" id="referencia-ganancia-usd">@(u.HayReferencia ? Usd(u.GananciaUsd) : "—")</dd>
+                <dd class="text-xs text-slate-500 mt-1">Ventas: @(u.HayReferencia ? Usd(u.TotalVentasUsd) : "—")</dd>
+            </div>
+            <div class="card-erp-metric">
+                <dt class="text-xs text-slate-400 uppercase tracking-wide">Rentabilidad estimada actual</dt>
+                <dd class="mt-1 text-xl font-bold text-slate-100" id="referencia-ganancia-actual">@Ars(u.GananciaEstimadaActual)</dd>
+                <dd class="text-xs text-slate-500 mt-1">Ventas, equivalente actual: @Ars(u.TotalVentasEquivalenteActual)</dd>
+            </div>
+        </dl>
+
+        <p class="text-sm text-slate-300" id="referencia-cobertura">
+            @u.VentasConCotizacion @(u.VentasConCotizacion == 1 ? "venta" : "ventas") con cotización registrada.
+            @if (u.VentasSinCotizacion > 0 || u.DevolucionesSinCotizacion > 0)
+            {
+                <strong>
+                    Quedan fuera de esta sección @u.VentasSinCotizacion @(u.VentasSinCotizacion == 1 ? "venta" : "ventas")
+                    y @u.DevolucionesSinCotizacion @(u.DevolucionesSinCotizacion == 1 ? "devolución" : "devoluciones")
+                    sin cotización registrada: no se les completa.
+                </strong>
+            }
+            @if (u.HayReferencia)
+            {
+                <text>Los totales restan las devoluciones del período, con la cotización de su venta, y excluyen lo que no tiene costo registrado de la ganancia.</text>
+            }
+        </p>
+    </div>
+
+    @if (operaciones.Count > 0)
+    {
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Referencia en dólares por operación">
+            <table data-erp-cards class="w-full text-sm">
+                <thead>
+                    <tr class="border-y border-slate-800 bg-slate-800/50">
+                        <th scope="col" data-card="title" class="px-4 py-3 text-left font-medium text-slate-400">Venta</th>
+                        <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Cotización de la operación</th>
+                        <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Total histórico</th>
+                        <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Total en US$</th>
+                        @if (hayActual)
+                        {
+                            <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Total, equivalente actual</th>
+                        }
+                        <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Ganancia histórica</th>
+                        <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Ganancia en US$</th>
+                        @if (hayActual)
+                        {
+                            <th scope="col" data-card="half" class="px-4 py-3 text-right font-medium text-slate-400">Ganancia estimada actual</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                    @foreach (var v in operaciones)
+                    {
+                        <tr>
+                            <th scope="row" class="px-4 py-3 text-left font-mono text-xs text-slate-100">@v.NumeroVenta</th>
+                            <td class="px-4 py-3 text-right whitespace-nowrap text-slate-300">@Ars(v.CotizacionAplicada)</td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap text-slate-100">@Ars(v.Total)</td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap text-slate-300">@Usd(v.TotalUsd)</td>
+                            @if (hayActual)
+                            {
+                                <td class="px-4 py-3 text-right whitespace-nowrap text-slate-300">@Ars(v.TotalEquivalenteActual)</td>
+                            }
+                            <td class="px-4 py-3 text-right whitespace-nowrap text-slate-100">@(v.GananciaUsd.HasValue ? Ars(v.Ganancia) : "—")</td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap text-slate-300">@Usd(v.GananciaUsd)</td>
+                            @if (hayActual)
+                            {
+                                <td class="px-4 py-3 text-right whitespace-nowrap text-slate-300">@Ars(v.GananciaEstimadaActual)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

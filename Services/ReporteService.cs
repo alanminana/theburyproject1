@@ -12,7 +12,7 @@ using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services
 {
-    public class ReporteService : IReporteService
+    public partial class ReporteService : IReporteService
     {
         #region Constructor y dependencias
 
@@ -150,6 +150,7 @@ namespace TheBuryProject.Services
                         MargenPorcentaje = CalcularMargenPorcentaje(ganancia, ingresoNeto - ingresoSinCosto),
                         SinCostoRegistrado = detallesValidos.Any(d => !TieneCostoRegistrado(d)),
                         IngresoNetoSinCosto = ingresoSinCosto,
+                        CotizacionAplicada = v.CotizacionAplicada,
                         CantidadProductos = detallesValidos.Sum(d => (int)d.Cantidad)
                     };
                 }).ToList();
@@ -197,6 +198,7 @@ namespace TheBuryProject.Services
                 var clientesTop = ObtenerClientesTop(ventas, devoluciones);
                 var productosMenosVendidos = ObtenerProductosMasVendidos(ventas, filtro, menosVendidos: true);
                 var clientesFrecuentes = ObtenerClientesTop(ventas, devoluciones, porFrecuencia: true);
+                var referenciaUsd = await CompletarReferenciaUsdAsync(ventasItems, devoluciones);
 
                 return new ReporteVentasResultadoViewModel
                 {
@@ -223,7 +225,8 @@ namespace TheBuryProject.Services
                     ProductosMasVendidos = productosMasVendidos,
                     ClientesTop = clientesTop,
                     ProductosMenosVendidos = productosMenosVendidos,
-                    ClientesFrecuentes = clientesFrecuentes
+                    ClientesFrecuentes = clientesFrecuentes,
+                    ReferenciaUsd = referenciaUsd
                 };
             }
             catch (Exception ex)
@@ -706,7 +709,8 @@ namespace TheBuryProject.Services
                 {
                     // H10/D5: PrecioVenta incluye IVA; ganancia y margen se calculan sobre el precio neto (sin IVA).
                     var precioVentaNeto = VentasNetas.SinIva(p.PrecioVenta, ProductoIvaResolver.ResolverPorcentajeIVAProducto(p));
-                    var ganancia = precioVentaNeto - p.PrecioCompra;
+                    // D-15: un costo en cero es desconocido; no convierte el precio entero en ganancia.
+                    var ganancia = p.PrecioCompra > 0m ? precioVentaNeto - p.PrecioCompra : 0m;
                     var margenPorcentaje = CalcularMargenPorcentaje(ganancia, precioVentaNeto);
 
                     var ventasUltimos30Dias = ventasPorProducto.GetValueOrDefault(p.Id, 0);
@@ -723,6 +727,8 @@ namespace TheBuryProject.Services
                         MarcaNombre = p.Marca?.Nombre,
                         PrecioCompra = p.PrecioCompra,
                         PrecioVenta = p.PrecioVenta,
+                        PrecioCompraUsd = p.PrecioCompra > 0m ? p.PrecioCompraUsd : null,
+                        PrecioVentaUsd = p.PrecioVentaUsd,
                         PrecioVentaNeto = precioVentaNeto,
                         Ganancia = ganancia,
                         MargenPorcentaje = margenPorcentaje,
@@ -735,15 +741,20 @@ namespace TheBuryProject.Services
                     };
                 }).ToList();
 
+                var conCosto = productosMargen.Where(p => p.CostoRegistrado).ToList();
+                var cotizacionActual = (await Moneda.ReferenciaMonetaria.LeerAsync(_context)).Compra;
+
                 return new ReporteMargenesViewModel
                 {
                     Productos = productosMargen.OrderByDescending(p => p.GananciaPotencial).ToList(),
-                    MargenPromedioGeneral = productosMargen.Any()
-                        ? productosMargen.Average(p => p.MargenPorcentaje)
+                    ProductosSinCosto = productosMargen.Count - conCosto.Count,
+                    CotizacionActual = cotizacionActual,
+                    MargenPromedioGeneral = conCosto.Any()
+                        ? conCosto.Average(p => p.MargenPorcentaje)
                         : 0,
                     GananciaTotalPotencial = productosMargen.Sum(p => p.GananciaPotencial),
-                    ProductosConMargenBajo = productosMargen.Count(p => p.MargenPorcentaje < configRentabilidad.MargenBajoMax),
-                    ProductosConMargenAlto = productosMargen.Count(p => p.MargenPorcentaje >= configRentabilidad.MargenAltoMin),
+                    ProductosConMargenBajo = conCosto.Count(p => p.MargenPorcentaje < configRentabilidad.MargenBajoMax),
+                    ProductosConMargenAlto = conCosto.Count(p => p.MargenPorcentaje >= configRentabilidad.MargenAltoMin),
                     MargenBajoMax = configRentabilidad.MargenBajoMax,
                     MargenAltoMin = configRentabilidad.MargenAltoMin
                 };
@@ -1463,6 +1474,9 @@ namespace TheBuryProject.Services
                 // Ajustar ancho de columnas
                 worksheet.Columns().AdjustToContents();
 
+                if (reporte.ReferenciaUsd != null)
+                    AgregarHojaReferenciaUsd(workbook, reporte);
+
                 using var stream = new MemoryStream();
                 workbook.SaveAs(stream);
                 return stream.ToArray();
@@ -1508,11 +1522,35 @@ namespace TheBuryProject.Services
                     worksheet.Cell(row, 4).Value = producto.MarcaNombre;
                     worksheet.Cell(row, 5).Value = producto.PrecioCompra;
                     worksheet.Cell(row, 6).Value = producto.PrecioVenta;
-                    worksheet.Cell(row, 7).Value = producto.Ganancia;
-                    worksheet.Cell(row, 8).Value = producto.MargenPorcentaje;
+                    // D-15: sin costo registrado no se escribe una ganancia ni un margen.
+                    if (producto.CostoRegistrado)
+                    {
+                        worksheet.Cell(row, 7).Value = producto.Ganancia;
+                        worksheet.Cell(row, 8).Value = producto.MargenPorcentaje;
+                        worksheet.Cell(row, 10).Value = producto.GananciaPotencial;
+                    }
+                    else
+                    {
+                        worksheet.Cell(row, 8).Value = "Sin costo registrado";
+                    }
                     worksheet.Cell(row, 9).Value = producto.StockActual;
-                    worksheet.Cell(row, 10).Value = producto.GananciaPotencial;
+                    if (reporte.CotizacionActual.HasValue)
+                    {
+                        if (producto.PrecioCompraUsd.HasValue) worksheet.Cell(row, 11).Value = producto.PrecioCompraUsd.Value;
+                        if (producto.PrecioVentaUsd.HasValue) worksheet.Cell(row, 12).Value = producto.PrecioVentaUsd.Value;
+                    }
                     row++;
+                }
+
+                if (reporte.CotizacionActual is { } cotizacionAplicada)
+                {
+                    worksheet.Cell(1, 11).Value = "P. Compra (US$ ref.)";
+                    worksheet.Cell(1, 12).Value = "P. Venta (US$ ref.)";
+                    worksheet.Range("K1:L1").Style.Font.Bold = true;
+                    worksheet.Range("K1:L1").Style.Fill.BackgroundColor = XLColor.LightGreen;
+                    worksheet.Range($"K2:L{row}").Style.NumberFormat.Format = "\"US$ \"#,##0.00##";
+                    worksheet.Cell(row + 1, 1).Value =
+                        $"Rentabilidad estimada actual: precios y costos vigentes. Los importes en pesos son el equivalente de la referencia en US$ a ${cotizacionAplicada:N2} por dólar.";
                 }
 
                 worksheet.Range($"E2:G{row}").Style.NumberFormat.Format = "$#,##0.00";
@@ -1742,6 +1780,9 @@ namespace TheBuryProject.Services
                                     table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(3).Text($"{venta.MargenPorcentaje:N1}%").FontSize(8);
                                 }
                             });
+
+                            if (reporte.ReferenciaUsd != null)
+                                col.Item().PaddingTop(14).Element(c => ComponerReferenciaUsdPdf(c, reporte));
                         });
 
                         page.Footer().AlignCenter().Text(text =>

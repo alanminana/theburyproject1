@@ -1,5 +1,6 @@
 @model TheBuryProject.ViewModels.ReporteMargenesViewModel
 @using Microsoft.AspNetCore.Mvc.Rendering
+@using TheBuryProject.Helpers
 @{
     ViewData["Title"] = "Reporte de Márgenes";
     var categorias = ViewBag.Categorias as SelectList ?? new SelectList(Enumerable.Empty<object>());
@@ -16,7 +17,7 @@
         </a>
         <div>
             <h1 class="text-2xl font-bold text-slate-100">Reporte de Márgenes</h1>
-            <p class="text-sm text-slate-400">Análisis de márgenes por producto y categoría.</p>
+            <p class="text-sm text-slate-400">Rentabilidad estimada actual por producto, con los precios y costos vigentes. La rentabilidad histórica está en el reporte de ventas.</p>
         </div>
     </div>
 
@@ -96,8 +97,18 @@
         </div>
     </section>
 
+    @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia de cada precio y costo." })
+
     @if (Model != null)
     {
+        @if (Model.ProductosSinCosto > 0)
+        {
+            <p class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200" id="margenes-sin-costo">
+                <strong>Sin costo registrado:</strong> @Model.ProductosSinCosto @(Model.ProductosSinCosto == 1 ? "producto tiene" : "productos tienen") costo en cero.
+                No entran en el margen promedio ni en la ganancia potencial.
+            </p>
+        }
+
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div class="card-erp-metric">
                 <p class="text-xs text-slate-400 uppercase tracking-wide">Margen promedio</p>
@@ -157,14 +168,26 @@
                                     <td class="px-4 py-3 font-medium text-slate-100">@p.Nombre</td>
                                     <td class="px-4 py-3 text-slate-400">@p.CategoriaNombre</td>
                                     <td class="px-4 py-3 text-slate-400">@(p.MarcaNombre ?? "—")</td>
-                                    <td class="px-4 py-3 text-right text-slate-400">$@p.PrecioCompra.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right text-slate-100" title="Neto sin IVA: $@p.PrecioVentaNeto.ToString("N2")">$@p.PrecioVenta.ToString("N2")</td>
+                                    <td class="px-4 py-3 text-right text-slate-400">
+                                        @(p.CostoRegistrado ? "$" + p.PrecioCompra.ToString("N2") : "—")
+                                        @if (p.PrecioCompraUsd.HasValue)
+                                        {
+                                            <span class="block text-xs whitespace-nowrap" data-ref-usd>@FormatoUsd.Texto(p.PrecioCompraUsd.Value)</span>
+                                        }
+                                    </td>
+                                    <td class="px-4 py-3 text-right text-slate-100" title="Neto sin IVA: $@p.PrecioVentaNeto.ToString("N2")">
+                                        $@p.PrecioVenta.ToString("N2")
+                                        @if (p.PrecioVentaUsd.HasValue)
+                                        {
+                                            <span class="block text-xs whitespace-nowrap text-slate-400" data-ref-usd>@FormatoUsd.Texto(p.PrecioVentaUsd.Value)</span>
+                                        }
+                                    </td>
                                     <td class="px-4 py-3 text-right">
-                                        <span class="font-semibold @margenColor">@p.MargenPorcentaje.ToString("N1")%</span>
+                                        <span class="font-semibold @(p.CostoRegistrado ? margenColor : "text-slate-400")">@(p.CostoRegistrado ? p.MargenPorcentaje.ToString("N1") + "%" : "—")</span>
                                         <span class="block text-xs text-slate-400">@p.MargenCategoria</span>
                                     </td>
                                     <td class="px-4 py-3 text-right text-slate-400">@p.StockActual.ToString("N0")</td>
-                                    <td class="px-4 py-3 text-right text-emerald-400">$@p.GananciaPotencial.ToString("N2")</td>
+                                    <td class="px-4 py-3 text-right text-emerald-400">@(p.CostoRegistrado ? "$" + p.GananciaPotencial.ToString("N2") : "—")</td>
                                 </tr>
                             }
                         </tbody>

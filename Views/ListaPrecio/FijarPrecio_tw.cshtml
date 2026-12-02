@@ -20,8 +20,8 @@
           data-margen="@ListaPrecioUiHelper.Numero(Model.MargenPorcentaje)" data-recargo="@ListaPrecioUiHelper.Numero(Model.RecargoPorcentaje)"
           data-minimo="@ListaPrecioUiHelper.Numero(Model.MargenMinimoPorcentaje)" data-redondeo="@Model.ReglaRedondeo">
         <dl class="inv-resumen">
-            <div><dt>Costo del producto</dt><dd>@ListaPrecioUiHelper.Moneda(Model.CostoProducto)</dd></div>
-            <div><dt>Precio base</dt><dd>@ListaPrecioUiHelper.Moneda(Model.PrecioBase)</dd></div>
+            <div><dt>Costo del producto</dt><dd>@ListaPrecioUiHelper.Moneda(Model.CostoProducto)@if (Model.CostoProductoUsd.HasValue) {<span class="inv-sub" data-ref-usd> Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoProductoUsd.Value)</span>}</dd></div>
+            <div><dt>Precio base</dt><dd>@ListaPrecioUiHelper.Moneda(Model.PrecioBase)@if (Model.PrecioBaseUsd.HasValue) {<span class="inv-sub" data-ref-usd> Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.PrecioBaseUsd.Value)</span>}</dd></div>
             <div><dt>Sugerido por la lista</dt><dd>@(Model.PrecioSugerido.HasValue ? ListaPrecioUiHelper.Moneda(Model.PrecioSugerido.Value) : "—")</dd></div>
             <div><dt class="lp-label-row">Margen mínimo <partial name="_ListaPrecioInfo" model='"margen-minimo"' /></dt><dd>@ListaPrecioUiHelper.Porcentaje(Model.MargenMinimoPorcentaje)</dd></div>
         </dl>

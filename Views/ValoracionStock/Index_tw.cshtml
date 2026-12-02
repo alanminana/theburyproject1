@@ -119,6 +119,19 @@
             <dd class="mt-1 text-xs text-slate-400">@r.ProductosConValorParcial parcial@(r.ProductosConValorParcial == 1 ? "" : "es") · @r.ProductosSinCompras sin compras@(r.ProductosConValorParcial > 0 ? " · parcial " + Total(r.ValorParcialTotal) : "")</dd>
         </div>
     </dl>
+
+    @if (Model.ValuacionActual is { } actual)
+    {
+        <p class="mt-3 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm text-slate-300" id="vsg-referencia-actual">
+            <strong>Stock al costo de ficha vigente (referencia actual):</strong>
+            <span class="whitespace-nowrap">@FormatoUsd.Texto(actual.TotalUsd)</span>, equivalente a <span class="whitespace-nowrap">@Total(actual.TotalPesos)</span>
+            en @actual.Productos producto@(actual.Productos == 1 ? "" : "s") de este filtro.
+            @if (actual.ProductosSinCosto > 0)
+            {
+                <text>Quedan fuera @actual.ProductosSinCosto sin costo registrado.</text>
+            }
+        </p>
+    }
 </section>
 
 <form asp-action="Index" method="get" class="filter-panel-erp mb-4" aria-label="Filtros de valoración de stock">
@@ -197,6 +210,10 @@
                                 <span class="block whitespace-nowrap font-bold text-primary">@i.Codigo</span>
                                 <span class="block text-sm">@i.Nombre</span>
                                 <span class="block text-xs text-slate-400">@i.Categoria · @i.Marca</span>
+                                @if (i.CostoFichaUsd.HasValue)
+                                {
+                                    <span class="block text-xs text-slate-400" data-ref-usd>Costo de ficha @FormatoUsd.Texto(i.CostoFichaUsd.Value) = @Costo(i.CostoFichaProducto)</span>
+                                }
                                 <span class="@BadgeClase(i.Estado) mt-1.5">@ValoracionStockGerencialService.EtiquetaEstado(i.Estado)</span>
                                 <span class="mt-1 block text-xs text-slate-400">@i.Observacion</span>
                             </td>

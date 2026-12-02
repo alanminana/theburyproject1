@@ -357,7 +357,7 @@ public class PrecioService : IPrecioService
         var productos = await query
             .OrderBy(p => p.Codigo)
             .Skip((pagina - 1) * tamano).Take(tamano)
-            .Select(p => new { p.Id, p.Codigo, p.Nombre, p.PrecioCompra, p.PrecioVenta })
+            .Select(p => new { p.Id, p.Codigo, p.Nombre, p.PrecioCompra, p.PrecioVenta, p.PrecioCompraUsd, p.PrecioVentaUsd })
             .ToListAsync();
 
         var ids = productos.Select(p => p.Id).ToList();
@@ -385,6 +385,9 @@ public class PrecioService : IPrecioService
                     CostoProducto = p.PrecioCompra,
                     PrecioBase = p.PrecioVenta,
                     PrecioEnLista = v?.Precio,
+                    CostoProductoUsd = p.PrecioCompra > 0m ? p.PrecioCompraUsd : null,
+                    PrecioBaseUsd = p.PrecioVentaUsd,
+                    PrecioEnListaUsd = v?.PrecioUsd,
                     CostoEnLista = v?.Costo,
                     MargenPorcentaje = v?.MargenPorcentaje,
                     VigenciaDesde = v?.VigenciaDesde,

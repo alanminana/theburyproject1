@@ -1,0 +1,68 @@
+@using System.Globalization
+@model TheBuryProject.Services.Moneda.CapacidadAuditoria?
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    string Numero(long valor) => valor.ToString("N0", cultura);
+    string Tamanio(double mb) => mb >= 1024 ? (mb / 1024).ToString("0.##", cultura) + " GB" : mb.ToString("0.##", cultura) + " MB";
+    string Kb(long? kb) => kb is { } v ? Tamanio(v / 1024d) : "No disponible";
+}
+
+<h3 class="mt-5 text-sm font-semibold text-slate-100" id="capacidad-titulo">Capacidad para la auditoría de conversiones</h3>
+@if (Model is null)
+{
+    <p class="mt-1 text-sm text-slate-400" data-capacidad="no-disponible">No se pudo consultar el tamaño de la base.</p>
+}
+else
+{
+    var d = Model.Datos;
+    var menosDeUnAnio = Model.AplicacionesQueEntran is < 365;
+    <p class="mt-1 text-sm text-slate-400">
+        Cada vez que se aplica una cotización queda registrado cada importe que cambia. Estimación orientativa: no
+        considera lo que crece el resto de la base y no bloquea ninguna operación.
+    </p>
+    <dl class="moneda-resumen" data-capacidad="disponible">
+        <div>
+            <dt>Productos e importes por aplicación</dt>
+            <dd>@Numero(d.Productos) productos</dd>
+            <dd class="moneda-ayuda">Hasta @Numero(d.ImportesPorAplicacion) importes, con listas, envío y armado</dd>
+        </div>
+        <div>
+            <dt>Crecimiento por aplicación</dt>
+            <dd>@Tamanio(Model.MbPorAplicacion)</dd>
+            <dd class="moneda-ayuda">
+                @Model.BytesPorImporte.ToString("0", cultura) bytes por importe,
+                @(Model.BytesMedidosEnEstaBase ? "medidos en esta base" : "según la medición de referencia")
+            </dd>
+        </div>
+        <div>
+            <dt>En un año</dt>
+            <dd>@Tamanio(Model.GbPorAnio(365) * 1024) aplicando a diario</dd>
+            <dd class="moneda-ayuda">@Tamanio(Model.GbPorAnio(52) * 1024) aplicando una vez por semana</dd>
+        </div>
+        <div>
+            <dt>Espacio de la base</dt>
+            <dd>@Kb(d.UsadoKb) usados</dd>
+            <dd class="moneda-ayuda">
+                @(d.Express ? $"SQL Server Express: hasta {Kb(Model.LimiteEdicionKb)} por base. " : "")
+                Disco libre: @Kb(d.DiscoLibreKb)
+            </dd>
+        </div>
+        <div>
+            <dt>Espacio disponible estimado</dt>
+            <dd>@Kb(Model.MargenKb)</dd>
+            <dd class="moneda-ayuda">@(Model.LimitaPor is { } motivo ? $"Lo limita {motivo}" : "Sin un límite que se pueda consultar")</dd>
+        </div>
+        <div>
+            <dt>Aplicaciones que entran</dt>
+            <dd>@(Model.AplicacionesQueEntran is { } caben ? Numero(caben) : "No se puede estimar")</dd>
+            <dd class="moneda-ayuda">Con la auditoría completa y sin otro crecimiento</dd>
+        </div>
+    </dl>
+    @if (menosDeUnAnio)
+    {
+        <p class="dolar-card__alerta" data-capacidad-alerta>
+            <span class="material-symbols-outlined text-base" aria-hidden="true">database</span>
+            <span>Aplicando una vez por día, el espacio disponible alcanzaría para menos de un año. Revisalo antes de activar la aplicación automática.</span>
+        </p>
+    }
+}

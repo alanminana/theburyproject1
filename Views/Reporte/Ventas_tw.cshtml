@@ -306,6 +306,11 @@
             </div>
         }
 
+        @if (r.ReferenciaUsd != null)
+        {
+            <partial name="_VentasReferenciaUsd" model="r" />
+        }
+
         @if (r.ProductosMasVendidos.Any() || r.ClientesTop.Any())
         {
             <div class="grid gap-6 lg:grid-cols-2">

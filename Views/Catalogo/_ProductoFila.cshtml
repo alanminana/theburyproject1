@@ -67,6 +67,10 @@
     <td data-label="Stock"><span class="@stockClase">@stockTexto</span></td>
     <td data-label="Precio vigente" class="inv-col-num">
         <p class="inv-importe">$ @Model.PrecioActual.ToString("N2")</p>
+        @if (Model.PrecioActualUsd.HasValue)
+        {
+            <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.PrecioActualUsd.Value)</p>
+        }
         <p class="inv-sub">
             @if (Model.TienePrecioLista)
             {
@@ -76,8 +80,19 @@
             {
                 <text>Precio base</text>
             }
-            · <span class="@margenClase" title="Margen sobre costo">@Model.MargenPorcentaje.ToString("N1")%</span>
+            @if (Model.Costo > 0m)
+            {
+                <text>·</text> <span class="@margenClase" title="Margen sobre costo">@Model.MargenPorcentaje.ToString("N1")%</span>
+            }
+            else
+            {
+                <text>·</text> <span class="inv-text-muted">sin costo registrado</span>
+            }
         </p>
+        @if (Model.CostoUsd.HasValue)
+        {
+            <p class="inv-sub" data-ref-usd>Costo $ @Model.Costo.ToString("N2") · ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoUsd.Value)</p>
+        }
     </td>
     <td data-label="Comisión" class="inv-col-num">
         @if (puedeEditar)

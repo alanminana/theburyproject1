@@ -258,6 +258,10 @@ namespace TheBuryProject.Controllers
                     percepcionesCompra = vm.PercepcionesCompra,
                     otrosCostosCompra = vm.OtrosCostosCompra,
                     precioVenta = vm.PrecioVenta,
+                    // Referencias en USD (solo lectura); null en modo pesos.
+                    precioVentaUsd = producto.PrecioVentaUsd,
+                    precioCompraUsd = producto.PrecioCompra > 0m ? producto.PrecioCompraUsd : null,
+                    costoEnvioUsd = producto.CostoEnvioUsd,
                     porcentajeIVA = vm.PorcentajeIVA,
                     porcentajeIVACompra = vm.PorcentajeIVACompra,
                     alicuotaIVAId = vm.AlicuotaIVAId,

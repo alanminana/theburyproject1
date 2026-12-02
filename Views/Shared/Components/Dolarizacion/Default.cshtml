@@ -114,6 +114,8 @@
         </fieldset>
     </form>
 
+    @await Html.PartialAsync("_CapacidadAuditoria", Model.Capacidad)
+
     <h3 class="mt-5 text-sm font-semibold text-slate-100">Conversiones realizadas</h3>
     @if (Model.Conversiones.Count == 0)
     {

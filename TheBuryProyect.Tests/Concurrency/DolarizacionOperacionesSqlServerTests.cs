@@ -22,6 +22,25 @@ public class DolarizacionOperacionesSqlServerTests
     public DolarizacionOperacionesSqlServerTests(DolarizacionOperacionesSqlHostFixture fx) : base(fx) { }
 
     /// <summary>
+    /// La comprobación de capacidad lee tamaños reales de SQL Server (archivos de datos, edición, versión) y no escribe.
+    /// </summary>
+    [SqlServerConcFact]
+    public async Task ComprobacionDeCapacidad_LeeLaBaseReal_YNoEscribe()
+    {
+        using var scope = _fx.Services.CreateScope();
+        var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var antes = await contexto.ConversionesMonetarias.IgnoreQueryFilters().CountAsync();
+
+        var capacidad = await scope.ServiceProvider.GetRequiredService<ICapacidadAuditoriaService>().ComprobarAsync();
+
+        Assert.NotNull(capacidad);
+        Assert.True(capacidad!.Datos.UsadoKb > 0 && capacidad.Datos.AsignadoKb >= capacidad.Datos.UsadoKb);
+        Assert.True(capacidad.Datos.VersionMayor >= 14);
+        Assert.True(capacidad.MbPorAplicacion >= 0);
+        Assert.Equal(antes, await contexto.ConversionesMonetarias.IgnoreQueryFilters().CountAsync());
+    }
+
+    /// <summary>
     /// La revaluación cambia la versión de fila de todos los productos y la salida de stock actualiza el producto. Sin
     /// coordinación, la que confirma segunda falla. Con el bloqueo, quien llega después espera y las dos terminan bien.
     /// </summary>
