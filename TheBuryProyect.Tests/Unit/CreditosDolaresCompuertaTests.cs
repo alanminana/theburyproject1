@@ -237,4 +237,44 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         Assert.Equal(2, await ctx.Cuotas.ConCreditosEnDolares().CountAsync());
         Assert.Equal(2, await ctx.PagosCuota.ConCreditosEnDolares().CountAsync());
     }
+
+    [Fact]
+    public async Task UnCobroEnPesosYaGuardado_NoAdmiteDatosEnDolares_NiConAutorizacion()
+    {
+        await using var ctx = Ctx();
+        var credito = new Credito { ClienteId = 1, Numero = "P-20" };
+        credito.Cuotas.Add(new Cuota { NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow, MontoTotal = 1_000m });
+        ctx.Creditos.Add(credito);
+        await ctx.SaveChangesAsync();
+        var pago = new PagoCuota { CuotaId = credito.Cuotas.Single().Id, ImporteTotal = 500m };
+        ctx.PagosCuota.Add(pago);
+        await ctx.SaveChangesAsync();
+
+        pago.TipoCambioCobro = 1_000m;
+        pago.ImporteUsdAcreditado = 1m;
+        await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+
+        ctx.CreditosEnDolaresAutorizados = true;
+        await Assert.ThrowsAsync<MezclaDeMonedasException>(() => ctx.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task CuotaNuevaDeUnCreditoEnDolaresNoRastreado_SeValidaConsultandoElCredito()
+    {
+        int creditoId;
+        await using (var alta = Ctx())
+        {
+            alta.CreditosEnDolaresAutorizados = true;
+            var c = CreditoUsd("U-30");
+            alta.Creditos.Add(c);
+            await alta.SaveChangesAsync();
+            creditoId = c.Id;
+        }
+
+        await using var ctx = Ctx();
+        ctx.Cuotas.Add(new Cuota { CreditoId = creditoId, NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow, MontoTotal = 800_000m });
+        await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        ctx.CreditosEnDolaresAutorizados = true;
+        await Assert.ThrowsAsync<MezclaDeMonedasException>(() => ctx.SaveChangesAsync());
+    }
 }

@@ -38,6 +38,7 @@ namespace TheBuryProject.Data
 
             var autorizado = context.CreditosEnDolaresAutorizados;
             var modalidadPorCredito = new Dictionary<int, ModalidadCredito>();
+            var modalidadPorCuota = new Dictionary<int, ModalidadCredito>();
             foreach (var e in context.ChangeTracker.Entries<Credito>().Where(e => e.State != EntityState.Detached && e.Entity.Id != 0))
                 modalidadPorCredito[e.Entity.Id] = e.Entity.Modalidad;
 
@@ -49,10 +50,10 @@ namespace TheBuryProject.Data
                         VerificarCredito(entry, credito, autorizado);
                         break;
                     case Cuota cuota:
-                        VerificarCuota(entry, cuota, autorizado, modalidadPorCredito);
+                        VerificarCuota(context, entry, cuota, autorizado, modalidadPorCredito);
                         break;
                     case PagoCuota pago:
-                        VerificarPago(entry, pago, autorizado);
+                        VerificarPago(context, entry, pago, autorizado, modalidadPorCuota);
                         break;
                 }
             }
@@ -80,7 +81,7 @@ namespace TheBuryProject.Data
         }
 
         private static void VerificarCuota(
-            EntityEntry entry, Cuota cuota, bool autorizado, IReadOnlyDictionary<int, ModalidadCredito> modalidadPorCredito)
+            AppDbContext context, EntityEntry entry, Cuota cuota, bool autorizado, Dictionary<int, ModalidadCredito> modalidadPorCredito)
         {
             var tieneUsd = cuota.MontoTotalUsd != null || cuota.MontoCapitalUsd != null || cuota.MontoInteresUsd != null
                            || cuota.MontoPagadoUsd != null || cuota.MontoPunitorioUsd != null;
@@ -96,25 +97,59 @@ namespace TheBuryProject.Data
                 modalidad = cuota.Credito.Modalidad;
             else if (modalidadPorCredito.TryGetValue(cuota.CreditoId, out var m))
                 modalidad = m;
+            else if (cuota.CreditoId != 0)
+            {
+                // El crédito padre no está rastreado: se consulta (sin el filtro SoloPesosFijos). Es raro y se guarda por crédito.
+                modalidad = context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                    .Where(c => c.Id == cuota.CreditoId).Select(c => (ModalidadCredito?)c.Modalidad).FirstOrDefault();
+                if (modalidad != null) modalidadPorCredito[cuota.CreditoId] = modalidad.Value;
+            }
 
             if (modalidad == ModalidadCredito.PesosFijos && tieneUsd)
                 throw new MezclaDeMonedasException($"La cuota {cuota.NumeroCuota} tiene importes en dólares pero su crédito es en pesos fijos.");
+            if (modalidad == ModalidadCredito.Dolares && entry.State == EntityState.Added && !autorizado)
+                throw NoHabilitado("agregar una cuota a un crédito en dólares");
             if (modalidad == ModalidadCredito.Dolares && entry.State == EntityState.Added
                 && (cuota.MontoCapitalUsd is null || cuota.MontoInteresUsd is null || cuota.MontoTotalUsd is null || cuota.MontoPagadoUsd is null))
                 throw new MezclaDeMonedasException($"La cuota {cuota.NumeroCuota} de un crédito en dólares debe tener todos sus importes en dólares.");
         }
 
-        private static void VerificarPago(EntityEntry entry, PagoCuota pago, bool autorizado)
+        private static readonly string[] PropiedadesUsdPago =
+        {
+            nameof(PagoCuota.TipoCambioCobro), nameof(PagoCuota.TipoCambioCobroId), nameof(PagoCuota.ImporteUsdAcreditado),
+            nameof(PagoCuota.ImporteAplicadoCuotaUsd), nameof(PagoCuota.ImporteAplicadoPunitorioUsd),
+            nameof(PagoCuota.TipoCambioVencidoAutorizadoPor), nameof(PagoCuota.TipoCambioVencidoMotivo), nameof(PagoCuota.TipoCambioVencidoAutorizadoUtc)
+        };
+
+        private static void VerificarPago(
+            AppDbContext context, EntityEntry entry, PagoCuota pago, bool autorizado, Dictionary<int, ModalidadCredito> modalidadPorCuota)
         {
             var tieneUsd = pago.TipoCambioCobro != null || pago.ImporteUsdAcreditado != null
                            || pago.ImporteAplicadoCuotaUsd != null || pago.ImporteAplicadoPunitorioUsd != null;
-            if (!tieneUsd)
+            var toca = entry.State == EntityState.Added
+                ? tieneUsd
+                : PropiedadesUsdPago.Any(p => entry.Property(p).IsModified);
+            if (!tieneUsd && !toca)
                 return;
 
-            if (entry.State == EntityState.Added && !autorizado)
+            if (toca && !autorizado)
                 throw NoHabilitado("cobrar una cuota de un crédito en dólares");
-            if (pago.TipoCambioCobro is null || pago.ImporteUsdAcreditado is null)
+            if (tieneUsd && (pago.TipoCambioCobro is null || pago.ImporteUsdAcreditado is null))
                 throw new MezclaDeMonedasException("Un cobro en dólares necesita la cotización del cobro y los dólares acreditados.");
+
+            // El cobro en dólares solo puede ser de una cuota de un crédito en dólares.
+            ModalidadCredito? modalidad = pago.Cuota?.Credito?.Modalidad;
+            if (modalidad is null && modalidadPorCuota.TryGetValue(pago.CuotaId, out var conocida))
+                modalidad = conocida;
+            if (modalidad is null && pago.CuotaId != 0)
+            {
+                modalidad = context.Cuotas.ConCreditosEnDolares().AsNoTracking()
+                    .Where(c => c.Id == pago.CuotaId).Select(c => (ModalidadCredito?)c.Credito.Modalidad).FirstOrDefault();
+                if (modalidad != null) modalidadPorCuota[pago.CuotaId] = modalidad.Value;
+            }
+
+            if (tieneUsd && modalidad == ModalidadCredito.PesosFijos)
+                throw new MezclaDeMonedasException("Un cobro con importes en dólares no puede aplicarse a una cuota de un crédito en pesos fijos.");
         }
 
         private static CreditoDolarizadoNoHabilitadoException NoHabilitado(string accion) =>

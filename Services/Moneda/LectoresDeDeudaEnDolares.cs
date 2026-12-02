@@ -61,6 +61,7 @@ namespace TheBuryProject.Services.Moneda
 
             // Coinciden con la búsqueda por texto pero no leen deuda de créditos
             Na("Data/AppDbContext.cs", "mapeo y barreras del modelo"),
+            Na("Data/CreditosDolaresSaveGuard.cs", "barrera de guardado: consulta la moneda del crédito padre para validar, no lee deuda"),
             Na("Controllers/ConfiguracionPagoController.cs", "cuotas de tarjeta y recargos"),
             Na("Controllers/ProductoController.cs", "configuración de crédito personal por producto"),
             Na("Controllers/CuentaPorPagarController.cs", "cuentas por pagar a proveedores"),

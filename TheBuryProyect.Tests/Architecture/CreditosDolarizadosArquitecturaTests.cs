@@ -28,6 +28,7 @@ public class CreditosDolarizadosArquitecturaTests
         "Services/Moneda/CreditoDolaresCalculador.cs",
         "Data/CreditosDolaresSaveGuard.cs",
         "Data/CreditosDolaresModelConfiguration.cs",
+        "Data/MigracionesGuard.cs", // nombra las columnas de la fase 4 para bloquear su DDL
         "Services/CreditoService.cs", // rechazo explícito del cobro de créditos en dólares (hasta 4.3)
     };
 
@@ -101,7 +102,7 @@ public class CreditosDolarizadosArquitecturaTests
         var declaran = LectoresDeDeudaEnDolares.Todos
             .Where(l => l.Estado is EstadoLectorDeuda.Adaptado or EstadoLectorDeuda.PendienteUsd)
             .Select(l => l.Archivo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        declaran.UnionWith(new[] { "Data/CreditosDolaresModelConfiguration.cs", "Services/Moneda/LectoresDeDeudaEnDolares.cs" });
+        declaran.UnionWith(new[] { "Data/CreditosDolaresModelConfiguration.cs", "Services/Moneda/LectoresDeDeudaEnDolares.cs", "Data/CreditosDolaresSaveGuard.cs" });
 
         var infractores = ArchivosCs()
             .Where(a => File.ReadAllText(a.Ruta).Contains("ConCreditosEnDolares", StringComparison.Ordinal) && !declaran.Contains(a.Relativa))

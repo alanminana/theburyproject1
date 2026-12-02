@@ -47,6 +47,7 @@ public sealed class AislamientoFase4Tests : IDisposable
     [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=TheBuryDolar_dev;Trusted_Connection=True", false)]
     [InlineData(@"Server=(localdb)\MSSQLLocalDB;Database=TheBuryProjectDb;Trusted_Connection=True", false)]
     [InlineData(@"Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True", false)]
+    [InlineData(@"Server=servidor-real;Database=TheBuryDolar_f4;Trusted_Connection=True", false)]
     [InlineData("", false)]
     [InlineData("cadena inválida;;", false)]
     public void Fase4Habilitada_SoloEnSuLaboratorio(string cadena, bool esperado) =>

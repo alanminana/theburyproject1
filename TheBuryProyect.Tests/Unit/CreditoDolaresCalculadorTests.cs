@@ -322,33 +322,23 @@ public sealed class CreditoDolaresCalculadorTests
     }
 
     [Fact]
-    public void Modelo_CuotaConUsdIncompletoOIncoherente_SeRechaza()
+    public void Modelo_LaBaseRechazaCuotaConUsdIncompletoOIncoherente_AunSaltandoseLaBarreraDeGuardado()
     {
         var (ctx, conn) = Contexto();
         using var _ = conn; using var __ = ctx;
         ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "CRE-5" });
         ctx.SaveChanges();
-        var creditoId = ctx.Creditos.Single().Id;
-        ctx.ChangeTracker.Clear();
-
-        ctx.Cuotas.Add(new Cuota { CreditoId = creditoId, NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow, MontoTotalUsd = 10m });
-        Assert.Throws<DbUpdateException>(() => ctx.SaveChanges());
-        ctx.ChangeTracker.Clear();
-
-        ctx.Cuotas.Add(new Cuota
-        {
-            CreditoId = creditoId, NumeroCuota = 2, FechaVencimiento = DateTime.UtcNow,
-            MontoCapitalUsd = 6m, MontoInteresUsd = 3m, MontoTotalUsd = 10m, MontoPagadoUsd = 0m
-        });
-        Assert.Throws<DbUpdateException>(() => ctx.SaveChanges()); // 6 + 3 ≠ 10
-        ctx.ChangeTracker.Clear();
-
-        ctx.Cuotas.Add(new Cuota
-        {
-            CreditoId = creditoId, NumeroCuota = 3, FechaVencimiento = DateTime.UtcNow,
-            MontoCapitalUsd = 7m, MontoInteresUsd = 3m, MontoTotalUsd = 10m, MontoPagadoUsd = 0m
-        });
+        ctx.Cuotas.Add(new Cuota { CreditoId = ctx.Creditos.Single().Id, NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow });
         ctx.SaveChanges();
+
+        // SQL directo: prueba el CHECK de la tabla por sí solo.
+        Assert.ThrowsAny<Exception>(() => ctx.Database.ExecuteSqlRaw("UPDATE \"Cuotas\" SET \"MontoTotalUsd\" = 10"));
+        Assert.ThrowsAny<Exception>(() => ctx.Database.ExecuteSqlRaw(
+            "UPDATE \"Cuotas\" SET \"MontoCapitalUsd\" = 6, \"MontoInteresUsd\" = 3, \"MontoTotalUsd\" = 10, \"MontoPagadoUsd\" = 0")); // 6 + 3 ≠ 10
+        Assert.ThrowsAny<Exception>(() => ctx.Database.ExecuteSqlRaw(
+            "UPDATE \"Cuotas\" SET \"MontoCapitalUsd\" = 7, \"MontoInteresUsd\" = 3, \"MontoTotalUsd\" = 10, \"MontoPagadoUsd\" = 11")); // pagado > total
+        ctx.Database.ExecuteSqlRaw(
+            "UPDATE \"Cuotas\" SET \"MontoCapitalUsd\" = 7, \"MontoInteresUsd\" = 3, \"MontoTotalUsd\" = 10, \"MontoPagadoUsd\" = 0");
     }
 
     // ===== Precisión monetaria =====

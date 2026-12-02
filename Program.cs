@@ -93,6 +93,7 @@ if (esLaboratorio && !builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
     options.UseSqlServer(defaultConnectionString);
+    options.AddInterceptors(new GuardDdlFase4Interceptor(builder.Configuration));
     if (esLaboratorio)
         options.AddInterceptors(LaboratorioGuard.Interceptor);
 });

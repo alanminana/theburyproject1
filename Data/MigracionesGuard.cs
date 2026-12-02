@@ -12,6 +12,62 @@ namespace TheBuryProject.Data
     /// (env <c>Database__AllowMigrations</c>) o el modo <c>--migrate</c> (servicio one-shot de docker-compose, que es explícito por definición).
     /// Una base nueva o vacía (sin historial) se sigue creando sin pedir nada. Si no está autorizado se corta ANTES de migrar y de sembrar.
     /// </summary>
+    /// <summary>
+    /// Última defensa de la migración de la fase 4: bloquea el DDL que agrega sus columnas contra cualquier base que no sea su
+    /// laboratorio, venga de donde venga (arranque, <c>--migrate</c>, <c>dotnet ef database update</c> o un script). Se evalúa sobre la
+    /// conexión del propio comando, así que no depende de qué guarda se haya consultado antes.
+    /// </summary>
+    public sealed class GuardDdlFase4Interceptor(IConfiguration configuration) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        private static readonly System.Text.RegularExpressions.Regex Ddl = new(
+            @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        public override Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> NonQueryExecuting(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result)
+        {
+            Verificar(command);
+            return result;
+        }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Verificar(command);
+            return ValueTask.FromResult(result);
+        }
+
+        /// <summary>Una base con usuarios cargados es una instalación real; durante una migración desde cero todavía no hay ninguno.</summary>
+        private static bool BaseConDatosReales(System.Data.Common.DbCommand origen)
+        {
+            if (origen.Connection is null)
+                return true; // sin conexión no se puede comprobar: se falla cerrado
+            using var consulta = origen.Connection.CreateCommand();
+            consulta.Transaction = origen.Transaction;
+            consulta.CommandText =
+                "SELECT CASE WHEN OBJECT_ID(N'dbo.AspNetUsers', N'U') IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.AspNetUsers) THEN 1 ELSE 0 END";
+            return Convert.ToInt32(consulta.ExecuteScalar()) == 1;
+        }
+
+        private void Verificar(System.Data.Common.DbCommand command)
+        {
+            if (!Ddl.IsMatch(command.CommandText))
+                return;
+            if (MigracionesGuard.Fase4Habilitada(command.Connection?.ConnectionString, configuration))
+                return;
+            if (!BaseConDatosReales(command))
+                return; // base nueva o vacía (CI, instalación nueva): el esquema completo se crea sin pedir nada
+            if (!BaseConDatosReales(command))
+                return; // base nueva o vacía (CI, instalación nueva): el esquema completo se crea sin pedir nada
+
+            throw new MigracionesNoAutorizadasException(
+                $"La migración {MigracionesGuard.MigracionFase4} (créditos en dólares, fase 4) solo se aplica en el laboratorio " +
+                $"({LaboratorioGuard.BaseFase4}) o con {MigracionesGuard.ClaveHabilitacionFase4}=true. No se modificó nada.");
+        }
+    }
+
     public static class MigracionesGuard
     {
         public const string ClaveConfiguracion = "Database:AllowMigrations";
@@ -34,8 +90,9 @@ namespace TheBuryProject.Data
                 return false;
             try
             {
-                return string.Equals(new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString).InitialCatalog,
-                    LaboratorioGuard.BaseFase4, StringComparison.OrdinalIgnoreCase);
+                var cadena = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
+                return string.Equals(cadena.DataSource, LaboratorioGuard.ServidorExclusivo, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(cadena.InitialCatalog, LaboratorioGuard.BaseFase4, StringComparison.OrdinalIgnoreCase);
             }
             catch (ArgumentException)
             {

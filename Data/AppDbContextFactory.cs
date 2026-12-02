@@ -49,7 +49,7 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
         optionsBuilder.UseSqlServer(connectionString);
         // Cubre `dotnet ef database update --connection …`, que cambia el destino DESPUÉS de crear el contexto.
-        optionsBuilder.AddInterceptors(new GuardConexionRealInterceptor(configuration));
+        optionsBuilder.AddInterceptors(new GuardConexionRealInterceptor(configuration), new GuardDdlFase4Interceptor(configuration));
         // Laboratorio: tampoco el CLI de EF puede abrir otra base que la exclusiva.
         if (esLaboratorio)
             optionsBuilder.AddInterceptors(LaboratorioGuard.Interceptor);

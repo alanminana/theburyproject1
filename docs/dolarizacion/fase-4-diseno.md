@@ -163,13 +163,17 @@ Sobrepago: rechazo. Rechazo ⇒ ningún cambio parcial (transacción).
 - **Refuerzo de esta rama:** la migración `Credito_Dolarizacion_Fase4_Modelo` queda bloqueada por `MigracionesGuard.ExigirHabilitacionFase4`
   aunque se active `AllowMigrations=true` o el modo `--migrate`: solo corre en la base `TheBuryDolar_f4` o con
   `Database:AllowDolarizacionFase4=true`, nombrada a propósito. Bases nuevas o vacías (CI, instalaciones nuevas) no se ven afectadas.
+- **DDL de la fase 4 (CLI de EF y cualquier ejecución):** `GuardDdlFase4Interceptor` bloquea los comandos que agregan sus columnas
+  contra toda base con usuarios cargados que no sea `TheBuryDolar_f4` en `(localdb)\MSSQLLocalDB` (o sin `Database:AllowDolarizacionFase4=true`);
+  una base nueva o vacía (CI, instalación nueva) no se ve afectada. Probado con `dotnet ef database update` sobre una copia: bloquea sin la
+  clave y aplica con ella.
 - **Laboratorio independiente:** base `TheBuryDolar_f4` (LocalDB), distinta de `TheBuryDolar_dev` (fases 1 a 3, que quedó en su estado
   original). El archivo marcador local `.laboratorio-dolarizacion` (ignorado por Git) nombra la base en su primera línea; solo se aceptan
   nombres de una lista cerrada (`LaboratorioGuard.BasesConocidas`), nunca la real ni otra arbitraria. El interceptor rechaza cualquier
   conexión a otra base.
 - **Compuerta (`ICompuertaCreditosDolarizados`)**: abre solo con (1) Development + `TheBuryDolar_f4`, (2) cero lectores de deuda pendientes
   de adaptar (`LectoresDeDeudaEnDolares`), (3) flag de SuperAdmin `ConfiguracionMoneda.CreditosEnDolaresHabilitados` y (4) cotización
-  vigente. Hoy está cerrada por (2). **Barrera de guardado** (`CreditosDolaresSaveGuard` en `AppDbContext`): sin que la compuerta haya
+  vigente. Hoy está cerrada por (2). La barrera de guardado también valida la moneda del padre (consulta el crédito o la cuota si no están rastreados) y rechaza cambios de datos en dólares sobre cobros ya guardados. **Barrera de guardado** (`CreditosDolaresSaveGuard` en `AppDbContext`): sin que la compuerta haya
   autorizado el contexto, no se guarda ningún dato de crédito, cuota o cobro en dólares; nunca se guarda una mezcla de monedas ni un
   cambio de modalidad.
 - **Filtro de consulta `SoloPesosFijos`:** todo lector que no pidió dólares con `ConCreditosEnDolares()` no ve créditos en dólares ni
