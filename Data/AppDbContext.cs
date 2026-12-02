@@ -107,6 +107,11 @@ namespace TheBuryProject.Data
         public DbSet<AlertaMora> AlertasMora { get; set; }
         public DbSet<ConfiguracionCredito> ConfiguracionesCredito { get; set; }
         public DbSet<ConfiguracionRentabilidad> ConfiguracionesRentabilidad { get; set; }
+        public DbSet<ConfiguracionMoneda> ConfiguracionesMoneda { get; set; }
+        public DbSet<DolarCotizacion> CotizacionesDolar { get; set; }
+        public DbSet<DolarActualizacionIntento> IntentosActualizacionDolar { get; set; }
+        public DbSet<ConversionMonetaria> ConversionesMonetarias { get; set; }
+        public DbSet<ConversionMonetariaItem> ConversionesMonetariasItems { get; set; }
         public DbSet<ConfiguracionScoringCliente> ConfiguracionesScoringCliente { get; set; }
         public DbSet<ConfiguracionActualizacionDatosCliente> ConfiguracionesActualizacionDatosCliente { get; set; }
         public DbSet<LogMora> LogsMora { get; set; }
@@ -2477,6 +2482,8 @@ namespace TheBuryProject.Data
                     .HasDefaultValue(35m);
             });
 
+            modelBuilder.ConfigurarMoneda();
+
             // =======================
             // LogMora
             // =======================
@@ -3454,6 +3461,80 @@ namespace TheBuryProject.Data
                 entity.HasOne(e => e.Cliente).WithMany().HasForeignKey(e => e.ClienteId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
+        }
+
+        /// <summary>
+        /// Cotización con la que se le mostraron los importes a quien escribe precios en pesos, cuando no hay una
+        /// petición HTTP que la declare. Ver <see cref="ProyeccionPrecios"/>.
+        /// </summary>
+        internal string? IngresoEnPesosDeclarado { get; set; }
+
+        /// <summary>Solo para el motor de conversión, que toma el bloqueo exclusivo y verifica su propia integridad.</summary>
+        internal bool ProyeccionSuspendida { get; set; }
+
+        /// <summary>La operación comercial en curso ya retiene el bloqueo compartido de precios en esta conexión.</summary>
+        internal bool PreciosAsegurados { get; set; }
+
+        private string? TokenMonetarioDeclarado()
+        {
+            if (IngresoEnPesosDeclarado != null)
+                return IngresoEnPesosDeclarado;
+
+            var request = _httpContextAccessor?.HttpContext?.Request;
+            if (request == null)
+                return null;
+
+            if (request.HasFormContentType && request.Form.TryGetValue(ProyeccionPrecios.CampoToken, out var campo))
+                return campo.ToString();
+
+            return request.Headers.TryGetValue(ProyeccionPrecios.EncabezadoToken, out var encabezado)
+                ? encabezado.ToString()
+                : null;
+        }
+
+        // Las otras dos sobrecargas de EF delegan en estas dos.
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
+            if (pendiente is null || pendiente.Vacio)
+                return base.SaveChanges(acceptAllChangesOnSuccess);
+
+            // ASP.NET Core no tiene contexto de sincronización: esperar la versión asíncrona no puede bloquearse.
+            return GuardarConProyeccionAsync(
+                pendiente, acceptAllChangesOnSuccess,
+                () => Task.FromResult(base.SaveChanges(false)), CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
+            if (pendiente is null || pendiente.Vacio)
+                return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+            return GuardarConProyeccionAsync(
+                pendiente, acceptAllChangesOnSuccess,
+                () => base.SaveChangesAsync(false, cancellationToken), cancellationToken);
+        }
+
+        private async Task<int> GuardarConProyeccionAsync(
+            ProyeccionPrecios.Pendiente pendiente, bool aceptar, Func<Task<int>> guardar,
+            CancellationToken cancellationToken)
+        {
+            // La proyección y el guardado comparten transacción para que el bloqueo dure hasta el commit. Una transacción
+            // del llamador no se confirma acá.
+            var propia = Database.IsRelational() && Database.CurrentTransaction == null
+                ? await Database.BeginTransactionAsync(cancellationToken)
+                : null;
+            await using (propia)
+            {
+                await ProyeccionPrecios.AplicarAsync(this, pendiente, TokenMonetarioDeclarado, cancellationToken);
+                var filas = await guardar();
+                if (propia != null)
+                    await propia.CommitAsync(cancellationToken);
+                if (aceptar)
+                    ChangeTracker.AcceptAllChanges();
+                return filas;
+            }
         }
 
         /// <summary>

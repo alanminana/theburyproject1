@@ -30,7 +30,7 @@ file sealed class StubCurrentUserService : ICurrentUserService
 /// GenerarNumeroOrdenAsync (secuencia anual), CambiarEstadoAsync,
 /// CalcularTotalOrdenAsync y RecepcionarAsync (estado, cantidades, stock).
 /// </summary>
-public class OrdenCompraServiceTests : IDisposable
+public partial class OrdenCompraServiceTests : IDisposable
 {
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _context;

@@ -349,6 +349,17 @@ public static class RolesPermisosSeeder
                 // retroactivepunitorio: excluida del grant en bloque de Admin más abajo).
                 ("Recalcular Scoring Global", "recalcularscoringglobal", 6)
             }),
+            ("Moneda y cotizaciones", "moneda", "Configuración", "bi-currency-exchange", 98, new List<(string, string, int)>
+            {
+                ("Ver", "view", 1),
+                // Consultar la fuente, cargar/quitar la cotización manual y confirmar variaciones retenidas.
+                ("Actualizar cotización", "updaterate", 2),
+                // Fuente, frecuencia y límites de la actualización: solo SuperAdmin por defecto (como configuracion.update).
+                ("Configurar", "configure", 3),
+                // D-13: activar y revertir la dolarización exige además el rol SuperAdmin.
+                ("Activar o revertir dolarización", "activate", 4),
+                ("Aplicar cotización a precios", "revalue", 5)
+            }),
             ("Usuarios", "usuarios", "Configuración", "bi-person", 93, new List<(string, string, int)>
             {
                 ("Ver", "view", 1),
@@ -511,7 +522,8 @@ public static class RolesPermisosSeeder
                 "configuracion.managepunitorio", "configuracion.retroactivepunitorio",
                 // PUN-ML10-G: recálculo global de scoring — máximo privilegio, solo SuperAdmin
                 // (mismo criterio que las dos líneas de arriba).
-                "configuracion.recalcularscoringglobal"
+                "configuracion.recalcularscoringglobal",
+                "moneda.configure", "moneda.activate", "moneda.revalue"
             });
 
         var gerenteRole = roles.FirstOrDefault(r => r.Name == Models.Constants.Roles.Gerente);

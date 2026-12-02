@@ -343,13 +343,17 @@
         const response = await fetch(url, options);
         if (!response.ok) {
             let message = `HTTP ${response.status}`;
+            let preciosCambiaron = false;
             try {
                 const data = await response.json();
                 message = data.error || data.title || message;
+                preciosCambiaron = data.preciosCambiaron === true;
             } catch {
                 // Keep HTTP fallback.
             }
-            throw new Error(message);
+            const error = new Error(message);
+            error.preciosCambiaron = preciosCambiaron;
+            throw error;
         }
         return response.json();
     }
@@ -1531,6 +1535,8 @@
         try {
             const payload = construirPayloadGuardado();
             huellaEnviada = JSON.stringify(payload);
+            // Lo que hay en pantalla: en modo dolarizado el servidor no guarda si ese total ya cambió.
+            payload.totalMostrado = state.ultimaSimulacion.totalBase;
 
             data = await fetchJson(urls.guardar, {
                 method: 'POST',
@@ -1541,8 +1547,24 @@
                 body: JSON.stringify(payload)
             });
         } catch (error) {
-            showFeedback(error.message || 'No se pudo guardar la cotización.', 'error');
             setBusy(false);
+            if (error.preciosCambiaron) {
+                // El dólar cambió mientras se preparaba: se vuelve a calcular para que se vean los importes nuevos, y
+                // el aviso queda en pantalla hasta la próxima acción.
+                await simular({ auto: true });
+                // Las tarjetas guardan el precio de cuando se buscó el producto: se actualiza con lo recién calculado.
+                (state.ultimaSimulacion?.productos || []).forEach((vigente) => {
+                    state.productos
+                        .filter((p) => p.productoId === vigente.productoId)
+                        .forEach((p) => { p.precioUnitario = Number(vigente.precioUnitario); });
+                });
+                renderProductos();
+                showFeedback(error.message, 'warning');
+                clearTimeout(showFeedback._t);
+                els.feedback?.scrollIntoView({ block: 'nearest' });
+                return null;
+            }
+            showFeedback(error.message || 'No se pudo guardar la cotización.', 'error');
             return null;
         }
 

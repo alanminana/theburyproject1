@@ -24,6 +24,9 @@ public sealed class CotizacionConversionPreviewResultado
     public bool ClienteFaltante { get; init; }
     public bool CotizacionVencida { get; init; }
     public bool HayCambiosDePrecios { get; init; }
+
+    /// <summary>Cotización del dólar con la que se calculan los precios actuales mostrados; vacío en modo pesos.</summary>
+    public string ReferenciaMonetaria { get; set; } = string.Empty;
     public bool HayProductosTrazables { get; init; }
     public decimal TotalCotizado { get; init; }
 
@@ -53,6 +56,9 @@ public sealed class CotizacionConversionDetallePreview
 public sealed class CotizacionConversionRequest
 {
     public bool UsarPrecioCotizado { get; init; } = true;
+
+    /// <summary>La <c>ReferenciaMonetaria</c> de la vista previa que se está confirmando.</summary>
+    public string? ReferenciaVista { get; init; }
     public bool ConfirmarAdvertencias { get; init; } = false;
     public int? ClienteIdOverride { get; init; }
     public string? ObservacionesAdicionales { get; init; }

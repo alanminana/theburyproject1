@@ -3,7 +3,8 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Services.Interfaces
 {
     /// <summary>Precio global vigente de un servicio de venta (envío o armado).</summary>
-    public sealed record ServicioVentaPrecioInfo(TipoServicioVenta Tipo, decimal Precio, bool Activo, decimal Costo = 0m);
+    public sealed record ServicioVentaPrecioInfo(TipoServicioVenta Tipo, decimal Precio, bool Activo, decimal Costo = 0m,
+        decimal? PrecioUsd = null, decimal? CostoUsd = null);
 
     /// <summary>Comando de alta/edición del precio global de un servicio.</summary>
     public sealed record ServicioVentaPrecioComando(TipoServicioVenta Tipo, decimal Precio, bool Activo, decimal Costo = 0m);

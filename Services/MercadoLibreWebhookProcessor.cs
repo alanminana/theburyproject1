@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Services
 {
@@ -254,9 +255,14 @@ namespace TheBuryProject.Services
 
             // ERP fuente de verdad: si la sync automática está habilitada y la
             // publicación está vinculada, re-alinear ML con el ERP.
-            if (listing.ProductoId.HasValue && (config.SyncAutomaticaStock || config.SyncAutomaticaPrecio))
+            // Con precios dolarizados no se publica ningún precio automáticamente: un cambio de cotización no puede
+            // llegar a Mercado Libre sin que una persona lo revise.
+            var sincronizarPrecio = config.SyncAutomaticaPrecio
+                && !(await ReferenciaMonetaria.LeerAsync(_context, ct)).Dolarizado;
+
+            if (listing.ProductoId.HasValue && (config.SyncAutomaticaStock || sincronizarPrecio))
             {
-                var tipo = config.SyncAutomaticaStock && config.SyncAutomaticaPrecio
+                var tipo = config.SyncAutomaticaStock && sincronizarPrecio
                     ? MercadoLibreSyncTipo.StockYPrecio
                     : config.SyncAutomaticaStock ? MercadoLibreSyncTipo.Stock : MercadoLibreSyncTipo.Precio;
 

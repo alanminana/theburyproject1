@@ -58,6 +58,9 @@ namespace TheBuryProject.Models.Entities
         public decimal IVA { get; set; }
         public decimal Total { get; set; }
 
+        /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
+        public decimal? CotizacionAplicada { get; set; }
+
         /// <summary>
         /// P-02 / P5: versión del criterio fiscal (alícuota de servicios, redondeo, discriminación del recargo) con la que se
         /// calculó esta operación. Los reportes y comprobantes la releen con ESA versión. 1 = reglas vigentes al 2026-11-12

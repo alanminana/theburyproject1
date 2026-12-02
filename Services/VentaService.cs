@@ -8,6 +8,7 @@ using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Documentos;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -225,6 +226,8 @@ namespace TheBuryProject.Services
 
         public async Task<VentaViewModel> CreateAsync(VentaViewModel viewModel)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             ValidarTipoPagoTarjetaNoPermitidoEnVentaNueva(viewModel.TipoPago);
 
             if (!PuedeAplicarDescuentos())
@@ -292,10 +295,6 @@ namespace TheBuryProject.Services
                 // de la caja de la apertura activa (bypass admin; estricto: sin padrón ⇒ solo admin).
                 await ValidarVendedorHabilitadoEnCajaAsync(venta.VendedorUserId, aperturaActiva.CajaId);
 
-                // FIN-S-002: usar venta.Estado (fijado por el servidor arriba) para determinar
-                // el prefijo del número; nunca viewModel.Estado que viene del cliente.
-                venta.Numero = await _numberGenerator.GenerarNumeroAsync(venta.Estado);
-
                 AgregarDetalles(venta, viewModel.Detalles);
 
                 await AplicarPrecioVigenteADetallesAsync(venta);
@@ -305,6 +304,13 @@ namespace TheBuryProject.Services
                 // H10 (D4): Efectivo/Transferencia cobran el plan de 1 pago configurado, igual que la venta del cotizador.
                 await AplicarAjusteMedioUnPagoAsync(venta, envioServicio);
                 DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
+                // En modo dolarizado, un cambio de cotización mientras se preparaba la venta se confirma antes de crearla.
+                await ExigirConfirmacionDeImportesAsync(venta, viewModel, VentaImportesCatalogo.VentaNueva(), envioServicio);
+                // El número se reserva recién acá: la reserva se confirma sola, así que pedir una confirmación de importes
+                // antes no puede dejar un hueco en la numeración.
+                // FIN-S-002: usar venta.Estado (fijado por el servidor arriba) para determinar
+                // el prefijo del número; nunca viewModel.Estado que viene del cliente.
+                venta.Numero = await _numberGenerator.GenerarNumeroAsync(venta.Estado);
                 await ValidarChequeContraVentaAsync(venta, viewModel);
                 await CalcularComisionesAsync(venta);
                 await NormalizarYValidarNotaCreditoAsync(venta);
@@ -899,6 +905,8 @@ namespace TheBuryProject.Services
 
         public async Task<VentaViewModel?> UpdateAsync(int id, VentaViewModel viewModel)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             _logger.LogDebug(
                 "UpdateAsync venta {Id} start. Detalles:{Detalles} RowVersion:{RowVersionLength} TipoPago:{TipoPago}",
                 id,
@@ -967,6 +975,9 @@ namespace TheBuryProject.Services
                 ConservarDescuentosPersistidosSinPermiso(venta, viewModel);
             }
 
+            // D-06: los importes guardados se toman antes de que la edición recree las líneas.
+            var importesGuardados = VentaImportesCatalogo.Capturar(venta);
+
             ActualizarDatosVenta(venta, viewModel);
             await ValidarTrazabilidadDetallesVMAsync(viewModel.Detalles);
             ActualizarDetalles(venta, viewModel.Detalles);
@@ -985,6 +996,9 @@ namespace TheBuryProject.Services
             // Efectivo/Transferencia: la misma regla que Create y que la conversión de la cotización (H10, D4).
             await AplicarAjusteMedioUnPagoAsync(venta, envioServicio);
             DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
+            // Con los totales ya definitivos, y antes de las validaciones que dependen de ellos (cheque, nota de crédito,
+            // crédito): si cambió un precio del catálogo, el usuario ve la comparación y no un error derivado.
+            await ExigirConfirmacionDeImportesAsync(venta, viewModel, importesGuardados, envioServicio);
             await SincronizarEnvioEdicionAsync(venta, viewModel);
             await ValidarChequeContraVentaAsync(venta, viewModel);
             await CalcularComisionesAsync(venta);
@@ -1077,6 +1091,19 @@ namespace TheBuryProject.Services
             return _mapper.Map<VentaViewModel>(venta);
         }
 
+        private async Task ExigirConfirmacionDeImportesAsync(
+            Venta venta, VentaViewModel viewModel, VentaImportesCatalogo guardados, decimal importeEnvio)
+        {
+            var dolarizado = (await ReferenciaMonetaria.LeerAsync(_context)).Dolarizado;
+            var comparacion = guardados.Comparar(venta, viewModel, importeEnvio, dolarizado);
+            if (comparacion == null || string.Equals(comparacion.Huella, viewModel.ConfirmacionImportes, StringComparison.Ordinal))
+                return;
+
+            // Lo recalculado queda en memoria: se descarta para que ningún guardado posterior de la solicitud lo persista.
+            _context.ChangeTracker.Clear();
+            throw new CambioDeImportesSinConfirmarException(comparacion);
+        }
+
         public async Task<bool> DeleteAsync(int id)
         {
             var venta = await _context.Ventas
@@ -1121,6 +1148,8 @@ namespace TheBuryProject.Services
 
         public async Task<bool> ConfirmarVentaAsync(int id)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
@@ -1278,6 +1307,8 @@ namespace TheBuryProject.Services
         /// </summary>
         public async Task<bool> ConfirmarVentaCreditoAsync(int id)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
@@ -1605,6 +1636,8 @@ namespace TheBuryProject.Services
         private async Task<bool> CancelarVentaCoreAsync(
             int id, string motivo, Func<Venta, Task<bool>>? esElegible, DateTime? limiteActividadUtc)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             ValidarLongitudMotivo(motivo, MaxLongitudMotivoCancelacion);
 
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -5098,6 +5131,8 @@ namespace TheBuryProject.Services
                 if (VentaDetalleProductoSnapshot.NecesitaCaptura(detalle))
                     VentaDetalleProductoSnapshot.Capturar(detalle, productoCosto);
             }
+
+            (await Moneda.ReferenciaMonetaria.LeerAsync(_context)).Sellar(venta, detalles);
         }
 
         private static (decimal Porcentaje, int? AlicuotaId, string? AlicuotaNombre) CrearSnapshotIva(Producto? producto)

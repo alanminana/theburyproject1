@@ -18,6 +18,9 @@ public class CotizacionDetalle : AuditableEntity
 
     public decimal Cantidad { get; set; }
     public decimal PrecioUnitarioSnapshot { get; set; }
+
+    /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
+    public decimal? PrecioUnitarioUsd { get; set; }
     public decimal? DescuentoPorcentajeSnapshot { get; set; }
     public decimal? DescuentoImporteSnapshot { get; set; }
     public decimal Subtotal { get; set; }

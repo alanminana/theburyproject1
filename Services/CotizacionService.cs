@@ -6,6 +6,7 @@ using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
 using TheBuryProject.Validation;
@@ -38,6 +39,8 @@ public sealed class CotizacionService : ICotizacionService
         string usuario,
         CancellationToken cancellationToken = default)
     {
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Simulacion);
 
@@ -85,6 +88,12 @@ public sealed class CotizacionService : ICotizacionService
         {
             var error = simulacion.Errores.FirstOrDefault() ?? "La cotizacion no pudo ser recalculada.";
             throw new InvalidOperationException(error);
+        }
+
+        if ((await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Dolarizado
+            && request.TotalMostrado != simulacion.TotalBase)
+        {
+            throw new Exceptions.CotizacionPreciosCambiadosException(simulacion.TotalBase);
         }
 
         if (simulacion.TotalBase > MontoArgentinoAttribute.Maximo)
@@ -157,6 +166,8 @@ public sealed class CotizacionService : ICotizacionService
                 cotizacion.OpcionesPago.Add(CrearPagoSimulado(opcion, plan, seleccion));
             }
         }
+
+        (await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Sellar(cotizacion);
 
         _context.Cotizaciones.Add(cotizacion);
 
@@ -502,6 +513,7 @@ public sealed class CotizacionService : ICotizacionService
             DniClienteLibre = cotizacion.DniClienteLibre,
             TelefonoClienteLibre = cotizacion.TelefonoClienteLibre,
             Observaciones = cotizacion.Observaciones,
+            CotizacionAplicada = cotizacion.CotizacionAplicada,
             Subtotal = cotizacion.Subtotal,
             DescuentoTotal = cotizacion.DescuentoTotal,
             TotalBase = cotizacion.TotalBase,

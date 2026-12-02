@@ -607,6 +607,14 @@
                         </p>
                     </div>
 
+                    <div id="prod-edit-referencia-usd" class="mb-4 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm text-slate-300" role="note" hidden>
+                        <p id="prod-edit-referencia-usd-texto"></p>
+                        @if (User.TienePermiso("precios", "view"))
+                        {
+                            <a id="prod-edit-referencia-usd-link" class="font-semibold underline" href="#">Editar la referencia en Precios en dólares</a>
+                        }
+                    </div>
+
                     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
                         <!-- Compra informada por proveedor -->
                         <div class="rounded-xl border border-slate-800 bg-slate-900/30 p-4 space-y-4">

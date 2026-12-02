@@ -51,6 +51,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/dashboard-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
 }
 
@@ -179,6 +180,12 @@
                         Reintentar
                     </a>
                 </section>
+                }
+
+                <!-- Cotizaciones del dólar (informativo; solo lee la base) -->
+                @if (!cargaFallida)
+                {
+                    @await Component.InvokeAsync("DolarCotizacion")
                 }
 
                 <!-- Payments Table -->

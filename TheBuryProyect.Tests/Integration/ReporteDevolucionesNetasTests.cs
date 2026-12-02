@@ -193,7 +193,7 @@ public class ReporteDevolucionesNetasTests : IDisposable
     }
 
     [Fact]
-    public async Task Ganancia_ProductoSinCosto_SeTomaCostoCeroSinFallar()
+    public async Task Ganancia_VentaSinCostoRegistrado_NoCuentaSuIngresoComoGanancia()
     {
         var cliente = await SeedClienteAsync();
         var producto = await SeedProductoAsync(precioCompra: 0m);
@@ -203,8 +203,9 @@ public class ReporteDevolucionesNetasTests : IDisposable
 
         var item = Assert.Single(r.Ventas);
         Assert.Equal(0m, item.Costo);
-        Assert.Equal(200m, item.Ganancia);
-        Assert.Equal(100m, item.MargenPorcentaje);
+        Assert.True(item.SinCostoRegistrado);
+        Assert.Equal((200m, 0m, 0m), (item.IngresoNetoSinCosto, item.Ganancia, item.MargenPorcentaje));
+        Assert.Equal(200m, item.IngresoNeto);
     }
 
     [Fact]

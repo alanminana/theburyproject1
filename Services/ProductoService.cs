@@ -4,6 +4,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Models;
 using TheBuryProject.ViewModels;
 
@@ -374,6 +375,15 @@ namespace TheBuryProject.Services
         {
             try
             {
+                // Historial, evento y producto se guardan todos o ninguno, también sin transacción del llamador: una
+                // edición rechazada no puede dejar un historial de un cambio que no ocurrió. El bloqueo se toma antes de
+                // leer para que los importes del historial correspondan a la cotización con la que se guardan.
+                var propia = _context.Database.CurrentTransaction == null
+                    ? await _context.Database.BeginTransactionAsync()
+                    : null;
+                await using var _ = propia;
+                var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+
                 var existing = await _context.Productos
                     .Include(p => p.Caracteristicas.Where(c => !c.IsDeleted))
                     .FirstOrDefaultAsync(p => p.Id == producto.Id && !p.IsDeleted);
@@ -396,20 +406,16 @@ namespace TheBuryProject.Services
                 var preciosCambiaron =
                     existing.PrecioCompra != producto.PrecioCompra ||
                     existing.PrecioVenta != producto.PrecioVenta;
+                var anterior = (existing.PrecioCompra, existing.PrecioVenta, existing.PrecioCompraUsd, existing.PrecioVentaUsd);
+                CambioPrecioEvento? evento = null;
+                var historial = preciosCambiaron ? PrepararHistorial(existing, producto, anterior, referencia) : null;
 
                 if (preciosCambiaron)
                 {
                     var usuario = _currentUserService.GetUsername();
 
-                    await _precioHistoricoService.RegistrarCambioAsync(
-                        productoId: existing.Id,
-                        precioCompraAnterior: existing.PrecioCompra,
-                        precioCompraNuevo: producto.PrecioCompra,
-                        precioVentaAnterior: existing.PrecioVenta,
-                        precioVentaNuevo: producto.PrecioVenta,
-                        motivoCambio: null,
-                        usuarioModificacion: usuario
-                    );
+                    // Referencia en USD (null en modo pesos).
+                    var ventaNuevaUsd = referencia.UsdDe(producto.PrecioVenta, existing.PrecioVenta, existing.PrecioVentaUsd);
 
                     // B7: si cambió el precio de venta, el cambio también queda como evento de precio individual
                     // (el mismo modelo que lee y revierte el historial del catálogo). Se agrega al contexto y se
@@ -421,7 +427,7 @@ namespace TheBuryProject.Services
                             ? Math.Round((producto.PrecioVenta - existing.PrecioVenta) / existing.PrecioVenta * 100m, 2, MidpointRounding.AwayFromZero)
                             : 0m;
 
-                        _context.CambioPrecioEventos.Add(new CambioPrecioEvento
+                        evento = new CambioPrecioEvento
                         {
                             Fecha = ahora,
                             Usuario = usuario,
@@ -438,11 +444,15 @@ namespace TheBuryProject.Services
                                     ProductoId = existing.Id,
                                     PrecioAnterior = existing.PrecioVenta,
                                     PrecioNuevo = producto.PrecioVenta,
+                                    PrecioAnteriorUsd = existing.PrecioVentaUsd,
+                                    PrecioNuevoUsd = ventaNuevaUsd,
+                                    PrecioBaseAnteriorUsd = existing.PrecioVentaUsd,
                                     CreatedAt = ahora,
                                     CreatedBy = usuario
                                 }
                             }
-                        });
+                        };
+                        _context.CambioPrecioEventos.Add(evento);
                     }
 
                     _logger.LogInformation(
@@ -499,7 +509,33 @@ namespace TheBuryProject.Services
                 var caracteristicasNuevas = NormalizarCaracteristicas(producto.Caracteristicas).ToList();
                 SincronizarCaracteristicas(existing, caracteristicasNuevas);
 
-                await _context.SaveChangesAsync();
+                if (historial != null)
+                    _context.PreciosHistoricos.Add(historial);
+
+                // Si la transacción es del llamador, un guardado que falla a mitad no puede dejarle nada para confirmar.
+                // Con MARS, EF no crea este punto de restauración por su cuenta y quedan filas sueltas.
+                var ajena = propia == null ? _context.Database.CurrentTransaction : null;
+                if (ajena != null)
+                    await ajena.CreateSavepointAsync(PuntoDeEdicion);
+
+                try
+                {
+                    // Producto, evento e historial van en un único guardado. Acá se validan además la versión de fila y
+                    // la cotización declarada.
+                    await _context.SaveChangesAsync();
+                }
+                catch
+                {
+                    if (ajena != null)
+                        await ajena.RollbackToSavepointAsync(PuntoDeEdicion);
+
+                    // Lo pendiente no puede quedar en el contexto para colarse en un guardado posterior.
+                    DescartarEdicion(existing, evento, historial);
+                    throw;
+                }
+
+                if (propia != null)
+                    await propia.CommitAsync();
 
                 _logger.LogInformation("Producto actualizado: {Codigo} - {Nombre}", existing.Codigo, existing.Nombre);
                 return existing;
@@ -516,6 +552,56 @@ namespace TheBuryProject.Services
                 throw;
             }
         }
+
+        /// <summary>
+        /// Historial de la edición con los importes tal como van a quedar guardados (en dólares, pesos al centavo y la
+        /// misma referencia que deriva la proyección). Se escribe en el mismo guardado que el producto.
+        /// </summary>
+        private PrecioHistorico PrepararHistorial(
+            Producto existente, Producto nuevo,
+            (decimal Compra, decimal Venta, decimal? CompraUsd, decimal? VentaUsd) anterior,
+            ReferenciaMonetaria referencia)
+        {
+            decimal Guardado(decimal pesos) => referencia.Dolarizado
+                ? decimal.Round(pesos, ConversionPrecios.DecimalesPesos, MidpointRounding.AwayFromZero)
+                : pesos;
+
+            var historial = _precioHistoricoService.PrepararCambio(
+                existente.Id,
+                anterior.Compra, Guardado(nuevo.PrecioCompra),
+                anterior.Venta, Guardado(nuevo.PrecioVenta),
+                motivoCambio: null,
+                _currentUserService.GetUsername());
+
+            if (referencia.Dolarizado)
+            {
+                historial.PrecioCompraAnteriorUsd = anterior.CompraUsd;
+                historial.PrecioCompraNuevoUsd = referencia.UsdDe(Guardado(nuevo.PrecioCompra), anterior.Compra, anterior.CompraUsd);
+                historial.PrecioVentaAnteriorUsd = anterior.VentaUsd;
+                historial.PrecioVentaNuevoUsd = referencia.UsdDe(Guardado(nuevo.PrecioVenta), anterior.Venta, anterior.VentaUsd);
+            }
+
+            return historial;
+        }
+
+        private void DescartarEdicion(Producto producto, CambioPrecioEvento? evento, PrecioHistorico? historial)
+        {
+            if (historial != null)
+                _context.Entry(historial).State = EntityState.Detached;
+
+            if (evento != null)
+            {
+                foreach (var detalle in evento.Detalles.ToList())
+                    _context.Entry(detalle).State = EntityState.Detached;
+                _context.Entry(evento).State = EntityState.Detached;
+            }
+
+            foreach (var caracteristica in producto.Caracteristicas.ToList())
+                _context.Entry(caracteristica).State = EntityState.Detached;
+            _context.Entry(producto).State = EntityState.Detached;
+        }
+
+        private const string PuntoDeEdicion = "edicion_producto";
 
         public async Task<Producto> ActualizarComisionAsync(int id, decimal porcentaje)
         {
@@ -644,6 +730,8 @@ namespace TheBuryProject.Services
         /// </summary>
         public async Task<Producto> ActualizarStockAsync(int id, decimal cantidad)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             try
             {
                 var producto = await _context.Productos.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);

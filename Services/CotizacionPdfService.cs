@@ -46,12 +46,19 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                     col.Item().Element(c => RenderTotales(c, cotizacion, incluirDescuentos));
                     if (!string.IsNullOrWhiteSpace(cotizacion.Observaciones))
                         col.Item().Element(c => RenderObservaciones(c, cotizacion.Observaciones!));
+                    if (cotizacion.CotizacionAplicada is { } dolar)
+                        col.Item().Text(NotaDolar(dolar)).FontSize(8).FontColor(ColorGrisOscuro);
                     col.Item().Element(RenderDisclaimer);
                 });
                 page.Footer().Element(RenderFooter);
             });
         }).GeneratePdf();
     }
+
+    /// <summary>Referencia informativa: los importes comerciales son en pesos y la vigencia no cambia.</summary>
+    internal static string NotaDolar(decimal pesosPorDolar) =>
+        $"Referencia informativa: cotización del dólar aplicada al emitir, {pesosPorDolar.ToString("C2", CulturaMonetaria)} " +
+        "por dólar. Todos los importes de este presupuesto están en pesos; la referencia no modifica su vigencia.";
 
     private static void RenderHeader(IContainer container, CotizacionResultado cotizacion)
     {

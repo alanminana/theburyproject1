@@ -464,6 +464,8 @@ namespace TheBuryProject.Services
 
         public async Task<OrdenCompra> RecepcionarAsync(int ordenId, byte[] rowVersion, List<RecepcionDetalleViewModel> detallesRecepcion)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             var orden = await GetByIdAsync(ordenId);
             if (orden == null)
                 throw new InvalidOperationException("Orden no encontrada");

@@ -61,6 +61,11 @@ namespace TheBuryProject.ViewModels
         public decimal TotalGanancia { get; set; }
         public decimal MargenPromedio { get; set; }
         public int CantidadVentas { get; set; }
+
+        /// <summary>Ventas con alguna línea sin costo registrado: ese ingreso no entra en la ganancia ni en el margen.</summary>
+        public int CantidadVentasSinCosto { get; set; }
+        public decimal TotalIngresoNetoSinCosto { get; set; }
+        public decimal TotalDevolucionesNetoSinCosto { get; set; }
         public int CantidadProductosVendidos { get; set; }
         public decimal TicketPromedio { get; set; }
 
@@ -70,6 +75,32 @@ namespace TheBuryProject.ViewModels
         public List<ClienteTopViewModel> ClientesTop { get; set; } = new();
         public List<ProductoMasVendidoViewModel> ProductosMenosVendidos { get; set; } = new();
         public List<ClienteTopViewModel> ClientesFrecuentes { get; set; } = new();
+
+        /// <summary>§19. Null en modo pesos cuando ninguna operación tiene cotización registrada.</summary>
+        public ResumenReferenciaUsdViewModel? ReferenciaUsd { get; set; }
+    }
+
+    /// <summary>
+    /// Referencia en USD de las operaciones que guardaron su cotización. Informativa: no reemplaza ningún importe
+    /// histórico. Las operaciones sin cotización quedan afuera y se cuentan aparte.
+    /// </summary>
+    public class ResumenReferenciaUsdViewModel
+    {
+        public int VentasConCotizacion { get; set; }
+        public int VentasSinCotizacion { get; set; }
+        public int DevolucionesSinCotizacion { get; set; }
+        public decimal TotalVentasHistorico { get; set; }
+        public decimal TotalVentasUsd { get; set; }
+        public decimal GananciaHistorica { get; set; }
+        public decimal GananciaUsd { get; set; }
+
+        /// <summary>Hay al menos una venta o devolución con cotización: sin ninguna, los totales no son «cero».</summary>
+        public bool HayReferencia { get; set; }
+
+        /// <summary>Cotización aplicada hoy; null en modo pesos (no hay equivalente actual).</summary>
+        public decimal? CotizacionActual { get; set; }
+        public decimal? TotalVentasEquivalenteActual { get; set; }
+        public decimal? GananciaEstimadaActual { get; set; }
     }
 
     /// <summary>
@@ -97,6 +128,20 @@ namespace TheBuryProject.ViewModels
         public decimal Ganancia { get; set; }
         public decimal MargenPorcentaje { get; set; }
         public int CantidadProductos { get; set; }
+
+        /// <summary>Alguna línea no tiene costo registrado.</summary>
+        public bool SinCostoRegistrado { get; set; }
+        public decimal IngresoNetoSinCosto { get; set; }
+
+        /// <summary>Pesos por dólar registrados con la operación; null si no se guardó (no se completa).</summary>
+        public decimal? CotizacionAplicada { get; set; }
+        public decimal? TotalUsd { get; set; }
+        public decimal? CostoUsd { get; set; }
+        public decimal? GananciaUsd { get; set; }
+
+        /// <summary>La referencia en USD de la operación valuada a la cotización aplicada hoy.</summary>
+        public decimal? TotalEquivalenteActual { get; set; }
+        public decimal? GananciaEstimadaActual { get; set; }
     }
 
     /// <summary>
@@ -112,6 +157,7 @@ namespace TheBuryProject.ViewModels
         public decimal MontoTotal { get; set; }
         public decimal GananciaTotal { get; set; }
         public decimal MargenPromedio { get; set; }
+        public bool SinCostoRegistrado { get; set; }
     }
 
     /// <summary>
@@ -140,6 +186,12 @@ namespace TheBuryProject.ViewModels
         public int ProductosConMargenAlto { get; set; }
         public decimal MargenBajoMax { get; set; } = 20m;
         public decimal MargenAltoMin { get; set; } = 35m;
+
+        /// <summary>D-15: productos con costo en cero (desconocido), fuera del margen y de la ganancia potencial.</summary>
+        public int ProductosSinCosto { get; set; }
+
+        /// <summary>Pesos por dólar aplicados hoy; null en modo pesos.</summary>
+        public decimal? CotizacionActual { get; set; }
     }
 
     /// <summary>
@@ -154,6 +206,13 @@ namespace TheBuryProject.ViewModels
         public string? MarcaNombre { get; set; }
         public decimal PrecioCompra { get; set; }
         public decimal PrecioVenta { get; set; }
+
+        /// <summary>D-15: un costo en cero es desconocido; no hay ganancia ni margen que mostrar.</summary>
+        public bool CostoRegistrado => PrecioCompra > 0m;
+
+        /// <summary>Referencias en USD; null en modo pesos.</summary>
+        public decimal? PrecioCompraUsd { get; set; }
+        public decimal? PrecioVentaUsd { get; set; }
 
         /// <summary>Precio de venta sin IVA (a la alícuota vigente del producto): base de la ganancia y del margen.</summary>
         public decimal PrecioVentaNeto { get; set; }
@@ -170,7 +229,8 @@ namespace TheBuryProject.ViewModels
         public decimal MargenAltoMin { get; set; } = 35m;
 
         public string MargenCategoria =>
-            MargenPorcentaje < MargenBajoMax ? "Bajo"
+            !CostoRegistrado ? "Sin costo registrado"
+            : MargenPorcentaje < MargenBajoMax ? "Bajo"
             : MargenPorcentaje >= MargenAltoMin ? "Alto"
             : "Normal";
     }

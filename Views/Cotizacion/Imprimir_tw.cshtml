@@ -468,6 +468,11 @@
             </section>
         }
 
+        @if (Model.CotizacionAplicada is { } dolar)
+        {
+            <p class="notes" data-nota-dolar>@TheBuryProject.Services.CotizacionPdfService.NotaDolar(dolar)</p>
+        }
+
         <div class="disclaimer">
             Cotizacion sujeta a disponibilidad y vigencia de precios. Para descargar un PDF real, usar el boton <strong>Descargar PDF</strong> desde la pantalla de detalles.
         </div>

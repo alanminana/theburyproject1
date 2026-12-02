@@ -429,6 +429,8 @@ namespace TheBuryProject.Controllers
             ViewBag.FuentesCosto = new SelectList(new[]
             {
                 "VentaDetalleSnapshot",
+                "CostoParcialRegistrado",
+                "SinCostoRegistrado",
                 "OrdenCompraDetalle",
                 "ProductoActual",
                 "AjusteManual",
