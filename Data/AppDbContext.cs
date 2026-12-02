@@ -2188,7 +2188,7 @@ namespace TheBuryProject.Data
                     .WithMany(a => a.CuotasCubiertas)
                     .HasForeignKey(e => e.AcuerdoPagoId)
                     .OnDelete(DeleteBehavior.Restrict);
-                entity.HasOne<Cuota>()
+                entity.HasOne(e => e.Cuota)
                     .WithMany()
                     .HasForeignKey(e => e.CuotaId)
                     .OnDelete(DeleteBehavior.Restrict);

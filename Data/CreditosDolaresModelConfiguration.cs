@@ -22,6 +22,15 @@ namespace TheBuryProject.Data
         public static IQueryable<T> ConCreditosEnDolares<T>(this IQueryable<T> consulta) where T : class =>
             consulta.IgnoreQueryFilters([FiltroSoloPesosFijos]);
 
+        /// <summary>
+        /// Ignora TODOS los filtros (borrado lógico incluido) y por lo tanto también incluye los créditos en dólares. Es la forma explícita de
+        /// lo que antes era <c>IgnoreQueryFilters()</c> sobre estas entidades: el nombre deja dicho que ya no es inocuo. Solo para
+        /// conteos, numeración y comprobaciones de existencia; una prueba de arquitectura prohíbe el <c>IgnoreQueryFilters()</c> pelado
+        /// sobre las entidades protegidas.
+        /// </summary>
+        public static IQueryable<T> ConEliminadosYCreditosEnDolares<T>(this IQueryable<T> consulta) where T : class =>
+            consulta.IgnoreQueryFilters();
+
         internal static void ConfigurarCreditosDolares(this ModelBuilder modelBuilder)
         {
             const ModalidadCredito pesos = ModalidadCredito.PesosFijos;
@@ -33,6 +42,7 @@ namespace TheBuryProject.Data
             Agregar<AcuerdoPago>(modelBuilder, a => a.Credito == null || a.Credito.Modalidad == pesos);
             Agregar<AlertaCobranza>(modelBuilder, a => a.Credito == null || a.Credito.Modalidad == pesos);
             Agregar<ContratoVentaCredito>(modelBuilder, c => c.Credito.Modalidad == pesos);
+            Agregar<AcuerdoPagoCuotaCubierta>(modelBuilder, c => c.Cuota == null || c.Cuota.Credito.Modalidad == pesos);
         }
 
         /// <summary>EF no admite mezclar un filtro anónimo con uno con nombre: el filtro existente (borrado lógico) pasa a llamarse «Eliminado».</summary>

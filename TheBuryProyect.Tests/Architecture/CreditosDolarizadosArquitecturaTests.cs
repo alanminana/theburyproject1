@@ -96,18 +96,38 @@ public class CreditosDolarizadosArquitecturaTests
     }
 
     [Fact]
-    public void ElOptInAlosCreditosEnDolares_SoloLoUsanLosLectoresQueLoDeclaran()
+    public void ElOptInAlosCreditosEnDolares_SoloLoUsanLosArchivosDelInventario()
     {
-        var raiz = RepoRoot();
-        var declaran = LectoresDeDeudaEnDolares.Todos
-            .Where(l => l.Estado is EstadoLectorDeuda.Adaptado or EstadoLectorDeuda.PendienteUsd)
-            .Select(l => l.Archivo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var declaran = LectoresDeDeudaEnDolares.Todos.Select(l => l.Archivo).ToHashSet(StringComparer.OrdinalIgnoreCase);
         declaran.UnionWith(new[] { "Data/CreditosDolaresModelConfiguration.cs", "Services/Moneda/LectoresDeDeudaEnDolares.cs", "Data/CreditosDolaresSaveGuard.cs" });
 
         var infractores = ArchivosCs()
-            .Where(a => File.ReadAllText(a.Ruta).Contains("ConCreditosEnDolares", StringComparison.Ordinal) && !declaran.Contains(a.Relativa))
+            .Where(a =>
+            {
+                var t = File.ReadAllText(a.Ruta);
+                return (t.Contains("ConCreditosEnDolares", StringComparison.Ordinal) || t.Contains("ConEliminadosYCreditosEnDolares", StringComparison.Ordinal))
+                       && !declaran.Contains(a.Relativa);
+            })
             .Select(a => a.Relativa).ToList();
-        Assert.True(infractores.Count == 0, "Usan ConCreditosEnDolares sin estar en el inventario de lectores: " + string.Join(", ", infractores));
+        Assert.True(infractores.Count == 0, "Usan el opt-in a créditos en dólares sin estar en el inventario de lectores: " + string.Join(", ", infractores));
+    }
+
+    private static readonly Regex IgnoraTodosLosFiltros = new(
+        @"(Cuotas|PagosCuota|Creditos|PunitoriosAplicados|AcuerdosPago|AlertasCobranza|ContratosVentaCredito|AcuerdoPagoCuotasCubiertas)[^;]{0,160}?\.IgnoreQueryFilters\(\)",
+        RegexOptions.Compiled | RegexOptions.Singleline);
+
+    [Fact]
+    public void IgnoreQueryFilters_PeladoNoSeUsaSobreLasEntidadesProtegidas()
+    {
+        var infractores = ArchivosCs()
+            .Where(a => a.Relativa.StartsWith("Services/") || a.Relativa.StartsWith("Controllers/") || a.Relativa.StartsWith("Helpers/") || a.Relativa.StartsWith("Areas/") || a.Relativa.StartsWith("Data/"))
+            .Where(a => a.Relativa != "Data/CreditosDolaresModelConfiguration.cs")
+            .Where(a => IgnoraTodosLosFiltros.IsMatch(File.ReadAllText(a.Ruta)))
+            .Select(a => a.Relativa).ToList();
+
+        Assert.True(infractores.Count == 0,
+            "IgnoreQueryFilters() sin argumentos sobre entidades protegidas (usar ConCreditosEnDolares / ConEliminadosYCreditosEnDolares según lo que se necesite): " +
+            string.Join(", ", infractores));
     }
 
     [Fact]

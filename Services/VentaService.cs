@@ -1622,12 +1622,12 @@ namespace TheBuryProject.Services
             // Cualquier operación real descarta el borrador (se consulta con IgnoreQueryFilters: un registro dado de
             // baja lógica igual prueba que hubo operación).
             var tieneOperaciones =
-                await _context.Cuotas.IgnoreQueryFilters().AnyAsync(c => c.CreditoId == credito.Id)
+                await _context.Cuotas.ConEliminadosYCreditosEnDolares().AnyAsync(c => c.CreditoId == credito.Id)
                 || await _context.Facturas.IgnoreQueryFilters().AnyAsync(f => f.VentaId == venta.Id)
                 || await _context.MovimientosCaja.IgnoreQueryFilters().AnyAsync(m => m.VentaId == venta.Id)
                 || await _context.MovimientosCaja.IgnoreQueryFilters().AnyAsync(m =>
                     m.Concepto == ConceptoMovimientoCaja.AnticipoCredito && m.ReferenciaId == credito.Id)
-                || await _context.ContratosVentaCredito.IgnoreQueryFilters().AnyAsync(c => c.VentaId == venta.Id)
+                || await _context.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().AnyAsync(c => c.VentaId == venta.Id)
                 || await _context.Devoluciones.IgnoreQueryFilters().AnyAsync(d => d.VentaId == venta.Id);
 
             return !tieneOperaciones;

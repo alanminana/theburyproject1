@@ -790,7 +790,7 @@ namespace TheBuryProject.Services
         private async Task<string> GenerarNumeroAsync(TipoPrefijoNumeracion tipoPrefijo)
         {
             var prefijo = await PrefijosNumeracion.ObtenerAsync(_context, tipoPrefijo);
-            var count = await _context.ContratosVentaCredito.IgnoreQueryFilters().CountAsync();
+            var count = await _context.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().CountAsync();
             return $"{prefijo}-{_reloj.HoyComercial:yyyyMM}-{count + 1:D6}";
         }
 
