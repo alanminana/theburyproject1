@@ -107,6 +107,9 @@ namespace TheBuryProject.Data
         public DbSet<AlertaMora> AlertasMora { get; set; }
         public DbSet<ConfiguracionCredito> ConfiguracionesCredito { get; set; }
         public DbSet<ConfiguracionRentabilidad> ConfiguracionesRentabilidad { get; set; }
+        public DbSet<ConfiguracionMoneda> ConfiguracionesMoneda { get; set; }
+        public DbSet<DolarCotizacion> CotizacionesDolar { get; set; }
+        public DbSet<DolarActualizacionIntento> IntentosActualizacionDolar { get; set; }
         public DbSet<ConfiguracionScoringCliente> ConfiguracionesScoringCliente { get; set; }
         public DbSet<ConfiguracionActualizacionDatosCliente> ConfiguracionesActualizacionDatosCliente { get; set; }
         public DbSet<LogMora> LogsMora { get; set; }
@@ -2476,6 +2479,8 @@ namespace TheBuryProject.Data
                     .HasPrecision(5, 2)
                     .HasDefaultValue(35m);
             });
+
+            modelBuilder.ConfigurarMoneda();
 
             // =======================
             // LogMora

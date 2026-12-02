@@ -1367,6 +1367,131 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "ConfiguracionMoneda.Actualizar:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "Actualizar",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/Actualizar",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.CargarManual:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "CargarManual",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/CargarManual",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "manual",
+        "tipo": "CargaManualDolarViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.ConfirmarRechazada:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "ConfirmarRechazada",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/ConfirmarRechazada",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.FinalizarManual:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "FinalizarManual",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/FinalizarManual",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.GuardarConfiguracion:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "GuardarConfiguracion",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/GuardarConfiguracion",
+    "permisos": [
+      "moneda.configure",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "config",
+        "tipo": "ConfiguracionCotizacionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "ConfiguracionPago.CambiarEstadoPlanGlobal:POST",
     "controller": "ConfiguracionPago",
     "accion": "CambiarEstadoPlanGlobal",
