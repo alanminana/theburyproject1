@@ -1,6 +1,6 @@
 # Dolarización — decisiones
 
-D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-00 a C-15 (créditos en dólares) siguen pendientes.
+D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-01 a C-12 y C-14/C-15 fueron **seleccionadas el 2026-12-02** (ver abajo); **C-00 y C-13 siguen pendientes** de asesor legal y contador.
 
 ## Aprobadas
 
@@ -54,31 +54,30 @@ Propuesta de la fase 4 (C-00 a C-15): [fase-4-propuesta.md](fase-4-propuesta.md)
 Nota de procedencia para D-12: la documentación de DolarAPI se contradice sobre el origen del oficial (Ámbito / DolarHoy).
 La pantalla identifica al proveedor consultado; no puede afirmar de dónde obtiene el proveedor cada valor.
 
-## Créditos referenciados en dólares (bloquean la fase 4) **(contador / asesor)**
+## Créditos referenciados en dólares — decisiones seleccionadas el 2026-12-02 (propietario + ChatGPT)
 
-**Antes que todo (C-00):** el asesor debe confirmar que se puede pactar con consumidores una deuda referenciada en USD y
-pagadera en pesos, y con qué redacción, teniendo en cuenta el régimen de obligaciones en moneda extranjera, las
-restricciones a las cláusulas de actualización o indexación, la defensa del consumidor (información de costo financiero)
-y el pagaré. Este documento no afirma que esté permitido ni prohibido.
+Diseño técnico definitivo: [fase-4-diseno.md](fase-4-diseno.md). Consumidores: [fase-4-consumidores.md](fase-4-consumidores.md).
 
-Hoy el sistema **no tiene** reverso de pagos ni cancelación anticipada con descuento: no hay regla previa que heredar.
+| # | Decisión seleccionada | Estado | Aprobación profesional pendiente |
+|---|---|---|---|
+| C-00 | Viabilidad legal | **PENDIENTE** (asesor legal). No se emiten contratos reales ni se comercializa | Asesor legal |
+| C-01 | **B.** Oficial comprador vigente al registrar el cobro; fin de semana/feriado, última publicada vigente; vencida: SuperAdmin autoriza la última válida con motivo (queda registrado); sin cotización nunca: bloquea; si cambia entre vista previa y confirmación, se pide aceptar de nuevo | Seleccionada | — |
+| C-02 | **B.** Convertir el financiado a USD una sola vez al confirmar y armar el plan en USD con las fórmulas actuales; anticipo en pesos | Seleccionada | Contador: intereses y gastos |
+| C-03 | **A.** Pagos parciales; saldo se cobra a la cotización del próximo pago; sin pérdidas ni residuos artificiales | Seleccionada | — |
+| C-04 | **A.** Punitorios y luego saldo de la cuota; sin reglas nuevas | Seleccionada | — |
+| C-05 | **A.** Adelanto de la última cuota pendiente, completa y sin quita; pesos con la cotización del cobro | Seleccionada | — |
+| C-06 | **A.** Sin cancelación anticipada en esta fase | Seleccionada | Asesor: derechos del consumidor |
+| C-07 | **A.** Punitorio en USD sobre saldo vencido en USD, cobrado en pesos; calculador actual; **sin tasa nueva** | Seleccionada | Asesor/contador: tasa y cláusula (no se asume la tasa de pesos) |
+| C-08 | **A.** Días de atraso sin cambios; umbrales con equivalente en pesos del día; sin bloqueos por variación cambiaria en clientes al día | Seleccionada | — |
+| C-09 | **C.** Sin acuerdos ni refinanciaciones sobre créditos en dólares (se informa); acuerdos en pesos intactos | Seleccionada | Asesor |
+| C-10 | **A.** Cupo consumido por el equivalente en pesos actual; no se tocan créditos otorgados | Seleccionada | — |
+| C-11 | **A.** Sin reversos; ventas con cuotas cobradas no se anulan; importes históricos conservados; sin devoluciones de operaciones en USD con cobros hasta criterio contable | Seleccionada | Contador |
+| C-12 | Contratos/pagarés: deuda en USD + equivalente informativo + cotización y fecha; recibos: pesos cobrados, cotización, USD cancelados | Seleccionada (estructura) | **Asesor: cláusulas y plantillas definitivas** |
+| C-13 | Diferencias de cambio | **PENDIENTE** (contador). Solo se registran los datos (cotización de origen y de cada cobro, pesos, USD, diferencia); sin tratamiento fiscal, IVA, notas ni asientos | Contador |
+| C-14 | **A.** Reportes separados: deuda en pesos, deuda en USD, equivalente actual con cotización, cobros históricos en pesos | Seleccionada | — |
+| C-15 | **A.** Desactivados por defecto; solo SuperAdmin habilita; permiso específico; por plan; aceptación expresa del cliente; modalidad inmutable; desactivar dolarización de precios no altera créditos existentes | Seleccionada | Asesor: forma de la aceptación |
 
-| # | Tema | Qué hay que definir (alternativas) |
-|---|---|---|
-| C-01 | Cotización de cobro | oficial comprador vigente al registrar el cobro. ¿Fines de semana y feriados: última publicada? ¿Cotización vencida: permite cobrar o bloquea? ¿La vista previa fija el valor y por cuánto tiempo? ¿Cobros con fecha anterior? |
-| C-02 | Origen del crédito | momento y cotización para pasar la venta y el anticipo a USD; interés, gastos y recargo calculados en USD o en ARS antes de convertir; decimales en USD y a qué cuota va el residuo (hoy: la última) |
-| C-03 | Pagos parciales | **A.** se acreditan USD = ARS / cotización del día · **B.** no se admiten parciales. Decimales, tolerancia (hoy $0,01) y qué hacer con restos ínfimos |
-| C-04 | Imputación | hoy: punitorio y luego cuota, sin orden interés/capital. ¿Se mantiene? ¿En qué moneda se calcula cada parte? |
-| C-05 | Anticipo y adelanto de cuotas | hoy se adelanta la última cuota completa sin descuento. ¿Igual en USD? |
-| C-06 | Cancelación anticipada | no existe. ¿Se paga el total sin quita, o hay quita de intereses y cómo se calcula? |
-| C-07 | Punitorios | **A.** devengados en USD sobre saldo en USD, convertidos al cobrar · **B.** convertidos a ARS al aplicarse y fijos desde entonces. Tasa y cláusula contractual aplicables |
-| C-08 | Mora y alertas | umbrales en ARS: ¿se comparan con el equivalente del día? Un salto del dólar podría cambiar prioridades o bloqueos sin atraso nuevo |
-| C-09 | Refinanciación y acuerdos | ¿el acuerdo sigue en USD o convierte a ARS fijos al firmarse? Entrega inicial, quita y control de coincidencia de deuda |
-| C-10 | Cupo y aptitud | cupos en ARS: ¿la deuda en USD consume al dólar del día (el disponible puede bajar solo) o al de origen? Relación cuota/ingreso |
-| C-11 | Anulaciones, reversos y devoluciones | no existe reverso de pagos. Cotización de un reverso (la del pago original recomendada); qué se devuelve en una venta con cuotas cobradas |
-| C-12 | Documentos | contrato, pagaré y recibo: moneda a mostrar, equivalente indicativo, cotización aplicada, cambio entre contrato y confirmación |
-| C-13 | Diferencias de cambio | tratamiento contable e impositivo; ¿requieren nota de débito o crédito, con qué IVA y en qué momento? ¿Cómo interactúa con CriterioFiscalV2? |
-| C-14 | Reportes | saldos en USD con equivalente del día, separados de las cuotas fijas; lo cobrado, siempre en ARS históricos |
-| C-15 | Alta y habilitación | quién puede elegir la modalidad en USD, para qué clientes o planes y con qué aceptación expresa del cliente |
+**Bloqueantes reales para habilitar fuera del laboratorio:** C-00 y C-13. Hasta entonces la compuerta queda cableada
+en código a «solo laboratorio».
 
-La modalidad elegida quedará guardada en el crédito de forma permanente; desactivar la dolarización general no la modifica.
+Cuestionario original: [fase-4-cuestionario.md](fase-4-cuestionario.md). Propuesta: [fase-4-propuesta.md](fase-4-propuesta.md).

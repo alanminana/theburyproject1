@@ -1,6 +1,6 @@
 # Fase 4 — cuestionario de decisiones (C-00 a C-15)
 
-Fecha: 2026-12-02 · Para: propietario, contador y asesor legal · Estado: **para responder; nada está implementado**.
+Fecha: 2026-12-02 · Para: propietario, contador y asesor legal · Estado: **respondido el 2026-12-02 salvo C-00 y C-13** (ver [decisiones-pendientes.md](decisiones-pendientes.md)); desarrollo neutral en curso según [fase-4-diseno.md](fase-4-diseno.md).
 
 Es la versión corta de [fase-4-propuesta.md](fase-4-propuesta.md), que tiene el detalle de cada tema. Cada pregunta
 indica quién responde, las opciones y cuál recomendamos. Marcá una opción con una X o escribí otra respuesta.

@@ -1,6 +1,6 @@
 # Fase 4 — propuesta para las dos modalidades de financiación
 
-Fecha: 2026-11-28 · Para: propietario, contador y asesor legal · Estado: **propuesta, sin implementar**.
+Fecha: 2026-11-28 · Para: propietario, contador y asesor legal · Estado: **propuesta aprobada con las decisiones del 2026-12-02** (C-00 y C-13 pendientes); diseño en [fase-4-diseno.md](fase-4-diseno.md).
 
 Dos modalidades, que se eligen al dar el crédito y quedan grabadas en él para siempre:
 
@@ -211,7 +211,7 @@ cobraría dólares como si fueran pesos. Por eso se recomienda:
 
 ## Orden de trabajo propuesto
 
-No se empieza sin C-00 y las decisiones C-01 a C-15 aprobadas.
+Se implementa primero lo neutral (ver [fase-4-diseno.md](fase-4-diseno.md) §6); lo demás espera C-00 y C-13.
 
 | Etapa | Contenido | Condición de salida |
 |---|---|---|
