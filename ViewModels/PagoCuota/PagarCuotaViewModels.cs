@@ -74,6 +74,9 @@ public sealed class PagoCuotaDolaresViewModel
     public bool CancelaSaldo { get; init; }
     public decimal SaldoUsdRestante { get; init; }
     public bool UsoCotizacionVencida { get; init; }
+    /// <summary>Cobro ya registrado que se devuelve por idempotencia: los datos son los del cobro original.</summary>
+    public bool EsReintento { get; init; }
+    public decimal? SaldoActualUsd { get; init; }
 
     /// <summary>La cotización vigente no está al día: cobrar exige la autorización expresa de un SuperAdmin, con motivo.</summary>
     public bool RequiereAutorizacionVencida => EstadoCotizacion == EstadoCotizacionDolar.Desactualizada;
@@ -101,7 +104,9 @@ public sealed class PagoCuotaDolaresViewModel
         PesosNoAplicados = info.PesosNoAplicados,
         CancelaSaldo = info.CancelaSaldo,
         SaldoUsdRestante = info.SaldoUsdRestante,
-        UsoCotizacionVencida = info.UsoCotizacionVencida
+        UsoCotizacionVencida = info.UsoCotizacionVencida,
+        EsReintento = info.EsReintento,
+        SaldoActualUsd = info.SaldoActualUsd
     };
 }
 

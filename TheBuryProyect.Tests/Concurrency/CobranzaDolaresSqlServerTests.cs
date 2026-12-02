@@ -165,7 +165,7 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
             // El operador confirma la cotización que ve en ese momento (salvo que el test simule una vista desactualizada).
             var vigente = cotizacionMostrada ?? (await sp.GetRequiredService<ICotizacionDeudaProvider>().ObtenerAsync())?.Id;
             var r = await sp.GetRequiredService<ICreditoService>().RegistrarPagoCuotaIndividualAsync(
-                new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, rowVersion, operacion, motivoVencida, vigente));
+                new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, rowVersion, operacion ?? Guid.NewGuid(), motivoVencida, vigente));
             return $"OK({r!.PagoCuotaId})";
         }));
 
@@ -588,5 +588,38 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
         var credito = await ctx.Creditos.ConCreditosEnDolares().AsNoTracking().FirstAsync(c => c.Id == s.CreditoId);
         Assert.Equal(ModalidadCredito.PesosFijos, credito.Modalidad);
         Assert.Equal(EstadoCredito.PendienteConfiguracion, credito.Estado);
+    }
+
+    // ------------------------------------------------------------------ etapa 4.4: lectores contra SQL Server real
+
+    [SqlServerConcFact]
+    public async Task Etapa44_MoraAptitudClientesYDashboard_LeenElCreditoEnDolares_ConLosCheckReales()
+    {
+        await PublicarAsync(1_600m);
+        var c = await SembrarUsdAsync(cuotas: 1, usdPorCuota: 100m);
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await ctx.Database.ExecuteSqlRawAsync("UPDATE Cuotas SET FechaVencimiento = {0}, Estado = {1} WHERE Id = {2}",
+                DateTime.UtcNow.Date.AddDays(-10), (int)EstadoCuota.Vencida, c.CuotaIds[0]);
+        }
+
+        var resultado = await EjecutarAsync(null, async sp =>
+        {
+            var mora = sp.GetRequiredService<IMoraService>();
+            await mora.ProcesarMoraAsync();
+            var ctx = sp.GetRequiredService<AppDbContext>();
+            var alerta = await ctx.AlertasCobranza.ConCreditosEnDolares().AsNoTracking().SingleAsync(a => a.CreditoId == c.CreditoId && !a.Resuelta);
+            var ficha = await mora.GetFichaClienteAsync(c.ClienteId);
+            var aptitud = await sp.GetRequiredService<IClienteAptitudService>().EvaluarMoraAsync(c.ClienteId);
+            var dashboard = await sp.GetRequiredService<IDashboardService>().GetDashboardDataAsync();
+            var (clientes, _, _) = await sp.GetRequiredService<IClienteService>().SearchPagedAsync(conCreditosActivos: null, searchTerm: c.ClienteId.ToString());
+            return alerta.MontoVencido > 0m && ficha!.Resumen.MontoCapitalVencidoUsd == 100m && aptitud.MontoMoraCapitalUsd == 100m && aptitud.TieneMora
+                   && dashboard.MontoVencidoUsd >= 100m
+                ? "OK"
+                : $"INESPERADO({alerta.MontoVencido}|{ficha?.Resumen.MontoCapitalVencidoUsd}|{aptitud.MontoMoraCapitalUsd}|{dashboard.MontoVencidoUsd})";
+        });
+
+        Assert.Equal("OK", resultado);
     }
 }

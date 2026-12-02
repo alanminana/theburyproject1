@@ -37,6 +37,8 @@ namespace TheBuryProject.ViewModels
         public decimal CobranzaAnio { get; set; }
         public decimal TasaMorosidad { get; set; }
         public decimal EfectividadCobranza { get; set; }
+        /// <summary>Fase 4.4 (C-14): efectividad de cobranza de los créditos en dólares, medida en dólares (recaudado / esperado). <see cref="EfectividadCobranza"/> es solo pesos fijos.</summary>
+        public decimal EfectividadCobranzaUsd { get; set; }
 
         // KPIs de Stock
         public int ProductosTotales { get; set; }

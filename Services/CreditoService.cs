@@ -140,7 +140,9 @@ namespace TheBuryProject.Services
         {
             try
             {
+                // Fase 4.4: el listado ve también los créditos en dólares (con su saldo en dólares y su equivalente aparte).
                 var query = _context.Creditos
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .Where(c => !c.IsDeleted &&
                                 c.Cliente != null)
@@ -214,6 +216,7 @@ namespace TheBuryProject.Services
                     .ToListAsync();
 
                 var modelos = _mapper.Map<List<CreditoViewModel>>(creditos);
+                await CompletarEquivalenteEnPesosDeCreditosAsync(modelos);
                 await CargarProductosAsociadosAsync(modelos);
 
                 return modelos;
@@ -304,6 +307,7 @@ namespace TheBuryProject.Services
             try
             {
                 var creditos = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(c => c.Cliente)
                     .Include(c => c.Garante)
@@ -315,6 +319,7 @@ namespace TheBuryProject.Services
                     .ToListAsync();
 
                 var modelos = _mapper.Map<List<CreditoViewModel>>(creditos);
+                await CompletarEquivalenteEnPesosDeCreditosAsync(modelos);
                 await CargarProductosAsociadosAsync(modelos);
 
                 return modelos;

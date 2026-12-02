@@ -71,6 +71,15 @@ public sealed record PagoCuotaDolaresInfo(
     decimal SaldoUsdRestante = 0m,
     bool UsoCotizacionVencida = false)
 {
+    /// <summary>
+    /// Verdadero cuando el resultado es el de un cobro YA registrado que se devuelve por idempotencia (reintento de la misma operación): todos los datos son los
+    /// del cobro original, nunca los de hoy.
+    /// </summary>
+    public bool EsReintento { get; init; }
+
+    /// <summary>Solo en un reintento: el saldo en US$ de la cuota AL MOMENTO del reintento (puede haber cobros posteriores), aparte del que dejó el cobro original.</summary>
+    public decimal? SaldoActualUsd { get; init; }
+
     /// <summary>Lo que costaba ese saldo a la cotización de origen: dato informativo (insumo de C-13), no define ningún tratamiento contable.</summary>
     public decimal SaldoEquivalenteAlOrigen => TheBuryProject.Services.Moneda.CreditoDolaresCalculador.ImporteEnPesos(SaldoUsd, TipoCambioOrigen);
 }

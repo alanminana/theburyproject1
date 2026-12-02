@@ -271,6 +271,48 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// Aviso de la primera cuota que vence hoy (fecha comercial de Argentina). Micro-lote 6: la DECISIÓN de cobrarla al confirmar se toma en la configuración del
+        /// crédito; esta pantalla solo la muestra. Fase 4.4: un crédito en dólares NO admite cobrar la primera cuota al generar (se rechaza al configurar), así que antes
+        /// de confirmar no se ofrece; una vez confirmada, la cuota se cobra como cualquier otra (el cobro en dólares existe desde 4.3).
+        /// </summary>
+        internal async Task AplicarAvisoPrimeraCuotaHoyAsync(VentaViewModel venta)
+        {
+            if (venta.TipoPago != TipoPago.CreditoPersonal || !venta.CreditoId.HasValue)
+                return;
+
+            var creditoDetalle = await ObtenerCreditoParaConfiguracionAsync(venta.CreditoId.Value);
+            var hoy = _reloj.HoyComercial;
+            if (creditoDetalle?.Modalidad == ModalidadCredito.Dolares && venta.Estado != EstadoVenta.Confirmada)
+                creditoDetalle = null;
+
+            if (venta.Estado == EstadoVenta.Confirmada)
+            {
+                // Post-confirmación: la 1ª cuota ya existe, está pendiente y vence hoy → banner
+                // con link al cobro (flujo PagarCuota). Fallback si no se cobró al confirmar.
+                var primeraCuota = creditoDetalle?.Cuotas?
+                    .OrderBy(c => c.NumeroCuota)
+                    .FirstOrDefault();
+                if (primeraCuota != null &&
+                    primeraCuota.Estado == EstadoCuota.Pendiente &&
+                    DateOnly.FromDateTime(primeraCuota.FechaVencimiento) == hoy)
+                {
+                    ViewBag.PrimeraCuotaHoyCreditoId = venta.CreditoId.Value;
+                    ViewBag.PrimeraCuotaHoyCuotaId = primeraCuota.Id;
+                }
+            }
+            else if (venta.PuedeConfirmar &&
+                     creditoDetalle?.FechaPrimeraCuota.HasValue == true &&
+                     DateOnly.FromDateTime(creditoDetalle.FechaPrimeraCuota.Value) == hoy)
+            {
+                // Pre-confirmación: la 1ª cuota vence hoy. Se muestra el resumen de la decisión
+                // tomada en la configuración (cobrar o no + medio); no se re-pregunta.
+                ViewBag.PrimeraCuotaVenceHoy = true;
+                ViewBag.PrimeraCuotaDecisionCobrar = creditoDetalle.CobrarPrimeraCuotaSolicitada;
+                ViewBag.PrimeraCuotaDecisionMedio = creditoDetalle.MedioPagoPrimeraCuota;
+            }
+        }
+
         // GET: Venta/Details/5
         public async Task<IActionResult> Details(int id)
         {
@@ -296,40 +338,7 @@ namespace TheBuryProject.Controllers
                 // Cobro de la primera cuota el mismo día (fecha comercial de Argentina, no la zona
                 // del proceso). Micro-lote 6: la DECISIÓN se toma en la configuración del crédito;
                 // esta pantalla solo la muestra (no la vuelve a pedir).
-                if (venta.TipoPago == TipoPago.CreditoPersonal && venta.CreditoId.HasValue)
-                {
-                    var creditoDetalle = await ObtenerCreditoParaConfiguracionAsync(venta.CreditoId.Value);
-                    var hoy = _reloj.HoyComercial;
-                    // Fase 4: cobrar un crédito en dólares es la etapa 4.3; todavía no se ofrece el cobro de su primera cuota.
-                    if (creditoDetalle?.Modalidad == ModalidadCredito.Dolares)
-                        creditoDetalle = null;
-
-                    if (venta.Estado == EstadoVenta.Confirmada)
-                    {
-                        // Post-confirmación: la 1ª cuota ya existe, está pendiente y vence hoy → banner
-                        // con link al cobro (flujo PagarCuota). Fallback si no se cobró al confirmar.
-                        var primeraCuota = creditoDetalle?.Cuotas?
-                            .OrderBy(c => c.NumeroCuota)
-                            .FirstOrDefault();
-                        if (primeraCuota != null &&
-                            primeraCuota.Estado == EstadoCuota.Pendiente &&
-                            DateOnly.FromDateTime(primeraCuota.FechaVencimiento) == hoy)
-                        {
-                            ViewBag.PrimeraCuotaHoyCreditoId = venta.CreditoId.Value;
-                            ViewBag.PrimeraCuotaHoyCuotaId = primeraCuota.Id;
-                        }
-                    }
-                    else if (venta.PuedeConfirmar &&
-                             creditoDetalle?.FechaPrimeraCuota.HasValue == true &&
-                             DateOnly.FromDateTime(creditoDetalle.FechaPrimeraCuota.Value) == hoy)
-                    {
-                        // Pre-confirmación: la 1ª cuota vence hoy. Se muestra el resumen de la decisión
-                        // tomada en la configuración (cobrar o no + medio); no se re-pregunta.
-                        ViewBag.PrimeraCuotaVenceHoy = true;
-                        ViewBag.PrimeraCuotaDecisionCobrar = creditoDetalle.CobrarPrimeraCuotaSolicitada;
-                        ViewBag.PrimeraCuotaDecisionMedio = creditoDetalle.MedioPagoPrimeraCuota;
-                    }
-                }
+                await AplicarAvisoPrimeraCuotaHoyAsync(venta);
 
                 // Datos para modal de facturación
                 var facturaViewModel = CrearFacturaViewModel(venta);

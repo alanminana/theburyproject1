@@ -218,7 +218,10 @@ namespace TheBuryProject.ViewModels
         public int CreditosTotales { get; set; }
         public int CreditosActivos { get; set; }
         public int CuotasImpagas { get; set; }
+        /// <summary>Deuda fija en pesos (créditos en pesos fijos). No incluye los créditos en dólares.</summary>
         public decimal? MontoAdeudado { get; set; }
+        /// <summary>Fase 4.4: deuda en dólares (US$) de los créditos referenciados en dólares, aparte de <see cref="MontoAdeudado"/>.</summary>
+        public decimal MontoAdeudadoUsd { get; set; }
 
         // Scoring de comportamiento (solo lectura, se rellena/recalcula desde el servicio)
         public int PuntajeCliente { get; set; } = 1;

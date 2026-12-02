@@ -8,6 +8,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.Mora;
 
@@ -46,6 +47,8 @@ namespace TheBuryProject.Services
         private readonly IClienteScoringService _clienteScoringService;
         private readonly IRelojComercial _reloj;
         private readonly ISeguridadAuditoriaService? _auditoria;
+        private readonly ICotizacionDeudaProvider? _cotizaciones;
+        private readonly IPunitorioCalculator _calculadorPunitorio = new PunitorioCalculator();
 
         public MoraService(
             AppDbContext context,
@@ -54,8 +57,10 @@ namespace TheBuryProject.Services
             ICreditoService creditoService,
             IClienteScoringService clienteScoringService,
             IRelojComercial reloj,
-            ISeguridadAuditoriaService? auditoria = null)
+            ISeguridadAuditoriaService? auditoria = null,
+            ICotizacionDeudaProvider? cotizaciones = null)
         {
+            _cotizaciones = cotizaciones;
             _auditoria = auditoria;
             _context = context;
             _mapper = mapper;
@@ -184,16 +189,20 @@ namespace TheBuryProject.Services
                 // no la cola de cobranza) y efectivamente vencida. Cubre Pendiente vencida, Vencida y
                 // Parcial vencida por igual (Parcial nunca es Vencida en EstadoCuotaResolver.Resolver,
                 // pero con saldo de capital y fecha vencida sigue siendo mora real).
+                // Fase 4.4 (C-08): también las cuotas de créditos en dólares. La mora se decide por días de atraso y por saldo EN DÓLARES
+                // (nunca por el equivalente en pesos): una suba del dólar no vuelve moroso a un cliente que está al día.
                 var cuotasVencidas = await _context.Cuotas
+                    .ConCreditosEnDolares()
                     .Include(c => c.Credito)
                         .ThenInclude(cr => cr!.Cliente)
                     .Where(c => !c.IsDeleted &&
                            !c.Credito!.IsDeleted &&
                            c.Estado != EstadoCuota.Pagada &&
                            c.Estado != EstadoCuota.Cancelada &&
-                           c.MontoPagado < c.MontoTotal &&
                            c.FechaVencimiento < fechaLimite)
+                    .Where(SaldoCuotaDolares.ConSaldoDeCapital)
                     .ToListAsync(ct);
+                var cotizacionDelDia = await CotizacionDelDiaAsync(ct);
 
                 log.CuotasProcesadas = cuotasVencidas.Count;
 
@@ -205,7 +214,7 @@ namespace TheBuryProject.Services
                 // Trackeadas (sin AsNoTracking) porque, a diferencia de antes, un reproceso puede
                 // actualizar AlertaCobranza.DiasAtraso sobre la misma fila en vez de solo saltarla.
                 var creditoIds = cuotasPorCredito.Select(g => g.Key).ToList();
-                var alertasActivasPorCredito = (await _context.AlertasCobranza
+                var alertasActivasPorCredito = (await _context.AlertasCobranza.ConCreditosEnDolares()
                     .Where(a => creditoIds.Contains(a.CreditoId) &&
                                 !a.Resuelta &&
                                 a.Tipo == TipoAlertaCobranza.CuotaVencida &&
@@ -244,7 +253,9 @@ namespace TheBuryProject.Services
                         // EstadoGestion, promesas, resolución) ni UpdatedAt (del que depende
                         // AlertaCobranza.Leida; tocarlo marcaría como "leída" una alerta que nadie vio).
                         // Calcular datos de mora
-                        var montoVencido = cuotasDelCredito.Sum(c => c.MontoTotal - c.MontoPagado);
+                        // Pesos fijos: lo de siempre. Dólares: el saldo en dólares valuado UNA vez a la cotización del día (solo para umbrales y para ordenar la bandeja).
+                        var montoVencido = cuotasDelCredito.Sum(c => SaldoEnPesos(c, cotizacionDelDia));
+                        var montoVencidoUsd = cuotasDelCredito.Sum(c => SaldoCuotaDolares.SaldoUsd(c, c.Credito!.Modalidad));
 
                         if (alertasActivasPorCredito.TryGetValue(creditoId, out var alertaExistente))
                         {
@@ -259,7 +270,7 @@ namespace TheBuryProject.Services
                             {
                                 var alertaId = alertaExistente.Id;
                                 var cuotasCount = cuotasDelCredito.Count;
-                                await _context.AlertasCobranza
+                                await _context.AlertasCobranza.ConCreditosEnDolares()
                                     .Where(a => a.Id == alertaId)
                                     .ExecuteUpdateAsync(set => set
                                         .SetProperty(a => a.DiasAtraso, diasMora)
@@ -280,7 +291,7 @@ namespace TheBuryProject.Services
                             ClienteId = cliente.Id,
                             Tipo = ObtenerTipoAlerta(diasMora),
                             Prioridad = prioridad,
-                            Mensaje = GenerarMensajeAlerta(cliente, montoVencido, cuotasDelCredito.Count, diasMora),
+                            Mensaje = GenerarMensajeAlerta(cliente, montoVencido, cuotasDelCredito.Count, diasMora, montoVencidoUsd),
                             MontoVencido = montoVencido,
                             CuotasVencidas = cuotasDelCredito.Count,
                             DiasAtraso = diasMora,
@@ -371,7 +382,7 @@ namespace TheBuryProject.Services
         private async Task ResolverAlertasMoraRegularizadasAsync(List<int> creditoIdsConMora, DateTime hoy, CancellationToken ct)
         {
             var ahora = DateTime.UtcNow;
-            var candidatas = await _context.AlertasCobranza
+            var candidatas = await _context.AlertasCobranza.ConCreditosEnDolares()
                 .Where(a => !a.IsDeleted && !a.Resuelta
                             && (a.Tipo == TipoAlertaCobranza.CuotaVencida || a.Tipo == TipoAlertaCobranza.MoraElevada)
                             && !creditoIdsConMora.Contains(a.CreditoId))
@@ -383,12 +394,13 @@ namespace TheBuryProject.Services
             // después de generar la alerta, la deuda sigue existiendo y su gestión (promesas, contactos) no se pierde.
             var idsCandidatos = candidatas.Select(a => a.CreditoId).Distinct().ToList();
             var creditosConDeudaVencida = (await _context.Cuotas
+                .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted &&
                             idsCandidatos.Contains(c.CreditoId) &&
                             c.Estado != EstadoCuota.Pagada &&
                             c.Estado != EstadoCuota.Cancelada &&
-                            c.MontoPagado < c.MontoTotal &&
                             c.FechaVencimiento < hoy)
+                .Where(SaldoCuotaDolares.ConSaldoDeCapital)
                 .Select(c => c.CreditoId)
                 .Distinct()
                 .ToListAsync(ct))
@@ -429,6 +441,7 @@ namespace TheBuryProject.Services
                 var now = DateTime.UtcNow;
 
                 var cuotasPorVencer = await _context.Cuotas
+                    .ConCreditosEnDolares()
                     .Include(c => c.Credito)
                         .ThenInclude(cr => cr!.Cliente)
                     .Where(c => !c.IsDeleted &&
@@ -438,6 +451,7 @@ namespace TheBuryProject.Services
                            c.FechaVencimiento <= proximosDias)
                     .ToListAsync(ct);
 
+                var cotizacionPreventiva = await CotizacionDelDiaAsync(ct);
                 var creditoIds = cuotasPorVencer
                     .Where(c => c.Credito?.Cliente != null)
                     .Select(c => c.CreditoId)
@@ -446,7 +460,7 @@ namespace TheBuryProject.Services
 
                 var creditosConAlerta = creditoIds.Count == 0
                     ? new HashSet<int>()
-                    : (await _context.AlertasCobranza
+                    : (await _context.AlertasCobranza.ConCreditosEnDolares()
                         .AsNoTracking()
                         .Where(a => creditoIds.Contains(a.CreditoId) &&
                                    !a.Resuelta &&
@@ -476,7 +490,7 @@ namespace TheBuryProject.Services
                         Tipo = TipoAlertaCobranza.ProximoVencimiento,
                         Prioridad = PrioridadAlerta.Baja,
                         Mensaje = $"Cliente {cliente.ToDisplayName()} tiene cuota por vencer en {diasRestantes} días",
-                        MontoVencido = cuota.MontoTotal,
+                        MontoVencido = cuota.Credito.Modalidad == ModalidadCredito.PesosFijos ? cuota.MontoTotal : SaldoEnPesos(cuota, cotizacionPreventiva),
                         CuotasVencidas = 1,
                         FechaAlerta = now,
                         Resuelta = false,
@@ -509,12 +523,13 @@ namespace TheBuryProject.Services
         private async Task ImpactarScorePorMoraAsync(DateTime fechaLimite, CancellationToken ct)
         {
             var clienteIds = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted &&
                        !c.Credito!.IsDeleted &&
                        c.Estado != EstadoCuota.Pagada &&
                        c.Estado != EstadoCuota.Cancelada &&
-                       c.MontoPagado < c.MontoTotal &&
                        c.FechaVencimiento < fechaLimite)
+                .Where(SaldoCuotaDolares.ConSaldoDeCapital)
                 .Select(c => c.Credito!.ClienteId)
                 .Distinct()
                 .ToListAsync(ct);
@@ -538,7 +553,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alertas = await _context.AlertasCobranza
+                var alertas = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(a => a.Cliente)
                     .Include(a => a.Credito)
@@ -560,7 +575,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alertas = await _context.AlertasCobranza
+                var alertas = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(a => a.Cliente)
                     .Include(a => a.Credito)
@@ -581,7 +596,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alerta = await _context.AlertasCobranza
+                var alerta = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(a => a.Cliente)
                     .Include(a => a.Credito)
@@ -600,7 +615,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alertas = await _context.AlertasCobranza
+                var alertas = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(a => a.Cliente)
                     .Include(a => a.Credito)
@@ -621,7 +636,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alerta = await _context.AlertasCobranza.FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted);
+                var alerta = await _context.AlertasCobranza.ConCreditosEnDolares().FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted);
                 if (alerta == null)
                     return false;
 
@@ -661,7 +676,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alerta = await _context.AlertasCobranza.FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted);
+                var alerta = await _context.AlertasCobranza.ConCreditosEnDolares().FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted);
                 if (alerta == null)
                     return false;
 
@@ -849,7 +864,7 @@ namespace TheBuryProject.Services
                 var hoy = _reloj.InicioDiaComercial;
 
                 // Base query: clientes con alertas activas
-                var queryBase = _context.AlertasCobranza
+                var queryBase = _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(a => a.Cliente)
                     .Include(a => a.Credito)
@@ -945,6 +960,11 @@ namespace TheBuryProject.Services
                     };
                 }).ToList();
 
+                // Fase 4.4: la parte en dólares de la deuda vencida de cada cliente, aparte (MontoVencido ya la trae convertida a la cotización de hoy).
+                var usdPorCliente = await UsdEnMoraPorClienteAsync(clienteIds);
+                foreach (var cm in clientes)
+                    cm.MontoVencidoUsd = usdPorCliente.GetValueOrDefault(cm.ClienteId);
+
                 // Aplicar filtros y ordenamiento
                 clientes = AplicarFiltros(clientes, filtros, hoy);
                 clientes = AplicarOrdenamiento(clientes, filtros.Ordenamiento);
@@ -963,6 +983,7 @@ namespace TheBuryProject.Services
                     Filtros = filtros,
                     TotalClientes = totalClientes,
                     MontoTotalVencido = clientes.Sum(c => c.MontoVencido),
+                    MontoTotalVencidoUsd = clientes.Sum(c => c.MontoVencidoUsd),
                     ClientesCriticos = clientes.Count(c => c.PrioridadMaxima == PrioridadAlerta.Critica),
                     ClientesConPromesa = clientes.Count(c => c.TienePromesaActiva),
                     ClientesConAcuerdo = clientes.Count(c => c.TieneAcuerdoActivo)
@@ -979,7 +1000,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var conteos = await _context.AlertasCobranza
+                var conteos = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Where(a => !a.IsDeleted && !a.Resuelta)
                     .GroupBy(a => a.Prioridad)
@@ -1041,15 +1062,21 @@ namespace TheBuryProject.Services
 
                 // H-22: misma clasificacion que la bandeja y el reporte (MoraClasificacion): en gracia vs en mora.
                 var diasGraciaFicha = (await GetConfiguracionAsync()).DiasGracia;
+                var cuotasFicha = creditos.SelectMany(c => c.CuotasDetalle).ToList();
                 var (montoEnGracia, montoEnMora) = MoraClasificacion.Separar(
-                    creditos.SelectMany(c => c.CuotasDetalle)
-                        .Select(q => (q.FechaVencimiento, q.MontoTotal - q.MontoPagado)),
+                    cuotasFicha.Select(q => (q.FechaVencimiento, q.SaldoEnPesos)),
+                    fechaComercial, diasGraciaFicha);
+                var (usdEnGracia, usdEnMora) = MoraClasificacion.Separar(
+                    cuotasFicha.Where(q => q.EsEnDolares).Select(q => (q.FechaVencimiento, q.Saldo)),
                     fechaComercial, diasGraciaFicha);
 
                 var resumen = new ResumenMoraViewModel
                 {
                     MontoEnGracia = montoEnGracia,
                     MontoEnMora = montoEnMora,
+                    MontoEnGraciaUsd = usdEnGracia,
+                    MontoEnMoraUsd = usdEnMora,
+                    MontoCapitalVencidoUsd = creditos.Sum(c => c.MontoCuotasVencidasUsd),
                     DiasGracia = diasGraciaFicha ?? 0,
                     TotalCreditosConMora = creditos.Count,
                     TotalCuotasVencidas = creditos.Sum(c => c.CuotasVencidas),
@@ -1153,19 +1180,21 @@ namespace TheBuryProject.Services
                 // por Resolver, pero MontoPagado>=MontoTotal). credito.Cuotas ya está materializado en
                 // memoria por el Include de abajo, así que este Where es LINQ-to-Objects, no EF.
                 var fechaComercial = _reloj.HoyComercial;
+                // Fase 4.4: también los créditos en dólares; su mora se mide en dólares y los pesos son solo el equivalente a la cotización de hoy.
                 var creditos = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(c => c.Cuotas)
                     .Where(c => c.ClienteId == clienteId && !c.IsDeleted)
                     .ToListAsync();
+                var cotizacionDelDia = creditos.Any(c => c.Modalidad == ModalidadCredito.Dolares) ? await CotizacionDelDiaAsync() : null;
 
                 var resultado = new List<CreditoMoraViewModel>();
 
                 foreach (var credito in creditos)
                 {
                     var cuotasVencidas = credito.Cuotas?
-                        .Where(c => !c.IsDeleted && EstadoCuotaResolver.EstaEnMoraCapitalDerivado(
-                            c.Estado, c.MontoPagado, c.MontoTotal, c.FechaVencimiento, fechaComercial))
+                        .Where(c => !c.IsDeleted && SaldoCuotaDolares.EstaEnMoraCapital(c, credito.Modalidad, fechaComercial))
                         .ToList() ?? new List<Cuota>();
 
                     if (!cuotasVencidas.Any())
@@ -1180,7 +1209,13 @@ namespace TheBuryProject.Services
                         MontoInteres = c.MontoInteres,
                         MontoTotal = c.MontoTotal,
                         MontoPagado = c.MontoPagado,
-                        DiasAtraso = EstadoCuotaResolver.DiasAtrasoDerivado(c.Estado, c.FechaVencimiento, fechaComercial)
+                        DiasAtraso = EstadoCuotaResolver.DiasAtrasoDerivado(c.Estado, c.FechaVencimiento, fechaComercial),
+                        EsEnDolares = credito.Modalidad == ModalidadCredito.Dolares,
+                        MontoTotalUsd = c.MontoTotalUsd ?? 0m,
+                        MontoPagadoUsd = c.MontoPagadoUsd ?? 0m,
+                        SaldoEnPesos = SaldoEnPesos(c, credito.Modalidad, cotizacionDelDia, credito.TipoCambioOrigen),
+                        SituacionPunitorio = PunitorioDolares.Evaluar(c, credito.Modalidad, fechaComercial, _calculadorPunitorio).Situacion,
+                        MotivoPunitorio = PunitorioDolares.Evaluar(c, credito.Modalidad, fechaComercial, _calculadorPunitorio).Motivo
                     }).ToList();
 
                     var cuotasPagadas = credito.Cuotas?.Count(c => c.Estado == EstadoCuota.Pagada) ?? 0;
@@ -1189,13 +1224,17 @@ namespace TheBuryProject.Services
                         CreditoId = credito.Id,
                         NumeroCredito = credito.Numero ?? credito.Id.ToString(),
                         FechaOtorgamiento = credito.FechaSolicitud,
+                        EsEnDolares = credito.Modalidad == ModalidadCredito.Dolares,
                         MontoOriginal = credito.MontoSolicitado,
-                        SaldoActual = credito.SaldoPendiente,
+                        MontoOriginalUsd = credito.MontoFinanciadoUsd ?? 0m,
+                        SaldoActual = ValuacionDeuda.SaldoCreditoEnPesos(credito.Modalidad, credito.SaldoPendiente, credito.SaldoPendienteUsd, cotizacionDelDia, credito.TipoCambioOrigen),
+                        SaldoActualUsd = credito.Modalidad == ModalidadCredito.Dolares ? credito.SaldoPendienteUsd ?? 0m : 0m,
                         TotalCuotas = credito.CantidadCuotas,
                         CuotasPagadas = cuotasPagadas,
                         CuotasVencidas = cuotasVencidas.Count,
                         DiasAtraso = cuotasVencidas.Max(c => EstadoCuotaResolver.DiasAtrasoDerivado(c.Estado, c.FechaVencimiento, fechaComercial)),
-                        MontoCuotasVencidas = cuotasVencidas.Sum(c => c.MontoTotal - c.MontoPagado),
+                        MontoCuotasVencidas = cuotasDetalle.Sum(c => c.SaldoEnPesos),
+                        MontoCuotasVencidasUsd = cuotasDetalle.Sum(c => c.EsEnDolares ? c.Saldo : 0m),
                         CuotasDetalle = cuotasDetalle
                     });
                 }
@@ -1247,7 +1286,7 @@ namespace TheBuryProject.Services
                     contacto.AlertaId.HasValue && 
                     contacto.FechaPromesaPago.HasValue)
                 {
-                    var alerta = await _context.AlertasCobranza
+                    var alerta = await _context.AlertasCobranza.ConCreditosEnDolares()
                         .FirstOrDefaultAsync(a => a.Id == contacto.AlertaId.Value && !a.IsDeleted);
                     if (alerta != null)
                     {
@@ -1310,7 +1349,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var existe = await _context.AlertasCobranza.AnyAsync(a => a.Id == promesa.AlertaId && !a.IsDeleted);
+                var existe = await _context.AlertasCobranza.ConCreditosEnDolares().AnyAsync(a => a.Id == promesa.AlertaId && !a.IsDeleted);
                 if (!existe)
                     return false;
                 var alerta = await ValidarAlertaDelClienteAsync(promesa.AlertaId, promesa.ClienteId);
@@ -1361,7 +1400,7 @@ namespace TheBuryProject.Services
                 // marcar Cumplida/Incumplida. Se cablea con el mismo criterio de vigencia que ya usa
                 // GetClientesEnMoraAsync (TienePromesaActiva/FechaPromesa: FechaPromesaPago >= hoy).
                 var hoy = _reloj.InicioDiaComercial;
-                var alertasConPromesa = await _context.AlertasCobranza
+                var alertasConPromesa = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Where(a => a.ClienteId == clienteId &&
                            !a.IsDeleted &&
@@ -1389,7 +1428,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alerta = await _context.AlertasCobranza
+                var alerta = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .FirstOrDefaultAsync(a => a.Id == alertaId && !a.IsDeleted);
                 if (alerta == null)
                     return false;
@@ -1415,7 +1454,7 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var alerta = await _context.AlertasCobranza
+                var alerta = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .FirstOrDefaultAsync(a => a.Id == alertaId && !a.IsDeleted);
                 if (alerta == null)
                     return false;
@@ -1459,7 +1498,7 @@ namespace TheBuryProject.Services
                 return new ResultadoVerificacionPromesas(0, 0);
 
             var hoy = _reloj.HoyComercial;
-            var candidatas = await _context.AlertasCobranza
+            var candidatas = await _context.AlertasCobranza.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(a => !a.IsDeleted && a.EstadoGestion == EstadoGestionCobranza.PromesaPago && a.FechaPromesaPago != null)
                 .Select(a => new { a.Id, Fecha = a.FechaPromesaPago!.Value })
@@ -1473,7 +1512,7 @@ namespace TheBuryProject.Services
                 try
                 {
                     _context.ChangeTracker.Clear();
-                    var alerta = await _context.AlertasCobranza
+                    var alerta = await _context.AlertasCobranza.ConCreditosEnDolares()
                         .FirstOrDefaultAsync(a => a.Id == c.Id && !a.IsDeleted, cancellationToken);
                     // Relectura: si ya se cumplió o cerró entre la consulta y ahora, no se toca.
                     if (alerta == null || alerta.EstadoGestion != EstadoGestionCobranza.PromesaPago
@@ -1629,7 +1668,7 @@ namespace TheBuryProject.Services
 
             // La alerta no la elige el cliente HTTP: es la alerta de mora activa del mismo crédito y cliente, si existe. Una
             // deuda solo de punitorio aplicado no tiene alerta de capital y el acuerdo se crea sin ella (no se inventa una).
-            solicitud.AlertaId = await _context.AlertasCobranza
+            solicitud.AlertaId = await _context.AlertasCobranza.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(a => !a.IsDeleted && !a.Resuelta
                             && a.CreditoId == solicitud.CreditoId && a.ClienteId == solicitud.ClienteId
@@ -2156,7 +2195,7 @@ namespace TheBuryProject.Services
 
         private async Task<AlertaCobranza> ValidarAlertaDelClienteAsync(int alertaId, int clienteId, int? creditoId = null)
         {
-            var alerta = await _context.AlertasCobranza
+            var alerta = await _context.AlertasCobranza.ConCreditosEnDolares()
                 .FirstOrDefaultAsync(a => a.Id == alertaId && !a.IsDeleted);
             if (alerta == null)
                 throw new InvalidOperationException("La alerta no existe.");
@@ -2416,7 +2455,7 @@ namespace TheBuryProject.Services
                 // Alertas activas (no resueltas). Las de ProximoVencimiento son preventivas: la cuota todavía no
                 // venció, así que no cuentan como clientes en mora ni como monto vencido; sus promesas de pago sí
                 // siguen en los indicadores de promesas.
-                var alertasActivas = await _context.AlertasCobranza
+                var alertasActivas = await _context.AlertasCobranza.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Where(a => !a.IsDeleted && !a.Resuelta)
                     .Include(a => a.Cliente)
@@ -2466,12 +2505,17 @@ namespace TheBuryProject.Services
                     .CountAsync(h => h.FechaContacto >= inicioSemana && !h.IsDeleted);
 
                 // Cobros hoy (cuotas pagadas hoy)
+                // Fase 4.4: los cobros son los pesos efectivamente cobrados (Cuota.MontoPagado), también en créditos en dólares: no se revalúan.
+                // Créditos en pesos: como siempre (cuota con FechaPago hoy). Créditos en dólares: FechaPago solo se completa al CANCELAR la cuota y MontoPagado es el
+                // acumulado, así que se cuentan los pagos aplicados del día desde el ledger (pesos efectivamente cobrados ese día).
                 var cuotasPagadasHoy = await _context.Cuotas
                     .AsNoTracking()
                     .Where(c => c.FechaPago.HasValue && c.FechaPago.Value.Date == hoy && !c.IsDeleted)
                     .ToListAsync();
-                var cantidadCobrosHoy = cuotasPagadasHoy.Count;
-                var montoCobradoHoy = cuotasPagadasHoy.Sum(c => c.MontoPagado);
+                var hoyComercial = DateOnly.FromDateTime(hoy);
+                var pagosUsdHoy = await PagosEnDolaresAplicadosDesdeAsync(hoyComercial, hoyComercial);
+                var cantidadCobrosHoy = cuotasPagadasHoy.Count + pagosUsdHoy.Select(p => p.CuotaId).Distinct().Count();
+                var montoCobradoHoy = cuotasPagadasHoy.Sum(c => c.MontoPagado) + pagosUsdHoy.Sum(p => p.ImporteTotal);
 
                 // Tasa de recupero del mes (monto cobrado / monto vencido al inicio del mes).
                 // SumAsync sobre decimal no traduce a SQL bajo el proveedor Sqlite (usado en tests);
@@ -2481,7 +2525,8 @@ namespace TheBuryProject.Services
                     .Where(c => c.FechaPago.HasValue && c.FechaPago.Value >= inicioMes && !c.IsDeleted)
                     .Select(c => c.MontoPagado)
                     .ToListAsync())
-                    .Sum();
+                    .Sum()
+                    + (await PagosEnDolaresAplicadosDesdeAsync(DateOnly.FromDateTime(inicioMes), null)).Sum(p => p.ImporteTotal);
                 var montoVencidoMes = alertas.Sum(a => a.MontoVencido);
                 var tasaRecuperoMes = montoVencidoMes > 0 ? (cobrosMes / montoVencidoMes) * 100 : 0;
 
@@ -2495,6 +2540,7 @@ namespace TheBuryProject.Services
                     ClientesPrioridadBaja = conteoPorPrioridad.GetValueOrDefault(PrioridadAlerta.Baja, 0),
                     DiasPromedioAtraso = (decimal)diasPromedio,
                     MontoTotalVencido = alertas.Sum(a => a.MontoVencido),
+                    MontoTotalVencidoUsd = (await UsdEnMoraPorClienteAsync(clienteIdsEnMora)).Values.Sum(),
                     AlertasActivas = alertas.Count,
                     AlertasNoLeidas = alertas.Count(a => a.CreatedAt > (config.UltimaEjecucion ?? DateTime.MinValue)),
                     AlertasCriticas = alertas.Count(a => a.Prioridad == PrioridadAlerta.Critica),
@@ -2551,8 +2597,67 @@ namespace TheBuryProject.Services
             return diasAtraso > DiasMoraElevada ? TipoAlertaCobranza.MoraElevada : TipoAlertaCobranza.CuotaVencida;
         }
 
-        private string GenerarMensajeAlerta(Cliente cliente, decimal montoVencido, int cuotasVencidas, int diasAtraso)
+        /// <summary>Dólar oficial comprador con el que se valúa hoy una deuda en dólares (null si no hay proveedor de cotización o nunca hubo una).</summary>
+        private async Task<decimal?> CotizacionDelDiaAsync(CancellationToken ct = default) =>
+            _cotizaciones is null ? null : (await _cotizaciones.ObtenerAsync(ct))?.Compra;
+
+        private static decimal SaldoEnPesos(Cuota cuota, decimal? cotizacionDelDia) =>
+            SaldoCuotaDolares.SaldoEnPesos(cuota, cuota.Credito?.Modalidad ?? ModalidadCredito.PesosFijos, cotizacionDelDia, cuota.Credito?.TipoCambioOrigen);
+
+        private static decimal SaldoEnPesos(Cuota cuota, ModalidadCredito modalidad, decimal? cotizacionDelDia, decimal? tipoCambioOrigen) =>
+            modalidad == ModalidadCredito.PesosFijos
+                ? cuota.MontoTotal - cuota.MontoPagado
+                : SaldoCuotaDolares.SaldoEnPesos(cuota, modalidad, cotizacionDelDia, tipoCambioOrigen);
+
+        private sealed record PagoEnDolares(int CuotaId, decimal ImporteTotal);
+
+        /// <summary>Pagos aplicados de créditos en dólares (pesos efectivamente cobrados) con fecha comercial de pago en [desde, hasta].</summary>
+        private async Task<List<PagoEnDolares>> PagosEnDolaresAplicadosDesdeAsync(DateOnly desde, DateOnly? hasta)
         {
+            var consulta = _context.PagosCuota
+                .ConCreditosEnDolares()
+                .AsNoTracking()
+                .Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado
+                            && p.Cuota.Credito.Modalidad == ModalidadCredito.Dolares
+                            && p.FechaPagoComercial >= desde);
+            if (hasta.HasValue)
+                consulta = consulta.Where(p => p.FechaPagoComercial <= hasta.Value);
+            return await consulta.Select(p => new PagoEnDolares(p.CuotaId, p.ImporteTotal)).ToListAsync();
+        }
+
+        /// <summary>
+        /// Deuda vencida (pasados los días de gracia, la misma que genera alertas) de los créditos en dólares, en US$ y por cliente.
+        /// La mora se decide por días y por saldo en dólares, nunca por el equivalente en pesos.
+        /// </summary>
+        private async Task<Dictionary<int, decimal>> UsdEnMoraPorClienteAsync(IReadOnlyCollection<int>? clienteIds = null, CancellationToken ct = default)
+        {
+            var config = await GetConfiguracionAsync();
+            var fechaLimite = MoraClasificacion.FechaLimiteMora(_reloj.InicioDiaComercial, config.DiasGracia);
+            var consulta = _context.Cuotas
+                .ConCreditosEnDolares()
+                .AsNoTracking()
+                .Where(c => !c.IsDeleted && !c.Credito!.IsDeleted
+                            && c.Credito.Modalidad == ModalidadCredito.Dolares
+                            && c.Estado != EstadoCuota.Pagada && c.Estado != EstadoCuota.Cancelada
+                            && c.FechaVencimiento < fechaLimite
+                            && c.MontoPagadoUsd < c.MontoTotalUsd);
+            if (clienteIds is not null)
+                consulta = consulta.Where(c => clienteIds.Contains(c.Credito!.ClienteId));
+
+            var filas = await consulta
+                .Select(c => new { c.Credito!.ClienteId, c.MontoTotalUsd, c.MontoPagadoUsd })
+                .ToListAsync(ct);
+            return filas
+                .GroupBy(f => f.ClienteId)
+                .ToDictionary(g => g.Key, g => g.Sum(f => Math.Max(0m, (f.MontoTotalUsd ?? 0m) - (f.MontoPagadoUsd ?? 0m))));
+        }
+
+        private string GenerarMensajeAlerta(Cliente cliente, decimal montoVencido, int cuotasVencidas, int diasAtraso, decimal montoVencidoUsd = 0m)
+        {
+            if (montoVencidoUsd > 0m)
+                return $"Cliente {cliente.ToDisplayName()} tiene US$ {montoVencidoUsd:F2} en mora (equivalente a hoy ${montoVencido:F2} entre todos sus créditos de la alerta) " +
+                       $"con {cuotasVencidas} cuota(s) vencida(s) por {diasAtraso} día(s). " +
+                       $"Documento: {cliente.NumeroDocumento}";
             return $"Cliente {cliente.ToDisplayName()} tiene ${montoVencido:F2} en mora " +
                    $"con {cuotasVencidas} cuota(s) vencida(s) por {diasAtraso} día(s). " +
                    $"Documento: {cliente.NumeroDocumento}";

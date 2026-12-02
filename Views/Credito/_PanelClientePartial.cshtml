@@ -133,8 +133,8 @@
                         <span class="pl">@cuotasPagas/@cantidadCuotasCredito</span>
                     </div>
                     <div class="credit-panel-amount">
-                        <div class="num" style="font-weight:600;color:var(--pal-white)">@credito.SaldoPendiente.ToString("C0")</div>
-                        <div class="text-xs muted-2">saldo</div>
+                        <div class="num" style="font-weight:600;color:var(--pal-white)">@(credito.EsEnDolares ? $"US$ {credito.SaldoPendienteUsd ?? 0m:N2}" : credito.SaldoPendiente.ToString("C0"))</div>
+                        <div class="text-xs muted-2">saldo@(credito.EsEnDolares && credito.SaldoEquivalentePesos.HasValue ? $" · ≈ {credito.SaldoEquivalentePesos.Value:C0}" : "")</div>
                     </div>
                     <span class="sr-only" data-credito-credit-toggle-label>Ver cuotas</span>
                 </button>
@@ -176,7 +176,8 @@
                                         // se conoce con una consulta autoritativa — se pide al servidor
                                         // (preview) recién cuando la cuota se selecciona, en vez de cargar una
                                         // consulta por fila en cada apertura del panel.
-                                        var cuotaCapitalPendiente = cuota.MontoTotal - cuota.MontoPagado;
+                                        // Fase 4.4: en un crédito en dólares la deuda es el saldo en US$ (MontoPagado son los pesos cobrados, no deuda).
+                                        var cuotaCapitalPendiente = cuota.EsEnDolares ? (cuota.SaldoPendienteUsd ?? 0m) : cuota.MontoTotal - cuota.MontoPagado;
                                         if (cuotaCapitalPendiente < 0)
                                         {
                                             cuotaCapitalPendiente = 0;
@@ -184,7 +185,8 @@
 
                                         var cuotaPagable = cuota.Estado != EstadoCuota.Pagada
                                             && cuota.Estado != EstadoCuota.Cancelada
-                                            && cuotaCapitalPendiente > 0;
+                                            && cuotaCapitalPendiente > 0
+                                            && !cuota.EsEnDolares;   // el pago múltiple todavía no admite dólares: se cobra cada cuota por separado desde el detalle
                                         var cuotaRowClass = cuota.EstaVencida ? "is-venc" : "";
 
                                         <tr class="@cuotaRowClass" data-credito-cliente-cuota>
@@ -209,7 +211,7 @@
                                                     <span class="chip @(cuota.DiasAtraso >= 10 ? "chip-bad" : "chip-warn")" style="margin-left:.4rem">+@cuota.DiasAtraso d</span>
                                                 }
                                             </td>
-                                            <td class="r num">@cuotaCapitalPendiente.ToString("C2")</td>
+                                            <td class="r num">@(cuota.EsEnDolares ? $"US$ {cuotaCapitalPendiente:N2}" : cuotaCapitalPendiente.ToString("C2"))</td>
                                             <td class="r num" data-credito-cuota-punitorio-cell data-cuota-id="@cuota.Id">
                                                 <span class="muted-2">Al seleccionar</span>
                                             </td>

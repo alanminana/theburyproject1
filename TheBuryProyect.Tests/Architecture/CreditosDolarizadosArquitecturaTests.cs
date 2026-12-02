@@ -26,6 +26,11 @@ public class CreditosDolarizadosArquitecturaTests
         "Models/Enums/ModalidadCredito.cs",
         "Data/AppDbContext.cs",
         "Services/Moneda/CreditoDolaresCalculador.cs",
+        "Services/Moneda/SaldoCuotaDolares.cs", // lectura común de la deuda de una cuota en su moneda (mora, scoring, aptitud, dashboard)
+        "Services/Moneda/PunitorioDolares.cs", // soporte técnico del punitorio en dólares (C-07 pendiente: no habilita nada)
+        "Models/DTOs/DashboardDtos.cs", // transporta los importes en dólares del dashboard, aparte de los pesos (C-14)
+        "Views/Credito/Index_tw.cshtml", // listado: pesos y dólares por separado
+        "Views/Credito/_PanelClientePartial.cshtml", // panel por cliente: saldo y cuotas en su moneda
         "Data/CreditosDolaresSaveGuard.cs",
         "Data/CreditosDolaresModelConfiguration.cs",
         "Data/MigracionesGuard.cs", // nombra las columnas de la fase 4 para bloquear su DDL
@@ -177,6 +182,28 @@ public class CreditosDolarizadosArquitecturaTests
     {
         // Hoy hay lectores pendientes: ninguna combinación de las otras condiciones puede abrirla.
         Assert.True(LectoresDeDeudaEnDolares.Pendientes > 0);
+    }
+
+    [Fact]
+    public void Etapa44_SoloQuedanPendientesLosLectoresDocumentalesDeLaEtapa45()
+    {
+        var pendientes = LectoresDeDeudaEnDolares.Todos
+            .Where(l => l.Estado == EstadoLectorDeuda.PendienteUsd)
+            .Select(l => l.Archivo)
+            .OrderBy(a => a, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(
+            new[]
+            {
+                "Services/ContratoVentaCreditoService.cs",
+                "Services/Documentos/DocumentoConfiguracionService.cs",
+                "Services/Documentos/DocumentoContextoBuilder.cs",
+                "Services/Documentos/DocumentoService.cs"
+            },
+            pendientes);
+        Assert.Equal(pendientes.Count, LectoresDeDeudaEnDolares.Pendientes);   // el contador real es el único que vale
+        Assert.All(LectoresDeDeudaEnDolares.Todos.Where(l => l.Estado == EstadoLectorDeuda.PendienteUsd), l => Assert.Equal("4.5", l.Etapa));
     }
 
     private static IEnumerable<(string Ruta, string Relativa)> ArchivosCs()

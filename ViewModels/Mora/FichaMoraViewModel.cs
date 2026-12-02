@@ -51,6 +51,10 @@ namespace TheBuryProject.ViewModels.Mora
         public int TotalCuotasVencidas { get; set; }
         public int DiasMaxAtraso { get; set; }
         public decimal MontoCapitalVencido { get; set; }
+        /// <summary>Fase 4.4: parte del capital vencido que se debe en dólares (US$); <see cref="MontoCapitalVencido"/> la incluye convertida a la cotización de hoy.</summary>
+        public decimal MontoCapitalVencidoUsd { get; set; }
+        public decimal MontoEnGraciaUsd { get; set; }
+        public decimal MontoEnMoraUsd { get; set; }
         /// <summary>Capital pendiente vencido (sin importe de mora estimado).</summary>
         public decimal MontoTotal => MontoCapitalVencido;
         /// <summary>H-22: parte del capital vencido DENTRO de los dias de gracia (todavia no es mora; no esta en la bandeja).</summary>
@@ -82,6 +86,11 @@ namespace TheBuryProject.ViewModels.Mora
         public int CuotasVencidas { get; set; }
         public int DiasAtraso { get; set; }
         public decimal MontoCuotasVencidas { get; set; }
+        /// <summary>Fase 4.4: crédito en dólares. Sus importes en dólares son la deuda; los de pesos son el equivalente a la cotización de hoy.</summary>
+        public bool EsEnDolares { get; set; }
+        public decimal MontoOriginalUsd { get; set; }
+        public decimal SaldoActualUsd { get; set; }
+        public decimal MontoCuotasVencidasUsd { get; set; }
 
         public List<CuotaVencidaViewModel> CuotasDetalle { get; set; } = new();
     }
@@ -99,6 +108,16 @@ namespace TheBuryProject.ViewModels.Mora
         public decimal MontoTotal { get; set; }
         public decimal MontoPagado { get; set; }
         public int DiasAtraso { get; set; }
+        /// <summary>Fase 4.4: cuota de un crédito en dólares: la deuda es MontoTotalUsd − MontoPagadoUsd; MontoPagado son los pesos efectivamente cobrados (historia).</summary>
+        public bool EsEnDolares { get; set; }
+        public decimal MontoTotalUsd { get; set; }
+        public decimal MontoPagadoUsd { get; set; }
+        /// <summary>Saldo de la cuota en su moneda: pesos para un crédito en pesos, US$ para uno en dólares.</summary>
+        public decimal SaldoEnPesos { get; set; }
+        /// <summary>Fase 4.4 (C-07): para una cuota en dólares en mora, el punitorio NO puede calcularse todavía (no es cero); para una sin mora, no existe.</summary>
+        public TheBuryProject.Services.Moneda.SituacionPunitorioDolares SituacionPunitorio { get; set; }
+        public string? MotivoPunitorio { get; set; }
+        public decimal Saldo => EsEnDolares ? Math.Max(0m, MontoTotalUsd - MontoPagadoUsd) : MontoTotal - MontoPagado;
     }
 
     /// <summary>

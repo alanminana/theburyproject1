@@ -191,9 +191,14 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.Edad, o => o.MapFrom(s => ClienteHelper.CalcularEdad(s.FechaNacimiento)))
                 .ForMember(d => d.CreditosActivos, o => o.MapFrom(s => s.Creditos.Count(c =>
                     !c.IsDeleted && c.Estado == EstadoCredito.Activo)))
+                // Fase 4.4 (C-14): MontoAdeudado es SOLO deuda fija en pesos. Un crédito en dólares tiene en SaldoPendiente un equivalente congelado que
+                // NO es deuda: su deuda va aparte, en dólares (MontoAdeudadoUsd), sin mezclarla ni revaluarla acá.
                 .ForMember(d => d.MontoAdeudado, o => o.MapFrom(s => s.Creditos
-                    .Where(c => !c.IsDeleted && c.Estado == EstadoCredito.Activo)
-                    .Sum(c => c.SaldoPendiente)));
+                    .Where(c => !c.IsDeleted && c.Estado == EstadoCredito.Activo && c.Modalidad == ModalidadCredito.PesosFijos)
+                    .Sum(c => c.SaldoPendiente)))
+                .ForMember(d => d.MontoAdeudadoUsd, o => o.MapFrom(s => s.Creditos
+                    .Where(c => !c.IsDeleted && c.Estado == EstadoCredito.Activo && c.Modalidad == ModalidadCredito.Dolares)
+                    .Sum(c => c.SaldoPendienteUsd ?? 0m)));
 
             CreateMap<ClienteViewModel, Cliente>()
                 .ForMember(d => d.Telefono, o => o.MapFrom(s => s.Telefono ?? string.Empty))

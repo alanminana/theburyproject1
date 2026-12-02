@@ -12,8 +12,11 @@ internal sealed class StubCajaConAnticipo : ICajaService
     private readonly AperturaCaja _apertura;
     public StubCajaConAnticipo(AperturaCaja apertura) => _apertura = apertura;
 
+    /// <summary>Simula que el usuario cerró su caja: ya no hay apertura activa.</summary>
+    public bool SinApertura { get; set; }
+
     public Task<AperturaCaja?> ObtenerAperturaActivaParaUsuarioAsync(string usuario)
-        => Task.FromResult<AperturaCaja?>(_apertura);
+        => Task.FromResult<AperturaCaja?>(SinApertura ? null : _apertura);
 
     // Resto de la interfaz — no usado en estos tests
     public Task<List<Caja>> ObtenerTodasCajasAsync() => throw new NotImplementedException();

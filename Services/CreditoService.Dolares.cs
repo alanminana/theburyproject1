@@ -53,6 +53,34 @@ namespace TheBuryProject.Services
             }
         }
 
+        /// <summary>Listados: una sola consulta de cotización para todos los créditos en dólares de la lista (los de pesos no se tocan).</summary>
+        private async Task CompletarEquivalenteEnPesosDeCreditosAsync(IReadOnlyCollection<CreditoViewModel> creditos)
+        {
+            var enDolares = creditos.Where(c => c.EsEnDolares).ToList();
+            if (enDolares.Count == 0)
+                return;
+
+            var cotizacion = await CotizacionEfectivaAsync();
+            foreach (var credito in enDolares)
+            {
+                foreach (var cuota in (credito.Cuotas ?? new List<CuotaViewModel>()).Where(c => c.EsEnDolares))
+                {
+                    var tc = cotizacion?.Compra ?? cuota.CotizacionEquivalente;
+                    if (tc is null || tc <= 0m)
+                        continue;
+                    cuota.CotizacionEquivalente = tc;
+                    cuota.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, cuota.SaldoPendienteUsd ?? 0m), tc.Value);
+                }
+
+                var tipoCambio = cotizacion?.Compra ?? credito.TipoCambioOrigen;
+                if (tipoCambio is > 0m)
+                {
+                    credito.CotizacionEquivalente = tipoCambio;
+                    credito.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, credito.SaldoPendienteUsd ?? 0m), tipoCambio.Value);
+                }
+            }
+        }
+
         private async Task CompletarEquivalenteEnPesosAsync(IEnumerable<CuotaViewModel> cuotas)
         {
             var enDolares = cuotas.Where(c => c.EsEnDolares).ToList();
@@ -275,13 +303,12 @@ namespace TheBuryProject.Services
             PagarCuotaViewModel pago, ModoCobroCuota modo, byte[]? cuotaRowVersionEsperada, string? motivoCotizacionVencida)
         {
             var adelanto = modo == ModoCobroCuota.AdelantoUltimaCuota;
-            var medioPago = NormalizarMedioPago(pago.MedioPago);
-            await ValidarMedioPagoHabilitadoAsync(medioPago);
-            var tipoPagoMedio = await ExigirMedioSinAjusteEnDolaresAsync(medioPago);
 
-            var cajaActiva = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(_currentUserService.GetUsername());
-            if (cajaActiva == null)
-                throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
+            // Fase 4.4: todo cobro en dólares se identifica. Sin identificador no hay forma de reconocer un reintento ni un doble envío, así que ningún circuito
+            // (formulario, comando individual ni adelanto) puede omitirlo.
+            if (pago.OperacionExternaId is null || pago.OperacionExternaId == Guid.Empty)
+                throw new PagoCuotaRechazadoException(
+                    MotivoRechazoPagoCuota.SolicitudInvalida, "El cobro en dólares necesita identificar la operación (OperacionExternaId) para evitar duplicados.");
 
             await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             try
@@ -291,7 +318,6 @@ namespace TheBuryProject.Services
 
                 // Idempotencia: la misma intención (OperacionExternaId) devuelve el cobro ya registrado, sin escribir nada nuevo. Se resuelve ANTES de elegir la
                 // cuota: el reintento de un adelanto debe devolver el cobro original aunque la «última cuota pendiente» de hoy ya sea otra (o no quede ninguna).
-                if (pago.OperacionExternaId.HasValue)
                 {
                     var previo = await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
                         .FirstOrDefaultAsync(p => p.OperacionExternaId == pago.OperacionExternaId.Value);
@@ -302,9 +328,18 @@ namespace TheBuryProject.Services
                             throw new PagoCuotaRechazadoException(
                                 MotivoRechazoPagoCuota.Conflicto, "La operación ya se registró sobre otra cuota.");
                         await transaction.RollbackAsync(CancellationToken.None);
-                        return AplicadoDesdePagoExistente(cuotaPrevia, previo);
+                        return await AplicadoDesdePagoExistenteAsync(cuotaPrevia, previo);
                     }
                 }
+
+                // Recién acá, con una operación NUEVA, se exige el medio de pago y la caja: un reintento no escribe nada y debe poder reconocerse aunque entre tanto
+                // se haya cerrado la caja o deshabilitado el medio.
+                var medioPago = NormalizarMedioPago(pago.MedioPago);
+                await ValidarMedioPagoHabilitadoAsync(medioPago);
+                var tipoPagoMedio = await ExigirMedioSinAjusteEnDolaresAsync(medioPago);
+                var cajaActiva = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(_currentUserService.GetUsername());
+                if (cajaActiva == null)
+                    throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
 
                 var cuota = adelanto
                     ? await ResolverCuotaAdelantableEnDolaresAsync(pago.CreditoId, pago.CuotaId)
@@ -445,20 +480,38 @@ namespace TheBuryProject.Services
             }
         }
 
-        private PagoCuotaAplicado AplicadoDesdePagoExistente(Cuota cuota, PagoCuota previo)
+        private async Task<PagoCuotaAplicado> AplicadoDesdePagoExistenteAsync(Cuota cuota, PagoCuota previo)
         {
-            var saldoUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
+            var fechaDatoCotizacion = previo.TipoCambioCobroId is { } cid
+                ? await _context.CotizacionesDolar.AsNoTracking().Where(x => x.Id == cid).Select(x => (DateTime?)x.FechaDatoUtc).FirstOrDefaultAsync()
+                : null;
+            // Datos HISTÓRICOS del cobro original: el saldo que dejó ese cobro es el total menos lo acreditado hasta él (los cobros posteriores no cuentan);
+            // el saldo de hoy va aparte (SaldoActualUsd). La cotización fue vencida si y solo si el cobro original la usó con autorización.
+            var total = cuota.MontoTotalUsd ?? 0m;
+            var acreditadoHastaEseCobro = cuota.Pagos
+                .Where(p => p.Estado == EstadoPagoCuota.Aplicado && p.Id <= previo.Id)
+                .Sum(p => p.ImporteUsdAcreditado ?? 0m);
+            var saldoTrasElCobro = Math.Max(0m, total - acreditadoHastaEseCobro);
+            var saldoActual = Math.Max(0m, total - (cuota.MontoPagadoUsd ?? 0m));
             var tipoCambio = previo.TipoCambioCobro ?? 0m;
+            var usoVencida = previo.TipoCambioVencidoAutorizadoPor is not null;
             return new PagoCuotaAplicado(
                 cuota.Id, cuota.CreditoId, cuota.NumeroCuota, previo.ImporteTotal, 0m, previo.ImporteAplicadoCuota ?? previo.ImporteTotal, 0m,
-                previo.MedioPago ?? string.Empty, cuota.Estado, 0m,
-                saldoUsd <= 0m || tipoCambio <= 0m ? 0m : CreditoDolaresCalculador.ImporteEnPesos(saldoUsd, tipoCambio),
+                previo.MedioPago ?? string.Empty,
+                saldoTrasElCobro <= 0m ? EstadoCuota.Pagada : EstadoCuota.Parcial,   // estado que dejó ESE cobro; el actual de la cuota puede ser otro
+                0m,
+                saldoTrasElCobro <= 0m || tipoCambio <= 0m ? 0m : CreditoDolaresCalculador.ImporteEnPesos(saldoTrasElCobro, tipoCambio),
                 previo.FechaPagoComercial, previo.MovimientoCajaId ?? 0, previo.Id, Convert.ToBase64String(cuota.RowVersion), 0m)
             {
                 Dolares = new PagoCuotaDolaresInfo(
-                    tipoCambio, previo.TipoCambioCobroId, null, EstadoCotizacionDolar.Vigente, cuota.Credito.TipoCambioOrigen ?? 0m,
-                    cuota.MontoTotalUsd ?? 0m, saldoUsd, 0m, previo.ImporteUsdAcreditado ?? 0m, previo.ImporteTotal, 0m,
-                    saldoUsd <= 0m, saldoUsd, previo.TipoCambioVencidoAutorizadoPor is not null)
+                    tipoCambio, previo.TipoCambioCobroId, fechaDatoCotizacion,
+                    usoVencida ? EstadoCotizacionDolar.Desactualizada : EstadoCotizacionDolar.Vigente, cuota.Credito.TipoCambioOrigen ?? 0m,
+                    total, saldoTrasElCobro, 0m, previo.ImporteUsdAcreditado ?? 0m, previo.ImporteTotal, 0m,
+                    saldoTrasElCobro <= 0m, saldoTrasElCobro, usoVencida)
+                {
+                    EsReintento = true,
+                    SaldoActualUsd = saldoActual
+                }
             };
         }
 

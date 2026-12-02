@@ -43,13 +43,13 @@ public sealed partial class OtorgamientoDolaresTests
     private Task<bool> PagarAsync(int creditoId, int cuotaId, decimal pesos, Guid? operacion = null, string? motivoVencida = null) =>
         _creditos.PagarCuotaAsync(new PagarCuotaViewModel
         {
-            CreditoId = creditoId, CuotaId = cuotaId, MontoPagado = pesos, MedioPago = "Efectivo", OperacionExternaId = operacion,
+            CreditoId = creditoId, CuotaId = cuotaId, MontoPagado = pesos, MedioPago = "Efectivo", OperacionExternaId = operacion ?? Guid.NewGuid(),
             TipoCambioAceptadoId = _cotizaciones.Actual?.Id
         });
 
     private async Task<PagoCuotaResultado?> PagarIndividualAsync(int cuotaId, decimal pesos, Guid? operacion = null, string? motivoVencida = null) =>
         await _creditos.RegistrarPagoCuotaIndividualAsync(
-            new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, RowVersionFija, operacion, motivoVencida, _cotizaciones.Actual?.Id));
+            new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, RowVersionFija, operacion ?? Guid.NewGuid(), motivoVencida, _cotizaciones.Actual?.Id));
 
     // ---------------------------------------------------------------- el ejemplo del propietario
 
@@ -232,7 +232,7 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.Equal(100m, preview.Dolares!.UsdAcreditados);
         Assert.True(preview.Dolares.CancelaSaldo);
 
-        var r = await _creditos.RegistrarAdelantoAsync(new AdelantoCuotaComando(creditoId, "Efectivo", null, null, RowVersionFija, null, null, _cotizaciones.Actual?.Id));
+        var r = await _creditos.RegistrarAdelantoAsync(new AdelantoCuotaComando(creditoId, "Efectivo", null, null, RowVersionFija, Guid.NewGuid(), null, _cotizaciones.Actual?.Id));
 
         Assert.Equal(cuotas[2], r!.CuotaId);                           // la última del plan
         Assert.Equal(160_000m, r.TotalCaja);
@@ -282,7 +282,7 @@ public sealed partial class OtorgamientoDolaresTests
         _cotizaciones.Publicar(1_700m);
 
         var ex = await Assert.ThrowsAsync<PagoCuotaRechazadoException>(() =>
-            _creditos.RegistrarPagoCuotaIndividualAsync(new PagoCuotaIndividualComando(cuotas[0], 80_000m, "Efectivo", null, null, RowVersionFija, null, null, mostrada)));
+            _creditos.RegistrarPagoCuotaIndividualAsync(new PagoCuotaIndividualComando(cuotas[0], 80_000m, "Efectivo", null, null, RowVersionFija, Guid.NewGuid(), null, mostrada)));
 
         Assert.Contains("cambió", ex.Message);
         Assert.Empty((await CuotaAsync(cuotas[0])).Pagos);
@@ -299,7 +299,7 @@ public sealed partial class OtorgamientoDolaresTests
         var (_, cuotas) = await CreditoOtorgadoAsync(100m);
 
         var ex = await Assert.ThrowsAsync<PagoCuotaRechazadoException>(() =>
-            _creditos.RegistrarPagoCuotaIndividualAsync(new PagoCuotaIndividualComando(cuotas[0], 80_000m, "Efectivo", null, null, RowVersionFija)));
+            _creditos.RegistrarPagoCuotaIndividualAsync(new PagoCuotaIndividualComando(cuotas[0], 80_000m, "Efectivo", null, null, RowVersionFija, Guid.NewGuid())));
 
         Assert.Contains("cotización", ex.Message);
         Assert.Empty((await CuotaAsync(cuotas[0])).Pagos);

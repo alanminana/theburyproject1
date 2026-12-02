@@ -87,7 +87,7 @@
                     <div class="kv-row"><dt>Nivel de riesgo</dt><dd><span class="chip @chipRiesgo">@riesgoTexto</span></dd></div>
                     <div class="kv-row"><dt>Puntaje de riesgo</dt><dd class="num">@riesgoPct%</dd></div>
                     <div class="kv-row"><dt>Créditos activos</dt><dd class="num">@Model.CreditosActivos</dd></div>
-                    <div class="kv-row"><dt>Monto adeudado</dt><dd class="num">@((Model.MontoAdeudado ?? 0m).ToString("C"))</dd></div>
+                    <div class="kv-row"><dt>Monto adeudado</dt><dd class="num">@((Model.MontoAdeudado ?? 0m).ToString("C"))@if (Model.MontoAdeudadoUsd > 0m) {<span class="block text-xs" data-monto-adeudado-usd>+ US$ @Model.MontoAdeudadoUsd.ToString("N2")</span>}</dd></div>
                 </dl>
             </div>
             <div class="card card-pad">

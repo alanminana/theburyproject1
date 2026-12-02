@@ -31,11 +31,11 @@ namespace TheBuryProject.Services.Moneda
         public static readonly IReadOnlyList<LectorDeDeuda> Todos =
         [
             // Cobros y operaciones (4.3)
-            Pend("Services/CreditoService.cs", "4.3", "cobro individual (total y parcial), adelanto, estado, saldo, cancelación, detalle, cuotas vencidas y job de estado: adaptados y probados; el listado Index/Panel por cliente (GetAllAsync, GetByClienteIdAsync) sigue solo en pesos y el pago múltiple rechaza dólares"),
+            Ado("Services/CreditoService.cs", "4.4", "cobro, adelanto, estado, saldo, cancelación, detalle, cuotas vencidas, job de estado y listados (Index y panel por cliente) con el crédito en dólares y su equivalente aparte; el pago múltiple lo rechaza expresamente; el cobro exige identificar la operación; probado"),
             Ado("Services/CreditoService.Dolares.cs", "4.3", "circuito de cobranza en dólares (cotización, redondeo acumulativo, ledger, caja en pesos, saldo y estado del crédito); probado en OtorgamientoDolaresTests y CreditosDolaresSqlServerTests"),
             Ado("Controllers/CajaController.cs", "4.3", "el vínculo cobro-crédito-cliente de la conciliación ve los cobros de créditos en dólares (la caja sigue en pesos); probado"),
-            Pend("Controllers/CreditoController.cs", "4.3", "cobro, adelanto, detalle, cuotas vencidas y comprobante en dólares adaptados y probados; el Index y el panel por cliente siguen solo con créditos en pesos"),
-            Pend("Controllers/VentaController.cs", "4.2", "ve el crédito en dólares de la venta (confirmar, banner, borrador); EditAjax rechaza antes de guardar si la compuerta está cerrada (probado); faltan pruebas del resto del controlador para marcarlo adaptado"),
+            Ado("Controllers/CreditoController.cs", "4.4", "cobro, adelanto, detalle, cuotas vencidas, comprobante, Index y panel por cliente en dólares (separados de los pesos); no lee deuda por su cuenta: usa el servicio y el servicio de consulta de UI; probado"),
+            Ado("Controllers/VentaController.cs", "4.4", "ve el crédito en dólares de la venta (confirmar, banner de primera cuota, borrador); EditAjax rechaza antes de guardar con la compuerta cerrada; el aviso de la primera cuota que vence hoy distingue pesos y dólares; probado"),
             Ado("Services/VentaService.cs", "4.2", "otorgamiento (compuerta, cotización aceptada, cuotas en USD, anticipo en pesos), consultas de la venta, cupo propio y cancelación antes de otorgar; cancelar un crédito otorgado se rechaza (C-11); probado en OtorgamientoDolaresTests"),
             Ado("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación en USD tras la compuerta, una conversión, sin gastos (C-02); probada"),
             Ado("Services/PlanCuotasProyector.cs", "4.2", "plan persistido y proyectado en USD con Moneda explícita; probado"),
@@ -43,15 +43,15 @@ namespace TheBuryProject.Services.Moneda
             new("Helpers/VentaViewBagBuilder.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "4.2", "lista los créditos de pesos del cliente que se pueden aplicar a una venta; un crédito en dólares nace de la venta en el asistente de crédito, nunca se elige acá"),
 
             // Mora, punitorios, cupo, reportes (4.4)
-            Pend("Services/MoraService.cs", "4.4", "acuerdos rechazados para dólares (C-09, probado); faltan el proceso de mora, alertas y bloqueos con equivalente (C-08)"),
+            Ado("Services/MoraService.cs", "4.4", "proceso de mora, alertas, prioridades, ficha, bandeja y KPIs con deuda en dólares: la mora se decide por días y saldo en dólares y el equivalente solo compara umbrales (C-08); los acuerdos siguen rechazados (C-09); probado"),
             Rec("Services/PunitorioService.cs", "4.4", "calcular, detallar, aplicar y anular rechazan créditos en dólares (C-07, probado); las consultas de punitorio pendiente devuelven 0 porque no existen punitorios en dólares"),
             Ado("Services/CreditoDisponibleService.cs", "4.4", "cupo: saldo en dólares a la cotización del día (C-10); pruebas en CreditosDolaresLectoresTests"),
             Ado("Services/ValidacionVentaService.cs", "4.4", "saldo propio y cupo contra un crédito específico en pesos equivalentes (C-10); probado"),
-            Pend("Services/ClienteAptitudService.cs", "4.4", "aptitud crediticia"),
-            Pend("Services/ClienteScoringService.cs", "4.4", "scoring por mora"),
-            Pend("Services/ClienteScoringCalculator.cs", "4.4", "scoring por mora"),
-            Pend("Services/ClienteService.cs", "4.4", "baja del cliente protegida con créditos y cuotas en dólares (probado); faltan el listado y MontoAdeudado"),
-            Pend("Services/DashboardService.cs", "4.4", "KPIs de deuda y listas adaptados y probados; faltan efectividad de cobranza, cobranza por mes y créditos por estado en dólares (C-14)"),
+            Ado("Services/ClienteAptitudService.cs", "4.4", "mora en dólares con su equivalente para los umbrales monetarios y crédito utilizado al dólar de hoy (C-08, C-10); probado"),
+            Ado("Services/ClienteScoringService.cs", "4.4", "el scoring ve los créditos en dólares del cliente; probado"),
+            Ado("Services/ClienteScoringCalculator.cs", "4.4", "atraso de una cuota en dólares por días y saldo en dólares, nunca por pesos; probado"),
+            Ado("Services/ClienteService.cs", "4.4", "baja protegida con créditos y cuotas en dólares; listado y ficha cuentan los créditos en dólares y separan MontoAdeudado (pesos) de MontoAdeudadoUsd (C-14); probado"),
+            Ado("Services/DashboardService.cs", "4.4", "KPIs, efectividad de cobranza, cobranza mensual y créditos por estado con pesos fijos, dólares y equivalente separados; lo cobrado son los pesos efectivamente cobrados, sin revaluar (C-14); probado"),
             Ado("Services/ReporteService.cs", "4.4", "morosidad: deuda en dólares con su equivalente y aparte (C-14); probado"),
             Ado("Services/CreditoUiQueryService.cs", "4.3", "agrupación por cliente: saldo y mora en dólares aparte de los pesos (C-14); probado"),
 

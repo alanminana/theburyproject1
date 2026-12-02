@@ -33,7 +33,9 @@ namespace TheBuryProject.Services
 
         public async Task<Cliente?> GetByIdAsync(int id)
         {
+            // Fase 4.4: la ficha del cliente ve también sus créditos en dólares (el filtro SoloPesosFijos los ocultaría).
             return await _context.Clientes
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Creditos.Where(cr => !cr.IsDeleted))
                 .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
@@ -350,6 +352,7 @@ namespace TheBuryProject.Services
         // QueryFilter no aplica IsDeleted automáticamente.
         private IQueryable<Cliente> BaseQuery() =>
             _context.Clientes
+                .ConCreditosEnDolares()   // Fase 4.4: el listado ve los créditos en dólares (cuenta créditos activos y separa su deuda)
                 .AsNoTracking()
                 .Where(c => !c.IsDeleted)
                 // Necesario para que AutoMapper calcule correctamente CreditosActivos/MontoAdeudado en Index.

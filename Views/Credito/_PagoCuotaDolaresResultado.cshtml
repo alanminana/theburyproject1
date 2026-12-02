@@ -4,6 +4,10 @@
     var d = Model.Dolares!;
 }
 @* Fase 4.3: comprobante INFORMATIVO de laboratorio con ambos importes. No es un recibo legal ni fiscal (C-12 y C-13 pendientes). *@
+@if (d.EsReintento)
+{
+    <p class="hint" role="status" data-dolares-reintento>Esta operación ya estaba registrada: se muestran los datos del cobro original, no se cobró de nuevo.@(d.SaldoActualUsd.HasValue ? $" Saldo actual de la cuota: US$ {d.SaldoActualUsd.Value:N2}." : "")</p>
+}
 <dl class="kv" data-dolares-resultado>
     <div class="kv-row"><dt>Pesos cobrados</dt><dd class="num"><strong>@Model.TotalCaja.ToString("C2")</strong></dd></div>
     <div class="kv-row"><dt>Dólares cancelados</dt><dd class="num">US$ @d.UsdAcreditados.ToString("N2")</dd></div>
