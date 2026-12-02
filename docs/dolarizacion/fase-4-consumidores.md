@@ -1,5 +1,11 @@
 # Fase 4 — consumidores de cuotas y saldos
 
+> **Fuente de verdad ejecutable:** `Services/Moneda/LectoresDeDeudaEnDolares.cs` (estado por archivo: PendienteUsd / Adaptado /
+> SoloPesosPorDiseno / NoAplica). Una prueba de arquitectura exige que coincida con el código y la compuerta de créditos en dólares
+> no abre mientras haya lectores pendientes. Estado actual (2026-12-02): los lectores **no se adaptaron a mostrar o calcular dólares**;
+> quedan protegidos de forma central por el filtro de consulta `SoloPesosFijos` (no ven créditos en dólares) y el cobro de créditos en
+> dólares se rechaza explícitamente en `CreditoService`. Adaptarlos corresponde a 4.2–4.5.
+
 Fecha: 2026-12-02 · Inventario por búsqueda en código (`Cuota`, `Cuotas`, `PagoCuota`, `_context.Cuotas`) sobre
 Services, Controllers, Data, Helpers, ViewModels y Views. **No asume que los 37 archivos del relevamiento previo sean
 todos**: se encontraron 63 archivos que nombran la entidad; los que realmente leen importes están en las categorías A–C.

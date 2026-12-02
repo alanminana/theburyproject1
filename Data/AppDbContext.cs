@@ -2517,6 +2517,7 @@ namespace TheBuryProject.Data
             });
 
             modelBuilder.ConfigurarMoneda();
+            modelBuilder.ConfigurarCreditosDolares();
 
             // =======================
             // LogMora

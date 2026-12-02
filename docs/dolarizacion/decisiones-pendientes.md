@@ -77,6 +77,10 @@ Diseño técnico definitivo: [fase-4-diseno.md](fase-4-diseno.md). Consumidores:
 | C-14 | **A.** Reportes separados: deuda en pesos, deuda en USD, equivalente actual con cotización, cobros históricos en pesos | Seleccionada | — |
 | C-15 | **A.** Desactivados por defecto; solo SuperAdmin habilita; permiso específico; por plan; aceptación expresa del cliente; modalidad inmutable; desactivar dolarización de precios no altera créditos existentes | Seleccionada | Asesor: forma de la aceptación |
 
+**Criterio de redondeo de pagos fraccionados (propuesto 2026-12-02, sujeto a validación contable):** a igual cotización, la suma de
+varios pagos es exactamente igual al pago único; con cotizaciones distintas cada corrida se redondea por separado y no se modifican
+importes históricos. Detalle en [fase-4-diseno.md](fase-4-diseno.md) §3.1.
+
 **Bloqueantes reales para habilitar fuera del laboratorio:** C-00 y C-13. Hasta entonces la compuerta queda cableada
 en código a «solo laboratorio».
 

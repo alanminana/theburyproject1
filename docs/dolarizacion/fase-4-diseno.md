@@ -67,19 +67,21 @@ Restricciones (locales a cada tabla, porque un CHECK no ve la fila padre; la coh
 - `ArmarPlanUsd(...)`: delega en `FinancialCalculationService.SimularPlanCredito` pasando el capital en USD (las
   fórmulas actuales ya trabajan a 2 decimales con residuo en la última cuota). Σ cuotas == deuda por construcción.
 - `ImporteEnPesos(usd, cot)` → `Math.Round(usd × cot, 2, AwayFromZero)`.
-- `AcreditarPago(pesos, cot, saldoUsd)` (parcial, C-03), en este orden:
-  1. `pesosSaldo = ImporteEnPesos(saldoUsd, cot)`. Si `pesos − pesosSaldo > 0,01` ⇒ rechazo (sobrepago).
-  2. Si `pesosSaldo − pesos ≤ 0,01` ⇒ **cancela el saldo exacto** y se registra `pesosSaldo` como cobrado. Es la misma
-     tolerancia de $ 0,01 que ya usa el cobro en pesos (`CreditoService.ResolverCobroCuotaAsync` registra el saldo del
-     servidor cuando el importe está dentro de la tolerancia); el pago exacto nunca deja un resto.
-  3. Si no, parcial: `usd = floor(pesos / cot, 2 decimales)`; si `usd < 0,01` ⇒ rechazo; **se cobra solo lo que se
-     acredita** (`pesosAplicados = ImporteEnPesos(usd, cot) ≤ pesos`); el sobrante (< `cot × 0,01`) **no se cobra**.
-  4. Si lo entregado alcanza exacto para un centavo más (por el redondeo de `ImporteEnPesos`), se acredita ese centavo.
-  *Residuo conocido (hallazgo de Codex):* cada pago redondea a centavo de peso; dos pagos de US$ 0,01 pueden costar hasta
-  $ 0,01 más que uno de US$ 0,02. Cota: medio centavo de peso por pago; a ratificar o absorber en 4.3.
-  *Criterio de redondeo propuesto, a ratificar por el propietario/contador:* ni el cliente ni la empresa pierden valor,
-  porque dólares acreditados y pesos registrados siempre se corresponden; dos pagos parciales cuestan lo mismo que
-  uno solo por el total de lo acreditado, no más. El costo es que un pago más chico que un centavo de dólar se rechaza.
+- `AcreditarPago(pesos, cot, saldoUsd, usdPreviosMismoTipoCambio)` (parcial, C-03). **Criterio de redondeo de pagos
+  fraccionados — sujeto a validación contable.** El costo en pesos de acreditar `x` dólares es el *incremento del redondeo
+  acumulado a la misma cotización*: `PesosDeLaCorrida(previos, x, c) = R((previos + x)·c) − R(previos·c)`, con `R` = redondeo
+  al centavo (away from zero). Consecuencias:
+  - **A igualdad de cotización, dividir un pago nunca cuesta más que el pago único**: la suma de los pagos de una corrida es
+    exactamente `R(total·c)` (se telescopa). Antes se redondeaba cada pago por separado y dos pagos de US$ 0,01 a 1.234,50
+    costaban $ 24,70 contra $ 24,69 de uno de US$ 0,02.
+  - **Cotizaciones distintas:** cada *corrida* (los pagos aplicados con exactamente la misma cotización sobre la misma cuota) se
+    redondea por separado; `previos` solo suma `ImporteUsdAcreditado` de pagos `Aplicado` con `TipoCambioCobro` idéntico. Los importes
+    ya cobrados **no se recalculan ni se modifican**: el pago nuevo no mira los pesos históricos, solo los dólares de su corrida.
+  - Orden de evaluación: (1) si `pesos − costo(saldo) > 0,01` ⇒ rechazo (sobrepago); (2) si `costo(saldo) − pesos ≤ 0,01` ⇒ cancela el
+    saldo exacto y registra `costo(saldo)` (misma tolerancia de $ 0,01 que el cobro en pesos); (3) si no, parcial: los máximos
+    centavos de dólar cuyo costo no supera lo entregado; `usd < 0,01` ⇒ rechazo; se cobra solo el costo (lo que sobra no se cobra).
+  - Lo que un contador puede preferir distinto (a ratificar): el sobrante de un parcial se devuelve (hoy) en vez de acumularse
+    como crédito del cliente; y un pago más chico que un centavo de dólar se rechaza.
 - Invariantes verificadas con pruebas de propiedades: Σ acreditado = deuda original tras pagos hasta saldo cero; sin
   saldos negativos; sin saldos residuales < 0,01; monotonía.
 
@@ -151,6 +153,29 @@ nulos; lo que protege es la transacción serializable, el bloqueo del crédito y
 agrega un identificador de intención generado en la vista previa y devuelto en la confirmación (se guarda en
 `OperacionExternaId`); un reintento recupera el resultado anterior en vez de cobrar de nuevo. Cambio de cotización entre vista previa y confirmación: rechazo y re-aceptación.
 Sobrepago: rechazo. Rechazo ⇒ ningún cambio parcial (transacción).
+
+## 6 bis. Aislamiento y protección de bases reales (verificado 2026-12-02)
+
+- **Estado efectivo de la configuración en esta máquina:** `Database:AllowMigrations` no está definido (appsettings, user-secrets ni
+  entorno), `Database:InitializeOnStartup=false` y la cadena de los user-secrets apunta a la base real. El arranque normal **no migra**:
+  `MigracionesGuard` corta si hay migraciones pendientes sobre una base con historial. (La nota anterior que decía que la app migra sola
+  al iniciar era demasiado pesimista.)
+- **Refuerzo de esta rama:** la migración `Credito_Dolarizacion_Fase4_Modelo` queda bloqueada por `MigracionesGuard.ExigirHabilitacionFase4`
+  aunque se active `AllowMigrations=true` o el modo `--migrate`: solo corre en la base `TheBuryDolar_f4` o con
+  `Database:AllowDolarizacionFase4=true`, nombrada a propósito. Bases nuevas o vacías (CI, instalaciones nuevas) no se ven afectadas.
+- **Laboratorio independiente:** base `TheBuryDolar_f4` (LocalDB), distinta de `TheBuryDolar_dev` (fases 1 a 3, que quedó en su estado
+  original). El archivo marcador local `.laboratorio-dolarizacion` (ignorado por Git) nombra la base en su primera línea; solo se aceptan
+  nombres de una lista cerrada (`LaboratorioGuard.BasesConocidas`), nunca la real ni otra arbitraria. El interceptor rechaza cualquier
+  conexión a otra base.
+- **Compuerta (`ICompuertaCreditosDolarizados`)**: abre solo con (1) Development + `TheBuryDolar_f4`, (2) cero lectores de deuda pendientes
+  de adaptar (`LectoresDeDeudaEnDolares`), (3) flag de SuperAdmin `ConfiguracionMoneda.CreditosEnDolaresHabilitados` y (4) cotización
+  vigente. Hoy está cerrada por (2). **Barrera de guardado** (`CreditosDolaresSaveGuard` en `AppDbContext`): sin que la compuerta haya
+  autorizado el contexto, no se guarda ningún dato de crédito, cuota o cobro en dólares; nunca se guarda una mezcla de monedas ni un
+  cambio de modalidad.
+- **Filtro de consulta `SoloPesosFijos`:** todo lector que no pidió dólares con `ConCreditosEnDolares()` no ve créditos en dólares ni
+  sus cuotas, cobros, punitorios, acuerdos, alertas o contratos (incluidos `Include`). Para créditos en pesos la condición es siempre
+  verdadera. Es el reemplazo de adaptar 60+ sitios de consulta uno por uno: lo no adaptado queda ciego, no equivocado. Adaptar un lector
+  = cambiar su estado en `LectoresDeDeudaEnDolares` a `Adaptado` con el opt-in y la lógica en dólares.
 
 ## 7 bis. Punitorios: circuito completo (condición de 4.4)
 

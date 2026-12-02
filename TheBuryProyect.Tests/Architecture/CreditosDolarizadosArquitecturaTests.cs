@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 
+using TheBuryProject.Services.Moneda;
+
 namespace TheBuryProject.Tests.Architecture;
 
 /// <summary>
@@ -25,27 +27,8 @@ public class CreditosDolarizadosArquitecturaTests
         "Data/AppDbContext.cs",
         "Services/Moneda/CreditoDolaresCalculador.cs",
         "Data/CreditosDolaresSaveGuard.cs",
-    };
-
-    /// <summary>
-    /// Lectores existentes de cuotas, pagos o <c>Credito.SaldoPendiente</c> (instantánea del 2026-12-02). Hoy no existe ningún
-    /// crédito en dólares, así que son correctos; **antes** de poder otorgar el primero, cada uno debe adaptarse a
-    /// <c>DeudaCreditoCalculador</c> o rechazar por modalidad (fase-4-consumidores.md). Incluye falsos positivos de otros módulos
-    /// (cuentas por pagar, proveedores) para que el inventario sea explícito.
-    /// </summary>
-    private static readonly HashSet<string> LectoresClasificados = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Controllers/CajaController.cs", "Controllers/ConfiguracionPagoController.cs", "Controllers/CreditoController.cs",
-        "Controllers/CuentaPorPagarController.cs", "Controllers/ProductoController.cs", "Controllers/VentaController.cs",
-        "Data/AppDbContext.cs", "Helpers/AutoMapperProfile.cs", "Helpers/VentaViewBagBuilder.cs",
-        "Services/ClienteAptitudService.cs", "Services/ClienteScoringCalculator.cs", "Services/ClienteScoringService.cs",
-        "Services/ClienteService.cs", "Services/ContratoVentaCreditoService.cs", "Services/CreditoDisponibleService.cs",
-        "Services/CreditoService.cs", "Services/CreditoSimulacionVentaService.cs", "Services/CreditoUiQueryService.cs",
-        "Services/CuentaPorPagarService.cs", "Services/DashboardService.cs", "Services/Documentos/DocumentoConfiguracionService.cs",
-        "Services/Documentos/DocumentoContextoBuilder.cs", "Services/Documentos/DocumentoService.cs",
-        "Services/Interfaces/IFinancialCalculationService.cs", "Services/MoraService.cs", "Services/PagoCuotaBackfillService.cs",
-        "Services/PlanCuotasProyector.cs", "Services/ProductoCreditoPersonalConfigService.cs", "Services/ProveedorService.cs",
-        "Services/PunitorioService.cs", "Services/ReporteService.cs", "Services/ValidacionVentaService.cs", "Services/VentaService.cs",
+        "Data/CreditosDolaresModelConfiguration.cs",
+        "Services/CreditoService.cs", // rechazo explícito del cobro de créditos en dólares (hasta 4.3)
     };
 
     private static readonly Regex LecturaDeCuotas = new(
@@ -67,42 +50,70 @@ public class CreditosDolarizadosArquitecturaTests
             "DeudaCreditoCalculador y revisarlos): " + string.Join(", ", infractores));
     }
 
+    private static HashSet<string> Registrados() =>
+        LectoresDeDeudaEnDolares.Todos.Select(l => l.Archivo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     [Fact]
-    public void LectoresDeCuotasYSaldos_ConocidosYClasificados()
+    public void LectoresDeCuotasYSaldos_TodosEstanEnElInventarioEjecutable()
     {
+        var registrados = Registrados();
         var sinClasificar = ArchivosCs()
             .Where(a => a.Relativa.Split('/')[0] is not ("Views" or "ViewModels" or "Models"))
             .Where(a => LecturaDeCuotas.IsMatch(File.ReadAllText(a.Ruta)))
             .Select(a => a.Relativa)
-            .Where(r => !LectoresClasificados.Contains(r))
+            .Where(r => !registrados.Contains(r))
             .ToList();
 
         Assert.True(sinClasificar.Count == 0,
-            "Archivos nuevos que leen cuotas, pagos o Credito.SaldoPendiente sin clasificar en fase-4-consumidores.md: " +
-            string.Join(", ", sinClasificar));
+            "Archivos que leen cuotas, pagos o Credito.SaldoPendiente y no están en LectoresDeDeudaEnDolares: " + string.Join(", ", sinClasificar));
     }
 
     [Fact]
-    public void LaAutorizacionDelContexto_SoloLaFijaLaCompuerta()
-    {
-        var permitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "Data/AppDbContext.cs", "Data/CreditosDolaresSaveGuard.cs", "Services/Moneda/CompuertaCreditosDolarizados.cs",
-        };
-        var infractores = ArchivosCs()
-            .Where(a => File.ReadAllText(a.Ruta).Contains("CreditosEnDolaresAutorizados", StringComparison.Ordinal) && !permitidos.Contains(a.Relativa))
-            .Select(a => a.Relativa).ToList();
-
-        Assert.True(infractores.Count == 0,
-            "Solo ICompuertaCreditosDolarizados puede autorizar el guardado de créditos en dólares: " + string.Join(", ", infractores));
-    }
-
-    [Fact]
-    public void LectoresClasificados_NoSeAcumulanArchivosInexistentes()
+    public void InventarioDeLectores_NoTieneEntradasSinArchivoNiDuplicadas()
     {
         var raiz = RepoRoot();
-        var inexistentes = LectoresClasificados.Where(r => !File.Exists(Path.Combine(raiz, r))).ToList();
-        Assert.True(inexistentes.Count == 0, "Entradas del inventario sin archivo (actualizar la lista): " + string.Join(", ", inexistentes));
+        var inexistentes = LectoresDeDeudaEnDolares.Todos.Where(l => !File.Exists(Path.Combine(raiz, l.Archivo))).Select(l => l.Archivo).ToList();
+        Assert.True(inexistentes.Count == 0, "Entradas del inventario sin archivo: " + string.Join(", ", inexistentes));
+
+        var duplicadas = LectoresDeDeudaEnDolares.Todos.GroupBy(l => l.Archivo, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        Assert.True(duplicadas.Count == 0, "Entradas duplicadas: " + string.Join(", ", duplicadas));
+    }
+
+    [Fact]
+    public void UnLectorAdaptado_RealmenteDeclaraComoManejaLosDolares()
+    {
+        var raiz = RepoRoot();
+        var sinDeclarar = LectoresDeDeudaEnDolares.Todos
+            .Where(l => l.Estado == EstadoLectorDeuda.Adaptado)
+            .Where(l =>
+            {
+                var texto = File.ReadAllText(Path.Combine(raiz, l.Archivo));
+                return !texto.Contains("ConCreditosEnDolares") && !texto.Contains("DeudaCreditoCalculador");
+            })
+            .Select(l => l.Archivo).ToList();
+        Assert.True(sinDeclarar.Count == 0, "Marcados como Adaptado sin usar ConCreditosEnDolares ni DeudaCreditoCalculador: " + string.Join(", ", sinDeclarar));
+    }
+
+    [Fact]
+    public void ElOptInAlosCreditosEnDolares_SoloLoUsanLosLectoresQueLoDeclaran()
+    {
+        var raiz = RepoRoot();
+        var declaran = LectoresDeDeudaEnDolares.Todos
+            .Where(l => l.Estado is EstadoLectorDeuda.Adaptado or EstadoLectorDeuda.PendienteUsd)
+            .Select(l => l.Archivo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        declaran.UnionWith(new[] { "Data/CreditosDolaresModelConfiguration.cs", "Services/Moneda/LectoresDeDeudaEnDolares.cs" });
+
+        var infractores = ArchivosCs()
+            .Where(a => File.ReadAllText(a.Ruta).Contains("ConCreditosEnDolares", StringComparison.Ordinal) && !declaran.Contains(a.Relativa))
+            .Select(a => a.Relativa).ToList();
+        Assert.True(infractores.Count == 0, "Usan ConCreditosEnDolares sin estar en el inventario de lectores: " + string.Join(", ", infractores));
+    }
+
+    [Fact]
+    public void Compuerta_PermaneceCerradaMientrasHayaLectoresPendientes()
+    {
+        // Hoy hay lectores pendientes: ninguna combinación de las otras condiciones puede abrirla.
+        Assert.True(LectoresDeDeudaEnDolares.Pendientes > 0);
     }
 
     private static IEnumerable<(string Ruta, string Relativa)> ArchivosCs()

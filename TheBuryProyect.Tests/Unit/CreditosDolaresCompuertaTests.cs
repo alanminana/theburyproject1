@@ -26,18 +26,24 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
     // ===== Regla de la compuerta =====
 
     [Theory]
-    [InlineData(false, true, EstadoCotizacionDolar.Vigente, CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio)]
-    [InlineData(false, false, EstadoCotizacionDolar.SinCotizacion, CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio)]
-    [InlineData(true, false, EstadoCotizacionDolar.Vigente, CompuertaCreditosDolarizados.MotivoNoHabilitados)]
-    [InlineData(true, true, EstadoCotizacionDolar.Desactualizada, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
-    [InlineData(true, true, EstadoCotizacionDolar.SinCotizacion, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
-    public void Compuerta_CerradaSalvoLaboratorioHabilitadoYCotizacionVigente(
-        bool laboratorio, bool habilitado, EstadoCotizacionDolar estado, string motivo) =>
-        Assert.Equal(motivo, CompuertaCreditosDolarizados.Evaluar(laboratorio, habilitado, estado));
+    [InlineData(false, true, EstadoCotizacionDolar.Vigente, 0, CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio)]
+    [InlineData(false, false, EstadoCotizacionDolar.SinCotizacion, 3, CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio)]
+    [InlineData(true, true, EstadoCotizacionDolar.Vigente, 1, CompuertaCreditosDolarizados.MotivoLectoresPendientes)]
+    [InlineData(true, false, EstadoCotizacionDolar.Vigente, 0, CompuertaCreditosDolarizados.MotivoNoHabilitados)]
+    [InlineData(true, true, EstadoCotizacionDolar.Desactualizada, 0, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
+    [InlineData(true, true, EstadoCotizacionDolar.SinCotizacion, 0, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
+    public void Compuerta_CerradaSalvoLaboratorioLectoresAdaptadosHabilitadoYCotizacionVigente(
+        bool laboratorio, bool habilitado, EstadoCotizacionDolar estado, int pendientes, string motivo) =>
+        Assert.Equal(motivo, CompuertaCreditosDolarizados.Evaluar(laboratorio, habilitado, estado, pendientes));
 
     [Fact]
-    public void Compuerta_AbreSoloConLasTresCondiciones() =>
-        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, true, EstadoCotizacionDolar.Vigente));
+    public void Compuerta_AbreSoloConLasCuatroCondiciones() =>
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, true, EstadoCotizacionDolar.Vigente, 0));
+
+    [Fact]
+    public void Compuerta_ConElInventarioActual_EstaCerradaIncluidoElLaboratorio() =>
+        Assert.Equal(CompuertaCreditosDolarizados.MotivoLectoresPendientes,
+            CompuertaCreditosDolarizados.Evaluar(true, true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
 
     [Theory]
     [InlineData("Development", true, @"Server=(localdb)\MSSQLLocalDB;Database=TheBuryDolar_f4;Trusted_Connection=True", true)]
@@ -79,7 +85,7 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         await ctx.SaveChangesAsync();
         ctx.ChangeTracker.Clear();
 
-        Assert.Equal(ModalidadCredito.Dolares, ctx.Creditos.Single().Modalidad);
+        Assert.Equal(ModalidadCredito.Dolares, ctx.Creditos.ConCreditosEnDolares().Single().Modalidad);
     }
 
     [Fact]
@@ -91,7 +97,7 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         await ctx.SaveChangesAsync();
 
         ctx.CreditosEnDolaresAutorizados = false;
-        var c = ctx.Creditos.Single();
+        var c = ctx.Creditos.ConCreditosEnDolares().Single();
         c.SaldoPendienteUsd = 10m;
         await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
     }
@@ -197,5 +203,38 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         Assert.Equal(ModalidadCredito.PesosFijos, ctx.Creditos.Single().Modalidad);
         Assert.Null(ctx.Cuotas.Single().MontoTotalUsd);
         Assert.Null(ctx.PagosCuota.Single().TipoCambioCobro);
+    }
+
+    [Fact]
+    public async Task LosLectoresQueNoPidenDolares_NoVenNingunCreditoEnDolares_NiSusCuotasNiCobros()
+    {
+        await using var ctx = Ctx();
+        ctx.CreditosEnDolaresAutorizados = true;
+
+        var pesos = new Credito { ClienteId = 1, Numero = "P-10" };
+        pesos.Cuotas.Add(new Cuota { NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow, MontoTotal = 1_000m });
+        var usd = CreditoUsd("U-10");
+        usd.Cuotas.Add(new Cuota
+        {
+            NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow, MontoCapitalUsd = 7m, MontoInteresUsd = 3m, MontoTotalUsd = 10m, MontoPagadoUsd = 0m
+        });
+        ctx.Creditos.AddRange(pesos, usd);
+        await ctx.SaveChangesAsync();
+        ctx.PagosCuota.Add(new PagoCuota { CuotaId = usd.Cuotas.Single().Id, ImporteTotal = 16_000m, TipoCambioCobro = 1_600m, ImporteUsdAcreditado = 10m });
+        ctx.PagosCuota.Add(new PagoCuota { CuotaId = pesos.Cuotas.Single().Id, ImporteTotal = 1_000m });
+        await ctx.SaveChangesAsync();
+        ctx.ChangeTracker.Clear();
+
+        // Lectura "de siempre": solo lo de pesos, también a través de Include.
+        Assert.Equal(["P-10"], ctx.Creditos.Select(c => c.Numero).ToArray());
+        Assert.Equal(1, await ctx.Cuotas.CountAsync());
+        Assert.Equal(1, await ctx.PagosCuota.CountAsync());
+        var conInclude = await ctx.Creditos.Include(c => c.Cuotas).ToListAsync();
+        Assert.Single(conInclude);
+
+        // Opt-in explícito: aparece todo.
+        Assert.Equal(2, await ctx.Creditos.ConCreditosEnDolares().CountAsync());
+        Assert.Equal(2, await ctx.Cuotas.ConCreditosEnDolares().CountAsync());
+        Assert.Equal(2, await ctx.PagosCuota.ConCreditosEnDolares().CountAsync());
     }
 }

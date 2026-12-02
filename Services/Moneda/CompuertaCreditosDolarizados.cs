@@ -27,12 +27,16 @@ namespace TheBuryProject.Services.Moneda
         public const string MotivoFueraDelLaboratorio =
             "Los créditos en dólares solo están disponibles en el laboratorio de la fase 4 hasta la aprobación legal y contable.";
         public const string MotivoNoHabilitados = "Un SuperAdmin todavía no habilitó los créditos en dólares.";
+        public const string MotivoLectoresPendientes =
+            "Todavía hay código que lee deuda de créditos y no sabe manejar dólares (ver LectoresDeDeudaEnDolares).";
         public const string MotivoSinCotizacionVigente = "No hay una cotización oficial vigente del dólar.";
 
         /// <summary>Regla pura de la compuerta (sin base de datos), para probarla sin infraestructura.</summary>
-        public static string? Evaluar(bool esLaboratorioFase4, bool habilitadosPorSuperAdmin, EstadoCotizacionDolar estadoCotizacion)
+        public static string? Evaluar(
+            bool esLaboratorioFase4, bool habilitadosPorSuperAdmin, EstadoCotizacionDolar estadoCotizacion, int lectoresPendientes)
         {
             if (!esLaboratorioFase4) return MotivoFueraDelLaboratorio;
+            if (lectoresPendientes > 0) return MotivoLectoresPendientes;
             if (!habilitadosPorSuperAdmin) return MotivoNoHabilitados;
             if (estadoCotizacion != EstadoCotizacionDolar.Vigente) return MotivoSinCotizacionVigente;
             return null;
@@ -58,7 +62,7 @@ namespace TheBuryProject.Services.Moneda
         public async Task<string?> MotivoDeBloqueoAsync(AppDbContext context, CancellationToken cancellationToken = default)
         {
             if (!EsLaboratorioFase4(entorno.EnvironmentName, context.Database.IsSqlServer(), context.Database.GetConnectionString()))
-                return Evaluar(false, false, EstadoCotizacionDolar.SinCotizacion);
+                return Evaluar(false, false, EstadoCotizacionDolar.SinCotizacion, LectoresDeDeudaEnDolares.Pendientes);
 
             var habilitado = await context.ConfiguracionesMoneda.AsNoTracking()
                 .Where(c => c.Id == ConfiguracionMoneda.IdUnico)
@@ -66,7 +70,7 @@ namespace TheBuryProject.Services.Moneda
                 .FirstOrDefaultAsync(cancellationToken);
 
             var estado = (await cotizaciones.ObtenerEstadoAsync(cancellationToken)).Efectiva.Estado;
-            return Evaluar(true, habilitado, estado);
+            return Evaluar(true, habilitado, estado, LectoresDeDeudaEnDolares.Pendientes);
         }
 
         public async Task AutorizarAsync(AppDbContext context, CancellationToken cancellationToken = default)

@@ -1186,6 +1186,16 @@ namespace TheBuryProject.Services
 
         private async Task AsegurarCreditoAdmiteCobrosAsync(int creditoId, CancellationToken cancellationToken = default)
         {
+            // Fase 4 (4.3 pendiente): el cobro de créditos en dólares todavía no existe. El filtro SoloPesosFijos ya ocultaría el crédito;
+            // se rechaza de forma explícita para que el motivo sea claro y no se confunda con «no encontrado».
+            if (await TheBuryProject.Data.CreditosDolaresModelConfiguration.ConCreditosEnDolares(_context.Creditos.AsNoTracking())
+                    .AnyAsync(c => c.Id == creditoId && c.Modalidad == ModalidadCredito.Dolares, cancellationToken))
+            {
+                throw new PagoCuotaRechazadoException(
+                    MotivoRechazoPagoCuota.Conflicto,
+                    "El cobro de créditos en dólares todavía no está habilitado.");
+            }
+
             var estado = await CreditoConcurrencia.ObtenerEstadoAsync(_context, creditoId, cancellationToken);
             if (estado.HasValue && CreditoConcurrencia.NoAdmiteCobros(estado.Value))
             {

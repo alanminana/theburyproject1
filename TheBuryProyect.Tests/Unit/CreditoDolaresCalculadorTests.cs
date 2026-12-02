@@ -350,4 +350,54 @@ public sealed class CreditoDolaresCalculadorTests
         });
         ctx.SaveChanges();
     }
+
+    // ===== Precisión monetaria =====
+
+    [Theory]
+    [InlineData("0.01", "1")]
+    [InlineData("0.01", "1.0001")]
+    [InlineData("9999999.99", "1500.1234")]
+    [InlineData("123456.78", "9999999.9999")]
+    [InlineData("1", "0.9999")] // por debajo del mínimo: cotización inválida
+    public void ImporteEnPesos_Y_Conversion_NoDesbordanNiPierdenPrecision(string usd, string cotizacion)
+    {
+        var u = decimal.Parse(usd, System.Globalization.CultureInfo.InvariantCulture);
+        var c = decimal.Parse(cotizacion, System.Globalization.CultureInfo.InvariantCulture);
+
+        if (c < DolarReglas.ValorMinimo)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => CreditoDolaresCalculador.ImporteEnPesos(u, c));
+            return;
+        }
+
+        var pesos = CreditoDolaresCalculador.ImporteEnPesos(u, c);
+        Assert.Equal(pesos, Math.Round(pesos, 2));                    // centavos exactos
+        Assert.True(Math.Abs(pesos - u * c) <= 0.005m);                // un solo redondeo
+        Assert.True(pesos < 9_999_999_999_999_999m);                   // cabe en decimal(18,2)
+
+        var ida = CreditoDolaresCalculador.ConvertirFinanciadoAUsd(pesos, c);
+        Assert.True(Math.Abs(ida * c - pesos) <= 0.005m * c / 1m + 0.005m); // ida y vuelta dentro de un centavo de dólar
+    }
+
+    [Fact]
+    public void Propiedad_ElPlanEnUsd_SumaExactamenteLaDeudaParaCualquierMontoYCantidadDeCuotas()
+    {
+        var servicio = new FinancialCalculationService();
+        var azar = new Random(31);
+        for (var i = 0; i < 1_500; i++)
+        {
+            var ars = Math.Round((decimal)azar.Next(100, 2_000_000_000) / 100m, 2);
+            var cot = Math.Round(100m + (decimal)azar.NextDouble() * 4_000m, azar.Next(0, 2) == 0 ? 2 : 4);
+            var cuotas = azar.Next(1, 61);
+            var recargo = Math.Round((decimal)azar.NextDouble() * 80m, 2);
+            var financiadoUsd = CreditoDolaresCalculador.ConvertirFinanciadoAUsd(ars, cot);
+            if (financiadoUsd <= 0m) continue;
+
+            var plan = servicio.SimularPlanCredito(financiadoUsd, 0m, cuotas, recargo, 0m, new DateTime(2027, 1, 10));
+
+            Assert.Equal(financiadoUsd, plan.Cuotas.Sum(c => c.Capital));
+            Assert.Equal(plan.TotalAPagar, plan.Cuotas.Sum(c => c.Total));
+            Assert.All(plan.Cuotas, c => { Assert.True(c.Capital >= 0m && c.Interes >= 0m); Assert.Equal(c.Total, c.Capital + c.Interes); });
+        }
+    }
 }
