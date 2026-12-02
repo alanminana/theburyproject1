@@ -382,7 +382,10 @@ public class MoraServiceTests : IDisposable
         _context.AcuerdosPago.Add(acuerdo);
         await _context.SaveChangesAsync();
 
-        await _service.CambiarEstadoAcuerdoAsync(acuerdo.Id, cliente.Id, EstadoAcuerdo.Activo);
+        // Reloj controlado: la fecha de la primera cuota está fija en el test, así que "hoy" también. Con el reloj real
+        // el acuerdo pasaba a tener la primera cuota en el pasado desde el 01/12/2026 y la activación se rechazaba.
+        var servicio = CrearServicioConReloj(new RelojComercialFake(new DateOnly(2026, 11, 30)));
+        await servicio.CambiarEstadoAcuerdoAsync(acuerdo.Id, cliente.Id, EstadoAcuerdo.Activo);
 
         var cuotas = await _context.Set<CuotaAcuerdo>().AsNoTracking().Where(c => c.AcuerdoPagoId == acuerdo.Id).OrderBy(c => c.NumeroCuota).ToListAsync();
         Assert.Equal(3, cuotas.Count);
