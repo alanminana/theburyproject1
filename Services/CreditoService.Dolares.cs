@@ -289,6 +289,23 @@ namespace TheBuryProject.Services
                 await CreditoConcurrencia.BloquearAsync(_context, pago.CreditoId);
                 await AsegurarCreditoAdmiteCobrosAsync(pago.CreditoId, permitirDolares: true);
 
+                // Idempotencia: la misma intención (OperacionExternaId) devuelve el cobro ya registrado, sin escribir nada nuevo. Se resuelve ANTES de elegir la
+                // cuota: el reintento de un adelanto debe devolver el cobro original aunque la «última cuota pendiente» de hoy ya sea otra (o no quede ninguna).
+                if (pago.OperacionExternaId.HasValue)
+                {
+                    var previo = await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
+                        .FirstOrDefaultAsync(p => p.OperacionExternaId == pago.OperacionExternaId.Value);
+                    if (previo is not null)
+                    {
+                        var cuotaPrevia = await CargarCuotaDelCreditoEnDolaresAsync(pago.CreditoId, previo.CuotaId);
+                        if (cuotaPrevia is null || (!adelanto && pago.CuotaId != previo.CuotaId))
+                            throw new PagoCuotaRechazadoException(
+                                MotivoRechazoPagoCuota.Conflicto, "La operación ya se registró sobre otra cuota.");
+                        await transaction.RollbackAsync(CancellationToken.None);
+                        return AplicadoDesdePagoExistente(cuotaPrevia, previo);
+                    }
+                }
+
                 var cuota = adelanto
                     ? await ResolverCuotaAdelantableEnDolaresAsync(pago.CreditoId, pago.CuotaId)
                     : await CargarCuotaDelCreditoEnDolaresAsync(pago.CreditoId, pago.CuotaId);
@@ -298,26 +315,19 @@ namespace TheBuryProject.Services
                     return null;
                 }
 
-                // Idempotencia: la misma intención (OperacionExternaId) devuelve el cobro ya registrado, sin escribir nada nuevo.
-                if (pago.OperacionExternaId.HasValue)
-                {
-                    var previo = await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
-                        .FirstOrDefaultAsync(p => p.OperacionExternaId == pago.OperacionExternaId.Value);
-                    if (previo is not null)
-                    {
-                        if (previo.CuotaId != cuota.Id)
-                            throw new PagoCuotaRechazadoException(
-                                MotivoRechazoPagoCuota.Conflicto, "La operación ya se registró sobre otra cuota.");
-                        await transaction.RollbackAsync(CancellationToken.None);
-                        return AplicadoDesdePagoExistente(cuota, previo);
-                    }
-                }
-
                 if (cuotaRowVersionEsperada is not null)
                     VerificarRowVersion(cuota.RowVersion, cuotaRowVersionEsperada);
                 ExigirCuotaCobrable(cuota);
 
                 var (cotizacion, autorizacionVencida) = await AutorizarCobroEnDolaresAsync(motivoCotizacionVencida);
+
+                // Si la cotización cambió desde que se le mostró al operador, no se cobra: hay que ver la vista previa nueva y volver a confirmar.
+                if (pago.TipoCambioAceptadoId != cotizacion.Id)
+                    throw new PagoCuotaRechazadoException(
+                        MotivoRechazoPagoCuota.Conflicto,
+                        pago.TipoCambioAceptadoId is null
+                            ? "Falta la cotización que se le mostró al operador: recargá la pantalla y confirmá con la vista previa."
+                            : $"La cotización del dólar cambió: ahora es $ {cotizacion.Compra:N4}. Revisá la nueva vista previa y volvé a confirmar.");
                 var calculo = CalcularCobroEnDolares(cuota, cotizacion.Compra, pago.MontoPagado, adelanto);
                 var acreditacion = calculo.Acreditacion;
 

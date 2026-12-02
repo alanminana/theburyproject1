@@ -157,13 +157,15 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
         return $"{ex.GetType().Name}: {ex.Message}";
     }
 
-    private Task<string> Cobrar(int cuotaId, decimal pesos, Guid? operacion = null, GatePlan? plan = null, string? motivoVencida = null) =>
+    private Task<string> Cobrar(int cuotaId, decimal pesos, Guid? operacion = null, GatePlan? plan = null, string? motivoVencida = null, int? cotizacionMostrada = null) =>
         Task.Run(() => EjecutarAsync(plan, async sp =>
         {
             var ctx = sp.GetRequiredService<AppDbContext>();
             var rowVersion = await ctx.Cuotas.ConCreditosEnDolares().AsNoTracking().Where(c => c.Id == cuotaId).Select(c => c.RowVersion).FirstAsync();
+            // El operador confirma la cotización que ve en ese momento (salvo que el test simule una vista desactualizada).
+            var vigente = cotizacionMostrada ?? (await sp.GetRequiredService<ICotizacionDeudaProvider>().ObtenerAsync())?.Id;
             var r = await sp.GetRequiredService<ICreditoService>().RegistrarPagoCuotaIndividualAsync(
-                new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, rowVersion, operacion, motivoVencida));
+                new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, rowVersion, operacion, motivoVencida, vigente));
             return $"OK({r!.PagoCuotaId})";
         }));
 
@@ -349,6 +351,40 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
         Assert.Equal(1_600m, pago.TipoCambioCobro);                    // se cobró con la cotización que se validó
         using var scope = _fx.Services.CreateScope();
         Assert.Equal(1_700m, (await scope.ServiceProvider.GetRequiredService<ICotizacionDeudaProvider>().ObtenerAsync())!.Compra); // y la nueva rige después
+    }
+
+    [SqlServerConcFact]
+    public async Task Cobro_ConLaCotizacionDeUnaVistaDesactualizada_SeRechaza_YElAdelantoReintentadoDevuelveElOriginal()
+    {
+        await PublicarAsync(1_600m);
+        var c = await SembrarUsdAsync(cuotas: 1);
+        var vista = await CotizacionIdAsync();
+        await PublicarAsync(1_700m);
+
+        var rechazado = await Cobrar(c.CuotaIds[0], 80_000m, cotizacionMostrada: vista);
+        Assert.False(Ok(rechazado));
+        Assert.Contains("cambió", rechazado);
+        Assert.Empty((await CuotaAsync(c.CuotaIds[0])).Pagos);
+
+        // Adelanto (cancela la única cuota) y reintento de la misma operación: devuelve el cobro original sin duplicar.
+        var operacion = Guid.NewGuid();
+        async Task<string> Adelantar() => await Task.Run(() => EjecutarAsync(null, async sp =>
+        {
+            var ctx = sp.GetRequiredService<AppDbContext>();
+            var rv = await ctx.Cuotas.ConCreditosEnDolares().AsNoTracking().Where(x => x.Id == c.CuotaIds[0]).Select(x => x.RowVersion).FirstAsync();
+            var id = (await sp.GetRequiredService<ICotizacionDeudaProvider>().ObtenerAsync())!.Id;
+            var r = await sp.GetRequiredService<ICreditoService>().RegistrarAdelantoAsync(
+                new AdelantoCuotaComando(c.CreditoId, "Efectivo", null, null, rv, operacion, null, id));
+            return $"OK({r!.PagoCuotaId})";
+        }));
+        var primero = await Adelantar();
+        var reintento = await Adelantar();
+        Assert.True(Ok(primero), primero);
+        Assert.Equal(primero, reintento);
+        var cuota = await CuotaAsync(c.CuotaIds[0]);
+        Assert.Equal(EstadoCuota.Pagada, cuota.Estado);
+        Assert.Single(cuota.Pagos);
+        await AssertConsistenciaAsync(c.CuotaIds[0]);
     }
 
     [SqlServerConcFact]

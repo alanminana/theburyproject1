@@ -2,6 +2,8 @@
 @model PagoCuotaDolaresCamposModel
 @* Fase 4.3: identidad de la intención (idempotencia) y, con la cotización vencida, el motivo de la autorización. Quién autoriza lo decide el servidor por el usuario autenticado. *@
 <input type="hidden" name="Input.OperacionExternaId" value="@Model.OperacionExternaId" data-dolares-operacion />
+@* La cotización que se le mostró al operador: si cambia antes de confirmar, el servidor rechaza y hay que revisar la vista previa nueva. *@
+<input type="hidden" name="Input.TipoCambioAceptadoId" value="@Model.Dolares.TipoCambioId" data-dolares-cotizacion-id />
 @if (Model.Dolares.RequiereAutorizacionVencida)
 {
     <div class="sm:col-span-2" data-dolares-motivo-vencida>

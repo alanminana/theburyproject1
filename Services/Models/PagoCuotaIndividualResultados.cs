@@ -14,7 +14,8 @@ public sealed record PagoCuotaIndividualComando(
     string? Observaciones,
     byte[] CuotaRowVersionEsperada,
     Guid? OperacionExternaId = null,
-    string? MotivoCotizacionVencida = null);
+    string? MotivoCotizacionVencida = null,
+    int? TipoCambioAceptadoId = null);
 
 /// <summary>Lectura autoritativa necesaria para renderizar el pago de una cuota.</summary>
 public sealed record PagoCuotaContextoResultado(
@@ -131,7 +132,8 @@ public sealed record AdelantoCuotaComando(
     string? Observaciones,
     byte[] CuotaRowVersionEsperada,
     Guid? OperacionExternaId = null,
-    string? MotivoCotizacionVencida = null);
+    string? MotivoCotizacionVencida = null,
+    int? TipoCambioAceptadoId = null);
 
 /// <summary>
 /// PUN-ML9-E: composición autoritativa de una cuota dentro de un preview o confirmación de pago

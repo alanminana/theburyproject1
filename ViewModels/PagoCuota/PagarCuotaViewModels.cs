@@ -46,6 +46,9 @@ public sealed class PagarCuotaInputModel
     /// </summary>
     public Guid? OperacionExternaId { get; set; }
 
+    /// <summary>Cotización (id) que se le mostró al operador; el servidor exige que siga siendo la vigente al cobrar.</summary>
+    public int? TipoCambioAceptadoId { get; set; }
+
     /// <summary>Solo si la cotización está vencida: motivo de la autorización. Quién autoriza se toma del usuario autenticado, nunca de este campo.</summary>
     [Display(Name = "Motivo de la autorización")]
     [StringLength(500, ErrorMessage = "El motivo admite hasta 500 caracteres.")]

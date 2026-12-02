@@ -79,6 +79,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (payload.dolares) {
             var usd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             var d = payload.dolares;
+            var idCotizacion = root.querySelector('[data-dolares-cotizacion-id]');
+            if (idCotizacion && d.tipoCambioId) idCotizacion.value = d.tipoCambioId;
             escribirCampo('usdTipoCambio', '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(d.tipoCambio), false);
             escribirCampo('usdAcreditados', 'US$ ' + usd.format(d.usdAcreditados), false);
             escribirCampo('usdPesosAplicados', d.pesosAplicados, true);

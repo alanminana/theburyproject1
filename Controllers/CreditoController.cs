@@ -1551,7 +1551,8 @@ namespace TheBuryProject.Controllers
                 MontoIngresado = contexto.TotalCobrableActual ?? 0m,
                 MedioPago = "Efectivo",
                 CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64,
-                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid()
+                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid(),
+                TipoCambioAceptadoId = contexto.Dolares?.TipoCambioId
             };
 
             var page = await ConstruirPaginaPagoCuotaAsync(contexto, input, resultado, incluirPreview: resultado is null);
@@ -1713,7 +1714,8 @@ namespace TheBuryProject.Controllers
                 input.Observaciones,
                 rowVersion,
                 input.OperacionExternaId,
-                input.MotivoCotizacionVencida);
+                input.MotivoCotizacionVencida,
+                input.TipoCambioAceptadoId);
 
         private static PagoCuotaContextoViewModel MapContexto(PagoCuotaContextoResultado source) => new()
         {
@@ -1950,7 +1952,8 @@ namespace TheBuryProject.Controllers
             {
                 MedioPago = "Efectivo",
                 CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64,
-                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid()
+                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid(),
+                TipoCambioAceptadoId = contexto.Dolares?.TipoCambioId
             };
 
             var page = await ConstruirPaginaAdelantoAsync(id, contexto, input, resultado, incluirPreview: resultado is null);
@@ -2114,7 +2117,7 @@ namespace TheBuryProject.Controllers
             int creditoId,
             AdelantoCuotaInputModel input,
             byte[] rowVersion) =>
-            new(creditoId, input.MedioPago, input.Comprobante, input.Observaciones, rowVersion, input.OperacionExternaId, input.MotivoCotizacionVencida);
+            new(creditoId, input.MedioPago, input.Comprobante, input.Observaciones, rowVersion, input.OperacionExternaId, input.MotivoCotizacionVencida, input.TipoCambioAceptadoId);
 
         #endregion
 

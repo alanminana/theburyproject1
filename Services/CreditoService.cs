@@ -777,7 +777,8 @@ namespace TheBuryProject.Services
                     MedioPago = comando.MedioPago,
                     ComprobantePago = comando.Comprobante,
                     Observaciones = comando.Observaciones,
-                    OperacionExternaId = comando.OperacionExternaId
+                    OperacionExternaId = comando.OperacionExternaId,
+                    TipoCambioAceptadoId = comando.TipoCambioAceptadoId
                 },
                 ModoCobroCuota.PagoManual,
                 comando.CuotaRowVersionEsperada,
@@ -930,6 +931,33 @@ namespace TheBuryProject.Services
             ArgumentNullException.ThrowIfNull(comando);
             ValidarRowVersionEsperada(comando.CuotaRowVersionEsperada);
 
+            // Fase 4.3: un crédito en dólares resuelve la cuota adelantable y el importe DENTRO de la transacción (y reconoce un reintento de la misma operación
+            // aunque ya no quede ninguna cuota por adelantar).
+            if (await EsCreditoEnDolaresAsync(comando.CreditoId, cancellationToken))
+            {
+                var enDolares = await RegistrarPagoCuotaAsync(
+                    new PagarCuotaViewModel
+                    {
+                        CreditoId = comando.CreditoId,
+                        CuotaId = 0,
+                        MedioPago = comando.MedioPago,
+                        ComprobantePago = comando.Comprobante,
+                        Observaciones = comando.Observaciones,
+                        OperacionExternaId = comando.OperacionExternaId,
+                        TipoCambioAceptadoId = comando.TipoCambioAceptadoId
+                    },
+                    ModoCobroCuota.AdelantoUltimaCuota,
+                    comando.CuotaRowVersionEsperada,
+                    exigirPendienteAplicadoAutoritativo: true,
+                    motivoCotizacionVencida: comando.MotivoCotizacionVencida);
+                return enDolares is null ? null : new PagoCuotaResultado(
+                    enDolares.CuotaId, enDolares.CreditoId, enDolares.NumeroCuota, enDolares.MontoBase, enDolares.AplicadoPunitorio, enDolares.AplicadoCuota,
+                    enDolares.RecargoMedioPago, enDolares.MontoBase + enDolares.RecargoMedioPago, enDolares.PunitorioRestante, enDolares.CapitalRestante,
+                    enDolares.Estado, enDolares.FechaComercial, enDolares.MovimientoCajaId, enDolares.PagoCuotaId, enDolares.MedioPago,
+                    enDolares.CuotaRowVersionBase64, enDolares.PorcentajeRecargoMedioPago)
+                { Dolares = enDolares.Dolares };
+            }
+
             // Sólo se usa para fijar cuál es la cuota adelantable y su total autoritativo "de
             // referencia". La confirmación vuelve a resolver y recalcular todo dentro de la
             // transacción serializable — este valor no es lo que finalmente se cobra si cambió.
@@ -946,7 +974,8 @@ namespace TheBuryProject.Services
                     MedioPago = comando.MedioPago,
                     ComprobantePago = comando.Comprobante,
                     Observaciones = comando.Observaciones,
-                    OperacionExternaId = comando.OperacionExternaId
+                    OperacionExternaId = comando.OperacionExternaId,
+                    TipoCambioAceptadoId = comando.TipoCambioAceptadoId
                 },
                 ModoCobroCuota.AdelantoUltimaCuota,
                 comando.CuotaRowVersionEsperada,
@@ -2213,15 +2242,28 @@ namespace TheBuryProject.Services
                 var inicioHoy = _reloj.InicioDiaComercial;
                 var now = _reloj.AhoraUtc;
 
-                // Incluye las cuotas de créditos en dólares: pasar a Vencida por fecha es la misma regla en las dos monedas (no toca importes).
                 await _context.Cuotas
-                    .ConCreditosEnDolares()
                     .Where(c => !c.IsDeleted &&
                                c.FechaVencimiento < inicioHoy &&
                                c.Estado == EstadoCuota.Pendiente)
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(c => c.Estado, EstadoCuota.Vencida)
                         .SetProperty(c => c.UpdatedAt, now));
+
+                // Fase 4.3: las cuotas de créditos en dólares pasan a Vencida por fecha con la misma regla, pero esta escritura masiva no pasa por la barrera de
+                // guardado: por eso exige explícitamente la compuerta abierta (con la compuerta cerrada no se toca ninguna cuota en dólares).
+                if (_compuertaDolares is not null && await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar) is null)
+                {
+                    await _context.Cuotas
+                        .ConCreditosEnDolares()
+                        .Where(c => !c.IsDeleted &&
+                                   c.Credito.Modalidad == ModalidadCredito.Dolares &&
+                                   c.FechaVencimiento < inicioHoy &&
+                                   c.Estado == EstadoCuota.Pendiente)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(c => c.Estado, EstadoCuota.Vencida)
+                            .SetProperty(c => c.UpdatedAt, now));
+                }
             }
             catch (Exception ex)
             {

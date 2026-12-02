@@ -43,12 +43,13 @@ public sealed partial class OtorgamientoDolaresTests
     private Task<bool> PagarAsync(int creditoId, int cuotaId, decimal pesos, Guid? operacion = null, string? motivoVencida = null) =>
         _creditos.PagarCuotaAsync(new PagarCuotaViewModel
         {
-            CreditoId = creditoId, CuotaId = cuotaId, MontoPagado = pesos, MedioPago = "Efectivo", OperacionExternaId = operacion
+            CreditoId = creditoId, CuotaId = cuotaId, MontoPagado = pesos, MedioPago = "Efectivo", OperacionExternaId = operacion,
+            TipoCambioAceptadoId = _cotizaciones.Actual?.Id
         });
 
     private async Task<PagoCuotaResultado?> PagarIndividualAsync(int cuotaId, decimal pesos, Guid? operacion = null, string? motivoVencida = null) =>
         await _creditos.RegistrarPagoCuotaIndividualAsync(
-            new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, RowVersionFija, operacion, motivoVencida));
+            new PagoCuotaIndividualComando(cuotaId, pesos, "Efectivo", null, null, RowVersionFija, operacion, motivoVencida, _cotizaciones.Actual?.Id));
 
     // ---------------------------------------------------------------- el ejemplo del propietario
 
@@ -231,7 +232,7 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.Equal(100m, preview.Dolares!.UsdAcreditados);
         Assert.True(preview.Dolares.CancelaSaldo);
 
-        var r = await _creditos.RegistrarAdelantoAsync(new AdelantoCuotaComando(creditoId, "Efectivo", null, null, RowVersionFija));
+        var r = await _creditos.RegistrarAdelantoAsync(new AdelantoCuotaComando(creditoId, "Efectivo", null, null, RowVersionFija, null, null, _cotizaciones.Actual?.Id));
 
         Assert.Equal(cuotas[2], r!.CuotaId);                           // la última del plan
         Assert.Equal(160_000m, r.TotalCaja);
@@ -250,6 +251,70 @@ public sealed partial class OtorgamientoDolaresTests
 
         await Assert.ThrowsAsync<PagoCuotaRechazadoException>(() =>
             _creditos.PrevisualizarAdelantoAsync(new AdelantoCuotaComando(creditoId, "Efectivo", null, null, RowVersionFija)));
+    }
+
+    [Fact]
+    public async Task Adelanto_ElReintentoDeLaMismaOperacion_DevuelveElCobroOriginal_AunqueYaNoQuedenCuotas()
+    {
+        _cotizaciones.Publicar(1_600m);
+        var (creditoId, cuotas) = await CreditoOtorgadoAsync(100m, cuotas: 1);
+        var operacion = Guid.NewGuid();
+        var comando = new AdelantoCuotaComando(creditoId, "Efectivo", null, null, RowVersionFija, operacion, null, _cotizaciones.Actual!.Id);
+
+        var primero = await _creditos.RegistrarAdelantoAsync(comando);
+        var reintento = await _creditos.RegistrarAdelantoAsync(comando);
+
+        Assert.NotNull(primero);
+        Assert.NotNull(reintento);                                       // ya no hay cuota adelantable, pero el reintento reconoce la operación
+        Assert.Equal(primero!.PagoCuotaId, reintento!.PagoCuotaId);
+        Assert.Single((await CuotaAsync(cuotas[0])).Pagos);
+        Assert.Single(_caja.Cobros);
+    }
+
+    // ---------------------------------------------------------------- la cotización mostrada tiene que ser la vigente al confirmar
+
+    [Fact]
+    public async Task Cobro_SiLaCotizacionCambioDesdeQueSeMostro_SeRechazaYNoSePersisteNada_YConLaNuevaSeCobra()
+    {
+        _cotizaciones.Publicar(1_600m);
+        var (_, cuotas) = await CreditoOtorgadoAsync(100m);
+        var mostrada = _cotizaciones.Actual!.Id;
+        _cotizaciones.Publicar(1_700m);
+
+        var ex = await Assert.ThrowsAsync<PagoCuotaRechazadoException>(() =>
+            _creditos.RegistrarPagoCuotaIndividualAsync(new PagoCuotaIndividualComando(cuotas[0], 80_000m, "Efectivo", null, null, RowVersionFija, null, null, mostrada)));
+
+        Assert.Contains("cambió", ex.Message);
+        Assert.Empty((await CuotaAsync(cuotas[0])).Pagos);
+        Assert.Empty(_caja.Cobros);
+
+        var r = await PagarIndividualAsync(cuotas[0], 85_000m);       // con la cotización nueva a la vista
+        Assert.Equal(50m, r!.Dolares!.UsdAcreditados);
+        Assert.Equal(1_700m, r.Dolares.TipoCambio);
+    }
+
+    [Fact]
+    public async Task Cobro_SinIndicarLaCotizacionMostrada_SeRechaza()
+    {
+        var (_, cuotas) = await CreditoOtorgadoAsync(100m);
+
+        var ex = await Assert.ThrowsAsync<PagoCuotaRechazadoException>(() =>
+            _creditos.RegistrarPagoCuotaIndividualAsync(new PagoCuotaIndividualComando(cuotas[0], 80_000m, "Efectivo", null, null, RowVersionFija)));
+
+        Assert.Contains("cotización", ex.Message);
+        Assert.Empty((await CuotaAsync(cuotas[0])).Pagos);
+    }
+
+    [Fact]
+    public async Task Job_ConLaCompuertaCerrada_NoTocaLasCuotasEnDolares_PeroSiElDeLasDePesos()
+    {
+        var (_, cuotas) = await CreditoOtorgadoAsync(100m);
+        await _ctx.Database.ExecuteSqlRawAsync("UPDATE Cuotas SET FechaVencimiento = {0} WHERE Id = {1}", DateTime.UtcNow.Date.AddDays(-5), cuotas[0]);
+        _compuerta.Abierta = false;
+
+        await _creditos.ActualizarEstadoCuotasAsync();
+
+        Assert.Equal(EstadoCuota.Pendiente, (await CuotaAsync(cuotas[0])).Estado);   // la escritura masiva no pasa por la barrera: respeta la compuerta
     }
 
     // ---------------------------------------------------------------- cotización vencida (C-01 B)
