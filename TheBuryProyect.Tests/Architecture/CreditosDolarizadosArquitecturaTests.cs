@@ -48,8 +48,11 @@ public class CreditosDolarizadosArquitecturaTests
     };
 
     private static readonly Regex LecturaDeCuotas = new(
-        @"\.Cuotas\b|\bPagosCuota\b|\.SaldoPendiente\b|DbSet<Cuota>|DbSet<PagoCuota>", RegexOptions.Compiled);
+        @"\.Cuotas\b|\bPagosCuota\b|\.SaldoPendiente\b|DbSet<Cuota>|DbSet<PagoCuota>|Set<Cuota>\(\)|Set<PagoCuota>\(\)", RegexOptions.Compiled);
 
+    // Límites conocidos: es una búsqueda de texto (puede marcar comentarios y no ve lectores que solo usan cuota.MontoTotal sobre
+    // una cuota recibida por parámetro) y no recorre Views/ViewModels en el inventario de lectores. Es una red de seguridad, no
+    // reemplaza adaptar cada lector (fase-4-consumidores.md).
     [Fact]
     public void ColumnasEnDolares_SoloLasUsanLosArchivosAutorizados()
     {

@@ -74,6 +74,9 @@ namespace TheBuryProject.Services.Moneda
                 return new AcreditacionPagoUsd(true, null, saldoUsd, pesosSaldoCompleto, 0m, CancelaSaldo: true);
 
             var usd = Math.Floor(pesosEntregados / cotizacion * 100m) / 100m;
+            // Si lo entregado alcanza exactamente para un centavo más (por el redondeo de ImporteEnPesos), se acredita.
+            while (usd + 0.01m <= saldoUsd && ImporteEnPesos(usd + 0.01m, cotizacion) <= pesosEntregados)
+                usd += 0.01m;
             if (usd < 0.01m)
                 return AcreditacionPagoUsd.Rechazo("El importe no alcanza a cancelar un centavo de dólar a la cotización del cobro.");
 

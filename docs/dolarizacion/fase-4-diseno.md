@@ -74,6 +74,9 @@ Restricciones (locales a cada tabla, porque un CHECK no ve la fila padre; la coh
      servidor cuando el importe está dentro de la tolerancia); el pago exacto nunca deja un resto.
   3. Si no, parcial: `usd = floor(pesos / cot, 2 decimales)`; si `usd < 0,01` ⇒ rechazo; **se cobra solo lo que se
      acredita** (`pesosAplicados = ImporteEnPesos(usd, cot) ≤ pesos`); el sobrante (< `cot × 0,01`) **no se cobra**.
+  4. Si lo entregado alcanza exacto para un centavo más (por el redondeo de `ImporteEnPesos`), se acredita ese centavo.
+  *Residuo conocido (hallazgo de Codex):* cada pago redondea a centavo de peso; dos pagos de US$ 0,01 pueden costar hasta
+  $ 0,01 más que uno de US$ 0,02. Cota: medio centavo de peso por pago; a ratificar o absorber en 4.3.
   *Criterio de redondeo propuesto, a ratificar por el propietario/contador:* ni el cliente ni la empresa pierden valor,
   porque dólares acreditados y pesos registrados siempre se corresponden; dos pagos parciales cuestan lo mismo que
   uno solo por el total de lo acreditado, no más. El costo es que un pago más chico que un centavo de dólar se rechaza.

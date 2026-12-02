@@ -80,6 +80,27 @@ public sealed class CreditoDolaresCalculadorTests
     }
 
     [Fact]
+    public void PagoQueAlcanzaExactoParaUnCentavo_SeAcredita()
+    {
+        // Contraejemplo de Codex: ImporteEnPesos(0,01 a 1.234,40) = 12,34; el truncado daba 0.
+        var r = CreditoDolaresCalculador.AcreditarPago(12.34m, 1_234.40m, 0.02m);
+        Assert.True(r.Valido);
+        Assert.Equal(0.01m, r.UsdAcreditados);
+        Assert.Equal(12.34m, r.PesosAplicados);
+    }
+
+    [Fact]
+    public void PagosFraccionados_NoCuestanMasDeMedioCentavoDePesoPorPago()
+    {
+        // 0,02 juntos a 1.234,50 = 24,69; dos pagos de 0,01 = 12,35 + 12,35: diferencia acotada y documentada.
+        var junto = CreditoDolaresCalculador.ImporteEnPesos(0.02m, 1_234.50m);
+        var uno = CreditoDolaresCalculador.AcreditarPago(12.35m, 1_234.50m, 0.02m);
+        Assert.True(uno.Valido);
+        Assert.Equal(0.01m, uno.UsdAcreditados);
+        Assert.True(2 * uno.PesosAplicados - junto <= 2 * 0.005m);
+    }
+
+    [Fact]
     public void ParcialConResto_SoloCobraLoQueAcredita()
     {
         // 1.000 / 1.500 = 0,6666… → US$ 0,66 (= $ 990); los $ 10 restantes no se cobran.
@@ -121,7 +142,14 @@ public sealed class CreditoDolaresCalculadorTests
                     : Math.Max(0.01m, Math.Round(exigible * (decimal)(0.05 + azar.NextDouble() * 0.9), 2));
 
                 var r = CreditoDolaresCalculador.AcreditarPago(entregado, cotizacion, saldo);
-                if (!r.Valido) { entregado = exigible; r = CreditoDolaresCalculador.AcreditarPago(entregado, cotizacion, saldo); }
+                if (!r.Valido)
+                {
+                    // Solo puede rechazarse un pago que no alcanza a comprar un centavo de dólar.
+                    Assert.True(entregado < CreditoDolaresCalculador.ImporteEnPesos(0.01m, cotizacion) || entregado < exigible - 0.01m && CreditoDolaresCalculador.ImporteEnPesos(0.01m, cotizacion) > entregado,
+                        $"rechazo indebido: saldo {saldo} cot {cotizacion} entregado {entregado}: {r.Motivo}");
+                    entregado = exigible;
+                    r = CreditoDolaresCalculador.AcreditarPago(entregado, cotizacion, saldo);
+                }
 
                 Assert.True(r.Valido, $"saldo {saldo} cot {cotizacion} entregado {entregado}");
                 Assert.True(r.UsdAcreditados > 0m && r.UsdAcreditados <= saldo);
