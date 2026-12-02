@@ -50,22 +50,45 @@ namespace TheBuryProject.Services.Moneda
         }
 
         /// <summary>
+        /// Pesos que cuesta acreditar <paramref name="usd"/> dólares MÁS, cuando ya se acreditaron <paramref name="usdPreviosMismoTipoCambio"/>
+        /// a esta misma cotización: el incremento del redondeo acumulado, <c>R((previos+usd)·c) − R(previos·c)</c>.
+        /// <para>
+        /// Criterio de redondeo de pagos fraccionados (sujeto a validación contable): a igualdad de cotización, la suma de lo cobrado
+        /// en varios pagos es EXACTAMENTE <c>R(total·c)</c>, es decir, lo mismo que un pago único; dividir nunca encarece. Con
+        /// cotizaciones distintas cada «corrida» (conjunto de pagos a una misma cotización) se redondea por separado y los importes
+        /// históricos ya cobrados no se modifican: <paramref name="usdPreviosMismoTipoCambio"/> solo cuenta los pagos aplicados a la
+        /// cotización idéntica (ver <see cref="UsdPreviosConMismoTipoCambio"/>).
+        /// </para>
+        /// </summary>
+        public static decimal PesosDeLaCorrida(decimal usdPreviosMismoTipoCambio, decimal usd, decimal cotizacion) =>
+            ImporteEnPesos(usdPreviosMismoTipoCambio + usd, cotizacion) - ImporteEnPesos(usdPreviosMismoTipoCambio, cotizacion);
+
+        /// <summary>Dólares ya acreditados en pagos aplicados con exactamente esta cotización (la «corrida» que continúa el pago nuevo).</summary>
+        public static decimal UsdPreviosConMismoTipoCambio(IEnumerable<PagoCuota> pagosDeLaCuota, decimal cotizacion) =>
+            pagosDeLaCuota
+                .Where(p => p.Estado == EstadoPagoCuota.Aplicado && p.TipoCambioCobro == cotizacion)
+                .Sum(p => p.ImporteUsdAcreditado ?? 0m);
+
+        /// <summary>
         /// Acredita un cobro en pesos contra el saldo en dólares de una cuota (C-03).
         /// <list type="bullet">
-        /// <item>Cubre el saldo: si los pesos llegan al equivalente del saldo menos la tolerancia, se cancela el saldo
-        /// exacto (nunca queda un resto artificial) y se registra el equivalente exacto en pesos.</item>
+        /// <item>Cubre el saldo: si los pesos llegan al costo del saldo menos la tolerancia, se cancela el saldo exacto (nunca queda un
+        /// resto artificial) y se registra el costo exacto en pesos.</item>
         /// <item>Pasa del saldo (más la tolerancia): se rechaza, no se admite sobrepago.</item>
-        /// <item>Parcial: dólares = pesos / cotización truncados al centavo. Nunca se acredita más de lo entregado;
-        /// los pesos aplicados son el equivalente exacto de esos dólares y lo que sobra no se cobra.</item>
+        /// <item>Parcial: se acreditan los máximos centavos de dólar cuyo costo (<see cref="PesosDeLaCorrida"/>) no supera lo entregado.
+        /// Se cobra solo ese costo; lo que sobra no se cobra.</item>
         /// </list>
         /// </summary>
-        public static AcreditacionPagoUsd AcreditarPago(decimal pesosEntregados, decimal cotizacion, decimal saldoUsd)
+        /// <param name="usdPreviosMismoTipoCambio">Dólares ya acreditados a esta misma cotización (0 si es el primer pago a ella).</param>
+        public static AcreditacionPagoUsd AcreditarPago(
+            decimal pesosEntregados, decimal cotizacion, decimal saldoUsd, decimal usdPreviosMismoTipoCambio = 0m)
         {
             if (cotizacion <= 0m) return AcreditacionPagoUsd.Rechazo("La cotización del cobro no es válida.");
             if (pesosEntregados <= 0m) return AcreditacionPagoUsd.Rechazo("El importe a cobrar debe ser mayor que cero.");
             if (saldoUsd <= 0m) return AcreditacionPagoUsd.Rechazo("La cuota no tiene saldo pendiente.");
+            if (usdPreviosMismoTipoCambio < 0m) return AcreditacionPagoUsd.Rechazo("Los dólares previos no pueden ser negativos.");
 
-            var pesosSaldoCompleto = ImporteEnPesos(saldoUsd, cotizacion);
+            var pesosSaldoCompleto = PesosDeLaCorrida(usdPreviosMismoTipoCambio, saldoUsd, cotizacion);
 
             if (pesosEntregados - pesosSaldoCompleto > ToleranciaPesos)
                 return AcreditacionPagoUsd.Rechazo("El importe supera el saldo pendiente de la cuota a la cotización del cobro.");
@@ -73,16 +96,17 @@ namespace TheBuryProject.Services.Moneda
             if (pesosSaldoCompleto - pesosEntregados <= ToleranciaPesos)
                 return new AcreditacionPagoUsd(true, null, saldoUsd, pesosSaldoCompleto, 0m, CancelaSaldo: true);
 
-            var usd = Math.Floor(pesosEntregados / cotizacion * 100m) / 100m;
-            // Si lo entregado alcanza exactamente para un centavo más (por el redondeo de ImporteEnPesos), se acredita.
-            while (usd + 0.01m <= saldoUsd && ImporteEnPesos(usd + 0.01m, cotizacion) <= pesosEntregados)
+            // Estimación por truncado y ajuste fino (el redondeo acumulado mueve el resultado, como mucho, uno o dos centavos).
+            var usd = Math.Min(saldoUsd, Math.Floor(pesosEntregados / cotizacion * 100m) / 100m);
+            while (usd > 0m && PesosDeLaCorrida(usdPreviosMismoTipoCambio, usd, cotizacion) > pesosEntregados)
+                usd -= 0.01m;
+            while (usd + 0.01m <= saldoUsd && PesosDeLaCorrida(usdPreviosMismoTipoCambio, usd + 0.01m, cotizacion) <= pesosEntregados)
                 usd += 0.01m;
+
             if (usd < 0.01m)
                 return AcreditacionPagoUsd.Rechazo("El importe no alcanza a cancelar un centavo de dólar a la cotización del cobro.");
 
-            var pesosAplicados = ImporteEnPesos(usd, cotizacion);
-            if (pesosAplicados > pesosEntregados) pesosAplicados = pesosEntregados;
-
+            var pesosAplicados = PesosDeLaCorrida(usdPreviosMismoTipoCambio, usd, cotizacion);
             return new AcreditacionPagoUsd(true, null, usd, pesosAplicados, pesosEntregados - pesosAplicados, CancelaSaldo: false);
         }
 

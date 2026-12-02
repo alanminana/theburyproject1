@@ -12,7 +12,7 @@ using TheBuryProject.Data;
 namespace TheBuryProyect.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261202050653_Credito_Dolarizacion_Fase4_Modelo")]
+    [Migration("20261202144545_Credito_Dolarizacion_Fase4_Modelo")]
     partial class Credito_Dolarizacion_Fase4_Modelo
     {
         /// <inheritdoc />
@@ -2809,6 +2809,9 @@ namespace TheBuryProyect.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("CreditosEnDolaresHabilitados")
+                        .HasColumnType("bit");
+
                     b.Property<int>("EpocaMonetaria")
                         .HasColumnType("int");
 
@@ -2860,6 +2863,7 @@ namespace TheBuryProyect.Migrations
                             ActualizacionAutomatica = false,
                             CreatedAt = new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedBy = "System",
+                            CreditosEnDolaresHabilitados = false,
                             EpocaMonetaria = 0,
                             FrecuenciaMinutos = 180,
                             FuenteAutomatica = 1,

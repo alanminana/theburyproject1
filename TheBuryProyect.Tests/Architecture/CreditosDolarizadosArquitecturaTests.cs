@@ -24,6 +24,7 @@ public class CreditosDolarizadosArquitecturaTests
         "Models/Enums/ModalidadCredito.cs",
         "Data/AppDbContext.cs",
         "Services/Moneda/CreditoDolaresCalculador.cs",
+        "Data/CreditosDolaresSaveGuard.cs",
     };
 
     /// <summary>
@@ -79,6 +80,21 @@ public class CreditosDolarizadosArquitecturaTests
         Assert.True(sinClasificar.Count == 0,
             "Archivos nuevos que leen cuotas, pagos o Credito.SaldoPendiente sin clasificar en fase-4-consumidores.md: " +
             string.Join(", ", sinClasificar));
+    }
+
+    [Fact]
+    public void LaAutorizacionDelContexto_SoloLaFijaLaCompuerta()
+    {
+        var permitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Data/AppDbContext.cs", "Data/CreditosDolaresSaveGuard.cs", "Services/Moneda/CompuertaCreditosDolarizados.cs",
+        };
+        var infractores = ArchivosCs()
+            .Where(a => File.ReadAllText(a.Ruta).Contains("CreditosEnDolaresAutorizados", StringComparison.Ordinal) && !permitidos.Contains(a.Relativa))
+            .Select(a => a.Relativa).ToList();
+
+        Assert.True(infractores.Count == 0,
+            "Solo ICompuertaCreditosDolarizados puede autorizar el guardado de créditos en dólares: " + string.Join(", ", infractores));
     }
 
     [Fact]

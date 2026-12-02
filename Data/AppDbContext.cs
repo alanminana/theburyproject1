@@ -3526,9 +3526,16 @@ namespace TheBuryProject.Data
                 : null;
         }
 
+        /// <summary>
+        /// Lo fija únicamente <c>ICompuertaCreditosDolarizados.AutorizarAsync</c> (lo verifica una prueba de arquitectura). Sin esto,
+        /// <see cref="CreditosDolaresSaveGuard"/> rechaza guardar cualquier dato de créditos en dólares.
+        /// </summary>
+        public bool CreditosEnDolaresAutorizados { get; set; }
+
         // Las otras dos sobrecargas de EF delegan en estas dos.
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
+            CreditosDolaresSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChanges(acceptAllChangesOnSuccess);
@@ -3541,6 +3548,7 @@ namespace TheBuryProject.Data
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
+            CreditosDolaresSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

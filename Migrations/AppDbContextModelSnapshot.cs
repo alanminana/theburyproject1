@@ -2806,6 +2806,9 @@ namespace TheBuryProject.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("CreditosEnDolaresHabilitados")
+                        .HasColumnType("bit");
+
                     b.Property<int>("EpocaMonetaria")
                         .HasColumnType("int");
 
@@ -2857,6 +2860,7 @@ namespace TheBuryProject.Migrations
                             ActualizacionAutomatica = false,
                             CreatedAt = new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedBy = "System",
+                            CreditosEnDolaresHabilitados = false,
                             EpocaMonetaria = 0,
                             FrecuenciaMinutos = 180,
                             FuenteAutomatica = 1,

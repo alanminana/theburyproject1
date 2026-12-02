@@ -41,5 +41,11 @@ namespace TheBuryProject.Models.Entities
 
         /// <summary>Variación máxima del oficial comprador que se acepta sin confirmación de un usuario.</summary>
         public decimal VariacionMaximaPorcentaje { get; set; } = 15m;
+
+        /// <summary>
+        /// Fase 4 (C-15): un SuperAdmin habilitó los créditos en dólares. Desactivada por defecto. Apagar la dolarización de precios no la
+        /// cambia, y apagarla no altera los créditos ya otorgados. No alcanza por sí sola: la compuerta además exige el laboratorio de la fase 4.
+        /// </summary>
+        public bool CreditosEnDolaresHabilitados { get; set; }
     }
 }

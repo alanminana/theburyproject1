@@ -90,14 +90,80 @@ public sealed class CreditoDolaresCalculadorTests
     }
 
     [Fact]
-    public void PagosFraccionados_NoCuestanMasDeMedioCentavoDePesoPorPago()
+    public void PagosFraccionados_ALaMismaCotizacion_CuestanExactamenteLoMismoQueUnoSolo()
     {
-        // 0,02 juntos a 1.234,50 = 24,69; dos pagos de 0,01 = 12,35 + 12,35: diferencia acotada y documentada.
+        // Antes: 0,02 juntos a 1.234,50 = 24,69 pero dos de 0,01 = 12,35 + 12,35 = 24,70.
         var junto = CreditoDolaresCalculador.ImporteEnPesos(0.02m, 1_234.50m);
-        var uno = CreditoDolaresCalculador.AcreditarPago(12.35m, 1_234.50m, 0.02m);
-        Assert.True(uno.Valido);
-        Assert.Equal(0.01m, uno.UsdAcreditados);
-        Assert.True(2 * uno.PesosAplicados - junto <= 2 * 0.005m);
+
+        var primero = CreditoDolaresCalculador.AcreditarPago(12.35m, 1_234.50m, 0.02m, usdPreviosMismoTipoCambio: 0m);
+        Assert.True(primero.Valido);
+        Assert.Equal(0.01m, primero.UsdAcreditados);
+        Assert.Equal(12.35m, primero.PesosAplicados);
+
+        var segundo = CreditoDolaresCalculador.AcreditarPago(12.34m, 1_234.50m, 0.01m, usdPreviosMismoTipoCambio: 0.01m);
+        Assert.True(segundo.Valido);
+        Assert.True(segundo.CancelaSaldo);
+        Assert.Equal(12.34m, segundo.PesosAplicados);
+
+        Assert.Equal(junto, primero.PesosAplicados + segundo.PesosAplicados);
+    }
+
+    [Fact]
+    public void Propiedad_DividirUnPago_ALaMismaCotizacion_NuncaCuestaMasQueElPagoUnico()
+    {
+        var azar = new Random(77);
+        for (var i = 0; i < 3_000; i++)
+        {
+            var total = Math.Round((decimal)azar.Next(1, 500_000) / 100m, 2);
+            var cot = Math.Round(1m + (decimal)azar.NextDouble() * 5_000m, azar.Next(0, 3) == 0 ? 4 : 2);
+            var unico = CreditoDolaresCalculador.ImporteEnPesos(total, cot);
+
+            decimal saldo = total, previos = 0m, pesos = 0m;
+            var vueltas = 0;
+            while (saldo > 0m && vueltas++ < 500)
+            {
+                // Pago de una fracción del costo de lo que falta (o el exacto), siempre exacto en pesos.
+                var falta = CreditoDolaresCalculador.PesosDeLaCorrida(previos, saldo, cot);
+                var entregado = azar.Next(0, 3) == 0 ? falta : Math.Max(0.01m, Math.Round(falta * (decimal)(0.1 + azar.NextDouble() * 0.8), 2));
+                var r = CreditoDolaresCalculador.AcreditarPago(entregado, cot, saldo, previos);
+                if (!r.Valido) { r = CreditoDolaresCalculador.AcreditarPago(falta, cot, saldo, previos); }
+
+                Assert.True(r.Valido, $"total {total} cot {cot} saldo {saldo} previos {previos}");
+                Assert.True(r.PesosAplicados > 0m);
+                pesos += r.PesosAplicados;
+                previos += r.UsdAcreditados;
+                saldo -= r.UsdAcreditados;
+            }
+
+            Assert.Equal(0m, saldo);
+            Assert.Equal(total, previos);
+            Assert.Equal(unico, pesos); // ni más ni menos que el pago único
+        }
+    }
+
+    [Fact]
+    public void CotizacionesDistintas_CadaCorridaSeRedondeaPorSeparado_YLoHistoricoNoCambia()
+    {
+        var pagos = new List<PagoCuota>();
+
+        // Primer pago a 1.000,005 (importe histórico: queda como está).
+        var a = CreditoDolaresCalculador.AcreditarPago(5_000.03m, 1_000.005m, 10m,
+            CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(pagos, 1_000.005m));
+        pagos.Add(new PagoCuota { Estado = EstadoPagoCuota.Aplicado, TipoCambioCobro = 1_000.005m, ImporteUsdAcreditado = a.UsdAcreditados, ImporteTotal = a.PesosAplicados });
+        var historico = a.PesosAplicados;
+
+        // Segundo pago a otra cotización: no arrastra nada de la primera corrida.
+        Assert.Equal(0m, CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(pagos, 1_100m));
+        var b = CreditoDolaresCalculador.AcreditarPago(2_200m, 1_100m, 10m - a.UsdAcreditados, 0m);
+        pagos.Add(new PagoCuota { Estado = EstadoPagoCuota.Aplicado, TipoCambioCobro = 1_100m, ImporteUsdAcreditado = b.UsdAcreditados, ImporteTotal = b.PesosAplicados });
+
+        // Un tercero otra vez a la primera cotización continúa SU corrida (cuenta solo lo acreditado a ella).
+        Assert.Equal(a.UsdAcreditados, CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(pagos, 1_000.005m));
+        Assert.Equal(historico, pagos[0].ImporteTotal);
+
+        // Un pago anulado no cuenta.
+        pagos[0].Estado = EstadoPagoCuota.Anulado;
+        Assert.Equal(0m, CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(pagos, 1_000.005m));
     }
 
     [Fact]
@@ -218,6 +284,7 @@ public sealed class CreditoDolaresCalculadorTests
         var ctx = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options);
         ctx.Database.EnsureCreated();
         ctx.Database.ExecuteSqlRaw("PRAGMA foreign_keys = OFF");
+        ctx.CreditosEnDolaresAutorizados = true; // estas pruebas verifican los CHECK de la base, no la compuerta (ver CreditosDolaresCompuertaTests)
         return (ctx, conn);
     }
 
@@ -238,21 +305,20 @@ public sealed class CreditoDolaresCalculadorTests
     }
 
     [Fact]
-    public void Modelo_RechazaCreditoEnDolaresSinCapitalOCotizacion_YAceptaElCompleto()
+    public void Modelo_LaBaseRechazaCreditoEnDolaresSinCapitalOCotizacion_AunSaltandoseLaBarreraDeGuardado()
     {
         var (ctx, conn) = Contexto();
         using var _ = conn; using var __ = ctx;
-
-        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "CRE-2", Modalidad = ModalidadCredito.Dolares });
-        Assert.Throws<DbUpdateException>(() => ctx.SaveChanges());
-        ctx.ChangeTracker.Clear();
-
-        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "CRE-3", Modalidad = ModalidadCredito.Dolares, MontoFinanciadoUsd = 500m, TipoCambioOrigen = 1_600m });
+        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "CRE-2" });
         ctx.SaveChanges();
-        ctx.ChangeTracker.Clear();
 
-        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "CRE-4", Modalidad = ModalidadCredito.PesosFijos, MontoFinanciadoUsd = 5m });
-        Assert.Throws<DbUpdateException>(() => ctx.SaveChanges());
+        // SQL directo: no pasa por CreditosDolaresSaveGuard, así que prueba el CHECK de la base por sí solo.
+        Assert.ThrowsAny<Exception>(() => ctx.Database.ExecuteSqlRaw("UPDATE \"Creditos\" SET \"Modalidad\" = 1"));
+        Assert.ThrowsAny<Exception>(() => ctx.Database.ExecuteSqlRaw("UPDATE \"Creditos\" SET \"MontoFinanciadoUsd\" = 5"));
+        Assert.ThrowsAny<Exception>(() => ctx.Database.ExecuteSqlRaw(
+            "UPDATE \"Creditos\" SET \"Modalidad\" = 1, \"MontoFinanciadoUsd\" = 0, \"TipoCambioOrigen\" = 1600"));
+        ctx.Database.ExecuteSqlRaw(
+            "UPDATE \"Creditos\" SET \"Modalidad\" = 1, \"MontoFinanciadoUsd\" = 500, \"TipoCambioOrigen\" = 1600");
     }
 
     [Fact]

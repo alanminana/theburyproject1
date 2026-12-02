@@ -165,6 +165,15 @@ namespace TheBuryProyect.Migrations
                 type: "int",
                 nullable: true);
 
+            migrationBuilder.AddColumn<bool>(
+                name: "CreditosEnDolaresHabilitados",
+                table: "ConfiguracionesMoneda",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+            // La semilla de ConfiguracionesMoneda no necesita UpdateData: la columna nace con DEFAULT 0 (apagado) y un UpdateData en el mismo
+            // batch que el ADD COLUMN falla en un script ("Invalid column name").
+
             // Batch propio (EXEC): el CHECK referencia columnas agregadas por esta misma migracion y, en un script,
             // compartiria batch con los ADD COLUMN ("Invalid column name"). Ver MigrationBuilderSqlExtensions.
             migrationBuilder.SqlDiferido("ALTER TABLE [PagosCuota] ADD CONSTRAINT [CK_PagosCuota_Usd_Coherente] CHECK (" + "([TipoCambioCobro] IS NULL AND [ImporteUsdAcreditado] IS NULL) OR ([TipoCambioCobro] IS NOT NULL AND [TipoCambioCobro] > 0 AND [ImporteUsdAcreditado] IS NOT NULL AND [ImporteUsdAcreditado] > 0)" + ")");
@@ -276,6 +285,10 @@ namespace TheBuryProyect.Migrations
             migrationBuilder.DropColumn(
                 name: "TipoCambioOrigenId",
                 table: "Creditos");
+
+            migrationBuilder.DropColumn(
+                name: "CreditosEnDolaresHabilitados",
+                table: "ConfiguracionesMoneda");
         }
     }
 }
