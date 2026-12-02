@@ -10,5 +10,8 @@ namespace TheBuryProject.Services.Interfaces
     public interface ICreditoLecturaConfiguracion
     {
         Task<CreditoViewModel?> ObtenerParaConfiguracionAsync(int id);
+
+        /// <summary>Comprobante informativo de laboratorio de un cobro en dólares (null si el pago no existe o no es de un crédito en dólares).</summary>
+        Task<TheBuryProject.Services.Models.ReciboInformativoDolares?> ObtenerReciboInformativoAsync(int pagoCuotaId);
     }
 }

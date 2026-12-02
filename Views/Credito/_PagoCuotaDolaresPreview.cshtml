@@ -1,0 +1,10 @@
+@using TheBuryProject.ViewModels.PagoCuota
+@model PagoCuotaDolaresViewModel
+@* Fase 4.3: lo que cancela el importe ingresado, en dólares. Los campos los completan credito-pagar-cuota.js y credito-adelanto.js con la respuesta del servidor. *@
+<dl class="kv mt-3" data-dolares-preview>
+    <div class="kv-row"><dt>Cotización aplicada</dt><dd class="num" data-preview-field="usdTipoCambio">@("$ " + Model.TipoCambio.ToString("N4"))</dd></div>
+    <div class="kv-row"><dt>Dólares que cancela</dt><dd class="num" data-preview-field="usdAcreditados">@(Model.UsdAcreditados > 0 ? "US$ " + Model.UsdAcreditados.ToString("N2") : "—")</dd></div>
+    <div class="kv-row"><dt>Pesos que se cobran</dt><dd class="num" data-preview-field="usdPesosAplicados">@(Model.PesosAplicados > 0 ? Model.PesosAplicados.ToString("C2") : "—")</dd></div>
+    <div class="kv-row"><dt>Pesos no aplicados (no se cobran)</dt><dd class="num" data-preview-field="usdPesosNoAplicados">@(Model.PesosAplicados > 0 ? Model.PesosNoAplicados.ToString("C2") : "—")</dd></div>
+    <div class="kv-row"><dt>Saldo restante</dt><dd class="num" data-preview-field="usdSaldoRestante">@(Model.PesosAplicados > 0 ? "US$ " + Model.SaldoUsdRestante.ToString("N2") : "—")</dd></div>
+</dl>

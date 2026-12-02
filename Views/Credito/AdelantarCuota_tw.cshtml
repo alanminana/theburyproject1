@@ -52,6 +52,12 @@
                         <p class="sec-sub">Éste es el resultado persistido de la operación.</p>
                     </div>
                 </div>
+                @if (resultado.Dolares is not null)
+                {
+                    <partial name="_PagoCuotaDolaresResultado" model="resultado" />
+                }
+                else
+                {
                 <dl class="kv" data-adelanto-resultado>
                     <div class="kv-row"><dt>Capital cancelado</dt><dd class="num">@Dinero(resultado.AplicadoCapital)</dd></div>
                     <div class="kv-row"><dt>Punitorio aplicado cancelado</dt><dd class="num">@Dinero(resultado.AplicadoPunitorio)</dd></div>
@@ -62,6 +68,7 @@
                     <div class="kv-row"><dt>Medio de pago</dt><dd>@resultado.MedioPago</dd></div>
                     <div class="kv-row"><dt>Identificadores</dt><dd class="mono">Pago #@resultado.PagoCuotaId · Caja #@resultado.MovimientoCajaId</dd></div>
                 </dl>
+                }
             </section>
         }
 
@@ -76,6 +83,12 @@
                         </div>
                     </div>
 
+                    @if (contexto.Dolares is not null)
+                    {
+                        <partial name="_PagoCuotaDolaresContexto" model="contexto" />
+                    }
+                    else
+                    {
                     <dl class="kv">
                         <div class="kv-row"><dt>Vencimiento</dt><dd>@contexto.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd>@contexto.FechaComercial.ToString("dd/MM/yyyy") (automática)</dd></div>
@@ -99,6 +112,7 @@
                         <div class="alert alert-warn" style="margin-top:1rem" role="alert">
                             El historial necesario para adelantar no está completo. @(contexto.MotivoHistorialIncompleto ?? "Revisá la aplicación de punitorios antes de continuar.")
                         </div>
+                    }
                     }
                 </section>
 
@@ -140,6 +154,10 @@
                                 </select>
                                 <span asp-validation-for="Input.MedioPago" class="err-text"></span>
                             </div>
+                            @if (contexto.Dolares is not null)
+                            {
+                                <partial name="_PagoCuotaDolaresCampos" model="new PagoCuotaDolaresCamposModel(contexto.Dolares, Model.Input.OperacionExternaId, Model.Input.MotivoCotizacionVencida)" />
+                            }
                             <div>
                                 <label asp-for="Input.Comprobante" class="label">Número de comprobante</label>
                                 <input asp-for="Input.Comprobante" class="field mono" autocomplete="off" />
@@ -166,12 +184,19 @@
                     </div>
                     <dl class="kv mt-3" data-adelanto-preview>
                         <div class="kv-row"><dt>Capital a cancelar</dt><dd class="num" data-preview-field="aplicadoCapital">@(preview is null ? "—" : Dinero(preview.AplicadoCapital))</dd></div>
+                        @if (contexto.Dolares is null)
+                        {
                         <div class="kv-row"><dt>Punitorio aplicado a cancelar</dt><dd class="num" data-preview-field="aplicadoPunitorio">@(preview is null ? "—" : Dinero(preview.AplicadoPunitorio))</dd></div>
                         <div class="kv-row"><dt data-preview-field="etiquetaAjusteMedioPago">@(preview?.EtiquetaAjusteMedioPago ?? "Recargo por medio de pago")</dt><dd class="num" data-preview-field="recargoMedioPago">@(preview is null ? "—" : Dinero(preview.RecargoMedioPago))</dd></div>
+                        }
                         <div class="kv-row"><dt>Total efectivamente cobrado</dt><dd class="num" data-preview-field="totalCaja">@(preview is null ? "—" : Dinero(preview.TotalCaja))</dd></div>
                         <div class="kv-row"><dt>Estado final esperado</dt><dd data-preview-field="estadoEstimadoTexto">@(preview?.EstadoEstimadoTexto ?? "—")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd data-preview-field="fechaComercial">@(preview?.FechaComercial.ToString("dd/MM/yyyy") ?? "—")</dd></div>
                     </dl>
+                    @if (contexto.Dolares is not null)
+                    {
+                        <partial name="_PagoCuotaDolaresPreview" model="preview?.Dolares ?? contexto.Dolares" />
+                    }
                     <button type="submit"
                             form="adelanto-form-proxy"
                             class="btn btn-success btn-block btn-lg"

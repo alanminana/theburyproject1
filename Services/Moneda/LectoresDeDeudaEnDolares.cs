@@ -31,9 +31,10 @@ namespace TheBuryProject.Services.Moneda
         public static readonly IReadOnlyList<LectorDeDeuda> Todos =
         [
             // Cobros y operaciones (4.3)
-            Pend("Services/CreditoService.cs", "4.3", "cobro, adelanto, saldo del crédito; hoy rechaza créditos en dólares explícitamente"),
-            Pend("Controllers/CajaController.cs", "4.3", "cuotas cobradas/por cobrar en caja"),
-            Pend("Controllers/CreditoController.cs", "4.3", "pantallas de cobro y detalle"),
+            Pend("Services/CreditoService.cs", "4.3", "cobro individual (total y parcial), adelanto, estado, saldo, cancelación, detalle, cuotas vencidas y job de estado: adaptados y probados; el listado Index/Panel por cliente (GetAllAsync, GetByClienteIdAsync) sigue solo en pesos y el pago múltiple rechaza dólares"),
+            Ado("Services/CreditoService.Dolares.cs", "4.3", "circuito de cobranza en dólares (cotización, redondeo acumulativo, ledger, caja en pesos, saldo y estado del crédito); probado en OtorgamientoDolaresTests y CreditosDolaresSqlServerTests"),
+            Ado("Controllers/CajaController.cs", "4.3", "el vínculo cobro-crédito-cliente de la conciliación ve los cobros de créditos en dólares (la caja sigue en pesos); probado"),
+            Pend("Controllers/CreditoController.cs", "4.3", "cobro, adelanto, detalle, cuotas vencidas y comprobante en dólares adaptados y probados; el Index y el panel por cliente siguen solo con créditos en pesos"),
             Pend("Controllers/VentaController.cs", "4.2", "ve el crédito en dólares de la venta (confirmar, banner, borrador); EditAjax rechaza antes de guardar si la compuerta está cerrada (probado); faltan pruebas del resto del controlador para marcarlo adaptado"),
             Ado("Services/VentaService.cs", "4.2", "otorgamiento (compuerta, cotización aceptada, cuotas en USD, anticipo en pesos), consultas de la venta, cupo propio y cancelación antes de otorgar; cancelar un crédito otorgado se rechaza (C-11); probado en OtorgamientoDolaresTests"),
             Ado("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación en USD tras la compuerta, una conversión, sin gastos (C-02); probada"),
@@ -52,7 +53,7 @@ namespace TheBuryProject.Services.Moneda
             Pend("Services/ClienteService.cs", "4.4", "baja del cliente protegida con créditos y cuotas en dólares (probado); faltan el listado y MontoAdeudado"),
             Pend("Services/DashboardService.cs", "4.4", "KPIs de deuda y listas adaptados y probados; faltan efectividad de cobranza, cobranza por mes y créditos por estado en dólares (C-14)"),
             Ado("Services/ReporteService.cs", "4.4", "morosidad: deuda en dólares con su equivalente y aparte (C-14); probado"),
-            Pend("Services/CreditoUiQueryService.cs", "4.4", "consultas de las pantallas de crédito"),
+            Ado("Services/CreditoUiQueryService.cs", "4.3", "agrupación por cliente: saldo y mora en dólares aparte de los pesos (C-14); probado"),
 
             // Documentos (4.5)
             Pend("Services/ContratoVentaCreditoService.cs", "4.5", "contrato (C-12, textos del asesor legal)"),

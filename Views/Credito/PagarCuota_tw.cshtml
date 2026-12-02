@@ -46,6 +46,12 @@
                         <p class="sec-sub">Éste es el resultado persistido de la operación.</p>
                     </div>
                 </div>
+                @if (resultado.Dolares is not null)
+                {
+                    <partial name="_PagoCuotaDolaresResultado" model="resultado" />
+                }
+                else
+                {
                 <dl class="kv" data-pago-resultado>
                     <div class="kv-row"><dt>Importe recibido</dt><dd class="num">@Dinero(resultado.ImporteRecibido)</dd></div>
                     <div class="kv-row"><dt>Aplicado a punitorio</dt><dd class="num">@Dinero(resultado.AplicadoPunitorio)</dd></div>
@@ -63,6 +69,7 @@
                 <div style="margin-top:1rem">
                     @await Component.InvokeAsync("DocumentosOperacion", new { pagoCuotaId = resultado.PagoCuotaId, compacto = true })
                 </div>
+                }
                 <div class="flex flex-wrap items-center gap-2" style="margin-top:1rem">
                     <a href="@volverHref" class="btn btn-success btn-sm">
                         <span class="material-symbols-outlined" aria-hidden="true">check</span>
@@ -89,6 +96,12 @@
                         </div>
                     </div>
 
+                    @if (contexto.Dolares is not null)
+                    {
+                        <partial name="_PagoCuotaDolaresContexto" model="contexto" />
+                    }
+                    else
+                    {
                     <dl class="kv">
                         <div class="kv-row"><dt>Vencimiento</dt><dd>@contexto.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd>@contexto.FechaComercial.ToString("dd/MM/yyyy") (automática)</dd></div>
@@ -119,6 +132,7 @@
                         <div class="alert alert-warn" style="margin-top:1rem" role="alert">
                             El historial necesario para cobrar no está completo. @(contexto.MotivoHistorialIncompleto ?? "Revisá la aplicación de punitorios antes de continuar.")
                         </div>
+                    }
                     }
                 </section>
 
@@ -180,6 +194,10 @@
                                 </select>
                                 <span asp-validation-for="Input.MedioPago" class="err-text"></span>
                             </div>
+                            @if (contexto.Dolares is not null)
+                            {
+                                <partial name="_PagoCuotaDolaresCampos" model="new PagoCuotaDolaresCamposModel(contexto.Dolares, Model.Input.OperacionExternaId, Model.Input.MotivoCotizacionVencida)" />
+                            }
                             <div class="sm:col-span-2">
                                 <label asp-for="Input.Comprobante" class="label">Número de comprobante</label>
                                 <input asp-for="Input.Comprobante" class="field mono" autocomplete="off" />
@@ -206,16 +224,29 @@
                     </div>
                     <dl class="kv mt-3" data-pago-preview>
                         <div class="kv-row"><dt>Importe ingresado</dt><dd class="num" data-preview-field="importeIngresado">@(preview is null ? "—" : Dinero(preview.ImporteIngresado))</dd></div>
+                        @if (contexto.Dolares is null)
+                        {
                         <div class="kv-row"><dt>Aplicado a punitorio</dt><dd class="num" data-preview-field="aplicadoPunitorio">@(preview is null ? "—" : Dinero(preview.AplicadoPunitorio))</dd></div>
                         <div class="kv-row"><dt>Aplicado a capital</dt><dd class="num" data-preview-field="aplicadoCapital">@(preview is null ? "—" : Dinero(preview.AplicadoCapital))</dd></div>
+                        }
                         <div class="kv-row"><dt>Excedente</dt><dd class="num" data-preview-field="excedente">@(preview is null ? "—" : Dinero(preview.Excedente))</dd></div>
+                        @if (contexto.Dolares is null)
+                        {
                         <div class="kv-row"><dt data-preview-field="etiquetaAjusteMedioPago">@(preview?.EtiquetaAjusteMedioPago ?? "Recargo por medio de pago")</dt><dd class="num" data-preview-field="recargoMedioPago">@(preview is null ? "—" : Dinero(preview.RecargoMedioPago))</dd></div>
+                        }
                         <div class="kv-row"><dt>Total efectivamente cobrado</dt><dd class="num" data-preview-field="totalCaja">@(preview is null ? "—" : Dinero(preview.TotalCaja))</dd></div>
+                        @if (contexto.Dolares is null)
+                        {
                         <div class="kv-row"><dt>Punitorio restante</dt><dd class="num" data-preview-field="punitorioRestante">@(preview is null ? "—" : Dinero(preview.PunitorioRestante))</dd></div>
-                        <div class="kv-row"><dt>Capital restante</dt><dd class="num" data-preview-field="capitalRestante">@(preview is null ? "—" : Dinero(preview.CapitalRestante))</dd></div>
+                        }
+                        <div class="kv-row"><dt>@(contexto.Dolares is null ? "Capital restante" : "Saldo restante (equivalente en pesos hoy)")</dt><dd class="num" data-preview-field="capitalRestante">@(preview is null ? "—" : Dinero(preview.CapitalRestante))</dd></div>
                         <div class="kv-row"><dt>Estado estimado</dt><dd data-preview-field="estadoEstimadoTexto">@(preview?.EstadoEstimadoTexto ?? "—")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd data-preview-field="fechaComercial">@(preview?.FechaComercial.ToString("dd/MM/yyyy") ?? "—")</dd></div>
                     </dl>
+                    @if (contexto.Dolares is not null)
+                    {
+                        <partial name="_PagoCuotaDolaresPreview" model="preview?.Dolares ?? contexto.Dolares" />
+                    }
                     <button type="submit"
                             form="pago-cuota-form-proxy"
                             class="btn btn-success btn-block btn-lg"

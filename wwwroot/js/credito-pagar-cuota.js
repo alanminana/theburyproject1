@@ -75,6 +75,17 @@ document.addEventListener('DOMContentLoaded', function () {
         escribirCampo('estadoEstimadoTexto', payload.estadoEstimadoTexto, false);
         escribirCampo('fechaComercial', formatearFechaIso(payload.fechaComercial), false);
 
+        // Fase 4.3: cuota en dólares. Los importes en dólares y la cotización los calcula el servidor; acá solo se presentan.
+        if (payload.dolares) {
+            var usd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            var d = payload.dolares;
+            escribirCampo('usdTipoCambio', '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(d.tipoCambio), false);
+            escribirCampo('usdAcreditados', 'US$ ' + usd.format(d.usdAcreditados), false);
+            escribirCampo('usdPesosAplicados', d.pesosAplicados, true);
+            escribirCampo('usdPesosNoAplicados', d.pesosNoAplicados, true);
+            escribirCampo('usdSaldoRestante', 'US$ ' + usd.format(d.saldoUsdRestante), false);
+        }
+
         if (rowVersion && payload.cuotaRowVersionBase64) {
             rowVersion.value = payload.cuotaRowVersionBase64;
         }

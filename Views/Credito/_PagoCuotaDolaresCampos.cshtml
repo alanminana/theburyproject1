@@ -1,0 +1,13 @@
+@using TheBuryProject.ViewModels.PagoCuota
+@model PagoCuotaDolaresCamposModel
+@* Fase 4.3: identidad de la intención (idempotencia) y, con la cotización vencida, el motivo de la autorización. Quién autoriza lo decide el servidor por el usuario autenticado. *@
+<input type="hidden" name="Input.OperacionExternaId" value="@Model.OperacionExternaId" data-dolares-operacion />
+@if (Model.Dolares.RequiereAutorizacionVencida)
+{
+    <div class="sm:col-span-2" data-dolares-motivo-vencida>
+        <label for="motivo-cotizacion-vencida" class="label">Motivo de la autorización (cotización vencida) <span class="req">*</span></label>
+        <textarea id="motivo-cotizacion-vencida" name="Input.MotivoCotizacionVencida" class="field" rows="2" maxlength="500"
+                  aria-describedby="motivo-vencida-ayuda">@Model.Motivo</textarea>
+        <p id="motivo-vencida-ayuda" class="hint">Solo un SuperAdmin puede autorizar. Queda registrado quién, cuándo, el motivo y la cotización usada.</p>
+    </div>
+}

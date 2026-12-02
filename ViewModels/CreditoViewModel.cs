@@ -80,6 +80,10 @@ namespace TheBuryProject.ViewModels
         public decimal? SaldoPendienteUsd { get; set; }
         public decimal? TipoCambioOrigen { get; set; }
 
+        /// <summary>Saldo en dólares a la cotización informada en <see cref="CotizacionEquivalente"/> (la completa quien arma la vista). Solo informativo.</summary>
+        public decimal? SaldoEquivalentePesos { get; set; }
+        public decimal? CotizacionEquivalente { get; set; }
+
         [Display(Name = "Estado")]
         public EstadoCredito Estado { get; set; }
 

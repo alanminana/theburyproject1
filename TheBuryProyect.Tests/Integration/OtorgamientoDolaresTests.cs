@@ -25,7 +25,7 @@ namespace TheBuryProject.Tests.Integration;
 /// FinancialCalculationService, ValidacionVentaService) sobre SQLite. La compuerta general sigue cerrada por los lectores pendientes: acá se
 /// reemplaza ÚNICAMENTE la compuerta y la cotización por dobles controlados; las barreras de guardado y los filtros son los de producción.
 /// </summary>
-public sealed class OtorgamientoDolaresTests : IDisposable
+public sealed partial class OtorgamientoDolaresTests : IDisposable
 {
     private const decimal Cotizacion = 1_000m;
 
@@ -36,6 +36,7 @@ public sealed class OtorgamientoDolaresTests : IDisposable
     private readonly CompuertaControlada _compuerta;
     private readonly CotizacionControlada _cotizaciones = new();
     private readonly StubCajaConAnticipo _caja;
+    private readonly AuditoriaFalsa _auditoria = new();
     private readonly VentaService _ventas;
     private readonly CreditoService _creditos;
     private Cliente _cliente = null!;
@@ -47,6 +48,9 @@ public sealed class OtorgamientoDolaresTests : IDisposable
         _conn.Open();
         _ctx = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options, _accessor);
         _ctx.Database.EnsureCreated();
+        // SQLite guarda los decimales como texto: los CHECK de importes en dólares (comparaciones y sumas) comparan texto o float y dan falsos rechazos.
+        // Los CHECK reales se prueban en SQL Server (CreditosDolaresSqlServerTests); acá se prueba la lógica del servicio.
+        _ctx.Database.ExecuteSqlRaw("PRAGMA ignore_check_constraints = ON");
         _compuerta = new CompuertaControlada(_ctx);
 
         var creditoDisponible = new CreditoDisponibleService(_ctx, NullLogger<CreditoDisponibleService>.Instance, _cotizaciones);
@@ -56,7 +60,7 @@ public sealed class OtorgamientoDolaresTests : IDisposable
             _ctx, aptitud, new FakeSituacionCrediticiaBcraService(), NullLogger<ValidacionVentaService>.Instance);
 
         var apertura = SembrarCaja();
-        _caja = new StubCajaConAnticipo(apertura);
+        _caja = new StubCajaConAnticipo(apertura) { Contexto = _ctx };
         var mapper = new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>(), NullLoggerFactory.Instance).CreateMapper();
         var financiero = new FinancialCalculationService();
 
@@ -70,7 +74,7 @@ public sealed class OtorgamientoDolaresTests : IDisposable
 
         _creditos = new CreditoService(
             _ctx, mapper, NullLogger<CreditoService>.Instance, financiero, _caja, creditoDisponible, _usuario,
-            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones);
+            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones, auditoria: _auditoria);
 
         ComoUsuario("super.admin", superAdmin: true);
     }
@@ -600,19 +604,53 @@ public sealed class OtorgamientoDolaresTests : IDisposable
     }
 
     [Fact]
-    public async Task Cancelar_UnaVentaConCreditoEnDolaresYaOtorgado_SeRechazaPorqueNoHayReversos_C11()
+    public async Task Cancelar_UnaVentaConCreditoEnDolaresYaOtorgadoSinCobros_SeCancelaComoEnPesos_SinNadaQueRevertirEnDolares()
     {
-        var v = await ConfiguradaEnDolaresAsync();
+        var v = await ConfiguradaEnDolaresAsync(anticipo: 0m);
         await _ventas.ConfirmarVentaCreditoAsync(v.VentaId);
 
-        var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => _ventas.CancelarVentaAsync(v.VentaId, "Prueba"));
+        Assert.True(await _ventas.CancelarVentaAsync(v.VentaId, "El cliente desistió"));
 
-        Assert.Contains("C-11", ex.Message);
+        var credito = await CreditoAsync(v.CreditoId);
+        Assert.Equal(EstadoCredito.Cancelado, credito.Estado);
+        Assert.Equal(0m, credito.SaldoPendienteUsd);
+        Assert.All(credito.Cuotas, c => Assert.Equal(EstadoCuota.Cancelada, c.Estado));
+        Assert.Equal(EstadoVenta.Cancelada, (await VentaAsync(v.VentaId)).Estado);
+    }
+
+    [Fact]
+    public async Task Cancelar_UnaVentaConCreditoEnDolaresYaOtorgadoConAnticipoCobrado_SeRechazaComoEnPesos()
+    {
+        var v = await ConfiguradaEnDolaresAsync(anticipo: 1_000m);
+        await _ventas.ConfirmarVentaCreditoAsync(v.VentaId);
+        _ctx.MovimientosCaja.Add(new MovimientoCaja
+        {
+            AperturaCajaId = 1, Tipo = TipoMovimientoCaja.Ingreso, Concepto = ConceptoMovimientoCaja.AnticipoCredito, Monto = 1_000m,
+            VentaId = v.VentaId, ReferenciaId = v.CreditoId, Usuario = "x", FechaMovimiento = DateTime.UtcNow
+        });
+        await _ctx.SaveChangesAsync();
+
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => _ventas.CancelarVentaAsync(v.VentaId, "Prueba"));
+
         Assert.Equal(EstadoCredito.Generado, (await CreditoAsync(v.CreditoId)).Estado);
         Assert.Equal(EstadoVenta.Confirmada, (await VentaAsync(v.VentaId)).Estado);
     }
 
     // ---------------------------------------------------------------- dobles
+
+    private sealed class AuditoriaFalsa : ISeguridadAuditoriaService
+    {
+        public List<(string Modulo, string Accion, string Entidad, string? Detalle)> Eventos { get; } = new();
+        public Task RegistrarEventoAsync(string modulo, string accion, string entidad, string? detalle = null)
+        {
+            Eventos.Add((modulo, accion, entidad, detalle));
+            return Task.CompletedTask;
+        }
+        public void AgregarEvento(string modulo, string accion, string entidad, string? detalle = null) => Eventos.Add((modulo, accion, entidad, detalle));
+        public Task<AuditoriaQueryResult> ConsultarEventosAsync(
+            string? usuario = null, string? modulo = null, string? accion = null, DateOnly? desde = null, DateOnly? hasta = null, int skip = 0, int? take = null) =>
+            Task.FromResult(new AuditoriaQueryResult());
+    }
 
     private sealed class UsuarioDolares : ICurrentUserService
     {

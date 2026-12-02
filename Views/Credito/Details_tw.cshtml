@@ -33,6 +33,9 @@
         .OrderByDescending(c => c.DiasAtraso)
         .FirstOrDefault();
     var montoOtorgado = cr.MontoAprobado > 0 ? cr.MontoAprobado : cr.MontoSolicitado;
+    // Fase 4.3: en un crédito en dólares la deuda se muestra en dólares y, aparte, su equivalente en pesos a la cotización del día.
+    var enDolares = cr.EsEnDolares;
+    string Usd(decimal? v, string formato = "N2") => "US$ " + (v ?? 0m).ToString(formato);
     var cliente = Model.Cliente;
     var fuenteRestriccionCuotas = cr.FuenteRestriccionCuotasSnap;
     var esRestriccionProducto = string.Equals(fuenteRestriccionCuotas, "Producto", StringComparison.OrdinalIgnoreCase);
@@ -161,12 +164,16 @@
         <div class="grid-kpi" style="margin-top:1.5rem">
             <div class="kpi">
                 <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">request_quote</span>Monto otorgado</div>
-                <div class="kpi-value">$ @montoOtorgado.ToString("N0")</div>
-                <div class="kpi-foot">capital · @cr.CantidadCuotas cuota@(cr.CantidadCuotas == 1 ? "" : "s")</div>
+                <div class="kpi-value">@(enDolares ? Usd(cr.MontoFinanciadoUsd, "N0") : "$ " + montoOtorgado.ToString("N0"))</div>
+                <div class="kpi-foot">capital@(enDolares ? " en dólares" : "") · @cr.CantidadCuotas cuota@(cr.CantidadCuotas == 1 ? "" : "s")</div>
             </div>
             <div class="kpi kpi--accent">
                 <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">account_balance_wallet</span>Saldo pendiente</div>
-                <div class="kpi-value">$ @cr.SaldoPendiente.ToString("N0")</div>
+                <div class="kpi-value">@(enDolares ? Usd(cr.SaldoPendienteUsd, "N0") : "$ " + cr.SaldoPendiente.ToString("N0"))</div>
+                @if (enDolares && cr.SaldoEquivalentePesos.HasValue)
+                {
+                    <div class="kpi-foot" data-credito-equivalente-pesos>≈ $ @cr.SaldoEquivalentePesos.Value.ToString("N0") a $ @cr.CotizacionEquivalente?.ToString("N2")</div>
+                }
                 <div class="mt-2 bar"><div class="bar-fill is-accent" style="width:@progresoPago%"></div></div>
                 <div class="kpi-foot">@progresoPago% pagado</div>
             </div>
@@ -245,9 +252,18 @@
                                                             <span class="chip chip-bad" style="margin-left:.3rem">+@cuota.DiasAtraso d</span>
                                                         }
                                                     </td>
+                                                    @if (cuota.EsEnDolares)
+                                                    {
+                                                        <td class="num" style="text-align:right">@Usd(cuota.MontoCapitalUsd)</td>
+                                                        <td class="num" style="text-align:right">@Usd(cuota.MontoInteresUsd)</td>
+                                                        <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">@Usd(cuota.MontoTotalUsd)@if (cuota.SaldoEquivalentePesos.HasValue && cuota.Estado != EstadoCuota.Pagada) {<span class="block text-xs muted-2">saldo ≈ $ @cuota.SaldoEquivalentePesos.Value.ToString("N2")</span>}</td>
+                                                    }
+                                                    else
+                                                    {
                                                     <td class="num" style="text-align:right">$ @cuota.MontoCapital.ToString("N2")</td>
                                                     <td class="num" style="text-align:right">$ @cuota.MontoInteres.ToString("N2")</td>
                                                     <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">$ @cuota.MontoTotal.ToString("N2")</td>
+                                                    }
                                                     <td>
                                                         <button type="button"
                                                                 class="btn btn-ghost btn-sm punitorio-toggle"
@@ -263,6 +279,10 @@
                                                     </td>
                                                     <td class="num @(cuota.MontoPagado > 0 ? "" : "dash")" style="text-align:right;@(cuota.MontoPagado > 0 ? "color:var(--pal-success-400)" : "")">
                                                         @(cuota.MontoPagado > 0 ? $"$ {cuota.MontoPagado:N2}" : "—")
+                                                        @if (cuota.EsEnDolares && (cuota.MontoPagadoUsd ?? 0m) > 0m)
+                                                        {
+                                                            <span class="block text-xs muted-2">cancela @Usd(cuota.MontoPagadoUsd)</span>
+                                                        }
                                                         @if (cuota.FechaPago.HasValue)
                                                         {
                                                             <span class="block text-xs muted-2">@cuota.FechaPago.Value.ToString("dd/MM/yyyy")</span>
@@ -362,12 +382,22 @@
                 <div class="card card-pad">
                     <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">savings</span>Resumen financiero</h3>
                     <div class="result-card" style="padding:.85rem 1rem">
-                        <div class="result-label">Total a cobrar (capital + interés)</div>
-                        <div class="result-value" style="font-size:1.5rem">$ @cr.TotalAPagar.ToString("N2")</div>
+                        <div class="result-label">@(enDolares ? "Total a cobrar en dólares (capital + interés)" : "Total a cobrar (capital + interés)")</div>
+                        <div class="result-value" style="font-size:1.5rem">@(enDolares ? Usd(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)) : "$ " + cr.TotalAPagar.ToString("N2"))</div>
                     </div>
                     <dl class="kv mt-3">
+                        @if (enDolares)
+                        {
+                            <div class="kv-row"><dt>Moneda</dt><dd><span class="chip chip-info">Dólares (referenciado)</span></dd></div>
+                            <div class="kv-row"><dt>Capital financiado</dt><dd class="num">@Usd(cr.MontoFinanciadoUsd)</dd></div>
+                            <div class="kv-row"><dt>Cotización de origen</dt><dd class="num">$ @cr.TipoCambioOrigen?.ToString("N4")</dd></div>
+                            <div class="kv-row"><dt>Financiado en pesos al origen</dt><dd class="num">$ @cr.MontoAprobado.ToString("N2")</dd></div>
+                        }
+                        else
+                        {
                         <div class="kv-row"><dt>Monto solicitado</dt><dd class="num">$ @cr.MontoSolicitado.ToString("N2")</dd></div>
                         <div class="kv-row"><dt>Monto aprobado</dt><dd class="num">$ @cr.MontoAprobado.ToString("N2")</dd></div>
+                        }
                         <div class="kv-row"><dt>Tasa mensual</dt><dd>@cr.TasaInteres.ToString("N2")%</dd></div>
                         <div class="kv-row">
                             <dt>CFTEA</dt>
@@ -380,8 +410,20 @@
                                 <dd class="muted-2">No calculado</dd>
                             }
                         </div>
+                        @if (enDolares)
+                        {
+                            <div class="kv-row"><dt>Monto por cuota</dt><dd class="num">@Usd(cuotas.OrderBy(c => c.NumeroCuota).FirstOrDefault()?.MontoTotalUsd)</dd></div>
+                            <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">@Usd(cr.SaldoPendienteUsd)</dd></div>
+                            @if (cr.SaldoEquivalentePesos.HasValue)
+                            {
+                                <div class="kv-row"><dt>Equivalente en pesos hoy</dt><dd class="num">$ @cr.SaldoEquivalentePesos.Value.ToString("N2") <span class="text-xs muted-2">a $ @cr.CotizacionEquivalente?.ToString("N4")</span></dd></div>
+                            }
+                        }
+                        else
+                        {
                         <div class="kv-row"><dt>Monto por cuota</dt><dd class="num">$ @cr.MontoCuota.ToString("N2")</dd></div>
                         <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">$ @cr.SaldoPendiente.ToString("N2")</dd></div>
+                        }
                     </dl>
                 </div>
 

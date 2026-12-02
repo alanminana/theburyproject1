@@ -1653,17 +1653,14 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Cancelar la venta de un crédito en dólares que todavía no tiene plan (la compuerta debe seguir abierta para modificarlo). Si ya se otorgó no hay
-        /// reverso (C-11): se rechaza expresamente.
+        /// Cancelar la venta de un crédito en dólares: modificarlo exige la compuerta abierta. Las restricciones son EXACTAMENTE las de pesos (C-11 original):
+        /// devoluciones vivas, anticipo cobrado y pagos aplicados rechazan la cancelación (no hay reverso aprobado) y esas guardias ya ven los cobros en dólares;
+        /// un crédito otorgado sin ningún cobro no tiene nada que revertir en dólares, así que no necesita una definición financiera nueva.
         /// </summary>
         private async Task PrepararCancelacionCreditoAsync(Credito credito)
         {
             if (credito.Modalidad != ModalidadCredito.Dolares)
                 return;
-
-            if (credito.Estado is not (EstadoCredito.PendienteConfiguracion or EstadoCredito.Solicitado or EstadoCredito.Configurado or EstadoCredito.Cancelado))
-                throw new InvalidOperationException(
-                    "Un crédito en dólares ya otorgado no se puede cancelar ni revertir (C-11: sin reversos hasta que se defina el criterio con el contador).");
 
             if (credito.Estado == EstadoCredito.Cancelado)
                 return;
@@ -2029,15 +2026,19 @@ namespace TheBuryProject.Services
 
             var creditoId = venta.CreditoId.Value;
 
+            // Fase 4: con ConCreditosEnDolares se ven también los cobros de un crédito en dólares (sin esto la guardia los pasaría por alto).
             var cuotasConPago = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(c => c.CreditoId == creditoId && !c.IsDeleted
                     && (c.MontoPagado > 0m
+                        || (c.MontoPagadoUsd ?? 0m) > 0m
                         || c.Estado == EstadoCuota.Pagada
                         || c.Estado == EstadoCuota.Parcial))
                 .AnyAsync();
 
             var pagosEnLedger = cuotasConPago || await _context.PagosCuota
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .AnyAsync(p => !p.IsDeleted
                     && p.Estado == EstadoPagoCuota.Aplicado
@@ -2049,7 +2050,7 @@ namespace TheBuryProject.Services
                     && m.Tipo == TipoMovimientoCaja.Ingreso
                     && m.Concepto == ConceptoMovimientoCaja.CobroCuota
                     && m.ReferenciaId != null
-                    && _context.Cuotas.Any(c => c.Id == m.ReferenciaId && c.CreditoId == creditoId));
+                    && _context.Cuotas.ConCreditosEnDolares().Any(c => c.Id == m.ReferenciaId && c.CreditoId == creditoId));
 
             if (!cobrosEnCaja)
                 return;

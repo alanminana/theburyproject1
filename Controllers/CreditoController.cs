@@ -1550,7 +1550,8 @@ namespace TheBuryProject.Controllers
             {
                 MontoIngresado = contexto.TotalCobrableActual ?? 0m,
                 MedioPago = "Efectivo",
-                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64
+                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64,
+                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid()
             };
 
             var page = await ConstruirPaginaPagoCuotaAsync(contexto, input, resultado, incluirPreview: resultado is null);
@@ -1710,7 +1711,9 @@ namespace TheBuryProject.Controllers
                 input.MedioPago,
                 input.Comprobante,
                 input.Observaciones,
-                rowVersion);
+                rowVersion,
+                input.OperacionExternaId,
+                input.MotivoCotizacionVencida);
 
         private static PagoCuotaContextoViewModel MapContexto(PagoCuotaContextoResultado source) => new()
         {
@@ -1731,7 +1734,8 @@ namespace TheBuryProject.Controllers
             TotalCobrableActual = source.TotalCobrableActual,
             HistorialCompleto = source.HistorialCompleto,
             MotivoHistorialIncompleto = source.MotivoHistorialIncompleto,
-            CuotaRowVersionBase64 = source.CuotaRowVersionBase64
+            CuotaRowVersionBase64 = source.CuotaRowVersionBase64,
+            Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
 
         private static PagoCuotaPreviewViewModel MapPreview(PagoCuotaPreviewResultado source) => new()
@@ -1748,7 +1752,8 @@ namespace TheBuryProject.Controllers
             EstadoEstimado = source.EstadoEstimado,
             EstadoEstimadoTexto = source.EstadoEstimado.ToString(),
             FechaComercial = source.FechaComercial,
-            CuotaRowVersionBase64 = source.CuotaRowVersionBase64
+            CuotaRowVersionBase64 = source.CuotaRowVersionBase64,
+            Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
 
         private static PagoCuotaResultadoViewModel MapResultado(PagoCuotaResultado source) => new()
@@ -1767,8 +1772,18 @@ namespace TheBuryProject.Controllers
             FechaComercial = source.FechaComercial,
             MovimientoCajaId = source.MovimientoCajaId,
             PagoCuotaId = source.PagoCuotaId,
-            MedioPago = source.MedioPago
+            MedioPago = source.MedioPago,
+            Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
+
+        // Fase 4.3: comprobante informativo de laboratorio de un cobro en dólares (ambos importes). No es un documento legal ni fiscal.
+        [HttpGet("/Credito/ReciboDolares/{id:int}")]
+        [PermisoRequerido(Modulo = "cobranzas", Accion = "view")]
+        public async Task<IActionResult> ReciboDolares(int id)
+        {
+            var recibo = _lecturaConfiguracion is null ? null : await _lecturaConfiguracion.ObtenerReciboInformativoAsync(id);
+            return recibo is null ? NotFound() : View("ReciboDolares_tw", recibo);
+        }
 
         // PUN-ML9-E: el request sólo trae intención (cliente + cuotas + medio); el servidor
         // recalcula capital y punitorio aplicado pendiente de cada una. Cobrar requiere el mismo
@@ -1934,7 +1949,8 @@ namespace TheBuryProject.Controllers
             var input = new AdelantoCuotaInputModel
             {
                 MedioPago = "Efectivo",
-                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64
+                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64,
+                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid()
             };
 
             var page = await ConstruirPaginaAdelantoAsync(id, contexto, input, resultado, incluirPreview: resultado is null);
@@ -2098,7 +2114,7 @@ namespace TheBuryProject.Controllers
             int creditoId,
             AdelantoCuotaInputModel input,
             byte[] rowVersion) =>
-            new(creditoId, input.MedioPago, input.Comprobante, input.Observaciones, rowVersion);
+            new(creditoId, input.MedioPago, input.Comprobante, input.Observaciones, rowVersion, input.OperacionExternaId, input.MotivoCotizacionVencida);
 
         #endregion
 

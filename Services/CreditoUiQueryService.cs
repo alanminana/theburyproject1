@@ -29,10 +29,17 @@ public class CreditoUiQueryService : ICreditoUiQueryService
                 // PUN-ML7), nunca Cuota.MontoPunitorio ni CuotaViewModel.SaldoPendiente (que lo mezcla).
                 // Reutiliza los datos ya cargados en memoria, sin consulta adicional.
                 var hoyComercial = RelojComercial.Sistema.HoyComercial;
-                var montoMoraCapital = cuotas
+                // Fase 4.3: las cuotas en dólares no suman a los pesos: su saldo y su mora se informan aparte, en dólares (C-14). Para las de pesos, igual que siempre.
+                var cuotasPesos = cuotas.Where(c => c.Modalidad == ModalidadCredito.PesosFijos).ToList();
+                var cuotasDolares = cuotas.Where(c => c.Modalidad == ModalidadCredito.Dolares).ToList();
+                var montoMoraCapital = cuotasPesos
                     .Where(c => EstadoCuotaResolver.EstaEnMoraCapitalDerivado(
                         c.Estado, c.MontoPagado, c.MontoTotal, c.FechaVencimiento, hoyComercial))
                     .Sum(c => Math.Max(0m, c.MontoTotal - c.MontoPagado));
+                var montoMoraCapitalUsd = cuotasDolares
+                    .Where(c => EstadoCuotaResolver.EstaEnMoraCapitalDerivado(
+                        c.Estado, c.MontoPagadoUsd ?? 0m, c.MontoTotalUsd ?? 0m, c.FechaVencimiento, hoyComercial))
+                    .Sum(c => Math.Max(0m, (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m)));
 
                 return new CreditoClienteIndexViewModel
                 {
@@ -41,7 +48,9 @@ public class CreditoUiQueryService : ICreditoUiQueryService
                         ? cliente.NumeroDocumento
                         : $"Cliente #{cliente.Id}",
                     CantidadCreditos = creditosCliente.Count,
-                    SaldoPendienteTotal = creditosCliente.Sum(c => c.SaldoPendiente),
+                    SaldoPendienteTotal = creditosCliente.Where(c => c.Modalidad == ModalidadCredito.PesosFijos).Sum(c => c.SaldoPendiente),
+                    SaldoPendienteUsdTotal = creditosCliente.Where(c => c.Modalidad == ModalidadCredito.Dolares).Sum(c => c.SaldoPendienteUsd ?? 0m),
+                    MontoMoraCapitalUsd = montoMoraCapitalUsd,
                     CuotasVencidas = cuotasVencidas,
                     MontoMoraCapital = montoMoraCapital,
                     ProximoVencimiento = ObtenerProximoVencimiento(cuotas),

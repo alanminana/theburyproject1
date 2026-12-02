@@ -41,6 +41,10 @@
         <div class="minimetric">
             <div class="mm-label">Saldo total</div>
             <div class="mm-value num">@Model.SaldoPendienteTotal.ToString("C0")</div>
+            @if (Model.SaldoPendienteUsdTotal > 0m)
+            {
+                <div class="text-xs muted-2" data-panel-saldo-usd>+ US$ @Model.SaldoPendienteUsdTotal.ToString("N2")</div>
+            }
         </div>
         @* PUN-ML10-G: "Mora de capital" — nunca mezclado con punitorio (antes sumaba
            CuotaViewModel.SaldoPendiente, que incluye el campo legacy congelado Cuota.MontoPunitorio).

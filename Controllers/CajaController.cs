@@ -857,7 +857,8 @@ namespace TheBuryProject.Controllers
                 return;
 
             var movimientoIds = cobros.Select(m => m.MovimientoId).ToList();
-            var pagos = await _context.PagosCuota.AsNoTracking()
+            // Fase 4.3: con ConCreditosEnDolares el vínculo cobro ↔ crédito alcanza también a los cobros de créditos en dólares (la caja sigue en pesos).
+            var pagos = await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
                 .Where(p => p.MovimientoCajaId != null && movimientoIds.Contains(p.MovimientoCajaId.Value) && !p.IsDeleted)
                 .Select(p => new { p.Id, MovimientoId = p.MovimientoCajaId!.Value, p.Cuota.CreditoId })
                 .ToListAsync();
@@ -901,7 +902,7 @@ namespace TheBuryProject.Controllers
         /// Mapa cuotaId ⇒ creditoId para los cobros de cuota del turno: el builder lo usa para
         /// linkear esas referencias (que guardan el id de la cuota) al detalle del crédito.
         /// </summary>
-        private async Task<IReadOnlyDictionary<int, int>> ObtenerMapaCuotaCreditoAsync(
+        internal async Task<IReadOnlyDictionary<int, int>> ObtenerMapaCuotaCreditoAsync(
             IEnumerable<MovimientoCaja>? movimientos)
         {
             var cuotaIds = (movimientos ?? Enumerable.Empty<MovimientoCaja>())
@@ -916,6 +917,7 @@ namespace TheBuryProject.Controllers
                 return new Dictionary<int, int>();
 
             return await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(c => cuotaIds.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, c => c.CreditoId);
@@ -925,7 +927,7 @@ namespace TheBuryProject.Controllers
         /// Mapa cuotaId ⇒ nombre del cliente titular del crédito, para mostrar a quién se le cobró
         /// cada cuota en la pestaña Movimientos.
         /// </summary>
-        private async Task<IReadOnlyDictionary<int, string>> ObtenerMapaCuotaClienteAsync(
+        internal async Task<IReadOnlyDictionary<int, string>> ObtenerMapaCuotaClienteAsync(
             IEnumerable<MovimientoCaja>? movimientos)
         {
             var cuotaIds = (movimientos ?? Enumerable.Empty<MovimientoCaja>())
@@ -940,6 +942,7 @@ namespace TheBuryProject.Controllers
                 return new Dictionary<int, string>();
 
             var filas = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(c => cuotaIds.Contains(c.Id))
                 .Select(c => new { c.Id, c.Credito.Cliente })

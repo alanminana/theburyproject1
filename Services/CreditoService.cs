@@ -20,7 +20,7 @@ using TheBuryProject.ViewModels.Requests;
 
 namespace TheBuryProject.Services
 {
-    public class CreditoService : ICreditoService, ICreditoLecturaConfiguracion
+    public partial class CreditoService : ICreditoService, ICreditoLecturaConfiguracion
     {
         /// <summary>
         /// Única tolerancia admitida al comparar el importe enviado por el cliente contra el
@@ -43,6 +43,7 @@ namespace TheBuryProject.Services
         private readonly IDocumentoService? _documentoService;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICotizacionDeudaProvider? _cotizacionesDolares;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
         public CreditoService(
             AppDbContext context,
@@ -58,8 +59,10 @@ namespace TheBuryProject.Services
             IPunitorioService? punitorioService = null,
             IDocumentoService? documentoService = null,
             ICompuertaCreditosDolarizados? compuertaDolares = null,
-            ICotizacionDeudaProvider? cotizacionesDolares = null)
+            ICotizacionDeudaProvider? cotizacionesDolares = null,
+            ISeguridadAuditoriaService? auditoria = null)
         {
+            _auditoria = auditoria;
             _compuertaDolares = compuertaDolares;
             _cotizacionesDolares = cotizacionesDolares;
             _context = context;
@@ -227,6 +230,7 @@ namespace TheBuryProject.Services
             try
             {
                 var credito = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(c => c.Cliente)
                     .Include(c => c.Garante)
@@ -239,6 +243,7 @@ namespace TheBuryProject.Services
                     return null;
 
                 var modelo = _mapper.Map<CreditoViewModel>(credito);
+                await CompletarEquivalenteEnPesosAsync(modelo);
                 await CargarProductosAsociadosAsync(new[] { modelo });
                 modelo.CfteaPresentacion = ResolverCfteaPresentacion(modelo);
 
@@ -554,6 +559,7 @@ namespace TheBuryProject.Services
                 await CreditoConcurrencia.BloquearAsync(_context, creditoId);
 
                 var credito = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
                     .Include(c => c.Cliente)
                     .FirstOrDefaultAsync(c => c.Id == creditoId &&
@@ -562,6 +568,14 @@ namespace TheBuryProject.Services
 
                 if (credito == null)
                     return false;
+
+                // Fase 4: modificar un crédito en dólares exige la compuerta abierta; las restricciones de abajo son las mismas que en pesos.
+                if (credito.Modalidad == ModalidadCredito.Dolares)
+                {
+                    if (_compuertaDolares is null)
+                        throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                    await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
+                }
 
                 // Mismo gate que la UI: un crédito terminal no se cancela (evita pisar la fecha de
                 // finalización y el motivo del cierre original).
@@ -585,6 +599,9 @@ namespace TheBuryProject.Services
                     cuota.Estado = EstadoCuota.Cancelada;
                 }
 
+                if (credito.Modalidad == ModalidadCredito.Dolares)
+                    credito.SaldoPendienteUsd = credito.Cuotas.Where(c => c.Estado != EstadoCuota.Cancelada).Sum(CalcularCapitalPendienteCuotaUsd);
+
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return true;
@@ -606,6 +623,9 @@ namespace TheBuryProject.Services
         {
             if (cuotaId <= 0)
                 return null;
+
+            if (await EsCuotaEnDolaresAsync(cuotaId, cancellationToken))
+                return await ObtenerContextoEnDolaresAsync(cuotaId, cancellationToken);
 
             var cuota = await _context.Cuotas
                 .AsNoTracking()
@@ -670,6 +690,10 @@ namespace TheBuryProject.Services
         {
             ArgumentNullException.ThrowIfNull(comando);
             ValidarRowVersionEsperada(comando.CuotaRowVersionEsperada);
+
+            if (await EsCuotaEnDolaresAsync(comando.CuotaId, cancellationToken))
+                return await PrevisualizarCobroEnDolaresAsync(
+                    comando.CuotaId, comando.MontoIngresado, comando.MedioPago, comando.CuotaRowVersionEsperada, adelanto: false, cancellationToken);
 
             var contexto = await ObtenerContextoPagoCuotaAsync(comando.CuotaId, cancellationToken);
             if (contexto is null)
@@ -757,7 +781,8 @@ namespace TheBuryProject.Services
                 },
                 ModoCobroCuota.PagoManual,
                 comando.CuotaRowVersionEsperada,
-                exigirPendienteAplicadoAutoritativo: true);
+                exigirPendienteAplicadoAutoritativo: true,
+                motivoCotizacionVencida: comando.MotivoCotizacionVencida);
 
             if (aplicado is null)
                 return null;
@@ -779,7 +804,8 @@ namespace TheBuryProject.Services
                 aplicado.PagoCuotaId,
                 aplicado.MedioPago,
                 aplicado.CuotaRowVersionBase64,
-                aplicado.PorcentajeRecargoMedioPago);
+                aplicado.PorcentajeRecargoMedioPago)
+            { Dolares = aplicado.Dolares };
         }
 
         public async Task<bool> PagarCuotaAsync(PagarCuotaViewModel pago)
@@ -798,6 +824,12 @@ namespace TheBuryProject.Services
             // Misma resolución de "última cuota pendiente" que usa la confirmación
             // (ResolverCuotaAdelantableAsync, cuotaIdSolicitada=0 nunca dispara el rechazo por
             // "no es la última pendiente"): read-only, sin abrir transacción.
+            if (await EsCreditoEnDolaresAsync(creditoId, cancellationToken))
+            {
+                var enDolares = await ResolverCuotaAdelantableEnDolaresAsync(creditoId, 0);
+                return enDolares is null ? null : await ObtenerContextoEnDolaresAsync(enDolares.Id, cancellationToken);
+            }
+
             var adelantable = await ResolverCuotaAdelantableAsync(creditoId, 0);
             if (adelantable is null)
                 return null;
@@ -812,6 +844,15 @@ namespace TheBuryProject.Services
         {
             ArgumentNullException.ThrowIfNull(comando);
             ValidarRowVersionEsperada(comando.CuotaRowVersionEsperada);
+
+            if (await EsCreditoEnDolaresAsync(comando.CreditoId, cancellationToken))
+            {
+                var cuotaAdelantable = await ResolverCuotaAdelantableEnDolaresAsync(comando.CreditoId, 0);
+                return cuotaAdelantable is null
+                    ? null
+                    : await PrevisualizarCobroEnDolaresAsync(
+                        cuotaAdelantable.Id, 0m, comando.MedioPago, comando.CuotaRowVersionEsperada, adelanto: true, cancellationToken);
+            }
 
             var contexto = await ObtenerContextoAdelantoAsync(comando.CreditoId, cancellationToken);
             if (contexto is null)
@@ -904,11 +945,13 @@ namespace TheBuryProject.Services
                     MontoPagado = contexto.TotalCobrableActual.Value,
                     MedioPago = comando.MedioPago,
                     ComprobantePago = comando.Comprobante,
-                    Observaciones = comando.Observaciones
+                    Observaciones = comando.Observaciones,
+                    OperacionExternaId = comando.OperacionExternaId
                 },
                 ModoCobroCuota.AdelantoUltimaCuota,
                 comando.CuotaRowVersionEsperada,
-                exigirPendienteAplicadoAutoritativo: true);
+                exigirPendienteAplicadoAutoritativo: true,
+                motivoCotizacionVencida: comando.MotivoCotizacionVencida);
 
             if (aplicado is null)
                 return null;
@@ -930,7 +973,8 @@ namespace TheBuryProject.Services
                 aplicado.PagoCuotaId,
                 aplicado.MedioPago,
                 aplicado.CuotaRowVersionBase64,
-                aplicado.PorcentajeRecargoMedioPago);
+                aplicado.PorcentajeRecargoMedioPago)
+            { Dolares = aplicado.Dolares };
         }
 
         /// <summary>
@@ -953,10 +997,20 @@ namespace TheBuryProject.Services
             PagarCuotaViewModel pago,
             ModoCobroCuota modo = ModoCobroCuota.PagoManual,
             byte[]? cuotaRowVersionEsperada = null,
-            bool exigirPendienteAplicadoAutoritativo = false)
+            bool exigirPendienteAplicadoAutoritativo = false,
+            string? motivoCotizacionVencida = null)
         {
             if (pago == null)
                 throw new ArgumentNullException(nameof(pago));
+
+            // Fase 4.3: un crédito en dólares tiene su propio circuito de cobro (dólares, cotización de cobro, caja en pesos).
+            if (await EsCreditoEnDolaresAsync(pago.CreditoId))
+            {
+                if (modo == ModoCobroCuota.CobroPrimeraCuota)
+                    throw new PagoCuotaRechazadoException(
+                        MotivoRechazoPagoCuota.Conflicto, "El cobro de la primera cuota al confirmar no está disponible para créditos en dólares.");
+                return await RegistrarCobroEnDolaresAsync(pago, modo, cuotaRowVersionEsperada, motivoCotizacionVencida);
+            }
 
             var medioPago = NormalizarMedioPago(pago.MedioPago);
             await ValidarMedioPagoHabilitadoAsync(medioPago);
@@ -1208,16 +1262,14 @@ namespace TheBuryProject.Services
                 $"La cuota está cubierta por el acuerdo {acuerdo.NumeroAcuerdo}: los pagos se registran desde el acuerdo (Mora) o hay que cancelarlo antes.");
         }
 
-        private async Task AsegurarCreditoAdmiteCobrosAsync(int creditoId, CancellationToken cancellationToken = default)
+        private async Task AsegurarCreditoAdmiteCobrosAsync(int creditoId, CancellationToken cancellationToken = default, bool permitirDolares = false)
         {
-            // Fase 4 (4.3 pendiente): el cobro de créditos en dólares todavía no existe. El filtro SoloPesosFijos ya ocultaría el crédito;
-            // se rechaza de forma explícita para que el motivo sea claro y no se confunda con «no encontrado».
-            if (await TheBuryProject.Data.CreditosDolaresModelConfiguration.ConCreditosEnDolares(_context.Creditos.AsNoTracking())
-                    .AnyAsync(c => c.Id == creditoId && c.Modalidad == ModalidadCredito.Dolares, cancellationToken))
+            // Los caminos de cobro en pesos NUNCA operan sobre un crédito en dólares: el de dólares entra solo por RegistrarCobroEnDolaresAsync.
+            if (!permitirDolares && await EsCreditoEnDolaresAsync(creditoId, cancellationToken))
             {
                 throw new PagoCuotaRechazadoException(
                     MotivoRechazoPagoCuota.Conflicto,
-                    "El cobro de créditos en dólares todavía no está habilitado.");
+                    "Un crédito en dólares se cobra por su propio circuito.");
             }
 
             var estado = await CreditoConcurrencia.ObtenerEstadoAsync(_context, creditoId, cancellationToken);
@@ -1530,7 +1582,10 @@ namespace TheBuryProject.Services
             int MovimientoCajaId,
             int PagoCuotaId,
             string CuotaRowVersionBase64,
-            decimal PorcentajeRecargoMedioPago);
+            decimal PorcentajeRecargoMedioPago)
+        {
+            public PagoCuotaDolaresInfo? Dolares { get; init; }
+        }
 
         /// <inheritdoc />
         public async Task<CobroPrimeraCuotaResultado> CobrarPrimeraCuotaAlGenerarAsync(
@@ -1539,6 +1594,9 @@ namespace TheBuryProject.Services
             string? comprobante = null,
             string? observaciones = null)
         {
+            if (await EsCreditoEnDolaresAsync(creditoId))
+                return CobroPrimeraCuotaResultado.NoAplica("El cobro de la primera cuota al confirmar no está disponible para créditos en dólares.");
+
             var credito = await _context.Creditos
                 .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
                 .FirstOrDefaultAsync(c => c.Id == creditoId && !c.IsDeleted);
@@ -1640,6 +1698,8 @@ namespace TheBuryProject.Services
 
             if (cuotaIds.Count != cuotaIdsRequest.Count)
                 throw new InvalidOperationException("La selección contiene cuotas duplicadas o inválidas.");
+
+            await ExigirSinCuotasEnDolaresAsync(cuotaIds, cancellationToken);
 
             var rowVersionsEsperadas = DecodificarRowVersionsPorCuota(request.RowVersionsPorCuota);
 
@@ -1900,6 +1960,8 @@ namespace TheBuryProject.Services
             if (!cuotaIdsFiltrados.Any())
                 throw new InvalidOperationException("Debe seleccionar al menos una cuota.");
 
+            await ExigirSinCuotasEnDolaresAsync(cuotaIdsFiltrados, cancellationToken);
+
             var medioNormalizado = NormalizarMedioPago(medioPago);
             await ValidarMedioPagoHabilitadoAsync(medioNormalizado);
             var (ajustePorcentajeMedio, _) = await ObtenerAjusteMedioPagoAsync(medioNormalizado);
@@ -2098,6 +2160,7 @@ namespace TheBuryProject.Services
                 // Vencidas = vencimiento anterior a la fecha comercial actual (Argentina).
                 var inicioHoy = _reloj.InicioDiaComercial;
                 var cuotas = await _context.Cuotas
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(c => c.Credito)
                         .ThenInclude(cr => cr.Cliente)
@@ -2108,7 +2171,9 @@ namespace TheBuryProject.Services
                     .OrderBy(c => c.FechaVencimiento)
                     .ToListAsync();
 
-                return _mapper.Map<List<CuotaViewModel>>(cuotas);
+                var modelos = _mapper.Map<List<CuotaViewModel>>(cuotas);
+                await CompletarEquivalenteEnPesosAsync(modelos);
+                return modelos;
             }
             catch (Exception ex)
             {
@@ -2148,7 +2213,9 @@ namespace TheBuryProject.Services
                 var inicioHoy = _reloj.InicioDiaComercial;
                 var now = _reloj.AhoraUtc;
 
+                // Incluye las cuotas de créditos en dólares: pasar a Vencida por fecha es la misma regla en las dos monedas (no toca importes).
                 await _context.Cuotas
+                    .ConCreditosEnDolares()
                     .Where(c => !c.IsDeleted &&
                                c.FechaVencimiento < inicioHoy &&
                                c.Estado == EstadoCuota.Pendiente)
@@ -2232,6 +2299,7 @@ namespace TheBuryProject.Services
             try
             {
                 var credito = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
                     .Include(c => c.Cliente)
                     .FirstOrDefaultAsync(c => c.Id == creditoId &&
@@ -2240,6 +2308,9 @@ namespace TheBuryProject.Services
 
                 if (credito == null)
                     return false;
+
+                if (credito.Modalidad == ModalidadCredito.Dolares)
+                    return await RecalcularSaldoCreditoEnDolaresAsync(credito);
 
                 // Calcular saldo pendiente de capital para liberar cupo en función de amortización real.
                 credito.SaldoPendiente = credito.Cuotas

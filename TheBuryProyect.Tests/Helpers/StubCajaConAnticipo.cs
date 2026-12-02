@@ -35,10 +35,28 @@ internal sealed class StubCajaConAnticipo : ICajaService
     public Task<MovimientoCaja> AcreditarMovimientoAsync(int movimientoId, string usuario) => throw new NotImplementedException();
     public Task<MovimientoCaja?> RegistrarMovimientoVentaAsync(int ventaId, string ventaNumero, decimal monto, TipoPago tipoPago, string usuario) => throw new NotImplementedException();
     public Task<AperturaCaja?> ObtenerAperturaActivaParaVentaAsync() => throw new NotImplementedException();
-    public Task<MovimientoCaja?> RegistrarMovimientoCuotaAsync(int cuotaId, string creditoNumero, int numeroCuota, decimal monto, string medioPago, string usuario) => throw new NotImplementedException();
+    public TheBuryProject.Data.AppDbContext? Contexto { get; set; }
+    public bool FallarCuota { get; set; }
+    public List<decimal> Cobros { get; } = new();
+
+    /// <summary>Asienta un ingreso real en la base de la prueba (igual que la caja real), para ejercitar la FK y la atomicidad del cobro.</summary>
+    public async Task<MovimientoCaja?> RegistrarMovimientoCuotaAsync(int cuotaId, string creditoNumero, int numeroCuota, decimal monto, string medioPago, string usuario)
+    {
+        if (FallarCuota) throw new InvalidOperationException("Falla simulada de caja.");
+        var movimiento = new MovimientoCaja
+        {
+            AperturaCajaId = _apertura.Id, Tipo = TipoMovimientoCaja.Ingreso, Concepto = ConceptoMovimientoCaja.CobroCuota, Monto = monto, ImporteBase = monto,
+            MedioPagoDetalle = medioPago, Descripcion = $"Cobro cuota #{numeroCuota} - Crédito {creditoNumero}", Referencia = $"{creditoNumero}-C{numeroCuota}",
+            ReferenciaId = cuotaId, Usuario = usuario, Observaciones = $"Medio de pago: {medioPago}", FechaMovimiento = DateTime.UtcNow
+        };
+        Contexto!.MovimientosCaja.Add(movimiento);
+        await Contexto.SaveChangesAsync();
+        Cobros.Add(monto);
+        return movimiento;
+    }
     public List<decimal> Anticipos { get; } = new(); public bool FallarAnticipo { get; set; } public Task<MovimientoCaja?> RegistrarMovimientoAnticipoAsync(int creditoId, string creditoNumero, decimal montoAnticipo, string usuario, int? ventaId = null) { if (FallarAnticipo) return Task.FromResult<MovimientoCaja?>(null); Anticipos.Add(montoAnticipo); return Task.FromResult<MovimientoCaja?>(new MovimientoCaja { Id = 1 }); }
     public Task<MovimientoCaja> RegistrarMovimientoDevolucionAsync(int devolucionId, int ventaId, string ventaNumero, string devolucionNumero, decimal monto, string usuario) => throw new NotImplementedException();
-    public Task<MovimientoCaja?> RegistrarContramovimientoVentaAsync(int ventaId, string ventaNumero, string motivo, string usuario) => throw new NotImplementedException();
+    public Task<MovimientoCaja?> RegistrarContramovimientoVentaAsync(int ventaId, string ventaNumero, string motivo, string usuario) => Task.FromResult<MovimientoCaja?>(null);
     public Task<CierreCaja> CerrarCajaAsync(CerrarCajaViewModel model, string usuario) => throw new NotImplementedException();
     public Task<CierreCaja?> ObtenerCierrePorIdAsync(int id) => throw new NotImplementedException();
     public Task<List<CierreCaja>> ObtenerHistorialCierresAsync(int? cajaId = null, DateTime? fechaDesde = null, DateTime? fechaHasta = null) => throw new NotImplementedException();
