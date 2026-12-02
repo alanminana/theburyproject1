@@ -33,11 +33,14 @@ La activación efectiva de la dolarización queda bloqueada fuera del laboratori
 - Se mantienen los bloqueos por la sincronización automática de precios de Mercado Libre.
 - La activación sigue bloqueada fuera del laboratorio hasta la aprobación integral de la fase 3.
 
-**Planteada durante la fase 3, sin decidir:**
+**Aprobado el 2026-12-01:**
 
-| # | Tema | Alternativas | Recomendación |
-|---|---|---|---|
-| D-15 | Costo real igual a cero (por ejemplo, mercadería bonificada). El ERP guarda cero tanto si el costo no se cargó como si es cero, así que no se puede distinguir en lo ya registrado | **A.** tratar todo cero como «sin costo registrado» (comportamiento actual). **B.** agregar en el producto una marca «costo cero confirmado», que se congele en las ventas nuevas | A mientras no haya mercadería bonificada; B solo si aparece el caso. Nunca se reclasifica lo anterior |
+- La confirmación de cambios de precio (D-06) también rige en modo pesos.
+- Corrección de la rentabilidad histórica de lo vendido sin costo registrado (D-09).
+- **D-15 = A.** Un costo en cero se trata como «sin costo registrado» cuando no se puede distinguir de uno no cargado. Una
+  marca de «costo cero confirmado» (B) solo se evaluaría si aparece mercadería bonificada; nunca se reclasifica lo anterior.
+- La revaluación automática queda **desactivada** inicialmente (es el valor predeterminado).
+- Se difieren las fechas en UTC de Movimientos valorizados y el tamaño del cartel de error de la edición de venta.
 
 Propuesta de la fase 4 (C-00 a C-15): [fase-4-propuesta.md](fase-4-propuesta.md).
 

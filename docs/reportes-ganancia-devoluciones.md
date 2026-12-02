@@ -29,11 +29,33 @@ Fuente única del cálculo: `Services/VentasNetas.cs`. Usada por `ReporteService
 - Descuentos y recargos que no son de débito quedan dentro de `Total`/`IVA`.
 - Envío y armados son ingreso sin costo.
 - Factura emitida o no: no cambia nada, se leen los campos de la venta.
-- Producto vendido con costo cero: no se distingue de un costo no registrado, así que se informa como tal.
+- Producto vendido con costo cero: no se distingue de un costo no registrado, así que se informa como tal (D-15, aprobada
+  el 2026-12-01: todo cero cuenta como «sin costo registrado» mientras no exista una marca de costo cero confirmado).
 - Venta cancelada: no suma ni resta.
 - Recargo de débito: se excluye de la ganancia de la venta y, de forma simétrica, la parte proporcional del recargo se descuenta del neto devuelto (devolución total de una venta con débito deja ganancia 0, no negativa).
 - Filtro común (`VentasNetas.Comerciales()`): ventas comerciales, no eliminadas y de cliente no eliminado, igual en Reporte y Dashboard.
-- Márgenes: calcula sobre precio neto y resta las unidades devueltas de los últimos 30 días.
+- Márgenes: calcula sobre precio neto y resta las unidades devueltas de los últimos 30 días. Es la **rentabilidad
+  estimada actual** por producto: usa los precios y costos vigentes. Un producto con costo en cero (D-15) se muestra sin
+  ganancia ni margen («Sin costo registrado») y no entra en el margen promedio, en los contadores de margen bajo/alto ni en
+  la ganancia potencial.
+
+## Referencia en USD y rentabilidad estimada actual (§19 del pedido de dolarización)
+
+Solo se **presenta**; no cambia ningún cálculo ni ningún importe histórico.
+
+- **Rentabilidad histórica**: la de arriba, en pesos y con lo que cada operación congeló.
+- **Referencia en US$**: importe histórico en pesos ÷ la cotización que la operación guardó (`Venta.CotizacionAplicada`).
+  Ganancia y costo siguen la misma regla; una venta sin ningún costo registrado no tiene ganancia en US$.
+- **Rentabilidad estimada actual**: la ganancia en US$ de las operaciones, valuada a la **cotización aplicada hoy**. No usa
+  precios ni costos actuales de reposición (eso lo da el reporte de Márgenes). Solo existe con la dolarización activa.
+- Las devoluciones se restan con la cotización de **su** venta (puede ser de otro período). Una venta o devolución sin
+  cotización registrada no se completa: queda fuera de esta sección, se cuenta aparte y las tablas históricas la siguen
+  incluyendo.
+- La comparación histórica ↔ estimada se hace sobre las mismas operaciones.
+- Se incluye en la pantalla, en una hoja «Referencia USD» del Excel y en el PDF del reporte de ventas. Sin ninguna
+  operación con cotización y en modo pesos, nada cambia.
+- Movimientos valorizados, Morosidad y IVA no tienen referencia en US$: los movimientos de stock no guardan cotización y
+  la morosidad y el IVA son en pesos por definición.
 
 ## Decisiones pendientes (comportamiento actual conservado)
 

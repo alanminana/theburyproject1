@@ -15,10 +15,10 @@ no cambia la compuerta.
 | Cotizaciones y presupuestos | Sin cambios de reglas ni de vigencias (D-07). Guardan cotización y equivalentes. Al convertir, la venta usa el precio que ya correspondía y la cotización del momento; la cotización original no se modifica |
 | Compras y proveedores | La recepción no cambia costos ni referencias: la actualización es manual (D-10). No se tocaron pantallas de Proveedores |
 | Costos históricos y rentabilidad | Las ventas sin costo registrado se identifican y quedan fuera de la ganancia (D-09, abajo) |
-| Valuación de inventario | Los importes actuales ya salen de la proyección en pesos; en modo dolarizado las pantallas indican con qué cotización. El costo promedio y el último costo de compra siguen siendo históricos en pesos |
+| Valuación de inventario | Los importes actuales ya salen de la proyección en pesos; en modo dolarizado las pantallas indican con qué cotización y suman la valuación actual al costo de ficha en US$ y en pesos (Excel incluido). El costo promedio y el último costo de compra siguen siendo históricos en pesos |
 | Devoluciones | En pesos con los importes originales (D-14) |
 | Facturación | Sin cambios en reglas fiscales. Los comprobantes son en pesos |
-| Reportes | Ver D-09 |
+| Reportes | Ver D-09 y «Referencias en USD» (abajo): cotización por operación, referencia en US$, equivalente actual y rentabilidad estimada actual, también en las exportaciones |
 | Mercado Libre | La venta de una orden conserva el precio de Mercado Libre y guarda cotización y equivalentes. Siguen bloqueados el precio automático y la activación con él habilitado. No hubo publicaciones reales |
 | Concurrencia | Ventas, movimientos de stock y revaluaciones no se intercalan (abajo) |
 
@@ -79,7 +79,44 @@ orden y devolución de Mercado Libre, devolución, recepción y ajuste de stock)
   sin guardar nada.
 - Una prueba de arquitectura exige el bloqueo en los servicios que mueven stock.
 
+## Referencias en USD en Inventario, reportes y presupuestos (§11, §13, §19)
+
+Solo se muestran con la dolarización activa; en modo pesos las pantallas quedan como siempre. Son **informativas**: no
+cambian ningún importe y se leen de lo que ya está guardado. La edición sigue centralizada en «Precios en dólares».
+
+| Dónde | Qué se agrega |
+|---|---|
+| Catálogo de Inventario (productos) | Referencia en US$ del precio vigente y del costo, junto al importe en pesos (que es su equivalente a la cotización aplicada). Un costo en cero se muestra como «sin costo registrado», no como margen 0 % (D-15) |
+| Listas de precios (Precios de una lista, Fijar precio) | Referencia en US$ del costo, del precio de lista y del precio base |
+| Envíos y armados | Referencia en US$ de cada precio y costo con importe cargado |
+| Editar producto | Bloque de solo lectura con la referencia guardada, su equivalente vigente y el enlace a «Precios en dólares» |
+| Reporte de márgenes | Rentabilidad estimada actual por producto, con referencias en US$ (pantalla y Excel) y D-15 |
+| Valoración de stock | Stock al costo de ficha vigente en US$ y en pesos (los productos sin costo quedan afuera y se cuentan) |
+| Reporte de ventas | Sección «Referencia en dólares»: cotización de cada operación, total y ganancia en US$, equivalente actual y rentabilidad estimada actual; hoja «Referencia USD» del Excel y sección del PDF |
+| Presupuesto (PDF e impresión) | La cotización del dólar guardada al emitir, como nota informativa. Los importes siguen en pesos y la vigencia no cambia |
+
+**Rentabilidad estimada actual** (a confirmar por el propietario): la ganancia en US$ de cada operación valuada a la
+cotización aplicada hoy. No usa precios ni costos actuales de reposición, para no reconstruir costos históricos con datos
+actuales (D-09); la rentabilidad con costos vigentes es la del reporte de Márgenes. Detalle y reglas en
+`docs/reportes-ganancia-devoluciones.md`.
+
+Una operación sin cotización registrada no se completa: queda fuera de la referencia en US$, se cuenta aparte y los
+importes históricos la siguen incluyendo. Movimientos valorizados, Morosidad e IVA no tienen referencia en US$ (los
+movimientos de stock no guardan cotización; morosidad e IVA son en pesos por definición).
+
 ## Crecimiento de la auditoría y rendimiento
+
+### Comprobación de capacidad (en la pantalla Moneda y cotizaciones)
+
+La pantalla muestra, con datos de la base real y sin escribir nada: cantidad de productos, importes que cambian en una
+aplicación, crecimiento estimado por aplicación (bytes por importe medidos en esa base cuando tiene al menos 5.000 filas
+de auditoría; si no, 151 bytes, la medición de referencia), crecimiento en un año aplicando a diario o una vez por semana,
+espacio usado, límite de la edición (SQL Server **Express: 10 GB por base hasta la versión 2022 y 50 GB desde la 2025**; se
+lee la versión real), disco libre, espacio disponible estimado, qué lo limita y cuántas aplicaciones entran. No considera el
+crecimiento del resto de la base ni bloquea nada; avisa si aplicar una vez por día agotaría el espacio en menos de un año.
+La instalación predeterminada usa SQL Server 2022 Express (10 GB).
+
+### Medición de referencia
 
 Medido en LocalDB, compilación Release, con dos listas de precios por producto (seis importes por producto). Son datos
 sintéticos en un equipo de desarrollo: no representan el servidor. Se puede repetir con `QA_DOLAR_PERF=1`.
@@ -124,15 +161,15 @@ Referencias a las secciones del pedido. **Hecho** = implementado y con pruebas; 
 | 8 | Dashboard de dólar | Hecho | 1 | Pendiente la aprobación visual del propietario (#385) |
 | 9 | Conversión masiva con vista previa, auditoría y concurrencia | Hecho | 2 | |
 | 10 | Reversión y, aparte, recuperación técnica | Hecho | 2 | |
-| 11 | Costos, precios y listas en USD con equivalente en pesos | Parcial | 2 | La edición directa en USD está en «Precios en dólares»; las pantallas de Inventario siguen en pesos y derivan el USD |
+| 11 | Costos, precios y listas en USD con equivalente en pesos | Hecho | 2 y 3 | La edición directa en USD está en «Precios en dólares». Catálogo, listas de precios, envío y armado y la edición de producto muestran la referencia en US$ junto al importe en pesos (solo con la dolarización activa) |
 | 12 | Ventas: cotización aplicada, referencias, sin cambios silenciosos, históricos fijos | Hecho | 3 | |
-| 13 | Presupuestos: mismas reglas, con trazabilidad, sin recalcular históricos | Hecho | 3 | La trazabilidad se guarda; los documentos y PDF no la imprimen |
+| 13 | Presupuestos: mismas reglas, con trazabilidad, sin recalcular históricos | Hecho | 3 | La trazabilidad se guarda y el PDF y la impresión indican la cotización aplicada como referencia informativa |
 | 14 | Dos modalidades de financiación | Parcial | 3 y 4 | La de pesos fijos es la actual y no cambia con la dolarización. La referenciada en USD: propuesta, sin implementar |
 | 15 | Compras y proveedores en pesos; costo en USD según reglas vigentes | Hecho | 3 | La recepción no cambia costos: actualización manual (D-10) |
 | 16 | Caja y tesorería en pesos | Hecho | 3 | Una conversión no modifica caja |
 | 17 | Devoluciones y anulaciones en pesos con el importe original | Hecho | 3 | |
 | 18 | Facturación en pesos y CriterioFiscalV2 | Hecho | 3 | Sin cambios de reglas fiscales; suite fiscal completa |
-| 19 | Reportes que diferencien USD, equivalentes, históricos y rentabilidad | **Parcial** | 3 | Hechos: rentabilidad histórica correcta, valuación actual con la cotización indicada, importes históricos sin recalcular. **No hay** reportes con columnas en USD, cotización por operación ni «rentabilidad estimada actual»; los datos quedan guardados desde esta fase |
+| 19 | Reportes que diferencien USD, equivalentes, históricos y rentabilidad | Hecho | 3 | Rentabilidad histórica correcta; referencia en US$, equivalente actual, cotización por operación y rentabilidad estimada actual (ventas) y márgenes/valuación actuales con referencias, en pantalla y exportaciones. Importes históricos sin recalcular. Las operaciones anteriores a la fase 3 no tienen cotización guardada y no se completan. «Créditos referenciados» queda para la fase 4 |
 | 20 | Mercado Libre en pesos, sin publicaciones ni sincronización | Hecho | 2 y 3 | Con precio automático no se puede convertir; en modo dolarizado no se publica solo |
 | 21 | Permisos y auditoría | Hecho | 1 a 3 | |
 | 22 | Cálculo centralizado, precisión, migraciones no destructivas, CSP y accesibilidad | Hecho | 1 a 3 | |
@@ -156,12 +193,12 @@ Los resultados con el commit exacto están en la descripción de la PR.
 
 ## Límites conocidos
 
-- Los equivalentes en USD son informativos y todavía no se muestran en pantallas ni reportes.
+- Los equivalentes en USD son informativos: ningún cálculo los usa.
 - Las operaciones guardadas antes de esta fase no tienen cotización ni equivalentes, y no se completan.
+- Movimientos valorizados, Morosidad e IVA no tienen referencia en US$ (ver arriba).
 - Confirmar una venta ya guardada no recalcula precios, así que no pide confirmación.
-- La conversión de presupuesto con precio actual se probó en el servicio, no en el navegador.
-- En el navegador se probó el rechazo y el reintento del guardado del borrador de crédito; un reintento que termine
-  guardando solo está cubierto por las pruebas del servicio (el cliente de prueba no reunía los requisitos de crédito).
+- La conversión de presupuesto con precio actual y el guardado del borrador de crédito se probaron también en el navegador
+  (laboratorio, dolarización activa).
 - Safari real no se probó.
 - El reporte de movimientos valorizados muestra las fechas en UTC; ya era así.
 - Al rechazar un guardado, la pantalla de edición de venta muestra el cartel de error muy alto en escritorio y pierde
