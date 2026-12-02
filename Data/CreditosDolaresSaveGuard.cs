@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Data
 {
@@ -45,7 +46,7 @@ namespace TheBuryProject.Data
             if (!context.ChangeTracker.HasChanges())
                 return;
 
-            var autorizado = context.CreditosEnDolaresAutorizados;
+            var autorizado = context.OperacionAutorizada;
             var entradas = context.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList();
 
             var modalidades = ResolverModalidades(context, entradas);
@@ -120,7 +121,7 @@ namespace TheBuryProject.Data
             return new Modalidades(porCredito, porCuota);
         }
 
-        private static void VerificarCredito(EntityEntry entry, Credito credito, bool autorizado)
+        private static void VerificarCredito(EntityEntry entry, Credito credito, OperacionCreditoDolares autorizado)
         {
             if (entry.State == EntityState.Modified)
             {
@@ -131,9 +132,11 @@ namespace TheBuryProject.Data
 
             // Todo cambio de un crédito en dólares (también un estado) pasa por la compuerta.
             var tocaDolares = credito.Modalidad == ModalidadCredito.Dolares
-                || (entry.State == EntityState.Modified && PropiedadesUsdCredito.Any(p => entry.Property(p).IsModified));
-            if (tocaDolares && !autorizado)
-                throw NoHabilitado("otorgar o modificar un crédito en dólares");
+                || (entry.State == EntityState.Modified && TocaUsd(entry, PropiedadesUsdCredito));
+            // Un crédito nuevo solo lo da de alta la operación «otorgar»; cambiarlo (saldo, estado) también lo hace un cobro.
+            var necesaria = entry.State == EntityState.Added ? OperacionCreditoDolares.Otorgar : OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar;
+            if (tocaDolares && (autorizado & necesaria) == 0)
+                throw NoHabilitado(entry.State == EntityState.Added ? "otorgar un crédito en dólares" : "modificar un crédito en dólares");
 
             var tieneDatosUsd = credito.MontoFinanciadoUsd != null || credito.TipoCambioOrigen != null || credito.SaldoPendienteUsd != null;
             if (credito.Modalidad == ModalidadCredito.PesosFijos && tieneDatosUsd)
@@ -142,16 +145,18 @@ namespace TheBuryProject.Data
                 throw new MezclaDeMonedasException("Un crédito en dólares necesita el capital financiado en dólares y la cotización de origen.");
         }
 
-        private static void VerificarCuota(EntityEntry entry, Cuota cuota, bool autorizado, ModalidadCredito? modalidad)
+        private static void VerificarCuota(EntityEntry entry, Cuota cuota, OperacionCreditoDolares autorizado, ModalidadCredito? modalidad)
         {
             var tieneUsd = cuota.MontoTotalUsd != null || cuota.MontoCapitalUsd != null || cuota.MontoInteresUsd != null
                            || cuota.MontoPagadoUsd != null || cuota.MontoPunitorioUsd != null;
             var tocaUsd = entry.State == EntityState.Added
                 ? tieneUsd
-                : PropiedadesUsdCuota.Any(p => entry.Property(p).IsModified);
+                : TocaUsd(entry, PropiedadesUsdCuota);
 
-            // Cualquier alta o modificación de una cuota de un crédito en dólares —estado, campos en pesos o en dólares— necesita autorización.
-            if ((tocaUsd || modalidad == ModalidadCredito.Dolares) && !autorizado)
+            // Cualquier alta o modificación de una cuota de un crédito en dólares —estado, campos en pesos o en dólares— necesita autorización:
+            // las cuotas nuevas las crea «otorgar»; modificarlas (cobros, estado) puede ser «otorgar» o «cobrar».
+            var necesaria = entry.State == EntityState.Added ? OperacionCreditoDolares.Otorgar : OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar;
+            if ((tocaUsd || modalidad == ModalidadCredito.Dolares) && (autorizado & necesaria) == 0)
                 throw NoHabilitado(modalidad == ModalidadCredito.Dolares && !tocaUsd
                     ? "modificar una cuota de un crédito en dólares"
                     : "registrar importes en dólares en una cuota");
@@ -163,16 +168,16 @@ namespace TheBuryProject.Data
                 throw new MezclaDeMonedasException($"La cuota {cuota.NumeroCuota} de un crédito en dólares debe tener todos sus importes en dólares.");
         }
 
-        private static void VerificarPago(EntityEntry entry, PagoCuota pago, bool autorizado, ModalidadCredito? modalidad)
+        private static void VerificarPago(EntityEntry entry, PagoCuota pago, OperacionCreditoDolares autorizado, ModalidadCredito? modalidad)
         {
             var tieneUsd = pago.TipoCambioCobro != null || pago.ImporteUsdAcreditado != null
                            || pago.ImporteAplicadoCuotaUsd != null || pago.ImporteAplicadoPunitorioUsd != null;
             var tocaUsd = entry.State == EntityState.Added
                 ? tieneUsd
-                : PropiedadesUsdPago.Any(p => entry.Property(p).IsModified);
+                : TocaUsd(entry, PropiedadesUsdPago);
 
-            // Un cobro de una cuota en dólares —sea cual sea el campo que cambie— necesita autorización y datos en dólares completos.
-            if ((tocaUsd || modalidad == ModalidadCredito.Dolares) && !autorizado)
+            // Un cobro de una cuota en dólares —sea cual sea el campo que cambie— necesita la operación «cobrar» y datos en dólares completos.
+            if ((tocaUsd || modalidad == ModalidadCredito.Dolares) && (autorizado & OperacionCreditoDolares.Cobrar) == 0)
                 throw NoHabilitado("cobrar o modificar el cobro de una cuota de un crédito en dólares");
 
             if (modalidad == ModalidadCredito.PesosFijos && tieneUsd)
@@ -182,6 +187,17 @@ namespace TheBuryProject.Data
                     ? "Un cobro de una cuota en dólares necesita la cotización del cobro y los dólares acreditados."
                     : "Un cobro en dólares necesita la cotización del cobro y los dólares acreditados.");
         }
+
+        /// <summary>
+        /// ¿Se está escribiendo algún dato en dólares? Una propiedad marcada como modificada solo cuenta si tiene o tenía un valor: un <c>Update()</c>
+        /// completo de una entidad en pesos marca todas las columnas pero las de dólares siguen en null y no es un cambio.
+        /// </summary>
+        private static bool TocaUsd(EntityEntry entry, string[] propiedades) =>
+            propiedades.Any(p =>
+            {
+                var propiedad = entry.Property(p);
+                return propiedad.IsModified && (propiedad.CurrentValue != null || propiedad.OriginalValue != null);
+            });
 
         private static CreditoDolarizadoNoHabilitadoException NoHabilitado(string accion) =>
             new($"No se puede {accion}: los créditos en dólares no están habilitados en esta instalación " +

@@ -6,6 +6,7 @@ using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services.Moneda
 {
+    [Flags]
     public enum OperacionCreditoDolares
     {
         /// <summary>Confirmar un crédito nuevo en dólares: exige cotización vigente (C-02).</summary>
@@ -114,7 +115,7 @@ namespace TheBuryProject.Services.Moneda
             var motivo = await MotivoDeBloqueoAsync(operacion, autorizacionVencida, cancellationToken);
             if (motivo != null)
                 throw new CreditoDolarizadoNoHabilitadoException(motivo);
-            context.CreditosEnDolaresAutorizados = true;
+            context.OperacionAutorizada |= operacion;
         }
     }
 }

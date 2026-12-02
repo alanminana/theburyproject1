@@ -145,6 +145,26 @@ public class CreditosDolarizadosArquitecturaTests
     }
 
     [Fact]
+    public void LaAutorizacionDelContexto_SoloLaFijaLaCompuerta()
+    {
+        var permitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Data/AppDbContext.cs", "Data/CreditosDolaresSaveGuard.cs", "Services/Moneda/CompuertaCreditosDolarizados.cs",
+        };
+        var infractores = ArchivosCs()
+            .Where(a =>
+            {
+                var t = File.ReadAllText(a.Ruta);
+                return (t.Contains("CreditosEnDolaresAutorizados", StringComparison.Ordinal) || t.Contains("OperacionAutorizada", StringComparison.Ordinal))
+                       && !permitidos.Contains(a.Relativa);
+            })
+            .Select(a => a.Relativa).ToList();
+
+        Assert.True(infractores.Count == 0,
+            "Solo ICompuertaCreditosDolarizados puede autorizar el guardado de créditos en dólares: " + string.Join(", ", infractores));
+    }
+
+    [Fact]
     public void Compuerta_PermaneceCerradaMientrasHayaLectoresPendientes()
     {
         // Hoy hay lectores pendientes: ninguna combinación de las otras condiciones puede abrirla.

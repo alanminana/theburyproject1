@@ -3531,7 +3531,17 @@ namespace TheBuryProject.Data
         /// Lo fija únicamente <c>ICompuertaCreditosDolarizados.AutorizarAsync</c> (lo verifica una prueba de arquitectura). Sin esto,
         /// <see cref="CreditosDolaresSaveGuard"/> rechaza guardar cualquier dato de créditos en dólares.
         /// </summary>
-        public bool CreditosEnDolaresAutorizados { get; set; }
+        public bool CreditosEnDolaresAutorizados
+        {
+            get => OperacionAutorizada != 0;
+            // Atajo para pruebas y para el laboratorio: autoriza las dos operaciones. La compuerta real autoriza una por vez.
+            set => OperacionAutorizada = value
+                ? TheBuryProject.Services.Moneda.OperacionCreditoDolares.Otorgar | TheBuryProject.Services.Moneda.OperacionCreditoDolares.Cobrar
+                : 0;
+        }
+
+        /// <summary>Operación(es) que la compuerta autorizó para este contexto: otorgar no autoriza cobrar y al revés (C-01 B).</summary>
+        public TheBuryProject.Services.Moneda.OperacionCreditoDolares OperacionAutorizada { get; set; }
 
         // Las otras dos sobrecargas de EF delegan en estas dos.
         public override int SaveChanges(bool acceptAllChangesOnSuccess)

@@ -177,6 +177,10 @@ Sobrepago: rechazo. Rechazo ⇒ ningún cambio parcial (transacción).
   vigente. Hoy está cerrada por (2). La barrera de guardado también valida la moneda del padre (consulta el crédito o la cuota si no están rastreados) y rechaza cambios de datos en dólares sobre cobros ya guardados. **Barrera de guardado** (`CreditosDolaresSaveGuard` en `AppDbContext`): sin que la compuerta haya
   autorizado el contexto, no se guarda ningún dato de crédito, cuota o cobro en dólares; nunca se guarda una mezcla de monedas ni un
   cambio de modalidad.
+- **Autorización por operación:** `ICompuertaCreditosDolarizados.AutorizarAsync(operacion, …)` autoriza **otorgar** o **cobrar**, no ambas: otorgar da de alta créditos y cuotas;
+  cobrar registra cobros (`PagoCuota`) y puede actualizar saldos y estados. Con una cotización vencida solo se puede **cobrar**, y únicamente con la autorización expresa de un
+  SuperAdmin con motivo (`AutorizacionCotizacionVencida`, C-01 B); sin ninguna cotización válida no se cobra. Las modificaciones de datos en dólares se detectan solo cuando la
+  propiedad tiene o tenía un valor (un `Update()` completo de una entidad en pesos no es un cambio en dólares).
 - **Filtro de consulta `SoloPesosFijos`:** todo lector que no pidió dólares con `ConCreditosEnDolares()` no ve créditos en dólares ni
   sus cuotas, cobros, punitorios, acuerdos, alertas o contratos (incluidos `Include`). Para créditos en pesos la condición es siempre
   verdadera. Es el reemplazo de adaptar 60+ sitios de consulta uno por uno: lo no adaptado queda ciego, no equivocado. Adaptar un lector

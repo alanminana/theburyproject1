@@ -126,7 +126,8 @@ namespace TheBuryProject.Services
             await CargarCotizacionSiHaceFaltaAsync(creditosRaw.Any(c => c.Modalidad == ModalidadCredito.Dolares));
 
             var creditosActivos    = creditosRaw.Count;
-            var montoTotalCreditos = creditosRaw.Sum(c => c.TotalAPagar);
+            // Monto total contratado: solo créditos en pesos fijos. El total de un crédito en dólares se informa en dólares (C-14), no se mezcla.
+            var montoTotalCreditos = creditosRaw.Where(c => c.Modalidad == ModalidadCredito.PesosFijos).Sum(c => c.TotalAPagar);
             var saldoPendiente     = creditosRaw.Sum(c => ValuacionDeuda.SaldoCreditoEnPesos(
                 c.Modalidad, c.SaldoPendiente, c.SaldoPendienteUsd, cotizacionDelDia, c.TipoCambioOrigen));
             var saldoPendienteUsd  = creditosRaw.Where(c => c.Modalidad == ModalidadCredito.Dolares).Sum(c => c.SaldoPendienteUsd ?? 0m);
@@ -421,7 +422,7 @@ namespace TheBuryProject.Services
             var raw = await _context.Creditos
                 .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted && c.Cliente != null)
-                .Select(c => new { c.Estado, c.TotalAPagar })
+                .Select(c => new { c.Estado, c.TotalAPagar, c.Modalidad })
                 .ToListAsync();
 
             return raw
@@ -430,7 +431,8 @@ namespace TheBuryProject.Services
                 {
                     Estado = g.Key.ToString(),
                     Cantidad = g.Count(),
-                    Monto = g.Sum(c => c.TotalAPagar)
+                    // Solo pesos fijos (ver MontoTotalCreditos); la cantidad sí cuenta los créditos en dólares.
+                    Monto = g.Where(c => c.Modalidad == ModalidadCredito.PesosFijos).Sum(c => c.TotalAPagar)
                 })
                 .ToList();
         }

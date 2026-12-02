@@ -169,4 +169,69 @@ public sealed class CreditosDolaresHallazgosTests : IDisposable
             Assert.DoesNotContain(filtros, f => f.Key is null); // un filtro anónimo no puede convivir con los nombrados
         }
     }
+
+    // ---- Revisión de Codex (tanda de lectores): la autorización es POR OPERACIÓN ----
+
+    [Fact]
+    public async Task Autorizacion_CobrarNoPermiteOtorgar_YOtorgarNoPermiteCobrar()
+    {
+        var (_, cuotaId, _) = await CrearCreditoUsdAsync("U-OP");
+
+        await using (var cobrando = Ctx())
+        {
+            cobrando.OperacionAutorizada = OperacionCreditoDolares.Cobrar;
+            cobrando.Creditos.Add(new Credito
+            {
+                ClienteId = 1, Numero = "U-OP2", Modalidad = ModalidadCredito.Dolares, MontoFinanciadoUsd = 10m, TipoCambioOrigen = 1_600m
+            });
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => cobrando.SaveChangesAsync()); // «cobrar» no da de alta créditos
+        }
+
+        await using (var otorgando = Ctx())
+        {
+            otorgando.OperacionAutorizada = OperacionCreditoDolares.Otorgar;
+            otorgando.PagosCuota.Add(new PagoCuota { CuotaId = cuotaId, ImporteTotal = 100m, TipoCambioCobro = 1_600m, ImporteUsdAcreditado = 1m });
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => otorgando.SaveChangesAsync()); // «otorgar» no registra cobros
+        }
+
+        await using (var cobrandoOk = Ctx())
+        {
+            cobrandoOk.OperacionAutorizada = OperacionCreditoDolares.Cobrar;
+            cobrandoOk.PagosCuota.Add(new PagoCuota { CuotaId = cuotaId, ImporteTotal = 1_600m, TipoCambioCobro = 1_600m, ImporteUsdAcreditado = 1m });
+            var cuota = await cobrandoOk.Cuotas.ConCreditosEnDolares().SingleAsync(c => c.Id == cuotaId);
+            cuota.MontoPagadoUsd += 1m;                                // un cobro SÍ puede actualizar la cuota
+            await cobrandoOk.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
+    public async Task UpdateCompletoDeUnaEntidadEnPesos_NoEsUnCambioEnDolares()
+    {
+        await using var ctx = Ctx();
+        var credito = new Credito { ClienteId = 1, Numero = "P-UP" };
+        credito.Cuotas.Add(new Cuota { NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow, MontoTotal = 100m });
+        ctx.Creditos.Add(credito);
+        await ctx.SaveChangesAsync();
+        var pago = new PagoCuota { CuotaId = credito.Cuotas.Single().Id, ImporteTotal = 50m };
+        ctx.PagosCuota.Add(pago);
+        await ctx.SaveChangesAsync();
+        ctx.ChangeTracker.Clear();
+
+        // Update() marca TODAS las columnas como modificadas, también las de dólares, que siguen en null.
+        var cuotaOriginal = await ctx.Cuotas.AsNoTracking().SingleAsync();
+        var pagoOriginal = await ctx.PagosCuota.AsNoTracking().SingleAsync();
+        ctx.ChangeTracker.Clear();
+
+        var cuota = new Cuota
+        {
+            Id = cuotaOriginal.Id, CreditoId = cuotaOriginal.CreditoId, NumeroCuota = 1, FechaVencimiento = cuotaOriginal.FechaVencimiento,
+            MontoTotal = 100m, MontoPagado = 50m, RowVersion = cuotaOriginal.RowVersion, CreatedAt = cuotaOriginal.CreatedAt
+        };
+        ctx.Cuotas.Update(cuota);
+        ctx.PagosCuota.Update(new PagoCuota
+        {
+            Id = pagoOriginal.Id, CuotaId = cuota.Id, ImporteTotal = 50m, MedioPago = "Efectivo", RowVersion = pagoOriginal.RowVersion, CreatedAt = pagoOriginal.CreatedAt
+        });
+        await ctx.SaveChangesAsync();
+    }
 }
