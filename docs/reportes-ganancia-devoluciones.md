@@ -51,7 +51,8 @@ Solo se **presenta**; no cambia ningún cálculo ni ningún importe histórico.
 - Las devoluciones se restan con la cotización de **su** venta (puede ser de otro período). Una venta o devolución sin
   cotización registrada no se completa: queda fuera de esta sección, se cuenta aparte y las tablas históricas la siguen
   incluyendo.
-- La comparación histórica ↔ estimada se hace sobre las mismas operaciones.
+- Los totales de **ventas** de esta sección son brutos (no restan devoluciones); solo las tres **ganancias** son netas de
+  devoluciones. La comparación histórica ↔ estimada se hace sobre las mismas operaciones.
 - Se incluye en la pantalla, en una hoja «Referencia USD» del Excel y en el PDF del reporte de ventas. Sin ninguna
   operación con cotización y en modo pesos, nada cambia.
 - Movimientos valorizados, Morosidad y IVA no tienen referencia en US$: los movimientos de stock no guardan cotización y

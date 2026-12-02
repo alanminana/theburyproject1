@@ -70,7 +70,7 @@ namespace TheBuryProject.Services
                 fila++;
             }
 
-            hoja.Cell(fila, 1).Value = "Operaciones con cotización, netas de devoluciones:";
+            hoja.Cell(fila, 1).Value = "Operaciones con cotización (ventas brutas; ganancias netas de devoluciones):";
             hoja.Cell(fila, 1).Style.Font.Bold = true;
             if (u.HayReferencia)
             {
@@ -107,7 +107,7 @@ namespace TheBuryProject.Services
                 columna.Item().Text(CoberturaReferenciaUsd(u)).FontSize(8);
                 if (u.HayReferencia)
                     columna.Item().Text(
-                        $"Netas de devoluciones: rentabilidad histórica {Ars(u.GananciaHistorica)} · {Usd(u.GananciaUsd)}" +
+                        $"Ganancia neta de devoluciones (ventas brutas): rentabilidad histórica {Ars(u.GananciaHistorica)} · {Usd(u.GananciaUsd)}" +
                         (hayActual ? $" · estimada actual {Ars(u.GananciaEstimadaActual)}" : "")).FontSize(9).Bold();
 
                 columna.Item().Table(tabla =>

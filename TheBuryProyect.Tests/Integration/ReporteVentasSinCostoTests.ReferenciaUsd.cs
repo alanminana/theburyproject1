@@ -79,6 +79,25 @@ public sealed partial class ReporteVentasSinCostoTests
         var resumen = (await ReporteAsync()).ReferenciaUsd!;
 
         Assert.Equal((0m, 0m, 0m), (resumen.GananciaHistorica, resumen.GananciaUsd, resumen.GananciaEstimadaActual));
+        // Las ventas se presentan brutas (rotuladas así); solo las ganancias son netas de devoluciones.
+        Assert.Equal((121m, 0.121m), (resumen.TotalVentasHistorico, resumen.TotalVentasUsd));
+    }
+
+    [Fact]
+    public async Task ReferenciaUsd_UnaDevolucionDeUnaVentaDeOtroPeriodo_RestaGananciaConLaCotizacionDeSuVenta()
+    {
+        // La venta es de un período anterior al del reporte; su devolución cae dentro.
+        var venta = await VentaConCotizacionAsync(1_000m);
+        venta.FechaVenta = Hoy.AddDays(-40);
+        await _context.SaveChangesAsync();
+        await DevolucionAsync(venta, await _context.Productos.FirstAsync(), 1, 121m);
+        await ModoDolarizadoDePrueba.PonerAsync(_context, 1_200m);
+
+        var resumen = (await ReporteAsync()).ReferenciaUsd!;
+
+        // Sin ventas en el período, la ganancia neta es negativa: 40 de costo - 100 netos devueltos = -60 (US$ -0,06).
+        Assert.Equal((0, 0m), (resumen.VentasConCotizacion, resumen.TotalVentasHistorico));
+        Assert.Equal((-60m, -0.06m, -72m), (resumen.GananciaHistorica, resumen.GananciaUsd, resumen.GananciaEstimadaActual));
     }
 
     [Fact]
