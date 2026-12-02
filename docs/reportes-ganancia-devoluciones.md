@@ -46,7 +46,7 @@ Solo se **presenta**; no cambia ningún cálculo ni ningún importe histórico.
 - **Rentabilidad histórica**: la de arriba, en pesos y con lo que cada operación congeló.
 - **Referencia en US$**: importe histórico en pesos ÷ la cotización que la operación guardó (`Venta.CotizacionAplicada`).
   Ganancia y costo siguen la misma regla; una venta sin ningún costo registrado no tiene ganancia en US$.
-- **Rentabilidad estimada actual**: la ganancia en US$ de las operaciones, valuada a la **cotización aplicada hoy**. No usa
+- **Rentabilidad estimada actual** (aprobada el 2026-12-02; es la **ganancia histórica revaluada**): la ganancia en US$ de las operaciones, valuada a la **cotización aplicada hoy**. No usa
   precios ni costos actuales de reposición (eso lo da el reporte de Márgenes). Solo existe con la dolarización activa.
 - Las devoluciones se restan con la cotización de **su** venta (puede ser de otro período). Una venta o devolución sin
   cotización registrada no se completa: queda fuera de esta sección, se cuenta aparte y las tablas históricas la siguen

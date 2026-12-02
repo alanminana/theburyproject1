@@ -15,7 +15,7 @@ namespace TheBuryProject.Services
             "Referencia en US$: importe histórico dividido por la cotización guardada con la operación; las operaciones " +
             "sin cotización no se completan. " +
             (u.CotizacionActual is { } actual
-                ? $"Rentabilidad estimada actual: la ganancia en US$ a la cotización aplicada hoy (${actual:N2}); " +
+                ? $"Rentabilidad estimada actual (ganancia histórica revaluada): la ganancia en US$ a la cotización aplicada hoy (${actual:N2}); " +
                   "no usa costos ni precios actuales."
                 : "En modo pesos no hay cotización aplicada: no se calculan equivalentes actuales.");
 

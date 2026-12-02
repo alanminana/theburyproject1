@@ -17,7 +17,7 @@
             Los importes históricos en pesos no cambian. La referencia en US$ divide cada importe por la cotización guardada con la operación.
             @if (hayActual)
             {
-                <text>La <strong>rentabilidad estimada actual</strong> es esa ganancia en US$ valuada a la cotización aplicada hoy ($@u.CotizacionActual!.Value.ToString("N2") por dólar); no usa costos ni precios actuales.</text>
+                <text>La <strong>rentabilidad estimada actual</strong> es la <strong>ganancia histórica revaluada</strong>: esa ganancia en US$ valuada a la cotización aplicada hoy ($@u.CotizacionActual!.Value.ToString("N2") por dólar); no usa costos ni precios actuales.</text>
             }
             else
             {
@@ -41,7 +41,7 @@
             <div class="card-erp-metric">
                 <dt class="text-xs text-slate-400 uppercase tracking-wide">Rentabilidad estimada actual</dt>
                 <dd class="mt-1 text-xl font-bold text-slate-100" id="referencia-ganancia-actual">@Ars(u.GananciaEstimadaActual)</dd>
-                <dd class="text-xs text-slate-500 mt-1">Ventas brutas, equivalente actual: @Ars(u.TotalVentasEquivalenteActual)</dd>
+                <dd class="text-xs text-slate-500 mt-1">Ganancia histórica revaluada · Ventas brutas, equivalente actual: @Ars(u.TotalVentasEquivalenteActual)</dd>
             </div>
         </dl>
 

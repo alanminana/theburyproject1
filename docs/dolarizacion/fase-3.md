@@ -95,8 +95,8 @@ cambian ningún importe y se leen de lo que ya está guardado. La edición sigue
 | Reporte de ventas | Sección «Referencia en dólares»: cotización de cada operación, total y ganancia en US$, equivalente actual y rentabilidad estimada actual; hoja «Referencia USD» del Excel y sección del PDF |
 | Presupuesto (PDF e impresión) | La cotización del dólar guardada al emitir, como nota informativa. Los importes siguen en pesos y la vigencia no cambia |
 
-**Rentabilidad estimada actual** (a confirmar por el propietario): la ganancia en US$ de cada operación valuada a la
-cotización aplicada hoy. No usa precios ni costos actuales de reposición, para no reconstruir costos históricos con datos
+**Rentabilidad estimada actual** (definición aprobada el 2026-12-02, identificada en pantalla y exportaciones como
+«ganancia histórica revaluada»): la ganancia en US$ de cada operación valuada a la cotización aplicada hoy. No usa precios ni costos actuales de reposición, para no reconstruir costos históricos con datos
 actuales (D-09); la rentabilidad con costos vigentes es la del reporte de Márgenes. Detalle y reglas en
 `docs/reportes-ganancia-devoluciones.md`.
 
