@@ -62,6 +62,14 @@
             Datos de cliente
         </a>
     }
+    @if (User.TienePermiso("moneda", "view"))
+    {
+        <a asp-controller="ConfiguracionMoneda" asp-action="Index"
+           class="cfgpago-tab" aria-current="@(activa == "moneda" ? "page" : null)">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">currency_exchange</span>
+            Moneda y cotizaciones
+        </a>
+    }
     @if (User.TienePermiso("configuracion", "recalcularscoringglobal"))
     {
         <a asp-controller="Mantenimiento" asp-action="ScoringGlobal"

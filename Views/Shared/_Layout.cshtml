@@ -301,7 +301,8 @@
                                         var cfgActive = IsActive("ConfiguracionPago") || IsActive("ServiciosVenta")
                                             || IsActive("ConfiguracionRentabilidad") || IsActive("ConfiguracionMora")
                                             || IsActive("ConfiguracionContratoCredito") || IsActive("PlantillaContratoCredito")
-                                            || IsActive("DocumentosConfig") || IsActive("ConfiguracionCliente") || IsActive("PrefijosNumeracion");
+                                            || IsActive("DocumentosConfig") || IsActive("ConfiguracionCliente") || IsActive("PrefijosNumeracion")
+                                            || IsActive("ConfiguracionMoneda");
                                         <a class="user-menu-item" role="menuitem" aria-current="@NavCurrent(cfgActive)"
                                            asp-controller="ConfiguracionPago" asp-action="MediosPago">
                                             <span class="material-symbols-outlined icon-erp" aria-hidden="true">settings</span>
@@ -380,6 +381,7 @@
     <!-- App JS -->
     <script src="~/js/csrf-fetch.js" asp-append-version="true"></script>
     <script src="~/js/csp-actions.js" asp-append-version="true"></script>
+    @await Component.InvokeAsync("TokenMonetario")
     <script src="~/js/fecha-defaults.js" asp-append-version="true"></script>
     <script src="~/js/shared-ui.js" asp-append-version="true"></script>
     @if (NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString()))

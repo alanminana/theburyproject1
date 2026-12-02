@@ -28,6 +28,11 @@ namespace TheBuryProject.Models.Entities
         [Column(TypeName = "decimal(18,2)")]
         public decimal Costo { get; set; }
 
+        /// <summary>Referencia en USD; null en modo pesos.</summary>
+        public decimal? PrecioUsd { get; set; }
+
+        public decimal? CostoUsd { get; set; }
+
         /// <summary>Un servicio inactivo no se ofrece en ventas nuevas.</summary>
         public bool Activo { get; set; } = true;
     }

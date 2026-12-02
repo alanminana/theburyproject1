@@ -1367,6 +1367,131 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "ConfiguracionMoneda.Actualizar:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "Actualizar",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/Actualizar",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.CargarManual:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "CargarManual",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/CargarManual",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "manual",
+        "tipo": "CargaManualDolarViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.ConfirmarRechazada:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "ConfirmarRechazada",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/ConfirmarRechazada",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.FinalizarManual:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "FinalizarManual",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/FinalizarManual",
+    "permisos": [
+      "moneda.updaterate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.GuardarConfiguracion:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "GuardarConfiguracion",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/GuardarConfiguracion",
+    "permisos": [
+      "moneda.configure",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "config",
+        "tipo": "ConfiguracionCotizacionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "ConfiguracionPago.CambiarEstadoPlanGlobal:POST",
     "controller": "ConfiguracionPago",
     "accion": "CambiarEstadoPlanGlobal",
@@ -1766,6 +1891,146 @@
       {
         "nombre": "ventaId",
         "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConversionMoneda.Activar:POST",
+    "controller": "ConversionMoneda",
+    "accion": "Activar",
+    "verbo": "POST",
+    "ruta": "/ConversionMoneda/Activar",
+    "permisos": [
+      "moneda.activate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "pedido",
+        "tipo": "ConfirmarConversionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConversionMoneda.AplicarCotizacion:POST",
+    "controller": "ConversionMoneda",
+    "accion": "AplicarCotizacion",
+    "verbo": "POST",
+    "ruta": "/ConversionMoneda/AplicarCotizacion",
+    "permisos": [
+      "moneda.revalue",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "pedido",
+        "tipo": "ConfirmarConversionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConversionMoneda.GuardarRevaluacion:POST",
+    "controller": "ConversionMoneda",
+    "accion": "GuardarRevaluacion",
+    "verbo": "POST",
+    "ruta": "/ConversionMoneda/GuardarRevaluacion",
+    "permisos": [
+      "moneda.configure",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "automatica",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "rowVersion",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConversionMoneda.Recuperar:POST",
+    "controller": "ConversionMoneda",
+    "accion": "Recuperar",
+    "verbo": "POST",
+    "ruta": "/ConversionMoneda/Recuperar",
+    "permisos": [
+      "moneda.activate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "pedido",
+        "tipo": "ConfirmarConversionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConversionMoneda.Revertir:POST",
+    "controller": "ConversionMoneda",
+    "accion": "Revertir",
+    "verbo": "POST",
+    "ruta": "/ConversionMoneda/Revertir",
+    "permisos": [
+      "moneda.activate",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "pedido",
+        "tipo": "ConfirmarConversionViewModel",
         "fuente": "Auto"
       }
     ],
@@ -5870,6 +6135,84 @@
       {
         "nombre": "id",
         "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "PreciosDolares.GuardarPrecioLista:POST",
+    "controller": "PreciosDolares",
+    "accion": "GuardarPrecioLista",
+    "verbo": "POST",
+    "ruta": "/PreciosDolares/GuardarPrecioLista",
+    "permisos": [
+      "precios.apply",
+      "precios.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "modelo",
+        "tipo": "EditarImporteUsdViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "PreciosDolares.GuardarProducto:POST",
+    "controller": "PreciosDolares",
+    "accion": "GuardarProducto",
+    "verbo": "POST",
+    "ruta": "/PreciosDolares/GuardarProducto",
+    "permisos": [
+      "precios.apply",
+      "precios.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "modelo",
+        "tipo": "EditarProductoUsdViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "PreciosDolares.GuardarServicio:POST",
+    "controller": "PreciosDolares",
+    "accion": "GuardarServicio",
+    "verbo": "POST",
+    "ruta": "/PreciosDolares/GuardarServicio",
+    "permisos": [
+      "configuracion.update",
+      "precios.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "modelo",
+        "tipo": "EditarImporteUsdViewModel",
         "fuente": "Auto"
       }
     ],

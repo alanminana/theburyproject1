@@ -1,0 +1,374 @@
+@model ConfiguracionMonedaViewModel
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Moneda
+@using TheBuryProject.Helpers
+@{
+    ViewData["Title"] = "Moneda y cotizaciones";
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    var puedeActualizar = User.TienePermiso("moneda", "updaterate");
+    var puedeConfigurar = User.TienePermiso("moneda", "configure");
+    string Pesos(decimal? valor) => valor is { } v ? "$ " + v.ToString("#,##0.00##", cultura) : "—";
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
+    string NombreFuente(FuenteCotizacionDolar fuente) => fuente switch
+    {
+        FuenteCotizacionDolar.DolarApi => "DolarApi",
+        FuenteCotizacionDolar.Bluelytics => "Bluelytics",
+        _ => "Manual"
+    };
+    (string Clase, string Texto) InsigniaResultado(ResultadoActualizacionDolar resultado) => resultado switch
+    {
+        ResultadoActualizacionDolar.Exitosa => ("badge-erp-success", "Actualizada"),
+        ResultadoActualizacionDolar.SinCambios => ("badge-erp-neutral", "Sin cambios"),
+        ResultadoActualizacionDolar.Rechazada => ("badge-erp-warning", "Rechazada"),
+        _ => ("badge-erp-danger", "Error")
+    };
+    var manualVigente = Model.Estado.Efectiva.EsManual && Model.Estado.Efectiva.Estado == EstadoCotizacionDolar.Vigente
+        ? Model.Estado.Efectiva.Cotizacion
+        : null;
+    var rechazo = Model.Estado.RechazoConfirmable;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
+}
+
+<div class="space-y-6">
+    <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "moneda" } }' />
+
+    <header>
+        <h1 class="cfgpago-title">Moneda y cotizaciones</h1>
+        <p class="cfgpago-sub">
+            Cotización de referencia del ERP. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.
+            Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.
+        </p>
+    </header>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@TempData["Success"]</span>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@TempData["Error"]</span>
+        </div>
+    }
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400"
+             role="alert" tabindex="-1" autofocus>
+            <p>No se guardaron los cambios:</p>
+            <ul class="mt-1 list-disc pl-5">
+                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                {
+                    <li>@error.ErrorMessage</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @await Component.InvokeAsync("DolarCotizacion", new { mostrarEnlace = false, estado = Model.Estado })
+
+    @if (rechazo != null && puedeActualizar)
+    {
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="rechazo-titulo">
+            <h2 id="rechazo-titulo" class="text-base font-semibold text-amber-300">Cotización retenida por variación</h2>
+            <p class="mt-1 text-sm text-slate-300">
+                @NombreFuente(rechazo.Fuente) informó compra <strong>@Pesos(rechazo.CompraRecibida)</strong>
+                (venta @Pesos(rechazo.VentaRecibida)), una variación de @rechazo.VariacionPorcentaje?.ToString("0.##", cultura) %.
+                Verificá el valor en una fuente independiente antes de aceptarlo.
+            </p>
+            <form asp-action="ConfirmarRechazada" method="post" class="mt-3"
+                  data-confirm="¿Aceptar @Pesos(rechazo.CompraRecibida) como dólar oficial comprador?">
+                <input type="hidden" name="id" value="@rechazo.Id" />
+                <button type="submit" class="btn-erp-warning">Aceptar este valor</button>
+            </form>
+        </section>
+    }
+
+    @await Component.InvokeAsync("Dolarizacion", new { estado = Model.Estado })
+
+    <div class="moneda-columnas">
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="manual-titulo">
+            <h2 id="manual-titulo" class="text-base font-semibold text-slate-100">Actualización y carga manual</h2>
+
+            @if (!puedeActualizar)
+            {
+                <p class="mt-2 text-sm text-amber-300">Tenés permiso de lectura. Para actualizar o cargar cotizaciones necesitás moneda:updaterate.</p>
+            }
+            else
+            {
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    <form asp-action="Actualizar" method="post" data-moneda-envio-unico>
+                        <button type="submit" class="btn-erp-secondary">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+                            Actualizar ahora
+                        </button>
+                    </form>
+                    <span class="moneda-ayuda">Consulta @NombreFuente(Model.Estado.Configuracion.FuenteAutomatica) una vez. Máximo una consulta por minuto.</span>
+                </div>
+
+                @if (manualVigente != null)
+                {
+                    <div class="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
+                        <p class="text-sm text-amber-200">
+                            Hay una carga manual vigente (@Pesos(manualVigente.Compra)). Las consultas automáticas se siguen
+                            registrando, pero no cambian la cotización efectiva.
+                        </p>
+                        <p class="mt-1 text-xs text-slate-300">@manualVigente.CreatedBy · @manualVigente.Motivo</p>
+                        <form asp-action="FinalizarManual" method="post" class="mt-2"
+                              data-confirm="¿Quitar la cotización manual? Pasará a regir la última cotización automática.">
+                            <input type="hidden" name="id" value="@manualVigente.Id" />
+                            <button type="submit" class="btn-erp-ghost btn-erp-sm">Quitar carga manual</button>
+                        </form>
+                    </div>
+                }
+
+                <form asp-action="CargarManual" method="post" class="mt-4 space-y-4" aria-labelledby="manual-titulo" data-moneda-envio-unico>
+                    <div class="moneda-campos">
+                        <div class="moneda-campo">
+                            <label asp-for="Manual.Compra"></label>
+                            <input asp-for="Manual.Compra" type="number" step="0.01" min="1" max="10000000" required
+                                   inputmode="decimal" autocomplete="off" class="moneda-input"
+                                   value="@Model.Manual.Compra?.ToString("0.####", CultureInfo.InvariantCulture)" />
+                        </div>
+                        <div class="moneda-campo">
+                            <label asp-for="Manual.Venta"></label>
+                            <input asp-for="Manual.Venta" type="number" step="0.01" min="1" max="10000000"
+                                   inputmode="decimal" autocomplete="off" class="moneda-input"
+                                   value="@Model.Manual.Venta?.ToString("0.####", CultureInfo.InvariantCulture)" />
+                        </div>
+
+                        <fieldset class="moneda-grupo moneda-campo-ancho">
+                            <legend>Prioridad sobre las cotizaciones automáticas</legend>
+                            <label class="moneda-opcion">
+                                <input type="radio" asp-for="Manual.Vigencia" id="vigencia-fecha" value="@CargaManualDolarViewModel.VigenciaHastaFecha" />
+                                Hasta una fecha y hora
+                            </label>
+                            <label class="moneda-opcion">
+                                <input type="radio" asp-for="Manual.Vigencia" id="vigencia-indefinida" value="@CargaManualDolarViewModel.VigenciaIndefinida" />
+                                Hasta que un usuario la quite
+                            </label>
+                        </fieldset>
+
+                        <div class="moneda-campo moneda-campo-ancho">
+                            <label asp-for="Manual.VigenteHasta"></label>
+                            <input asp-for="Manual.VigenteHasta" type="datetime-local" class="moneda-input"
+                                   value="@Model.Manual.VigenteHasta?.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)"
+                                   aria-describedby="vigente-hasta-ayuda" />
+                            <p id="vigente-hasta-ayuda" class="moneda-ayuda">Solo se usa con «Hasta una fecha y hora».</p>
+                        </div>
+
+                        <div class="moneda-campo moneda-campo-ancho">
+                            <label asp-for="Manual.Motivo"></label>
+                            <textarea asp-for="Manual.Motivo" rows="2" required minlength="5" maxlength="500" class="moneda-input"></textarea>
+                        </div>
+
+                        <label class="moneda-opcion moneda-campo-ancho">
+                            <input type="checkbox" asp-for="Manual.ConfirmaVariacion" />
+                            Confirmo que el valor es correcto aunque difiera mucho de la cotización actual
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-erp-primary">Registrar cotización manual</button>
+                </form>
+            }
+        </section>
+
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="config-titulo">
+            <h2 id="config-titulo" class="text-base font-semibold text-slate-100">Actualización automática</h2>
+            @if (!puedeConfigurar)
+            {
+                <p class="mt-2 text-sm text-amber-300">Tenés permiso de lectura. Para cambiar esta configuración necesitás moneda:configure.</p>
+            }
+
+            <form asp-action="GuardarConfiguracion" method="post" class="mt-3 space-y-4" aria-labelledby="config-titulo">
+                <input type="hidden" name="Config.RowVersion" value="@(Model.Config.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
+                <fieldset disabled="@(!puedeConfigurar)" class="space-y-4">
+                    <legend class="sr-only">Configuración de la actualización automática</legend>
+                    <label class="moneda-opcion">
+                        <input type="checkbox" asp-for="Config.ActualizacionAutomatica" />
+                        Actualizar automáticamente
+                    </label>
+
+                    <div class="moneda-campos">
+                        <div class="moneda-campo">
+                            <label asp-for="Config.FuenteAutomatica"></label>
+                            <select asp-for="Config.FuenteAutomatica" class="moneda-input" aria-describedby="fuente-ayuda">
+                                <option value="@FuenteCotizacionDolar.DolarApi">DolarApi (principal)</option>
+                                <option value="@FuenteCotizacionDolar.Bluelytics">Bluelytics (alternativa)</option>
+                            </select>
+                            <p id="fuente-ayuda" class="moneda-ayuda">El ERP nunca cambia de fuente por su cuenta.</p>
+                        </div>
+                        <div class="moneda-campo">
+                            <label asp-for="Config.FrecuenciaMinutos"></label>
+                            <select asp-for="Config.FrecuenciaMinutos" class="moneda-input">
+                                @foreach (var minutos in new[] { 60, 120, 180, 360, 720, 1440 }
+                                             .Append(Model.Config.FrecuenciaMinutos).Distinct().OrderBy(m => m))
+                                {
+                                    <option value="@minutos">@(minutos % 60 == 0 ? (minutos == 60 ? "Cada hora" : $"Cada {minutos / 60} horas") : $"Cada {minutos} minutos")</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="moneda-campo">
+                            <label asp-for="Config.HorasVigenciaDato"></label>
+                            <input asp-for="Config.HorasVigenciaDato" type="number" min="1" max="720" step="1" required class="moneda-input" aria-describedby="vigencia-dato-ayuda" />
+                            <p id="vigencia-dato-ayuda" class="moneda-ayuda">El oficial no publica fines de semana ni feriados.</p>
+                        </div>
+                        <div class="moneda-campo">
+                            <label asp-for="Config.VariacionMaximaPorcentaje"></label>
+                            <input asp-for="Config.VariacionMaximaPorcentaje" type="number" min="1" max="100" step="0.01" required class="moneda-input" aria-describedby="variacion-ayuda"
+                                   value="@Model.Config.VariacionMaximaPorcentaje.ToString("0.##", CultureInfo.InvariantCulture)" />
+                            <p id="variacion-ayuda" class="moneda-ayuda">Un salto mayor queda retenido hasta que alguien lo confirme.</p>
+                        </div>
+                    </div>
+                </fieldset>
+                @if (puedeConfigurar)
+                {
+                    <button type="submit" class="btn-erp-primary">Guardar configuración</button>
+                }
+            </form>
+        </section>
+    </div>
+
+    <section id="historial" class="card-erp-panel p-4 sm:p-5" aria-labelledby="historial-titulo">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 id="historial-titulo" class="text-base font-semibold text-slate-100">Historial de cotizaciones</h2>
+            <form asp-action="Index" method="get" class="flex flex-wrap items-end gap-2">
+                <div class="moneda-campo">
+                    <label for="filtro-tipo">Serie</label>
+                    <select id="filtro-tipo" name="tipo" class="moneda-input">
+                        <option value="">Todas</option>
+                        <option value="@TipoDolar.Oficial" selected="@(Model.FiltroTipo == TipoDolar.Oficial)">Oficial</option>
+                        <option value="@TipoDolar.Blue" selected="@(Model.FiltroTipo == TipoDolar.Blue)">Blue</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-erp-secondary">Filtrar</button>
+            </form>
+        </div>
+
+        @if (Model.Historial.Total == 0)
+        {
+            <p class="mt-4 text-sm text-slate-400">Todavía no hay cotizaciones registradas.</p>
+        }
+        else
+        {
+            <div class="mt-3 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla del historial de cotizaciones">
+                <table class="moneda-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">Fecha del dato</th>
+                            <th scope="col" data-card="half">Serie</th>
+                            <th scope="col" data-card="half">Fuente</th>
+                            <th scope="col" data-card="half" class="num">Compra</th>
+                            <th scope="col" data-card="half" class="num">Venta</th>
+                            <th scope="col">Registrada</th>
+                            <th scope="col">Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in Model.Historial.Cotizaciones)
+                        {
+                            <tr>
+                                <td>@Fecha(fila.FechaDatoUtc)</td>
+                                <td>@(fila.Tipo == TipoDolar.Blue ? "Blue" : "Oficial")</td>
+                                <td>@NombreFuente(fila.Fuente)</td>
+                                <td class="num">@Pesos(fila.Compra)</td>
+                                <td class="num">@Pesos(fila.Venta)</td>
+                                <td>@Fecha(fila.RegistradaUtc)<br /><span class="moneda-ayuda">@fila.CreatedBy</span></td>
+                                <td class="motivo">
+                                    @(fila.Motivo ?? "—")
+                                    @if (fila.Origen == OrigenCotizacionDolar.Manual)
+                                    {
+                                        <span class="moneda-ayuda block">
+                                            @if (fila.ManualFinalizadaUtc is { } finalizada)
+                                            {
+                                                <text>Finalizada el @Fecha(finalizada) por @fila.ManualFinalizadaPor</text>
+                                            }
+                                            else if (fila.ManualHastaUtc is { } hasta)
+                                            {
+                                                <text>Prioridad hasta el @Fecha(hasta)</text>
+                                            }
+                                            else
+                                            {
+                                                <text>Prioridad sin fecha de fin</text>
+                                            }
+                                        </span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Historial.TotalPaginas > 1)
+            {
+                <nav class="mt-3 flex flex-wrap items-center gap-3" aria-label="Páginas del historial">
+                    @if (Model.Historial.Pagina > 1)
+                    {
+                        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-tipo="@Model.FiltroTipo"
+                           asp-route-pagina="@(Model.Historial.Pagina - 1)" asp-fragment="historial">Anterior</a>
+                    }
+                    <span class="text-sm text-slate-400">Página @Model.Historial.Pagina de @Model.Historial.TotalPaginas · @Model.Historial.Total registros</span>
+                    @if (Model.Historial.Pagina < Model.Historial.TotalPaginas)
+                    {
+                        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-tipo="@Model.FiltroTipo"
+                           asp-route-pagina="@(Model.Historial.Pagina + 1)" asp-fragment="historial">Siguiente</a>
+                    }
+                </nav>
+            }
+        }
+    </section>
+
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="consultas-titulo">
+        <h2 id="consultas-titulo" class="text-base font-semibold text-slate-100">Últimas consultas a la fuente</h2>
+        @if (Model.Intentos.Count == 0)
+        {
+            <p class="mt-3 text-sm text-slate-400">Todavía no se consultó ninguna fuente.</p>
+        }
+        else
+        {
+            <div class="mt-3 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de las últimas consultas">
+                <table class="moneda-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">Fecha</th>
+                            <th scope="col" data-card="half">Resultado</th>
+                            <th scope="col" data-card="half">Fuente</th>
+                            <th scope="col">Origen</th>
+                            <th scope="col">Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var intento in Model.Intentos)
+                        {
+                            var insignia = InsigniaResultado(intento.Resultado);
+                            <tr>
+                                <td>@Fecha(intento.FechaUtc)</td>
+                                <td><span class="badge-erp @insignia.Clase">@insignia.Texto</span></td>
+                                <td>@NombreFuente(intento.Fuente)</td>
+                                <td>@(intento.Disparador == DisparadorActualizacionDolar.Programada ? "Programada" : intento.Usuario)</td>
+                                <td class="motivo">
+                                    @intento.Mensaje
+                                    @if (intento.ConfirmadoUtc is { } confirmado)
+                                    {
+                                        <span class="moneda-ayuda block">Confirmada el @Fecha(confirmado) por @intento.ConfirmadoPor</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/moneda-cotizaciones.js" asp-append-version="true"></script>
+}

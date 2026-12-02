@@ -1,0 +1,38 @@
+using System.Net.Http.Headers;
+using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
+
+namespace TheBuryProject.Extensions
+{
+    public static class MonedaServiceCollectionExtensions
+    {
+        public static IServiceCollection AddMonedaModule(this IServiceCollection services)
+        {
+            AgregarProveedor<DolarApiProveedor>(services, DolarApiProveedor.BaseUri);
+            AgregarProveedor<BluelyticsProveedor>(services, BluelyticsProveedor.BaseUri);
+
+            services.AddSingleton<DolarActualizacionCandado>();
+            services.AddScoped<IDolarCotizacionService, DolarCotizacionService>();
+            services.AddSingleton<ICompuertaDolarizacion, CompuertaSoloLaboratorio>();
+            services.AddScoped<IConversionMonetariaService, ConversionMonetariaService>();
+            services.AddScoped<IReferenciaPreciosService, ReferenciaPreciosService>();
+            services.AddHostedService<DolarActualizacionBackgroundService>();
+            return services;
+        }
+
+        private static void AgregarProveedor<TProveedor>(IServiceCollection services, Uri baseUri)
+            where TProveedor : class, IProveedorDolar
+        {
+            services.AddHttpClient<TProveedor>(client =>
+            {
+                client.BaseAddress = baseUri;
+                client.Timeout = TimeSpan.FromSeconds(8);
+                client.MaxResponseContentBufferSize = 64 * 1024;
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                // Identificación genérica: no se envían datos de la instalación ni de sus usuarios.
+                client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ERP-Cotizaciones", "1.0"));
+            });
+            services.AddTransient<IProveedorDolar>(sp => sp.GetRequiredService<TProveedor>());
+        }
+    }
+}

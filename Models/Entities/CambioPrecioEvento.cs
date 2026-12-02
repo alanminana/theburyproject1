@@ -34,5 +34,11 @@ public class CambioPrecioEvento : AuditableEntity
     [StringLength(100)]
     public string? RevertidoPor { get; set; }
 
+    /// <summary>Lista a la que se aplicó el cambio directo; null si fue sobre el precio base.</summary>
+    public int? ListaPrecioId { get; set; }
+
+    /// <summary>Período monetario en el que se creó (null o 0: nunca hubo una conversión).</summary>
+    public int? EpocaMonetaria { get; set; }
+
     public virtual ICollection<CambioPrecioDetalle> Detalles { get; set; } = new List<CambioPrecioDetalle>();
 }

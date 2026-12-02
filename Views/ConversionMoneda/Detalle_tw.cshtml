@@ -1,0 +1,121 @@
+@model TheBuryProject.ViewModels.DetalleConversionViewModel
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Helpers
+@{
+    var conversion = Model.Conversion;
+    ViewData["Title"] = $"Conversión {conversion.Id}";
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    string Pesos(decimal valor) => "$ " + valor.ToString("#,##0.00##", cultura);
+    string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
+    string Usd(decimal? valor) => valor is { } v ? "US$ " + v.ToString("#,##0.00######", cultura) : "—";
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm:ss", cultura);
+    string Entidad(EntidadConvertida entidad) => entidad switch
+    {
+        EntidadConvertida.Producto => "Producto",
+        EntidadConvertida.PrecioLista => "Precio de lista",
+        _ => "Envío o armado"
+    };
+    var operacion = NombreImporte.Operacion(conversion.Tipo);
+    var puedeRecuperar = conversion.Tipo != TipoConversionMonetaria.Recuperacion
+        && User.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) && User.TienePermiso("moneda", "activate");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
+}
+
+<div class="space-y-6">
+    <header>
+        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index">Volver a Moneda y cotizaciones</a>
+        <h1 class="moneda-titulo">Conversión @conversion.Id · @operacion</h1>
+        <p class="moneda-subtitulo">
+            Registro de auditoría: no se edita.
+            @if (conversion.RecuperaConversionId is { } recuperada)
+            {
+                <text> Dejó sin efecto la conversión @recuperada.</text>
+            }
+        </p>
+        @if (puedeRecuperar)
+        {
+            <a class="btn-erp-secondary btn-erp-sm no-underline mt-2" asp-action="Recuperar" asp-route-id="@conversion.Id">
+                ¿Se confirmó por error? Recuperar el estado anterior
+            </a>
+        }
+    </header>
+
+    <section class="card-erp-panel p-4 sm:p-5" aria-label="Datos de la conversión">
+        <dl class="moneda-resumen">
+            <div><dt>Fecha y hora</dt><dd>@Fecha(conversion.FechaUtc)</dd></div>
+            <div><dt>Usuario</dt><dd>@conversion.Usuario@(conversion.Automatica ? " (automática)" : "")</dd></div>
+            <div>
+                <dt>Cotización aplicada</dt>
+                <dd>@Pesos(conversion.CompraAplicada)</dd>
+                <dd class="moneda-ayuda">
+                    @(conversion.CotizacionManual ? "Carga manual" : conversion.Fuente.ToString())@(conversion.CotizacionDesactualizada ? " · desactualizada" : "")
+                    @if (conversion.CompraAnterior is { } anterior)
+                    {
+                        <text> · antes @Pesos(anterior)</text>
+                    }
+                </dd>
+            </div>
+            <div><dt>Identificador de la operación</dt><dd class="moneda-identificador">@conversion.ClaveOperacion</dd></div>
+        </dl>
+        <p class="mt-3 text-sm text-slate-300"><strong>Motivo:</strong> @conversion.Motivo</p>
+    </section>
+
+    <section id="importes" class="card-erp-panel p-4 sm:p-5" aria-labelledby="detalle-titulo">
+        <h2 id="detalle-titulo" class="text-base font-semibold text-slate-100">Importes afectados (@Model.Total)</h2>
+        <div class="mt-3 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de importes de la conversión">
+            <table class="moneda-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">Registro</th>
+                        <th scope="col" data-card="half">Campo</th>
+                        <th scope="col" data-card="half" class="num">Pesos antes</th>
+                        <th scope="col" data-card="half" class="num">USD antes</th>
+                        <th scope="col" data-card="half" class="num">Referencia USD</th>
+                        <th scope="col" data-card="half" class="num">Pesos después</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>@Entidad(item.Entidad), registro @item.RegistroId</td>
+                            <td>@NombreImporte.De(item.Campo)</td>
+                            <td class="num">@Ars(item.ArsAnterior)</td>
+                            <td class="num">@Usd(item.UsdAnterior)</td>
+                            <td class="num">@Usd(item.Usd)</td>
+                            <td class="num">@Ars(item.ArsResultante)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="mt-3 flex items-center justify-between gap-2" aria-label="Páginas de importes">
+                @if (Model.Pagina > 1)
+                {
+                    <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Detalle" asp-route-id="@conversion.Id"
+                       asp-route-pagina="@(Model.Pagina - 1)" asp-fragment="importes">Anterior</a>
+                }
+                else
+                {
+                    <span></span>
+                }
+                <span class="text-sm text-slate-400">Página @Model.Pagina de @Model.TotalPaginas</span>
+                @if (Model.Pagina < Model.TotalPaginas)
+                {
+                    <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Detalle" asp-route-id="@conversion.Id"
+                       asp-route-pagina="@(Model.Pagina + 1)" asp-fragment="importes">Siguiente</a>
+                }
+                else
+                {
+                    <span></span>
+                }
+            </nav>
+        }
+    </section>
+</div>

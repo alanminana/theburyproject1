@@ -2,6 +2,7 @@
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services
@@ -33,6 +34,27 @@ namespace TheBuryProject.Services
 
         #region Registro y reversión
 
+        /// <summary>Registro de historial sin guardar, para quien lo escribe junto con el cambio de precio.</summary>
+        internal static PrecioHistorico NuevoCambio(
+            int productoId,
+            decimal precioCompraAnterior,
+            decimal precioCompraNuevo,
+            decimal precioVentaAnterior,
+            decimal precioVentaNuevo,
+            string? motivoCambio,
+            string usuarioModificacion) => new()
+        {
+            ProductoId = productoId,
+            PrecioCompraAnterior = precioCompraAnterior,
+            PrecioCompraNuevo = precioCompraNuevo,
+            PrecioVentaAnterior = precioVentaAnterior,
+            PrecioVentaNuevo = precioVentaNuevo,
+            MotivoCambio = motivoCambio,
+            FechaCambio = DateTime.UtcNow,
+            UsuarioModificacion = usuarioModificacion,
+            PuedeRevertirse = true
+        };
+
         public async Task<PrecioHistorico> RegistrarCambioAsync(
             int productoId,
             decimal precioCompraAnterior,
@@ -44,18 +66,9 @@ namespace TheBuryProject.Services
         {
             try
             {
-                var historial = new PrecioHistorico
-                {
-                    ProductoId = productoId,
-                    PrecioCompraAnterior = precioCompraAnterior,
-                    PrecioCompraNuevo = precioCompraNuevo,
-                    PrecioVentaAnterior = precioVentaAnterior,
-                    PrecioVentaNuevo = precioVentaNuevo,
-                    MotivoCambio = motivoCambio,
-                    FechaCambio = DateTime.UtcNow,
-                    UsuarioModificacion = usuarioModificacion,
-                    PuedeRevertirse = true
-                };
+                var historial = NuevoCambio(
+                    productoId, precioCompraAnterior, precioCompraNuevo, precioVentaAnterior, precioVentaNuevo,
+                    motivoCambio, usuarioModificacion);
 
                 _context.PreciosHistoricos.Add(historial);
                 await _context.SaveChangesAsync();
@@ -98,6 +111,12 @@ namespace TheBuryProject.Services
         {
             try
             {
+                var propia = _context.Database.CurrentTransaction == null
+                    ? await _context.Database.BeginTransactionAsync()
+                    : null;
+                await using var _ = propia;
+                var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+
                 var historial = await _context.PreciosHistoricos
                     .Include(p => p.Producto)
                     .FirstOrDefaultAsync(p => p.Id == historialId && !p.IsDeleted && !p.Producto.IsDeleted);
@@ -113,6 +132,13 @@ namespace TheBuryProject.Services
                     _logger.LogWarning(
                         "El cambio de precio {HistorialId} no puede revertirse (hay ventas posteriores)",
                         historialId);
+                    return false;
+                }
+
+                if (!referencia.EsDeEstePeriodo(historial.EpocaMonetaria))
+                {
+                    _logger.LogWarning(
+                        "El cambio de precio {HistorialId} es de otro período monetario: no puede revertirse", historialId);
                     return false;
                 }
 
@@ -135,6 +161,8 @@ namespace TheBuryProject.Services
                 if (hayVentasPosteriores)
                 {
                     await MarcarComoNoReversibleAsync(historialId);
+                    if (propia != null)
+                        await propia.CommitAsync();
                     _logger.LogWarning(
                         "No se puede revertir el cambio {HistorialId} porque hay ventas posteriores",
                         historialId);
@@ -143,14 +171,38 @@ namespace TheBuryProject.Services
 
                 // Revertir precios
                 var producto = historial.Producto;
-                producto.PrecioCompra = historial.PrecioCompraAnterior;
-                producto.PrecioVenta = historial.PrecioVentaAnterior;
+                if (referencia.Dolarizado)
+                {
+                    // El producto tiene que seguir como lo dejó este cambio; se restauran las referencias en USD y los
+                    // pesos se derivan a la cotización aplicada.
+                    if (producto.PrecioCompraUsd != historial.PrecioCompraNuevoUsd
+                        || producto.PrecioVentaUsd != historial.PrecioVentaNuevoUsd
+                        || historial.PrecioCompraAnteriorUsd is null
+                        || historial.PrecioVentaAnteriorUsd is null)
+                    {
+                        _logger.LogWarning(
+                            "El producto cambió después del historial {HistorialId}: no puede revertirse", historialId);
+                        return false;
+                    }
+
+                    producto.PrecioCompraUsd = historial.PrecioCompraAnteriorUsd;
+                    producto.PrecioVentaUsd = historial.PrecioVentaAnteriorUsd;
+                    producto.PrecioCompra = ConversionPrecios.APesos(producto.PrecioCompraUsd.Value, referencia.Compra!.Value);
+                    producto.PrecioVenta = ConversionPrecios.APesos(producto.PrecioVentaUsd.Value, referencia.Compra.Value);
+                }
+                else
+                {
+                    producto.PrecioCompra = historial.PrecioCompraAnterior;
+                    producto.PrecioVenta = historial.PrecioVentaAnterior;
+                }
 
                 // Soft delete del registro del historial (unificado)
                 historial.IsDeleted = true;
                 historial.PuedeRevertirse = false;
 
                 await _context.SaveChangesAsync();
+                if (propia != null)
+                    await propia.CommitAsync();
 
                 _logger.LogInformation(
                     "Revertido cambio de precio {HistorialId} para producto {ProductoId}",

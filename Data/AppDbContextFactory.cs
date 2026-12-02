@@ -43,10 +43,16 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
         // (TheBuryProjectDb) exige la misma habilitación explícita que el arranque.
         MigracionesGuard.ValidarDestinoDeDiseno(connectionString, configuration);
 
+        var esLaboratorio = LaboratorioGuard.EsLaboratorio(
+            configuration, Directory.GetCurrentDirectory(), AppContext.BaseDirectory);
+
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
         optionsBuilder.UseSqlServer(connectionString);
         // Cubre `dotnet ef database update --connection …`, que cambia el destino DESPUÉS de crear el contexto.
         optionsBuilder.AddInterceptors(new GuardConexionRealInterceptor(configuration));
+        // Laboratorio: tampoco el CLI de EF puede abrir otra base que la exclusiva.
+        if (esLaboratorio)
+            optionsBuilder.AddInterceptors(LaboratorioGuard.Interceptor);
 
         // Crear el contexto sin IHttpContextAccessor (no está disponible en tiempo de diseño)
         return new AppDbContext(optionsBuilder.Options, null);
