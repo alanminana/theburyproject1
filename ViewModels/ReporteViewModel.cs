@@ -242,6 +242,12 @@ namespace TheBuryProject.ViewModels
     {
         public List<ClienteMorosoViewModel> ClientesMorosos { get; set; } = new();
         public decimal TotalDeudaVencida { get; set; }
+
+        /// <summary>
+        /// Fase 4 (C-14): parte de <see cref="TotalDeudaVencida"/> que es deuda en dólares, en dólares (0 sin créditos en dólares).
+        /// <see cref="TotalDeudaVencida"/> incluye su equivalente en pesos a la cotización del día; los créditos en pesos no cambian.
+        /// </summary>
+        public decimal TotalDeudaVencidaUsd { get; set; }
         /// <summary>H-22: parte de la deuda vencida DENTRO de los dias de gracia (todavia no es mora).</summary>
         public decimal TotalDeudaEnGracia { get; set; }
         /// <summary>H-22: parte de la deuda vencida FUERA de la gracia: la misma que muestra la bandeja de cobranza.</summary>
@@ -270,6 +276,9 @@ namespace TheBuryProject.ViewModels
         public string? ClienteTelefono { get; set; }
         public int CantidadCreditosVencidos { get; set; }
         public decimal TotalDeudaVencida { get; set; }
+
+        /// <summary>Fase 4 (C-14): parte de la deuda vencida del cliente que está en dólares, en dólares (0 sin créditos en dólares).</summary>
+        public decimal TotalDeudaVencidaUsd { get; set; }
         /// <summary>H-22: deuda vencida dentro de los dias de gracia.</summary>
         public decimal DeudaEnGracia { get; set; }
         /// <summary>H-22: deuda vencida fuera de la gracia (mora).</summary>

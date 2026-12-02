@@ -87,7 +87,34 @@ namespace TheBuryProject.ViewModels
             EstadoCuotaResolver.EstaVencidaDerivado(Estado, FechaVencimiento, RelojComercial.Sistema.HoyComercial);
         public int DiasAtraso =>
             EstadoCuotaResolver.DiasAtrasoDerivado(Estado, FechaVencimiento, RelojComercial.Sistema.HoyComercial);
-        public decimal SaldoPendiente => MontoTotal + MontoPunitorio - MontoPagado;
+        /// <summary>
+        /// Saldo de la cuota en pesos. En pesos fijos es lo de siempre. En un crédito en dólares las columnas en pesos NO son deuda: hay que
+        /// informar <see cref="SaldoEquivalentePesos"/> (equivalente a la cotización del día) y, si falta, falla en voz alta en vez de mostrar un
+        /// importe en pesos que no es el real.
+        /// </summary>
+        public decimal SaldoPendiente => EsEnDolares
+            ? SaldoEquivalentePesos ?? throw new InvalidOperationException(
+                "La cuota de un crédito en dólares necesita su equivalente en pesos (SaldoEquivalentePesos) para expresar el saldo.")
+            : MontoTotal + MontoPunitorio - MontoPagado;
+
+        // ---- Fase 4: créditos en dólares. Todo nulo / pesos fijos para los créditos de siempre. ----
+        public ModalidadCredito Modalidad { get; set; } = ModalidadCredito.PesosFijos;
+        public bool EsEnDolares => Modalidad == ModalidadCredito.Dolares;
+        public decimal? MontoCapitalUsd { get; set; }
+        public decimal? MontoInteresUsd { get; set; }
+        public decimal? MontoTotalUsd { get; set; }
+        public decimal? MontoPagadoUsd { get; set; }
+        public decimal? MontoPunitorioUsd { get; set; }
+
+        /// <summary>Saldo en dólares (total + punitorio − pagado); null en pesos fijos.</summary>
+        public decimal? SaldoPendienteUsd => EsEnDolares
+            ? (MontoTotalUsd ?? 0m) + (MontoPunitorioUsd ?? 0m) - (MontoPagadoUsd ?? 0m)
+            : null;
+
+        /// <summary>Equivalente en pesos del saldo en dólares a la cotización informada en <see cref="CotizacionEquivalente"/> (lo completa quien arma la vista).</summary>
+        public decimal? SaldoEquivalentePesos { get; set; }
+
+        public decimal? CotizacionEquivalente { get; set; }
 
         // Propiedades de alerta visual
         [Display(Name = "Color de Alerta")]

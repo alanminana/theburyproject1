@@ -35,16 +35,17 @@ namespace TheBuryProject.Services.Moneda
     {
         /// <summary>Null si se permite; si no, el motivo para mostrar.</summary>
         Task<string?> MotivoDeBloqueoAsync(
-            AppDbContext context, OperacionCreditoDolares operacion,
+            OperacionCreditoDolares operacion,
             AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default);
 
         /// <summary>Verifica la compuerta y, si abre, autoriza ESTE contexto a guardar créditos en dólares. Lanza si está cerrada.</summary>
         Task AutorizarAsync(
-            AppDbContext context, OperacionCreditoDolares operacion,
+            OperacionCreditoDolares operacion,
             AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default);
     }
 
-    public sealed class CompuertaCreditosDolarizados(IHostEnvironment entorno, IDolarCotizacionService cotizaciones) : ICompuertaCreditosDolarizados
+    public sealed class CompuertaCreditosDolarizados(
+        IHostEnvironment entorno, IDolarCotizacionService cotizaciones, AppDbContext context) : ICompuertaCreditosDolarizados
     {
         public const string MotivoFueraDelLaboratorio =
             "Los créditos en dólares solo están disponibles en el laboratorio de la fase 4 hasta la aprobación legal y contable.";
@@ -91,7 +92,7 @@ namespace TheBuryProject.Services.Moneda
         }
 
         public async Task<string?> MotivoDeBloqueoAsync(
-            AppDbContext context, OperacionCreditoDolares operacion,
+            OperacionCreditoDolares operacion,
             AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default)
         {
             if (!EsLaboratorioFase4(entorno.EnvironmentName, context.Database.IsSqlServer(), context.Database.GetConnectionString()))
@@ -107,10 +108,10 @@ namespace TheBuryProject.Services.Moneda
         }
 
         public async Task AutorizarAsync(
-            AppDbContext context, OperacionCreditoDolares operacion,
+            OperacionCreditoDolares operacion,
             AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default)
         {
-            var motivo = await MotivoDeBloqueoAsync(context, operacion, autorizacionVencida, cancellationToken);
+            var motivo = await MotivoDeBloqueoAsync(operacion, autorizacionVencida, cancellationToken);
             if (motivo != null)
                 throw new CreditoDolarizadoNoHabilitadoException(motivo);
             context.CreditosEnDolaresAutorizados = true;

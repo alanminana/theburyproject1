@@ -228,7 +228,8 @@ namespace TheBuryProject.Services
             // Orden de locks: Créditos del cliente (ascendente) -> Cliente. Es el mismo orden que cobros y punitorios (toman
             // el Crédito y luego actualizan el Cliente por scoring); el alta de crédito toma solo el Cliente. Un crédito creado
             // entre la lectura de los ids y el lock del cliente no se bloquea, pero la comprobación posterior lo ve y rechaza.
-            var idsCreditos = await _context.Creditos.AsNoTracking()
+            // Fase 4: la baja del cliente también debe ver sus créditos en dólares (si no, se podría dar de baja con deuda vigente).
+            var idsCreditos = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
                 .Where(cr => cr.ClienteId == id && !cr.IsDeleted)
                 .Select(cr => cr.Id)
                 .ToListAsync();
@@ -263,6 +264,7 @@ namespace TheBuryProject.Services
         private async Task<string?> ObtenerMotivoBloqueoBajaInternoAsync(int id)
         {
             var creditos = await _context.Creditos
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(cr => cr.ClienteId == id && !cr.IsDeleted)
                 .Select(cr => new { cr.Numero, cr.Estado })
@@ -276,7 +278,7 @@ namespace TheBuryProject.Services
                        "Finalizá o cancelá esos créditos antes de darlo de baja.";
             }
 
-            var cuotasImpagas = await _context.Cuotas.AnyAsync(cu =>
+            var cuotasImpagas = await _context.Cuotas.ConCreditosEnDolares().AnyAsync(cu =>
                 !cu.IsDeleted &&
                 cu.Credito.ClienteId == id &&
                 !cu.Credito.IsDeleted &&

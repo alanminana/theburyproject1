@@ -42,7 +42,11 @@ public class CreditosDolarizadosArquitecturaTests
     public void ColumnasEnDolares_SoloLasUsanLosArchivosAutorizados()
     {
         var infractores = ArchivosCs()
-            .Where(a => ColumnasUsd.IsMatch(File.ReadAllText(a.Ruta)) && !AutorizadosParaColumnasUsd.Contains(a.Relativa))
+            .Where(a => ColumnasUsd.IsMatch(File.ReadAllText(a.Ruta))
+                         && !AutorizadosParaColumnasUsd.Contains(a.Relativa)
+                         && !Registrados().Contains(a.Relativa)                       // lectores del inventario (adaptados, rechazan o pendientes con su nota)
+                         && !a.Relativa.StartsWith("ViewModels/", StringComparison.Ordinal)  // transportan datos, no deciden
+                         && !a.Relativa.StartsWith("Services/Models/", StringComparison.Ordinal))
             .Select(a => a.Relativa)
             .ToList();
 
@@ -80,19 +84,29 @@ public class CreditosDolarizadosArquitecturaTests
         Assert.True(duplicadas.Count == 0, "Entradas duplicadas: " + string.Join(", ", duplicadas));
     }
 
+    private static readonly Regex DeclaraManejoDeDolares = new(
+        @"ConCreditosEnDolares|ValuacionDeuda|CreditoDolaresCalculador|ModalidadCredito", RegexOptions.Compiled);
+
     [Fact]
-    public void UnLectorAdaptado_RealmenteDeclaraComoManejaLosDolares()
+    public void UnLectorAdaptadoORechazante_RealmenteDeclaraComoManejaLosDolares()
     {
         var raiz = RepoRoot();
         var sinDeclarar = LectoresDeDeudaEnDolares.Todos
-            .Where(l => l.Estado == EstadoLectorDeuda.Adaptado)
-            .Where(l =>
-            {
-                var texto = File.ReadAllText(Path.Combine(raiz, l.Archivo));
-                return !texto.Contains("ConCreditosEnDolares") && !texto.Contains("DeudaCreditoCalculador");
-            })
+            .Where(l => l.Estado is EstadoLectorDeuda.Adaptado or EstadoLectorDeuda.RechazaExpresamente)
+            .Where(l => !DeclaraManejoDeDolares.IsMatch(File.ReadAllText(Path.Combine(raiz, l.Archivo))))
             .Select(l => l.Archivo).ToList();
-        Assert.True(sinDeclarar.Count == 0, "Marcados como Adaptado sin usar ConCreditosEnDolares ni DeudaCreditoCalculador: " + string.Join(", ", sinDeclarar));
+        Assert.True(sinDeclarar.Count == 0,
+            "Marcados como Adaptado/RechazaExpresamente sin ninguna referencia a los créditos en dólares: " + string.Join(", ", sinDeclarar));
+    }
+
+    [Fact]
+    public void LosLectoresAdaptadosOPendientes_TienenUnaNotaConLoQueFalta()
+    {
+        var sinNota = LectoresDeDeudaEnDolares.Todos
+            .Where(l => l.Estado is EstadoLectorDeuda.PendienteUsd or EstadoLectorDeuda.Adaptado or EstadoLectorDeuda.RechazaExpresamente)
+            .Where(l => string.IsNullOrWhiteSpace(l.Nota) || string.IsNullOrWhiteSpace(l.Etapa))
+            .Select(l => l.Archivo).ToList();
+        Assert.True(sinNota.Count == 0, "Sin etapa o nota: " + string.Join(", ", sinNota));
     }
 
     [Fact]

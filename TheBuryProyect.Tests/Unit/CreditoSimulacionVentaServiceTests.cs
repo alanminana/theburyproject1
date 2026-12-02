@@ -832,6 +832,90 @@ public sealed class CreditoSimulacionVentaServiceTests
     // contexto de productos") para no romper por TasaGlobalNoConfigurada. Default 5% cuando el
     // caller no wirea uno explícito — los tests que sí prueban la resolución del % siguen pasando
     // su propio doble.
+    // ===== Fase 4: simulación en dólares (C-02) =====
+
+    private sealed class CompuertaFalsa(string? motivo) : TheBuryProject.Services.Moneda.ICompuertaCreditosDolarizados
+    {
+        public Task<string?> MotivoDeBloqueoAsync(
+            TheBuryProject.Services.Moneda.OperacionCreditoDolares operacion,
+            TheBuryProject.Services.Moneda.AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(motivo);
+
+        public Task AutorizarAsync(
+            TheBuryProject.Services.Moneda.OperacionCreditoDolares operacion,
+            TheBuryProject.Services.Moneda.AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class CotizacionFalsa(decimal? compra, EstadoCotizacionDolar estado = EstadoCotizacionDolar.Vigente)
+        : TheBuryProject.Services.Moneda.ICotizacionDeudaProvider
+    {
+        public Task<TheBuryProject.Services.Moneda.CotizacionDeuda?> ObtenerAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(compra is null ? null : new TheBuryProject.Services.Moneda.CotizacionDeuda(compra.Value, 1, DateTime.UtcNow, estado));
+    }
+
+    private static CreditoSimulacionVentaService CrearServiceUsd(
+        TheBuryProject.Services.Moneda.ICompuertaCreditosDolarizados? compuerta, TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? cotizaciones) =>
+        new(new FinancialCalculationService(), new TasaCreditoPersonalConfigService(10m), compuerta: compuerta, cotizaciones: cotizaciones);
+
+    private static CreditoSimulacionVentaRequest RequestUsd(decimal gastos = 0m) => new()
+    {
+        TotalVenta = 1_000_000m, Anticipo = 200_000m, Cuotas = 6, GastosAdministrativos = gastos, FechaPrimeraCuota = "2027-01-10",
+        ProductoIds = new[] { 7 }, Modalidad = ModalidadCredito.Dolares
+    };
+
+    [Fact]
+    public async Task SimularEnPesos_NoSerializaNingunCampoDeDolares()
+    {
+        var service = CrearServiceUsd(null, null);
+        var r = await service.SimularAsync(Request(productoIds: new[] { 7 }));
+
+        Assert.True(r.EsValido);
+        var json = System.Text.Json.JsonSerializer.Serialize(r.Plan);
+        Assert.DoesNotContain("moneda", json);
+        Assert.DoesNotContain("cotizacion", json);
+        Assert.DoesNotContain("Equivalente", json);
+    }
+
+    [Fact]
+    public async Task SimularEnDolares_ConvierteElFinanciadoUnaVez_YArmaElPlanConLasFormulasDeSiempre()
+    {
+        var service = CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m));
+
+        var r = await service.SimularAsync(RequestUsd());
+
+        Assert.True(r.EsValido, r.Error?.error);
+        var plan = r.Plan!;
+        Assert.Equal("USD", plan.moneda);
+        Assert.Equal(1_600m, plan.cotizacion);
+        Assert.Equal(800_000m, plan.montoFinanciadoPesos);
+        Assert.Equal(500m, plan.montoFinanciado);                       // US$ 500: el ejemplo del propietario
+        Assert.Equal(500m, plan.cuotas.Sum(c => c.capital));             // Σ capital = deuda, sin restos
+        Assert.Equal(plan.totalAPagar, plan.cuotas.Sum(c => c.total));
+        Assert.Equal(1_000_000m, plan.totalVenta);
+        Assert.Equal(200_000m, plan.anticipo);                           // el anticipo se queda en pesos
+        Assert.Equal(TheBuryProject.Services.Moneda.CreditoDolaresCalculador.ImporteEnPesos(plan.cuotaEstimada, 1_600m), plan.cuotaEstimadaEquivalentePesos);
+    }
+
+    [Fact]
+    public async Task SimularEnDolares_SinCompuertaOCerrada_OSinCotizacionVigente_OConGastos_SeRechaza()
+    {
+        var sinCompuerta = await CrearServiceUsd(null, new CotizacionFalsa(1_600m)).SimularAsync(RequestUsd());
+        Assert.False(sinCompuerta.EsValido);
+
+        var cerrada = await CrearServiceUsd(new CompuertaFalsa("cerrada por prueba"), new CotizacionFalsa(1_600m)).SimularAsync(RequestUsd());
+        Assert.Equal("cerrada por prueba", cerrada.Error!.error);
+
+        var vencida = await CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m, EstadoCotizacionDolar.Desactualizada)).SimularAsync(RequestUsd());
+        Assert.Equal(TheBuryProject.Services.Moneda.CompuertaCreditosDolarizados.MotivoSinCotizacionVigente, vencida.Error!.error);
+
+        var sinCotizacion = await CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(null)).SimularAsync(RequestUsd());
+        Assert.False(sinCotizacion.EsValido);
+
+        var gastos = await CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m)).SimularAsync(RequestUsd(gastos: 1_000m));
+        Assert.Contains("contador", gastos.Error!.error);
+    }
+
     private static CreditoSimulacionVentaService CrearService(
         RecordingFinancialCalculationService financial,
         IConfiguracionPagoService? configuracionPagoService = null,

@@ -26,6 +26,11 @@ namespace TheBuryProject.ViewModels
         public int CuotasVencidasTotal { get; set; }
         public decimal MontoVencidoTotal { get; set; }
 
+        // Fase 4 (C-14): la deuda en dólares se muestra aparte, en dólares. Los totales en pesos de arriba ya incluyen su equivalente a la cotización
+        // del día, para que ninguna deuda quede sin contar; con solo créditos en pesos estos dos valores son 0.
+        public decimal SaldoPendienteUsd { get; set; }
+        public decimal MontoVencidoUsd { get; set; }
+
         // KPIs de Cobranza
         public decimal CobranzaHoy { get; set; }
         public decimal CobranzaMes { get; set; }
@@ -82,6 +87,8 @@ namespace TheBuryProject.ViewModels
         public int ClienteId { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public decimal Monto { get; set; }
+        /// <summary>Fase 4: saldo en dólares si la cuota es de un crédito en dólares (entonces <see cref="Monto"/> es su equivalente en pesos); null en pesos fijos.</summary>
+        public decimal? MontoUsd { get; set; }
         public int DiasParaVencer { get; set; }
         public List<CreditoProductoAsociadoViewModel> ProductosAsociados { get; set; } = new();
     }
@@ -100,6 +107,8 @@ namespace TheBuryProject.ViewModels
         public int ClienteId { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public decimal Monto { get; set; }
+        /// <summary>Fase 4: saldo en dólares si la cuota es de un crédito en dólares (entonces <see cref="Monto"/> es su equivalente en pesos); null en pesos fijos.</summary>
+        public decimal? MontoUsd { get; set; }
         public int DiasVencidos { get; set; }
         public decimal MontoPunitorio { get; set; }
         public List<CreditoProductoAsociadoViewModel> ProductosAsociados { get; set; } = new();

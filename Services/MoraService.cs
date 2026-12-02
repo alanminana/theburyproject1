@@ -1604,6 +1604,13 @@ namespace TheBuryProject.Services
             if (solicitud.MontoCondonar != 0m)
                 throw new InvalidOperationException("Los acuerdos de pago no admiten condonación ni descuentos: la deuda se financia completa.");
 
+            // Fase 4 (C-09): sin acuerdos de pago ni refinanciaciones sobre créditos en dólares en esta versión; los de pesos no cambian.
+            var enDolares = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(c => c.Id == solicitud.CreditoId && c.Modalidad == ModalidadCredito.Dolares);
+            if (enDolares)
+                throw new InvalidOperationException(
+                    "Los acuerdos de pago y las refinanciaciones no están disponibles para créditos en dólares (C-09).");
+
             var creditoDelCliente = await _context.Creditos
                 .AsNoTracking()
                 .AnyAsync(c => c.Id == solicitud.CreditoId && c.ClienteId == solicitud.ClienteId && !c.IsDeleted);

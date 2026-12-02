@@ -8,6 +8,9 @@ namespace TheBuryProject.Services.Moneda
         /// <summary>Maneja créditos en dólares de forma explícita (opt-in con <c>ConCreditosEnDolares</c> o <c>DeudaCreditoCalculador</c>).</summary>
         Adaptado = 2,
 
+        /// <summary>Rechaza expresamente operar sobre créditos en dólares (con mensaje claro) hasta que haya criterio aprobado; tiene la barrera y su prueba.</summary>
+        RechazaExpresamente = 5,
+
         /// <summary>Seguirá sin ver créditos en dólares a propósito (p. ej. el backfill histórico solo existe para créditos en pesos).</summary>
         SoloPesosPorDiseno = 3,
 
@@ -33,22 +36,22 @@ namespace TheBuryProject.Services.Moneda
             Pend("Controllers/CreditoController.cs", "4.3", "pantallas de cobro y detalle"),
             Pend("Controllers/VentaController.cs", "4.2", "crédito de la venta"),
             Pend("Services/VentaService.cs", "4.2", "otorgamiento al confirmar la venta, anulación, devoluciones"),
-            Pend("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación del plan"),
-            Pend("Services/PlanCuotasProyector.cs", "4.2", "proyección del plan de cuotas"),
-            Pend("Helpers/AutoMapperProfile.cs", "4.2", "mapeo de entidades a ViewModels"),
+            Ado("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación en USD tras la compuerta, una conversión, sin gastos (C-02); probada"),
+            Ado("Services/PlanCuotasProyector.cs", "4.2", "plan persistido y proyectado en USD con Moneda explícita; probado"),
+            Ado("Helpers/AutoMapperProfile.cs", "4.2", "ViewModels con modalidad y dólares; el formulario nunca los escribe; probado"),
             Pend("Helpers/VentaViewBagBuilder.cs", "4.2", "datos de crédito del formulario de venta"),
 
             // Mora, punitorios, cupo, reportes (4.4)
-            Pend("Services/MoraService.cs", "4.4", "mora, alertas, acuerdos (C-08, C-09)"),
-            Pend("Services/PunitorioService.cs", "4.4", "punitorios en USD (C-07; tasa sin definir)"),
-            Pend("Services/CreditoDisponibleService.cs", "4.4", "cupo (C-10)"),
-            Pend("Services/ValidacionVentaService.cs", "4.4", "cupo en la venta (C-10)"),
+            Pend("Services/MoraService.cs", "4.4", "acuerdos rechazados para dólares (C-09, probado); faltan el proceso de mora, alertas y bloqueos con equivalente (C-08)"),
+            Rec("Services/PunitorioService.cs", "4.4", "rechaza créditos en dólares hasta definir tasa y cláusula (C-07); probado"),
+            Ado("Services/CreditoDisponibleService.cs", "4.4", "cupo: saldo en dólares a la cotización del día (C-10); pruebas en CreditosDolaresLectoresTests"),
+            Ado("Services/ValidacionVentaService.cs", "4.4", "saldo propio y cupo contra un crédito específico en pesos equivalentes (C-10); probado"),
             Pend("Services/ClienteAptitudService.cs", "4.4", "aptitud crediticia"),
             Pend("Services/ClienteScoringService.cs", "4.4", "scoring por mora"),
             Pend("Services/ClienteScoringCalculator.cs", "4.4", "scoring por mora"),
-            Pend("Services/ClienteService.cs", "4.4", "cuotas impagas del cliente"),
-            Pend("Services/DashboardService.cs", "4.4", "deuda vencida y por vencer (C-14)"),
-            Pend("Services/ReporteService.cs", "4.4", "reportes de cuotas (C-14)"),
+            Pend("Services/ClienteService.cs", "4.4", "baja del cliente protegida con créditos y cuotas en dólares (probado); faltan el listado y MontoAdeudado"),
+            Pend("Services/DashboardService.cs", "4.4", "KPIs de deuda y listas adaptados y probados; faltan efectividad de cobranza, cobranza por mes y créditos por estado en dólares (C-14)"),
+            Ado("Services/ReporteService.cs", "4.4", "morosidad: deuda en dólares con su equivalente y aparte (C-14); probado"),
             Pend("Services/CreditoUiQueryService.cs", "4.4", "consultas de las pantallas de crédito"),
 
             // Documentos (4.5)
@@ -74,6 +77,12 @@ namespace TheBuryProject.Services.Moneda
         ];
 
         public static int Pendientes => Todos.Count(l => l.Estado == EstadoLectorDeuda.PendienteUsd);
+
+        private static LectorDeDeuda Ado(string archivo, string etapa, string nota) =>
+            new(archivo, EstadoLectorDeuda.Adaptado, etapa, nota);
+
+        private static LectorDeDeuda Rec(string archivo, string etapa, string nota) =>
+            new(archivo, EstadoLectorDeuda.RechazaExpresamente, etapa, nota);
 
         private static LectorDeDeuda Pend(string archivo, string etapa, string nota) =>
             new(archivo, EstadoLectorDeuda.PendienteUsd, etapa, nota);

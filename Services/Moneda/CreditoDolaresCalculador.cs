@@ -150,6 +150,42 @@ namespace TheBuryProject.Services.Moneda
         }
     }
 
+    /// <summary>
+    /// Valuación en pesos de deudas expresadas en cualquiera de las dos modalidades (cupo, mora, reportes). Para pesos fijos devuelve EXACTAMENTE
+    /// lo de siempre; para dólares convierte una sola vez (con la cotización del día o, si nunca hubo una, la de origen del crédito).
+    /// </summary>
+    public static class ValuacionDeuda
+    {
+        /// <summary>Cotización con la que se valúa un crédito en dólares: la del día, y si no existe, la de su origen.</summary>
+        public static decimal CotizacionParaValuar(decimal? cotizacionDelDia, decimal? tipoCambioOrigen) =>
+            cotizacionDelDia ?? tipoCambioOrigen
+            ?? throw new InvalidOperationException("No hay cotización para expresar en pesos la deuda de un crédito en dólares.");
+
+        /// <summary>Saldo de una cuota en pesos: pesos fijos = <c>MontoTotal − MontoPagado</c>; dólares = (total − pagado en USD) a la cotización de valuación.</summary>
+        public static decimal SaldoCuotaEnPesos(
+            ModalidadCredito modalidad, decimal montoTotal, decimal montoPagado, decimal? totalUsd, decimal? pagadoUsd,
+            decimal? cotizacionDelDia, decimal? tipoCambioOrigen)
+        {
+            if (modalidad == ModalidadCredito.PesosFijos)
+                return montoTotal - montoPagado;
+
+            var saldoUsd = (totalUsd ?? 0m) - (pagadoUsd ?? 0m);
+            return CreditoDolaresCalculador.ImporteEnPesos(saldoUsd, CotizacionParaValuar(cotizacionDelDia, tipoCambioOrigen));
+        }
+
+        /// <summary>Capital pendiente del crédito en pesos (lo que consume cupo, C-10).</summary>
+        public static decimal SaldoCreditoEnPesos(
+            ModalidadCredito modalidad, decimal saldoPendiente, decimal? saldoPendienteUsd,
+            decimal? cotizacionDelDia, decimal? tipoCambioOrigen)
+        {
+            if (modalidad == ModalidadCredito.PesosFijos)
+                return saldoPendiente;
+
+            return CreditoDolaresCalculador.ImporteEnPesos(
+                saldoPendienteUsd ?? 0m, CotizacionParaValuar(cotizacionDelDia, tipoCambioOrigen));
+        }
+    }
+
     /// <summary>Rechazo por modalidad: las operaciones sin criterio aprobado para créditos en dólares (C-06, C-09, C-11).</summary>
     public static class CreditoModalidadGuard
     {

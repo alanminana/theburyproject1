@@ -80,6 +80,7 @@ Restricciones (locales a cada tabla, porque un CHECK no ve la fila padre; la coh
   - Orden de evaluación: (1) si `pesos − costo(saldo) > 0,01` ⇒ rechazo (sobrepago); (2) si `costo(saldo) − pesos ≤ 0,01` ⇒ cancela el
     saldo exacto y registra `costo(saldo)` (misma tolerancia de $ 0,01 que el cobro en pesos); (3) si no, parcial: los máximos
     centavos de dólar cuyo costo no supera lo entregado; `usd < 0,01` ⇒ rechazo; se cobra solo el costo (lo que sobra no se cobra).
+  - **Aprobado técnicamente el 2026-12-02 (sujeto a validación contable):** no cobrar el sobrante, rechazar pagos < US$ 0,01, redondeo acumulativo a igual cotización, sin recalcular históricos.
   - Lo que un contador puede preferir distinto (a ratificar): el sobrante de un parcial se devuelve (hoy) en vez de acumularse
     como crédito del cliente; y un pago más chico que un centavo de dólar se rechaza.
 - Invariantes verificadas con pruebas de propiedades: Σ acreditado = deuda original tras pagos hasta saldo cero; sin
@@ -180,6 +181,22 @@ Sobrepago: rechazo. Rechazo ⇒ ningún cambio parcial (transacción).
   sus cuotas, cobros, punitorios, acuerdos, alertas o contratos (incluidos `Include`). Para créditos en pesos la condición es siempre
   verdadera. Es el reemplazo de adaptar 60+ sitios de consulta uno por uno: lo no adaptado queda ciego, no equivocado. Adaptar un lector
   = cambiar su estado en `LectoresDeDeudaEnDolares` a `Adaptado` con el opt-in y la lógica en dólares.
+
+## 6 ter. Qué es una columna en pesos de un crédito en dólares (definición para 4.2)
+
+- `Credito.TotalAPagar` y `Cuota.MontoCapital/MontoInteres/MontoTotal`: **equivalente congelado al origen**, solo informativo (qué se pactó en pesos al otorgar). **No es deuda.**
+- `Cuota.MontoPagado`: **pesos efectivamente cobrados** (suma de `PagoCuota.ImporteTotal`); es el dato histórico para cobranza y reportes (C-14). Nunca se compara con `MontoTotal`.
+- La deuda de un crédito en dólares se lee **siempre** de las columnas `*Usd`, y su equivalente en pesos con `ValuacionDeuda` (cotización del día; si nunca hubo una,
+  la de origen del crédito).
+
+## 6 quater. Estado de los lectores (2026-12-02)
+
+La fuente de verdad es `LectoresDeDeudaEnDolares`. **Adaptados y probados:** cupo (`CreditoDisponibleService`), validación de ventas (saldo propio y cupo contra un
+crédito), simulación (`CreditoSimulacionVentaService`, solo con la compuerta abierta y una cotización vigente, sin gastos), proyección del plan, ViewModels y mapeos,
+reporte de morosidad. **Rechazan expresamente:** punitorios (C-07, falta tasa y cláusula) y acuerdos de pago (C-09). **Parciales (siguen pendientes):** Dashboard
+(KPIs de deuda, listas y morosidad listos; faltan efectividad de cobranza y cobranza por mes), Mora (acuerdos rechazados; falta el proceso de mora, alertas y bloqueos),
+baja de clientes (protegida), `CreditoService` (cobro rechazado explícitamente; faltan estado de cuotas vencidas, cobros y saldo). **Sin adaptar:** documentos,
+contratos, Caja, controladores y vistas (4.2–4.5). Mientras quede alguno pendiente la compuerta no abre.
 
 ## 7 bis. Punitorios: circuito completo (condición de 4.4)
 

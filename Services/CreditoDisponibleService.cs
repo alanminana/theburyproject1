@@ -5,6 +5,7 @@ using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Services
 {
@@ -22,11 +23,14 @@ namespace TheBuryProject.Services
 
         private readonly AppDbContext _context;
         private readonly ILogger<CreditoDisponibleService> _logger;
+        private readonly ICotizacionDeudaProvider? _cotizaciones;
 
-        public CreditoDisponibleService(AppDbContext context, ILogger<CreditoDisponibleService> logger)
+        public CreditoDisponibleService(
+            AppDbContext context, ILogger<CreditoDisponibleService> logger, ICotizacionDeudaProvider? cotizaciones = null)
         {
             _context = context;
             _logger = logger;
+            _cotizaciones = cotizaciones;
         }
 
         public async Task<decimal> ObtenerLimitePorPuntajeAsync(
@@ -41,16 +45,25 @@ namespace TheBuryProject.Services
             int clienteId,
             CancellationToken cancellationToken = default)
         {
-            var saldosVigentes = await _context.Creditos
+            // Fase 4 (C-10): un crédito en dólares consume cupo por el equivalente en pesos de su saldo pendiente en dólares, a la cotización
+            // del día; el cupo disponible puede subir o bajar sin que el cliente compre nada. Para pesos fijos es exactamente lo de siempre.
+            var saldos = await _context.Creditos
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(c => c.ClienteId == clienteId
                             && !c.IsDeleted
-                            && c.SaldoPendiente > 0
+                            && ((c.Modalidad == ModalidadCredito.PesosFijos && c.SaldoPendiente > 0)
+                                || (c.Modalidad == ModalidadCredito.Dolares && c.SaldoPendienteUsd > 0))
                             && EstadosVigentes.Contains(c.Estado))
-                .Select(c => c.SaldoPendiente)
+                .Select(c => new { c.Modalidad, c.SaldoPendiente, c.SaldoPendienteUsd, c.TipoCambioOrigen })
                 .ToListAsync(cancellationToken);
 
-            return saldosVigentes.Sum();
+            decimal? cotizacionDelDia = null;
+            if (_cotizaciones != null && saldos.Any(s => s.Modalidad == ModalidadCredito.Dolares))
+                cotizacionDelDia = (await _cotizaciones.ObtenerAsync(cancellationToken))?.Compra;
+
+            return saldos.Sum(s => ValuacionDeuda.SaldoCreditoEnPesos(
+                s.Modalidad, s.SaldoPendiente, s.SaldoPendienteUsd, cotizacionDelDia, s.TipoCambioOrigen));
         }
 
         public async Task<CreditoDisponibleResultado> CalcularDisponibleAsync(

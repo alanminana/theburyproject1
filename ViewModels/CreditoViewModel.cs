@@ -73,6 +73,13 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Saldo Pendiente")]
         public decimal SaldoPendiente { get; set; }
 
+        // ---- Fase 4: créditos en dólares. Pesos fijos y nulos para los créditos de siempre. ----
+        public ModalidadCredito Modalidad { get; set; } = ModalidadCredito.PesosFijos;
+        public bool EsEnDolares => Modalidad == ModalidadCredito.Dolares;
+        public decimal? MontoFinanciadoUsd { get; set; }
+        public decimal? SaldoPendienteUsd { get; set; }
+        public decimal? TipoCambioOrigen { get; set; }
+
         [Display(Name = "Estado")]
         public EstadoCredito Estado { get; set; }
 

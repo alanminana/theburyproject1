@@ -212,6 +212,11 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.ProductosAsociados, o => o.Ignore());
 
             CreateMap<CreditoViewModel, Credito>()
+                // Fase 4: la modalidad y los datos en dólares los fija solo el servidor al otorgar (nunca el formulario).
+                .ForMember(d => d.Modalidad, o => o.Ignore())
+                .ForMember(d => d.MontoFinanciadoUsd, o => o.Ignore())
+                .ForMember(d => d.SaldoPendienteUsd, o => o.Ignore())
+                .ForMember(d => d.TipoCambioOrigen, o => o.Ignore())
                 .ForMember(d => d.GastosAdministrativos, o => o.Ignore())
                 .ForMember(d => d.Cliente, o => o.Ignore())
                 .ForMember(d => d.Garante, o => o.Ignore())
@@ -221,11 +226,20 @@ namespace TheBuryProject.Helpers
             // Cuota
             // =======================
             CreateMap<Cuota, CuotaViewModel>()
+                .ForMember(d => d.Modalidad, o => o.MapFrom(s => s.Credito != null ? s.Credito.Modalidad : ModalidadCredito.PesosFijos))
+                .ForMember(d => d.SaldoEquivalentePesos, o => o.Ignore())
+                .ForMember(d => d.CotizacionEquivalente, o => o.Ignore())
                 .ForMember(d => d.CreditoNumero, o => o.MapFrom(s => s.Credito != null ? s.Credito.Numero : string.Empty))
                 .ForMember(d => d.ClienteNombre, o => o.MapFrom(s => s.Credito != null && s.Credito.Cliente != null ? s.Credito.Cliente.ToDisplayName() : string.Empty))
                 .ForMember(d => d.CuotaRowVersionBase64, o => o.MapFrom(s => Convert.ToBase64String(s.RowVersion ?? Array.Empty<byte>())));
 
             CreateMap<CuotaViewModel, Cuota>()
+                // Fase 4: los importes en dólares de una cuota nunca vuelven desde un formulario.
+                .ForMember(d => d.MontoCapitalUsd, o => o.Ignore())
+                .ForMember(d => d.MontoInteresUsd, o => o.Ignore())
+                .ForMember(d => d.MontoTotalUsd, o => o.Ignore())
+                .ForMember(d => d.MontoPagadoUsd, o => o.Ignore())
+                .ForMember(d => d.MontoPunitorioUsd, o => o.Ignore())
                 .ForMember(d => d.Credito, o => o.Ignore());
 
             // =======================

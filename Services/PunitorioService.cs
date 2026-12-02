@@ -61,9 +61,24 @@ namespace TheBuryProject.Services
             _logger = logger;
         }
 
+        /// <summary>
+        /// Fase 4 (C-07): los punitorios de créditos en dólares no se calculan, aplican ni anulan hasta que el asesor legal y el contador definan la
+        /// tasa y la cláusula. El filtro SoloPesosFijos ya los haría «no encontrados»; se rechazan de forma explícita para que el motivo sea claro.
+        /// </summary>
+        private async Task ExigirCuotaEnPesosAsync(int cuotaId, CancellationToken cancellationToken)
+        {
+            var enDolares = await _context.Cuotas.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(c => c.Id == cuotaId && c.Credito.Modalidad == ModalidadCredito.Dolares, cancellationToken);
+            if (enDolares)
+                throw new InvalidOperationException(
+                    "Los punitorios de créditos en dólares todavía no están habilitados: falta definir la tasa y la cláusula (C-07).");
+        }
+
+
         public async Task<PunitorioConsultaResultado> CalcularCuotaAsync(
             int cuotaId, DateOnly? fechaCalculo = null, CancellationToken cancellationToken = default)
         {
+            await ExigirCuotaEnPesosAsync(cuotaId, cancellationToken);
             var cuota = await _context.Cuotas
                 .AsNoTracking()
                 .Include(c => c.Pagos)
@@ -106,6 +121,7 @@ namespace TheBuryProject.Services
         public async Task<PunitorioCuotaDetalleResultado> ObtenerDetalleCuotaAsync(
             int cuotaId, CancellationToken cancellationToken = default)
         {
+            await ExigirCuotaEnPesosAsync(cuotaId, cancellationToken);
             var cuota = await _context.Cuotas
                 .AsNoTracking()
                 .Include(c => c.Pagos)
@@ -343,6 +359,8 @@ namespace TheBuryProject.Services
                     MotivoRechazoPunitorioAplicado.SolicitudInvalida,
                     "El motivo es obligatorio para aplicar un punitorio.");
 
+            await ExigirCuotaEnPesosAsync(cuotaId, cancellationToken);
+
             // El crédito se resuelve ANTES de abrir la transacción (sin locks retenidos): el lock del crédito es lo primero
             // que se toma adentro, igual que en el cobro y en la activación de un acuerdo (orden de locks de CreditoConcurrencia).
             var creditoIdDeLaCuota = await _context.Cuotas.AsNoTracking()
@@ -552,6 +570,11 @@ namespace TheBuryProject.Services
             ArgumentNullException.ThrowIfNull(comando);
 
             var usuarioAutorizado = ValidarAutorizacion(AccionAnularPunitorio, "anular");
+
+            if (await _context.PunitoriosAplicados.ConCreditosEnDolares().AsNoTracking()
+                    .AnyAsync(p => p.Id == punitorioAplicadoId && p.Cuota.Credito.Modalidad == ModalidadCredito.Dolares, cancellationToken))
+                throw new InvalidOperationException(
+                    "Los punitorios de créditos en dólares todavía no están habilitados: falta definir la tasa y la cláusula (C-07).");
 
             if (string.IsNullOrWhiteSpace(comando.Motivo))
                 throw new PunitorioAplicadoRechazadoException(
