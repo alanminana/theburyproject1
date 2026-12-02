@@ -15,6 +15,7 @@ using TheBuryProject.Services;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Controllers
@@ -113,6 +114,8 @@ namespace TheBuryProject.Controllers
         }
 
         private readonly IChequeRecibidoService? _chequeService;
+        private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
+        private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
 
         public VentaController(
             IVentaService ventaService,
@@ -128,8 +131,12 @@ namespace TheBuryProject.Controllers
             AppDbContext context,
             IRelojComercial reloj,
             IVentaEnvioService ventaEnvioService,
-            IChequeRecibidoService? chequeService = null)
+            IChequeRecibidoService? chequeService = null,
+            ICompuertaCreditosDolarizados? compuertaDolares = null,
+            ICreditoLecturaConfiguracion? lecturaConfiguracion = null)
         {
+            _compuertaDolares = compuertaDolares;
+            _lecturaConfiguracion = lecturaConfiguracion;
             _chequeService = chequeService;
             _ventaService = ventaService;
             _logger = logger;
@@ -145,6 +152,26 @@ namespace TheBuryProject.Controllers
             _reloj = reloj;
             _ventaEnvioService = ventaEnvioService;
         }
+
+        internal async Task<string?> MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(int ventaId)
+        {
+            var creditoId = await _context.Ventas.AsNoTracking().Where(v => v.Id == ventaId).Select(v => v.CreditoId).FirstOrDefaultAsync();
+            if (creditoId is null)
+                return null;
+
+            var enDolaresConfigurado = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(c => c.Id == creditoId && c.Modalidad == ModalidadCredito.Dolares && c.Estado == EstadoCredito.Configurado);
+            if (!enDolaresConfigurado)
+                return null;
+
+            return _compuertaDolares is null
+                ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+                : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
+        }
+
+        /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
+        private Task<CreditoViewModel?> ObtenerCreditoParaConfiguracionAsync(int id) =>
+            _lecturaConfiguracion is null ? _creditoService.GetByIdAsync(id) : _lecturaConfiguracion.ObtenerParaConfiguracionAsync(id);
 
         #endregion
 
@@ -271,8 +298,11 @@ namespace TheBuryProject.Controllers
                 // esta pantalla solo la muestra (no la vuelve a pedir).
                 if (venta.TipoPago == TipoPago.CreditoPersonal && venta.CreditoId.HasValue)
                 {
-                    var creditoDetalle = await _creditoService.GetByIdAsync(venta.CreditoId.Value);
+                    var creditoDetalle = await ObtenerCreditoParaConfiguracionAsync(venta.CreditoId.Value);
                     var hoy = _reloj.HoyComercial;
+                    // Fase 4: cobrar un crédito en dólares es la etapa 4.3; todavía no se ofrece el cobro de su primera cuota.
+                    if (creditoDetalle?.Modalidad == ModalidadCredito.Dolares)
+                        creditoDetalle = null;
 
                     if (venta.Estado == EstadoVenta.Confirmada)
                     {
@@ -860,6 +890,12 @@ namespace TheBuryProject.Controllers
                     return Json(new { success = false, errors = ErroresDeModelState() });
                 }
 
+                // Fase 4: si la venta tiene un crédito en dólares ya configurado, invalidarlo exige la compuerta abierta; se comprueba ANTES de guardar
+                // la venta para no dejar cambios a medias.
+                var motivoBloqueoDolares = await MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(id);
+                if (motivoBloqueoDolares != null)
+                    return Json(new { success = false, message = motivoBloqueoDolares, errors = ErrorGlobal(motivoBloqueoDolares) });
+
                 var resultado = await _ventaService.UpdateAsync(id, viewModel);
                 if (resultado == null)
                 {
@@ -880,9 +916,17 @@ namespace TheBuryProject.Controllers
                 if (resultado.CreditoId.HasValue)
                 {
                     var creditoActual = await _context.Creditos
+                        .ConCreditosEnDolares()
                         .FirstOrDefaultAsync(c => c.Id == resultado.CreditoId.Value && !c.IsDeleted);
                     if (creditoActual != null && creditoActual.Estado == EstadoCredito.Configurado)
                     {
+                        // Fase 4: modificar un crédito en dólares exige la compuerta abierta; el cliente tendrá que volver a aceptar la cotización al reconfigurar.
+                        if (creditoActual.Modalidad == ModalidadCredito.Dolares)
+                        {
+                            if (_compuertaDolares is null)
+                                throw new TheBuryProject.Data.CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                            await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
+                        }
                         creditoActual.Estado = EstadoCredito.PendienteConfiguracion;
                         var ventaEntidad = await _context.Ventas.FindAsync(resultado.Id);
                         if (ventaEntidad != null)
@@ -1181,7 +1225,7 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Details), new { id });
             }
 
-            var credito = await _creditoService.GetByIdAsync(venta.CreditoId.Value);
+            var credito = await ObtenerCreditoParaConfiguracionAsync(venta.CreditoId.Value);
 
             // REGLA 2: Si el crédito ya está Generado/Activo → venta ya confirmada
             if (credito != null && (credito.Estado == EstadoCredito.Generado ||
@@ -1343,7 +1387,7 @@ namespace TheBuryProject.Controllers
         {
             var decisionCredito = venta.CreditoId.HasValue
                 ? await _creditoService.GetByIdAsync(venta.CreditoId.Value)
-                : null;
+                : null; // un crédito en dólares no es visible acá: su primera cuota no se cobra al confirmar (4.3)
 
             if (decisionCredito?.CobrarPrimeraCuotaSolicitada == true && venta.CreditoId.HasValue)
             {

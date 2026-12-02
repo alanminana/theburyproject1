@@ -208,6 +208,7 @@ builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();
 builder.Services.AddScoped<ITesoreriaService, TesoreriaService>();
 builder.Services.AddScoped<IValoracionStockGerencialService, ValoracionStockGerencialService>();
 builder.Services.AddScoped<ICreditoService, CreditoService>();
+builder.Services.AddScoped<ICreditoLecturaConfiguracion>(sp => (CreditoService)sp.GetRequiredService<ICreditoService>());
 builder.Services.AddScoped<IPagoCuotaBackfillService, PagoCuotaBackfillService>();
 builder.Services.AddScoped<IConfiguracionPunitorioService, ConfiguracionPunitorioService>();
 builder.Services.AddScoped<IPunitorioCalculator, PunitorioCalculator>();

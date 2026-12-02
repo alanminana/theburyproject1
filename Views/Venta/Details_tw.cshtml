@@ -762,11 +762,30 @@
                             {
                                 <div class="venta-stat">
                                     <p class="text-[10px] text-slate-500 font-bold uppercase">Monto Financiado</p>
-                                    <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.MontoAFinanciar.ToString("C2")</p>
+                                    @if (Model.DatosCreditoPersonall.EsEnDolares)
+                                    {
+                                        <p class="text-sm font-bold text-white">US$ @Model.DatosCreditoPersonall.MontoAFinanciarUsd?.ToString("N2")</p>
+                                        <p class="text-[10px] font-normal text-slate-500">Equivalente a @Model.DatosCreditoPersonall.MontoAFinanciar.ToString("C2") al dólar de origen (@Model.DatosCreditoPersonall.TipoCambioOrigen?.ToString("N4"))</p>
+                                    }
+                                    else
+                                    {
+                                        <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.MontoAFinanciar.ToString("C2")</p>
+                                    }
                                 </div>
+                                @if (Model.DatosCreditoPersonall.EsEnDolares && Model.DatosCreditoPersonall.AnticipoPesos is > 0m)
+                                {
+                                    <div class="venta-stat">
+                                        <p class="text-[10px] text-slate-500 font-bold uppercase">Anticipo (en pesos)</p>
+                                        <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.AnticipoPesos.Value.ToString("C2")</p>
+                                    </div>
+                                }
                                 <div class="venta-stat">
                                     <p class="text-[10px] text-slate-500 font-bold uppercase">Cuotas</p>
-                                    @if (Model.DatosCreditoPersonall.MontoCuotaDisponible)
+                                    @if (Model.DatosCreditoPersonall.EsEnDolares && Model.DatosCreditoPersonall.MontoCuotaUsd is { } cuotaUsd)
+                                    {
+                                        <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.CantidadCuotas x US$ @cuotaUsd.ToString("N2")</p>
+                                    }
+                                    else if (Model.DatosCreditoPersonall.MontoCuotaDisponible)
                                     {
                                         <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.CantidadCuotas x @Model.DatosCreditoPersonall.MontoCuota.ToString("C2")</p>
                                     }

@@ -127,7 +127,17 @@ namespace TheBuryProject.Data
             {
                 var modalidad = entry.Property(nameof(Credito.Modalidad));
                 if (modalidad.IsModified && !Equals(modalidad.OriginalValue, modalidad.CurrentValue))
-                    throw new MezclaDeMonedasException("La modalidad de un crédito no se puede cambiar una vez otorgado.");
+                {
+                    // La modalidad se fija UNA vez, al configurar el crédito que todavía no tiene plan (pesos -> dólares); después es inmutable.
+                    var estadoOriginal = entry.Property(nameof(Credito.Estado)).OriginalValue as EstadoCredito?;
+                    var nuncaConfigurado = entry.Property(nameof(Credito.MetodoCalculoAplicado)).OriginalValue is null;
+                    var primeraConfiguracion = Equals(modalidad.OriginalValue, ModalidadCredito.PesosFijos)
+                        && Equals(modalidad.CurrentValue, ModalidadCredito.Dolares)
+                        && nuncaConfigurado
+                        && estadoOriginal is EstadoCredito.PendienteConfiguracion or EstadoCredito.Solicitado;
+                    if (!primeraConfiguracion)
+                        throw new MezclaDeMonedasException("La modalidad de un crédito no se puede cambiar una vez otorgado.");
+                }
             }
 
             // Todo cambio de un crédito en dólares (también un estado) pasa por la compuerta.

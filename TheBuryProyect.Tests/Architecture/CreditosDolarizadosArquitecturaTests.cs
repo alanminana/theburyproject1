@@ -29,7 +29,11 @@ public class CreditosDolarizadosArquitecturaTests
         "Data/CreditosDolaresSaveGuard.cs",
         "Data/CreditosDolaresModelConfiguration.cs",
         "Data/MigracionesGuard.cs", // nombra las columnas de la fase 4 para bloquear su DDL
-        "Services/CreditoService.cs", // rechazo explícito del cobro de créditos en dólares (hasta 4.3)
+        "Services/CreditoService.cs", // rechazo explícito del cobro de créditos en dólares (hasta 4.3) y otorgamiento en dólares (4.2)
+        "Services/CreditoConfiguracionVentaService.cs", // traslada la modalidad elegida al comando de configuración; los gastos en dólares se rechazan
+        "Models/DTOs/ConfiguracionCreditoComando.cs", // transporta la modalidad y la cotización aceptada
+        "Views/Credito/_ConfigurarVentaModalidad.cshtml", // selector de moneda del asistente (solo laboratorio, el servidor revalida)
+        "Views/Venta/Details_tw.cshtml", // muestra los datos del crédito en dólares de la venta
     };
 
     private static readonly Regex LecturaDeCuotas = new(

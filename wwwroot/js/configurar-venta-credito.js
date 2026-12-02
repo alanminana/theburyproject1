@@ -135,6 +135,64 @@
         // ── Helpers ────────────────────────────────────────────────────────
         const formatCurrency = TheBury.formatCurrency;
 
+        // ── Fase 4 (solo laboratorio): crédito referenciado en dólares ────────
+        // Todo esto queda inerte si el servidor no dibujó el selector de moneda (compuerta cerrada o usuario sin rol).
+        const radModalidad = Array.from(root.querySelectorAll('[data-modalidad-radio]'));
+        const panelUsd = $('[data-usd-panel]');
+        const chkAceptaUsd = $('[data-usd-acepta]');
+        const hdnCotizacionId = $('[data-usd-cotizacion-id]');
+        const avisoCambioUsd = $('[data-usd-cambio]');
+        let usdActivo = false;
+        let confirmarBloqueadoPorPlan = true;
+
+        function formatUsd(valor) {
+            const n = Number(valor);
+            if (!Number.isFinite(n)) return '-';
+            return 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        // Un solo punto decide la unidad de los importes del plan: dólares cuando el servidor respondió moneda = USD.
+        function formatMonto(valor) { return usdActivo ? formatUsd(valor) : formatCurrency(valor); }
+
+        function modalidadSeleccionada() {
+            const marcado = radModalidad.find((r) => r.checked);
+            return marcado ? marcado.value : 'PesosFijos';
+        }
+        function esDolaresSeleccionado() { return modalidadSeleccionada() === 'Dolares'; }
+
+        function actualizarPanelDolares(data) {
+            if (!panelUsd) return;
+            const set = (sel, txt) => { const el = panelUsd.querySelector(sel); if (el) el.textContent = txt; };
+            if (data.moneda !== 'USD') return;
+
+            // La cotización que se le muestra al cliente es la de ESTA simulación; si cambió respecto de la que ya aceptó, hay que aceptar de nuevo.
+            const anterior = hdnCotizacionId?.value;
+            if (hdnCotizacionId && data.cotizacionId != null) {
+                if (anterior && String(data.cotizacionId) !== anterior && chkAceptaUsd?.checked) {
+                    chkAceptaUsd.checked = false;
+                    avisarCambioCotizacion('La cotización del dólar cambió: ahora es ' + Number(data.cotizacion).toLocaleString('es-AR', { minimumFractionDigits: 4 }) + '. Mostrásela al cliente y pedile que acepte de nuevo.');
+                }
+                hdnCotizacionId.value = String(data.cotizacionId);
+            }
+            set('[data-usd-cotizacion]', '$ ' + Number(data.cotizacion).toLocaleString('es-AR', { minimumFractionDigits: 4 }));
+            set('[data-usd-capital]', formatUsd(data.montoFinanciado));
+            set('[data-usd-capital-pesos]', formatCurrency(data.montoFinanciadoPesos));
+            set('[data-usd-cuota]', formatUsd(data.cuotaEstimada));
+            set('[data-usd-cuota-pesos]', formatCurrency(data.cuotaEstimadaEquivalentePesos));
+            set('[data-usd-total]', formatUsd(data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
+        }
+
+        function avisarCambioCotizacion(mensaje) {
+            if (!avisoCambioUsd) return;
+            avisoCambioUsd.textContent = mensaje;
+            avisoCambioUsd.classList.remove('hidden');
+        }
+
+        function sincronizarModalidad() {
+            const dolares = esDolaresSeleccionado();
+            panelUsd?.classList.toggle('hidden', !dolares);
+            if (!dolares) usdActivo = false;
+        }
+
         function show(el) { el?.classList.remove('hidden'); }
         function hide(el) { el?.classList.add('hidden'); }
 
@@ -279,6 +337,7 @@
                 // metodoCalculo/fuenteConfiguracion/tasaMensual — el porcentaje sale siempre del
                 // plan de cuotas, nunca de un valor local (ver CreditoController.SimularPlanVenta).
                 if (ventaId) params.set('ventaId', ventaId);
+                if (esDolaresSeleccionado()) params.set('modalidad', 'Dolares');
 
                 const resp = await fetch(`/Credito/SimularPlanVenta?${params}`);
                 if (token !== simulacionToken) return; // superada por una simulación más nueva
@@ -292,6 +351,7 @@
                 const data = await resp.json();
                 if (token !== simulacionToken) return;
                 actualizarPlanResumen(data, cuotas);
+                actualizarPanelDolares(data);
                 actualizarSemaforo(data);
                 deshabilitarConfirmar(false);
 
@@ -315,8 +375,10 @@
             if (!btnConfirmar) return;
             // Sin planes compatibles el botón ya viene deshabilitado desde el servidor
             // (Model.SinPlanesCompatibles); no reactivarlo aunque la simulación se resuelva.
+            confirmarBloqueadoPorPlan = deshabilitado;
             if (clienteConfig.sinPlanesCompatibles) return;
-            btnConfirmar.disabled = deshabilitado;
+            const faltaAceptacion = esDolaresSeleccionado() && chkAceptaUsd && !chkAceptaUsd.checked;
+            btnConfirmar.disabled = deshabilitado || faltaAceptacion;
         }
 
         // Formatea el vector de cuotas devuelto por el servidor (ML3) como resumen corto:
@@ -326,13 +388,13 @@
         // ver #plan-cuotas-tabla).
         function formatearDetalleCuotas(cuotas, cantidad) {
             if (!Array.isArray(cuotas) || cuotas.length === 0) return `${cantidad} cuotas`;
-            if (cuotas.length === 1) return `1 cuota de ${formatCurrency(cuotas[0].total)}`;
+            if (cuotas.length === 1) return `1 cuota de ${formatMonto(cuotas[0].total)}`;
 
             const primera = cuotas[0].total;
             const todasIguales = cuotas.every((c) => Math.abs(Number(c.total) - Number(primera)) < 0.005);
 
             return todasIguales
-                ? `${cuotas.length} cuotas de ${formatCurrency(primera)}`
+                ? `${cuotas.length} cuotas de ${formatMonto(primera)}`
                 : 'Ver detalle por cuota';
         }
 
@@ -353,7 +415,7 @@
         function formatearResumenDetalleCuotas(cantidad, cuotaEstimada) {
             if (!cantidad || cantidad <= 0 || !Number.isFinite(cuotaEstimada)) return 'Ver desglose ▸';
             const plural = cantidad === 1 ? 'cuota' : 'cuotas';
-            return `${cantidad} ${plural} de ${formatCurrency(cuotaEstimada)} · Ver desglose ▸`;
+            return `${cantidad} ${plural} de ${formatMonto(cuotaEstimada)} · Ver desglose ▸`;
         }
 
         // Pinta la tabla completa por cuota tal cual el vector del servidor: no recalcula capital,
@@ -378,13 +440,13 @@
                 const tdCapital = document.createElement('td');
                 tdCapital.className = 'num';
                 tdCapital.style.textAlign = 'right';
-                tdCapital.textContent = formatCurrency(c.capital);
+                tdCapital.textContent = formatMonto(c.capital);
                 tr.appendChild(tdCapital);
 
                 const tdRecargo = document.createElement('td');
                 tdRecargo.className = 'num';
                 tdRecargo.style.textAlign = 'right';
-                tdRecargo.textContent = formatCurrency(c.interes);
+                tdRecargo.textContent = formatMonto(c.interes);
                 if (sinRecargo) {
                     const badge = document.createElement('span');
                     badge.className = 'chip chip-neutral';
@@ -398,7 +460,7 @@
                 tdTotal.className = 'num';
                 tdTotal.style.textAlign = 'right';
                 tdTotal.style.fontWeight = '600';
-                tdTotal.textContent = formatCurrency(c.total);
+                tdTotal.textContent = formatMonto(c.total);
                 tr.appendChild(tdTotal);
 
                 planCuotasTablaBody.appendChild(tr);
@@ -406,6 +468,7 @@
         }
 
         function actualizarPlanResumen(data, cuotas) {
+            usdActivo = data.moneda === 'USD';
             // VENTA-CREDITO-REDESIGN-VISUAL-POLISH-01: el fragmento embebido retiró la fila
             // "Cantidad de cuotas" del resumen (redundante con el input de arriba y con "N
             // cuotas de $X ▸" del summary de "Ver desglose") — el nodo ya no existe ahí.
@@ -413,7 +476,7 @@
             // standalone (ConfigurarVenta_tw) sigue teniendo el nodo y sigue actualizándose
             // exactamente igual.
             if (planCuotasLabel) planCuotasLabel.textContent = cuotas;
-            planCuotaEstimada.textContent = formatCurrency(data.cuotaEstimada);
+            planCuotaEstimada.textContent = formatMonto(data.cuotaEstimada);
             // VENTA-CREDITO-REDESIGN-VISUAL-POLISH-01: en el fragmento embebido la etiqueta
             // "Cuota" queda siempre estática — la variante dinámica ("N cuotas de $X"/"Ver
             // detalle por cuota") duplicaba (y en el caso "Ver detalle por cuota", hasta
@@ -425,16 +488,16 @@
             planTasa.textContent = `${data.tasaAplicada?.toFixed(2) ?? '0'}%`;
             // ML6: única fuente del porcentaje mostrado en el form — nunca un valor local.
             if (txtTasa) txtTasa.value = (data.tasaAplicada ?? 0).toFixed(2);
-            planInteres.textContent = formatCurrency(data.interesTotal);
+            planInteres.textContent = formatMonto(data.interesTotal);
             if (planPrecioFinal) planPrecioFinal.textContent = formatCurrency(data.totalVenta ?? 0);
             if (planAnticipo) planAnticipo.textContent = formatCurrency(data.anticipo ?? 0);
-            planCapital.textContent = formatCurrency(data.montoFinanciado);
-            if (txtMontoFin) txtMontoFin.textContent = formatCurrency(data.montoFinanciado);
-            if (hdnMontoFin) hdnMontoFin.value = (data.montoFinanciado ?? 0).toFixed(2);
-            planGastos.textContent = formatCurrency(data.gastosAdministrativos);
+            planCapital.textContent = formatMonto(data.montoFinanciado);
+            if (txtMontoFin) txtMontoFin.textContent = formatMonto(data.montoFinanciado);
+            if (hdnMontoFin) hdnMontoFin.value = (data.montoFinanciadoPesos ?? data.montoFinanciado ?? 0).toFixed(2);
+            planGastos.textContent = formatMonto(data.gastosAdministrativos);
             // Total financiado = saldo a financiar + recargo (totalAPagar). Los gastos
             // administrativos son informativos aparte, nunca se suman a este total.
-            planTotal.textContent = formatCurrency(data.totalAPagar);
+            planTotal.textContent = formatMonto(data.totalAPagar);
             // CSR-ML6: metadata del plan + tabla completa, pintadas tal cual las manda el servidor.
             // Misma lista para el resumen y para el badge por fila (renderTablaCuotas): una sola
             // autoridad, nunca pueden contradecirse.
@@ -461,16 +524,16 @@
             // VENTA-CREDITO-ARQUITECTURA-VISUAL-02: espejo hacia Revisión, mismos valores
             // recién pintados arriba — ningún cálculo nuevo, sólo se copian a un segundo
             // nodo (mismo patrón que hero-*/data-rev-* en venta-page-wizard.js).
-            if (revTotal) revTotal.textContent = formatCurrency(data.totalAPagar);
+            if (revTotal) revTotal.textContent = formatMonto(data.totalAPagar);
             if (revCuotaLabel) revCuotaLabel.textContent = planCuotaDetalle ? planCuotaDetalle.textContent : 'Cuota';
-            if (revCuota) revCuota.textContent = formatCurrency(data.cuotaEstimada);
+            if (revCuota) revCuota.textContent = formatMonto(data.cuotaEstimada);
             if (revFecha) revFecha.textContent = data.fechaPrimerPago ? formatDateDisplay(data.fechaPrimerPago) : '-';
             if (revPrecioFinal) revPrecioFinal.textContent = formatCurrency(data.totalVenta ?? 0);
             if (revAnticipo) revAnticipo.textContent = formatCurrency(data.anticipo ?? 0);
-            if (revSaldo) revSaldo.textContent = formatCurrency(data.montoFinanciado);
+            if (revSaldo) revSaldo.textContent = formatMonto(data.montoFinanciado);
             if (revTasa) revTasa.textContent = `${data.tasaAplicada?.toFixed(2) ?? '0'}%`;
-            if (revInteres) revInteres.textContent = formatCurrency(data.interesTotal);
-            if (revGastos) revGastos.textContent = formatCurrency(data.gastosAdministrativos);
+            if (revInteres) revInteres.textContent = formatMonto(data.interesTotal);
+            if (revGastos) revGastos.textContent = formatMonto(data.gastosAdministrativos);
             if (revCuotasSinRecargo) revCuotasSinRecargo.textContent = formatearCuotasSinRecargo(data.cuotasSinRecargo);
         }
 
@@ -649,6 +712,20 @@
             programarSimulacion();
         });
         txtGastos?.addEventListener('input', programarSimulacion);
+        radModalidad.forEach((r) => r.addEventListener('change', () => { sincronizarModalidad(); programarSimulacion(); }));
+        chkAceptaUsd?.addEventListener('change', () => {
+            avisoCambioUsd?.classList.add('hidden');
+            deshabilitarConfirmar(confirmarBloqueadoPorPlan);
+        });
+        // El servidor rechazó la confirmación porque la cotización cambió: se vuelve a simular (trae la nueva) y se pide una nueva aceptación.
+        root.addEventListener('credito:cotizacion-cambio', (ev) => {
+            if (chkAceptaUsd) chkAceptaUsd.checked = false;
+            if (hdnCotizacionId && ev.detail?.cotizacionVigenteId != null) hdnCotizacionId.value = String(ev.detail.cotizacionVigenteId);
+            avisarCambioCotizacion(ev.detail?.message || 'La cotización del dólar cambió. Mostrásela al cliente y pedile que acepte de nuevo.');
+            avisoCambioUsd?.focus();
+            agendarSimulacion();
+        });
+        sincronizarModalidad();
         txtFecha?.addEventListener('change', programarSimulacion);
 
         if (btnCancelar) {

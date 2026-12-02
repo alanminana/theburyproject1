@@ -10,6 +10,8 @@ using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
+using TheBuryProject.Data;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.PagoCuota;
 using TheBuryProject.ViewModels.Punitorio;
@@ -32,6 +34,8 @@ namespace TheBuryProject.Controllers
         private readonly ICreditoConfiguracionVentaService _creditoConfiguracionVentaService;
         private readonly ICreditoSimulacionVentaService _creditoSimulacionVentaService;
         private readonly ICreditoUiQueryService _creditoUiQueryService;
+        private readonly IOfertaCreditoDolaresService? _ofertaDolares;
+        private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
         private readonly IPunitorioService? _punitorioService;
 
         private readonly ICurrentUserService _currentUser;
@@ -62,8 +66,12 @@ namespace TheBuryProject.Controllers
             ICreditoSimulacionVentaService? creditoSimulacionVentaService = null,
             ICreditoUiQueryService? creditoUiQueryService = null,
             IRelojComercial? reloj = null,
-            IPunitorioService? punitorioService = null)
+            IPunitorioService? punitorioService = null,
+            IOfertaCreditoDolaresService? ofertaDolares = null,
+            ICreditoLecturaConfiguracion? lecturaConfiguracion = null)
         {
+            _ofertaDolares = ofertaDolares;
+            _lecturaConfiguracion = lecturaConfiguracion;
             _creditoService = creditoService;
             // PUN-ML7: fuente única de "hoy" para vencimiento. La inyección obligatoria sería
             // preferible, pero este controller ya sigue la convención (todo el resto de sus
@@ -673,7 +681,7 @@ namespace TheBuryProject.Controllers
         {
             ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
 
-            var credito = await _creditoService.GetByIdAsync(id);
+            var credito = await ObtenerCreditoParaConfiguracionAsync(id);
             if (credito == null)
             {
                 if (embedded)
@@ -883,6 +891,7 @@ namespace TheBuryProject.Controllers
 
             modelo.PerfilesActivos = MapearPerfilesActivos(perfilesActivos);
 
+            await PoblarOfertaDolaresAsync(modelo, credito.Modalidad);
             await PoblarFaltantesContratoAsync(modelo);
 
             // El wizard de Venta pide este mismo GET con embedded=true para inyectar el
@@ -895,6 +904,51 @@ namespace TheBuryProject.Controllers
             }
 
             return View("ConfigurarVenta_tw", modelo);
+        }
+
+        /// <summary>
+        /// Fase 4: qué se muestra del crédito en dólares. El selector solo aparece si la compuerta está abierta y el usuario es SuperAdmin; si el crédito ya está
+        /// configurado, su modalidad queda fija. La cotización que se muestra es la vigente HOY; al guardar el servidor vuelve a compararla.
+        /// </summary>
+        private async Task PoblarOfertaDolaresAsync(ConfiguracionCreditoVentaViewModel modelo, ModalidadCredito modalidadDelCredito)
+        {
+            modelo.DolaresDisponibles = false;
+            modelo.ModalidadFijada = modelo.CreditoEstaConfigurado;
+            if (modelo.CreditoEstaConfigurado)
+                modelo.Modalidad = modalidadDelCredito;
+
+            if (_ofertaDolares is null)
+                return;
+
+            var oferta = await _ofertaDolares.ObtenerAsync(_currentUser.IsInRole("SuperAdmin"));
+            modelo.DolaresDisponibles = oferta.Disponible && (!modelo.ModalidadFijada || modalidadDelCredito == ModalidadCredito.Dolares);
+            if (oferta.Cotizacion is not null)
+            {
+                modelo.TipoCambioMostrado = oferta.Cotizacion.Compra;
+                modelo.TipoCambioAceptadoId = oferta.Cotizacion.Id;
+            }
+        }
+
+        /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
+        private Task<CreditoViewModel?> ObtenerCreditoParaConfiguracionAsync(int id) =>
+            _lecturaConfiguracion is null ? _creditoService.GetByIdAsync(id) : _lecturaConfiguracion.ObtenerParaConfiguracionAsync(id);
+
+        private async Task PoblarOfertaDolaresAsync(ConfiguracionCreditoVentaViewModel modelo)
+        {
+            var credito = await ObtenerCreditoParaConfiguracionAsync(modelo.CreditoId);
+            await PoblarOfertaDolaresAsync(modelo, credito?.Modalidad ?? ModalidadCredito.PesosFijos);
+        }
+
+        private async Task<IActionResult> RechazarConfiguracionEnDolaresAsync(
+            ConfiguracionCreditoVentaViewModel modelo, bool embedded, string? returnUrl, int status, string mensaje)
+        {
+            if (embedded)
+                return ErrorConfigurarVenta(status, mensaje);
+
+            Response.StatusCode = status;
+            ModelState.AddModelError(string.Empty, mensaje);
+            ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
+            return await RetornarVistaConPerfilesAsync(modelo);
         }
 
         // VENTA-CREDITO-AUTORIZACION-MOTIVO-REAL-01: el bloqueo por autorización pendiente
@@ -991,7 +1045,7 @@ namespace TheBuryProject.Controllers
             // El crédito debe existir y admitir configuración. Sin esta verificación el POST
             // reconfiguraba créditos ya generados que el GET sí rechaza, y un id inexistente
             // llegaba hasta el service y salía como 500.
-            var creditoPost = await _creditoService.GetByIdAsync(modelo.CreditoId);
+            var creditoPost = await ObtenerCreditoParaConfiguracionAsync(modelo.CreditoId);
             if (creditoPost == null)
             {
                 if (embedded)
@@ -1018,6 +1072,13 @@ namespace TheBuryProject.Controllers
             // El cliente sale del crédito persistido: el ClienteId del formulario no es autoridad
             // (condiciona tasas, gastos y rangos por cliente). Se pisa antes de cualquier resolución.
             modelo.ClienteId = creditoPost.ClienteId;
+
+            // Fase 4: dólares solo para un SuperAdmin autenticado (rol del servidor, nunca un campo del formulario) y la modalidad ya fijada no cambia.
+            if (modelo.Modalidad == ModalidadCredito.Dolares && !_currentUser.IsInRole("SuperAdmin"))
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status403Forbidden, OfertaCreditoDolaresService.MotivoSoloSuperAdmin);
+            if (creditoPost.Estado == EstadoCredito.Configurado && creditoPost.Modalidad != modelo.Modalidad)
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status409Conflict,
+                    "La modalidad del crédito (pesos o dólares) no se puede cambiar una vez configurado.");
 
             var relacionPost = await _creditoService.ValidarRelacionConfiguracionAsync(modelo.CreditoId, modelo.VentaId);
             if (!relacionPost.EsValida)
@@ -1109,6 +1170,30 @@ namespace TheBuryProject.Controllers
             {
                 await _creditoService.ConfigurarCreditoAsync(resultadoConfiguracion.Comando!);
             }
+            catch (CotizacionCambioDuranteOtorgamientoException ex)
+            {
+                // La cotización cambió desde que se le mostró al cliente: no se guardó nada. Se devuelve la nueva para que la vea y vuelva a aceptar.
+                if (embedded)
+                {
+                    Response.StatusCode = StatusCodes.Status409Conflict;
+                    return Json(new
+                    {
+                        success = false,
+                        message = ex.Message,
+                        cotizacionCambio = true,
+                        cotizacionVigente = ex.CotizacionVigente,
+                        cotizacionVigenteId = ex.CotizacionVigenteId
+                    });
+                }
+
+                modelo.TipoCambioAceptadoId = null;
+                modelo.AceptaDolares = false;
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status409Conflict, ex.Message);
+            }
+            catch (CreditoDolarizadoNoHabilitadoException ex)
+            {
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status403Forbidden, ex.Message);
+            }
             catch (ConfiguracionCreditoRechazadaException ex)
             {
                 // El servicio revalida sobre la entidad recién leída (estado transicionado o
@@ -1172,8 +1257,13 @@ namespace TheBuryProject.Controllers
             decimal? tasaMensual,
             int? ventaId = null,
             MetodoCalculoCredito? metodoCalculo = null,
-            FuenteConfiguracionCredito? fuenteConfiguracion = null)
+            FuenteConfiguracionCredito? fuenteConfiguracion = null,
+            ModalidadCredito modalidad = ModalidadCredito.PesosFijos)
         {
+            // Fase 4: simular en dólares exige ser SuperAdmin (rol del servidor); la compuerta y la cotización vigente las valida el servicio de simulación.
+            if (modalidad == ModalidadCredito.Dolares && !_currentUser.IsInRole("SuperAdmin"))
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = OfertaCreditoDolaresService.MotivoSoloSuperAdmin });
+
             // Con ventaId el total y los planes salen de esa venta (único caller: el wizard de
             // Configurar Venta). Sin creditos.configure bastaría creditos.view para sondear totales
             // de ventas ajenas por id; la simulación standalone (sin ventaId, Cotizador) sigue en view.
@@ -1205,6 +1295,7 @@ namespace TheBuryProject.Controllers
                     GastosAdministrativos = gastosAdministrativos,
                     FechaPrimeraCuota = fechaPrimeraCuota,
                     TasaMensual = tasaEfectiva,
+                    Modalidad = modalidad,
                     VentaId = ventaId,
                     MetodoCalculo = metodoEfectivo,
                     FuenteConfiguracion = fuenteEfectiva
@@ -1249,6 +1340,7 @@ namespace TheBuryProject.Controllers
                 SinPlanesCompatibles = !planes.EsValido,
                 MotivoSinPlanes = planes.MensajeRechazo
             };
+            await PoblarOfertaDolaresAsync(modelo);
             await PoblarFaltantesContratoAsync(modelo);
             return View("ConfigurarVenta_tw", modelo);
         }

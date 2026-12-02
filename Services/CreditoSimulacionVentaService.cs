@@ -238,6 +238,7 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         {
             moneda                = esDolares ? "USD" : null,
             cotizacion            = esDolares ? cotizacionUsd!.Compra : null,
+            cotizacionId          = esDolares ? cotizacionUsd!.Id : null,
             montoFinanciadoPesos  = esDolares ? financiadoPesos : null,
             cuotaEstimadaEquivalentePesos = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(plan.CuotaEstimada, cotizacionUsd!.Compra) : null,
             totalAPagarEquivalentePesos   = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(plan.TotalAPagar, cotizacionUsd!.Compra) : null,

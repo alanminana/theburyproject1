@@ -54,6 +54,21 @@ namespace TheBuryProject.ViewModels
 
         public List<VentaCreditoCuotaViewModel> Cuotas { get; set; } = new List<VentaCreditoCuotaViewModel>();
 
+        // Fase 4: crédito referenciado en dólares. Con Modalidad = PesosFijos estos campos quedan vacíos y todo se ve como siempre.
+        public TheBuryProject.Models.Enums.ModalidadCredito Modalidad { get; set; } = TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos;
+        public bool EsEnDolares => Modalidad == TheBuryProject.Models.Enums.ModalidadCredito.Dolares;
+        public decimal? TipoCambioOrigen { get; set; }
+
+        /// <summary>Capital financiado en dólares: convertido una sola vez al otorgar a <see cref="TipoCambioOrigen"/>.</summary>
+        public decimal? MontoAFinanciarUsd { get; set; }
+        public decimal? MontoCuotaUsd { get; set; }
+        public decimal? TotalAPagarUsd { get; set; }
+        public decimal? InteresTotalUsd { get; set; }
+        public decimal? SaldoRestanteUsd { get; set; }
+
+        /// <summary>Lo que el cliente paga en pesos y no se financia (en dólares: total de la venta menos el monto financiado en pesos).</summary>
+        public decimal? AnticipoPesos { get; set; }
+
         /// <summary>
         /// VENTA-CREDITO-DATOS-HYDRATION: true cuando el monto de cuota ya fue calculado
         /// (crédito con cuotas generadas). En estado Configurado sin cuotas generadas

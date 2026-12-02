@@ -106,7 +106,7 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
     public async Task LaModalidad_NoSePuedeCambiar_NiConAutorizacion()
     {
         await using var ctx = Ctx();
-        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "P-1" });
+        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "P-1", Estado = EstadoCredito.Configurado });
         await ctx.SaveChangesAsync();
         ctx.CreditosEnDolaresAutorizados = true;
 
@@ -115,6 +115,28 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         c.MontoFinanciadoUsd = 1m;
         c.TipoCambioOrigen = 1_000m;
 
+        await Assert.ThrowsAsync<MezclaDeMonedasException>(() => ctx.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task LaModalidad_SeFijaUnaSolaVez_AlConfigurarUnCreditoQueTodaviaNoTienePlan()
+    {
+        await using var ctx = Ctx();
+        ctx.Creditos.Add(new Credito { ClienteId = 1, Numero = "P-1b", Estado = EstadoCredito.PendienteConfiguracion });
+        await ctx.SaveChangesAsync();
+        ctx.OperacionAutorizada = OperacionCreditoDolares.Otorgar;
+
+        var c = ctx.Creditos.Single();
+        c.Modalidad = ModalidadCredito.Dolares;
+        c.MontoFinanciadoUsd = 1m;
+        c.TipoCambioOrigen = 1_000m;
+        c.Estado = EstadoCredito.Configurado;
+        await ctx.SaveChangesAsync();
+
+        // Y ya no vuelve atrás: ni con autorización.
+        c.Modalidad = ModalidadCredito.PesosFijos;
+        c.MontoFinanciadoUsd = null;
+        c.TipoCambioOrigen = null;
         await Assert.ThrowsAsync<MezclaDeMonedasException>(() => ctx.SaveChangesAsync());
     }
 

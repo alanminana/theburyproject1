@@ -49,6 +49,10 @@ public sealed class CreditoSimulacionVentaJson
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public decimal? cotizacion { get; init; }
 
+    /// <summary>Id de la cotización con la que se simuló: es lo que el formulario devuelve al otorgar para que el servidor compruebe que sigue vigente.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? cotizacionId { get; init; }
+
     /// <summary>Monto financiado en pesos (total − anticipo) antes de convertirlo.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public decimal? montoFinanciadoPesos { get; init; }

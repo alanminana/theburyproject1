@@ -34,12 +34,12 @@ namespace TheBuryProject.Services.Moneda
             Pend("Services/CreditoService.cs", "4.3", "cobro, adelanto, saldo del crédito; hoy rechaza créditos en dólares explícitamente"),
             Pend("Controllers/CajaController.cs", "4.3", "cuotas cobradas/por cobrar en caja"),
             Pend("Controllers/CreditoController.cs", "4.3", "pantallas de cobro y detalle"),
-            Pend("Controllers/VentaController.cs", "4.2", "crédito de la venta"),
-            Pend("Services/VentaService.cs", "4.2", "otorgamiento al confirmar la venta, anulación, devoluciones"),
+            Pend("Controllers/VentaController.cs", "4.2", "ve el crédito en dólares de la venta (confirmar, banner, borrador); EditAjax rechaza antes de guardar si la compuerta está cerrada (probado); faltan pruebas del resto del controlador para marcarlo adaptado"),
+            Ado("Services/VentaService.cs", "4.2", "otorgamiento (compuerta, cotización aceptada, cuotas en USD, anticipo en pesos), consultas de la venta, cupo propio y cancelación antes de otorgar; cancelar un crédito otorgado se rechaza (C-11); probado en OtorgamientoDolaresTests"),
             Ado("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación en USD tras la compuerta, una conversión, sin gastos (C-02); probada"),
             Ado("Services/PlanCuotasProyector.cs", "4.2", "plan persistido y proyectado en USD con Moneda explícita; probado"),
             Ado("Helpers/AutoMapperProfile.cs", "4.2", "ViewModels con modalidad y dólares; el formulario nunca los escribe; probado"),
-            Pend("Helpers/VentaViewBagBuilder.cs", "4.2", "datos de crédito del formulario de venta"),
+            new("Helpers/VentaViewBagBuilder.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "4.2", "lista los créditos de pesos del cliente que se pueden aplicar a una venta; un crédito en dólares nace de la venta en el asistente de crédito, nunca se elige acá"),
 
             // Mora, punitorios, cupo, reportes (4.4)
             Pend("Services/MoraService.cs", "4.4", "acuerdos rechazados para dólares (C-09, probado); faltan el proceso de mora, alertas y bloqueos con equivalente (C-08)"),

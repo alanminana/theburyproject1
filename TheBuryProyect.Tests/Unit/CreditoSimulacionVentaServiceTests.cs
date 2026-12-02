@@ -874,6 +874,7 @@ public sealed class CreditoSimulacionVentaServiceTests
         var json = System.Text.Json.JsonSerializer.Serialize(r.Plan);
         Assert.DoesNotContain("moneda", json);
         Assert.DoesNotContain("cotizacion", json);
+        Assert.DoesNotContain("cotizacionId", json);
         Assert.DoesNotContain("Equivalente", json);
     }
 
@@ -888,6 +889,7 @@ public sealed class CreditoSimulacionVentaServiceTests
         var plan = r.Plan!;
         Assert.Equal("USD", plan.moneda);
         Assert.Equal(1_600m, plan.cotizacion);
+        Assert.Equal(1, plan.cotizacionId);                              // el formulario devuelve este id al otorgar
         Assert.Equal(800_000m, plan.montoFinanciadoPesos);
         Assert.Equal(500m, plan.montoFinanciado);                       // US$ 500: el ejemplo del propietario
         Assert.Equal(500m, plan.cuotas.Sum(c => c.capital));             // Σ capital = deuda, sin restos
