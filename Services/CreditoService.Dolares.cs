@@ -259,7 +259,7 @@ namespace TheBuryProject.Services
                 return 0m;
             var previosCuotaUsd = cuota.Pagos
                 .Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado)
-                .Sum(p => p.ImporteAplicadoCuotaUsd ?? 0m);
+                .Sum(p => p.ImporteAplicadoCuotaUsd ?? p.ImporteUsdAcreditado ?? 0m);   // cobros sin desglose (anteriores a 4.7): todo era cuota
             return CreditoDolaresCalculador.PesosDeLaCorrida(previosCuotaUsd, usdCuota, origen);
         }
 

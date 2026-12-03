@@ -74,4 +74,22 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.False(reintento.Dolares!.CancelaSaldo);
         Assert.Equal(3m, reintento.Dolares.PunitorioPendienteUsd);
     }
+
+    [Fact]
+    public async Task F47_Codex_CobroPrevioSinDesglose_CuentaComoCuotaEnLaCorridaDeOrigen()
+    {
+        _cotizaciones.Publicar(CotizacionConMedioCentavo);
+        var (_, cuotas) = await CreditoOtorgadoAsync(100m);
+        await PagarIndividualAsync(cuotas[0], 10.01m);
+        // Un cobro registrado antes de 4.7 no tenía la parte de cuota separada.
+        await _ctx.Database.ExecuteSqlRawAsync("UPDATE PagosCuota SET ImporteAplicadoCuotaUsd = NULL WHERE CuotaId = {0}", cuotas[0]);
+        _ctx.ChangeTracker.Clear();
+
+        await PagarIndividualAsync(cuotas[0], 10.00m);
+
+        _ctx.ChangeTracker.Clear();
+        var nuevo = await _ctx.PagosCuota.ConCreditosEnDolares().AsNoTracking().Where(p => p.CuotaId == cuotas[0]).OrderBy(p => p.Id).LastAsync();
+        Assert.Equal(10.00m, nuevo.ImporteCuotaAOrigen);                 // R(0,02 · c) − R(0,01 · c), no 10,01
+        Assert.Equal(0m, nuevo.DiferenciaCambio);
+    }
 }

@@ -88,3 +88,33 @@ La vista previa del documento y el comprobante informativo de cada cobro siguen 
 | Aplicar / anular punitorio | `cobranzas.applyfine` / `revertfine` | registro de la aplicación (usuario, motivo, snapshot) |
 | Reporte de diferencias | `reportes.view` (CSV: `reportes.export`) | — |
 | Vincular / quitar comprobante | `creditos.configure` | `creditos / ComprobanteDiferenciaCambio(Quitado)` |
+
+## 5. Validación
+
+### 5.1 Navegador (laboratorio `:5246`, SuperAdmin, compuerta real)
+
+Datos sintéticos del laboratorio. Manipulaciones directas de datos, solo en `TheBuryDolar_f47` y documentadas: (a) baja lógica de una primera versión de punitorio en
+dólares cargada con vigencia «hoy», para volver a cargarla por la interfaz con vigencia retroactiva al 01/09 (el versionado no admite una fecha anterior a otra
+existente); (b) alta de la fila «Tarjeta de débito, 1 pago, +10 %» en `ConfiguracionPagoPlanes`, porque la pantalla de medios de pago no tiene formulario para el
+ajuste general de un pago (el medio se creó por la interfaz). Cotización manual de prueba $ 2.100 (origen del crédito usado: $ 2.000).
+
+| Paso | Resultado | Evidencia |
+|---|---|---|
+| Condiciones por plan | 3 cuotas: 5 % y $ 20.000 financiados; 6 cuotas: 8 % sin gastos; 12: sin configurar. Auditoría «antes → después» | Captura 01 |
+| Punitorio en dólares | Versión 3 % cada 30 días, gracia 5, retroactiva al 01/09 (motivo y permiso); la de pesos sigue en 0 % | Captura 02 |
+| Aplicar punitorio (CRE-202612-000004, cuota 2, 45 días) | Calculado US$ 0,17 = 4,32 × 3 % × 40/30 (gracia 5); aplicado; total cobrable US$ 4,49 | Captura 03 |
+| Vista previa del cobro ($ 5.000, Tarjeta débito, a $ 2.100) | US$ 2,38 (0,17 punitorio + 2,21 cuota), $ 4.998 aplicados, recargo $ 499,80, total $ 5.497,80, diferencia $ 221 | Captura 04 |
+| Cobro confirmado | Base: pesos punitorio 357 + cuota 4.641 = 4.998; cobrado 5.497,80; caja #10: monto 5.497,80, base 4.998, recargo 499,80; punitorio «Pagado»; cuota Parcial (US$ 2,11) | BD |
+| Comprobante informativo | Desglose cuota/punitorio, ajuste (10 %), total cobrado, diferencia sobre la parte de cuota | Captura 05 |
+| Reporte de diferencias | +$ 221 / $ 0 / neto $ 221; punitorio y ajuste aparte; ND vinculada a mano y auditada | Captura 06 |
+| Responsive | Reporte, condiciones, pago, documento de prueba, comprobante y punitorios a 390, 1366 y 1440 px: sin desborde del documento | Capturas `390-*` |
+
+**No validado en navegador en 4.7:** el alta de una venta a crédito en dólares por el asistente y la pantalla «Configurar crédito» con gastos financiados (el
+asistente no cambió y se validó en 4.6; el desglose y la generación de cuotas con gastos están cubiertos por pruebas de servicio y de la simulación).
+
+### 5.2 Revisión de Codex (focalizada en los cambios de 4.7)
+
+Tres hallazgos medios, confirmados y corregidos (`b0d44cc2`), con pruebas que los reproducen a una cotización de medio centavo ($ 1.000,50):
+1. el valor a origen se redondeaba por cobro y generaba una diferencia de cambio ficticia con varios cobros → corrida acumulada de la cuota;
+2. el reparto punitorio/cuota no seguía la corrida del cobro (un centavo desplazado) → reparto dentro de la corrida;
+3. el reintento idempotente informaba saldado un punitorio todavía pendiente → reconstruye el punitorio tras ese cobro.
