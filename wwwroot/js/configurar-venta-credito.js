@@ -200,12 +200,20 @@
         // Cierre 4.7: en dólares los gastos salen del plan (el servidor rechaza un importe del formulario); el campo en pesos queda en 0 y de solo lectura.
         const hintGastos = $('[data-gastos-hint]');
         const textoHintGastosPesos = hintGastos?.textContent ?? '';
+        let gastosPesosGuardados = null;
         function sincronizarModalidad() {
             const dolares = esDolaresSeleccionado();
             panelUsd?.classList.toggle('hidden', !dolares);
             if (!dolares) usdActivo = false;
             if (txtGastos) {
-                if (dolares) txtGastos.value = '0';
+                // Revisión de Codex (cierre 4.7): el importe en pesos se guarda al pasar a dólares y se restaura al volver; nunca se pierde sin edición del operador.
+                if (dolares && !txtGastos.readOnly) {
+                    gastosPesosGuardados = txtGastos.value;
+                    txtGastos.value = '0';
+                } else if (!dolares && txtGastos.readOnly && gastosPesosGuardados !== null) {
+                    txtGastos.value = gastosPesosGuardados;
+                    gastosPesosGuardados = null;
+                }
                 txtGastos.readOnly = dolares;
                 txtGastos.classList.toggle('cursor-not-allowed', dolares);
             }
