@@ -197,10 +197,21 @@
             avisoCambioUsd.classList.remove('hidden');
         }
 
+        // Cierre 4.7: en dólares los gastos salen del plan (el servidor rechaza un importe del formulario); el campo en pesos queda en 0 y de solo lectura.
+        const hintGastos = $('[data-gastos-hint]');
+        const textoHintGastosPesos = hintGastos?.textContent ?? '';
         function sincronizarModalidad() {
             const dolares = esDolaresSeleccionado();
             panelUsd?.classList.toggle('hidden', !dolares);
             if (!dolares) usdActivo = false;
+            if (txtGastos) {
+                if (dolares) txtGastos.value = '0';
+                txtGastos.readOnly = dolares;
+                txtGastos.classList.toggle('cursor-not-allowed', dolares);
+            }
+            if (hintGastos) hintGastos.textContent = dolares
+                ? 'En dólares los gastos administrativos los define el plan de cuotas; se informan en el detalle en dólares.'
+                : textoHintGastosPesos;
         }
 
         function show(el) { el?.classList.remove('hidden'); }
@@ -528,7 +539,10 @@
             planCapital.textContent = formatMonto(data.montoFinanciado);
             if (txtMontoFin) txtMontoFin.textContent = formatMonto(data.montoFinanciado);
             if (hdnMontoFin) hdnMontoFin.value = (data.montoFinanciadoPesos ?? data.montoFinanciado ?? 0).toFixed(2);
-            planGastos.textContent = formatMonto(data.gastosAdministrativos);
+            const gastosDeclaradosPesos = Number(data.gastosAdministrativosDeclaradosPesos) || 0;
+            planGastos.textContent = usdActivo && !data.gastosFinanciados && gastosDeclaradosPesos > 0
+                ? formatCurrency(gastosDeclaradosPesos) + ' (no se financian)'
+                : formatMonto(data.gastosAdministrativos);
             // Total financiado = saldo a financiar + recargo (totalAPagar). Los gastos
             // administrativos son informativos aparte, nunca se suman a este total.
             planTotal.textContent = formatMonto(data.totalAPagar);

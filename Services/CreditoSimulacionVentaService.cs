@@ -274,7 +274,8 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
             totalVenta            = totalVentaVal,
             anticipo              = anticipoVal,
             montoFinanciado       = plan.MontoFinanciado,
-            cuotaEstimada         = plan.CuotaEstimada,
+            // Cierre 4.7: en dólares la cuota informada es la PRIMERA real del plan, con los gastos financiados (antes el resumen mostraba la cuota sin gastos).
+            cuotaEstimada         = esDolares ? cuotasUsd!.FirstOrDefault()?.Total ?? plan.CuotaEstimada : plan.CuotaEstimada,
             tasaAplicada          = plan.TasaAplicada,
             interesTotal          = plan.InteresTotal,
             totalAPagar           = plan.TotalAPagar,

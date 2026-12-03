@@ -228,7 +228,7 @@
                                 <input asp-for="GastosAdministrativos" type="number" step="0.01" min="0" class="field" id="txt-gastos" />
                             </div>
                             <span asp-validation-for="GastosAdministrativos" class="err-text"></span>
-                            <p class="hint" style="margin-top:.35rem">Concepto informativo aparte: no se distribuye en las cuotas ni forma parte del saldo a financiar.</p>
+                            <p class="hint" style="margin-top:.35rem" data-gastos-hint>Concepto informativo aparte: no se distribuye en las cuotas ni forma parte del saldo a financiar.</p>
                         </div>
                         <div>
                             <label asp-for="FechaPrimeraCuota" class="label">Primera fecha de vencimiento</label>

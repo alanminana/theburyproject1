@@ -621,9 +621,14 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("credito.totalUsdFormato", FormatoUsd.Texto(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)));
             ctx.Set("credito.saldoUsd", credito.SaldoPendienteUsd ?? 0m);
             ctx.Set("credito.saldoUsdFormato", FormatoUsd.Texto(credito.SaldoPendienteUsd ?? 0m));
+            // Cierre 4.7: SaldoPendienteUsd es el capital pendiente; lo que resta pagar de las cuotas incluye interés y gastos financiados.
+            var saldoCuotasUsd = cuotas.Where(c => c.Estado != EstadoCuota.Cancelada).Sum(c => Math.Max(0m, (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m)));
+            ctx.Set("credito.saldoCuotasUsd", saldoCuotasUsd);
+            ctx.Set("credito.saldoCuotasUsdFormato", FormatoUsd.Texto(saldoCuotasUsd));
             // 4.7: componentes del plan en dólares por separado (capital, interés y gastos financiados) y condiciones de pago, para las plantillas.
             var interesUsd = cuotas.Sum(c => c.MontoInteresUsd ?? 0m);
-            var gastosUsd = cuotas.Sum(c => c.MontoGastosUsd ?? 0m);
+            // Cierre 4.7 (navegador): antes de confirmar todavía no hay cuotas; los gastos financiados son los del crédito (convertidos una vez al configurarlo).
+            var gastosUsd = cuotas.Count > 0 ? cuotas.Sum(c => c.MontoGastosUsd ?? 0m) : credito.GastosAdministrativosUsd ?? 0m;
             ctx.Set("credito.interesUsd", interesUsd);
             ctx.Set("credito.interesUsdFormato", FormatoUsd.Texto(interesUsd));
             ctx.Set("credito.gastosUsd", gastosUsd);

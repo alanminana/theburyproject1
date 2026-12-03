@@ -35,12 +35,30 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.Equal(10m, ctx.Valores["credito.tasaUsd"]);
         Assert.Contains("Texto de PRUEBA", (string)ctx.Valores["credito.condicionesPago"]!);
         Assert.Equal(new[] { 2m, 2m }, ctx.Colecciones["cuotasUsd"].Select(c => (decimal)c["gastosUsd"]!));
+        Assert.Equal((decimal)ctx.Valores["credito.totalUsd"]! - 1m, ctx.Valores["credito.saldoCuotasUsd"]);   // con interés y gastos, no solo capital
         var cobro = Assert.Single(ctx.Colecciones["cobrosDolares"]);
         Assert.Equal(1_600m, cobro["pesosCobrados"]);
         Assert.Equal(1m, cobro["usdCancelados"]);
         Assert.Equal(1_600m, cobro["cotizacion"]);
         Assert.Equal(160m, cobro["ajusteMedioPago"]);                           // recargo del 10 %, aparte de la deuda
         Assert.Equal(1_760m, cobro["totalCobrado"]);
+    }
+
+    [Fact]
+    public async Task F47_DocumentoDePrueba_AntesDeConfirmar_InformaLosGastosFinanciadosDelCredito_NoCero()
+    {
+        // Cierre 4.7 (navegador): sin cuotas generadas todavía, el documento mostraba «US$ 0,00» de gastos financiados.
+        await SembrarAsync();
+        await CondicionesPlanAsync(2, tasaUsd: 10m, gastos: 4_000m, financiar: true);
+        var v = await NuevaVentaAsync();
+        await _creditos.ConfigurarCreditoAsync(Comando(v.VentaId, v.CreditoId, v.Total, ModalidadCredito.Dolares, anticipo: 0m, cuotas: 2));
+        _ctx.ChangeTracker.Clear();
+
+        var ctx = await new DocumentoContextoBuilder(_ctx).ConstruirPruebaDolaresDeCreditoAsync(v.CreditoId);
+
+        Assert.Empty(ctx!.Colecciones["cuotasUsd"]);
+        Assert.Equal(4m, ctx.Valores["credito.gastosUsd"]);                        // $ 4.000 a 1.000
+        Assert.Equal(true, ctx.Valores["credito.gastosFinanciados"]);
     }
 
     [Fact]

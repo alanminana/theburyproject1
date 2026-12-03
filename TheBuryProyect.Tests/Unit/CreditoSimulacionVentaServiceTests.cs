@@ -896,6 +896,19 @@ public sealed class CreditoSimulacionVentaServiceTests
         Assert.Equal(TheBuryProject.Services.Moneda.PermisoCreditosDolares.MotivoPlanNoHabilitado(6), sinPlan6.Error!.error);
     }
 
+    [Fact]
+    public async Task SimularEnDolares_ConGastosFinanciados_LaCuotaInformadaEsLaPrimeraConGastos()
+    {
+        // Cierre 4.7 (navegador): el resumen mostraba la cuota sin los gastos financiados mientras la tabla y el panel en dólares los incluían.
+        var service = CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m), new HabilitacionFalsa { GastosPesos = 16_000m, Financiar = true });
+
+        var plan = (await service.SimularAsync(RequestUsd())).Plan!;
+
+        Assert.Equal(10m, plan.gastosAdministrativos);                   // $ 16.000 / 1.600
+        Assert.True(plan.cuotas[0].gastos > 0m);
+        Assert.Equal(plan.cuotas[0].total, plan.cuotaEstimada);
+    }
+
     private static CreditoSimulacionVentaRequest RequestUsd(decimal gastos = 0m) => new()
     {
         TotalVenta = 1_000_000m, Anticipo = 200_000m, Cuotas = 6, GastosAdministrativos = gastos, FechaPrimeraCuota = "2027-01-10",
