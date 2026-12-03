@@ -118,3 +118,49 @@ Tres hallazgos medios, confirmados y corregidos (`b0d44cc2`), con pruebas que lo
 1. el valor a origen se redondeaba por cobro y generaba una diferencia de cambio ficticia con varios cobros → corrida acumulada de la cuota;
 2. el reparto punitorio/cuota no seguía la corrida del cobro (un centavo desplazado) → reparto dentro de la corrida;
 3. el reintento idempotente informaba saldado un punitorio todavía pendiente → reconstruye el punitorio tras ese cobro.
+
+### 5.3 Pruebas automatizadas sobre el commit definitivo (`8163bc86`)
+
+| Conjunto | Aprobadas | Fallidas | Omitidas |
+|---|---|---|---|
+| Suite completa | 9.862 | 0 | 288 (requieren SQL Server) |
+| Gate SQL Server (todas las clases `*SqlServer*`, LocalDB) | 245 | 1 (`I4` del modelo de bloqueos: excepción conocida, ver [fase-4-excepciones-y-defectos-preexistentes.md](fase-4-excepciones-y-defectos-preexistentes.md)) | 31 |
+
+Pruebas nuevas de 4.7: `OtorgamientoDolaresTests.Fase47*` (tasas, gastos, punitorios, cobros con ajuste, diferencias, reporte, documentos y regresiones de
+Codex) y `ComplementosDolaresSqlServerTests` (CHECK, cobro con punitorio y recargo real, concurrencia). Una corrida previa del gate con dos aplicaciones de
+laboratorio levantadas tardó 50 min y dos pruebas ajenas a 4.7 cortaron por tiempo (`DolarCargaManual…DosInstancias`, `APERTURA-03`); con la carga reducida pasan.
+
+## 6. Matriz
+
+| Funcionalidad | Estado | Pruebas | Navegador |
+|---|---|---|---|
+| Tasa en dólares por plan, independiente de pesos | Implementada | Servicio + SQL (CHECK) | Sí |
+| Condiciones históricas intactas al cambiar el plan | Implementada | Servicio | — |
+| Auditoría de cambios de configuración | Implementada | Servicio | Sí |
+| Gastos administrativos por plan (financiados / declarados), conversión única | Implementada | Servicio + SQL (CHECK) | No (ver 5.1) |
+| Desglose capital/interés/gastos antes de confirmar | Implementada | Simulación (servicio) | No (ver 5.1) |
+| Punitorio en dólares (motor existente, tasa propia, gracia, sin predeterminada) | Implementada | Servicio + SQL | Sí |
+| Punitorio primero, después cuota; cobro en pesos a la cotización | Implementada | Servicio + SQL + concurrencia | Sí |
+| Recargos y descuentos del medio en cobros en dólares | Implementada | Servicio + SQL | Sí (recargo) |
+| Deuda, ajuste y dinero cobrado por separado; caja conciliada | Implementada | Servicio + SQL | Sí |
+| Dólares cancelados informados antes de confirmar | Implementada | Servicio | Sí |
+| Idempotencia y redondeos (corridas) | Implementada | Servicio + SQL + regresiones Codex | — |
+| Diferencias de cambio (opción B) positivas y negativas | Implementada | Servicio | Sí (positiva) |
+| Reporte por crédito, cliente, cobro y período; CSV | Implementada | Servicio | Sí |
+| Vinculación manual de comprobantes (sin emisión fiscal) | Implementada | Servicio | Sí |
+| Soporte de plantillas (documento de prueba) | Implementada | Servicio | Sí |
+| Regresiones en pesos | Sin cambios | Suite completa | — |
+| Migración y restricciones SQL Server | Implementada | SQL | — |
+
+## 7. Pendientes y bloqueantes reales
+
+| # | Tipo | Detalle |
+|---|---|---|
+| 1 | Validación | Alta de una venta a crédito en dólares por el asistente con gastos financiados en el navegador (cubierta por pruebas; el asistente no cambió) |
+| 2 | Decisión | Textos legales definitivos de contrato, pagaré y recibo (C-12, asesor legal): hoy solo documento de prueba |
+| 3 | Decisión | Tratamiento fiscal y contable de las diferencias de cambio (C-13: notas, IVA, asientos): hoy solo registro y vinculación manual |
+| 4 | Decisión | C-00 viabilidad legal: la compuerta sigue cerrada fuera del laboratorio |
+| 5 | Integración | Igual que la fase 4 (bloqueante B-1 de [integracion-procedimiento.md](integracion-procedimiento.md) en su rama): la migración 4.7 forma parte del paquete de créditos en dólares y requiere la misma autorización |
+| 6 | Interfaz | La pantalla de medios de pago no permite cargar el ajuste general «1 pago» de un medio sin tarjeta (preexistente; en el laboratorio se cargó por base) |
+
+Las tasas, gastos y porcentajes cargados en el laboratorio son **sintéticos**; ninguno es una propuesta comercial.
