@@ -1,3 +1,4 @@
+@inject TheBuryProject.Services.Moneda.ILaboratorioDolares LaboratorioDolares
 @{
     ViewData["Title"] = "Reportes";
 
@@ -21,6 +22,12 @@
         }),
         ("Stock", new())
     };
+    // Fase 4.7 (C-13 B): diferencias de cambio de los cobros en dólares, solo en el laboratorio de créditos en dólares.
+    if (LaboratorioDolares.EsLaboratorio())
+    {
+        grupos[1].Reportes.Add(("DiferenciasCambio", "Index", "currency_exchange", "Diferencias de cambio",
+            "Cobros de créditos en dólares: diferencia contra la cotización de origen, separada de intereses, gastos, punitorios y ajustes."));
+    }
     var stock = grupos[^1].Reportes;
     if (puedeVerValoracion)
     {

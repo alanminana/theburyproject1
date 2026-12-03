@@ -44,6 +44,7 @@ namespace TheBuryProject.Services.Moneda
 
             // Mora, punitorios, cupo, reportes (4.4)
             Ado("Services/MoraService.cs", "4.4", "proceso de mora, alertas, prioridades, ficha, bandeja y KPIs con deuda en dólares: la mora se decide por días y saldo en dólares y el equivalente solo compara umbrales (C-08); los acuerdos siguen rechazados (C-09); probado"),
+            Ado("Services/Moneda/DiferenciasCambioService.cs", "4.7", "reporte de diferencias de cambio (C-13 B): solo lee lo registrado en cada cobro en dólares; vincula comprobantes a mano, sin emitir ni recalcular; probado"),
             Ado("Services/PunitorioService.cs", "4.7", "mismo motor en las dos monedas: en dólares usa sus propias configuraciones (sin tasa predeterminada), el saldo vencido y los cobros en US$, las mismas reglas de gracia; aplica y anula con la compuerta (laboratorio); probado"),
             Ado("Services/CreditoDisponibleService.cs", "4.4", "cupo: saldo en dólares a la cotización del día (C-10); pruebas en CreditosDolaresLectoresTests"),
             Ado("Services/ValidacionVentaService.cs", "4.4", "saldo propio y cupo contra un crédito específico en pesos equivalentes (C-10); probado"),

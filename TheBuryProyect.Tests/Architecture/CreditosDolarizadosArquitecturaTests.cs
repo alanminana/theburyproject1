@@ -53,6 +53,9 @@ public class CreditosDolarizadosArquitecturaTests
         "Services/ConfiguracionPunitorioService.cs",
         "Services/Interfaces/IConfiguracionPunitorioService.cs",
         "Views/ConfiguracionPago/CreditoPersonal_tw.cshtml", // sección de punitorios: versión en dólares solo en el laboratorio
+        // 4.7: reporte de diferencias de cambio (C-13 B): muestra y exporta lo registrado en cada cobro; no calcula deuda
+        "Controllers/DiferenciasCambioController.cs",
+        "Views/DiferenciasCambio/Index_tw.cshtml",
     };
 
     private static readonly Regex LecturaDeCuotas = new(
