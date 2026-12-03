@@ -1,4 +1,5 @@
 @model TheBuryProject.ViewModels.CerrarCajaViewModel
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 @{
     ViewData["Title"] = "Cerrar Caja";
     var returnUrl = ViewBag.ReturnUrl as string;
@@ -100,6 +101,38 @@
                     <span asp-validation-for="JustificacionDiferencia" class="text-rose-500 text-xs"></span>
                     <span data-caja-justificacion-error role="alert" class="text-rose-500 text-xs"></span>
                 </div>
+
+                @{
+                    // Fase 4.8: arqueo de dólares billete, aparte del de pesos. Solo si el turno tuvo dólares.
+                    var dolares = await CajaDolares.ObtenerResumenAsync(Model.AperturaCajaId);
+                }
+                @if (dolares.TieneDolares)
+                {
+                    <fieldset class="mt-4 pt-3" style="border-top:1px solid var(--line)" data-caja-arqueo-dolares>
+                        <legend class="font-semibold text-white">Arqueo de dólares billete</legend>
+                        <p class="text-sm muted mt-0.5 mb-3">
+                            Esperado: <strong class="mono">US$ @dolares.Esperado.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</strong>
+                            (fondo US$ @dolares.Inicial.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))
+                            + ingresos US$ @dolares.Ingresos.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))
+                            − egresos US$ @dolares.Egresos.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))). No se suma al efectivo en pesos.
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label asp-for="DolaresContados" class="label">Dólares contados <span class="req">*</span></label>
+                                <div class="field-money field-money--usd">
+                                    <span class="cur">US$</span>
+                                    <input asp-for="DolaresContados" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" class="field" required />
+                                </div>
+                                <span asp-validation-for="DolaresContados" class="text-rose-500 text-xs"></span>
+                            </div>
+                            <div>
+                                <label asp-for="JustificacionDiferenciaDolares" class="label">Justificación de la diferencia en dólares <span class="muted-2 font-normal">(obligatoria si no coincide)</span></label>
+                                <textarea asp-for="JustificacionDiferenciaDolares" rows="2" maxlength="1000" class="field" placeholder="Explicá el sobrante o faltante de dólares."></textarea>
+                                <span asp-validation-for="JustificacionDiferenciaDolares" class="text-rose-500 text-xs"></span>
+                            </div>
+                        </div>
+                    </fieldset>
+                }
 
                 <div class="caja-cerrar-notes-grid" style="margin-top:1rem">
                     <div>

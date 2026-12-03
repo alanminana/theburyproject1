@@ -59,3 +59,33 @@ sin el signo `$` no se convierte. Una pantalla nueva que muestre cotizaciones de
   no toca otras tablas) + arquitectura/aislamiento/mapeos/inventario de acciones mutantes (regenerado): 150/150.
 - Navegador (lab :5247, usuario `vendedor`): Ventas 1440 px (46 importes con la cotización de cada venta, la venta sin cotización en
   pesos), Dashboard, detalle de crédito USD (sin convertir), 390 px (selector en el menú; título visible), cambio ARS↔USD ida y vuelta.
+
+## Lote 2 — Caja por moneda (dólares billete)
+
+### Qué hace
+
+- **Libro aparte** `MovimientosCajaDolares` (migración `Moneda_Fase48_CajaDolares`, aditiva): los dólares billete de una apertura tienen su
+  propio fondo inicial (`AperturaCaja.MontoInicialUsd`), movimientos, saldo esperado, arqueo y cierre. **Nunca** se suman a los totales,
+  saldos, arqueos ni diferencias en pesos (los cálculos de pesos no cambiaron).
+- **Apertura**: campo opcional «Fondo inicial en dólares billete». Sin la caja en dólares disponible el controlador lo fuerza a 0.
+- **Movimientos manuales** (`/CajaDolares/RegistrarMovimiento`): ingreso (depósito, ajuste, otro) o egreso (extracción, gasto, ajuste, otro).
+  Mismo permiso (`caja.movements`) y padrón que los de pesos; mismo lock de apertura que el cierre; idempotencia por clave; un egreso
+  **no** puede superar los dólares disponibles (los billetes no quedan en negativo y no hay excepción de supervisor).
+- **Cierre**: si el turno tuvo dólares, exige contar los dólares; la diferencia en dólares exige su propia justificación. El cierre guarda
+  fondo, ingresos, egresos, esperado, contado, diferencia y justificación en dólares (`CierreCaja.ArqueoDolares*`, todo o nada por CHECK).
+  Sin dólares en el turno, el cierre es el de siempre. La auditoría del cierre agrega los importes en dólares.
+- **Detalle de apertura y de cierre**: bloque «Dólares billete» con fondo, ingresos, egresos, esperado, arqueo y la lista de movimientos
+  (con cotización y equivalente en pesos cuando el movimiento convirtió un importe, lote 3).
+- **Caja no se convierte a la moneda de visualización**: muestra la moneda cobrada (efectivo físico).
+- Corrección preexistente: el detalle de cierre no mostraba el aviso de cierre con diferencia; ahora lo muestra (pesos y dólares).
+
+### Validación del lote 2
+
+- Pruebas `CajaDolaresTests` (12): fondo en dólares sin tocar pesos, rechazo de negativos/decimales, movimientos solo en dólares, egreso sin
+  saldo, conceptos por sentido, idempotencia, compuerta cerrada, cierre que exige contar, diferencia sin justificar, arqueos
+  independientes por moneda, cierre sin dólares. Caja + autorización de acciones mutantes: 709/709 (50 omitidas por diseño).
+- El barrido «SuperAdmin nunca 500» encontró un 500 real en el POST nuevo: `[Range(typeof(decimal), "0.01", …)]` interpretaba el límite
+  con la cultura es-AR. Corregido con `ParseLimitsInInvariantCulture` en los tres modelos.
+- Script idempotente probado sobre una copia de la base anterior (CHECK sobre columnas nuevas vía `SqlDiferido`).
+- Navegador (lab :5247, `admin`): apertura con fondo en US$ (390 px), movimiento en dólares (390 px), detalle (1440 px), cierre con
+  faltante en dólares sin justificar (rechazado, error en el campo) y justificado (cerrado, arqueo en dólares en el detalle de cierre).

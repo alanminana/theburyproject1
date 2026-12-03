@@ -1,4 +1,5 @@
 @model TheBuryProject.ViewModels.AbrirCajaViewModel
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 @{
     ViewData["Title"] = "Abrir Caja";
     var cajas = ViewBag.Cajas as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
@@ -8,6 +9,8 @@
     var puedeCrearCaja = (bool)(ViewBag.PuedeCrearCaja ?? false);
     // Nunca se muestra el formulario con un selector vacío.
     var hayDisponibles = cajas != null && cajas.Any();
+    // Fase 4.8: fondo en dólares billete, solo con la caja en dólares disponible.
+    var cajaDolares = CajaDolares.MotivoNoDisponible() is null;
 }
 
 <div class="caja-page-shell" style="padding-bottom:1.5rem">
@@ -111,6 +114,19 @@
                     <button type="button" class="btn btn-ghost btn-sm" data-action="call" data-fn="setMonto" data-args='[20000]'>$ 20.000</button>
                     <button type="button" class="btn btn-ghost btn-sm" data-action="call" data-fn="setMonto" data-args='[30000]'>$ 30.000</button>
                 </div>
+
+                @if (cajaDolares)
+                {
+                    <div>
+                        <label asp-for="MontoInicialUsd" class="label">Fondo inicial en dólares billete <span class="muted-2 font-normal">(opcional)</span></label>
+                        <div class="field-money field-money--usd">
+                            <span class="cur">US$</span>
+                            <input asp-for="MontoInicialUsd" type="number" step="0.01" min="0" max="1000000" class="field" placeholder="0.00" />
+                        </div>
+                        <p class="hint">Los dólares tienen su propio saldo, arqueo y cierre: no se suman al fondo en pesos.</p>
+                        <span asp-validation-for="MontoInicialUsd" class="text-rose-500 text-xs"></span>
+                    </div>
+                }
 
                 <div>
                     <label asp-for="ObservacionesApertura" class="label">Observaciones del turno <span class="muted-2 font-normal">(opcional)</span></label>

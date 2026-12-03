@@ -1082,6 +1082,11 @@ namespace TheBuryProject.Migrations
                     b.Property<decimal>("MontoInicial")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("MontoInicialUsd")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<string>("ObservacionesApertura")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1113,7 +1118,10 @@ namespace TheBuryProject.Migrations
                     b.HasIndex("CajaId", "Cerrada")
                         .HasDatabaseName("IX_AperturasCaja_CajaId_Cerrada");
 
-                    b.ToTable("AperturasCaja");
+                    b.ToTable("AperturasCaja", t =>
+                        {
+                            t.HasCheckConstraint("CK_AperturasCaja_MontoInicialUsd", "[MontoInicialUsd] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.ApplicationUser", b =>
@@ -1685,6 +1693,28 @@ namespace TheBuryProject.Migrations
                     b.Property<int>("AperturaCajaId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("ArqueoDolaresContado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ArqueoDolaresDiferencia")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ArqueoDolaresEgresos")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ArqueoDolaresEsperado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ArqueoDolaresIngresos")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ArqueoDolaresInicial")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ArqueoDolaresJustificacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<decimal>("ChequesContados")
                         .HasColumnType("decimal(18,2)");
 
@@ -1765,7 +1795,10 @@ namespace TheBuryProject.Migrations
 
                     b.HasIndex("TieneDiferencia");
 
-                    b.ToTable("CierresCaja");
+                    b.ToTable("CierresCaja", t =>
+                        {
+                            t.HasCheckConstraint("CK_CierresCaja_ArqueoDolares", "([ArqueoDolaresEsperado] IS NULL AND [ArqueoDolaresContado] IS NULL AND [ArqueoDolaresDiferencia] IS NULL) OR ([ArqueoDolaresInicial] IS NOT NULL AND [ArqueoDolaresIngresos] IS NOT NULL AND [ArqueoDolaresEgresos] IS NOT NULL AND [ArqueoDolaresEsperado] IS NOT NULL AND [ArqueoDolaresContado] IS NOT NULL AND [ArqueoDolaresContado] >= 0 AND [ArqueoDolaresDiferencia] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.Cliente", b =>
@@ -8029,6 +8062,106 @@ namespace TheBuryProject.Migrations
                     b.ToTable("MovimientosCaja");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.MovimientoCajaDolares", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AperturaCajaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Concepto")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("EquivalentePesos")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("FechaMovimiento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MontoUsd")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("PagoCuotaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("TipoCambio")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("TipoCambioCotizacionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("VentaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AperturaCajaId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("PagoCuotaId");
+
+                    b.HasIndex("VentaId");
+
+                    b.ToTable("MovimientosCajaDolares", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MovimientosCajaDolares_Monto", "[MontoUsd] > 0");
+
+                            t.HasCheckConstraint("CK_MovimientosCajaDolares_TipoCambio", "([TipoCambio] IS NULL AND [EquivalentePesos] IS NULL) OR ([TipoCambio] IS NOT NULL AND [TipoCambio] > 0 AND [EquivalentePesos] IS NOT NULL AND [EquivalentePesos] >= 0)");
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.MovimientoStock", b =>
                 {
                     b.Property<int>("Id")
@@ -13732,6 +13865,24 @@ namespace TheBuryProject.Migrations
                     b.Navigation("Venta");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.MovimientoCajaDolares", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.AperturaCaja", "AperturaCaja")
+                        .WithMany("MovimientosDolares")
+                        .HasForeignKey("AperturaCajaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TheBuryProject.Models.Entities.Venta", "Venta")
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AperturaCaja");
+
+                    b.Navigation("Venta");
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.MovimientoStock", b =>
                 {
                     b.HasOne("TheBuryProject.Models.Entities.OrdenCompra", "OrdenCompra")
@@ -14488,6 +14639,8 @@ namespace TheBuryProject.Migrations
                     b.Navigation("Cierre");
 
                     b.Navigation("Movimientos");
+
+                    b.Navigation("MovimientosDolares");
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.Caja", b =>

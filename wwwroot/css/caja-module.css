@@ -241,6 +241,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .field-money { position: relative; }
 .field-money .cur { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--erp-fg-2, var(--pal-neutral-350)); font-weight: 600; font-size: .95rem; }
 .field-money .field { padding-left: 1.9rem; font-variant-numeric: tabular-nums; }
+/* Fase 4.8: importes en dólares billete (prefijo «US$», más ancho que «$»). */
+.field-money--usd .field { padding-left: 3.1rem; }
 .hint { font-size: var(--erp-fs-min, 0.75rem); color: var(--erp-fg-3, var(--pal-neutral-400)); margin-top: .25rem; }
 
 /* --- Chips --- */

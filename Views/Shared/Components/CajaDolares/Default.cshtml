@@ -1,0 +1,100 @@
+@model TheBuryProject.ViewComponents.CajaDolaresViewComponent.Modelo
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@{
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    string Usd(decimal v) => "US$ " + v.ToString("N2", ar);
+    var cierre = Model.Cierre;
+    var difUsd = cierre?.ArqueoDolaresDiferencia;
+}
+@* Fase 4.8: dólares billete de la apertura. Saldo, arqueo y movimientos propios: nunca se suman a los pesos. *@
+<section class="card-erp-panel p-4 sm:p-5 space-y-4" aria-labelledby="caja-usd-titulo" data-caja-dolares data-moneda-fija>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 id="caja-usd-titulo" class="text-base font-semibold text-slate-100">Dólares billete</h2>
+            <p class="text-sm muted">Saldo, arqueo y cierre propios. No se suman a la caja en pesos.</p>
+        </div>
+        @if (Model.PuedeRegistrar)
+        {
+            <a asp-controller="CajaDolares" asp-action="RegistrarMovimiento" asp-route-aperturaId="@Model.AperturaId" class="btn btn-soft no-underline cc-noprint">
+                <span class="material-symbols-outlined" aria-hidden="true">add_card</span>Movimiento en dólares
+            </a>
+        }
+    </div>
+
+    <div class="cc-cards">
+        <div class="result-card">
+            <div class="result-label">Fondo inicial</div>
+            <div class="result-value">@Usd(Model.Resumen.Inicial)</div>
+        </div>
+        <div class="result-card">
+            <div class="result-label">Ingresos</div>
+            <div class="result-value">@Usd(Model.Resumen.Ingresos)</div>
+        </div>
+        <div class="result-card">
+            <div class="result-label">Egresos</div>
+            <div class="result-value">@Usd(Model.Resumen.Egresos)</div>
+        </div>
+        <div class="result-card cc-card-accent">
+            <div class="result-label">Dólares esperados</div>
+            <div class="result-value">@Usd(Model.Resumen.Esperado)</div>
+            <div class="cc-card-foot">billetes que debería haber en caja</div>
+        </div>
+        @if (cierre?.ArqueoDolaresContado is { } contado)
+        {
+            <div class="result-card @(difUsd is { } d && d != 0m ? (d > 0 ? "is-warn" : "is-bad") : "is-ok")">
+                <div class="result-label">Arqueo en dólares</div>
+                <div class="result-value">@Usd(contado)</div>
+                <div class="cc-card-foot">@(difUsd is { } dd && dd != 0m ? (dd < 0 ? "faltan " : "sobran ") + Usd(Math.Abs(dd)) : "sin diferencia")@(string.IsNullOrWhiteSpace(cierre.ArqueoDolaresJustificacion) ? "" : " · " + cierre.ArqueoDolaresJustificacion)</div>
+            </div>
+        }
+    </div>
+
+    @if (Model.Movimientos.Count == 0)
+    {
+        <p class="text-sm muted">No hubo movimientos en dólares en este turno.</p>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="tbl" data-erp-cards>
+                <caption class="sr-only">Movimientos de dólares billete del turno</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Hora</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Concepto</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col" class="text-right">Dólares</th>
+                        <th scope="col" class="text-right">Cotización · pesos</th>
+                        <th scope="col">Usuario</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Movimientos)
+                    {
+                        var hora = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(m.FechaMovimiento, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial);
+                        <tr>
+                            <td data-label="Hora">@hora.ToString("dd/MM HH:mm")</td>
+                            <td data-label="Tipo">@(m.Tipo == TipoMovimientoCaja.Ingreso ? "Ingreso" : "Egreso")</td>
+                            <td data-label="Concepto">@TheBuryProject.Services.Moneda.CajaDolaresService.NombreConcepto(m.Concepto)</td>
+                            <td data-label="Descripción">@m.Descripcion</td>
+                            <td data-label="Dólares" class="text-right mono">@(m.Tipo == TipoMovimientoCaja.Egreso ? "− " : "")@Usd(m.MontoUsd)</td>
+                            <td data-label="Cotización · pesos" class="text-right mono">
+                                @if (m.TipoCambio is { } tc)
+                                {
+                                    <text>$ @tc.ToString("N2", ar) · $ @((m.EquivalentePesos ?? 0m).ToString("N2", ar))</text>
+                                }
+                                else
+                                {
+                                    <span class="muted">—</span>
+                                }
+                            </td>
+                            <td data-label="Usuario">@m.Usuario</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

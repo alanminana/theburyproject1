@@ -76,7 +76,9 @@
         // Fase 4.8: pantallas de cotizaciones y conversión, que ya trabajan en las dos monedas, no se convierten a la moneda de
         // visualización (un precio del dólar no se muestra «en dólares»). Una vista también puede pedirlo con ViewData["MonedaFija"].
         bool PantallaMonedaFija() => ViewData["MonedaFija"] is true
-            || currentController is "ConfiguracionMoneda" or "ConversionMoneda" or "PreciosDolares" or "CreditosDolares" or "DiferenciasCambio";
+            || currentController is "ConfiguracionMoneda" or "ConversionMoneda" or "PreciosDolares" or "CreditosDolares" or "DiferenciasCambio"
+            // Caja muestra la moneda COBRADA (efectivo físico): pesos y dólares billete con saldos y arqueos propios.
+            or "Caja" or "CajaDolares";
 
         var canViewNotifications = User.TienePermiso("notificaciones", "view");
         var canUpdateNotifications = User.TienePermiso("notificaciones", "update");
