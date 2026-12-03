@@ -79,11 +79,11 @@
                             <td data-label="Tipo">@(m.Tipo == TipoMovimientoCaja.Ingreso ? "Ingreso" : "Egreso")</td>
                             <td data-label="Concepto">@TheBuryProject.Services.Moneda.CajaDolaresService.NombreConcepto(m.Concepto)</td>
                             <td data-label="Descripción">@m.Descripcion</td>
-                            <td data-label="Dólares" class="text-right mono">@(m.Tipo == TipoMovimientoCaja.Egreso ? "− " : "")@Usd(m.MontoUsd)</td>
+                            <td data-label="Dólares" class="text-right mono whitespace-nowrap">@(m.Tipo == TipoMovimientoCaja.Egreso ? "− " : "")@Usd(m.MontoUsd)</td>
                             <td data-label="Cotización · pesos" class="text-right mono">
                                 @if (m.TipoCambio is { } tc)
                                 {
-                                    <text>$ @tc.ToString("N2", ar) · $ @((m.EquivalentePesos ?? 0m).ToString("N2", ar))</text>
+                                    <text><span class="whitespace-nowrap">$ @tc.ToString("N2", ar)</span> · <span class="whitespace-nowrap">$ @((m.EquivalentePesos ?? 0m).ToString("N2", ar))</span></text>
                                 }
                                 else
                                 {

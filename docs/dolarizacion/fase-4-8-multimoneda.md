@@ -170,3 +170,36 @@ quedan en la moneda comercial (pesos).
   390 px; detalle de VTA-202612-000010 en 390 px con el bloque de dólares; con la vista en USD el detalle convierte 9 importes a la
   cotización de la venta ($ 1.930) y deja el bloque de dólares intacto; reporte de ventas en USD (8 filas con la cotización de cada venta,
   referencia sin reconvertir); KPI de Cajas con US$ 74 aparte.
+
+## Lote 5 — validación integral en navegador
+
+Recorrido completo en el lab :5247 con tres usuarios. Preparación: se agregó `cajero` al padrón de la caja 2 en la base del laboratorio
+(`CajaVendedores`, `CreatedBy = qa-lote5`): el padrón estaba vacío y un cajero sin padrón no opera ninguna caja.
+
+| Paso | Usuario | Viewport | Resultado |
+|---|---|---|---|
+| Preferencia por usuario | admin / cajero / vendedor | — | admin USD, cajero ARS, vendedor USD a la vez: independientes |
+| Abrir caja 2 con $ 20.000 y US$ 30 | cajero | 768 | Apertura 6 |
+| Egreso de US$ 31 (saldo US$ 30) | cajero | 768 | Rechazado: «supera los dólares disponibles (US$ 30,00)» |
+| Depósito de US$ 25 | cajero | 768 | Registrado; esperado US$ 55 |
+| Cierre con $ 20.000 y US$ 55 | cajero | 768 | Cierre #5 exacto en las dos monedas |
+| Historial | cajero | 768 | Solo los cierres de su caja (padrón), con el arqueo en dólares |
+| Detalle de VTA-202612-000010 | vendedor (sin `caja.movements`) | 1440 | Sin botón «Recibir dólares billete»; bloque de dólares cobrados visible y sin convertir; 9 importes en USD con la cotización de la venta |
+| GET directo a `/CajaDolares/Recibir` | vendedor | — | Acceso denegado |
+| POST directo sin permiso ni token | vendedor | — | Rechazado; ninguna recepción nueva en la base |
+| Reporte de IVA con la vista en USD | admin | 1440 | 0 importes convertidos (fiscal, siempre en pesos) |
+| Cierre de la apertura 5 (pesos $ 485.109,83; US$ 74) | admin | 1440 / 390 | Cierre #6 exacto: fondo US$ 50 + venta US$ 20 + cuota US$ 4 |
+
+Corrección hecha en este lote: en la tabla de movimientos en dólares, «US$ 20,00» y «$ 1.900,00 · $ 38.000,00» se partían en dos líneas
+(ahora sin cortes dentro de cada importe). Las vistas del lab se compilan en tiempo de ejecución: el build no detecta un error de Razor,
+por eso cada vista modificada se abrió en el navegador (uno apareció y se corrigió antes del commit).
+
+## Pendientes (no los resuelve el software)
+
+- **C-00** (asesor legal): habilitar la operación en dólares fuera del laboratorio.
+- **C-12** (asesor legal): textos de contratos, pagarés y recibos en dólares; agregar los dólares cobrados a un recibo **legal**.
+- **C-13** (contador): tratamiento contable de la diferencia de cambio.
+- **Tasa de punitorio en dólares**: la define el propietario; no se inventa.
+- **Facturar en dólares** (D48-03): decisión fiscal del contador.
+- **Tope de vuelto** (D48-02): confirmar con el propietario si US$ 100 es el adecuado.
+- Integración: la rama no se fusiona, no se migra ninguna base real y no se despliega sin autorización específica.
