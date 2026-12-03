@@ -62,7 +62,7 @@ namespace TheBuryProject.Models.DTOs
         public decimal MontoEsperadoUsd { get; set; }
         public decimal MontoRecaudadoUsd { get; set; }
         public decimal PorcentajeEfectividadUsd { get; set; }
-        /// <summary>Pesos efectivamente cobrados por esas cuotas en dólares (histórico: no se revalúa con la cotización de hoy).</summary>
+        /// <summary>Pesos aplicados a esas cuotas en dólares, al valor de cada cobro (no se revalúa con la cotización de hoy). Cierre 4.7: sin punitorio ni recargo/descuento del medio; el dinero recibido es el de Caja (PagoCuota.ImporteCobrado).</summary>
         public decimal PesosCobradosEnDolares { get; set; }
         public bool TieneDolares => MontoEsperadoUsd > 0m || MontoRecaudadoUsd > 0m;
     }
