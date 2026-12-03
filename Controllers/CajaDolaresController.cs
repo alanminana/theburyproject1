@@ -143,6 +143,82 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// D48-04: el cajero declara que la operación se cobra en dólares billete. Queda un cobro pendiente que impide cerrar la caja hasta
+        /// registrar los dólares o descartarlo con motivo; así una recepción interrumpida no deja un ingreso en pesos que no existe.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> Declarar(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken)
+        {
+            if (ventaId.HasValue == pagoCuotaId.HasValue)
+                return BadRequest();
+            if (cajaDolares.MotivoNoDisponible() is { } motivo)
+            {
+                TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            }
+
+            var aperturaId = await cajaDolares.ResolverAperturaAsync(ventaId, pagoCuotaId, cancellationToken);
+            if (aperturaId is null)
+            {
+                TempData["Error"] = "La operación no tiene un cobro en efectivo registrado en caja.";
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            }
+
+            var rechazo = await ValidarAccesoAsync(aperturaId.Value);
+            if (rechazo is not null)
+                return rechazo;
+
+            try
+            {
+                await cajaDolares.DeclararAsync(aperturaId.Value, ventaId, pagoCuotaId, currentUser.GetUsername(), cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning(ex, "Declaración de cobro en dólares rechazada");
+                TempData["Error"] = ex.Message;
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            }
+
+            return RedirectToAction(nameof(Recibir), new { ventaId, pagoCuotaId });
+        }
+
+        /// <summary>D48-04: lo que faltaba de la operación se cobró en pesos. Cierra la declaración con motivo (auditado).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> Descartar(int id, int? ventaId, int? pagoCuotaId, string? motivo, CancellationToken cancellationToken)
+        {
+            if (ventaId.HasValue == pagoCuotaId.HasValue)
+                return BadRequest();
+            var declaracion = await cajaDolares.ObtenerDeclaracionAbiertaAsync(ventaId, pagoCuotaId, cancellationToken);
+            if (declaracion is null || declaracion.Id != id)
+            {
+                TempData["Error"] = "Este cobro en dólares ya se resolvió.";
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            }
+
+            var rechazo = await ValidarAccesoAsync(declaracion.AperturaCajaId);
+            if (rechazo is not null)
+                return rechazo;
+
+            try
+            {
+                await cajaDolares.DescartarAsync(id, motivo ?? string.Empty, currentUser.GetUsername(), cancellationToken);
+                TempData["Success"] = $"{declaracion.Operacion}: se descartó el cobro en dólares; lo que faltaba quedó cobrado en pesos.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning(ex, "Descarte de cobro en dólares rechazado");
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Recibir), new { ventaId, pagoCuotaId });
+            }
+
+            return VolverAOperacion(ventaId, pagoCuotaId);
+        }
+
         private IActionResult VolverAOperacion(int? ventaId, int? pagoCuotaId) =>
             ventaId is { } v
                 ? RedirectToAction("Details", "Venta", new { id = v })
@@ -173,7 +249,10 @@ namespace TheBuryProject.Controllers
 
             var apertura = await cajaService.ObtenerAperturaPorIdAsync(modelo.AperturaCajaId);
             modelo.CajaNombre = apertura?.Caja?.Nombre;
-            modelo.BilleteMayorUsd = CajaDolaresService.BilleteMayorUsd;
+            modelo.VueltoMaximoUsd = await cajaDolares.ObtenerVueltoMaximoUsdAsync(cancellationToken);
+            var declaracion = await cajaDolares.ObtenerDeclaracionAbiertaAsync(modelo.VentaId, modelo.PagoCuotaId, cancellationToken);
+            modelo.DeclaracionId = declaracion?.Id;
+            modelo.DeclaradoPor = declaracion?.Usuario;
             modelo.SaldoUsd = (await cajaDolares.ObtenerResumenAsync(modelo.AperturaCajaId, cancellationToken)).Esperado;
             if (modelo.IdempotencyKey == Guid.Empty)
                 modelo.IdempotencyKey = Guid.NewGuid();

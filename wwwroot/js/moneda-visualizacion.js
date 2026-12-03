@@ -23,10 +23,13 @@
     if (!(cotizacionGlobal > 0)) return;
     var fechaGlobal = config.dataset.cotizacionFecha || '';
     var vigente = config.dataset.cotizacionVigente === 'true';
+    // Precios del catálogo dolarizados: sus pesos corresponden a la cotización APLICADA a los precios, no a la vigente.
+    var cotizacionPrecios = parseFloat(config.dataset.cotizacionPrecios);
 
     var raiz = document.querySelector('[data-moneda-raiz]');
     // Pantallas de cotizaciones y conversión (ya trabajan en las dos monedas): no se convierten.
     if (!raiz || raiz.getAttribute('data-moneda-pantalla') === 'fija') return;
+    var pantallaDePrecios = raiz.getAttribute('data-moneda-precios') === 'true' && cotizacionPrecios > 0;
 
     var usd = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var ars = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -39,7 +42,7 @@
 
     function cotizacionDe(elemento) {
         var cont = elemento.closest('[data-moneda-cotizacion]');
-        if (!cont) return { valor: cotizacionGlobal, propia: false };
+        if (!cont) return pantallaDePrecios ? { valor: cotizacionPrecios, propia: false, precios: true } : { valor: cotizacionGlobal, propia: false };
         var v = parseFloat(String(cont.getAttribute('data-moneda-cotizacion')).replace(',', '.'));
         return v > 0 ? { valor: v, propia: true } : null;
     }
@@ -77,6 +80,8 @@
             span.dataset.importeArs = String(pesos);
             var origen = cot.propia
                 ? 'cotización de la operación $ ' + ars.format(cot.valor)
+                : cot.precios
+                ? 'cotización aplicada a los precios $ ' + ars.format(cot.valor)
                 : 'dólar oficial comprador $ ' + ars.format(cot.valor) + (fechaGlobal ? ' del ' + fechaGlobal : '') + (vigente ? '' : ', desactualizado');
             var explicacion = 'Equivale a $ ' + ars.format(pesos) + ' (' + origen + ')';
             span.title = explicacion;

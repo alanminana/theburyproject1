@@ -19,7 +19,8 @@ namespace TheBuryProject.Services.Moneda
         CodigoMoneda Preferida,
         CodigoMoneda Efectiva,
         CotizacionDeuda? Cotizacion,
-        string? Aviso)
+        string? Aviso,
+        decimal? CotizacionPrecios = null)
     {
         public static readonly ContextoMonedaVisualizacion NoDisponible = new(false, CodigoMoneda.ARS, CodigoMoneda.ARS, null, null);
 
@@ -74,7 +75,13 @@ namespace TheBuryProject.Services.Moneda
                 return _cache = new ContextoMonedaVisualizacion(true, preferida, CodigoMoneda.ARS, null, AvisoSinCotizacion);
 
             var aviso = cotizacion.Estado == EstadoCotizacionDolar.Vigente ? null : AvisoDesactualizada;
-            return _cache = new ContextoMonedaVisualizacion(true, preferida, CodigoMoneda.USD, cotizacion, aviso);
+            // Con los precios dolarizados, todas las columnas en pesos del catálogo (precios y costos) corresponden a la cotización APLICADA:
+            // sus equivalentes en dólares se calculan con ella, así coinciden con el precio en dólares del producto aunque la vigente sea otra.
+            var precios = await context.ConfiguracionesMoneda.AsNoTracking()
+                .Where(c => c.Id == ConfiguracionMoneda.IdUnico && c.Modo == ModoMonetario.Dolarizado && c.CompraAplicada > 0)
+                .Select(c => c.CompraAplicada)
+                .FirstOrDefaultAsync(cancellationToken);
+            return _cache = new ContextoMonedaVisualizacion(true, preferida, CodigoMoneda.USD, cotizacion, aviso, precios);
         }
 
         public async Task<bool> GuardarAsync(string usuarioId, CodigoMoneda moneda, CancellationToken cancellationToken = default)

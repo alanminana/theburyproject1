@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services.Moneda
 {
@@ -83,6 +84,54 @@ namespace TheBuryProject.Services.Moneda
         int CotizacionId,
         string OrigenCotizacion);
 
+    /// <summary>
+    /// Fase 4.8 (D48-04): cobros en dólares declarados y no completados. El cierre de caja los verifica bajo su propio lock y en su transacción.
+    /// </summary>
+    public static class CobrosDolaresPendientesCierre
+    {
+        /// <summary>
+        /// Resuelve como <see cref="EstadoCobroDolaresPendiente.OperacionAnulada"/> los de operaciones que ya no admiten dólares (venta cancelada,
+        /// cobro anulado) y lanza si queda alguno pendiente: la caja no puede cerrar con un ingreso en pesos que en realidad fueron dólares.
+        /// </summary>
+        public static async Task VerificarAsync(AppDbContext context, int aperturaId, string usuario, CancellationToken cancellationToken = default)
+        {
+            var pendientes = await context.CobrosDolaresPendientes
+                .Where(p => p.AperturaCajaId == aperturaId && p.Estado == EstadoCobroDolaresPendiente.Pendiente && !p.IsDeleted)
+                .ToListAsync(cancellationToken);
+            if (pendientes.Count == 0)
+                return;
+
+            var bloquean = new List<string>();
+            foreach (var p in pendientes)
+            {
+                if (await OperacionVigenteAsync(context, p, cancellationToken))
+                {
+                    bloquean.Add(p.Operacion);
+                    continue;
+                }
+                p.Estado = EstadoCobroDolaresPendiente.OperacionAnulada;
+                p.ResueltoPor = usuario;
+                p.FechaResolucion = DateTime.UtcNow;
+            }
+
+            if (bloquean.Count > 0)
+                throw new InvalidOperationException(
+                    $"Hay cobros en dólares billete sin completar: {string.Join(", ", bloquean)}. Registrá los dólares recibidos o, si se cobró en pesos, " +
+                    "descartá el cobro en dólares indicando el motivo. Recién entonces se puede cerrar la caja.");
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        internal static async Task<bool> OperacionVigenteAsync(AppDbContext context, CobroDolaresPendiente p, CancellationToken cancellationToken)
+        {
+            if (p.VentaId is { } ventaId)
+                return await context.Ventas.AsNoTracking()
+                    .AnyAsync(v => v.Id == ventaId && !v.IsDeleted && CajaDolaresService.EstadosCobrados.Contains(v.Estado), cancellationToken);
+            // Opt-in explícito: puede ser la cuota de un crédito en dólares (filtrados por defecto).
+            return await context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(x => x.Id == p.PagoCuotaId && !x.IsDeleted && x.Estado == EstadoPagoCuota.Aplicado, cancellationToken);
+        }
+    }
+
     public interface ICajaDolaresService
     {
         /// <summary>Null si la caja en dólares está disponible; si no, el motivo (compuerta de dolarización: hoy, solo el laboratorio).</summary>
@@ -104,6 +153,24 @@ namespace TheBuryProject.Services.Moneda
         Task<int?> ResolverAperturaAsync(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken = default);
 
         Task<ResultadoRecepcionDolares> RecibirAsync(RecepcionDolares pedido, string usuario, CancellationToken cancellationToken = default);
+
+        /// <summary>D48-02: tope del vuelto en dólares (configurable, nunca más de US$ 100).</summary>
+        Task<decimal> ObtenerVueltoMaximoUsdAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// D48-04: el cajero declara que la operación se cobra en dólares billete. Queda pendiente (y bloquea el cierre) hasta que la recepción
+        /// la cubra o alguien la descarte con motivo. Si ya hay una declaración abierta para la operación, la devuelve.
+        /// </summary>
+        Task<CobroDolaresPendiente> DeclararAsync(int aperturaId, int? ventaId, int? pagoCuotaId, string usuario, CancellationToken cancellationToken = default);
+
+        /// <summary>Cobros en dólares declarados y no completados de la apertura.</summary>
+        Task<IReadOnlyList<CobroDolaresPendiente>> ObtenerPendientesAsync(int aperturaId, CancellationToken cancellationToken = default);
+
+        /// <summary>Declaración abierta de la operación, o null.</summary>
+        Task<CobroDolaresPendiente?> ObtenerDeclaracionAbiertaAsync(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken = default);
+
+        /// <summary>Lo que falta de la operación se cobró en pesos: cierra la declaración con motivo (auditado). La caja debe estar abierta.</summary>
+        Task DescartarAsync(int pendienteId, string motivo, string usuario, CancellationToken cancellationToken = default);
     }
 
     public sealed class CajaDolaresService(
@@ -111,15 +178,20 @@ namespace TheBuryProject.Services.Moneda
         ICompuertaDolarizacion compuerta,
         IRelojComercial reloj,
         ILogger<CajaDolaresService> logger,
-        ICotizacionDeudaProvider? cotizaciones = null) : ICajaDolaresService
+        ICotizacionDeudaProvider? cotizaciones = null,
+        ISeguridadAuditoriaService? auditoria = null) : ICajaDolaresService
     {
         /// <summary>
-        /// D48-02: el vuelto se entrega en pesos y tiene que ser menor que el equivalente de este importe en dólares (el billete más grande):
-        /// una entrega mayor no es un pago con vuelto sino una compra de dólares, que no se hace por acá.
+        /// D48-02: el vuelto se entrega en pesos y tiene que ser menor que el equivalente de un tope en dólares: una entrega mayor no es un pago
+        /// con vuelto sino una compra de dólares, que no se hace por acá. El tope es configurable (<see cref="ConfiguracionMoneda.VueltoMaximoUsd"/>)
+        /// y nunca supera el billete más grande.
         /// </summary>
         public const decimal BilleteMayorUsd = 100m;
 
-        private static readonly EstadoVenta[] EstadosCobrados = { EstadoVenta.Confirmada, EstadoVenta.Facturada, EstadoVenta.Entregada };
+        public const string ModuloAuditoria = "caja";
+        public const string AccionDescarte = "DescarteCobroDolares";
+
+        internal static readonly EstadoVenta[] EstadosCobrados = { EstadoVenta.Confirmada, EstadoVenta.Facturada, EstadoVenta.Entregada };
 
         /// <summary>Conceptos admitidos para un movimiento manual de dólares, por sentido.</summary>
         public static readonly IReadOnlyDictionary<TipoMovimientoCaja, ConceptoMovimientoCaja[]> ConceptosManuales =
@@ -265,11 +337,17 @@ namespace TheBuryProject.Services.Moneda
                 .FirstOrDefaultAsync(m => m.IdempotencyKey == pedido.IdempotencyKey, cancellationToken);
             if (previo is not null)
             {
-                if (previo.AperturaCajaId != pedido.AperturaCajaId || previo.Usuario != usuario || previo.MovimientoCajaPesosId is null)
-                    throw new InvalidOperationException("La clave de la operación ya se usó en otro movimiento. Recargá el formulario.");
-                // Reintento: se devuelve lo ya registrado (el vuelto quedó en las observaciones del movimiento original).
-                return new ResultadoRecepcionDolares(previo, previo.TipoCambio!.Value, previo.EquivalentePesos!.Value,
-                    previo.EquivalentePesos!.Value, 0m, EsReintento: true);
+                // Reintento: solo con los MISMOS datos; devuelve exactamente el resultado original (vuelto y aplicado guardados).
+                if (previo.AperturaCajaId != pedido.AperturaCajaId || previo.Usuario != usuario || previo.MovimientoCajaPesosId is null
+                    || previo.MontoUsd != pedido.MontoUsd || previo.VentaId != pedido.VentaId || previo.PagoCuotaId != pedido.PagoCuotaId
+                    || previo.TipoCambioCotizacionId != pedido.CotizacionAceptadaId
+                    || previo.TipoCambio is not { } tcPrevio || previo.EquivalentePesos is not { } equivalentePrevio)
+                    throw new InvalidOperationException("La clave de la operación ya se usó con otros datos. Recargá el formulario.");
+                // Recepción anterior a la columna con vuelto (la migración solo completa las que no tuvieron): no se inventa el resultado.
+                if (previo.VueltoPesos is not { } vueltoPrevio)
+                    throw new InvalidOperationException(
+                        $"Esta recepción ya estaba registrada (movimiento #{previo.Id}) y no guarda su vuelto: revisala en el detalle de la caja. No se registró nada nuevo.");
+                return new ResultadoRecepcionDolares(previo, tcPrevio, equivalentePrevio, equivalentePrevio - vueltoPrevio, vueltoPrevio, EsReintento: true);
             }
 
             var apertura = await AperturaCajaConcurrencia.LeerAsync(context, pedido.AperturaCajaId, cancellationToken)
@@ -289,9 +367,10 @@ namespace TheBuryProject.Services.Moneda
             var equivalente = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
             var vuelto = Math.Max(0m, equivalente - pendiente.PendientePesos);
             var aplicado = equivalente - vuelto;
-            if (vuelto >= Math.Round(BilleteMayorUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero))
+            var tope = await ObtenerVueltoMaximoUsdAsync(cancellationToken);
+            if (vuelto >= Math.Round(tope * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero))
                 throw new InvalidOperationException(
-                    $"Los dólares entregados superan lo que falta cubrir (${pendiente.PendientePesos:N2}) por US$ {BilleteMayorUsd:N0} o más: el vuelto sería ${vuelto:N2}. Recibí menos dólares.");
+                    $"Los dólares entregados superan lo que falta cubrir (${pendiente.PendientePesos:N2}) por US$ {tope:N2} o más: el vuelto sería ${vuelto:N2}. Recibí menos dólares.");
 
             // La caja en pesos entrega el equivalente: lo que la operación había ingresado en pesos (y el vuelto) sale en efectivo.
             var fisico = CajaService.CalcularResumenFisico(await context.AperturasCaja.AsNoTracking()
@@ -335,11 +414,30 @@ namespace TheBuryProject.Services.Moneda
                 VentaId = pedido.VentaId,
                 PagoCuotaId = pedido.PagoCuotaId,
                 MovimientoCajaPesosId = egresoPesos.Id,
+                VueltoPesos = vuelto,
                 Usuario = usuario,
                 IdempotencyKey = pedido.IdempotencyKey,
                 CreatedAt = ahora
             };
             context.MovimientosCajaDolares.Add(ingresoUsd);
+
+            // D48-04: si la operación quedó cubierta, la declaración se completa; si quedó a medias, queda (o se crea) pendiente y bloquea el cierre.
+            var declaracion = await context.CobrosDolaresPendientes
+                .FirstOrDefaultAsync(p => p.Estado == EstadoCobroDolaresPendiente.Pendiente && !p.IsDeleted
+                    && (pedido.VentaId.HasValue ? p.VentaId == pedido.VentaId : p.PagoCuotaId == pedido.PagoCuotaId), cancellationToken);
+            if (aplicado >= pendiente.PendientePesos)
+            {
+                if (declaracion is not null)
+                {
+                    declaracion.Estado = EstadoCobroDolaresPendiente.Completado;
+                    declaracion.ResueltoPor = usuario;
+                    declaracion.FechaResolucion = ahora;
+                }
+            }
+            else if (declaracion is null)
+            {
+                context.CobrosDolaresPendientes.Add(NuevaDeclaracion(pedido.AperturaCajaId, pedido.VentaId, pedido.PagoCuotaId, pendiente.Operacion, usuario, ahora));
+            }
             await context.SaveChangesAsync(cancellationToken);
             if (transaccion is not null)
                 await transaccion.CommitAsync(cancellationToken);
@@ -347,6 +445,120 @@ namespace TheBuryProject.Services.Moneda
             logger.LogInformation("Recepción de dólares billete: {Operacion} US$ {Usd:N2} a {Tc} = ${Pesos:N2} (vuelto ${Vuelto:N2}) por {Usuario}",
                 pendiente.Operacion, pedido.MontoUsd, pendiente.TipoCambio, equivalente, vuelto, usuario);
             return new ResultadoRecepcionDolares(ingresoUsd, pendiente.TipoCambio, equivalente, aplicado, vuelto, EsReintento: false);
+        }
+
+        public async Task<decimal> ObtenerVueltoMaximoUsdAsync(CancellationToken cancellationToken = default)
+        {
+            var tope = await context.ConfiguracionesMoneda.AsNoTracking()
+                .Where(c => c.Id == ConfiguracionMoneda.IdUnico)
+                .Select(c => (decimal?)c.VueltoMaximoUsd)
+                .FirstOrDefaultAsync(cancellationToken);
+            // Sin fila (no debería pasar: la siembra la migración) o con un valor fuera de rango: el máximo permitido, nunca más.
+            return tope is > 0m and <= BilleteMayorUsd ? tope.Value : BilleteMayorUsd;
+        }
+
+        private static CobroDolaresPendiente NuevaDeclaracion(int aperturaId, int? ventaId, int? pagoCuotaId, string operacion, string usuario, DateTime ahora) => new()
+        {
+            AperturaCajaId = aperturaId,
+            VentaId = ventaId,
+            PagoCuotaId = pagoCuotaId,
+            Operacion = operacion.Length > 100 ? operacion[..100] : operacion,
+            Estado = EstadoCobroDolaresPendiente.Pendiente,
+            Usuario = usuario,
+            FechaDeclaracion = ahora,
+            CreatedAt = ahora
+        };
+
+        public async Task<CobroDolaresPendiente> DeclararAsync(int aperturaId, int? ventaId, int? pagoCuotaId, string usuario, CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            var propia = context.Database.CurrentTransaction is null;
+            await using var transaccion = propia ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
+            // Mismo lock que la recepción y el cierre: un cierre en curso ve la declaración o la rechaza.
+            await AperturaCajaConcurrencia.BloquearAsync(context, aperturaId, cancellationToken);
+
+            var apertura = await AperturaCajaConcurrencia.LeerAsync(context, aperturaId, cancellationToken)
+                ?? throw new InvalidOperationException("Apertura de caja no encontrada.");
+            if (apertura.Cerrada)
+                throw new InvalidOperationException("No se pueden recibir dólares en una caja cerrada.");
+            if (CajaService.EsAperturaVencida(apertura, reloj.HoyComercial, reloj.ZonaComercial))
+                throw new InvalidOperationException("La caja quedó abierta desde el día anterior. Debés cerrarla antes de poder operar.");
+
+            var existente = await ObtenerDeclaracionAbiertaAsync(ventaId, pagoCuotaId, cancellationToken);
+            if (existente is not null)
+            {
+                if (existente.AperturaCajaId != aperturaId)
+                    throw new InvalidOperationException("El cobro en dólares de esta operación se declaró en otro turno de caja.");
+                return existente;
+            }
+
+            var pendiente = await ObtenerPendienteAsync(aperturaId, ventaId, pagoCuotaId, cancellationToken);
+            if (pendiente.PendientePesos <= 0m)
+                throw new InvalidOperationException("Esta operación ya está cubierta: no queda importe en pesos por recibir en dólares.");
+
+            var declaracion = NuevaDeclaracion(aperturaId, ventaId, pagoCuotaId, pendiente.Operacion, usuario, DateTime.UtcNow);
+            context.CobrosDolaresPendientes.Add(declaracion);
+            await context.SaveChangesAsync(cancellationToken);
+            if (transaccion is not null)
+                await transaccion.CommitAsync(cancellationToken);
+            logger.LogInformation("Cobro en dólares declarado: {Operacion} en la apertura {Apertura} por {Usuario}", pendiente.Operacion, aperturaId, usuario);
+            return declaracion;
+        }
+
+        public async Task<IReadOnlyList<CobroDolaresPendiente>> ObtenerPendientesAsync(int aperturaId, CancellationToken cancellationToken = default) =>
+            await context.CobrosDolaresPendientes.AsNoTracking()
+                .Where(p => p.AperturaCajaId == aperturaId && p.Estado == EstadoCobroDolaresPendiente.Pendiente && !p.IsDeleted)
+                .OrderBy(p => p.FechaDeclaracion).ThenBy(p => p.Id)
+                .ToListAsync(cancellationToken);
+
+        public async Task<CobroDolaresPendiente?> ObtenerDeclaracionAbiertaAsync(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken = default)
+        {
+            if (ventaId.HasValue == pagoCuotaId.HasValue)
+                return null;
+            return await context.CobrosDolaresPendientes.AsNoTracking()
+                .Where(p => p.Estado == EstadoCobroDolaresPendiente.Pendiente && !p.IsDeleted)
+                .Where(p => ventaId.HasValue ? p.VentaId == ventaId : p.PagoCuotaId == pagoCuotaId)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        public async Task DescartarAsync(int pendienteId, string motivo, string usuario, CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            var texto = motivo?.Trim() ?? string.Empty;
+            if (texto.Length < 5)
+                throw new InvalidOperationException("Indicá el motivo (al menos 5 caracteres): por ejemplo, que el cliente terminó pagando en pesos.");
+            if (texto.Length > 300)
+                throw new InvalidOperationException("El motivo no puede superar los 300 caracteres.");
+
+            var aperturaId = await context.CobrosDolaresPendientes.AsNoTracking()
+                .Where(p => p.Id == pendienteId && !p.IsDeleted)
+                .Select(p => (int?)p.AperturaCajaId)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new InvalidOperationException("El cobro en dólares no existe.");
+
+            var propia = context.Database.CurrentTransaction is null;
+            await using var transaccion = propia ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
+            await AperturaCajaConcurrencia.BloquearAsync(context, aperturaId, cancellationToken);
+
+            var apertura = await AperturaCajaConcurrencia.LeerAsync(context, aperturaId, cancellationToken)
+                ?? throw new InvalidOperationException("Apertura de caja no encontrada.");
+            if (apertura.Cerrada)
+                throw new InvalidOperationException("La caja ya está cerrada.");
+            var declaracion = await context.CobrosDolaresPendientes.FirstAsync(p => p.Id == pendienteId, cancellationToken);
+            await context.Entry(declaracion).ReloadAsync(cancellationToken);
+            if (declaracion.Estado != EstadoCobroDolaresPendiente.Pendiente)
+                throw new InvalidOperationException("Este cobro en dólares ya se resolvió.");
+
+            declaracion.Estado = EstadoCobroDolaresPendiente.Descartado;
+            declaracion.MotivoDescarte = texto;
+            declaracion.ResueltoPor = usuario;
+            declaracion.FechaResolucion = DateTime.UtcNow;
+            auditoria?.AgregarEvento(ModuloAuditoria, AccionDescarte, nameof(CobroDolaresPendiente),
+                $"{declaracion.Operacion} (apertura {aperturaId}): se descartó el cobro en dólares billete; lo que faltaba se cobró en pesos. Motivo: {texto}");
+            await context.SaveChangesAsync(cancellationToken);   // el descarte y su auditoría se guardan juntos
+            if (transaccion is not null)
+                await transaccion.CommitAsync(cancellationToken);
+            logger.LogInformation("Cobro en dólares descartado: {Operacion} por {Usuario}. Motivo: {Motivo}", declaracion.Operacion, usuario, texto);
         }
 
         public async Task<MovimientoCajaDolares> RegistrarManualAsync(MovimientoDolaresManual pedido, string usuario, CancellationToken cancellationToken = default)

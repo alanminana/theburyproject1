@@ -33,7 +33,12 @@ public class RecepcionDolaresViewModel
     public decimal PendientePesos { get; set; }
     public decimal TipoCambio { get; set; }
     public string OrigenCotizacion { get; set; } = string.Empty;
-    public decimal BilleteMayorUsd { get; set; }
+    /// <summary>D48-02: el vuelto en pesos debe ser menor al equivalente de este importe en dólares (configurable, hasta US$ 100).</summary>
+    public decimal VueltoMaximoUsd { get; set; }
+
+    /// <summary>D48-04: declaración abierta del cobro en dólares (bloquea el cierre de la caja), si la hay.</summary>
+    public int? DeclaracionId { get; set; }
+    public string? DeclaradoPor { get; set; }
     public decimal SaldoUsd { get; set; }
 
     /// <summary>Dólares que cubren exactamente lo pendiente (redondeado hacia arriba a centavos).</summary>

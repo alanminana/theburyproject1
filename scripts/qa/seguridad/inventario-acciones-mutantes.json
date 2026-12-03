@@ -306,6 +306,78 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CajaDolares.Declarar:POST",
+    "controller": "CajaDolares",
+    "accion": "Declarar",
+    "verbo": "POST",
+    "ruta": "/CajaDolares/Declarar",
+    "permisos": [
+      "caja.movements",
+      "caja.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "pagoCuotaId",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "ventaId",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CajaDolares.Descartar:POST",
+    "controller": "CajaDolares",
+    "accion": "Descartar",
+    "verbo": "POST",
+    "ruta": "/CajaDolares/Descartar",
+    "permisos": [
+      "caja.movements",
+      "caja.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "pagoCuotaId",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "ventaId",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CajaDolares.Recibir:POST",
     "controller": "CajaDolares",
     "accion": "Recibir",
@@ -1538,6 +1610,37 @@
       {
         "nombre": "config",
         "tipo": "ConfiguracionCotizacionViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionMoneda.GuardarVueltoDolares:POST",
+    "controller": "ConfiguracionMoneda",
+    "accion": "GuardarVueltoDolares",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionMoneda/GuardarVueltoDolares",
+    "permisos": [
+      "moneda.configure",
+      "moneda.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "vueltoMaximoUsd",
+        "tipo": "Decimal?",
         "fuente": "Auto"
       }
     ],

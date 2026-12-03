@@ -13,7 +13,8 @@ namespace TheBuryProject.ViewComponents
             ResumenCajaDolares Resumen,
             IReadOnlyList<Models.Entities.MovimientoCajaDolares> Movimientos,
             Models.Entities.CierreCaja? Cierre,
-            bool PuedeRegistrar);
+            bool PuedeRegistrar,
+            IReadOnlyList<Models.Entities.CobroDolaresPendiente> CobrosPendientes);
 
         public async Task<IViewComponentResult> InvokeAsync(int aperturaId, bool puedeRegistrar)
         {
@@ -25,7 +26,13 @@ namespace TheBuryProject.ViewComponents
 
             var movimientos = await cajaDolares.ObtenerMovimientosAsync(aperturaId, HttpContext.RequestAborted);
             var cierre = await context.CierresCaja.AsNoTracking().FirstOrDefaultAsync(c => c.AperturaCajaId == aperturaId, HttpContext.RequestAborted);
-            return View(new Modelo(aperturaId, resumen, movimientos, cierre, disponible && puedeRegistrar && cierre is null));
+            // D48-04: cobros en dólares declarados y sin completar: bloquean el cierre.
+            var pendientes = cierre is null && disponible
+                ? await cajaDolares.ObtenerPendientesAsync(aperturaId, HttpContext.RequestAborted)
+                : Array.Empty<Models.Entities.CobroDolaresPendiente>();
+            if (!disponible && !resumen.TieneDolares && pendientes.Count == 0)
+                return Content(string.Empty);
+            return View(new Modelo(aperturaId, resumen, movimientos, cierre, disponible && puedeRegistrar && cierre is null, pendientes));
         }
     }
 }

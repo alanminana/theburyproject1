@@ -18,6 +18,7 @@ namespace TheBuryProject.Extensions
             services.AddScoped<ICotizacionDeudaProvider, CotizacionDeudaProvider>();
             services.AddScoped<IMonedaVisualizacion, MonedaVisualizacionService>();
             services.AddScoped<ICajaDolaresService, CajaDolaresService>();
+            services.AddScoped<IVueltoDolaresConfiguracion, VueltoDolaresConfiguracion>();
             services.AddScoped<IOfertaCreditoDolaresService, OfertaCreditoDolaresService>();
             services.AddScoped<IHabilitacionCreditosDolares, HabilitacionCreditosDolares>();
             services.AddScoped<IDiferenciasCambioService, DiferenciasCambioService>();

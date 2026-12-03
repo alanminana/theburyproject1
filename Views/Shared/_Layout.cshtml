@@ -79,6 +79,8 @@
             || currentController is "ConfiguracionMoneda" or "ConversionMoneda" or "PreciosDolares" or "CreditosDolares" or "DiferenciasCambio"
             // Caja muestra la moneda COBRADA (efectivo físico): pesos y dólares billete con saldos y arqueos propios.
             or "Caja" or "CajaDolares";
+        // Precios y costos del catálogo: con los precios dolarizados se ven en dólares a la cotización APLICADA a los precios.
+        bool PantallaDePreciosDeCatalogo() => currentController is "Catalogo" or "Producto" or "ListaPrecio" or "CambiosPrecios" or "ValoracionStock";
 
         var canViewNotifications = User.TienePermiso("notificaciones", "view");
         var canUpdateNotifications = User.TienePermiso("notificaciones", "update");
@@ -348,6 +350,7 @@
             <!-- Page content -->
             <div class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8" data-moneda-raiz
                  data-moneda-pantalla="@(PantallaMonedaFija() ? "fija" : "convertible")"
+                 data-moneda-precios="@(PantallaDePreciosDeCatalogo() ? "true" : "false")"
                  style="background-color:var(--pal-neutral-950);padding-bottom:6rem;">
                 @* Una vista que ya muestra su propio contexto (ficha de proveedor) puede ocultar la barra del módulo. *@
                 @if (barraModulo is not null && ViewData["SinBarraModulo"] is not true)

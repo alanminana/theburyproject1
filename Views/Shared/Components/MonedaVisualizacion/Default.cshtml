@@ -41,5 +41,6 @@
          data-moneda="USD"
          data-cotizacion="@cot!.Compra.ToString(CultureInfo.InvariantCulture)"
          data-cotizacion-fecha="@fecha"
-         data-cotizacion-vigente="@(Model.CotizacionVigente ? "true" : "false")"></div>
+         data-cotizacion-vigente="@(Model.CotizacionVigente ? "true" : "false")"
+         data-cotizacion-precios="@(Model.CotizacionPrecios?.ToString(CultureInfo.InvariantCulture))"></div>
 }

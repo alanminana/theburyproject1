@@ -235,6 +235,53 @@
         </section>
     </div>
 
+    @if (Model.VueltoDolares is { } vuelto)
+    {
+        @* Fase 4.8 (D48-02): tope del vuelto al recibir dólares billete. Solo con la caja en dólares disponible. *@
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares>
+            <h2 id="vuelto-usd-titulo" class="text-base font-semibold text-slate-100">Vuelto al recibir dólares billete</h2>
+            <p class="mt-1 text-sm text-slate-300">
+                Cuando el cliente paga con dólares, el vuelto se entrega en pesos y tiene que ser menor al equivalente de este tope.
+                Una entrega mayor sería una compra de dólares, que la caja no hace. Máximo US$ 100 (el billete más grande).
+            </p>
+            <p class="mt-1 text-xs text-amber-300">Valor inicial provisorio: pendiente de aprobación comercial (D48-02).</p>
+            <form asp-action="GuardarVueltoDolares" method="post" class="mt-3 space-y-4" data-moneda-envio-unico>
+                <fieldset disabled="@(!puedeConfigurar)" class="moneda-campos">
+                    <legend class="sr-only">Tope del vuelto en dólares</legend>
+                    <div class="moneda-campo">
+                        <label for="vuelto-maximo-usd">Tope del vuelto (US$)</label>
+                        <input id="vuelto-maximo-usd" name="vueltoMaximoUsd" type="number" min="1" max="100" step="0.01" required inputmode="decimal"
+                               class="moneda-input" value="@vuelto.VueltoMaximoUsd.ToString("0.##", CultureInfo.InvariantCulture)" />
+                    </div>
+                    <div class="moneda-campo moneda-campo-ancho">
+                        <label for="vuelto-motivo">Motivo del cambio</label>
+                        <textarea id="vuelto-motivo" name="motivo" rows="2" required minlength="5" maxlength="300" class="moneda-input"></textarea>
+                    </div>
+                </fieldset>
+                @if (puedeConfigurar)
+                {
+                    <button type="submit" class="btn-erp-primary">Guardar tope</button>
+                }
+                else
+                {
+                    <p class="text-sm text-amber-300">Tenés permiso de lectura. Para cambiar el tope necesitás moneda:configure.</p>
+                }
+            </form>
+            @if (vuelto.Historial.Count > 0)
+            {
+                <details class="mt-4">
+                    <summary class="cursor-pointer text-sm text-slate-300">Cambios anteriores (@vuelto.Historial.Count)</summary>
+                    <ul class="mt-2 space-y-1 text-xs text-slate-400">
+                        @foreach (var e in vuelto.Historial)
+                        {
+                            <li>@Fecha(e.FechaUtc) · @e.Usuario · @e.Detalle</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+    }
+
     <section id="historial" class="card-erp-panel p-4 sm:p-5" aria-labelledby="historial-titulo">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <h2 id="historial-titulo" class="text-base font-semibold text-slate-100">Historial de cotizaciones</h2>

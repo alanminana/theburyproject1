@@ -1604,6 +1604,9 @@ namespace TheBuryProject.Services
                     throw new InvalidOperationException("La caja ya está cerrada");
                 }
 
+                // Fase 4.8 (D48-04): un cobro en dólares declarado y sin completar es un ingreso en pesos que no existe: no se cierra así.
+                await Moneda.CobrosDolaresPendientesCierre.VerificarAsync(_context, model.AperturaCajaId, usuario);
+
                 var movimientos = await ObtenerMovimientosDeAperturaAsync(model.AperturaCajaId);
                 var (ingresos, egresos) = CalcularTotalesMovimientosFisicos(movimientos);
                 var montoEsperado = apertura.MontoInicial + ingresos - egresos;

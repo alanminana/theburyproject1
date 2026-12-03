@@ -22,6 +22,23 @@
         }
     </div>
 
+    @if (Model.CobrosPendientes.Count > 0)
+    {
+        <div class="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200" role="status" data-cobros-dolares-pendientes>
+            <p><strong>Cobros en dólares sin completar.</strong> La caja no se puede cerrar hasta registrar los dólares o descartar el cobro con motivo.</p>
+            <ul class="mt-2 space-y-1">
+                @foreach (var p in Model.CobrosPendientes)
+                {
+                    <li>
+                        <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@p.VentaId" asp-route-pagoCuotaId="@p.PagoCuotaId"
+                           class="underline text-amber-100">@p.Operacion</a>
+                        <span class="muted"> · declarado por @p.Usuario</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
     <div class="cc-cards">
         <div class="result-card">
             <div class="result-label">Fondo inicial</div>

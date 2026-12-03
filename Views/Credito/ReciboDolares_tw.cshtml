@@ -9,7 +9,9 @@
     var recepciones = dolaresDisponibles ? await CajaDolares.ObtenerRecepcionesAsync(null, Model.PagoCuotaId) : new();
     var puedeRecibirDolares = dolaresDisponibles && Model.MovimientoCajaId.HasValue && User.TienePermiso("caja", "movements")
         && string.Equals(Model.MedioPago, "Efectivo", StringComparison.OrdinalIgnoreCase)
-        && recepciones.Sum(r => r.EquivalentePesos ?? 0m) < Model.TotalCobrado;
+        && recepciones.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) < Model.TotalCobrado;
+    // D48-04: cobro en dólares declarado y sin completar (bloquea el cierre de la caja).
+    var cobroDolaresPendiente = puedeRecibirDolares && await CajaDolares.ObtenerDeclaracionAbiertaAsync(null, Model.PagoCuotaId) is not null;
 }
 
 @section Styles {
@@ -79,9 +81,12 @@
                 <h2 id="recibo-dolares-titulo" class="sec-title">Dólares billete recibidos</h2>
                 @if (puedeRecibirDolares)
                 {
-                    <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-pagoCuotaId="@Model.PagoCuotaId" class="btn btn-ghost no-underline">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span> Recibir dólares billete
-                    </a>
+                    <form asp-controller="CajaDolares" asp-action="Declarar" asp-route-pagoCuotaId="@Model.PagoCuotaId" method="post" data-prevent-double-submit>
+                        <button type="submit" class="btn btn-ghost">
+                            <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
+                            @(cobroDolaresPendiente ? "Completar cobro en dólares (pendiente)" : "Recibir dólares billete")
+                        </button>
+                    </form>
                 }
             </div>
             @if (recepciones.Count == 0)

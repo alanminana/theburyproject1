@@ -138,6 +138,7 @@ namespace TheBuryProject.Data
         public DbSet<AperturaCaja> AperturasCaja { get; set; }
         public DbSet<MovimientoCaja> MovimientosCaja { get; set; }
         public DbSet<MovimientoCajaDolares> MovimientosCajaDolares { get; set; }
+        public DbSet<CobroDolaresPendiente> CobrosDolaresPendientes { get; set; }
         public DbSet<CierreCaja> CierresCaja { get; set; }
         public DbSet<CajaVendedor> CajaVendedores { get; set; }
 
@@ -2704,6 +2705,26 @@ namespace TheBuryProject.Data
                 entity.HasIndex(e => e.IdempotencyKey)
                     .IsUnique()
                     .HasFilter("[IdempotencyKey] IS NOT NULL");
+            });
+
+            // CobroDolaresPendiente (fase 4.8, D48-04): cobro en dólares declarado y todavía no recibido. Bloquea el cierre de la caja.
+            modelBuilder.Entity<CobroDolaresPendiente>(entity =>
+            {
+                entity.ToTable("CobrosDolaresPendientes", t =>
+                    t.HasCheckConstraint("CK_CobrosDolaresPendientes_Operacion",
+                        "([VentaId] IS NOT NULL AND [PagoCuotaId] IS NULL) OR ([VentaId] IS NULL AND [PagoCuotaId] IS NOT NULL)"));
+                entity.HasOne(e => e.AperturaCaja)
+                    .WithMany()
+                    .HasForeignKey(e => e.AperturaCajaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => new { e.AperturaCajaId, e.Estado });
+                // Una sola declaración abierta por operación (la base lo garantiza aun con dos pedidos simultáneos).
+                entity.HasIndex(e => e.VentaId)
+                    .IsUnique()
+                    .HasFilter("[VentaId] IS NOT NULL AND [Estado] = 0");
+                entity.HasIndex(e => e.PagoCuotaId)
+                    .IsUnique()
+                    .HasFilter("[PagoCuotaId] IS NOT NULL AND [Estado] = 0");
             });
 
             // =======================

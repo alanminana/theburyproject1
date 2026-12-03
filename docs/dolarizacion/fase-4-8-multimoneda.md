@@ -112,7 +112,7 @@ sin el signo `$` no se convierte. Una pantalla nueva que muestre cotizaciones de
 | Cotización de una cuota | **La del cobro** (`PagoCuota.TipoCambioCobro`): la deuda ya se canceló con ella y la caja en pesos queda exacta |
 | Cotización cambiada | Si la cotización cambió entre que se mostró y se confirmó, se rechaza y se muestra la nueva |
 | Pagos parciales | Se puede recibir parte en dólares; el resto queda en pesos y puede completarse después |
-| Vuelto | En pesos, y **menor** al equivalente de un billete de US$ 100 |
+| Vuelto | En pesos, y **menor** al equivalente del tope configurable (US$ 100 por defecto; ver «Cierre de la fase», punto 1) |
 | Pesos disponibles | El equivalente no puede superar los pesos físicos de la caja |
 | Concurrencia | Mismo lock de la apertura que cierre y movimientos; idempotencia por clave |
 | Operación cubierta | Lo cubierto nunca pasa del total (el equivalente de la última recepción incluye el vuelto); no se reciben más dólares |
@@ -194,6 +194,163 @@ Corrección hecha en este lote: en la tabla de movimientos en dólares, «US$ 20
 (ahora sin cortes dentro de cada importe). Las vistas del lab se compilan en tiempo de ejecución: el build no detecta un error de Razor,
 por eso cada vista modificada se abrió en el navegador (uno apareció y se corrigió antes del commit).
 
+## Cierre de la fase — puntos de la revisión de f4cb29f3
+
+### 1. Tope del vuelto configurable (D48-02)
+
+- `ConfiguracionMoneda.VueltoMaximoUsd` (por defecto **US$ 100**, el billete más grande; nunca más). El vuelto en pesos tiene que ser
+  **menor** al equivalente del tope a la cotización usada.
+- Pantalla **Configuración → Moneda y cotizaciones → «Vuelto al recibir dólares billete»** (solo con la caja en dólares disponible):
+  permiso `moneda.configure` (en el atributo del controlador y otra vez en el servicio), motivo obligatorio (5 a 300 caracteres), rango
+  US$ 1 a US$ 100 con dos decimales. Cada cambio queda auditado (`moneda` / `VueltoMaximoDolares`, «US$ anterior → US$ nuevo», motivo)
+  y se guarda junto con su auditoría. El historial de los últimos cambios se ve en la misma sección.
+- **Valor inicial provisorio: pendiente de aprobación comercial.** La pantalla lo indica.
+- La base exige `VueltoMaximoUsd > 0`; el máximo lo controlan el servicio y la lectura (una restricción `<= 100` no funciona en SQLite,
+  que guarda los decimales como texto). Si el valor guardado estuviera fuera de rango, la recepción usa US$ 100.
+
+### 2. Cobro en dólares: estado pendiente explícito (D48-04)
+
+**Problema.** El ingreso en pesos de una venta en efectivo se registra al confirmarla y la recepción de los dólares es un paso posterior.
+Si ese paso se interrumpe, la caja en pesos queda con un ingreso que en realidad fueron dólares.
+
+**Decisión aplicada (recomendada): estado pendiente explícito con bloqueo del cierre.**
+
+- «Recibir dólares billete» (detalle de la venta y comprobante del cobro de cuota) es ahora un **POST** que *declara* el cobro en dólares:
+  crea un `CobroDolaresPendiente` (una sola declaración abierta por operación; índice único filtrado) bajo el mismo bloqueo de la apertura.
+- **La caja no se puede cerrar** mientras haya un cobro declarado sin completar: el cierre lo verifica dentro de su transacción y bajo su
+  bloqueo, y lista las operaciones pendientes.
+- Se resuelve: **completando** la recepción (la última recepción que cubre la operación lo marca completado, en la misma transacción);
+  **descartándolo** con motivo («el cliente pagó en pesos»; auditado: `caja` / `DescarteCobroDolares`); o solo si la operación se
+  **anuló** (venta cancelada o cobro anulado), el cierre lo marca «operación anulada».
+- Una recepción **parcial** sin declaración previa crea la declaración: lo que falta queda pendiente hasta completarlo o descartarlo.
+- La recepción en sí es **atómica**: el egreso en pesos («Cambio por dólares billete»), el ingreso en dólares y la actualización de la
+  declaración van en una sola transacción. Probado con un corte simulado entre el egreso y el ingreso: no queda nada.
+- El detalle de la caja muestra «Cobros en dólares sin completar» con el enlace a cada operación; el botón de la venta pasa a
+  «Completar cobro en dólares (pendiente)».
+
+Alternativas no elegidas:
+
+| Alternativa | Por qué no |
+|---|---|
+| (a) Atomicidad total: confirmar la venta y recibir los dólares en un solo paso | La confirmación tiene varias entradas (asistente de edición, «Confirmar Mi Venta», contrato de crédito, cotizador): habría que llevar los dólares a todas, incluidas pantallas cerradas. Queda como mejora si se pacta la venta en USD (punto 5) |
+| (b) Solo advertir en el arqueo | La diferencia aparece, pero se puede cerrar justificándola: no impide el ingreso ficticio |
+
+**Límite que queda:** entre la confirmación de la venta y la declaración no hay registro de la intención (igual que cualquier venta en
+efectivo: confirmarla afirma que se cobró en pesos). La declaración cubre la interrupción de la recepción misma.
+
+### 3. Idempotencia exacta de la recepción
+
+- `MovimientoCajaDolares.VueltoPesos` guarda el vuelto de cada recepción. Un reintento con la misma clave devuelve **exactamente** el
+  resultado original: mismo movimiento, cotización, equivalente, aplicado (equivalente − vuelto) y vuelto.
+- La misma clave con **otros datos** (importe, operación, cotización o usuario distintos) se rechaza: «La clave de la operación ya se usó
+  con otros datos». No se registra nada.
+- Recepciones **anteriores** a la columna: la migración completa con vuelto 0 las que no tuvieron vuelto (sin observaciones). Si una
+  quedara sin vuelto guardado, su reintento se rechaza con un mensaje propio («ya estaba registrada (movimiento #N) y no guarda su
+  vuelto»), nunca como «otros datos» (hallazgo de la revisión de Codex, corregido).
+- Datos del laboratorio: las dos recepciones anteriores a la columna (movimientos 2 y 3) se completaron a mano con su vuelto
+  ($ 12.768,74 y $ 38,00, tomados de sus observaciones). Ninguna base real tiene esta tabla.
+
+### 4. Devoluciones, anulaciones, traslados, cierres concurrentes y conciliación
+
+| Caso | Resultado | Cómo se validó |
+|---|---|---|
+| Venta cancelada **después** de recibir dólares | La reversión devuelve **pesos** (moneda comercial, D48-01); los dólares ya se cambiaron y quedan en el libro de dólares; el cierre cuadra en las dos monedas | Prueba |
+| Venta cancelada con cobro **declarado** | No admite más dólares; el cierre resuelve la declaración como «operación anulada» y cierra | Prueba |
+| Devolución de una venta cobrada en dólares | Sale en pesos; el libro de dólares no cambia | Prueba |
+| Cobro de cuota anulado | No admite dólares (exige cobro aplicado); la declaración se resuelve como anulada al cerrar | Prueba (lote 3) + regla del cierre |
+| Traslados | No hay traslados entre cajas ni hacia Tesorería para dólares: los dólares salen de la caja solo con movimientos manuales (extracción, gasto) que no pueden dejar el saldo en negativo. Tesorería opera solo en pesos | Revisión del código + prueba del lote 2 |
+| Recepción con el cierre en curso | Espera el bloqueo y se rechaza («caja cerrada»), sin egreso en pesos ni dólares | **SQL Server real** (USD-REC-01) |
+| Cierre con una recepción en vuelo | Espera e incorpora el cambio en pesos (egreso $ 150.000 con el vuelto) y los US$ 150; diferencia cero en las dos monedas | **SQL Server real** (USD-REC-02) |
+| Cierre con una declaración en vuelo | Espera y se rechaza: no cierra con un cobro en dólares pendiente | **SQL Server real** (USD-REC-03) |
+| Conciliación | El cambio es un egreso **en efectivo** de la caja en pesos (incluye el vuelto); el efectivo esperado = fondo + venta − cambio; el libro de dólares tiene arqueo propio | Prueba + cierres exactos en el navegador |
+
+### 5. Alcance del selector global y venta pactada en USD
+
+Revisado en el navegador (lab, `admin` con «USD»):
+
+| Pantalla | Qué muestra con «USD» | Moneda |
+|---|---|---|
+| Catálogo / Inventario (precios y costos) | Equivalente en US$ | Visualización |
+| Listas de precios, Cambios de precios, Valoración de stock | Equivalente en US$ | Visualización |
+| Movimientos de stock, Dashboard, listados y reportes | Equivalente en US$ a la cotización vigente (o la de cada operación) | Visualización |
+| Asistente de ventas (crear/editar, «Confirmar Mi Venta») | **Pesos**, sin convertir (formulario que guarda) | Comercial |
+| Caja, recepción de dólares, comprobantes de cobro | Pesos y dólares billete tal como se cobraron | Cobrada |
+| Reporte de IVA y documentos fiscales | Pesos | Fiscal |
+
+**Corrección hecha.** Con los precios dolarizados, Catálogo, Listas de precios, Cambios de precios y Valoración de stock convertían los
+pesos con la cotización **vigente** ($ 1.900) aunque los precios estaban calculados con la **aplicada** ($ 1.930): el US$ mostrado no
+coincidía con el precio en dólares del producto (QA-CARO: US$ 23.260,87 en lugar de US$ 22.899,30). Ahora esas pantallas usan la
+cotización aplicada a los precios (`ConfiguracionMoneda.CompraAplicada`), y el título del importe lo aclara. Verificado contra la base:
+QA-CARO precio US$ 22.899,30 y costo US$ 14.879,34, iguales a `PrecioVentaUsd` y `PrecioCompraUsd`.
+
+**Corrección hecha.** El aviso de éxito de una recepción («Recibidos US$ 10,00 (= $ 19.000,00)») se reconvertía en el detalle de la venta
+(«= US$ 9,84»). Los avisos del detalle de la venta ahora informan lo registrado en su moneda (`data-moneda-fija`).
+
+**Qué falta para pactar una venta comercial en USD manteniendo la facturación en pesos** (no implementado; requiere decisión):
+
+1. **Datos de la venta:** moneda comercial (`ARS`/`USD`), total pactado en USD y cotización pactada (fuente, fecha e id). Hoy la venta solo
+   guarda una trazabilidad informativa (`CotizacionAplicada`, `PrecioUnitarioUsd`).
+2. **Asistente de ventas:** elegir la moneda comercial; precios de línea, descuentos, recargos por medio de pago y envío en USD; mostrar
+   el equivalente en pesos con la cotización pactada.
+3. **Cotización de la factura:** la factura se emite en pesos. Hay que definir qué cotización la convierte (la del pacto o la del día de
+   emisión) y cómo se trata la diferencia entre la confirmación y la factura. **Decisión del contador** (relacionada con C-13 y D48-03).
+4. **Cobro:** en USD (dólares billete, ya disponible) o en pesos a la cotización del día del cobro. Diferencia de cambio entre lo pactado
+   y lo cobrado (C-13).
+5. **Devoluciones y notas de crédito:** en qué moneda y con qué cotización se devuelve (hoy, D-14: en pesos).
+6. **Reportes:** ventas pactadas en USD separadas de las pactadas en pesos, y totales por moneda comercial.
+7. **Créditos personales:** ya existen en USD (fase 4); una venta pactada en USD con financiación tendría que reutilizarlos.
+8. **Atomicidad:** con la venta pactada en USD, confirmar y recibir los dólares en un solo paso (alternativa (a) del punto 2).
+
+### 6. Revisiones visuales que estaban pendientes
+
+| Revisión | Viewport | Resultado |
+|---|---|---|
+| Recepción de dólares (con cobro declarado, aviso y descarte) | 768 | Correcta: tarjetas, campo, regla del vuelto, aviso ámbar y formulario de descarte sin cortes |
+| Reporte de ventas en USD | 390 | Correcto: la tabla se desplaza dentro de su contenedor; importes sin cortes con la cotización de cada venta |
+| Lista de cajas con un turno con dólares | 390 | Correcta: «y US$ 50,00 en dólares billete (aparte)» dentro del indicador |
+| Compuerta cerrada | 390 / 1440 | Sin selector de moneda, sin botones ni secciones de dólares, sin sección del tope; acceso directo a la recepción rechazado con el motivo |
+
+La compuerta cerrada se vio con una segunda instancia de la misma rama (puerto 5248), con el marcador de laboratorio renombrado solo
+durante el arranque y sin inicializar la base; la instancia se apagó al terminar. Observación previa a la 4.8, no corregida (fuera de
+alcance): a 390 px el panel lateral cerrado del layout deja una barra de desplazamiento horizontal del documento.
+
+### Recorrido en el navegador (lab :5247, `admin`)
+
+Apertura 7 (fondo US$ 50) → venta en efectivo VTA-202612-000011 ($ 23.959,09) con «Confirmar Mi Venta» (el asistente quedó en pesos con
+la vista en USD) → «Recibir dólares billete» declaró el cobro → US$ 10 recibidos (sin vuelto; quedó pendiente $ 4.959,09) → el detalle de la
+caja listó el cobro sin completar → **el cierre se rechazó** con el nombre de la venta → descarte con motivo (auditado) → cierre #7 exacto
+($ 490.068,92 y US$ 60). Tope cambiado a US$ 50 y vuelto a US$ 100 desde la pantalla (dos eventos de auditoría). Apertura 8 (US$ 50)
+para la revisión a 390 px y cierre #8 exacto.
+
+### Matriz de aceptación del cierre
+
+| Punto | Criterio | Evidencia | Estado |
+|---|---|---|---|
+| 1 | Tope configurable con permiso, motivo y auditoría | Pruebas (permiso, motivo, rango, auditoría, valor por defecto) + navegador (50 → 100, dos eventos) | Cumplido; valor **pendiente de aprobación comercial** |
+| 2 | Sin ingreso ficticio si se interrumpe el cobro en dólares | Pruebas (declarado sin recibir bloquea el cierre; parcial; descarte; corte simulado) + SQL Server USD-REC-03 + navegador (cierre rechazado y descarte) | Cumplido (estado pendiente explícito) |
+| 3 | Reintento idéntico; misma clave con otros datos rechazada | Pruebas (reintento exacto con vuelto; importe, venta, cotización y usuario distintos; histórico sin vuelto) | Cumplido |
+| 4 | Devoluciones, anulaciones, traslados, cierres concurrentes, conciliación | Pruebas + SQL Server USD-REC-01/02/03 + cierres #7 y #8 exactos | Cumplido |
+| 5 | Alcance del selector y brecha para venta pactada en USD | Navegador (Catálogo, Listas de precios, asistente) + base (QA-CARO) | Cumplido; venta pactada en USD **no implementada** (decisión pendiente) |
+| 6 | Tres revisiones visuales | Navegador 768 / 390 / compuerta cerrada | Cumplido |
+| 7 | Suite completa, SQL Server, revisión de Codex | Ver abajo | Cumplido con la aclaración de entorno |
+| 8 | Documentación, matriz y commit | Este documento | Cumplido |
+
+**Pruebas ejecutadas por Claude (máquina de validación):**
+
+- Suite completa con SQL Server habilitado (1 h 9 min): 10.139 superadas, 22 con error, 44 omitidas. Diagnóstico de los 22:
+  - **2 reales, corregidos:** el inventario versionado de acciones mutantes no tenía `Declarar`, `Descartar` y `GuardarVueltoDolares`
+    (regenerado); el contrato de acciones mutantes no tenía como excepción el selector de visualización (`MonedaVisualizacionController.Cambiar`,
+    preferencia personal del lote 1, mismo criterio que las notas personales).
+  - **7 de `CancelarVsPagoLockModel`**: el catálogo base `qa_fin_conc_f48` no existía (el arnés lo espera creado). Creado: 6 pasan; I4 es un
+    «FAIL esperado» documentado en la propia prueba (modelo TOCTOU con SQL directo, sin servicios; archivo idéntico al de `main`).
+  - **6 FIN-ANT y D03-MIG-01**: tiempo de espera de LocalDB bajo la carga de la suite completa. Aparte: 13/13.
+  - **7 HTTP de autorización y cuentas**: tiempo de espera del cliente HTTP bajo carga. Aparte: 154/154 de autorización; la transición de
+    cuentas, dentro de la corrida siguiente.
+- Corrida focalizada después de las correcciones (contrato de acciones, CajaDolares, configuración y visualización de moneda, transición de
+  cuentas, SQL Server de la recepción): 201 superadas; los 7 con error eran los de `CancelarVsPagoLockModel` sin catálogo (ver arriba).
+- SQL Server real de la fase: USD-REC-01, 02 y 03 pasan.
+- Revisión de Codex (adversarial, N2): un hallazgo medium (reintento de recepciones anteriores a la migración), confirmado y corregido, con prueba.
+
 ## Pendientes (no los resuelve el software)
 
 - **C-00** (asesor legal): habilitar la operación en dólares fuera del laboratorio.
@@ -201,5 +358,10 @@ por eso cada vista modificada se abrió en el navegador (uno apareció y se corr
 - **C-13** (contador): tratamiento contable de la diferencia de cambio.
 - **Tasa de punitorio en dólares**: la define el propietario; no se inventa.
 - **Facturar en dólares** (D48-03): decisión fiscal del contador.
-- **Tope de vuelto** (D48-02): confirmar con el propietario si US$ 100 es el adecuado.
+- **Tope de vuelto** (D48-02): ya es configurable (permiso `moneda.configure`, motivo y auditoría); el valor inicial de US$ 100 queda
+  **pendiente de aprobación comercial** del propietario.
+- **Venta pactada en USD con factura en pesos**: requiere las decisiones listadas en «Cierre de la fase», punto 5 (cotización de la
+  factura y diferencia de cambio: contador, C-13 y D48-03).
+- **Política de cancelación con dólares recibidos** (aplicada: se devuelve en pesos, los dólares quedan en caja): confirmar con el
+  propietario y el contador.
 - Integración: la rama no se fusiona, no se migra ninguna base real y no se despliega sin autorización específica.

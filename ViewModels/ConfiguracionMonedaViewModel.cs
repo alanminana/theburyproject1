@@ -13,6 +13,9 @@ namespace TheBuryProject.ViewModels
         public TipoDolar? FiltroTipo { get; set; }
         public CargaManualDolarViewModel Manual { get; set; } = new();
         public ConfiguracionCotizacionViewModel Config { get; set; } = new();
+
+        /// <summary>Fase 4.8 (D48-02): tope del vuelto al recibir dólares billete. Null si la caja en dólares no está disponible.</summary>
+        public EstadoVueltoDolares? VueltoDolares { get; set; }
     }
 
     public class CargaManualDolarViewModel

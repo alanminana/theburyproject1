@@ -65,6 +65,13 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public int? MovimientoCajaPesosId { get; set; }
 
+        /// <summary>
+        /// Recepción de dólares billete: vuelto entregado en pesos (incluido en <see cref="EquivalentePesos"/>; lo aplicado a la operación es
+        /// la diferencia). Se guarda para que un reintento devuelva exactamente el resultado original. Null en los demás movimientos.
+        /// </summary>
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? VueltoPesos { get; set; }
+
         // Navegación
         public virtual AperturaCaja AperturaCaja { get; set; } = null!;
         public virtual Venta? Venta { get; set; }

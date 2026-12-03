@@ -27,7 +27,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <form asp-action="Recibir" method="post" data-prevent-double-submit class="lg:col-span-2 card card-pad space-y-4"
               data-recepcion-dolares data-tipo-cambio="@Model.TipoCambio.ToString(inv)" data-pendiente="@Model.PendientePesos.ToString(inv)"
-              data-vuelto-maximo="@((Model.BilleteMayorUsd * Model.TipoCambio).ToString(inv))">
+              data-vuelto-maximo="@((Model.VueltoMaximoUsd * Model.TipoCambio).ToString(inv))">
             <input type="hidden" asp-for="AperturaCajaId" />
             <input type="hidden" asp-for="VentaId" />
             <input type="hidden" asp-for="PagoCuotaId" />
@@ -70,8 +70,8 @@
                         Ingresá los dólares que entrega el cliente para ver el equivalente y el vuelto.
                     </p>
                     <p id="recepcion-regla" class="hint">
-                        El vuelto se entrega en pesos y debe ser menor al equivalente de un billete de US$ @Model.BilleteMayorUsd.ToString("N0", ar)
-                        ($ @((Model.BilleteMayorUsd * Model.TipoCambio).ToString("N2", ar))). Si los dólares no alcanzan, el resto se cobra en pesos.
+                        El vuelto se entrega en pesos y debe ser menor al equivalente de US$ @Model.VueltoMaximoUsd.ToString("N2", ar)
+                        ($ @((Model.VueltoMaximoUsd * Model.TipoCambio).ToString("N2", ar))). Si los dólares no alcanzan, el resto se cobra en pesos.
                     </p>
                 </div>
 
@@ -96,6 +96,25 @@
                 <div class="result-value">US$ @Model.SaldoUsd.ToString("N2", ar)</div>
             </div>
             <p class="text-sm muted">En la caja entran los dólares y sale su equivalente en pesos («Cambio por dólares billete»). La venta o la cuota no cambian.</p>
+
+            @if (Model.DeclaracionId is { } declaracionId)
+            {
+                <div class="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-3 space-y-2" data-cobro-dolares-pendiente>
+                    <p class="text-sm text-amber-200">
+                        <strong>Cobro en dólares pendiente</strong> (declarado por @Model.DeclaradoPor). La caja no se puede cerrar hasta registrar los dólares
+                        o, si el cliente terminó pagando en pesos, descartarlo.
+                    </p>
+                    <form asp-action="Descartar" method="post" data-prevent-double-submit class="space-y-2">
+                        <input type="hidden" name="id" value="@declaracionId" />
+                        <input type="hidden" name="ventaId" value="@Model.VentaId" />
+                        <input type="hidden" name="pagoCuotaId" value="@Model.PagoCuotaId" />
+                        <label for="motivo-descarte" class="label">Motivo <span class="req">*</span></label>
+                        <textarea id="motivo-descarte" name="motivo" rows="2" minlength="5" maxlength="300" required class="field"
+                                  placeholder="Ej.: el cliente pagó lo que faltaba en pesos"></textarea>
+                        <button type="submit" class="btn btn-ghost w-full">Se cobró en pesos: descartar</button>
+                    </form>
+                </div>
+            }
         </aside>
     </div>
 </div>

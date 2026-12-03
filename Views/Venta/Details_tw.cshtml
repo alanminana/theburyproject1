@@ -143,24 +143,24 @@
        mientras Venta/Index y Cliente/Details usan el ancho fluido completo). *@
     <div class="space-y-4">
 
-        <!-- TempData Messages -->
+        <!-- TempData Messages: informan lo que se registró, en su moneda (no los reconvierte la moneda de visualización). -->
         @if (TempData["Success"] != null)
         {
-            <div class="toast-msg flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
+            <div data-moneda-fija class="toast-msg flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
                 <span class="material-symbols-outlined">check_circle</span>
                 @TempData["Success"]
             </div>
         }
         @if (TempData["Error"] != null)
         {
-            <div class="toast-msg flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
+            <div data-moneda-fija class="toast-msg flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
                 <span class="material-symbols-outlined">error</span>
                 @TempData["Error"]
             </div>
         }
         @if (TempData["Warning"] != null)
         {
-            <div class="toast-msg flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm font-semibold text-amber-400" role="status">
+            <div data-moneda-fija class="toast-msg flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm font-semibold text-amber-400" role="status">
                 <span class="material-symbols-outlined">warning</span>
                 @TempData["Warning"]
             </div>
@@ -1129,7 +1129,10 @@
                     // Fase 4.8, lote 3: recibir dólares billete por una venta en efectivo ya cobrada (solo con la caja en dólares disponible).
                     var hayAccionRecibirDolares = CajaDolares.MotivoNoDisponible() is null && User.TienePermiso("caja", "movements")
                         && Model.TipoPago == TipoPago.Efectivo
-                        && Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada;
+                        && Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada
+                        && recepcionesDolares.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) < Model.TotalACobrar;
+                    // D48-04: cobro en dólares declarado y sin completar (bloquea el cierre de la caja).
+                    var cobroDolaresPendiente = hayAccionRecibirDolares && await CajaDolares.ObtenerDeclaracionAbiertaAsync(Model.Id, null) is not null;
 
                     var hayAccionesDestructivas = hayAccionCancelar || hayAccionAnularFactura;
                     var hayAccionesDisponibles = hayAccionConfigurarCredito || hayAccionGenerarContrato || hayAccionVerContrato
@@ -1257,10 +1260,12 @@
 
                         @if (hayAccionRecibirDolares)
                         {
-                            <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@Model.Id"
-                               class="btn-erp-ghost btn-erp-block no-underline">
-                                <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span> Recibir dólares billete
-                            </a>
+                            <form asp-controller="CajaDolares" asp-action="Declarar" asp-route-ventaId="@Model.Id" method="post" data-prevent-double-submit>
+                                <button type="submit" class="btn-erp-ghost btn-erp-block">
+                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
+                                    @(cobroDolaresPendiente ? "Completar cobro en dólares (pendiente)" : "Recibir dólares billete")
+                                </button>
+                            </form>
                         }
 
                         @* Actualizar estado de envío *@

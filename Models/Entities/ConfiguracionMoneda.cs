@@ -47,5 +47,12 @@ namespace TheBuryProject.Models.Entities
         /// cambia, y apagarla no altera los créditos ya otorgados. No alcanza por sí sola: la compuerta además exige el laboratorio de la fase 4.
         /// </summary>
         public bool CreditosEnDolaresHabilitados { get; set; }
+
+        /// <summary>
+        /// Fase 4.8 (D48-02): al recibir dólares billete, el vuelto en pesos tiene que ser MENOR que el equivalente de este importe en dólares.
+        /// Arranca en US$ 100 (el billete más grande) y no puede superarlo. Lo cambia un usuario con moneda.configure, con motivo y auditoría.
+        /// El valor definitivo queda sujeto a la aprobación comercial.
+        /// </summary>
+        public decimal VueltoMaximoUsd { get; set; } = 100m;
     }
 }
