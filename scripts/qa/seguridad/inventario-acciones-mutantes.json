@@ -306,6 +306,32 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CajaDolares.Recibir:POST",
+    "controller": "CajaDolares",
+    "accion": "Recibir",
+    "verbo": "POST",
+    "ruta": "/CajaDolares/Recibir",
+    "permisos": [
+      "caja.movements",
+      "caja.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "model",
+        "tipo": "RecepcionDolaresViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CajaDolares.RegistrarMovimiento:POST",
     "controller": "CajaDolares",
     "accion": "RegistrarMovimiento",

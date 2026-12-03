@@ -2694,6 +2694,13 @@ namespace TheBuryProject.Data
                 entity.HasIndex(e => e.AperturaCajaId);
                 entity.HasIndex(e => e.VentaId);
                 entity.HasIndex(e => e.PagoCuotaId);
+                entity.HasOne(e => e.MovimientoCajaPesos)
+                    .WithMany()
+                    .HasForeignKey(e => e.MovimientoCajaPesosId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.MovimientoCajaPesosId)
+                    .IsUnique()
+                    .HasFilter("[MovimientoCajaPesosId] IS NOT NULL");
                 entity.HasIndex(e => e.IdempotencyKey)
                     .IsUnique()
                     .HasFilter("[IdempotencyKey] IS NOT NULL");

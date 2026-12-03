@@ -8102,6 +8102,9 @@ namespace TheBuryProject.Migrations
                     b.Property<decimal>("MontoUsd")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("MovimientoCajaPesosId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Observaciones")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -8149,6 +8152,10 @@ namespace TheBuryProject.Migrations
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
                         .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("MovimientoCajaPesosId")
+                        .IsUnique()
+                        .HasFilter("[MovimientoCajaPesosId] IS NOT NULL");
 
                     b.HasIndex("PagoCuotaId");
 
@@ -13873,12 +13880,19 @@ namespace TheBuryProject.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TheBuryProject.Models.Entities.MovimientoCaja", "MovimientoCajaPesos")
+                        .WithMany()
+                        .HasForeignKey("MovimientoCajaPesosId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TheBuryProject.Models.Entities.Venta", "Venta")
                         .WithMany()
                         .HasForeignKey("VentaId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("AperturaCaja");
+
+                    b.Navigation("MovimientoCajaPesos");
 
                     b.Navigation("Venta");
                 });

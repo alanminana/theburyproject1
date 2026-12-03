@@ -1,0 +1,108 @@
+@model TheBuryProject.ViewModels.RecepcionDolaresViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Recibir dólares billete";
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var inv = CultureInfo.InvariantCulture;
+    var volverHref = Model.VentaId is { } v ? Url.Action("Details", "Venta", new { id = v }) : $"/Credito/ReciboDolares/{Model.PagoCuotaId}";
+    var cubierta = Model.PendientePesos <= 0m;
+}
+
+<div class="caja-page-shell space-y-4" data-moneda-fija>
+    <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
+        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver a la operación
+    </a>
+
+    <div class="page-head">
+        <div class="min-w-0">
+            <h1 class="page-title">Recibir dólares billete</h1>
+            <p class="page-sub">@Model.Operacion · turno de <strong>@(Model.CajaNombre ?? "Caja")</strong>. @(Model.VentaId.HasValue
+                ? "La venta sigue en pesos: la caja cambia los dólares por su equivalente."
+                : "El cobro ya canceló la deuda en dólares a su cotización: la caja cambia los billetes por los pesos cobrados.")</p>
+        </div>
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400 empty:hidden" role="alert"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <form asp-action="Recibir" method="post" data-prevent-double-submit class="lg:col-span-2 card card-pad space-y-4"
+              data-recepcion-dolares data-tipo-cambio="@Model.TipoCambio.ToString(inv)" data-pendiente="@Model.PendientePesos.ToString(inv)"
+              data-vuelto-maximo="@((Model.BilleteMayorUsd * Model.TipoCambio).ToString(inv))">
+            <input type="hidden" asp-for="AperturaCajaId" />
+            <input type="hidden" asp-for="VentaId" />
+            <input type="hidden" asp-for="PagoCuotaId" />
+            <input type="hidden" asp-for="CotizacionAceptadaId" />
+            <input type="hidden" asp-for="IdempotencyKey" />
+
+            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-xl border border-white/10 px-3 py-2">
+                    <dt class="result-label">Falta cubrir</dt>
+                    <dd class="result-value">$ @Model.PendientePesos.ToString("N2", ar)</dd>
+                </div>
+                <div class="rounded-xl border border-white/10 px-3 py-2">
+                    <dt class="result-label">Cotización</dt>
+                    <dd class="result-value">$ @Model.TipoCambio.ToString("N2", ar)</dd>
+                    <dd class="text-xs muted">@Model.OrigenCotizacion</dd>
+                </div>
+                <div class="rounded-xl border border-white/10 px-3 py-2">
+                    <dt class="result-label">Equivale a</dt>
+                    <dd class="result-value">US$ @Model.SugeridoUsd.ToString("N2", ar)</dd>
+                </div>
+            </dl>
+
+            @if (cubierta)
+            {
+                <p class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300" role="status">
+                    Esta operación ya está cubierta con dólares: no queda importe por recibir.
+                </p>
+            }
+            else
+            {
+                <div>
+                    <label asp-for="MontoUsd" class="label">Dólares recibidos <span class="req">*</span></label>
+                    <div class="field-money field-money--usd max-w-xs">
+                        <span class="cur">US$</span>
+                        <input asp-for="MontoUsd" type="number" step="0.01" min="0.01" max="1000000" class="field" placeholder="@Model.SugeridoUsd.ToString("0.00", inv)"
+                               required aria-describedby="recepcion-calculo recepcion-regla" />
+                    </div>
+                    <span asp-validation-for="MontoUsd" class="text-rose-500 text-xs"></span>
+                    <p id="recepcion-calculo" class="hint" aria-live="polite" data-recepcion-calculo>
+                        Ingresá los dólares que entrega el cliente para ver el equivalente y el vuelto.
+                    </p>
+                    <p id="recepcion-regla" class="hint">
+                        El vuelto se entrega en pesos y debe ser menor al equivalente de un billete de US$ @Model.BilleteMayorUsd.ToString("N0", ar)
+                        ($ @((Model.BilleteMayorUsd * Model.TipoCambio).ToString("N2", ar))). Si los dólares no alcanzan, el resto se cobra en pesos.
+                    </p>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <a href="@volverHref" class="btn btn-ghost no-underline">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Recibir dólares</button>
+                </div>
+            }
+        </form>
+
+        <aside class="card card-pad space-y-3" aria-label="Resumen de la operación">
+            <div>
+                <div class="result-label">Cobro en pesos de la operación</div>
+                <div class="result-value">$ @Model.TotalPesos.ToString("N2", ar)</div>
+            </div>
+            <div>
+                <div class="result-label">Ya cubierto con dólares</div>
+                <div class="result-value">$ @Model.RecibidoPesos.ToString("N2", ar)</div>
+            </div>
+            <div>
+                <div class="result-label">Dólares en caja</div>
+                <div class="result-value">US$ @Model.SaldoUsd.ToString("N2", ar)</div>
+            </div>
+            <p class="text-sm muted">En la caja entran los dólares y sale su equivalente en pesos («Cambio por dólares billete»). La venta o la cuota no cambian.</p>
+        </aside>
+    </div>
+</div>
+
+@section Styles {
+    <partial name="~/Views/Caja/_CajaModuleStyles.cshtml" />
+}
+@section Scripts {
+    <script src="~/js/caja-recepcion-dolares.js" asp-append-version="true"></script>
+}

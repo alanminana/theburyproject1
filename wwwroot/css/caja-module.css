@@ -488,3 +488,6 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 /* Panel lateral de alta/edición: parte 32px por debajo del header, así que 100vh-4rem lo dejaba con el footer (Guardar/Cancelar) fuera del viewport. */
 @media (min-width: 1024px) { #modal-caja-panel { max-height: calc(100dvh - 8rem); } }
+
+/* Fase 4.8, lote 3: vista previa de la recepción de dólares billete cuando el vuelto supera el máximo. */
+.hint[data-excede] { color: var(--pal-danger-300); font-weight: 600; }

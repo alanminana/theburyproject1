@@ -89,3 +89,57 @@ sin el signo `$` no se convierte. Una pantalla nueva que muestre cotizaciones de
 - Script idempotente probado sobre una copia de la base anterior (CHECK sobre columnas nuevas vía `SqlDiferido`).
 - Navegador (lab :5247, `admin`): apertura con fondo en US$ (390 px), movimiento en dólares (390 px), detalle (1440 px), cierre con
   faltante en dólares sin justificar (rechazado, error en el campo) y justificado (cerrado, arqueo en dólares en el detalle de cierre).
+
+## Lote 3 — recepción de dólares billete
+
+### Qué hace
+
+- **Recibir dólares billete** (`/CajaDolares/Recibir`) desde el detalle de una venta en efectivo ya confirmada (botón «Recibir dólares
+  billete») o desde el comprobante de un cobro en efectivo de una cuota de un crédito en dólares. Mismo permiso (`caja.movements`) y padrón
+  que los movimientos de caja; se opera en el turno donde se asentó el cobro, abierto y no vencido.
+- La caja registra un **cambio de moneda** (migración `Moneda_Fase48_RecepcionDolares`, aditiva): ingreso en el libro de dólares
+  (concepto de la operación, cotización, equivalente en pesos, venta o cobro) y **egreso en pesos** del equivalente
+  («Cambio por dólares billete», concepto nuevo `CambioMoneda`), vinculados 1 a 1 (`MovimientoCajaPesosId`, índice único).
+  El cobro original en pesos no se toca: la caja en pesos queda en lo que realmente entró.
+- Vista previa del equivalente y del vuelto mientras se escribe (`caja-recepcion-dolares.js`); el servidor recalcula y valida todo.
+- Comprobante del cobro de cuota: bloque «Dólares billete recibidos» (moneda cobrada) con fecha, US$, cotización, equivalente y vuelto.
+
+### Reglas
+
+| Regla | Detalle |
+|---|---|
+| Cotización de una venta | Dólar oficial comprador **vigente** al recibir; sin cotización vigente no se reciben dólares |
+| Cotización de una cuota | **La del cobro** (`PagoCuota.TipoCambioCobro`): la deuda ya se canceló con ella y la caja en pesos queda exacta |
+| Cotización cambiada | Si la cotización cambió entre que se mostró y se confirmó, se rechaza y se muestra la nueva |
+| Pagos parciales | Se puede recibir parte en dólares; el resto queda en pesos y puede completarse después |
+| Vuelto | En pesos, y **menor** al equivalente de un billete de US$ 100 |
+| Pesos disponibles | El equivalente no puede superar los pesos físicos de la caja |
+| Concurrencia | Mismo lock de la apertura que cierre y movimientos; idempotencia por clave |
+| Operación cubierta | Lo cubierto nunca pasa del total (el equivalente de la última recepción incluye el vuelto); no se reciben más dólares |
+
+### Decisiones financieras nuevas (recomendación aplicada, con alternativas)
+
+- **D48-01 — Cómo entran los dólares de una operación en pesos.** Aplicado: *cambio vinculado a la operación* (la venta sigue en pesos y se
+  factura en pesos; la caja registra el cambio). Alternativas: (a) cobrar la venta directamente en USD como medio de pago (exige cambiar
+  facturación, devoluciones y reportes por medio de pago; afecta D-14); (b) no vincular el cambio a la operación (pierde la trazabilidad).
+  Las devoluciones siguen en pesos (D-14 sin cambios).
+- **D48-02 — Vuelto.** Aplicado: *vuelto en pesos, menor al equivalente de US$ 100.* Alternativas: (a) sin vuelto (solo dólares exactos o
+  pago mixto); (b) vuelto en dólares (exige cambio chico en USD y complica el arqueo). Pendiente de validar con el propietario si el tope
+  de US$ 100 es el adecuado.
+- **D48-03 — Moneda comercial de la venta.** Aplicado: *la venta sigue en ARS* y se factura en pesos. Facturar en dólares es una decisión
+  **fiscal pendiente del contador** (no se inventan criterios fiscales). Los créditos en dólares ya tienen USD como moneda comercial.
+
+### Validación del lote 3
+
+- Pruebas `CajaDolaresRecepcionTests` (13): venta exacta (pesos netos, venta sin cambios), vuelto, parcial y completar, operación cubierta,
+  vuelto de US$ 100 o más, cotización cambiada, sin cotización vigente / desactualizada, idempotencia, sin pesos para el cambio, cobro en otro
+  turno, venta no en efectivo, compuerta cerrada, cuota con la cotización del cobro. Caja, autorización, arquitectura, dólares, moneda
+  e inventario de acciones mutantes (regenerado): 1533 correctas, 84 omitidas por diseño, 0 fallos.
+- La lectura del cobro de cuota usa `ConCreditosEnDolares` y quedó declarada en el inventario de lectores de deuda.
+- Navegador (lab :5247, `admin`): apertura 5 con fondo US$ 50; venta en efectivo VTA-202612-000010 ($ 25.231,26) confirmada; US$ 200
+  rechazado en pantalla y en el servidor (vuelto excedido); US$ 20 recibido (egreso $ 38.000 con vuelto $ 12.768,74; caja en pesos
+  485.147,83 = 497.916,57 + 25.231,26 − 38.000); estado «cubierta». Cobro en efectivo de la cuota 1 del crédito CRE-202612-000009
+  ($ 7.562): US$ 4 a la cotización del cobro, vuelto $ 38, listado en el comprobante. 1440 px y 390 px.
+- Ajustes hechos tras la revisión en navegador: el importe arrancaba en 0 (al tipear «20» quedaba «200»); el aviso de vuelto excedido
+  no se veía en rojo; lo cubierto superaba el total cuando hubo vuelto; el subtítulo decía «la operación sigue en pesos» también en
+  cuotas de créditos en dólares.

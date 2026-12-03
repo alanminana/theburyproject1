@@ -1,4 +1,5 @@
 @model VentaViewModel
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 @{
     ViewData["Title"] = "Detalle de venta";
     var detalles = Model.Detalles ?? new List<VentaDetalleViewModel>();
@@ -1095,11 +1096,16 @@
                     var hayAccionAnularFactura = puedeOperarVentas && tieneFactura && facturaActiva != null && puedeFacturarVentas;
                     var hayAccionActualizarEnvio = puedeOperarVentas && puedeActualizarVentas && Model.PuedeCambiarEstadoEnvio;
 
+                    // Fase 4.8, lote 3: recibir dólares billete por una venta en efectivo ya cobrada (solo con la caja en dólares disponible).
+                    var hayAccionRecibirDolares = CajaDolares.MotivoNoDisponible() is null && User.TienePermiso("caja", "movements")
+                        && Model.TipoPago == TipoPago.Efectivo
+                        && Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada;
+
                     var hayAccionesDestructivas = hayAccionCancelar || hayAccionAnularFactura;
                     var hayAccionesDisponibles = hayAccionConfigurarCredito || hayAccionGenerarContrato || hayAccionVerContrato
                         || hayAccionPrepararVenta || hayAccionFacturar
                         || hayAccionImprimirFactura || hayAccionAutorizar || hayAccionDevolucion || hayAccionEditar
-                        || hayAccionActualizarEnvio
+                        || hayAccionActualizarEnvio || hayAccionRecibirDolares
                         || hayAccionesDestructivas;
                 }
                 <section class="card-erp-panel-padded">
@@ -1217,6 +1223,14 @@
                                class="btn-erp-ghost btn-erp-block">
                                 <span class="material-symbols-outlined text-sm">undo</span> Crear Devolución
                             </button>
+                        }
+
+                        @if (hayAccionRecibirDolares)
+                        {
+                            <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@Model.Id"
+                               class="btn-erp-ghost btn-erp-block no-underline">
+                                <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span> Recibir dólares billete
+                            </a>
                         }
 
                         @* Actualizar estado de envío *@

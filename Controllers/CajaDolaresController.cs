@@ -67,6 +67,119 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// Lote 3: recibir dólares billete por una venta en efectivo (ya confirmada) o por el cobro en efectivo de una cuota. Se opera en
+        /// el turno donde se asentó ese cobro.
+        /// </summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> Recibir(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken)
+        {
+            if (ventaId.HasValue == pagoCuotaId.HasValue)
+                return BadRequest();
+            if (cajaDolares.MotivoNoDisponible() is { } motivo)
+            {
+                TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            }
+
+            var aperturaId = await cajaDolares.ResolverAperturaAsync(ventaId, pagoCuotaId, cancellationToken);
+            if (aperturaId is null)
+            {
+                TempData["Error"] = "La operación no tiene un cobro en efectivo registrado en caja.";
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            }
+
+            var rechazo = await ValidarAccesoAsync(aperturaId.Value);
+            if (rechazo is not null)
+                return rechazo;
+
+            var modelo = new RecepcionDolaresViewModel
+            {
+                AperturaCajaId = aperturaId.Value, VentaId = ventaId, PagoCuotaId = pagoCuotaId, IdempotencyKey = Guid.NewGuid()
+            };
+            if (!await CompletarRecepcionAsync(modelo, aceptarCotizacion: true, cancellationToken))
+                return VolverAOperacion(ventaId, pagoCuotaId);
+            return View("Recibir_tw", modelo);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> Recibir(RecepcionDolaresViewModel model, CancellationToken cancellationToken)
+        {
+            if (model.VentaId.HasValue == model.PagoCuotaId.HasValue)
+                return BadRequest();
+            var rechazo = await ValidarAccesoAsync(model.AperturaCajaId);
+            if (rechazo is not null)
+                return rechazo;
+
+            if (!ModelState.IsValid)
+            {
+                if (!await CompletarRecepcionAsync(model, aceptarCotizacion: false, cancellationToken))
+                    return VolverAOperacion(model.VentaId, model.PagoCuotaId);
+                return View("Recibir_tw", model);
+            }
+
+            try
+            {
+                var resultado = await cajaDolares.RecibirAsync(
+                    new RecepcionDolares(model.AperturaCajaId, model.MontoUsd!.Value, model.VentaId, model.PagoCuotaId,
+                        model.CotizacionAceptadaId, model.IdempotencyKey),
+                    currentUser.GetUsername(), cancellationToken);
+                TempData["Success"] = resultado.VueltoPesos > 0m
+                    ? $"Recibidos US$ {resultado.Movimiento.MontoUsd:N2} (= ${resultado.EquivalentePesos:N2}). Entregá de vuelto ${resultado.VueltoPesos:N2} en pesos."
+                    : $"Recibidos US$ {resultado.Movimiento.MontoUsd:N2} (= ${resultado.EquivalentePesos:N2}). Sin vuelto.";
+                return VolverAOperacion(model.VentaId, model.PagoCuotaId);
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning(ex, "Recepción de dólares billete rechazada");
+                ModelState.AddModelError(string.Empty, ex.Message);
+                // Si la cotización cambió, se muestra la nueva y el cajero confirma otra vez con el nuevo equivalente.
+                if (!await CompletarRecepcionAsync(model, aceptarCotizacion: true, cancellationToken))
+                    return VolverAOperacion(model.VentaId, model.PagoCuotaId);
+                return View("Recibir_tw", model);
+            }
+        }
+
+        private IActionResult VolverAOperacion(int? ventaId, int? pagoCuotaId) =>
+            ventaId is { } v
+                ? RedirectToAction("Details", "Venta", new { id = v })
+                : Redirect($"/Credito/ReciboDolares/{pagoCuotaId}");
+
+        private async Task<bool> CompletarRecepcionAsync(RecepcionDolaresViewModel modelo, bool aceptarCotizacion, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var pendiente = await cajaDolares.ObtenerPendienteAsync(modelo.AperturaCajaId, modelo.VentaId, modelo.PagoCuotaId, cancellationToken);
+                modelo.Operacion = pendiente.Operacion;
+                modelo.TotalPesos = pendiente.TotalPesos;
+                modelo.RecibidoPesos = pendiente.RecibidoPesos;
+                modelo.PendientePesos = pendiente.PendientePesos;
+                modelo.TipoCambio = pendiente.TipoCambio;
+                modelo.OrigenCotizacion = pendiente.OrigenCotizacion;
+                if (aceptarCotizacion || modelo.CotizacionAceptadaId == 0)
+                {
+                    modelo.CotizacionAceptadaId = pendiente.CotizacionId;
+                    ModelState.Remove(nameof(RecepcionDolaresViewModel.CotizacionAceptadaId));
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return false;
+            }
+
+            var apertura = await cajaService.ObtenerAperturaPorIdAsync(modelo.AperturaCajaId);
+            modelo.CajaNombre = apertura?.Caja?.Nombre;
+            modelo.BilleteMayorUsd = CajaDolaresService.BilleteMayorUsd;
+            modelo.SaldoUsd = (await cajaDolares.ObtenerResumenAsync(modelo.AperturaCajaId, cancellationToken)).Esperado;
+            if (modelo.IdempotencyKey == Guid.Empty)
+                modelo.IdempotencyKey = Guid.NewGuid();
+            return true;
+        }
+
         /// <summary>Compuerta, apertura existente y padrón de la caja (igual que los movimientos en pesos).</summary>
         private async Task<IActionResult?> ValidarAccesoAsync(int aperturaId)
         {

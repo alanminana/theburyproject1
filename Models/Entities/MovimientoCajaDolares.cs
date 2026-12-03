@@ -59,8 +59,15 @@ namespace TheBuryProject.Models.Entities
 
         public Guid? IdempotencyKey { get; set; }
 
+        /// <summary>
+        /// Fase 4.8, recepción de dólares billete: egreso en pesos (concepto CambioMoneda) por el equivalente que este ingreso de dólares
+        /// reemplaza. Así la caja en pesos refleja lo que realmente quedó (incluido el vuelto) y la operación sigue siendo en pesos.
+        /// </summary>
+        public int? MovimientoCajaPesosId { get; set; }
+
         // Navegación
         public virtual AperturaCaja AperturaCaja { get; set; } = null!;
         public virtual Venta? Venta { get; set; }
+        public virtual MovimientoCaja? MovimientoCajaPesos { get; set; }
     }
 }
