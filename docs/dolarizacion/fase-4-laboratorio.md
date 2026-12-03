@@ -67,6 +67,16 @@ Nada de lo de abajo toca la base real ni la de las fases 1 a 3 (`TheBuryDolar_de
      La prueba crea y borra su propia base `qa_fin_conc_f4_creditosusd`.
    - Suite completa: `dotnet test` (≈ 9 minutos). Parar antes cualquier instancia de la app de esta copia (bloquea el `.exe`).
 
+## Estado al cerrar la 4.6 (revisión visual del propietario)
+
+- URL: `http://localhost:5245` (app de esta copia, Development, base `TheBuryDolar_f4`). Para levantarla: pasos 4 y 7 (o `reiniciar-lab.ps1` de la máquina de validación).
+- Usuarios: `admin` / `Admin123!` (SuperAdmin); `gerente`, `administrador`, `vendedor`, `cajero` con `Lab46Prueba!`. Detalle de roles y permisos en
+  [fase-4-6-validacion-integral.md](fase-4-6-validacion-integral.md) §1.
+- Datos: clientes «Cliente Lab A…E», créditos en dólares finalizado (CRE-202612-000003), activo con mora (CRE-202612-000004) y cancelado (CRE-202612-000007);
+  créditos en pesos para comparar. Habilitación global y planes de 3 y 6 cuotas activos; cotización manual vigente de prueba ($ 2.000, hasta el 09/12/2026).
+- Cajas cerradas con arqueo exacto: para operar, abrir un turno (Cajas → Abrir).
+- Respaldo previo a la 4.6: `TheBuryDolar_f4_pre46.bak` (restaurable con el paso 6).
+
 ## Revertir o rehacer el laboratorio
 - Volver atrás la migración: `dotnet ef database update 20261129015937_Moneda_TrazabilidadOperaciones --no-build --connection …` (con `Database__AllowMigrations=true`).
 - Rehacer desde cero: `DROP DATABASE TheBuryDolar_f4` y repetir desde el paso 3.

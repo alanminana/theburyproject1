@@ -349,7 +349,7 @@ namespace TheBuryProject.Services
         /// Fase 4.4 (C-14): efectividad de cobranza de los créditos en dólares, en dólares: dólares recaudados por cuotas pagadas este mes / dólares de las cuotas vencidas
         /// del mes. Nunca se compara un importe en pesos con uno en dólares ni se revalúa con la cotización de hoy.
         /// </summary>
-        private async Task<decimal> CalcularEfectividadCobranzaUsdAsync()
+        private async Task<decimal?> CalcularEfectividadCobranzaUsdAsync()
         {
             var hoy = _reloj.InicioDiaComercial;
             var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
@@ -366,7 +366,9 @@ namespace TheBuryProject.Services
                 .ToListAsync();
 
             var esperado = cuotasRaw.Where(c => c.FechaVencimiento < hoy).Sum(c => c.MontoTotalUsd ?? 0m);
-            if (esperado == 0) return 0;
+            // 4.6: sin cuotas en dólares vencidas en el mes no hay base para medir la efectividad; se informa «sin datos», no 0 %
+            // (en el laboratorio se veía 0 % en un mes con cobros adelantados).
+            if (esperado == 0) return null;
 
             // Recaudado = dólares acreditados por pagos aplicados DEL MES (ledger), de las cuotas de ese mismo grupo (vencidas desde el inicio del mes). Un cobro parcial cuenta
             // en el mes en que se hizo; los pagos de otros meses no entran.
@@ -522,7 +524,9 @@ namespace TheBuryProject.Services
                 .ToListAsync();
 
             // Fase 4.4 (C-14): las cuotas de créditos en dólares se agregan aparte y en su moneda. Lo cobrado en pesos por ellas es historia (Cuota.MontoPagado), sin revaluar.
-            var pagosUsdLedger = await PagosEnDolaresAsync(DateOnly.FromDateTime(inicioMes), inicioMes);
+            // 4.6 (revisión de Codex): lo cobrado en el período cuenta aunque la cuota haya vencido antes (deuda vieja cobrada hoy); el filtro por vencimiento
+            // es solo para lo esperado.
+            var pagosUsdLedger = await PagosEnDolaresAsync(DateOnly.FromDateTime(inicioMes), null);
             var rawUsd = await _context.Cuotas
                 .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted &&

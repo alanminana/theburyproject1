@@ -85,4 +85,8 @@ acumulativo para pagos a igual cotización; sin recalcular importes históricos.
 **Bloqueantes reales para habilitar fuera del laboratorio:** C-00 y C-13. Hasta entonces la compuerta queda cableada
 en código a «solo laboratorio».
 
+**4.6 (2026-12-02):** validación integral y cierre técnico del laboratorio ([fase-4-6-validacion-integral.md](fase-4-6-validacion-integral.md), informe en
+[fase-4-informe-final.md](fase-4-informe-final.md)). C-12 en el laboratorio: un crédito en dólares se confirma **sin** contrato ni pagaré (compuerta real abierta),
+con vista previa de prueba; fuera del laboratorio sigue rechazado. Pendientes sin cambios: C-00, C-07, C-12 (textos) y C-13. El cierre técnico no autoriza uso comercial.
+
 Cuestionario original: [fase-4-cuestionario.md](fase-4-cuestionario.md). Propuesta: [fase-4-propuesta.md](fase-4-propuesta.md).

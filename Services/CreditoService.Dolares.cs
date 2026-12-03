@@ -308,6 +308,11 @@ namespace TheBuryProject.Services
                 throw new PagoCuotaRechazadoException(
                     MotivoRechazoPagoCuota.SolicitudInvalida, "El cobro en dólares necesita identificar la operación (OperacionExternaId) para evitar duplicados.");
 
+            // 4.6 (revisión de Codex): la apertura candidata se resuelve FUERA de la transacción serializable, como en pesos. Leída adentro, sus bloqueos
+            // compartidos podían cruzarse con el UPDLOCK del cierre de caja (deadlock). RegistrarMovimientoCuotaAsync la revalida bajo su propio bloqueo.
+            // No se rechaza acá: un reintento (misma OperacionExternaId) se reconoce aunque la caja ya esté cerrada.
+            var cajaCandidata = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(_currentUserService.GetUsername());
+
             await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             try
             {
@@ -335,7 +340,7 @@ namespace TheBuryProject.Services
                 var medioPago = NormalizarMedioPago(pago.MedioPago);
                 await ValidarMedioPagoHabilitadoAsync(medioPago);
                 var tipoPagoMedio = await ExigirMedioSinAjusteEnDolaresAsync(medioPago);
-                var cajaActiva = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(_currentUserService.GetUsername());
+                var cajaActiva = cajaCandidata;
                 if (cajaActiva == null)
                     throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
 

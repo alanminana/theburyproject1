@@ -3,8 +3,10 @@
     var contratoGenerado = (bool)ViewBag.ContratoGenerado;
     var datosFaltantes = ViewBag.DatosFaltantes as List<string> ?? new List<string>();
     var clienteIdFaltante = ViewBag.ClienteId as int?;
+    // Fase 4.6 (C-12): crédito en dólares en el laboratorio. No hay contrato ni pagaré aprobados: se ofrece la vista previa de PRUEBA y confirmar sin contrato.
+    var creditoDolaresLab = ViewBag.CreditoDolaresLaboratorioId as int?;
     var puedeGenerar = !contratoGenerado && datosFaltantes.Count == 0;
-    var muestraFaltantes = !contratoGenerado && datosFaltantes.Count > 0;
+    var muestraFaltantes = !contratoGenerado && datosFaltantes.Count > 0 && creditoDolaresLab == null;
     ViewData["Title"] = contratoGenerado ? "Contrato generado" : "Generar contrato";
 }
 
@@ -78,7 +80,7 @@
             </section>
 
             <section
-                class="mt-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-5 @(contratoGenerado ? "hidden" : "")"
+                class="mt-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-5 @(contratoGenerado || creditoDolaresLab != null ? "hidden" : "")"
                 data-contrato-state-pendiente>
                 <div class="flex items-start gap-4">
                     <span
@@ -136,6 +138,31 @@
                     </section>
                 }
 
+                @if (creditoDolaresLab is int creditoUsdId)
+                {
+                    <section class="mt-5 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-5" data-contrato-dolares-laboratorio>
+                        <div class="flex items-start gap-4">
+                            <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-sky-500/30 bg-sky-500/15 text-sky-300">
+                                <span class="material-symbols-outlined text-[26px]" aria-hidden="true">science</span>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-black uppercase tracking-[0.18em] text-sky-300">Crédito en dólares · laboratorio</p>
+                                <h2 class="mt-1 text-lg font-black text-white">Sin contrato ni pagaré (C-12 pendiente)</h2>
+                                <p class="mt-2 text-sm leading-6 text-sky-100/80">
+                                    Las cláusulas de los créditos en dólares no están aprobadas: no se genera ni se emite ningún contrato, pagaré ni recibo.
+                                    Podés revisar los datos en la vista previa de prueba (sin validez legal ni fiscal) y confirmar la operación del laboratorio.
+                                </p>
+                                <a asp-controller="Credito" asp-action="DocumentoPruebaDolares" asp-route-id="@creditoUsdId"
+                                   target="_blank" rel="noopener"
+                                   class="mt-4 inline-flex items-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/15 px-4 py-2.5 text-sm font-bold text-sky-200 transition-colors hover:bg-sky-500/25 no-underline">
+                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+                                    Ver documento de prueba
+                                </a>
+                            </div>
+                        </div>
+                    </section>
+                }
+
                 <section
                     class="mt-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 @(contratoGenerado ? "" : "hidden")"
                     data-contrato-state-generado>
@@ -173,7 +200,7 @@
                         </a>
 
                         <form asp-controller="ContratoVentaCredito" asp-action="Generar" method="post"
-                              class="w-full sm:w-auto @((contratoGenerado || muestraFaltantes) ? "hidden" : "")"
+                              class="w-full sm:w-auto @((contratoGenerado || muestraFaltantes || creditoDolaresLab != null) ? "hidden" : "")"
                               data-contrato-generar-form>
                             <input type="hidden" name="ventaId" value="@ventaId" />
                             <button type="submit"
@@ -185,7 +212,7 @@
                         </form>
 
                         <form asp-controller="Venta" asp-action="Confirmar" method="post"
-                              class="w-full sm:w-auto @(contratoGenerado ? "" : "hidden")" data-contrato-confirmar-form>
+                              class="w-full sm:w-auto @(contratoGenerado || creditoDolaresLab != null ? "" : "hidden")" data-contrato-confirmar-form>
                             <input type="hidden" name="id" value="@ventaId" />
                             <button type="submit"
                                     class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 sm:w-auto">

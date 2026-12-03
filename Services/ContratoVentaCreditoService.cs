@@ -323,6 +323,7 @@ namespace TheBuryProject.Services
                     .AnyAsync(c => c.Id == creditoIdVenta && c.Modalidad == ModalidadCredito.Dolares))
             {
                 result.Errores.Add(MotivoContratoDolares);
+                result.CreditoEnDolaresId = creditoIdVenta;
                 return null;
             }
 

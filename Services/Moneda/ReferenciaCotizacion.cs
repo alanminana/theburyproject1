@@ -30,11 +30,18 @@ namespace TheBuryProject.Services.Moneda
 
         public static bool EsActual(OrigenCotizacionEquivalente? origen) => origen == OrigenCotizacionEquivalente.Vigente;
 
+        /// <summary>
+        /// 4.6: fecha (dd/MM/yyyy) de un instante guardado en UTC, en el día comercial de Argentina. Entre las 21 y las 24 h la fecha UTC ya es
+        /// el día siguiente: en el laboratorio una cotización cargada el 02/12 a las 22:15 se mostraba «del 03/12».
+        /// </summary>
+        public static string FechaComercial(DateTime utc) =>
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), RelojComercial.Sistema.ZonaComercial).ToString("dd/MM/yyyy", Cultura);
+
         /// <summary>Texto para acompañar un equivalente: «a la cotización vigente …», «a la última cotización, vencida …» o «a la cotización de origen …».</summary>
         public static string Etiqueta(OrigenCotizacionEquivalente? origen, decimal? valor, DateTime? fechaDatoUtc)
         {
             var v = valor is { } x ? "$ " + x.ToString("N4", Cultura) : "—";
-            var f = fechaDatoUtc is { } d ? d.ToString("dd/MM/yyyy", Cultura) : null;
+            var f = fechaDatoUtc is { } d ? FechaComercial(d) : null;
             return origen switch
             {
                 OrigenCotizacionEquivalente.Vigente => $"a la cotización vigente ({v})",

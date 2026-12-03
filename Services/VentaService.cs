@@ -861,10 +861,13 @@ namespace TheBuryProject.Services
             }
 
             // Generar número de crédito
-            var ultimoCredito = await _context.Creditos
+            // 4.6: el número se deriva del último Id de TODA la tabla (créditos en dólares y eliminados incluidos): el índice único IX_Creditos_Numero
+            // abarca todas las filas y, con el filtro SoloPesosFijos, un crédito en dólares posterior hacía repetir el número (falla real del laboratorio).
+            var ultimoIdCredito = await _context.Creditos.ConEliminadosYCreditosEnDolares()
                 .OrderByDescending(c => c.Id)
+                .Select(c => (int?)c.Id)
                 .FirstOrDefaultAsync();
-            var numeroSecuencial = ultimoCredito != null ? ultimoCredito.Id + 1 : 1;
+            var numeroSecuencial = (ultimoIdCredito ?? 0) + 1;
             var prefijoCredito = await PrefijosNumeracion.ObtenerAsync(_context, TipoPrefijoNumeracion.Credito);
             var numeroCredito = $"{prefijoCredito}-{DateTime.UtcNow:yyyyMM}-{numeroSecuencial:D6}";
 

@@ -920,7 +920,8 @@ public sealed class CreditoSimulacionVentaServiceTests
         Assert.Equal(plan.totalAPagar, plan.cuotas.Sum(c => c.total));
         Assert.Equal(1_000_000m, plan.totalVenta);
         Assert.Equal(200_000m, plan.anticipo);                           // el anticipo se queda en pesos
-        Assert.Equal(TheBuryProject.Services.Moneda.CreditoDolaresCalculador.ImporteEnPesos(plan.cuotaEstimada, 1_600m), plan.cuotaEstimadaEquivalentePesos);
+        // 4.6: el equivalente es el de la primera cuota real del plan, no el del promedio redondeado.
+        Assert.Equal(TheBuryProject.Services.Moneda.CreditoDolaresCalculador.ImporteEnPesos(plan.cuotas[0].total, 1_600m), plan.cuotaEstimadaEquivalentePesos);
     }
 
     [Fact]

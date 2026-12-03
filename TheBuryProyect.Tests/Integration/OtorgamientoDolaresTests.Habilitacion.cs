@@ -233,6 +233,35 @@ public sealed partial class OtorgamientoDolaresTests
 
         Assert.Contains(ContratoVentaCreditoService.MotivoContratoDolares, validacion.Errores);
         Assert.DoesNotContain("La venta no tiene crédito asociado.", validacion.Errores);
+        Assert.Equal(v.CreditoId, validacion.CreditoEnDolaresId);                 // 4.6: Preparar ofrece la vista de prueba (solo laboratorio) con este id
+    }
+
+    // ---------------------------------------------------------------- 4.6: fecha comercial de la cotización
+
+    [Fact]
+    public void FechaDeLaCotizacion_SeMuestraEnElDiaComercialDeArgentina_NoEnElDiaUtc()
+    {
+        // Laboratorio 4.6: una cotización cargada el 02/12 a las 22:15 (01:15 UTC del 03/12) se mostraba «del 03/12».
+        var utc = new DateTime(2026, 12, 3, 1, 15, 0, DateTimeKind.Unspecified);
+
+        Assert.Equal("02/12/2026", ReferenciaCotizacion.FechaComercial(utc));
+        Assert.Contains("dato del 02/12/2026", ReferenciaCotizacion.Etiqueta(OrigenCotizacionEquivalente.Vencida, 1_950m, utc));
+    }
+
+    // ---------------------------------------------------------------- 4.6: numeración
+
+    [Fact]
+    public async Task Numeracion_UnaVentaNuevaDespuesDeUnCreditoEnDolares_NoRepiteElNumeroDeCredito()
+    {
+        // Falla real del laboratorio 4.6: el número salía del último Id VISIBLE y el filtro SoloPesosFijos ocultaba el crédito en dólares,
+        // de modo que la venta siguiente repetía su número y chocaba con IX_Creditos_Numero.
+        var usd = await ConfiguradaEnDolaresAsync();
+        var siguiente = await NuevaVentaAsync();
+
+        _ctx.ChangeTracker.Clear();
+        var numeros = await _ctx.Creditos.ConEliminadosYCreditosEnDolares().AsNoTracking()
+            .Where(c => c.Id == usd.CreditoId || c.Id == siguiente.CreditoId).Select(c => c.Numero).ToListAsync();
+        Assert.Equal(2, numeros.Distinct().Count());
     }
 
     // ---------------------------------------------------------------- cotización de los equivalentes

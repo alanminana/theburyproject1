@@ -520,6 +520,44 @@ public sealed class CreditosDolaresLectores44Tests : IDisposable
     }
 
     [Fact]
+    public async Task Dashboard_SinCuotasEnDolaresVencidasEnElMes_LaEfectividadEnDolaresEsSinDatos_NoCeroPorCiento()
+    {
+        // 4.6 (laboratorio): un mes con cobros adelantados de cuotas que vencen más adelante mostraba 0 %. Sin base esperada no hay efectividad.
+        await using var ctx = Ctx();
+        ctx.Clientes.Add(NuevoCliente(1));
+        await ctx.SaveChangesAsync();
+        _reloj.HoyComercial = new DateOnly(2026, 3, 10);
+        await SembrarUsdAsync(ctx, 1, 100m, diasAtraso: -40);                  // vence el mes que viene
+
+        var vm = await new DashboardService(ctx, NullLogger<DashboardService>.Instance, _reloj, new Cotizacion(1_000m)).GetDashboardDataAsync();
+
+        Assert.Null(vm.EfectividadCobranzaUsd);
+    }
+
+    [Fact]
+    public async Task Dashboard_UnCobroDeHoyDeUnaCuotaVencidaHaceOchoMeses_CuentaEnLaCobranzaMensualEnDolares()
+    {
+        // 4.6 (revisión de Codex): la cobranza mensual filtraba los cobros también por vencimiento y dejaba afuera lo cobrado hoy de deudas viejas.
+        await using var ctx = Ctx();
+        ctx.Clientes.Add(NuevoCliente(1));
+        await ctx.SaveChangesAsync();
+        _reloj.HoyComercial = Hoy;
+        var (_, cuotaId) = await SembrarUsdAsync(ctx, 1, 100m, diasAtraso: 240, pagadoUsd: 100m, estado: EstadoCuota.Pagada);
+        ctx.PagosCuota.Add(new PagoCuota
+        {
+            CuotaId = cuotaId, FechaPagoComercial = Hoy, ImporteTotal = 160_000m, ImporteAplicadoCuota = 160_000m, ImporteAplicadoPunitorio = 0m,
+            ImporteUsdAcreditado = 100m, TipoCambioCobro = 1_600m, TipoCambioCobroId = 1, Estado = EstadoPagoCuota.Aplicado, MedioPago = "Efectivo", HistorialCompleto = true
+        });
+        await ctx.SaveChangesAsync();
+
+        var vm = await new DashboardService(ctx, NullLogger<DashboardService>.Instance, _reloj, new Cotizacion(1_600m)).GetDashboardDataAsync();
+
+        var mes = Assert.Single(vm.CobranzaUltimos6Meses, m => m.Mes == Hoy.Month && m.Anio == Hoy.Year);
+        Assert.Equal(100m, mes.MontoRecaudadoUsd);
+        Assert.Equal(160_000m, mes.PesosCobradosEnDolares);
+    }
+
+    [Fact]
     public async Task Cobranza_UnCobroParcialEnDolares_CuentaEnElDiaYElMesEnQueSeHizo_NoEnLaFechaDeCancelacion()
     {
         await using var ctx = Ctx();

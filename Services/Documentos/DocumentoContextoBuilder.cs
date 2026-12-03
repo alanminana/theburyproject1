@@ -623,11 +623,14 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("credito.saldoUsdFormato", FormatoUsd.Texto(credito.SaldoPendienteUsd ?? 0m));
             ctx.Set("credito.cotizacionOrigen", origen);
             ctx.Set("credito.cotizacionOrigenFormato", origen.ToString("N4", Cultura));
-            ctx.Set("credito.fechaCotizacionOrigen", credito.FechaTipoCambioOrigenUtc);
+            // 4.6: la fecha del dato se guarda en UTC; el documento la muestra en el día comercial (Argentina).
+            ctx.Set("credito.fechaCotizacionOrigen", credito.FechaTipoCambioOrigenUtc is { } fOrigen
+                ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fOrigen, DateTimeKind.Utc), RelojComercial.Sistema.ZonaComercial)
+                : (DateTime?)null);
             ctx.Set("credito.equivalenteInformativoPesos", equivalenteOrigen);
             ctx.Set("credito.equivalenteInformativoFormato", equivalenteOrigen is { } eq ? FormatoArgentino.Importe(eq) : null);
             ctx.Set("credito.equivalenteInformativoLeyenda", origen > 0m
-                ? $"Equivalente informativo a la cotización de origen ($ {origen.ToString("N4", Cultura)} del {credito.FechaTipoCambioOrigenUtc:dd/MM/yyyy}); no es una deuda en pesos."
+                ? $"Equivalente informativo a la cotización de origen ($ {origen.ToString("N4", Cultura)} del {(credito.FechaTipoCambioOrigenUtc is { } fLeyenda ? ReferenciaCotizacion.FechaComercial(fLeyenda) : "—")}); no es una deuda en pesos."
                 : "Sin cotización de origen registrada.");
 
             // Los importes en pesos del crédito en dólares son un equivalente congelado: no se ofrecen como deuda.

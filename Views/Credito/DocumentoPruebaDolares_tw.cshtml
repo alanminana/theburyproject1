@@ -15,7 +15,10 @@
             _ => v.ToString() ?? "—"
         }
         : "—";
+    // 4.6: los importes en pesos se muestran desde el valor numérico con el formato monetario de la pantalla ($ 50.000,00), no desde el texto de plantilla.
+    string Pesos(string clave) => Model.Valores.TryGetValue(clave, out var v) && v is decimal m ? "$ " + m.ToString("N2", es) : "—";
     List<Dictionary<string, object?>> Coleccion(string nombre) => Model.Colecciones.TryGetValue(nombre, out var c) ? c : new();
+    var planGenerado = Coleccion("cuotasUsd").Count > 0;
     string Celda(Dictionary<string, object?> fila, string clave) => fila.TryGetValue(clave, out var v) && v is not null
         ? v switch { DateTime d => d.ToString("dd/MM/yyyy"), decimal m => m.ToString("N2", es), _ => v.ToString() ?? "—" }
         : "—";
@@ -48,11 +51,11 @@
         <dl class="kv" style="margin-top:.75rem">
             <div class="kv-row"><dt>Moneda de la deuda</dt><dd>@Texto("credito.modalidad")</dd></div>
             <div class="kv-row"><dt>Capital financiado</dt><dd class="num"><strong>@Texto("credito.capitalUsdFormato")</strong></dd></div>
-            <div class="kv-row"><dt>Total del plan (capital + interés)</dt><dd class="num">@Texto("credito.totalUsdFormato")</dd></div>
+            <div class="kv-row"><dt>Total del plan (capital + interés)</dt><dd class="num">@(planGenerado ? Texto("credito.totalUsdFormato") : "— (las cuotas se generan al confirmar)")</dd></div>
             <div class="kv-row"><dt>Saldo actual</dt><dd class="num">@Texto("credito.saldoUsdFormato")</dd></div>
-            <div class="kv-row"><dt>Anticipo (en pesos)</dt><dd class="num">@Texto("credito.entregaInicialFormato")</dd></div>
+            <div class="kv-row"><dt>Anticipo (en pesos)</dt><dd class="num">@Pesos("credito.entregaInicial")</dd></div>
             <div class="kv-row"><dt>Cotización de origen (dólar oficial comprador)</dt><dd class="num">$ @Texto("credito.cotizacionOrigenFormato") <span class="text-xs muted-2">del @Texto("credito.fechaCotizacionOrigen")</span></dd></div>
-            <div class="kv-row"><dt>Equivalente informativo en pesos</dt><dd class="num">@Texto("credito.equivalenteInformativoFormato") <span class="block text-xs muted-2">@Texto("credito.equivalenteInformativoLeyenda")</span></dd></div>
+            <div class="kv-row"><dt>Equivalente informativo en pesos</dt><dd class="num">@Pesos("credito.equivalenteInformativoPesos") <span class="block text-xs muted-2">@Texto("credito.equivalenteInformativoLeyenda")</span></dd></div>
         </dl>
     </section>
 
@@ -89,7 +92,7 @@
                         {
                             <tr>
                                 <td>@Celda(p, "fecha")</td><td>@Celda(p, "cuotaNumero")</td>
-                                <td class="r num">@Celda(p, "pesosCobradosFormato")</td><td class="r num">@Celda(p, "usdCanceladosFormato")</td>
+                                <td class="r num">@(p.TryGetValue("pesosCobrados", out var pc) && pc is decimal pcm ? "$ " + pcm.ToString("N2", es) : "—")</td><td class="r num">@Celda(p, "usdCanceladosFormato")</td>
                                 <td class="r num">$ @Celda(p, "cotizacionFormato")@(p.TryGetValue("cotizacionVencidaAutorizada", out var venc) && venc is true ? " (vencida, autorizada)" : "")</td>
                             </tr>
                         }

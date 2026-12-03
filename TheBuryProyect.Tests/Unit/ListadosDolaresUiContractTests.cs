@@ -73,6 +73,33 @@ public class ListadosDolaresUiContractTests
         Assert.DoesNotContain("Imprimir", vista);
     }
 
+    // ----- Fase 4.6
+
+    [Fact]
+    public void PrepararContrato_CreditoEnDolaresDeLaboratorio_OfreceLaVistaDePruebaYConfirmarSinGenerarContrato()
+    {
+        var vista = Leer("Views", "ContratoVentaCredito", "Preparar.cshtml");
+        var controlador = Leer("Controllers", "ContratoVentaCreditoController.cs");
+
+        Assert.Contains("data-contrato-dolares-laboratorio", vista);
+        Assert.Contains("asp-action=\"DocumentoPruebaDolares\"", vista);
+        Assert.Contains("contratoGenerado || creditoDolaresLab != null ? \"\" : \"hidden\"", vista);   // el botón Confirmar aparece sin contrato
+        Assert.Contains("(contratoGenerado || muestraFaltantes || creditoDolaresLab != null) ? \"hidden\"", vista);   // y no se ofrece generar
+        Assert.Contains("_laboratorio?.EsLaboratorio() == true", controlador);   // fuera del laboratorio solo queda el motivo C-12
+    }
+
+    [Fact]
+    public void SimulacionEnDolares_UsaFilasConFormato_YLaCuotaEsLaPrimeraDelPlanReal()
+    {
+        var parcial = Leer("Views", "Credito", "_ConfigurarVentaModalidad.cshtml");
+        var js = Leer("wwwroot", "js", "configurar-venta-credito.js");
+
+        Assert.Contains("<dl class=\"kv mt-3\" data-usd-resumen>", parcial);
+        Assert.Contains("Primera cuota", parcial);
+        Assert.Contains("data.cuotas?.[0]?.total", js);
+        Assert.Contains("'US$\\u00a0'", js);
+    }
+
     [Fact]
     public void HabilitacionDeDolares_FormulariosConEtiquetasYMotivoObligatorio_SoloParaSuperAdmin()
     {

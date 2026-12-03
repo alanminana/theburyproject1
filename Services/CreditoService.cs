@@ -2543,11 +2543,14 @@ namespace TheBuryProject.Services
 
         private async Task<string> GenerarNumeroCreditoAsync()
         {
-            var ultimoCredito = await _context.Creditos
+            // 4.6: el número se deriva del último Id de TODA la tabla (créditos en dólares y eliminados incluidos): el índice único IX_Creditos_Numero
+            // abarca todas las filas y, con el filtro SoloPesosFijos, un crédito en dólares posterior hacía repetir el número.
+            var ultimoId = await _context.Creditos.ConEliminadosYCreditosEnDolares()
                 .OrderByDescending(c => c.Id)
+                .Select(c => (int?)c.Id)
                 .FirstOrDefaultAsync();
 
-            var numero = ultimoCredito != null ? ultimoCredito.Id + 1 : 1;
+            var numero = (ultimoId ?? 0) + 1;
             var prefijo = await PrefijosNumeracion.ObtenerAsync(_context, TipoPrefijoNumeracion.Credito);
             return $"{prefijo}-{DateTime.UtcNow:yyyyMM}-{numero:D6}";
         }

@@ -1265,7 +1265,23 @@ namespace TheBuryProject.Controllers
 
             // REGLA 3.5: Crédito configurado → contrato obligatorio antes de confirmar
             var contratoGenerado = await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(id);
-            if (!contratoGenerado)
+            if (!contratoGenerado && credito?.Modalidad == ModalidadCredito.Dolares)
+            {
+                // Fase 4.6 (C-12): el contrato y el pagaré de un crédito en dólares no se pueden generar (cláusulas sin aprobar). Solo con la compuerta
+                // REAL abierta para otorgar (laboratorio + habilitación) se confirma sin contrato; ConfirmarVentaCreditoAsync vuelve a exigir compuerta,
+                // permiso, plan y cotización. Fuera del laboratorio esto nunca abre.
+                var motivoDolares = _compuertaDolares is null
+                    ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+                    : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
+                if (motivoDolares is not null)
+                {
+                    _logger.LogWarning("Confirmar(POST) venta {Id}: crédito en dólares sin contrato y compuerta cerrada ({Motivo})", id, motivoDolares);
+                    TempData["Error"] = motivoDolares;
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                _logger.LogInformation("Confirmar(POST) venta {Id}: crédito en dólares de laboratorio, sin contrato legal (C-12)", id);
+            }
+            else if (!contratoGenerado)
             {
                 _logger.LogInformation(
                     "Confirmar(POST) venta {Id}: contrato no generado, redirigiendo a Preparar",

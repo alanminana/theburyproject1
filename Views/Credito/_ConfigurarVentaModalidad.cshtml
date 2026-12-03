@@ -39,11 +39,13 @@
                 <strong data-usd-cotizacion>@(Model.TipoCambioMostrado is { } tc ? "$ " + tc.ToString("N4") : "—")</strong>.
             </span>
         </div>
-        <dl class="mt-3 space-y-1" data-usd-resumen>
+        @* 4.6: «kv» da el formato de filas del módulo. El monto en pesos es el saldo que se convierte (no el equivalente de la deuda redondeada en US$),
+           y la cuota informada es la primera cuota real del plan. *@
+        <dl class="kv mt-3" data-usd-resumen>
             <div class="kv-row"><dt>Capital financiado</dt><dd class="num" data-usd-capital>—</dd></div>
-            <div class="kv-row"><dt>Equivalente en pesos hoy</dt><dd class="num" data-usd-capital-pesos>—</dd></div>
-            <div class="kv-row"><dt>Cuota estimada</dt><dd class="num" data-usd-cuota>—</dd></div>
-            <div class="kv-row"><dt>Equivalente de la cuota hoy</dt><dd class="num" data-usd-cuota-pesos>—</dd></div>
+            <div class="kv-row"><dt>Saldo en pesos que se convierte</dt><dd class="num" data-usd-capital-pesos>—</dd></div>
+            <div class="kv-row"><dt>Primera cuota</dt><dd class="num" data-usd-cuota>—</dd></div>
+            <div class="kv-row"><dt>Equivalente de la primera cuota hoy</dt><dd class="num" data-usd-cuota-pesos>—</dd></div>
             <div class="kv-row"><dt>Total a pagar</dt><dd class="num" data-usd-total>—</dd></div>
         </dl>
         <div style="margin-top:.75rem">

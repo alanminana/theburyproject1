@@ -7,7 +7,7 @@
 *@
 @{
     var d = Model.Dolares!;
-    string Usd(decimal v) => "US$ " + v.ToString("N2");
+    string Usd(decimal v) => "US$ " + v.ToString("N2");   // 4.6: «US$» nunca queda separado del importe
     string Ars(decimal v) => v.ToString("C2");
 }
 <dl class="kv" data-dolares-contexto>
@@ -32,7 +32,9 @@
 else if (d.RequiereAutorizacionVencida)
 {
     <div class="alert alert-warn" style="margin-top:1rem" role="alert" data-dolares-cotizacion-vencida>
-        La cotización del dólar está <strong>vencida</strong>. Cobrar con la última cotización válida (@("$ " + d.TipoCambio.ToString("N4"))) exige la autorización expresa de un SuperAdmin, con motivo.
+        @* 4.6: .alert es flex; el texto va en un solo span para que no se parta en columnas. *@
+        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+        <span>La cotización del dólar está <strong>vencida</strong>. Cobrar con la última cotización válida (@("$ " + d.TipoCambio.ToString("N4"))) exige la autorización expresa de un SuperAdmin, con motivo.</span>
     </div>
 }
 <p class="hint" style="margin-top:.75rem">

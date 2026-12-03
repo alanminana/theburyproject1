@@ -148,7 +148,8 @@
         function formatUsd(valor) {
             const n = Number(valor);
             if (!Number.isFinite(n)) return '-';
-            return 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            // Espacio no separable: «US$» nunca queda en una línea y el número en otra (columnas angostas del detalle por cuota).
+            return 'US$\u00a0' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
         // Un solo punto decide la unidad de los importes del plan: dólares cuando el servidor respondió moneda = USD.
         function formatMonto(valor) { return usdActivo ? formatUsd(valor) : formatCurrency(valor); }
@@ -176,7 +177,7 @@
             set('[data-usd-cotizacion]', '$ ' + Number(data.cotizacion).toLocaleString('es-AR', { minimumFractionDigits: 4 }));
             set('[data-usd-capital]', formatUsd(data.montoFinanciado));
             set('[data-usd-capital-pesos]', formatCurrency(data.montoFinanciadoPesos));
-            set('[data-usd-cuota]', formatUsd(data.cuotaEstimada));
+            set('[data-usd-cuota]', formatUsd(data.cuotas?.[0]?.total ?? data.cuotaEstimada));
             set('[data-usd-cuota-pesos]', formatCurrency(data.cuotaEstimadaEquivalentePesos));
             set('[data-usd-total]', formatUsd(data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
         }
@@ -424,9 +425,22 @@
         // un plan 0% (todas las cuotas con interés 0 sin estar marcadas como "sin recargo" en la
         // metadata — exactamente el caso que formatearCuotasSinRecargo ya evita, ver su comentario
         // arriba). Ahora usa la misma metadata (cuotasSinRecargoVigentes) como única autoridad.
+        // 4.6: en dólares la unidad se indica una sola vez en el título («Detalle por cuota · en US$») y las celdas llevan solo el número: con
+        // «US$ » en cada celda la tabla angosta del resumen desbordaba a 1366-1440 px. En pesos queda exactamente como siempre.
+        function celdaMonto(valor) {
+            if (!usdActivo) return formatCurrency(valor);
+            const n = Number(valor);
+            return Number.isFinite(n) ? n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+        }
+        function sincronizarEncabezadoMoneda() {
+            const marca = root.querySelector('[data-plan-cuotas-moneda]');
+            if (marca) marca.textContent = usdActivo ? ' · importes en US$' : '';
+        }
+
         function renderTablaCuotas(cuotas) {
             if (!planCuotasTablaBody) return;
             planCuotasTablaBody.innerHTML = '';
+            sincronizarEncabezadoMoneda();
             if (!Array.isArray(cuotas)) return;
 
             cuotas.forEach((c) => {
@@ -440,13 +454,13 @@
                 const tdCapital = document.createElement('td');
                 tdCapital.className = 'num';
                 tdCapital.style.textAlign = 'right';
-                tdCapital.textContent = formatMonto(c.capital);
+                tdCapital.textContent = celdaMonto(c.capital);
                 tr.appendChild(tdCapital);
 
                 const tdRecargo = document.createElement('td');
                 tdRecargo.className = 'num';
                 tdRecargo.style.textAlign = 'right';
-                tdRecargo.textContent = formatMonto(c.interes);
+                tdRecargo.textContent = celdaMonto(c.interes);
                 if (sinRecargo) {
                     const badge = document.createElement('span');
                     badge.className = 'chip chip-neutral';
@@ -460,7 +474,7 @@
                 tdTotal.className = 'num';
                 tdTotal.style.textAlign = 'right';
                 tdTotal.style.fontWeight = '600';
-                tdTotal.textContent = formatMonto(c.total);
+                tdTotal.textContent = celdaMonto(c.total);
                 tr.appendChild(tdTotal);
 
                 planCuotasTablaBody.appendChild(tr);

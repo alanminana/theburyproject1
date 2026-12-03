@@ -249,7 +249,8 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
             cotizacion            = esDolares ? cotizacionUsd!.Compra : null,
             cotizacionId          = esDolares ? cotizacionUsd!.Id : null,
             montoFinanciadoPesos  = esDolares ? financiadoPesos : null,
-            cuotaEstimadaEquivalentePesos = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(plan.CuotaEstimada, cotizacionUsd!.Compra) : null,
+            // 4.6: el equivalente informado es el de la PRIMERA cuota real del plan (la estimada redondea el promedio y puede no coincidir con ninguna cuota).
+            cuotaEstimadaEquivalentePesos = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(plan.Cuotas.FirstOrDefault()?.Total ?? plan.CuotaEstimada, cotizacionUsd!.Compra) : null,
             totalAPagarEquivalentePesos   = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(plan.TotalAPagar, cotizacionUsd!.Compra) : null,
             totalVenta            = totalVentaVal,
             anticipo              = anticipoVal,
