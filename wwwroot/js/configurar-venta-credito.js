@@ -179,7 +179,16 @@
             set('[data-usd-capital-pesos]', formatCurrency(data.montoFinanciadoPesos));
             set('[data-usd-cuota]', formatUsd(data.cuotas?.[0]?.total ?? data.cuotaEstimada));
             set('[data-usd-cuota-pesos]', formatCurrency(data.cuotaEstimadaEquivalentePesos));
-            set('[data-usd-total]', formatUsd(data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
+            // 4.7: desglose antes de confirmar. Capital, interés y gastos por separado; el total incluye los gastos financiados.
+            set('[data-usd-interes]', formatUsd(data.interesTotal));
+            const gastosUsd = Number(data.gastosAdministrativos) || 0;
+            const gastosPesos = Number(data.gastosAdministrativosDeclaradosPesos) || 0;
+            set('[data-usd-gastos]', gastosPesos <= 0
+                ? 'Sin gastos'
+                : data.gastosFinanciados
+                    ? formatUsd(gastosUsd) + ' (' + formatCurrency(gastosPesos) + ' a la cotización de origen, en las cuotas)'
+                    : formatCurrency(gastosPesos) + ' declarados (no se financian)');
+            set('[data-usd-total]', formatUsd(data.totalPlan ?? data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
         }
 
         function avisarCambioCotizacion(mensaje) {
@@ -441,6 +450,9 @@
             if (!planCuotasTablaBody) return;
             planCuotasTablaBody.innerHTML = '';
             sincronizarEncabezadoMoneda();
+            // 4.7: la columna de gastos solo aparece si el plan (en dólares) financia gastos.
+            const conGastos = Array.isArray(cuotas) && cuotas.some((c) => Number(c.gastos) > 0);
+            root.querySelectorAll('[data-col-gastos]').forEach((th) => th.classList.toggle('hidden', !conGastos));
             if (!Array.isArray(cuotas)) return;
 
             cuotas.forEach((c) => {
@@ -469,6 +481,14 @@
                     tdRecargo.appendChild(badge);
                 }
                 tr.appendChild(tdRecargo);
+
+                if (conGastos) {
+                    const tdGastos = document.createElement('td');
+                    tdGastos.className = 'num';
+                    tdGastos.style.textAlign = 'right';
+                    tdGastos.textContent = celdaMonto(c.gastos ?? 0);
+                    tr.appendChild(tdGastos);
+                }
 
                 const tdTotal = document.createElement('td');
                 tdTotal.className = 'num';

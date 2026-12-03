@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using TheBuryProject.Models.Base;
 using TheBuryProject.Models.Enums;
 
@@ -114,6 +114,9 @@ namespace TheBuryProject.Models.Entities
 
         /// <summary>Saldo pendiente (capital) en USD. Espejo de <see cref="SaldoPendiente"/> para créditos en dólares.</summary>
         public decimal? SaldoPendienteUsd { get; set; }
+
+        /// <summary>Fase 4.7: gastos administrativos FINANCIADOS, convertidos una sola vez a la cotización de origen (US$). <c>null</c> si no se financiaron.</summary>
+        public decimal? GastosAdministrativosUsd { get; set; }
 
         public DateTime FechaSolicitud { get; set; } = DateTime.UtcNow;
         public DateTime? FechaAprobacion { get; set; }

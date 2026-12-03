@@ -27,6 +27,12 @@ namespace TheBuryProject.Data
         /// <summary>Base exclusiva del laboratorio de la fase 4 (créditos en dólares): independiente de la de las fases 1 a 3.</summary>
         public const string BaseFase4 = "TheBuryDolar_f4";
 
+        /// <summary>Fase 4.7 (complementos financieros): base propia, para no alterar el laboratorio congelado de la fase 4 (<see cref="BaseFase4"/>).</summary>
+        public const string BaseFase47 = "TheBuryDolar_f47";
+
+        /// <summary>Bases de laboratorio donde puede aplicarse el esquema de créditos en dólares (fase 4 y siguientes).</summary>
+        public static readonly IReadOnlyList<string> BasesConCreditosEnDolares = new[] { BaseFase4, BaseFase47 };
+
         /// <summary>
         /// Base que admite ESTA copia. Por defecto <see cref="BaseExclusiva"/>; si el archivo marcador trae un nombre de base en
         /// su primera línea (p. ej. <see cref="BaseFase4"/>) se usa ese. Solo se admiten nombres de la lista cerrada
@@ -34,7 +40,7 @@ namespace TheBuryProject.Data
         /// </summary>
         public static string BaseActiva { get; private set; } = BaseExclusiva;
 
-        public static readonly IReadOnlyList<string> BasesConocidas = new[] { BaseExclusiva, BaseFase4 };
+        public static readonly IReadOnlyList<string> BasesConocidas = new[] { BaseExclusiva, BaseFase4, BaseFase47 };
 
         /// <summary>Interpreta el contenido del marcador: vacío = base por defecto; un nombre conocido = esa base; otro valor = error.</summary>
         public static string LeerBaseDeMarcador(string? contenido)

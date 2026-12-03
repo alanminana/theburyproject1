@@ -111,6 +111,26 @@ namespace TheBuryProject.Models.Entities
 
         public DateTime? TipoCambioVencidoAutorizadoUtc { get; set; }
 
+        // ---- Fase 4.7: complementos de un cobro en dólares (NULL en pesos). Deuda, ajustes y dinero cobrado quedan por separado. ----
+
+        /// <summary>Porcentaje del ajuste del medio de pago (recargo positivo, descuento negativo) vigente al cobrar.</summary>
+        public decimal? PorcentajeAjusteMedioPago { get; set; }
+
+        /// <summary>Ajuste del medio de pago en pesos, calculado sobre el equivalente en pesos de la deuda cancelada (<see cref="ImporteTotal"/>).</summary>
+        public decimal? ImporteAjusteMedioPago { get; set; }
+
+        /// <summary>Pesos efectivamente cobrados: deuda (<see cref="ImporteTotal"/>) + ajuste. Es lo que entra a caja.</summary>
+        public decimal? ImporteCobrado { get; set; }
+
+        /// <summary>Pesos que la parte de cuota cancelada (<see cref="ImporteAplicadoCuotaUsd"/>) valía a la cotización de origen del crédito.</summary>
+        public decimal? ImporteCuotaAOrigen { get; set; }
+
+        /// <summary>
+        /// Diferencia de cambio (C-13 B): pesos cobrados por la parte de cuota menos su valor a la cotización de origen. Positiva o negativa. No incluye
+        /// punitorios (nacen después del otorgamiento) ni ajustes por medio de pago. Dato registrado; sin tratamiento fiscal.
+        /// </summary>
+        public decimal? DiferenciaCambio { get; set; }
+
         public virtual Cuota Cuota { get; set; } = null!;
         public virtual MovimientoCaja? MovimientoCaja { get; set; }
         public virtual PagoCuota? PagoCuotaOrigen { get; set; }

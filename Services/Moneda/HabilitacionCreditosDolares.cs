@@ -15,11 +15,19 @@ namespace TheBuryProject.Services.Moneda
         public const string MotivoGlobalDeshabilitado = "Los créditos en dólares no están habilitados: solo un SuperAdmin puede habilitarlos.";
         public const string MotivoSoloSuperAdmin = "Solo un SuperAdmin puede habilitar o deshabilitar los créditos en dólares.";
 
+        public static string MotivoPlanSinTasa(int cuotas) =>
+            $"El plan de {cuotas} cuota{(cuotas == 1 ? "" : "s")} no tiene configurada la tasa para créditos en dólares: un SuperAdmin debe cargarla (no se usa la de pesos).";
+
         public static string MotivoPlanNoHabilitado(int cuotas) =>
             $"El plan de {cuotas} cuota{(cuotas == 1 ? "" : "s")} no admite créditos en dólares (habilitación por plan, C-15).";
     }
 
-    public sealed record PlanCreditoDolares(int Id, int CantidadCuotas, bool Activo, bool PermiteDolares);
+    public sealed record PlanCreditoDolares(
+        int Id, int CantidadCuotas, bool Activo, bool PermiteDolares,
+        decimal? TasaMensualUsd = null, decimal? GastosAdministrativosDolares = null, bool FinanciarGastosDolares = false);
+
+    /// <summary>Fase 4.7: condiciones de los créditos en dólares de un plan (independientes de las de pesos). La tasa es obligatoria para otorgar.</summary>
+    public sealed record CondicionesPlanDolares(int PlanId, int CantidadCuotas, decimal TasaMensualUsd, decimal GastosAdministrativosPesos, bool FinanciarGastos);
 
     public sealed record EventoHabilitacionDolares(DateTime FechaUtc, string Usuario, string Accion, string? Detalle);
 
@@ -40,6 +48,13 @@ namespace TheBuryProject.Services.Moneda
         Task<EstadoHabilitacionDolares> ObtenerEstadoAsync(CancellationToken cancellationToken = default);
         Task CambiarGlobalAsync(bool habilitar, string motivo, CancellationToken cancellationToken = default);
         Task CambiarPlanAsync(int planId, bool permiteDolares, string motivo, CancellationToken cancellationToken = default);
+
+        /// <summary>Fase 4.7: condiciones en dólares del plan de <paramref name="cantidadCuotas"/> cuotas, o null si no está habilitado o no tiene tasa.</summary>
+        Task<CondicionesPlanDolares?> ObtenerCondicionesAsync(int cantidadCuotas, CancellationToken cancellationToken = default);
+
+        /// <summary>Fase 4.7: cambia tasa, gastos y financiación de gastos en dólares de un plan. Solo SuperAdmin, con motivo, auditado. No altera créditos otorgados.</summary>
+        Task CambiarCondicionesPlanAsync(int planId, decimal? tasaMensualUsd, decimal? gastosAdministrativosDolares, bool financiarGastos, string motivo,
+            CancellationToken cancellationToken = default);
     }
 
     public sealed class HabilitacionCreditosDolares(
@@ -49,6 +64,7 @@ namespace TheBuryProject.Services.Moneda
         public const string ModuloAuditoria = "creditos";
         public const string AccionGlobal = "HabilitacionCreditosDolares";
         public const string AccionPlan = "HabilitacionPlanDolares";
+        public const string AccionCondiciones = "CondicionesPlanDolares";
 
         public async Task<string?> MotivoParaOtorgarAsync(int? cantidadCuotas, CancellationToken cancellationToken = default)
         {
@@ -57,13 +73,18 @@ namespace TheBuryProject.Services.Moneda
             if (!await GlobalHabilitadoAsync(cancellationToken))
                 return PermisoCreditosDolares.MotivoGlobalDeshabilitado;
             if (cantidadCuotas is not int cuotas)
-                return await context.ConfiguracionCreditoPersonalCuotas.AsNoTracking().AnyAsync(p => p.Activo && p.PermiteDolares, cancellationToken)
+                return await context.ConfiguracionCreditoPersonalCuotas.AsNoTracking()
+                        .AnyAsync(p => p.Activo && p.PermiteDolares && p.TasaMensualUsd != null, cancellationToken)
                     ? null
-                    : "Ningún plan admite créditos en dólares todavía (habilitación por plan, C-15).";
+                    : "Ningún plan admite créditos en dólares con tasa configurada todavía (habilitación y condiciones por plan).";
 
-            var planHabilitado = await context.ConfiguracionCreditoPersonalCuotas.AsNoTracking()
-                .AnyAsync(p => p.CantidadCuotas == cuotas && p.Activo && p.PermiteDolares, cancellationToken);
-            return planHabilitado ? null : PermisoCreditosDolares.MotivoPlanNoHabilitado(cuotas);
+            var plan = await context.ConfiguracionCreditoPersonalCuotas.AsNoTracking()
+                .Where(p => p.CantidadCuotas == cuotas && p.Activo && p.PermiteDolares)
+                .Select(p => new { p.TasaMensualUsd })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (plan is null)
+                return PermisoCreditosDolares.MotivoPlanNoHabilitado(cuotas);
+            return plan.TasaMensualUsd is null ? PermisoCreditosDolares.MotivoPlanSinTasa(cuotas) : null;
         }
 
         private Task<bool> GlobalHabilitadoAsync(CancellationToken cancellationToken) =>
@@ -76,10 +97,11 @@ namespace TheBuryProject.Services.Moneda
         {
             var planes = await context.ConfiguracionCreditoPersonalCuotas.AsNoTracking()
                 .OrderBy(p => p.Orden).ThenBy(p => p.CantidadCuotas)
-                .Select(p => new PlanCreditoDolares(p.Id, p.CantidadCuotas, p.Activo, p.PermiteDolares))
+                .Select(p => new PlanCreditoDolares(p.Id, p.CantidadCuotas, p.Activo, p.PermiteDolares,
+                    p.TasaMensualUsd, p.GastosAdministrativosDolares, p.FinanciarGastosDolares))
                 .ToListAsync(cancellationToken);
             var historial = await context.SeguridadEventosAuditoria.AsNoTracking()
-                .Where(e => e.Modulo == ModuloAuditoria && (e.Accion == AccionGlobal || e.Accion == AccionPlan))
+                .Where(e => e.Modulo == ModuloAuditoria && (e.Accion == AccionGlobal || e.Accion == AccionPlan || e.Accion == AccionCondiciones))
                 .OrderByDescending(e => e.FechaEvento).Take(20)
                 .Select(e => new EventoHabilitacionDolares(e.FechaEvento, e.UsuarioNombre, e.Accion, e.Detalle))
                 .ToListAsync(cancellationToken);
@@ -114,6 +136,55 @@ namespace TheBuryProject.Services.Moneda
             plan.PermiteDolares = permiteDolares;
             auditoria.AgregarEvento(ModuloAuditoria, AccionPlan, nameof(ConfiguracionCreditoPersonalCuota),
                 $"Plan de {plan.CantidadCuotas} cuotas (id {plan.Id}): {(permiteDolares ? "admite" : "ya no admite")} créditos en dólares. Motivo: {motivo.Trim()}.");
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task<CondicionesPlanDolares?> ObtenerCondicionesAsync(int cantidadCuotas, CancellationToken cancellationToken = default)
+        {
+            var plan = await context.ConfiguracionCreditoPersonalCuotas.AsNoTracking()
+                .Where(p => p.CantidadCuotas == cantidadCuotas && p.Activo && p.PermiteDolares && p.TasaMensualUsd != null)
+                .Select(p => new { p.Id, p.CantidadCuotas, p.TasaMensualUsd, p.GastosAdministrativosDolares, p.FinanciarGastosDolares })
+                .FirstOrDefaultAsync(cancellationToken);
+            return plan is null
+                ? null
+                : new CondicionesPlanDolares(plan.Id, plan.CantidadCuotas, plan.TasaMensualUsd!.Value, plan.GastosAdministrativosDolares ?? 0m,
+                    plan.FinanciarGastosDolares && (plan.GastosAdministrativosDolares ?? 0m) > 0m);
+        }
+
+        public async Task CambiarCondicionesPlanAsync(int planId, decimal? tasaMensualUsd, decimal? gastosAdministrativosDolares, bool financiarGastos,
+            string motivo, CancellationToken cancellationToken = default)
+        {
+            ExigirSuperAdminYMotivo(motivo);
+            if (tasaMensualUsd is < 0m or > 1000m)
+                throw new ArgumentException("La tasa en dólares debe estar entre 0 y 1000 %.");
+            if (gastosAdministrativosDolares is < 0m)
+                throw new ArgumentException("Los gastos administrativos no pueden ser negativos.");
+            if (tasaMensualUsd is { } t && decimal.Round(t, 4) != t)
+                throw new ArgumentException("La tasa admite hasta 4 decimales.");
+            if (gastosAdministrativosDolares is { } g && decimal.Round(g, 2) != g)
+                throw new ArgumentException("Los gastos admiten hasta 2 decimales.");
+
+            var plan = await context.ConfiguracionCreditoPersonalCuotas.FirstOrDefaultAsync(p => p.Id == planId, cancellationToken)
+                ?? throw new KeyNotFoundException("No existe el plan indicado.");
+            var gastos = gastosAdministrativosDolares is 0m ? null : gastosAdministrativosDolares;
+            var financiar = financiarGastos && gastos is > 0m;
+            if (plan.TasaMensualUsd == tasaMensualUsd && plan.GastosAdministrativosDolares == gastos && plan.FinanciarGastosDolares == financiar)
+                return;
+
+            static string Texto(decimal? tasa, decimal? gastos, bool financiar) =>
+                $"tasa {(tasa is null ? "sin configurar" : tasa.Value.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-AR")) + " %")}, " +
+                $"gastos {(gastos is null ? "ninguno" : "$ " + gastos.Value.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR")))}" +
+                (gastos is null ? "" : financiar ? " (financiados)" : " (no financiados)");
+
+            var antes = Texto(plan.TasaMensualUsd, plan.GastosAdministrativosDolares, plan.FinanciarGastosDolares);
+            plan.TasaMensualUsd = tasaMensualUsd;
+            plan.GastosAdministrativosDolares = gastos;
+            plan.FinanciarGastosDolares = financiar;
+            plan.FechaActualizacion = DateTime.UtcNow;
+            plan.UsuarioActualizacion = usuario.GetUsername();
+            auditoria.AgregarEvento(ModuloAuditoria, AccionCondiciones, nameof(ConfiguracionCreditoPersonalCuota),
+                $"Plan de {plan.CantidadCuotas} cuotas (id {plan.Id}), créditos en dólares: {antes} → {Texto(tasaMensualUsd, gastos, financiar)}. " +
+                $"Motivo: {motivo.Trim()}. Los créditos ya otorgados conservan sus condiciones.");
             await context.SaveChangesAsync(cancellationToken);
         }
 

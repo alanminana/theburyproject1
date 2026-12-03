@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -1596,11 +1596,17 @@ namespace TheBuryProject.Services
             var plan = _financialService.SimularPlanCredito(
                 capitalUsd, 0m, credito.CantidadCuotas, credito.TasaInteres, 0m, fechaCuota, cuotasSinRecargo: cuotasSinRecargo);
 
-            credito.MontoCuota = Moneda.CreditoDolaresCalculador.ImporteEnPesos(plan.CuotaEstimada, cotizacion);
-            credito.TotalAPagar = Moneda.CreditoDolaresCalculador.ImporteEnPesos(plan.TotalAPagar, cotizacion);
+            // 4.7: gastos financiados (ya convertidos UNA vez al otorgar, Credito.GastosAdministrativosUsd) como componente aparte; no se reconvierten.
+            var gastosUsd = credito.GastosAdministrativosUsd ?? 0m;
+            var cuotasPlan = Moneda.CreditoDolaresCalculador.PlanConGastos(
+                plan.Cuotas.Select(c => (c.NumeroCuota, c.Capital, c.Interes)), gastosUsd);
+            var totalPlanUsd = cuotasPlan.Sum(c => c.Total);
+
+            credito.MontoCuota = Moneda.CreditoDolaresCalculador.ImporteEnPesos(cuotasPlan[0].Total, cotizacion);
+            credito.TotalAPagar = Moneda.CreditoDolaresCalculador.ImporteEnPesos(totalPlanUsd, cotizacion);
             credito.SaldoPendienteUsd = plan.MontoFinanciado;
 
-            foreach (var item in plan.Cuotas)
+            foreach (var item in cuotasPlan)
             {
                 var totalPesos = Moneda.CreditoDolaresCalculador.ImporteEnPesos(item.Total, cotizacion);
                 var capitalPesos = Math.Min(totalPesos, Moneda.CreditoDolaresCalculador.ImporteEnPesos(item.Capital, cotizacion));
@@ -1610,6 +1616,7 @@ namespace TheBuryProject.Services
                     NumeroCuota = item.NumeroCuota,
                     MontoCapitalUsd = item.Capital,
                     MontoInteresUsd = item.Interes,
+                    MontoGastosUsd = gastosUsd > 0m ? item.Gastos : null,
                     MontoTotalUsd = item.Total,
                     MontoPagadoUsd = 0m,
                     MontoCapital = capitalPesos,

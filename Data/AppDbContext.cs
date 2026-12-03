@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +56,7 @@ namespace TheBuryProject.Data
         public DbSet<PagoCuota> PagosCuota { get; set; }
         public DbSet<ConfiguracionPunitorio> ConfiguracionesPunitorio { get; set; }
         public DbSet<PunitorioAplicado> PunitoriosAplicados { get; set; }
+        public DbSet<ComprobanteDiferenciaCambio> ComprobantesDiferenciaCambio { get; set; }
         public DbSet<Garante> Garantes { get; set; }
         public DbSet<DocumentoCliente> DocumentosCliente { get; set; }
         public DbSet<ClienteReferencia> ClienteReferencias { get; set; }
@@ -1036,9 +1037,14 @@ namespace TheBuryProject.Data
                 {
                     t.HasCheckConstraint("CK_ConfCreditoPersonalCuota_Cuotas", "[CantidadCuotas] >= 1 AND [CantidadCuotas] <= 120");
                     t.HasCheckConstraint("CK_ConfCreditoPersonalCuota_Tasa", "[TasaMensual] >= 0");
+                    // Fase 4.7: condiciones de los créditos en dólares del plan (independientes de las de pesos).
+                    t.HasCheckConstraint("CK_ConfCreditoPersonalCuota_CondicionesUsd",
+                        "([TasaMensualUsd] IS NULL OR [TasaMensualUsd] >= 0) AND ([GastosAdministrativosDolares] IS NULL OR [GastosAdministrativosDolares] >= 0)");
                 });
 
                 entity.HasKey(e => e.Id);
+                entity.Property(e => e.TasaMensualUsd).HasPrecision(8, 4);
+                entity.Property(e => e.GastosAdministrativosDolares).HasPrecision(18, 2);
 
                 entity.Property(e => e.CantidadCuotas)
                     .IsRequired();
@@ -1168,6 +1174,7 @@ namespace TheBuryProject.Data
                 entity.Property(e => e.Modalidad).HasDefaultValue(TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos);
                 entity.Property(e => e.MontoFinanciadoUsd).HasPrecision(18, 2);
                 entity.Property(e => e.SaldoPendienteUsd).HasPrecision(18, 2);
+                entity.Property(e => e.GastosAdministrativosUsd).HasPrecision(18, 2);
                 entity.Property(e => e.TipoCambioOrigen).HasPrecision(18, 4);
                 entity.ToTable(t => t.HasCheckConstraint(
                     "CK_Creditos_Modalidad_Dolares",
@@ -1379,7 +1386,9 @@ namespace TheBuryProject.Data
                     "CK_Cuotas_Usd_Coherente",
                     "([MontoCapitalUsd] IS NULL AND [MontoInteresUsd] IS NULL AND [MontoTotalUsd] IS NULL AND [MontoPagadoUsd] IS NULL AND [MontoPunitorioUsd] IS NULL) " +
                     "OR ([MontoCapitalUsd] IS NOT NULL AND [MontoInteresUsd] IS NOT NULL AND [MontoTotalUsd] IS NOT NULL AND [MontoPagadoUsd] IS NOT NULL " +
-                    "AND [MontoTotalUsd] = [MontoCapitalUsd] + [MontoInteresUsd] AND [MontoPagadoUsd] >= 0 AND [MontoPagadoUsd] <= [MontoTotalUsd])"));
+                    "AND [MontoTotalUsd] = [MontoCapitalUsd] + [MontoInteresUsd] + COALESCE([MontoGastosUsd], 0) AND ([MontoGastosUsd] IS NULL OR [MontoGastosUsd] >= 0) " +
+                    "AND [MontoPagadoUsd] >= 0 AND [MontoPagadoUsd] <= [MontoTotalUsd])"));
+                entity.Property(e => e.MontoGastosUsd).HasPrecision(18, 2);
             });
 
             // =======================
@@ -1399,6 +1408,17 @@ namespace TheBuryProject.Data
                     "([TipoCambioCobro] IS NULL AND [ImporteUsdAcreditado] IS NULL) " +
                     "OR ([TipoCambioCobro] IS NOT NULL AND [TipoCambioCobro] > 0 " +
                     "AND [ImporteUsdAcreditado] IS NOT NULL AND [ImporteUsdAcreditado] > 0)"));
+                // Fase 4.7: deuda, ajuste del medio de pago y dinero cobrado por separado; lo cobrado es siempre deuda + ajuste.
+                entity.Property(e => e.PorcentajeAjusteMedioPago).HasPrecision(8, 4);
+                entity.Property(e => e.ImporteAjusteMedioPago).HasPrecision(18, 2);
+                entity.Property(e => e.ImporteCobrado).HasPrecision(18, 2);
+                entity.Property(e => e.ImporteCuotaAOrigen).HasPrecision(18, 2);
+                entity.Property(e => e.DiferenciaCambio).HasPrecision(18, 2);
+                entity.ToTable(t => t.HasCheckConstraint(
+                    "CK_PagosCuota_Complementos_Usd",
+                    "([ImporteCobrado] IS NULL AND [ImporteAjusteMedioPago] IS NULL AND [DiferenciaCambio] IS NULL) " +
+                    "OR ([TipoCambioCobro] IS NOT NULL AND [ImporteCobrado] IS NOT NULL AND [ImporteCobrado] >= 0 " +
+                    "AND [ImporteCobrado] = [ImporteTotal] + COALESCE([ImporteAjusteMedioPago], 0))"));
 
                 entity.HasOne(e => e.Cuota)
                     .WithMany(c => c.Pagos)
@@ -1448,12 +1468,13 @@ namespace TheBuryProject.Data
                 entity.ToTable("ConfiguracionesPunitorio");
 
                 entity.Property(e => e.Porcentaje).HasPrecision(8, 4);
+                entity.Property(e => e.Moneda).HasDefaultValue(TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos);
 
-                // Append-only: como máximo una versión por fecha de vigencia. La comprobación de
+                // Append-only: como máximo una versión por fecha de vigencia y moneda (fase 4.7: cada moneda tiene su cadena). La comprobación de
                 // "vigencia estrictamente posterior a la última existente" vive en el servicio
                 // (ConfiguracionPunitorioService); este índice es la garantía de última línea
                 // contra una carrera concurrente entre dos altas simultáneas.
-                entity.HasIndex(e => e.VigenteDesde)
+                entity.HasIndex(e => new { e.Moneda, e.VigenteDesde })
                     .IsUnique()
                     .HasFilter("IsDeleted = 0");
 
@@ -1480,6 +1501,7 @@ namespace TheBuryProject.Data
 
                 entity.Property(e => e.SaldoBase).HasPrecision(18, 2);
                 entity.Property(e => e.Importe).HasPrecision(18, 2);
+                entity.Property(e => e.Moneda).HasDefaultValue(TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos);
                 entity.Property(e => e.Porcentaje).HasPrecision(8, 4);
 
                 // Modelo A: como máximo una aplicación activa (Estado = Aplicado = 1) por cuota.
@@ -1489,6 +1511,23 @@ namespace TheBuryProject.Data
                     .IsUnique()
                     .HasFilter("[Estado] = 1")
                     .HasDatabaseName("IX_PunitoriosAplicados_CuotaId_UnaActivaPorCuota");
+            });
+
+            // =======================
+            // ComprobanteDiferenciaCambio (fase 4.7, C-13 B): vinculación MANUAL de comprobantes con una diferencia de cambio
+            // =======================
+            modelBuilder.Entity<ComprobanteDiferenciaCambio>(entity =>
+            {
+                entity.ToTable("ComprobantesDiferenciaCambio", t => t.HasCheckConstraint(
+                    "CK_ComprobantesDiferenciaCambio_Importe", "[Importe] IS NULL OR [Importe] >= 0"));
+                entity.Property(e => e.Numero).HasMaxLength(60).IsRequired();
+                entity.Property(e => e.Observaciones).HasMaxLength(500);
+                entity.Property(e => e.Importe).HasPrecision(18, 2);
+                entity.HasOne(e => e.PagoCuota)
+                    .WithMany()
+                    .HasForeignKey(e => e.PagoCuotaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.PagoCuotaId);
             });
 
             // =======================

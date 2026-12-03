@@ -38,6 +38,9 @@ namespace TheBuryProject.Models.Entities
         /// <summary>Importe exacto aplicado (<c>PunitorioCalculoResultado.PunitorioRedondeado</c>). Siempre mayor a cero.</summary>
         public decimal Importe { get; set; }
 
+        /// <summary>Fase 4.7: moneda de <see cref="Importe"/> y <see cref="SaldoBase"/> (la del crédito). En dólares se cobra en pesos a la cotización del cobro.</summary>
+        public ModalidadCredito Moneda { get; set; } = ModalidadCredito.PesosFijos;
+
         public EstadoPunitorioAplicado Estado { get; set; } = EstadoPunitorioAplicado.Aplicado;
 
         /// <summary>

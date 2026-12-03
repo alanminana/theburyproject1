@@ -42,6 +42,40 @@ namespace TheBuryProject.Services.Moneda
             return Math.Round(montoArs / cotizacion, DecimalesUsd, MidpointRounding.AwayFromZero);
         }
 
+        /// <summary>
+        /// Fase 4.7: reparte los gastos administrativos financiados (US$) entre las cuotas en centavos enteros, el resto en la última. Σ = gastos exacto.
+        /// </summary>
+        public static decimal[] DistribuirGastos(decimal gastosUsd, int cuotas)
+        {
+            if (cuotas < 1) throw new ArgumentOutOfRangeException(nameof(cuotas));
+            if (gastosUsd < 0m) throw new ArgumentOutOfRangeException(nameof(gastosUsd), "Los gastos no pueden ser negativos.");
+            var centavos = (long)Math.Round(gastosUsd * 100m, 0, MidpointRounding.AwayFromZero);
+            var baseCentavos = centavos / cuotas;
+            var resultado = new decimal[cuotas];
+            for (var i = 0; i < cuotas; i++)
+                resultado[i] = baseCentavos / 100m;
+            resultado[cuotas - 1] = (centavos - baseCentavos * (cuotas - 1)) / 100m;
+            return resultado;
+        }
+
+        /// <summary>Fase 4.7: una cuota del plan en dólares con sus tres componentes separados. Total = capital + interés + gastos.</summary>
+        public sealed record CuotaPlanUsd(int NumeroCuota, decimal Capital, decimal Interes, decimal Gastos)
+        {
+            public decimal Total => Capital + Interes + Gastos;
+        }
+
+        /// <summary>
+        /// Fase 4.7: plan en dólares = el vector capital/interés del motor de siempre (<c>SimularPlanCredito</c>, que no se toca) más los gastos
+        /// financiados repartidos aparte. Los gastos no generan interés y ya vienen convertidos una sola vez a la cotización de origen.
+        /// </summary>
+        public static IReadOnlyList<CuotaPlanUsd> PlanConGastos(IEnumerable<(int NumeroCuota, decimal Capital, decimal Interes)> vector, decimal gastosUsd)
+        {
+            var cuotas = vector.OrderBy(c => c.NumeroCuota).ToList();
+            if (cuotas.Count == 0) return Array.Empty<CuotaPlanUsd>();
+            var gastos = DistribuirGastos(gastosUsd, cuotas.Count);
+            return cuotas.Select((c, i) => new CuotaPlanUsd(c.NumeroCuota, c.Capital, c.Interes, gastos[i])).ToList();
+        }
+
         /// <summary>Equivalente en pesos de un importe en USD a una cotización. Un único redondeo.</summary>
         public static decimal ImporteEnPesos(decimal usd, decimal cotizacion)
         {

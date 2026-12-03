@@ -863,6 +863,20 @@ public sealed class CreditoSimulacionVentaServiceTests
         public Task<TheBuryProject.Services.Moneda.EstadoHabilitacionDolares> ObtenerEstadoAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task CambiarGlobalAsync(bool habilitar, string motivo, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task CambiarPlanAsync(int planId, bool permiteDolares, string motivo, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        /// <summary>4.7: condiciones en dólares del plan (la tasa de las pruebas previas era 10 %, la misma que la de pesos del doble).</summary>
+        public decimal TasaUsd { get; init; } = 10m;
+        public decimal GastosPesos { get; init; }
+        public bool Financiar { get; init; }
+
+        public Task<TheBuryProject.Services.Moneda.CondicionesPlanDolares?> ObtenerCondicionesAsync(int cantidadCuotas, CancellationToken cancellationToken = default) =>
+            Task.FromResult<TheBuryProject.Services.Moneda.CondicionesPlanDolares?>(
+                planesConDolares.Length == 0 || planesConDolares.Contains(cantidadCuotas)
+                    ? new TheBuryProject.Services.Moneda.CondicionesPlanDolares(1, cantidadCuotas, TasaUsd, GastosPesos, Financiar && GastosPesos > 0m)
+                    : null);
+
+        public Task CambiarCondicionesPlanAsync(int planId, decimal? tasaMensualUsd, decimal? gastosAdministrativosDolares, bool financiarGastos, string motivo,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private static CreditoSimulacionVentaService CrearServiceUsd(
@@ -940,7 +954,7 @@ public sealed class CreditoSimulacionVentaServiceTests
         Assert.False(sinCotizacion.EsValido);
 
         var gastos = await CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m)).SimularAsync(RequestUsd(gastos: 1_000m));
-        Assert.Contains("contador", gastos.Error!.error);
+        Assert.Contains("configuración del plan", gastos.Error!.error);   // 4.7: los gastos en dólares salen del plan, no del formulario
     }
 
     private static CreditoSimulacionVentaService CrearService(

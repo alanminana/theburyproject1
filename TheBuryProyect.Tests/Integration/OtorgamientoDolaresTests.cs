@@ -110,9 +110,12 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
         {
             var plan = _ctx.ConfiguracionCreditoPersonalCuotas.FirstOrDefault(p => p.CantidadCuotas == cuotas);
             if (plan is null)
-                _ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = cuotas, Activo = true, PermiteDolares = true, Orden = cuotas });
+                _ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = cuotas, Activo = true, PermiteDolares = true, Orden = cuotas, TasaMensualUsd = 10m });
             else
+            {
                 plan.PermiteDolares = true;
+                plan.TasaMensualUsd ??= 10m;   // 4.7: la tasa en dólares es propia del plan (la de las pruebas de 4.2 era 10 %)
+            }
         }
         _ctx.SaveChanges();
         _ctx.ChangeTracker.Clear();
@@ -292,7 +295,7 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
     }
 
     [Fact]
-    public async Task Configurar_EnDolares_ConGastosAdministrativos_SeRechazaPorqueFaltaLaDefinicionDelContador()
+    public async Task Configurar_EnDolares_ConGastosAdministrativosDelFormulario_SeRechaza_PorqueSalenDelPlan()
     {
         await SembrarAsync();
         var v = await NuevaVentaAsync();
@@ -300,7 +303,7 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
         var ex = await Assert.ThrowsAsync<ConfiguracionCreditoRechazadaException>(() =>
             _creditos.ConfigurarCreditoAsync(Comando(v.VentaId, v.CreditoId, v.Total, ModalidadCredito.Dolares, gastos: 50m)));
 
-        Assert.Contains("pendiente del contador", ex.Message);
+        Assert.Contains("configuración del plan", ex.Message);   // 4.7: los gastos en dólares salen del plan, no del formulario
     }
 
     [Fact]
