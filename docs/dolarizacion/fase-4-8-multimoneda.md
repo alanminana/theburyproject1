@@ -165,7 +165,7 @@ quedan en la moneda comercial (pesos).
 
 ### Validación del lote 4
 
-- Build verde; pruebas de caja, dólares, arquitectura e inventario: 114/114 tras los cambios de vistas.
+- Build verde; suites de caja, venta, reportes, crédito, autorización, arquitectura, dólares y moneda tras el lote 4: 4587 correctas, 141 omitidas por diseño, 0 fallos.
 - Navegador (lab :5247, `admin`): historial 1440 px (cierre #4: contado US$ 145, esperado US$ 150, faltante US$ 5; los demás «—») y
   390 px; detalle de VTA-202612-000010 en 390 px con el bloque de dólares; con la vista en USD el detalle convierte 9 importes a la
   cotización de la venta ($ 1.930) y deja el bloque de dólares intacto; reporte de ventas en USD (8 filas con la cotización de cada venta,
