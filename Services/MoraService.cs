@@ -1189,6 +1189,11 @@ namespace TheBuryProject.Services
                     .Where(c => c.ClienteId == clienteId && !c.IsDeleted)
                     .ToListAsync();
                 var cotizacionDelDia = creditos.Any(c => c.Modalidad == ModalidadCredito.Dolares) ? await CotizacionDelDiaAsync() : null;
+                // 4.7: el punitorio en dólares se evalúa con las configuraciones EN DÓLARES (ninguna predeterminada).
+                var configuracionesPunitorioUsd = creditos.Any(c => c.Modalidad == ModalidadCredito.Dolares)
+                    ? PunitorioService.AEntradas(await _context.ConfiguracionesPunitorio.AsNoTracking()
+                        .Where(c => !c.IsDeleted && c.Moneda == ModalidadCredito.Dolares).ToListAsync())
+                    : new List<TheBuryProject.Services.Models.ConfiguracionPunitorioEntrada>();
 
                 var resultado = new List<CreditoMoraViewModel>();
 
@@ -1215,8 +1220,8 @@ namespace TheBuryProject.Services
                         MontoTotalUsd = c.MontoTotalUsd ?? 0m,
                         MontoPagadoUsd = c.MontoPagadoUsd ?? 0m,
                         SaldoEnPesos = SaldoEnPesos(c, credito.Modalidad, cotizacionDelDia, credito.TipoCambioOrigen),
-                        SituacionPunitorio = PunitorioDolares.Evaluar(c, credito.Modalidad, fechaComercial, _calculadorPunitorio).Situacion,
-                        MotivoPunitorio = PunitorioDolares.Evaluar(c, credito.Modalidad, fechaComercial, _calculadorPunitorio).Motivo
+                        SituacionPunitorio = PunitorioDolares.Evaluar(c, credito.Modalidad, fechaComercial, _calculadorPunitorio, configuracionesPunitorioUsd).Situacion,
+                        MotivoPunitorio = PunitorioDolares.Evaluar(c, credito.Modalidad, fechaComercial, _calculadorPunitorio, configuracionesPunitorioUsd).Motivo
                     }).ToList();
 
                     var cuotasPagadas = credito.Cuotas?.Count(c => c.Estado == EstadoCuota.Pagada) ?? 0;

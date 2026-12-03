@@ -85,7 +85,7 @@ namespace TheBuryProject.Services
             // El fallback solo evita romper tests preexistentes que no lo inyectan y no ejercitan
             // punitorio (cuota siempre no vencida): en ese camino nunca se invoca.
             _punitorioService = punitorioService ?? new PunitorioService(
-                context, new PunitorioCalculator(), _reloj, currentUserService, NullLogger<PunitorioService>.Instance);
+                context, new PunitorioCalculator(), _reloj, currentUserService, NullLogger<PunitorioService>.Instance, compuertaDolares);
             // Opcional: sin motor documental (tests que construyen el servicio a mano) no se emite
             // ningún recibo; en producción DI siempre lo resuelve.
             _documentoService = documentoService;

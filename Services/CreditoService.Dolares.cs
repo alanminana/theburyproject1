@@ -117,20 +117,29 @@ namespace TheBuryProject.Services
                 pago.TipoCambioVencidoAutorizadoPor, pago.TipoCambioVencidoMotivo);
         }
 
-        private static PagoCuotaDolaresInfo InfoDeCuota(Cuota cuota, CotizacionDeuda? cotizacion)
+        /// <summary>
+        /// 4.7: el saldo a cancelar es el punitorio APLICADO pendiente (US$) más el saldo de la cuota (US$), en ese orden (C-04). Los pesos que lo cancelan
+        /// siguen la corrida de redondeo de la cuota a esa cotización.
+        /// </summary>
+        private static PagoCuotaDolaresInfo InfoDeCuota(Cuota cuota, CotizacionDeuda? cotizacion, decimal punitorioPendienteUsd = 0m)
         {
             var origen = cuota.Credito.TipoCambioOrigen ?? 0m;
             var saldoUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
+            var deudaUsd = saldoUsd + punitorioPendienteUsd;
             var tipoCambio = cotizacion?.Compra ?? origen;
             var previos = CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(cuota.Pagos, tipoCambio);
-            var pesosCancelaSaldo = saldoUsd > 0m && tipoCambio > 0m
-                ? CreditoDolaresCalculador.PesosDeLaCorrida(previos, saldoUsd, tipoCambio)
+            var pesosCancelaSaldo = deudaUsd > 0m && tipoCambio > 0m
+                ? CreditoDolaresCalculador.PesosDeLaCorrida(previos, deudaUsd, tipoCambio)
                 : 0m;
 
             return new PagoCuotaDolaresInfo(
                 tipoCambio, cotizacion?.Id, cotizacion?.FechaDatoUtc,
                 cotizacion?.Estado ?? EstadoCotizacionDolar.SinCotizacion,
-                origen, cuota.MontoTotalUsd ?? 0m, saldoUsd, pesosCancelaSaldo, SaldoUsdRestante: saldoUsd);
+                origen, cuota.MontoTotalUsd ?? 0m, saldoUsd, pesosCancelaSaldo, SaldoUsdRestante: saldoUsd)
+            {
+                PunitorioPendienteUsd = punitorioPendienteUsd,
+                MontoGastosUsd = cuota.MontoGastosUsd ?? 0m
+            };
         }
 
         private async Task<Cuota?> CargarCuotaEnDolaresAsync(int cuotaId, bool seguir, CancellationToken cancellationToken = default)
@@ -153,25 +162,30 @@ namespace TheBuryProject.Services
             if (cuota is null)
                 return null;
 
-            var info = InfoDeCuota(cuota, await CotizacionEfectivaAsync(cancellationToken));
+            // 4.7: punitorio en dólares con el mismo motor (calculado informativo y aplicado pendiente), en US$.
+            var detallePunitorio = await _punitorioService.ObtenerDetalleCuotaAsync(cuota.Id, cancellationToken);
+            var pendientePunitorioUsd = detallePunitorio.CalculoActual.PunitorioAplicadoPendienteReal ?? 0m;
+            var info = InfoDeCuota(cuota, await CotizacionEfectivaAsync(cancellationToken), pendientePunitorioUsd);
             var clienteNombre = string.Join(' ', new[] { cuota.Credito.Cliente.Nombre, cuota.Credito.Cliente.Apellido }
                 .Where(valor => !string.IsNullOrWhiteSpace(valor)));
-            var cobrable = info.TipoCambioId is null || info.SaldoUsd <= 0m ? (decimal?)null : info.PesosParaCancelarSaldo;
+            var cobrable = info.TipoCambioId is null || info.SaldoUsd + pendientePunitorioUsd <= 0m ? (decimal?)null : info.PesosParaCancelarSaldo;
+            decimal? EnPesos(decimal? usd) => usd is null || info.TipoCambio <= 0m ? null : CreditoDolaresCalculador.ImporteEnPesos(usd.Value, info.TipoCambio);
 
             return new PagoCuotaContextoResultado(
                 cuota.Id, cuota.CreditoId, cuota.NumeroCuota, cuota.Credito.Numero, clienteNombre,
                 DateOnly.FromDateTime(cuota.FechaVencimiento), _reloj.HoyComercial, cuota.Estado,
                 EstadoCuotaResolver.DiasAtrasoDerivado(cuota.Estado, cuota.FechaVencimiento, _reloj.HoyComercial),
-                CapitalPendiente: info.PesosParaCancelarSaldo,
-                PunitorioCalculadoInformativo: null,
-                EstadoCalculoPunitorio: EstadoCalculoPunitorioDetalle.SinConfiguracion, // C-07: no hay punitorio en dólares
-                MotivoNoCalculoPunitorio: "Los créditos en dólares no tienen punitorio hasta definir la tasa (C-07).",
-                PunitorioAplicadoPendiente: 0m,
+                // Los campos en pesos del contexto son equivalentes a la cotización del día; los importes en US$ van en Dolares.
+                CapitalPendiente: EnPesos(info.SaldoUsd) ?? 0m,
+                PunitorioCalculadoInformativo: EnPesos(detallePunitorio.CalculoActual.ImporteCalculado),
+                EstadoCalculoPunitorio: detallePunitorio.CalculoActual.Estado,
+                MotivoNoCalculoPunitorio: detallePunitorio.CalculoActual.MotivoNoCalculo,
+                PunitorioAplicadoPendiente: EnPesos(pendientePunitorioUsd) ?? 0m,
                 TotalCobrableActual: cobrable,
                 HistorialCompleto: true,
                 MotivoHistorialIncompleto: null,
                 CuotaRowVersionBase64: Convert.ToBase64String(cuota.RowVersion))
-            { Dolares = info };
+            { Dolares = info with { PunitorioCalculadoUsd = detallePunitorio.CalculoActual.ImporteCalculado } };
         }
 
         private async Task<PagoCuotaPreviewResultado?> PrevisualizarCobroEnDolaresAsync(
@@ -184,84 +198,113 @@ namespace TheBuryProject.Services
             VerificarRowVersion(cuota.RowVersion, rowVersionEsperada);
             var medioPago = NormalizarMedioPago(medioPagoSolicitado);
             await ValidarMedioPagoHabilitadoAsync(medioPago);
-            await ExigirMedioSinAjusteEnDolaresAsync(medioPago);
+            var (porcentajeAjuste, _) = await ObtenerAjusteMedioPagoAsync(medioPago);
 
             var cotizacion = await CotizacionEfectivaAsync(cancellationToken)
                 ?? throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, CompuertaCreditosDolarizados.MotivoSinCotizacion);
-            ExigirCuotaCobrable(cuota);
+            var punitorioPendienteUsd = await PunitorioPendienteUsdAsync(cuota.Id, cancellationToken);
+            ExigirCuotaCobrable(cuota, punitorioPendienteUsd);
 
-            var calculo = CalcularCobroEnDolares(cuota, cotizacion.Compra, montoIngresado, adelanto);
-            var info = InfoDeCuota(cuota, cotizacion) with
+            var calculo = CalcularCobroEnDolares(cuota, cotizacion.Compra, montoIngresado, adelanto, punitorioPendienteUsd);
+            var ajuste = CalcularRecargoMedioPago(calculo.Acreditacion.PesosAplicados, porcentajeAjuste);
+            var info = InfoDeCuota(cuota, cotizacion, punitorioPendienteUsd) with
             {
                 UsdAcreditados = calculo.Acreditacion.UsdAcreditados,
                 PesosAplicados = calculo.Acreditacion.PesosAplicados,
                 PesosNoAplicados = calculo.Acreditacion.PesosNoAplicados,
                 CancelaSaldo = calculo.Acreditacion.CancelaSaldo,
-                SaldoUsdRestante = calculo.SaldoUsd - calculo.Acreditacion.UsdAcreditados,
+                SaldoUsdRestante = calculo.SaldoCuotaUsd - calculo.UsdCuota,
                 UsoCotizacionVencida = cotizacion.Estado != EstadoCotizacionDolar.Vigente
             };
+            info = ConDesglose(info, calculo, porcentajeAjuste, ajuste, cuota.Credito.TipoCambioOrigen ?? 0m);
             var restantePesos = info.SaldoUsdRestante <= 0m
                 ? 0m
                 : CreditoDolaresCalculador.ImporteEnPesos(info.SaldoUsdRestante, cotizacion.Compra);
             var estado = EstadoCuotaResolver.Resolver(
                 cuota.Estado, cuota.FechaVencimiento, _reloj.HoyComercial,
-                (cuota.MontoPagadoUsd ?? 0m) + calculo.Acreditacion.UsdAcreditados, cuota.MontoTotalUsd ?? 0m, 0m);
+                (cuota.MontoPagadoUsd ?? 0m) + calculo.UsdCuota, cuota.MontoTotalUsd ?? 0m, punitorioPendienteUsd - calculo.UsdPunitorio);
 
             return new PagoCuotaPreviewResultado(
-                cuota.Id, calculo.PesosEntregados, 0m, calculo.Acreditacion.PesosAplicados, calculo.Acreditacion.PesosNoAplicados, 0m,
-                calculo.Acreditacion.PesosAplicados, 0m, restantePesos, estado, _reloj.HoyComercial,
-                Convert.ToBase64String(cuota.RowVersion), 0m)
+                cuota.Id, calculo.PesosEntregados, calculo.PesosPunitorio, calculo.PesosCuota, calculo.Acreditacion.PesosNoAplicados, ajuste,
+                calculo.Acreditacion.PesosAplicados + ajuste,
+                CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, punitorioPendienteUsd - calculo.UsdPunitorio), cotizacion.Compra),
+                restantePesos, estado, _reloj.HoyComercial,
+                Convert.ToBase64String(cuota.RowVersion), porcentajeAjuste)
             { Dolares = info };
+        }
+
+        /// <summary>Punitorio en US$ aplicado y todavía no cobrado (una sola aplicación activa por cuota, PUN-ML6).</summary>
+        private async Task<decimal> PunitorioPendienteUsdAsync(int cuotaId, CancellationToken cancellationToken = default) =>
+            (await _punitorioService.ObtenerAplicacionActivaConProgresoAsync(cuotaId, cancellationToken))?.MontoPendiente ?? 0m;
+
+        /// <summary>4.7: desglose informado ANTES de confirmar y guardado en el cobro: dólares a punitorio y a cuota, ajuste, total a cobrar y diferencia de cambio.</summary>
+        private static PagoCuotaDolaresInfo ConDesglose(PagoCuotaDolaresInfo info, CobroDolaresCalculado calculo, decimal porcentajeAjuste, decimal ajuste, decimal origen)
+        {
+            var aOrigen = calculo.UsdCuota > 0m && origen > 0m ? CreditoDolaresCalculador.ImporteEnPesos(calculo.UsdCuota, origen) : 0m;
+            return info with
+            {
+                UsdAPunitorio = calculo.UsdPunitorio,
+                UsdACuota = calculo.UsdCuota,
+                PesosAPunitorio = calculo.PesosPunitorio,
+                PesosACuota = calculo.PesosCuota,
+                PorcentajeAjusteMedioPago = porcentajeAjuste,
+                AjusteMedioPago = ajuste,
+                TotalACobrar = calculo.Acreditacion.PesosAplicados + ajuste,
+                CuotaAOrigen = aOrigen,
+                DiferenciaCambio = calculo.UsdCuota > 0m ? calculo.PesosCuota - aOrigen : 0m
+            };
         }
 
         // ------------------------------------------------------------------ reglas puras
 
-        private sealed record CobroDolaresCalculado(AcreditacionPagoUsd Acreditacion, decimal SaldoUsd, decimal PesosEntregados);
+        private sealed record CobroDolaresCalculado(
+            AcreditacionPagoUsd Acreditacion, decimal SaldoCuotaUsd, decimal PesosEntregados,
+            decimal UsdPunitorio, decimal UsdCuota, decimal PesosPunitorio, decimal PesosCuota);
 
         /// <summary>
         /// Acredita el cobro (C-03). El adelanto no negocia importe: el servidor fija los pesos que cancelan el saldo de la última cuota
         /// completa, sin quita (el costo exacto del saldo a la cotización del día, con el redondeo acumulado de la corrida).
         /// </summary>
-        private static CobroDolaresCalculado CalcularCobroEnDolares(Cuota cuota, decimal cotizacion, decimal montoIngresado, bool adelanto)
+        /// <summary>
+        /// 4.7 (C-04): el cobro cancela primero el punitorio aplicado pendiente y después el saldo de la cuota, todo en US$ y en una sola corrida de redondeo.
+        /// Los pesos de la parte de punitorio son su equivalente a la cotización del cobro; el resto es de la cuota (sobre esa parte se mide la diferencia de cambio).
+        /// </summary>
+        private static CobroDolaresCalculado CalcularCobroEnDolares(Cuota cuota, decimal cotizacion, decimal montoIngresado, bool adelanto, decimal punitorioPendienteUsd = 0m)
         {
-            var saldoUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
-            if (saldoUsd <= 0m)
+            var saldoCuotaUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
+            var deudaUsd = saldoCuotaUsd + Math.Max(0m, punitorioPendienteUsd);
+            if (deudaUsd <= 0m)
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "La cuota no tiene saldo pendiente.");
 
             var previos = CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(cuota.Pagos, cotizacion);
             var pesos = adelanto
-                ? CreditoDolaresCalculador.PesosDeLaCorrida(previos, saldoUsd, cotizacion)
+                ? CreditoDolaresCalculador.PesosDeLaCorrida(previos, deudaUsd, cotizacion)
                 : RedondearImporte(montoIngresado);
 
-            var acreditacion = CreditoDolaresCalculador.AcreditarPago(pesos, cotizacion, saldoUsd, previos);
+            var acreditacion = CreditoDolaresCalculador.AcreditarPago(pesos, cotizacion, deudaUsd, previos);
             if (!acreditacion.Valido)
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, acreditacion.Motivo!);
             if (adelanto && !acreditacion.CancelaSaldo)
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, "El adelanto cancela la cuota completa.");
 
-            return new CobroDolaresCalculado(acreditacion, saldoUsd, pesos);
+            var usdPunitorio = Math.Min(acreditacion.UsdAcreditados, Math.Max(0m, punitorioPendienteUsd));
+            var usdCuota = acreditacion.UsdAcreditados - usdPunitorio;
+            var pesosPunitorio = usdPunitorio <= 0m
+                ? 0m
+                : usdCuota <= 0m
+                    ? acreditacion.PesosAplicados
+                    : Math.Min(acreditacion.PesosAplicados, CreditoDolaresCalculador.ImporteEnPesos(usdPunitorio, cotizacion));
+            return new CobroDolaresCalculado(acreditacion, saldoCuotaUsd, pesos, usdPunitorio, usdCuota, pesosPunitorio,
+                acreditacion.PesosAplicados - pesosPunitorio);
         }
 
-        private static void ExigirCuotaCobrable(Cuota cuota)
+        private static void ExigirCuotaCobrable(Cuota cuota, decimal punitorioPendienteUsd = 0m)
         {
-            if (cuota.Estado == EstadoCuota.Pagada)
+            // Una cuota con el capital saldado sigue cobrable mientras tenga punitorio aplicado pendiente (PUN-ML7).
+            if (cuota.Estado == EstadoCuota.Pagada && punitorioPendienteUsd <= 0m)
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "La cuota ya está pagada");
             if (cuota.Estado == EstadoCuota.Cancelada)
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "La cuota está cancelada y no admite cobros.");
-        }
-
-        /// <summary>
-        /// El recargo o descuento por medio de pago sobre un cobro en dólares no está definido (pendiente del contador, C-13): no se inventa su
-        /// efecto sobre los dólares cancelados. Un medio sin ajuste (0 %) funciona normalmente.
-        /// </summary>
-        private async Task<TipoPago?> ExigirMedioSinAjusteEnDolaresAsync(string medioPago)
-        {
-            var (porcentaje, tipoPago) = await ObtenerAjusteMedioPagoAsync(medioPago);
-            if (porcentaje != 0m)
-                throw new PagoCuotaRechazadoException(
-                    MotivoRechazoPagoCuota.Conflicto,
-                    $"El medio de pago {medioPago} tiene un ajuste del {porcentaje:0.##}%: el efecto de un recargo o descuento sobre un cobro en dólares todavía no está definido.");
-            return tipoPago;
         }
 
         // ------------------------------------------------------------------ cotización de cobro
@@ -339,7 +382,8 @@ namespace TheBuryProject.Services
                 // se haya cerrado la caja o deshabilitado el medio.
                 var medioPago = NormalizarMedioPago(pago.MedioPago);
                 await ValidarMedioPagoHabilitadoAsync(medioPago);
-                var tipoPagoMedio = await ExigirMedioSinAjusteEnDolaresAsync(medioPago);
+                // 4.7: recargo o descuento del medio, como en pesos, sobre el equivalente en pesos de lo que se cancela.
+                var (porcentajeAjuste, tipoPagoMedio) = await ObtenerAjusteMedioPagoAsync(medioPago);
                 var cajaActiva = cajaCandidata;
                 if (cajaActiva == null)
                     throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
@@ -355,7 +399,10 @@ namespace TheBuryProject.Services
 
                 if (cuotaRowVersionEsperada is not null)
                     VerificarRowVersion(cuota.RowVersion, cuotaRowVersionEsperada);
-                ExigirCuotaCobrable(cuota);
+                // 4.7: punitorio aplicado (US$) que este cobro cancela antes que la cuota (C-04); tracked para actualizar su estado.
+                var infoPunitorio = await _punitorioService.ObtenerAplicacionActivaConProgresoAsync(cuota.Id);
+                var punitorioPendienteUsd = infoPunitorio?.MontoPendiente ?? 0m;
+                ExigirCuotaCobrable(cuota, punitorioPendienteUsd);
 
                 var (cotizacion, autorizacionVencida) = await AutorizarCobroEnDolaresAsync(motivoCotizacionVencida);
 
@@ -366,12 +413,17 @@ namespace TheBuryProject.Services
                         pago.TipoCambioAceptadoId is null
                             ? "Falta la cotización que se le mostró al operador: recargá la pantalla y confirmá con la vista previa."
                             : $"La cotización del dólar cambió: ahora es $ {cotizacion.Compra:N4}. Revisá la nueva vista previa y volvé a confirmar.");
-                var calculo = CalcularCobroEnDolares(cuota, cotizacion.Compra, pago.MontoPagado, adelanto);
+                var calculo = CalcularCobroEnDolares(cuota, cotizacion.Compra, pago.MontoPagado, adelanto, punitorioPendienteUsd);
                 var acreditacion = calculo.Acreditacion;
+                var ajuste = CalcularRecargoMedioPago(acreditacion.PesosAplicados, porcentajeAjuste);
+                var origen = cuota.Credito.TipoCambioOrigen ?? 0m;
+                var cuotaAOrigen = calculo.UsdCuota > 0m && origen > 0m ? CreditoDolaresCalculador.ImporteEnPesos(calculo.UsdCuota, origen) : 0m;
+                var punitorioPendienteDespues = Math.Max(0m, punitorioPendienteUsd - calculo.UsdPunitorio);
 
-                cuota.MontoPagadoUsd = (cuota.MontoPagadoUsd ?? 0m) + acreditacion.UsdAcreditados;
-                // MontoPagado (pesos) es historia: pesos efectivamente cobrados; nunca se compara con MontoTotal (equivalente congelado).
-                cuota.MontoPagado += acreditacion.PesosAplicados;
+                cuota.MontoPagadoUsd = (cuota.MontoPagadoUsd ?? 0m) + calculo.UsdCuota;
+                // MontoPagado (pesos) es historia: pesos cobrados por la parte de cuota; nunca se compara con MontoTotal (equivalente congelado).
+                cuota.MontoPagado += calculo.PesosCuota;
+                cuota.RecargoMedioPago += ajuste;
                 cuota.MedioPago = medioPago;
                 cuota.ComprobantePago = pago.ComprobantePago;
                 var observaciones = adelanto ? ComponerObservacionAdelanto(pago.Observaciones, _reloj.HoyComercial) : pago.Observaciones;
@@ -379,14 +431,14 @@ namespace TheBuryProject.Services
                     cuota.Observaciones = observaciones;
 
                 cuota.Estado = EstadoCuotaResolver.Resolver(
-                    cuota.Estado, cuota.FechaVencimiento, _reloj.HoyComercial, cuota.MontoPagadoUsd ?? 0m, cuota.MontoTotalUsd ?? 0m, 0m);
+                    cuota.Estado, cuota.FechaVencimiento, _reloj.HoyComercial, cuota.MontoPagadoUsd ?? 0m, cuota.MontoTotalUsd ?? 0m, punitorioPendienteDespues);
                 if (cuota.Estado == EstadoCuota.Pagada)
                     cuota.FechaPago = FechaComercialComoDateTime();
                 await _context.SaveChangesAsync();
 
                 var saldoRestanteUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
                 var movimientoCaja = await _cajaService.RegistrarMovimientoCuotaAsync(
-                    cuota.Id, cuota.Credito.Numero, cuota.NumeroCuota, acreditacion.PesosAplicados, 0m, tipoPagoMedio, medioPago,
+                    cuota.Id, cuota.Credito.Numero, cuota.NumeroCuota, acreditacion.PesosAplicados, ajuste, tipoPagoMedio, medioPago,
                     _currentUserService.GetUsername(), cajaActiva.Id);
                 if (movimientoCaja == null)
                     throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
@@ -401,9 +453,11 @@ namespace TheBuryProject.Services
                 {
                     CuotaId = cuota.Id,
                     FechaPagoComercial = _reloj.HoyComercial,
+                    // Deuda cancelada en pesos (cuota + punitorio); el ajuste del medio y lo cobrado van aparte.
                     ImporteTotal = acreditacion.PesosAplicados,
-                    ImporteAplicadoCuota = acreditacion.PesosAplicados,
-                    ImporteAplicadoPunitorio = 0m,
+                    ImporteAplicadoCuota = calculo.PesosCuota,
+                    ImporteAplicadoPunitorio = calculo.PesosPunitorio,
+                    PunitorioAplicadoId = calculo.UsdPunitorio > 0m ? infoPunitorio?.Aplicacion.Id : null,
                     MovimientoCajaId = movimientoCaja.Id,
                     MedioPago = medioPago,
                     Origen = OrigenPagoCuota.RegistradoPorSistema,
@@ -413,14 +467,27 @@ namespace TheBuryProject.Services
                     TipoCambioCobro = cotizacion.Compra,
                     TipoCambioCobroId = cotizacion.Id,
                     ImporteUsdAcreditado = acreditacion.UsdAcreditados,
-                    ImporteAplicadoCuotaUsd = acreditacion.UsdAcreditados,
-                    ImporteAplicadoPunitorioUsd = 0m,
+                    ImporteAplicadoCuotaUsd = calculo.UsdCuota,
+                    ImporteAplicadoPunitorioUsd = calculo.UsdPunitorio,
+                    PorcentajeAjusteMedioPago = porcentajeAjuste,
+                    ImporteAjusteMedioPago = ajuste,
+                    ImporteCobrado = acreditacion.PesosAplicados + ajuste,
+                    ImporteCuotaAOrigen = cuotaAOrigen,
+                    // C-13 B: diferencia de cambio de la parte de cuota (pesos cobrados por ella menos su valor a la cotización de origen).
+                    DiferenciaCambio = calculo.PesosCuota - cuotaAOrigen,
                     TipoCambioVencidoAutorizadoPor = autorizacionVencida is null ? null : _currentUserService.GetUsername(),
                     TipoCambioVencidoMotivo = autorizacionVencida?.Motivo.Trim(),
                     TipoCambioVencidoAutorizadoUtc = autorizacionVencida is null ? null : ahora
                 };
                 _context.PagosCuota.Add(pagoCuota);
                 await _context.SaveChangesAsync();
+
+                if (calculo.UsdPunitorio > 0m && infoPunitorio is not null)
+                {
+                    infoPunitorio.Aplicacion.Estado = PunitorioService.ResolverEstadoAplicado(
+                        infoPunitorio.Aplicacion.Importe, infoPunitorio.MontoPagado + calculo.UsdPunitorio);
+                    await _context.SaveChangesAsync();
+                }
 
                 await RecalcularSaldoCreditoAsync(cuota.CreditoId);
                 await RecalcularPuntajeClientePorPagoAsync(cuota.Credito.ClienteId);
@@ -434,12 +501,12 @@ namespace TheBuryProject.Services
                 await transaction.CommitAsync();
 
                 return new PagoCuotaAplicado(
-                    cuota.Id, cuota.CreditoId, cuota.NumeroCuota, acreditacion.PesosAplicados, 0m, acreditacion.PesosAplicados, 0m, medioPago,
-                    cuota.Estado, 0m,
+                    cuota.Id, cuota.CreditoId, cuota.NumeroCuota, acreditacion.PesosAplicados, calculo.PesosPunitorio, calculo.PesosCuota, ajuste, medioPago,
+                    cuota.Estado, CreditoDolaresCalculador.ImporteEnPesos(punitorioPendienteDespues, cotizacion.Compra),
                     saldoRestanteUsd <= 0m ? 0m : CreditoDolaresCalculador.ImporteEnPesos(saldoRestanteUsd, cotizacion.Compra),
-                    _reloj.HoyComercial, movimientoCaja.Id, pagoCuota.Id, Convert.ToBase64String(cuota.RowVersion), 0m)
+                    _reloj.HoyComercial, movimientoCaja.Id, pagoCuota.Id, Convert.ToBase64String(cuota.RowVersion), porcentajeAjuste)
                 {
-                    Dolares = InfoDeCuota(cuota, cotizacion) with
+                    Dolares = ConDesglose(InfoDeCuota(cuota, cotizacion, punitorioPendienteDespues) with
                     {
                         UsdAcreditados = acreditacion.UsdAcreditados,
                         PesosAplicados = acreditacion.PesosAplicados,
@@ -447,7 +514,7 @@ namespace TheBuryProject.Services
                         CancelaSaldo = acreditacion.CancelaSaldo,
                         SaldoUsdRestante = saldoRestanteUsd,
                         UsoCotizacionVencida = autorizacionVencida is not null
-                    }
+                    }, calculo, porcentajeAjuste, ajuste, origen)
                 };
             }
             catch (PagoCuotaRechazadoException ex)
@@ -493,18 +560,19 @@ namespace TheBuryProject.Services
             var total = cuota.MontoTotalUsd ?? 0m;
             var acreditadoHastaEseCobro = cuota.Pagos
                 .Where(p => p.Estado == EstadoPagoCuota.Aplicado && p.Id <= previo.Id)
-                .Sum(p => p.ImporteUsdAcreditado ?? 0m);
+                .Sum(p => p.ImporteAplicadoCuotaUsd ?? p.ImporteUsdAcreditado ?? 0m);
             var saldoTrasElCobro = Math.Max(0m, total - acreditadoHastaEseCobro);
             var saldoActual = Math.Max(0m, total - (cuota.MontoPagadoUsd ?? 0m));
             var tipoCambio = previo.TipoCambioCobro ?? 0m;
             var usoVencida = previo.TipoCambioVencidoAutorizadoPor is not null;
             return new PagoCuotaAplicado(
-                cuota.Id, cuota.CreditoId, cuota.NumeroCuota, previo.ImporteTotal, 0m, previo.ImporteAplicadoCuota ?? previo.ImporteTotal, 0m,
+                cuota.Id, cuota.CreditoId, cuota.NumeroCuota, previo.ImporteTotal, previo.ImporteAplicadoPunitorio ?? 0m,
+                previo.ImporteAplicadoCuota ?? previo.ImporteTotal, previo.ImporteAjusteMedioPago ?? 0m,
                 previo.MedioPago ?? string.Empty,
                 saldoTrasElCobro <= 0m ? EstadoCuota.Pagada : EstadoCuota.Parcial,   // estado que dejó ESE cobro; el actual de la cuota puede ser otro
                 0m,
                 saldoTrasElCobro <= 0m || tipoCambio <= 0m ? 0m : CreditoDolaresCalculador.ImporteEnPesos(saldoTrasElCobro, tipoCambio),
-                previo.FechaPagoComercial, previo.MovimientoCajaId ?? 0, previo.Id, Convert.ToBase64String(cuota.RowVersion), 0m)
+                previo.FechaPagoComercial, previo.MovimientoCajaId ?? 0, previo.Id, Convert.ToBase64String(cuota.RowVersion), previo.PorcentajeAjusteMedioPago ?? 0m)
             {
                 Dolares = new PagoCuotaDolaresInfo(
                     tipoCambio, previo.TipoCambioCobroId, fechaDatoCotizacion,
@@ -513,7 +581,16 @@ namespace TheBuryProject.Services
                     saldoTrasElCobro <= 0m, saldoTrasElCobro, usoVencida)
                 {
                     EsReintento = true,
-                    SaldoActualUsd = saldoActual
+                    SaldoActualUsd = saldoActual,
+                    UsdAPunitorio = previo.ImporteAplicadoPunitorioUsd ?? 0m,
+                    UsdACuota = previo.ImporteAplicadoCuotaUsd ?? previo.ImporteUsdAcreditado ?? 0m,
+                    PesosAPunitorio = previo.ImporteAplicadoPunitorio ?? 0m,
+                    PesosACuota = previo.ImporteAplicadoCuota ?? previo.ImporteTotal,
+                    PorcentajeAjusteMedioPago = previo.PorcentajeAjusteMedioPago ?? 0m,
+                    AjusteMedioPago = previo.ImporteAjusteMedioPago ?? 0m,
+                    TotalACobrar = previo.ImporteCobrado ?? previo.ImporteTotal,
+                    CuotaAOrigen = previo.ImporteCuotaAOrigen ?? 0m,
+                    DiferenciaCambio = previo.DiferenciaCambio ?? 0m
                 }
             };
         }

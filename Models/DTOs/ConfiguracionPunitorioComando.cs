@@ -14,6 +14,9 @@ namespace TheBuryProject.Models.DTOs
         public bool Activa { get; init; } = true;
         public string? MotivoCambio { get; init; }
 
+        /// <summary>Fase 4.7: moneda de los créditos a los que aplica la versión (por defecto pesos fijos, como siempre).</summary>
+        public TheBuryProject.Models.Enums.ModalidadCredito Moneda { get; init; } = TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos;
+
         /// <summary>
         /// Autorización administrativa para crear una versión con <see cref="VigenteDesde"/>
         /// retroactiva (anterior a hoy comercial), ya verificada por el caller contra el permiso

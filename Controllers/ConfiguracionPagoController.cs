@@ -893,12 +893,17 @@ namespace TheBuryProject.Controllers
                     ModelState.AddModelError(nameof(form.VigenteDesde), "La fecha elegida es retroactiva y requiere permiso administrativo específico.");
             }
 
+            // 4.7: la configuración de punitorios en dólares solo existe en el laboratorio de créditos en dólares.
+            if (form.Moneda == ModalidadCredito.Dolares && !EsLaboratorioDolares())
+                ModelState.AddModelError(nameof(form.Moneda), "Los punitorios de créditos en dólares solo se configuran en el laboratorio.");
+
             if (ModelState.IsValid)
             {
                 try
                 {
                     var comando = new ConfiguracionPunitorioComando
                     {
+                        Moneda = form.Moneda,
                         Porcentaje = form.Porcentaje,
                         PeriodoDias = form.PeriodoDias,
                         DiasGracia = form.DiasGracia,
@@ -912,7 +917,9 @@ namespace TheBuryProject.Controllers
 
                     await _configuracionPunitorioService.CrearNuevaVersionAsync(comando);
 
-                    TempData["Success"] = "Nueva versión de punitorios creada correctamente.";
+                    TempData["Success"] = form.Moneda == ModalidadCredito.Dolares
+                        ? "Nueva versión de punitorios para créditos en dólares creada correctamente."
+                        : "Nueva versión de punitorios creada correctamente.";
 
                     var safeReturnUrl = Url.GetSafeReturnUrl(returnUrl);
                     var destino = string.IsNullOrWhiteSpace(safeReturnUrl)
@@ -998,11 +1005,23 @@ namespace TheBuryProject.Controllers
             return Json(new PunitorioPreviewViewModel { MontoReferencia = montoReferencia, Puntos = puntos });
         }
 
+        private bool EsLaboratorioDolares() =>
+            HttpContext?.RequestServices?.GetService(typeof(TheBuryProject.Services.Moneda.ILaboratorioDolares))
+                is TheBuryProject.Services.Moneda.ILaboratorioDolares laboratorio && laboratorio.EsLaboratorio();
+
         private async Task<ConfiguracionPunitorioPageViewModel> ConstruirPunitorioPageAsync()
         {
+            var pesos = await ConstruirPunitorioPageAsync(ModalidadCredito.PesosFijos);
+            if (EsLaboratorioDolares())
+                pesos.Dolares = await ConstruirPunitorioPageAsync(ModalidadCredito.Dolares);
+            return pesos;
+        }
+
+        private async Task<ConfiguracionPunitorioPageViewModel> ConstruirPunitorioPageAsync(ModalidadCredito moneda)
+        {
             var hoy = _reloj.HoyComercial;
-            var vigente = await _configuracionPunitorioService.ObtenerVigenteAsync(hoy);
-            var historialEntidades = await _configuracionPunitorioService.ListarHistorialAsync();
+            var vigente = await _configuracionPunitorioService.ObtenerVigenteAsync(hoy, moneda);
+            var historialEntidades = await _configuracionPunitorioService.ListarHistorialAsync(moneda);
             var vigenteId = vigente.Configuracion?.Id;
 
             var historial = historialEntidades
@@ -1040,7 +1059,7 @@ namespace TheBuryProject.Controllers
             {
                 Actual = actual,
                 Historial = historial,
-                CrearForm = new CrearConfiguracionPunitorioViewModel(),
+                CrearForm = new CrearConfiguracionPunitorioViewModel { Moneda = moneda },
                 HoyComercial = hoy
             };
         }

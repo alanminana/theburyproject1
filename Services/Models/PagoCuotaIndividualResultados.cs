@@ -1,4 +1,4 @@
-﻿using TheBuryProject.Models.Enums;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Services.Models;
 
@@ -76,6 +76,27 @@ public sealed record PagoCuotaDolaresInfo(
     /// del cobro original, nunca los de hoy.
     /// </summary>
     public bool EsReintento { get; init; }
+
+    // ---- Fase 4.7: desglose del cobro en dólares (informado antes de confirmar y devuelto después) ----
+    /// <summary>Punitorio en US$ aplicado y pendiente de la cuota (se cancela antes que la cuota, C-04).</summary>
+    public decimal PunitorioPendienteUsd { get; init; }
+    /// <summary>Punitorio calculado hoy por el motor (informativo, US$): se cobra solo una vez aplicado.</summary>
+    public decimal? PunitorioCalculadoUsd { get; init; }
+    /// <summary>Gastos administrativos financiados incluidos en la cuota (US$).</summary>
+    public decimal MontoGastosUsd { get; init; }
+    public decimal UsdAPunitorio { get; init; }
+    public decimal UsdACuota { get; init; }
+    public decimal PesosAPunitorio { get; init; }
+    public decimal PesosACuota { get; init; }
+    public decimal PorcentajeAjusteMedioPago { get; init; }
+    /// <summary>Recargo (+) o descuento (−) del medio de pago, sobre el equivalente en pesos de lo cancelado.</summary>
+    public decimal AjusteMedioPago { get; init; }
+    /// <summary>Pesos que entran a caja: deuda + ajuste.</summary>
+    public decimal TotalACobrar { get; init; }
+    /// <summary>Lo que valía la parte de cuota a la cotización de origen.</summary>
+    public decimal CuotaAOrigen { get; init; }
+    /// <summary>Diferencia de cambio de la parte de cuota (C-13 B, dato registrado sin tratamiento fiscal).</summary>
+    public decimal DiferenciaCambio { get; init; }
 
     /// <summary>Solo en un reintento: el saldo en US$ de la cuota AL MOMENTO del reintento (puede haber cobros posteriores), aparte del que dejó el cobro original.</summary>
     public decimal? SaldoActualUsd { get; init; }

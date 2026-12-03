@@ -255,8 +255,9 @@ public sealed class CreditosDolaresLectores44Tests : IDisposable
 
         var cuota = (await mora.GetFichaClienteAsync(1))!.Creditos.Single().CuotasDetalle.Single();
 
+        // 4.7: sin una versión de punitorios en dólares cargada sigue sin poder calcularse (no hay tasa predeterminada); no es cero.
         Assert.Equal(SituacionPunitorioDolares.NoCalculableTasaPendiente, cuota.SituacionPunitorio);
-        Assert.Contains("C-07", cuota.MotivoPunitorio);
+        Assert.Contains("configuración de punitorios en dólares", cuota.MotivoPunitorio);
     }
 
     [Fact]
@@ -300,7 +301,7 @@ public sealed class CreditosDolaresLectores44Tests : IDisposable
     [Fact]
     public void Punitorio_ConUnaTasaExplicitaYLaBanderaHabilitada_ElMotorExistenteCalculaSobreLosDolares_PeroLaBanderaOficialSigueApagada()
     {
-        Assert.False(PunitorioDolares.TasaAprobada);   // C-07 pendiente: nadie aprobó una tasa
+        Assert.True(PunitorioDolares.TasaAprobada);    // 4.7: C-07 aprobada; la tasa la carga un usuario (no hay predeterminada)
 
         var cuota = new Cuota { NumeroCuota = 1, FechaVencimiento = Hoy.AddDays(-30).ToDateTime(TimeOnly.MinValue), MontoTotalUsd = 100m, MontoPagadoUsd = 0m, Estado = EstadoCuota.Vencida };
         // Tasa de PRUEBA del motor (no aprobada ni usada por el sistema): 10% por 30 días, sin gracia, desde mucho antes.
@@ -313,9 +314,11 @@ public sealed class CreditosDolaresLectores44Tests : IDisposable
 
         Assert.True(evaluacion.Situacion == SituacionPunitorioDolares.Calculado, evaluacion.Motivo);
         Assert.Equal(10m, evaluacion.PunitorioUsd);                               // 10% de US$ 100, en dólares
-        // Con la bandera oficial (apagada) la misma cuota y la misma configuración NO calculan.
-        Assert.Equal(SituacionPunitorioDolares.NoCalculableTasaPendiente,
+        // 4.7: con la bandera oficial (C-07 aprobada) la configuración cargada calcula; sin configuraciones en dólares, no (no hay tasa predeterminada).
+        Assert.Equal(SituacionPunitorioDolares.Calculado,
             PunitorioDolares.Evaluar(cuota, ModalidadCredito.Dolares, Hoy, new PunitorioCalculator(), config).Situacion);
+        Assert.Equal(SituacionPunitorioDolares.NoCalculableTasaPendiente,
+            PunitorioDolares.Evaluar(cuota, ModalidadCredito.Dolares, Hoy, new PunitorioCalculator()).Situacion);
     }
 
     // ===================================================================== Aptitud crediticia

@@ -31,7 +31,7 @@ namespace TheBuryProject.Data
         public const string BaseFase47 = "TheBuryDolar_f47";
 
         /// <summary>Bases de laboratorio donde puede aplicarse el esquema de créditos en dólares (fase 4 y siguientes).</summary>
-        public static readonly IReadOnlyList<string> BasesConCreditosEnDolares = new[] { BaseFase4, BaseFase47 };
+        public static readonly IReadOnlyList<string> BasesLaboratorioDolares = new[] { BaseFase4, BaseFase47 };
 
         /// <summary>
         /// Base que admite ESTA copia. Por defecto <see cref="BaseExclusiva"/>; si el archivo marcador trae un nombre de base en

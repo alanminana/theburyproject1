@@ -8,6 +8,8 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
+using TheBuryProject.Services.Exceptions;
+using TheBuryProject.Services.Models;
 using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
@@ -418,16 +420,24 @@ public sealed class CreditosDolaresLectoresTests : IDisposable
         new PermisosCurrentUserService("cobranzas.applyfine", "cobranzas.revertfine"), NullLogger<PunitorioService>.Instance);
 
     [Fact]
-    public async Task Punitorios_DeUnaCuotaEnDolares_SeRechazanConUnMotivoClaro_NoComoNoEncontrada()
+    public async Task Punitorios_DeUnaCuotaEnDolares_SinConfiguracionEnDolares_NoSeCalculan_YNoUsanLaDePesos()
     {
+        // 4.7: el motor ya no rechaza las cuotas en dólares, pero sin una versión de punitorios EN DÓLARES no hay tasa (nunca se toma la de pesos).
         var (_, cuotaId) = await CrearCreditoUsdConCuotaAsync("U-PU");
         await using var ctx = Ctx();
+        ctx.ConfiguracionesPunitorio.Add(new ConfiguracionPunitorio
+        {
+            Porcentaje = 10m, PeriodoDias = 30, DiasGracia = 0, VigenteDesde = new DateOnly(2000, 1, 1), Activa = true, AplicacionRetroactiva = true
+        });
+        await ctx.SaveChangesAsync();
         var servicio = CrearPunitorio(ctx);
 
-        var calcular = await Assert.ThrowsAsync<InvalidOperationException>(() => servicio.CalcularCuotaAsync(cuotaId));
-        Assert.Contains("C-07", calcular.Message);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => servicio.ObtenerDetalleCuotaAsync(cuotaId));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var calcular = await servicio.CalcularCuotaAsync(cuotaId);
+        Assert.True(calcular.EnDolares);
+        Assert.Null(calcular.PunitorioCalculado);
+        Assert.Equal(EstadoResultadoPunitorio.SinConfiguracion, calcular.EstadoCalculo);
+        Assert.True((await servicio.ObtenerDetalleCuotaAsync(cuotaId)).EnDolares);
+        await Assert.ThrowsAsync<PunitorioAplicadoRechazadoException>(() =>
             servicio.AplicarAsync(cuotaId, new TheBuryProject.Models.DTOs.PunitorioAplicarComando { Motivo = "prueba" }));
     }
 
