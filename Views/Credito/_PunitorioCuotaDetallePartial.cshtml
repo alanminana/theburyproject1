@@ -200,11 +200,11 @@
                 </div>
                 <div>
                     <span>Importe pagado</span>
-                    <strong>@(anulacion.ImportePagado.HasValue ? $"$ {anulacion.ImportePagado.Value:N2}" : "No reconstruible")</strong>
+                    <strong>@(anulacion.ImportePagado.HasValue ? $"{simbolo} {anulacion.ImportePagado.Value:N2}" : "No reconstruible")</strong>
                 </div>
                 <div>
                     <span>Importe pendiente</span>
-                    <strong>@(anulacion.ImportePendiente.HasValue ? $"$ {anulacion.ImportePendiente.Value:N2}" : "No reconstruible")</strong>
+                    <strong>@(anulacion.ImportePendiente.HasValue ? $"{simbolo} {anulacion.ImportePendiente.Value:N2}" : "No reconstruible")</strong>
                 </div>
                 <div>
                     <span>Fecha</span>
@@ -315,17 +315,17 @@
                                         </span>
                                     </td>
                                     <td class="num">
-                                        @(aplicacion.ImporteTeorico.HasValue ? $"$ {aplicacion.ImporteTeorico.Value:N2}" : "No reconstruible")
+                                        @(aplicacion.ImporteTeorico.HasValue ? $"{simbolo} {aplicacion.ImporteTeorico.Value:N2}" : "No reconstruible")
                                     </td>
                                     <td class="num">
-                                        @(aplicacion.ImportePreviamenteAplicado.HasValue ? $"$ {aplicacion.ImportePreviamenteAplicado.Value:N2}" : "No reconstruible")
+                                        @(aplicacion.ImportePreviamenteAplicado.HasValue ? $"{simbolo} {aplicacion.ImportePreviamenteAplicado.Value:N2}" : "No reconstruible")
                                     </td>
                                     <td class="num">@simbolo @aplicacion.ImporteNuevoAplicado.ToString("N2")</td>
                                     <td class="num">
-                                        @(aplicacion.ImportePagado.HasValue ? $"$ {aplicacion.ImportePagado.Value:N2}" : "Sin información suficiente")
+                                        @(aplicacion.ImportePagado.HasValue ? $"{simbolo} {aplicacion.ImportePagado.Value:N2}" : "Sin información suficiente")
                                     </td>
                                     <td class="num">
-                                        @(aplicacion.ImportePendiente.HasValue ? $"$ {aplicacion.ImportePendiente.Value:N2}" : "Sin información suficiente")
+                                        @(aplicacion.ImportePendiente.HasValue ? $"{simbolo} {aplicacion.ImportePendiente.Value:N2}" : "Sin información suficiente")
                                     </td>
                                     <td>@aplicacion.MotivoAplicacion</td>
                                     <td>@aplicacion.UsuarioAplicacion</td>
@@ -385,10 +385,10 @@
                                     <td>@pago.FechaPagoComercial.ToString("dd/MM/yyyy")</td>
                                     <td class="num">@simbolo @pago.ImporteTotal.ToString("N2")</td>
                                     <td class="num">
-                                        @(pago.ImporteAplicadoPunitorio.HasValue ? $"$ {pago.ImporteAplicadoPunitorio.Value:N2}" : "No reconstruible")
+                                        @(pago.ImporteAplicadoPunitorio.HasValue ? $"{simbolo} {pago.ImporteAplicadoPunitorio.Value:N2}" : "No reconstruible")
                                     </td>
                                     <td class="num">
-                                        @(pago.ImporteAplicadoCapital.HasValue ? $"$ {pago.ImporteAplicadoCapital.Value:N2}" : "No reconstruible")
+                                        @(pago.ImporteAplicadoCapital.HasValue ? $"{simbolo} {pago.ImporteAplicadoCapital.Value:N2}" : "No reconstruible")
                                     </td>
                                     <td>@(string.IsNullOrWhiteSpace(pago.MedioPago) ? "Sin información suficiente" : pago.MedioPago)</td>
                                     <td>@pago.EstadoTexto</td>

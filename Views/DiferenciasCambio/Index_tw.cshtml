@@ -38,11 +38,15 @@
 
     @if (TempData["Success"] is string ok)
     {
-        <div class="alert alert-ok" role="status">@ok</div>
+        <div class="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>@ok</span>
+        </div>
     }
     @if (TempData["Error"] is string error)
     {
-        <div class="alert alert-error" role="alert">@error</div>
+        <div class="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span><span>@error</span>
+        </div>
     }
 
     <form method="get" class="card-erp-panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" aria-label="Filtros del reporte">
@@ -62,7 +66,7 @@
         {
             <input type="hidden" name="clienteId" value="@clienteFiltrado" />
         }
-        <div class="flex gap-2 lg:col-span-2">
+        <div class="flex flex-wrap gap-2 lg:col-span-2 [&>*]:whitespace-nowrap">
             <button type="submit" class="btn-erp-primary btn-erp-sm">Filtrar</button>
             <a asp-action="Index" class="btn-erp-secondary btn-erp-sm">Limpiar</a>
             @if (puedeExportar)

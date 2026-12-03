@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using TheBuryProject.Filters;
@@ -363,7 +363,7 @@ namespace TheBuryProject.Controllers
                     Success = true,
                     ReloadPanel = true,
                     ImporteAplicadoReal = aplicado.Importe,
-                    Message = $"Punitorio aplicado por $ {aplicado.Importe:N2}. El importe fue recalculado por el servidor."
+                    Message = $"Punitorio aplicado por {(aplicado.Moneda == TheBuryProject.Models.Enums.ModalidadCredito.Dolares ? "US$" : "$")} {aplicado.Importe:N2}. El importe fue recalculado por el servidor."
                 });
             }
             catch (KeyNotFoundException)
