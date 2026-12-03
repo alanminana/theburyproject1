@@ -1,4 +1,8 @@
 @model TheBuryProject.ViewModels.Punitorio.CuotaPunitorioDetalleViewModel
+@{
+    // Fase 4.7: en un crédito en dólares el punitorio, el saldo y los pagos de este detalle están en US$ (se cobran en pesos a la cotización del cobro).
+    var simbolo = Model.EnDolares ? "US$" : "$";
+}
 
 <section class="punitorio-detail" aria-labelledby="punitorio-title-@Model.CuotaId">
     <header class="punitorio-detail__header">
@@ -8,6 +12,10 @@
                 Punitorios de la cuota @Model.NumeroCuota
             </h3>
             <p class="punitorio-detail__meta">
+                @if (Model.EnDolares)
+                {
+                    <span class="chip chip-info" data-punitorio-moneda-usd>Importes en US$ · se cobran en pesos a la cotización del cobro</span>
+                }
                 Vencimiento @Model.FechaVencimiento.ToString("dd/MM/yyyy") ·
                 fecha comercial del cálculo @Model.FechaCalculoComercial.ToString("dd/MM/yyyy")
             </p>
@@ -39,13 +47,13 @@
     <div class="punitorio-summary" aria-label="Resumen actual de punitorios">
         <div class="punitorio-summary__item">
             <span class="punitorio-summary__label">Capital pendiente</span>
-            <strong class="punitorio-summary__value">$ @Model.Resumen.CapitalPendiente.ToString("N2")</strong>
+            <strong class="punitorio-summary__value">@simbolo @Model.Resumen.CapitalPendiente.ToString("N2")</strong>
         </div>
         <div class="punitorio-summary__item">
             <span class="punitorio-summary__label">Punitorio calculado hoy</span>
             @if (Model.Resumen.PunitorioCalculadoHoy.HasValue)
             {
-                <strong class="punitorio-summary__value">$ @Model.Resumen.PunitorioCalculadoHoy.Value.ToString("N2")</strong>
+                <strong class="punitorio-summary__value">@simbolo @Model.Resumen.PunitorioCalculadoHoy.Value.ToString("N2")</strong>
             }
             else
             {
@@ -57,7 +65,7 @@
             <span class="punitorio-summary__label">Punitorio aplicado pendiente</span>
             @if (Model.Resumen.PunitorioAplicadoPendiente.HasValue)
             {
-                <strong class="punitorio-summary__value">$ @Model.Resumen.PunitorioAplicadoPendiente.Value.ToString("N2")</strong>
+                <strong class="punitorio-summary__value">@simbolo @Model.Resumen.PunitorioAplicadoPendiente.Value.ToString("N2")</strong>
             }
             else
             {
@@ -68,7 +76,7 @@
             <span class="punitorio-summary__label">Total cobrable actual</span>
             @if (Model.Resumen.TotalCobrableActual.HasValue)
             {
-                <strong class="punitorio-summary__value">$ @Model.Resumen.TotalCobrableActual.Value.ToString("N2")</strong>
+                <strong class="punitorio-summary__value">@simbolo @Model.Resumen.TotalCobrableActual.Value.ToString("N2")</strong>
             }
             else
             {
@@ -124,15 +132,15 @@
                     <div class="punitorio-confirmation" aria-label="Confirmacion de aplicacion">
                         <div>
                             <span>Punitorio calculado al dia</span>
-                            <strong>$ @Model.Resumen.PunitorioCalculadoHoy!.Value.ToString("N2")</strong>
+                            <strong>@simbolo @Model.Resumen.PunitorioCalculadoHoy!.Value.ToString("N2")</strong>
                         </div>
                         <div>
                             <span>Punitorio ya aplicado</span>
-                            <strong>$ @Model.Acciones.ImportePreviamenteAplicado.ToString("N2")</strong>
+                            <strong>@simbolo @Model.Acciones.ImportePreviamenteAplicado.ToString("N2")</strong>
                         </div>
                         <div>
                             <span>Diferencial estimado</span>
-                            <strong>$ @Model.Acciones.DiferencialEstimado!.Value.ToString("N2")</strong>
+                            <strong>@simbolo @Model.Acciones.DiferencialEstimado!.Value.ToString("N2")</strong>
                         </div>
                     </div>
 
@@ -188,7 +196,7 @@
             <div class="punitorio-confirmation punitorio-confirmation--anular" aria-label="Datos de la aplicacion a anular">
                 <div>
                     <span>Importe aplicado</span>
-                    <strong>$ @anulacion.ImporteAplicado.ToString("N2")</strong>
+                    <strong>@simbolo @anulacion.ImporteAplicado.ToString("N2")</strong>
                 </div>
                 <div>
                     <span>Importe pagado</span>
@@ -312,7 +320,7 @@
                                     <td class="num">
                                         @(aplicacion.ImportePreviamenteAplicado.HasValue ? $"$ {aplicacion.ImportePreviamenteAplicado.Value:N2}" : "No reconstruible")
                                     </td>
-                                    <td class="num">$ @aplicacion.ImporteNuevoAplicado.ToString("N2")</td>
+                                    <td class="num">@simbolo @aplicacion.ImporteNuevoAplicado.ToString("N2")</td>
                                     <td class="num">
                                         @(aplicacion.ImportePagado.HasValue ? $"$ {aplicacion.ImportePagado.Value:N2}" : "Sin información suficiente")
                                     </td>
@@ -375,7 +383,7 @@
                             {
                                 <tr class="@(!pago.HistorialCompleto ? "is-incomplete" : null)">
                                     <td>@pago.FechaPagoComercial.ToString("dd/MM/yyyy")</td>
-                                    <td class="num">$ @pago.ImporteTotal.ToString("N2")</td>
+                                    <td class="num">@simbolo @pago.ImporteTotal.ToString("N2")</td>
                                     <td class="num">
                                         @(pago.ImporteAplicadoPunitorio.HasValue ? $"$ {pago.ImporteAplicadoPunitorio.Value:N2}" : "No reconstruible")
                                     </td>
