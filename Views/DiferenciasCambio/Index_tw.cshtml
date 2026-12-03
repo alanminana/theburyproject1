@@ -89,9 +89,20 @@
         </div>
     </section>
 
+    @if (Model.CobrosSinDiferenciaRegistrada > 0)
+    {
+        <p class="flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200" data-cobros-sin-diferencia="@Model.CobrosSinDiferenciaRegistrada">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <span>
+                @(Model.CobrosSinDiferenciaRegistrada == 1 ? "1 cobro en dólares" : $"{Model.CobrosSinDiferenciaRegistrada} cobros en dólares") del filtro se
+                registraron antes de la Fase 4.7, sin diferencia de cambio guardada. No se incluyen en este reporte ni en sus totales y no se recalculan.
+            </span>
+        </p>
+    }
+
     @if (Model.Filas.Count == 0)
     {
-        <p class="card-erp-panel p-4 text-sm text-slate-400" data-sin-datos>No hay cobros en dólares en el período.</p>
+        <p class="card-erp-panel p-4 text-sm text-slate-400" data-sin-datos>@(Model.CobrosSinDiferenciaRegistrada > 0 ? "No hay cobros con diferencia de cambio registrada en el período." : "No hay cobros en dólares en el período.")</p>
     }
     else
     {

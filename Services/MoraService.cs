@@ -2624,7 +2624,10 @@ namespace TheBuryProject.Services
 
         private sealed record PagoEnDolares(int CuotaId, decimal ImporteTotal);
 
-        /// <summary>Pagos aplicados de créditos en dólares (pesos efectivamente cobrados) con fecha comercial de pago en [desde, hasta].</summary>
+        /// <summary>
+        /// Pagos aplicados de créditos en dólares con fecha comercial de pago en [desde, hasta]: pesos de CUOTA cancelados. Cierre de la 4.7: sin el punitorio ni el
+        /// recargo o descuento del medio (igual que Cuota.MontoPagado en pesos); los cobros anteriores a la 4.7 caen en ImporteTotal (todo fue cuota).
+        /// </summary>
         private async Task<List<PagoEnDolares>> PagosEnDolaresAplicadosDesdeAsync(DateOnly desde, DateOnly? hasta)
         {
             var consulta = _context.PagosCuota
@@ -2635,7 +2638,7 @@ namespace TheBuryProject.Services
                             && p.FechaPagoComercial >= desde);
             if (hasta.HasValue)
                 consulta = consulta.Where(p => p.FechaPagoComercial <= hasta.Value);
-            return await consulta.Select(p => new PagoEnDolares(p.CuotaId, p.ImporteTotal)).ToListAsync();
+            return await consulta.Select(p => new PagoEnDolares(p.CuotaId, p.ImporteAplicadoCuota ?? p.ImporteTotal)).ToListAsync();
         }
 
         /// <summary>

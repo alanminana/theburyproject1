@@ -37,6 +37,12 @@ namespace TheBuryProject.Services.Moneda
         public decimal TotalPunitorios => Filas.Sum(f => f.PesosPunitorio);
         public decimal TotalAjustes => Filas.Sum(f => f.AjusteMedioPago);
         public decimal TotalCobrado => Filas.Sum(f => f.Cobrado);
+
+        /// <summary>
+        /// Cierre de la 4.7: cobros en dólares del mismo filtro registrados ANTES de la 4.7 (sin diferencia de cambio guardada). No se recalculan ni se incluyen
+        /// en los totales: se informan aparte para que el reporte no parezca completo cuando no lo es.
+        /// </summary>
+        public int CobrosSinDiferenciaRegistrada { get; init; }
     }
 
     public sealed record VinculacionComprobante(int PagoCuotaId, TipoComprobanteDiferenciaCambio Tipo, string Numero, DateOnly Fecha, decimal? Importe, string? Observaciones);
@@ -61,7 +67,7 @@ namespace TheBuryProject.Services.Moneda
         public async Task<ReporteDiferenciasCambio> ConsultarAsync(FiltroDiferenciasCambio filtro, CancellationToken cancellationToken = default)
         {
             var consulta = context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
-                .Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado && p.DiferenciaCambio != null
+                .Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado
                             && p.Cuota.Credito.Modalidad == ModalidadCredito.Dolares);
             if (filtro.Desde is { } desde) consulta = consulta.Where(p => p.FechaPagoComercial >= desde);
             if (filtro.Hasta is { } hasta) consulta = consulta.Where(p => p.FechaPagoComercial <= hasta);
@@ -71,6 +77,10 @@ namespace TheBuryProject.Services.Moneda
                 var numero = filtro.Credito.Trim();
                 consulta = consulta.Where(p => p.Cuota.Credito.Numero.Contains(numero));
             }
+
+            // Los cobros anteriores a la 4.7 no tienen la diferencia registrada: se cuentan aparte y no se recalculan.
+            var sinDiferencia = await consulta.CountAsync(p => p.DiferenciaCambio == null, cancellationToken);
+            consulta = consulta.Where(p => p.DiferenciaCambio != null);
 
             var datos = await consulta
                 .OrderBy(p => p.FechaPagoComercial).ThenBy(p => p.Id)
@@ -125,7 +135,10 @@ namespace TheBuryProject.Services.Moneda
                 filas.GroupBy(f => (f.ClienteId, f.Cliente)).Select(g => Subtotal(g.Key.ClienteId.ToString(), g.Key.Cliente, g)).OrderBy(s => s.Etiqueta).ToList(),
                 filas.GroupBy(f => (f.CreditoId, f.CreditoNumero)).Select(g => Subtotal(g.Key.CreditoId.ToString(), g.Key.CreditoNumero, g)).OrderBy(s => s.Etiqueta).ToList(),
                 filas.GroupBy(f => new DateOnly(f.Fecha.Year, f.Fecha.Month, 1)).OrderBy(g => g.Key)
-                    .Select(g => Subtotal(g.Key.ToString("yyyy-MM"), g.Key.ToString("MM/yyyy"), g)).ToList());
+                    .Select(g => Subtotal(g.Key.ToString("yyyy-MM"), g.Key.ToString("MM/yyyy"), g)).ToList())
+            {
+                CobrosSinDiferenciaRegistrada = sinDiferencia
+            };
         }
 
         public async Task<ComprobanteDiferenciaCambio> VincularComprobanteAsync(VinculacionComprobante datos, CancellationToken cancellationToken = default)
