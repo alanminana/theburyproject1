@@ -227,7 +227,7 @@ namespace TheBuryProject.Services
                 SaldoUsdRestante = calculo.SaldoCuotaUsd - calculo.UsdCuota,
                 UsoCotizacionVencida = cotizacion.Estado != EstadoCotizacionDolar.Vigente
             };
-            info = ConDesglose(info, calculo, porcentajeAjuste, ajuste, cuota.Credito.TipoCambioOrigen ?? 0m);
+            info = ConDesglose(info, calculo, porcentajeAjuste, ajuste, CuotaAOrigen(cuota, calculo.UsdCuota, cuota.Credito.TipoCambioOrigen ?? 0m));
             var restantePesos = info.SaldoUsdRestante <= 0m
                 ? 0m
                 : CreditoDolaresCalculador.ImporteEnPesos(info.SaldoUsdRestante, cotizacion.Compra);
@@ -248,10 +248,24 @@ namespace TheBuryProject.Services
         private async Task<decimal> PunitorioPendienteUsdAsync(int cuotaId, CancellationToken cancellationToken = default) =>
             (await _punitorioService.ObtenerAplicacionActivaConProgresoAsync(cuotaId, cancellationToken))?.MontoPendiente ?? 0m;
 
-        /// <summary>4.7: desglose informado ANTES de confirmar y guardado en el cobro: dólares a punitorio y a cuota, ajuste, total a cobrar y diferencia de cambio.</summary>
-        private static PagoCuotaDolaresInfo ConDesglose(PagoCuotaDolaresInfo info, CobroDolaresCalculado calculo, decimal porcentajeAjuste, decimal ajuste, decimal origen)
+        /// <summary>
+        /// Valor a la cotización de origen de los dólares de cuota que cancela este cobro, como CORRIDA ACUMULADA de la cuota (revisión de Codex, 4.7): la
+        /// cotización de origen es una sola, así que la suma de lo registrado en varios cobros es exactamente R(total · origen) y no aparece una diferencia de
+        /// cambio ficticia por redondear cada cobro por separado.
+        /// </summary>
+        private static decimal CuotaAOrigen(Cuota cuota, decimal usdCuota, decimal origen)
         {
-            var aOrigen = calculo.UsdCuota > 0m && origen > 0m ? CreditoDolaresCalculador.ImporteEnPesos(calculo.UsdCuota, origen) : 0m;
+            if (usdCuota <= 0m || origen <= 0m)
+                return 0m;
+            var previosCuotaUsd = cuota.Pagos
+                .Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado)
+                .Sum(p => p.ImporteAplicadoCuotaUsd ?? 0m);
+            return CreditoDolaresCalculador.PesosDeLaCorrida(previosCuotaUsd, usdCuota, origen);
+        }
+
+        /// <summary>4.7: desglose informado ANTES de confirmar y guardado en el cobro: dólares a punitorio y a cuota, ajuste, total a cobrar y diferencia de cambio.</summary>
+        private static PagoCuotaDolaresInfo ConDesglose(PagoCuotaDolaresInfo info, CobroDolaresCalculado calculo, decimal porcentajeAjuste, decimal ajuste, decimal aOrigen)
+        {
             return info with
             {
                 UsdAPunitorio = calculo.UsdPunitorio,
@@ -300,11 +314,13 @@ namespace TheBuryProject.Services
 
             var usdPunitorio = Math.Min(acreditacion.UsdAcreditados, Math.Max(0m, punitorioPendienteUsd));
             var usdCuota = acreditacion.UsdAcreditados - usdPunitorio;
+            // Revisión de Codex (4.7): la parte de punitorio sigue la MISMA corrida acumulada que el cobro (va primero), así la suma de las partes
+            // de punitorio de varios cobros a una misma cotización es exactamente R(total · c) y la cuota recibe el resto sin desplazamientos de centavos.
             var pesosPunitorio = usdPunitorio <= 0m
                 ? 0m
                 : usdCuota <= 0m
                     ? acreditacion.PesosAplicados
-                    : Math.Min(acreditacion.PesosAplicados, CreditoDolaresCalculador.ImporteEnPesos(usdPunitorio, cotizacion));
+                    : Math.Min(acreditacion.PesosAplicados, CreditoDolaresCalculador.PesosDeLaCorrida(previos, usdPunitorio, cotizacion));
             return new CobroDolaresCalculado(acreditacion, saldoCuotaUsd, pesos, usdPunitorio, usdCuota, pesosPunitorio,
                 acreditacion.PesosAplicados - pesosPunitorio);
         }
@@ -428,7 +444,7 @@ namespace TheBuryProject.Services
                 var acreditacion = calculo.Acreditacion;
                 var ajuste = CalcularRecargoMedioPago(acreditacion.PesosAplicados, porcentajeAjuste);
                 var origen = cuota.Credito.TipoCambioOrigen ?? 0m;
-                var cuotaAOrigen = calculo.UsdCuota > 0m && origen > 0m ? CreditoDolaresCalculador.ImporteEnPesos(calculo.UsdCuota, origen) : 0m;
+                var cuotaAOrigen = CuotaAOrigen(cuota, calculo.UsdCuota, origen);   // antes de agregar este cobro a la cuota
                 var punitorioPendienteDespues = Math.Max(0m, punitorioPendienteUsd - calculo.UsdPunitorio);
 
                 cuota.MontoPagadoUsd = (cuota.MontoPagadoUsd ?? 0m) + calculo.UsdCuota;
@@ -525,7 +541,7 @@ namespace TheBuryProject.Services
                         CancelaSaldo = acreditacion.CancelaSaldo,
                         SaldoUsdRestante = saldoRestanteUsd,
                         UsoCotizacionVencida = autorizacionVencida is not null
-                    }, calculo, porcentajeAjuste, ajuste, origen)
+                    }, calculo, porcentajeAjuste, ajuste, cuotaAOrigen)
                 };
             }
             catch (PagoCuotaRechazadoException ex)
@@ -569,6 +585,18 @@ namespace TheBuryProject.Services
             // Datos HISTÓRICOS del cobro original: el saldo que dejó ese cobro es el total menos lo acreditado hasta él (los cobros posteriores no cuentan);
             // el saldo de hoy va aparte (SaldoActualUsd). La cotización fue vencida si y solo si el cobro original la usó con autorización.
             var total = cuota.MontoTotalUsd ?? 0m;
+            // Revisión de Codex (4.7): el resultado histórico también reconstruye el punitorio que quedó pendiente tras ESE cobro; si no, un cobro que
+            // solo canceló parte del punitorio se informaría en el reintento como saldado.
+            decimal punitorioRestanteUsd = 0m;
+            if (previo.PunitorioAplicadoId is { } aplicacionId)
+            {
+                var importeAplicacion = await _context.PunitoriosAplicados.ConCreditosEnDolares().AsNoTracking()
+                    .Where(a => a.Id == aplicacionId).Select(a => (decimal?)a.Importe).FirstOrDefaultAsync() ?? 0m;
+                var punitorioPagadoHastaEseCobro = cuota.Pagos
+                    .Where(p => p.Estado == EstadoPagoCuota.Aplicado && p.PunitorioAplicadoId == aplicacionId && p.Id <= previo.Id)
+                    .Sum(p => p.ImporteAplicadoPunitorioUsd ?? 0m);
+                punitorioRestanteUsd = Math.Max(0m, importeAplicacion - punitorioPagadoHastaEseCobro);
+            }
             var acreditadoHastaEseCobro = cuota.Pagos
                 .Where(p => p.Estado == EstadoPagoCuota.Aplicado && p.Id <= previo.Id)
                 .Sum(p => p.ImporteAplicadoCuotaUsd ?? p.ImporteUsdAcreditado ?? 0m);
@@ -580,8 +608,8 @@ namespace TheBuryProject.Services
                 cuota.Id, cuota.CreditoId, cuota.NumeroCuota, previo.ImporteTotal, previo.ImporteAplicadoPunitorio ?? 0m,
                 previo.ImporteAplicadoCuota ?? previo.ImporteTotal, previo.ImporteAjusteMedioPago ?? 0m,
                 previo.MedioPago ?? string.Empty,
-                saldoTrasElCobro <= 0m ? EstadoCuota.Pagada : EstadoCuota.Parcial,   // estado que dejó ESE cobro; el actual de la cuota puede ser otro
-                0m,
+                saldoTrasElCobro <= 0m && punitorioRestanteUsd <= 0m ? EstadoCuota.Pagada : EstadoCuota.Parcial,   // estado que dejó ESE cobro; el actual puede ser otro
+                punitorioRestanteUsd <= 0m || tipoCambio <= 0m ? 0m : CreditoDolaresCalculador.ImporteEnPesos(punitorioRestanteUsd, tipoCambio),
                 saldoTrasElCobro <= 0m || tipoCambio <= 0m ? 0m : CreditoDolaresCalculador.ImporteEnPesos(saldoTrasElCobro, tipoCambio),
                 previo.FechaPagoComercial, previo.MovimientoCajaId ?? 0, previo.Id, Convert.ToBase64String(cuota.RowVersion), previo.PorcentajeAjusteMedioPago ?? 0m)
             {
@@ -589,10 +617,11 @@ namespace TheBuryProject.Services
                     tipoCambio, previo.TipoCambioCobroId, fechaDatoCotizacion,
                     usoVencida ? EstadoCotizacionDolar.Desactualizada : EstadoCotizacionDolar.Vigente, cuota.Credito.TipoCambioOrigen ?? 0m,
                     total, saldoTrasElCobro, 0m, previo.ImporteUsdAcreditado ?? 0m, previo.ImporteTotal, 0m,
-                    saldoTrasElCobro <= 0m, saldoTrasElCobro, usoVencida)
+                    saldoTrasElCobro <= 0m && punitorioRestanteUsd <= 0m, saldoTrasElCobro, usoVencida)
                 {
                     EsReintento = true,
                     SaldoActualUsd = saldoActual,
+                    PunitorioPendienteUsd = punitorioRestanteUsd,
                     UsdAPunitorio = previo.ImporteAplicadoPunitorioUsd ?? 0m,
                     UsdACuota = previo.ImporteAplicadoCuotaUsd ?? previo.ImporteUsdAcreditado ?? 0m,
                     PesosAPunitorio = previo.ImporteAplicadoPunitorio ?? 0m,

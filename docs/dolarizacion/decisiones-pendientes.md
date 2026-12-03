@@ -94,3 +94,18 @@ conocida; contraseñas del laboratorio retiradas de la documentación y rotadas;
 [fase-4-excepciones-y-defectos-preexistentes.md](fase-4-excepciones-y-defectos-preexistentes.md). Sin cambios de alcance funcional ni de código de producción.
 
 Cuestionario original: [fase-4-cuestionario.md](fase-4-cuestionario.md). Propuesta: [fase-4-propuesta.md](fase-4-propuesta.md).
+
+## Fase 4.7 — decisiones comerciales aprobadas (2026-12-03, propietario: «todas las recomendadas»)
+
+| Tema | Decisión aplicada | Implementación |
+|---|---|---|
+| Tasas | Independientes por moneda y plan, misma fórmula; sin tasa en dólares el plan no otorga en dólares | `ConfiguracionCreditoPersonalCuota.TasaMensualUsd` |
+| Gastos administrativos | Por moneda y plan; financiados = conversión única a la cotización de origen, componente aparte | `GastosAdministrativosDolares`, `FinanciarGastosDolares`, `Cuota.MontoGastosUsd` |
+| C-07 punitorios | Aprobada: motor existente, tasa propia en dólares **cargada por un usuario** (no hay predeterminada), saldo vencido en US$, cobro en pesos, punitorio antes que la cuota | `ConfiguracionPunitorio.Moneda` |
+| Medios de pago | Recargo/descuento del medio sobre el equivalente en pesos; deuda, ajuste y cobrado por separado | `PagoCuota.ImporteAjusteMedioPago`, `ImporteCobrado` |
+| C-13 | **Opción B**: registrar diferencias de cambio (cobro vs. origen) de la parte de cuota, con reporte y vinculación manual de comprobantes; sin emisión fiscal ni IVA | `PagoCuota.DiferenciaCambio`, Reportes → Diferencias de cambio |
+| C-12 | Soporte de plantillas con todos los datos del crédito y de cada cobro, **solo como documento de prueba**; sin cláusulas definitivas | contexto `credito.*` y `cobrosDolares` |
+
+**Siguen pendientes:** C-00 (viabilidad legal) y los textos legales definitivos de C-12 (asesor). El **tratamiento fiscal y contable** de las diferencias de cambio
+(C-13: notas, IVA, asientos) no está definido: el ERP solo registra el dato y permite vincular comprobantes emitidos por fuera. Detalle:
+[fase-4-7-complementos-financieros.md](fase-4-7-complementos-financieros.md).

@@ -2661,6 +2661,55 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CreditosDolares.Condiciones:POST",
+    "controller": "CreditosDolares",
+    "accion": "Condiciones",
+    "verbo": "POST",
+    "ruta": "/Configuracion/CreditosDolares/Condiciones/{id:int}",
+    "permisos": [
+      "creditos.configure"
+    ],
+    "rolesRequeridos": [
+      [
+        "SuperAdmin"
+      ]
+    ],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "financiarGastos",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "gastosAdministrativosDolares",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "tasaMensualUsd",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CreditosDolares.Global:POST",
     "controller": "CreditosDolares",
     "accion": "Global",
@@ -3297,6 +3346,98 @@
       },
       {
         "nombre": "password",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "DiferenciasCambio.Quitar:POST",
+    "controller": "DiferenciasCambio",
+    "accion": "Quitar",
+    "verbo": "POST",
+    "ruta": "/Reporte/DiferenciasCambio/Quitar/{id:int}",
+    "permisos": [
+      "creditos.configure",
+      "reportes.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "volverA",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "DiferenciasCambio.Vincular:POST",
+    "controller": "DiferenciasCambio",
+    "accion": "Vincular",
+    "verbo": "POST",
+    "ruta": "/Reporte/DiferenciasCambio/Vincular",
+    "permisos": [
+      "creditos.configure",
+      "reportes.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "fecha",
+        "tipo": "DateOnly?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "importe",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "numero",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "observaciones",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "pagoCuotaId",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "tipo",
+        "tipo": "TipoComprobanteDiferenciaCambio",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "volverA",
         "tipo": "String",
         "fuente": "Auto"
       }
