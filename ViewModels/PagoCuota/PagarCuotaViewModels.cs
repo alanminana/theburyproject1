@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
@@ -78,6 +78,18 @@ public sealed class PagoCuotaDolaresViewModel
     public bool EsReintento { get; init; }
     public decimal? SaldoActualUsd { get; init; }
 
+    // ---- Fase 4.7: punitorio en dólares, gastos de la cuota y desglose del cobro (todo calculado por el servidor) ----
+    public decimal PunitorioPendienteUsd { get; init; }
+    public decimal? PunitorioCalculadoUsd { get; init; }
+    public decimal MontoGastosUsd { get; init; }
+    public decimal UsdAPunitorio { get; init; }
+    public decimal UsdACuota { get; init; }
+    public decimal PorcentajeAjusteMedioPago { get; init; }
+    public decimal AjusteMedioPago { get; init; }
+    public decimal TotalACobrar { get; init; }
+    public decimal CuotaAOrigen { get; init; }
+    public decimal DiferenciaCambio { get; init; }
+
     /// <summary>La cotización vigente no está al día: cobrar exige la autorización expresa de un SuperAdmin, con motivo.</summary>
     public bool RequiereAutorizacionVencida => EstadoCotizacion == EstadoCotizacionDolar.Desactualizada;
     public bool SinCotizacion => EstadoCotizacion == EstadoCotizacionDolar.SinCotizacion;
@@ -106,7 +118,17 @@ public sealed class PagoCuotaDolaresViewModel
         SaldoUsdRestante = info.SaldoUsdRestante,
         UsoCotizacionVencida = info.UsoCotizacionVencida,
         EsReintento = info.EsReintento,
-        SaldoActualUsd = info.SaldoActualUsd
+        SaldoActualUsd = info.SaldoActualUsd,
+        PunitorioPendienteUsd = info.PunitorioPendienteUsd,
+        PunitorioCalculadoUsd = info.PunitorioCalculadoUsd,
+        MontoGastosUsd = info.MontoGastosUsd,
+        UsdAPunitorio = info.UsdAPunitorio,
+        UsdACuota = info.UsdACuota,
+        PorcentajeAjusteMedioPago = info.PorcentajeAjusteMedioPago,
+        AjusteMedioPago = info.AjusteMedioPago,
+        TotalACobrar = info.TotalACobrar,
+        CuotaAOrigen = info.CuotaAOrigen,
+        DiferenciaCambio = info.DiferenciaCambio
     };
 }
 

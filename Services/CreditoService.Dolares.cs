@@ -114,7 +114,18 @@ namespace TheBuryProject.Services
                 pago.Id, cuota.Id, cuota.CreditoId, cuota.Credito.Numero, nombre, cuota.NumeroCuota, pago.FechaPagoComercial, pago.MedioPago ?? string.Empty,
                 pago.ImporteTotal, pago.ImporteUsdAcreditado ?? 0m, pago.TipoCambioCobro ?? 0m, cuota.Credito.TipoCambioOrigen ?? 0m,
                 (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m), pago.MovimientoCajaId,
-                pago.TipoCambioVencidoAutorizadoPor, pago.TipoCambioVencidoMotivo);
+                pago.TipoCambioVencidoAutorizadoPor, pago.TipoCambioVencidoMotivo)
+            {
+                UsdACuota = pago.ImporteAplicadoCuotaUsd ?? pago.ImporteUsdAcreditado ?? 0m,
+                UsdAPunitorio = pago.ImporteAplicadoPunitorioUsd ?? 0m,
+                PesosACuota = pago.ImporteAplicadoCuota ?? pago.ImporteTotal,
+                PesosAPunitorio = pago.ImporteAplicadoPunitorio ?? 0m,
+                PorcentajeAjusteMedioPago = pago.PorcentajeAjusteMedioPago ?? 0m,
+                AjusteMedioPago = pago.ImporteAjusteMedioPago ?? 0m,
+                TotalCobrado = pago.ImporteCobrado ?? pago.ImporteTotal,
+                CuotaAOrigenRegistrado = pago.ImporteCuotaAOrigen,
+                DiferenciaCambioRegistrada = pago.DiferenciaCambio
+            };
         }
 
         /// <summary>

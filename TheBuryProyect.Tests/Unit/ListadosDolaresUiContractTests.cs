@@ -111,7 +111,9 @@ public class ListadosDolaresUiContractTests
         Assert.Contains("required minlength=\"5\"", vista);
         Assert.Contains("@if (esSuperAdmin)", vista);
         Assert.Contains("<caption class=\"sr-only\">", vista);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(controlador, @"\[Authorize\(Roles = Roles\.SuperAdmin\)\]").Count);
+        // Global, plan y (4.7) condiciones en dólares del plan: las tres acciones de escritura son solo de SuperAdmin.
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(controlador, @"\[Authorize\(Roles = Roles\.SuperAdmin\)\]").Count);
+        Assert.Contains("for=\"motivo-cond-@plan.Id\"", vista);
         Assert.Contains("[ValidateAntiForgeryToken]", controlador);
     }
 
