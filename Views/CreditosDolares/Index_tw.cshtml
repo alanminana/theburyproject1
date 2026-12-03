@@ -1,0 +1,122 @@
+@model TheBuryProject.Services.Moneda.EstadoHabilitacionDolares
+@using System.Globalization
+@using TheBuryProject.Models.Constants
+@using TheBuryProject.Helpers
+@{
+    ViewData["Title"] = "Créditos en dólares";
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    var esSuperAdmin = User.IsInRole(Roles.SuperAdmin);
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
+}
+
+<div class="space-y-6" data-creditos-dolares>
+    <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "creditosdolares" } }' />
+
+    <header>
+        <h1 class="cfgpago-title">Créditos en dólares</h1>
+        <p class="cfgpago-sub">
+            Habilitación para OTORGAR créditos nuevos referenciados en dólares (deuda en dólares, cobrada en pesos al dólar oficial comprador del día).
+            Deshabilitar nunca impide cobrar los créditos en dólares ya otorgados. Solo un SuperAdmin cambia estos valores y cada cambio queda auditado.
+        </p>
+    </header>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>@TempData["Success"]</span>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span><span>@TempData["Error"]</span>
+        </div>
+    }
+
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="estado-titulo">
+        <h2 id="estado-titulo" class="text-base font-bold text-white">Estado</h2>
+        <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+            <div><dt class="text-slate-400">Instalación</dt><dd class="font-semibold" data-es-laboratorio="@Model.EsLaboratorio.ToString().ToLowerInvariant()">@(Model.EsLaboratorio ? "Laboratorio de la fase 4" : "Fuera del laboratorio: los créditos en dólares están bloqueados por código")</dd></div>
+            <div><dt class="text-slate-400">Habilitación global para otorgar</dt><dd class="font-semibold" data-global="@Model.GlobalHabilitado.ToString().ToLowerInvariant()">@(Model.GlobalHabilitado ? "Habilitada" : "Deshabilitada")</dd></div>
+            <div class="sm:col-span-2"><dt class="text-slate-400">Compuerta para otorgar</dt><dd class="font-semibold" data-compuerta>@(Model.MotivoCompuertaOtorgar ?? "Abierta")</dd></div>
+        </dl>
+        <p class="mt-3 text-xs text-slate-400">Además, quien otorga necesita el permiso «Créditos → Otorgar en dólares» (Seguridad → Roles) y el plan elegido debe admitir dólares.</p>
+
+        @if (esSuperAdmin)
+        {
+            <form method="post" asp-action="Global" class="mt-4 space-y-3" data-form-global>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="habilitar" value="@((!Model.GlobalHabilitado).ToString().ToLowerInvariant())" />
+                <div class="moneda-campo">
+                    <label for="motivo-global">Motivo del cambio <span aria-hidden="true">*</span></label>
+                    <textarea id="motivo-global" name="motivo" rows="2" required minlength="5" maxlength="300" class="moneda-input" aria-describedby="motivo-global-ayuda"></textarea>
+                    <p id="motivo-global-ayuda" class="moneda-ayuda">Queda registrado con tu usuario y la fecha.</p>
+                </div>
+                <button type="submit" class="@(Model.GlobalHabilitado ? "btn-erp-warning" : "btn-erp-primary")">
+                    @(Model.GlobalHabilitado ? "Deshabilitar el otorgamiento" : "Habilitar el otorgamiento")
+                </button>
+            </form>
+        }
+    </section>
+
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="planes-titulo">
+        <h2 id="planes-titulo" class="text-base font-bold text-white">Planes de crédito personal</h2>
+        <p class="mt-1 text-xs text-slate-400">Un crédito en dólares solo puede otorgarse con un plan (cantidad de cuotas) activo que admita dólares. Todos nacen sin admitirlos.</p>
+        @if (Model.Planes.Count == 0)
+        {
+            <p class="mt-3 text-sm text-slate-400">No hay planes de crédito personal configurados.</p>
+        }
+        else
+        {
+            <div class="mt-3 overflow-x-auto">
+                <table class="w-full text-sm" data-planes>
+                    <caption class="sr-only">Planes de crédito personal y si admiten créditos en dólares</caption>
+                    <thead><tr class="text-left text-slate-400"><th scope="col" class="py-2 pr-3">Plan</th><th scope="col" class="py-2 pr-3">Activo</th><th scope="col" class="py-2 pr-3">Admite dólares</th>@if (esSuperAdmin) {<th scope="col" class="py-2"><span class="sr-only">Cambiar</span></th>}</tr></thead>
+                    <tbody>
+                        @foreach (var plan in Model.Planes)
+                        {
+                            <tr class="border-t border-slate-800" data-plan-id="@plan.Id">
+                                <td class="py-2 pr-3 font-semibold">@plan.CantidadCuotas cuota@(plan.CantidadCuotas == 1 ? "" : "s")</td>
+                                <td class="py-2 pr-3">@(plan.Activo ? "Sí" : "No")</td>
+                                <td class="py-2 pr-3" data-permite="@plan.PermiteDolares.ToString().ToLowerInvariant()">@(plan.PermiteDolares ? "Sí" : "No")</td>
+                                @if (esSuperAdmin)
+                                {
+                                    <td class="py-2">
+                                        <form method="post" asp-action="Plan" asp-route-id="@plan.Id" class="flex flex-wrap items-center gap-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="permiteDolares" value="@((!plan.PermiteDolares).ToString().ToLowerInvariant())" />
+                                            <label class="sr-only" for="motivo-plan-@plan.Id">Motivo del cambio del plan de @plan.CantidadCuotas cuotas</label>
+                                            <input id="motivo-plan-@plan.Id" name="motivo" required minlength="5" maxlength="300" class="moneda-input" placeholder="Motivo" />
+                                            <button type="submit" class="btn-erp-secondary btn-erp-sm">@(plan.PermiteDolares ? "Quitar dólares" : "Admitir dólares")</button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="historial-titulo">
+        <h2 id="historial-titulo" class="text-base font-bold text-white">Últimos cambios</h2>
+        @if (Model.Historial.Count == 0)
+        {
+            <p class="mt-3 text-sm text-slate-400">Todavía no hubo cambios.</p>
+        }
+        else
+        {
+            <ul class="mt-3 space-y-2 text-sm" data-historial>
+                @foreach (var e in Model.Historial)
+                {
+                    <li><span class="text-slate-400">@Fecha(e.FechaUtc) · @e.Usuario:</span> @e.Detalle</li>
+                }
+            </ul>
+        }
+    </section>
+</div>

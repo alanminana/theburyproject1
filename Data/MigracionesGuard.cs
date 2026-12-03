@@ -20,7 +20,7 @@ namespace TheBuryProject.Data
     public sealed class GuardDdlFase4Interceptor(IConfiguration configuration) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
     {
         private static readonly System.Text.RegularExpressions.Regex Ddl = new(
-            @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo",
+            @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo|PermiteDolares|Credito_Dolarizacion_Fase45_Habilitacion",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         public override Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> NonQueryExecuting(

@@ -58,4 +58,55 @@ public class ListadosDolaresUiContractTests
         Assert.Contains("data-dolares-reintento", parcial);
         Assert.Contains("role=\"status\"", parcial);
     }
+
+    // ----- Fase 4.5
+
+    [Fact]
+    public void DocumentoDePrueba_SeIdentificaComoTal_YNoTieneAccionesDeEmision()
+    {
+        var vista = Leer("Views", "Credito", "DocumentoPruebaDolares_tw.cshtml");
+
+        Assert.Contains("DocumentoContextoBuilder.LeyendaPrueba", vista);
+        Assert.Contains("data-leyenda-prueba", vista);
+        Assert.Contains("<caption class=\"sr-only\">", vista);
+        Assert.DoesNotContain("<form", vista);                                  // no emite, numera ni guarda nada
+        Assert.DoesNotContain("Imprimir", vista);
+    }
+
+    [Fact]
+    public void HabilitacionDeDolares_FormulariosConEtiquetasYMotivoObligatorio_SoloParaSuperAdmin()
+    {
+        var vista = Leer("Views", "CreditosDolares", "Index_tw.cshtml");
+        var controlador = Leer("Controllers", "CreditosDolaresController.cs");
+
+        Assert.Contains("<label for=\"motivo-global\">", vista);
+        Assert.Contains("for=\"motivo-plan-@plan.Id\"", vista);
+        Assert.Contains("required minlength=\"5\"", vista);
+        Assert.Contains("@if (esSuperAdmin)", vista);
+        Assert.Contains("<caption class=\"sr-only\">", vista);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(controlador, @"\[Authorize\(Roles = Roles\.SuperAdmin\)\]").Count);
+        Assert.Contains("[ValidateAntiForgeryToken]", controlador);
+    }
+
+    [Fact]
+    public void DashboardYMorosidad_MuestranLosImportesEnDolaresYDeQueCotizacionSaleElEquivalente()
+    {
+        var dashboard = Leer("Views", "Dashboard", "Index.cshtml");
+        var morosidad = Leer("Views", "Reporte", "Morosidad_tw.cshtml");
+
+        Assert.Contains("data-dashboard-dolares", dashboard);
+        Assert.Contains("Model.EfectividadCobranzaUsd", dashboard);
+        Assert.Contains("data-cobranza-usd", dashboard);
+        Assert.Contains("EtiquetaCotizacionEquivalente", dashboard);
+        Assert.Contains("data-monto-usd", dashboard);
+        Assert.Contains("data-kpi=\"deuda-vencida-usd\"", morosidad);
+        Assert.Contains("EtiquetaCotizacionEquivalente", morosidad);
+    }
+
+    [Fact]
+    public void ElEquivalenteNoActualSeIdentifica_EnElDetalleYEnLasCuotasVencidas()
+    {
+        Assert.Contains("ReferenciaCotizacion.EsActual(cr.OrigenEquivalente)", Leer("Views", "Credito", "Details_tw.cshtml"));
+        Assert.Contains("(no actual)", Leer("Views", "Credito", "CuotasVencidas_tw.cshtml"));
+    }
 }

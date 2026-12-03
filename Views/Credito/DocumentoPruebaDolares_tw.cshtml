@@ -1,0 +1,103 @@
+@using TheBuryProject.Services.Documentos
+@using TheBuryProject.Helpers
+@model DocumentoContexto
+@{
+    ViewData["Title"] = "Documento de prueba — crédito en dólares";
+    int creditoId = ViewBag.CreditoId;
+    var volverHref = Url.Action("Details", "Credito", new { id = creditoId }) ?? $"/Credito/Details/{creditoId}";
+    var es = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    string Texto(string clave) => Model.Valores.TryGetValue(clave, out var v) && v is not null
+        ? v switch
+        {
+            DateTime d => d.ToString("dd/MM/yyyy"),
+            decimal m => m.ToString("N2", es),
+            bool b => b ? "Sí" : "No",
+            _ => v.ToString() ?? "—"
+        }
+        : "—";
+    List<Dictionary<string, object?>> Coleccion(string nombre) => Model.Colecciones.TryGetValue(nombre, out var c) ? c : new();
+    string Celda(Dictionary<string, object?> fila, string clave) => fila.TryGetValue(clave, out var v) && v is not null
+        ? v switch { DateTime d => d.ToString("dd/MM/yyyy"), decimal m => m.ToString("N2", es), _ => v.ToString() ?? "—" }
+        : "—";
+}
+
+@section Styles {
+    <partial name="_CreditoModuleStyles" />
+}
+
+<div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:860px" data-documento-prueba>
+    <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
+        Volver al crédito
+    </a>
+
+    <div class="page-head" style="margin-top:.95rem">
+        <div class="min-w-0">
+            <h1 class="page-title" style="font-size:1.4rem">Documento de prueba — crédito en dólares</h1>
+            <p class="page-sub" style="margin-top:.3rem">Crédito <span class="mono">@Texto("credito.numero")</span> · @Texto("cliente.nombreCompleto") · Operación <span class="mono">@Texto("venta.numero")</span></p>
+        </div>
+    </div>
+
+    <div class="alert alert-bad" style="margin-top:1.25rem" role="note" data-leyenda-prueba>
+        <span class="material-symbols-outlined" aria-hidden="true">science</span>
+        <div><strong>@DocumentoContextoBuilder.LeyendaPrueba</strong> Muestra solo los datos que llevaría el documento; no contiene cláusulas ni se numera, guarda o emite.</div>
+    </div>
+
+    <section class="card card-pad" style="margin-top:1rem" aria-labelledby="prueba-datos">
+        <h2 id="prueba-datos" class="sec-title">Condiciones del crédito</h2>
+        <dl class="kv" style="margin-top:.75rem">
+            <div class="kv-row"><dt>Moneda de la deuda</dt><dd>@Texto("credito.modalidad")</dd></div>
+            <div class="kv-row"><dt>Capital financiado</dt><dd class="num"><strong>@Texto("credito.capitalUsdFormato")</strong></dd></div>
+            <div class="kv-row"><dt>Total del plan (capital + interés)</dt><dd class="num">@Texto("credito.totalUsdFormato")</dd></div>
+            <div class="kv-row"><dt>Saldo actual</dt><dd class="num">@Texto("credito.saldoUsdFormato")</dd></div>
+            <div class="kv-row"><dt>Anticipo (en pesos)</dt><dd class="num">@Texto("credito.entregaInicialFormato")</dd></div>
+            <div class="kv-row"><dt>Cotización de origen (dólar oficial comprador)</dt><dd class="num">$ @Texto("credito.cotizacionOrigenFormato") <span class="text-xs muted-2">del @Texto("credito.fechaCotizacionOrigen")</span></dd></div>
+            <div class="kv-row"><dt>Equivalente informativo en pesos</dt><dd class="num">@Texto("credito.equivalenteInformativoFormato") <span class="block text-xs muted-2">@Texto("credito.equivalenteInformativoLeyenda")</span></dd></div>
+        </dl>
+    </section>
+
+    <section class="card card-pad" style="margin-top:1rem" aria-labelledby="prueba-plan">
+        <h2 id="prueba-plan" class="sec-title">Plan de cuotas en dólares</h2>
+        <div class="table-wrap" style="margin-top:.75rem">
+            <table class="table" data-plan-usd>
+                <caption class="sr-only">Plan de cuotas del crédito, importes en dólares</caption>
+                <thead><tr><th scope="col">Cuota</th><th scope="col">Vencimiento</th><th scope="col" class="r">Total (US$)</th><th scope="col" class="r">Pagado (US$)</th><th scope="col" class="r">Saldo (US$)</th><th scope="col">Estado</th></tr></thead>
+                <tbody>
+                    @foreach (var c in Coleccion("cuotasUsd"))
+                    {
+                        <tr><td>@Celda(c, "numero")</td><td>@Celda(c, "vencimiento")</td><td class="r num">@Celda(c, "totalUsd")</td><td class="r num">@Celda(c, "pagadoUsd")</td><td class="r num">@Celda(c, "saldoUsd")</td><td>@Celda(c, "estado")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card card-pad" style="margin-top:1rem" aria-labelledby="prueba-cobros">
+        <h2 id="prueba-cobros" class="sec-title">Cobros registrados</h2>
+        @if (Coleccion("cobrosDolares").Count == 0)
+        {
+            <p class="text-sm muted-2" style="margin-top:.5rem">Todavía no hay cobros.</p>
+        }
+        else
+        {
+            <div class="table-wrap" style="margin-top:.75rem">
+                <table class="table" data-cobros-usd>
+                    <caption class="sr-only">Cobros del crédito: pesos efectivamente cobrados, dólares cancelados y cotización de cada cobro</caption>
+                    <thead><tr><th scope="col">Fecha</th><th scope="col">Cuota</th><th scope="col" class="r">Pesos cobrados</th><th scope="col" class="r">Dólares cancelados</th><th scope="col" class="r">Cotización del cobro</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Coleccion("cobrosDolares"))
+                        {
+                            <tr>
+                                <td>@Celda(p, "fecha")</td><td>@Celda(p, "cuotaNumero")</td>
+                                <td class="r num">@Celda(p, "pesosCobradosFormato")</td><td class="r num">@Celda(p, "usdCanceladosFormato")</td>
+                                <td class="r num">$ @Celda(p, "cotizacionFormato")@(p.TryGetValue("cotizacionVencidaAutorizada", out var venc) && venc is true ? " (vencida, autorizada)" : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <p class="text-xs muted-2" style="margin-top:1rem">@DocumentoContextoBuilder.LeyendaPrueba</p>
+</div>

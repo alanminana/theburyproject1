@@ -83,8 +83,10 @@ namespace TheBuryProject.Services
             IDocumentoService? documentoService = null,
             ISeguridadAuditoriaService? auditoria = null,
             ICompuertaCreditosDolarizados? compuertaDolares = null,
-            ICotizacionDeudaProvider? cotizacionesDolares = null)
+            ICotizacionDeudaProvider? cotizacionesDolares = null,
+            IHabilitacionCreditosDolares? habilitacionDolares = null)
         {
+            _habilitacionDolares = habilitacionDolares;
             _auditoria = auditoria;
             _compuertaDolares = compuertaDolares;
             _cotizacionesDolares = cotizacionesDolares;
@@ -1622,8 +1624,15 @@ namespace TheBuryProject.Services
         /// un SuperAdmin), el cliente tiene que haber aceptado expresamente y la cotización que aceptó tiene que seguir vigente. Si cambió, no se otorga:
         /// hay que volver a configurar para que el cliente acepte la nueva (C-01 B). Nada se guardó todavía.
         /// </summary>
+        private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
+
         private async Task AutorizarOtorgamientoEnDolaresAsync(Credito credito)
         {
+            // C-15: quien confirma el otorgamiento necesita el permiso específico, con la habilitación global y el plan del crédito habilitados.
+            if (_habilitacionDolares is null)
+                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+            if (await _habilitacionDolares.MotivoParaOtorgarAsync(credito.CantidadCuotas) is { } motivoHabilitacion)
+                throw new CreditoDolarizadoNoHabilitadoException(motivoHabilitacion);
             if (_compuertaDolares is null || _cotizacionesDolares is null)
                 throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
 

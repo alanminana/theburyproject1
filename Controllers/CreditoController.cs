@@ -68,8 +68,12 @@ namespace TheBuryProject.Controllers
             IRelojComercial? reloj = null,
             IPunitorioService? punitorioService = null,
             IOfertaCreditoDolaresService? ofertaDolares = null,
-            ICreditoLecturaConfiguracion? lecturaConfiguracion = null)
+            ICreditoLecturaConfiguracion? lecturaConfiguracion = null,
+            IDocumentoPruebaDolaresBuilder? pruebaDolares = null,
+            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
         {
+            _pruebaDolares = pruebaDolares;
+            _laboratorio = laboratorio;
             _ofertaDolares = ofertaDolares;
             _lecturaConfiguracion = lecturaConfiguracion;
             _creditoService = creditoService;
@@ -920,7 +924,7 @@ namespace TheBuryProject.Controllers
             if (_ofertaDolares is null)
                 return;
 
-            var oferta = await _ofertaDolares.ObtenerAsync(_currentUser.IsInRole("SuperAdmin"));
+            var oferta = await _ofertaDolares.ObtenerAsync(PuedeOtorgarDolares);
             modelo.DolaresDisponibles = oferta.Disponible && (!modelo.ModalidadFijada || modalidadDelCredito == ModalidadCredito.Dolares);
             if (oferta.Cotizacion is not null)
             {
@@ -1074,7 +1078,7 @@ namespace TheBuryProject.Controllers
             modelo.ClienteId = creditoPost.ClienteId;
 
             // Fase 4: dólares solo para un SuperAdmin autenticado (rol del servidor, nunca un campo del formulario) y la modalidad ya fijada no cambia.
-            if (modelo.Modalidad == ModalidadCredito.Dolares && !_currentUser.IsInRole("SuperAdmin"))
+            if (modelo.Modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
                 return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status403Forbidden, OfertaCreditoDolaresService.MotivoSoloSuperAdmin);
             if (creditoPost.Estado == EstadoCredito.Configurado && creditoPost.Modalidad != modelo.Modalidad)
                 return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status409Conflict,
@@ -1261,7 +1265,7 @@ namespace TheBuryProject.Controllers
             ModalidadCredito modalidad = ModalidadCredito.PesosFijos)
         {
             // Fase 4: simular en dólares exige ser SuperAdmin (rol del servidor); la compuerta y la cotización vigente las valida el servicio de simulación.
-            if (modalidad == ModalidadCredito.Dolares && !_currentUser.IsInRole("SuperAdmin"))
+            if (modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
                 return StatusCode(StatusCodes.Status403Forbidden, new { error = OfertaCreditoDolaresService.MotivoSoloSuperAdmin });
 
             // Con ventaId el total y los planes salen de esa venta (único caller: el wizard de
@@ -1777,6 +1781,30 @@ namespace TheBuryProject.Controllers
             MedioPago = source.MedioPago,
             Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
+
+        /// <summary>C-15: permiso específico del usuario autenticado para otorgar créditos en dólares (SuperAdmin lo tiene por definición).</summary>
+        private bool PuedeOtorgarDolares =>
+            _currentUser.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) || _currentUser.HasPermission(TheBuryProject.Services.Moneda.PermisoCreditosDolares.Modulo, TheBuryProject.Services.Moneda.PermisoCreditosDolares.Accion);
+
+        private readonly IDocumentoPruebaDolaresBuilder? _pruebaDolares;
+        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
+
+        // Fase 4.5 (C-12): vista previa INFORMATIVA de los datos que llevaría el contrato de un crédito en dólares. Solo existe en el laboratorio
+        // (en cualquier otra instalación responde 404) y se identifica como documento de prueba. No numera, no guarda ni emite nada.
+        [HttpGet("/Credito/DocumentoPruebaDolares/{id:int}")]
+        [PermisoRequerido(Modulo = "documentos", Accion = "view")]
+        public async Task<IActionResult> DocumentoPruebaDolares(int id)
+        {
+            if (_pruebaDolares is null || _laboratorio?.EsLaboratorio() != true)
+                return NotFound();
+
+            var contexto = await _pruebaDolares.ConstruirPruebaDolaresDeCreditoAsync(id);
+            if (contexto is null)
+                return NotFound();
+
+            ViewBag.CreditoId = id;
+            return View("DocumentoPruebaDolares_tw", contexto);
+        }
 
         // Fase 4.3: comprobante informativo de laboratorio de un cobro en dólares (ambos importes). No es un documento legal ni fiscal.
         [HttpGet("/Credito/ReciboDolares/{id:int}")]

@@ -242,6 +242,8 @@ namespace TheBuryProject.ViewModels
     {
         public List<ClienteMorosoViewModel> ClientesMorosos { get; set; } = new();
         public decimal TotalDeudaVencida { get; set; }
+        /// <summary>Fase 4.5: de qué cotización sale el equivalente en pesos de la parte en dólares (vigente, vencida u origen). Null sin deuda en dólares.</summary>
+        public string? EtiquetaCotizacionEquivalente { get; set; }
 
         /// <summary>
         /// Fase 4 (C-14): parte de <see cref="TotalDeudaVencida"/> que es deuda en dólares, en dólares (0 sin créditos en dólares).

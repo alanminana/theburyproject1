@@ -482,8 +482,12 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
             PrecioCompra = 10m, PrecioVenta = total, PorcentajeIVA = 21m, StockActual = 10m, Activo = true
         };
         ctx.Productos.Add(producto);
-        if (!await ctx.ConfiguracionCreditoPersonalCuotas.AnyAsync(x => x.CantidadCuotas == 4 && x.Activo))
-            ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = 4, TasaMensual = 10m, Activo = true, Orden = 4 });
+        var plan4 = await ctx.ConfiguracionCreditoPersonalCuotas.FirstOrDefaultAsync(x => x.CantidadCuotas == 4 && x.Activo);
+        if (plan4 is null)
+            ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = 4, TasaMensual = 10m, Activo = true, Orden = 4, PermiteDolares = true });
+        else
+            plan4.PermiteDolares = true;                                    // C-15: el plan admite dólares
+        (await ctx.ConfiguracionesMoneda.SingleAsync(c => c.Id == ConfiguracionMoneda.IdUnico)).CreditosEnDolaresHabilitados = true;   // C-15: habilitación global
 
         var credito = new Credito
         {
@@ -621,5 +625,37 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
         });
 
         Assert.Equal("OK", resultado);
+    }
+
+    // ------------------------------------------------------------------ etapa 4.5: habilitación (C-15) contra SQL Server real
+
+    [SqlServerConcFact]
+    public async Task Etapa45_DeshabilitarElOtorgamiento_NoImpideCobrar_YElPlanSinDolaresRechazaOtorgar()
+    {
+        await PublicarAsync(1_600m);
+        var c = await SembrarUsdAsync(cuotas: 1);
+        var s = await SembrarVentaAsync();
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await ctx.ConfiguracionesMoneda.SingleAsync(x => x.Id == ConfiguracionMoneda.IdUnico)).CreditosEnDolaresHabilitados = false;
+            await ctx.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Cobrar el crédito ya otorgado: sí (la columna nueva de la migración 4.5 existe en SQL Server y los CHECK reales siguen valiendo).
+            Assert.True(Ok(await Cobrar(c.CuotaIds[0], 80_000m)));
+            // Otorgar uno nuevo: no.
+            var rechazo = await Configurar(s, await CotizacionIdAsync());
+            Assert.Contains(PermisoCreditosDolares.MotivoGlobalDeshabilitado, rechazo);
+        }
+        finally
+        {
+            using var scope = _fx.Services.CreateScope();
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await ctx.ConfiguracionesMoneda.SingleAsync(x => x.Id == ConfiguracionMoneda.IdUnico)).CreditosEnDolaresHabilitados = true;
+            await ctx.SaveChangesAsync();
+        }
     }
 }

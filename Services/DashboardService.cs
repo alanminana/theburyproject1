@@ -220,6 +220,8 @@ namespace TheBuryProject.Services
                 CuotasVencidasTotal  = cuotasVencidasCount,
                 MontoVencidoTotal    = montoVencido,
                 MontoVencidoUsd      = montoVencidoUsd,
+                EtiquetaCotizacionEquivalente = saldoPendienteUsd > 0m || montoVencidoUsd > 0m
+                    ? ReferenciaCotizacion.EtiquetaDeTotal(_cotizacionUsada) : null,
 
                 CobranzaHoy          = cobranzaHoy,
                 CobranzaMes          = cobranzaMes,
@@ -261,8 +263,15 @@ namespace TheBuryProject.Services
         #region KPIs
 
         /// <summary>Cotización del día para valuar deuda en dólares; solo se consulta si el llamador la necesita y existe el proveedor.</summary>
-        private async Task<decimal?> CotizacionDelDiaAsync() =>
-            _cotizaciones is null ? null : (await _cotizaciones.ObtenerAsync())?.Compra;
+        private CotizacionDeuda? _cotizacionUsada;
+
+        private async Task<decimal?> CotizacionDelDiaAsync()
+        {
+            if (_cotizaciones is null)
+                return null;
+            _cotizacionUsada = await _cotizaciones.ObtenerAsync();
+            return _cotizacionUsada?.Compra;
+        }
 
         private async Task<decimal> CalcularTasaMorosidadAsync()
         {

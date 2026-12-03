@@ -31,6 +31,9 @@ public class CreditosDolarizadosArquitecturaTests
         "Models/DTOs/DashboardDtos.cs", // transporta los importes en dólares del dashboard, aparte de los pesos (C-14)
         "Views/Credito/Index_tw.cshtml", // listado: pesos y dólares por separado
         "Views/Credito/_PanelClientePartial.cshtml", // panel por cliente: saldo y cuotas en su moneda
+        "Views/Credito/DocumentoPruebaDolares_tw.cshtml", // documento de PRUEBA del laboratorio (C-12): solo muestra los datos del contexto
+        "Services/Moneda/ReferenciaCotizacion.cs", // identifica la cotización de un equivalente (vigente, vencida u origen)
+        "Views/Dashboard/Index.cshtml", // créditos en dólares aparte, en su moneda (C-14)
         "Data/CreditosDolaresSaveGuard.cs",
         "Data/CreditosDolaresModelConfiguration.cs",
         "Data/MigracionesGuard.cs", // nombra las columnas de la fase 4 para bloquear su DDL
@@ -178,32 +181,18 @@ public class CreditosDolarizadosArquitecturaTests
     }
 
     [Fact]
-    public void Compuerta_PermaneceCerradaMientrasHayaLectoresPendientes()
+    public void Etapa45_NoQuedaNingunLectorPendiente_PeroFueraDelLaboratorioLaCompuertaSigueCerrada()
     {
-        // Hoy hay lectores pendientes: ninguna combinación de las otras condiciones puede abrirla.
-        Assert.True(LectoresDeDeudaEnDolares.Pendientes > 0);
-    }
+        // El contador real es el único que vale: ningún lector de deuda queda sin saber manejar dólares.
+        Assert.Equal(0, LectoresDeDeudaEnDolares.Pendientes);
+        Assert.DoesNotContain(LectoresDeDeudaEnDolares.Todos, l => l.Estado == EstadoLectorDeuda.PendienteUsd);
 
-    [Fact]
-    public void Etapa44_SoloQuedanPendientesLosLectoresDocumentalesDeLaEtapa45()
-    {
-        var pendientes = LectoresDeDeudaEnDolares.Todos
-            .Where(l => l.Estado == EstadoLectorDeuda.PendienteUsd)
-            .Select(l => l.Archivo)
-            .OrderBy(a => a, StringComparer.Ordinal)
-            .ToList();
-
-        Assert.Equal(
-            new[]
-            {
-                "Services/ContratoVentaCreditoService.cs",
-                "Services/Documentos/DocumentoConfiguracionService.cs",
-                "Services/Documentos/DocumentoContextoBuilder.cs",
-                "Services/Documentos/DocumentoService.cs"
-            },
-            pendientes);
-        Assert.Equal(pendientes.Count, LectoresDeDeudaEnDolares.Pendientes);   // el contador real es el único que vale
-        Assert.All(LectoresDeDeudaEnDolares.Todos.Where(l => l.Estado == EstadoLectorDeuda.PendienteUsd), l => Assert.Equal("4.5", l.Etapa));
+        // Aun sin lectores pendientes, con la habilitación y con cotización vigente, fuera del laboratorio no abre para nada.
+        foreach (var operacion in new[] { OperacionCreditoDolares.Otorgar, OperacionCreditoDolares.Cobrar })
+            Assert.Equal(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio,
+                CompuertaCreditosDolarizados.Evaluar(false, true, TheBuryProject.Models.Enums.EstadoCotizacionDolar.Vigente, 0, operacion, true));
+        Assert.False(CompuertaCreditosDolarizados.EsLaboratorioFase4("Production", true,
+            @"Server=(localdb)\MSSQLLocalDB;Database=" + TheBuryProject.Data.LaboratorioGuard.BaseFase4 + ";Trusted_Connection=True"));
     }
 
     private static IEnumerable<(string Ruta, string Relativa)> ArchivosCs()

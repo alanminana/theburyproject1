@@ -161,6 +161,8 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         new object[] { "moneda.configure", Array.Empty<string>() },
         new object[] { "moneda.activate", Array.Empty<string>() },
         new object[] { "moneda.revalue", Array.Empty<string>() },
+        // Fase 4.5 (C-15): otorgar créditos en dólares: solo SuperAdmin por defecto; se asigna a mano desde Seguridad > Roles.
+        new object[] { "creditos.otorgardolarizado", Array.Empty<string>() },
     };
 
     [Theory]
@@ -204,6 +206,8 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
             "moneda.configure",
             // D-13: activar y revertir es solo de SuperAdmin; aplicar la cotización nace igual de restringido.
             "moneda.activate", "moneda.revalue",
+            // Fase 4.5 (C-15): otorgar créditos en dólares es un permiso específico que se asigna a mano.
+            "creditos.otorgardolarizado",
         };
         var noAprobadas = faltan.Except(aprobadas, StringComparer.OrdinalIgnoreCase).ToList();
         Assert.True(noAprobadas.Count == 0, "Administrador carece de permisos fuera de la lista aprobada: " + string.Join(", ", noAprobadas));

@@ -83,6 +83,11 @@ namespace TheBuryProject.ViewModels
         /// <summary>Saldo en dólares a la cotización informada en <see cref="CotizacionEquivalente"/> (la completa quien arma la vista). Solo informativo.</summary>
         public decimal? SaldoEquivalentePesos { get; set; }
         public decimal? CotizacionEquivalente { get; set; }
+        public DateTime? FechaTipoCambioOrigenUtc { get; set; }
+        /// <summary>Fase 4.5: de dónde sale <see cref="CotizacionEquivalente"/>: vigente (actual), vencida o de origen (no actuales). Solo lectura.</summary>
+        public TheBuryProject.Services.Moneda.OrigenCotizacionEquivalente? OrigenEquivalente { get; set; }
+        public DateTime? FechaCotizacionEquivalenteUtc { get; set; }
+        public string EtiquetaEquivalente => TheBuryProject.Services.Moneda.ReferenciaCotizacion.Etiqueta(OrigenEquivalente, CotizacionEquivalente, FechaCotizacionEquivalenteUtc);
 
         [Display(Name = "Estado")]
         public EstadoCredito Estado { get; set; }

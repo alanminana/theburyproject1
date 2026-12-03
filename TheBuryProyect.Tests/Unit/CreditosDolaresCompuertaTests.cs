@@ -41,9 +41,24 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, true, EstadoCotizacionDolar.Vigente, 0));
 
     [Fact]
-    public void Compuerta_ConElInventarioActual_EstaCerradaIncluidoElLaboratorio() =>
-        Assert.Equal(CompuertaCreditosDolarizados.MotivoLectoresPendientes,
-            CompuertaCreditosDolarizados.Evaluar(true, true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
+    public void Compuerta_ConElInventarioActual_SinLectoresPendientes_SoloAbreEnElLaboratorioYConLasDemasCondiciones()
+    {
+        // Etapa 4.5: el inventario real ya no tiene pendientes. La compuerta solo abre en el laboratorio, habilitada y con cotización vigente.
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
+        Assert.Equal(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio,
+            CompuertaCreditosDolarizados.Evaluar(false, true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
+    }
+
+    [Fact]
+    public void Compuerta_C15_DeshabilitarImpideOtorgarPeroNoCobrarLosCreditosYaOtorgados()
+    {
+        Assert.Equal(CompuertaCreditosDolarizados.MotivoNoHabilitados,
+            CompuertaCreditosDolarizados.Evaluar(true, false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Otorgar));
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Cobrar));
+        // Fuera del laboratorio tampoco se cobra: la restricción de laboratorio no la quita ninguna habilitación.
+        Assert.Equal(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio,
+            CompuertaCreditosDolarizados.Evaluar(false, false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Cobrar));
+    }
 
     [Theory]
     [InlineData("Development", true, @"Server=(localdb)\MSSQLLocalDB;Database=TheBuryDolar_f4;Trusted_Connection=True", true)]

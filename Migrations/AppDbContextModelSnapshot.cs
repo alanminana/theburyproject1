@@ -2732,6 +2732,9 @@ namespace TheBuryProject.Migrations
                     b.Property<int>("Orden")
                         .HasColumnType("int");
 
+                    b.Property<bool>("PermiteDolares")
+                        .HasColumnType("bit");
+
                     b.Property<decimal?>("TasaMensual")
                         .HasPrecision(8, 4)
                         .HasColumnType("decimal(8,4)");
@@ -12601,13 +12604,15 @@ namespace TheBuryProject.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TheBuryProject.Models.Entities.Cuota", null)
+                    b.HasOne("TheBuryProject.Models.Entities.Cuota", "Cuota")
                         .WithMany()
                         .HasForeignKey("CuotaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("AcuerdoPago");
+
+                    b.Navigation("Cuota");
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.AcuerdoPagoImputacion", b =>

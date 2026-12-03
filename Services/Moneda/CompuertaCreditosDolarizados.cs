@@ -45,6 +45,18 @@ namespace TheBuryProject.Services.Moneda
             AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default);
     }
 
+    /// <summary>¿Esta instalación es el laboratorio de la fase 4? (Development + LocalDB + base TheBuryDolar_f4). Fuera de él nada de dólares se habilita.</summary>
+    public interface ILaboratorioDolares
+    {
+        bool EsLaboratorio();
+    }
+
+    public sealed class LaboratorioDolares(IHostEnvironment entorno, AppDbContext context) : ILaboratorioDolares
+    {
+        public bool EsLaboratorio() => CompuertaCreditosDolarizados.EsLaboratorioFase4(
+            entorno.EnvironmentName, context.Database.IsSqlServer(), context.Database.GetConnectionString());
+    }
+
     public sealed class CompuertaCreditosDolarizados(
         IHostEnvironment entorno, IDolarCotizacionService cotizaciones, AppDbContext context) : ICompuertaCreditosDolarizados
     {
@@ -63,7 +75,8 @@ namespace TheBuryProject.Services.Moneda
         {
             if (!esLaboratorioFase4) return MotivoFueraDelLaboratorio;
             if (lectoresPendientes > 0) return MotivoLectoresPendientes;
-            if (!habilitadosPorSuperAdmin) return MotivoNoHabilitados;
+            // C-15: la habilitación (global y por plan) controla OTORGAR créditos nuevos. Deshabilitar nunca impide cobrar los ya otorgados.
+            if (!habilitadosPorSuperAdmin && operacion == OperacionCreditoDolares.Otorgar) return MotivoNoHabilitados;
 
             return estadoCotizacion switch
             {

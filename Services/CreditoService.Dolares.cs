@@ -40,17 +40,8 @@ namespace TheBuryProject.Services
         /// </summary>
         private async Task CompletarEquivalenteEnPesosAsync(CreditoViewModel credito)
         {
-            if (!credito.EsEnDolares)
-                return;
-
-            await CompletarEquivalenteEnPesosAsync(credito.Cuotas ?? new List<CuotaViewModel>());
-            var cotizacion = await CotizacionEfectivaAsync();
-            var tipoCambio = cotizacion?.Compra ?? credito.TipoCambioOrigen;
-            if (tipoCambio is > 0m)
-            {
-                credito.CotizacionEquivalente = tipoCambio;
-                credito.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, credito.SaldoPendienteUsd ?? 0m), tipoCambio.Value);
-            }
+            if (credito.EsEnDolares)
+                AplicarEquivalente(credito, await CotizacionEfectivaAsync());
         }
 
         /// <summary>Listados: una sola consulta de cotización para todos los créditos en dólares de la lista (los de pesos no se tocan).</summary>
@@ -62,23 +53,7 @@ namespace TheBuryProject.Services
 
             var cotizacion = await CotizacionEfectivaAsync();
             foreach (var credito in enDolares)
-            {
-                foreach (var cuota in (credito.Cuotas ?? new List<CuotaViewModel>()).Where(c => c.EsEnDolares))
-                {
-                    var tc = cotizacion?.Compra ?? cuota.CotizacionEquivalente;
-                    if (tc is null || tc <= 0m)
-                        continue;
-                    cuota.CotizacionEquivalente = tc;
-                    cuota.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, cuota.SaldoPendienteUsd ?? 0m), tc.Value);
-                }
-
-                var tipoCambio = cotizacion?.Compra ?? credito.TipoCambioOrigen;
-                if (tipoCambio is > 0m)
-                {
-                    credito.CotizacionEquivalente = tipoCambio;
-                    credito.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, credito.SaldoPendienteUsd ?? 0m), tipoCambio.Value);
-                }
-            }
+                AplicarEquivalente(credito, cotizacion);
         }
 
         private async Task CompletarEquivalenteEnPesosAsync(IEnumerable<CuotaViewModel> cuotas)
@@ -89,13 +64,36 @@ namespace TheBuryProject.Services
 
             var cotizacion = await CotizacionEfectivaAsync();
             foreach (var cuota in enDolares)
-            {
-                var tipoCambio = cotizacion?.Compra ?? cuota.CotizacionEquivalente;
-                if (tipoCambio is null || tipoCambio <= 0m)
-                    continue;
-                cuota.CotizacionEquivalente = tipoCambio;
-                cuota.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, cuota.SaldoPendienteUsd ?? 0m), tipoCambio.Value);
-            }
+                AplicarEquivalente(cuota, cotizacion);
+        }
+
+        /// <summary>
+        /// Fase 4.5: equivalente en pesos con la cotización del día (vigente o, si está vencida, la última válida) o, si nunca hubo una, la de origen del crédito.
+        /// Siempre queda dicho de dónde salió (<see cref="OrigenCotizacionEquivalente"/>): una cotización vencida o la de origen nunca se presentan como actuales.
+        /// </summary>
+        private static void AplicarEquivalente(CreditoViewModel credito, CotizacionDeuda? cotizacion)
+        {
+            foreach (var cuota in (credito.Cuotas ?? new List<CuotaViewModel>()).Where(c => c.EsEnDolares))
+                AplicarEquivalente(cuota, cotizacion, credito.TipoCambioOrigen, credito.FechaTipoCambioOrigenUtc);
+
+            var tipoCambio = cotizacion?.Compra ?? credito.TipoCambioOrigen;
+            if (tipoCambio is not > 0m)
+                return;
+            credito.CotizacionEquivalente = tipoCambio;
+            credito.OrigenEquivalente = ReferenciaCotizacion.De(cotizacion);
+            credito.FechaCotizacionEquivalenteUtc = cotizacion?.FechaDatoUtc ?? credito.FechaTipoCambioOrigenUtc;
+            credito.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, credito.SaldoPendienteUsd ?? 0m), tipoCambio.Value);
+        }
+
+        private static void AplicarEquivalente(CuotaViewModel cuota, CotizacionDeuda? cotizacion, decimal? origenCredito = null, DateTime? fechaOrigen = null)
+        {
+            var tipoCambio = cotizacion?.Compra ?? origenCredito ?? cuota.CotizacionEquivalente;
+            if (tipoCambio is not > 0m)
+                return;
+            cuota.CotizacionEquivalente = tipoCambio;
+            cuota.OrigenEquivalente = ReferenciaCotizacion.De(cotizacion);
+            cuota.FechaCotizacionEquivalenteUtc = cotizacion?.FechaDatoUtc ?? fechaOrigen;
+            cuota.SaldoEquivalentePesos = CreditoDolaresCalculador.ImporteEnPesos(Math.Max(0m, cuota.SaldoPendienteUsd ?? 0m), tipoCambio.Value);
         }
 
         // ------------------------------------------------------------------ lecturas

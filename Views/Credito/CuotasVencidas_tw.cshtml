@@ -96,7 +96,7 @@
             <div class="kpi-foot">capital + punitorios (cuotas en pesos)</div>
             @if (cuotasEnDolares.Count > 0)
             {
-                <div class="kpi-foot" data-vencidas-dolares>+ US$ @pendienteUsdTotal.ToString("N2") en dólares (≈ @pendienteUsdEquivalente.ToString("C0") hoy)</div>
+                <div class="kpi-foot" data-vencidas-dolares>+ US$ @pendienteUsdTotal.ToString("N2") en dólares (≈ @pendienteUsdEquivalente.ToString("C0") @(cuotasEnDolares.FirstOrDefault()?.EtiquetaEquivalente))</div>
             }
         </div>
         <div class="kpi kpi--warn">
@@ -181,7 +181,7 @@
                                         {
                                             <td class="num" style="text-align:right">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))</td>
                                             <td class="num" style="text-align:right">—</td>
-                                            <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))<span class="block text-xs muted-2">≈ @(cuota.SaldoEquivalentePesos?.ToString("C0") ?? "s/cotización")</span></td>
+                                            <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))<span class="block text-xs muted-2" title="@cuota.EtiquetaEquivalente">≈ @(cuota.SaldoEquivalentePesos?.ToString("C0") ?? "s/cotización")@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cuota.OrigenEquivalente) ? "" : " (no actual)")</span></td>
                                         }
                                         else
                                         {

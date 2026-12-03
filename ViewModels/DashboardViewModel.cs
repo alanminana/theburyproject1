@@ -30,6 +30,8 @@ namespace TheBuryProject.ViewModels
         // del día, para que ninguna deuda quede sin contar; con solo créditos en pesos estos dos valores son 0.
         public decimal SaldoPendienteUsd { get; set; }
         public decimal MontoVencidoUsd { get; set; }
+        /// <summary>Fase 4.5: de qué cotización sale el equivalente en pesos de la parte en dólares (vigente, vencida u origen). Null sin deuda en dólares.</summary>
+        public string? EtiquetaCotizacionEquivalente { get; set; }
 
         // KPIs de Cobranza
         public decimal CobranzaHoy { get; set; }

@@ -115,6 +115,10 @@ namespace TheBuryProject.ViewModels
         public decimal? SaldoEquivalentePesos { get; set; }
 
         public decimal? CotizacionEquivalente { get; set; }
+        /// <summary>Fase 4.5: de dónde sale <see cref="CotizacionEquivalente"/>: vigente (actual), vencida o de origen (no actuales). Solo lectura.</summary>
+        public TheBuryProject.Services.Moneda.OrigenCotizacionEquivalente? OrigenEquivalente { get; set; }
+        public DateTime? FechaCotizacionEquivalenteUtc { get; set; }
+        public string EtiquetaEquivalente => TheBuryProject.Services.Moneda.ReferenciaCotizacion.Etiqueta(OrigenEquivalente, CotizacionEquivalente, FechaCotizacionEquivalenteUtc);
 
         // Propiedades de alerta visual
         [Display(Name = "Color de Alerta")]

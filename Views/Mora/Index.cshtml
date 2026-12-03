@@ -102,7 +102,7 @@
                     <p class="mora-kpi-value" data-kpi="monto-vencido">@kpis.MontoTotalVencido.ToString("C2")</p>
                     @if (kpis.MontoTotalVencidoUsd > 0m)
                     {
-                        <p class="mt-1 text-xs text-slate-400" data-kpi="monto-vencido-usd">Incluye US$ @kpis.MontoTotalVencidoUsd.ToString("N2") en dólares (equivalente a hoy)</p>
+                        <p class="mt-1 text-xs text-slate-400" data-kpi="monto-vencido-usd">Incluye US$ @kpis.MontoTotalVencidoUsd.ToString("N2") en dólares (su equivalente en pesos se calculó en el último proceso de mora)</p>
                     }
                 </div>
                 <div class="card-erp-metric-warning">

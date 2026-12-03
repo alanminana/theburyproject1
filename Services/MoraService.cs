@@ -1077,6 +1077,7 @@ namespace TheBuryProject.Services
                     MontoEnGraciaUsd = usdEnGracia,
                     MontoEnMoraUsd = usdEnMora,
                     MontoCapitalVencidoUsd = creditos.Sum(c => c.MontoCuotasVencidasUsd),
+                    EtiquetaCotizacionEquivalente = creditos.Any(c => c.EsEnDolares) ? ReferenciaCotizacion.EtiquetaDeTotal(_cotizacionUsada) : null,
                     DiasGracia = diasGraciaFicha ?? 0,
                     TotalCreditosConMora = creditos.Count,
                     TotalCuotasVencidas = creditos.Sum(c => c.CuotasVencidas),
@@ -2598,8 +2599,15 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>Dólar oficial comprador con el que se valúa hoy una deuda en dólares (null si no hay proveedor de cotización o nunca hubo una).</summary>
-        private async Task<decimal?> CotizacionDelDiaAsync(CancellationToken ct = default) =>
-            _cotizaciones is null ? null : (await _cotizaciones.ObtenerAsync(ct))?.Compra;
+        private CotizacionDeuda? _cotizacionUsada;
+
+        private async Task<decimal?> CotizacionDelDiaAsync(CancellationToken ct = default)
+        {
+            if (_cotizaciones is null)
+                return null;
+            _cotizacionUsada = await _cotizaciones.ObtenerAsync(ct);
+            return _cotizacionUsada?.Compra;
+        }
 
         private static decimal SaldoEnPesos(Cuota cuota, decimal? cotizacionDelDia) =>
             SaldoCuotaDolares.SaldoEnPesos(cuota, cuota.Credito?.Modalidad ?? ModalidadCredito.PesosFijos, cotizacionDelDia, cuota.Credito?.TipoCambioOrigen);

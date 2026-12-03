@@ -122,6 +122,13 @@
                         <span class="chip chip-bad"><span class="material-symbols-outlined">error</span>@cuotasVencidas.Count cuota@(cuotasVencidas.Count == 1 ? "" : "s") vencida@(cuotasVencidas.Count == 1 ? "" : "s")</span>
                     }
                 </div>
+                @if (enDolares)
+                {
+                    <p class="text-xs muted-2" style="margin-top:.3rem" data-documento-prueba-dolares>
+                        Contrato y pagaré en dólares pendientes de aprobación legal (C-12).
+                        <a href="/Credito/DocumentoPruebaDolares/@cr.Id" class="underline">Vista previa de prueba (solo laboratorio)</a>
+                    </p>
+                }
                 <p class="page-sub" style="margin-top:.3rem">
                     Cliente
                     <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="text-slate-300 hover:text-white underline decoration-slate-500 underline-offset-2">@cliente.NombreCompleto</a>
@@ -172,7 +179,7 @@
                 <div class="kpi-value">@(enDolares ? Usd(cr.SaldoPendienteUsd, "N0") : "$ " + cr.SaldoPendiente.ToString("N0"))</div>
                 @if (enDolares && cr.SaldoEquivalentePesos.HasValue)
                 {
-                    <div class="kpi-foot" data-credito-equivalente-pesos>≈ $ @cr.SaldoEquivalentePesos.Value.ToString("N0") a $ @cr.CotizacionEquivalente?.ToString("N2")</div>
+                    <div class="kpi-foot" data-credito-equivalente-pesos>≈ $ @cr.SaldoEquivalentePesos.Value.ToString("N0") @cr.EtiquetaEquivalente</div>
                 }
                 <div class="mt-2 bar"><div class="bar-fill is-accent" style="width:@progresoPago%"></div></div>
                 <div class="kpi-foot">@progresoPago% pagado</div>
@@ -416,7 +423,7 @@
                             <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">@Usd(cr.SaldoPendienteUsd)</dd></div>
                             @if (cr.SaldoEquivalentePesos.HasValue)
                             {
-                                <div class="kv-row"><dt>Equivalente en pesos hoy</dt><dd class="num">$ @cr.SaldoEquivalentePesos.Value.ToString("N2") <span class="text-xs muted-2">a $ @cr.CotizacionEquivalente?.ToString("N4")</span></dd></div>
+                                <div class="kv-row"><dt>@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cr.OrigenEquivalente) ? "Equivalente en pesos hoy" : "Equivalente en pesos (no actual)")</dt><dd class="num">$ @cr.SaldoEquivalentePesos.Value.ToString("N2") <span class="text-xs muted-2" data-etiqueta-cotizacion>@cr.EtiquetaEquivalente</span></dd></div>
                             }
                         }
                         else

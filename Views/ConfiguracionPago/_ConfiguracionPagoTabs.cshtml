@@ -70,6 +70,14 @@
             Moneda y cotizaciones
         </a>
     }
+    @if (User.TienePermiso("creditos", "configure"))
+    {
+        <a href="/Configuracion/CreditosDolares"
+           class="cfgpago-tab" aria-current="@(activa == "creditosdolares" ? "page" : null)">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">price_change</span>
+            Créditos en dólares
+        </a>
+    }
     @if (User.TienePermiso("configuracion", "recalcularscoringglobal"))
     {
         <a asp-controller="Mantenimiento" asp-action="ScoringGlobal"

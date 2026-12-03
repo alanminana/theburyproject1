@@ -29,6 +29,12 @@ namespace TheBuryProject.Models.Entities
 
         public bool Activo { get; set; } = true;
 
+        /// <summary>
+        /// Fase 4.5 (C-15): este plan admite otorgar créditos referenciados en dólares. Desactivado por defecto; solo un SuperAdmin lo cambia (auditado).
+        /// Desactivarlo no altera los créditos en dólares ya otorgados con este plan: se siguen cobrando.
+        /// </summary>
+        public bool PermiteDolares { get; set; }
+
         public int Orden { get; set; }
 
         public DateTime FechaActualizacion { get; set; } = DateTime.UtcNow;

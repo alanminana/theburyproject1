@@ -148,7 +148,7 @@
                     <p class="mc-kpi-value" data-kpi="capital-vencido">@Model.MontoTotalVencido.ToString("C2")</p>
                     @if (Model.MontoTotalVencidoUsd > 0m)
                     {
-                        <p class="mt-1 text-xs text-slate-400" data-kpi="capital-vencido-usd">Incluye US$ @Model.MontoTotalVencidoUsd.ToString("N2") en dólares (equivalente a la cotización de hoy)</p>
+                        <p class="mt-1 text-xs text-slate-400" data-kpi="capital-vencido-usd">Incluye US$ @Model.MontoTotalVencidoUsd.ToString("N2") en dólares (su equivalente en pesos se calculó en el último proceso de mora)</p>
                     }
                 </div>
                 <div class="card-erp-metric-danger">

@@ -12,10 +12,12 @@ namespace TheBuryProject.Services.Moneda
         Task<OfertaCreditoDolares> ObtenerAsync(bool esSuperAdmin, CancellationToken cancellationToken = default);
     }
 
-    public sealed class OfertaCreditoDolaresService(ICompuertaCreditosDolarizados compuerta, ICotizacionDeudaProvider cotizaciones)
+    public sealed class OfertaCreditoDolaresService(
+        ICompuertaCreditosDolarizados compuerta, ICotizacionDeudaProvider cotizaciones, IHabilitacionCreditosDolares? habilitacion = null)
         : IOfertaCreditoDolaresService
     {
-        public const string MotivoSoloSuperAdmin = "Solo un SuperAdmin puede otorgar créditos en dólares.";
+        /// <summary>C-15: otorgar exige el permiso específico (antes, el rol SuperAdmin).</summary>
+        public const string MotivoSoloSuperAdmin = PermisoCreditosDolares.MotivoSinPermiso;
 
         public async Task<OfertaCreditoDolares> ObtenerAsync(bool esSuperAdmin, CancellationToken cancellationToken = default)
         {
@@ -24,6 +26,9 @@ namespace TheBuryProject.Services.Moneda
                 return new OfertaCreditoDolares(false, motivo, null);
             if (!esSuperAdmin)
                 return new OfertaCreditoDolares(false, MotivoSoloSuperAdmin, null);
+            // C-15: permiso específico, habilitación global y al menos un plan que admita dólares (el plan elegido se revalida al otorgar).
+            if (habilitacion is not null && await habilitacion.MotivoParaOtorgarAsync(null, cancellationToken) is { } motivoHabilitacion)
+                return new OfertaCreditoDolares(false, motivoHabilitacion, null);
 
             var cotizacion = await cotizaciones.ObtenerAsync(cancellationToken);
             return cotizacion is { Estado: EstadoCotizacionDolar.Vigente }

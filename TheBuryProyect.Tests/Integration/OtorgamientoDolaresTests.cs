@@ -38,6 +38,7 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
     private readonly StubCajaConAnticipo _caja;
     private readonly AuditoriaFalsa _auditoria = new();
     private readonly VentaService _ventas;
+    private readonly HabilitacionCreditosDolares _habilitacion;
     private readonly CreditoService _creditos;
     private Cliente _cliente = null!;
     private Producto _producto = null!;
@@ -63,6 +64,8 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
         _caja = new StubCajaConAnticipo(apertura) { Contexto = _ctx };
         var mapper = new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>(), NullLoggerFactory.Instance).CreateMapper();
         var financiero = new FinancialCalculationService();
+        _habilitacion = new HabilitacionCreditosDolares(_ctx, _usuario, _auditoria, _compuerta);
+        HabilitarDolares(planes: Enumerable.Range(1, 24));
 
         _ventas = new VentaService(
             _ctx, mapper, NullLogger<VentaService>.Instance,
@@ -70,11 +73,11 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
             new VentaNumberGenerator(_ctx, NullLogger<VentaNumberGenerator>.Instance),
             new PrecioVigenteResolver(_ctx), _usuario, validacion, _caja, creditoDisponible,
             new StubContratoVentaCreditoService(), new StubConfiguracionPagoServiceVenta(),
-            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones);
+            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones, habilitacionDolares: _habilitacion);
 
         _creditos = new CreditoService(
             _ctx, mapper, NullLogger<CreditoService>.Instance, financiero, _caja, creditoDisponible, _usuario,
-            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones, auditoria: _auditoria);
+            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones, auditoria: _auditoria, habilitacionDolares: _habilitacion);
 
         ComoUsuario("super.admin", superAdmin: true);
     }
@@ -96,6 +99,23 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
         _ctx.AperturasCaja.Add(apertura);
         _ctx.SaveChanges();
         return apertura;
+    }
+
+    /// <summary>C-15: habilitación global y planes que admiten dólares (sembrado directo: la habilitación real por SuperAdmin se prueba aparte).</summary>
+    private void HabilitarDolares(IEnumerable<int> planes, bool global = true)
+    {
+        var config = _ctx.ConfiguracionesMoneda.Single(c => c.Id == ConfiguracionMoneda.IdUnico);
+        config.CreditosEnDolaresHabilitados = global;
+        foreach (var cuotas in planes)
+        {
+            var plan = _ctx.ConfiguracionCreditoPersonalCuotas.FirstOrDefault(p => p.CantidadCuotas == cuotas);
+            if (plan is null)
+                _ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = cuotas, Activo = true, PermiteDolares = true, Orden = cuotas });
+            else
+                plan.PermiteDolares = true;
+        }
+        _ctx.SaveChanges();
+        _ctx.ChangeTracker.Clear();
     }
 
     private void ComoUsuario(string nombre, bool superAdmin)
@@ -661,7 +681,9 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
         public bool IsInRole(string role) => EsSuperAdmin && role == "SuperAdmin";
-        public bool HasPermission(string modulo, string accion) => modulo == "ventas";
+        public HashSet<string> Permisos { get; } = new(StringComparer.OrdinalIgnoreCase);
+        // Como el real: SuperAdmin tiene todos los permisos; el resto, los asignados.
+        public bool HasPermission(string modulo, string accion) => modulo == "ventas" || EsSuperAdmin || Permisos.Contains($"{modulo}.{accion}");
         public string? GetIpAddress() => null;
     }
 

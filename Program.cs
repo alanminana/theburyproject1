@@ -235,7 +235,11 @@ builder.Services.AddScoped<IClienteDatosContractualesService, ClienteDatosContra
 builder.Services.AddScoped<IDocumentoNumeracionService, TheBuryProject.Services.Documentos.DocumentoNumeracionService>();
 builder.Services.AddScoped<IPlanCuotasProyector, PlanCuotasProyector>();
 builder.Services.AddScoped<TheBuryProject.Services.Documentos.IDocumentosEmitidosTracker, TheBuryProject.Services.Documentos.DocumentosEmitidosTracker>();
-builder.Services.AddScoped<IDocumentoContextoBuilder, TheBuryProject.Services.Documentos.DocumentoContextoBuilder>();
+builder.Services.AddScoped<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>();
+builder.Services.AddScoped<IDocumentoContextoBuilder>(sp => sp.GetRequiredService<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>());
+// Fase 4.5 (C-12): vistas previas de PRUEBA de documentos de créditos en dólares (solo laboratorio; la emisión definitiva sigue bloqueada).
+builder.Services.AddScoped<TheBuryProject.Services.Moneda.ILaboratorioDolares, TheBuryProject.Services.Moneda.LaboratorioDolares>();
+builder.Services.AddScoped<IDocumentoPruebaDolaresBuilder>(sp => sp.GetRequiredService<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>());
 builder.Services.AddScoped<IDocumentoPdfService, TheBuryProject.Services.Documentos.DocumentoPdfService>();
 builder.Services.AddScoped<IDocumentoService, TheBuryProject.Services.Documentos.DocumentoService>();
 builder.Services.AddScoped<IDocumentoConfiguracionService, TheBuryProject.Services.Documentos.DocumentoConfiguracionService>();

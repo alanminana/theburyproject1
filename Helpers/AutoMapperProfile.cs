@@ -222,6 +222,7 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.MontoFinanciadoUsd, o => o.Ignore())
                 .ForMember(d => d.SaldoPendienteUsd, o => o.Ignore())
                 .ForMember(d => d.TipoCambioOrigen, o => o.Ignore())
+                .ForMember(d => d.FechaTipoCambioOrigenUtc, o => o.Ignore())
                 .ForMember(d => d.GastosAdministrativos, o => o.Ignore())
                 .ForMember(d => d.Cliente, o => o.Ignore())
                 .ForMember(d => d.Garante, o => o.Ignore())

@@ -134,7 +134,7 @@
                     </div>
                     <div class="credit-panel-amount">
                         <div class="num" style="font-weight:600;color:var(--pal-white)">@(credito.EsEnDolares ? $"US$ {credito.SaldoPendienteUsd ?? 0m:N2}" : credito.SaldoPendiente.ToString("C0"))</div>
-                        <div class="text-xs muted-2">saldo@(credito.EsEnDolares && credito.SaldoEquivalentePesos.HasValue ? $" · ≈ {credito.SaldoEquivalentePesos.Value:C0}" : "")</div>
+                        <div class="text-xs muted-2">saldo@(credito.EsEnDolares && credito.SaldoEquivalentePesos.HasValue ? $" · ≈ {credito.SaldoEquivalentePesos.Value:C0} {credito.EtiquetaEquivalente}" : "")</div>
                     </div>
                     <span class="sr-only" data-credito-credit-toggle-label>Ver cuotas</span>
                 </button>

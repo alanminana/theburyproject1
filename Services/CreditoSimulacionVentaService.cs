@@ -23,6 +23,7 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
     private readonly ICreditoRangoProductoService? _creditoRangoProductoService;
     private readonly ICompuertaCreditosDolarizados? _compuerta;
     private readonly ICotizacionDeudaProvider? _cotizaciones;
+    private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
 
     public CreditoSimulacionVentaService(
         IFinancialCalculationService financialService,
@@ -31,8 +32,10 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         IVentaService? ventaService = null,
         ICreditoRangoProductoService? creditoRangoProductoService = null,
         ICompuertaCreditosDolarizados? compuerta = null,
-        ICotizacionDeudaProvider? cotizaciones = null)
+        ICotizacionDeudaProvider? cotizaciones = null,
+        IHabilitacionCreditosDolares? habilitacionDolares = null)
     {
+        _habilitacionDolares = habilitacionDolares;
         _compuerta = compuerta;
         _cotizaciones = cotizaciones;
         _financialService = financialService;
@@ -72,6 +75,12 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
             var motivo = await _compuerta.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar, null, cancellationToken);
             if (motivo is not null)
                 return CreditoSimulacionVentaResultado.Invalido(motivo);
+
+            // C-15 (revisión de Codex): no se ofrecen condiciones que no se pueden contratar: el plan elegido debe admitir dólares (y el usuario tener el permiso).
+            if (_habilitacionDolares is null)
+                return CreditoSimulacionVentaResultado.Invalido(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+            if (await _habilitacionDolares.MotivoParaOtorgarAsync(request.Cuotas, cancellationToken) is { } motivoHabilitacion)
+                return CreditoSimulacionVentaResultado.Invalido(motivoHabilitacion);
 
             cotizacionUsd = await _cotizaciones.ObtenerAsync(cancellationToken);
             if (cotizacionUsd is null || cotizacionUsd.Estado != EstadoCotizacionDolar.Vigente)

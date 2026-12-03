@@ -53,6 +53,8 @@ namespace TheBuryProject.ViewModels.Mora
         public decimal MontoCapitalVencido { get; set; }
         /// <summary>Fase 4.4: parte del capital vencido que se debe en dólares (US$); <see cref="MontoCapitalVencido"/> la incluye convertida a la cotización de hoy.</summary>
         public decimal MontoCapitalVencidoUsd { get; set; }
+        /// <summary>Fase 4.5: de qué cotización sale el equivalente en pesos de la parte en dólares (vigente, vencida u origen). Null sin deuda en dólares.</summary>
+        public string? EtiquetaCotizacionEquivalente { get; set; }
         public decimal MontoEnGraciaUsd { get; set; }
         public decimal MontoEnMoraUsd { get; set; }
         /// <summary>Capital pendiente vencido (sin importe de mora estimado).</summary>

@@ -22,6 +22,7 @@ namespace TheBuryProject.Services
 {
     public partial class CreditoService : ICreditoService, ICreditoLecturaConfiguracion
     {
+        private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
         /// <summary>
         /// Única tolerancia admitida al comparar el importe enviado por el cliente contra el
         /// saldo calculado por el servidor. Cubre exclusivamente el redondeo a dos decimales:
@@ -60,8 +61,10 @@ namespace TheBuryProject.Services
             IDocumentoService? documentoService = null,
             ICompuertaCreditosDolarizados? compuertaDolares = null,
             ICotizacionDeudaProvider? cotizacionesDolares = null,
-            ISeguridadAuditoriaService? auditoria = null)
+            ISeguridadAuditoriaService? auditoria = null,
+            IHabilitacionCreditosDolares? habilitacionDolares = null)
         {
+            _habilitacionDolares = habilitacionDolares;
             _auditoria = auditoria;
             _compuertaDolares = compuertaDolares;
             _cotizacionesDolares = cotizacionesDolares;
@@ -2741,8 +2744,11 @@ namespace TheBuryProject.Services
         /// </summary>
         private async Task<CotizacionDeuda> AutorizarConfiguracionEnDolaresAsync(ConfiguracionCreditoComando cmd)
         {
-            if (!_currentUserService.IsInRole("SuperAdmin"))
-                throw new CreditoDolarizadoNoHabilitadoException("Solo un SuperAdmin puede otorgar créditos en dólares.");
+            // C-15: permiso específico del usuario autenticado (nunca un campo del formulario), habilitación global de un SuperAdmin y plan habilitado.
+            if (_habilitacionDolares is null)
+                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+            if (await _habilitacionDolares.MotivoParaOtorgarAsync(cmd.CantidadCuotas) is { } motivoHabilitacion)
+                throw new CreditoDolarizadoNoHabilitadoException(motivoHabilitacion);
             if (_compuertaDolares is null || _cotizacionesDolares is null)
                 throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
 

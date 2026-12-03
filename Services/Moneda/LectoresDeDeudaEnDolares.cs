@@ -36,7 +36,7 @@ namespace TheBuryProject.Services.Moneda
             Ado("Controllers/CajaController.cs", "4.3", "el vínculo cobro-crédito-cliente de la conciliación ve los cobros de créditos en dólares (la caja sigue en pesos); probado"),
             Ado("Controllers/CreditoController.cs", "4.4", "cobro, adelanto, detalle, cuotas vencidas, comprobante, Index y panel por cliente en dólares (separados de los pesos); no lee deuda por su cuenta: usa el servicio y el servicio de consulta de UI; probado"),
             Ado("Controllers/VentaController.cs", "4.4", "ve el crédito en dólares de la venta (confirmar, banner de primera cuota, borrador); EditAjax rechaza antes de guardar con la compuerta cerrada; el aviso de la primera cuota que vence hoy distingue pesos y dólares; probado"),
-            Ado("Services/VentaService.cs", "4.2", "otorgamiento (compuerta, cotización aceptada, cuotas en USD, anticipo en pesos), consultas de la venta, cupo propio y cancelación antes de otorgar; cancelar un crédito otorgado se rechaza (C-11); probado en OtorgamientoDolaresTests"),
+            Ado("Services/VentaService.cs", "4.5", "otorgamiento (permiso, habilitación global y por plan, compuerta, cotización aceptada, cuotas en USD, anticipo en pesos), consultas de la venta y cupo propio; cancelación con las mismas restricciones que en pesos (C-11 revisada en 4.3: un crédito otorgado sin cobros se cancela; con cobros, anticipo o devoluciones se rechaza); probado"),
             Ado("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación en USD tras la compuerta, una conversión, sin gastos (C-02); probada"),
             Ado("Services/PlanCuotasProyector.cs", "4.2", "plan persistido y proyectado en USD con Moneda explícita; probado"),
             Ado("Helpers/AutoMapperProfile.cs", "4.2", "ViewModels con modalidad y dólares; el formulario nunca los escribe; probado"),
@@ -56,10 +56,10 @@ namespace TheBuryProject.Services.Moneda
             Ado("Services/CreditoUiQueryService.cs", "4.3", "agrupación por cliente: saldo y mora en dólares aparte de los pesos (C-14); probado"),
 
             // Documentos (4.5)
-            Pend("Services/ContratoVentaCreditoService.cs", "4.5", "contrato (C-12, textos del asesor legal)"),
-            Pend("Services/Documentos/DocumentoContextoBuilder.cs", "4.5", "contexto de contratos, pagarés y recibos (C-12)"),
-            Pend("Services/Documentos/DocumentoService.cs", "4.5", "recibos"),
-            Pend("Services/Documentos/DocumentoConfiguracionService.cs", "4.5", "configuración documental"),
+            Rec("Services/ContratoVentaCreditoService.cs", "4.5", "contrato y pagaré de un crédito en dólares rechazados con motivo explícito (C-12: cláusulas del asesor legal pendientes); la vista previa de prueba vive en DocumentoContextoBuilder; probado"),
+            Ado("Services/Documentos/DocumentoContextoBuilder.cs", "4.5", "rechaza emitir documentos definitivos de créditos en dólares (C-12); arma el contexto de PRUEBA con capital y plan en USD, anticipo en pesos, cotización de origen, equivalente informativo y cobros (pesos, USD y cotización); probado"),
+            Rec("Services/Documentos/DocumentoService.cs", "4.5", "no emite contratos, pagarés ni recibos de créditos en dólares (C-12): queda como documento no emitido, nunca obligatorio, sin revertir el cobro u otorgamiento; probado"),
+            Ado("Services/Documentos/DocumentoConfiguracionService.cs", "4.5", "vista previa: una operación de crédito en dólares solo se previsualiza como DOCUMENTO DE PRUEBA en el laboratorio (nunca emitible); fuera de él se rechaza con el motivo C-12; probado"),
 
             new("Services/PagoCuotaBackfillService.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "-", "reconstruye el ledger histórico: solo existe para créditos en pesos"),
 

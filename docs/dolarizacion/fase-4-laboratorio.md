@@ -44,12 +44,19 @@ Nada de lo de abajo toca la base real ni la de las fases 1 a 3 (`TheBuryDolar_de
    sqlcmd -S "(localdb)\MSSQLLocalDB" -I -Q "RESTORE DATABASE TheBuryDolar_f4 FROM DISK='C:\ruta\dev.bak' WITH MOVE 'TheBuryDolar_dev' TO 'C:\ruta\TheBuryDolar_f4.mdf', MOVE 'TheBuryDolar_dev_log' TO 'C:\ruta\TheBuryDolar_f4_log.ldf', REPLACE"
    ```
    y repetir el paso 5 (aplica solo la migración que falte). Ver la advertencia de `sqlcmd`: usar PowerShell (Git Bash falla con «Acceso denegado» en rutas de archivos).
-7. **Habilitar la funcionalidad dentro del laboratorio** (solo para pruebas; el interruptor es un dato de la base):
-   ```sql
-   UPDATE ConfiguracionesMoneda SET CreditosEnDolaresHabilitados = 1;
+7. **Arrancar la app del laboratorio.** Los user-secrets suelen traer `Database:InitializeOnStartup=false` (protege la base real): en la terminal del laboratorio forzar
+   `$env:Database__InitializeOnStartup = "true"` para que el seeder cree el permiso `creditos.otorgardolarizado` (solo SuperAdmin). No hay migraciones pendientes que aplicar al arrancar.
+   ```powershell
+   $env:ASPNETCORE_URLS = "http://localhost:5245"
+   dotnet run --no-build --no-launch-profile
    ```
-   Aun así, la compuerta `ICompuertaCreditosDolarizados` **permanece cerrada** mientras `LectoresDeDeudaEnDolares.Pendientes > 0`: es una decisión de código, no de configuración.
-8. **Ejecutar las pruebas.**
+8. **Habilitar dentro del laboratorio, por la interfaz y con la compuerta REAL** (desde 4.5 no quedan lectores pendientes; nada de SQL directo ni dobles de la compuerta):
+   - Configuración → Moneda y cotizaciones: cargar una cotización (manual o automática) **vigente**.
+   - Configuración → Crédito personal: crear los planes sintéticos (cantidades de cuotas) que se van a probar.
+   - Configuración → **Créditos en dólares** (como SuperAdmin): habilitar el otorgamiento y admitir dólares en esos planes, con motivo (queda auditado).
+   - Seguridad → Roles: asignar «Créditos → Otorgar en dólares» a los roles de prueba que correspondan (por defecto solo SuperAdmin).
+   La pantalla «Créditos en dólares» muestra el estado real de la compuerta. Fuera del laboratorio sigue cerrada por código, haga lo que haga esta configuración.
+9. **Ejecutar las pruebas.**
    - Rápidas (sin SQL Server): `dotnet test --filter "FullyQualifiedName~CreditosDolares|FullyQualifiedName~CreditoDolares|FullyQualifiedName~AislamientoFase4"`.
    - Con SQL Server real (barreras de guardado y restricciones; migraciones completas desde una base vacía), con el mismo gate de los demás harness:
      ```powershell

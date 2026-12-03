@@ -152,7 +152,7 @@
                 <p class="mc-kpi-value" data-kpi="capital-vencido">@resumen.MontoCapitalVencido.ToString("C2")</p>
                 @if (resumen.MontoCapitalVencidoUsd > 0m)
                 {
-                    <p class="mt-1 text-xs text-slate-400" data-kpi="capital-vencido-usd">Incluye US$ @resumen.MontoCapitalVencidoUsd.ToString("N2") en dólares (en mora US$ @resumen.MontoEnMoraUsd.ToString("N2") · en gracia US$ @resumen.MontoEnGraciaUsd.ToString("N2")); el equivalente en pesos varía con el dólar de hoy.</p>
+                    <p class="mt-1 text-xs text-slate-400" data-kpi="capital-vencido-usd">Incluye US$ @resumen.MontoCapitalVencidoUsd.ToString("N2") en dólares (en mora US$ @resumen.MontoEnMoraUsd.ToString("N2") · en gracia US$ @resumen.MontoEnGraciaUsd.ToString("N2")); equivalente en pesos @resumen.EtiquetaCotizacionEquivalente.</p>
                 }
                 <p class="mt-1 text-xs text-slate-500">@resumen.TotalCuotasVencidas @(resumen.TotalCuotasVencidas == 1 ? "cuota vencida" : "cuotas vencidas")</p>
                 <p class="mt-1 text-xs text-slate-400" data-kpi="desglose-gracia">

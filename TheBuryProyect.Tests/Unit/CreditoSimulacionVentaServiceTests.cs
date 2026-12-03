@@ -854,9 +854,33 @@ public sealed class CreditoSimulacionVentaServiceTests
             Task.FromResult(compra is null ? null : new TheBuryProject.Services.Moneda.CotizacionDeuda(compra.Value, 1, DateTime.UtcNow, estado));
     }
 
+    /// <summary>C-15: permiso y planes habilitados para dólares (null = todos los planes admiten dólares).</summary>
+    private sealed class HabilitacionFalsa(params int[] planesConDolares) : TheBuryProject.Services.Moneda.IHabilitacionCreditosDolares
+    {
+        public Task<string?> MotivoParaOtorgarAsync(int? cantidadCuotas, CancellationToken cancellationToken = default) =>
+            Task.FromResult(planesConDolares.Length == 0 || cantidadCuotas is int c && planesConDolares.Contains(c)
+                ? null : TheBuryProject.Services.Moneda.PermisoCreditosDolares.MotivoPlanNoHabilitado(cantidadCuotas ?? 0));
+        public Task<TheBuryProject.Services.Moneda.EstadoHabilitacionDolares> ObtenerEstadoAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task CambiarGlobalAsync(bool habilitar, string motivo, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task CambiarPlanAsync(int planId, bool permiteDolares, string motivo, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
     private static CreditoSimulacionVentaService CrearServiceUsd(
-        TheBuryProject.Services.Moneda.ICompuertaCreditosDolarizados? compuerta, TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? cotizaciones) =>
-        new(new FinancialCalculationService(), new TasaCreditoPersonalConfigService(10m), compuerta: compuerta, cotizaciones: cotizaciones);
+        TheBuryProject.Services.Moneda.ICompuertaCreditosDolarizados? compuerta, TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? cotizaciones,
+        TheBuryProject.Services.Moneda.IHabilitacionCreditosDolares? habilitacion = null) =>
+        new(new FinancialCalculationService(), new TasaCreditoPersonalConfigService(10m), compuerta: compuerta, cotizaciones: cotizaciones,
+            habilitacionDolares: habilitacion ?? new HabilitacionFalsa());
+
+    [Fact]
+    public async Task SimularEnDolares_ConUnPlanQueNoAdmiteDolares_SeRechaza_NoSeOfrecenCondicionesQueNoSePuedenContratar()
+    {
+        var conPlan6 = await CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m), new HabilitacionFalsa(6)).SimularAsync(RequestUsd());
+        var sinPlan6 = await CrearServiceUsd(new CompuertaFalsa(null), new CotizacionFalsa(1_600m), new HabilitacionFalsa(12)).SimularAsync(RequestUsd());
+
+        Assert.True(conPlan6.EsValido);
+        Assert.False(sinPlan6.EsValido);
+        Assert.Equal(TheBuryProject.Services.Moneda.PermisoCreditosDolares.MotivoPlanNoHabilitado(6), sinPlan6.Error!.error);
+    }
 
     private static CreditoSimulacionVentaRequest RequestUsd(decimal gastos = 0m) => new()
     {
