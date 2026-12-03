@@ -50,6 +50,29 @@ Corrida completa (16 min) y luego dos clases por separado:
   invariante «ninguna venta cancelada con un pago aplicado» se cumple.
 - Familia de dólares (`CreditosDolaresSqlServerTests`, `CobranzaDolaresSqlServerTests`): sin fallas.
 
+**Excepción conocida:** `I4` del modelo de bloqueos es la única fallida del gate y se informa como tal, sin omitirla ni cambiar su aserción. Detalle en
+[fase-4-excepciones-y-defectos-preexistentes.md](fase-4-excepciones-y-defectos-preexistentes.md) §1.
+
+### 3.2 Antes del congelamiento (2026-12-03): cobro en dólares vs. cierre de caja
+
+Prueba concurrente nueva en SQL Server con arnés aislado, `CobranzaDolaresVsCierreCajaSqlServerTests` (catálogo propio `qa_fin_conc_f4_usdcaja`, creado y borrado
+por el fixture; una apertura por prueba; compuerta determinista sobre comandos SQL; servicios reales):
+
+| Escenario | Esperado | Resultado |
+|---|---|---|
+| USD-CAJA-01: el cierre toma la caja primero | El cobro espera y se rechaza sin pago, sin movimiento de caja (en ninguna caja) ni dólares acreditados; arqueo en 0 | Aprobado |
+| USD-CAJA-02: el cobro está en vuelo | El cierre espera e incorpora los $ 160.000 cobrados; diferencia 0; cuota pagada US$ 100 | Aprobado |
+| USD-CAJA-03: la caja elegida se cierra antes del bloqueo | El cobro revalida bajo bloqueo y se rechaza sin efectos | Aprobado |
+
+Verificación de que la prueba detecta el defecto: con el código previo a la corrección de Codex (apertura leída dentro de la transacción serializable),
+USD-CAJA-01 termina en **deadlock con el cierre como víctima y el cobro confirmado**, y USD-CAJA-03 cobra en otra caja; con la corrección, 3 de 3 pasan. El archivo
+de producción se restauró byte a byte (sin diferencias en `Services/`).
+
+Pruebas corridas para este cambio, sobre el código final: clases SQL Server de dólares y de caja (`CobranzaDolaresVsCierreCaja`, `CobranzaDolares`,
+`CreditosDolares`, `FinResidual`, `FinCaja`): **110 aprobadas, 0 fallidas, 0 omitidas**. Una primera corrida que atravesó la medianoche real tuvo 1 falla en
+`H10-B13`, que pasa aislada y en la repetición; se registró como P-6 (fragilidad preexistente de la prueba). No hubo cambios de código de producción, por lo que
+la corrida de la suite completa de la tabla anterior sigue vigente para el resto del código.
+
 ## 4. Revisión independiente (Codex)
 
 Revisión final sobre toda la fase (`cb53d883..HEAD` + cambios de 4.6), limitada a integridad monetaria, concurrencia, idempotencia, permisos, caja, aislamiento y

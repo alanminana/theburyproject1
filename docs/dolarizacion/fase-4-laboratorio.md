@@ -70,8 +70,10 @@ Nada de lo de abajo toca la base real ni la de las fases 1 a 3 (`TheBuryDolar_de
 ## Estado al cerrar la 4.6 (revisión visual del propietario)
 
 - URL: `http://localhost:5245` (app de esta copia, Development, base `TheBuryDolar_f4`). Para levantarla: pasos 4 y 7 (o `reiniciar-lab.ps1` de la máquina de validación).
-- Usuarios: `admin` / `Admin123!` (SuperAdmin); `gerente`, `administrador`, `vendedor`, `cajero` con `Lab46Prueba!`. Detalle de roles y permisos en
-  [fase-4-6-validacion-integral.md](fase-4-6-validacion-integral.md) §1.
+- Usuarios: `admin` (SuperAdmin), `gerente`, `administrador`, `vendedor` y `cajero`. Detalle de roles y permisos en
+  [fase-4-6-validacion-integral.md](fase-4-6-validacion-integral.md) §1. **Las contraseñas no se versionan**: se rotaron al cierre por Seguridad → Usuarios
+  (reseteo auditado) y se guardan fuera del repositorio, en el archivo de credenciales del laboratorio de la máquina de validación (acceso restringido).
+  Si se restaura el respaldo `TheBuryDolar_f4_pre46.bak`, `admin` vuelve a la contraseña de desarrollo del seeder: rotarla otra vez antes de compartir el acceso.
 - Datos: clientes «Cliente Lab A…E», créditos en dólares finalizado (CRE-202612-000003), activo con mora (CRE-202612-000004) y cancelado (CRE-202612-000007);
   créditos en pesos para comparar. Habilitación global y planes de 3 y 6 cuotas activos; cotización manual vigente de prueba ($ 2.000, hasta el 09/12/2026).
 - Cajas cerradas con arqueo exacto: para operar, abrir un turno (Cajas → Abrir).

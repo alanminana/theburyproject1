@@ -89,4 +89,8 @@ en código a «solo laboratorio».
 [fase-4-informe-final.md](fase-4-informe-final.md)). C-12 en el laboratorio: un crédito en dólares se confirma **sin** contrato ni pagaré (compuerta real abierta),
 con vista previa de prueba; fuera del laboratorio sigue rechazado. Pendientes sin cambios: C-00, C-07, C-12 (textos) y C-13. El cierre técnico no autoriza uso comercial.
 
+**Antes del congelamiento (2026-12-03):** prueba concurrente cobro en dólares vs. cierre de caja en SQL Server (arnés aislado); `I4` documentada como excepción
+conocida; contraseñas del laboratorio retiradas de la documentación y rotadas; defectos preexistentes P-1 a P-6 registrados en
+[fase-4-excepciones-y-defectos-preexistentes.md](fase-4-excepciones-y-defectos-preexistentes.md). Sin cambios de alcance funcional ni de código de producción.
+
 Cuestionario original: [fase-4-cuestionario.md](fase-4-cuestionario.md). Propuesta: [fase-4-propuesta.md](fase-4-propuesta.md).

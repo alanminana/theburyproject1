@@ -19,11 +19,13 @@ C-00 (legal), C-07 (tasa de punitorios), C-12 (cláusulas de contratos, pagarés
 - **Única manipulación directa de datos**: para observar mora se corrieron **75 días hacia atrás los vencimientos** de las tres primeras cuotas de dos créditos
   sintéticos (CRE-202612-000004 en dólares y CRE-202612-000006 en pesos), solo en `TheBuryDolar_f4`. Simula el paso del tiempo; no toca importes ni la compuerta.
 
-Usuarios de prueba (contraseña `Lab46Prueba!`, salvo admin):
+Usuarios de prueba. Las contraseñas **no se versionan**: se rotaron al cierre (2026-12-02) por la pantalla de Seguridad (reseteo auditado) y se entregan al
+propietario fuera del repositorio (archivo local del equipo del laboratorio, con acceso restringido al usuario de Windows). Las usadas durante la validación ya no
+son válidas.
 
 | Usuario | Rol | Para qué |
 |---|---|---|
-| `admin` / `Admin123!` | SuperAdmin | Habilitación, otorgamiento, cobro con cotización vencida |
+| `admin` | SuperAdmin | Habilitación, otorgamiento, cobro con cotización vencida |
 | `gerente` | Gerente + `creditos.otorgardolarizado` | Autoriza ventas (BCRA sin CUIL); permiso de otorgar asignado por la interfaz |
 | `administrador` | Administrador (permiso asignado y luego **revocado**) | Usuario autorizado no SuperAdmin; prueba de revocación |
 | `vendedor` | Vendedor (sin el permiso) | Usuario sin permiso de otorgamiento |
@@ -102,20 +104,20 @@ caja, aislamiento y regresiones en pesos). Dos hallazgos medios, confirmados en 
 
 8. **Posible deadlock cobro en dólares vs. cierre de caja** (medio): la apertura se consultaba dentro de la transacción serializable antes del `UPDLOCK`; el cierre
    podía cruzarse (el mismo patrón que el circuito en pesos ya había resuelto como H-CAJA-4). Ahora la apertura candidata se resuelve fuera de la transacción y
-   `RegistrarMovimientoCuotaAsync` la revalida bajo su bloqueo; el reintento idempotente se sigue reconociendo con la caja cerrada. Sin prueba concurrente dedicada
-   (cerrar la caja compartida del arnés rompería las demás pruebas de la clase); cubierto por el patrón y las pruebas de pesos (`FinCajaSqlServerTests`).
+   `RegistrarMovimientoCuotaAsync` la revalida bajo su bloqueo; el reintento idempotente se sigue reconociendo con la caja cerrada. Prueba concurrente dedicada
+   en SQL Server con arnés aislado (`CobranzaDolaresVsCierreCajaSqlServerTests`, catálogo propio `…_usdcaja`, una apertura por prueba): cierre primero (el cobro
+   espera y se rechaza sin efectos), cobro primero (el cierre espera e incorpora los pesos, diferencia 0) y apertura cerrada después de elegirla (rechazo sin efectos).
+   **Verificada contra el código anterior**: con la apertura leída dentro de la transacción, «cierre primero» termina en deadlock con el cierre como víctima y el
+   cobro confirmado, y en el tercer caso el cobro cae en otra caja; con la corrección, 3 de 3 pasan.
 9. **Dashboard omitía cobros de deudas viejas** (medio): la cobranza mensual en dólares filtraba los cobros por vencimiento. En el laboratorio se ve: diciembre pasó de
    US$ 127,94 a US$ 132,26 (incluye la cuota de septiembre cobrada hoy). Prueba nueva.
 
-Cada corrección tiene su prueba (controlador, servicio, numeración, dashboard, contratos de vista), salvo la 8 (ver arriba).
+Cada corrección tiene su prueba (controlador, servicio, numeración, dashboard, contratos de vista, concurrencia en SQL Server).
 
 ## 4. Observaciones que no son de la fase 4 (no se corrigieron)
 
-- Horarios en UTC en mora («Última ejecución»), pie del PDF de morosidad y nombre del archivo exportado.
-- El total de una venta a crédito personal se trunca a pesos enteros (`VentaService.TruncarAPesos`, regla existente); el cotizador muestra los centavos.
-- La tabla «Detalle por cuota» del resumen lateral se desplaza horizontalmente a 1366 px (en pesos también, y más).
-- Al rechazar un cobro, el mismo mensaje aparece tres veces (resumen, alerta y campo).
-- Tablas previas con `th` sin `scope` (dashboard, reporte de morosidad, plan de cuotas).
+Registradas como defectos preexistentes P-1 a P-5, con ubicación, impacto y severidad sugerida, en
+[fase-4-excepciones-y-defectos-preexistentes.md](fase-4-excepciones-y-defectos-preexistentes.md). Ahí también está la excepción conocida `I4` del gate SQL Server.
 
 ## 5. Pruebas automatizadas y revisión independiente
 
