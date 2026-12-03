@@ -1,0 +1,107 @@
+/* Fase 4.8: selector global de moneda de visualización (encabezado) e importes mostrados en US$. */
+.moneda-vis {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1;
+}
+
+.moneda-vis__rotulo {
+    padding-inline: 0.375rem 0.125rem;
+    color: var(--pal-neutral-400);
+}
+
+.moneda-vis__opcion {
+    min-height: 2rem;
+    min-width: 2.75rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.375rem;
+    font-weight: 600;
+    color: var(--pal-neutral-300);
+    background: transparent;
+    cursor: pointer;
+}
+
+.moneda-vis__opcion:hover {
+    color: var(--pal-neutral-50);
+    background: var(--pal-neutral-800);
+}
+
+.moneda-vis__opcion[aria-pressed="true"] {
+    color: var(--pal-on-accent);
+    background: var(--pal-accent-600);
+}
+
+.moneda-vis__opcion:focus-visible {
+    outline: 2px solid var(--pal-accent-400);
+    outline-offset: 1px;
+}
+
+.moneda-vis__estado {
+    padding-inline: 0.25rem 0.375rem;
+    color: var(--pal-neutral-400);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.moneda-vis__estado--aviso {
+    color: var(--pal-warning-400, #fbbf24);
+}
+
+/* Importe en pesos mostrado como su equivalente en dólares: el subrayado punteado indica que es un equivalente (ver título). */
+.importe-usd {
+    text-decoration: underline dotted;
+    text-decoration-color: var(--pal-neutral-500);
+    text-underline-offset: 0.2em;
+    cursor: help;
+}
+
+/* Hasta 640px (breakpoint sm) el selector va en el menú de usuario; desde ahí, en el encabezado. */
+.moneda-vis--menu {
+    display: flex;
+    margin-top: 0.5rem;
+    width: 100%;
+}
+
+.moneda-vis--menu .moneda-vis__rotulo,
+.moneda-vis--menu .moneda-vis__estado {
+    display: none;
+}
+
+/* Más específico que las reglas de los formularios del menú de usuario (layout.css). */
+[data-user-menu] #user-menu-panel form.moneda-vis--menu .moneda-vis__opcion {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+    min-height: 2.25rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.375rem;
+    background: transparent;
+}
+
+[data-user-menu] #user-menu-panel form.moneda-vis--menu .moneda-vis__opcion[aria-pressed="true"] {
+    color: var(--pal-on-accent);
+    background: var(--pal-accent-600);
+}
+
+@media (max-width: 639.98px) {
+    .moneda-vis--encabezado {
+        display: none;
+    }
+}
+
+@media (min-width: 640px) {
+    .moneda-vis--menu {
+        display: none;
+    }
+}
+
+@media print {
+    .moneda-vis {
+        display: none;
+    }
+}

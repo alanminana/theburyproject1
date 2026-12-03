@@ -5507,6 +5507,34 @@
     "excluidaPorDiseno": true
   },
   {
+    "id": "MonedaVisualizacion.Cambiar:POST",
+    "controller": "MonedaVisualizacion",
+    "accion": "Cambiar",
+    "verbo": "POST",
+    "ruta": "/MonedaVisualizacion/Cambiar",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "moneda",
+        "tipo": "CodigoMoneda",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Mora.CambiarEstadoAcuerdo:POST",
     "controller": "Mora",
     "accion": "CambiarEstadoAcuerdo",

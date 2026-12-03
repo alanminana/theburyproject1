@@ -109,6 +109,13 @@ namespace TheBuryProject.ViewModels
         [DisplayFormat(DataFormatString = "{0:C2}")]
         public decimal Total { get; set; }
 
+        /// <summary>
+        /// Fase 4.8: cotización del dólar registrada en la operación (Venta.CotizacionAplicada), solo para mostrarla en la moneda de
+        /// visualización con SU cotización. Null = operación en pesos sin cotización: se muestra en pesos. Nunca se lee del formulario.
+        /// </summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public decimal? CotizacionOperacion { get; set; }
+
         [Display(Name = "Crédito Personal")]
         public int? CreditoId { get; set; }
         public string? CreditoNumero { get; set; }

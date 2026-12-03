@@ -132,7 +132,7 @@
         };
 }
 
-<div id="venta-details-page" class="w-full py-4">
+<div id="venta-details-page" class="w-full py-4" data-moneda-cotizacion="@(Model.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
     @* VENTA-DETAILS-GEOMETRIA-01: converge al mismo criterio de ancho fluido que
        #venta-index-rework (ventas-index.css) y .shell.cliente-details
        (cliente-module.css) — el gutter lateral real ya lo aporta el padding

@@ -9556,6 +9556,26 @@ namespace TheBuryProject.Migrations
                     b.ToTable("PreciosHistoricos");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.PreferenciaMonedaUsuario", b =>
+                {
+                    b.Property<string>("UsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("ActualizadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MonedaVisualizacion")
+                        .HasColumnType("int");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("PreferenciasMonedaUsuario", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PreferenciasMonedaUsuario_Moneda", "[MonedaVisualizacion] IN (0, 1)");
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.PrefijoNumeracion", b =>
                 {
                     b.Property<int>("Id")
@@ -13935,6 +13955,15 @@ namespace TheBuryProject.Migrations
                         .IsRequired();
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.PreferenciaMonedaUsuario", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.PriceChangeBatch", b =>

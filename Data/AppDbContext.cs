@@ -109,6 +109,7 @@ namespace TheBuryProject.Data
         public DbSet<ConfiguracionCredito> ConfiguracionesCredito { get; set; }
         public DbSet<ConfiguracionRentabilidad> ConfiguracionesRentabilidad { get; set; }
         public DbSet<ConfiguracionMoneda> ConfiguracionesMoneda { get; set; }
+        public DbSet<PreferenciaMonedaUsuario> PreferenciasMonedaUsuario { get; set; }
         public DbSet<DolarCotizacion> CotizacionesDolar { get; set; }
         public DbSet<DolarActualizacionIntento> IntentosActualizacionDolar { get; set; }
         public DbSet<ConversionMonetaria> ConversionesMonetarias { get; set; }
@@ -1516,6 +1517,16 @@ namespace TheBuryProject.Data
             // =======================
             // ComprobanteDiferenciaCambio (fase 4.7, C-13 B): vinculación MANUAL de comprobantes con una diferencia de cambio
             // =======================
+            // PreferenciaMonedaUsuario (fase 4.8): moneda de VISUALIZACIÓN de cada usuario. No toca ningún importe.
+            modelBuilder.Entity<PreferenciaMonedaUsuario>(entity =>
+            {
+                entity.ToTable("PreferenciasMonedaUsuario", t => t.HasCheckConstraint(
+                    "CK_PreferenciasMonedaUsuario_Moneda", "[MonedaVisualizacion] IN (0, 1)"));
+                entity.HasKey(e => e.UsuarioId);
+                entity.Property(e => e.UsuarioId).HasMaxLength(450);
+                entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            });
+
             modelBuilder.Entity<ComprobanteDiferenciaCambio>(entity =>
             {
                 entity.ToTable("ComprobantesDiferenciaCambio", t => t.HasCheckConstraint(
