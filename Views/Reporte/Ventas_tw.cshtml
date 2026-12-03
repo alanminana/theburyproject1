@@ -265,7 +265,7 @@
                         <tbody class="divide-y divide-slate-800">
                             @foreach (var v in r.Ventas)
                             {
-                                <tr class="hover:bg-slate-800/50 transition-colors">
+                                <tr class="hover:bg-slate-800/50 transition-colors" data-moneda-cotizacion="@(v.CotizacionAplicada?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
                                     <td class="px-4 py-3 font-mono text-xs">
                                         <a asp-controller="Venta" asp-action="Details" asp-route-id="@v.Id"
                                            class="text-primary hover:underline">@v.NumeroVenta</a>

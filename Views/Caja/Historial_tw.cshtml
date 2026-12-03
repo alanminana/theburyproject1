@@ -13,6 +13,12 @@
     var topSobrantes = cierres.Where(c => c.Diferencia > 0).OrderByDescending(c => c.Diferencia).Take(5).ToList();
     var topFaltantes = cierres.Where(c => c.Diferencia < 0).OrderBy(c => c.Diferencia).Take(5).ToList();
 
+    // Fase 4.8: arqueo de dólares billete, independiente del de pesos (solo si algún cierre del período tuvo dólares).
+    var hayDolares = cierres.Any(c => c.ArqueoDolaresEsperado.HasValue);
+    var cierresDifUsd = cierres.Count(c => (c.ArqueoDolaresDiferencia ?? 0m) != 0m);
+    string ChipUsd(decimal d) => d > 0 ? "chip-warn" : (d < 0 ? "chip-bad" : "chip-ok");
+    string SignoUsd(decimal d) => d > 0 ? "+ " : (d < 0 ? "− " : "");
+
     var filtroCajaActivo = ViewBag.CajaId != null || fechaDesde.HasValue || fechaHasta.HasValue;
     var filtroCajaExpanded = ((bool)filtroCajaActivo) ? "true" : "false";
     var filtroCajaHidden   = ((bool)filtroCajaActivo) ? "false" : "true";
@@ -159,6 +165,10 @@
                                 <th style="text-align:right">Esperado</th>
                                 <th style="text-align:right">Contado</th>
                                 <th style="text-align:right">Diferencia</th>
+                                @if (hayDolares)
+                                {
+                                    <th style="text-align:right">Dólares billete</th>
+                                }
                                 <th><span class="sr-only">Acciones</span></th>
                             </tr>
                         </thead>
@@ -193,6 +203,25 @@
                                             <div class="muted-2" style="font-size:.7rem;margin-top:.15rem" title="Diferencia sobre el esperado del turno">@(Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m > 999m ? ">999" : (Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m).ToString("F1")) % del esperado</div>
                                         }
                                     </td>
+                                    @if (hayDolares)
+                                    {
+                                        <td style="text-align:right" data-arqueo-dolares>
+                                            @if (cierre.ArqueoDolaresEsperado is { } espUsd)
+                                            {
+                                                var difUsd = cierre.ArqueoDolaresDiferencia ?? 0m;
+                                                <div class="num" style="color:var(--pal-neutral-200)">US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</div>
+                                                <div class="muted-2" style="font-size:.7rem">esperado US$ @espUsd.ToString("N2")</div>
+                                                @if (difUsd != 0m)
+                                                {
+                                                    <span class="chip @ChipUsd(difUsd) num" style="margin-top:.15rem">@SignoUsd(difUsd)US$ @Math.Abs(difUsd).ToString("N2")</span>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="muted-2" title="El turno no tuvo dólares billete">—</span>
+                                            }
+                                        </td>
+                                    }
                                     <td style="text-align:right">
                                         <a asp-action="DetallesCierre" asp-route-id="@cierre.Id"
                                            class="btn btn-ghost btn-sm" style="text-decoration:none">Ver detalle</a>
@@ -216,7 +245,7 @@
         {
             <div class="text-xs muted-2 flex items-center justify-between"
                  style="border-top:1px solid var(--pal-neutral-800);padding:.625rem 1rem">
-                <span>@cierres.Count cierre@(cierres.Count == 1 ? "" : "s")</span>
+                <span>@cierres.Count cierre@(cierres.Count == 1 ? "" : "s")@(hayDolares ? $" · {cierresDifUsd} con diferencia en dólares (se arquean aparte; no suman a las diferencias en pesos)" : "")</span>
             </div>
         }
     </div>
@@ -244,6 +273,17 @@
                         <span>Esperado $ @cierre.MontoEsperadoSistema.ToString("N2")</span>
                         <span>Contado $ @cierre.MontoTotalReal.ToString("N2")</span>
                     </div>
+                    @if (cierre.ArqueoDolaresEsperado is { } espUsdM)
+                    {
+                        var difUsdM = cierre.ArqueoDolaresDiferencia ?? 0m;
+                        <div class="flex justify-between items-center muted" style="margin-top:.35rem;font-size:.75rem" data-arqueo-dolares>
+                            <span>Dólares: esperado US$ @espUsdM.ToString("N2") · contado US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</span>
+                            @if (difUsdM != 0m)
+                            {
+                                <span class="chip @ChipUsd(difUsdM) num">@SignoUsd(difUsdM)US$ @Math.Abs(difUsdM).ToString("N2")</span>
+                            }
+                        </div>
+                    }
                 </a>
             }
         }

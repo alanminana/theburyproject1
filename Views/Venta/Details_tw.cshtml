@@ -860,6 +860,36 @@
                 @* Documentos emitidos por el motor documental (contrato, pagaré, recibos, constancias…). *@
                 @await Component.InvokeAsync("DocumentosOperacion", new { ventaId = Model.Id, ofrecerPresupuesto = Model.TipoPago == TipoPago.CreditoPersonal && Model.CreditoId.HasValue })
 
+                @* Fase 4.8: moneda COBRADA. Dólares billete que el cliente entregó por esta venta (la venta sigue en pesos). *@
+                @{
+                    var recepcionesDolares = CajaDolares.MotivoNoDisponible() is null
+                        ? await CajaDolares.ObtenerRecepcionesAsync(Model.Id, null)
+                        : new List<TheBuryProject.Models.Entities.MovimientoCajaDolares>();
+                }
+                @if (recepcionesDolares.Count > 0)
+                {
+                    <section class="card-erp-panel-padded" data-moneda-fija data-venta-dolares-recibidos aria-labelledby="venta-dolares-titulo">
+                        <div class="flex items-center gap-2 mb-4 border-b border-slate-800 pb-3">
+                            <span class="material-symbols-outlined text-primary" aria-hidden="true">payments</span>
+                            <h2 id="venta-dolares-titulo" class="text-white text-xl font-bold">Dólares billete recibidos</h2>
+                        </div>
+                        <p class="text-sm text-slate-400 mb-3">La venta se cobró en pesos; el cliente entregó estos dólares y la caja los cambió a la cotización indicada.</p>
+                        <ul class="flex flex-col gap-2">
+                            @foreach (var r in recepcionesDolares)
+                            {
+                                var horaR = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.FechaMovimiento, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial);
+                                <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-slate-800 px-3 py-2">
+                                    <span class="text-sm text-slate-400">@horaR.ToString("dd/MM/yyyy HH:mm") · @r.Usuario</span>
+                                    <span class="text-right">
+                                        <strong class="text-white">US$ @r.MontoUsd.ToString("N2")</strong>
+                                        <span class="block text-xs text-slate-400"><span class="whitespace-nowrap">a $ @r.TipoCambio?.ToString("N2")</span> = <span class="whitespace-nowrap">$ @r.EquivalentePesos?.ToString("N2")</span>@(string.IsNullOrEmpty(r.Observaciones) ? "" : " · " + r.Observaciones)</span>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+
                 <!-- Invoice Section (if facturada) -->
                 @if (facturas.Any())
                 {

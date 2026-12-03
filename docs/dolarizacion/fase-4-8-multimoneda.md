@@ -143,3 +143,30 @@ sin el signo `$` no se convierte. Una pantalla nueva que muestre cotizaciones de
 - Ajustes hechos tras la revisión en navegador: el importe arrancaba en 0 (al tipear «20» quedaba «200»); el aviso de vuelto excedido
   no se veía en rojo; lo cubierto superaba el total cuando hubo vuelto; el subtítulo decía «la operación sigue en pesos» también en
   cuotas de créditos en dólares.
+
+## Lote 4 — reportes y documentos
+
+### Qué hace
+
+| Superficie | Cambio |
+|---|---|
+| Historial de cierres (`/Caja/Historial`) | Columna «Dólares billete» (contado, esperado y diferencia en US$) cuando algún cierre del período tuvo dólares; en móvil, una línea por tarjeta. Pie: cuántos cierres tuvieron diferencia en dólares (no se suman a las diferencias en pesos) |
+| Cajas (`/Caja`) | KPI «Efectivo esperado»: agrega «y US$ X en dólares billete (aparte)» de los turnos mostrados |
+| Detalle de venta | Bloque «Dólares billete recibidos» (moneda cobrada): fecha, usuario, US$, cotización, equivalente y vuelto. No se convierte con la moneda de visualización |
+| Comprobante informativo del cobro de cuota | Bloque equivalente (lote 3) |
+| Reporte de ventas | Con «USD», cada fila usa la cotización de **su** venta (`data-moneda-cotizacion`); la sección «Referencia en dólares» ya muestra ambas monedas y no se reconvierte. Los totales del período se convierten a la cotización vigente (regla del lote 1) |
+| Reporte de IVA | **Nunca** se convierte: es fiscal y en pesos |
+| Imprimir el turno de caja | Incluye el bloque de dólares (el botón «Movimiento en dólares» no se imprime) |
+
+Sin cambios, por decisión: los documentos del motor documental (recibos, contratos, pagarés) se sirven como PDF en pesos y no los toca la
+capa de visualización; agregar los dólares cobrados a un **recibo legal** depende de los textos C-12 (asesor legal). La factura
+(`ComprobanteFactura`) y la impresión de cotizaciones no usan el layout y siguen en pesos. Las exportaciones Excel/PDF de reportes
+quedan en la moneda comercial (pesos).
+
+### Validación del lote 4
+
+- Build verde; pruebas de caja, dólares, arquitectura e inventario: 114/114 tras los cambios de vistas.
+- Navegador (lab :5247, `admin`): historial 1440 px (cierre #4: contado US$ 145, esperado US$ 150, faltante US$ 5; los demás «—») y
+  390 px; detalle de VTA-202612-000010 en 390 px con el bloque de dólares; con la vista en USD el detalle convierte 9 importes a la
+  cotización de la venta ($ 1.930) y deja el bloque de dólares intacto; reporte de ventas en USD (8 filas con la cotización de cada venta,
+  referencia sin reconvertir); KPI de Cajas con US$ 74 aparte.
