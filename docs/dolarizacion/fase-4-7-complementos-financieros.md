@@ -137,30 +137,142 @@ laboratorio levantadas tardó 50 min y dos pruebas ajenas a 4.7 cortaron por tie
 | Tasa en dólares por plan, independiente de pesos | Implementada | Servicio + SQL (CHECK) | Sí |
 | Condiciones históricas intactas al cambiar el plan | Implementada | Servicio | — |
 | Auditoría de cambios de configuración | Implementada | Servicio | Sí |
-| Gastos administrativos por plan (financiados / declarados), conversión única | Implementada | Servicio + SQL (CHECK) | No (ver 5.1) |
-| Desglose capital/interés/gastos antes de confirmar | Implementada | Simulación (servicio) | No (ver 5.1) |
+| Gastos administrativos por plan (financiados / declarados), conversión única | Implementada | Servicio + SQL (CHECK) | Sí (cierre, §8.2) |
+| Desglose capital/interés/gastos antes de confirmar | Implementada | Simulación (servicio) | Sí (cierre, §8.2) |
 | Punitorio en dólares (motor existente, tasa propia, gracia, sin predeterminada) | Implementada | Servicio + SQL | Sí |
 | Punitorio primero, después cuota; cobro en pesos a la cotización | Implementada | Servicio + SQL + concurrencia | Sí |
-| Recargos y descuentos del medio en cobros en dólares | Implementada | Servicio + SQL | Sí (recargo) |
+| Recargos y descuentos del medio en cobros en dólares | Implementada | Servicio + SQL | Sí (recargo y descuento) |
+| Recargo o descuento en un pago configurable desde Medios de pago, auditado | Implementada (cierre) | Servicio | Sí |
 | Deuda, ajuste y dinero cobrado por separado; caja conciliada | Implementada | Servicio + SQL | Sí |
 | Dólares cancelados informados antes de confirmar | Implementada | Servicio | Sí |
 | Idempotencia y redondeos (corridas) | Implementada | Servicio + SQL + regresiones Codex | — |
-| Diferencias de cambio (opción B) positivas y negativas | Implementada | Servicio | Sí (positiva) |
+| Diferencias de cambio (opción B) positivas y negativas | Implementada | Servicio | Sí (positiva y negativa) |
+| Cobros anteriores a la 4.7 (sin diferencia registrada): aviso aparte, sin recalcular | Implementada (cierre) | Servicio | Sí |
+| Dashboard y KPIs de mora: cobranza = cuota cancelada (sin punitorio ni ajuste) | Corregida (cierre) | Servicio | Sí (dashboard) |
+| Dashboard rotula «aplicada a cuotas» y remite a Caja; Caja muestra el dinero recibido | Corregida (cierre, `de1891a6`) | Suite completa | Sí (1366 y 390) |
+| Venta nueva por el asistente real (gastos financiados y no financiados, anticipo) | Validada (cierre) | — | Sí |
 | Reporte por crédito, cliente, cobro y período; CSV | Implementada | Servicio | Sí |
 | Vinculación manual de comprobantes (sin emisión fiscal) | Implementada | Servicio | Sí |
 | Soporte de plantillas (documento de prueba) | Implementada | Servicio | Sí |
-| Regresiones en pesos | Sin cambios | Suite completa | — |
-| Migración y restricciones SQL Server | Implementada | SQL | — |
+| Regresiones en pesos | Sin cambios | Suite completa sobre `de1891a6`: 9.869 / 0 fallidas | — |
+| Migración y restricciones SQL Server | Implementada | Gate SQL sobre `de1891a6`: 239 + 6 repetidas / `I4` (excepción conocida) | — |
 
 ## 7. Pendientes y bloqueantes reales
 
 | # | Tipo | Detalle |
 |---|---|---|
-| 1 | Validación | Alta de una venta a crédito en dólares por el asistente con gastos financiados en el navegador (cubierta por pruebas; el asistente no cambió) |
+| 1 | ~~Validación~~ | ~~Alta de una venta por el asistente con gastos financiados~~ — **resuelto en el cierre** (§8.2) |
 | 2 | Decisión | Textos legales definitivos de contrato, pagaré y recibo (C-12, asesor legal): hoy solo documento de prueba |
 | 3 | Decisión | Tratamiento fiscal y contable de las diferencias de cambio (C-13: notas, IVA, asientos): hoy solo registro y vinculación manual |
 | 4 | Decisión | C-00 viabilidad legal: la compuerta sigue cerrada fuera del laboratorio |
 | 5 | Integración | Igual que la fase 4 (bloqueante B-1 de [integracion-procedimiento.md](integracion-procedimiento.md) en su rama): la migración 4.7 forma parte del paquete de créditos en dólares y requiere la misma autorización |
-| 6 | Interfaz | La pantalla de medios de pago no permite cargar el ajuste general «1 pago» de un medio sin tarjeta (preexistente; en el laboratorio se cargó por base) |
+| 6 | ~~Interfaz~~ | ~~Ajuste «1 pago» sin formulario~~ — **resuelto en el cierre** (§8.1) |
 
 Las tasas, gastos y porcentajes cargados en el laboratorio son **sintéticos**; ninguno es una propuesta comercial.
+
+## 8. Cierre de la Fase 4.7
+
+Commits del cierre sobre `bde158c1`: `b354ed5d` (medios de pago, lectores y cobros anteriores), `f1b9cda1` (correcciones halladas en el navegador),
+`e8673d73` (hallazgo de Codex), `de1891a6` (rótulos del Dashboard) y el de esta documentación. Sin migraciones nuevas.
+
+### 8.1 Recargo o descuento en un pago desde la interfaz
+
+Medios de pago → medio con tarjetas → tarjeta **«Recargo o descuento en un pago»**. Reutiliza el plan general de 1 cuota sin tarjeta de
+`ConfiguracionPagoPlanes` (el mismo que lee `ObtenerPorcentajeAjusteUnPagoAsync` para el cobro de cuotas y moras) y los POST existentes
+`EditarPlanGlobal` / `CrearPlanGlobal`, con su permiso (`configuracion.update`), antifalsificación y validador (`ValidarPlanGlobalCommandAsync`: rechaza un
+duplicado activo, cuotas fuera de rango, ajuste fuera de −100…999,9999 %). Positivo = recargo, negativo = descuento. Alta, cambio y activación/desactivación de
+planes quedan auditados (`configuracion / PlanPagoGlobal`) con el estado anterior y el nuevo; si la validación falla no se audita ni se guarda. Los demás planes
+(por tarjeta y cuotas) no cambian. En el laboratorio, el plan «+10 %» que se había cargado por base se editó por la interfaz a −5 % y se volvió a +10 %:
+auditoría «ajuste +10 % → ajuste −5 %». Ya no hace falta SQL.
+
+### 8.2 Validación integral en navegador (`:5246`, compuerta real)
+
+Preparación documentada (solo `TheBuryDolar_f47`): para tener punitorio se movió el vencimiento de la cuota 2 del crédito nuevo a 40 días atrás (simula el
+paso del tiempo). Todo lo demás, por la interfaz. Cliente sin consulta BCRA: la venta exige autorización de otro usuario (gerente); el paso Crédito del
+asistente crea el crédito y reinicia la autorización, que se volvió a dar antes de ConfigurarVenta (comportamiento vigente, ya registrado en 4.6).
+
+**Venta 1 — VTA-202612-000008 / CRE-202612-000008.** Asistente real: 4 × QA-002 = $ 92.134, crédito 3 cuotas.
+
+| Paso | Resultado |
+|---|---|
+| Configurar (dólares, anticipo $ 10.000, cotización $ 2.100) | Capital US$ 39,11 (= $ 82.134 / 2.100), interés 5 % US$ 1,96, gastos US$ 9,52 (= $ 20.000 / 2.100, en las cuotas), total US$ 50,59; cuotas 13,04 + 0,65 + 3,17 = 16,86 |
+| Confirmación | Sin contrato (C-12): documento de prueba y «Confirmar operación»; cuotas generadas iguales a la simulación; anticipo $ 10.000 en caja |
+| Cambio de cotización | Carga manual $ 2.400 y luego $ 1.900 por Moneda y cotizaciones (auditadas) |
+| Cobro parcial, débito +10 %, a $ 2.400 | US$ 8,33 → $ 19.992 aplicados, recargo $ 1.999,20, caja $ 21.991,20, a origen $ 17.493, **diferencia +$ 2.499**; $ 8 no aplicados (no se cobran) |
+| Ajuste del medio a −5 % por la interfaz | Auditado (§8.1) |
+| Cobro total, débito −5 %, a $ 1.900 | US$ 8,53 → $ 16.207, descuento −$ 810,35, caja $ 15.396,65, a origen $ 17.913 (corrida: 35.406 − 17.493), **diferencia −$ 1.706** |
+| Punitorio (cuota 2, 40 días) | Calculado y aplicado US$ 0,59 (3 % cada 30 días, gracia 5) |
+| Cobro total con punitorio, débito −5 %, a $ 1.900 | US$ 17,45 = 0,59 punitorio ($ 1.121) + 16,86 cuota ($ 32.034); descuento −$ 1.657,75; caja $ 31.497,25; **diferencia −$ 3.372** |
+
+**Venta 2 — VTA-202612-000009 / CRE-202612-000009 (gastos declarados no financiados).** Plan de 6 cuotas cambiado por la interfaz a 8 % y $ 15.000 sin
+financiar; 2 × QA-003, anticipo $ 5.000, a $ 1.900: capital US$ 22,11, interés US$ 1,77, «$ 15.000 declarados (no se financian)», 6 cuotas de US$ 3,98 sin
+gastos; documento de prueba coherente.
+
+**Conciliación.**
+
+| Fuente | Importe del día (créditos en dólares) |
+|---|---|
+| Caja (apertura 4): «cobrado» digital | $ 74.382,90 (= los 4 cobros de 4.7 del día: 5.497,80 + 21.991,20 + 15.396,65 + 31.497,25) |
+| `PagosCuota.ImporteCobrado` | $ 74.382,90 — cada movimiento de caja = `ImporteCobrado` de su cobro |
+| Reporte de diferencias: total cobrado | $ 74.382,90 (positivas $ 2.720, negativas −$ 5.078, punitorios $ 1.478, ajustes $ 30,90) |
+| Dashboard: cobranza (deuda de cuota cancelada) | $ 72.874 = 74.382,90 − 1.478 (punitorios) − 30,90 (ajustes) |
+| Dashboard: cobranza del mes | $ 444.451,76 = $ 108.385,66 pesos + $ 336.066,10 cuota en dólares (con la lógica anterior habría sumado $ 337.544,10) |
+
+**Defectos hallados en el navegador y corregidos (`f1b9cda1`, con pruebas):** (1) ConfigurarVenta en dólares mostraba en el resumen la cuota sin los gastos
+financiados (US$ 13,69 frente a US$ 16,86 de la tabla); (2) el campo de gastos en pesos seguía editable en dólares (el servidor lo rechaza) y su ayuda decía que
+los gastos no van en las cuotas; (3) el resumen mostraba US$ 0,00 para gastos declarados no financiados; (4) el documento de prueba, antes de confirmar, mostraba
+US$ 0,00 de gastos financiados; (5) importes en pesos sin formato en los cobros del documento; (6) «Saldo actual» del documento era solo el capital pendiente:
+ahora se informan «Saldo de las cuotas (capital + interés + gastos)» y «Capital pendiente».
+
+Capturas: [capturas-4-7/cierre/](capturas-4-7/cierre/) (1440; documento, medios de pago y reporte también a 1366 y 390, sin desborde horizontal).
+
+### 8.3 Lectores: dinero ingresado frente a deuda cancelada
+
+| Concepto | Fuente | Incluye |
+|---|---|---|
+| **Dinero ingresado** | Caja / `PagoCuota.ImporteCobrado` | cuota + punitorio + recargo (o − descuento) del medio |
+| **Deuda cancelada en pesos** | `PagoCuota.ImporteTotal` | cuota + punitorio (sin ajuste) |
+| **Cobranza (dashboard, KPIs de mora)** | `ImporteAplicadoCuota` / `ImporteAplicadoCuotaUsd` | solo la cuota, igual que `Cuota.MontoPagado` en pesos |
+
+Inconsistencia confirmada con prueba (`F47_Lectores_*`): `DashboardService.PagosEnDolaresAsync` y `MoraService.PagosEnDolaresAplicadosDesdeAsync` sumaban
+`ImporteTotal` (cuota + punitorio) y `ImporteUsdAcreditado` (dólares de punitorio incluidos): con un cobro de $ 16.000 (US$ 5 de punitorio y US$ 5 de cuota) el
+dashboard informaba $ 16.000 y US$ 10. Afectaba cobranza del día, del mes y del año, la efectividad en dólares, la cobranza mensual y los KPIs de mora
+(`MontoCobradoHoy`, `TasaRecuperoMes`; estos KPIs no se muestran hoy en ninguna pantalla). Corregido a la parte de cuota. Efectividad: dólares de cuota
+cobrados / dólares de cuota vencidos, sin punitorios. El recargo o descuento nunca entró en la cobranza (se tomaba la deuda, no lo cobrado); ahora queda
+explícito.
+
+### 8.4 Cobros anteriores a la 4.7
+
+No tienen `DiferenciaCambio`, `ImporteCuotaAOrigen`, `ImporteAplicadoCuotaUsd`, ajuste ni `ImporteCobrado`. Tratamiento explícito:
+- **Reporte de diferencias:** no se incluyen ni se recalculan; se cuentan aparte y la pantalla muestra «N cobros en dólares del filtro se registraron antes de la
+  Fase 4.7, sin diferencia de cambio guardada…» (en el laboratorio, 5). El CSV exporta solo los cobros con diferencia registrada.
+- **Lectores:** usan `ImporteAplicadoCuota ?? ImporteTotal` y `ImporteAplicadoCuotaUsd ?? ImporteUsdAcreditado`: antes de la 4.7 no había punitorio en dólares,
+  todo lo acreditado fue cuota. Documento de prueba y comprobante: «cobrado» = `ImporteCobrado ?? ImporteTotal` (antes no había ajuste en dólares).
+
+### 8.5 Pruebas y revisión
+
+Todo sobre el commit definitivo de código `de1891a6` (la documentación posterior no cambia código), con la app de 4.7 detenida.
+
+| Conjunto | Aprobadas | Fallidas | Omitidas |
+|---|---|---|---|
+| Suite completa | 9.869 | 0 | 288 (requieren SQL Server; se cubren con el gate) |
+| Gate SQL Server (clases `*SqlServer*`, LocalDB, `QA_RELEASE_TURNO=1`), corrida completa | 239 | 7 | 31 |
+| Repetición aislada de las 6 fallas por tiempo | 6 | 0 | 0 |
+| Pruebas de JavaScript (`playwright.js-harness.config.js`), tras `e8673d73` | 51 | 0 | 0 |
+
+Detalle de las 7 fallas de la corrida completa del gate:
+- **`I4`** (`CancelarVsPagoLockModelSqlServerTests.I4_…`): excepción conocida del modelo de bloqueos, preexistente y documentada en
+  [fase-4-excepciones-y-defectos-preexistentes.md](fase-4-excepciones-y-defectos-preexistentes.md). No cambia en 4.7.
+- **6 por tiempo de espera de SQL Server** (`SqlException: Se agotó el tiempo de espera`, todas a los 37–40 s): `CAJA-04`, `H2a`, `CV-05`, `BAJA-09`, `ANT-03`
+  y `USD-CAJA-02`. Son pruebas de concurrencia con bloqueos; ninguna falla de negocio. Repetidas solas sobre el mismo binario, pasan 6/6 en 8 s. Durante la
+  corrida completa la misma LocalDB atendía además la app de la Fase 4 congelada (`:5245`, no se detuvo por restricción). Lo mismo se observó en 5.3.
+
+Omitidas: las 288 de la suite son las de SQL Server; las 31 del gate son pruebas condicionadas que ya se omitían en 5.3 (misma cantidad).
+
+**Revisión de Codex** (solo los cambios nuevos del cierre: `b354ed5d` y `f1b9cda1`): un hallazgo P2, confirmado y corregido en `e8673d73`: al pasar
+ConfigurarVenta a dólares el campo de gastos quedaba en 0 y al volver a pesos se perdía el valor cargado; ahora se guarda y se restaura (verificado con el
+script real: 1.500 → 0 de solo lectura → 1.500). Sin otros hallazgos.
+
+**Dashboard frente a Caja** (navegador, `de1891a6`): el Dashboard rotula la cobranza como «aplicada a cuotas, sin punitorios ni recargos; el dinero recibido
+figura en Caja» y la tabla mensual en dólares como «Pesos aplicados a cuotas». Caja muestra en «Cobrado» el dinero recibido (digital $ 74.382,90) y en cada
+movimiento la base y el recargo o descuento. Son indicadores distintos y así se presentan. Capturas `20-`, `21-` y `22-` en [capturas-4-7/cierre/](capturas-4-7/cierre/).
