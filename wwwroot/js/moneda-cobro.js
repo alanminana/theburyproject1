@@ -188,6 +188,16 @@
             destino?.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
+        // Cambiar la moneda o los dólares invalida la vista previa (y con ella «Confirmar»): con «Dólares billete» y sin importe válido,
+        // el servidor la rechaza y no queda una previsualización en pesos que permita cobrar sin recibir los dólares.
+        let ultimoEstado = null;
+        function avisarSiCambio(estado) {
+            if (estado === ultimoEstado) return;
+            const primera = ultimoEstado === null;
+            ultimoEstado = estado;
+            if (!primera) avisarCambio();
+        }
+
         function refrescar() {
             const esEfectivo = !!medio && medio.value === root.dataset.medioEfectivo;
             root.hidden = !esEfectivo;
@@ -197,24 +207,32 @@
             }
             const dolares = esEfectivo && elegido() === 'USD';
             if (panel) panel.hidden = !dolares;
-            if (usd) usd.disabled = !dolares;
+            if (usd) {
+                usd.disabled = !dolares;
+                usd.required = dolares;
+            }
             if (destino) destino.readOnly = dolares;
             // «Pagar total» completa pesos: con dólares billete el monto sale de los billetes.
             document.querySelector('[data-pago-total]')?.toggleAttribute('hidden', dolares);
             if (!dolares) {
                 if (calculo) calculo.textContent = '';
+                avisarSiCambio('ARS');
                 return;
             }
             const valor = Number.parseFloat(usd?.value || '');
             if (!Number.isFinite(valor) || valor <= 0) {
                 if (calculo) calculo.textContent = 'Ingresá los dólares que entrega el cliente.';
+                avisarSiCambio('USD:');
                 return;
             }
             const equivalente = redondear(valor * tipoCambio);
             const pesos = Number.isFinite(pesosMaximo) && pesosMaximo > 0 ? Math.min(equivalente, pesosMaximo) : equivalente;
             if (destino && destino.value !== pesos.toFixed(2)) {
                 destino.value = pesos.toFixed(2);
+                ultimoEstado = `USD:${valor}`;
                 avisarCambio();
+            } else {
+                avisarSiCambio(`USD:${valor}`);
             }
             if (calculo) {
                 const base = `US$\u00a0${ar.format(valor)} = $\u00a0${ar.format(equivalente)} a $\u00a0${ar.format(tipoCambio)}`;

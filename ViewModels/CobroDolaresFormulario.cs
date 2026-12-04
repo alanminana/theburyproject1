@@ -27,6 +27,8 @@ public sealed class CobroDolaresFormulario
     /// <summary>Null si se cobra en pesos. Lanza InvalidOperationException si eligió dólares y faltan datos.</summary>
     public CobroDolaresConfirmacion? ACobro()
     {
+        if (Moneda is not null && !EligioDolares && !string.Equals(Moneda, Pesos, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("La moneda de cobro no es válida.");
         if (!EligioDolares)
             return null;
         if (MontoUsd is not { } usd || usd <= 0m)

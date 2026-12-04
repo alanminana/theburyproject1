@@ -8,7 +8,7 @@ using TheBuryProject.Services.Models;
 namespace TheBuryProject.ViewModels.PagoCuota;
 
 /// <summary>Único modelo bindable del pago individual.</summary>
-public sealed class PagarCuotaInputModel
+public sealed class PagarCuotaInputModel : IValidatableObject
 {
     [Display(Name = "Importe ingresado")]
     [Required(ErrorMessage = "El importe es obligatorio.")]
@@ -58,6 +58,34 @@ public sealed class PagarCuotaInputModel
     [Display(Name = "Dólares billete (US$)")]
     [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Los dólares deben estar entre US$ 0,01 y US$ 1.000.000.")]
     public decimal? DolaresBilleteUsd { get; set; }
+
+    /// <summary>
+    /// Fase 4.8: moneda de cobro elegida en el formulario («ARS» o «USD»; null si la pantalla no ofrece dólares billete). Con «USD» los dólares
+    /// son obligatorios: sin ellos el cobro se registraría en pesos aunque el operador eligió dólares (ingreso ficticio en pesos).
+    /// </summary>
+    public string? MonedaCobro { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        switch (MonedaCobro)
+        {
+            case null:
+                break;
+            case "USD" when DolaresBilleteUsd is null:
+                yield return new ValidationResult("Elegiste cobrar en dólares billete: ingresá los dólares que entrega el cliente.",
+                    new[] { nameof(DolaresBilleteUsd) });
+                break;
+            case "ARS" when DolaresBilleteUsd is not null:
+                yield return new ValidationResult("Elegiste cobrar en pesos: no se informan dólares billete.", new[] { nameof(DolaresBilleteUsd) });
+                break;
+            case "USD":
+            case "ARS":
+                break;
+            default:
+                yield return new ValidationResult("La moneda de cobro no es válida.", new[] { nameof(MonedaCobro) });
+                break;
+        }
+    }
 }
 
 /// <summary>Fase 4.3: datos de una cuota en dólares para las pantallas de cobro (null en pesos fijos).</summary>
