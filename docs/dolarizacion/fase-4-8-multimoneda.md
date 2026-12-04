@@ -258,7 +258,7 @@ efectivo: confirmarla afirma que se cobró en pesos). La declaración cubre la i
 | Venta cancelada con cobro **declarado** | No admite más dólares; el cierre resuelve la declaración como «operación anulada» y cierra | Prueba |
 | Devolución de una venta cobrada en dólares | Sale en pesos; el libro de dólares no cambia | Prueba |
 | Cobro de cuota anulado | No admite dólares (exige cobro aplicado); la declaración se resuelve como anulada al cerrar | Prueba (lote 3) + regla del cierre |
-| Traslados | No hay traslados entre cajas ni hacia Tesorería para dólares: los dólares salen de la caja solo con movimientos manuales (extracción, gasto) que no pueden dejar el saldo en negativo. Tesorería opera solo en pesos | Revisión del código + prueba del lote 2 |
+| Traslados | **Actualizado el 2026-12-04:** traslados entre cajas en dos fases (ver «Antes de integrar», punto 2). Tesorería sigue operando solo en pesos | Pruebas + SQL Server USD-TRAS-01..04 + navegador |
 | Recepción con el cierre en curso | Espera el bloqueo y se rechaza («caja cerrada»), sin egreso en pesos ni dólares | **SQL Server real** (USD-REC-01) |
 | Cierre con una recepción en vuelo | Espera e incorpora el cambio en pesos (egreso $ 150.000 con el vuelto) y los US$ 150; diferencia cero en las dos monedas | **SQL Server real** (USD-REC-02) |
 | Cierre con una declaración en vuelo | Espera y se rechaza: no cierra con un cobro en dólares pendiente | **SQL Server real** (USD-REC-03) |
@@ -351,6 +351,123 @@ para la revisión a 390 px y cierre #8 exacto.
 - SQL Server real de la fase: USD-REC-01, 02 y 03 pasan.
 - Revisión de Codex (adversarial, N2): un hallazgo medium (reintento de recepciones anteriores a la migración), confirmado y corregido, con prueba.
 
+## Antes de integrar — pendientes de la verificación de fd5c14bb (2026-12-04)
+
+### 1. Moneda de cobro elegida antes de confirmar (reemplaza la alternativa (a) descartada en el punto 2)
+
+**Qué cambia.** En una venta en efectivo, el cajero elige **antes de confirmar** si cobra en pesos o en dólares billete. Con dólares, la
+recepción (egreso en pesos «Cambio por dólares billete» + ingreso en dólares) va **en la misma transacción** que la confirmación: no existe
+un momento en que la caja en pesos tenga un ingreso que en realidad fueron dólares.
+
+| Entrada | Dónde se elige | Resultado |
+|---|---|---|
+| Asistente de edición de la venta (Confirmar / Confirmar y facturar) | Paso «Pago», bloque «Moneda de cobro» (solo con «Efectivo») | Confirmación + recepción en una transacción; con facturación, factura en pesos en el mismo paso |
+| Cotizador («Confirmar Mi Venta») | Modal de confirmación | Igual; si se rechaza, el modal queda abierto con el motivo |
+| Cobro de cuota de crédito en dólares | «Moneda de cobro» del formulario de pago | El monto en pesos es el equivalente de los billetes a la cotización del cobro, **acotado a lo que cancela la deuda**; el excedente es vuelto en pesos |
+
+Reglas (las valida el servidor, no solo la pantalla):
+
+- La moneda elegida viaja con el formulario. **Dólares sin importe se rechaza**; pesos con dólares informados se rechaza; una moneda
+  desconocida se rechaza. Nunca se interpreta como cobro en pesos (hallazgo `high` de la revisión de Codex, corregido con pruebas).
+- Los dólares tienen que cubrir el total; el vuelto en pesos tiene que ser menor al tope configurado (D48-02) y la caja tiene que tener
+  los pesos para darlo.
+- La cotización que vio el cajero tiene que seguir vigente al confirmar; si cambió, no se confirma nada y se vuelve a mostrar.
+- Permiso `caja.movements`, compuerta de la caja en dólares abierta y medio «Efectivo»; cualquier otro medio no admite dólares.
+- Reintento con la misma clave: no duplica la recepción.
+- En la pantalla: con dólares el importe es obligatorio y cambiar moneda o importe invalida la vista previa (el botón de confirmar queda
+  deshabilitado hasta tener una vista previa válida del servidor).
+
+El estado pendiente explícito del punto 2 (declarar, completar o descartar) **sigue existiendo** para recibir dólares después de una
+confirmación hecha en pesos (por ejemplo, una venta confirmada antes de esta ronda o por un camino sin el bloque de moneda).
+
+### 2. Traslados de dólares billete entre cajas
+
+Reemplaza la fila «Traslados» del punto 4 (antes no existían).
+
+**Flujo en dos fases:** envío → **en tránsito** → recepción (caja destino) o anulación (vuelve a la origen).
+
+| Fase | Quién | Efecto en caja | Controles |
+|---|---|---|---|
+| Envío | Usuario con `caja.movements` en el turno abierto de la caja origen | Egreso en dólares en la origen | Saldo de dólares suficiente (nunca negativo), destino distinto y activo, motivo obligatorio, clave de idempotencia, compuerta abierta |
+| Recepción | Usuario con `caja.movements` en un turno abierto **de la caja destino** | Ingreso en dólares en la destino | Solo la caja destino; una sola vez; rechazado si se anuló |
+| Anulación | **Quien envió o un supervisor**, con motivo | Reintegro en dólares a la origen (en el turno abierto de la origen) | Solo mientras está en tránsito; rechazada si ya se recibió |
+
+- **Concurrencia:** cada fase toma el bloqueo de la apertura que modifica (el mismo del cierre y de la recepción de dólares). Probado con
+  SQL Server real: anulación contra recepción en vuelo y viceversa (gana una sola), envío contra cierre en curso y cierre contra envío en
+  vuelo (USD-TRAS-01 a 04).
+- **Conciliación:** un traslado en tránsito **no bloquea** el cierre: cada caja arquea los billetes que tiene. La origen cierra sin los
+  dólares enviados; la destino los suma cuando los recibe (en su turno vigente). Si la origen cerró y se anula después, el reintegro entra
+  en el turno abierto siguiente de la origen.
+- **Trazabilidad:** cada traslado guarda origen, destino, importe, motivo, quién y cuándo envió, quién y cuándo lo resolvió, motivo de
+  anulación y los dos movimientos; auditoría por cada fase. El detalle de cada caja muestra «Dólares en tránsito» (sale / llega) con
+  «Recibir» o «Anular y reintegrar».
+- Tesorería sigue operando solo en pesos.
+- Migración aditiva `20261204162705_Moneda_Fase48_TrasladosDolares` (tabla `TrasladosDolares`); aplicada **solo** a la base del
+  laboratorio `TheBuryDolar_f48`, con respaldo previo.
+
+### 3. Venta pactada en USD con factura en pesos
+
+Decisiones necesarias, con alternativas y recomendación: [fase-4-8-venta-pactada-usd-decisiones.md](fase-4-8-venta-pactada-usd-decisiones.md).
+No implementada.
+
+### Validación de esta ronda
+
+**Pruebas ejecutadas por Claude** (máquina de validación, código definitivo `509354b3`; laboratorio :5247 detenido durante las corridas):
+
+| Corrida | Entorno | Resultado |
+|---|---|---|
+| A. Suite completa sin SQL Server | SQLite en memoria y HTTP; sin variables `QA_*` | **9.958 superadas, 0 con error, 295 omitidas** (las de SQL Server, los preparadores E2E y el arranque en producción) en 12 min |
+| B. Todas las pruebas de concurrencia en SQL Server + exportaciones en SQL Server | LocalDB, catálogos descartables `qa_*_f48` recreados de cero antes de correr (`qa_fin_conc_f48` vacío; los demás los crea y borra cada arnés) | 287 superadas, 2 con error, 9 omitidas, en 1 h 34 min |
+| B, aparte | `FinS002Venta` (faltaba `QA_FIN_S002_SQL` en B) y `FinCaja` completa | **34/34** |
+
+Las 2 con error de B: **I4** de `CancelarVsPagoLockModel` (el «FAIL esperado» documentado: modelo con SQL directo, sin servicios) y
+**CAJA-03-DEVOLUCION** (tiempo de espera de LocalDB del cierre bajo la carga de la corrida; aparte pasa). Omitidas que quedan: la
+medición de rendimiento (`QA_DOLAR_PERF`, no es una prueba de aceptación), `ArranqueProductionSinBase` (exige un SQL Server con
+credenciales de administración) y los preparadores de datos E2E (no son pruebas).
+
+Pruebas nuevas de la ronda: cobro al confirmar (12), traslados (12), billetes en cobro de cuota (7), SQL Server real de traslados
+USD-TRAS-01 a 04, moneda de cobro incoherente por HTTP (4) y unitarias del formulario (7).
+
+**Revisión de Codex** (adversarial, N2, solo lectura; hash del worktree igual antes y después): primera pasada sobre `9d838a80` con un
+hallazgo **high** (cuota: «Dólares billete» con importe vacío se cobraba en pesos), confirmado y corregido en `509354b3` con pruebas;
+segunda pasada sobre el delta: **aprobada**, sin hallazgos.
+
+**Verificado por Claude en el navegador** (lab :5247):
+
+| Pantalla | 1440 | 768 | 390 | Qué se comprobó |
+|---|---|---|---|---|
+| Venta: moneda de cobro (asistente) | ✓ | ✓ | ✓ | Visible solo con «Efectivo»; faltante, vuelto y tope; bloqueo en Revisión con vuelta a Pago; rechazo del servidor; confirmar y facturar con US$ 14 (vuelto $ 877) |
+| Cotizador: «Confirmar Mi Venta» con dólares | ✓ | ✓ | ✓ | El modal queda abierto con el motivo si se rechaza; venta 22 confirmada con US$ 13 |
+| Cobro de cuota con billetes | ✓ | ✓ | ✓ | Tope al saldo y vuelto; fila «Dólares billete recibidos»; USD sin importe deja «Confirmar» deshabilitado con el mensaje del servidor |
+| Trasladar dólares | ✓ | ✓ | ✓ | Rechazo por saldo insuficiente; envío |
+| Detalle de caja: dólares en tránsito | ✓ | ✓ | ✓ | Recepción en la caja destino (otro usuario); anulación con motivo obligatorio y reintegro; a 390 el motivo ocupa el ancho |
+
+Corregido durante el recorrido: la descripción del egreso del traslado decía «(en tránsito)» para siempre (ahora «Traslado a …»; el estado
+vigente está en el panel) y el campo del motivo de anulación quedaba angosto en mobile.
+
+**Cambios en la base del laboratorio** (`TheBuryDolar_f48`, única base tocada; respaldo previo
+`TheBuryDolar_f48_pre_traslados.bak` en la carpeta de respaldos de la máquina de validación): migración `20261204162705` aplicada;
+medio de pago «Efectivo» creado (no existía en el lab); apertura 9 (caja 2) y 10 (caja 1, usuario administrador) abiertas; venta 10
+confirmada y facturada con dólares (se aceptaron los precios nuevos que pedía la protección de cambio de precios); venta 22 creada desde
+el cotizador; crédito 9: cuota 23 pagada con US$ 4 y cuota 24 parcial con US$ 2; traslados #1 recibido, #2 y #3 anulados.
+
+### Matriz de aceptación de esta ronda
+
+| Punto pedido | Criterio | Evidencia | Estado |
+|---|---|---|---|
+| 1. Moneda de cobro antes de confirmar | Sin ingreso ficticio en pesos por ningún camino con el bloque de moneda | Pruebas de servicio, HTTP y unitarias + navegador en las tres resoluciones + Codex (high corregido, re-revisión aprobada) | Cumplido |
+| 2. Traslados de dólares entre cajas | Trazabilidad, permisos, conciliación, concurrencia | 12 pruebas + SQL Server USD-TRAS-01..04 + navegador (envío, recepción, anulación) | Cumplido |
+| 3. Venta pactada en USD con factura en pesos | Decisiones con alternativas y recomendación | [fase-4-8-venta-pactada-usd-decisiones.md](fase-4-8-venta-pactada-usd-decisiones.md) | Cumplido (decisiones del propietario y del contador pendientes) |
+| 4. Suite completa sobre el código definitivo | Catálogos preparados, entorno aislado | Corridas A y B (arriba) | Cumplido; I4 esperado y un tiempo de espera de LocalDB que pasa aparte |
+| 5. Documentar y publicar | Doc, matriz, commit y push de la rama | Este documento; rama publicada sin PR | Cumplido |
+
+**Hallazgos fuera de alcance (no corregidos, registrados):**
+
+- La capa de visualización en USD convierte algunos importes de pantallas de consulta que no los necesitan convertidos (ya mitigado con
+  `data-moneda-fija` en las pantallas de esta ronda; revisar el resto en una pasada propia).
+- «Confirmar y facturar»: si la facturación falla después de confirmar, el reintento no es idempotente (preexistente, no es de la
+  dolarización).
+
 ## Pendientes (no los resuelve el software)
 
 - **C-00** (asesor legal): habilitar la operación en dólares fuera del laboratorio.
@@ -360,8 +477,9 @@ para la revisión a 390 px y cierre #8 exacto.
 - **Facturar en dólares** (D48-03): decisión fiscal del contador.
 - **Tope de vuelto** (D48-02): ya es configurable (permiso `moneda.configure`, motivo y auditoría); el valor inicial de US$ 100 queda
   **pendiente de aprobación comercial** del propietario.
-- **Venta pactada en USD con factura en pesos**: requiere las decisiones listadas en «Cierre de la fase», punto 5 (cotización de la
-  factura y diferencia de cambio: contador, C-13 y D48-03).
+- **Venta pactada en USD con factura en pesos**: decisiones VP-01 a VP-10 en
+  [fase-4-8-venta-pactada-usd-decisiones.md](fase-4-8-venta-pactada-usd-decisiones.md) (alcance, cálculo y cotización del pacto: propietario;
+  cotización de la factura, diferencia de cambio y devoluciones: contador, C-13 y D48-03).
 - **Política de cancelación con dólares recibidos** (aplicada: se devuelve en pesos, los dólares quedan en caja): confirmar con el
   propietario y el contador.
 - Integración: la rama no se fusiona, no se migra ninguna base real y no se despliega sin autorización específica.
