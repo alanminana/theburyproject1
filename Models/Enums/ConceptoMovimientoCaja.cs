@@ -30,6 +30,8 @@ namespace TheBuryProject.Models.Enums
         /// equivalente (oficial comprador); los dólares entran en el libro de dólares (MovimientoCajaDolares) vinculado.
         /// </summary>
         CambioMoneda = 40,
+        /// <summary>Fase 4.8: traslado de dólares billete entre cajas (solo en el libro de dólares; ver TrasladoDolares).</summary>
+        TrasladoEntreCajas = 41,
         Otro = 99
     }
 }

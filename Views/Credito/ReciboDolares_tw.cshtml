@@ -57,9 +57,9 @@
                 <span class="block text-xs muted-2" data-desglose-usd>cuota US$ @Model.UsdACuota.ToString("N2") · punitorio US$ @Model.UsdAPunitorio.ToString("N2") (@Model.PesosAPunitorio.ToString("C2"))</span></dd></div>
             <div class="kv-row"><dt>Ajuste del medio de pago</dt><dd class="num" data-ajuste>@Model.AjusteMedioPago.ToString("C2")@(Model.PorcentajeAjusteMedioPago != 0m ? $" ({Model.PorcentajeAjusteMedioPago:0.##} %)" : "")</dd></div>
             <div class="kv-row"><dt>Total cobrado (entra a caja)</dt><dd class="num" data-total-cobrado><strong>@Model.TotalCobrado.ToString("C2")</strong></dd></div>
-            <div class="kv-row"><dt>Cotización aplicada (dólar oficial comprador)</dt><dd class="num">$ @Model.TipoCambioCobro.ToString("N4")</dd></div>
+            <div class="kv-row"><dt>Cotización aplicada (dólar oficial comprador)</dt><dd class="num" data-moneda-fija>$ @Model.TipoCambioCobro.ToString("N4")</dd></div>
             <div class="kv-row"><dt>Saldo restante de la cuota</dt><dd class="num">US$ @Model.SaldoUsdRestanteCuota.ToString("N2")</dd></div>
-            <div class="kv-row"><dt>Cotización de origen del crédito</dt><dd class="num">$ @Model.TipoCambioOrigen.ToString("N4")</dd></div>
+            <div class="kv-row"><dt>Cotización de origen del crédito</dt><dd class="num" data-moneda-fija>$ @Model.TipoCambioOrigen.ToString("N4")</dd></div>
             <div class="kv-row"><dt>La parte de cuota a la cotización de origen</dt><dd class="num">@Model.PesosAlOrigen.ToString("C2") <span class="text-xs muted-2">(informativo)</span></dd></div>
             <div class="kv-row"><dt>Diferencia respecto del origen</dt><dd class="num">@Model.DiferenciaRespectoDelOrigen.ToString("C2") <span class="text-xs muted-2">(sin tratamiento contable asignado)</span></dd></div>
             @if (Model.MovimientoCajaId.HasValue)

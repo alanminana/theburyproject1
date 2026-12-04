@@ -75,6 +75,15 @@ namespace TheBuryProject.Services.Interfaces
         }
 
         Task<bool> ConfirmarVentaAsync(int id);
+
+        /// <summary>
+        /// Fase 4.8: confirma una venta en efectivo cobrándola en dólares billete en la MISMA transacción (ingreso en pesos, cambio y dólares).
+        /// Sin <paramref name="cobroDolares"/> equivale a <see cref="ConfirmarVentaAsync(int)"/>.
+        /// </summary>
+        Task<bool> ConfirmarVentaAsync(int id, TheBuryProject.Services.Moneda.CobroDolaresConfirmacion? cobroDolares) =>
+            cobroDolares is null
+                ? ConfirmarVentaAsync(id)
+                : throw new NotSupportedException("Esta implementación no admite cobrar en dólares al confirmar.");
         /// <summary>
         /// Confirma una venta con crédito personal: genera cuotas, marca crédito como Generado
         /// </summary>

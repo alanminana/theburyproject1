@@ -1,0 +1,33 @@
+@using System.Globalization
+@using TheBuryProject.Services.Interfaces
+@using TheBuryProject.Services.Moneda
+@using TheBuryProject.ViewModels.PagoCuota
+@model PagoCuotaDolaresViewModel
+@inject ICajaDolaresService CajaDolares
+@inject ICurrentUserService Usuario
+@{
+    // Fase 4.8: «Dólares billete» como moneda de cobro, elegida antes de confirmar. Solo con la caja en dólares disponible y el permiso de
+    // movimientos de caja; el servidor vuelve a exigir todo y recibe los billetes en la misma transacción que el cobro.
+    var disponible = CajaDolares.MotivoNoDisponible() is null && Usuario.HasPermission("caja", "movements") && Model.TipoCambioId.HasValue;
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var inv = CultureInfo.InvariantCulture;
+}
+@if (disponible)
+{
+    <fieldset class="sm:col-span-2 rounded-xl border border-white/10 bg-white/5 p-3 text-sm" data-cobro-billete-cuota data-moneda-fija
+              data-tipo-cambio="@Model.TipoCambio.ToString(inv)" data-pesos-maximo="@Model.PesosParaCancelarSaldo.ToString(inv)" data-monto-destino="[data-pago-monto]" data-medio-fuente="[data-pago-medio]"
+              data-medio-efectivo="Efectivo">
+        <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Moneda de cobro</legend>
+        <div class="flex flex-wrap gap-x-6 gap-y-2" role="radiogroup" aria-describedby="cobro-billete-ayuda">
+            <label class="inline-flex items-center gap-2"><input type="radio" name="cobro-billete-moneda" value="ARS" checked data-cobro-billete-opcion /> Pesos</label>
+            <label class="inline-flex items-center gap-2"><input type="radio" name="cobro-billete-moneda" value="USD" data-cobro-billete-opcion /> Dólares billete</label>
+        </div>
+        <p id="cobro-billete-ayuda" class="hint">Solo con «Efectivo». Con dólares billete, el monto en pesos es su equivalente a $&nbsp;@Model.TipoCambio.ToString("N2", ar) y los billetes se registran junto con el cobro; lo que exceda el saldo vuelve en pesos.</p>
+        <div class="mt-3" data-cobro-billete-dolares hidden>
+            <label for="dolares-billete-usd" class="label">Dólares que entrega el cliente (US$) <span class="req">*</span></label>
+            <input id="dolares-billete-usd" name="Input.DolaresBilleteUsd" type="number" inputmode="decimal" min="0.01" step="0.01"
+                   class="field mono" style="max-width:12rem" disabled aria-describedby="cobro-billete-calculo" data-cobro-billete-usd />
+            <p id="cobro-billete-calculo" class="hint" aria-live="polite" data-cobro-billete-calculo></p>
+        </div>
+    </fieldset>
+}

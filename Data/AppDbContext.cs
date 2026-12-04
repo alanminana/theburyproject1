@@ -139,6 +139,7 @@ namespace TheBuryProject.Data
         public DbSet<MovimientoCaja> MovimientosCaja { get; set; }
         public DbSet<MovimientoCajaDolares> MovimientosCajaDolares { get; set; }
         public DbSet<CobroDolaresPendiente> CobrosDolaresPendientes { get; set; }
+        public DbSet<TrasladoDolares> TrasladosDolares { get; set; }
         public DbSet<CierreCaja> CierresCaja { get; set; }
         public DbSet<CajaVendedor> CajaVendedores { get; set; }
 
@@ -2708,6 +2709,27 @@ namespace TheBuryProject.Data
             });
 
             // CobroDolaresPendiente (fase 4.8, D48-04): cobro en dólares declarado y todavía no recibido. Bloquea el cierre de la caja.
+            // Fase 4.8: traslados de dólares billete entre cajas (dos pasos: enviar y recibir o anular).
+            modelBuilder.Entity<TrasladoDolares>(entity =>
+            {
+                entity.ToTable("TrasladosDolares", t =>
+                {
+                    t.HasCheckConstraint("CK_TrasladosDolares_Monto", "[MontoUsd] > 0");
+                    t.HasCheckConstraint("CK_TrasladosDolares_CajasDistintas", "[CajaOrigenId] <> [CajaDestinoId]");
+                });
+                entity.Property(e => e.Estado).HasConversion<int>();
+                entity.HasOne(e => e.CajaOrigen).WithMany().HasForeignKey(e => e.CajaOrigenId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.CajaDestino).WithMany().HasForeignKey(e => e.CajaDestinoId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.AperturaOrigen).WithMany().HasForeignKey(e => e.AperturaOrigenId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.AperturaResolucion).WithMany().HasForeignKey(e => e.AperturaResolucionId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.MovimientoSalida).WithMany().HasForeignKey(e => e.MovimientoSalidaId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.MovimientoResolucion).WithMany().HasForeignKey(e => e.MovimientoResolucionId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.IdempotencyKey).IsUnique();
+                entity.HasIndex(e => new { e.CajaDestinoId, e.Estado });
+                entity.HasIndex(e => new { e.CajaOrigenId, e.Estado });
+                entity.HasIndex(e => e.AperturaOrigenId);
+            });
+
             modelBuilder.Entity<CobroDolaresPendiente>(entity =>
             {
                 entity.ToTable("CobrosDolaresPendientes", t =>

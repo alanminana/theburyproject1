@@ -6,7 +6,11 @@ using TheBuryProject.Services.Moneda;
 namespace TheBuryProject.ViewComponents
 {
     /// <summary>Fase 4.8: bloque «Dólares billete» del detalle de una apertura: saldo, arqueo y movimientos propios, aparte de los pesos.</summary>
-    public class CajaDolaresViewComponent(ICajaDolaresService cajaDolares, AppDbContext context) : ViewComponent
+    public class CajaDolaresViewComponent(
+        ICajaDolaresService cajaDolares,
+        AppDbContext context,
+        ITrasladoDolaresService? traslados = null,
+        TheBuryProject.Services.Interfaces.ICurrentUserService? usuario = null) : ViewComponent
     {
         public sealed record Modelo(
             int AperturaId,
@@ -14,7 +18,10 @@ namespace TheBuryProject.ViewComponents
             IReadOnlyList<Models.Entities.MovimientoCajaDolares> Movimientos,
             Models.Entities.CierreCaja? Cierre,
             bool PuedeRegistrar,
-            IReadOnlyList<Models.Entities.CobroDolaresPendiente> CobrosPendientes);
+            IReadOnlyList<Models.Entities.CobroDolaresPendiente> CobrosPendientes,
+            IReadOnlyList<TrasladoDolaresResumen> TrasladosEnTransito,
+            string? UsuarioActual,
+            bool EsSupervisor);
 
         public async Task<IViewComponentResult> InvokeAsync(int aperturaId, bool puedeRegistrar)
         {
@@ -32,7 +39,18 @@ namespace TheBuryProject.ViewComponents
                 : Array.Empty<Models.Entities.CobroDolaresPendiente>();
             if (!disponible && !resumen.TieneDolares && pendientes.Count == 0)
                 return Content(string.Empty);
-            return View(new Modelo(aperturaId, resumen, movimientos, cierre, disponible && puedeRegistrar && cierre is null, pendientes));
+
+            // Traslados en tránsito de esta caja (salientes y entrantes): solo con el turno abierto, que es donde se reciben o anulan.
+            IReadOnlyList<TrasladoDolaresResumen> enTransito = Array.Empty<TrasladoDolaresResumen>();
+            if (cierre is null && disponible && traslados is not null)
+            {
+                var cajaId = await context.AperturasCaja.AsNoTracking().Where(a => a.Id == aperturaId).Select(a => a.CajaId).FirstOrDefaultAsync(HttpContext.RequestAborted);
+                enTransito = await traslados.ObtenerEnTransitoAsync(cajaId, HttpContext.RequestAborted);
+            }
+            var supervisor = usuario is not null
+                && (usuario.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) || usuario.IsInRole(TheBuryProject.Models.Constants.Roles.Administrador));
+            return View(new Modelo(aperturaId, resumen, movimientos, cierre, disponible && puedeRegistrar && cierre is null, pendientes,
+                enTransito, usuario?.GetUsername(), supervisor));
         }
     }
 }

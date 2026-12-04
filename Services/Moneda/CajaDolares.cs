@@ -57,13 +57,27 @@ namespace TheBuryProject.Services.Moneda
     /// Exactamente uno de <paramref name="VentaId"/> o <paramref name="PagoCuotaId"/>.
     /// </summary>
     /// <param name="CotizacionAceptadaId">Cotización que se mostró al cajero: si ya no es la que corresponde, no se registra nada.</param>
+    /// <param name="ExigeCubrirTodo">
+    /// Cobro elegido en dólares al confirmar la operación: los dólares tienen que cubrir todo lo que ingresó en pesos (con vuelto en pesos).
+    /// Un pago mixto no se registra así: sin registro de qué parte se cobró en pesos, otra recepción podría volver a convertirla.
+    /// </param>
     public sealed record RecepcionDolares(
         int AperturaCajaId,
         decimal MontoUsd,
         int? VentaId,
         int? PagoCuotaId,
         int CotizacionAceptadaId,
-        Guid IdempotencyKey);
+        Guid IdempotencyKey,
+        bool ExigeCubrirTodo = false);
+
+    /// <summary>
+    /// Moneda de cobro elegida ANTES de confirmar una venta en efectivo: los dólares billete se reciben en la misma transacción que la confirmación
+    /// (ingreso en pesos, cambio y dólares), así nunca queda un ingreso en pesos que no ocurrió.
+    /// </summary>
+    public sealed record CobroDolaresConfirmacion(decimal MontoUsd, int CotizacionAceptadaId, Guid IdempotencyKey);
+
+    /// <summary>Lo que la pantalla necesita para ofrecer el cobro en dólares al confirmar: cotización a usar y tope del vuelto.</summary>
+    public sealed record CondicionesCobroDolares(int CotizacionId, decimal TipoCambio, decimal VueltoMaximoUsd, string OrigenCotizacion);
 
     /// <summary>Resultado de una recepción: pesos que cubrió y vuelto en pesos entregado.</summary>
     public sealed record ResultadoRecepcionDolares(
@@ -154,6 +168,9 @@ namespace TheBuryProject.Services.Moneda
 
         Task<ResultadoRecepcionDolares> RecibirAsync(RecepcionDolares pedido, string usuario, CancellationToken cancellationToken = default);
 
+        /// <summary>Condiciones para cobrar una venta en dólares billete al confirmarla; null si la caja en dólares no está disponible o no hay cotización vigente.</summary>
+        Task<CondicionesCobroDolares?> ObtenerCondicionesVentaAsync(CancellationToken cancellationToken = default);
+
         /// <summary>D48-02: tope del vuelto en dólares (configurable, nunca más de US$ 100).</summary>
         Task<decimal> ObtenerVueltoMaximoUsdAsync(CancellationToken cancellationToken = default);
 
@@ -214,6 +231,7 @@ namespace TheBuryProject.Services.Moneda
             ConceptoMovimientoCaja.AnticipoCredito => "Anticipo",
             ConceptoMovimientoCaja.DevolucionCliente => "Devolución",
             ConceptoMovimientoCaja.CambioMoneda => "Cambio de moneda",
+            ConceptoMovimientoCaja.TrasladoEntreCajas => "Traslado entre cajas",
             _ => "Otro"
         };
 
@@ -372,6 +390,11 @@ namespace TheBuryProject.Services.Moneda
                 throw new InvalidOperationException(
                     $"Los dólares entregados superan lo que falta cubrir (${pendiente.PendientePesos:N2}) por US$ {tope:N2} o más: el vuelto sería ${vuelto:N2}. Recibí menos dólares.");
 
+            if (pedido.ExigeCubrirTodo && aplicado < pendiente.PendientePesos)
+                throw new InvalidOperationException(
+                    $"Los dólares (US$ {pedido.MontoUsd:N2} = ${equivalente:N2}) no cubren el total a cobrar (${pendiente.PendientePesos:N2}). " +
+                    "Con «Dólares billete» se cobra todo en dólares; para un pago mixto confirmá en pesos y recibí los dólares desde el detalle.");
+
             // La caja en pesos entrega el equivalente: lo que la operación había ingresado en pesos (y el vuelto) sale en efectivo.
             var fisico = CajaService.CalcularResumenFisico(await context.AperturasCaja.AsNoTracking()
                 .Include(a => a.Movimientos).FirstAsync(a => a.Id == pedido.AperturaCajaId, cancellationToken));
@@ -445,6 +468,17 @@ namespace TheBuryProject.Services.Moneda
             logger.LogInformation("Recepción de dólares billete: {Operacion} US$ {Usd:N2} a {Tc} = ${Pesos:N2} (vuelto ${Vuelto:N2}) por {Usuario}",
                 pendiente.Operacion, pedido.MontoUsd, pendiente.TipoCambio, equivalente, vuelto, usuario);
             return new ResultadoRecepcionDolares(ingresoUsd, pendiente.TipoCambio, equivalente, aplicado, vuelto, EsReintento: false);
+        }
+
+        public async Task<CondicionesCobroDolares?> ObtenerCondicionesVentaAsync(CancellationToken cancellationToken = default)
+        {
+            if (MotivoNoDisponible() is not null || cotizaciones is null)
+                return null;
+            var cotizacion = await cotizaciones.ObtenerAsync(cancellationToken);
+            if (cotizacion is null || cotizacion.Estado != EstadoCotizacionDolar.Vigente || cotizacion.Compra <= 0m)
+                return null;
+            return new CondicionesCobroDolares(cotizacion.Id, cotizacion.Compra, await ObtenerVueltoMaximoUsdAsync(cancellationToken),
+                "dólar oficial comprador vigente");
         }
 
         public async Task<decimal> ObtenerVueltoMaximoUsdAsync(CancellationToken cancellationToken = default)

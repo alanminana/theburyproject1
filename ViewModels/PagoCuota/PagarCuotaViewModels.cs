@@ -53,6 +53,11 @@ public sealed class PagarCuotaInputModel
     [Display(Name = "Motivo de la autorización")]
     [StringLength(500, ErrorMessage = "El motivo admite hasta 500 caracteres.")]
     public string? MotivoCotizacionVencida { get; set; }
+
+    /// <summary>Fase 4.8: «Dólares billete» como moneda de cobro (solo cuotas de créditos en dólares, en efectivo). Null = cobro en pesos.</summary>
+    [Display(Name = "Dólares billete (US$)")]
+    [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Los dólares deben estar entre US$ 0,01 y US$ 1.000.000.")]
+    public decimal? DolaresBilleteUsd { get; set; }
 }
 
 /// <summary>Fase 4.3: datos de una cuota en dólares para las pantallas de cobro (null en pesos fijos).</summary>

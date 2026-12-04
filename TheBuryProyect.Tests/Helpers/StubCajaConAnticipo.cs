@@ -43,6 +43,19 @@ internal sealed class StubCajaConAnticipo : ICajaService
     public List<decimal> Cobros { get; } = new();
 
     /// <summary>Asienta un ingreso real en la base de la prueba (igual que la caja real), para ejercitar la FK y la atomicidad del cobro.</summary>
+    // Como la caja real: el movimiento guarda el tipo de pago que informa el llamador (la recepción de dólares billete lo exige en efectivo).
+    public async Task<MovimientoCaja?> RegistrarMovimientoCuotaAsync(int cuotaId, string creditoNumero, int numeroCuota, decimal montoBase, decimal recargoMedioPago,
+        TipoPago? tipoPago, string medioPago, string usuario, int aperturaIdCandidata)
+    {
+        var movimiento = await RegistrarMovimientoCuotaAsync(cuotaId, creditoNumero, numeroCuota, montoBase + recargoMedioPago, medioPago, usuario);
+        if (movimiento is not null && tipoPago is not null)
+        {
+            movimiento.TipoPago = tipoPago;
+            await Contexto!.SaveChangesAsync();
+        }
+        return movimiento;
+    }
+
     public async Task<MovimientoCaja?> RegistrarMovimientoCuotaAsync(int cuotaId, string creditoNumero, int numeroCuota, decimal monto, string medioPago, string usuario)
     {
         if (FallarCuota) throw new InvalidOperationException("Falla simulada de caja.");

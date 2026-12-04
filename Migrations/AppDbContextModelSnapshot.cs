@@ -12257,6 +12257,111 @@ namespace TheBuryProject.Migrations
                     b.ToTable("TiposDocumento", (string)null);
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.TrasladoDolares", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AperturaOrigenId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AperturaResolucionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CajaDestinoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CajaOrigenId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaEnvio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaResolucion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MontoUsd")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("MovimientoResolucionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MovimientoSalidaId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UsuarioEnvio")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("UsuarioResolucion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AperturaOrigenId");
+
+                    b.HasIndex("AperturaResolucionId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("MovimientoResolucionId");
+
+                    b.HasIndex("MovimientoSalidaId");
+
+                    b.HasIndex("CajaDestinoId", "Estado");
+
+                    b.HasIndex("CajaOrigenId", "Estado");
+
+                    b.ToTable("TrasladosDolares", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TrasladosDolares_CajasDistintas", "[CajaOrigenId] <> [CajaDestinoId]");
+
+                            t.HasCheckConstraint("CK_TrasladosDolares_Monto", "[MontoUsd] > 0");
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.UmbralAutorizacion", b =>
                 {
                     b.Property<int>("Id")
@@ -14634,6 +14739,55 @@ namespace TheBuryProject.Migrations
                         .IsRequired();
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.TrasladoDolares", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.AperturaCaja", "AperturaOrigen")
+                        .WithMany()
+                        .HasForeignKey("AperturaOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TheBuryProject.Models.Entities.AperturaCaja", "AperturaResolucion")
+                        .WithMany()
+                        .HasForeignKey("AperturaResolucionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TheBuryProject.Models.Entities.Caja", "CajaDestino")
+                        .WithMany()
+                        .HasForeignKey("CajaDestinoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TheBuryProject.Models.Entities.Caja", "CajaOrigen")
+                        .WithMany()
+                        .HasForeignKey("CajaOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TheBuryProject.Models.Entities.MovimientoCajaDolares", "MovimientoResolucion")
+                        .WithMany()
+                        .HasForeignKey("MovimientoResolucionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TheBuryProject.Models.Entities.MovimientoCajaDolares", "MovimientoSalida")
+                        .WithMany()
+                        .HasForeignKey("MovimientoSalidaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AperturaOrigen");
+
+                    b.Navigation("AperturaResolucion");
+
+                    b.Navigation("CajaDestino");
+
+                    b.Navigation("CajaOrigen");
+
+                    b.Navigation("MovimientoResolucion");
+
+                    b.Navigation("MovimientoSalida");
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.Venta", b =>

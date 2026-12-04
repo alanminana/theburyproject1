@@ -306,6 +306,42 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CajaDolares.AnularTraslado:POST",
+    "controller": "CajaDolares",
+    "accion": "AnularTraslado",
+    "verbo": "POST",
+    "ruta": "/CajaDolares/AnularTraslado",
+    "permisos": [
+      "caja.movements",
+      "caja.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "aperturaId",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CajaDolares.Declarar:POST",
     "controller": "CajaDolares",
     "accion": "Declarar",
@@ -404,6 +440,37 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CajaDolares.RecibirTraslado:POST",
+    "controller": "CajaDolares",
+    "accion": "RecibirTraslado",
+    "verbo": "POST",
+    "ruta": "/CajaDolares/RecibirTraslado",
+    "permisos": [
+      "caja.movements",
+      "caja.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "aperturaId",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CajaDolares.RegistrarMovimiento:POST",
     "controller": "CajaDolares",
     "accion": "RegistrarMovimiento",
@@ -424,6 +491,32 @@
       {
         "nombre": "model",
         "tipo": "MovimientoCajaDolaresViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CajaDolares.Trasladar:POST",
+    "controller": "CajaDolares",
+    "accion": "Trasladar",
+    "verbo": "POST",
+    "ruta": "/CajaDolares/Trasladar",
+    "permisos": [
+      "caja.movements",
+      "caja.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "model",
+        "tipo": "TrasladoDolaresViewModel",
         "fuente": "Auto"
       }
     ],
@@ -8120,6 +8213,11 @@
         "nombre": "accionConfirmacion",
         "tipo": "String",
         "fuente": "Form"
+      },
+      {
+        "nombre": "cobroDolares",
+        "tipo": "CobroDolaresFormulario",
+        "fuente": "Auto"
       },
       {
         "nombre": "id",

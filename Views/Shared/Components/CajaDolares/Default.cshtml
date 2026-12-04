@@ -16,11 +16,59 @@
         </div>
         @if (Model.PuedeRegistrar)
         {
-            <a asp-controller="CajaDolares" asp-action="RegistrarMovimiento" asp-route-aperturaId="@Model.AperturaId" class="btn btn-soft no-underline cc-noprint">
-                <span class="material-symbols-outlined" aria-hidden="true">add_card</span>Movimiento en dólares
-            </a>
+            <div class="flex flex-wrap gap-2 cc-noprint">
+                <a asp-controller="CajaDolares" asp-action="RegistrarMovimiento" asp-route-aperturaId="@Model.AperturaId" class="btn btn-soft no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">add_card</span>Movimiento en dólares
+                </a>
+                <a asp-controller="CajaDolares" asp-action="Trasladar" asp-route-aperturaId="@Model.AperturaId" class="btn btn-soft no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>Trasladar a otra caja
+                </a>
+            </div>
         }
     </div>
+
+    @if (Model.TrasladosEnTransito.Count > 0)
+    {
+        <div class="rounded-xl border border-sky-500/25 bg-sky-500/10 px-4 py-3 text-sm text-sky-100" data-traslados-en-transito>
+            <p><strong>Dólares en tránsito.</strong> Salieron de una caja y todavía no los recibió la otra. No bloquean el cierre: cada caja arquea lo que tiene.</p>
+            <ul class="mt-2 space-y-3">
+                @foreach (var t in Model.TrasladosEnTransito)
+                {
+                    var enviado = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(t.FechaEnvio, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial);
+                    var puedeAnular = Model.PuedeRegistrar && t.Saliente
+                        && (Model.EsSupervisor || string.Equals(t.UsuarioEnvio, Model.UsuarioActual, StringComparison.OrdinalIgnoreCase));
+                    <li class="rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-traslado="@t.Id">
+                        <p>
+                            <strong>@(t.Saliente ? "Enviado a " + t.CajaDestino : "Llega de " + t.CajaOrigen)</strong>:
+                            <span class="mono whitespace-nowrap">@Usd(t.MontoUsd)</span>
+                            <span class="muted"> · traslado #@t.Id · @enviado.ToString("dd/MM HH:mm") · por @t.UsuarioEnvio</span>
+                        </p>
+                        <p class="muted">@t.Motivo</p>
+                        @if (Model.PuedeRegistrar && !t.Saliente)
+                        {
+                            <form asp-controller="CajaDolares" asp-action="RecibirTraslado" method="post" class="mt-2 cc-noprint" data-prevent-double-submit>
+                                <input type="hidden" name="id" value="@t.Id" />
+                                <input type="hidden" name="aperturaId" value="@Model.AperturaId" />
+                                <button type="submit" class="btn btn-primary btn-sm">Recibir @Usd(t.MontoUsd)</button>
+                            </form>
+                        }
+                        @if (puedeAnular)
+                        {
+                            <form asp-controller="CajaDolares" asp-action="AnularTraslado" method="post" class="mt-2 flex flex-wrap items-end gap-2 cc-noprint" data-prevent-double-submit>
+                                <input type="hidden" name="id" value="@t.Id" />
+                                <input type="hidden" name="aperturaId" value="@Model.AperturaId" />
+                                <div class="min-w-[14rem] flex-1">
+                                    <label for="anular-traslado-@t.Id" class="label">Motivo para anular</label>
+                                    <input id="anular-traslado-@t.Id" name="motivo" class="field" minlength="5" maxlength="300" required />
+                                </div>
+                                <button type="submit" class="btn btn-ghost btn-sm">Anular y reintegrar</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
 
     @if (Model.CobrosPendientes.Count > 0)
     {

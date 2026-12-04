@@ -44,6 +44,7 @@ namespace TheBuryProject.Services
         private readonly IDocumentoService? _documentoService;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICotizacionDeudaProvider? _cotizacionesDolares;
+        private readonly ICajaDolaresService? _cajaDolares;
         private readonly ISeguridadAuditoriaService? _auditoria;
 
         public CreditoService(
@@ -62,8 +63,10 @@ namespace TheBuryProject.Services
             ICompuertaCreditosDolarizados? compuertaDolares = null,
             ICotizacionDeudaProvider? cotizacionesDolares = null,
             ISeguridadAuditoriaService? auditoria = null,
-            IHabilitacionCreditosDolares? habilitacionDolares = null)
+            IHabilitacionCreditosDolares? habilitacionDolares = null,
+            ICajaDolaresService? cajaDolares = null)
         {
+            _cajaDolares = cajaDolares;
             _habilitacionDolares = habilitacionDolares;
             _auditoria = auditoria;
             _compuertaDolares = compuertaDolares;
@@ -786,7 +789,8 @@ namespace TheBuryProject.Services
                     ComprobantePago = comando.Comprobante,
                     Observaciones = comando.Observaciones,
                     OperacionExternaId = comando.OperacionExternaId,
-                    TipoCambioAceptadoId = comando.TipoCambioAceptadoId
+                    TipoCambioAceptadoId = comando.TipoCambioAceptadoId,
+                    DolaresBilleteUsd = comando.DolaresBilleteUsd
                 },
                 ModoCobroCuota.PagoManual,
                 comando.CuotaRowVersionEsperada,
@@ -1048,6 +1052,10 @@ namespace TheBuryProject.Services
                         MotivoRechazoPagoCuota.Conflicto, "El cobro de la primera cuota al confirmar no está disponible para créditos en dólares.");
                 return await RegistrarCobroEnDolaresAsync(pago, modo, cuotaRowVersionEsperada, motivoCotizacionVencida);
             }
+
+            if (pago.DolaresBilleteUsd is not null)
+                throw new PagoCuotaRechazadoException(
+                    MotivoRechazoPagoCuota.SolicitudInvalida, "Los dólares billete solo se reciben al cobrar cuotas de créditos en dólares.");
 
             var medioPago = NormalizarMedioPago(pago.MedioPago);
             await ValidarMedioPagoHabilitadoAsync(medioPago);

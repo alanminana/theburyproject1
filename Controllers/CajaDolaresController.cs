@@ -19,7 +19,8 @@ namespace TheBuryProject.Controllers
         ICajaService cajaService,
         ICajaVendedorService cajaVendedor,
         ICurrentUserService currentUser,
-        ILogger<CajaDolaresController> logger) : Controller
+        ILogger<CajaDolaresController> logger,
+        ITrasladoDolaresService? traslados = null) : Controller
     {
         [HttpGet]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
@@ -217,6 +218,119 @@ namespace TheBuryProject.Controllers
             }
 
             return VolverAOperacion(ventaId, pagoCuotaId);
+        }
+
+        /// <summary>Fase 4.8: enviar dólares billete del turno a otra caja. Quedan en tránsito hasta que la caja destino los recibe.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> Trasladar(int aperturaId, CancellationToken cancellationToken)
+        {
+            var rechazo = await ValidarAccesoAsync(aperturaId);
+            if (rechazo is not null)
+                return rechazo;
+
+            var modelo = new TrasladoDolaresViewModel { AperturaOrigenId = aperturaId, IdempotencyKey = Guid.NewGuid() };
+            await CompletarTrasladoAsync(modelo, cancellationToken);
+            return View("Trasladar_tw", modelo);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> Trasladar(TrasladoDolaresViewModel model, CancellationToken cancellationToken)
+        {
+            var rechazo = await ValidarAccesoAsync(model.AperturaOrigenId);
+            if (rechazo is not null)
+                return rechazo;
+
+            if (!ModelState.IsValid)
+            {
+                await CompletarTrasladoAsync(model, cancellationToken);
+                return View("Trasladar_tw", model);
+            }
+
+            try
+            {
+                var traslado = await Traslados.EnviarAsync(
+                    new EnvioTrasladoDolares(model.AperturaOrigenId, model.CajaDestinoId, model.MontoUsd!.Value, model.Motivo, model.IdempotencyKey),
+                    currentUser.GetUsername(), cancellationToken);
+                TempData["Success"] = $"Traslado #{traslado.Id} enviado: US$ {traslado.MontoUsd:N2} en tránsito hasta que la caja destino lo reciba.";
+                return RedirectToAction("DetallesApertura", "Caja", new { id = model.AperturaOrigenId });
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning(ex, "Traslado de dólares rechazado");
+                ModelState.AddModelError(string.Empty, ex.Message);
+                await CompletarTrasladoAsync(model, cancellationToken);
+                return View("Trasladar_tw", model);
+            }
+        }
+
+        /// <summary>La caja destino cuenta los dólares y los ingresa en su turno abierto (padrón de esa caja).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> RecibirTraslado(int id, int aperturaId, CancellationToken cancellationToken)
+        {
+            var rechazo = await ValidarAccesoAsync(aperturaId);
+            if (rechazo is not null)
+                return rechazo;
+
+            try
+            {
+                var traslado = await Traslados.RecibirAsync(id, aperturaId, currentUser.GetUsername(), cancellationToken);
+                TempData["Success"] = $"Traslado #{traslado.Id} recibido: US$ {traslado.MontoUsd:N2} ingresaron a este turno.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning(ex, "Recepción de traslado de dólares rechazada");
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction("DetallesApertura", "Caja", new { id = aperturaId });
+        }
+
+        /// <summary>
+        /// Anula un traslado en tránsito: los dólares vuelven al turno abierto de la caja de origen. Quien lo envió o un supervisor (SuperAdmin o
+        /// Administrador), aunque ya no esté en el padrón: si no, un cambio de padrón dejaría los dólares sin nadie que pueda recuperarlos.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        public async Task<IActionResult> AnularTraslado(int id, int aperturaId, string? motivo, CancellationToken cancellationToken)
+        {
+            if (cajaDolares.MotivoNoDisponible() is { } bloqueo)
+            {
+                TempData["Error"] = "La caja en dólares no está disponible: " + bloqueo;
+                return RedirectToAction("Index", "Caja");
+            }
+
+            var supervisor = currentUser.IsInRole(Roles.SuperAdmin) || currentUser.IsInRole(Roles.Administrador);
+            try
+            {
+                var traslado = await Traslados.AnularAsync(id, motivo ?? string.Empty, currentUser.GetUsername(), supervisor, cancellationToken);
+                TempData["Success"] = $"Traslado #{traslado.Id} anulado: US$ {traslado.MontoUsd:N2} volvieron a la caja de origen.";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(ex, "Anulación de traslado de dólares rechazada");
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction("DetallesApertura", "Caja", new { id = aperturaId });
+        }
+
+        private ITrasladoDolaresService Traslados =>
+            traslados ?? throw new InvalidOperationException("Los traslados de dólares no están disponibles en esta instalación.");
+
+        private async Task CompletarTrasladoAsync(TrasladoDolaresViewModel modelo, CancellationToken cancellationToken)
+        {
+            var apertura = await cajaService.ObtenerAperturaPorIdAsync(modelo.AperturaOrigenId);
+            modelo.CajaNombre = apertura?.Caja?.Nombre;
+            modelo.SaldoUsd = (await cajaDolares.ObtenerResumenAsync(modelo.AperturaOrigenId, cancellationToken)).Esperado;
+            modelo.CajasDestino = apertura is null
+                ? Array.Empty<(int, string)>()
+                : await Traslados.ObtenerCajasDestinoAsync(apertura.CajaId, cancellationToken);
+            if (modelo.IdempotencyKey == Guid.Empty)
+                modelo.IdempotencyKey = Guid.NewGuid();
         }
 
         private IActionResult VolverAOperacion(int? ventaId, int? pagoCuotaId) =>

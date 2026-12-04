@@ -750,6 +750,11 @@
                                                                                             </select>
                                                                                             <p class="mt-2 text-xs text-slate-300">Elegí el medio principal de cobro. Los datos adicionales aparecen debajo cuando correspondan.</p>
                                                                                             <p id="configuracion-pagos-global-estado" class="mt-2 text-xs text-slate-400" aria-live="polite">Cargando configuración global de pagos...</p>
+                                                                                            @if (esEdicion)
+                                                                                            {
+                                                                                                @* Fase 4.8: moneda de cobro elegida antes de confirmar (solo efectivo, con la caja en dólares disponible). *@
+                                                                                                <div class="mt-3 empty:hidden">@await Component.InvokeAsync("MonedaCobro", new { contexto = "venta" })</div>
+                                                                                            }
                                                                                         </div>
 
                                                                                         @* Tarjeta *@
