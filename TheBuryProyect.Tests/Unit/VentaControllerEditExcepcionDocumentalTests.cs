@@ -115,7 +115,7 @@ public class VentaControllerEditExcepcionDocumentalTests
         StubVentaService ventaService,
         StubDocumentacionService documentacionService)
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = TheBuryProject.Tests.Helpers.EdicionVentaPermitida.En(new DefaultHttpContext());
         var controller = new VentaController(
             ventaService,
             NullLogger<VentaController>.Instance,

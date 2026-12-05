@@ -82,7 +82,7 @@
      data-productos-url="@Url.Action("BuscarProductos", "Cotizacion")"
      data-producto-resumen-url="@Url.Action("ProductoResumen", "Cotizacion")"
      data-clientes-url="@Url.Action("BuscarClientes", "Cotizacion")"
-     data-convertir-base-url="@Url.Content("~/api/cotizacion")" data-venta-edit-url="@Url.Content(User.TienePermiso("ventas", "update") ? "~/Venta/Edit/" : "~/Venta/Details/")"
+     data-convertir-base-url="@Url.Content("~/api/cotizacion")" data-venta-edit-url="@Url.Content(User.TienePermiso("ventas", "update") || User.TienePermiso("ventas", "editdraft") ? "~/Venta/Edit/" : "~/Venta/Details/")"
      data-venta-details-url="@Url.Content("~/Venta/Details/")"
      data-venta-facturar-url="@Url.Content("~/Venta/Facturar/")"
      data-aptitud-credito-url="@Url.Content("~/api/cotizacion/aptitud-credito")" data-caja-url="@Url.Content("~/Caja")"

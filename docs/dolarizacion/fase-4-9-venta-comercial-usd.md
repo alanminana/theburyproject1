@@ -19,6 +19,9 @@ No se fusionó, no se desplegó, no se migró ninguna base real. La revaluación
 - **Presupuestos en USD (lote 6).** El cotizador tiene «Moneda del presupuesto: Pesos / Dólares». Ver «Cotizador y presupuestos».
 - **Vendedor y cajero (lote 7).** El vendedor prepara presupuestos y ventas en la caja de su padrón que abrió el cajero; confirmar y cobrar siguen
   exigiendo un turno propio. Ver «Circuito vendedor / cajero».
+- **Circuito de permisos definitivo.** El vendedor edita solo sus borradores (`ventas.editdraft`); el cajero confirma, cobra y factura desde una
+  pantalla de solo lectura (`ventas.confirm`), sin crear ni editar ventas; un crédito en dólares lo autoriza quien lo configura y el cajero lo
+  confirma mientras las condiciones no cambien (C-15 ajustada). Ver «Circuito de permisos definitivo».
 
 ## Lote 1 — correcciones previas
 
@@ -101,51 +104,78 @@ Validado con los roles del laboratorio, sin ampliar permisos y sin SuperAdmin.
 | Presupuesto en USD: simular, guardar, ver detalle | Vendedor | OK |
 | Convertir el presupuesto en venta (reconfirmación de cotización) | Vendedor | OK. La venta convertida se abre en su detalle cuando el usuario no tiene `ventas.update` (antes iba a «Editar» y daba acceso denegado). |
 | Alta de venta sin turno propio | Vendedor del padrón | OK: usa el turno abierto hoy de una caja de su padrón (`AperturaParaPrepararVenta`). Fuera del padrón, rechazado. |
-| Editar la venta en el asistente (moneda, plan, crédito) | Vendedor | **No disponible**: el rol del seed no tiene `ventas.update`. Pendiente del propietario. |
+| Editar la venta en el asistente (moneda, plan, crédito) | Vendedor | OK desde el cierre del circuito: `ventas.editdraft`, solo sus borradores (ver «Circuito de permisos definitivo»). |
 | Confirmar y cobrar | Vendedor sin turno propio | Rechazado (confirmar exige el turno PROPIO). |
-| Confirmar y editar | Cajero | Sin acciones (el rol del seed no tiene `ventas.create` ni `ventas.update`). |
+| Confirmar, cobrar y facturar | Cajero con turno propio | OK desde el cierre del circuito: `ventas.confirm`, pantalla de confirmación de solo lectura. |
 | Autorizar, configurar el crédito, confirmar, facturar | Administrador con turno propio | OK. La venta queda en la caja de quien confirma. |
 
-Con los roles del seed, **ningún rol operativo completa solo una venta**: el vendedor no abre caja y el cajero no crea ventas. Hace falta un
-Gerente o Administrador con turno, o una decisión del propietario sobre los permisos (ver pendientes).
+Esta tabla es la del lote 7, con los roles anteriores. El circuito definitivo (vendedor prepara, gerente autoriza y configura, cajero confirma)
+está en la sección siguiente.
 
-## Propuesta de permisos del circuito (cierre, para decidir)
+## Circuito de permisos definitivo
 
-Propuesta **no aplicada a los roles predeterminados** (`RolesPermisosSeeder` sin cambios). Se probó en el laboratorio asignando permisos desde
-Seguridad › Roles con el usuario `administrador`; el único paso con SuperAdmin fue asignar `creditos.otorgardolarizado` al Cajero, que por la regla
-C-15 solo puede asignar un SuperAdmin (el Administrador no lo tiene y la pantalla rechaza conceder un permiso propio que no se tiene, verificado).
+Implementado tras la aprobación del modelo recomendado (antes era una propuesta probada en el laboratorio con permisos de más). El laboratorio se
+validó **solo con los permisos definitivos**: se restauraron las asignaciones temporales (Vendedor sin `ventas.update`; Cajero sin
+`ventas.create`, `ventas.update`, `creditos.configure` ni `creditos.otorgardolarizado`). Copia previa de la base:
+`D:\lab-f49-copias\TheBuryDolar_f49_antes-circuito-definitivo_20261205-1904.bak`.
 
-### Modelo recomendado
+### Permisos nuevos
 
-| Rol | Hace | Permisos |
+| Permiso | Qué permite | Control en el servidor |
 |---|---|---|
-| Vendedor | Crea presupuestos, prepara ventas, edita **sus** borradores o los asignados, configura el crédito en pesos, pide excepciones | Los de hoy **menos** `ventas.invoice`, **más** un permiso nuevo «editar borradores propios» (ver brechas). Sin `ventas.update` general, sin caja. |
-| Cajero | Confirma, cobra y factura ventas preparadas y autorizadas, con turno propio; cobra cuotas | Los de hoy **más** `ventas.invoice` y un permiso nuevo «confirmar y cobrar» (ver brechas). Sin `ventas.create`, `ventas.update` ni `creditos.configure`. |
-| Gerente | Autoriza excepciones (BCRA/Veraz, cupo, documentación), configura los créditos en dólares, supervisa | Los de hoy (incluido `creditos.otorgardolarizado`, asignado a mano). No abre caja: no confirma ni cobra. |
-| Administrador | Sin cambios | Sin cambios. |
+| `ventas.editdraft` «Editar borradores propios» | Editar en el asistente (Edit, EditAjax, PrepararVenta), configurar el crédito de la venta (`Credito/ConfigurarVenta` GET y POST) y generar el contrato (`ContratoVentaCredito/Generar`) **solo** de sus borradores | `IVentaEdicionAutorizacion`: con `ventas.update` sigue todo como antes; con `editdraft` exige `Venta.VendedorUserId` = usuario actual y estado editable (los de `VentaValidator`). La venta del crédito sale de la relación guardada, no del id enviado. Sin el servicio registrado, solo pasa `ventas.update` (fail-closed). |
+| `ventas.confirm` «Confirmar y cobrar» | Confirmar, cobrar y (con `ventas.invoice`) facturar desde `Venta/Confirmacion/{id}`, de solo lectura | Turno de caja propio; la venta y el crédito se muestran sin poder editarlos (el crédito con sus condiciones, quién lo configuró y quién autorizó los dólares). El POST no guarda la venta: confirma la que se mostró, verificando su huella **dentro** de la transacción de confirmación. El GET lee la venta mostrada, el crédito y la huella en una sola transacción serializable. |
 
-### Prueba en el laboratorio con el catálogo actual
+- `PermisoRequerido.AccionAlternativa`: una acción alternativa (OR). Edit/EditAjax/PrepararVenta aceptan `update` o `editdraft`; Confirmacion
+  acepta `confirm` o `create`. El endpoint anterior `Venta/Confirmar` sigue exigiendo `ventas.create`.
+- **Propietario de la venta.** Se registra `VendedorUserId` al crear la venta en el asistente y, desde ahora, también al convertir un presupuesto
+  (`CotizacionConversionService`, solo si el usuario existe). Las ventas históricas con `VendedorUserId` vacío **no** se asignan a nadie: solo las
+  edita quien tiene `ventas.update`.
 
-Asignaciones de prueba (copia previa de los permisos: `lab-f4-backups\f49-rolpermisos-antes-circuito.txt`, fuera del repositorio):
-Vendedor `+ventas.update −ventas.invoice`; Cajero `+ventas.create +ventas.update +ventas.invoice +creditos.configure +creditos.otorgardolarizado`.
+### C-15 ajustada: autorización del crédito en dólares
+
+- Configurar un crédito en dólares sigue exigiendo `creditos.otorgardolarizado`. Al configurarlo se registra quién lo autorizó
+  (`AutorizacionDolaresPor` y `…UserId`), cuándo (`…Utc`) y la **huella** SHA-256 de las condiciones (`…Huella`). Migración aditiva
+  `20261205212802_Moneda_Fase49_AutorizacionCreditoDolares`, con un CHECK que exige el registro completo o vacío.
+- La huella (`VentaHuellaCondiciones`, versionada) cubre cliente, medio de pago, líneas, importes, descuentos, envío, moneda y pacto
+  (total en US$, cotización), las condiciones del crédito (modalidad, cuotas, tasas, montos, gastos, anticipos, cotización de origen, primera
+  cuota, garante) y las del plan en dólares vigente (tasa, gastos, financiar). No cubre estado, caja ni auditoría.
+- Al confirmar, quien confirma ya **no** necesita `otorgardolarizado` si hay una autorización registrada y la huella recalculada coincide. Si
+  cambió cualquier condición, se rechaza sin efectos: «Las condiciones del crédito en dólares cambiaron desde que se autorizaron…». Un registro
+  incompleto también se rechaza. Sin registro (créditos anteriores) rige la regla anterior: quien confirma necesita el permiso.
+- Se siguen revalidando la habilitación global y por plan, la compuerta, la aceptación expresa del cliente y la cotización vigente.
+
+### Roles predeterminados (`RolesPermisosSeeder`)
+
+| Rol | Cambio |
+|---|---|
+| Vendedor | `+ventas.editdraft`, `−ventas.invoice`. Sigue con `ventas.create` y `creditos.configure` (crédito en pesos de sus ventas). |
+| Cajero | `+ventas.confirm`, `+ventas.invoice`. Sin `ventas.create`, `ventas.update` ni `creditos.configure`. |
+| Gerente | Sin cambios efectivos (recibe `editdraft` y `confirm` por el grant del módulo, que no le agregan nada). `otorgardolarizado` se asigna a mano. |
+| Administrador / SuperAdmin | Sin cambios (grant total). |
+
+El seeder solo **agrega** permisos: en una base existente, quitar `ventas.invoice` al Vendedor es manual (Seguridad › Roles). Los permisos de
+producción no se tocaron.
+
+**Residual conocido:** el Vendedor conserva `ventas.create`, que también es alternativa de `confirm`; si abriera un turno de caja propio podría
+confirmar. Hoy no abre caja (no tiene `caja.*`); quitarle `create` le impediría preparar ventas.
+
+### Recorrido en el laboratorio, solo con los permisos definitivos
 
 | Paso | Rol | Resultado |
 |---|---|---|
-| Venta 27 en USD + crédito personal, en el asistente (confirmación de importes D-06: US$ 13,33 = $ 26.260) | Vendedor | OK; queda «requiere autorización» (BCRA/Veraz) y no deja configurar el crédito |
-| Autorizar la excepción con motivo | Gerente | OK |
-| Configurar el crédito en dólares, 3 cuotas, anticipo US$ 3 billete, aceptación expresa del cliente | Gerente | OK (la modalidad en dólares solo se ofrece con `otorgardolarizado`) |
-| Confirmar (cobra los US$ 3 en la caja en dólares) y facturar FA-B-202612-000005 | Cajero, turno propio 12 | OK |
-| Cobrar la cuota 1 en pesos | Cajero | OK |
+| Editar una venta ajena o histórica (`VendedorUserId` vacío) | Vendedor | Acceso denegado |
+| Convertir un presupuesto: la venta 28 queda con `VendedorUserId` del vendedor | Vendedor | OK |
+| Pasar su borrador a USD + crédito personal (US$ 13,07 = $ 25.747), crédito 13 | Vendedor | OK |
+| Abrir la confirmación sin turno propio | Vendedor | Vuelve al detalle con el aviso |
+| Autorizar la excepción y configurar el crédito en dólares con aceptación del cliente | Gerente | OK; el crédito registra quién autorizó, la hora y la huella (se autorizó dos veces porque cambió el total) |
+| Editar, crear o configurar el crédito | Cajero | Acceso denegado |
+| Confirmación de solo lectura: «Configuró gerente», autorización «gerente, 05/12/2026 19:13» | Cajero, turno 12 | OK |
+| Cambio del plan en dólares después de autorizar (tasa 6 → 7) y confirmar | Cajero | Rechazado con el mensaje de autorización invalidada; venta y crédito sin cambios, sin cuotas |
+| Plan restaurado a 6 y confirmar, cobrar y facturar | Cajero | OK: venta facturada, 3 cuotas, turno 12, factura B |
 
-### Brechas: el catálogo actual obliga a dar de más
-
-| Brecha | Exceso que obliga hoy | Cambio de código propuesto (no implementado) |
-|---|---|---|
-| Confirmar solo se hace desde el asistente de edición, que exige `ventas.update`; confirmar exige además `ventas.create` | El cajero puede editar cualquier venta sin confirmar y crear ventas | Permiso `ventas.confirm`: abre el asistente en modo confirmación (sin editar líneas, precios ni crédito) y confirma con turno propio. Aceptarlo junto a `ventas.create` para no quitar nada a nadie. |
-| El paso «Crédito» del asistente incrusta el configurador (`creditos.configure`); sin ese permiso el cajero ve un 403 de página completa dentro del asistente y no puede avanzar | El cajero puede reconfigurar créditos; con `otorgardolarizado` podría configurar créditos en dólares sin el Gerente | En modo confirmación, el paso «Crédito» de solo lectura. Para un crédito en dólares, decidir si basta con que lo haya configurado y aceptado alguien con `otorgardolarizado` (cambia la regla C-15: hoy lo exige también a quien confirma). |
-| `ventas.update` no distingue ventas propias | El vendedor puede editar borradores de otros | Permiso `ventas.editdraft` con control en el servidor: estados editables y venta propia o asignada. **Ojo:** el asistente guarda las ventas del vendedor con `VendedorUserId` vacío (solo `CreatedBy` y `VendedorNombre`); hay que completarlo al crear. |
-
-Cambiar los roles predeterminados queda para después de que el propietario apruebe el modelo y se implementen esos permisos.
+Para el recorrido, el Gerente se agregó por SQL al padrón de la caja 2 (`CreatedBy = 'qa-f49-circuito'`), porque el padrón de una caja abierta no
+se edita desde la interfaz.
 
 ## Pendientes que deciden otros (no se asumió ninguna regla)
 
@@ -156,8 +186,8 @@ Cambiar los roles predeterminados queda para después de que el propietario apru
 | Cotización de facturación de una venta financiada | Contador | Provisorio: la del pacto. |
 | Pagos mixtos (parte en pesos, parte en dólares) | Propietario + contador | Bloqueados (D49-04); el anticipo es en pesos **o** en billetes. |
 | Mención del pacto en US$ en la factura fiscal | Contador | Solo en el comprobante interno («Operación pactada en US$ …»). |
-| Permisos del circuito: modelo recomendado y permisos nuevos `ventas.confirm` / `ventas.editdraft` | Propietario | Propuesta probada en el laboratorio (ver «Propuesta de permisos del circuito»); roles predeterminados sin cambios. |
-| Cajero que confirma un crédito en dólares: ¿necesita `creditos.otorgardolarizado` (C-15 actual) o alcanza con que lo haya configurado el Gerente? | Propietario | Hoy lo necesita quien confirma. |
+| Quitar `ventas.invoice` al Vendedor en bases existentes (el seeder solo agrega) | Propietario | Manual desde Seguridad › Roles; permisos de producción sin tocar. |
+| Vendedor con `ventas.create` como alternativa de `ventas.confirm` (confirmaría si abriera un turno propio) | Propietario | Documentado; hoy el Vendedor no abre caja. |
 | Permiso del paso previo del cotizador (`ventas.update`) frente a confirmar (`ventas.create`) | Propietario | Divergencia preexistente, solo documentada. |
 | Convertir y confirmar en un paso desde el cotizador en USD | Propietario | Bloqueado: el presupuesto en USD se convierte sin confirmar. |
 | Cuenta corriente y cheques en USD | Propietario + contador | Bloqueados. |
@@ -205,7 +235,7 @@ Cambiar los roles predeterminados queda para después de que el propietario apru
 | 23 | Idempotencia con datos incompatibles | 4 pruebas `MismaClave_…` / `ClaveDeOtraVenta` | OK |
 | 24 | Vendedor del padrón prepara en la caja del cajero | `Circuito_…`; navegador | OK |
 | 25 | Vendedor no confirma ni cobra; cajero no confirma | `Circuito_…`; navegador | OK |
-| 26 | Vendedor edita la venta en el asistente | Navegador con la propuesta (venta 27, `+ventas.update` en el laboratorio) | OK en el laboratorio; **PENDIENTE** el permiso acotado a borradores propios y la decisión del propietario |
+| 26 | Vendedor edita la venta en el asistente | `ventas.editdraft`: `VentaCircuitoPermisosHttpTests`; navegador (venta 28, solo permisos definitivos) | OK |
 | 27 | Cierre de caja concilia pesos y dólares | Navegador: cierre del turno 10 ($ 20.000 y US$ 100, sin diferencias) | OK |
 | 28 | Regresión completa | Ver «Pruebas ejecutadas por Claude» | OK |
 | 29 | Anticipo en billetes exige `caja.movements` | `Pacto_AnticipoEnBilletes_SinPermisoDeMovimientosDeCaja_NoConfirma_NiMueveCaja` | OK |
@@ -216,7 +246,16 @@ Cambiar los roles predeterminados queda para después de que el propietario apru
 | 34 | Crédito en dólares de punta a punta: otorgamiento, anticipo, cuotas, factura, cobranza, caja | Navegador (venta 27) + base; ver «Cierre de pendientes» | OK |
 | 35 | F2 en pantalla: simular, guardar y convertir con la misma cotización conservan los importes (sin precio publicado) | Navegador con el laboratorio revertido a pesos (COT-20261205-0004/0005, venta 28) + base | OK |
 | 36 | «Pasar a venta» del cotizador con un presupuesto en USD | Corregido (convertía y confirmaba en un paso, que el servidor rechaza); navegador (venta 28) + `Script_PasarAVenta_PresupuestoEnDolares_…` | OK |
-| 37 | Circuito de permisos recomendado | Prueba en el laboratorio (ver «Propuesta de permisos») | Propuesta probada; **PENDIENTE** de aprobación y de dos permisos nuevos |
+| 37 | Circuito de permisos definitivo | Ver «Circuito de permisos definitivo»; laboratorio con las asignaciones temporales restauradas | OK |
+| 38 | `editdraft`: borrador ajeno o histórico sin propietario, por pantalla y por acceso directo (Edit, EditAjax, PrepararVenta, ConfigurarVenta GET/POST, Generar contrato) | `VentaCircuitoPermisosHttpTests`, `ConfigurarVentaSeguridadHttpTests`; navegador | OK (denegado) |
+| 39 | `editdraft`: venta propia en estado no editable; ids cruzados crédito/venta | `VentaCircuitoPermisosHttpTests` (409 con ids cruzados) | OK (denegado) |
+| 40 | `confirm`: confirmación de solo lectura con turno propio; sin turno, sin permiso o por el endpoint anterior `Confirmar`, denegado | `VentaCircuitoPermisosHttpTests`; navegador (cajero, vendedor) | OK |
+| 41 | `confirm`: la venta cambió después de mostrarse → no se confirma nada | `VentaCircuitoPermisosHttpTests` (huella dentro de la transacción); GET en una lectura serializable (hallazgo de Codex) | OK |
+| 42 | C-15: el cajero sin `otorgardolarizado` confirma un crédito autorizado; se registra quién configuró y autorizó | `C15_ConAutorizacionRegistrada_ElCajeroSinElPermisoConfirma_…`, `C15_ConfigurarEnDolares_Registra…`; navegador (crédito 13) | OK |
+| 43 | C-15: cambio de importes, cantidades, total, plan o cotización después de autorizar → invalidada; registro incompleto → rechazado | 5 pruebas `C15_…`; navegador (tasa 6 → 7) | OK |
+| 44 | C-15: se revalidan habilitación global, compuerta, aceptación y cotización | `C15_ConAutorizacionRegistrada_LaHabilitacionGlobalYLaCompuertaSeRevalidan`, `…SiLaCotizacionCambio_NoSeConfirma` | OK |
+| 45 | Roles predeterminados del modelo aprobado; matrices de permisos por rol | `AutorizacionMatrizPorRolHttpTests`, `PerfilesPorRolQaHttpTests`, inventario de acciones mutantes regenerado | OK |
+| 46 | Crédito en dólares y confirmación en 768 y 390 px | Navegador (paso «Crédito» en USD y `Venta/Confirmacion`) | OK |
 
 ## Pruebas ejecutadas por Claude
 
@@ -237,6 +276,23 @@ Cierre de pendientes (solo cambió el botón «Pasar a venta» del cotizador y s
 
 Incidente de entorno: con C: lleno, la primera corrida SQL falló por «PRIMARY filegroup is full». Se borraron solo los catálogos efímeros de
 estas pruebas y se corrió por lotes. No es un defecto del código.
+
+Circuito de permisos definitivo (C: con ~2 GB libres; copias en D:):
+
+| Ejecución | Resultado |
+|---|---|
+| Suite completa (`dotnet test`) con el circuito implementado | 10.037 superadas, 0 con error, 304 omitidas |
+| Después de los ajustes visuales (vistas, CSS del crédito): clases de UI, contratos de vista, venta, crédito y permisos | 934/934 |
+| Después de la corrección del hallazgo de Codex (lectura serializable del GET): circuito, `ConfigurarVentaSeguridadHttpTests`, `OtorgamientoDolaresTests`, matrices por rol y `VentaController*` | 347/347 |
+
+Pruebas positivas y negativas de autorización: `VentaCircuitoPermisosHttpTests` (11, por HTTP con roles reales: borrador propio, ajeno,
+histórico, POST directo, crédito y contrato de una venta ajena, confirmación de solo lectura, venta cambiada después de revisarla, huella
+ausente o inventada, endpoint anterior, sin `ventas.invoice`, sin `confirm` ni `create`) y `OtorgamientoDolaresTests.Fase49Permisos` (10, C-15).
+Las matrices de permisos por rol (`AutorizacionMatrizPorRolHttpTests`, `PerfilesPorRolQaHttpTests`, inventario de acciones mutantes) entienden
+ahora la acción alternativa (`ventas.confirm|create`).
+
+No ejecutado: una prueba de concurrencia en SQL Server que intercale una edición entre las lecturas del GET de confirmación (la garantía es la
+transacción serializable, revisada por Codex; el GET se verificó contra SQL Server en el laboratorio).
 
 ## Verificaciones propias en el navegador (laboratorio `:5248`)
 
@@ -278,7 +334,20 @@ Valores sintéticos de laboratorio, no reales. Antes de cada paso de riesgo se r
   Configuración de pagos, no código); en el historial del detalle de venta, «Venta creada» muestra la hora en UTC (preexistente desde el commit
   inicial; las demás fechas usan la hora comercial).
 - **No validado en esta ronda:** el paso del crédito en dólares solo se revisó a 1440 px (la configuración en dólares no se puede reabrir una vez
-  otorgada; las pantallas en 768/390 se revisaron en la ronda anterior con el crédito en pesos).
+  otorgada; las pantallas en 768/390 se revisaron en la ronda anterior con el crédito en pesos). **Cerrado en la ronda del circuito** (abajo).
+
+### Circuito de permisos definitivo (tercera ronda, mismo laboratorio)
+
+- Recorrido completo con los permisos definitivos: ver «Circuito de permisos definitivo › Recorrido en el laboratorio».
+- **Crédito en dólares a 1440, 768 y 390 px** (crédito 13, antes de otorgarse): sin desborde horizontal. Corregidos los radios de modalidad y
+  de pacto y la casilla de aceptación, que quedaban desalineados de su texto (`credito-module.css`).
+- **Confirmación de solo lectura a 1440, 768 y 390 px:** corregidas utilidades que no existían en el CSS compilado (el bloque de totales se
+  desarmaba) y el importe del botón, que se partía en dos líneas.
+- **Hallazgos no corregidos:** el «▸» duplicado junto a «Ver desglose» (preexistente, fijado por pruebas de contrato, en ambas monedas); la
+  confirmación no anticipa en el GET que la autorización en dólares quedó invalidada (el rechazo llega al confirmar, sin efectos); el redondeo del
+  total a pesos enteros (preexistente); el resumen por alícuota del modal de factura difiere de sus totales de cabecera (relacionado con la
+  decisión pendiente de la cotización de facturación); los radios de «moneda de cobro» son nativos (componente compartido, sin cambios).
+- **No validado en esta ronda:** el cobro de una cuota del crédito 13 (la cobranza en dólares se validó en 4.7 y en la segunda ronda).
 
 ## Revisión independiente (Codex)
 
@@ -297,3 +366,15 @@ en solo lectura; el hash del árbol de trabajo fue el mismo antes y después de 
 | F2 | Sin precio publicado en US$, guardar y convertir con la misma cotización daban totales distintos | Los pesos de la línea salen del US$ al centavo |
 | F3 | Guardar un presupuesto en USD no se serializaba con la publicación de cotizaciones | Lock de carga manual desde antes de calcular hasta el commit (USD-06) |
 | F4 | Los CHECK de pacto completo aceptaban NULL | Migración `Moneda_Fase49_PactoUsdSinNulos` (presupuestos y ventas) |
+
+### Circuito de permisos definitivo (N2)
+
+| Job | Resultado |
+|---|---|
+| Consulta de plan (task-mxax6fwb-yq1juq) | Requiere ajuste: 4 altas, 1 media. Incorporadas: propiedad también en `ContratoVentaCredito/Generar` y venta del crédito desde la relación guardada; la versión revisada se verifica dentro de la transacción de confirmación (huella en lugar de RowVersion, que el propio bloqueo cambia); huella con cliente, garante, medio de pago, total en US$, envío, método de cálculo y primera cuota, versionada y canónica; registro de autorización completo o rechazo (solo la ausencia total activa la regla anterior), con el id del autorizador; la huella excluye caja, estado y auditoría. Sobre `create` como alternativa de `confirm`: compatibilidad explícita, residual documentado. |
+| Revisión adversarial final (review-mxaz98ch-hc2je0) | needs-attention: 1 high (abajo), confirmado y corregido |
+| Re-revisión enfocada en la corrección (review-mxazgvbl-0c69tp) | approve, sin hallazgos (lectura estática; sin prueba de concurrencia en SQL Server) |
+
+| ID | Hallazgo | Corrección |
+|---|---|---|
+| P1 (high) | El GET de confirmación leía la venta mostrada y después, en otra consulta, la huella: una edición entre ambas lecturas haría confirmar condiciones que el cajero no vio | Venta mostrada, resumen del crédito y huella en una sola transacción serializable de solo lectura; ante un choque con una escritura (interbloqueo) no se muestra nada y se pide reintentar |

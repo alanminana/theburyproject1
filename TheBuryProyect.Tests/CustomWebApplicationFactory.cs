@@ -930,6 +930,27 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             ConfiguracionActualizaUserId, "test-configuracion-actualiza-role-id", "TestConfiguracionActualizaRole", 9600,
             "configuracion.view", "configuracion.update");
 
+    // Fase 4.9 (circuito de permisos): perfiles definitivos del circuito vendedor / cajero.
+    public const string CircuitoVendedorUserId = "test-circuito-vendedor-id";
+    public const string CircuitoOtroVendedorUserId = "test-circuito-otro-vendedor-id";
+    public const string CircuitoCajeroUserId = "test-circuito-cajero-id";
+    public const string CircuitoCajeroSinFacturarUserId = "test-circuito-cajero-sin-facturar-id";
+
+    /// <summary>Vendedor del modelo definitivo: crea y edita SUS borradores (editdraft), configura créditos en pesos; sin update ni invoice.</summary>
+    public async Task SeedUsuariosCircuitoAsync()
+    {
+        string[] vendedor = ["ventas.view", "ventas.create", "ventas.editdraft", "ventas.requestexception",
+            "creditos.view", "creditos.configure", "cotizaciones.view", "cotizaciones.create", "cotizaciones.convert", "clientes.view"];
+        await SeedPermissionUserAsync(CircuitoVendedorUserId, "test-circuito-vendedor-role-id", "TestCircuitoVendedorRole", 9300, vendedor);
+        await SeedPermissionUserAsync(CircuitoOtroVendedorUserId, "test-circuito-otro-vendedor-role-id", "TestCircuitoOtroVendedorRole", 9320, vendedor);
+        // Cajero del modelo definitivo: confirma, cobra y factura; sin create, update, editdraft ni creditos.configure.
+        await SeedPermissionUserAsync(CircuitoCajeroUserId, "test-circuito-cajero-role-id", "TestCircuitoCajeroRole", 9345,
+            "ventas.view", "ventas.confirm", "ventas.invoice", "creditos.view", "caja.view", "caja.open", "caja.close", "caja.movements",
+            "cobranzas.view", "cobranzas.payinstallment", "clientes.view");
+        await SeedPermissionUserAsync(CircuitoCajeroSinFacturarUserId, "test-circuito-cajero-sf-role-id", "TestCircuitoCajeroSfRole", 9360,
+            "ventas.view", "ventas.confirm", "caja.view", "caja.open");
+    }
+
     public const string VentaSoloActualizarUserId = "test-venta-solo-actualizar-id";
 
     /// <summary>FIN-S-005: edita ventas (ventas.update) pero NO puede confirmarlas (sin ventas.create).</summary>

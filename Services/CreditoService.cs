@@ -2776,6 +2776,8 @@ namespace TheBuryProject.Services
                 }
             }
 
+            await RegistrarAutorizacionDolaresAsync(credito, cmd.VentaId, condicionesUsd);
+
             await _context.SaveChangesAsync();
             if (transaccionPropia != null)
                 await transaccionPropia.CommitAsync();
@@ -2787,6 +2789,39 @@ namespace TheBuryProject.Services
                 cmd.TasaMensual, cmd.GastosAdministrativos,
                 cmd.CuotasMinPermitidas, cmd.CuotasMaxPermitidas,
                 cmd.PerfilCreditoAplicadoId?.ToString() ?? "N/A");
+        }
+
+        /// <summary>
+        /// Fase 4.9 (C-15 ajustada): quien configura un crédito en dólares (con <c>creditos.otorgardolarizado</c>, ya exigido en
+        /// <see cref="AutorizarConfiguracionEnDolaresAsync"/>) autoriza sus condiciones. Se registra el usuario autenticado del servidor, la fecha y la
+        /// huella de la venta, el crédito y el plan en dólares, en la misma transacción, después de fijar todas las condiciones. Cada configuración la
+        /// renueva; una configuración en pesos la borra. Sin venta asociada no hay nada que autorizar (y no se registra nada).
+        /// </summary>
+        private async Task RegistrarAutorizacionDolaresAsync(Credito credito, int? ventaIdComando, CondicionesPlanDolares? condicionesUsd)
+        {
+            credito.AutorizacionDolaresPor = null;
+            credito.AutorizacionDolaresUserId = null;
+            credito.AutorizacionDolaresUtc = null;
+            credito.AutorizacionDolaresHuella = null;
+            if (credito.Modalidad != ModalidadCredito.Dolares || condicionesUsd is null)
+                return;
+
+            var ventaId = ventaIdComando ?? await _context.Ventas.AsNoTracking()
+                .Where(v => v.CreditoId == credito.Id && !v.IsDeleted)
+                .Select(v => (int?)v.Id)
+                .FirstOrDefaultAsync();
+            if (ventaId is null)
+                return;
+
+            var venta = await _context.Ventas
+                .Include(v => v.Envio)
+                .Include(v => v.Detalles.Where(d => !d.IsDeleted && d.Producto != null && !d.Producto.IsDeleted))
+                .FirstAsync(v => v.Id == ventaId.Value);
+
+            credito.AutorizacionDolaresPor = _currentUserService.GetUsername();
+            credito.AutorizacionDolaresUserId = _currentUserService.GetUserId();
+            credito.AutorizacionDolaresUtc = DateTime.UtcNow;
+            credito.AutorizacionDolaresHuella = VentaHuellaCondiciones.Calcular(venta, credito, condicionesUsd);
         }
 
         /// <summary>

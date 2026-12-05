@@ -29,6 +29,12 @@ public class PermisoRequeridoAttribute : AuthorizeAttribute, IAuthorizationFilte
     public string Accion { get; set; } = string.Empty;
 
     /// <summary>
+    /// Acción alternativa del mismo módulo (opcional): alcanza con tener <see cref="Accion"/> O esta. La usan los endpoints que aceptan un
+    /// permiso acotado (p. ej. <c>ventas.editdraft</c> frente a <c>ventas.update</c>); el alcance del permiso acotado lo valida la acción.
+    /// </summary>
+    public string? AccionAlternativa { get; set; }
+
+    /// <summary>
     /// Si es true, permite acceso a <see cref="RoleConstants.SuperAdmin"/> sin verificar el permiso específico.
     /// </summary>
     public bool AllowSuperAdmin { get; set; } = true;
@@ -83,7 +89,9 @@ public class PermisoRequeridoAttribute : AuthorizeAttribute, IAuthorizationFilte
             return;
         }
 
-        var hasPermission = PermissionAliasHelper.HasPermissionClaim(user, normalizedModulo, normalizedAccion);
+        var normalizedAlternativa = (AccionAlternativa ?? string.Empty).Trim();
+        var hasPermission = PermissionAliasHelper.HasPermissionClaim(user, normalizedModulo, normalizedAccion)
+            || (normalizedAlternativa.Length > 0 && PermissionAliasHelper.HasPermissionClaim(user, normalizedModulo, normalizedAlternativa));
 
         if (!hasPermission)
         {
@@ -92,7 +100,7 @@ public class PermisoRequeridoAttribute : AuthorizeAttribute, IAuthorizationFilte
                 "Acceso denegado a {Path}: requiere {Modulo}.{Accion}. UsuarioId: {UserId}",
                 requestPath,
                 normalizedModulo,
-                normalizedAccion,
+                normalizedAlternativa.Length > 0 ? $"{normalizedAccion}|{normalizedAlternativa}" : normalizedAccion,
                 user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonimo");
 
             context.Result = new ForbidResult();

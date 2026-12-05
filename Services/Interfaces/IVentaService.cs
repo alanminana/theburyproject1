@@ -97,6 +97,12 @@ namespace TheBuryProject.Services.Interfaces
         /// Confirma una venta con crédito personal: genera cuotas, marca crédito como Generado
         /// </summary>
         Task<bool> ConfirmarVentaCreditoAsync(int id);
+
+        /// <summary>
+        /// Fase 4.9: huella de la venta y su crédito tal como se confirmarían (<see cref="VentaHuellaCondiciones"/>). La muestra la pantalla de
+        /// confirmación y vuelve con el envío; <see cref="ConfirmacionEsperada"/> la hace verificar dentro de la transacción. Null si no existe.
+        /// </summary>
+        Task<string?> CalcularHuellaConfirmacionAsync(int id) => Task.FromResult<string?>(null);
         Task<bool> CancelarVentaAsync(int id, string motivo);
         /// <summary>
         /// H2-C2: cancela un borrador de crédito abandonado (PendienteFinanciacion + crédito PendienteConfiguracion sin

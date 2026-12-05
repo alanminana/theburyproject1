@@ -95,7 +95,9 @@ public class AutorizacionMatrizPorRolHttpTests : IClassFixture<CustomWebApplicat
 
             var permisos = d.ControllerTypeInfo.GetCustomAttributes<PermisoRequeridoAttribute>(true)
                 .Concat(d.MethodInfo.GetCustomAttributes<PermisoRequeridoAttribute>(true))
-                .Select(p => (p.Modulo, p.Accion)).Distinct().ToList();
+                // Fase 4.9: AccionAlternativa (OR) viaja como "accion|alternativa".
+                .Select(p => (p.Modulo, string.IsNullOrWhiteSpace(p.AccionAlternativa) ? p.Accion : $"{p.Accion}|{p.AccionAlternativa}"))
+                .Distinct().ToList();
             var roles = d.ControllerTypeInfo.GetCustomAttributes<AuthorizeAttribute>(true)
                 .Concat(d.MethodInfo.GetCustomAttributes<AuthorizeAttribute>(true))
                 .Where(a => a is not PermisoRequeridoAttribute && !string.IsNullOrWhiteSpace(a.Roles))
@@ -107,7 +109,7 @@ public class AutorizacionMatrizPorRolHttpTests : IClassFixture<CustomWebApplicat
 
     private static bool DebeDenegar(Accion a, HashSet<string> claims, string rol) =>
         a.RolesRequeridos.Any(req => !req.Contains(rol, StringComparer.OrdinalIgnoreCase))
-        || a.Permisos.Any(p => !claims.Any(c => PermissionAliasHelper.MatchesPermissionClaim(c, p.Modulo, p.Accion)));
+        || a.Permisos.Any(p => !p.Accion.Split('|').Any(accion => claims.Any(c => PermissionAliasHelper.MatchesPermissionClaim(c, p.Modulo, accion))));
 
     [Fact]
     public void ElDescubrimiento_EncuentraLasAccionesEsperadas()

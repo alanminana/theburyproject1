@@ -708,6 +708,10 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // Fase 4.9: con la relación ya validada, configurar el crédito de la venta exige poder modificarla (ventas.update o el borrador propio).
+            if (await DenegarSiNoPuedeEditarVentaDelCreditoAsync(id, ventaId, embedded) is { } denegadoGet)
+                return denegadoGet;
+
             // Validar que el crédito esté en estado que permita configuración
             if (!EsConfigurable(credito.Estado))
             {
@@ -1030,6 +1034,23 @@ namespace TheBuryProject.Controllers
             return BadRequest(new { success = false, errors = errores });
         }
 
+        /// <summary>
+        /// Fase 4.9 (circuito de permisos): configurar el crédito de una venta es modificar esa venta. Sin ventas.update, solo el borrador propio
+        /// (ventas.editdraft, validado en el servidor contra la venta persistida del crédito). Sin el servicio (dobles de prueba) solo pasa ventas.update.
+        /// </summary>
+        private async Task<IActionResult?> DenegarSiNoPuedeEditarVentaDelCreditoAsync(int creditoId, int? ventaId, bool embedded)
+        {
+            var autorizacion = HttpContext?.RequestServices?.GetService<IVentaEdicionAutorizacion>();
+            var motivo = autorizacion is not null
+                ? await autorizacion.MotivoParaNoEditarCreditoAsync(creditoId, ventaId)
+                : (User ?? new System.Security.Claims.ClaimsPrincipal()).TienePermiso("ventas", "update") ? null : VentaEdicionAutorizacion.MensajeSinPermiso;
+            if (motivo is null)
+                return null;
+
+            _logger.LogWarning("Configurar el crédito {CreditoId} (venta {VentaId}) denegado: {Motivo}", creditoId, ventaId, motivo);
+            return embedded ? ErrorConfigurarVenta(StatusCodes.Status403Forbidden, motivo) : Forbid();
+        }
+
         // Errores de ConfigurarVenta (crédito/venta inexistente, estado no configurable,
         // autorización pendiente): el wizard embebido espera JSON (fetch), nunca un redirect
         // ni un fragmento HTML de la vista de página completa.
@@ -1115,6 +1136,10 @@ namespace TheBuryProject.Controllers
                 ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
                 return await RetornarVistaConPerfilesAsync(modelo);
             }
+
+            // Fase 4.9: antes de cualquier escritura, configurar el crédito de la venta exige poder modificarla (ventas.update o el borrador propio).
+            if (await DenegarSiNoPuedeEditarVentaDelCreditoAsync(modelo.CreditoId, modelo.VentaId, embedded) is { } denegadoPost)
+                return denegadoPost;
 
             var venta = modelo.VentaId.HasValue
                 ? await _ventaService.GetByIdAsync(modelo.VentaId.Value)

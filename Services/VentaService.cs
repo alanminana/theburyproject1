@@ -85,8 +85,10 @@ namespace TheBuryProject.Services
             ICompuertaCreditosDolarizados? compuertaDolares = null,
             ICotizacionDeudaProvider? cotizacionesDolares = null,
             IHabilitacionCreditosDolares? habilitacionDolares = null,
-            ICajaDolaresService? cajaDolares = null)
+            ICajaDolaresService? cajaDolares = null,
+            ConfirmacionEsperada? confirmacionEsperada = null)
         {
+            _confirmacionEsperada = confirmacionEsperada;
             _cajaDolares = cajaDolares;
             _habilitacionDolares = habilitacionDolares;
             _auditoria = auditoria;
@@ -1381,6 +1383,9 @@ namespace TheBuryProject.Services
                         "No se puede confirmar la venta");
                 }
 
+                // Fase 4.9: la venta que revisó quien confirma (pantalla de confirmación) es la que se confirma.
+                ExigirConfirmacionEsperada(venta, venta.Credito);
+
                 // Validación previa del estado
                 VentaContactoLibre.ValidarVenta(venta);
                 _validator.ValidarEstadoParaConfirmacion(venta);
@@ -1594,8 +1599,10 @@ namespace TheBuryProject.Services
 
                 // Fase 4: un crédito en dólares solo se otorga con la compuerta abierta y con la cotización que el cliente aceptó todavía vigente.
                 var esCreditoEnDolares = credito.Modalidad == ModalidadCredito.Dolares;
+                // Fase 4.9: la venta que revisó quien confirma (pantalla de confirmación) es la que se confirma.
+                ExigirConfirmacionEsperada(venta, credito);
                 if (esCreditoEnDolares)
-                    await AutorizarOtorgamientoEnDolaresAsync(credito);
+                    await AutorizarOtorgamientoEnDolaresAsync(credito, venta);
                 // Fase 4.9 (D49-P1): venta pactada en USD: pacto vigente y financiación coherente con la venta (si no, se reconfigura).
                 var anticipoPacto = await ExigirFinanciacionPactoUsdCoherenteAsync(venta, credito);
                 // Recibir el anticipo en dólares billete es un cobro en dólares: mismas exigencias (compuerta y caja.movements) que el contado.
@@ -1849,12 +1856,27 @@ namespace TheBuryProject.Services
         private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
         private readonly ICajaDolaresService? _cajaDolares;
 
-        private async Task AutorizarOtorgamientoEnDolaresAsync(Credito credito)
+        private async Task AutorizarOtorgamientoEnDolaresAsync(Credito credito, Venta venta)
         {
-            // C-15: quien confirma el otorgamiento necesita el permiso específico, con la habilitación global y el plan del crédito habilitados.
             if (_habilitacionDolares is null)
                 throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
-            if (await _habilitacionDolares.MotivoParaOtorgarAsync(credito.CantidadCuotas) is { } motivoHabilitacion)
+
+            // C-15 ajustada (fase 4.9): si quien configuró el crédito (con creditos.otorgardolarizado) dejó registrada su autorización, quien confirma
+            // no necesita el permiso: alcanza con la habilitación global y del plan. Sin ningún registro (créditos configurados antes de esta regla)
+            // se mantiene la regla anterior: el permiso lo necesita quien confirma. Un registro incompleto no se acepta.
+            var camposAutorizacion = new[]
+            {
+                credito.AutorizacionDolaresPor, credito.AutorizacionDolaresUserId,
+                credito.AutorizacionDolaresUtc?.ToString("O"), credito.AutorizacionDolaresHuella
+            };
+            var autorizacionRegistrada = camposAutorizacion.All(c => !string.IsNullOrWhiteSpace(c));
+            if (!autorizacionRegistrada && camposAutorizacion.Any(c => !string.IsNullOrWhiteSpace(c)))
+                throw new InvalidOperationException(MensajeAutorizacionDolaresInvalidada);
+
+            var motivoHabilitacion = autorizacionRegistrada
+                ? await _habilitacionDolares.MotivoHabilitacionSinPermisoAsync(credito.CantidadCuotas)
+                : await _habilitacionDolares.MotivoParaOtorgarAsync(credito.CantidadCuotas);
+            if (motivoHabilitacion is not null)
                 throw new CreditoDolarizadoNoHabilitadoException(motivoHabilitacion);
             if (_compuertaDolares is null || _cotizacionesDolares is null)
                 throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
@@ -1868,7 +1890,47 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("El crédito en dólares no tiene la aceptación expresa del cliente. Volvé a configurarlo.");
 
             await ExigirCotizacionAceptadaVigenteAsync(credito);
+
+            // Lo autorizado tiene que ser lo que se confirma: importes, moneda, cotización, plan, cliente y demás condiciones financieras (con la
+            // venta y el crédito ya bloqueados y las condiciones del plan leídas ahora). Si algo cambió, la autorización quedó invalidada.
+            if (autorizacionRegistrada)
+            {
+                var planActual = await _habilitacionDolares.ObtenerCondicionesAsync(credito.CantidadCuotas);
+                var huellaActual = VentaHuellaCondiciones.Calcular(venta, credito, planActual);
+                if (!string.Equals(huellaActual, credito.AutorizacionDolaresHuella, StringComparison.Ordinal))
+                {
+                    _logger.LogWarning(
+                        "Crédito en dólares {CreditoId} (venta {VentaId}): las condiciones cambiaron desde la autorización de {Usuario}; no se confirma",
+                        credito.Id, venta.Id, credito.AutorizacionDolaresPor);
+                    throw new InvalidOperationException(MensajeAutorizacionDolaresInvalidada);
+                }
+            }
         }
+
+        private readonly ConfirmacionEsperada? _confirmacionEsperada;
+
+        /// <summary>
+        /// Fase 4.9: si la confirmación viene de la pantalla de confirmación de solo lectura, la huella de la venta (y su crédito) que vio quien
+        /// confirma tiene que coincidir con la actual, leída después de los bloqueos. Si no, no se confirma nada.
+        /// </summary>
+        private void ExigirConfirmacionEsperada(Venta venta, Credito? credito)
+        {
+            if (string.IsNullOrWhiteSpace(_confirmacionEsperada?.HuellaVenta))
+                return;
+            if (!string.Equals(VentaHuellaCondiciones.Calcular(venta, credito, null), _confirmacionEsperada.HuellaVenta, StringComparison.Ordinal))
+                throw new InvalidOperationException(ConfirmacionEsperada.MensajeVentaCambio);
+        }
+
+        /// <summary>Fase 4.9: huella de la venta y su crédito tal como se confirmarían (la muestra la pantalla de confirmación).</summary>
+        public async Task<string?> CalcularHuellaConfirmacionAsync(int id)
+        {
+            var venta = await CargarVentaCompleta(id);
+            return venta is null ? null : VentaHuellaCondiciones.Calcular(venta, venta.Credito, null);
+        }
+
+        internal const string MensajeAutorizacionDolaresInvalidada =
+            "Las condiciones del crédito en dólares cambiaron desde que se autorizaron (importes, moneda, cotización, plan o cliente). " +
+            "No se confirmó nada: alguien con el permiso para otorgar créditos en dólares tiene que volver a configurarlo.";
 
         /// <summary>La cotización que el cliente aceptó tiene que seguir siendo la vigente; se llama al empezar y otra vez justo antes del commit.</summary>
         private async Task ExigirCotizacionAceptadaVigenteAsync(Credito credito)

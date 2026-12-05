@@ -119,7 +119,13 @@ public static class RolesPermisosSeeder
                 // Descuentos comerciales manuales (línea/general): permiso independiente. Ni
                 // ventas.create/update/invoice ni el grant en bloque del módulo para Gerente lo
                 // otorgan (ver exclusión en SeedPermisosAsync).
-                ("Aplicar descuentos", "discount", 11)
+                ("Aplicar descuentos", "discount", 11),
+                // Fase 4.9 (circuito de permisos): editar solo los borradores propios o asignados (Venta.VendedorUserId = usuario), validado en el
+                // servidor. ventas.update sigue editando cualquier venta editable.
+                ("Editar borradores propios", "editdraft", 12),
+                // Fase 4.9: confirmar y cobrar una venta preparada desde la pantalla de confirmación de solo lectura, con turno propio, sin crear ni
+                // editar ventas (facturar sigue exigiendo ventas.invoice). ventas.create conserva la facultad de confirmar.
+                ("Confirmar y cobrar", "confirm", 13)
             }),
             ("Cotizaciones", "cotizaciones", "Ventas", "bi-file-text", 21, new List<(string, string, int)>
             {
@@ -574,7 +580,9 @@ public static class RolesPermisosSeeder
         {
             await AsignarPermisosEspecificosAsync(context, vendedorRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "ventas", new[] { "view", "create", "requestexception", "invoice" } },
+                // Fase 4.9 (circuito de permisos): prepara y edita SUS borradores (editdraft); confirmar, cobrar y facturar es del Cajero.
+                // Sin ventas.invoice (el seeder solo agrega: en bases existentes, quitarlo es manual desde Seguridad > Roles).
+                { "ventas", new[] { "view", "create", "requestexception", VentaConstants.PermisoEditarBorrador.Accion } },
                 { "creditos", new[] { "view", "viewinstallments", "configure" } },
                 { "cotizaciones", new[] { "view", "create", "update", "convert" } },
                 { "clientes", new[] { "view", "create", "update", "viewdocs", "uploaddocs" } },
@@ -593,7 +601,9 @@ public static class RolesPermisosSeeder
         {
             await AsignarPermisosEspecificosAsync(context, cajeroRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "ventas", new[] { "view" } },
+                // Fase 4.9 (circuito de permisos): confirma, cobra y factura ventas preparadas con turno propio, sin crear ni editar ventas ni
+                // configurar créditos (el crédito se ve en solo lectura en la pantalla de confirmación).
+                { "ventas", new[] { "view", VentaConstants.PermisoConfirmar.Accion, "invoice" } },
                 { "creditos", new[] { "view" } },
                 { "cobranzas", new[] { "view", "payinstallment", "viewarrears", "viewalerts" } },
                 { "mora", new[] { "view" } },

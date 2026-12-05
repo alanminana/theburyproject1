@@ -1199,6 +1199,14 @@ namespace TheBuryProject.Data
                     .HasForeignKey(e => e.CotizacionPactoVentaId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                // Fase 4.9 (C-15 ajustada): la autorización de un crédito en dólares se registra completa o no se registra; solo en dólares.
+                entity.ToTable(t => t.HasCheckConstraint(
+                    "CK_Creditos_AutorizacionDolaresCompleta",
+                    "([AutorizacionDolaresPor] IS NULL AND [AutorizacionDolaresUserId] IS NULL AND [AutorizacionDolaresUtc] IS NULL " +
+                    "AND [AutorizacionDolaresHuella] IS NULL) " +
+                    "OR ([Modalidad] = 1 AND [AutorizacionDolaresPor] IS NOT NULL AND [AutorizacionDolaresUserId] IS NOT NULL " +
+                    "AND [AutorizacionDolaresUtc] IS NOT NULL AND [AutorizacionDolaresHuella] IS NOT NULL)"));
+
                 entity.HasOne(e => e.Garante)
                     .WithMany()
                     .HasForeignKey(e => e.GaranteId)

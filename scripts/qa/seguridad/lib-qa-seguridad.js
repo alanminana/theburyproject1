@@ -66,10 +66,12 @@ async function tokenDe(request, rutas = ['/', '/Home/Privacy', '/Identity/Accoun
 
 const ALIAS = [['view'], ['create'], ['update', 'edit'], ['delete'], ['approve', 'authorize'], ['export'], ['print'], ['duplicate'],
   ['assignpermissions', 'assignroles', 'assign'], ['revoke'], ['block'], ['resetpassword', 'resetpass']];
-function coincide(claim, permiso) { // permiso = "modulo.accion"
-  const [mod, acc] = permiso.split('.');
-  const g = ALIAS.find((x) => x.includes(acc.toLowerCase())) || [acc.toLowerCase()];
-  return g.some((a) => `${mod.toLowerCase()}.${a}` === claim.trim().toLowerCase());
+function coincide(claim, permiso) { // permiso = "modulo.accion" o "modulo.accion|alternativa" (cualquiera de las dos alcanza)
+  const [mod, accs] = permiso.split('.');
+  return accs.split('|').some((acc) => {
+    const g = ALIAS.find((x) => x.includes(acc.toLowerCase())) || [acc.toLowerCase()];
+    return g.some((a) => `${mod.toLowerCase()}.${a}` === claim.trim().toLowerCase());
+  });
 }
 // Misma regla que el filtro [PermisoRequerido]/[Authorize(Roles)]: SuperAdmin pasa todo [PermisoRequerido].
 function debeDenegar(a, claims, roles) {

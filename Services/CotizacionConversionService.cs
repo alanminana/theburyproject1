@@ -655,6 +655,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             var numero = await _numberGenerator.GenerarNumeroAsync(EstadoVenta.Confirmada);
 
             var tipoPago = MapearTipoPago(cotizacionEnTx.MedioPagoSeleccionado);
+            var vendedorUserId = await UsuarioIdAutenticadoAsync(cancellationToken);
 
             var venta = new Venta
             {
@@ -670,7 +671,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 Estado = EstadoVenta.Cotizacion,
                 TipoPago = tipoPago,
                 AperturaCajaId = null,
-                VendedorUserId = null,
+                // Fase 4.9 (circuito de permisos): la venta convertida es del usuario autenticado que la prepara (mismo criterio que
+                // VentaService.CreateAsync); con ventas.editdraft solo él la puede modificar después.
+                VendedorUserId = vendedorUserId,
                 VendedorNombre = usuario,
                 Observaciones = ConstruirObservaciones(cotizacionEnTx, request),
                 EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere,
@@ -1022,6 +1025,17 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         }
 
         return advertencias;
+    }
+
+    // Solo un usuario real queda como dueño: sin sesión ("system") o con un id que no es un usuario, la venta queda sin vendedor
+    // (y entonces solo la edita quien tenga ventas.update), en lugar de romper la clave foránea.
+    private async Task<string?> UsuarioIdAutenticadoAsync(CancellationToken cancellationToken)
+    {
+        // Sin servicio de usuario (dobles de prueba) no hay dueño, igual que sin sesión.
+        var userId = _currentUserService?.GetUserId();
+        if (string.IsNullOrWhiteSpace(userId) || userId == "system")
+            return null;
+        return await _context.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken) ? userId : null;
     }
 
     private static void ValidarEstadoConvertible(Cotizacion cotizacion, List<string> errores)

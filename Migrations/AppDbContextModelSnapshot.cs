@@ -4447,6 +4447,21 @@ namespace TheBuryProject.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("AutorizacionDolaresHuella")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("AutorizacionDolaresPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AutorizacionDolaresUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("AutorizacionDolaresUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("CFTEA")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -4627,6 +4642,8 @@ namespace TheBuryProject.Migrations
                     b.ToTable("Creditos", t =>
                         {
                             t.HasCheckConstraint("CK_Creditos_AnticipoPactoUsd", "([AnticipoPactoUsd] IS NULL AND [AnticipoBilletePactoUsd] IS NULL AND [CotizacionPactoVentaId] IS NULL) OR ([AnticipoPactoUsd] IS NOT NULL AND [AnticipoPactoUsd] >= 0 AND [CotizacionPactoVentaId] IS NOT NULL AND ([AnticipoBilletePactoUsd] IS NULL OR ([AnticipoBilletePactoUsd] > 0 AND [AnticipoBilletePactoUsd] = [AnticipoPactoUsd])))");
+
+                            t.HasCheckConstraint("CK_Creditos_AutorizacionDolaresCompleta", "([AutorizacionDolaresPor] IS NULL AND [AutorizacionDolaresUserId] IS NULL AND [AutorizacionDolaresUtc] IS NULL AND [AutorizacionDolaresHuella] IS NULL) OR ([Modalidad] = 1 AND [AutorizacionDolaresPor] IS NOT NULL AND [AutorizacionDolaresUserId] IS NOT NULL AND [AutorizacionDolaresUtc] IS NOT NULL AND [AutorizacionDolaresHuella] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Creditos_Modalidad_Dolares", "([Modalidad] = 0 AND [MontoFinanciadoUsd] IS NULL AND [TipoCambioOrigen] IS NULL AND [SaldoPendienteUsd] IS NULL) OR ([Modalidad] = 1 AND [MontoFinanciadoUsd] IS NOT NULL AND [MontoFinanciadoUsd] > 0 AND [TipoCambioOrigen] IS NOT NULL AND [TipoCambioOrigen] > 0)");
                         });

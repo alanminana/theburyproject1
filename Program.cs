@@ -214,6 +214,9 @@ builder.Services.AddScoped<IConfiguracionPunitorioService, ConfiguracionPunitori
 builder.Services.AddScoped<IPunitorioCalculator, PunitorioCalculator>();
 builder.Services.AddScoped<IPunitorioService, PunitorioService>();
 builder.Services.AddScoped<IVentaService, VentaService>();
+// Fase 4.9 (circuito de permisos): edición de borradores propios (ventas.editdraft) y huella de la venta que revisó quien confirma.
+builder.Services.AddScoped<IVentaEdicionAutorizacion, VentaEdicionAutorizacion>();
+builder.Services.AddScoped<ConfirmacionEsperada>();
 builder.Services.AddScoped<IVentaEnvioService, VentaEnvioService>();
 builder.Services.AddScoped<IVentaCostoServiciosService, VentaCostoServiciosService>();
 builder.Services.AddScoped<IServicioVentaPrecioService, ServicioVentaPrecioService>();

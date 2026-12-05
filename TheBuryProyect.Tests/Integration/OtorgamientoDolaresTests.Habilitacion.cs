@@ -35,10 +35,13 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.Equal(ModalidadCredito.Dolares, (await CreditoAsync(v.CreditoId)).Modalidad);
     }
 
+    // Fase 4.9 (C-15 ajustada): solo un crédito SIN autorización registrada (configurado antes de la regla) sigue exigiendo el permiso a quien
+    // confirma. Con la autorización registrada, ver OtorgamientoDolaresTests.Fase49Permisos.
     [Fact]
-    public async Task Permiso_ConfirmarElOtorgamientoTambienLoExige()
+    public async Task Permiso_SinAutorizacionRegistrada_ConfirmarElOtorgamientoTambienLoExige()
     {
         var v = await ConfiguradaEnDolaresAsync();
+        await BorrarAutorizacionRegistradaAsync(v.CreditoId);
         ComoUsuario("cajero", superAdmin: false);
 
         await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => _ventas.ConfirmarVentaCreditoAsync(v.VentaId));

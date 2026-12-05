@@ -73,6 +73,9 @@
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
     var puedeConfigurarCreditos = User.TienePermiso("creditos", "configure");
     var puedeActualizarVentas = User.TienePermiso("ventas", "update");
+    // Fase 4.9 (circuito de permisos): editar ESTA venta (ventas.update, o ventas.editdraft si es un borrador propio; lo decide el servidor).
+    var puedeEditarEstaVenta = (bool?)ViewBag.PuedeEditarEstaVenta ?? puedeActualizarVentas;
+    var puedeConfirmarVentas = User.TienePermiso("ventas", "confirm") || User.TienePermiso("ventas", "create");
     var puedeAutorizarVentas = User.TienePermiso("ventas", "authorize");
     var puedeRechazarVentas = User.TienePermiso("ventas", "reject");
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");
@@ -1134,8 +1137,10 @@
                     // de configurar el crédito." (CreditoController). Mostrar el CTA igual —y antes
                     // que Autorizar/Rechazar— es una contradicción de acciones (§14): no se renderiza
                     // mientras la autorización esté pendiente, sin duplicar la regla del backend.
-                    var hayAccionConfigurarCredito = puedePrepararVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar;
-                    var hayAccionGenerarContrato = puedeOperarVentas && Model.CreditoConfigurado && contratoVentaCredito == null;
+                    var hayAccionConfigurarCredito = puedePrepararVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar
+                        && puedeEditarEstaVenta;
+                    var hayAccionGenerarContrato = puedeOperarVentas && Model.CreditoConfigurado && contratoVentaCredito == null
+                        && puedeConfigurarCreditos && puedeEditarEstaVenta;
                     // VENTA-DETAILS-DUPLICACION-02 (H12): "Ver contrato" es de solo lectura
                     // (ContratoVentaCreditoController.Ver sirve el PDF ya generado, sin
                     // ninguna verificación de caja) — igual que hayAccionImprimirFactura, que
@@ -1147,7 +1152,7 @@
                     var documentosRestringidosPorDescuento = !puedeDescuentos
                         && (Model.Descuento > 0 || detalles.Any(d => d.Descuento > 0 || d.DescuentoGeneralProrrateado > 0));
                     var hayAccionVerContrato = contratoVentaCredito != null && !documentosRestringidosPorDescuento;
-                    var hayAccionPrepararVenta = puedePrepararVentas && Model.PuedePrepararVenta && puedeActualizarVentas;
+                    var hayAccionPrepararVenta = puedePrepararVentas && Model.PuedePrepararVenta && puedeEditarEstaVenta;
                     // Reapertura (reporte directo del usuario): "Confirmar Venta" (+ checkbox
                     // "Facturar al confirmar") se retira de Details — quedaba duplicado contra
                     // el mismo botón/modal del paso Revisión de Venta/Edit para la misma venta,
@@ -1160,7 +1165,11 @@
                     var hayAccionImprimirFactura = tieneFactura && facturaActiva != null && !documentosRestringidosPorDescuento;
                     var hayAccionAutorizar = Model.PuedeAutorizar && (puedeAutorizarVentas || puedeRechazarVentas);
                     var hayAccionDevolucion = puedeOperarVentas && Model.PuedeCrearDevolucion && puedeCrearDevoluciones;
-                    var hayAccionEditar = puedePrepararVentas && Model.PuedeEditar && puedeActualizarVentas;
+                    var hayAccionEditar = puedePrepararVentas && Model.PuedeEditar && puedeEditarEstaVenta;
+                    // Fase 4.9: quien confirma sin poder editar (cajero con ventas.confirm) lo hace desde la pantalla de confirmación de solo
+                    // lectura; quien puede editar sigue confirmando desde el asistente (una sola vía por usuario).
+                    var hayAccionConfirmar = puedeOperarVentas && puedeConfirmarVentas && !puedeEditarEstaVenta
+                        && Model.Estado is EstadoVenta.Cotizacion or EstadoVenta.Presupuesto or EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion;
                     var hayAccionCancelar = puedeCancelarVentas && puedeOperarVentas && Model.PuedeCancelar
                         && Model.Estado != EstadoVenta.Facturada && Model.Estado != EstadoVenta.Entregada;
                     var hayAccionAnularFactura = puedeOperarVentas && tieneFactura && facturaActiva != null && puedeFacturarVentas;
@@ -1176,7 +1185,7 @@
 
                     var hayAccionesDestructivas = hayAccionCancelar || hayAccionAnularFactura;
                     var hayAccionesDisponibles = hayAccionConfigurarCredito || hayAccionGenerarContrato || hayAccionVerContrato
-                        || hayAccionPrepararVenta || hayAccionFacturar
+                        || hayAccionPrepararVenta || hayAccionConfirmar || hayAccionFacturar
                         || hayAccionImprimirFactura || hayAccionAutorizar || hayAccionDevolucion || hayAccionEditar
                         || hayAccionActualizarEnvio || hayAccionRecibirDolares
                         || hayAccionesDestructivas;
@@ -1239,6 +1248,15 @@
                                     <span class="material-symbols-outlined text-sm">assignment_turned_in</span> Preparar venta
                                 </button>
                             </form>
+                        }
+
+                        @* Confirmar (pantalla de confirmación de solo lectura) *@
+                        @if (hayAccionConfirmar)
+                        {
+                            <a asp-action="Confirmacion" asp-route-id="@Model.Id" id="btn-ir-confirmacion"
+                               class="btn-erp-primary btn-erp-block no-underline">
+                                <span class="material-symbols-outlined text-sm" aria-hidden="true">task_alt</span> Confirmar venta
+                            </a>
                         }
 
                         @* Facturar *@

@@ -286,7 +286,8 @@ public sealed partial class OtorgamientoDolaresTests
 
         var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => VentasPacto().ConfirmarVentaCreditoAsync(v.VentaId));
 
-        Assert.Contains("configurar el crédito", ex.Message);
+        // Desde C-15 ajustada lo detecta primero la huella de la autorización (el anticipo cambió después de autorizar); ambos rechazos piden reconfigurar.
+        Assert.Contains("configurar", ex.Message);
         Assert.Equal(EstadoCredito.Configurado, (await CreditoAsync(v.CreditoId)).Estado);
         Assert.Equal(0, await MovimientosCajaAsync());
     }
