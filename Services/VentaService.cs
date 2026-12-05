@@ -267,8 +267,14 @@ namespace TheBuryProject.Services
                 }
             }
 
-            var aperturaActiva = await AsegurarCajaAbiertaParaUsuarioActualAsync(
-                "No se puede registrar la venta: no hay una caja abierta para el usuario actual. Abra una caja antes de realizar ventas.");
+            // Fase 4.9 (circuito vendedor / cajero): el vendedor sin turno propio prepara la venta en la caja de su padrón que abrió el cajero.
+            // Confirmar y cobrar siguen exigiendo el turno propio de quien lo hace.
+            var aperturaActiva = (_currentUserService.IsAuthenticated()
+                    ? await AperturaParaPrepararVenta.ResolverAsync(_context, _cajaService, _reloj, currentUserName, currentUserId)
+                    : null)
+                ?? throw new InvalidOperationException(
+                    "No se puede registrar la venta: no hay una caja abierta para el usuario actual ni una caja de su padrón abierta hoy. " +
+                    "Abra una caja (o pida al cajero que abra la suya) antes de realizar ventas.");
 
             IDbContextTransaction? transaction = null;
 
@@ -1238,11 +1244,17 @@ namespace TheBuryProject.Services
                     throw new InvalidOperationException(
                         "Las ventas con crédito personal no se pueden facturar en un solo paso. Use el flujo de confirmación con contrato.");
 
+                // La clave identifica UN envío de UNA venta: usada por otra venta, no se procesa nada (el índice único cubre la carrera).
+                if (claveOperacion is { } claveUsada && previa.ClaveConfirmacion != claveUsada
+                    && await _context.Ventas.AsNoTracking().AnyAsync(v => v.ClaveConfirmacion == claveUsada && v.Id != id))
+                    throw new InvalidOperationException(MensajeClaveConfirmacionReutilizada);
+
                 if (claveOperacion is { } clave && previa.ClaveConfirmacion == clave
                     && estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada)
                 {
                     // Reintento del MISMO envío. Si quedó confirmada sin factura (confirmada antes de esta fase por el camino de
-                    // dos pasos), solo se factura; si ya estaba facturada no se hace nada.
+                    // dos pasos), solo se factura; si ya estaba facturada no se hace nada. Solo con los MISMOS datos (cobro y factura).
+                    await ExigirReintentoCompatibleAsync(id, estado.Value, cobroDolares, facturaViewModel);
                     var facturadaAhora = false;
                     if (estado == EstadoVenta.Confirmada)
                         facturadaAhora = await FacturarVentaBajoLocksAsync(id, facturaViewModel);
@@ -1278,7 +1290,42 @@ namespace TheBuryProject.Services
                 if (baseRevertida)
                     await rastreo.RestaurarAsync();
                 _logger.LogWarning(ex, "ConfirmarYFacturar venta {Id} revertida", id);
+                if (ex is DbUpdateException && (ex.InnerException?.Message.Contains("IX_Ventas_ClaveConfirmacion", StringComparison.Ordinal) ?? false))
+                    throw new InvalidOperationException(MensajeClaveConfirmacionReutilizada, ex);
                 throw;
+            }
+        }
+
+        internal const string MensajeClaveConfirmacionReutilizada =
+            "La clave de esta operación ya se usó con otros datos. No se registró nada: recargá la venta y volvé a confirmar.";
+
+        /// <summary>
+        /// Reintento de «Confirmar y facturar» con la misma clave: solo se acepta si pide lo mismo que se procesó (lo persistido manda).
+        /// Cobro en dólares: la recepción de ESA venta con esa clave de cobro, el mismo importe y la misma cotización. Sin cobro en dólares: la
+        /// venta no tiene dólares recibidos. Factura ya emitida: del mismo tipo.
+        /// </summary>
+        private async Task ExigirReintentoCompatibleAsync(int id, EstadoVenta estado, CobroDolaresConfirmacion? cobroDolares, FacturaViewModel facturaViewModel)
+        {
+            var recepciones = await _context.MovimientosCajaDolares.AsNoTracking()
+                .Where(m => m.VentaId == id && !m.IsDeleted && m.MovimientoCajaPesosId != null)
+                .Select(m => new { m.IdempotencyKey, m.MontoUsd, m.TipoCambioCotizacionId })
+                .ToListAsync();
+            var cobroCompatible = cobroDolares is null
+                ? recepciones.Count == 0
+                : recepciones.Count == 1 && recepciones[0].IdempotencyKey == cobroDolares.IdempotencyKey
+                    && recepciones[0].MontoUsd == cobroDolares.MontoUsd && recepciones[0].TipoCambioCotizacionId == cobroDolares.CotizacionAceptadaId;
+            if (!cobroCompatible)
+                throw new InvalidOperationException(MensajeClaveConfirmacionReutilizada);
+
+            if (estado != EstadoVenta.Confirmada)
+            {
+                var tipoEmitido = await _context.Facturas.AsNoTracking()
+                    .Where(f => f.VentaId == id && !f.IsDeleted && !f.Anulada)
+                    .OrderByDescending(f => f.Id)
+                    .Select(f => (TipoFactura?)f.Tipo)
+                    .FirstOrDefaultAsync();
+                if (tipoEmitido is { } tipo && tipo != facturaViewModel.Tipo)
+                    throw new InvalidOperationException(MensajeClaveConfirmacionReutilizada);
             }
         }
 
@@ -1549,6 +1596,11 @@ namespace TheBuryProject.Services
                 var esCreditoEnDolares = credito.Modalidad == ModalidadCredito.Dolares;
                 if (esCreditoEnDolares)
                     await AutorizarOtorgamientoEnDolaresAsync(credito);
+                // Fase 4.9 (D49-P1): venta pactada en USD: pacto vigente y financiación coherente con la venta (si no, se reconfigura).
+                var anticipoPacto = await ExigirFinanciacionPactoUsdCoherenteAsync(venta, credito);
+                // Recibir el anticipo en dólares billete es un cobro en dólares: mismas exigencias (compuerta y caja.movements) que el contado.
+                if (anticipoPacto?.Billete is not null)
+                    ExigirCobroEnDolaresDisponible();
 
                 await AsegurarSnapshotLimiteCreditoAsync(venta);
 
@@ -1644,6 +1696,17 @@ namespace TheBuryProject.Services
                     if (movimientoAnticipo == null || movimientoAnticipo.Id <= 0)
                         throw new InvalidOperationException(
                             $"No se pudo registrar el anticipo de ${anticipo:N2} en caja; la venta no se confirmó.");
+                    // D49-P1: en una venta pactada en USD el asiento debe ser ESTE anticipo, en ESTA caja (el registro reconoce uno previo de la venta),
+                    // porque los billetes se reciben contra él.
+                    if (anticipoPacto is not null && (movimientoAnticipo.AperturaCajaId != aperturaActiva.Id || movimientoAnticipo.Monto != anticipo
+                        || movimientoAnticipo.ReferenciaId != credito.Id))
+                        throw new InvalidOperationException(
+                            "El anticipo registrado en caja no coincide con el de esta confirmación; la venta no se confirmó.");
+
+                    // Fase 4.9 (D49-P1): anticipo en dólares billete, en la misma transacción y contra ese ingreso, a la cotización del pacto.
+                    if (anticipoPacto?.Billete is { } billeteAnticipo)
+                        await _cajaDolares!.RecibirAnticipoPactoAsync(
+                            new Moneda.AnticipoBilletePacto(aperturaActiva.Id, venta.Id, credito.Id, movimientoAnticipo.Id, billeteAnticipo), usuario);
                 }
 
                 // C-12: sin textos aprobados no se emiten documentos de un crédito en dólares.
@@ -2345,15 +2408,16 @@ namespace TheBuryProject.Services
                 return;
 
             var creditoId = venta.CreditoId;
+            // D49-P1: una venta pactada en USD puede financiarse con un crédito en dólares; la comprobación los incluye (solo existencia y estado).
             var valido = creditoId.HasValue
-                && await _context.Creditos.AsNoTracking().AnyAsync(c =>
+                && await _context.Creditos.ConCreditosEnDolares().AsNoTracking().AnyAsync(c =>
                     c.Id == creditoId.Value
                     && c.ClienteId == venta.ClienteId
                     && !c.IsDeleted
                     && (c.Estado == EstadoCredito.Generado
                         || c.Estado == EstadoCredito.Activo
                         || c.Estado == EstadoCredito.Finalizado))
-                && await _context.Cuotas.AsNoTracking().AnyAsync(q => q.CreditoId == creditoId.Value && !q.IsDeleted);
+                && await _context.Cuotas.ConCreditosEnDolares().AsNoTracking().AnyAsync(q => q.CreditoId == creditoId.Value && !q.IsDeleted);
 
             if (!valido)
             {
@@ -2449,8 +2513,9 @@ namespace TheBuryProject.Services
             // VentaMontos. Distinto de TotalACobrar, que es lo que se recibe (productos + envío).
             factura.Total = venta.TotalFacturable;
 
-            // Fase 4.9 (VP-05): venta pactada en USD: la factura es en pesos y guarda APARTE la cotización con la que se emite. Se confirma y
-            // factura en el mismo paso, así que hoy es la pactada; el criterio fiscal definitivo es del contador (D48-03, C-13).
+            // Fase 4.9 (VP-05): venta pactada en USD: la factura es en pesos y guarda APARTE la cotización con la que se emite: la PACTADA. Al contado
+            // se confirma y factura en el mismo paso; financiada (D49-P1) puede facturarse después y sigue usando la pactada. Es un criterio PROVISORIO
+            // de laboratorio: el criterio fiscal definitivo es del contador (D48-03, C-13).
             if (venta.MonedaComercial == CodigoMoneda.USD)
             {
                 if (venta.CotizacionPactada is null || venta.CotizacionPactadaId is null || venta.TotalPactadoUsd is null)
@@ -2534,6 +2599,12 @@ namespace TheBuryProject.Services
         private async Task ValidarContratoCreditoPersonalGeneradoAsync(Venta venta)
         {
             if (venta.TipoPago != TipoPago.CreditoPersonal)
+                return;
+
+            // C-12: el contrato de un crédito en dólares no se emite hasta que se aprueben sus textos (solo laboratorio). La confirmación ya no lo
+            // exige; la factura de esa venta (en pesos, fase 4.9) tampoco. Los créditos en pesos, igual que siempre.
+            if (venta.CreditoId is { } creditoIdContrato && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                    .AnyAsync(c => c.Id == creditoIdContrato && c.Modalidad == ModalidadCredito.Dolares))
                 return;
 
             if (!await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(venta.Id))
@@ -3756,10 +3827,9 @@ namespace TheBuryProject.Services
             foreach (var detalle in detalles)
             {
                 vigentes.TryGetValue(detalle.ProductoId, out var vigente);
-                var usd = vigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } lista } ? lista : productos.GetValueOrDefault(detalle.ProductoId);
-                if (usd is > 0m)
+                if (PactoVentaUsd.UsdPublicado(vigente, productos.GetValueOrDefault(detalle.ProductoId)) is { } usd)
                 {
-                    detalle.PrecioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(usd.Value, cotizacion.Valor);
+                    detalle.PrecioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(usd, cotizacion.Valor);
                     publicados.Add(detalle.ProductoId);
                 }
             }
@@ -5534,11 +5604,9 @@ namespace TheBuryProject.Services
                         ?? productos.GetValueOrDefault(detalle.ProductoId)?.PrecioVenta ?? 0m;
                     if (pacto is not null && referencia.Dolarizado)
                     {
-                        var usdPublicado = precioVigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } usdLista }
-                            ? usdLista
-                            : productos.GetValueOrDefault(detalle.ProductoId)?.PrecioVentaUsd;
-                        if (usdPublicado is > 0m)
-                            precioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(usdPublicado.Value, pacto.Valor);
+                        var usdPublicado = PactoVentaUsd.UsdPublicado(precioVigente, productos.GetValueOrDefault(detalle.ProductoId)?.PrecioVentaUsd);
+                        if (usdPublicado is { } usd)
+                            precioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(usd, pacto.Valor);
                     }
                     cache[detalle.ProductoId] = precioUnitario;
                 }
@@ -5625,6 +5693,48 @@ namespace TheBuryProject.Services
             throw new CotizacionPactoCambiadaException(
                 $"La cotización del dólar cambió (ahora $ {vigente.Valor:N2}): los importes de la venta en dólares se recalcularon. " +
                 "Revisalos y volvé a guardar o confirmar.", vigente);
+        }
+
+        /// <summary>
+        /// Fase 4.9 (D49-P1): al confirmar una venta en USD financiada, el pacto sigue VIGENTE y el crédito se configuró con él: el anticipo (pesos y
+        /// US$) y, en un crédito en dólares, el capital en US$ (total pactado menos anticipo) y la cotización de origen coinciden con la venta tal como
+        /// está ahora. Cualquier diferencia (la venta se editó, cambió la cotización) exige volver a configurar el crédito. Null si la venta es en pesos.
+        /// </summary>
+        private async Task<Moneda.PactoVentaUsd.AnticipoPacto?> ExigirFinanciacionPactoUsdCoherenteAsync(Venta venta, Credito credito)
+        {
+            const string reconfigurar =
+                "La financiación no coincide con la venta en dólares (la venta o su cotización cambiaron desde que se configuró): volvé a configurar el crédito.";
+            if (venta.MonedaComercial != CodigoMoneda.USD)
+            {
+                if (credito.AnticipoPactoUsd is not null || credito.CotizacionPactoVentaId is not null)
+                    throw new InvalidOperationException(reconfigurar);
+                return null;
+            }
+            ExigirVentasEnDolaresDisponibles();
+            // Ninguna carga manual de cotización se intercala hasta el final de la confirmación.
+            await Moneda.MonedaBloqueo.TomarAsync(_context, Moneda.MonedaBloqueo.CargaManual);
+            var vigente = await ProveedorPacto()!.ObtenerVigenteAsync();
+            if (vigente is null || vigente.Id != venta.CotizacionPactadaId || venta.CotizacionPactada is not { } q || venta.TotalPactadoUsd is not { } totalUsd)
+                throw new CotizacionPactoCambiadaException(
+                    vigente is null
+                        ? "No hay una cotización del dólar vigente: la venta en dólares no se puede confirmar."
+                        : $"La cotización del dólar cambió desde que se calcularon los importes de esta venta (de $ {venta.CotizacionPactada:N2} a $ {vigente.Valor:N2}). " +
+                          "Abrí la venta, revisá los importes con la cotización nueva, guardala y volvé a configurar el crédito.", vigente);
+            if (credito.CotizacionPactoVentaId != venta.CotizacionPactadaId || credito.AnticipoPactoUsd is not { } anticipoUsd
+                || venta.TotalACobrar != venta.Total || totalUsd != Moneda.PactoVentaUsd.TotalUsd(venta.TotalACobrar, q))
+                throw new InvalidOperationException(reconfigurar);
+
+            var anticipoPesos = venta.Total - credito.MontoAprobado;
+            if (anticipoPesos < 0m)
+                throw new InvalidOperationException(reconfigurar);
+            var esperado = Moneda.PactoVentaUsd.CalcularAnticipo(anticipoPesos, credito.AnticipoBilletePactoUsd, q);
+            var capitalUsd = Moneda.PactoVentaUsd.CapitalUsd(totalUsd, esperado);
+            if (esperado.Pesos != anticipoPesos || esperado.Usd != anticipoUsd || capitalUsd < 0.01m)
+                throw new InvalidOperationException(reconfigurar);
+            if (credito.Modalidad == ModalidadCredito.Dolares
+                && (credito.MontoFinanciadoUsd != capitalUsd || credito.TipoCambioOrigenId != venta.CotizacionPactadaId))
+                throw new InvalidOperationException(reconfigurar);
+            return esperado;
         }
 
         /// <summary>

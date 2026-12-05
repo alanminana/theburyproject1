@@ -79,6 +79,13 @@ namespace TheBuryProject.Services.Moneda
     /// </summary>
     public sealed record CobroDolaresConfirmacion(decimal MontoUsd, int CotizacionAceptadaId, Guid IdempotencyKey);
 
+    /// <summary>
+    /// Fase 4.9 (D49-P1): anticipo de una venta pactada en USD financiada con crédito, pagado en dólares billete al confirmar la venta. Se recibe en
+    /// la MISMA transacción que la confirmación, contra el ingreso del anticipo en pesos ya asentado (<paramref name="MovimientoAnticipoId"/>), a la
+    /// cotización del pacto. Los importes salen de la venta y del crédito persistidos; el pedido solo los identifica.
+    /// </summary>
+    public sealed record AnticipoBilletePacto(int AperturaCajaId, int VentaId, int CreditoId, int MovimientoAnticipoId, decimal MontoUsd);
+
     /// <summary>Lo que la pantalla necesita para ofrecer el cobro en dólares al confirmar: cotización a usar y tope del vuelto.</summary>
     public sealed record CondicionesCobroDolares(int CotizacionId, decimal TipoCambio, decimal VueltoMaximoUsd, string OrigenCotizacion);
 
@@ -170,6 +177,9 @@ namespace TheBuryProject.Services.Moneda
         Task<int?> ResolverAperturaAsync(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken = default);
 
         Task<ResultadoRecepcionDolares> RecibirAsync(RecepcionDolares pedido, string usuario, CancellationToken cancellationToken = default);
+
+        /// <summary>Fase 4.9 (D49-P1): recibe en dólares billete el anticipo de una venta en USD financiada. Exige la transacción de la confirmación.</summary>
+        Task<MovimientoCajaDolares> RecibirAnticipoPactoAsync(AnticipoBilletePacto pedido, string usuario, CancellationToken cancellationToken = default);
 
         /// <summary>Condiciones para cobrar una venta en dólares billete al confirmarla; null si la caja en dólares no está disponible o no hay cotización vigente.</summary>
         Task<CondicionesCobroDolares?> ObtenerCondicionesVentaAsync(CancellationToken cancellationToken = default);
@@ -418,54 +428,11 @@ namespace TheBuryProject.Services.Moneda
                     $"Los dólares (US$ {pedido.MontoUsd:N2} = ${equivalente:N2}) no cubren el total a cobrar (${pendiente.PendientePesos:N2}). " +
                     "Con «Dólares billete» se cobra todo en dólares; para un pago mixto confirmá en pesos y recibí los dólares desde el detalle.");
 
-            // La caja en pesos entrega el equivalente: lo que la operación había ingresado en pesos (y el vuelto) sale en efectivo.
-            var fisico = CajaService.CalcularResumenFisico(await context.AperturasCaja.AsNoTracking()
-                .Include(a => a.Movimientos).FirstAsync(a => a.Id == pedido.AperturaCajaId, cancellationToken));
-            if (equivalente > fisico.CajaFisicaEsperada)
-                throw new InvalidOperationException(
-                    $"No hay pesos suficientes en la caja para el cambio (${equivalente:N2}; disponibles ${Math.Max(0m, fisico.CajaFisicaEsperada):N2}).");
-
-            var ahora = DateTime.UtcNow;
-            var detalle = $"{pendiente.Operacion}: US$ {pedido.MontoUsd:N2} a $ {pendiente.TipoCambio:N2} ({pendiente.OrigenCotizacion})";
-            var egresoPesos = new MovimientoCaja
-            {
-                AperturaCajaId = pedido.AperturaCajaId,
-                FechaMovimiento = ahora,
-                Tipo = TipoMovimientoCaja.Egreso,
-                Concepto = ConceptoMovimientoCaja.CambioMoneda,
-                Monto = equivalente,
-                TipoPago = TipoPago.Efectivo,
-                Descripcion = $"Cambio por dólares billete · {detalle}",
-                Referencia = pendiente.Operacion,
-                Observaciones = vuelto > 0m ? $"Incluye vuelto en pesos ${vuelto:N2}" : null,
-                Usuario = usuario,
-                CreatedAt = ahora
-            };
-            context.MovimientosCaja.Add(egresoPesos);
-            await context.SaveChangesAsync(cancellationToken);
-
-            var ingresoUsd = new MovimientoCajaDolares
-            {
-                AperturaCajaId = pedido.AperturaCajaId,
-                FechaMovimiento = ahora,
-                Tipo = TipoMovimientoCaja.Ingreso,
-                Concepto = pedido.VentaId.HasValue ? ConceptoMovimientoCaja.VentaEfectivo : ConceptoMovimientoCaja.CobroCuota,
-                MontoUsd = pedido.MontoUsd,
-                TipoCambio = pendiente.TipoCambio,
-                EquivalentePesos = equivalente,
-                TipoCambioCotizacionId = pendiente.CotizacionId,
-                Descripcion = detalle,
-                Referencia = pendiente.Operacion,
-                Observaciones = vuelto > 0m ? $"Vuelto en pesos ${vuelto:N2}" : null,
-                VentaId = pedido.VentaId,
-                PagoCuotaId = pedido.PagoCuotaId,
-                MovimientoCajaPesosId = egresoPesos.Id,
-                VueltoPesos = vuelto,
-                Usuario = usuario,
-                IdempotencyKey = pedido.IdempotencyKey,
-                CreatedAt = ahora
-            };
-            context.MovimientosCajaDolares.Add(ingresoUsd);
+            var ingresoUsd = await RegistrarCambioAsync(pedido.AperturaCajaId, pendiente.Operacion, pedido.MontoUsd, pendiente.TipoCambio,
+                pendiente.CotizacionId, pendiente.OrigenCotizacion, equivalente, vuelto,
+                pedido.VentaId.HasValue ? ConceptoMovimientoCaja.VentaEfectivo : ConceptoMovimientoCaja.CobroCuota,
+                pedido.VentaId, pedido.PagoCuotaId, usuario, pedido.IdempotencyKey, cancellationToken);
+            var ahora = ingresoUsd.FechaMovimiento;
 
             // D48-04: si la operación quedó cubierta, la declaración se completa; si quedó a medias, queda (o se crea) pendiente y bloquea el cierre.
             var declaracion = await context.CobrosDolaresPendientes
@@ -491,6 +458,125 @@ namespace TheBuryProject.Services.Moneda
             logger.LogInformation("Recepción de dólares billete: {Operacion} US$ {Usd:N2} a {Tc} = ${Pesos:N2} (vuelto ${Vuelto:N2}) por {Usuario}",
                 pendiente.Operacion, pedido.MontoUsd, pendiente.TipoCambio, equivalente, vuelto, usuario);
             return new ResultadoRecepcionDolares(ingresoUsd, pendiente.TipoCambio, equivalente, aplicado, vuelto, EsReintento: false);
+        }
+
+        /// <summary>
+        /// Asiento de una recepción de dólares billete (fase 4.8): la caja en pesos entrega el equivalente (egreso «cambio de moneda», con el vuelto
+        /// si lo hay) y la caja en dólares recibe los billetes vinculados a la operación. Lo usan el cobro de ventas y cuotas y el anticipo de una
+        /// venta en USD financiada. El llamador ya tomó el lock de la apertura y guarda el ingreso en dólares.
+        /// </summary>
+        private async Task<MovimientoCajaDolares> RegistrarCambioAsync(
+            int aperturaId, string operacion, decimal montoUsd, decimal tipoCambio, int cotizacionId, string origenCotizacion,
+            decimal equivalente, decimal vuelto, ConceptoMovimientoCaja conceptoUsd, int? ventaId, int? pagoCuotaId, string usuario,
+            Guid idempotencyKey, CancellationToken cancellationToken)
+        {
+            // La caja en pesos entrega el equivalente: lo que la operación había ingresado en pesos (y el vuelto) sale en efectivo.
+            var fisico = CajaService.CalcularResumenFisico(await context.AperturasCaja.AsNoTracking()
+                .Include(a => a.Movimientos).FirstAsync(a => a.Id == aperturaId, cancellationToken));
+            if (equivalente > fisico.CajaFisicaEsperada)
+                throw new InvalidOperationException(
+                    $"No hay pesos suficientes en la caja para el cambio (${equivalente:N2}; disponibles ${Math.Max(0m, fisico.CajaFisicaEsperada):N2}).");
+
+            var ahora = DateTime.UtcNow;
+            var detalle = $"{operacion}: US$ {montoUsd:N2} a $ {tipoCambio:N2} ({origenCotizacion})";
+            var egresoPesos = new MovimientoCaja
+            {
+                AperturaCajaId = aperturaId,
+                FechaMovimiento = ahora,
+                Tipo = TipoMovimientoCaja.Egreso,
+                Concepto = ConceptoMovimientoCaja.CambioMoneda,
+                Monto = equivalente,
+                TipoPago = TipoPago.Efectivo,
+                Descripcion = $"Cambio por dólares billete · {detalle}",
+                Referencia = operacion,
+                Observaciones = vuelto > 0m ? $"Incluye vuelto en pesos ${vuelto:N2}" : null,
+                Usuario = usuario,
+                CreatedAt = ahora
+            };
+            context.MovimientosCaja.Add(egresoPesos);
+            await context.SaveChangesAsync(cancellationToken);
+
+            var ingresoUsd = new MovimientoCajaDolares
+            {
+                AperturaCajaId = aperturaId,
+                FechaMovimiento = ahora,
+                Tipo = TipoMovimientoCaja.Ingreso,
+                Concepto = conceptoUsd,
+                MontoUsd = montoUsd,
+                TipoCambio = tipoCambio,
+                EquivalentePesos = equivalente,
+                TipoCambioCotizacionId = cotizacionId,
+                Descripcion = detalle,
+                Referencia = operacion,
+                Observaciones = vuelto > 0m ? $"Vuelto en pesos ${vuelto:N2}" : null,
+                VentaId = ventaId,
+                PagoCuotaId = pagoCuotaId,
+                MovimientoCajaPesosId = egresoPesos.Id,
+                VueltoPesos = vuelto,
+                Usuario = usuario,
+                IdempotencyKey = idempotencyKey,
+                CreatedAt = ahora
+            };
+            context.MovimientosCajaDolares.Add(ingresoUsd);
+            return ingresoUsd;
+        }
+
+        /// <inheritdoc />
+        public async Task<MovimientoCajaDolares> RecibirAnticipoPactoAsync(AnticipoBilletePacto pedido, string usuario, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(pedido);
+            ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            if (MotivoNoDisponible() is { } motivo)
+                throw new InvalidOperationException("La caja en dólares no está disponible: " + motivo);
+            // Solo dentro de la confirmación: si el anticipo en pesos o la confirmación no se guardan, los dólares tampoco.
+            if (context.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("El anticipo en dólares se recibe dentro de la confirmación de la venta.");
+            if (pedido.MontoUsd <= 0m || pedido.MontoUsd > MaximoUsd || decimal.Round(pedido.MontoUsd, 2) != pedido.MontoUsd)
+                throw new InvalidOperationException("Los dólares billete del anticipo deben ser mayores a cero, con hasta dos decimales.");
+
+            await AperturaCajaConcurrencia.BloquearAsync(context, pedido.AperturaCajaId, cancellationToken);
+            var apertura = await AperturaCajaConcurrencia.LeerAsync(context, pedido.AperturaCajaId, cancellationToken)
+                ?? throw new InvalidOperationException("Apertura de caja no encontrada.");
+            if (apertura.Cerrada)
+                throw new InvalidOperationException("No se pueden recibir dólares en una caja cerrada.");
+
+            // Lo persistido manda: venta en USD con su pacto, crédito de ESA venta con el anticipo en billetes y el ingreso del anticipo en pesos.
+            var venta = await context.Ventas.AsNoTracking()
+                .Where(v => v.Id == pedido.VentaId && !v.IsDeleted)
+                .Select(v => new { v.Numero, v.MonedaComercial, v.CreditoId, v.CotizacionPactada, v.CotizacionPactadaId })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new InvalidOperationException("La venta no existe.");
+            if (venta.MonedaComercial != CodigoMoneda.USD || venta.CotizacionPactada is not { } q || venta.CotizacionPactadaId is not { } qId
+                || venta.CreditoId != pedido.CreditoId)
+                throw new InvalidOperationException("El anticipo en dólares billete solo se recibe en una venta pactada en dólares, con su crédito.");
+            var credito = await context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .Where(c => c.Id == pedido.CreditoId && !c.IsDeleted)
+                .Select(c => new { c.Numero, c.AnticipoBilletePactoUsd, c.CotizacionPactoVentaId })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new InvalidOperationException("El crédito de la venta no existe.");
+            if (credito.AnticipoBilletePactoUsd != pedido.MontoUsd || credito.CotizacionPactoVentaId != qId)
+                throw new InvalidOperationException("Los dólares billete no coinciden con el anticipo configurado en el crédito: volvé a configurarlo.");
+            var equivalente = decimal.Round(pedido.MontoUsd * q, 2, MidpointRounding.AwayFromZero);
+            var ingresoAnticipo = await context.MovimientosCaja.AsNoTracking()
+                .Where(m => m.Id == pedido.MovimientoAnticipoId && !m.IsDeleted)
+                .Select(m => new { m.AperturaCajaId, m.Concepto, m.Tipo, m.ReferenciaId, m.Monto, m.TipoPago })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new InvalidOperationException("El anticipo en pesos no está asentado en la caja.");
+            if (ingresoAnticipo.AperturaCajaId != pedido.AperturaCajaId || ingresoAnticipo.Concepto != ConceptoMovimientoCaja.AnticipoCredito
+                || ingresoAnticipo.Tipo != TipoMovimientoCaja.Ingreso || ingresoAnticipo.ReferenciaId != pedido.CreditoId
+                || ingresoAnticipo.TipoPago is not (null or TipoPago.Efectivo) || ingresoAnticipo.Monto != equivalente)
+                throw new InvalidOperationException("El anticipo en pesos asentado no coincide con los dólares billete a la cotización del pacto.");
+            if (await context.MovimientosCajaDolares.AsNoTracking().AnyAsync(m => m.VentaId == pedido.VentaId && !m.IsDeleted
+                    && m.Concepto == ConceptoMovimientoCaja.AnticipoCredito, cancellationToken))
+                throw new InvalidOperationException("El anticipo en dólares de esta venta ya está registrado.");
+
+            var operacion = $"Venta {venta.Numero}, anticipo del crédito {credito.Numero}";
+            var ingresoUsd = await RegistrarCambioAsync(pedido.AperturaCajaId, operacion, pedido.MontoUsd, q, qId, "cotización del pacto",
+                equivalente, 0m, ConceptoMovimientoCaja.AnticipoCredito, pedido.VentaId, null, usuario, Guid.NewGuid(), cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Anticipo en dólares billete: {Operacion} US$ {Usd:N2} a {Tc} = ${Pesos:N2} por {Usuario}",
+                operacion, pedido.MontoUsd, q, equivalente, usuario);
+            return ingresoUsd;
         }
 
         public async Task<CondicionesCobroDolares?> ObtenerCondicionesVentaAsync(CancellationToken cancellationToken = default)

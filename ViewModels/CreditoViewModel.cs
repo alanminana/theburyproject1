@@ -80,6 +80,11 @@ namespace TheBuryProject.ViewModels
         public decimal? SaldoPendienteUsd { get; set; }
         public decimal? TipoCambioOrigen { get; set; }
 
+        // ---- Fase 4.9 (D49-P1): financiación de una venta pactada en USD (solo lectura). ----
+        public decimal? AnticipoPactoUsd { get; set; }
+        public decimal? AnticipoBilletePactoUsd { get; set; }
+        public int? CotizacionPactoVentaId { get; set; }
+
         /// <summary>Saldo en dólares a la cotización informada en <see cref="CotizacionEquivalente"/> (la completa quien arma la vista). Solo informativo.</summary>
         public decimal? SaldoEquivalentePesos { get; set; }
         public decimal? CotizacionEquivalente { get; set; }

@@ -12,6 +12,9 @@ public sealed class CotizacionPlanPagoResultado
     public string? TipoCalculo { get; init; }
     public decimal Total { get; init; }
     public decimal? ValorCuota { get; init; }
+    /// <summary>Fase 4.9: equivalentes en US$ a la cotización de la simulación (null sin cotización vigente).</summary>
+    public decimal? TotalUsd { get; set; }
+    public decimal? ValorCuotaUsd { get; set; }
     public bool Recomendado { get; init; }
     public List<string> Advertencias { get; init; } = new();
 

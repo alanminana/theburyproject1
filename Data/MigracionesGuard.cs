@@ -24,7 +24,7 @@ namespace TheBuryProject.Data
             @"|Credito_Dolarizacion_Fase47_Complementos|TasaMensualUsd|GastosAdministrativosDolares|MontoGastosUsd|DiferenciaCambio|ComprobantesDiferenciaCambio" +
             @"|Moneda_Fase48_|PreferenciasMonedaUsuario|MovimientosCajaDolares|MontoInicialUsd|ArqueoDolares|MonedaCobro" +
             @"|CobrosDolaresPendientes|VueltoMaximoUsd|VueltoPesos|TrasladosDolares" +
-            @"|Moneda_Fase49_|ClaveConfirmacion|MonedaComercial|TotalPactadoUsd|CotizacionPactada|CotizacionFactura",
+            @"|Moneda_Fase49_|ClaveConfirmacion|MonedaComercial|TotalPactadoUsd|CotizacionPactada|CotizacionFactura|PactoUsd|PactadoUsd|CotizacionPacto",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         public override Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> NonQueryExecuting(

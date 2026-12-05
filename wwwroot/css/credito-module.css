@@ -474,6 +474,11 @@ select.field {
   font-variant-numeric: tabular-nums;
 }
 
+/* Fase 4.9: prefijo «US$» (más ancho que «$»), mismo criterio que caja-module.css. */
+.field-money--usd .field {
+  padding-left: 3.1rem;
+}
+
 /* VENTA-CREDITO-REDESIGN-VISUAL-POLISH-01: mismo patrón que .field-money pero con el
    signo como sufijo — usado por el campo de sólo lectura "Recargo del plan" (Crédito
    embebido en el wizard de Venta) para leerse "10%" en vez de un número pelado, sin

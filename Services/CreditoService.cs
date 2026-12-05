@@ -2620,6 +2620,19 @@ namespace TheBuryProject.Services
             if (!relacion.EsValida)
                 throw new ConfiguracionCreditoRechazadaException(relacion.Motivo!.Value, relacion.Mensaje!);
 
+            // Fase 4.9 (D49-P1): la venta se bloquea (orden Crédito -> Venta) y se lee DESPUÉS del lock, así su pacto en USD y su total son los
+            // definitivos: una edición concurrente espera o ya quedó guardada.
+            Venta? ventaBloqueada = null;
+            if (cmd.VentaId is { } ventaIdConfigurada)
+            {
+                await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, ventaIdConfigurada);
+                if (_context.Ventas.Local.FirstOrDefault(v => v.Id == ventaIdConfigurada) is { } rastreada)
+                    await _context.Entry(rastreada).ReloadAsync();
+                ventaBloqueada = await _context.Ventas.Include(v => v.Envio)
+                    .FirstOrDefaultAsync(v => v.Id == ventaIdConfigurada && !v.IsDeleted);
+            }
+            var financiacionUsd = await ResolverFinanciacionPactoUsdAsync(cmd, ventaBloqueada);
+
             // Fase 4: la modalidad se fija al configurar por primera vez y no cambia más. Pesos fijos sigue exactamente igual.
             var esDolares = cmd.Modalidad == ModalidadCredito.Dolares;
             // MetodoCalculoAplicado solo lo escribe una configuración: si ya tiene valor, la modalidad quedó fijada aunque el crédito haya vuelto a pendiente.
@@ -2644,7 +2657,10 @@ namespace TheBuryProject.Services
             credito.CantidadCuotas            = cmd.CantidadCuotas;
             credito.TasaInteres               = tasa;
             credito.FechaPrimeraCuota         = cmd.FechaPrimeraCuota;
-            credito.MontoAprobado             = Math.Max(0, cmd.Monto - cmd.Anticipo);
+            // Venta en USD: el financiado en pesos sale de la venta bloqueada y del anticipo convertido UNA vez a la cotización del pacto.
+            credito.MontoAprobado             = financiacionUsd is null
+                ? Math.Max(0, cmd.Monto - cmd.Anticipo)
+                : ventaBloqueada!.Total - financiacionUsd.Anticipo.Pesos;
             credito.MontoSolicitado           = credito.MontoAprobado;
             credito.SaldoPendiente            = credito.MontoAprobado;
             credito.Estado                    = EstadoCredito.Configurado;
@@ -2662,7 +2678,15 @@ namespace TheBuryProject.Services
             {
                 // C-02: el monto financiado en pesos (total de la venta menos el anticipo, que se paga en pesos) se convierte UNA vez a la cotización
                 // aceptada. Las columnas en pesos del crédito quedan como equivalente congelado; la deuda es el capital en dólares.
-                var financiadoUsd = CreditoDolaresCalculador.ConvertirFinanciadoAUsd(credito.MontoAprobado, cotizacionAceptada.Compra);
+                // Fase 4.9 (D49-P1): en una venta pactada en USD el capital es el total pactado menos el anticipo en US$ (nunca se reconvierte
+                // desde pesos) y la cotización de origen es la del pacto (AutorizarConfiguracionEnDolaresAsync exigió que sea la vigente).
+                if (financiacionUsd is not null && cotizacionAceptada.Id != financiacionUsd.CotizacionId)
+                    throw new ConfiguracionCreditoRechazadaException(
+                        MotivoRechazoConfiguracionCreditoServicio.Conflicto,
+                        "La cotización aceptada para el crédito en dólares no es la del pacto de la venta. Revisá los importes y volvé a aceptar.");
+                var financiadoUsd = financiacionUsd is not null
+                    ? Moneda.PactoVentaUsd.CapitalUsd(financiacionUsd.TotalPactadoUsd, financiacionUsd.Anticipo)
+                    : CreditoDolaresCalculador.ConvertirFinanciadoAUsd(credito.MontoAprobado, cotizacionAceptada.Compra);
                 if (financiadoUsd <= 0m)
                     throw new ConfiguracionCreditoRechazadaException(
                         MotivoRechazoConfiguracionCreditoServicio.Conflicto,
@@ -2685,6 +2709,10 @@ namespace TheBuryProject.Services
                 credito.AceptacionDolaresPor = _currentUserService.GetUsername();
                 credito.AceptacionDolaresUtc = DateTime.UtcNow;
             }
+            // Fase 4.9 (D49-P1): anticipo de la venta pactada en USD y la cotización con la que se convirtió (null en ventas en pesos).
+            credito.AnticipoPactoUsd          = financiacionUsd?.Anticipo.Usd;
+            credito.AnticipoBilletePactoUsd   = financiacionUsd?.Anticipo.Billete;
+            credito.CotizacionPactoVentaId    = financiacionUsd?.CotizacionId;
             credito.MetodoCalculoAplicado     = cmd.MetodoCalculo;
             credito.FuenteConfiguracionAplicada = cmd.FuenteConfiguracion;
             credito.GastosAdministrativos     = gastosDeclarados;
@@ -2799,6 +2827,60 @@ namespace TheBuryProject.Services
                     vigente.Compra, vigente.Id);
 
             return vigente;
+        }
+
+        /// <summary>Fase 4.9 (D49-P1): datos de la financiación de una venta pactada en USD, ya validados contra la venta bloqueada.</summary>
+        private sealed record FinanciacionPactoUsd(Moneda.PactoVentaUsd.AnticipoPacto Anticipo, decimal Cotizacion, int CotizacionId, decimal TotalPactadoUsd);
+
+        private static ConfiguracionCreditoRechazadaException RechazoPactoUsd(string mensaje) =>
+            new(MotivoRechazoConfiguracionCreditoServicio.Conflicto, mensaje);
+
+        /// <summary>
+        /// Fase 4.9 (D49-P1): financiación de una venta pactada en USD. La cotización es la del pacto (sigue VIGENTE y es la que se mostró); el
+        /// anticipo, en pesos o en dólares billete, se convierte una sola vez con ella; el capital en US$ es el total pactado menos el anticipo en US$.
+        /// Null si la venta es en pesos (y entonces no se admite anticipo en dólares).
+        /// </summary>
+        private async Task<FinanciacionPactoUsd?> ResolverFinanciacionPactoUsdAsync(ConfiguracionCreditoComando cmd, Venta? venta)
+        {
+            if (venta is null || venta.MonedaComercial != CodigoMoneda.USD)
+            {
+                if (cmd.AnticipoBilleteUsd is not null)
+                    throw RechazoPactoUsd("El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
+                return null;
+            }
+            if (venta.CotizacionPactada is not { } cotizacion || venta.CotizacionPactadaId is not { } cotizacionId || venta.TotalPactadoUsd is not { } totalUsd)
+                throw RechazoPactoUsd("La venta en dólares no tiene su pacto completo: abrila y guardala otra vez antes de financiarla.");
+            if (_cotizacionesDolares is null)
+                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+
+            // Ninguna carga manual de cotización se intercala entre esta comprobación y el guardado.
+            await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual);
+            var vigente = await new CotizacionPactoProvider(_context, _cotizacionesDolares).ObtenerVigenteAsync();
+            if (vigente is null || vigente.Id != cotizacionId)
+                throw RechazoPactoUsd(
+                    "La cotización del dólar cambió desde que se pactó la venta: abrí la venta, revisá los importes con la cotización nueva y guardala otra vez antes de financiarla.");
+            if (cmd.CotizacionPactoMostradaId != cotizacionId)
+                throw RechazoPactoUsd("Los importes de la financiación se mostraron con otra cotización del pacto: revisalos y volvé a guardar.");
+            if (venta.TotalACobrar != venta.Total)
+                throw RechazoPactoUsd(
+                    "La venta en dólares tiene un envío cobrado aparte del total: su financiación no está definida. Incluí el envío en el total o cobrá la venta al contado.");
+            if (totalUsd != Moneda.PactoVentaUsd.TotalUsd(venta.TotalACobrar, cotizacion))
+                throw RechazoPactoUsd("El total pactado en dólares no coincide con el total de la venta: abrila y guardala otra vez.");
+
+            Moneda.PactoVentaUsd.AnticipoPacto anticipo;
+            try
+            {
+                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(cmd.Anticipo, cmd.AnticipoBilleteUsd, cotizacion);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw RechazoPactoUsd(ex.Message);
+            }
+            if (anticipo.Pesos > venta.Total || anticipo.Usd > totalUsd)
+                throw RechazoPactoUsd("El anticipo no puede superar el total de la venta.");
+            if (Moneda.PactoVentaUsd.CapitalUsd(totalUsd, anticipo) < 0.01m || venta.Total - anticipo.Pesos <= 0m)
+                throw RechazoPactoUsd("El anticipo cubre todo el total pactado: no queda capital para financiar.");
+            return new FinanciacionPactoUsd(anticipo, cotizacion, cotizacionId, totalUsd);
         }
 
         private static bool VentaNoAdmiteReconfigurarCredito(EstadoVenta estado) =>

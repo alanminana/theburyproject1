@@ -131,10 +131,13 @@ public sealed partial class CobroDolaresAlConfirmarTests
         Assert.False(await _context.Ventas.AnyAsync(v => v.MonedaComercial == CodigoMoneda.USD));
     }
 
-    [Fact]
-    public async Task VentaEnUsd_ConCreditoPersonal_SeRechaza()
+    // D49-P1: el crédito personal ya se admite (OtorgamientoDolaresTests.Fase49Financiacion); cuenta corriente y cheques siguen sin reglas en dólares.
+    [Theory]
+    [InlineData(TipoPago.CuentaCorriente)]
+    [InlineData(TipoPago.Cheque)]
+    public async Task VentaEnUsd_ConMedioSinReglasEnDolares_SeRechaza(TipoPago tipoPago)
     {
-        var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => CrearAsync(CodigoMoneda.USD, tipoPago: TipoPago.CreditoPersonal));
+        var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => CrearAsync(CodigoMoneda.USD, tipoPago: tipoPago));
         Assert.Contains("dólares", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 

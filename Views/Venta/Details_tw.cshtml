@@ -78,6 +78,8 @@
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");
     var puedeCancelarVentas = User.TienePermiso("ventas", "cancel");
     var puedeOperarVentas = (bool?)ViewBag.PuedeOperarVentas ?? false;
+    // Circuito vendedor / cajero: preparar (editar, configurar crédito) admite la caja del padrón abierta por el cajero.
+    var puedePrepararVentas = (bool?)ViewBag.PuedePrepararVentas ?? puedeOperarVentas;
     var turnoVencido = ViewBag.TurnoVencido as string;
     var recargoDebitoAplicado = Model.RecargoDebitoAplicado;
     var datosTarjeta = Model.DatosTarjeta;
@@ -395,7 +397,8 @@
                     {
                         <div class="mt-4 p-3 bg-slate-800/50 rounded-lg">
                             <p class="text-[10px] font-bold text-slate-500 uppercase mb-1">Observaciones</p>
-                            <p class="text-xs text-slate-400">@Model.Observaciones</p>
+                            @* Texto libre e histórico: sus importes quedan como se escribieron (no los convierte la preferencia de moneda). *@
+                            <p class="text-xs text-slate-400" data-moneda-fija>@Model.Observaciones</p>
                         </div>
                     }
                 </section>
@@ -904,7 +907,10 @@
                             <span class="material-symbols-outlined text-primary" aria-hidden="true">payments</span>
                             <h2 id="venta-dolares-titulo" class="text-white text-xl font-bold">Dólares billete recibidos</h2>
                         </div>
-                        <p class="text-sm text-slate-400 mb-3">@(Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD
+                        <p class="text-sm text-slate-400 mb-3">@(recepcionesDolares.All(r => r.Concepto == TheBuryProject.Models.Enums.ConceptoMovimientoCaja.AnticipoCredito)
+                            // Fase 4.9 (D49-P1): billetes del anticipo de un crédito; el resto se financia.
+                            ? "El cliente pagó el anticipo del crédito en dólares billete, a la cotización del pacto; el capital restante se financia."
+                            : Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD
                             ? "El cliente pagó la venta en dólares billete; el vuelto, si hubo, se entregó en pesos."
                             : "La venta se cobró en pesos; el cliente entregó estos dólares y la caja los cambió a la cotización indicada.")</p>
                         <ul class="flex flex-col gap-2">
@@ -1128,7 +1134,7 @@
                     // de configurar el crédito." (CreditoController). Mostrar el CTA igual —y antes
                     // que Autorizar/Rechazar— es una contradicción de acciones (§14): no se renderiza
                     // mientras la autorización esté pendiente, sin duplicar la regla del backend.
-                    var hayAccionConfigurarCredito = puedeOperarVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar;
+                    var hayAccionConfigurarCredito = puedePrepararVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar;
                     var hayAccionGenerarContrato = puedeOperarVentas && Model.CreditoConfigurado && contratoVentaCredito == null;
                     // VENTA-DETAILS-DUPLICACION-02 (H12): "Ver contrato" es de solo lectura
                     // (ContratoVentaCreditoController.Ver sirve el PDF ya generado, sin
@@ -1141,7 +1147,7 @@
                     var documentosRestringidosPorDescuento = !puedeDescuentos
                         && (Model.Descuento > 0 || detalles.Any(d => d.Descuento > 0 || d.DescuentoGeneralProrrateado > 0));
                     var hayAccionVerContrato = contratoVentaCredito != null && !documentosRestringidosPorDescuento;
-                    var hayAccionPrepararVenta = puedeOperarVentas && Model.PuedePrepararVenta && puedeActualizarVentas;
+                    var hayAccionPrepararVenta = puedePrepararVentas && Model.PuedePrepararVenta && puedeActualizarVentas;
                     // Reapertura (reporte directo del usuario): "Confirmar Venta" (+ checkbox
                     // "Facturar al confirmar") se retira de Details — quedaba duplicado contra
                     // el mismo botón/modal del paso Revisión de Venta/Edit para la misma venta,
@@ -1154,7 +1160,7 @@
                     var hayAccionImprimirFactura = tieneFactura && facturaActiva != null && !documentosRestringidosPorDescuento;
                     var hayAccionAutorizar = Model.PuedeAutorizar && (puedeAutorizarVentas || puedeRechazarVentas);
                     var hayAccionDevolucion = puedeOperarVentas && Model.PuedeCrearDevolucion && puedeCrearDevoluciones;
-                    var hayAccionEditar = puedeOperarVentas && Model.PuedeEditar && puedeActualizarVentas;
+                    var hayAccionEditar = puedePrepararVentas && Model.PuedeEditar && puedeActualizarVentas;
                     var hayAccionCancelar = puedeCancelarVentas && puedeOperarVentas && Model.PuedeCancelar
                         && Model.Estado != EstadoVenta.Facturada && Model.Estado != EstadoVenta.Entregada;
                     var hayAccionAnularFactura = puedeOperarVentas && tieneFactura && facturaActiva != null && puedeFacturarVentas;

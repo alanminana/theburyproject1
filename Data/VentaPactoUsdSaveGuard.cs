@@ -26,6 +26,15 @@ namespace TheBuryProject.Data
             nameof(Factura.CotizacionFacturaFechaUtc), nameof(Factura.TotalPactadoUsd)
         };
 
+        private static readonly string[] PropiedadesAnticipoPacto =
+        {
+            nameof(Credito.AnticipoPactoUsd), nameof(Credito.AnticipoBilletePactoUsd), nameof(Credito.CotizacionPactoVentaId)
+        };
+
+        /// <summary>Estados del crédito en los que la financiación de la venta en USD todavía se puede (re)configurar.</summary>
+        public static bool CreditoConfigurable(EstadoCredito estado) =>
+            estado is EstadoCredito.PendienteConfiguracion or EstadoCredito.Solicitado or EstadoCredito.Configurado;
+
         /// <summary>Estados en los que el pacto ya quedó fijado (la venta pasó por la confirmación).</summary>
         public static bool PactoFijado(EstadoVenta estado) =>
             estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada;
@@ -50,6 +59,19 @@ namespace TheBuryProject.Data
                         if (cambiada is not null)
                             throw new PactoUsdInmutableException(
                                 $"La venta ya está confirmada: su moneda comercial y su pacto en dólares no se pueden modificar ({cambiada}).");
+                        break;
+                    }
+                    case Credito:
+                    {
+                        // Fase 4.9 (D49-P1): el anticipo convertido a la cotización del pacto queda fijo cuando el crédito se genera.
+                        var estadoCredito = (EstadoCredito)entry.Property(nameof(Credito.Estado)).OriginalValue!;
+                        if (CreditoConfigurable(estadoCredito))
+                            continue;
+                        var cambiada = PropiedadesAnticipoPacto.FirstOrDefault(p => entry.Property(p).IsModified
+                            && !Equals(entry.Property(p).OriginalValue, entry.Property(p).CurrentValue));
+                        if (cambiada is not null)
+                            throw new PactoUsdInmutableException(
+                                $"El crédito ya se generó: el anticipo de la venta en dólares no se puede modificar ({cambiada}).");
                         break;
                     }
                     case Factura:

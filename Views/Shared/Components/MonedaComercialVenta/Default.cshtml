@@ -42,11 +42,11 @@
     <p id="moneda-comercial-ayuda" class="mt-1 text-xs text-slate-400">
         @if (Model.PactoFijado && enUsd && Model.CotizacionPactada is { } q)
         {
-            <text>Pactada en US$&nbsp;@Model.TotalPactadoUsd?.ToString("N2", ar) a $&nbsp;@q.ToString("N2", ar) (@Model.CotizacionPactadaFuente@(Model.CotizacionPactadaFechaUtc is { } f ? ", " + f.ToLocalTime().ToString("dd/MM/yyyy HH:mm", ar) : "")). La factura es en pesos.</text>
+            <text>Pactada en US$&nbsp;@Model.TotalPactadoUsd?.ToString("N2", ar) a $&nbsp;@q.ToString("N2", ar) (@Model.CotizacionPactadaFuente@(Model.CotizacionPactadaFechaUtc is { } f ? ", " + f.AHoraComercial().ToString("dd/MM/yyyy HH:mm", ar) : "")). La factura es en pesos.</text>
         }
         else if (Model.Disponible && Model.Vigente is { } v)
         {
-            <text>En dólares, el cliente debe el total en US$ a la cotización oficial comprador vigente ($&nbsp;@v.Valor.ToString("N2", ar), @v.Fuente). Se cobra en el momento (efectivo, transferencia, débito, crédito o Mercado Pago) y la factura es en pesos.</text>
+            <text>En dólares, el cliente debe el total en US$ a la cotización oficial comprador vigente ($&nbsp;@v.Valor.ToString("N2", ar), @v.Fuente). Se cobra en el momento (efectivo, transferencia, débito, crédito o Mercado Pago) o se financia con crédito personal (anticipo en pesos o en dólares billete); la factura es en pesos.</text>
         }
         else if (Model.Motivo is { } motivo)
         {

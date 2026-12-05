@@ -224,6 +224,10 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.TipoCambioOrigen, o => o.Ignore())
                 .ForMember(d => d.FechaTipoCambioOrigenUtc, o => o.Ignore())
                 .ForMember(d => d.GastosAdministrativos, o => o.Ignore())
+                // Fase 4.9: el anticipo del pacto en USD lo fija solo la configuración del crédito.
+                .ForMember(d => d.AnticipoPactoUsd, o => o.Ignore())
+                .ForMember(d => d.AnticipoBilletePactoUsd, o => o.Ignore())
+                .ForMember(d => d.CotizacionPactoVentaId, o => o.Ignore())
                 .ForMember(d => d.Cliente, o => o.Ignore())
                 .ForMember(d => d.Garante, o => o.Ignore())
                 .ForMember(d => d.Cuotas, o => o.Ignore());

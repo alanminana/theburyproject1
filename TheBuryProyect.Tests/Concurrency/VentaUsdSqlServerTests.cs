@@ -7,6 +7,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Models;
 using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 using Xunit;
@@ -179,4 +180,124 @@ public class VentaUsdSqlServerTests : IClassFixture<VentaUsdSqlHostFixture>
     }
 
     public sealed record ColumnaInfo(string Nombre, bool Nullable, string Defecto);
+
+    [SqlServerConcFact(DisplayName = "F49 [USD-04] migraciones de financiación y presupuesto en USD: CHECK y FK en la base")]
+    public async Task USD04_RestriccionesDeFinanciacionYPresupuestoUsd_EstanEnLaBase()
+    {
+        using var scope = _fx.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var checks = await ctx.Database.SqlQueryRaw<string>(
+            "SELECT name AS Value FROM sys.check_constraints WHERE name IN ('CK_Creditos_AnticipoPactoUsd','CK_Cotizaciones_MonedaComercial'," +
+            "'CK_Cotizaciones_PactoSoloUsd','CK_Cotizaciones_PactoUsdCompleto','CK_CotizacionDetalles_PrecioPactadoUsd')").ToListAsync();
+        Assert.Equal(5, checks.Count);
+        var fks = await ctx.Database.SqlQueryRaw<string>(
+            "SELECT name AS Value FROM sys.foreign_keys WHERE delete_referential_action = 0 AND name IN " +
+            "('FK_Creditos_CotizacionesDolar_CotizacionPactoVentaId','FK_Cotizaciones_CotizacionesDolar_CotizacionPactadaId')").ToListAsync();
+        Assert.Equal(2, fks.Count);
+    }
+
+    [SqlServerConcFact(DisplayName = "F49 [USD-05] la base rechaza por sí sola un presupuesto en USD sin pacto y uno en pesos con pacto")]
+    public async Task USD05_LaBaseRechazaPresupuestosIncoherentes()
+    {
+        var e = await SembrarVentaUsdAsync();
+        using var scope = _fx.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var clienteId = await ctx.Ventas.AsNoTracking().Where(v => v.Id == e.VentaId).Select(v => v.ClienteId).SingleAsync();
+        Cotizacion Presupuesto(CodigoMoneda moneda, bool conPacto) => new()
+        {
+            Numero = ("QA49-" + Guid.NewGuid().ToString("N"))[..20], Fecha = DateTime.UtcNow, Estado = EstadoCotizacion.Emitida, ClienteId = clienteId,
+            Subtotal = Precio, TotalBase = Precio, MonedaComercial = moneda,
+            CotizacionPactada = conPacto ? Cotizacion : null, CotizacionPactadaId = conPacto ? e.CotizacionId : null, TotalPactadoUsd = conPacto ? 145.50m : null
+        };
+
+        foreach (var incoherente in new[] { Presupuesto(CodigoMoneda.USD, conPacto: false), Presupuesto(CodigoMoneda.ARS, conPacto: true) })
+        {
+            ctx.Cotizaciones.Add(incoherente);
+            var ex = await Assert.ThrowsAsync<DbUpdateException>(() => ctx.SaveChangesAsync());
+            Assert.Equal(547, Assert.IsType<SqlException>(ex.InnerException).Number);
+            ctx.ChangeTracker.Clear();
+        }
+
+        ctx.Cotizaciones.Add(Presupuesto(CodigoMoneda.USD, conPacto: true));
+        await ctx.SaveChangesAsync();
+
+        // Codex N2 (F4): con la cotización referenciada pero sin su valor o sin el total en US$, la comparación «> 0» sobre NULL no basta.
+        foreach (var incompleto in new Action<Cotizacion>[] { p => p.CotizacionPactada = null, p => p.TotalPactadoUsd = null })
+        {
+            var p = Presupuesto(CodigoMoneda.USD, conPacto: true);
+            incompleto(p);
+            ctx.Cotizaciones.Add(p);
+            var ex = await Assert.ThrowsAsync<DbUpdateException>(() => ctx.SaveChangesAsync());
+            Assert.Equal(547, Assert.IsType<SqlException>(ex.InnerException).Number);
+            ctx.ChangeTracker.Clear();
+        }
+
+        // Lo mismo en la venta: referencia a la cotización sin su valor.
+        var exVenta = await Assert.ThrowsAsync<SqlException>(() =>
+            ctx.Database.ExecuteSqlInterpolatedAsync($"UPDATE Ventas SET CotizacionPactada = NULL WHERE Id = {e.VentaId}"));
+        Assert.Equal(547, exVenta.Number);
+    }
+
+    [SqlServerConcFact(DisplayName = "F49 [USD-06] guardar un presupuesto en USD espera a la carga de cotización en curso y, si cambió la vigente, pide reconfirmar sin guardar")]
+    public async Task USD06_PresupuestoUsd_SeSerializaConLaPublicacionDeCotizaciones()
+    {
+        // Codex N2 (F3): el bloqueo de cargas manuales se toma antes de resolver la cotización y dura hasta el commit.
+        var e = await SembrarVentaUsdAsync();
+        int clienteId;
+        string conexion;
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            clienteId = (await ctx.Ventas.AsNoTracking().Where(v => v.Id == e.VentaId).Select(v => v.ClienteId).SingleAsync())!.Value;
+            conexion = ctx.Database.GetConnectionString()!;
+        }
+        CotizacionCrearRequest Pedido(int mostrada) => new()
+        {
+            CotizacionPactoMostradaId = mostrada,
+            Simulacion = new CotizacionSimulacionRequest
+            {
+                ClienteId = clienteId, MonedaComercial = CodigoMoneda.USD,
+                Productos = { new CotizacionProductoRequest { ProductoId = e.ProductoId, Cantidad = 1 } }
+            }
+        };
+        async Task<CotizacionResultado> GuardarAsync(int mostrada)
+        {
+            using var scope = _fx.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<ICotizacionService>().CrearAsync(Pedido(mostrada), "qaconc");
+        }
+
+        // 1) Otra sesión tiene el bloqueo (como una carga de cotización en curso): el guardado espera.
+        await using (var otra = new SqlConnection(conexion))
+        {
+            await otra.OpenAsync();
+            await using var tx = (SqlTransaction)await otra.BeginTransactionAsync();
+            await using (var cmd = new SqlCommand(
+                "EXEC sp_getapplock @Resource = N'moneda:carga-manual', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000", otra, tx))
+                await cmd.ExecuteNonQueryAsync();
+
+            var guardado = GuardarAsync(e.CotizacionId);
+            await Task.Delay(1500);
+            Assert.False(guardado.IsCompleted, "El presupuesto en USD se guardó sin esperar a la carga de cotización en curso.");
+
+            await tx.RollbackAsync();
+            var r = await guardado.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Equal((CodigoMoneda.USD, (int?)e.CotizacionId), (r.MonedaComercial, r.CotizacionPactadaId));
+        }
+
+        // 2) Se publica otra cotización: el guardado con la que se le había mostrado al vendedor no guarda nada y pide reconfirmar.
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var servicio = ActivatorUtilities.CreateInstance<DolarCotizacionService>(scope.ServiceProvider, new DolarActualizacionCandado());
+            var carga = await servicio.CargarManualAsync(new CargaManualDolar(Cotizacion + 100m, null, null, "Cambio de la prueba USD-06", true), "qaconc");
+            Assert.True(carga.Exitoso, carga.Mensaje);
+        }
+        int antes;
+        using (var scope = _fx.Services.CreateScope())
+            antes = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Cotizaciones.CountAsync();
+
+        await Assert.ThrowsAsync<CotizacionPactoCambiadaException>(() => GuardarAsync(e.CotizacionId));
+
+        using (var scope = _fx.Services.CreateScope())
+            Assert.Equal(antes, await scope.ServiceProvider.GetRequiredService<AppDbContext>().Cotizaciones.CountAsync());
+    }
 }

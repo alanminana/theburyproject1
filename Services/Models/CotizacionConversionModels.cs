@@ -34,6 +34,12 @@ public sealed class CotizacionConversionPreviewResultado
     public decimal ImporteEnvio { get; init; }
     public decimal TotalACobrar { get; init; }
     public decimal AnticipoCotizado { get; init; }
+    /// <summary>Fase 4.9: presupuesto en USD. Total en US$, su cotización y la vigente (si difieren, la conversión pide reconfirmar).</summary>
+    public CodigoMoneda MonedaComercial { get; init; }
+    public decimal? TotalPactadoUsd { get; init; }
+    public decimal? CotizacionPresupuesto { get; init; }
+    public decimal? CotizacionVigente { get; init; }
+    public bool CotizacionCambio { get; init; }
     public List<CotizacionConversionDetallePreview> Detalles { get; init; } = new();
 }
 
@@ -50,12 +56,22 @@ public sealed class CotizacionConversionDetallePreview
     public bool RequiereUnidadFisica { get; init; }
     public decimal? DiferenciaUnitaria { get; init; }
     public decimal? DiferenciaTotal { get; init; }
+    /// <summary>Fase 4.9 (presupuesto en USD): precio en US$ del presupuesto y el publicado hoy (en pesos la diferencia no se informa).</summary>
+    public decimal? PrecioCotizadoUsd { get; init; }
+    public decimal? PrecioActualUsd { get; init; }
+    public decimal? DiferenciaUnitariaUsd { get; init; }
+    public decimal? DiferenciaTotalUsd { get; init; }
     public List<string> Advertencias { get; init; } = new();
 }
 
 public sealed class CotizacionConversionRequest
 {
     public bool UsarPrecioCotizado { get; init; } = true;
+    /// <summary>
+    /// Fase 4.9: presupuesto en USD. Si la cotización vigente ya no es la del presupuesto, la conversión exige que se le haya mostrado la
+    /// vigente (este id) y la usa; si no, no convierte y devuelve la vigente para reconfirmar.
+    /// </summary>
+    public int? CotizacionPactoMostradaId { get; init; }
 
     /// <summary>La <c>ReferenciaMonetaria</c> de la vista previa que se está confirmando.</summary>
     public string? ReferenciaVista { get; init; }
@@ -170,6 +186,11 @@ public sealed class CotizacionConversionResultado
     public bool VentaConfirmada { get; init; }
     public bool Facturada { get; init; }
     public string? MensajeConfirmacion { get; init; }
+
+    /// <summary>Fase 4.9: el presupuesto en USD no se convirtió porque cambió la cotización; trae la vigente para reconfirmar.</summary>
+    public bool CotizacionDolarCambio { get; init; }
+    public decimal? CotizacionVigente { get; init; }
+    public int? CotizacionVigenteId { get; init; }
 
     public static CotizacionConversionResultado Fallido(int cotizacionId, IEnumerable<string> errores) =>
         new() { Exitoso = false, CotizacionId = cotizacionId, Errores = errores.ToList() };

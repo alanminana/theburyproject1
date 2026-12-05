@@ -142,8 +142,14 @@
         }
     }
 
-    function renderTablaDetalles(detalles) {
+    // Fase 4.9: en un presupuesto en dólares los importes de la tabla son US$ (el contrato); los pesos dependen de la cotización.
+    const formatoUsd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function formatUsd(valor) { return 'US$ ' + formatoUsd.format(Number(valor) || 0); }
+
+    function renderTablaDetalles(detalles, enUsd) {
         if (!detallesPreviewPanel || !detalles || detalles.length === 0) return;
+        const importe = enUsd ? formatUsd : formatCurrency;
+        const campo = function (d, nombre) { return enUsd ? d[nombre + 'Usd'] : d[nombre]; };
 
         clearChildren(detallesPreviewPanel);
 
@@ -157,7 +163,7 @@
         if (!hayCambios) {
             const msg = document.createElement('p');
             msg.className = 'text-sm text-slate-400';
-            msg.textContent = 'No se detectaron cambios de precio.';
+            msg.textContent = enUsd ? 'Los precios en dólares no cambiaron.' : 'No se detectaron cambios de precio.';
             detallesPreviewPanel.appendChild(msg);
             show(detallesPreviewPanel);
             return;
@@ -171,7 +177,9 @@
 
         const thead = document.createElement('thead');
         const headerRow = document.createElement('tr');
-        ['Producto', 'Cant.', 'Precio cotizado', 'Precio actual', 'Diferencia', 'Total dif.', 'Estado'].forEach(function (col) {
+        (enUsd
+            ? ['Producto', 'Cant.', 'Precio cotizado (US$)', 'Precio actual (US$)', 'Diferencia', 'Total dif.', 'Estado']
+            : ['Producto', 'Cant.', 'Precio cotizado', 'Precio actual', 'Diferencia', 'Total dif.', 'Estado']).forEach(function (col) {
             const th = document.createElement('th');
             th.className = 'pb-2 pr-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap';
             th.textContent = col;
@@ -197,19 +205,20 @@
 
             const tdCotiz = document.createElement('td');
             tdCotiz.className = 'py-2 pr-3 tabular-nums text-slate-300';
-            tdCotiz.textContent = formatCurrency(d.precioCotizado);
+            tdCotiz.textContent = enUsd ? (d.precioCotizadoUsd != null ? formatUsd(d.precioCotizadoUsd) : 'No disponible') : formatCurrency(d.precioCotizado);
             tr.appendChild(tdCotiz);
 
             const tdActual = document.createElement('td');
             tdActual.className = 'py-2 pr-3 tabular-nums text-slate-300';
-            tdActual.textContent = d.precioActual != null ? formatCurrency(d.precioActual) : 'No disponible';
+            tdActual.textContent = campo(d, 'precioActual') != null ? importe(campo(d, 'precioActual')) : 'No disponible';
             tr.appendChild(tdActual);
 
             const tdDifUnit = document.createElement('td');
             tdDifUnit.className = 'py-2 pr-3 tabular-nums';
-            if (d.diferenciaUnitaria != null) {
-                tdDifUnit.textContent = formatCurrency(d.diferenciaUnitaria);
-                tdDifUnit.classList.add(d.diferenciaUnitaria > 0 ? 'text-red-400' : d.diferenciaUnitaria < 0 ? 'text-emerald-400' : 'text-slate-400');
+            const difUnit = campo(d, 'diferenciaUnitaria');
+            if (difUnit != null) {
+                tdDifUnit.textContent = importe(difUnit);
+                tdDifUnit.classList.add(difUnit > 0 ? 'text-red-400' : difUnit < 0 ? 'text-emerald-400' : 'text-slate-400');
             } else {
                 tdDifUnit.textContent = '—';
                 tdDifUnit.classList.add('text-slate-500');
@@ -218,9 +227,10 @@
 
             const tdDifTotal = document.createElement('td');
             tdDifTotal.className = 'py-2 pr-3 tabular-nums';
-            if (d.diferenciaTotal != null) {
-                tdDifTotal.textContent = formatCurrency(d.diferenciaTotal);
-                tdDifTotal.classList.add(d.diferenciaTotal > 0 ? 'text-red-400' : d.diferenciaTotal < 0 ? 'text-emerald-400' : 'text-slate-400');
+            const difTotal = campo(d, 'diferenciaTotal');
+            if (difTotal != null) {
+                tdDifTotal.textContent = importe(difTotal);
+                tdDifTotal.classList.add(difTotal > 0 ? 'text-red-400' : difTotal < 0 ? 'text-emerald-400' : 'text-slate-400');
             } else {
                 tdDifTotal.textContent = '—';
                 tdDifTotal.classList.add('text-slate-500');
@@ -274,8 +284,11 @@
         }
 
         show(resumen);
-        totalEl.textContent = formatCurrency(data.totalCotizado);
-        renderTablaDetalles(data.detalles);
+        const enUsd = data.monedaComercial === 1;
+        totalEl.textContent = enUsd && data.totalPactadoUsd != null
+            ? formatUsd(data.totalPactadoUsd) + ' (' + formatCurrency(data.totalCotizado) + ' a $ ' + formatoUsd.format(Number(data.cotizacionPresupuesto) || 0) + ')'
+            : formatCurrency(data.totalCotizado);
+        renderTablaDetalles(data.detalles, enUsd);
 
         if (data.clienteFaltante) {
             show(clienteOverridePanel);
@@ -283,6 +296,8 @@
 
         actualizarBotonConfirmar();
     }
+
+    let cotizacionPactoReconfirmada = null;
 
     async function confirmarConversion() {
         if (btnConfirmar.disabled) return;
@@ -299,7 +314,9 @@
             referenciaVista: referenciaVista,
             confirmarAdvertencias: checkAdvertencias.checked,
             clienteIdOverride: clienteOverride,
-            observacionesAdicionales: null
+            observacionesAdicionales: null,
+            // Fase 4.9: presupuesto en USD cuya cotización cambió: solo se envía después de que el servidor mostró la vigente.
+            cotizacionPactoMostradaId: cotizacionPactoReconfirmada
         };
 
         let redirigiendo = false;
@@ -321,6 +338,11 @@
             const errores = data.errores && data.errores.length > 0
                 ? data.errores
                 : [data.error || 'Error desconocido al convertir.'];
+            // Fase 4.9: la cotización del dólar cambió. El próximo «Confirmar» convierte con la vigente (reconfirmación explícita).
+            if (data.cotizacionDolarCambio && data.cotizacionVigenteId) {
+                cotizacionPactoReconfirmada = data.cotizacionVigenteId;
+                errores.push('Para convertir con la cotización vigente, volvé a presionar «Confirmar conversión».');
+            }
 
             appendItems(erroresLista, errores);
             show(erroresPanel);

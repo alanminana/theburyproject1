@@ -12,4 +12,6 @@ public sealed class ProductoPrecioVentaResultado
     public bool RequiereNumeroSerie { get; init; }
     public int UnidadesEnStock { get; init; }
     public decimal StockNoTrazado { get; init; }
+    /// <summary>Fase 4.9: precio publicado en USD (lista vigente o producto), null si no tiene. Solo cuenta con el catálogo dolarizado.</summary>
+    public decimal? PrecioUsdPublicado { get; init; }
 }

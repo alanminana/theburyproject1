@@ -142,4 +142,85 @@ public sealed partial class CobroDolaresAlConfirmarTests
 
         await AsertarSinEfectosAsync(venta.Id, apertura.Id, fondo: 10_000m);
     }
+
+    // ---- Clave idempotente reutilizada con datos incompatibles: se rechaza sin efectos (no devuelve «ya procesada» de otra operación).
+
+    [Fact]
+    public async Task ConfirmarYFacturar_ClaveDeOtraVenta_SeRechazaSinEfectos()
+    {
+        var apertura = await AbrirAsync(pesos: 10_000m);
+        var primera = await PresupuestoAsync(145_500m);
+        var segunda = await PresupuestoAsync(145_500m);
+        var clave = Guid.NewGuid();
+        await Ventas().ConfirmarYFacturarAsync(primera.Id, cobroDolares: null, Factura(primera.Id), clave);
+        var antes = await EfectosAsync(segunda.Id);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ventas().ConfirmarYFacturarAsync(segunda.Id, cobroDolares: null, Factura(segunda.Id), clave));
+
+        Assert.Equal(VentaService.MensajeClaveConfirmacionReutilizada, ex.Message);
+        Assert.Equal(antes, await EfectosAsync(segunda.Id));
+        Assert.Null(await _context.Ventas.AsNoTracking().Where(v => v.Id == segunda.Id).Select(v => v.ClaveConfirmacion).SingleAsync());
+    }
+
+    public static TheoryData<string> CobrosIncompatibles => new() { "otro-monto", "otra-clave-de-cobro", "sin-cobro", "otra-cotizacion" };
+
+    [Theory]
+    [MemberData(nameof(CobrosIncompatibles))]
+    public async Task ConfirmarYFacturar_MismaClave_ConOtroCobro_SeRechazaSinEfectos(string variante)
+    {
+        await AbrirAsync(pesos: 10_000m);
+        var venta = await PresupuestoAsync(145_500m);
+        var clave = Guid.NewGuid();
+        var cobro = Cobro(150m);
+        await Ventas().ConfirmarYFacturarAsync(venta.Id, cobro, Factura(venta.Id), clave);
+        var antes = await EfectosAsync(venta.Id);
+
+        TheBuryProject.Services.Moneda.CobroDolaresConfirmacion? otro = variante switch
+        {
+            "otro-monto" => cobro with { MontoUsd = 160m },
+            "otra-clave-de-cobro" => cobro with { IdempotencyKey = Guid.NewGuid() },
+            "otra-cotizacion" => cobro with { CotizacionAceptadaId = CotizacionId + 1 },
+            _ => null
+        };
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ventas().ConfirmarYFacturarAsync(venta.Id, otro, Factura(venta.Id), clave));
+
+        Assert.Equal(VentaService.MensajeClaveConfirmacionReutilizada, ex.Message);
+        Assert.Equal(antes, await EfectosAsync(venta.Id));
+    }
+
+    [Fact]
+    public async Task ConfirmarYFacturar_MismaClave_SinCobroPrevio_YAhoraConDolares_SeRechaza()
+    {
+        await AbrirAsync(pesos: 10_000m);
+        var venta = await PresupuestoAsync(145_500m);
+        var clave = Guid.NewGuid();
+        await Ventas().ConfirmarYFacturarAsync(venta.Id, cobroDolares: null, Factura(venta.Id), clave);
+        var antes = await EfectosAsync(venta.Id);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ventas().ConfirmarYFacturarAsync(venta.Id, Cobro(150m), Factura(venta.Id), clave));
+
+        Assert.Equal(VentaService.MensajeClaveConfirmacionReutilizada, ex.Message);
+        Assert.Equal(antes, await EfectosAsync(venta.Id));
+    }
+
+    [Fact]
+    public async Task ConfirmarYFacturar_MismaClave_ConOtroTipoDeFactura_SeRechaza()
+    {
+        await AbrirAsync(pesos: 10_000m);
+        var venta = await PresupuestoAsync(145_500m);
+        var clave = Guid.NewGuid();
+        await Ventas().ConfirmarYFacturarAsync(venta.Id, cobroDolares: null, Factura(venta.Id), clave);
+        var antes = await EfectosAsync(venta.Id);
+        var otraFactura = Factura(venta.Id);
+        otraFactura.Tipo = TipoFactura.C;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ventas().ConfirmarYFacturarAsync(venta.Id, cobroDolares: null, otraFactura, clave));
+
+        Assert.Equal(VentaService.MensajeClaveConfirmacionReutilizada, ex.Message);
+        Assert.Equal(antes, await EfectosAsync(venta.Id));
+    }
 }

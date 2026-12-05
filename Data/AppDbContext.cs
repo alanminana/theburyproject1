@@ -1186,6 +1186,19 @@ namespace TheBuryProject.Data
                     "OR ([Modalidad] = 1 AND [MontoFinanciadoUsd] IS NOT NULL AND [MontoFinanciadoUsd] > 0 " +
                     "AND [TipoCambioOrigen] IS NOT NULL AND [TipoCambioOrigen] > 0)"));
 
+                // Fase 4.9 (D49-P1): anticipo de una venta pactada en USD. Todo o nada; los billetes, si los hay, son el anticipo exacto.
+                entity.Property(e => e.AnticipoPactoUsd).HasPrecision(18, 2);
+                entity.Property(e => e.AnticipoBilletePactoUsd).HasPrecision(18, 2);
+                entity.ToTable(t => t.HasCheckConstraint(
+                    "CK_Creditos_AnticipoPactoUsd",
+                    "([AnticipoPactoUsd] IS NULL AND [AnticipoBilletePactoUsd] IS NULL AND [CotizacionPactoVentaId] IS NULL) " +
+                    "OR ([AnticipoPactoUsd] IS NOT NULL AND [AnticipoPactoUsd] >= 0 AND [CotizacionPactoVentaId] IS NOT NULL " +
+                    "AND ([AnticipoBilletePactoUsd] IS NULL OR ([AnticipoBilletePactoUsd] > 0 AND [AnticipoBilletePactoUsd] = [AnticipoPactoUsd])))"));
+                entity.HasOne<DolarCotizacion>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CotizacionPactoVentaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 entity.HasOne(e => e.Garante)
                     .WithMany()
                     .HasForeignKey(e => e.GaranteId)
@@ -1556,7 +1569,7 @@ namespace TheBuryProject.Data
                     t.HasCheckConstraint("CK_Ventas_PactoSoloUsd",
                         "[MonedaComercial] = 1 OR ([TotalPactadoUsd] IS NULL AND [CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL)");
                     t.HasCheckConstraint("CK_Ventas_PactoUsdCompleto",
-                        "([CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL) OR ([CotizacionPactada] > 0 AND [CotizacionPactadaId] IS NOT NULL)");
+                        "([CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL) OR ([CotizacionPactada] IS NOT NULL AND [CotizacionPactada] > 0 AND [CotizacionPactadaId] IS NOT NULL)");
                     t.HasCheckConstraint("CK_Ventas_TotalPactadoUsd", "[TotalPactadoUsd] IS NULL OR [TotalPactadoUsd] > 0");
                 });
                 entity.Property(e => e.MonedaComercial).HasDefaultValue(TheBuryProject.Models.Enums.CodigoMoneda.ARS);
@@ -1758,7 +1771,24 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<Cotizacion>(entity =>
             {
-                entity.ToTable("Cotizaciones");
+                // Fase 4.9: mismo contrato que el pacto de la venta (solo en USD, completo y positivo).
+                entity.ToTable("Cotizaciones", t =>
+                {
+                    t.HasCheckConstraint("CK_Cotizaciones_MonedaComercial", "[MonedaComercial] IN (0, 1)");
+                    t.HasCheckConstraint("CK_Cotizaciones_PactoSoloUsd",
+                        "[MonedaComercial] = 1 OR ([TotalPactadoUsd] IS NULL AND [CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL)");
+                    t.HasCheckConstraint("CK_Cotizaciones_PactoUsdCompleto",
+                        "[MonedaComercial] = 0 OR ([CotizacionPactada] IS NOT NULL AND [CotizacionPactada] > 0 AND [CotizacionPactadaId] IS NOT NULL " +
+                        "AND [TotalPactadoUsd] IS NOT NULL AND [TotalPactadoUsd] > 0)");
+                });
+                entity.Property(e => e.MonedaComercial).HasDefaultValue(TheBuryProject.Models.Enums.CodigoMoneda.ARS);
+                entity.Property(e => e.TotalPactadoUsd).HasPrecision(18, 2);
+                entity.Property(e => e.CotizacionPactada).HasPrecision(18, 4);
+                entity.Property(e => e.CotizacionPactadaFuente).HasMaxLength(80);
+                entity.HasOne<DolarCotizacion>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CotizacionPactadaId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.Numero).IsRequired().HasMaxLength(50);
@@ -1811,6 +1841,9 @@ namespace TheBuryProject.Data
                 entity.Property(e => e.NombreProductoSnapshot).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.Cantidad).HasPrecision(18, 2);
                 entity.Property(e => e.PrecioUnitarioSnapshot).HasPrecision(18, 2);
+                entity.Property(e => e.PrecioUnitarioPactadoUsd).HasPrecision(18, 2);
+                entity.ToTable("CotizacionDetalles", t => t.HasCheckConstraint("CK_CotizacionDetalles_PrecioPactadoUsd",
+                    "[PrecioUnitarioPactadoUsd] IS NULL OR [PrecioUnitarioPactadoUsd] >= 0"));
                 entity.Property(e => e.DescuentoPorcentajeSnapshot).HasPrecision(5, 2);
                 entity.Property(e => e.DescuentoImporteSnapshot).HasPrecision(18, 2);
                 entity.Property(e => e.Subtotal).HasPrecision(18, 2);

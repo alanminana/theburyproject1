@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using TheBuryProject.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -20,8 +23,25 @@ namespace TheBuryProject.Tests.Unit;
 /// tabs lo necesitan); el controller calcula metadata y recorta solo lo que se expone
 /// vía ViewBag.Paginacion para Operaciones.
 /// </summary>
-public class VentaControllerIndexPaginacionTests
+public class VentaControllerIndexPaginacionTests : IDisposable
 {
+    // Fase 4.9: Index consulta el padrón de cajas (vendedor que prepara en la caja del cajero); base vacía.
+    private readonly SqliteConnection _conn = new("DataSource=:memory:");
+    private readonly AppDbContext _context;
+
+    public VentaControllerIndexPaginacionTests()
+    {
+        _conn.Open();
+        _context = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options);
+        _context.Database.EnsureCreated();
+    }
+
+    public void Dispose()
+    {
+        _context.Dispose();
+        _conn.Dispose();
+    }
+
     [Fact]
     public async Task Index_Pagina1_DevuelvePrimeras20DeOperaciones_YModeloCompleto()
     {
@@ -234,7 +254,7 @@ public class VentaControllerIndexPaginacionTests
         Assert.Equal(new DateTime(hoy.Year, hoy.Month, 1), (DateTime)controller.ViewBag.EnviosMes);
     }
 
-    private static VentaController CreateController(StubVentaService ventaService, StubCajaService? cajaService = null)
+    private VentaController CreateController(StubVentaService ventaService, StubCajaService? cajaService = null)
     {
         var httpContext = new DefaultHttpContext();
         var controller = new VentaController(
@@ -248,7 +268,7 @@ public class VentaControllerIndexPaginacionTests
             cajaService ?? new StubCajaService(), // sin apertura activa -> CargarViewBags no se invoca
             null!, // VentaViewBagBuilder — solo se usa con caja abierta
             null!, // IContratoVentaCreditoService — no usado por Index
-            null!, // AppDbContext — no usado por Index
+            _context, // padrón de cajas (vacío: sin caja para preparar)
             new RelojComercialFake(), // sólo para fechar el turno vencido
             new StubVentaEnvioService()); // sólo GetCerradosPorMesAsync (historial de Logística)
 

@@ -896,6 +896,7 @@ namespace TheBuryProject.Controllers
             modelo.PerfilesActivos = MapearPerfilesActivos(perfilesActivos);
 
             await PoblarOfertaDolaresAsync(modelo, credito.Modalidad);
+            PoblarPactoUsd(modelo, venta, credito);
             await PoblarFaltantesContratoAsync(modelo);
 
             // El wizard de Venta pide este mismo GET con embedded=true para inyectar el
@@ -931,6 +932,24 @@ namespace TheBuryProject.Controllers
                 modelo.TipoCambioMostrado = oferta.Cotizacion.Compra;
                 modelo.TipoCambioAceptadoId = oferta.Cotizacion.Id;
             }
+        }
+
+        /// <summary>
+        /// Fase 4.9 (D49-P1): datos del pacto de una venta en USD para el configurador (solo vista; el servidor recalcula todo al guardar). Un crédito ya
+        /// configurado con anticipo en billetes se reabre con esos billetes.
+        /// </summary>
+        private static void PoblarPactoUsd(ConfiguracionCreditoVentaViewModel modelo, VentaViewModel? venta, CreditoViewModel? credito)
+        {
+            if (venta is not { MonedaComercial: CodigoMoneda.USD, CotizacionPactadaId: { } cotizacionPactoId })
+                return;
+            modelo.VentaEnDolares = true;
+            modelo.VentaTotalPactadoUsd = venta.TotalPactadoUsd;
+            modelo.VentaCotizacionPactada = venta.CotizacionPactada;
+            modelo.VentaCotizacionPactadaFuente = venta.CotizacionPactadaFuente;
+            modelo.VentaCotizacionPactadaFechaUtc = venta.CotizacionPactadaFechaUtc;
+            modelo.CotizacionPactoMostradaId = cotizacionPactoId;
+            if (credito?.Estado == EstadoCredito.Configurado && credito.CotizacionPactoVentaId == cotizacionPactoId && credito.AnticipoBilletePactoUsd is { } billete)
+                modelo.AnticipoBilleteUsd ??= billete;
         }
 
         /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
@@ -1262,7 +1281,8 @@ namespace TheBuryProject.Controllers
             int? ventaId = null,
             MetodoCalculoCredito? metodoCalculo = null,
             FuenteConfiguracionCredito? fuenteConfiguracion = null,
-            ModalidadCredito modalidad = ModalidadCredito.PesosFijos)
+            ModalidadCredito modalidad = ModalidadCredito.PesosFijos,
+            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? anticipoBilleteUsd = null)
         {
             // Fase 4: simular en dólares exige ser SuperAdmin (rol del servidor); la compuerta y la cotización vigente las valida el servicio de simulación.
             if (modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
@@ -1295,6 +1315,7 @@ namespace TheBuryProject.Controllers
                 {
                     TotalVenta = totalVenta,
                     Anticipo = anticipo,
+                    AnticipoBilleteUsd = anticipoBilleteUsd is > 0m ? anticipoBilleteUsd : null,
                     Cuotas = cuotas,
                     GastosAdministrativos = gastosAdministrativos,
                     FechaPrimeraCuota = fechaPrimeraCuota,
@@ -1345,6 +1366,9 @@ namespace TheBuryProject.Controllers
                 MotivoSinPlanes = planes.MensajeRechazo
             };
             await PoblarOfertaDolaresAsync(modelo);
+            // Fase 4.9: se vuelve a mostrar con el pacto ACTUAL de la venta (si cambió, el operador ve la cotización nueva).
+            modelo.CotizacionPactoMostradaId = null;
+            PoblarPactoUsd(modelo, ventaCuotas, null);
             await PoblarFaltantesContratoAsync(modelo);
             return View("ConfigurarVenta_tw", modelo);
         }

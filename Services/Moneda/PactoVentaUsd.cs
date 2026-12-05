@@ -31,7 +31,9 @@ namespace TheBuryProject.Services.Moneda
                 .Where(c => c.Id == efectiva.Id)
                 .Select(c => new { c.Fuente, c.Origen })
                 .FirstOrDefaultAsync(cancellationToken);
-            return new CotizacionPacto(efectiva.Compra, efectiva.Id, PactoVentaUsd.DescribirFuente(registro?.Fuente, registro?.Origen), efectiva.FechaDatoUtc);
+            // Kind Utc: EF la lee como Unspecified y el JSON salía sin «Z» (el navegador la tomaba como hora local).
+            return new CotizacionPacto(efectiva.Compra, efectiva.Id, PactoVentaUsd.DescribirFuente(registro?.Fuente, registro?.Origen),
+                DateTime.SpecifyKind(efectiva.FechaDatoUtc, DateTimeKind.Utc));
         }
     }
 
@@ -55,17 +57,57 @@ namespace TheBuryProject.Services.Moneda
             TipoPago.Efectivo, TipoPago.Transferencia, TipoPago.TarjetaDebito, TipoPago.TarjetaCredito, TipoPago.MercadoPago
         };
 
-        public static string? MotivoMedioNoPermitido(TipoPago tipoPago) => MediosPermitidos.Contains(tipoPago)
+        /// <summary>
+        /// Medios admitidos: los de cobro inmediato y, desde D49-P1, el crédito personal (financiación con el motor de créditos). Cuenta corriente,
+        /// cheques y notas de crédito en dólares siguen sin reglas definidas.
+        /// </summary>
+        public static string? MotivoMedioNoPermitido(TipoPago tipoPago) => MediosPermitidos.Contains(tipoPago) || tipoPago == TipoPago.CreditoPersonal
             ? null
-            : tipoPago == TipoPago.CreditoPersonal
-                ? "Una venta en dólares todavía no se puede financiar con crédito personal."
-                : $"Una venta en dólares se cobra completa al confirmarla: el medio «{tipoPago}» no está admitido (reglas de cuenta corriente, cheques y notas de crédito en dólares sin definir).";
+            : $"Una venta en dólares se cobra completa al confirmarla o se financia con crédito personal: el medio «{tipoPago}» no está admitido (reglas de cuenta corriente, cheques y notas de crédito en dólares sin definir).";
+
+        /// <summary>
+        /// D49-P1: anticipo de una venta pactada en USD convertido UNA vez a la cotización del pacto. <paramref name="Pesos"/> es lo que ingresa en la
+        /// caja en pesos; <paramref name="Usd"/> lo que descuenta del total pactado; <paramref name="Billete"/> los dólares billete, si se paga así.
+        /// </summary>
+        public sealed record AnticipoPacto(decimal Pesos, decimal Usd, decimal? Billete);
+
+        /// <summary>
+        /// Anticipo en pesos (<c>Usd = round2(pesos ÷ q)</c>) o en dólares billete (<c>Pesos = round2(billete × q)</c>, <c>Usd = billete</c>).
+        /// Cada moneda cierra por su lado: pesos de la venta = anticipo en pesos + financiado en pesos; US$ pactados = anticipo en US$ + capital en US$.
+        /// </summary>
+        public static AnticipoPacto CalcularAnticipo(decimal anticipoPesos, decimal? billeteUsd, decimal cotizacion)
+        {
+            if (cotizacion <= 0m)
+                throw new ArgumentOutOfRangeException(nameof(cotizacion), "La cotización debe ser mayor que cero.");
+            if (billeteUsd is { } billete)
+            {
+                if (billete <= 0m || decimal.Round(billete, DecimalesUsd) != billete)
+                    throw new InvalidOperationException("Ingresá los dólares billete del anticipo: mayor a cero, con hasta dos decimales.");
+                return new AnticipoPacto(decimal.Round(billete * cotizacion, 2, MidpointRounding.AwayFromZero), billete, billete);
+            }
+            if (anticipoPesos < 0m)
+                throw new InvalidOperationException("El anticipo no puede ser negativo.");
+            return new AnticipoPacto(anticipoPesos, TotalUsd(anticipoPesos, cotizacion), null);
+        }
+
+        /// <summary>Capital en dólares de la financiación: total pactado menos el anticipo en US$. Nunca se reconvierte desde pesos.</summary>
+        public static decimal CapitalUsd(decimal totalPactadoUsd, AnticipoPacto anticipo) => totalPactadoUsd - anticipo.Usd;
 
         public static decimal TotalUsd(decimal totalPesos, decimal cotizacion)
         {
             if (cotizacion <= 0m)
                 throw new ArgumentOutOfRangeException(nameof(cotizacion), "La cotización debe ser mayor que cero.");
             return decimal.Round(totalPesos / cotizacion, DecimalesUsd, MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>
+        /// Precio publicado en USD de un producto (VP-03): el de su lista de precios vigente o, si no tiene lista propia, el del producto. Null o
+        /// cero: no tiene precio en dólares y se convierte desde pesos. Lo usan la venta y el presupuesto en USD (mismo criterio).
+        /// </summary>
+        public static decimal? UsdPublicado(TheBuryProject.Services.Models.PrecioVigenteResultado? precioVigente, decimal? precioVentaUsdProducto)
+        {
+            var usd = precioVigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } usdLista } ? usdLista : precioVentaUsdProducto;
+            return usd is > 0m ? usd : null;
         }
 
         /// <summary>Precio en pesos de un precio publicado en USD (al centavo de dólar) a la cotización pactada.</summary>

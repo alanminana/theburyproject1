@@ -34,8 +34,16 @@
         <div class="alert alert-info" role="note">
             <span class="material-symbols-outlined" aria-hidden="true">currency_exchange</span>
             <span>
-                La deuda queda expresada en dólares. Cada cuota se cobra en pesos al dólar oficial comprador del día del pago;
-                el anticipo se paga en pesos y no se convierte. Cotización vigente:
+                @if (Model.VentaEnDolares)
+                {
+                    @:La deuda queda expresada en dólares: el capital es el total pactado menos el anticipo, a la cotización del pacto, y no se vuelve a convertir.
+                    @:Cada cuota se cobra en pesos al dólar oficial comprador del día del pago. Cotización del pacto (vigente):
+                }
+                else
+                {
+                    @:La deuda queda expresada en dólares. Cada cuota se cobra en pesos al dólar oficial comprador del día del pago;
+                    @:el anticipo se paga en pesos y no se convierte. Cotización vigente:
+                }
                 <strong data-usd-cotizacion>@(Model.TipoCambioMostrado is { } tc ? "$ " + tc.ToString("N4") : "—")</strong>.
             </span>
         </div>

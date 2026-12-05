@@ -102,9 +102,16 @@ namespace TheBuryProject.Controllers
             return CajaDisponibilidad.Resolver(cajas, aperturas, padron, usuarioTieneTurno: false);
         }
 
-        private async Task<IActionResult?> RedirigirSiCajaCerradaAsync(string mensaje, string actionName, object? routeValues = null)
+        /// <summary>
+        /// Fase 4.9 (circuito vendedor / cajero): alta y edición (preparar, sin cobrar). Además del turno propio, sirve el turno abierto hoy de
+        /// una caja del padrón del usuario (ver <see cref="AperturaParaPrepararVenta"/>). Confirmar, cobrar y facturar siguen con el turno propio.
+        /// </summary>
+        private async Task<bool> UsuarioPuedePrepararVentasAsync() =>
+            await AperturaParaPrepararVenta.ResolverAsync(_context, _cajaService, _reloj, _currentUser.GetUsername(), _currentUser.GetUserId()) != null;
+
+        private async Task<IActionResult?> RedirigirSiCajaCerradaAsync(string mensaje, string actionName, object? routeValues = null, bool preparar = false)
         {
-            if (await UsuarioTieneCajaAbiertaAsync())
+            if (preparar ? await UsuarioPuedePrepararVentasAsync() : await UsuarioTieneCajaAbiertaAsync())
             {
                 return null;
             }
@@ -214,7 +221,8 @@ namespace TheBuryProject.Controllers
                 ViewBag.EstadosAutorizacion = new SelectList(Enum.GetValues(typeof(EstadoAutorizacionVenta)));
                 ViewBag.Filter = filter;
 
-                ViewBag.PuedeCrearVenta = aperturaActiva != null;
+                // Circuito vendedor / cajero: crear (preparar) admite la caja del padrón; operar (confirmar, cobrar) exige el turno propio.
+                ViewBag.PuedeCrearVenta = aperturaActiva != null || await UsuarioPuedePrepararVentasAsync();
                 ViewBag.PuedeOperarVentas = aperturaActiva != null;
                 ViewBag.UserNameCaja = userName;
                 if (aperturaActiva == null)
@@ -224,7 +232,7 @@ namespace TheBuryProject.Controllers
                 }
 
                 // Cargar datos del formulario de creación solo cuando hay caja abierta
-                if (aperturaActiva != null)
+                if (ViewBag.PuedeCrearVenta == true)
                 {
                     await CargarViewBags();
                 }
@@ -330,6 +338,8 @@ namespace TheBuryProject.Controllers
                 }
 
                 ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
+                // Circuito vendedor / cajero: editar, configurar el crédito y preparar admiten la caja del padrón; cobrar y facturar, no.
+                ViewBag.PuedePrepararVentas = (bool)ViewBag.PuedeOperarVentas || await UsuarioPuedePrepararVentasAsync();
                 if (!(bool)ViewBag.PuedeOperarVentas)
                 {
                     ViewBag.TurnoVencido = await ObtenerTurnoVencidoDescripcionAsync(_currentUser.GetUsername());
@@ -400,7 +410,7 @@ namespace TheBuryProject.Controllers
             {
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de crear una venta.",
-                    nameof(Index));
+                    nameof(Index), preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
@@ -494,7 +504,7 @@ namespace TheBuryProject.Controllers
         {
             var cajaGuard = await RedirigirSiCajaCerradaAsync(
                 "Debe abrir una caja antes de crear una venta.",
-                nameof(Index));
+                nameof(Index), preparar: true);
             if (cajaGuard != null)
             {
                 return cajaGuard;
@@ -527,7 +537,7 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                if (!await UsuarioTieneCajaAbiertaAsync())
+                if (!await UsuarioPuedePrepararVentasAsync())
                 {
                     return Json(new
                     {
@@ -645,7 +655,7 @@ namespace TheBuryProject.Controllers
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de editar ventas.",
                     nameof(Details),
-                    new { id });
+                    new { id }, preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
@@ -730,7 +740,7 @@ namespace TheBuryProject.Controllers
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de editar ventas.",
                     nameof(Details),
-                    new { id });
+                    new { id }, preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
@@ -953,7 +963,7 @@ namespace TheBuryProject.Controllers
         {
             try
             {
-                if (!await UsuarioTieneCajaAbiertaAsync())
+                if (!await UsuarioPuedePrepararVentasAsync())
                 {
                     return Json(new
                     {
@@ -1158,7 +1168,7 @@ namespace TheBuryProject.Controllers
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de preparar una venta.",
                     nameof(Details),
-                    new { id });
+                    new { id }, preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;

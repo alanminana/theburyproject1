@@ -7,7 +7,7 @@ using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Unit;
 
-public sealed class CotizacionPagoCalculatorContractTests
+public sealed partial class CotizacionPagoCalculatorContractTests
 {
     [Fact]
     public void CotizacionRequest_PermiteClienteOpcionalYNombreLibre()

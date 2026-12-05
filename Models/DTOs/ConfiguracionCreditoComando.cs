@@ -53,5 +53,11 @@ namespace TheBuryProject.Models.DTOs
 
         /// <summary>Id de la cotización que se le mostró al cliente. El servidor la compara con la vigente: si cambió, pide una nueva aceptación.</summary>
         public int? TipoCambioAceptadoId { get; init; }
+
+        /// <summary>Fase 4.9 (D49-P1): dólares billete del anticipo de una venta pactada en USD (null: anticipo en pesos).</summary>
+        public decimal? AnticipoBilleteUsd { get; init; }
+
+        /// <summary>Fase 4.9: cotización del pacto con la que se mostraron los importes de la financiación.</summary>
+        public int? CotizacionPactoMostradaId { get; init; }
     }
 }

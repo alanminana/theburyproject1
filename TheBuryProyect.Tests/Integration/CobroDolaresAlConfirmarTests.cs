@@ -71,8 +71,11 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
         public bool PermisoMovimientos { get; set; } = true;
         /// <summary>Fase 4.9: las altas por CreateAsync exigen el padrón de la caja salvo a los supervisores.</summary>
         public bool Supervisor { get; set; }
-        public string GetUsername() => Cajero;
-        public string GetUserId() => "u-cajero";
+        /// <summary>Fase 4.9 (circuito vendedor / cajero): la prueba puede actuar como otro usuario.</summary>
+        public string Nombre { get; set; } = Cajero;
+        public string Id { get; set; } = "u-cajero";
+        public string GetUsername() => Nombre;
+        public string GetUserId() => Id;
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
         public bool IsInRole(string role) => Supervisor && role == TheBuryProject.Models.Constants.Roles.Administrador;
@@ -139,8 +142,8 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
     private async Task<Venta> PresupuestoAsync(decimal total = 145_500m, TipoPago tipoPago = TipoPago.Efectivo)
     {
         var sufijo = Guid.NewGuid().ToString("N")[..6];
-        var categoria = new Categoria { Nombre = "Cat" + sufijo };
-        var marca = new Marca { Nombre = "Marca" + sufijo };
+        var categoria = new Categoria { Codigo = "C" + sufijo, Nombre = "Cat" + sufijo };
+        var marca = new Marca { Codigo = "M" + sufijo, Nombre = "Marca" + sufijo };
         var cliente = new Cliente { Nombre = "Cliente", Apellido = sufijo, NumeroDocumento = "D" + sufijo, NivelRiesgo = NivelRiesgoCredito.AprobadoTotal };
         _context.AddRange(categoria, marca, cliente);
         await _context.SaveChangesAsync();
