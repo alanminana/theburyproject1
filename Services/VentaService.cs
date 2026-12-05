@@ -318,6 +318,9 @@ namespace TheBuryProject.Services
                 DiscriminarRecargoEnNetoEIva(venta, venta.Detalles, ServiciosExactos(venta, envioServicio));
                 // En modo dolarizado, un cambio de cotización mientras se preparaba la venta se confirma antes de crearla.
                 await ExigirConfirmacionDeImportesAsync(venta, viewModel, VentaImportesCatalogo.VentaNueva(), envioServicio);
+                // Fase 4.9: venta en USD: la cotización con la que se calcularon los importes debe ser la que vio el vendedor.
+                ExigirCotizacionPactoMostrada(venta, viewModel.CotizacionPactoMostradaId);
+                PactoVentaUsd.CompletarTotal(venta);
                 // El número se reserva recién acá: la reserva se confirma sola, así que pedir una confirmación de importes
                 // antes no puede dejar un hueco en la numeración.
                 // FIN-S-002: usar venta.Estado (fijado por el servidor arriba) para determinar
@@ -1015,6 +1018,9 @@ namespace TheBuryProject.Services
             // crédito): si cambió un precio del catálogo, el usuario ve la comparación y no un error derivado.
             await ExigirConfirmacionDeImportesAsync(venta, viewModel, importesGuardados, envioServicio);
             await SincronizarEnvioEdicionAsync(venta, viewModel);
+            // Fase 4.9: venta en USD: la cotización con la que se recalcularon los importes debe ser la que vio el vendedor.
+            ExigirCotizacionPactoMostrada(venta, viewModel.CotizacionPactoMostradaId);
+            PactoVentaUsd.CompletarTotal(venta);
             await ValidarChequeContraVentaAsync(venta, viewModel);
             await CalcularComisionesAsync(venta);
             await NormalizarYValidarNotaCreditoAsync(venta);
@@ -1179,7 +1185,7 @@ namespace TheBuryProject.Services
 
             try
             {
-                var confirmada = await ConfirmarVentaEnTransaccionAsync(id, cobroDolares, claveOperacion);
+                var confirmada = await ConfirmarVentaEnTransaccionAsync(id, cobroDolares, claveOperacion, facturaEnElMismoPaso: false);
                 if (!confirmada)
                     return false;
 
@@ -1246,7 +1252,7 @@ namespace TheBuryProject.Services
                         YaProcesada: !facturadaAhora, await NumeroFacturaVigenteAsync(id));
                 }
 
-                if (!await ConfirmarVentaEnTransaccionAsync(id, cobroDolares, claveOperacion))
+                if (!await ConfirmarVentaEnTransaccionAsync(id, cobroDolares, claveOperacion, facturaEnElMismoPaso: true))
                     return new ResultadoConfirmarYFacturar(false, false, false, null);
 
                 // Misma transacción: si la factura no se puede emitir, se revierte la confirmación completa.
@@ -1284,7 +1290,8 @@ namespace TheBuryProject.Services
                 .FirstOrDefaultAsync();
 
         /// <summary>Tramo de la confirmación que corre dentro de la transacción del llamador (no la abre ni la confirma).</summary>
-        private async Task<bool> ConfirmarVentaEnTransaccionAsync(int id, CobroDolaresConfirmacion? cobroDolares, Guid? claveOperacion)
+        private async Task<bool> ConfirmarVentaEnTransaccionAsync(
+            int id, CobroDolaresConfirmacion? cobroDolares, Guid? claveOperacion, bool facturaEnElMismoPaso)
         {
             {
                 var aperturaActiva = await AsegurarCajaAbiertaParaUsuarioActualAsync(
@@ -1331,6 +1338,8 @@ namespace TheBuryProject.Services
                 VentaContactoLibre.ValidarVenta(venta);
                 _validator.ValidarEstadoParaConfirmacion(venta);
                 _validator.ValidarStock(venta);
+                // Fase 4.9: el pacto en USD queda fijo con la cotización vigente (si cambió, no se confirma).
+                await ExigirPactoUsdVigenteAsync(venta, facturaEnElMismoPaso);
 
                 // H4-E2: la nota de crédito se revalida con el estado y el total de HOY (pudo agotarse o vencer desde que se
                 // armó la venta). El descuento atómico del saldo ocurre abajo, con la venta ya confirmada.
@@ -1409,7 +1418,9 @@ namespace TheBuryProject.Services
                             throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
                         await _cajaDolares!.RecibirAsync(
                             new RecepcionDolares(aperturaActiva.Id, cobroDolares.MontoUsd, venta.Id, null,
-                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: true),
+                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: true,
+                                // Fase 4.9: venta en USD: los billetes cubren el total PACTADO en dólares.
+                                TotalPactadoUsd: venta.MonedaComercial == CodigoMoneda.USD ? venta.TotalPactadoUsd : null),
                             usuario);
                     }
                 }
@@ -2437,6 +2448,19 @@ namespace TheBuryProject.Services
             // El comprobante cubre el total facturable (hoy = Venta.Total, sin envío): ver
             // VentaMontos. Distinto de TotalACobrar, que es lo que se recibe (productos + envío).
             factura.Total = venta.TotalFacturable;
+
+            // Fase 4.9 (VP-05): venta pactada en USD: la factura es en pesos y guarda APARTE la cotización con la que se emite. Se confirma y
+            // factura en el mismo paso, así que hoy es la pactada; el criterio fiscal definitivo es del contador (D48-03, C-13).
+            if (venta.MonedaComercial == CodigoMoneda.USD)
+            {
+                if (venta.CotizacionPactada is null || venta.CotizacionPactadaId is null || venta.TotalPactadoUsd is null)
+                    throw new InvalidOperationException("La venta en dólares no tiene su pacto completo: no se puede facturar.");
+                factura.CotizacionFactura = venta.CotizacionPactada;
+                factura.CotizacionFacturaId = venta.CotizacionPactadaId;
+                factura.CotizacionFacturaFuente = venta.CotizacionPactadaFuente;
+                factura.CotizacionFacturaFechaUtc = venta.CotizacionPactadaFechaUtc;
+                factura.TotalPactadoUsd = venta.TotalPactadoUsd;
+            }
 
             _context.Facturas.Add(factura);
 
@@ -3691,11 +3715,98 @@ namespace TheBuryProject.Services
                 configuracionTarjetaId, configuracionPagoPlanId, tipoEnvio: null, ventaId: null);
         }
 
-        public Task<CalculoTotalesVentaResponse> CalcularTotalesPreviewConServiciosAsync(CalcularTotalesVentaRequest request)
+        public async Task<CalculoTotalesVentaResponse> CalcularTotalesPreviewConServiciosAsync(CalcularTotalesVentaRequest request)
         {
-            return CalcularTotalesPreviewCoreAsync(
+            // Fase 4.9: con moneda comercial USD, los precios publicados en USD se llevan a pesos con la cotización del pacto ANTES de
+            // calcular (mismo criterio que el guardado), así lo que se muestra es lo que se guarda.
+            var (cotizacion, motivo, publicados) = await PrepararPreviewMonedaAsync(request.MonedaComercial, request.TipoPago, request.Detalles);
+            var response = await CalcularTotalesPreviewCoreAsync(
                 request.Detalles, request.DescuentoGeneral, request.DescuentoEsPorcentaje, request.TipoPago,
                 request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId);
+            response.Moneda = ResumirMoneda(response, request.MonedaComercial, request.Detalles, cotizacion, motivo, publicados);
+            return response;
+        }
+
+        /// <summary>Precio publicado en USD de un producto (lista vigente o, si no hay lista, el del producto). Null si no tiene.</summary>
+        private static decimal? UsdPublicado(PrecioVigenteResultado? precioVigente, Producto? producto) =>
+            precioVigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } usdLista } ? usdLista : producto?.PrecioVentaUsd;
+
+        private async Task<(CotizacionPacto? Cotizacion, string? Motivo, HashSet<int> Publicados)> PrepararPreviewMonedaAsync(
+            CodigoMoneda moneda, TipoPago tipoPago, List<DetalleCalculoVentaRequest> detalles)
+        {
+            var publicados = new HashSet<int>();
+            if (_cajaDolares is null || ProveedorPacto() is null)
+                return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles en esta instalación." : null, publicados);
+            if (_cajaDolares.MotivoNoDisponible() is { } cerrada)
+                return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles: " + cerrada : null, publicados);
+            var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync();
+            if (cotizacion is null)
+                return (null, "No hay una cotización del dólar vigente.", publicados);
+            if (moneda != CodigoMoneda.USD)
+                return (cotizacion, null, publicados);
+            if (PactoVentaUsd.MotivoMedioNoPermitido(tipoPago) is { } medio)
+                return (null, medio, publicados);
+
+            if (!(await Moneda.ReferenciaMonetaria.LeerAsync(_context)).Dolarizado)
+                return (cotizacion, null, publicados);
+            var ids = detalles.Where(d => d.ProductoId > 0).Select(d => d.ProductoId).Distinct().ToList();
+            var vigentes = await _precioVigenteResolver.ResolverBatchAsync(ids);
+            var productos = await _context.Productos.AsNoTracking().Where(p => ids.Contains(p.Id))
+                .Select(p => new { p.Id, p.PrecioVentaUsd }).ToDictionaryAsync(p => p.Id, p => p.PrecioVentaUsd);
+            foreach (var detalle in detalles)
+            {
+                vigentes.TryGetValue(detalle.ProductoId, out var vigente);
+                var usd = vigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } lista } ? lista : productos.GetValueOrDefault(detalle.ProductoId);
+                if (usd is > 0m)
+                {
+                    detalle.PrecioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(usd.Value, cotizacion.Valor);
+                    publicados.Add(detalle.ProductoId);
+                }
+            }
+            return (cotizacion, null, publicados);
+        }
+
+        private static ResumenMonedaVentaResponse? ResumirMoneda(
+            CalculoTotalesVentaResponse response, CodigoMoneda moneda, List<DetalleCalculoVentaRequest> detalles,
+            CotizacionPacto? cotizacion, string? motivo, HashSet<int> publicados)
+        {
+            if (cotizacion is null && motivo is null)
+                return null;
+            var resumen = new ResumenMonedaVentaResponse { MonedaComercial = moneda.ToString(), Motivo = motivo };
+            var totalPesos = response.TotalConAjustePagoGlobal ?? response.TotalConRecargoDebito ?? response.TotalConAjusteItems ?? response.Total;
+            resumen.TotalPesos = totalPesos;
+            if (cotizacion is null || motivo is not null)
+                return resumen;
+
+            var q = cotizacion.Valor;
+            decimal? Usd(decimal pesos) => PactoVentaUsd.TotalUsd(pesos, q);
+            resumen.Disponible = true;
+            resumen.Cotizacion = q;
+            resumen.CotizacionId = cotizacion.Id;
+            resumen.CotizacionFuente = cotizacion.Fuente;
+            resumen.CotizacionFechaUtc = cotizacion.FechaDatoUtc;
+            resumen.TotalUsd = Usd(totalPesos);
+            resumen.DescuentoUsd = response.DescuentoGeneralAplicado > 0m ? Usd(response.DescuentoGeneralAplicado) : null;
+            var ajuste = response.AjustePagoGlobalAplicado != 0m ? response.AjustePagoGlobalAplicado : response.RecargoDebitoAplicado ?? 0m;
+            resumen.AjusteMedioPagoPesos = ajuste != 0m ? ajuste : null;
+            resumen.AjusteMedioPagoUsd = ajuste != 0m ? Usd(ajuste) : null;
+            resumen.ArmadosUsd = response.TotalArmados > 0m ? Usd(response.TotalArmados) : null;
+            resumen.EnvioUsd = response.ImporteEnvio > 0m ? Usd(response.ImporteEnvio) : null;
+            for (var i = 0; i < detalles.Count && i < response.Detalles.Count; i++)
+            {
+                var d = detalles[i];
+                var subtotal = response.Detalles[i].SubtotalFinal;
+                resumen.Lineas.Add(new LineaMonedaVentaResponse
+                {
+                    ProductoId = d.ProductoId,
+                    PrecioUnitarioPesos = d.PrecioUnitario,
+                    PrecioUnitarioUsd = Usd(d.PrecioUnitario),
+                    SubtotalPesos = subtotal,
+                    SubtotalUsd = Usd(subtotal),
+                    PrecioPublicadoUsd = publicados.Contains(d.ProductoId)
+                });
+            }
+            return resumen;
         }
 
         private async Task<CalculoTotalesVentaResponse> CalcularTotalesPreviewCoreAsync(
@@ -5221,6 +5332,8 @@ namespace TheBuryProject.Services
             // FIN-S-002 (F1): misma política que CreateAsync; fuera de rango se conserva la fecha persistida.
             venta.FechaVenta = ResolverFechaVenta(viewModel.FechaVenta, venta.FechaVenta, venta.FechaVenta);
             venta.TipoPago = viewModel.TipoPago;
+            // Fase 4.9: la moneda comercial la elige el vendedor mientras la venta es editable (el pacto lo recalcula el servidor).
+            venta.MonedaComercial = viewModel.MonedaComercial;
             // H4-E2: la nota de crédito solo acompaña al medio "Nota de crédito"; con otro medio se descarta.
             venta.NotaCreditoId = viewModel.TipoPago == TipoPago.NotaCredito ? viewModel.NotaCreditoId : null;
             venta.Descuento = viewModel.Descuento;
@@ -5407,14 +5520,26 @@ namespace TheBuryProject.Services
 
             var cache = new Dictionary<int, decimal>();
             var ivaCache = new Dictionary<int, (decimal Porcentaje, int? AlicuotaId, string? AlicuotaNombre)>();
+            // Fase 4.9 (VP-03): venta en USD con el catálogo dolarizado: el precio publicado en USD manda; sus pesos son su equivalente a la
+            // cotización pactada (el catálogo no se toca: sin revaluación). Sin precio en USD, el precio en pesos de siempre.
+            var pacto = await PrepararPactoUsdAsync(venta);
+            var referencia = await Moneda.ReferenciaMonetaria.LeerAsync(_context);
 
             foreach (var detalle in detalles)
             {
                 if (!cache.TryGetValue(detalle.ProductoId, out var precioUnitario))
                 {
-                    precioUnitario = preciosVigentes.TryGetValue(detalle.ProductoId, out var precioVigente)
-                        ? precioVigente.PrecioFinalConIva
-                        : productos.GetValueOrDefault(detalle.ProductoId)?.PrecioVenta ?? 0m;
+                    preciosVigentes.TryGetValue(detalle.ProductoId, out var precioVigente);
+                    precioUnitario = precioVigente?.PrecioFinalConIva
+                        ?? productos.GetValueOrDefault(detalle.ProductoId)?.PrecioVenta ?? 0m;
+                    if (pacto is not null && referencia.Dolarizado)
+                    {
+                        var usdPublicado = precioVigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } usdLista }
+                            ? usdLista
+                            : productos.GetValueOrDefault(detalle.ProductoId)?.PrecioVentaUsd;
+                        if (usdPublicado is > 0m)
+                            precioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(usdPublicado.Value, pacto.Valor);
+                    }
                     cache[detalle.ProductoId] = precioUnitario;
                 }
 
@@ -5443,7 +5568,88 @@ namespace TheBuryProject.Services
                     VentaDetalleProductoSnapshot.Capturar(detalle, productoCosto);
             }
 
-            (await Moneda.ReferenciaMonetaria.LeerAsync(_context)).Sellar(venta, detalles);
+            referencia.Sellar(venta, detalles);
+            if (pacto is not null)
+            {
+                // La venta en USD se muestra y se traza con SU cotización (la pactada), no con la aplicada a los precios.
+                venta.CotizacionAplicada = pacto.Valor;
+                foreach (var linea in detalles)
+                    linea.PrecioUnitarioUsd = ConversionPrecios.AUsd(linea.PrecioUnitario, pacto.Valor);
+            }
+        }
+
+        private ICotizacionPactoProvider? ProveedorPacto() =>
+            _cotizacionesDolares is null ? null : new CotizacionPactoProvider(_context, _cotizacionesDolares);
+
+        /// <summary>Fase 4.9: las ventas en dólares exigen la caja en dólares disponible (compuerta del laboratorio, C-00).</summary>
+        private void ExigirVentasEnDolaresDisponibles()
+        {
+            if (_cajaDolares is null || ProveedorPacto() is null)
+                throw new InvalidOperationException("Las ventas en dólares no están disponibles en esta instalación.");
+            if (_cajaDolares.MotivoNoDisponible() is { } motivo)
+                throw new InvalidOperationException("Las ventas en dólares no están disponibles: " + motivo);
+        }
+
+        /// <summary>
+        /// Fase 4.9: en una venta en USD fija la cotización vigente con la que se calculan sus importes (VP-04). En una venta en pesos limpia
+        /// cualquier pacto. Null si la venta es en pesos.
+        /// </summary>
+        private async Task<CotizacionPacto?> PrepararPactoUsdAsync(Venta venta)
+        {
+            if (venta.MonedaComercial != CodigoMoneda.USD)
+            {
+                PactoVentaUsd.Limpiar(venta);
+                return null;
+            }
+            ExigirVentasEnDolaresDisponibles();
+            if (PactoVentaUsd.MotivoMedioNoPermitido(venta.TipoPago) is { } motivo)
+                throw new InvalidOperationException(motivo);
+            var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync()
+                ?? throw new InvalidOperationException(
+                    "No hay una cotización del dólar vigente: no se puede operar una venta en dólares. Actualizá la cotización y volvé a intentar.");
+            PactoVentaUsd.FijarCotizacion(venta, cotizacion);
+            return cotizacion;
+        }
+
+        /// <summary>
+        /// Fase 4.9: reconfirmación. Si la cotización con la que se recalcularon los importes no es la que se mostró al vendedor, no se guarda:
+        /// se vuelve a mostrar con los importes nuevos.
+        /// </summary>
+        private void ExigirCotizacionPactoMostrada(Venta venta, int? mostradaId)
+        {
+            if (venta.MonedaComercial != CodigoMoneda.USD || venta.CotizacionPactadaId == mostradaId)
+                return;
+            var vigente = new CotizacionPacto(venta.CotizacionPactada!.Value, venta.CotizacionPactadaId!.Value,
+                venta.CotizacionPactadaFuente ?? string.Empty, venta.CotizacionPactadaFechaUtc ?? DateTime.UtcNow);
+            _context.ChangeTracker.Clear();
+            throw new CotizacionPactoCambiadaException(
+                $"La cotización del dólar cambió (ahora $ {vigente.Valor:N2}): los importes de la venta en dólares se recalcularon. " +
+                "Revisalos y volvé a guardar o confirmar.", vigente);
+        }
+
+        /// <summary>
+        /// Fase 4.9: al confirmar una venta en USD el pacto queda fijo con la cotización VIGENTE (VP-04): si la que se usó para calcular sus
+        /// importes ya no lo es, no se confirma y se pide revisar. El total pactado se verifica contra el total a cobrar.
+        /// </summary>
+        private async Task ExigirPactoUsdVigenteAsync(Venta venta, bool facturaEnElMismoPaso)
+        {
+            if (venta.MonedaComercial != CodigoMoneda.USD)
+                return;
+            ExigirVentasEnDolaresDisponibles();
+            if (!facturaEnElMismoPaso)
+                throw new InvalidOperationException(
+                    "Una venta en dólares se confirma y se factura en el mismo paso (VP-05): usá «Confirmar y facturar».");
+            if (PactoVentaUsd.MotivoMedioNoPermitido(venta.TipoPago) is { } motivo)
+                throw new InvalidOperationException(motivo);
+            var vigente = await ProveedorPacto()!.ObtenerVigenteAsync();
+            if (vigente is null || vigente.Id != venta.CotizacionPactadaId || venta.CotizacionPactada is not { } q)
+                throw new CotizacionPactoCambiadaException(
+                    vigente is null
+                        ? "No hay una cotización del dólar vigente: la venta en dólares no se puede confirmar."
+                        : $"La cotización del dólar cambió desde que se calcularon los importes de esta venta (de $ {venta.CotizacionPactada:N2} a $ {vigente.Valor:N2}). " +
+                          "Abrí la venta, revisá los importes con la cotización nueva y confirmá otra vez.", vigente);
+            if (venta.TotalPactadoUsd != PactoVentaUsd.TotalUsd(venta.TotalACobrar, q))
+                throw new InvalidOperationException("El total pactado en dólares no coincide con el total de la venta. Abrí la venta y guardala otra vez.");
         }
 
         private static (decimal Porcentaje, int? AlicuotaId, string? AlicuotaNombre) CrearSnapshotIva(Producto? producto)

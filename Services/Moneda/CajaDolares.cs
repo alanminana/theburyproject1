@@ -68,7 +68,10 @@ namespace TheBuryProject.Services.Moneda
         int? PagoCuotaId,
         int CotizacionAceptadaId,
         Guid IdempotencyKey,
-        bool ExigeCubrirTodo = false);
+        bool ExigeCubrirTodo = false,
+        // Fase 4.9: venta pactada en USD cobrada al confirmar. Los billetes cubren el total PACTADO en dólares (no su equivalente redondeado
+        // en pesos) y el excedente en dólares vuelve en pesos a la misma cotización.
+        decimal? TotalPactadoUsd = null);
 
     /// <summary>
     /// Moneda de cobro elegida ANTES de confirmar una venta en efectivo: los dólares billete se reciben en la misma transacción que la confirmación
@@ -382,9 +385,29 @@ namespace TheBuryProject.Services.Moneda
             if (pendiente.PendientePesos <= 0m)
                 throw new InvalidOperationException("Esta operación ya está cubierta: no queda importe en pesos por recibir en dólares.");
 
-            var equivalente = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
-            var vuelto = Math.Max(0m, equivalente - pendiente.PendientePesos);
-            var aplicado = equivalente - vuelto;
+            // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse, por su total pactado. Recibirlos después (pago mixto o
+            // posterior) tendría una diferencia de cambio sin regla definida (C-13).
+            if (pedido.VentaId is { } ventaUsdId && pedido.TotalPactadoUsd is null
+                && await context.Ventas.AsNoTracking().AnyAsync(v => v.Id == ventaUsdId && v.MonedaComercial == CodigoMoneda.USD, cancellationToken))
+                throw new InvalidOperationException(
+                    "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla. Los pagos mixtos o posteriores de ventas en dólares no están definidos.");
+
+            decimal equivalente, vuelto, aplicado;
+            if (pedido.TotalPactadoUsd is { } pactadoUsd)
+            {
+                if (pedido.MontoUsd < pactadoUsd)
+                    throw new InvalidOperationException(
+                        $"Los dólares (US$ {pedido.MontoUsd:N2}) no cubren el total pactado de la venta (US$ {pactadoUsd:N2}).");
+                vuelto = Math.Round((pedido.MontoUsd - pactadoUsd) * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
+                aplicado = pendiente.PendientePesos;
+                equivalente = aplicado + vuelto;
+            }
+            else
+            {
+                equivalente = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
+                vuelto = Math.Max(0m, equivalente - pendiente.PendientePesos);
+                aplicado = equivalente - vuelto;
+            }
             var tope = await ObtenerVueltoMaximoUsdAsync(cancellationToken);
             if (vuelto >= Math.Round(tope * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero))
                 throw new InvalidOperationException(

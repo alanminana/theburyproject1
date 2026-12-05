@@ -69,11 +69,13 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
     private sealed class UsuarioCobro : ICurrentUserService
     {
         public bool PermisoMovimientos { get; set; } = true;
+        /// <summary>Fase 4.9: las altas por CreateAsync exigen el padrón de la caja salvo a los supervisores.</summary>
+        public bool Supervisor { get; set; }
         public string GetUsername() => Cajero;
         public string GetUserId() => "u-cajero";
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
-        public bool IsInRole(string role) => false;
+        public bool IsInRole(string role) => Supervisor && role == TheBuryProject.Models.Constants.Roles.Administrador;
         public bool HasPermission(string modulo, string accion) => PermisoMovimientos && modulo == "caja" && accion == "movements";
         public string? GetIpAddress() => "127.0.0.1";
     }

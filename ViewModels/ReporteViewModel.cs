@@ -115,6 +115,11 @@ namespace TheBuryProject.ViewModels
         public string VendedorNombre { get; set; } = string.Empty;
         public TipoPago TipoPago { get; set; }
         public string TipoPagoDescripcion => TipoPago.ToString();
+
+        /// <summary>Fase 4.9: moneda comercial y pacto en US$ (los importes de la fila son en pesos).</summary>
+        public CodigoMoneda MonedaComercial { get; set; }
+        public decimal? TotalPactadoUsd { get; set; }
+        public decimal? CotizacionPactada { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Descuento { get; set; }
         public decimal IVA { get; set; }

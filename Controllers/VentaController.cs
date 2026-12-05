@@ -116,6 +116,7 @@ namespace TheBuryProject.Controllers
         private readonly IChequeRecibidoService? _chequeService;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
+        private readonly IMonedaVisualizacion? _monedaVisualizacion;
 
         public VentaController(
             IVentaService ventaService,
@@ -133,8 +134,10 @@ namespace TheBuryProject.Controllers
             IVentaEnvioService ventaEnvioService,
             IChequeRecibidoService? chequeService = null,
             ICompuertaCreditosDolarizados? compuertaDolares = null,
-            ICreditoLecturaConfiguracion? lecturaConfiguracion = null)
+            ICreditoLecturaConfiguracion? lecturaConfiguracion = null,
+            IMonedaVisualizacion? monedaVisualizacion = null)
         {
+            _monedaVisualizacion = monedaVisualizacion;
             _compuertaDolares = compuertaDolares;
             _lecturaConfiguracion = lecturaConfiguracion;
             _chequeService = chequeService;
@@ -452,6 +455,16 @@ namespace TheBuryProject.Controllers
                 viewModel.ImportesAConfirmar = ex.Comparacion;
                 return await RetornarVistaConDatos(viewModel);
             }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                // Fase 4.9 (VP-04/VP-05): la cotización del dólar cambió desde que el vendedor vio los importes en USD. Se vuelve a
+                // mostrar con la cotización vigente y se exige reconfirmar; no se guardó nada.
+                _logger.LogInformation("Venta en USD: la cotización cambió; se pide reconfirmar");
+                ModelState.Remove(nameof(VentaViewModel.CotizacionPactoMostradaId));
+                ModelState.AddModelError("", ex.Message);
+                viewModel.CotizacionPactoMostradaId = ex.Vigente?.Id;
+                return await RetornarVistaConDatos(viewModel);
+            }
             catch (CondicionesPagoVentaException ex)
             {
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
@@ -488,7 +501,12 @@ namespace TheBuryProject.Controllers
             }
 
             await CargarViewBags();
-            return View("Create_tw", CrearVentaInicial());
+            var inicial = CrearVentaInicial();
+            // Fase 4.9 (VP-02): la preferencia de visualización solo SUGIERE la moneda de una operación nueva; el vendedor la cambia en el asistente.
+            if (_monedaVisualizacion is not null
+                && await _monedaVisualizacion.ObtenerAsync(HttpContext.RequestAborted) is { Preferida: CodigoMoneda.USD, CotizacionVigente: true })
+                inicial.MonedaComercial = CodigoMoneda.USD;
+            return View("Create_tw", inicial);
         }
 
         // POST: Venta/CreateAjax — version AJAX para el modal del Index
@@ -574,6 +592,22 @@ namespace TheBuryProject.Controllers
                     message = ex.Message,
                     errors = ErrorGlobal(ex.Message),
                     confirmacionImportes = ex.Comparacion
+                });
+            }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    cotizacionPactoVigente = ex.Vigente is null ? null : new
+                    {
+                        id = ex.Vigente.Id,
+                        valor = ex.Vigente.Valor,
+                        fuente = ex.Vigente.Fuente,
+                        fechaDatoUtc = ex.Vigente.FechaDatoUtc
+                    }
                 });
             }
             catch (CondicionesPagoVentaException ex)
@@ -819,6 +853,16 @@ namespace TheBuryProject.Controllers
                 viewModel.ImportesAConfirmar = ex.Comparacion;
                 return await RetornarVistaEdicionConDatos(viewModel);
             }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                // Fase 4.9 (VP-04/VP-05): la cotización del dólar cambió desde que el vendedor vio los importes en USD. Se vuelve a
+                // mostrar con la cotización vigente y se exige reconfirmar; no se guardó nada.
+                _logger.LogInformation("Venta en USD: la cotización cambió; se pide reconfirmar");
+                ModelState.Remove(nameof(VentaViewModel.CotizacionPactoMostradaId));
+                ModelState.AddModelError("", ex.Message);
+                viewModel.CotizacionPactoMostradaId = ex.Vigente?.Id;
+                return await RetornarVistaEdicionConDatos(viewModel);
+            }
             catch (CondicionesPagoVentaException ex)
             {
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
@@ -991,6 +1035,22 @@ namespace TheBuryProject.Controllers
                     message = ex.Message,
                     errors = ErrorGlobal(ex.Message),
                     confirmacionImportes = ex.Comparacion
+                });
+            }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    cotizacionPactoVigente = ex.Vigente is null ? null : new
+                    {
+                        id = ex.Vigente.Id,
+                        valor = ex.Vigente.Valor,
+                        fuente = ex.Vigente.Fuente,
+                        fechaDatoUtc = ex.Vigente.FechaDatoUtc
+                    }
                 });
             }
             catch (CondicionesPagoVentaException ex)

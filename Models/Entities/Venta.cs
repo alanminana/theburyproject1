@@ -68,6 +68,27 @@ namespace TheBuryProject.Models.Entities
         /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
         public decimal? CotizacionAplicada { get; set; }
 
+        // ── Fase 4.9: moneda comercial (VP-02). Las ventas anteriores quedan en ARS y no se recalculan. ──
+
+        /// <summary>Moneda en la que se pacta la operación. USD: lo que debe el cliente está fijado en dólares; los pesos (y la factura) son su equivalente a la cotización pactada.</summary>
+        public CodigoMoneda MonedaComercial { get; set; } = CodigoMoneda.ARS;
+
+        /// <summary>Total pactado en dólares (equivalente del total a cobrar a la cotización pactada, al centavo). Solo en ventas en USD.</summary>
+        public decimal? TotalPactadoUsd { get; set; }
+
+        /// <summary>Cotización (dólar oficial comprador) con la que se calcularon los importes de una venta en USD. Queda fija (inmutable) al confirmar.</summary>
+        public decimal? CotizacionPactada { get; set; }
+
+        /// <summary>Registro de cotización (<see cref="DolarCotizacion"/>) de <see cref="CotizacionPactada"/>.</summary>
+        public int? CotizacionPactadaId { get; set; }
+
+        /// <summary>Fuente de la cotización pactada, como texto congelado (p. ej. «DolarApi · automática»).</summary>
+        [StringLength(80)]
+        public string? CotizacionPactadaFuente { get; set; }
+
+        /// <summary>Fecha del dato de la cotización pactada (UTC).</summary>
+        public DateTime? CotizacionPactadaFechaUtc { get; set; }
+
         /// <summary>
         /// P-02 / P5: versión del criterio fiscal (alícuota de servicios, redondeo, discriminación del recargo) con la que se
         /// calculó esta operación. Los reportes y comprobantes la releen con ESA versión. 1 = reglas vigentes al 2026-11-12

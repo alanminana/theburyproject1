@@ -38,6 +38,19 @@ namespace TheBuryProject.ViewModels
         /// <summary>Fase 4.9: clave del envío que confirmó la venta (solo lectura: la fija el servidor).</summary>
         public Guid? ClaveConfirmacion { get; set; }
 
+        /// <summary>Fase 4.9: moneda comercial elegida por el vendedor (ARS por defecto; la sugerencia sale del selector global solo en ventas nuevas).</summary>
+        public TheBuryProject.Models.Enums.CodigoMoneda MonedaComercial { get; set; } = TheBuryProject.Models.Enums.CodigoMoneda.ARS;
+
+        /// <summary>Fase 4.9: registro de la cotización con la que el vendedor vio los importes en USD. Si al guardar o confirmar la vigente es otra, se pide reconfirmar.</summary>
+        public int? CotizacionPactoMostradaId { get; set; }
+
+        // Fase 4.9: pacto en USD (solo lectura: lo calcula y lo fija el servidor).
+        public decimal? TotalPactadoUsd { get; set; }
+        public decimal? CotizacionPactada { get; set; }
+        public int? CotizacionPactadaId { get; set; }
+        public string? CotizacionPactadaFuente { get; set; }
+        public DateTime? CotizacionPactadaFechaUtc { get; set; }
+
         /// <summary>
         /// FIN-S-018: huella del formulario enviado, calculada por el controlador (HuellaFormulario). No se enlaza desde el
         /// cliente. Si es null (llamadores directos del servicio) se usa una huella derivada de este modelo.

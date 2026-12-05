@@ -155,6 +155,9 @@ namespace TheBuryProject.Services
                         SinCostoRegistrado = detallesValidos.Any(d => !TieneCostoRegistrado(d)),
                         IngresoNetoSinCosto = ingresoSinCosto,
                         CotizacionAplicada = v.CotizacionAplicada,
+                        MonedaComercial = v.MonedaComercial,
+                        TotalPactadoUsd = v.TotalPactadoUsd,
+                        CotizacionPactada = v.CotizacionPactada,
                         CantidadProductos = detallesValidos.Sum(d => (int)d.Cantidad)
                     };
                 }).ToList();
@@ -1425,6 +1428,10 @@ namespace TheBuryProject.Services
                 // D-09: la columna aparece solo si hay importes sin costo registrado que quedaron fuera de la ganancia.
                 var haySinCosto = reporte.CantidadVentasSinCosto > 0 || reporte.TotalDevolucionesNetoSinCosto != 0m;
                 if (haySinCosto) encabezados.Add("Neto sin costo registrado");
+                // Fase 4.9: moneda comercial. Los importes de arriba son siempre en pesos (los facturados); lo pactado en US$ va aparte.
+                var hayVentasUsd = reporte.Ventas.Any(v => v.MonedaComercial == CodigoMoneda.USD);
+                var colMoneda = encabezados.Count + 1;
+                if (hayVentasUsd) encabezados.AddRange(new[] { "Moneda comercial", "Total pactado (US$)", "Cotización del pacto" });
                 for (var i = 0; i < encabezados.Count; i++)
                     worksheet.Cell(1, i + 1).Value = encabezados[i];
 
@@ -1458,6 +1465,12 @@ namespace TheBuryProject.Services
                     worksheet.Cell(row, colGanancia).Value = venta.Ganancia;
                     worksheet.Cell(row, colMargen).Value = venta.MargenPorcentaje;
                     if (haySinCosto) worksheet.Cell(row, colSinCosto).Value = venta.IngresoNetoSinCosto;
+                    if (hayVentasUsd)
+                    {
+                        worksheet.Cell(row, colMoneda).Value = venta.MonedaComercial.ToString();
+                        if (venta.TotalPactadoUsd is { } usd) worksheet.Cell(row, colMoneda + 1).Value = usd;
+                        if (venta.CotizacionPactada is { } q) worksheet.Cell(row, colMoneda + 2).Value = q;
+                    }
                     row++;
                 }
 
@@ -1473,6 +1486,8 @@ namespace TheBuryProject.Services
                 worksheet.Cell(row, colMargen).Value = CalcularMargenPorcentaje(
                     reporte.TotalGananciaVentas, reporte.TotalIngresoNeto - reporte.TotalIngresoNetoSinCosto);
                 if (haySinCosto) worksheet.Cell(row, colSinCosto).Value = reporte.TotalIngresoNetoSinCosto;
+                if (hayVentasUsd)
+                    worksheet.Cell(row, colMoneda + 1).Value = reporte.Ventas.Where(v => v.MonedaComercial == CodigoMoneda.USD).Sum(v => v.TotalPactadoUsd ?? 0m);
 
                 // H10/D3: devoluciones del período (por fecha de efecto, C13) y totales netos. Ganancia y margen sin IVA.
                 row++;

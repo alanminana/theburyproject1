@@ -78,9 +78,12 @@ namespace TheBuryProject.Services
             // Ventas: fetch raw para evitar expresiones no traducibles (.Date, decimal cast)
             var ventasRaw = await _context.Ventas.Comerciales()
                 .Where(v => v.FechaVenta >= inicioAnioUtc)
-                .Select(v => new { v.Id, v.FechaVenta, v.Total })
+                .Select(v => new { v.Id, v.FechaVenta, v.Total, v.MonedaComercial, v.TotalPactadoUsd })
                 .ToListAsync();
-            ventasRaw = ventasRaw.Select(v => new { v.Id, FechaVenta = FechaComercial.AComercial(v.FechaVenta), v.Total }).ToList();
+            ventasRaw = ventasRaw.Select(v => new { v.Id, FechaVenta = FechaComercial.AComercial(v.FechaVenta), v.Total, v.MonedaComercial, v.TotalPactadoUsd }).ToList();
+            // Fase 4.9: las ventas pactadas en dólares se informan aparte en US$ (su total en pesos, el facturado, ya está en los totales en
+            // pesos). Nunca se suman pesos y dólares.
+            var ventasUsdMes = ventasRaw.Where(v => v.FechaVenta >= inicioMes && v.MonedaComercial == CodigoMoneda.USD).ToList();
             // H10/D3: las ventas del período se informan netas de devoluciones Aprobadas/Completadas, por FECHA DE
             // DEVOLUCIÓN (misma definición que ReporteService.GenerarReporteVentasAsync).
             var devolucionesAnio = (await VentasNetas.ObtenerDevolucionesAsync(_context, inicioAnioUtc, null)).Select(DevolucionEnHoraComercial).ToList();
@@ -206,6 +209,9 @@ namespace TheBuryProject.Services
                 VentasTotalesHoy     = ventasHoy,
                 VentasTotalesMes     = ventasMes,
                 CantidadVentasMes    = cantVentasMes,
+                CantidadVentasUsdMes = ventasUsdMes.Count,
+                VentasUsdPactadoMes  = ventasUsdMes.Sum(v => v.TotalPactadoUsd ?? 0m),
+                VentasUsdPesosMes    = ventasUsdMes.Sum(v => v.Total),
                 VentasTotalesAnio    = ventasAnio,
                 VentasBrutasMes      = ventasBrutasMes,
                 DevolucionesMes      = devolucionesMesTotal,

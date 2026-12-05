@@ -860,6 +860,36 @@
                 @* Documentos emitidos por el motor documental (contrato, pagaré, recibos, constancias…). *@
                 @await Component.InvokeAsync("DocumentosOperacion", new { ventaId = Model.Id, ofrecerPresupuesto = Model.TipoPago == TipoPago.CreditoPersonal && Model.CreditoId.HasValue })
 
+                @* Fase 4.9: moneda COMERCIAL. Lo pactado en dólares queda fijo (cotización, fuente y fecha); la factura y su IVA son en pesos. *@
+                @if (Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD)
+                {
+                    var fechaPacto = Model.CotizacionPactadaFechaUtc is { } fp
+                        ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fp, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial).ToString("dd/MM/yyyy HH:mm")
+                        : null;
+                    var pactoFijado = Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada;
+                    <section class="card-erp-panel-padded" data-moneda-fija data-venta-pacto-usd aria-labelledby="venta-pacto-titulo">
+                        <div class="flex items-center gap-2 mb-4 border-b border-slate-800 pb-3">
+                            <span class="material-symbols-outlined text-primary" aria-hidden="true">currency_exchange</span>
+                            <h2 id="venta-pacto-titulo" class="text-white text-xl font-bold">Venta pactada en dólares</h2>
+                        </div>
+                        @if (Model.TotalPactadoUsd is { } totalUsd && Model.CotizacionPactada is { } q)
+                        {
+                            <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                                <div><dt class="text-slate-400">@(pactoFijado ? "Total pactado" : "Total en dólares (provisorio)")</dt><dd class="text-lg font-bold text-white">US$ @totalUsd.ToString("N2")</dd></div>
+                                <div><dt class="text-slate-400">Cotización del pacto</dt><dd class="text-white">$ @q.ToString("N2")<span class="block text-xs text-slate-400">@Model.CotizacionPactadaFuente@(fechaPacto is null ? "" : " · " + fechaPacto)</span></dd></div>
+                                <div><dt class="text-slate-400">Equivalente en pesos (se factura)</dt><dd class="text-white">$ @Model.TotalACobrar.ToString("N2")</dd></div>
+                            </dl>
+                            <p class="mt-3 text-xs text-slate-400">@(pactoFijado
+                                ? "El importe en dólares quedó fijo con esta cotización. La factura y el IVA se emiten en pesos."
+                                : "Calculado con la cotización vigente al guardar. Queda fijo al confirmar y facturar; si la cotización cambia antes, se recalcula y se pide revisar.")</p>
+                        }
+                        else
+                        {
+                            <p class="text-sm text-slate-400">Venta en dólares todavía sin confirmar: el total pactado se fija al confirmar y facturar, con la cotización vigente en ese momento.</p>
+                        }
+                    </section>
+                }
+
                 @* Fase 4.8: moneda COBRADA. Dólares billete que el cliente entregó por esta venta (la venta sigue en pesos). *@
                 @{
                     var recepcionesDolares = CajaDolares.MotivoNoDisponible() is null
@@ -873,7 +903,9 @@
                             <span class="material-symbols-outlined text-primary" aria-hidden="true">payments</span>
                             <h2 id="venta-dolares-titulo" class="text-white text-xl font-bold">Dólares billete recibidos</h2>
                         </div>
-                        <p class="text-sm text-slate-400 mb-3">La venta se cobró en pesos; el cliente entregó estos dólares y la caja los cambió a la cotización indicada.</p>
+                        <p class="text-sm text-slate-400 mb-3">@(Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD
+                            ? "El cliente pagó la venta en dólares billete; el vuelto, si hubo, se entregó en pesos."
+                            : "La venta se cobró en pesos; el cliente entregó estos dólares y la caja los cambió a la cotización indicada.")</p>
                         <ul class="flex flex-col gap-2">
                             @foreach (var r in recepcionesDolares)
                             {

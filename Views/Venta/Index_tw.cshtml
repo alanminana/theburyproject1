@@ -536,6 +536,11 @@
                                                                                     </td>
                                                                                     <td>@TipoPagoLabel(v.TipoPago)</td>
                                                                                     <td class="total-cell @(esCancelada ? "is-muted" : "")">$@v.Total.ToString("N2")
+                                                                                        @if (v.MonedaComercial == CodigoMoneda.USD)
+                                                                                        {
+                                                                                            @* Fase 4.9: moneda comercial; el total en pesos es el facturado. *@
+                                                                                            <span class="block text-xs text-slate-400" data-moneda-fija>@(v.TotalPactadoUsd is { } usd ? $"US$ {usd:N2} pactados" : "Venta en US$")</span>
+                                                                                        }
                                                                                     </td>
                                                                                     <td>
                                                                                         @* VENTA-INDEX-CLIENTE-PARIDAD-01: convergencia a .row-action (shared-components.css),
@@ -595,6 +600,10 @@
                                                                             <p>@v.FechaVenta.ToString("dd/MM/yyyy")</p>
                                                                         </div>
                                                                         <strong class="total-display @(esCancelada ? "is-muted" : "")">$@v.Total.ToString("N2")</strong>
+                                                                        @if (v.MonedaComercial == CodigoMoneda.USD)
+                                                                        {
+                                                                            <span class="block text-xs text-slate-400" data-moneda-fija>@(v.TotalPactadoUsd is { } usdCard ? $"US$ {usdCard:N2} pactados" : "Venta en US$")</span>
+                                                                        }
                                                                     </div>
                                                                     <div class="sale-card__client">
                                                                         <span class="material-symbols-outlined">person</span>

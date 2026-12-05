@@ -5677,6 +5677,19 @@ namespace TheBuryProject.Migrations
                     b.Property<bool>("Anulada")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("CotizacionFactura")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime?>("CotizacionFacturaFechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CotizacionFacturaFuente")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int?>("CotizacionFacturaId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -5723,6 +5736,9 @@ namespace TheBuryProject.Migrations
                     b.Property<decimal>("Total")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("TotalPactadoUsd")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -5734,13 +5750,18 @@ namespace TheBuryProject.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CotizacionFacturaId");
+
                     b.HasIndex("Numero")
                         .IsUnique()
                         .HasFilter("IsDeleted = 0");
 
                     b.HasIndex("VentaId");
 
-                    b.ToTable("Facturas", (string)null);
+                    b.ToTable("Facturas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Facturas_CotizacionFactura", "([CotizacionFactura] IS NULL AND [CotizacionFacturaId] IS NULL) OR ([CotizacionFactura] > 0 AND [CotizacionFacturaId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.Garante", b =>
@@ -12448,6 +12469,20 @@ namespace TheBuryProject.Migrations
                     b.Property<int?>("CotizacionOrigenId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("CotizacionPactada")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime?>("CotizacionPactadaFechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CotizacionPactadaFuente")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int?>("CotizacionPactadaId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -12522,6 +12557,11 @@ namespace TheBuryProject.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("MonedaComercial")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("MotivoAutorizacion")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -12595,6 +12635,10 @@ namespace TheBuryProject.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("TotalPactadoUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -12630,6 +12674,8 @@ namespace TheBuryProject.Migrations
                     b.HasIndex("CotizacionOrigenId")
                         .HasDatabaseName("IX_Ventas_CotizacionOrigenId");
 
+                    b.HasIndex("CotizacionPactadaId");
+
                     b.HasIndex("CreditoId");
 
                     b.HasIndex("Estado");
@@ -12649,7 +12695,16 @@ namespace TheBuryProject.Migrations
 
                     b.HasIndex("VendedorUserId");
 
-                    b.ToTable("Ventas", (string)null);
+                    b.ToTable("Ventas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Ventas_MonedaComercial", "[MonedaComercial] IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_Ventas_PactoSoloUsd", "[MonedaComercial] = 1 OR ([TotalPactadoUsd] IS NULL AND [CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_Ventas_PactoUsdCompleto", "([CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL) OR ([CotizacionPactada] > 0 AND [CotizacionPactadaId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Ventas_TotalPactadoUsd", "[TotalPactadoUsd] IS NULL OR [TotalPactadoUsd] > 0");
+                        });
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.VentaDetalle", b =>
@@ -13737,6 +13792,11 @@ namespace TheBuryProject.Migrations
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.Factura", b =>
                 {
+                    b.HasOne("TheBuryProject.Models.Entities.DolarCotizacion", null)
+                        .WithMany()
+                        .HasForeignKey("CotizacionFacturaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TheBuryProject.Models.Entities.Venta", "Venta")
                         .WithMany("Facturas")
                         .HasForeignKey("VentaId")
@@ -14813,6 +14873,11 @@ namespace TheBuryProject.Migrations
                         .WithMany()
                         .HasForeignKey("CotizacionOrigenId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TheBuryProject.Models.Entities.DolarCotizacion", null)
+                        .WithMany()
+                        .HasForeignKey("CotizacionPactadaId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TheBuryProject.Models.Entities.Credito", "Credito")
                         .WithMany()

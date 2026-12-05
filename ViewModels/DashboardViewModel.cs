@@ -17,6 +17,11 @@ namespace TheBuryProject.ViewModels
         public decimal DevolucionesMes { get; set; }
         public int CantidadDevolucionesMes { get; set; }
         public int CantidadVentasMes { get; set; }
+
+        /// <summary>Fase 4.9: ventas del mes pactadas en dólares (en US$ pactados; su equivalente en pesos ya está en los totales en pesos).</summary>
+        public int CantidadVentasUsdMes { get; set; }
+        public decimal VentasUsdPactadoMes { get; set; }
+        public decimal VentasUsdPesosMes { get; set; }
         public decimal TicketPromedio { get; set; }
 
         // KPIs de Créditos

@@ -163,6 +163,12 @@ public class DevolucionService : IDevolucionService
             if (venta == null)
                 throw new InvalidOperationException("La venta no existe");
 
+            // Fase 4.9 (VP-07): devoluciones y notas de crédito de ventas pactadas en dólares: criterio pendiente del contador y del
+            // propietario (en pesos a la cotización de la factura, en dólares o a la del día). No se asume ninguno.
+            if (venta.MonedaComercial == CodigoMoneda.USD)
+                throw new InvalidOperationException(
+                    "Esta venta está pactada en dólares: las devoluciones de ventas en dólares esperan la definición del criterio (VP-07). No se registró nada.");
+
             // Devolucion.ClienteId es obligatorio: una venta sin cliente (ClienteId null) no puede
             // devolverse; sin esta guarda el insert falla con FK_Devoluciones_Clientes_ClienteId.
             if (venta.ClienteId is null || devolucion.ClienteId != venta.ClienteId)

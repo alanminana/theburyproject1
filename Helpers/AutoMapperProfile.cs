@@ -288,6 +288,12 @@ namespace TheBuryProject.Helpers
                 .ForMember(dest => dest.NumeroOrigen, opt => opt.Ignore())
                 // Fase 4.9: la clave de confirmación la fija solo el servidor al confirmar; nunca viene del formulario.
                 .ForMember(dest => dest.ClaveConfirmacion, opt => opt.Ignore())
+                // Fase 4.9: el pacto en USD lo calcula y lo fija solo el servidor (la moneda comercial sí la elige el vendedor).
+                .ForMember(dest => dest.TotalPactadoUsd, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactada, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaId, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaFuente, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaFechaUtc, opt => opt.Ignore())
                 .ForMember(dest => dest.NombreClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.DniClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.TelefonoClienteLibre, opt => opt.Ignore())
