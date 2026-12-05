@@ -12435,6 +12435,9 @@ namespace TheBuryProject.Migrations
                     b.Property<int?>("AperturaCajaId")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ClaveConfirmacion")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("ClienteId")
                         .HasColumnType("int");
 
@@ -12617,6 +12620,10 @@ namespace TheBuryProject.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AperturaCajaId");
+
+                    b.HasIndex("ClaveConfirmacion")
+                        .IsUnique()
+                        .HasFilter("[ClaveConfirmacion] IS NOT NULL");
 
                     b.HasIndex("ClienteId");
 

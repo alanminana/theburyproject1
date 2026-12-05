@@ -21,7 +21,7 @@ namespace TheBuryProject.Tests.Integration;
 /// de los dólares ocurren en la misma transacción: no queda un ingreso en pesos ficticio ni una venta confirmada sin su cambio.
 /// VentaService, CajaService y CajaDolaresService reales sobre SQLite.
 /// </summary>
-public sealed class CobroDolaresAlConfirmarTests : IDisposable
+public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
 {
     private const decimal Cotizacion = 1_000m;
     private const int CotizacionId = 77;

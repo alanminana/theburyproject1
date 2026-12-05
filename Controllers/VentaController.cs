@@ -687,7 +687,9 @@ namespace TheBuryProject.Controllers
             [FromForm] string accionConfirmacion = "guardar",
             [FromForm] TipoFactura tipoFactura = TipoFactura.B,
             // Fase 4.8: moneda de cobro elegida antes de confirmar (pesos o dólares billete).
-            [Bind(Prefix = CobroDolaresFormulario.Prefijo)] CobroDolaresFormulario? cobroDolares = null)
+            [Bind(Prefix = CobroDolaresFormulario.Prefijo)] CobroDolaresFormulario? cobroDolares = null,
+            // Fase 4.9: clave del envío de «Confirmar (y facturar)» (la emite el formulario).
+            [FromForm] Guid? claveConfirmacion = null)
         {
             try
             {
@@ -701,6 +703,15 @@ namespace TheBuryProject.Controllers
                 }
 
                 var ventaAntes = await _ventaService.GetByIdAsync(id);
+
+                // Fase 4.9: reintento (o doble envío) del MISMO formulario sobre la venta que ese envío ya confirmó: no se vuelve a
+                // guardar ni a confirmar. Si pidió facturar y la factura falta, se completa solo la factura.
+                if (accionConfirmacion is "confirmar" or "confirmar-facturar"
+                    && claveConfirmacion is { } clave && clave != Guid.Empty
+                    && ventaAntes?.ClaveConfirmacion == clave)
+                {
+                    return await ReanudarConfirmacionAsync(id, accionConfirmacion, tipoFactura, clave);
+                }
 
                 // Se rechaza ANTES de UpdateAsync/Confirmar: un tipo inválido no debe dejar la venta
                 // guardada o confirmada a medias. Solo aplica si el POST realmente va a facturar.
@@ -789,7 +800,7 @@ namespace TheBuryProject.Controllers
                     // configurar los créditos que siguen PendienteConfiguracion.
                     if (resultado.CreditoConfigurado)
                     {
-                        return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares);
+                        return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
                     }
 
                     TempData["Success"] = "Venta actualizada. Crédito listo para configurar.";
@@ -799,7 +810,7 @@ namespace TheBuryProject.Controllers
                         new { id = resultado.CreditoId, ventaId = resultado.Id, returnUrl = returnToVentaDetailsUrl });
                 }
 
-                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares);
+                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
             }
             catch (CambioDeImportesSinConfirmarException ex)
             {
@@ -832,6 +843,18 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        // Fase 4.9: el mismo envío ya confirmó la venta (reintento, doble clic, «volver» del navegador). Nada se repite.
+        private async Task<IActionResult> ReanudarConfirmacionAsync(int id, string accionConfirmacion, TipoFactura tipoFactura, Guid clave)
+        {
+            var puedeFacturar = (User ?? new ClaimsPrincipal(new ClaimsIdentity())).TienePermiso(ModuloVentas, AccionFacturar);
+            if (accionConfirmacion == "confirmar-facturar" && puedeFacturar)
+                return await EjecutarConfirmarYFacturarAsync(id, tipoFactura, cobroDolares: null, clave);
+
+            _logger.LogInformation("Edit(POST) venta {Id}: reintento de una confirmación ya aplicada; no se repite", id);
+            TempData["Info"] = "La venta ya había quedado confirmada con este mismo envío: no se repitió nada.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         // "Confirmar venta" (+ checkbox "Facturar") del wizard de edición: decide qué pasa
         // después de guardar según lo que pidió el operador, reutilizando la misma lógica
         // de negocio de Confirmar/ConfirmarYFacturar que ya usa Details en vez de
@@ -841,7 +864,8 @@ namespace TheBuryProject.Controllers
             int id,
             string accionConfirmacion,
             TipoFactura tipoFactura,
-            CobroDolaresFormulario? cobroDolares = null)
+            CobroDolaresFormulario? cobroDolares = null,
+            Guid? claveConfirmacion = null)
         {
             var usuarioActual = User ?? new ClaimsPrincipal(new ClaimsIdentity());
             var puedeFacturar = usuarioActual.TienePermiso(ModuloVentas, AccionFacturar);
@@ -859,13 +883,13 @@ namespace TheBuryProject.Controllers
             switch (accionConfirmacion)
             {
                 case "confirmar-facturar" when puedeFacturar:
-                    return await EjecutarConfirmarYFacturarAsync(id, tipoFactura, cobroDolares);
+                    return await EjecutarConfirmarYFacturarAsync(id, tipoFactura, cobroDolares, claveConfirmacion);
                 case "confirmar":
                 case "confirmar-facturar":
                     // Sin permiso de facturar (checkbox forzado a mano sin el permiso real,
                     // o venta con Crédito Personal donde ConfirmarYFacturar ya se autobloquea):
                     // degrada a "solo confirmar" en vez de descartar el guardado ya aplicado.
-                    return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental: false, motivoExcepcionDocumental: null, cobroDolares);
+                    return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental: false, motivoExcepcionDocumental: null, cobroDolares, claveConfirmacion);
                 default:
                     TempData["Success"] = "Venta actualizada exitosamente";
                     return RedirectToAction(nameof(Details), new { id });
@@ -1124,7 +1148,8 @@ namespace TheBuryProject.Controllers
             int id,
             bool aplicarExcepcionDocumental,
             string? motivoExcepcionDocumental,
-            CobroDolaresFormulario? cobroDolares = null)
+            CobroDolaresFormulario? cobroDolares = null,
+            Guid? claveConfirmacion = null)
         {
             try
             {
@@ -1170,7 +1195,9 @@ namespace TheBuryProject.Controllers
                 }
 
                 // Para otros tipos de pago
-                var resultado = await _ventaService.ConfirmarVentaAsync(id, cobro);
+                var resultado = claveConfirmacion is null
+                    ? await _ventaService.ConfirmarVentaAsync(id, cobro)
+                    : await _ventaService.ConfirmarVentaAsync(id, cobro, claveConfirmacion);
                 _logger.LogInformation(
                     "Confirmar(POST) venta {Id} resultado confirmacion {Resultado}",
                     id,
@@ -1847,7 +1874,7 @@ namespace TheBuryProject.Controllers
         // Confirmar + facturar en un paso (mostrador). Sólo la invoca Edit(POST) cuando el
         // operador tilda "Facturar" al confirmar desde el wizard; ya no existe una acción
         // pública propia (Venta/ConfirmarYFacturar fue retirada: ningún formulario la posteaba).
-        private async Task<IActionResult> EjecutarConfirmarYFacturarAsync(int id, TipoFactura tipo, CobroDolaresFormulario? cobroDolares = null)
+        private async Task<IActionResult> EjecutarConfirmarYFacturarAsync(int id, TipoFactura tipo, CobroDolaresFormulario? cobroDolares = null, Guid? claveConfirmacion = null)
         {
             // Antes de cualquier efecto (confirmar descuenta stock): tipo inválido => nada se procesa.
             if (!TipoFacturaEmision.EsPermitido(tipo))
@@ -1888,13 +1915,6 @@ namespace TheBuryProject.Controllers
                     _currentUser.GetUsername());
 
                 var cobro = cobroDolares?.ACobro();
-                var confirmada = await _ventaService.ConfirmarVentaAsync(id, cobro);
-                if (!confirmada)
-                {
-                    TempData["Error"] = "No se pudo confirmar la venta; no se generó la factura.";
-                    return RedirectToAction(nameof(Details), new { id });
-                }
-
                 var facturaViewModel = new FacturaViewModel
                 {
                     VentaId = id,
@@ -1902,16 +1922,21 @@ namespace TheBuryProject.Controllers
                     Tipo = tipo
                 };
 
-                var facturada = await _ventaService.FacturarVentaAsync(id, facturaViewModel);
-                if (facturada)
+                // Fase 4.9: confirmar, cobrar y facturar en UNA transacción. Si la factura falla, no queda nada confirmado.
+                var resultado = await _ventaService.ConfirmarYFacturarAsync(id, cobro, facturaViewModel, claveConfirmacion);
+                if (!resultado.Confirmada)
+                {
+                    TempData["Error"] = "No se pudo confirmar la venta; no se generó la factura.";
+                }
+                else if (resultado.YaProcesada)
+                {
+                    TempData["Info"] = $"La venta ya había quedado confirmada y facturada con este mismo envío ({resultado.NumeroFactura}): no se repitió nada.";
+                }
+                else
                 {
                     TempData["Success"] = cobro is null
                         ? "Venta confirmada y facturada en un solo paso. El stock fue descontado."
                         : $"Venta confirmada, cobrada en dólares billete (US$ {cobro.MontoUsd:N2}) y facturada en un solo paso. El stock fue descontado.";
-                }
-                else
-                {
-                    TempData["Warning"] = "La venta se confirmó pero no se pudo generar la factura. Reintente facturar.";
                 }
 
                 return RedirectToAction(nameof(Details), new { id });
@@ -1924,7 +1949,7 @@ namespace TheBuryProject.Controllers
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "ConfirmarYFacturar venta {Id} bloqueada", id);
-                TempData["Error"] = ex.Message;
+                TempData["Error"] = ex.Message + " No se confirmó ni se facturó nada: podés corregirlo y volver a intentar.";
             }
             catch (Exception ex)
             {

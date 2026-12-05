@@ -10,7 +10,7 @@
     var fecha = cot is null ? null : ReferenciaCotizacion.FechaComercial(cot.FechaDatoUtc);
     var detalle = cot is null
         ? (Model.Aviso ?? "Los importes se muestran en pesos.")
-        : $"US$ equivalentes al dólar oficial comprador $ {cot.Compra.ToString("N2", ar)} (dato del {fecha}){(Model.CotizacionVigente ? "" : ", DESACTUALIZADO")}. Las operaciones y lo cobrado no cambian de moneda.";
+        : $"US$ equivalentes al dólar oficial comprador $ {cot.Compra.ToString("N2", ar)} (dato del {fecha}){(Model.CotizacionVigente ? "" : ", DESACTUALIZADO")}. Se muestran en US$ los precios del catálogo y cada venta con SU cotización; los movimientos de caja, los cobros, las deudas y los importes fiscales quedan en pesos.";
 }
 @* Selector global de moneda de VISUALIZACIÓN (fase 4.8). Formulario común: funciona sin JavaScript. *@
 <form method="post" asp-controller="MonedaVisualizacion" asp-action="Cambiar" class="moneda-vis @(enMenu ? "moneda-vis--menu" : "moneda-vis--encabezado")" data-moneda-fija

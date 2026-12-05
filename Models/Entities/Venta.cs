@@ -21,6 +21,13 @@ namespace TheBuryProject.Models.Entities
         [StringLength(64)]
         public string? IdempotencyHuella { get; set; }
 
+        /// <summary>
+        /// Fase 4.9: clave del envío que CONFIRMÓ la venta (la emite el formulario al mostrarse). Un reintento o doble envío
+        /// con la misma clave sobre la venta ya confirmada no repite stock, caja, cobro ni factura. Índice único filtrado;
+        /// null en las ventas confirmadas antes o por caminos sin clave.
+        /// </summary>
+        public Guid? ClaveConfirmacion { get; set; }
+
         [Required]
         [StringLength(20)]
         public string Numero { get; set; } = string.Empty;

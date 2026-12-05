@@ -227,6 +227,12 @@
         @if (esEdicion)
         {
             <input type="hidden" asp-for="Id" />
+            @* Fase 4.9: clave del envío de «Confirmar (y facturar)». Un reintento con la misma clave sobre la venta ya confirmada
+               no repite stock, caja, cobro ni factura. Al volver a mostrar el formulario tras un rechazo se conserva la enviada. *@
+            var claveConfirmacion = Context.Request.HasFormContentType
+                && Guid.TryParse(Context.Request.Form["claveConfirmacion"], out var claveEnviada) && claveEnviada != Guid.Empty
+                ? claveEnviada : Guid.NewGuid();
+            <input type="hidden" name="claveConfirmacion" value="@claveConfirmacion" />
         }
         else
         {

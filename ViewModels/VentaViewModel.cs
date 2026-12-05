@@ -35,6 +35,9 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public Guid? IdempotencyKey { get; set; }
 
+        /// <summary>Fase 4.9: clave del envío que confirmó la venta (solo lectura: la fija el servidor).</summary>
+        public Guid? ClaveConfirmacion { get; set; }
+
         /// <summary>
         /// FIN-S-018: huella del formulario enviado, calculada por el controlador (HuellaFormulario). No se enlaza desde el
         /// cliente. Si es null (llamadores directos del servicio) se usa una huella derivada de este modelo.

@@ -829,6 +829,30 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         if (!_currentUserService.HasPermission(modulo, accionActualizar))
             return (false, false, "No tenés permiso para confirmar la venta. Quedó creada; podés confirmarla desde Venta/Edit.");
 
+        // Fase 4.9: con «Facturar» (y el permiso), confirmar, cobrar y facturar van en UNA transacción: si la factura falla, la venta
+        // queda creada sin confirmar (nada de stock, caja ni cobro) y se puede reintentar desde Venta/Edit.
+        if (request.Facturar && _currentUserService.HasPermission(modulo, accionFacturar))
+        {
+            try
+            {
+                var facturaViewModel = new FacturaViewModel
+                {
+                    VentaId = venta.Id,
+                    FechaEmision = RelojComercial.Sistema.InicioDiaComercial,
+                    Tipo = request.TipoFactura
+                };
+                var resultado = await _ventaService.ConfirmarYFacturarAsync(
+                    venta.Id, request.CobroDolares?.ACobro(), facturaViewModel, claveOperacion: null);
+                return resultado.Confirmada
+                    ? (true, resultado.Facturada, null)
+                    : (false, false, "No se pudo confirmar la venta.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return (false, false, ex.Message + " La venta quedó creada sin confirmar: podés completarla desde Venta/Edit.");
+            }
+        }
+
         bool ventaConfirmada;
         try
         {
@@ -849,24 +873,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         if (!request.Facturar)
             return (true, false, null);
 
-        if (!_currentUserService.HasPermission(modulo, accionFacturar))
-            return (true, false, "La venta se confirmó pero no tenés permiso para facturar. Podés facturarla desde Venta/Details.");
-
-        try
-        {
-            var facturaViewModel = new FacturaViewModel
-            {
-                VentaId = venta.Id,
-                FechaEmision = RelojComercial.Sistema.InicioDiaComercial,
-                Tipo = request.TipoFactura
-            };
-            var facturada = await _ventaService.FacturarVentaAsync(venta.Id, facturaViewModel);
-            return (true, facturada, facturada ? null : "La venta se confirmó pero no se pudo generar la factura. Reintente facturar.");
-        }
-        catch (InvalidOperationException ex)
-        {
-            return (true, false, ex.Message);
-        }
+        return (true, false, "La venta se confirmó pero no tenés permiso para facturar. Podés facturarla desde Venta/Details.");
     }
 
     private static decimal? ResolverCostoEnvioConversion(decimal? costoRequest, decimal? costoCotizacion)

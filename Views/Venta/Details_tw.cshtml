@@ -317,7 +317,7 @@
                     <p class="mt-1 text-xs @(tieneFactura ? "text-emerald-400/80" : "text-slate-400")">@facturacionDetalle</p>
                     @if (tieneEnvioACobrar)
                     {
-                        <p id="venta-comprobante-nota" class="mt-2 text-[11px] @(tieneFactura ? "text-emerald-300/80" : "text-slate-400")">
+                        <p id="venta-comprobante-nota" data-moneda-fija class="mt-2 text-[11px] @(tieneFactura ? "text-emerald-300/80" : "text-slate-400")">
                             Comprobante: @Model.TotalFacturable.ToString("C2") · el envío (@Model.ImporteEnvio.ToString("C2")) se cobra aparte y no integra el comprobante.
                         </p>
                     }
@@ -556,7 +556,7 @@
                                                 }
                                                 <td class="px-4 py-4 text-right text-slate-300">@item.PorcentajeIVA.ToString("0.##")%</td>
                                                 <td class="px-4 py-4 text-right text-slate-300">@subtotalNetoLinea.ToString("C2")</td>
-                                                <td class="px-4 py-4 text-right text-slate-300">@subtotalIVALinea.ToString("C2")</td>
+                                                <td class="px-4 py-4 text-right text-slate-300" data-moneda-fija>@subtotalIVALinea.ToString("C2")</td>
                                                 <td class="px-6 py-4 text-right font-bold text-white">@subtotalLinea.ToString("C2")</td>
                                             </tr>
                                         }
@@ -706,7 +706,7 @@
                                 </div>
                                 @if (Model.IVA > 0m)
                                 {
-                                    <div id="venta-iva-incluido" class="flex justify-between w-full max-w-xs text-xs text-slate-400">
+                                    <div id="venta-iva-incluido" data-moneda-fija class="flex justify-between w-full max-w-xs text-xs text-slate-400">
                                         <span>Incluye IVA</span>
                                         <span>@Model.IVA.ToString("C2")</span>
                                     </div>
@@ -728,7 +728,7 @@
                                 </div>
                                 @if (Model.IVA > 0m)
                                 {
-                                    <div id="venta-iva-incluido" class="flex justify-between w-full max-w-xs text-xs text-slate-400">
+                                    <div id="venta-iva-incluido" data-moneda-fija class="flex justify-between w-full max-w-xs text-xs text-slate-400">
                                         <span>Incluye IVA</span>
                                         <span>@Model.IVA.ToString("C2")</span>
                                     </div>
@@ -893,7 +893,8 @@
                 <!-- Invoice Section (if facturada) -->
                 @if (facturas.Any())
                 {
-                    <section class="card-erp-panel-padded">
+                    @* Fase 4.9: la factura y su IVA son documentos fiscales en pesos: nunca se convierten. *@
+                    <section class="card-erp-panel-padded" data-moneda-fija>
                         <div class="flex items-center gap-2 mb-6 border-b border-slate-800 pb-3">
                             <span class="material-symbols-outlined text-primary">description</span>
                             <h2 class="text-white text-xl font-bold">Facturación</h2>

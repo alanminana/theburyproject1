@@ -8215,6 +8215,11 @@
         "fuente": "Form"
       },
       {
+        "nombre": "claveConfirmacion",
+        "tipo": "Guid?",
+        "fuente": "Form"
+      },
+      {
         "nombre": "cobroDolares",
         "tipo": "CobroDolaresFormulario",
         "fuente": "Auto"

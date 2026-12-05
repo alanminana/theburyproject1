@@ -1163,8 +1163,13 @@ namespace TheBuryProject.Services
 
         public Task<bool> ConfirmarVentaAsync(int id) => ConfirmarVentaAsync(id, null);
 
-        public async Task<bool> ConfirmarVentaAsync(int id, CobroDolaresConfirmacion? cobroDolares)
+        public Task<bool> ConfirmarVentaAsync(int id, CobroDolaresConfirmacion? cobroDolares) =>
+            ConfirmarVentaAsync(id, cobroDolares, claveOperacion: null);
+
+        public async Task<bool> ConfirmarVentaAsync(int id, CobroDolaresConfirmacion? cobroDolares, Guid? claveOperacion)
         {
+            if (claveOperacion == Guid.Empty)
+                throw new InvalidOperationException("La clave de la operación no es válida: recargá la pantalla y volvé a confirmar.");
             if (cobroDolares is not null)
                 ExigirCobroEnDolaresDisponible();
 
@@ -1173,6 +1178,114 @@ namespace TheBuryProject.Services
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
+            {
+                var confirmada = await ConfirmarVentaEnTransaccionAsync(id, cobroDolares, claveOperacion);
+                if (!confirmada)
+                    return false;
+
+                await transaction.CommitAsync();
+
+                _logger.LogInformation("ConfirmarVentaAsync venta {Id} confirmada exitosamente", id);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogError(ex, "ConfirmarVentaAsync error al confirmar venta {Id}", id);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Fase 4.9: confirmar y facturar en UNA transacción. Si la facturación falla se revierte también la confirmación (stock,
+        /// caja, dólares recibidos): la venta vuelve a su estado previo y el reintento es limpio. Con <paramref name="claveOperacion"/>,
+        /// un reintento del mismo envío sobre la venta ya procesada no repite nada.
+        /// </summary>
+        public async Task<ResultadoConfirmarYFacturar> ConfirmarYFacturarAsync(
+            int id, CobroDolaresConfirmacion? cobroDolares, FacturaViewModel facturaViewModel, Guid? claveOperacion)
+        {
+            // Antes de cualquier efecto: tipo inválido o clave vacía => nada se procesa.
+            TipoFacturaEmision.Validar(facturaViewModel.Tipo);
+            if (claveOperacion == Guid.Empty)
+                throw new InvalidOperationException("La clave de la operación no es válida: recargá la pantalla y volvé a confirmar.");
+            if (cobroDolares is not null)
+                ExigirCobroEnDolaresDisponible();
+
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            using var rastreo = new RastreoRevertible(_context);
+            try
+            {
+                // Orden de locks de la confirmación (Cliente -> Venta). El lock de la venta serializa dos envíos simultáneos:
+                // el segundo despierta con la venta ya confirmada (y su clave) y no la vuelve a procesar.
+                await AsegurarClienteActivoParaConfirmarAsync(id);
+                var estado = await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, id);
+                if (estado == null)
+                    return new ResultadoConfirmarYFacturar(false, false, false, null);
+
+                var previa = await _context.Ventas.AsNoTracking()
+                    .Where(v => v.Id == id)
+                    .Select(v => new { v.ClaveConfirmacion, v.TipoPago })
+                    .FirstAsync();
+
+                if (previa.TipoPago == TipoPago.CreditoPersonal)
+                    throw new InvalidOperationException(
+                        "Las ventas con crédito personal no se pueden facturar en un solo paso. Use el flujo de confirmación con contrato.");
+
+                if (claveOperacion is { } clave && previa.ClaveConfirmacion == clave
+                    && estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada)
+                {
+                    // Reintento del MISMO envío. Si quedó confirmada sin factura (confirmada antes de esta fase por el camino de
+                    // dos pasos), solo se factura; si ya estaba facturada no se hace nada.
+                    var facturadaAhora = false;
+                    if (estado == EstadoVenta.Confirmada)
+                        facturadaAhora = await FacturarVentaBajoLocksAsync(id, facturaViewModel);
+                    await transaction.CommitAsync();
+                    _logger.LogInformation("ConfirmarYFacturar venta {Id}: reintento del mismo envío; facturada ahora: {Facturada}", id, facturadaAhora);
+                    return new ResultadoConfirmarYFacturar(true, estado != EstadoVenta.Confirmada || facturadaAhora,
+                        YaProcesada: !facturadaAhora, await NumeroFacturaVigenteAsync(id));
+                }
+
+                if (!await ConfirmarVentaEnTransaccionAsync(id, cobroDolares, claveOperacion))
+                    return new ResultadoConfirmarYFacturar(false, false, false, null);
+
+                // Misma transacción: si la factura no se puede emitir, se revierte la confirmación completa.
+                if (!await FacturarVentaBajoLocksAsync(id, facturaViewModel))
+                    throw new InvalidOperationException("No se pudo generar la factura; la venta no se confirmó.");
+
+                await transaction.CommitAsync();
+                _logger.LogInformation("ConfirmarYFacturar venta {Id} confirmada y facturada en una transacción", id);
+                return new ResultadoConfirmarYFacturar(true, true, false, await NumeroFacturaVigenteAsync(id));
+            }
+            catch (Exception ex)
+            {
+                var baseRevertida = false;
+                try
+                {
+                    await transaction.RollbackAsync();
+                    baseRevertida = true;
+                }
+                catch (Exception rollbackEx)
+                {
+                    _logger.LogError(rollbackEx, "No se pudo revertir confirmar y facturar de la venta {Id}", id);
+                }
+                if (baseRevertida)
+                    await rastreo.RestaurarAsync();
+                _logger.LogWarning(ex, "ConfirmarYFacturar venta {Id} revertida", id);
+                throw;
+            }
+        }
+
+        private Task<string?> NumeroFacturaVigenteAsync(int ventaId) =>
+            _context.Facturas.AsNoTracking()
+                .Where(f => f.VentaId == ventaId && !f.IsDeleted && !f.Anulada)
+                .OrderByDescending(f => f.Id)
+                .Select(f => (string?)f.Numero)
+                .FirstOrDefaultAsync();
+
+        /// <summary>Tramo de la confirmación que corre dentro de la transacción del llamador (no la abre ni la confirma).</summary>
+        private async Task<bool> ConfirmarVentaEnTransaccionAsync(int id, CobroDolaresConfirmacion? cobroDolares, Guid? claveOperacion)
+        {
             {
                 var aperturaActiva = await AsegurarCajaAbiertaParaUsuarioActualAsync(
                     "No se puede confirmar la venta sin una caja abierta para el usuario actual.");
@@ -1259,6 +1372,7 @@ namespace TheBuryProject.Services
                 await GenerarAlertasStockBajo(venta);
 
                 MarcarVentaConfirmada(venta);
+                venta.ClaveConfirmacion = claveOperacion;
 
                 _logger.LogInformation(
                     "ConfirmarVentaAsync venta {Id} antes de SaveChanges. Estado:{Estado}",
@@ -1305,17 +1419,7 @@ namespace TheBuryProject.Services
                 }
 
                 await EmitirDocumentosVentaConfirmadaAsync(venta);
-
-                await transaction.CommitAsync();
-
-                _logger.LogInformation("ConfirmarVentaAsync venta {Id} confirmada exitosamente", id);
                 return true;
-            }
-            catch (Exception ex)
-            {
-                await transaction.RollbackAsync();
-                _logger.LogError(ex, "ConfirmarVentaAsync error al confirmar venta {Id}", id);
-                throw;
             }
         }
 

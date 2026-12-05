@@ -1556,6 +1556,10 @@ namespace TheBuryProject.Data
                 entity.HasIndex(e => e.IdempotencyKey)
                     .IsUnique()
                     .HasFilter("[IdempotencyKey] IS NOT NULL");
+                // Fase 4.9: un envío de «Confirmar (y facturar)» confirma a lo sumo una venta, una vez.
+                entity.HasIndex(e => e.ClaveConfirmacion)
+                    .IsUnique()
+                    .HasFilter("[ClaveConfirmacion] IS NOT NULL");
                 entity.Property(e => e.IdempotencyHuella).HasMaxLength(64);
                 entity.Property(e => e.NumeroOrigen).HasMaxLength(20);
                 // P-02 / P5: versión de criterio fiscal; default 1 = reglas vigentes al 2026-11-12 (backfill de lo existente).
