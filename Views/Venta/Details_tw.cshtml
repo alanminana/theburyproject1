@@ -433,7 +433,8 @@
                             <div data-oc-scroll-fade="left" hidden></div>
                             <div data-oc-scroll-fade="right" hidden></div>
                             <div data-oc-scroll-region tabindex="0">
-                                <table data-erp-cards data-oc-scroll-table class="w-full text-sm">
+                                @* Desglose fiscal por línea (neto, IVA, total): siempre en pesos; la preferencia global no lo convierte (fase 4.9). *@
+                                <table data-erp-cards data-oc-scroll-table data-moneda-fija class="w-full text-sm">
                                     <thead>
                                         <tr class="bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                                             <th data-card="title" class="px-6 py-3 text-left">Producto</th>
@@ -556,7 +557,7 @@
                                                 }
                                                 <td class="px-4 py-4 text-right text-slate-300">@item.PorcentajeIVA.ToString("0.##")%</td>
                                                 <td class="px-4 py-4 text-right text-slate-300">@subtotalNetoLinea.ToString("C2")</td>
-                                                <td class="px-4 py-4 text-right text-slate-300" data-moneda-fija>@subtotalIVALinea.ToString("C2")</td>
+                                                <td class="px-4 py-4 text-right text-slate-300">@subtotalIVALinea.ToString("C2")</td>
                                                 <td class="px-6 py-4 text-right font-bold text-white">@subtotalLinea.ToString("C2")</td>
                                             </tr>
                                         }
@@ -667,7 +668,7 @@
                             {
                                 <div class="flex justify-between w-full max-w-xs text-sm">
                                     <span class="text-slate-500">Subtotal</span>
-                                    <span class="font-medium text-slate-300">@Model.Subtotal.ToString("C2")</span>
+                                    <span class="font-medium text-slate-300" data-moneda-fija>@Model.Subtotal.ToString("C2")</span>
                                 </div>
                             }
                             @if (puedeDescuentos && Model.Descuento > 0)
