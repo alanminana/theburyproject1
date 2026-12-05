@@ -81,13 +81,14 @@
         const cotizacion = `${pesos(moneda.cotizacion)} · ${moneda.cotizacionFuente || 'oficial comprador'}`
             + (moneda.cotizacionFechaUtc ? ` · ${fecha.format(new Date(moneda.cotizacionFechaUtc))}` : '');
         if (enUsd) {
-            destino.append(fila('Total pactado', dolares(moneda.totalUsd), 'font-bold text-white'));
+            // En el asistente nada está pactado todavía: el total en US$ queda fijo al confirmar y facturar.
+            destino.append(fila('Total en dólares (se fija al confirmar)', dolares(moneda.totalUsd), 'font-bold text-white'));
             if (moneda.descuentoUsd) destino.append(fila('Descuento', `-${dolares(moneda.descuentoUsd)}`));
             if (moneda.ajusteMedioPagoUsd) destino.append(fila(moneda.ajusteMedioPagoUsd < 0 ? 'Descuento por medio' : 'Recargo por medio', dolares(moneda.ajusteMedioPagoUsd)));
             if (moneda.armadosUsd) destino.append(fila('Armados', dolares(moneda.armadosUsd)));
             if (moneda.envioUsd) destino.append(fila('Envío', dolares(moneda.envioUsd)));
             destino.append(fila('Equivalente en pesos (se factura)', pesos(moneda.totalPesos)));
-            destino.append(fila('Cotización del pacto', cotizacion));
+            destino.append(fila('Cotización vigente', cotizacion));
         } else {
             destino.append(fila('Equivalente en dólares (informativo)', dolares(moneda.totalUsd)));
             destino.append(fila('Cotización', cotizacion));
