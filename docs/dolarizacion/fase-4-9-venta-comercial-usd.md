@@ -87,7 +87,7 @@ Criterios aplicados según la autorización. Ninguno es un criterio contable def
 - **Al guardar** quedan fijos los US$ de cada línea (`PrecioUnitarioPactadoUsd`), el total en US$ y la cotización
   (migración `Moneda_Fase49_PresupuestoUsd` con CHECK y FK). Si la cotización cambió desde que se mostró, no se guarda y se pide reconfirmar.
   El guardado toma el lock de carga manual (que también toma la publicación automática) antes de calcular y lo mantiene hasta el commit.
-- **Al convertir** se crea una venta en USD **sin confirmar** (se confirma y factura desde la venta, donde se elige el cobro). Con el precio
+- **Al convertir** (desde el detalle del presupuesto o con «Pasar a venta» del cotizador) se crea una venta en USD **sin confirmar** (se confirma y factura desde la venta, donde se elige el cobro). Con el precio
   cotizado se conservan los US$ de cada línea y sus pesos salen de la cotización de la conversión. La vista previa compara en US$ y avisa si cambió
   la cotización; la conversión pide reconfirmar con la vigente (bajo el lock de carga manual, revalidado en la transacción). El presupuesto original
   no se modifica.
@@ -109,6 +109,44 @@ Validado con los roles del laboratorio, sin ampliar permisos y sin SuperAdmin.
 Con los roles del seed, **ningún rol operativo completa solo una venta**: el vendedor no abre caja y el cajero no crea ventas. Hace falta un
 Gerente o Administrador con turno, o una decisión del propietario sobre los permisos (ver pendientes).
 
+## Propuesta de permisos del circuito (cierre, para decidir)
+
+Propuesta **no aplicada a los roles predeterminados** (`RolesPermisosSeeder` sin cambios). Se probó en el laboratorio asignando permisos desde
+Seguridad › Roles con el usuario `administrador`; el único paso con SuperAdmin fue asignar `creditos.otorgardolarizado` al Cajero, que por la regla
+C-15 solo puede asignar un SuperAdmin (el Administrador no lo tiene y la pantalla rechaza conceder un permiso propio que no se tiene, verificado).
+
+### Modelo recomendado
+
+| Rol | Hace | Permisos |
+|---|---|---|
+| Vendedor | Crea presupuestos, prepara ventas, edita **sus** borradores o los asignados, configura el crédito en pesos, pide excepciones | Los de hoy **menos** `ventas.invoice`, **más** un permiso nuevo «editar borradores propios» (ver brechas). Sin `ventas.update` general, sin caja. |
+| Cajero | Confirma, cobra y factura ventas preparadas y autorizadas, con turno propio; cobra cuotas | Los de hoy **más** `ventas.invoice` y un permiso nuevo «confirmar y cobrar» (ver brechas). Sin `ventas.create`, `ventas.update` ni `creditos.configure`. |
+| Gerente | Autoriza excepciones (BCRA/Veraz, cupo, documentación), configura los créditos en dólares, supervisa | Los de hoy (incluido `creditos.otorgardolarizado`, asignado a mano). No abre caja: no confirma ni cobra. |
+| Administrador | Sin cambios | Sin cambios. |
+
+### Prueba en el laboratorio con el catálogo actual
+
+Asignaciones de prueba (copia previa de los permisos: `lab-f4-backups\f49-rolpermisos-antes-circuito.txt`, fuera del repositorio):
+Vendedor `+ventas.update −ventas.invoice`; Cajero `+ventas.create +ventas.update +ventas.invoice +creditos.configure +creditos.otorgardolarizado`.
+
+| Paso | Rol | Resultado |
+|---|---|---|
+| Venta 27 en USD + crédito personal, en el asistente (confirmación de importes D-06: US$ 13,33 = $ 26.260) | Vendedor | OK; queda «requiere autorización» (BCRA/Veraz) y no deja configurar el crédito |
+| Autorizar la excepción con motivo | Gerente | OK |
+| Configurar el crédito en dólares, 3 cuotas, anticipo US$ 3 billete, aceptación expresa del cliente | Gerente | OK (la modalidad en dólares solo se ofrece con `otorgardolarizado`) |
+| Confirmar (cobra los US$ 3 en la caja en dólares) y facturar FA-B-202612-000005 | Cajero, turno propio 12 | OK |
+| Cobrar la cuota 1 en pesos | Cajero | OK |
+
+### Brechas: el catálogo actual obliga a dar de más
+
+| Brecha | Exceso que obliga hoy | Cambio de código propuesto (no implementado) |
+|---|---|---|
+| Confirmar solo se hace desde el asistente de edición, que exige `ventas.update`; confirmar exige además `ventas.create` | El cajero puede editar cualquier venta sin confirmar y crear ventas | Permiso `ventas.confirm`: abre el asistente en modo confirmación (sin editar líneas, precios ni crédito) y confirma con turno propio. Aceptarlo junto a `ventas.create` para no quitar nada a nadie. |
+| El paso «Crédito» del asistente incrusta el configurador (`creditos.configure`); sin ese permiso el cajero ve un 403 de página completa dentro del asistente y no puede avanzar | El cajero puede reconfigurar créditos; con `otorgardolarizado` podría configurar créditos en dólares sin el Gerente | En modo confirmación, el paso «Crédito» de solo lectura. Para un crédito en dólares, decidir si basta con que lo haya configurado y aceptado alguien con `otorgardolarizado` (cambia la regla C-15: hoy lo exige también a quien confirma). |
+| `ventas.update` no distingue ventas propias | El vendedor puede editar borradores de otros | Permiso `ventas.editdraft` con control en el servidor: estados editables y venta propia o asignada. **Ojo:** el asistente guarda las ventas del vendedor con `VendedorUserId` vacío (solo `CreatedBy` y `VendedorNombre`); hay que completarlo al crear. |
+
+Cambiar los roles predeterminados queda para después de que el propietario apruebe el modelo y se implementen esos permisos.
+
 ## Pendientes que deciden otros (no se asumió ninguna regla)
 
 | Tema | Quién decide | Estado en el sistema |
@@ -118,7 +156,8 @@ Gerente o Administrador con turno, o una decisión del propietario sobre los per
 | Cotización de facturación de una venta financiada | Contador | Provisorio: la del pacto. |
 | Pagos mixtos (parte en pesos, parte en dólares) | Propietario + contador | Bloqueados (D49-04); el anticipo es en pesos **o** en billetes. |
 | Mención del pacto en US$ en la factura fiscal | Contador | Solo en el comprobante interno («Operación pactada en US$ …»). |
-| Permisos del circuito: vendedor sin `ventas.update` (no edita en el asistente) y cajero sin `ventas.create` (no confirma) | Propietario | Sin cambios de permisos. |
+| Permisos del circuito: modelo recomendado y permisos nuevos `ventas.confirm` / `ventas.editdraft` | Propietario | Propuesta probada en el laboratorio (ver «Propuesta de permisos del circuito»); roles predeterminados sin cambios. |
+| Cajero que confirma un crédito en dólares: ¿necesita `creditos.otorgardolarizado` (C-15 actual) o alcanza con que lo haya configurado el Gerente? | Propietario | Hoy lo necesita quien confirma. |
 | Permiso del paso previo del cotizador (`ventas.update`) frente a confirmar (`ventas.create`) | Propietario | Divergencia preexistente, solo documentada. |
 | Convertir y confirmar en un paso desde el cotizador en USD | Propietario | Bloqueado: el presupuesto en USD se convierte sin confirmar. |
 | Cuenta corriente y cheques en USD | Propietario + contador | Bloqueados. |
@@ -156,7 +195,7 @@ Gerente o Administrador con turno, o una decisión del propietario sobre los per
 | 13 | Cobro atómico y recuperación ante fallo | `ConfirmarYFacturar_SiLaFacturaFalla…`; `Pacto_SiFallaLaRecepcionDeLosBilletes_…` | OK |
 | 14 | Financiación: anticipo en pesos | Prueba; navegador (venta 25: $ 5.000 = US$ 2,54, capital US$ 9,87, caja en pesos) | OK |
 | 15 | Financiación: anticipo en billetes | Prueba con conciliación; navegador (venta 26: US$ 5 = $ 9.850, capital US$ 8,07, caja en dólares + contrapartida en pesos) | OK |
-| 16 | Financiación: modalidad cuotas en dólares | `Pacto_AnticipoEnPesos_EnDolares_…`, `Pacto_AnticipoEnBilletes_EnDolares_…` | OK en pruebas; **NO VALIDADA en el navegador** (la oferta en dólares no estaba disponible para ese crédito en el laboratorio) |
+| 16 | Financiación: modalidad cuotas en dólares | `Pacto_AnticipoEnPesos_EnDolares_…`, `Pacto_AnticipoEnBilletes_EnDolares_…`; navegador (venta 27, crédito CRE-202612-000012) | OK (antes no estaba disponible porque el Administrador no tiene `creditos.otorgardolarizado`; la configuró el Gerente) |
 | 17 | Redondeos del pacto | Theory de redondeo (3 casos); simulador | OK |
 | 18 | Cuenta corriente y cheques en USD bloqueados | `VentaEnUsd_ConMedioSinReglasEnDolares_SeRechaza` | OK |
 | 19 | Devoluciones de ventas en USD bloqueadas (VP-07) | Bloqueo en `DevolucionService`; navegador (venta 23) | OK (bloqueo) |
@@ -166,13 +205,18 @@ Gerente o Administrador con turno, o una decisión del propietario sobre los per
 | 23 | Idempotencia con datos incompatibles | 4 pruebas `MismaClave_…` / `ClaveDeOtraVenta` | OK |
 | 24 | Vendedor del padrón prepara en la caja del cajero | `Circuito_…`; navegador | OK |
 | 25 | Vendedor no confirma ni cobra; cajero no confirma | `Circuito_…`; navegador | OK |
-| 26 | Vendedor edita la venta en el asistente | — | **PENDIENTE** de decisión de permisos |
+| 26 | Vendedor edita la venta en el asistente | Navegador con la propuesta (venta 27, `+ventas.update` en el laboratorio) | OK en el laboratorio; **PENDIENTE** el permiso acotado a borradores propios y la decisión del propietario |
 | 27 | Cierre de caja concilia pesos y dólares | Navegador: cierre del turno 10 ($ 20.000 y US$ 100, sin diferencias) | OK |
 | 28 | Regresión completa | Ver «Pruebas ejecutadas por Claude» | OK |
 | 29 | Anticipo en billetes exige `caja.movements` | `Pacto_AnticipoEnBilletes_SinPermisoDeMovimientosDeCaja_NoConfirma_NiMueveCaja` | OK |
 | 30 | Guardar y convertir con la misma cotización conservan el total (sin precio publicado) | `Usd_SinPrecioPublicado_ElTotalEsLaSumaDeLosPreciosAlCentavo_…` | OK |
 | 31 | Guardar un presupuesto en USD no se intercala con una cotización nueva | SQL USD-06 | OK |
 | 32 | La base rechaza un pacto con cotización o total NULL | SQL USD-05 ampliada | OK |
+| 33 | Oferta de crédito en dólares configurada desde la interfaz | Configuración › Créditos en dólares: plan de 3 cuotas, tasa 6 %, gastos $ 10.000 financiados (valores sintéticos, motivo auditado) | OK |
+| 34 | Crédito en dólares de punta a punta: otorgamiento, anticipo, cuotas, factura, cobranza, caja | Navegador (venta 27) + base; ver «Cierre de pendientes» | OK |
+| 35 | F2 en pantalla: simular, guardar y convertir con la misma cotización conservan los importes (sin precio publicado) | Navegador con el laboratorio revertido a pesos (COT-20261205-0004/0005, venta 28) + base | OK |
+| 36 | «Pasar a venta» del cotizador con un presupuesto en USD | Corregido (convertía y confirmaba en un paso, que el servidor rechaza); navegador (venta 28) + `Script_PasarAVenta_PresupuestoEnDolares_…` | OK |
+| 37 | Circuito de permisos recomendado | Prueba en el laboratorio (ver «Propuesta de permisos») | Propuesta probada; **PENDIENTE** de aprobación y de dos permisos nuevos |
 
 ## Pruebas ejecutadas por Claude
 
@@ -183,6 +227,13 @@ Sobre el código final (antes del commit):
 | Suite completa (`dotnet test`) | 10.013 superadas, 0 con error, 304 omitidas (las de SQL Server sin el gate, y omisiones preexistentes) |
 | Clases focalizadas de la fase (otorgamiento, simulador, conversión, presupuestos, cobro en dólares) | 291/291 |
 | SQL Server LocalDB, todas las clases de `Concurrency` (`QA_RELEASE_TURNO=1`, en 6 lotes) | 289 superadas, 31 omitidas por su propio gate, 1 con error **esperado**: `CancelarVsPagoLockModelSqlServerTests.I4` es un modelo del TOCTOU histórico marcado «FAIL esperado» (la corrección real la cubre `CancelarVsPagoServiciosRealesSqlServerTests`, que pasa) |
+
+Cierre de pendientes (solo cambió el botón «Pasar a venta» del cotizador y su prueba de contrato; no se repitió la suite completa):
+
+| Ejecución | Resultado |
+|---|---|
+| `node --check` de `cotizacion-simulador.js` | Sin errores |
+| `CotizacionControllerUiTests`, `CotizacionConversionUsdTests`, `CotizacionConversionServiceTests`, `CotizacionConversionSecurityTests` | 150/150 |
 
 Incidente de entorno: con C: lleno, la primera corrida SQL falló por «PRIMARY filegroup is full». Se borraron solo los catálogos efímeros de
 estas pruebas y se corrió por lotes. No es un defecto del código.
@@ -204,6 +255,30 @@ Las cotizaciones 62 ($ 1.960) y 63 ($ 1.970) son cargas manuales de prueba del l
   observaciones de la venta convertida se convertían a la cotización del día; el campo «US$» del anticipo tapaba el número; el bloque de
   dólares recibidos describía el anticipo como pago total; la venta convertida llevaba al vendedor a «Editar» (acceso denegado).
 - Preexistente, no de esta fase: el total de la venta se redondea a pesos enteros ($ 25.747,90 → $ 25.747) también en pesos.
+
+### Cierre de pendientes (segunda ronda, mismo laboratorio)
+
+Valores sintéticos de laboratorio, no reales. Antes de cada paso de riesgo se respaldó la base en `D:\lab-f49-copias` (C: tiene ~2 GB libres).
+
+- **Crédito en dólares (venta 27, VTA-202612-000018, crédito CRE-202612-000012), 1440 px.** Total pactado US$ 13,33 a $ 1.970 (cotización 63).
+  Anticipo US$ 3 billete = $ 5.910; capital US$ 10,33; interés 6 % US$ 0,62; gastos $ 10.000 = US$ 5,08 financiados; total US$ 16,03 en
+  3 cuotas de 5,34 / 5,34 / 5,35 (capital 3,45 / 3,45 / 3,43). Factura FA-B-202612-000005 por $ 26.260,00 (IVA $ 4.557,44) con la cotización
+  del pacto. Cuota 1 cobrada en pesos: $ 10.519,80 = US$ 5,34 × 1.970 (pago #15). Caja del turno 12: pesos = fondo $ 56.958,22 + anticipo
+  $ 5.910 − contrapartida por los billetes $ 5.910 + cuota $ 10.519,80 = **$ 67.478,02**, igual a la «caja esperada» de la pantalla; dólares
+  **US$ 3,00**, igual a la pantalla; saldo de capital del crédito US$ 6,88 ($ 13.553,60).
+- **F2 (presupuesto en USD sin precio publicado).** En el catálogo dolarizado todos los productos tienen precio en US$, así que ese camino solo
+  existe con el catálogo en pesos. Se respaldó la base, se revirtió a pesos desde la interfaz (Moneda › Revertir a pesos, a $ 1.970), se probó y
+  se restauró el respaldo (el laboratorio volvió a modo dolarizado). Vendedor, QA-006 × 2 ($ 26.759,77 en pesos = US$ 13,58364):
+  simulación y presupuesto COT-20261205-0005 con **US$ 13,58 c/u = $ 26.752,60**, total **US$ 27,16 = $ 53.505,20**; la venta 28 convertida
+  con la misma cotización tiene exactamente esos importes (línea, US$ de la línea, total y total en US$). Respaldo de evidencia:
+  `D:\lab-f49-copias\TheBuryDolar_f49_evidencia_f2_pesos.bak`.
+- **Defecto encontrado y corregido:** «Pasar a venta» del cotizador pedía convertir y confirmar en un paso; con un presupuesto en USD el servidor
+  lo rechaza (D49) y el usuario quedaba sin venta, con un aviso de 4 segundos. Ahora, en dólares, convierte sin confirmar y abre la venta.
+- **Hallazgos no corregidos (fuera de alcance):** en el laboratorio el medio de pago se llama «CreditoPersonal» (es el nombre cargado en
+  Configuración de pagos, no código); en el historial del detalle de venta, «Venta creada» muestra la hora en UTC (preexistente desde el commit
+  inicial; las demás fechas usan la hora comercial).
+- **No validado en esta ronda:** el paso del crédito en dólares solo se revisó a 1440 px (la configuración en dólares no se puede reabrir una vez
+  otorgada; las pantallas en 768/390 se revisaron en la ronda anterior con el crédito en pesos).
 
 ## Revisión independiente (Codex)
 

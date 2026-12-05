@@ -1832,12 +1832,23 @@
         }
 
         try {
-            const { resp, data } = await postConversion('convertir', {
-                confirmarVenta: true,
-                facturar: !!state.facturarConfig,
-                // Fase 4.8: null = cobro en pesos.
-                cobroDolares: state.cobroDolares || null
-            });
+            // Fase 4.9 (D49): un presupuesto en dólares se convierte en una venta SIN confirmar (el servidor rechaza confirmar en
+            // el mismo paso); el cobro y la factura se eligen en la venta. Se abre la venta (edición o detalle, según permisos).
+            const enDolares = monedaPresupuesto() === 1;
+            const { resp, data } = await postConversion('convertir', enDolares
+                ? { confirmarVenta: false, facturar: false }
+                : {
+                    confirmarVenta: true,
+                    facturar: !!state.facturarConfig,
+                    // Fase 4.8: null = cobro en pesos.
+                    cobroDolares: state.cobroDolares || null
+                });
+
+            if (enDolares && resp.ok && data.exitoso && data.ventaId) {
+                showFeedback(`Venta ${data.numeroVenta || ''} creada sin confirmar: confirmala y facturala desde la venta. Abriendo…`, 'ok');
+                window.location.assign(`${urls.ventaEdit}${data.ventaId}`);
+                return;
+            }
 
             if (!resp.ok || !data.exitoso || !data.ventaId) {
                 const mensaje = (data.errores && data.errores.length)
