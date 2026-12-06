@@ -36,8 +36,11 @@ namespace TheBuryProject.Data
         /// <summary>Fase 4.9 (venta comercial en dólares): base propia, para no alterar el laboratorio congelado de la 4.8 (<see cref="BaseFase48"/>).</summary>
         public const string BaseFase49 = "TheBuryDolar_f49";
 
+        /// <summary>Fase 5 (ensayo de integración F1..F4.9 sobre una base de <c>main</c>): base propia, independiente de los laboratorios de cada fase.</summary>
+        public const string BaseFase5 = "TheBuryDolar_f5";
+
         /// <summary>Bases de laboratorio donde puede aplicarse el esquema de créditos en dólares (fase 4 y siguientes).</summary>
-        public static readonly IReadOnlyList<string> BasesLaboratorioDolares = new[] { BaseFase4, BaseFase47, BaseFase48, BaseFase49 };
+        public static readonly IReadOnlyList<string> BasesLaboratorioDolares = new[] { BaseFase4, BaseFase47, BaseFase48, BaseFase49, BaseFase5 };
 
         /// <summary>
         /// Base que admite ESTA copia. Por defecto <see cref="BaseExclusiva"/>; si el archivo marcador trae un nombre de base en
@@ -46,7 +49,7 @@ namespace TheBuryProject.Data
         /// </summary>
         public static string BaseActiva { get; private set; } = BaseExclusiva;
 
-        public static readonly IReadOnlyList<string> BasesConocidas = new[] { BaseExclusiva, BaseFase4, BaseFase47, BaseFase48, BaseFase49 };
+        public static readonly IReadOnlyList<string> BasesConocidas = new[] { BaseExclusiva, BaseFase4, BaseFase47, BaseFase48, BaseFase49, BaseFase5 };
 
         /// <summary>Interpreta el contenido del marcador: vacío = base por defecto; un nombre conocido = esa base; otro valor = error.</summary>
         public static string LeerBaseDeMarcador(string? contenido)
