@@ -11,6 +11,10 @@ namespace TheBuryProject.ViewModels
         [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
         public Guid? OperacionExternaId { get; set; }
 
+        /// <summary>Fase 4.3: cotización (id) que se le mostró al operador en un cobro en dólares; el servidor exige que siga siendo la vigente.</summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public int? TipoCambioAceptadoId { get; set; }
+
         // NUEVA PROPIEDAD
         public int CreditoId { get; set; }
 

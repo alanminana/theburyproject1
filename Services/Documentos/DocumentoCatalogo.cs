@@ -294,6 +294,8 @@ namespace TheBuryProject.Services.Documentos
         public const string ErrorNumeracion = "DOCUMENT_NUMBERING_ERROR";
         public const string ObligatorioFallido = "REQUIRED_DOCUMENT_FAILED";
         public const string Operacion = "DOCUMENT_INVALID_OPERATION";
+        /// <summary>Fase 4.5 (C-12): un crédito en dólares no tiene textos legales aprobados; no se emite ningún documento definitivo.</summary>
+        public const string CreditoEnDolares = "DOCUMENT_USD_CREDIT_C12_PENDING";
     }
 
     /// <summary>Error documental con código estable (ver <see cref="DocumentoErrores"/>).</summary>

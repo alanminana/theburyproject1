@@ -13,8 +13,11 @@ public class MigracionesGuardTests : IDisposable
     public void Dispose() => _conn.Dispose();
 
     private AppDbContext Ctx() => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options);
+    // Estas pruebas cubren la regla GENÉRICA de AllowMigrations; la protección específica de la fase 4 (que la migración de créditos
+    // en dólares esté pendiente en este árbol) se levanta acá para aislarla y se prueba aparte en AislamientoFase4Tests.
     private static IConfiguration Cfg(bool? allow) => new ConfigurationBuilder()
-        .AddInMemoryCollection(allow == null ? [] : new Dictionary<string, string?> { ["Database:AllowMigrations"] = allow.ToString() }).Build();
+        .AddInMemoryCollection(new Dictionary<string, string?> { [MigracionesGuard.ClaveHabilitacionFase4] = "true" }
+            .Concat(allow == null ? [] : new Dictionary<string, string?> { ["Database:AllowMigrations"] = allow.ToString() })).Build();
 
     private void SimularBaseConHistorial()
     {

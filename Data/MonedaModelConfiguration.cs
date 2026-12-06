@@ -86,6 +86,7 @@ namespace TheBuryProject.Data
                     FrecuenciaMinutos = 180,
                     HorasVigenciaDato = 96,
                     VariacionMaximaPorcentaje = 15m,
+                    CreditosEnDolaresHabilitados = false,
                     CreatedAt = FechaSemilla,
                     CreatedBy = "System",
                     IsDeleted = false

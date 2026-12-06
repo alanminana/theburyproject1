@@ -12,12 +12,98 @@ namespace TheBuryProject.Data
     /// (env <c>Database__AllowMigrations</c>) o el modo <c>--migrate</c> (servicio one-shot de docker-compose, que es explícito por definición).
     /// Una base nueva o vacía (sin historial) se sigue creando sin pedir nada. Si no está autorizado se corta ANTES de migrar y de sembrar.
     /// </summary>
+    /// <summary>
+    /// Última defensa de la migración de la fase 4: bloquea el DDL que agrega sus columnas contra cualquier base que no sea su
+    /// laboratorio, venga de donde venga (arranque, <c>--migrate</c>, <c>dotnet ef database update</c> o un script). Se evalúa sobre la
+    /// conexión del propio comando, así que no depende de qué guarda se haya consultado antes.
+    /// </summary>
+    public sealed class GuardDdlFase4Interceptor(IConfiguration configuration) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        private static readonly System.Text.RegularExpressions.Regex Ddl = new(
+            @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo|PermiteDolares|Credito_Dolarizacion_Fase45_Habilitacion",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        public override Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> NonQueryExecuting(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result)
+        {
+            Verificar(command);
+            return result;
+        }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Verificar(command);
+            return ValueTask.FromResult(result);
+        }
+
+        /// <summary>Una base con usuarios cargados es una instalación real; durante una migración desde cero todavía no hay ninguno.</summary>
+        private static bool BaseConDatosReales(System.Data.Common.DbCommand origen)
+        {
+            if (origen.Connection is null)
+                return true; // sin conexión no se puede comprobar: se falla cerrado
+            using var consulta = origen.Connection.CreateCommand();
+            consulta.Transaction = origen.Transaction;
+            consulta.CommandText =
+                "SELECT CASE WHEN OBJECT_ID(N'dbo.AspNetUsers', N'U') IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.AspNetUsers) THEN 1 ELSE 0 END";
+            return Convert.ToInt32(consulta.ExecuteScalar()) == 1;
+        }
+
+        private void Verificar(System.Data.Common.DbCommand command)
+        {
+            if (!Ddl.IsMatch(command.CommandText))
+                return;
+            if (MigracionesGuard.Fase4Habilitada(command.Connection?.ConnectionString, configuration))
+                return;
+            if (!BaseConDatosReales(command))
+                return; // base nueva o vacía (CI, instalación nueva): el esquema completo se crea sin pedir nada
+            if (!BaseConDatosReales(command))
+                return; // base nueva o vacía (CI, instalación nueva): el esquema completo se crea sin pedir nada
+
+            throw new MigracionesNoAutorizadasException(
+                $"La migración {MigracionesGuard.MigracionFase4} (créditos en dólares, fase 4) solo se aplica en el laboratorio " +
+                $"({LaboratorioGuard.BaseFase4}) o con {MigracionesGuard.ClaveHabilitacionFase4}=true. No se modificó nada.");
+        }
+    }
+
     public static class MigracionesGuard
     {
         public const string ClaveConfiguracion = "Database:AllowMigrations";
 
+        /// <summary>Migración de la fase 4 (créditos en dólares). Mientras C-00 y C-13 estén pendientes solo corre en el laboratorio.</summary>
+        public const string MigracionFase4 = "Credito_Dolarizacion_Fase4_Modelo";
+
+        public const string ClaveHabilitacionFase4 = "Database:AllowDolarizacionFase4";
+
+        /// <summary>
+        /// Las migraciones de la fase 4 NO se aplican a una base con historial salvo en su laboratorio (<see cref="LaboratorioGuard.BaseFase4"/>)
+        /// o con <c>Database:AllowDolarizacionFase4=true</c>. A diferencia de <c>AllowMigrations</c> y de <c>--migrate</c>, esta
+        /// protección no la levanta una habilitación genérica: hace falta nombrar la fase 4 de forma explícita.
+        /// </summary>
+        public static bool Fase4Habilitada(string? connectionString, IConfiguration configuration)
+        {
+            if (configuration.GetValue(ClaveHabilitacionFase4, false))
+                return true;
+            if (string.IsNullOrWhiteSpace(connectionString))
+                return false;
+            try
+            {
+                var cadena = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
+                return string.Equals(cadena.DataSource, LaboratorioGuard.ServidorExclusivo, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(cadena.InitialCatalog, LaboratorioGuard.BaseFase4, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
         public static async Task AsegurarAutorizadoAsync(AppDbContext context, IConfiguration configuration, bool explicitoPorComando = false)
         {
+            await ExigirHabilitacionFase4Async(context, configuration);
+
             if (explicitoPorComando || configuration.GetValue(ClaveConfiguracion, false))
                 return;
 
@@ -54,6 +140,35 @@ namespace TheBuryProject.Data
                 throw new MigracionesNoAutorizadasException(
                     "No se pudo verificar el estado de las migraciones de la base; el arranque se detiene sin modificar nada: " + ex.Message);
             }
+        }
+
+        private static async Task ExigirHabilitacionFase4Async(AppDbContext context, IConfiguration configuration)
+        {
+            try
+            {
+                if (Fase4Habilitada(context.Database.GetConnectionString(), configuration))
+                    return;
+
+                if (!await context.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>().ExistsAsync())
+                    return; // base nueva: se crea el esquema completo (CI, instalaciones nuevas), no se modifica una base real
+
+                if (!(await context.Database.GetAppliedMigrationsAsync()).Any())
+                    return;
+
+                var pendientes = await context.Database.GetPendingMigrationsAsync();
+                if (!pendientes.Any(m => m.EndsWith("_" + MigracionFase4, StringComparison.Ordinal)))
+                    return;
+            }
+            catch (Exception ex)
+            {
+                throw new MigracionesNoAutorizadasException(
+                    "No se pudo verificar si hay migraciones de la fase 4 pendientes; el arranque se detiene sin modificar nada: " + ex.Message);
+            }
+
+            throw new MigracionesNoAutorizadasException(
+                $"La base tiene pendiente la migración {MigracionFase4} (créditos en dólares, fase 4), que solo se aplica en el laboratorio " +
+                $"({LaboratorioGuard.BaseFase4}) hasta que el propietario la autorice. Ni {ClaveConfiguracion} ni --migrate la habilitan; " +
+                $"hace falta {ClaveHabilitacionFase4}=true. No se modificó nada.");
         }
 
         /// <summary>Diseño (CLI de EF): apuntar a la base real exige la misma habilitación explícita que el arranque.</summary>

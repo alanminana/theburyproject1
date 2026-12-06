@@ -41,5 +41,17 @@ namespace TheBuryProject.Models.DTOs
 
         /// <summary>Medio de pago del cobro inmediato de la primera cuota (null si no se cobra).</summary>
         public string? MedioPagoPrimeraCuota { get; init; }
+
+        /// <summary>
+        /// Fase 4: unidad de cuenta del crédito. Por defecto pesos fijos (comportamiento de siempre). En dólares el monto financiado se convierte una sola vez
+        /// con la cotización vigente que el cliente aceptó (<see cref="TipoCambioAceptadoId"/>), sin gastos administrativos (pendientes del contador, C-02).
+        /// </summary>
+        public ModalidadCredito Modalidad { get; init; } = ModalidadCredito.PesosFijos;
+
+        /// <summary>Aceptación expresa del cliente a deber dólares y pagar en pesos a la cotización del día de cobro (C-15). Sin ella no se otorga.</summary>
+        public bool AceptaDolares { get; init; }
+
+        /// <summary>Id de la cotización que se le mostró al cliente. El servidor la compara con la vigente: si cambió, pide una nueva aceptación.</summary>
+        public int? TipoCambioAceptadoId { get; init; }
     }
 }

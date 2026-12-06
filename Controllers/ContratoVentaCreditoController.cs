@@ -16,14 +16,17 @@ namespace TheBuryProject.Controllers
         private readonly ILogger<ContratoVentaCreditoController> _logger;
         private readonly IDescuentoVisibilidadService _descuentoVisibilidad;
         private readonly IDocumentosEmitidosTracker? _tracker;
+        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
 
         public ContratoVentaCreditoController(
             IContratoVentaCreditoService contratoService,
             ICurrentUserService currentUser,
             ILogger<ContratoVentaCreditoController> logger,
             IDescuentoVisibilidadService descuentoVisibilidad,
-            IDocumentosEmitidosTracker? tracker = null)
+            IDocumentosEmitidosTracker? tracker = null,
+            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
         {
+            _laboratorio = laboratorio;
             _descuentoVisibilidad = descuentoVisibilidad;
             _tracker = tracker;
             _contratoService = contratoService;
@@ -47,6 +50,11 @@ namespace TheBuryProject.Controllers
                 var validacion = await _contratoService.ValidarDatosParaGenerarAsync(ventaId);
                 ViewBag.DatosFaltantes = validacion.EsValido ? new List<string>() : validacion.Errores;
                 ViewBag.ClienteId = validacion.ClienteId;
+                // Fase 4.6 (C-12): un crédito en dólares no tiene contrato ni pagaré aprobados. Solo en el laboratorio se ofrece la vista previa de PRUEBA y
+                // confirmar sin contrato (VentaController vuelve a exigir la compuerta real). Fuera del laboratorio queda solo el motivo C-12.
+                ViewBag.CreditoDolaresLaboratorioId = validacion.CreditoEnDolaresId is int idUsd && _laboratorio?.EsLaboratorio() == true
+                    ? idUsd
+                    : (int?)null;
             }
             else
             {

@@ -1,0 +1,55 @@
+@using TheBuryProject.Services.Models
+@model ReciboInformativoDolares
+@{
+    ViewData["Title"] = "Comprobante informativo de cobro en dólares";
+    var volverHref = Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
+}
+
+@section Styles {
+    <partial name="_CreditoModuleStyles" />
+}
+
+<div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:720px">
+    <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
+        Volver al crédito
+    </a>
+
+    <div class="page-head" style="margin-top:.95rem">
+        <div class="min-w-0">
+            <h1 class="page-title" style="font-size:1.4rem">Comprobante informativo de cobro</h1>
+            <p class="page-sub" style="margin-top:.3rem">Crédito <span class="mono">@Model.NumeroCredito</span> · @Model.ClienteNombre · Cuota @Model.NumeroCuota</p>
+        </div>
+    </div>
+
+    <div class="alert alert-warn" style="margin-top:1.25rem" role="note">
+        <span class="material-symbols-outlined" aria-hidden="true">info</span>
+        <div>
+            <strong>Documento de laboratorio.</strong> No es un recibo legal ni fiscal: los textos (C-12) y el tratamiento contable de la diferencia de cambio (C-13) están pendientes de aprobación.
+        </div>
+    </div>
+
+    <section class="card card-pad" style="margin-top:1rem" aria-labelledby="recibo-titulo">
+        <h2 id="recibo-titulo" class="sec-title">Cobro #@Model.PagoCuotaId</h2>
+        <dl class="kv" style="margin-top:.75rem">
+            <div class="kv-row"><dt>Fecha comercial</dt><dd>@Model.FechaComercial.ToString("dd/MM/yyyy")</dd></div>
+            <div class="kv-row"><dt>Medio de pago</dt><dd>@Model.MedioPago</dd></div>
+            <div class="kv-row"><dt>Pesos cobrados</dt><dd class="num"><strong>@Model.PesosCobrados.ToString("C2")</strong></dd></div>
+            <div class="kv-row"><dt>Dólares cancelados</dt><dd class="num"><strong>US$ @Model.UsdCancelados.ToString("N2")</strong></dd></div>
+            <div class="kv-row"><dt>Cotización aplicada (dólar oficial comprador)</dt><dd class="num">$ @Model.TipoCambioCobro.ToString("N4")</dd></div>
+            <div class="kv-row"><dt>Saldo restante de la cuota</dt><dd class="num">US$ @Model.SaldoUsdRestanteCuota.ToString("N2")</dd></div>
+            <div class="kv-row"><dt>Cotización de origen del crédito</dt><dd class="num">$ @Model.TipoCambioOrigen.ToString("N4")</dd></div>
+            <div class="kv-row"><dt>Esos dólares a la cotización de origen</dt><dd class="num">@Model.PesosAlOrigen.ToString("C2") <span class="text-xs muted-2">(informativo)</span></dd></div>
+            <div class="kv-row"><dt>Diferencia respecto del origen</dt><dd class="num">@Model.DiferenciaRespectoDelOrigen.ToString("C2") <span class="text-xs muted-2">(sin tratamiento contable asignado)</span></dd></div>
+            @if (Model.MovimientoCajaId.HasValue)
+            {
+                <div class="kv-row"><dt>Movimiento de caja (en pesos)</dt><dd class="mono">#@Model.MovimientoCajaId</dd></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.CotizacionVencidaAutorizadaPor))
+            {
+                <div class="kv-row"><dt>Cotización vencida autorizada por</dt><dd>@Model.CotizacionVencidaAutorizadaPor</dd></div>
+                <div class="kv-row"><dt>Motivo</dt><dd>@Model.CotizacionVencidaMotivo</dd></div>
+            }
+        </dl>
+    </section>
+</div>

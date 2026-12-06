@@ -91,6 +91,30 @@ namespace TheBuryProject.Models.Entities
 
         public EstadoCredito Estado { get; set; } = EstadoCredito.Solicitado;
 
+        // ===== Dolarización fase 4: créditos referenciados en dólares (C-02, C-15). =====
+
+        /// <summary>Unidad de cuenta del crédito. Inmutable una vez otorgado. Por defecto, pesos fijos.</summary>
+        public ModalidadCredito Modalidad { get; set; } = ModalidadCredito.PesosFijos;
+
+        /// <summary>Capital financiado en USD, convertido una sola vez al confirmar (C-02). Solo si <see cref="Modalidad"/> es Dólares.</summary>
+        public decimal? MontoFinanciadoUsd { get; set; }
+
+        /// <summary>Dólar oficial comprador usado al otorgar (cotización de origen).</summary>
+        public decimal? TipoCambioOrigen { get; set; }
+
+        /// <summary>Id de la <c>DolarCotizacion</c> usada al otorgar (referencia lógica, sin FK dura).</summary>
+        public int? TipoCambioOrigenId { get; set; }
+
+        public DateTime? FechaTipoCambioOrigenUtc { get; set; }
+
+        [StringLength(100)]
+        public string? AceptacionDolaresPor { get; set; }
+
+        public DateTime? AceptacionDolaresUtc { get; set; }
+
+        /// <summary>Saldo pendiente (capital) en USD. Espejo de <see cref="SaldoPendiente"/> para créditos en dólares.</summary>
+        public decimal? SaldoPendienteUsd { get; set; }
+
         public DateTime FechaSolicitud { get; set; } = DateTime.UtcNow;
         public DateTime? FechaAprobacion { get; set; }
         public DateTime? FechaFinalizacion { get; set; }

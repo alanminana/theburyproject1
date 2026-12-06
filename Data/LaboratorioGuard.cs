@@ -23,6 +23,31 @@ namespace TheBuryProject.Data
     public static class LaboratorioGuard
     {
         public const string BaseExclusiva = "TheBuryDolar_dev";
+
+        /// <summary>Base exclusiva del laboratorio de la fase 4 (créditos en dólares): independiente de la de las fases 1 a 3.</summary>
+        public const string BaseFase4 = "TheBuryDolar_f4";
+
+        /// <summary>
+        /// Base que admite ESTA copia. Por defecto <see cref="BaseExclusiva"/>; si el archivo marcador trae un nombre de base en
+        /// su primera línea (p. ej. <see cref="BaseFase4"/>) se usa ese. Solo se admiten nombres de la lista cerrada
+        /// <see cref="BasesConocidas"/>: un marcador no puede apuntar el laboratorio a una base arbitraria o real.
+        /// </summary>
+        public static string BaseActiva { get; private set; } = BaseExclusiva;
+
+        public static readonly IReadOnlyList<string> BasesConocidas = new[] { BaseExclusiva, BaseFase4 };
+
+        /// <summary>Interpreta el contenido del marcador: vacío = base por defecto; un nombre conocido = esa base; otro valor = error.</summary>
+        public static string LeerBaseDeMarcador(string? contenido)
+        {
+            var nombre = (contenido ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(nombre))
+                return BaseExclusiva;
+            var conocida = BasesConocidas.FirstOrDefault(b => string.Equals(b, nombre, StringComparison.OrdinalIgnoreCase));
+            return conocida ?? throw new LaboratorioBaseNoPermitidaException(
+                $"El marcador de laboratorio nombra la base «{nombre}», que no es un laboratorio conocido ({string.Join(", ", BasesConocidas)}).");
+        }
         public const string ServidorExclusivo = @"(localdb)\MSSQLLocalDB";
         public const string ArchivoMarcador = ".laboratorio-dolarizacion";
         public const string ClaveConfiguracion = "Laboratorio:Dolarizacion";
@@ -41,8 +66,12 @@ namespace TheBuryProject.Data
 
                 for (var actual = new DirectoryInfo(inicio); actual != null; actual = actual.Parent)
                 {
-                    if (File.Exists(Path.Combine(actual.FullName, ArchivoMarcador)))
+                    var marcador = Path.Combine(actual.FullName, ArchivoMarcador);
+                    if (File.Exists(marcador))
+                    {
+                        BaseActiva = LeerBaseDeMarcador(File.ReadAllText(marcador));
                         return true;
+                    }
                 }
             }
 
@@ -66,7 +95,7 @@ namespace TheBuryProject.Data
                 return false;
 
             return EsServidorExclusivo(cadena)
-                && string.Equals(cadena.InitialCatalog, BaseExclusiva, StringComparison.OrdinalIgnoreCase);
+                && string.Equals(cadena.InitialCatalog, BaseActiva, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool EsServidorExclusivo(SqlConnectionStringBuilder cadena) =>
@@ -100,7 +129,7 @@ namespace TheBuryProject.Data
                 : "una cadena vacía o inválida";
 
             return new LaboratorioBaseNoPermitidaException(
-                $"Laboratorio de dolarización: solo se permite la base {BaseExclusiva} en {ServidorExclusivo}; " +
+                $"Laboratorio de dolarización: solo se permite la base {BaseActiva} en {ServidorExclusivo}; " +
                 $"se recibió {destino}. No se abrió la conexión. Definí ConnectionStrings__DefaultConnection para el laboratorio.");
         }
 

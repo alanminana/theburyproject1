@@ -21,13 +21,19 @@ namespace TheBuryProject.Services.Documentos
         private readonly IDocumentoContextoBuilder _contextoBuilder;
         private readonly ISeguridadAuditoriaService _auditoria;
         private readonly ILogger<DocumentoConfiguracionService> _logger;
+        private readonly IDocumentoPruebaDolaresBuilder? _pruebaDolares;
+        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
 
         public DocumentoConfiguracionService(
             AppDbContext context,
             IDocumentoContextoBuilder contextoBuilder,
             ISeguridadAuditoriaService auditoria,
-            ILogger<DocumentoConfiguracionService> logger)
+            ILogger<DocumentoConfiguracionService> logger,
+            IDocumentoPruebaDolaresBuilder? pruebaDolares = null,
+            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
         {
+            _pruebaDolares = pruebaDolares;
+            _laboratorio = laboratorio;
             _context = context;
             _contextoBuilder = contextoBuilder;
             _auditoria = auditoria;
@@ -588,24 +594,30 @@ namespace TheBuryProject.Services.Documentos
 
         public async Task<OperacionesParaVistaPrevia> ListarOperacionesRecientesAsync(int cantidad = 15)
         {
-            var ventas = await _context.Ventas.AsNoTracking()
+            // Fase 4.5: en el laboratorio también las operaciones de créditos en dólares, marcadas (su vista previa es solo de prueba, C-12). Fuera del
+            // laboratorio no se listan (revisión de Codex): ni siquiera sus datos de cliente o importes llegan al selector.
+            var enLaboratorio = _laboratorio?.EsLaboratorio() == true;
+            var ventas = await (enLaboratorio ? _context.Ventas.ConCreditosEnDolares() : _context.Ventas.Where(v => v.Credito != null)).AsNoTracking()
                 .Where(v => !v.IsDeleted && v.TipoPago == TheBuryProject.Models.Enums.TipoPago.CreditoPersonal && v.CreditoId != null)
                 .OrderByDescending(v => v.Id)
                 .Take(cantidad)
-                .Select(v => new { v.Id, v.Numero, Cliente = v.Cliente!.Apellido + " " + v.Cliente.Nombre, v.Total })
+                .Select(v => new { v.Id, v.Numero, Cliente = v.Cliente!.Apellido + " " + v.Cliente.Nombre, v.Total,
+                                   EnDolares = v.Credito != null && v.Credito.Modalidad == TheBuryProject.Models.Enums.ModalidadCredito.Dolares })
                 .ToListAsync();
 
-            var cobros = await _context.PagosCuota.AsNoTracking()
+            var cobros = await (enLaboratorio ? _context.PagosCuota.ConCreditosEnDolares() : _context.PagosCuota).AsNoTracking()
                 .Where(p => !p.IsDeleted)
                 .OrderByDescending(p => p.Id)
                 .Take(cantidad)
-                .Select(p => new { p.Id, Cliente = p.Cuota.Credito.Cliente.Apellido + " " + p.Cuota.Credito.Cliente.Nombre, p.ImporteTotal, Cuota = p.Cuota.NumeroCuota })
+                .Select(p => new { p.Id, Cliente = p.Cuota.Credito.Cliente.Apellido + " " + p.Cuota.Credito.Cliente.Nombre, p.ImporteTotal, Cuota = p.Cuota.NumeroCuota,
+                                   EnDolares = p.Cuota.Credito.Modalidad == TheBuryProject.Models.Enums.ModalidadCredito.Dolares })
                 .ToListAsync();
 
+            const string marcaUsd = " · crédito en dólares (solo vista de prueba)";
             return new OperacionesParaVistaPrevia
             {
-                Ventas = ventas.Select(v => new OperacionVistaPrevia(v.Id, $"{v.Numero} · {v.Cliente.Trim()} · {FormatoArgentino.Importe(v.Total)}")).ToList(),
-                Cobros = cobros.Select(p => new OperacionVistaPrevia(p.Id, $"Pago {p.Id} · cuota {p.Cuota} · {p.Cliente.Trim()} · {FormatoArgentino.Importe(p.ImporteTotal)}")).ToList()
+                Ventas = ventas.Select(v => new OperacionVistaPrevia(v.Id, $"{v.Numero} · {v.Cliente.Trim()} · {FormatoArgentino.Importe(v.Total)}{(v.EnDolares ? marcaUsd : "")}")).ToList(),
+                Cobros = cobros.Select(p => new OperacionVistaPrevia(p.Id, $"Pago {p.Id} · cuota {p.Cuota} · {p.Cliente.Trim()} · {FormatoArgentino.Importe(p.ImporteTotal)} cobrados{(p.EnDolares ? marcaUsd : "")}")).ToList()
             };
         }
 
@@ -617,13 +629,29 @@ namespace TheBuryProject.Services.Documentos
             var errores = ValidarContenido(contenido ?? string.Empty, variablesRequeridas);
 
             var real = ventaId != null || pagoCuotaId != null || cotizacionId != null;
+            var esPrueba = false;
             DocumentoContexto ctx;
-            if (real)
+            var origenReal = new DocumentoOrigen { VentaId = ventaId, PagoCuotaId = pagoCuotaId, CotizacionId = cotizacionId };
+            if (real && _pruebaDolares != null && await _pruebaDolares.EsOperacionEnDolaresAsync(origenReal))
+            {
+                // Fase 4.5 (C-12): un crédito en dólares solo tiene vista previa DE PRUEBA, y solo en el laboratorio. Fuera de él no se muestra ningún dato.
+                if (_laboratorio?.EsLaboratorio() == true)
+                {
+                    ctx = await _pruebaDolares.ConstruirPruebaDolaresAsync(info.Codigo, origenReal);
+                    esPrueba = true;
+                }
+                else
+                {
+                    errores.Add(DocumentoContextoBuilder.MotivoC12);
+                    ctx = DocumentoEjemplo.Construir(info.Ancla);
+                    real = false;
+                }
+            }
+            else if (real)
             {
                 try
                 {
-                    ctx = await _contextoBuilder.ConstruirAsync(info.Codigo,
-                        new DocumentoOrigen { VentaId = ventaId, PagoCuotaId = pagoCuotaId, CotizacionId = cotizacionId });
+                    ctx = await _contextoBuilder.ConstruirAsync(info.Codigo, origenReal);
                 }
                 catch (DocumentoException ex)
                 {
@@ -643,10 +671,17 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("documento.fechaHora", RelojComercial.Sistema.AhoraComercial.ToString("dd/MM/yyyy HH:mm"));
             ctx.Set("documento.tipo", "(vista previa)");
 
+            if (esPrueba)
+                ctx.Set("documento.tipo", "(DOCUMENTO DE PRUEBA)");
+
             var render = PlantillaRenderer.Renderizar(contenido ?? string.Empty, ctx);
             return new DocumentoPreviewResultado
             {
-                Texto = render.Texto,
+                Texto = esPrueba
+                    ? DocumentoContextoBuilder.LeyendaPrueba + Environment.NewLine + Environment.NewLine + render.Texto
+                      + Environment.NewLine + Environment.NewLine + DocumentoContextoBuilder.LeyendaPrueba
+                    : render.Texto,
+                EsDocumentoDePrueba = esPrueba,
                 ErroresPlantilla = errores,
                 VariablesVacias = render.Vacias,
                 VariablesNoResueltas = render.NoResueltas,

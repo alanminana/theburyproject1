@@ -39,12 +39,16 @@ namespace TheBuryProject.Services
         private static readonly object QuestPdfSettingsLock = new();
         private static bool questPdfSettingsConfigured;
 
+        private readonly TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? _cotizaciones;
+
         public ReporteService(
             AppDbContext context,
             ILogger<ReporteService> logger,
             IConfiguracionRentabilidadService? configuracionRentabilidadService = null,
-            IRelojComercial? reloj = null)
+            IRelojComercial? reloj = null,
+            TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? cotizaciones = null)
         {
+            _cotizaciones = cotizaciones;
             _context = context;
             _logger = logger;
             _configuracionRentabilidadService = configuracionRentabilidadService;
@@ -779,7 +783,9 @@ namespace TheBuryProject.Services
                 // hacía desaparecer del reporte justo las cuotas más atrasadas. La deuda es el saldo
                 // (MontoTotal - MontoPagado), no el valor original de la cuota; el punitorio es un
                 // concepto aparte y no se suma acá.
+                // Fase 4 (C-14): también las cuotas de créditos en dólares, con su saldo en dólares (el de pesos nunca se toca para ellas).
                 var cuotasConSaldo = await _context.Cuotas
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .Include(c => c.Credito)
                         .ThenInclude(cr => cr.Cliente)
@@ -788,8 +794,22 @@ namespace TheBuryProject.Services
                              && (c.Estado == EstadoCuota.Pendiente
                                  || c.Estado == EstadoCuota.Vencida
                                  || c.Estado == EstadoCuota.Parcial)
-                             && c.MontoPagado < c.MontoTotal)
+                             && ((c.Credito.Modalidad == ModalidadCredito.PesosFijos && c.MontoPagado < c.MontoTotal)
+                                 || (c.Credito.Modalidad == ModalidadCredito.Dolares && c.MontoPagadoUsd < c.MontoTotalUsd)))
                     .ToListAsync();
+
+                decimal? cotizacionDelDia = null;
+                TheBuryProject.Services.Moneda.CotizacionDeuda? cotizacionUsada = null;
+                if (_cotizaciones != null && cuotasConSaldo.Any(c => c.Credito.Modalidad == ModalidadCredito.Dolares))
+                {
+                    cotizacionUsada = await _cotizaciones.ObtenerAsync();
+                    cotizacionDelDia = cotizacionUsada?.Compra;
+                }
+
+                decimal CalcularSaldoCuota(Cuota c) => CalcularSaldoCuotaEnPesos(c, cotizacionDelDia);
+                decimal SaldoUsd(Cuota c) => c.Credito.Modalidad == ModalidadCredito.Dolares
+                    ? Math.Max(0m, (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m))
+                    : 0m;
 
                 var cuotasVencidas = cuotasConSaldo
                     .Where(c => c.FechaVencimiento < hoy)
@@ -825,6 +845,7 @@ namespace TheBuryProject.Services
                             ClienteTelefono = cliente.Telefono,
                             CantidadCreditosVencidos = g.Select(c => c.CreditoId).Distinct().Count(),
                             TotalDeudaVencida = g.Sum(CalcularSaldoCuota),
+                            TotalDeudaVencidaUsd = g.Sum(SaldoUsd),
                             DeudaEnGracia = enGracia,
                             DeudaEnMora = enMora,
                             TotalDeudaVigente = deudaVigenteDict.GetValueOrDefault(g.Key, 0m),
@@ -851,6 +872,9 @@ namespace TheBuryProject.Services
                 {
                     ClientesMorosos = clientesMorosos,
                     TotalDeudaVencida = totalDeudaVencida,
+                    TotalDeudaVencidaUsd = clientesMorosos.Sum(c => c.TotalDeudaVencidaUsd),
+                    EtiquetaCotizacionEquivalente = clientesMorosos.Any(c => c.TotalDeudaVencidaUsd > 0m)
+                        ? TheBuryProject.Services.Moneda.ReferenciaCotizacion.EtiquetaDeTotal(cotizacionUsada) : null,
                     TotalDeudaEnGracia = clientesMorosos.Sum(c => c.DeudaEnGracia),
                     TotalDeudaEnMora = clientesMorosos.Sum(c => c.DeudaEnMora),
                     DiasGracia = diasGraciaMora ?? 0,
@@ -957,8 +981,11 @@ namespace TheBuryProject.Services
             }
         }
 
-        private static decimal CalcularSaldoCuota(Cuota cuota) =>
-            Math.Max(0m, cuota.MontoTotal - cuota.MontoPagado);
+        /// <summary>Saldo de la cuota en pesos: para pesos fijos es exactamente <c>MontoTotal − MontoPagado</c> (como siempre); para dólares, su equivalente a la cotización del día.</summary>
+        internal static decimal CalcularSaldoCuotaEnPesos(Cuota cuota, decimal? cotizacionDelDia) =>
+            Math.Max(0m, TheBuryProject.Services.Moneda.ValuacionDeuda.SaldoCuotaEnPesos(
+                cuota.Credito?.Modalidad ?? ModalidadCredito.PesosFijos, cuota.MontoTotal, cuota.MontoPagado,
+                cuota.MontoTotalUsd, cuota.MontoPagadoUsd, cotizacionDelDia, cuota.Credito?.TipoCambioOrigen));
 
         internal static decimal CalcularMargenPorcentaje(decimal ganancia, decimal @base) =>
             @base > 0 ? (ganancia / @base) * 100 : 0;
@@ -1654,8 +1681,10 @@ namespace TheBuryProject.Services
                 worksheet.Cell(1, 8).Value = "Nivel Riesgo";
                 worksheet.Cell(1, 9).Value = "Deuda en Mora";
                 worksheet.Cell(1, 10).Value = "Deuda en Gracia";
+                // Fase 4.5 (C-14): la parte en dólares, en dólares (las columnas en pesos la incluyen convertida; ver la nota al pie).
+                worksheet.Cell(1, 11).Value = "Deuda Vencida en Dólares (US$)";
 
-                var headerRange = worksheet.Range("A1:J1");
+                var headerRange = worksheet.Range("A1:K1");
                 headerRange.Style.Font.Bold = true;
                 headerRange.Style.Fill.BackgroundColor = XLColor.LightCoral;
 
@@ -1672,8 +1701,13 @@ namespace TheBuryProject.Services
                     worksheet.Cell(row, 8).Value = cliente.NivelRiesgo;
                     worksheet.Cell(row, 9).Value = cliente.DeudaEnMora;
                     worksheet.Cell(row, 10).Value = cliente.DeudaEnGracia;
+                    worksheet.Cell(row, 11).Value = cliente.TotalDeudaVencidaUsd;
                     row++;
                 }
+
+                worksheet.Range($"K2:K{row}").Style.NumberFormat.Format = "\"US$\" #,##0.00";
+                if (reporte.EtiquetaCotizacionEquivalente is { } etiqueta)
+                    worksheet.Cell(row + 1, 1).Value = $"Las columnas en pesos incluyen la deuda en dólares convertida {etiqueta}.";
 
                 worksheet.Range($"E2:F{row}").Style.NumberFormat.Format = "$#,##0.00";
                 worksheet.Range($"I2:J{row}").Style.NumberFormat.Format = "$#,##0.00";   // Deuda en Mora / Deuda en Gracia
@@ -1831,6 +1865,10 @@ namespace TheBuryProject.Services
                                 row.RelativeItem().Text($"Clientes: {reporte.CantidadClientesMorosos}").Bold();
                             });
 
+                            // Fase 4.5 (C-14): la parte en dólares, en dólares, y de qué cotización sale su equivalente.
+                            if (reporte.TotalDeudaVencidaUsd > 0m)
+                                col.Item().Text($"Incluye US$ {reporte.TotalDeudaVencidaUsd:N2} de créditos en dólares, convertidos {reporte.EtiquetaCotizacionEquivalente}.");
+
                             col.Item().Row(row =>
                             {
                                 row.RelativeItem().Text($"En mora: ${reporte.TotalDeudaEnMora:N2} ({reporte.CantidadClientesEnMora} clientes)");
@@ -1863,7 +1901,9 @@ namespace TheBuryProject.Services
                                 {
                                     table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5).Text(cliente.ClienteNombre);
                                     table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5).Text(cliente.ClienteDocumento);
-                                    table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5).Text($"${cliente.TotalDeudaVencida:N2}");
+                                    table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5).Text(cliente.TotalDeudaVencidaUsd > 0m
+                                        ? $"${cliente.TotalDeudaVencida:N2} (incl. US$ {cliente.TotalDeudaVencidaUsd:N2})"
+                                        : $"${cliente.TotalDeudaVencida:N2}");
                                     table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5).Text(cliente.DiasMaximoAtraso.ToString());
                                     table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5).Text(cliente.NivelRiesgo);
                                 }

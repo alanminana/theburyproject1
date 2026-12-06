@@ -150,6 +150,10 @@
             <div class="card-erp-metric-danger">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Capital vencido</p>
                 <p class="mc-kpi-value" data-kpi="capital-vencido">@resumen.MontoCapitalVencido.ToString("C2")</p>
+                @if (resumen.MontoCapitalVencidoUsd > 0m)
+                {
+                    <p class="mt-1 text-xs text-slate-400" data-kpi="capital-vencido-usd">Incluye US$ @resumen.MontoCapitalVencidoUsd.ToString("N2") en dólares (en mora US$ @resumen.MontoEnMoraUsd.ToString("N2") · en gracia US$ @resumen.MontoEnGraciaUsd.ToString("N2")); equivalente en pesos @resumen.EtiquetaCotizacionEquivalente.</p>
+                }
                 <p class="mt-1 text-xs text-slate-500">@resumen.TotalCuotasVencidas @(resumen.TotalCuotasVencidas == 1 ? "cuota vencida" : "cuotas vencidas")</p>
                 <p class="mt-1 text-xs text-slate-400" data-kpi="desglose-gracia">
                     En mora: <span class="font-semibold tabular-nums" data-kpi="capital-en-mora">@resumen.MontoEnMora.ToString("C2")</span>
@@ -225,7 +229,7 @@
                                     <div>
                                         <h3 class="text-base font-bold text-white">Crédito @credito.NumeroCredito</h3>
                                         <p class="text-xs text-slate-400">
-                                            Otorgado @credito.FechaOtorgamiento.ToString("dd/MM/yyyy") · @credito.CuotasPagadas de @credito.TotalCuotas cuotas pagadas · saldo @credito.SaldoActual.ToString("C2")
+                                            Otorgado @credito.FechaOtorgamiento.ToString("dd/MM/yyyy") · @credito.CuotasPagadas de @credito.TotalCuotas cuotas pagadas · saldo @(credito.EsEnDolares ? $"US$ {credito.SaldoActualUsd:N2} (≈ {credito.SaldoActual:C2})" : credito.SaldoActual.ToString("C2"))
                                         </p>
                                     </div>
                                     <span class="badge-erp badge-erp-danger whitespace-nowrap">
@@ -249,14 +253,18 @@
                                                     <td class="px-3 py-2 font-semibold text-slate-100">N.º @cuota.NumeroCuota</td>
                                                     <td class="px-3 py-2 whitespace-nowrap text-slate-300">@cuota.FechaVencimiento.ToString("dd/MM/yyyy")</td>
                                                     <td class="px-3 py-2 whitespace-nowrap tabular-nums text-slate-300">@cuota.DiasAtraso @(cuota.DiasAtraso == 1 ? "día" : "días")</td>
-                                                    <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-100">@((cuota.MontoTotal - cuota.MontoPagado).ToString("C2"))</td>
+                                                    <td class="px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-100">@(cuota.EsEnDolares ? $"US$ {cuota.Saldo:N2}" : cuota.Saldo.ToString("C2"))@if (cuota.EsEnDolares) {<span class="block text-xs text-slate-400">≈ @cuota.SaldoEnPesos.ToString("C2")</span>}</td>
                                                 </tr>
                                             }
                                         </tbody>
                                     </table>
                                 </div>
+                                @if (credito.EsEnDolares && credito.CuotasDetalle.Any(q => q.SituacionPunitorio == TheBuryProject.Services.Moneda.SituacionPunitorioDolares.NoCalculableTasaPendiente))
+                                {
+                                    <p class="text-right text-xs text-amber-300" data-punitorio-dolares="no-calculable">Punitorio: todavía no puede calcularse para créditos en dólares (falta aprobar la tasa, C-07). No es cero.</p>
+                                }
                                 <p class="text-right text-xs text-slate-400 tabular-nums">
-                                    Capital pendiente @credito.MontoCuotasVencidas.ToString("C2")
+                                    Capital pendiente @(credito.EsEnDolares ? $"US$ {credito.MontoCuotasVencidasUsd:N2} (≈ {credito.MontoCuotasVencidas:C2})" : credito.MontoCuotasVencidas.ToString("C2"))
                                 </p>
                             </article>
                         }

@@ -93,6 +93,7 @@ if (esLaboratorio && !builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
     options.UseSqlServer(defaultConnectionString);
+    options.AddInterceptors(new GuardDdlFase4Interceptor(builder.Configuration));
     if (esLaboratorio)
         options.AddInterceptors(LaboratorioGuard.Interceptor);
 });
@@ -207,6 +208,7 @@ builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();
 builder.Services.AddScoped<ITesoreriaService, TesoreriaService>();
 builder.Services.AddScoped<IValoracionStockGerencialService, ValoracionStockGerencialService>();
 builder.Services.AddScoped<ICreditoService, CreditoService>();
+builder.Services.AddScoped<ICreditoLecturaConfiguracion>(sp => (CreditoService)sp.GetRequiredService<ICreditoService>());
 builder.Services.AddScoped<IPagoCuotaBackfillService, PagoCuotaBackfillService>();
 builder.Services.AddScoped<IConfiguracionPunitorioService, ConfiguracionPunitorioService>();
 builder.Services.AddScoped<IPunitorioCalculator, PunitorioCalculator>();
@@ -233,7 +235,11 @@ builder.Services.AddScoped<IClienteDatosContractualesService, ClienteDatosContra
 builder.Services.AddScoped<IDocumentoNumeracionService, TheBuryProject.Services.Documentos.DocumentoNumeracionService>();
 builder.Services.AddScoped<IPlanCuotasProyector, PlanCuotasProyector>();
 builder.Services.AddScoped<TheBuryProject.Services.Documentos.IDocumentosEmitidosTracker, TheBuryProject.Services.Documentos.DocumentosEmitidosTracker>();
-builder.Services.AddScoped<IDocumentoContextoBuilder, TheBuryProject.Services.Documentos.DocumentoContextoBuilder>();
+builder.Services.AddScoped<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>();
+builder.Services.AddScoped<IDocumentoContextoBuilder>(sp => sp.GetRequiredService<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>());
+// Fase 4.5 (C-12): vistas previas de PRUEBA de documentos de créditos en dólares (solo laboratorio; la emisión definitiva sigue bloqueada).
+builder.Services.AddScoped<TheBuryProject.Services.Moneda.ILaboratorioDolares, TheBuryProject.Services.Moneda.LaboratorioDolares>();
+builder.Services.AddScoped<IDocumentoPruebaDolaresBuilder>(sp => sp.GetRequiredService<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>());
 builder.Services.AddScoped<IDocumentoPdfService, TheBuryProject.Services.Documentos.DocumentoPdfService>();
 builder.Services.AddScoped<IDocumentoService, TheBuryProject.Services.Documentos.DocumentoService>();
 builder.Services.AddScoped<IDocumentoConfiguracionService, TheBuryProject.Services.Documentos.DocumentoConfiguracionService>();

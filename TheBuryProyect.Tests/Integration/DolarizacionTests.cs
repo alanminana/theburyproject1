@@ -233,7 +233,8 @@ public sealed partial class DolarizacionTests : IDisposable
         Assert.Equal(CompuertaSoloLaboratorio.Motivo, compuerta.MotivoDeBloqueo(otraBase));
 
         using var laboratorio = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=TheBuryDolar_dev;Trusted_Connection=True").Options);
+            .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=" + LaboratorioGuard.BaseActiva + ";Trusted_Connection=True").Options);
+        // BaseActiva depende del marcador local del laboratorio (TheBuryDolar_dev en las fases 1 a 3, TheBuryDolar_f4 en la fase 4).
         Assert.Null(compuerta.MotivoDeBloqueo(laboratorio));
         Assert.NotNull(new CompuertaSoloLaboratorio(new EntornoDePrueba("Production")).MotivoDeBloqueo(laboratorio));
     }

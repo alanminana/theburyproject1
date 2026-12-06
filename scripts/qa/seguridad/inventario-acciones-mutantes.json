@@ -2661,6 +2661,79 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CreditosDolares.Global:POST",
+    "controller": "CreditosDolares",
+    "accion": "Global",
+    "verbo": "POST",
+    "ruta": "/Configuracion/CreditosDolares/Global",
+    "permisos": [
+      "creditos.configure"
+    ],
+    "rolesRequeridos": [
+      [
+        "SuperAdmin"
+      ]
+    ],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "habilitar",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CreditosDolares.Plan:POST",
+    "controller": "CreditosDolares",
+    "accion": "Plan",
+    "verbo": "POST",
+    "ruta": "/Configuracion/CreditosDolares/Plan/{id:int}",
+    "permisos": [
+      "creditos.configure"
+    ],
+    "rolesRequeridos": [
+      [
+        "SuperAdmin"
+      ]
+    ],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "permiteDolares",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CuentaPorPagar.Anticipar:POST",
     "controller": "CuentaPorPagar",
     "accion": "Anticipar",

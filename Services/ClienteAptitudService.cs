@@ -7,6 +7,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services
@@ -45,6 +46,8 @@ namespace TheBuryProject.Services
             public string? GetIpAddress() => null;
         }
 
+        private readonly ICotizacionDeudaProvider? _cotizaciones;
+
         public ClienteAptitudService(
             AppDbContext context,
             ILogger<ClienteAptitudService> logger,
@@ -52,9 +55,11 @@ namespace TheBuryProject.Services
             IGaranteService garanteService,
             IRelojComercial? reloj = null,
             IPunitorioService? punitorioService = null,
-            ISeguridadAuditoriaService? auditoria = null)
+            ISeguridadAuditoriaService? auditoria = null,
+            ICotizacionDeudaProvider? cotizaciones = null)
         {
             _auditoria = auditoria;
+            _cotizaciones = cotizaciones;
             _context = context;
             _logger = logger;
             _creditoDisponibleService = creditoDisponibleService;
@@ -754,7 +759,10 @@ namespace TheBuryProject.Services
             // saldado — esa cuota queda "Parcial" solo por el punitorio (ver EstadoCuotaResolver.Resolver)
             // y no debe perderse. La mora de CAPITAL se filtra aparte, en memoria, con el predicado
             // canónico. Proyección (sin Include) — no se necesita materializar Credito.
+            // Fase 4.4 (C-08): también las cuotas de créditos en dólares. Su mora se decide por días y por saldo EN DÓLARES; el equivalente en pesos
+            // (a la cotización de hoy) solo se usa para comparar los umbrales monetarios, así que una suba del dólar nunca vuelve moroso a quien está al día.
             var cuotas = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .Where(c => c.Credito!.ClienteId == clienteId && !c.Credito.IsDeleted)
                 .Select(c => new
                 {
@@ -762,19 +770,28 @@ namespace TheBuryProject.Services
                     c.Estado,
                     c.FechaVencimiento,
                     c.MontoPagado,
-                    c.MontoTotal
+                    c.MontoTotal,
+                    Modalidad = c.Credito!.Modalidad,
+                    c.MontoPagadoUsd,
+                    c.MontoTotalUsd,
+                    TipoCambioOrigen = c.Credito!.TipoCambioOrigen
                 })
                 .ToListAsync();
+            var cotizacionDelDia = cuotas.Any(c => c.Modalidad == ModalidadCredito.Dolares) && _cotizaciones is not null
+                ? (await _cotizaciones.ObtenerAsync())?.Compra
+                : null;
 
             // Mora de CAPITAL: predicado canónico único (EstadoCuotaResolver), nunca
             // Cuota.MontoPunitorio; excluye capital totalmente saldado (regla 8) aunque la cuota siga
             // "Parcial" solo por punitorio pendiente.
             var cuotasConMoraCapital = cuotas
-                .Where(c => EstadoCuotaResolver.EstaEnMoraCapitalDerivado(c.Estado, c.MontoPagado, c.MontoTotal, c.FechaVencimiento, hoy))
+                .Where(c => SaldoCuotaDolares.EstaEnMoraCapital(c.Estado, c.Modalidad, c.MontoPagado, c.MontoTotal, c.MontoPagadoUsd, c.MontoTotalUsd, c.FechaVencimiento, hoy))
                 .ToList();
 
             resultado.CuotasConMoraCapital = cuotasConMoraCapital.Count;
-            resultado.MontoMoraCapital = cuotasConMoraCapital.Sum(c => c.MontoTotal - c.MontoPagado);
+            resultado.MontoMoraCapital = cuotasConMoraCapital.Sum(c =>
+                SaldoCuotaDolares.SaldoEnPesos(c.Modalidad, c.MontoPagado, c.MontoTotal, c.MontoPagadoUsd, c.MontoTotalUsd, cotizacionDelDia, c.TipoCambioOrigen));
+            resultado.MontoMoraCapitalUsd = cuotasConMoraCapital.Sum(c => SaldoCuotaDolares.SaldoUsd(c.Modalidad, c.MontoPagadoUsd, c.MontoTotalUsd));
             var diasMaximoMoraCapital = cuotasConMoraCapital.Count > 0
                 ? cuotasConMoraCapital.Max(c => EstadoCuotaResolver.DiasAtrasoDerivado(c.Estado, c.FechaVencimiento, hoy))
                 : 0;
@@ -1129,7 +1146,9 @@ namespace TheBuryProject.Services
         {
             // Suma de saldo pendiente de todos los créditos activos
             // Se usa ToListAsync + Sum client-side para compatibilidad con todos los proveedores
+            // Fase 4.4 (C-10): un crédito en dólares consume cupo por su saldo en dólares al dólar de hoy (la de origen solo si nunca hubo cotización).
             var saldos = await _context.Creditos
+                .ConCreditosEnDolares()
                 .Where(c => c.ClienteId == clienteId &&
                            !c.IsDeleted &&
                            (c.Estado == EstadoCredito.Activo ||
@@ -1138,9 +1157,12 @@ namespace TheBuryProject.Services
                             c.Estado == EstadoCredito.PendienteConfiguracion ||
                             c.Estado == EstadoCredito.Configurado ||
                             c.Estado == EstadoCredito.Generado))
-                .Select(c => c.SaldoPendiente)
+                .Select(c => new { c.Modalidad, c.SaldoPendiente, c.SaldoPendienteUsd, c.TipoCambioOrigen })
                 .ToListAsync();
-            return saldos.Sum();
+            var cotizacion = saldos.Any(s => s.Modalidad == ModalidadCredito.Dolares) && _cotizaciones is not null
+                ? (await _cotizaciones.ObtenerAsync())?.Compra
+                : null;
+            return saldos.Sum(s => ValuacionDeuda.SaldoCreditoEnPesos(s.Modalidad, s.SaldoPendiente, s.SaldoPendienteUsd, cotizacion, s.TipoCambioOrigen));
         }
 
         #endregion

@@ -10,6 +10,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.Requests;
 using TheBuryProject.ViewModels.Responses;
@@ -214,6 +215,75 @@ public class VentaControllerConfirmarCreditoPersonalTests
         Assert.Null((object?)controller.ViewBag.PrimeraCuotaVenceHoy);
     }
 
+    // ----- Fase 4.6 (C-12): crédito en dólares sin contrato (sus cláusulas no están aprobadas)
+
+    [Fact]
+    public async Task Confirmar_CreditoEnDolaresSinContrato_ConLaCompuertaRealAbierta_ConfirmaSinPedirElContrato()
+    {
+        var venta = CreateVentaCreditoPersonalBase();
+        venta.RequiereAutorizacion = false;
+        venta.EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere;
+        var ventaService = new StubVentaService { VentaById = venta, ConfirmarCreditoResult = true };
+        var controller = CreateController(ventaService, new StubValidacionVentaService { Resultado = new ValidacionVentaResult() },
+            new StubCreditoService { ModalidadStub = ModalidadCredito.Dolares }, new StubContratoVentaCreditoService { ContratoGenerado = false },
+            new CompuertaFija(null));
+
+        var result = await controller.Confirmar(venta.Id);
+
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Equal(1, ventaService.ConfirmarVentaCreditoCallCount);              // el servicio vuelve a exigir compuerta, permiso, plan y cotización
+    }
+
+    [Fact]
+    public async Task Confirmar_CreditoEnDolaresSinContrato_ConLaCompuertaCerradaOFueraDelLaboratorio_NoConfirma()
+    {
+        foreach (var compuerta in new ICompuertaCreditosDolarizados?[] { new CompuertaFija("cerrada por prueba"), null })
+        {
+            var venta = CreateVentaCreditoPersonalBase();
+            venta.RequiereAutorizacion = false;
+            venta.EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere;
+            var ventaService = new StubVentaService { VentaById = venta, ConfirmarCreditoResult = true };
+            var controller = CreateController(ventaService, new StubValidacionVentaService { Resultado = new ValidacionVentaResult() },
+                new StubCreditoService { ModalidadStub = ModalidadCredito.Dolares }, new StubContratoVentaCreditoService { ContratoGenerado = false },
+                compuerta);
+
+            var result = await controller.Confirmar(venta.Id);
+
+            Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+            Assert.Equal(0, ventaService.ConfirmarVentaCreditoCallCount);
+            Assert.Equal(compuerta is null ? TheBuryProject.Services.Moneda.CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio : "cerrada por prueba",
+                controller.TempData["Error"]);
+        }
+    }
+
+    [Fact]
+    public async Task Confirmar_CreditoEnPesosSinContrato_SigueExigiendoElContratoAunConLaCompuertaAbierta()
+    {
+        var venta = CreateVentaCreditoPersonalBase();
+        venta.RequiereAutorizacion = false;
+        venta.EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere;
+        var ventaService = new StubVentaService { VentaById = venta, ConfirmarCreditoResult = true };
+        var controller = CreateController(ventaService, new StubValidacionVentaService { Resultado = new ValidacionVentaResult() },
+            new StubCreditoService(), new StubContratoVentaCreditoService { ContratoGenerado = false }, new CompuertaFija(null));
+
+        var result = await controller.Confirmar(venta.Id);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("Preparar", redirect.ActionName);
+        Assert.Equal("ContratoVentaCredito", redirect.ControllerName);
+        Assert.Equal(0, ventaService.ConfirmarVentaCreditoCallCount);
+    }
+
+    private sealed class CompuertaFija(string? motivo) : ICompuertaCreditosDolarizados
+    {
+        public Task<string?> MotivoDeBloqueoAsync(TheBuryProject.Services.Moneda.OperacionCreditoDolares operacion,
+            TheBuryProject.Services.Moneda.AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default)
+            => Task.FromResult(motivo);
+        public Task AutorizarAsync(TheBuryProject.Services.Moneda.OperacionCreditoDolares operacion,
+            TheBuryProject.Services.Moneda.AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+    }
+
     private static VentaViewModel CreateVentaCreditoPersonalBase() => new()
     {
         Id = 1017,
@@ -246,7 +316,9 @@ public class VentaControllerConfirmarCreditoPersonalTests
     private static VentaController CreateController(
         StubVentaService ventaService,
         StubValidacionVentaService validacionVentaService,
-        StubCreditoService? creditoService = null)
+        StubCreditoService? creditoService = null,
+        StubContratoVentaCreditoService? contratoService = null,
+        ICompuertaCreditosDolarizados? compuerta = null)
     {
         var httpContext = new DefaultHttpContext();
         var controller = new VentaController(
@@ -259,12 +331,13 @@ public class VentaControllerConfirmarCreditoPersonalTests
             new StubCurrentUserService(),
             new StubCajaService(),
             null!,
-            new StubContratoVentaCreditoService(),
+            contratoService ?? new StubContratoVentaCreditoService(),
             null!,
             // Fecha comercial anclada al "hoy" del proceso: los stubs siembran FechaPrimeraCuota
             // con TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial, de modo que el banner "vence hoy" queda determinista.
             new TheBuryProject.Tests.Helpers.RelojComercialFake(DateOnly.FromDateTime(TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial)),
-            null!); // IVentaEnvioService — no usado en este test
+            null!, // IVentaEnvioService — no usado en este test
+            compuertaDolares: compuerta);
 
         controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
         controller.TempData = new TempDataDictionary(httpContext, new StubTempDataProvider());
@@ -327,11 +400,13 @@ public class VentaControllerConfirmarCreditoPersonalTests
         public DateTime? FechaPrimeraCuotaStub { get; set; }
         public bool CobrarPrimeraCuotaSolicitadaStub { get; set; }
         public string? MedioPagoPrimeraCuotaStub { get; set; }
+        public ModalidadCredito ModalidadStub { get; set; } = ModalidadCredito.PesosFijos;
 
         public Task<CreditoViewModel?> GetByIdAsync(int id) => Task.FromResult<CreditoViewModel?>(
             new CreditoViewModel
             {
                 Id = id,
+                Modalidad = ModalidadStub,
                 Estado = EstadoCredito.Configurado,
                 FechaPrimeraCuota = FechaPrimeraCuotaStub,
                 CobrarPrimeraCuotaSolicitada = CobrarPrimeraCuotaSolicitadaStub,
@@ -375,7 +450,8 @@ public class VentaControllerConfirmarCreditoPersonalTests
 
     private sealed class StubContratoVentaCreditoService : IContratoVentaCreditoService
     {
-        public Task<bool> ExisteContratoGeneradoAsync(int ventaId) => Task.FromResult(true);
+        public bool ContratoGenerado { get; set; } = true;
+        public Task<bool> ExisteContratoGeneradoAsync(int ventaId) => Task.FromResult(ContratoGenerado);
         public Task<ContratoVentaCredito?> ObtenerContratoPorVentaAsync(int ventaId) => Task.FromResult<ContratoVentaCredito?>(null);
 
         public Task<ContratoVentaCreditoValidacionResult> ValidarDatosParaGenerarAsync(int ventaId) => throw new NotImplementedException();

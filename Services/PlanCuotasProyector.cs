@@ -1,10 +1,15 @@
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services
 {
     /// <summary>Cuota proyectada de un crédito cuyo plan todavía no está persistido.</summary>
-    public sealed record PlanCuotaProyectada(int Numero, decimal Capital, decimal Interes, decimal Total, DateTime Vencimiento, string Estado = "Pendiente");
+    /// <param name="Moneda">Unidad de cuenta de <paramref name="Capital"/>, <paramref name="Interes"/> y <paramref name="Total"/>: pesos fijos (siempre, hasta la fase 4) o dólares.</param>
+    public sealed record PlanCuotaProyectada(
+        int Numero, decimal Capital, decimal Interes, decimal Total, DateTime Vencimiento, string Estado = "Pendiente",
+        ModalidadCredito Moneda = ModalidadCredito.PesosFijos);
 
     public interface IPlanCuotasProyector
     {
@@ -34,11 +39,44 @@ namespace TheBuryProject.Services
         {
             // Las cuotas eliminadas pertenecen a una configuración anterior y no impiden proyectar el plan vigente.
             var persistidas = credito.Cuotas.Where(c => !c.IsDeleted).OrderBy(c => c.NumeroCuota).ToList();
+            if (persistidas.Count > 0 && credito.Modalidad == ModalidadCredito.Dolares)
+            {
+                // Crédito en dólares: el plan vigente son SUS importes en dólares (las columnas en pesos no son deuda).
+                return persistidas
+                    .Select(c => new PlanCuotaProyectada(
+                        c.NumeroCuota, c.MontoCapitalUsd ?? 0m, c.MontoInteresUsd ?? 0m, c.MontoTotalUsd ?? 0m,
+                        c.FechaVencimiento, c.Estado.ToString(), ModalidadCredito.Dolares))
+                    .ToList();
+            }
+
             if (persistidas.Count > 0)
             {
                 return persistidas
                     .Select(c => new PlanCuotaProyectada(c.NumeroCuota, c.MontoCapital, c.MontoInteres, c.MontoTotal, c.FechaVencimiento, c.Estado.ToString()))
                     .ToList();
+            }
+
+            if (credito.Modalidad == ModalidadCredito.Dolares)
+            {
+                // Todavía sin cuotas persistidas: se proyecta desde el capital financiado en dólares (ya convertido al otorgar), con las mismas fórmulas.
+                if (credito.CantidadCuotas <= 0 || (credito.MontoFinanciadoUsd ?? 0m) <= 0 || !credito.FechaPrimeraCuota.HasValue)
+                    return Array.Empty<PlanCuotaProyectada>();
+
+                var sinRecargoUsd = await ResolverCuotasSinRecargoAsync(venta, credito);
+                var fechaUsd = credito.FechaPrimeraCuota.Value.Date;
+                var simulacionUsd = _financialService.SimularPlanCredito(
+                    credito.MontoFinanciadoUsd!.Value, 0m, credito.CantidadCuotas, credito.TasaInteres, 0m, fechaUsd,
+                    cuotasSinRecargo: sinRecargoUsd);
+
+                var planUsd = new List<PlanCuotaProyectada>();
+                foreach (var item in simulacionUsd.Cuotas)
+                {
+                    planUsd.Add(new PlanCuotaProyectada(item.NumeroCuota, item.Capital, item.Interes, item.Total, fechaUsd,
+                        Moneda: ModalidadCredito.Dolares));
+                    fechaUsd = fechaUsd.AddMonths(1);
+                }
+
+                return planUsd;
             }
 
             if (credito.CantidadCuotas <= 0 || credito.MontoAprobado <= 0 || !credito.FechaPrimeraCuota.HasValue)

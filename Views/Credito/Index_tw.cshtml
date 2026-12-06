@@ -24,7 +24,9 @@
 
             var primeraCuotaVencida = cuotasVencidas.FirstOrDefault();
             var diasMaximosAtraso = cuotasVencidas.Any() ? cuotasVencidas.Max(cu => cu.DiasAtraso) : 0;
-            var montoTotalMora = cuotasVencidas.Sum(cu => cu.SaldoPendiente);
+            // Fase 4.4: la mora en pesos fijos y la mora en dólares van por separado (el equivalente en pesos de una cuota en dólares no se suma a los pesos).
+            var montoTotalMora = cuotasVencidas.Where(cu => !cu.EsEnDolares).Sum(cu => cu.SaldoPendiente);
+            var montoTotalMoraUsd = cuotasVencidas.Where(cu => cu.EsEnDolares).Sum(cu => cu.SaldoPendienteUsd ?? 0m);
             var esCritica = diasMaximosAtraso >= 10;
 
             return new
@@ -34,6 +36,7 @@
                 PrimeraCuotaVencida = primeraCuotaVencida,
                 DiasMaximosAtraso = diasMaximosAtraso,
                 MontoTotalMora = montoTotalMora,
+                MontoTotalMoraUsd = montoTotalMoraUsd,
                 EsCritica = esCritica
             };
         })
@@ -43,6 +46,7 @@
         .ThenBy(item => item.PrimeraCuotaVencida!.FechaVencimiento)
         .ToList();
     var moraTotalAcumulada = resumenMoras.Sum(item => item.MontoTotalMora);
+    var moraUsdAcumulada = resumenMoras.Sum(item => item.MontoTotalMoraUsd);
     var creditosCriticos = resumenMoras.Count(item => item.EsCritica);
     var filtroCreditoActivo = !string.IsNullOrEmpty(filter.Cliente)
                            || filter.ClienteId.HasValue
@@ -88,7 +92,7 @@
                     Hay @clientesEnMora cliente@(clientesEnMora == 1 ? "" : "s") con cuotas en mora
                 </div>
                 <div class="mb-sub">
-@moraTotalAcumulada.ToString("C0") vencidos en total · @creditosCriticos crédito@(creditosCriticos == 1
+@moraTotalAcumulada.ToString("C0")@(moraUsdAcumulada > 0m ? $" + US$ {moraUsdAcumulada:N2}" : "") vencidos en total · @creditosCriticos crédito@(creditosCriticos == 1
                 ? "" : "s") crítico@(creditosCriticos == 1 ? "" : "s") (+10 días de atraso).
                 </div>
             </div>
@@ -99,6 +103,10 @@
                 </div>
                 <div class="mb-stat">
                     <div class="v">@moraTotalAcumulada.ToString("C0")</div>
+                    @if (moraUsdAcumulada > 0m)
+                    {
+                        <div class="text-xs muted-2" data-mora-usd>+ US$ @moraUsdAcumulada.ToString("N2")</div>
+                    }
                     <div class="l">Monto en mora</div>
                 </div>
             </div>
@@ -232,10 +240,11 @@
 
                         var cuotasPendientesCliente = clienteGrupo.Creditos?
                             .SelectMany(c => c.Cuotas ?? new List<CuotaViewModel>())
-                            .Where(cu => cu.SaldoPendiente > 0)
+                            .Where(cu => cu.EsEnDolares ? (cu.SaldoPendienteUsd ?? 0m) > 0m : cu.SaldoPendiente > 0)
                             .ToList() ?? new List<CuotaViewModel>();
                         var cuotasVencidasCliente = cuotasPendientesCliente.Count(cu => cu.EstaVencida);
-                        var montoPendienteCliente = cuotasPendientesCliente.Sum(cu => cu.SaldoPendiente);
+                        var montoPendienteCliente = cuotasPendientesCliente.Where(cu => !cu.EsEnDolares).Sum(cu => cu.SaldoPendiente);
+                        var usdPendienteCliente = cuotasPendientesCliente.Where(cu => cu.EsEnDolares).Sum(cu => cu.SaldoPendienteUsd ?? 0m);
                         var proximoVencimientoCliente = cuotasPendientesCliente
                             .OrderBy(cu => cu.FechaVencimiento)
                             .FirstOrDefault()?.FechaVencimiento;
@@ -264,7 +273,7 @@
 
                                 <span class="cli-summary" aria-hidden="true">
                                     <span class="cli-sum">
-                                        <span class="v">@montoPendienteCliente.ToString("C0")</span>
+                                        <span class="v">@montoPendienteCliente.ToString("C0")@(usdPendienteCliente > 0m ? $" + US$ {usdPendienteCliente:N2}" : "")</span>
                                         <span class="l">Saldo pendiente</span>
                                     </span>
                                     <span class="cli-sum">
@@ -281,7 +290,7 @@
                                                                                                                   "" : "s")</span>
                                     <span class="chip @(tieneMoraCliente ? "chip-bad" : "chip-ok")">@cuotasVencidasCliente
                                         vencida@(cuotasVencidasCliente == 1 ? "" : "s")</span>
-                                        <span class="chip chip-info">@montoPendienteCliente.ToString("C0") pendiente</span>
+                                        <span class="chip chip-info">@montoPendienteCliente.ToString("C0")@(usdPendienteCliente > 0m ? $" + US$ {usdPendienteCliente:N2}" : "") pendiente</span>
                                     </div>
 
                                     <div id="credito-cliente-body-@clienteGrupo.Cliente.Id" class="cli-body" data-credito-user-body
@@ -325,7 +334,8 @@
                                     ? clienteGrupo?.Cliente.NombreCompleto ?? $"Cliente #{credito.ClienteId}"
                                     : credito.ClienteNombre;
                                 var documento = clienteGrupo?.Documento ?? "Sin documento";
-                                var totalMoraCredito = mora.CuotasVencidas.Sum(c => c.SaldoPendiente);
+                                var totalMoraCredito = mora.CuotasVencidas.Where(c => !c.EsEnDolares).Sum(c => c.SaldoPendiente);
+                                var totalMoraCreditoUsd = mora.CuotasVencidas.Where(c => c.EsEnDolares).Sum(c => c.SaldoPendienteUsd ?? 0m);
 
                                 <article class="card card-pad credito-mora-card @(mora.EsCritica ? "is-critica" : "")">
                                     <div class="mora-row @(mora.EsCritica ? "is-critica" : "")">
@@ -345,7 +355,11 @@
                                                 </div>
                                             </div>
                                             <div class="credito-mora-total">
-                                                <div class="num">@totalMoraCredito.ToString("C0")</div>
+                                                <div class="num">@(totalMoraCreditoUsd > 0m ? $"US$ {totalMoraCreditoUsd:N2}" : totalMoraCredito.ToString("C0"))</div>
+                                                @if (totalMoraCreditoUsd > 0m)
+                                                {
+                                                    <div class="text-xs muted-2">≈ @mora.CuotasVencidas.Sum(c => c.SaldoPendiente).ToString("C0") hoy</div>
+                                                }
                                                 <div>Total en mora</div>
                                             </div>
                                             @if (clienteGrupo != null)
@@ -379,7 +393,7 @@
                                                             <span class="chip @(cuota.DiasAtraso >= 10 ? "chip-bad" : "chip-warn")">+@cuota.DiasAtraso
                                                                 d</span>
                                                                 <span class="num"
-                                                                      style="min-width:92px;text-align:right;font-weight:600;color:var(--pal-white)">@cuota.SaldoPendiente.ToString("C0")</span>
+                                                                      style="min-width:92px;text-align:right;font-weight:600;color:var(--pal-white)">@(cuota.EsEnDolares ? $"US$ {cuota.SaldoPendienteUsd ?? 0m:N2}" : cuota.SaldoPendiente.ToString("C0"))</span>
                                                             </div>
                                                         }
                                                     </div>

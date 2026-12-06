@@ -39,6 +39,32 @@ public sealed class CreditoSimulacionVentaJson
     public decimal totalPlan { get; init; }
     public string fechaPrimerPago { get; init; } = string.Empty;
 
+    // ---- Fase 4: solo se serializan cuando el plan es en dólares (para pesos el JSON es idéntico al de siempre) ----
+
+    /// <summary>"USD" cuando <see cref="montoFinanciado"/>, las cuotas y los totales están en dólares; ausente (pesos) en el resto.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? moneda { get; init; }
+
+    /// <summary>Dólar oficial comprador con el que se convirtió el monto financiado (se fija una sola vez al otorgar).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? cotizacion { get; init; }
+
+    /// <summary>Id de la cotización con la que se simuló: es lo que el formulario devuelve al otorgar para que el servidor compruebe que sigue vigente.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? cotizacionId { get; init; }
+
+    /// <summary>Monto financiado en pesos (total − anticipo) antes de convertirlo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? montoFinanciadoPesos { get; init; }
+
+    /// <summary>Equivalente informativo en pesos de la cuota estimada, a la cotización de la simulación (no es el importe a cobrar).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? cuotaEstimadaEquivalentePesos { get; init; }
+
+    /// <summary>Equivalente informativo en pesos del total a pagar, a la cotización de la simulación.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? totalAPagarEquivalentePesos { get; init; }
+
     /// <summary>
     /// De dónde salió <see cref="tasaAplicada"/>. ML6.1 — Contrato congelado: siempre "Plan" (el
     /// plan de cuotas es la única fuente del porcentaje). Nunca "Producto"/"Perfil"/"Cliente"/

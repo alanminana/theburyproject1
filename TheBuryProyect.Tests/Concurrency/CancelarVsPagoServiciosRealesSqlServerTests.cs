@@ -409,7 +409,11 @@ public class CancelarVsPagoServiciosRealesSqlServerTests : IClassFixture<ConcSql
     {
         // Proyección de la entidad Credito (columna propia [AnticipoPreseleccionado]) con sus cuotas:
         // es RestaurarCreditoPersonall, el primer SELECT de crédito posterior a la guardia de pagos.
-        return sql.TrimStart().StartsWith("SELECT [s].[Id], [s].[AnticipoPreseleccionado]", StringComparison.Ordinal);
+        // Fase 4: Credito ganó columnas que ordenan antes (AceptacionDolaresPor/Utc), así que ya no se ancla a la segunda columna: basta con que la
+        // proyección [s] traiga la columna propia de Credito.
+        var texto = sql.TrimStart();
+        return texto.StartsWith("SELECT [s].[Id], ", StringComparison.Ordinal)
+               && texto.Contains("[s].[AnticipoPreseleccionado]", StringComparison.Ordinal);
     }
 
     /// <summary>

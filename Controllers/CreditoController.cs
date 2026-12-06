@@ -10,6 +10,8 @@ using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
+using TheBuryProject.Data;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.PagoCuota;
 using TheBuryProject.ViewModels.Punitorio;
@@ -32,6 +34,8 @@ namespace TheBuryProject.Controllers
         private readonly ICreditoConfiguracionVentaService _creditoConfiguracionVentaService;
         private readonly ICreditoSimulacionVentaService _creditoSimulacionVentaService;
         private readonly ICreditoUiQueryService _creditoUiQueryService;
+        private readonly IOfertaCreditoDolaresService? _ofertaDolares;
+        private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
         private readonly IPunitorioService? _punitorioService;
 
         private readonly ICurrentUserService _currentUser;
@@ -62,8 +66,16 @@ namespace TheBuryProject.Controllers
             ICreditoSimulacionVentaService? creditoSimulacionVentaService = null,
             ICreditoUiQueryService? creditoUiQueryService = null,
             IRelojComercial? reloj = null,
-            IPunitorioService? punitorioService = null)
+            IPunitorioService? punitorioService = null,
+            IOfertaCreditoDolaresService? ofertaDolares = null,
+            ICreditoLecturaConfiguracion? lecturaConfiguracion = null,
+            IDocumentoPruebaDolaresBuilder? pruebaDolares = null,
+            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
         {
+            _pruebaDolares = pruebaDolares;
+            _laboratorio = laboratorio;
+            _ofertaDolares = ofertaDolares;
+            _lecturaConfiguracion = lecturaConfiguracion;
             _creditoService = creditoService;
             // PUN-ML7: fuente única de "hoy" para vencimiento. La inyección obligatoria sería
             // preferible, pero este controller ya sigue la convención (todo el resto de sus
@@ -673,7 +685,7 @@ namespace TheBuryProject.Controllers
         {
             ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
 
-            var credito = await _creditoService.GetByIdAsync(id);
+            var credito = await ObtenerCreditoParaConfiguracionAsync(id);
             if (credito == null)
             {
                 if (embedded)
@@ -883,6 +895,7 @@ namespace TheBuryProject.Controllers
 
             modelo.PerfilesActivos = MapearPerfilesActivos(perfilesActivos);
 
+            await PoblarOfertaDolaresAsync(modelo, credito.Modalidad);
             await PoblarFaltantesContratoAsync(modelo);
 
             // El wizard de Venta pide este mismo GET con embedded=true para inyectar el
@@ -895,6 +908,51 @@ namespace TheBuryProject.Controllers
             }
 
             return View("ConfigurarVenta_tw", modelo);
+        }
+
+        /// <summary>
+        /// Fase 4: qué se muestra del crédito en dólares. El selector solo aparece si la compuerta está abierta y el usuario es SuperAdmin; si el crédito ya está
+        /// configurado, su modalidad queda fija. La cotización que se muestra es la vigente HOY; al guardar el servidor vuelve a compararla.
+        /// </summary>
+        private async Task PoblarOfertaDolaresAsync(ConfiguracionCreditoVentaViewModel modelo, ModalidadCredito modalidadDelCredito)
+        {
+            modelo.DolaresDisponibles = false;
+            modelo.ModalidadFijada = modelo.CreditoEstaConfigurado;
+            if (modelo.CreditoEstaConfigurado)
+                modelo.Modalidad = modalidadDelCredito;
+
+            if (_ofertaDolares is null)
+                return;
+
+            var oferta = await _ofertaDolares.ObtenerAsync(PuedeOtorgarDolares);
+            modelo.DolaresDisponibles = oferta.Disponible && (!modelo.ModalidadFijada || modalidadDelCredito == ModalidadCredito.Dolares);
+            if (oferta.Cotizacion is not null)
+            {
+                modelo.TipoCambioMostrado = oferta.Cotizacion.Compra;
+                modelo.TipoCambioAceptadoId = oferta.Cotizacion.Id;
+            }
+        }
+
+        /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
+        private Task<CreditoViewModel?> ObtenerCreditoParaConfiguracionAsync(int id) =>
+            _lecturaConfiguracion is null ? _creditoService.GetByIdAsync(id) : _lecturaConfiguracion.ObtenerParaConfiguracionAsync(id);
+
+        private async Task PoblarOfertaDolaresAsync(ConfiguracionCreditoVentaViewModel modelo)
+        {
+            var credito = await ObtenerCreditoParaConfiguracionAsync(modelo.CreditoId);
+            await PoblarOfertaDolaresAsync(modelo, credito?.Modalidad ?? ModalidadCredito.PesosFijos);
+        }
+
+        private async Task<IActionResult> RechazarConfiguracionEnDolaresAsync(
+            ConfiguracionCreditoVentaViewModel modelo, bool embedded, string? returnUrl, int status, string mensaje)
+        {
+            if (embedded)
+                return ErrorConfigurarVenta(status, mensaje);
+
+            Response.StatusCode = status;
+            ModelState.AddModelError(string.Empty, mensaje);
+            ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
+            return await RetornarVistaConPerfilesAsync(modelo);
         }
 
         // VENTA-CREDITO-AUTORIZACION-MOTIVO-REAL-01: el bloqueo por autorización pendiente
@@ -991,7 +1049,7 @@ namespace TheBuryProject.Controllers
             // El crédito debe existir y admitir configuración. Sin esta verificación el POST
             // reconfiguraba créditos ya generados que el GET sí rechaza, y un id inexistente
             // llegaba hasta el service y salía como 500.
-            var creditoPost = await _creditoService.GetByIdAsync(modelo.CreditoId);
+            var creditoPost = await ObtenerCreditoParaConfiguracionAsync(modelo.CreditoId);
             if (creditoPost == null)
             {
                 if (embedded)
@@ -1018,6 +1076,13 @@ namespace TheBuryProject.Controllers
             // El cliente sale del crédito persistido: el ClienteId del formulario no es autoridad
             // (condiciona tasas, gastos y rangos por cliente). Se pisa antes de cualquier resolución.
             modelo.ClienteId = creditoPost.ClienteId;
+
+            // Fase 4: dólares solo para un SuperAdmin autenticado (rol del servidor, nunca un campo del formulario) y la modalidad ya fijada no cambia.
+            if (modelo.Modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status403Forbidden, OfertaCreditoDolaresService.MotivoSoloSuperAdmin);
+            if (creditoPost.Estado == EstadoCredito.Configurado && creditoPost.Modalidad != modelo.Modalidad)
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status409Conflict,
+                    "La modalidad del crédito (pesos o dólares) no se puede cambiar una vez configurado.");
 
             var relacionPost = await _creditoService.ValidarRelacionConfiguracionAsync(modelo.CreditoId, modelo.VentaId);
             if (!relacionPost.EsValida)
@@ -1109,6 +1174,30 @@ namespace TheBuryProject.Controllers
             {
                 await _creditoService.ConfigurarCreditoAsync(resultadoConfiguracion.Comando!);
             }
+            catch (CotizacionCambioDuranteOtorgamientoException ex)
+            {
+                // La cotización cambió desde que se le mostró al cliente: no se guardó nada. Se devuelve la nueva para que la vea y vuelva a aceptar.
+                if (embedded)
+                {
+                    Response.StatusCode = StatusCodes.Status409Conflict;
+                    return Json(new
+                    {
+                        success = false,
+                        message = ex.Message,
+                        cotizacionCambio = true,
+                        cotizacionVigente = ex.CotizacionVigente,
+                        cotizacionVigenteId = ex.CotizacionVigenteId
+                    });
+                }
+
+                modelo.TipoCambioAceptadoId = null;
+                modelo.AceptaDolares = false;
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status409Conflict, ex.Message);
+            }
+            catch (CreditoDolarizadoNoHabilitadoException ex)
+            {
+                return await RechazarConfiguracionEnDolaresAsync(modelo, embedded, returnUrl, StatusCodes.Status403Forbidden, ex.Message);
+            }
             catch (ConfiguracionCreditoRechazadaException ex)
             {
                 // El servicio revalida sobre la entidad recién leída (estado transicionado o
@@ -1172,8 +1261,13 @@ namespace TheBuryProject.Controllers
             decimal? tasaMensual,
             int? ventaId = null,
             MetodoCalculoCredito? metodoCalculo = null,
-            FuenteConfiguracionCredito? fuenteConfiguracion = null)
+            FuenteConfiguracionCredito? fuenteConfiguracion = null,
+            ModalidadCredito modalidad = ModalidadCredito.PesosFijos)
         {
+            // Fase 4: simular en dólares exige ser SuperAdmin (rol del servidor); la compuerta y la cotización vigente las valida el servicio de simulación.
+            if (modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = OfertaCreditoDolaresService.MotivoSoloSuperAdmin });
+
             // Con ventaId el total y los planes salen de esa venta (único caller: el wizard de
             // Configurar Venta). Sin creditos.configure bastaría creditos.view para sondear totales
             // de ventas ajenas por id; la simulación standalone (sin ventaId, Cotizador) sigue en view.
@@ -1205,6 +1299,7 @@ namespace TheBuryProject.Controllers
                     GastosAdministrativos = gastosAdministrativos,
                     FechaPrimeraCuota = fechaPrimeraCuota,
                     TasaMensual = tasaEfectiva,
+                    Modalidad = modalidad,
                     VentaId = ventaId,
                     MetodoCalculo = metodoEfectivo,
                     FuenteConfiguracion = fuenteEfectiva
@@ -1249,6 +1344,7 @@ namespace TheBuryProject.Controllers
                 SinPlanesCompatibles = !planes.EsValido,
                 MotivoSinPlanes = planes.MensajeRechazo
             };
+            await PoblarOfertaDolaresAsync(modelo);
             await PoblarFaltantesContratoAsync(modelo);
             return View("ConfigurarVenta_tw", modelo);
         }
@@ -1458,7 +1554,9 @@ namespace TheBuryProject.Controllers
             {
                 MontoIngresado = contexto.TotalCobrableActual ?? 0m,
                 MedioPago = "Efectivo",
-                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64
+                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64,
+                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid(),
+                TipoCambioAceptadoId = contexto.Dolares?.TipoCambioId
             };
 
             var page = await ConstruirPaginaPagoCuotaAsync(contexto, input, resultado, incluirPreview: resultado is null);
@@ -1618,7 +1716,10 @@ namespace TheBuryProject.Controllers
                 input.MedioPago,
                 input.Comprobante,
                 input.Observaciones,
-                rowVersion);
+                rowVersion,
+                input.OperacionExternaId,
+                input.MotivoCotizacionVencida,
+                input.TipoCambioAceptadoId);
 
         private static PagoCuotaContextoViewModel MapContexto(PagoCuotaContextoResultado source) => new()
         {
@@ -1639,7 +1740,8 @@ namespace TheBuryProject.Controllers
             TotalCobrableActual = source.TotalCobrableActual,
             HistorialCompleto = source.HistorialCompleto,
             MotivoHistorialIncompleto = source.MotivoHistorialIncompleto,
-            CuotaRowVersionBase64 = source.CuotaRowVersionBase64
+            CuotaRowVersionBase64 = source.CuotaRowVersionBase64,
+            Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
 
         private static PagoCuotaPreviewViewModel MapPreview(PagoCuotaPreviewResultado source) => new()
@@ -1656,7 +1758,8 @@ namespace TheBuryProject.Controllers
             EstadoEstimado = source.EstadoEstimado,
             EstadoEstimadoTexto = source.EstadoEstimado.ToString(),
             FechaComercial = source.FechaComercial,
-            CuotaRowVersionBase64 = source.CuotaRowVersionBase64
+            CuotaRowVersionBase64 = source.CuotaRowVersionBase64,
+            Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
 
         private static PagoCuotaResultadoViewModel MapResultado(PagoCuotaResultado source) => new()
@@ -1675,8 +1778,42 @@ namespace TheBuryProject.Controllers
             FechaComercial = source.FechaComercial,
             MovimientoCajaId = source.MovimientoCajaId,
             PagoCuotaId = source.PagoCuotaId,
-            MedioPago = source.MedioPago
+            MedioPago = source.MedioPago,
+            Dolares = PagoCuotaDolaresViewModel.Desde(source.Dolares)
         };
+
+        /// <summary>C-15: permiso específico del usuario autenticado para otorgar créditos en dólares (SuperAdmin lo tiene por definición).</summary>
+        private bool PuedeOtorgarDolares =>
+            _currentUser.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) || _currentUser.HasPermission(TheBuryProject.Services.Moneda.PermisoCreditosDolares.Modulo, TheBuryProject.Services.Moneda.PermisoCreditosDolares.Accion);
+
+        private readonly IDocumentoPruebaDolaresBuilder? _pruebaDolares;
+        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
+
+        // Fase 4.5 (C-12): vista previa INFORMATIVA de los datos que llevaría el contrato de un crédito en dólares. Solo existe en el laboratorio
+        // (en cualquier otra instalación responde 404) y se identifica como documento de prueba. No numera, no guarda ni emite nada.
+        [HttpGet("/Credito/DocumentoPruebaDolares/{id:int}")]
+        [PermisoRequerido(Modulo = "documentos", Accion = "view")]
+        public async Task<IActionResult> DocumentoPruebaDolares(int id)
+        {
+            if (_pruebaDolares is null || _laboratorio?.EsLaboratorio() != true)
+                return NotFound();
+
+            var contexto = await _pruebaDolares.ConstruirPruebaDolaresDeCreditoAsync(id);
+            if (contexto is null)
+                return NotFound();
+
+            ViewBag.CreditoId = id;
+            return View("DocumentoPruebaDolares_tw", contexto);
+        }
+
+        // Fase 4.3: comprobante informativo de laboratorio de un cobro en dólares (ambos importes). No es un documento legal ni fiscal.
+        [HttpGet("/Credito/ReciboDolares/{id:int}")]
+        [PermisoRequerido(Modulo = "cobranzas", Accion = "view")]
+        public async Task<IActionResult> ReciboDolares(int id)
+        {
+            var recibo = _lecturaConfiguracion is null ? null : await _lecturaConfiguracion.ObtenerReciboInformativoAsync(id);
+            return recibo is null ? NotFound() : View("ReciboDolares_tw", recibo);
+        }
 
         // PUN-ML9-E: el request sólo trae intención (cliente + cuotas + medio); el servidor
         // recalcula capital y punitorio aplicado pendiente de cada una. Cobrar requiere el mismo
@@ -1842,7 +1979,9 @@ namespace TheBuryProject.Controllers
             var input = new AdelantoCuotaInputModel
             {
                 MedioPago = "Efectivo",
-                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64
+                CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64,
+                OperacionExternaId = contexto.Dolares is null ? null : Guid.NewGuid(),
+                TipoCambioAceptadoId = contexto.Dolares?.TipoCambioId
             };
 
             var page = await ConstruirPaginaAdelantoAsync(id, contexto, input, resultado, incluirPreview: resultado is null);
@@ -2006,7 +2145,7 @@ namespace TheBuryProject.Controllers
             int creditoId,
             AdelantoCuotaInputModel input,
             byte[] rowVersion) =>
-            new(creditoId, input.MedioPago, input.Comprobante, input.Observaciones, rowVersion);
+            new(creditoId, input.MedioPago, input.Comprobante, input.Observaciones, rowVersion, input.OperacionExternaId, input.MotivoCotizacionVencida, input.TipoCambioAceptadoId);
 
         #endregion
 

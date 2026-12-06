@@ -22,12 +22,27 @@ namespace TheBuryProject.Services
             AppDbContext context,
             IClienteAptitudService aptitudService,
             ISituacionCrediticiaBcraService bcraService,
-            ILogger<ValidacionVentaService> logger)
+            ILogger<ValidacionVentaService> logger,
+            TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? cotizaciones = null)
         {
             _context = context;
             _aptitudService = aptitudService;
             _bcraService = bcraService;
             _logger = logger;
+            _cotizaciones = cotizaciones;
+        }
+
+        private readonly TheBuryProject.Services.Moneda.ICotizacionDeudaProvider? _cotizaciones;
+
+        /// <summary>Saldo del crédito (el cupo que ocupa) en pesos: para dólares, el equivalente a la cotización del día (C-10).</summary>
+        private async Task<decimal> SaldoEnPesosAsync(Credito credito)
+        {
+            decimal? cotizacionDelDia = null;
+            if (credito.Modalidad == ModalidadCredito.Dolares && _cotizaciones != null)
+                cotizacionDelDia = (await _cotizaciones.ObtenerAsync())?.Compra;
+
+            return TheBuryProject.Services.Moneda.ValuacionDeuda.SaldoCreditoEnPesos(
+                credito.Modalidad, credito.SaldoPendiente, credito.SaldoPendienteUsd, cotizacionDelDia, credito.TipoCambioOrigen);
         }
 
         #region Prevalidación (E1 - Solo lectura, no persiste)
@@ -191,6 +206,7 @@ namespace TheBuryProject.Services
             // Solo una venta editable (aún sin confirmar) de crédito personal del mismo cliente: la deuda de una venta ya
             // confirmada/facturada/entregada es deuda real y no se descuenta.
             var credito = await _context.Ventas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(v => v.Id == ventaId.Value && !v.IsDeleted && v.ClienteId == clienteId && v.CreditoId != null
                             && v.TipoPago == TipoPago.CreditoPersonal
@@ -199,11 +215,12 @@ namespace TheBuryProject.Services
                 .Select(v => v.Credito)
                 .FirstOrDefaultAsync();
 
-            if (credito == null || credito.IsDeleted || credito.ClienteId != clienteId || credito.SaldoPendiente <= 0m
+            if (credito == null || credito.IsDeleted || credito.ClienteId != clienteId
                 || credito.Estado is EstadoCredito.Finalizado or EstadoCredito.Rechazado or EstadoCredito.Cancelado)
                 return 0m;
 
-            return credito.SaldoPendiente;
+            var saldo = await SaldoEnPesosAsync(credito);
+            return saldo <= 0m ? 0m : saldo;
         }
 
         /// <summary>
@@ -561,6 +578,7 @@ namespace TheBuryProject.Services
             if (creditoId.HasValue)
             {
                 var credito = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .FirstOrDefaultAsync(c => c.Id == creditoId.Value && c.ClienteId == clienteId && !c.IsDeleted);
 
@@ -594,17 +612,18 @@ namespace TheBuryProject.Services
                     return;
                 }
 
-                if (monto > credito.SaldoPendiente)
+                var disponibleEnPesos = await SaldoEnPesosAsync(credito);
+                if (monto > disponibleEnPesos)
                 {
                     evaluacion.Resultado = ResultadoPrevalidacion.NoViable;
                     evaluacion.Problemas.Add(new ProblemaCredito
                     {
                         Categoria = CategoriaMotivo.Cupo,
                         Titulo = "Excede crédito disponible",
-                        Descripcion = $"Excede el crédito disponible por puntaje. Disponible: {credito.SaldoPendiente:C2}. Ajuste el monto, cambie método de pago o actualice puntaje/límites.",
+                        Descripcion = $"Excede el crédito disponible por puntaje. Disponible: {disponibleEnPesos:C2}. Ajuste el monto, cambie método de pago o actualice puntaje/límites.",
                         AccionSugerida = "Ajustar monto, cambiar método de pago o actualizar puntaje/límites",
                         ValorAsociado = monto,
-                        ValorLimite = credito.SaldoPendiente,
+                        ValorLimite = disponibleEnPesos,
                         EsBloqueante = true,
                         TipoRequisito = TipoRequisitoPendiente.ClienteNoApto
                     });
@@ -783,6 +802,7 @@ namespace TheBuryProject.Services
             if (venta.CreditoId.HasValue)
             {
                 var credito = await _context.Creditos
+                    .ConCreditosEnDolares()
                     .AsNoTracking()
                     .FirstOrDefaultAsync(c => c.Id == venta.CreditoId.Value && !c.IsDeleted);
 

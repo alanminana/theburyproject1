@@ -176,8 +176,14 @@ namespace TheBuryProject.Services.Moneda
 
                 await EjecutarConsultaAsync(configuracion, intento, cancellationToken);
 
-                _context.IntentosActualizacionDolar.Add(intento);
-                await _context.SaveChangesAsync(cancellationToken);
+                try
+                {
+                    await GuardarIntentoBajoBloqueoAsync(intento, cancellationToken);
+                }
+                catch (MonedaOcupadaException)
+                {
+                    return ResultadoOperacionDolar.Falla("Hay un otorgamiento o cobro en dólares en curso. La actualización se reintenta en breve.");
+                }
 
                 var fallo = intento.Resultado is ResultadoActualizacionDolar.Error or ResultadoActualizacionDolar.Rechazada;
                 if (fallo)
@@ -461,6 +467,19 @@ namespace TheBuryProject.Services.Moneda
             return ResultadoOperacionDolar.Ok("Se quitó la cotización manual. Vuelve a regir la última automática.");
         }
 
+        /// <summary>
+        /// Fase 4.3: publicar una cotización nueva (automática) toma el mismo bloqueo que las cargas manuales, el otorgamiento y la cobranza en dólares, que lo
+        /// retienen hasta su commit: ninguna cotización se publica entre que se validó la que aceptó el cliente (o la de cobro) y el guardado de la operación.
+        /// </summary>
+        private async Task GuardarIntentoBajoBloqueoAsync(DolarActualizacionIntento intento, CancellationToken cancellationToken)
+        {
+            await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual, cancellationToken: cancellationToken);
+            _context.IntentosActualizacionDolar.Add(intento);
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaccion.CommitAsync(cancellationToken);
+        }
+
         public async Task<ResultadoOperacionDolar> ConfirmarRechazadaAsync(
             int intentoId, string usuario, CancellationToken cancellationToken = default)
         {
@@ -469,6 +488,17 @@ namespace TheBuryProject.Services.Moneda
 
             try
             {
+                // Fase 4.3: mismo bloqueo que el resto de las publicaciones de cotización (ver GuardarIntentoBajoBloqueoAsync).
+                await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+                try
+                {
+                    await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual, cancellationToken: cancellationToken);
+                }
+                catch (MonedaOcupadaException)
+                {
+                    return ResultadoOperacionDolar.Falla("Hay un otorgamiento o cobro en dólares en curso. Reintentá en unos segundos.");
+                }
+
                 var ultimoId = (await UltimoIntentoAsync(cancellationToken))?.Id;
                 var intento = await _context.IntentosActualizacionDolar
                     .FirstOrDefaultAsync(i => i.Id == intentoId, cancellationToken);
@@ -490,6 +520,7 @@ namespace TheBuryProject.Services.Moneda
                     $"Se aceptó {Pesos(lectura.Compra)} de {intento.Fuente} (variación {intento.VariacionPorcentaje?.ToString("0.##", Cultura)} %).");
 
                 await _context.SaveChangesAsync(cancellationToken);
+                await transaccion.CommitAsync(cancellationToken);
                 return ResultadoOperacionDolar.Ok($"Se aceptó el dólar oficial comprador {Pesos(lectura.Compra)}.");
             }
             finally

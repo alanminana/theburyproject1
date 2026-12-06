@@ -1658,6 +1658,15 @@ namespace TheBuryProject.Services
 
                 if (entidad != null)
                 {
+                    // Fase 4.5 (C-15, revisión de Codex): la habilitación para dólares la dio un SuperAdmin para ESA cantidad de cuotas. Si se cambia la
+                    // cantidad del plan, la habilitación no se traslada: queda desactivada y hay que volver a pedirla (auditada) en Créditos en dólares.
+                    if (entidad.PermiteDolares && entidad.CantidadCuotas != item.CantidadCuotas)
+                    {
+                        _logger.LogWarning(
+                            "Plan de crédito personal {Id}: cambió de {Antes} a {Despues} cuotas; se quitó la habilitación para créditos en dólares (C-15).",
+                            entidad.Id, entidad.CantidadCuotas, item.CantidadCuotas);
+                        entidad.PermiteDolares = false;
+                    }
                     entidad.CantidadCuotas = item.CantidadCuotas;
                     entidad.TasaMensual = item.TasaMensual;
                     entidad.Activo = item.Activo;

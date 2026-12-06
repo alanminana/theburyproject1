@@ -5,9 +5,14 @@
     var returnUrl = ViewData["ReturnUrl"] as string;
     var cuotas = Model ?? new List<CuotaViewModel>();
     var total = cuotas.Count;
-    var montoPendienteTotal = cuotas.Sum(c => c.SaldoPendiente);
-    var montoBaseTotal = cuotas.Sum(c => Math.Max(0m, c.SaldoPendiente - c.MontoPunitorio));
-    var punitoriosTotal = cuotas.Sum(c => c.MontoPunitorio);
+    // Fase 4.3: los totales en pesos son solo de cuotas en pesos; las de dólares se suman aparte, en dólares (con su equivalente informativo), nunca mezcladas.
+    var cuotasEnPesos = cuotas.Where(c => !c.EsEnDolares).ToList();
+    var cuotasEnDolares = cuotas.Where(c => c.EsEnDolares).ToList();
+    var montoPendienteTotal = cuotasEnPesos.Sum(c => c.SaldoPendiente);
+    var montoBaseTotal = cuotasEnPesos.Sum(c => Math.Max(0m, c.SaldoPendiente - c.MontoPunitorio));
+    var punitoriosTotal = cuotasEnPesos.Sum(c => c.MontoPunitorio);
+    var pendienteUsdTotal = cuotasEnDolares.Sum(c => c.SaldoPendienteUsd ?? 0m);
+    var pendienteUsdEquivalente = cuotasEnDolares.Sum(c => c.SaldoEquivalentePesos ?? 0m);
     var criticas = cuotas.Count(c => c.DiasAtraso >= 10);
     var creditosAfectados = cuotas.Select(c => c.CreditoId).Distinct().Count();
     var clientesAfectados = cuotas
@@ -88,7 +93,11 @@
         <div class="kpi kpi--bad">
             <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">payments</span>Monto pendiente</div>
             <div class="kpi-value">@montoPendienteTotal.ToString("C0")</div>
-            <div class="kpi-foot">capital + punitorios</div>
+            <div class="kpi-foot">capital + punitorios (cuotas en pesos)</div>
+            @if (cuotasEnDolares.Count > 0)
+            {
+                <div class="kpi-foot" data-vencidas-dolares>+ US$ @pendienteUsdTotal.ToString("N2") en dólares (≈ @pendienteUsdEquivalente.ToString("C0") @(cuotasEnDolares.FirstOrDefault()?.EtiquetaEquivalente))</div>
+            }
         </div>
         <div class="kpi kpi--warn">
             <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">priority_high</span>Críticas (+10 días)</div>
@@ -135,7 +144,7 @@
                                 @foreach (var cuota in cuotas.OrderByDescending(c => c.DiasAtraso).ThenBy(c => c.FechaVencimiento))
                                 {
                                     var esCritica = cuota.DiasAtraso >= 10;
-                                    var montoBase = Math.Max(0m, cuota.SaldoPendiente - cuota.MontoPunitorio);
+                                    var montoBase = cuota.EsEnDolares ? 0m : Math.Max(0m, cuota.SaldoPendiente - cuota.MontoPunitorio);
                                     var creditoNumero = string.IsNullOrWhiteSpace(cuota.CreditoNumero)
                                         ? $"CR-{cuota.CreditoId:D6}"
                                         : cuota.CreditoNumero;
@@ -168,9 +177,18 @@
                                             </div>
                                         </td>
                                         <td>@cuota.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                        @if (cuota.EsEnDolares)
+                                        {
+                                            <td class="num" style="text-align:right">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))</td>
+                                            <td class="num" style="text-align:right">—</td>
+                                            <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))<span class="block text-xs muted-2" title="@cuota.EtiquetaEquivalente">≈ @(cuota.SaldoEquivalentePesos?.ToString("C0") ?? "s/cotización")@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cuota.OrigenEquivalente) ? "" : " (no actual)")</span></td>
+                                        }
+                                        else
+                                        {
                                         <td class="num" style="text-align:right">@montoBase.ToString("C0")</td>
                                         <td class="num" style="text-align:right;color:var(--pal-warning-400)">@(cuota.MontoPunitorio > 0 ? cuota.MontoPunitorio.ToString("C0") : "—")</td>
                                         <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">@cuota.SaldoPendiente.ToString("C0")</td>
+                                        }
                                         <td style="text-align:right">
                                             @if (puedePagarCuota)
                                             {

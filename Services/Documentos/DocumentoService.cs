@@ -85,6 +85,15 @@ namespace TheBuryProject.Services.Documentos
                 return resultado;
             }
 
+            // Fase 4.5 (C-12): un crédito en dólares no tiene textos legales aprobados. No se emite NINGÚN documento definitivo (contrato, pagaré, recibo):
+            // queda registrado como no emitido, nunca obligatorio, y el flujo que disparó el evento (cobro u otorgamiento) no se revierte por esto.
+            if (request.Contexto is null && await EsOperacionDeCreditoEnDolaresAsync(request.Origen, ct))
+            {
+                _logger.LogWarning("Evento documental {Evento}: operación de un crédito en dólares; no se emiten documentos (C-12).", evento);
+                resultado.Errores.Add(new DocumentoErrorItem(DocumentoErrores.CreditoEnDolares, DocumentoContextoBuilder.MotivoC12, null, null, false));
+                return resultado;
+            }
+
             DocumentoContexto contexto;
             List<ItemPlan> items;
             List<DocumentoErrorItem> errores;
@@ -157,7 +166,10 @@ namespace TheBuryProject.Services.Documentos
                 // trata igual que cualquier documento que no puede generarse: si hay una regla obligatoria
                 // activa en este evento el paso falla, si no el flujo continúa y el error queda registrado.
                 var esDocumental = ex is DocumentoException;
-                var obligatoria = reglas.Any(r => r.Obligatoria);
+                // Fase 4.5 (C-12): un crédito en dólares no tiene textos aprobados. No es una falla del flujo: queda como documento no emitido aunque la
+                // regla sea obligatoria (nunca se bloquea ni se revierte un cobro u otorgamiento ya autorizado por no poder emitir un texto sin aprobar).
+                var obligatoria = reglas.Any(r => r.Obligatoria)
+                                  && !(ex is DocumentoException { Codigo: DocumentoErrores.CreditoEnDolares });
                 if (esDocumental)
                     _logger.LogWarning("Evento documental {Evento}: {Codigo} {Mensaje}", evento, ((DocumentoException)ex).Codigo, ex.Message);
                 else
@@ -267,6 +279,22 @@ namespace TheBuryProject.Services.Documentos
             }
 
             return resultado;
+        }
+
+        private async Task<bool> EsOperacionDeCreditoEnDolaresAsync(DocumentoOrigen origen, CancellationToken ct)
+        {
+            if (origen.VentaId is int ventaId)
+            {
+                var creditoId = await _context.Ventas.AsNoTracking().Where(v => v.Id == ventaId).Select(v => v.CreditoId).FirstOrDefaultAsync(ct);
+                if (creditoId is int id && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                        .AnyAsync(c => c.Id == id && c.Modalidad == TheBuryProject.Models.Enums.ModalidadCredito.Dolares, ct))
+                    return true;
+            }
+
+            var pagoIds = origen.PagoCuotaIds is { Count: > 0 } lista ? lista.ToList()
+                : origen.PagoCuotaId is int unico ? new List<int> { unico } : new List<int>();
+            return pagoIds.Count > 0 && await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(p => pagoIds.Contains(p.Id) && p.Cuota.Credito.Modalidad == TheBuryProject.Models.Enums.ModalidadCredito.Dolares, ct);
         }
 
         public async Task<DocumentoEventoResultado> ReintentarEventoAsync(string evento, DocumentoOrigen origen)

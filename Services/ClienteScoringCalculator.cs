@@ -4,6 +4,7 @@ using System.Linq;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Services
 {
@@ -60,7 +61,8 @@ namespace TheBuryProject.Services
                 if (cuotas.Count == 0)
                     continue;
 
-                if (cuotas.Any(q => EsCuotaConAtraso(q, ahora)))
+                // Fase 4.4: el atraso de una cuota en dólares se mide por su saldo EN DÓLARES y por días; una suba del dólar nunca crea atraso.
+                if (cuotas.Any(q => EsCuotaConAtraso(q, credito.Modalidad, ahora)))
                 {
                     snapshot.CreditosConAtraso++;
                     continue;
@@ -130,7 +132,7 @@ namespace TheBuryProject.Services
         /// le llega es indirecta, vía el <see cref="EstadoCuota"/> ya resuelto — por diseño (política
         /// congelada: el punitorio no agrega su propia penalización de scoring en ML10).
         /// </summary>
-        private static bool EsCuotaConAtraso(Cuota cuota, DateTime ahora)
+        private static bool EsCuotaConAtraso(Cuota cuota, ModalidadCredito modalidad, DateTime ahora)
         {
             // Pagada tarde: capital (y punitorio, si lo hubo) ya resueltos — Estado==Pagada exige
             // MontoPagado>=MontoTotal y punitorioAplicadoPendiente<=0 (ver Resolver) — pero el pago
@@ -144,9 +146,7 @@ namespace TheBuryProject.Services
             // PUN-ML7) en vez de una regla paralela — ya excluye Pagada/Cancelada y exige
             // MontoPagado < MontoTotal, por lo que capital saldado + punitorio pendiente (Estado
             // Parcial con MontoPagado == MontoTotal) nunca cuenta acá.
-            return EstadoCuotaResolver.EstaEnMoraCapitalDerivado(
-                cuota.Estado, cuota.MontoPagado, cuota.MontoTotal,
-                cuota.FechaVencimiento, DateOnly.FromDateTime(ahora));
+            return SaldoCuotaDolares.EstaEnMoraCapital(cuota, modalidad, DateOnly.FromDateTime(ahora));
         }
 
         private static bool EsCuotaPagada(Cuota cuota) =>

@@ -40,6 +40,13 @@ namespace TheBuryProject.Models.Entities
 
         public EstadoCuota Estado { get; set; } = EstadoCuota.Pendiente;
 
+        // ===== Dolarización fase 4: importes en USD. NULL en créditos en pesos fijos; no reutilizan las columnas en pesos. =====
+        public decimal? MontoCapitalUsd { get; set; }
+        public decimal? MontoInteresUsd { get; set; }
+        public decimal? MontoTotalUsd { get; set; }
+        public decimal? MontoPagadoUsd { get; set; }
+        public decimal? MontoPunitorioUsd { get; set; }
+
         [StringLength(500)]
         public string? Observaciones { get; set; }
 

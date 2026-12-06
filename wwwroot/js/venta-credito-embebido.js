@@ -396,6 +396,13 @@
             const el = contenedor.querySelector(`[name="${nombre}"]`);
             if (el) params.append(nombre, el.value ?? '');
         });
+        // Fase 4: moneda elegida, aceptación expresa y cotización que se le mostró al cliente (el servidor revalida todo).
+        const modalidad = contenedor.querySelector('input[name="Modalidad"]:checked') || contenedor.querySelector('input[type="hidden"][name="Modalidad"]');
+        if (modalidad) params.append('Modalidad', modalidad.value);
+        const aceptaDolares = contenedor.querySelector('[data-usd-acepta]');
+        if (aceptaDolares) params.append('AceptaDolares', aceptaDolares.checked ? 'true' : 'false');
+        const cotizacionAceptada = contenedor.querySelector('[data-usd-cotizacion-id]');
+        if (cotizacionAceptada?.value) params.append('TipoCambioAceptadoId', cotizacionAceptada.value);
         const chkCobrar = contenedor.querySelector('[data-primera-cuota-cobrar]');
         params.append('CobrarPrimeraCuota', chkCobrar?.checked ? 'true' : 'false');
         if (tokenInput) params.append('__RequestVerificationToken', tokenInput.value);
@@ -408,6 +415,9 @@
                 body: params.toString()
             });
             const data = await resp.json().catch(() => null);
+            if (data?.cotizacionCambio) {
+                contenedor.dispatchEvent(new CustomEvent('credito:cotizacion-cambio', { detail: data }));
+            }
             if (!resp.ok || !data?.success) {
                 mostrarError(data?.message || (data?.errors && Object.values(data.errors).flat().join(' ')) || 'No se pudo confirmar el crédito. Revisá los valores.');
                 return false;

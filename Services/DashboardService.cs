@@ -5,6 +5,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Models.DTOs;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services
@@ -35,9 +36,12 @@ namespace TheBuryProject.Services
         private readonly AppDbContext _context;
         private readonly ILogger<DashboardService> _logger;
         private readonly IRelojComercial _reloj;
+        private readonly ICotizacionDeudaProvider? _cotizaciones;
 
-        public DashboardService(AppDbContext context, ILogger<DashboardService> logger, IRelojComercial? reloj = null)
+        public DashboardService(
+            AppDbContext context, ILogger<DashboardService> logger, IRelojComercial? reloj = null, ICotizacionDeudaProvider? cotizaciones = null)
         {
+            _cotizaciones = cotizaciones;
             _context = context;
             _logger = logger;
             // PUN-ML7: fuente única de "hoy" para vencimiento/cobranza. La inyección obligatoria sería
@@ -101,25 +105,56 @@ namespace TheBuryProject.Services
                 EstadoCredito.Aprobado,
                 EstadoCredito.PendienteConfiguracion
             };
+            // Fase 4: los créditos en dólares cuentan (su saldo en pesos es el equivalente a la cotización del día) y su deuda en dólares se informa aparte.
             var creditosRaw = await _context.Creditos
+                .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted && c.Cliente != null && estadosOperativos.Contains(c.Estado))
-                .Select(c => new { c.TotalAPagar, c.SaldoPendiente })
+                .Select(c => new { c.TotalAPagar, c.SaldoPendiente, c.Modalidad, c.SaldoPendienteUsd, c.TipoCambioOrigen })
                 .ToListAsync();
+
+            // La cotización solo se consulta si hay deuda en dólares (los créditos en pesos no pagan ninguna consulta de más).
+            decimal? cotizacionDelDia = null;
+            var cotizacionCargada = false;
+            async Task CargarCotizacionSiHaceFaltaAsync(bool hayDolares)
+            {
+                if (hayDolares && !cotizacionCargada)
+                {
+                    cotizacionDelDia = await CotizacionDelDiaAsync();
+                    cotizacionCargada = true;
+                }
+            }
+            await CargarCotizacionSiHaceFaltaAsync(creditosRaw.Any(c => c.Modalidad == ModalidadCredito.Dolares));
+
             var creditosActivos    = creditosRaw.Count;
-            var montoTotalCreditos = creditosRaw.Sum(c => c.TotalAPagar);
-            var saldoPendiente     = creditosRaw.Sum(c => c.SaldoPendiente);
+            // Monto total contratado: solo créditos en pesos fijos. El total de un crédito en dólares se informa en dólares (C-14), no se mezcla.
+            var montoTotalCreditos = creditosRaw.Where(c => c.Modalidad == ModalidadCredito.PesosFijos).Sum(c => c.TotalAPagar);
+            var saldoPendiente     = creditosRaw.Sum(c => ValuacionDeuda.SaldoCreditoEnPesos(
+                c.Modalidad, c.SaldoPendiente, c.SaldoPendienteUsd, cotizacionDelDia, c.TipoCambioOrigen));
+            var saldoPendienteUsd  = creditosRaw.Where(c => c.Modalidad == ModalidadCredito.Dolares).Sum(c => c.SaldoPendienteUsd ?? 0m);
 
             // Cuotas pendientes
             var cuotasPendientesRaw = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted && c.Credito != null && !c.Credito.IsDeleted &&
                             c.Credito.Cliente != null &&
                             EstadosCuotaConDeuda.Contains(c.Estado))
-                .Select(c => new { c.FechaVencimiento, c.MontoTotal, c.MontoPagado })
+                .Select(c => new
+                {
+                    c.FechaVencimiento, c.MontoTotal, c.MontoPagado, c.MontoTotalUsd, c.MontoPagadoUsd,
+                    Modalidad = c.Credito.Modalidad, c.Credito.TipoCambioOrigen
+                })
                 .ToListAsync();
+            await CargarCotizacionSiHaceFaltaAsync(cuotasPendientesRaw.Any(c => c.Modalidad == ModalidadCredito.Dolares));
             var cuotasVencidasCount = cuotasPendientesRaw.Count(c => c.FechaVencimiento < hoy);
-            var montoVencido        = cuotasPendientesRaw.Where(c => c.FechaVencimiento < hoy).Sum(c => c.MontoTotal - c.MontoPagado);
+            var montoVencido        = cuotasPendientesRaw.Where(c => c.FechaVencimiento < hoy).Sum(c => ValuacionDeuda.SaldoCuotaEnPesos(
+                c.Modalidad, c.MontoTotal, c.MontoPagado, c.MontoTotalUsd, c.MontoPagadoUsd, cotizacionDelDia, c.TipoCambioOrigen));
+            var montoVencidoUsd     = cuotasPendientesRaw
+                .Where(c => c.FechaVencimiento < hoy && c.Modalidad == ModalidadCredito.Dolares)
+                .Sum(c => (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m));
 
             // Cuotas pagadas: fetch raw para evitar .Value.Date
+            // Pesos fijos: cuotas pagadas, como siempre. Dólares: los pagos aplicados del ledger por su fecha de pago (una cuota en dólares con cobros parciales
+            // tiene FechaPago vacía y MontoPagado acumulado: tomarla de la cuota atribuiría los cobros a la fecha de cancelación).
             var cuotasPagadasRaw = await _context.Cuotas
                 .Where(c => !c.IsDeleted && c.Credito != null && !c.Credito.IsDeleted &&
                             c.Credito.Cliente != null &&
@@ -127,12 +162,17 @@ namespace TheBuryProject.Services
                             c.FechaPago >= inicioAnio)
                 .Select(c => new { c.FechaPago, c.MontoPagado })
                 .ToListAsync();
-            var cobranzaHoy  = cuotasPagadasRaw.Where(c => c.FechaPago!.Value >= hoy && c.FechaPago.Value < manana).Sum(c => c.MontoPagado);
-            var cobranzaMes  = cuotasPagadasRaw.Where(c => c.FechaPago!.Value >= inicioMes).Sum(c => c.MontoPagado);
-            var cobranzaAnio = cuotasPagadasRaw.Sum(c => c.MontoPagado);
+            var pagosUsd = await PagosEnDolaresAsync(DateOnly.FromDateTime(inicioAnio), null);
+            var hoyComercial = DateOnly.FromDateTime(hoy);
+            var cobranzaHoy  = cuotasPagadasRaw.Where(c => c.FechaPago!.Value >= hoy && c.FechaPago.Value < manana).Sum(c => c.MontoPagado)
+                               + pagosUsd.Where(p => p.Fecha == hoyComercial).Sum(p => p.Pesos);
+            var cobranzaMes  = cuotasPagadasRaw.Where(c => c.FechaPago!.Value >= inicioMes).Sum(c => c.MontoPagado)
+                               + pagosUsd.Where(p => p.Fecha >= DateOnly.FromDateTime(inicioMes)).Sum(p => p.Pesos);
+            var cobranzaAnio = cuotasPagadasRaw.Sum(c => c.MontoPagado) + pagosUsd.Sum(p => p.Pesos);
 
             var tasaMorosidad       = await CalcularTasaMorosidadAsync();
             var efectividadCobranza = await CalcularEfectividadCobranzaAsync();
+            var efectividadCobranzaUsd = await CalcularEfectividadCobranzaUsdAsync();
 
             // Productos: fetch raw para evitar multiplicación no traducible
             var productosRaw = await _context.Productos
@@ -175,9 +215,13 @@ namespace TheBuryProject.Services
                 CreditosActivos      = creditosActivos,
                 MontoTotalCreditos   = montoTotalCreditos,
                 SaldoPendienteTotal  = saldoPendiente,
+                SaldoPendienteUsd    = saldoPendienteUsd,
 
                 CuotasVencidasTotal  = cuotasVencidasCount,
                 MontoVencidoTotal    = montoVencido,
+                MontoVencidoUsd      = montoVencidoUsd,
+                EtiquetaCotizacionEquivalente = saldoPendienteUsd > 0m || montoVencidoUsd > 0m
+                    ? ReferenciaCotizacion.EtiquetaDeTotal(_cotizacionUsada) : null,
 
                 CobranzaHoy          = cobranzaHoy,
                 CobranzaMes          = cobranzaMes,
@@ -185,6 +229,7 @@ namespace TheBuryProject.Services
 
                 TasaMorosidad        = tasaMorosidad,
                 EfectividadCobranza  = efectividadCobranza,
+                EfectividadCobranzaUsd = efectividadCobranzaUsd,
 
                 ProductosTotales     = productosTotales,
                 ProductosStockBajo   = productosStockBajo,
@@ -217,9 +262,21 @@ namespace TheBuryProject.Services
 
         #region KPIs
 
+        /// <summary>Cotización del día para valuar deuda en dólares; solo se consulta si el llamador la necesita y existe el proveedor.</summary>
+        private CotizacionDeuda? _cotizacionUsada;
+
+        private async Task<decimal?> CotizacionDelDiaAsync()
+        {
+            if (_cotizaciones is null)
+                return null;
+            _cotizacionUsada = await _cotizaciones.ObtenerAsync();
+            return _cotizacionUsada?.Compra;
+        }
+
         private async Task<decimal> CalcularTasaMorosidadAsync()
         {
             var totalCuotas = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted &&
                             c.Credito != null &&
                             !c.Credito.IsDeleted &&
@@ -230,6 +287,7 @@ namespace TheBuryProject.Services
             if (totalCuotas == 0) return 0;
 
             var cuotasVencidas = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .CountAsync(c => !c.IsDeleted &&
                            c.Credito != null &&
                            !c.Credito.IsDeleted &&
@@ -240,6 +298,7 @@ namespace TheBuryProject.Services
             return ((decimal)cuotasVencidas / totalCuotas) * 100;
         }
 
+        // Solo pesos fijos: el filtro SoloPesosFijos deja afuera los créditos en dólares, que se miden aparte y en dólares (CalcularEfectividadCobranzaUsdAsync).
         private async Task<decimal> CalcularEfectividadCobranzaAsync()
         {
             var hoy = _reloj.InicioDiaComercial;
@@ -265,6 +324,57 @@ namespace TheBuryProject.Services
                 .Sum(c => c.MontoPagado);
 
             return (montoRecaudado / montoEsperado) * 100;
+        }
+
+        private sealed record PagoUsdLedger(DateOnly Fecha, int CuotaId, DateTime VencimientoCuota, decimal Usd, decimal Pesos);
+
+        /// <summary>Pagos aplicados de créditos en dólares por su fecha comercial de pago: dólares acreditados y pesos efectivamente cobrados (sin revaluar).</summary>
+        private async Task<List<PagoUsdLedger>> PagosEnDolaresAsync(DateOnly desde, DateTime? vencimientoDesde)
+        {
+            var consulta = _context.PagosCuota
+                .ConCreditosEnDolares()
+                .AsNoTracking()
+                .Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado
+                            && p.Cuota.Credito.Modalidad == ModalidadCredito.Dolares
+                            && !p.Cuota.IsDeleted && !p.Cuota.Credito.IsDeleted
+                            && p.FechaPagoComercial >= desde);
+            if (vencimientoDesde.HasValue)
+                consulta = consulta.Where(p => p.Cuota.FechaVencimiento >= vencimientoDesde.Value);
+            return await consulta
+                .Select(p => new PagoUsdLedger(p.FechaPagoComercial, p.CuotaId, p.Cuota.FechaVencimiento, p.ImporteUsdAcreditado ?? 0m, p.ImporteTotal))
+                .ToListAsync();
+        }
+
+        /// <summary>
+        /// Fase 4.4 (C-14): efectividad de cobranza de los créditos en dólares, en dólares: dólares recaudados por cuotas pagadas este mes / dólares de las cuotas vencidas
+        /// del mes. Nunca se compara un importe en pesos con uno en dólares ni se revalúa con la cotización de hoy.
+        /// </summary>
+        private async Task<decimal?> CalcularEfectividadCobranzaUsdAsync()
+        {
+            var hoy = _reloj.InicioDiaComercial;
+            var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
+
+            var cuotasRaw = await _context.Cuotas
+                .ConCreditosEnDolares()
+                .Where(c => !c.IsDeleted &&
+                            c.Credito != null &&
+                            !c.Credito.IsDeleted &&
+                            c.Credito.Cliente != null &&
+                            c.Credito.Modalidad == ModalidadCredito.Dolares &&
+                            c.FechaVencimiento >= inicioMes)
+                .Select(c => new { c.FechaVencimiento, c.MontoTotalUsd })
+                .ToListAsync();
+
+            var esperado = cuotasRaw.Where(c => c.FechaVencimiento < hoy).Sum(c => c.MontoTotalUsd ?? 0m);
+            // 4.6: sin cuotas en dólares vencidas en el mes no hay base para medir la efectividad; se informa «sin datos», no 0 %
+            // (en el laboratorio se veía 0 % en un mes con cobros adelantados).
+            if (esperado == 0) return null;
+
+            // Recaudado = dólares acreditados por pagos aplicados DEL MES (ledger), de las cuotas de ese mismo grupo (vencidas desde el inicio del mes). Un cobro parcial cuenta
+            // en el mes en que se hizo; los pagos de otros meses no entran.
+            var recaudado = (await PagosEnDolaresAsync(DateOnly.FromDateTime(inicioMes), inicioMes)).Sum(p => p.Usd);
+
+            return (recaudado / esperado) * 100;
         }
 
         #endregion
@@ -378,8 +488,9 @@ namespace TheBuryProject.Services
         private async Task<List<EstadoCreditoDto>> GetCreditosPorEstadoAsync()
         {
             var raw = await _context.Creditos
+                .ConCreditosEnDolares()
                 .Where(c => !c.IsDeleted && c.Cliente != null)
-                .Select(c => new { c.Estado, c.TotalAPagar })
+                .Select(c => new { c.Estado, c.TotalAPagar, c.Modalidad, c.MontoFinanciadoUsd })
                 .ToListAsync();
 
             return raw
@@ -388,7 +499,11 @@ namespace TheBuryProject.Services
                 {
                     Estado = g.Key.ToString(),
                     Cantidad = g.Count(),
-                    Monto = g.Sum(c => c.TotalAPagar)
+                    // Solo pesos fijos (ver MontoTotalCreditos); la cantidad sí cuenta los créditos en dólares.
+                    Monto = g.Where(c => c.Modalidad == ModalidadCredito.PesosFijos).Sum(c => c.TotalAPagar),
+                    // Fase 4.4 (C-14): lo financiado en dólares va aparte, en dólares (no se suma a Monto).
+                    MontoFinanciadoUsd = g.Where(c => c.Modalidad == ModalidadCredito.Dolares).Sum(c => c.MontoFinanciadoUsd ?? 0m),
+                    CantidadEnDolares = g.Count(c => c.Modalidad == ModalidadCredito.Dolares)
                 })
                 .ToList();
         }
@@ -408,20 +523,54 @@ namespace TheBuryProject.Services
                 .Select(c => new { c.FechaVencimiento, c.MontoTotal, c.Estado, c.MontoPagado })
                 .ToListAsync();
 
-            return raw
-                .GroupBy(c => new { c.FechaVencimiento.Year, c.FechaVencimiento.Month })
-                .Select(g =>
+            // Fase 4.4 (C-14): las cuotas de créditos en dólares se agregan aparte y en su moneda. Lo cobrado en pesos por ellas es historia (Cuota.MontoPagado), sin revaluar.
+            // 4.6 (revisión de Codex): lo cobrado en el período cuenta aunque la cuota haya vencido antes (deuda vieja cobrada hoy); el filtro por vencimiento
+            // es solo para lo esperado.
+            var pagosUsdLedger = await PagosEnDolaresAsync(DateOnly.FromDateTime(inicioMes), null);
+            var rawUsd = await _context.Cuotas
+                .ConCreditosEnDolares()
+                .Where(c => !c.IsDeleted &&
+                            c.Credito != null &&
+                            !c.Credito.IsDeleted &&
+                            c.Credito.Cliente != null &&
+                            c.Credito.Modalidad == ModalidadCredito.Dolares &&
+                            c.FechaVencimiento >= inicioMes)
+                .Select(c => new { c.FechaVencimiento, c.MontoTotalUsd })
+                .ToListAsync();
+
+            var pesosPorMes = raw
+                .GroupBy(c => (c.FechaVencimiento.Year, c.FechaVencimiento.Month))
+                .ToDictionary(g => g.Key, g => (Esperado: g.Sum(c => c.MontoTotal), Recaudado: g.Where(c => c.Estado == EstadoCuota.Pagada).Sum(c => c.MontoPagado)));
+            var esperadoUsdPorMes = rawUsd
+                .GroupBy(c => (c.FechaVencimiento.Year, c.FechaVencimiento.Month))
+                .ToDictionary(g => g.Key, g => g.Sum(c => c.MontoTotalUsd ?? 0m));
+            // Lo recaudado va al mes en que se COBRÓ (ledger por fecha de pago), no al mes de vencimiento de la cuota.
+            var recaudadoUsdPorMes = pagosUsdLedger
+                .GroupBy(p => (p.Fecha.Year, p.Fecha.Month))
+                .ToDictionary(g => g.Key, g => (Usd: g.Sum(p => p.Usd), Pesos: g.Sum(p => p.Pesos)));
+            var usdPorMes = esperadoUsdPorMes.Keys.Union(recaudadoUsdPorMes.Keys)
+                .ToDictionary(k => k, k => (
+                    Esperado: esperadoUsdPorMes.GetValueOrDefault(k),
+                    Recaudado: recaudadoUsdPorMes.TryGetValue(k, out var r) ? r.Usd : 0m,
+                    Pesos: recaudadoUsdPorMes.TryGetValue(k, out var r2) ? r2.Pesos : 0m));
+
+            return pesosPorMes.Keys.Union(usdPorMes.Keys)
+                .Select(k =>
                 {
-                    var esperado = g.Sum(c => c.MontoTotal);
-                    var recaudado = g.Where(c => c.Estado == EstadoCuota.Pagada).Sum(c => c.MontoPagado);
+                    pesosPorMes.TryGetValue(k, out var p);
+                    usdPorMes.TryGetValue(k, out var d);
                     return new CobranzaPorMesDto
                     {
-                        Anio = g.Key.Year,
-                        Mes = g.Key.Month,
-                        MesNombre = cultura.DateTimeFormat.GetMonthName(g.Key.Month),
-                        MontoEsperado = esperado,
-                        MontoRecaudado = recaudado,
-                        PorcentajeEfectividad = esperado > 0 ? (recaudado / esperado) * 100 : 0
+                        Anio = k.Item1,
+                        Mes = k.Item2,
+                        MesNombre = cultura.DateTimeFormat.GetMonthName(k.Item2),
+                        MontoEsperado = p.Esperado,
+                        MontoRecaudado = p.Recaudado,
+                        PorcentajeEfectividad = p.Esperado > 0 ? (p.Recaudado / p.Esperado) * 100 : 0,
+                        MontoEsperadoUsd = d.Esperado,
+                        MontoRecaudadoUsd = d.Recaudado,
+                        PorcentajeEfectividadUsd = d.Esperado > 0 ? (d.Recaudado / d.Esperado) * 100 : 0,
+                        PesosCobradosEnDolares = d.Pesos
                     };
                 })
                 .OrderBy(c => c.Anio).ThenBy(c => c.Mes)
@@ -442,6 +591,7 @@ namespace TheBuryProject.Services
 
             // Consulta a la base de datos sin cálculos de fechas complejos
             var cuotasDb = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Credito)
                     .ThenInclude(cr => cr.Cliente)
@@ -464,9 +614,16 @@ namespace TheBuryProject.Services
                     ClienteDocumento = c.Credito.Cliente.NumeroDocumento,
                     ClienteId = c.Credito.ClienteId,
                     c.FechaVencimiento,
-                    Monto = c.MontoTotal - c.MontoPagado
+                    c.MontoTotal,
+                    c.MontoPagado,
+                    c.MontoTotalUsd,
+                    c.MontoPagadoUsd,
+                    Modalidad = c.Credito.Modalidad,
+                    c.Credito.TipoCambioOrigen
                 })
                 .ToListAsync();
+
+            decimal? cotizacionDelDia = cuotasDb.Any(c => c.Modalidad == ModalidadCredito.Dolares) ? await CotizacionDelDiaAsync() : null;
 
             // Calcular días en memoria
             var cuotas = cuotasDb.Select(c => new CuotaProximaVencerDto
@@ -479,7 +636,9 @@ namespace TheBuryProject.Services
                 ClienteDocumento = c.ClienteDocumento ?? string.Empty,
                 ClienteId = c.ClienteId,
                 FechaVencimiento = c.FechaVencimiento,
-                Monto = c.Monto,
+                Monto = ValuacionDeuda.SaldoCuotaEnPesos(
+                    c.Modalidad, c.MontoTotal, c.MontoPagado, c.MontoTotalUsd, c.MontoPagadoUsd, cotizacionDelDia, c.TipoCambioOrigen),
+                MontoUsd = c.Modalidad == ModalidadCredito.Dolares ? (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m) : null,
                 DiasParaVencer = (c.FechaVencimiento - hoy).Days
             }).ToList();
 
@@ -503,6 +662,7 @@ namespace TheBuryProject.Services
 
             // Consulta a la base de datos sin cálculos de fechas complejos
             var cuotasDb = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Credito)
                     .ThenInclude(cr => cr.Cliente)
@@ -524,10 +684,18 @@ namespace TheBuryProject.Services
                     ClienteDocumento = c.Credito.Cliente.NumeroDocumento,
                     ClienteId = c.Credito.ClienteId,
                     c.FechaVencimiento,
-                    Monto = c.MontoTotal - c.MontoPagado,
-                    c.MontoPunitorio
+                    c.MontoTotal,
+                    c.MontoPagado,
+                    c.MontoPunitorio,
+                    c.MontoTotalUsd,
+                    c.MontoPagadoUsd,
+                    c.MontoPunitorioUsd,
+                    Modalidad = c.Credito.Modalidad,
+                    c.Credito.TipoCambioOrigen
                 })
                 .ToListAsync();
+
+            decimal? cotizacionDelDia = cuotasDb.Any(c => c.Modalidad == ModalidadCredito.Dolares) ? await CotizacionDelDiaAsync() : null;
 
             // Calcular días en memoria
             var cuotas = cuotasDb.Select(c => new CuotaVencidaDto
@@ -540,9 +708,14 @@ namespace TheBuryProject.Services
                 ClienteDocumento = c.ClienteDocumento ?? string.Empty,
                 ClienteId = c.ClienteId,
                 FechaVencimiento = c.FechaVencimiento,
-                Monto = c.Monto,
+                Monto = ValuacionDeuda.SaldoCuotaEnPesos(
+                    c.Modalidad, c.MontoTotal, c.MontoPagado, c.MontoTotalUsd, c.MontoPagadoUsd, cotizacionDelDia, c.TipoCambioOrigen),
+                MontoUsd = c.Modalidad == ModalidadCredito.Dolares ? (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m) : null,
                 DiasVencidos = (hoy - c.FechaVencimiento).Days,
-                MontoPunitorio = c.MontoPunitorio
+                // El punitorio de un crédito en dólares espera la tasa y la cláusula (C-07): se muestra su equivalente solo si ya hubiera uno aplicado.
+                MontoPunitorio = c.Modalidad == ModalidadCredito.Dolares
+                    ? (c.MontoPunitorioUsd is { } pu && cotizacionDelDia is { } cot ? CreditoDolaresCalculador.ImporteEnPesos(pu, cot) : 0m)
+                    : c.MontoPunitorio
             }).ToList();
 
             var productosPorCredito = await ObtenerProductosAsociadosPorCreditoAsync(cuotas.Select(c => c.CreditoId));

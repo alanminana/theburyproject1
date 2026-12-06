@@ -94,7 +94,9 @@ namespace TheBuryProject.Services.Interfaces
         public IReadOnlyList<string> VariablesNoResueltas { get; init; } = Array.Empty<string>();
         public IReadOnlyList<string> RequeridasFaltantes { get; init; } = Array.Empty<string>();
         public bool UsaDatosReales { get; init; }
-        public bool EsGenerable => ErroresPlantilla.Count == 0 && RequeridasFaltantes.Count == 0;
+        /// <summary>Fase 4.5 (C-12): vista previa INFORMATIVA de un crédito en dólares en el laboratorio. Nunca es un documento emitible.</summary>
+        public bool EsDocumentoDePrueba { get; init; }
+        public bool EsGenerable => ErroresPlantilla.Count == 0 && RequeridasFaltantes.Count == 0 && !EsDocumentoDePrueba;
     }
 
     public interface IDocumentoConfiguracionService

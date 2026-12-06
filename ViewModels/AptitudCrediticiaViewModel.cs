@@ -168,6 +168,8 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>PUN-ML10-C: suma de (MontoTotal - MontoPagado) de las cuotas con mora de CAPITAL (saldo de capital pendiente, vencidas, no terminales). Nunca incluye punitorio.</summary>
         public decimal MontoMoraCapital { get; set; }
+        /// <summary>Fase 4.4 (C-08): parte de la mora de capital que se debe en dólares (US$). <see cref="MontoMoraCapital"/> la incluye convertida a la cotización de hoy, solo para comparar umbrales monetarios.</summary>
+        public decimal MontoMoraCapitalUsd { get; set; }
 
         /// <summary>PUN-ML10-C: cantidad de cuotas con mora de CAPITAL (predicado canónico <see cref="EstadoCuotaResolver.EstaEnMoraCapitalDerivado"/>).</summary>
         public int CuotasConMoraCapital { get; set; }

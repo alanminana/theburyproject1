@@ -7,8 +7,9 @@ namespace TheBuryProject.Tests.Unit;
 
 public sealed class LaboratorioGuardTests : IDisposable
 {
-    private const string Permitida =
-        @"Server=(localdb)\MSSQLLocalDB;Database=TheBuryDolar_dev;Trusted_Connection=True;TrustServerCertificate=True";
+    // La base admitida depende del marcador local de cada copia (TheBuryDolar_dev en las fases 1 a 3, TheBuryDolar_f4 en la fase 4).
+    private static string Permitida =>
+        @"Server=(localdb)\MSSQLLocalDB;Database=" + LaboratorioGuard.BaseActiva + ";Trusted_Connection=True;TrustServerCertificate=True";
 
     private readonly DirectoryInfo _raiz = Directory.CreateTempSubdirectory("lab-guard-");
 
@@ -19,7 +20,7 @@ public sealed class LaboratorioGuardTests : IDisposable
     {
         LaboratorioGuard.VerificarArranque("Development", Permitida);
         Assert.True(LaboratorioGuard.EsBaseDeLaboratorio(
-            @"Data Source=(LocalDB)\mssqllocaldb;Initial Catalog=thebURYdolar_DEV;Integrated Security=True"));
+            @"Data Source=(LocalDB)\mssqllocaldb;Initial Catalog=" + LaboratorioGuard.BaseActiva.ToUpperInvariant() + ";Integrated Security=True"));
     }
 
     [Theory]
