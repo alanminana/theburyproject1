@@ -14,6 +14,12 @@ namespace TheBuryProject.Services.Moneda
     {
         public const string CargaManual = "moneda:carga-manual";
 
+        /// <summary>
+        /// Compartido para toda escritura de precios; exclusivo para las conversiones. Así ninguna escritura se
+        /// intercala con una activación, revaluación o reversión.
+        /// </summary>
+        public const string Precios = "moneda:precios";
+
         private const int EsperaMilisegundos = 20000;
 
         public static async Task TomarAsync(

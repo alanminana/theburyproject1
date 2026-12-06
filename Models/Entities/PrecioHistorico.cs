@@ -65,6 +65,15 @@ namespace TheBuryProject.Models.Entities
         [StringLength(100)]
         public string UsuarioModificacion { get; set; } = string.Empty;
 
+        // Referencias en USD (modo dolarizado)
+        public decimal? PrecioCompraAnteriorUsd { get; set; }
+        public decimal? PrecioCompraNuevoUsd { get; set; }
+        public decimal? PrecioVentaAnteriorUsd { get; set; }
+        public decimal? PrecioVentaNuevoUsd { get; set; }
+
+        /// <summary>Período monetario en el que se creó (null o 0: nunca hubo una conversión).</summary>
+        public int? EpocaMonetaria { get; set; }
+
         // Navigation Properties
         /// <summary>
         /// Producto al que pertenece este historial

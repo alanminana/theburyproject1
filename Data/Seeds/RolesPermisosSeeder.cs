@@ -355,7 +355,10 @@ public static class RolesPermisosSeeder
                 // Consultar la fuente, cargar/quitar la cotización manual y confirmar variaciones retenidas.
                 ("Actualizar cotización", "updaterate", 2),
                 // Fuente, frecuencia y límites de la actualización: solo SuperAdmin por defecto (como configuracion.update).
-                ("Configurar", "configure", 3)
+                ("Configurar", "configure", 3),
+                // D-13: activar y revertir la dolarización exige además el rol SuperAdmin.
+                ("Activar o revertir dolarización", "activate", 4),
+                ("Aplicar cotización a precios", "revalue", 5)
             }),
             ("Usuarios", "usuarios", "Configuración", "bi-person", 93, new List<(string, string, int)>
             {
@@ -520,7 +523,7 @@ public static class RolesPermisosSeeder
                 // PUN-ML10-G: recálculo global de scoring — máximo privilegio, solo SuperAdmin
                 // (mismo criterio que las dos líneas de arriba).
                 "configuracion.recalcularscoringglobal",
-                "moneda.configure"
+                "moneda.configure", "moneda.activate", "moneda.revalue"
             });
 
         var gerenteRole = roles.FirstOrDefault(r => r.Name == Models.Constants.Roles.Gerente);

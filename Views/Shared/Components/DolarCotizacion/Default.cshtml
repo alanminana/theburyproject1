@@ -53,6 +53,10 @@
                 <h3 class="dolar-card__rotulo">Cotización efectiva del ERP</h3>
                 <p class="dolar-card__valor" data-dolar-efectiva>@Pesos(efectiva.Cotizacion?.Compra)</p>
                 <p class="dolar-card__meta">Oficial comprador</p>
+                @if (Model.Configuracion.CompraAplicada is { } aplicada)
+                {
+                    <p class="dolar-card__meta" data-dolar-aplicada>Aplicada a los precios: <strong>@Pesos(aplicada)</strong></p>
+                }
                 <p class="dolar-card__insignias">
                     <span class="badge-erp @estadoEfectiva.Clase" data-dolar-estado>
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">@estadoEfectiva.Icono</span>

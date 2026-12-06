@@ -19,11 +19,14 @@ namespace TheBuryProject.Controllers
 
         private readonly IDolarCotizacionService _dolar;
         private readonly IRelojComercial _reloj;
+        private readonly IConversionMonetariaService _conversiones;
 
-        public ConfiguracionMonedaController(IDolarCotizacionService dolar, IRelojComercial reloj)
+        public ConfiguracionMonedaController(
+            IDolarCotizacionService dolar, IRelojComercial reloj, IConversionMonetariaService conversiones)
         {
             _dolar = dolar;
             _reloj = reloj;
+            _conversiones = conversiones;
         }
 
         [HttpGet]
@@ -36,7 +39,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Actualizar(CancellationToken cancellationToken)
         {
             var resultado = await _dolar.ActualizarAsync(DisparadorActualizacionDolar.Usuario, Usuario, cancellationToken);
-            return Volver(resultado);
+            return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken);
         }
 
         [HttpPost]
@@ -66,7 +69,7 @@ namespace TheBuryProject.Controllers
                     Usuario, cancellationToken);
 
                 if (resultado.Exitoso)
-                    return Volver(resultado);
+                    return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken);
 
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);
             }
@@ -80,13 +83,15 @@ namespace TheBuryProject.Controllers
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "updaterate")]
         public async Task<IActionResult> FinalizarManual(int id, CancellationToken cancellationToken) =>
-            Volver(await _dolar.FinalizarManualAsync(id, Usuario, cancellationToken));
+            await VolverTrasCambioDeCotizacionAsync(
+                await _dolar.FinalizarManualAsync(id, Usuario, cancellationToken), cancellationToken);
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "updaterate")]
         public async Task<IActionResult> ConfirmarRechazada(int id, CancellationToken cancellationToken) =>
-            Volver(await _dolar.ConfirmarRechazadaAsync(id, Usuario, cancellationToken));
+            await VolverTrasCambioDeCotizacionAsync(
+                await _dolar.ConfirmarRechazadaAsync(id, Usuario, cancellationToken), cancellationToken);
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -121,6 +126,25 @@ namespace TheBuryProject.Controllers
         }
 
         private string Usuario => User.Identity?.Name ?? "Desconocido";
+
+        /// <summary>
+        /// Con la aplicación automática habilitada, una cotización nueva se aplica en el momento y se informa junto con
+        /// el resultado de la acción.
+        /// </summary>
+        private async Task<IActionResult> VolverTrasCambioDeCotizacionAsync(
+            ResultadoOperacionDolar resultado, CancellationToken cancellationToken)
+        {
+            if (resultado.Exitoso
+                && await _conversiones.RevaluarSiCorrespondeAsync(cancellationToken) is { } revaluacion)
+            {
+                resultado = revaluacion.Exitoso
+                    ? ResultadoOperacionDolar.Ok($"{resultado.Mensaje} {revaluacion.Mensaje}")
+                    : ResultadoOperacionDolar.Falla(
+                        $"{resultado.Mensaje} Los precios no se revaluaron: {revaluacion.Mensaje}");
+            }
+
+            return Volver(resultado);
+        }
 
         private IActionResult Volver(ResultadoOperacionDolar resultado)
         {

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.DTOs;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -221,6 +222,85 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         var evento = await _context.MercadoLibreWebhookEvents.SingleAsync();
         Assert.True(evento.Procesado);
         Assert.Contains("desactivada", evento.ErrorProcesamiento);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Items_SincronizacionAutomaticaDePrecio_NoPublicaConLaDolarizacionActiva(bool dolarizado, bool publica)
+    {
+        var cuenta = await SembrarCuentaAsync(777);
+        var categoria = new Categoria { Codigo = "C", Nombre = "C" };
+        var marca = new Marca { Codigo = "M", Nombre = "M" };
+        _context.AddRange(categoria, marca);
+        await _context.SaveChangesAsync();
+        var producto = new Producto
+        {
+            Codigo = "P", Nombre = "P", CategoriaId = categoria.Id, MarcaId = marca.Id, PrecioVenta = 2000m
+        };
+        _context.Productos.Add(producto);
+        await _context.SaveChangesAsync();
+        _context.MercadoLibreListings.Add(new MercadoLibreListing
+        {
+            AccountId = cuenta.Id, ItemId = "MLA222", Titulo = "Vinculada", Precio = 1000m,
+            AvailableQuantity = 5, Status = "active", ProductoId = producto.Id
+        });
+        await _context.SaveChangesAsync();
+
+        await _configService.GetAsync();
+        await using (var ctx = _factory.CreateDbContext())
+        {
+            var config = await ctx.MercadoLibreConfiguraciones.FirstAsync();
+            config.SyncAutomaticaPrecio = true;
+            if (dolarizado)
+            {
+                // Estado que deja una conversión, sin pasar por ella: acá solo importa lo que hace el webhook.
+                var moneda = await ctx.ConfiguracionesMoneda.SingleAsync();
+                moneda.Modo = ModoMonetario.Dolarizado;
+                moneda.CompraAplicada = 1000m;
+            }
+            await ctx.SaveChangesAsync();
+        }
+
+        _api.Items.Add(new MeliItemDto { Id = "MLA222", Title = "Vinculada", Price = 1000m, AvailableQuantity = 5, Status = "active" });
+        await SembrarEventoAsync("items", "/items/MLA222", 777);
+
+        // Con el resolvedor real: el de las demás pruebas no devuelve precios y no habría nada que publicar.
+        var sync = new MercadoLibreSyncService(
+            _factory, _api, new FakeAuthService(), _configService,
+            new MercadoLibrePricingService(_configService, new PrecioVigenteResolver(_factory.CreateDbContext())),
+            NullLogger<MercadoLibreSyncService>.Instance);
+        var processor = new MercadoLibreWebhookProcessor(
+            _context, _orderService, sync, new FakeAuthService(), _api, _configService,
+            new MercadoLibreQuestionService(_context, _configService, new FakeAuthService(), _api,
+                NullLogger<MercadoLibreQuestionService>.Instance),
+            new MercadoLibreMessageService(_context, _configService, new FakeAuthService(), _api,
+                NullLogger<MercadoLibreMessageService>.Instance),
+            NullLogger<MercadoLibreWebhookProcessor>.Instance);
+
+        await processor.ProcesarPendientesAsync();
+
+        await using var verificacion = _factory.CreateDbContext();
+        Assert.Equal(publica, await verificacion.MercadoLibreSyncLogs.AnyAsync(l => l.ListingId != null));
+    }
+
+    [Fact]
+    public async Task Configuracion_ConDolarizacionActiva_NoPermiteHabilitarElPrecioAutomatico()
+    {
+        await _configService.GetAsync();
+        await using (var ctx = _factory.CreateDbContext())
+        {
+            var moneda = await ctx.ConfiguracionesMoneda.SingleAsync();
+            moneda.Modo = ModoMonetario.Dolarizado;
+            moneda.CompraAplicada = 1000m;
+            await ctx.SaveChangesAsync();
+        }
+
+        var viewModel = await _configService.GetViewModelAsync();
+        viewModel.SyncAutomaticaPrecio = true;
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _configService.GuardarAsync(viewModel, "t"));
+        Assert.Contains("sincronización automática de precios", error.Message);
     }
 
     [Fact]
