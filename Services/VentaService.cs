@@ -6012,9 +6012,28 @@ namespace TheBuryProject.Services
                 && VentaAutorizacionReferencias.ReferenciasAutorizadas(venta.RazonesAutorizacionJson);
             if (!cubierta)
             {
-                throw new InvalidOperationException(
-                    $"{faltan.Descripcion}. La venta a crédito personal requiere la autorización de un segundo usuario con permiso de autorizar ventas antes de continuar.");
+                throw MarcarAutorizacionDesactualizada(
+                    new InvalidOperationException(
+                        $"{faltan.Descripcion}. La venta a crédito personal requiere la autorización de un segundo usuario con permiso de autorizar ventas antes de continuar."),
+                    venta);
             }
+        }
+
+        /// <summary>
+        /// Clave de <see cref="Exception.Data"/> con la que el gate avisa que la venta figura Autorizada pero hoy hay razones sin
+        /// autorizar: la única salida es guardar la venta de nuevo (ReconciliarRazonesVigentesEnEdicion la devuelve a pendiente).
+        /// El tipo de la excepción no cambia, solo se agrega la marca; el gate sigue bloqueando igual.
+        /// </summary>
+        public const string ClaveAutorizacionDesactualizada = "AutorizacionDesactualizada";
+
+        private static InvalidOperationException MarcarAutorizacionDesactualizada(InvalidOperationException ex, Venta venta)
+        {
+            if (venta.EstadoAutorizacion == EstadoAutorizacionVenta.Autorizada)
+            {
+                ex.Data[ClaveAutorizacionDesactualizada] = true;
+            }
+
+            return ex;
         }
 
         /// <summary>
@@ -6036,10 +6055,12 @@ namespace TheBuryProject.Services
                 var faltan = sinAutorizar.Count > 0
                     ? string.Join("; ", sinAutorizar.Select(r => r.TipoDisplay))
                     : VentaRazonesAutorizacionJson.DescribirPendientes(venta.RazonesAutorizacionJson);
-                throw new InvalidOperationException(
-                    string.IsNullOrWhiteSpace(faltan)
-                        ? $"La venta requiere autorización. {validacion.MensajeResumen}"
-                        : $"La venta requiere autorización. Falta autorizar: {faltan}. Guardá la venta de nuevo para pedir la autorización. {validacion.MensajeResumen}");
+                throw MarcarAutorizacionDesactualizada(
+                    new InvalidOperationException(
+                        string.IsNullOrWhiteSpace(faltan)
+                            ? $"La venta requiere autorización. {validacion.MensajeResumen}"
+                            : $"La venta requiere autorización. Falta autorizar: {faltan}. Guardá la venta de nuevo para pedir la autorización. {validacion.MensajeResumen}"),
+                    venta);
             }
         }
 

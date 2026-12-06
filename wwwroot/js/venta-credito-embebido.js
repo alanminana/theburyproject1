@@ -202,6 +202,12 @@
 
     // ── Cargar / recargar el fragmento embebido ────────────────────────────
     async function cargarConfigurador() {
+        if ((await cargarConfiguradorUnaVez(false)) === 'reintentar') {
+            await cargarConfiguradorUnaVez(true);
+        }
+    }
+
+    async function cargarConfiguradorUnaVez(esReintentoGuardando) {
         if (enCurso || !requiereCredito()) return;
         enCurso = true;
         ocultarError();
@@ -216,6 +222,12 @@
 
             if (!resp.ok) {
                 const data = await resp.json().catch(() => null);
+                // La venta figura autorizada pero hoy hay una razón nueva sin autorizar: se guarda el borrador una vez más
+                // (EditAjax la devuelve a pendiente de autorización) y se recarga. Si sigue bloqueada, se muestra el motivo.
+                if (data?.guardarVentaDeNuevo && !esReintentoGuardando) {
+                    debeResincronizarBorrador = true;
+                    return 'reintentar';
+                }
                 mostrarError(data?.message || 'No se pudo cargar la configuración del crédito.');
                 cargado = false;
                 return;

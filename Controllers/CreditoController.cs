@@ -840,7 +840,12 @@ namespace TheBuryProject.Controllers
                 catch (InvalidOperationException ex)
                 {
                     if (embedded)
-                        return ErrorConfigurarVenta(StatusCodes.Status409Conflict, ex.Message);
+                    {
+                        // Autorización desactualizada: el asistente debe guardar el borrador de nuevo (EditAjax), que devuelve
+                        // la venta a pendiente de autorización. Es solo una indicación para el cliente: el bloqueo sigue.
+                        var reintentar = ex.Data.Contains(VentaService.ClaveAutorizacionDesactualizada);
+                        return ErrorConfigurarVenta(StatusCodes.Status409Conflict, ex.Message, reintentar);
+                    }
 
                     TempData["Error"] = ex.Message;
                     return RedirectToAction("Details", "Venta", new { id = ventaId });
@@ -1054,10 +1059,10 @@ namespace TheBuryProject.Controllers
         // Errores de ConfigurarVenta (crédito/venta inexistente, estado no configurable,
         // autorización pendiente): el wizard embebido espera JSON (fetch), nunca un redirect
         // ni un fragmento HTML de la vista de página completa.
-        private IActionResult ErrorConfigurarVenta(int statusCode, string mensaje)
+        private IActionResult ErrorConfigurarVenta(int statusCode, string mensaje, bool guardarVentaDeNuevo = false)
         {
             Response.StatusCode = statusCode;
-            return Json(new { success = false, message = mensaje });
+            return Json(new { success = false, message = mensaje, guardarVentaDeNuevo });
         }
 
         private static int StatusPorMotivoRelacion(MotivoRechazoConfiguracionCreditoServicio? motivo) =>
