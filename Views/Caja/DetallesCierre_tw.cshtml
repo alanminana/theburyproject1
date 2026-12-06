@@ -52,6 +52,13 @@
             <span class="material-symbols-outlined">check_circle</span><span>@TempData["Success"]</span>
         </div>
     }
+    @if (TempData["Warning"] != null)
+    {
+        @* El cierre con diferencia (pesos o dólares) redirige acá con un aviso que antes no se mostraba. *@
+        <div class="alert alert-warn cc-noprint" role="status">
+            <span class="material-symbols-outlined">warning</span><span>@TempData["Warning"]</span>
+        </div>
+    }
 
     <div class="alert alert-info cc-noprint">
         <span class="material-symbols-outlined">verified</span>
@@ -59,6 +66,7 @@
     </div>
 
     <partial name="_ConciliacionCards" model="Model" />
+    @await Component.InvokeAsync("CajaDolares", new { aperturaId = Model.AperturaId, puedeRegistrar = false })
     <partial name="_ConciliacionTabs" model="Model" />
 
     <div class="cc-print-foot">

@@ -2,7 +2,7 @@
 @model PagoCuotaDolaresViewModel
 @* Fase 4.3: lo que cancela el importe ingresado, en dólares. Los campos los completan credito-pagar-cuota.js y credito-adelanto.js con la respuesta del servidor. *@
 <dl class="kv mt-3" data-dolares-preview>
-    <div class="kv-row"><dt>Cotización aplicada</dt><dd class="num" data-preview-field="usdTipoCambio">@("$ " + Model.TipoCambio.ToString("N4"))</dd></div>
+    <div class="kv-row"><dt>Cotización aplicada</dt><dd class="num" data-moneda-fija data-preview-field="usdTipoCambio">@("$ " + Model.TipoCambio.ToString("N4"))</dd></div>
     <div class="kv-row"><dt>Dólares que cancela</dt><dd class="num" data-preview-field="usdAcreditados">@(Model.UsdAcreditados > 0 ? "US$ " + Model.UsdAcreditados.ToString("N2") : "—")</dd></div>
     @* 4.7: primero el punitorio aplicado, después la cuota (C-04). *@
     <div class="kv-row"><dt>De esos, a punitorio · a la cuota</dt><dd class="num" data-preview-field="usdDesglose">@(Model.UsdAcreditados > 0 ? $"US$ {Model.UsdAPunitorio:N2} · US$ {Model.UsdACuota:N2}" : "—")</dd></div>

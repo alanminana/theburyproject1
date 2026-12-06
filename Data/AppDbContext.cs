@@ -109,6 +109,7 @@ namespace TheBuryProject.Data
         public DbSet<ConfiguracionCredito> ConfiguracionesCredito { get; set; }
         public DbSet<ConfiguracionRentabilidad> ConfiguracionesRentabilidad { get; set; }
         public DbSet<ConfiguracionMoneda> ConfiguracionesMoneda { get; set; }
+        public DbSet<PreferenciaMonedaUsuario> PreferenciasMonedaUsuario { get; set; }
         public DbSet<DolarCotizacion> CotizacionesDolar { get; set; }
         public DbSet<DolarActualizacionIntento> IntentosActualizacionDolar { get; set; }
         public DbSet<ConversionMonetaria> ConversionesMonetarias { get; set; }
@@ -136,6 +137,9 @@ namespace TheBuryProject.Data
         public DbSet<Caja> Cajas { get; set; }
         public DbSet<AperturaCaja> AperturasCaja { get; set; }
         public DbSet<MovimientoCaja> MovimientosCaja { get; set; }
+        public DbSet<MovimientoCajaDolares> MovimientosCajaDolares { get; set; }
+        public DbSet<CobroDolaresPendiente> CobrosDolaresPendientes { get; set; }
+        public DbSet<TrasladoDolares> TrasladosDolares { get; set; }
         public DbSet<CierreCaja> CierresCaja { get; set; }
         public DbSet<CajaVendedor> CajaVendedores { get; set; }
 
@@ -1516,6 +1520,16 @@ namespace TheBuryProject.Data
             // =======================
             // ComprobanteDiferenciaCambio (fase 4.7, C-13 B): vinculación MANUAL de comprobantes con una diferencia de cambio
             // =======================
+            // PreferenciaMonedaUsuario (fase 4.8): moneda de VISUALIZACIÓN de cada usuario. No toca ningún importe.
+            modelBuilder.Entity<PreferenciaMonedaUsuario>(entity =>
+            {
+                entity.ToTable("PreferenciasMonedaUsuario", t => t.HasCheckConstraint(
+                    "CK_PreferenciasMonedaUsuario_Moneda", "[MonedaVisualizacion] IN (0, 1)"));
+                entity.HasKey(e => e.UsuarioId);
+                entity.Property(e => e.UsuarioId).HasMaxLength(450);
+                entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            });
+
             modelBuilder.Entity<ComprobanteDiferenciaCambio>(entity =>
             {
                 entity.ToTable("ComprobantesDiferenciaCambio", t => t.HasCheckConstraint(
@@ -2606,6 +2620,9 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<AperturaCaja>(entity =>
             {
+                // Fase 4.8: fondo inicial en dólares billete (0 = sin dólares; las aperturas anteriores quedan en 0).
+                entity.ToTable(t => t.HasCheckConstraint("CK_AperturasCaja_MontoInicialUsd", "[MontoInicialUsd] >= 0"));
+                entity.Property(e => e.MontoInicialUsd).HasDefaultValue(0m);
                 entity.HasOne(e => e.Caja)
                     .WithMany(c => c.Aperturas)
                     .HasForeignKey(e => e.CajaId)
@@ -2659,11 +2676,89 @@ namespace TheBuryProject.Data
                     .HasFilter("[IdempotencyKey] IS NOT NULL");
             });
 
+            // MovimientoCajaDolares (fase 4.8): libro de dólares billete de la apertura, aparte del de pesos.
+            modelBuilder.Entity<MovimientoCajaDolares>(entity =>
+            {
+                entity.ToTable("MovimientosCajaDolares", t =>
+                {
+                    t.HasCheckConstraint("CK_MovimientosCajaDolares_Monto", "[MontoUsd] > 0");
+                    t.HasCheckConstraint("CK_MovimientosCajaDolares_TipoCambio",
+                        "([TipoCambio] IS NULL AND [EquivalentePesos] IS NULL) OR ([TipoCambio] IS NOT NULL AND [TipoCambio] > 0 AND [EquivalentePesos] IS NOT NULL AND [EquivalentePesos] >= 0)");
+                });
+                entity.HasOne(e => e.AperturaCaja)
+                    .WithMany(a => a.MovimientosDolares)
+                    .HasForeignKey(e => e.AperturaCajaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.Venta)
+                    .WithMany()
+                    .HasForeignKey(e => e.VentaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.AperturaCajaId);
+                entity.HasIndex(e => e.VentaId);
+                entity.HasIndex(e => e.PagoCuotaId);
+                entity.HasOne(e => e.MovimientoCajaPesos)
+                    .WithMany()
+                    .HasForeignKey(e => e.MovimientoCajaPesosId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.MovimientoCajaPesosId)
+                    .IsUnique()
+                    .HasFilter("[MovimientoCajaPesosId] IS NOT NULL");
+                entity.HasIndex(e => e.IdempotencyKey)
+                    .IsUnique()
+                    .HasFilter("[IdempotencyKey] IS NOT NULL");
+            });
+
+            // CobroDolaresPendiente (fase 4.8, D48-04): cobro en dólares declarado y todavía no recibido. Bloquea el cierre de la caja.
+            // Fase 4.8: traslados de dólares billete entre cajas (dos pasos: enviar y recibir o anular).
+            modelBuilder.Entity<TrasladoDolares>(entity =>
+            {
+                entity.ToTable("TrasladosDolares", t =>
+                {
+                    t.HasCheckConstraint("CK_TrasladosDolares_Monto", "[MontoUsd] > 0");
+                    t.HasCheckConstraint("CK_TrasladosDolares_CajasDistintas", "[CajaOrigenId] <> [CajaDestinoId]");
+                });
+                entity.Property(e => e.Estado).HasConversion<int>();
+                entity.HasOne(e => e.CajaOrigen).WithMany().HasForeignKey(e => e.CajaOrigenId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.CajaDestino).WithMany().HasForeignKey(e => e.CajaDestinoId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.AperturaOrigen).WithMany().HasForeignKey(e => e.AperturaOrigenId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.AperturaResolucion).WithMany().HasForeignKey(e => e.AperturaResolucionId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.MovimientoSalida).WithMany().HasForeignKey(e => e.MovimientoSalidaId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.MovimientoResolucion).WithMany().HasForeignKey(e => e.MovimientoResolucionId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.IdempotencyKey).IsUnique();
+                entity.HasIndex(e => new { e.CajaDestinoId, e.Estado });
+                entity.HasIndex(e => new { e.CajaOrigenId, e.Estado });
+                entity.HasIndex(e => e.AperturaOrigenId);
+            });
+
+            modelBuilder.Entity<CobroDolaresPendiente>(entity =>
+            {
+                entity.ToTable("CobrosDolaresPendientes", t =>
+                    t.HasCheckConstraint("CK_CobrosDolaresPendientes_Operacion",
+                        "([VentaId] IS NOT NULL AND [PagoCuotaId] IS NULL) OR ([VentaId] IS NULL AND [PagoCuotaId] IS NOT NULL)"));
+                entity.HasOne(e => e.AperturaCaja)
+                    .WithMany()
+                    .HasForeignKey(e => e.AperturaCajaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => new { e.AperturaCajaId, e.Estado });
+                // Una sola declaración abierta por operación (la base lo garantiza aun con dos pedidos simultáneos).
+                entity.HasIndex(e => e.VentaId)
+                    .IsUnique()
+                    .HasFilter("[VentaId] IS NOT NULL AND [Estado] = 0");
+                entity.HasIndex(e => e.PagoCuotaId)
+                    .IsUnique()
+                    .HasFilter("[PagoCuotaId] IS NOT NULL AND [Estado] = 0");
+            });
+
             // =======================
             // CierreCaja
             // =======================
             modelBuilder.Entity<CierreCaja>(entity =>
             {
+                // Fase 4.8: el arqueo en dólares es todo o nada (null = la apertura no tuvo dólares).
+                entity.ToTable(t => t.HasCheckConstraint("CK_CierresCaja_ArqueoDolares",
+                    "([ArqueoDolaresEsperado] IS NULL AND [ArqueoDolaresContado] IS NULL AND [ArqueoDolaresDiferencia] IS NULL) OR " +
+                    "([ArqueoDolaresInicial] IS NOT NULL AND [ArqueoDolaresIngresos] IS NOT NULL AND [ArqueoDolaresEgresos] IS NOT NULL " +
+                    "AND [ArqueoDolaresEsperado] IS NOT NULL AND [ArqueoDolaresContado] IS NOT NULL AND [ArqueoDolaresContado] >= 0 AND [ArqueoDolaresDiferencia] IS NOT NULL)"));
                 entity.HasOne(e => e.AperturaCaja)
                     .WithOne(a => a.Cierre)
                     .HasForeignKey<CierreCaja>(e => e.AperturaCajaId)

@@ -197,6 +197,7 @@
                             @if (contexto.Dolares is not null)
                             {
                                 <partial name="_PagoCuotaDolaresCampos" model="new PagoCuotaDolaresCamposModel(contexto.Dolares, Model.Input.OperacionExternaId, Model.Input.MotivoCotizacionVencida)" />
+                                <partial name="_PagoCuotaDolaresBillete" model="contexto.Dolares" />
                             }
                             <div class="sm:col-span-2">
                                 <label asp-for="Input.Comprobante" class="label">Número de comprobante</label>
@@ -268,4 +269,5 @@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/credito-module.js" asp-append-version="true"></script>
     <script src="~/js/credito-pagar-cuota.js" asp-append-version="true"></script>
+    <script src="~/js/moneda-cobro.js" asp-append-version="true"></script>
 }

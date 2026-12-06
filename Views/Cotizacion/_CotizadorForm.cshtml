@@ -973,6 +973,7 @@
                                                                                             </div>
                                                                                         </div>
                                                                                         <dl id="cotizacion-confirmar-resumen" class="mt-4 space-y-1.5 text-sm"></dl>
+                                                                                        <div class="mt-4 empty:hidden">@await Component.InvokeAsync("MonedaCobro", new { contexto = "cotizador" })</div>
                                                                                         <div class="mt-4 flex justify-end gap-2">
                                                                                             <button type="button" id="cotizacion-confirmar-cancelar" class="btn btn-ghost">Cancelar</button>
                                                                                             <button type="button" id="cotizacion-confirmar-aceptar" class="btn btn-primary">

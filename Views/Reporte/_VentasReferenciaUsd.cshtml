@@ -7,7 +7,7 @@
     var operaciones = Model.Ventas.Where(v => v.CotizacionAplicada.HasValue).ToList();
 }
 
-<section class="card-erp-panel" id="reporte-referencia-usd" aria-labelledby="referencia-usd-titulo">
+<section class="card-erp-panel" id="reporte-referencia-usd" aria-labelledby="referencia-usd-titulo" data-moneda-fija>
     <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
         <h2 id="referencia-usd-titulo" class="font-semibold text-slate-100 flex items-center gap-2">
             <span class="material-symbols-outlined text-primary text-xl" aria-hidden="true">currency_exchange</span>

@@ -294,6 +294,15 @@ namespace TheBuryProject.Services
         /// 4.7 (C-04): el cobro cancela primero el punitorio aplicado pendiente y después el saldo de la cuota, todo en US$ y en una sola corrida de redondeo.
         /// Los pesos de la parte de punitorio son su equivalente a la cotización del cobro; el resto es de la cuota (sobre esa parte se mide la diferencia de cambio).
         /// </summary>
+        /// <summary>Pesos que cancelan hoy toda la deuda de la cuota (punitorio aplicado incluido), con la misma corrida acumulada que el cobro.</summary>
+        private static decimal PesosParaCancelarDeuda(Cuota cuota, decimal cotizacion, decimal punitorioPendienteUsd)
+        {
+            var deudaUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m) + Math.Max(0m, punitorioPendienteUsd);
+            return deudaUsd <= 0m
+                ? 0m
+                : CreditoDolaresCalculador.PesosDeLaCorrida(CreditoDolaresCalculador.UsdPreviosConMismoTipoCambio(cuota.Pagos, cotizacion), deudaUsd, cotizacion);
+        }
+
         private static CobroDolaresCalculado CalcularCobroEnDolares(Cuota cuota, decimal cotizacion, decimal montoIngresado, bool adelanto, decimal punitorioPendienteUsd = 0m)
         {
             var saldoCuotaUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
@@ -367,6 +376,20 @@ namespace TheBuryProject.Services
 
         // ------------------------------------------------------------------ cobro
 
+        /// <summary>Fase 4.8: dólares billete al cobrar: caja en dólares disponible, permiso de movimientos de caja, efectivo y sin recargo ni descuento del medio.</summary>
+        private void ExigirCobroEnDolaresBillete(string medioPago, decimal porcentajeAjuste)
+        {
+            if (_cajaDolares is null || _cajaDolares.MotivoNoDisponible() is not null)
+                throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, "La caja en dólares no está disponible: cobrá en pesos.");
+            if (!_currentUserService.HasPermission("caja", "movements"))
+                throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, "Para recibir dólares billete hace falta el permiso de movimientos de caja (caja.movements).");
+            if (!MediosPagoCredito.TipoPorMedio.TryGetValue(medioPago, out var tipoMedio) || tipoMedio != TipoPago.Efectivo)
+                throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, "Los dólares billete se reciben solo con el medio «Efectivo».");
+            if (porcentajeAjuste != 0m)
+                throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida,
+                    "El medio de pago tiene recargo o descuento: cobrá en pesos y recibí los dólares desde el comprobante del cobro.");
+        }
+
         private async Task<PagoCuotaAplicado?> RegistrarCobroEnDolaresAsync(
             PagarCuotaViewModel pago, ModoCobroCuota modo, byte[]? cuotaRowVersionEsperada, string? motivoCotizacionVencida)
         {
@@ -411,6 +434,8 @@ namespace TheBuryProject.Services
                 await ValidarMedioPagoHabilitadoAsync(medioPago);
                 // 4.7: recargo o descuento del medio, como en pesos, sobre el equivalente en pesos de lo que se cancela.
                 var (porcentajeAjuste, tipoPagoMedio) = await ObtenerAjusteMedioPagoAsync(medioPago);
+                if (pago.DolaresBilleteUsd is not null)
+                    ExigirCobroEnDolaresBillete(medioPago, porcentajeAjuste);
                 var cajaActiva = cajaCandidata;
                 if (cajaActiva == null)
                     throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
@@ -440,6 +465,12 @@ namespace TheBuryProject.Services
                         pago.TipoCambioAceptadoId is null
                             ? "Falta la cotización que se le mostró al operador: recargá la pantalla y confirmá con la vista previa."
                             : $"La cotización del dólar cambió: ahora es $ {cotizacion.Compra:N4}. Revisá la nueva vista previa y volvé a confirmar.");
+                // Fase 4.8: con dólares billete, lo que se cobra en pesos es su equivalente a la cotización del cobro, hasta lo que cancela la deuda
+                // hoy: el excedente no es un cobro sino el vuelto en pesos, que entrega (y topea) la recepción de los billetes en la caja.
+                if (pago.DolaresBilleteUsd is { } billeteUsd)
+                    pago.MontoPagado = Math.Min(
+                        Math.Round(billeteUsd * cotizacion.Compra, 2, MidpointRounding.AwayFromZero),
+                        PesosParaCancelarDeuda(cuota, cotizacion.Compra, punitorioPendienteUsd));
                 var calculo = CalcularCobroEnDolares(cuota, cotizacion.Compra, pago.MontoPagado, adelanto, punitorioPendienteUsd);
                 var acreditacion = calculo.Acreditacion;
                 var ajuste = CalcularRecargoMedioPago(acreditacion.PesosAplicados, porcentajeAjuste);
@@ -464,8 +495,11 @@ namespace TheBuryProject.Services
                 await _context.SaveChangesAsync();
 
                 var saldoRestanteUsd = (cuota.MontoTotalUsd ?? 0m) - (cuota.MontoPagadoUsd ?? 0m);
+                // Con dólares billete el medio ya se validó como efectivo: el movimiento lo dice aunque no haya configuración de medios,
+                // porque la recepción de los billetes exige un cobro en efectivo.
+                var tipoPagoCaja = pago.DolaresBilleteUsd is not null ? TipoPago.Efectivo : tipoPagoMedio;
                 var movimientoCaja = await _cajaService.RegistrarMovimientoCuotaAsync(
-                    cuota.Id, cuota.Credito.Numero, cuota.NumeroCuota, acreditacion.PesosAplicados, ajuste, tipoPagoMedio, medioPago,
+                    cuota.Id, cuota.Credito.Numero, cuota.NumeroCuota, acreditacion.PesosAplicados, ajuste, tipoPagoCaja, medioPago,
                     _currentUserService.GetUsername(), cajaActiva.Id);
                 if (movimientoCaja == null)
                     throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.Conflicto, "Debe existir una caja abierta para registrar el pago.");
@@ -523,6 +557,23 @@ namespace TheBuryProject.Services
                     await _auditoria.RegistrarEventoAsync(
                         "creditos", "CobroConCotizacionVencida", nameof(PagoCuota),
                         $"PagoCuota {pagoCuota.Id}, cuota {cuota.Id}, cotización {cotizacion.Compra:N4} (id {cotizacion.Id}, dato del {cotizacion.FechaDatoUtc:u}) vencida. Autorizó {_currentUserService.GetUsername()}: {autorizacionVencida.Motivo.Trim()}");
+
+                // Fase 4.8: moneda de cobro elegida antes de confirmar. Los billetes se reciben en ESTA transacción (cambio en pesos + ingreso en dólares):
+                // si la recepción se rechaza, no queda el cobro. Clave de la recepción = la de la intención del cobro.
+                if (pago.DolaresBilleteUsd is { } usdRecibidos)
+                {
+                    try
+                    {
+                        await _cajaDolares!.RecibirAsync(
+                            new RecepcionDolares(movimientoCaja.AperturaCajaId, usdRecibidos, null, pagoCuota.Id, cotizacion.Id,
+                                pago.OperacionExternaId!.Value, ExigeCubrirTodo: true),
+                            _currentUserService.GetUsername());
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, ex.Message);
+                    }
+                }
 
                 // C-12: sin textos aprobados no se emiten documentos de un crédito en dólares; el comprobante informativo se arma al consultarlo.
                 await transaction.CommitAsync();

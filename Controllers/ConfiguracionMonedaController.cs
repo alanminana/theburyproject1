@@ -20,13 +20,46 @@ namespace TheBuryProject.Controllers
         private readonly IDolarCotizacionService _dolar;
         private readonly IRelojComercial _reloj;
         private readonly IConversionMonetariaService _conversiones;
+        private readonly ICajaDolaresService? _cajaDolares;
+        private readonly IVueltoDolaresConfiguracion? _vueltoDolares;
 
         public ConfiguracionMonedaController(
-            IDolarCotizacionService dolar, IRelojComercial reloj, IConversionMonetariaService conversiones)
+            IDolarCotizacionService dolar, IRelojComercial reloj, IConversionMonetariaService conversiones,
+            ICajaDolaresService? cajaDolares = null, IVueltoDolaresConfiguracion? vueltoDolares = null)
         {
             _dolar = dolar;
             _reloj = reloj;
             _conversiones = conversiones;
+            _cajaDolares = cajaDolares;
+            _vueltoDolares = vueltoDolares;
+        }
+
+        /// <summary>
+        /// Fase 4.8 (D48-02): tope del vuelto en pesos al recibir dólares billete. Permiso moneda.configure, motivo obligatorio y auditoría.
+        /// Solo con la caja en dólares disponible (hoy, el laboratorio). El valor definitivo queda sujeto a la aprobación comercial.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "moneda", Accion = "configure")]
+        public async Task<IActionResult> GuardarVueltoDolares(decimal? vueltoMaximoUsd, string? motivo, CancellationToken cancellationToken)
+        {
+            if (_vueltoDolares is null || _cajaDolares?.MotivoNoDisponible() is not null)
+                return Volver(ResultadoOperacionDolar.Falla("La caja en dólares no está disponible en esta instalación."));
+            if (vueltoMaximoUsd is not { } valor)
+                return Volver(ResultadoOperacionDolar.Falla("Ingresá el tope del vuelto en dólares."));
+            try
+            {
+                await _vueltoDolares.CambiarAsync(valor, motivo ?? string.Empty, cancellationToken);
+                return Volver(ResultadoOperacionDolar.Ok($"Tope del vuelto al recibir dólares billete: US$ {valor:N2}."));
+            }
+            catch (ArgumentException ex)
+            {
+                return Volver(ResultadoOperacionDolar.Falla(ex.Message));
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Volver(ResultadoOperacionDolar.Falla(ex.Message));
+            }
         }
 
         [HttpGet]
@@ -161,8 +194,13 @@ namespace TheBuryProject.Controllers
             var estado = await _dolar.ObtenerEstadoAsync(cancellationToken);
             var configuracion = estado.Configuracion;
 
+            var vueltoDolares = _vueltoDolares is not null && _cajaDolares?.MotivoNoDisponible() is null
+                ? await _vueltoDolares.ObtenerAsync(cancellationToken)
+                : null;
+
             return new ConfiguracionMonedaViewModel
             {
+                VueltoDolares = vueltoDolares,
                 Estado = estado,
                 FiltroTipo = tipo,
                 Historial = await _dolar.ObtenerHistorialAsync(tipo, pagina, cancellationToken),

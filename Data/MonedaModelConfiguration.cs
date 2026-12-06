@@ -70,10 +70,16 @@ namespace TheBuryProject.Data
             modelBuilder.Entity<ConfiguracionMoneda>(entity =>
             {
                 entity.ToTable("ConfiguracionesMoneda", t =>
+                {
                     // Fila única: la base rechaza una segunda configuración.
-                    t.HasCheckConstraint("CK_ConfiguracionesMoneda_FilaUnica", $"[Id] = {ConfiguracionMoneda.IdUnico}"));
+                    t.HasCheckConstraint("CK_ConfiguracionesMoneda_FilaUnica", $"[Id] = {ConfiguracionMoneda.IdUnico}");
+                    // Fase 4.8 (D48-02): tope del vuelto positivo. El máximo (US$ 100) lo controlan el servicio y la lectura: SQLite guarda los
+                    // decimales como texto y no compara bien un límite superior numérico.
+                    t.HasCheckConstraint("CK_ConfiguracionesMoneda_VueltoMaximoUsd", "[VueltoMaximoUsd] > 0");
+                });
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.VariacionMaximaPorcentaje).HasPrecision(5, 2);
+                entity.Property(e => e.VueltoMaximoUsd).HasPrecision(18, 2).HasDefaultValue(100m);
                 entity.Property(e => e.CompraAplicada).HasPrecision(18, 4);
                 entity.HasData(new
                 {
@@ -87,6 +93,7 @@ namespace TheBuryProject.Data
                     HorasVigenciaDato = 96,
                     VariacionMaximaPorcentaje = 15m,
                     CreditosEnDolaresHabilitados = false,
+                    VueltoMaximoUsd = 100m,
                     CreatedAt = FechaSemilla,
                     CreatedBy = "System",
                     IsDeleted = false

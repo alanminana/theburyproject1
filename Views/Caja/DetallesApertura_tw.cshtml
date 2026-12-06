@@ -78,6 +78,7 @@
     }
 
     <partial name="_ConciliacionCards" model="Model" />
+    @await Component.InvokeAsync("CajaDolares", new { aperturaId = Model.AperturaId, puedeRegistrar = Model.PuedeRegistrarMovimientos && !Model.EsVencida })
     <partial name="_ConciliacionTabs" model="Model" />
 
     <div class="cc-print-foot">

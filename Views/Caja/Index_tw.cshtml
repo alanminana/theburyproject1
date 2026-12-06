@@ -1,5 +1,6 @@
 @model TheBuryProject.ViewModels.CajasListViewModel
 @using TheBuryProject.Models.Enums
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 
 @{
     ViewData["Title"] = "Cajas";
@@ -26,6 +27,14 @@
     // Efectivo esperado lo calcula el backend (mismo criterio fisico que el detalle de apertura).
     var saldoTurnos = aperturasMostradas.Sum(a =>
         Model.ResumenFisicoPorApertura.TryGetValue(a.Id, out var r) ? r.CajaFisicaEsperada : 0m);
+
+    // Fase 4.8: dólares billete de los turnos mostrados (libro aparte; nunca se suman al efectivo en pesos).
+    var dolaresTurnos = 0m;
+    if (CajaDolares.MotivoNoDisponible() is null)
+    {
+        foreach (var a in aperturasMostradas)
+            dolaresTurnos += (await CajaDolares.ObtenerResumenAsync(a.Id)).Esperado;
+    }
 
     // Aperturas de un día comercial anterior: no se puede operar con ellas hasta cerrarlas.
     var sinCajasConfiguradas = !activas.Any() && !inactivas.Any();
@@ -107,6 +116,10 @@
                 <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">payments</span>Efectivo esperado</div>
                 <div class="kpi-value">$@saldoTurnos.ToString("N2")</div>
                 <div class="kpi-foot">suma de turnos en curso</div>
+                @if (dolaresTurnos > 0m)
+                {
+                    <div class="kpi-foot" data-kpi-dolares>y US$ @dolaresTurnos.ToString("N2") en dólares billete (aparte)</div>
+                }
             </div>
             <div class="kpi">
                 <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">pending_actions</span>Cajas en uso</div>

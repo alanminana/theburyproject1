@@ -84,8 +84,10 @@ namespace TheBuryProject.Services
             ISeguridadAuditoriaService? auditoria = null,
             ICompuertaCreditosDolarizados? compuertaDolares = null,
             ICotizacionDeudaProvider? cotizacionesDolares = null,
-            IHabilitacionCreditosDolares? habilitacionDolares = null)
+            IHabilitacionCreditosDolares? habilitacionDolares = null,
+            ICajaDolaresService? cajaDolares = null)
         {
+            _cajaDolares = cajaDolares;
             _habilitacionDolares = habilitacionDolares;
             _auditoria = auditoria;
             _compuertaDolares = compuertaDolares;
@@ -1159,8 +1161,13 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("El cliente de la venta fue dado de baja: no se puede confirmar la venta.");
         }
 
-        public async Task<bool> ConfirmarVentaAsync(int id)
+        public Task<bool> ConfirmarVentaAsync(int id) => ConfirmarVentaAsync(id, null);
+
+        public async Task<bool> ConfirmarVentaAsync(int id, CobroDolaresConfirmacion? cobroDolares)
         {
+            if (cobroDolares is not null)
+                ExigirCobroEnDolaresDisponible();
+
             await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
 
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -1279,6 +1286,22 @@ namespace TheBuryProject.Services
                         venta.TotalACobrar,
                         venta.TipoPago,
                         usuario);
+
+                    // Fase 4.8: moneda de cobro elegida antes de confirmar. Los dólares se reciben en esta misma transacción: si la recepción
+                    // se rechaza (cotización cambiada, dólares que no cubren el total, vuelto sobre el tope, pesos insuficientes), no se confirma nada.
+                    if (cobroDolares is not null)
+                    {
+                        if (venta.TipoPago != TipoPago.Efectivo)
+                            throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
+                        await _cajaDolares!.RecibirAsync(
+                            new RecepcionDolares(aperturaActiva.Id, cobroDolares.MontoUsd, venta.Id, null,
+                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: true),
+                            usuario);
+                    }
+                }
+                else if (cobroDolares is not null)
+                {
+                    throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
                 }
 
                 await EmitirDocumentosVentaConfirmadaAsync(venta);
@@ -1294,6 +1317,17 @@ namespace TheBuryProject.Services
                 _logger.LogError(ex, "ConfirmarVentaAsync error al confirmar venta {Id}", id);
                 throw;
             }
+        }
+
+        /// <summary>Cobro en dólares al confirmar: caja en dólares disponible (compuerta) y permiso de movimientos de caja, como la recepción posterior.</summary>
+        private void ExigirCobroEnDolaresDisponible()
+        {
+            if (_cajaDolares is null)
+                throw new InvalidOperationException("La caja en dólares no está disponible en esta instalación.");
+            if (_cajaDolares.MotivoNoDisponible() is { } motivo)
+                throw new InvalidOperationException("La caja en dólares no está disponible: " + motivo);
+            if (!_currentUserService.HasPermission("caja", "movements"))
+                throw new InvalidOperationException("Para cobrar en dólares billete hace falta el permiso de movimientos de caja (caja.movements).");
         }
 
         // Tramo común de ConfirmarVentaAsync y ConfirmarVentaCreditoAsync (mismo orden en ambos).
@@ -1635,6 +1669,7 @@ namespace TheBuryProject.Services
         /// hay que volver a configurar para que el cliente acepte la nueva (C-01 B). Nada se guardó todavía.
         /// </summary>
         private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
+        private readonly ICajaDolaresService? _cajaDolares;
 
         private async Task AutorizarOtorgamientoEnDolaresAsync(Credito credito)
         {

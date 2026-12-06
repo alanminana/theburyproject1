@@ -832,7 +832,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         bool ventaConfirmada;
         try
         {
-            ventaConfirmada = await _ventaService.ConfirmarVentaAsync(venta.Id);
+            // Fase 4.8: con «Dólares billete» la recepción va en la misma transacción que la confirmación; si se rechaza, la venta queda sin confirmar.
+            ventaConfirmada = await _ventaService.ConfirmarVentaAsync(venta.Id, request.CobroDolares?.ACobro());
         }
         catch (InvalidOperationException ex)
         {

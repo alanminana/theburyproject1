@@ -25,6 +25,13 @@ namespace TheBuryProject.Models.Enums
         DevolucionCliente = 20,
         ReversionVenta = 21,
         AjusteCaja = 30,
+        /// <summary>
+        /// Fase 4.8: el cliente entregó dólares billete por un importe en pesos. Egreso en EFECTIVO de la caja en pesos por el
+        /// equivalente (oficial comprador); los dólares entran en el libro de dólares (MovimientoCajaDolares) vinculado.
+        /// </summary>
+        CambioMoneda = 40,
+        /// <summary>Fase 4.8: traslado de dólares billete entre cajas (solo en el libro de dólares; ver TrasladoDolares).</summary>
+        TrasladoEntreCajas = 41,
         Otro = 99
     }
 }

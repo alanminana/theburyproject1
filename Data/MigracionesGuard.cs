@@ -21,7 +21,9 @@ namespace TheBuryProject.Data
     {
         private static readonly System.Text.RegularExpressions.Regex Ddl = new(
             @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo|PermiteDolares|Credito_Dolarizacion_Fase45_Habilitacion" +
-            @"|Credito_Dolarizacion_Fase47_Complementos|TasaMensualUsd|GastosAdministrativosDolares|MontoGastosUsd|DiferenciaCambio|ComprobantesDiferenciaCambio",
+            @"|Credito_Dolarizacion_Fase47_Complementos|TasaMensualUsd|GastosAdministrativosDolares|MontoGastosUsd|DiferenciaCambio|ComprobantesDiferenciaCambio" +
+            @"|Moneda_Fase48_|PreferenciasMonedaUsuario|MovimientosCajaDolares|MontoInicialUsd|ArqueoDolares|MonedaCobro" +
+            @"|CobrosDolaresPendientes|VueltoMaximoUsd|VueltoPesos|TrasladosDolares",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         public override Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> NonQueryExecuting(

@@ -80,6 +80,9 @@ public sealed class CotizacionConversionRequest
     // se factura y el resultado lo indica explícitamente — nunca se fuerza ni se asume.
     public bool ConfirmarVenta { get; init; } = false;
     public bool Facturar { get; init; } = false;
+
+    /// <summary>Fase 4.8: moneda de cobro elegida antes de confirmar (pesos o dólares billete). Solo aplica con ConfirmarVenta.</summary>
+    public TheBuryProject.ViewModels.CobroDolaresFormulario? CobroDolares { get; init; }
     // El <select> del Cotizador manda "A"/"B"/"C" (mismos valores que el <select
     // id="modal-tipo-factura"> de Venta/Create) — el resto del wire de este DTO no tiene
     // convertidor de enum-a-string global, así que se declara acá puntualmente.

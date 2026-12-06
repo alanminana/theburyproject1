@@ -685,7 +685,9 @@ namespace TheBuryProject.Controllers
             // (ver ProcesarAccionPostGuardadoAsync). "guardar" preserva el comportamiento
             // histórico de este botón (botón secundario "Guardar sin confirmar").
             [FromForm] string accionConfirmacion = "guardar",
-            [FromForm] TipoFactura tipoFactura = TipoFactura.B)
+            [FromForm] TipoFactura tipoFactura = TipoFactura.B,
+            // Fase 4.8: moneda de cobro elegida antes de confirmar (pesos o dólares billete).
+            [Bind(Prefix = CobroDolaresFormulario.Prefijo)] CobroDolaresFormulario? cobroDolares = null)
         {
             try
             {
@@ -787,7 +789,7 @@ namespace TheBuryProject.Controllers
                     // configurar los créditos que siguen PendienteConfiguracion.
                     if (resultado.CreditoConfigurado)
                     {
-                        return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura);
+                        return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares);
                     }
 
                     TempData["Success"] = "Venta actualizada. Crédito listo para configurar.";
@@ -797,7 +799,7 @@ namespace TheBuryProject.Controllers
                         new { id = resultado.CreditoId, ventaId = resultado.Id, returnUrl = returnToVentaDetailsUrl });
                 }
 
-                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura);
+                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares);
             }
             catch (CambioDeImportesSinConfirmarException ex)
             {
@@ -838,7 +840,8 @@ namespace TheBuryProject.Controllers
         private async Task<IActionResult> ProcesarAccionPostGuardadoAsync(
             int id,
             string accionConfirmacion,
-            TipoFactura tipoFactura)
+            TipoFactura tipoFactura,
+            CobroDolaresFormulario? cobroDolares = null)
         {
             var usuarioActual = User ?? new ClaimsPrincipal(new ClaimsIdentity());
             var puedeFacturar = usuarioActual.TienePermiso(ModuloVentas, AccionFacturar);
@@ -856,13 +859,13 @@ namespace TheBuryProject.Controllers
             switch (accionConfirmacion)
             {
                 case "confirmar-facturar" when puedeFacturar:
-                    return await EjecutarConfirmarYFacturarAsync(id, tipoFactura);
+                    return await EjecutarConfirmarYFacturarAsync(id, tipoFactura, cobroDolares);
                 case "confirmar":
                 case "confirmar-facturar":
                     // Sin permiso de facturar (checkbox forzado a mano sin el permiso real,
                     // o venta con Crédito Personal donde ConfirmarYFacturar ya se autobloquea):
                     // degrada a "solo confirmar" en vez de descartar el guardado ya aplicado.
-                    return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental: false, motivoExcepcionDocumental: null);
+                    return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental: false, motivoExcepcionDocumental: null, cobroDolares);
                 default:
                     TempData["Success"] = "Venta actualizada exitosamente";
                     return RedirectToAction(nameof(Details), new { id });
@@ -1120,7 +1123,8 @@ namespace TheBuryProject.Controllers
         private async Task<IActionResult> EjecutarConfirmarVentaAsync(
             int id,
             bool aplicarExcepcionDocumental,
-            string? motivoExcepcionDocumental)
+            string? motivoExcepcionDocumental,
+            CobroDolaresFormulario? cobroDolares = null)
         {
             try
             {
@@ -1155,6 +1159,10 @@ namespace TheBuryProject.Controllers
                     venta.RequiereAutorizacion,
                     venta.EstadoAutorizacion);
 
+                var cobro = cobroDolares?.ACobro();
+                if (cobro is not null && venta.TipoPago != TipoPago.Efectivo)
+                    throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
+
                 if (venta.TipoPago == TipoPago.CreditoPersonal)
                 {
                     return await ConfirmarVentaCreditoPersonalAsync(
@@ -1162,14 +1170,16 @@ namespace TheBuryProject.Controllers
                 }
 
                 // Para otros tipos de pago
-                var resultado = await _ventaService.ConfirmarVentaAsync(id);
+                var resultado = await _ventaService.ConfirmarVentaAsync(id, cobro);
                 _logger.LogInformation(
                     "Confirmar(POST) venta {Id} resultado confirmacion {Resultado}",
                     id,
                     resultado);
                 if (resultado)
                 {
-                    TempData["Success"] = "Venta confirmada exitosamente. El stock ha sido descontado.";
+                    TempData["Success"] = cobro is null
+                        ? "Venta confirmada exitosamente. El stock ha sido descontado."
+                        : $"Venta confirmada y cobrada en dólares billete (US$ {cobro.MontoUsd:N2}). El stock ha sido descontado.";
                 }
                 else
                 {
@@ -1837,7 +1847,7 @@ namespace TheBuryProject.Controllers
         // Confirmar + facturar en un paso (mostrador). Sólo la invoca Edit(POST) cuando el
         // operador tilda "Facturar" al confirmar desde el wizard; ya no existe una acción
         // pública propia (Venta/ConfirmarYFacturar fue retirada: ningún formulario la posteaba).
-        private async Task<IActionResult> EjecutarConfirmarYFacturarAsync(int id, TipoFactura tipo)
+        private async Task<IActionResult> EjecutarConfirmarYFacturarAsync(int id, TipoFactura tipo, CobroDolaresFormulario? cobroDolares = null)
         {
             // Antes de cualquier efecto (confirmar descuenta stock): tipo inválido => nada se procesa.
             if (!TipoFacturaEmision.EsPermitido(tipo))
@@ -1877,7 +1887,8 @@ namespace TheBuryProject.Controllers
                     venta.TipoPago,
                     _currentUser.GetUsername());
 
-                var confirmada = await _ventaService.ConfirmarVentaAsync(id);
+                var cobro = cobroDolares?.ACobro();
+                var confirmada = await _ventaService.ConfirmarVentaAsync(id, cobro);
                 if (!confirmada)
                 {
                     TempData["Error"] = "No se pudo confirmar la venta; no se generó la factura.";
@@ -1894,7 +1905,9 @@ namespace TheBuryProject.Controllers
                 var facturada = await _ventaService.FacturarVentaAsync(id, facturaViewModel);
                 if (facturada)
                 {
-                    TempData["Success"] = "Venta confirmada y facturada en un solo paso. El stock fue descontado.";
+                    TempData["Success"] = cobro is null
+                        ? "Venta confirmada y facturada en un solo paso. El stock fue descontado."
+                        : $"Venta confirmada, cobrada en dólares billete (US$ {cobro.MontoUsd:N2}) y facturada en un solo paso. El stock fue descontado.";
                 }
                 else
                 {

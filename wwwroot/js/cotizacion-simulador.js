@@ -1684,7 +1684,20 @@
                 ? 'Continuar con excepción'
                 : (state.facturarConfig ? 'Confirmar y facturar' : 'Confirmar Mi Venta');
         }
+        // Fase 4.8: moneda de cobro (pesos o dólares billete), solo para efectivo en un pago.
+        window.MonedaCobro?.configurar(monedaCobroRoot(), {
+            total: hayOpcion && row.plan ? Number(row.plan.total) : Number.NaN,
+            esEfectivo: hayOpcion && esEfectivoMedio(row.opcion.medioPago) && Number(row.plan.cantidadCuotas || 1) <= 1
+        });
         window.openModal?.('modal-confirmar-venta');
+    }
+
+    function monedaCobroRoot() {
+        return document.querySelector('#modal-confirmar-venta [data-moneda-cobro]');
+    }
+
+    function esEfectivoMedio(medio) {
+        return medio === 0 || medio === '0' || medio === 'Efectivo';
     }
 
     // COTIZACION-MIVENTA-02 (§CAMINO A del pedido): click en "Confirmar Mi Venta" — corre
@@ -1811,7 +1824,9 @@
         try {
             const { resp, data } = await postConversion('convertir', {
                 confirmarVenta: true,
-                facturar: !!state.facturarConfig
+                facturar: !!state.facturarConfig,
+                // Fase 4.8: null = cobro en pesos.
+                cobroDolares: state.cobroDolares || null
             });
 
             if (!resp.ok || !data.exitoso || !data.ventaId) {
@@ -3436,8 +3451,15 @@
             continuarConWizard();
         });
         els.confirmarAceptar?.addEventListener('click', () => {
+            // Fase 4.8: con dólares billete inválidos el modal queda abierto (el bloque muestra el motivo).
+            const cobro = window.MonedaCobro?.leer(monedaCobroRoot()) || null;
+            if (cobro && cobro.error) {
+                monedaCobroRoot()?.querySelector('[data-moneda-cobro-usd]')?.focus();
+                return;
+            }
+            state.cobroDolares = cobro;
             window.closeModal?.('modal-confirmar-venta');
-            continuarConOpcion();
+            continuarConOpcion().finally(() => { state.cobroDolares = null; });
         });
         els.confirmarCancelar?.addEventListener('click', () => window.closeModal?.('modal-confirmar-venta'));
         els.pasarVenta?.addEventListener('click', pasarAVenta);

@@ -19,6 +19,10 @@ namespace TheBuryProject.Models.Entities
         [Column(TypeName = "decimal(18,2)")]
         public decimal MontoInicial { get; set; }
 
+        /// <summary>Fase 4.8: fondo inicial en dólares billete. Va solo al saldo y al arqueo en dólares; nunca a los de pesos.</summary>
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal MontoInicialUsd { get; set; }
+
         [Required]
         [StringLength(50)]
         public string UsuarioApertura { get; set; } = string.Empty;
@@ -32,5 +36,6 @@ namespace TheBuryProject.Models.Entities
         public virtual Caja Caja { get; set; } = null!;
         public virtual ICollection<MovimientoCaja> Movimientos { get; set; } = new List<MovimientoCaja>();
         public virtual CierreCaja? Cierre { get; set; }
+        public virtual ICollection<MovimientoCajaDolares> MovimientosDolares { get; set; } = new List<MovimientoCajaDolares>();
     }
 }

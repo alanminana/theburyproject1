@@ -1,7 +1,7 @@
 @model TheBuryProject.ViewComponents.NotaCotizacionAplicada
 @if (Model.Compra is { } compra)
 {
-    <p class="mb-4 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm text-slate-300" role="note" data-nota-cotizacion-aplicada>
+    <p class="mb-4 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm text-slate-300" role="note" data-nota-cotizacion-aplicada data-moneda-fija>
         Precios dolarizados: los costos y precios actuales en pesos corresponden a la cotización aplicada de <span class="whitespace-nowrap">$ @compra.ToString("N2")</span> por dólar.
         @Model.Aclaracion
         @if (Model.EnlazarEdicion && User.TienePermiso("precios", "view"))

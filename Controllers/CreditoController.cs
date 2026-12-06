@@ -1719,7 +1719,8 @@ namespace TheBuryProject.Controllers
                 rowVersion,
                 input.OperacionExternaId,
                 input.MotivoCotizacionVencida,
-                input.TipoCambioAceptadoId);
+                input.TipoCambioAceptadoId,
+                input.DolaresBilleteUsd);
 
         private static PagoCuotaContextoViewModel MapContexto(PagoCuotaContextoResultado source) => new()
         {

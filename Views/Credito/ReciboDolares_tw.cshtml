@@ -1,15 +1,24 @@
 @using TheBuryProject.Services.Models
 @model ReciboInformativoDolares
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 @{
     ViewData["Title"] = "Comprobante informativo de cobro en dólares";
     var volverHref = Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
+    // Fase 4.8, lote 3: moneda cobrada. Los dólares billete entregados por este cobro (si los hubo) y el acceso para recibirlos.
+    var dolaresDisponibles = CajaDolares.MotivoNoDisponible() is null;
+    var recepciones = dolaresDisponibles ? await CajaDolares.ObtenerRecepcionesAsync(null, Model.PagoCuotaId) : new();
+    var puedeRecibirDolares = dolaresDisponibles && Model.MovimientoCajaId.HasValue && User.TienePermiso("caja", "movements")
+        && string.Equals(Model.MedioPago, "Efectivo", StringComparison.OrdinalIgnoreCase)
+        && recepciones.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) < Model.TotalCobrado;
+    // D48-04: cobro en dólares declarado y sin completar (bloquea el cierre de la caja).
+    var cobroDolaresPendiente = puedeRecibirDolares && await CajaDolares.ObtenerDeclaracionAbiertaAsync(null, Model.PagoCuotaId) is not null;
 }
 
 @section Styles {
     <partial name="_CreditoModuleStyles" />
 }
 
-<div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:720px">
+<div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:720px" data-moneda-fija>
     <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
         <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
         Volver al crédito
@@ -21,6 +30,15 @@
             <p class="page-sub" style="margin-top:.3rem">Crédito <span class="mono">@Model.NumeroCredito</span> · @Model.ClienteNombre · Cuota @Model.NumeroCuota</p>
         </div>
     </div>
+
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-ok" style="margin-top:1rem" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><div>@ok</div></div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><div>@error</div></div>
+    }
 
     <div class="alert alert-warn" style="margin-top:1.25rem" role="note">
         <span class="material-symbols-outlined" aria-hidden="true">info</span>
@@ -39,9 +57,9 @@
                 <span class="block text-xs muted-2" data-desglose-usd>cuota US$ @Model.UsdACuota.ToString("N2") · punitorio US$ @Model.UsdAPunitorio.ToString("N2") (@Model.PesosAPunitorio.ToString("C2"))</span></dd></div>
             <div class="kv-row"><dt>Ajuste del medio de pago</dt><dd class="num" data-ajuste>@Model.AjusteMedioPago.ToString("C2")@(Model.PorcentajeAjusteMedioPago != 0m ? $" ({Model.PorcentajeAjusteMedioPago:0.##} %)" : "")</dd></div>
             <div class="kv-row"><dt>Total cobrado (entra a caja)</dt><dd class="num" data-total-cobrado><strong>@Model.TotalCobrado.ToString("C2")</strong></dd></div>
-            <div class="kv-row"><dt>Cotización aplicada (dólar oficial comprador)</dt><dd class="num">$ @Model.TipoCambioCobro.ToString("N4")</dd></div>
+            <div class="kv-row"><dt>Cotización aplicada (dólar oficial comprador)</dt><dd class="num" data-moneda-fija>$ @Model.TipoCambioCobro.ToString("N4")</dd></div>
             <div class="kv-row"><dt>Saldo restante de la cuota</dt><dd class="num">US$ @Model.SaldoUsdRestanteCuota.ToString("N2")</dd></div>
-            <div class="kv-row"><dt>Cotización de origen del crédito</dt><dd class="num">$ @Model.TipoCambioOrigen.ToString("N4")</dd></div>
+            <div class="kv-row"><dt>Cotización de origen del crédito</dt><dd class="num" data-moneda-fija>$ @Model.TipoCambioOrigen.ToString("N4")</dd></div>
             <div class="kv-row"><dt>La parte de cuota a la cotización de origen</dt><dd class="num">@Model.PesosAlOrigen.ToString("C2") <span class="text-xs muted-2">(informativo)</span></dd></div>
             <div class="kv-row"><dt>Diferencia respecto del origen</dt><dd class="num">@Model.DiferenciaRespectoDelOrigen.ToString("C2") <span class="text-xs muted-2">(sin tratamiento contable asignado)</span></dd></div>
             @if (Model.MovimientoCajaId.HasValue)
@@ -55,4 +73,36 @@
             }
         </dl>
     </section>
+
+    @if (recepciones.Count > 0 || puedeRecibirDolares)
+    {
+        <section class="card card-pad" style="margin-top:1rem" aria-labelledby="recibo-dolares-titulo" data-recepciones-dolares>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="recibo-dolares-titulo" class="sec-title">Dólares billete recibidos</h2>
+                @if (puedeRecibirDolares)
+                {
+                    <form asp-controller="CajaDolares" asp-action="Declarar" asp-route-pagoCuotaId="@Model.PagoCuotaId" method="post" data-prevent-double-submit>
+                        <button type="submit" class="btn btn-ghost">
+                            <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
+                            @(cobroDolaresPendiente ? "Completar cobro en dólares (pendiente)" : "Recibir dólares billete")
+                        </button>
+                    </form>
+                }
+            </div>
+            @if (recepciones.Count == 0)
+            {
+                <p class="text-sm muted" style="margin-top:.5rem">Este cobro se pagó en pesos. Si el cliente entrega dólares billete, registralos acá: se cambian a la cotización del cobro.</p>
+            }
+            else
+            {
+                <dl class="kv" style="margin-top:.75rem">
+                    @foreach (var r in recepciones)
+                    {
+                        <div class="kv-row"><dt>@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.FechaMovimiento, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial).ToString("dd/MM/yyyy HH:mm") · #@r.Id</dt>
+                            <dd class="num"><strong>US$ @r.MontoUsd.ToString("N2")</strong> <span class="block text-xs muted-2"><span class="whitespace-nowrap">a $ @r.TipoCambio?.ToString("N2")</span> = <span class="whitespace-nowrap">@r.EquivalentePesos?.ToString("C2")</span>@(string.IsNullOrEmpty(r.Observaciones) ? "" : " · " + r.Observaciones)</span></dd></div>
+                    }
+                </dl>
+            }
+        </section>
+    }
 </div>

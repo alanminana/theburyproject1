@@ -10,4 +10,10 @@ public sealed class DiferenciaCajaSinJustificacionException : InvalidOperationEx
         : base("Debe proporcionar una justificación para la diferencia encontrada")
     {
     }
+
+    /// <summary>Fase 4.8: diferencia en el arqueo de dólares billete.</summary>
+    public DiferenciaCajaSinJustificacionException(string mensaje)
+        : base(mensaje)
+    {
+    }
 }

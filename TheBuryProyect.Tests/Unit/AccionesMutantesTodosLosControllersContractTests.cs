@@ -26,6 +26,7 @@ public class AccionesMutantesTodosLosControllersContractTests
         ["NotaRapidaApiController.*"] = "notas personales: solo el dueño ve y modifica las suyas",
         ["MercadoLibreWebhookController.Recibir"] = "webhook externo anónimo (firma pendiente, diferido por el usuario)",
         ["DiagnosticoController.*"] = "solo SuperAdmin y solo Development",
+        ["MonedaVisualizacionController.Cambiar"] = "preferencia personal de visualización (ARS/USD) del propio usuario: no cambia importes ni operaciones",
     };
 
     private static bool EsExcepcion(Type t, MethodInfo m) =>

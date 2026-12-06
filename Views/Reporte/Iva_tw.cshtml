@@ -5,7 +5,8 @@
     string tipo = (filtro.Tipo ?? "ambas").ToLowerInvariant();
 }
 
-<div class="max-w-7xl mx-auto space-y-6">
+@* Fase 4.8: reporte fiscal en pesos; la moneda de visualización no lo convierte. *@
+<div class="max-w-7xl mx-auto space-y-6" data-moneda-fija>
 
     <div class="flex items-center gap-3">
         <a asp-action="Index" class="text-slate-400 hover:text-slate-300 transition-colors">

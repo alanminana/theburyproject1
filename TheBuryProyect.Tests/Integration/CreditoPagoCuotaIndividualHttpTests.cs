@@ -229,6 +229,41 @@ public sealed class CreditoPagoCuotaIndividualHttpTests : IClassFixture<CustomWe
         Assert.Contains($"<input type=\"hidden\" name=\"returnUrl\" value=\"{origen}\"", htmlError);
     }
 
+    // Fase 4.8 (revisión de Codex): elegir «Dólares billete» sin informar los dólares no puede registrar el cobro en pesos.
+    [Theory]
+    [InlineData("USD", null)]
+    [InlineData("ARS", "100")]
+    [InlineData("EUR", null)]
+    public async Task Post_MonedaDeCobroIncoherente_Devuelve400SinPersistir(string moneda, string? dolares)
+    {
+        var escenario = await SeedAsync(moneda switch { "USD" => 11, "ARS" => 12, _ => 13 });
+        await _factory.SeedUserWithCreditoPayBothPermissionsAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoPayBothPermsUserId);
+        var html = await GetHtmlAsync(client, escenario.CuotaId);
+        var before = await SnapshotAsync(escenario.CuotaId);
+        var extra = new Dictionary<string, string> { ["Input.MonedaCobro"] = moneda };
+        if (dolares != null)
+            extra["Input.DolaresBilleteUsd"] = dolares;
+
+        using var preview = Formulario(html, "100.00", extra: extra);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync($"{PagoUrl(escenario.CuotaId)}/Preview", preview)).StatusCode);
+        using var request = Formulario(html, "100.00", extra: extra);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(PagoUrl(escenario.CuotaId), request)).StatusCode);
+        Assert.Equal(before, await SnapshotAsync(escenario.CuotaId));
+    }
+
+    [Fact]
+    public async Task Preview_MonedaDeCobroEnPesosSinDolares_SigueFuncionando()
+    {
+        var escenario = await SeedAsync(14);
+        await _factory.SeedUserWithCreditoPayBothPermissionsAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoPayBothPermsUserId);
+        var html = await GetHtmlAsync(client, escenario.CuotaId);
+
+        using var preview = Formulario(html, "100.00", extra: new Dictionary<string, string> { ["Input.MonedaCobro"] = "ARS" });
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"{PagoUrl(escenario.CuotaId)}/Preview", preview)).StatusCode);
+    }
+
     private static string PagoUrl(int cuotaId) => $"/Credito/PagarCuota/{cuotaId}";
 
     /// <summary>Location del redirect puede ser relativo (Uri.IsAbsoluteUri=false no soporta .Query).</summary>
@@ -251,7 +286,7 @@ public sealed class CreditoPagoCuotaIndividualHttpTests : IClassFixture<CustomWe
     }
 
     private static FormUrlEncodedContent Formulario(
-        string html, string monto, string? rowVersion = null, string? returnUrl = null)
+        string html, string monto, string? rowVersion = null, string? returnUrl = null, IReadOnlyDictionary<string, string>? extra = null)
     {
         var valores = new Dictionary<string, string>
         {
@@ -264,6 +299,8 @@ public sealed class CreditoPagoCuotaIndividualHttpTests : IClassFixture<CustomWe
         };
         if (returnUrl != null)
             valores["returnUrl"] = returnUrl;
+        foreach (var (clave, valor) in extra ?? new Dictionary<string, string>())
+            valores[clave] = valor;
         return new FormUrlEncodedContent(valores);
     }
 

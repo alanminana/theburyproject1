@@ -23,7 +23,7 @@
     var mostrarEnlace = ViewData["MostrarEnlaceMoneda"] is true && User.TienePermiso("moneda", "view");
 }
 
-<section class="dolar-card card-erp-panel p-4 sm:p-5" aria-labelledby="dolar-card-titulo" data-dolar-card>
+<section class="dolar-card card-erp-panel p-4 sm:p-5" aria-labelledby="dolar-card-titulo" data-dolar-card data-moneda-fija>
     <div class="dolar-card__head">
         <h2 id="dolar-card-titulo" class="text-base font-semibold text-slate-100">Cotización del dólar</h2>
         @if (Model != null)

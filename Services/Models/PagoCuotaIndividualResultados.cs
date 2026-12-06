@@ -15,7 +15,8 @@ public sealed record PagoCuotaIndividualComando(
     byte[] CuotaRowVersionEsperada,
     Guid? OperacionExternaId = null,
     string? MotivoCotizacionVencida = null,
-    int? TipoCambioAceptadoId = null);
+    int? TipoCambioAceptadoId = null,
+    decimal? DolaresBilleteUsd = null);
 
 /// <summary>Lectura autoritativa necesaria para renderizar el pago de una cuota.</summary>
 public sealed record PagoCuotaContextoResultado(

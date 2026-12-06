@@ -1,0 +1,91 @@
+@model TheBuryProject.ViewModels.MovimientoCajaDolaresViewModel
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Moneda
+@{
+    ViewData["Title"] = "Movimiento en dólares";
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+}
+
+<div class="caja-page-shell space-y-4">
+    <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
+        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver al turno
+    </a>
+
+    <div class="page-head">
+        <div class="min-w-0">
+            <h1 class="page-title">Movimiento en dólares billete</h1>
+            <p class="page-sub">Ingreso o egreso de dólares del turno de <strong>@(Model.CajaNombre ?? "Caja")</strong>. No cambia la caja en pesos.</p>
+        </div>
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400 empty:hidden" role="alert"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <form asp-action="RegistrarMovimiento" method="post" data-prevent-double-submit class="lg:col-span-2 card card-pad space-y-4">
+            <input type="hidden" asp-for="AperturaCajaId" />
+            <input type="hidden" asp-for="IdempotencyKey" />
+
+            <fieldset>
+                <legend class="label">Tipo de movimiento <span class="req">*</span></legend>
+                <div class="flex flex-wrap gap-4">
+                    <label class="inline-flex items-center gap-2"><input type="radio" asp-for="Tipo" value="@TipoMovimientoCaja.Ingreso" /> Ingreso</label>
+                    <label class="inline-flex items-center gap-2"><input type="radio" asp-for="Tipo" value="@TipoMovimientoCaja.Egreso" /> Egreso</label>
+                </div>
+                <span asp-validation-for="Tipo" class="text-rose-500 text-xs"></span>
+            </fieldset>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label asp-for="Concepto" class="label">Concepto <span class="req">*</span></label>
+                    <select asp-for="Concepto" class="field" required>
+                        @foreach (var grupo in CajaDolaresService.ConceptosManuales)
+                        {
+                            <optgroup label="@(grupo.Key == TipoMovimientoCaja.Ingreso ? "Ingresos" : "Egresos")">
+                                @foreach (var c in grupo.Value)
+                                {
+                                    <option value="@c" selected="@(Model.Concepto == c)">@CajaDolaresService.NombreConcepto(c)</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <p class="hint">Depósito solo como ingreso; extracción y gasto solo como egreso.</p>
+                    <span asp-validation-for="Concepto" class="text-rose-500 text-xs"></span>
+                </div>
+                <div>
+                    <label asp-for="MontoUsd" class="label">Importe <span class="req">*</span></label>
+                    <div class="field-money field-money--usd">
+                        <span class="cur">US$</span>
+                        <input asp-for="MontoUsd" type="number" step="0.01" min="0.01" max="1000000" class="field" placeholder="0.00" required />
+                    </div>
+                    <span asp-validation-for="MontoUsd" class="text-rose-500 text-xs"></span>
+                </div>
+            </div>
+
+            <div>
+                <label asp-for="Descripcion" class="label">Descripción <span class="req">*</span></label>
+                <input asp-for="Descripcion" class="field" maxlength="500" required />
+                <span asp-validation-for="Descripcion" class="text-rose-500 text-xs"></span>
+            </div>
+            <div>
+                <label asp-for="Referencia" class="label">Referencia <span class="muted-2 font-normal">(opcional)</span></label>
+                <input asp-for="Referencia" class="field" maxlength="100" />
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="btn btn-ghost no-underline">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Registrar</button>
+            </div>
+        </form>
+
+        <aside class="card card-pad space-y-2" aria-label="Saldo en dólares">
+            <div class="result-label">Dólares en caja</div>
+            <div class="result-value">US$ @Model.SaldoUsd.ToString("N2", ar)</div>
+            <p class="text-sm muted">Un egreso no puede superar este saldo: los dólares billete no quedan en negativo.</p>
+        </aside>
+    </div>
+</div>
+
+@section Styles {
+    <partial name="~/Views/Caja/_CajaModuleStyles.cshtml" />
+}
