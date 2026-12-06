@@ -405,6 +405,14 @@ namespace TheBuryProject.Controllers
                 TempData[venta.RequiereAutorizacion ? "Warning" : "Success"] = mensajeCreacion;
                 return RedirectToAction(nameof(Details), new { id = venta.Id });
             }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                _logger.LogInformation("Create(POST) espera la confirmación de importes nuevos");
+                ModelState.Remove(nameof(VentaViewModel.ConfirmacionImportes));
+                ModelState.AddModelError("", ex.Message);
+                viewModel.ImportesAConfirmar = ex.Comparacion;
+                return await RetornarVistaConDatos(viewModel);
+            }
             catch (CondicionesPagoVentaException ex)
             {
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
@@ -517,6 +525,16 @@ namespace TheBuryProject.Controllers
                     success = false,
                     message = ex.Message,
                     errors = ErrorGlobal(ex.Message)
+                });
+            }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    confirmacionImportes = ex.Comparacion
                 });
             }
             catch (CondicionesPagoVentaException ex)
@@ -742,6 +760,13 @@ namespace TheBuryProject.Controllers
 
                 return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura);
             }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                _logger.LogInformation("Edit(POST) venta {Id} espera la confirmación de importes nuevos", id);
+                ModelState.AddModelError("", ex.Message);
+                viewModel.ImportesAConfirmar = ex.Comparacion;
+                return await RetornarVistaEdicionConDatos(viewModel);
+            }
             catch (CondicionesPagoVentaException ex)
             {
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
@@ -876,6 +901,16 @@ namespace TheBuryProject.Controllers
                     creditoId = resultado.CreditoId,
                     rowVersion = resultado.RowVersion,
                     message = "Venta actualizada."
+                });
+            }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    confirmacionImportes = ex.Comparacion
                 });
             }
             catch (CondicionesPagoVentaException ex)

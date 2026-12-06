@@ -730,6 +730,8 @@ namespace TheBuryProject.Services
         /// </summary>
         public async Task<Producto> ActualizarStockAsync(int id, decimal cantidad)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             try
             {
                 var producto = await _context.Productos.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);

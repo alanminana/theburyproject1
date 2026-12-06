@@ -64,6 +64,8 @@
     <noscript><button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button></noscript>
 </form>
 
+@await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
+
 <partial name="_ProductosResultados" model="Model" />
 
 <div id="selection-bar" class="inv-selection" hidden>

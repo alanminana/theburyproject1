@@ -257,6 +257,8 @@ namespace TheBuryProject.Controllers
                 ProductoNombre = producto.Nombre,
                 CostoProducto = producto.PrecioCompra,
                 PrecioBase = producto.PrecioVenta,
+                CostoProductoUsd = producto.PrecioCompra > 0m ? producto.PrecioCompraUsd : null,
+                PrecioBaseUsd = producto.PrecioVentaUsd,
                 PrecioSugerido = producto.PrecioCompra > 0 ? _precioService.CalcularPrecioSugerido(lista, producto.PrecioCompra) : null,
                 Historial = historial.Select(p => new PrecioHistorialItemViewModel
                 {

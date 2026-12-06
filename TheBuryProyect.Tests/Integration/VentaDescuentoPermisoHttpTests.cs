@@ -579,6 +579,48 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(1300m, total);
     }
 
+    // D-06 + DESCUENTO-PERMISO-01: al volver a mostrar la venta para confirmar precios nuevos, el descuento que el
+    // servidor conservó en el modelo no puede llegar al navegador de quien no tiene el permiso.
+    [Fact]
+    public async Task EditPost_SinPermisoDescuento_ConPrecioCambiado_PideConfirmacionSinRevelarElDescuento_YDespuesGuarda()
+    {
+        await _factory.SeedUserWithVentaSinDescuentoAsync();
+        await SeedCajaAbiertaAsync();
+        var (ventaId, productoId, clienteId) = await SeedVentaConDescuentosConProductoAsync();
+        var lineaId = await LineaIdAsync(ventaId);
+        await ConContextoAsync(c => c.Productos.Where(p => p.Id == productoId)
+            .ExecuteUpdateAsync(p => p.SetProperty(x => x.PrecioVenta, 2000m)));
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
+        var token = await TokenAsync(client, $"/Venta/Edit/{ventaId}");
+        var form = FormVenta(token, clienteId, productoId, "0", "0",
+            rowVersion: await RowVersionAsync(ventaId), ventaId: ventaId, lineaId: lineaId);
+        form["accionConfirmacion"] = "guardar";
+
+        var rechazo = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));
+        var html = await rechazo.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, rechazo.StatusCode);
+        Assert.Equal((10m, 500m, 1300m), await LeerDescuentosAsync(ventaId));
+        var inicial = SeedJson(html);
+        Assert.All(inicial.GetProperty("detalles").EnumerateArray(), d => Assert.Equal(0m, d.GetProperty("descuento").GetDecimal()));
+        Assert.Equal(lineaId, inicial.GetProperty("detalles")[0].GetProperty("lineaId").GetInt32());
+        Assert.Matches("name=\"Descuento\" id=\"hdn-descuento\" value=\"0\"", html);
+        var comparacion = Regex.Match(html, "id=\"venta-importes-dialog\"[^>]*data-comparacion=\"([^\"]+)\"", RegexOptions.Singleline);
+        Assert.True(comparacion.Success, "La pantalla no trae la comparación de importes.");
+        var datos = JsonDocument.Parse(WebUtility.HtmlDecode(comparacion.Groups[1].Value)).RootElement;
+        Assert.Equal((1000m, 2000m), (datos.GetProperty("cambios")[0].GetProperty("anterior").GetDecimal(),
+            datos.GetProperty("cambios")[0].GetProperty("nuevo").GetDecimal()));
+
+        form["ConfirmacionImportes"] = datos.GetProperty("huella").GetString()!;
+        var aceptado = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));
+
+        Assert.True(aceptado.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found,
+            $"Esperaba redirect y fue {(int)aceptado.StatusCode}.");
+        var (linea, general, total) = await LeerDescuentosAsync(ventaId);
+        Assert.Equal((10m, 500m), (linea, general));
+        Assert.Equal(datos.GetProperty("totalNuevo").GetDecimal(), total);
+    }
+
     // FIN-S-005: Edit exige ventas.update, pero confirmar exige ventas.create. Encadenar la confirmación desde Edit no
     // puede saltarse ese permiso: el guardado se aplica y la venta NO se confirma.
     [Theory]

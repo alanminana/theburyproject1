@@ -16,6 +16,7 @@ namespace TheBuryProject.Extensions
             services.AddSingleton<ICompuertaDolarizacion, CompuertaSoloLaboratorio>();
             services.AddScoped<IConversionMonetariaService, ConversionMonetariaService>();
             services.AddScoped<IReferenciaPreciosService, ReferenciaPreciosService>();
+            services.AddScoped<ICapacidadAuditoriaService, CapacidadAuditoriaService>();
             services.AddHostedService<DolarActualizacionBackgroundService>();
             return services;
         }

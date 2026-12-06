@@ -253,7 +253,11 @@
         });
     }
 
+    // Cotización del dólar con la que se mostraron los precios actuales (vacía en modo pesos).
+    let referenciaVista = '';
+
     function renderPreview(data) {
+        referenciaVista = data.referenciaMonetaria || '';
         hide(loading);
         show(contenido);
         show(footer);
@@ -292,6 +296,7 @@
         const clienteOverride = clienteIdInput.value ? parseInt(clienteIdInput.value, 10) : null;
         const request = {
             usarPrecioCotizado: precioCotizadoRadio.checked,
+            referenciaVista: referenciaVista,
             confirmarAdvertencias: checkAdvertencias.checked,
             clienteIdOverride: clienteOverride,
             observacionesAdicionales: null

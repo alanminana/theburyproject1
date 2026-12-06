@@ -120,6 +120,7 @@
         if (form) form.action = '/Producto/EditAjax/' + data.id;
 
         renderContextoPrecio(data);
+        renderReferenciaUsd(data);
     }
 
     function populateCategoriaSelect(categoriaId, subcategoriaId, subcategoriaNombre) {
@@ -363,6 +364,29 @@
 
     // El cálculo/desglose de precios vive en producto-precio-calculo.js
     // (bindPrecioProducto); acá no se duplican listeners de precio.
+
+    // ── Referencia en dólares (solo lectura, con la dolarización activa) ──
+
+    function renderReferenciaUsd(data) {
+        var caja = el('prod-edit-referencia-usd');
+        if (!caja) return;
+        function numero(valor, maximo) {
+            return Number(valor).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: maximo });
+        }
+        var partes = [];
+        function agregar(nombre, usd, pesos) {
+            if (usd != null) partes.push(nombre + ' US$ ' + numero(usd, 4) + ' = $ ' + numero(pesos, 2));
+        }
+        agregar('precio base', data.precioVentaUsd, data.precioVenta);
+        agregar('costo', data.precioCompraUsd, data.precioCompra);
+        if (Number(data.costoEnvio) > 0) agregar('envío', data.costoEnvioUsd, data.costoEnvio);
+        caja.hidden = partes.length === 0;
+        if (!partes.length) return;
+        el('prod-edit-referencia-usd-texto').textContent =
+            'Referencia guardada en dólares y su equivalente vigente: ' + partes.join(' · ') + '.';
+        var enlace = el('prod-edit-referencia-usd-link');
+        if (enlace) enlace.href = '/PreciosDolares/Producto/' + encodeURIComponent(data.id);
+    }
 
     // ── Contexto de precio vigente ──────────────────────────────
 

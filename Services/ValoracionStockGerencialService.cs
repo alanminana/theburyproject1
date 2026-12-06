@@ -62,7 +62,7 @@ public class ValoracionStockGerencialService : IValoracionStockGerencialService
             .OrderBy(p => p.Codigo)
             .Select(p => new
             {
-                p.Id, p.Codigo, p.Nombre, p.StockActual, p.PrecioCompra,
+                p.Id, p.Codigo, p.Nombre, p.StockActual, p.PrecioCompra, p.PrecioCompraUsd,
                 Categoria = p.Categoria != null ? p.Categoria.Nombre : null,
                 Marca = p.Marca != null ? p.Marca.Nombre : null
             })
@@ -105,16 +105,19 @@ public class ValoracionStockGerencialService : IValoracionStockGerencialService
             item.Categoria = p.Categoria;
             item.Marca = p.Marca;
             item.CostoFichaProducto = p.PrecioCompra;
+            item.CostoFichaUsd = p.PrecioCompra > 0m ? p.PrecioCompraUsd : null;
             if (filtro.Estado.HasValue && item.Estado != filtro.Estado.Value)
                 continue;
             items.Add(item);
         }
 
+        var cotizacion = (await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Compra;
         return new ResultadoValoracionStock
         {
             FechaCalculo = DateTime.UtcNow,
             Items = items,
-            Resumen = Resumir(items)
+            Resumen = Resumir(items),
+            ValuacionActual = cotizacion.HasValue ? ValuarAlCostoVigente(cotizacion.Value, items) : null
         };
     }
 
@@ -253,6 +256,20 @@ public class ValoracionStockGerencialService : IValoracionStockGerencialService
         ValorParcialTotal = items.Sum(i => i.ValorParcial ?? 0m)
     };
 
+    private static ValuacionActualReferencia ValuarAlCostoVigente(
+        decimal cotizacion, IReadOnlyCollection<ItemValoracionStock> items)
+    {
+        var conStock = items.Where(i => i.StockActual > 0m).ToList();
+        // D-15: un costo en cero es desconocido; no se suma como si valiera nada.
+        var conCosto = conStock.Where(i => i.CostoFichaUsd.HasValue).ToList();
+        return new ValuacionActualReferencia(
+            cotizacion,
+            conCosto.Sum(i => i.StockActual * i.CostoFichaUsd!.Value),
+            conCosto.Sum(i => i.StockActual * i.CostoFichaProducto),
+            conCosto.Count,
+            conStock.Count - conCosto.Count);
+    }
+
     public static string EtiquetaEstado(EstadoValoracionStock estado) => estado switch
     {
         EstadoValoracionStock.PromedioMovilExacto => "Promedio móvil exacto",
@@ -303,7 +320,31 @@ public class ValoracionStockGerencialService : IValoracionStockGerencialService
             ws.Cell(fila, 16).Value = i.Observacion;
             fila++;
         }
-        ws.Columns().AdjustToContents();
+        if (resultado.ValuacionActual is { } actual)
+        {
+            ws.Cell(5, 17).Value = "Costo de ficha (US$ ref.)";
+            ws.Cell(5, 18).Value = "Stock × costo de ficha (US$)";
+            ws.Cell(5, 19).Value = "Stock × costo de ficha ($ actual)";
+            ws.Row(5).Style.Font.Bold = true;
+            var filaUsd = 6;
+            foreach (var i in resultado.Items)
+            {
+                if (i.CostoFichaUsd is { } usd)
+                {
+                    ws.Cell(filaUsd, 17).Value = usd;
+                    if (i.StockActual > 0m)
+                    {
+                        ws.Cell(filaUsd, 18).Value = i.StockActual * usd;
+                        ws.Cell(filaUsd, 19).Value = i.StockActual * i.CostoFichaProducto;
+                    }
+                }
+                filaUsd++;
+            }
+            ws.Cell(4, 1).Value =
+                $"Referencia actual a ${actual.CotizacionAplicada:N2} por dólar. Stock al costo de ficha: US$ {actual.TotalUsd:N2} = ${actual.TotalPesos:N2} " +
+                $"({actual.Productos} producto(s); {actual.ProductosSinCosto} sin costo registrado, fuera del total). Los valores gerenciales siguen siendo históricos en pesos.";
+        }
+        ws.Columns().AdjustToContents(5, fila);
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);

@@ -183,6 +183,10 @@ public sealed class CotizacionApiController : ControllerBase
         {
             return DescuentoSinPermiso();
         }
+        catch (TheBuryProject.Services.Exceptions.CotizacionPreciosCambiadosException ex)
+        {
+            return BadRequest(new { error = ex.Message, preciosCambiaron = true });
+        }
         catch (InvalidOperationException ex)
         {
             return BadRequest(new { error = ex.Message });

@@ -15,7 +15,7 @@ namespace TheBuryProject.Tests.Unit.MercadoLibre;
 /// stock canónico, liquidación a caja y devoluciones con decisión manual.
 /// Usa el MovimientoStockService REAL para validar la integración de stock.
 /// </summary>
-public class MercadoLibreOrderServiceTests : IDisposable
+public partial class MercadoLibreOrderServiceTests : IDisposable
 {
     private sealed class FakeAuthService : IMercadoLibreAuthService
     {

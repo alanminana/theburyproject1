@@ -14,10 +14,13 @@ namespace TheBuryProject.ViewComponents
         private readonly IConversionMonetariaService _conversiones;
         private readonly ICompuertaDolarizacion _compuerta;
         private readonly AppDbContext _context;
+        private readonly ICapacidadAuditoriaService _capacidad;
 
         public DolarizacionViewComponent(
-            IConversionMonetariaService conversiones, ICompuertaDolarizacion compuerta, AppDbContext context)
+            IConversionMonetariaService conversiones, ICompuertaDolarizacion compuerta, AppDbContext context,
+            ICapacidadAuditoriaService capacidad)
         {
+            _capacidad = capacidad;
             _conversiones = conversiones;
             _compuerta = compuerta;
             _context = context;
@@ -28,7 +31,25 @@ namespace TheBuryProject.ViewComponents
                 estado.Configuracion,
                 estado.Efectiva,
                 await _conversiones.ObtenerHistorialAsync(CantidadConversiones, HttpContext.RequestAborted),
-                _compuerta.MotivoDeBloqueo(_context)));
+                _compuerta.MotivoDeBloqueo(_context),
+                await _capacidad.ComprobarAsync(HttpContext.RequestAborted)));
+    }
+
+    /// <summary>Datos de la nota que acompaña a una valuación en pesos. <c>Compra</c> es null en modo pesos.</summary>
+    public sealed record NotaCotizacionAplicada(decimal? Compra, string? Aclaracion, bool EnlazarEdicion = false);
+
+    /// <summary>En modo dolarizado indica con qué cotización están expresadas las valuaciones actuales en pesos.</summary>
+    public class NotaCotizacionAplicadaViewComponent : ViewComponent
+    {
+        private readonly AppDbContext _context;
+
+        public NotaCotizacionAplicadaViewComponent(AppDbContext context) => _context = context;
+
+        public async Task<IViewComponentResult> InvokeAsync(string? aclaracion = null, bool enlazarEdicion = false)
+        {
+            var referencia = await ReferenciaMonetaria.LeerAsync(_context, HttpContext.RequestAborted);
+            return View("Default", new NotaCotizacionAplicada(referencia.Compra, aclaracion, enlazarEdicion));
+        }
     }
 
     /// <summary>

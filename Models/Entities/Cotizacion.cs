@@ -33,6 +33,9 @@ public class Cotizacion : AuditableEntity
     public decimal DescuentoTotal { get; set; }
     public decimal TotalBase { get; set; }
 
+    /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
+    public decimal? CotizacionAplicada { get; set; }
+
     public CotizacionMedioPagoTipo? MedioPagoSeleccionado { get; set; }
 
     [StringLength(200)]

@@ -21,6 +21,8 @@
     string FuenteCosto(string? fuente) => fuente switch
     {
         "VentaDetalleSnapshot" => "Venta",
+        "SinCostoRegistrado" => "Sin costo registrado",
+        "CostoParcialRegistrado" => "Costo parcial",
         "OrdenCompraDetalle" => "Orden de compra",
         "ProductoActual" => "Costo actual",
         "AjusteManual" => "Ajuste manual",
@@ -110,8 +112,8 @@
                                 <p class="inv-sub">@m.Tipo · saldo @m.StockNuevo.ToString("N0")</p>
                             </td>
                             <td data-label="Costo total" class="inv-col-num">
-                                @m.CostoTotalAlMomento.ToString("C", dinero)
-                                <p class="inv-sub" title="Costo unitario y origen usado para valuar el movimiento">@m.CostoUnitarioAlMomento.ToString("C", dinero) · @FuenteCosto(m.FuenteCosto)</p>
+                                @(m.CostoTotalAlMomento > 0 ? m.CostoTotalAlMomento.ToString("C", dinero) : "—")
+                                <p class="inv-sub" title="Costo unitario y origen usado para valuar el movimiento">@(m.CostoUnitarioAlMomento > 0 ? m.CostoUnitarioAlMomento.ToString("C", dinero) : "—") · @FuenteCosto(m.FuenteCosto)</p>
                             </td>
                             <td data-label="Referencia">
                                 @if (m.ReferenciaTipo == "OrdenCompra" && m.OrdenCompraId.HasValue)

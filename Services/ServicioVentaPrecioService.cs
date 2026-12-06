@@ -85,7 +85,7 @@ namespace TheBuryProject.Services
 
             return TipoServicioVentaExtensions.Todos
                 .Select(t => filas.TryGetValue(t, out var f)
-                    ? new ServicioVentaPrecioInfo(t, f.Precio, f.Activo, f.Costo)
+                    ? new ServicioVentaPrecioInfo(t, f.Precio, f.Activo, f.Costo, f.PrecioUsd, f.CostoUsd)
                     : new ServicioVentaPrecioInfo(t, 0m, true))
                 .ToList();
         }

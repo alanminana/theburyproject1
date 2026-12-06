@@ -52,6 +52,23 @@ public class EscrituraDePreciosArquitecturaTests
         Assert.DoesNotContain(Fuentes(), f => Regex.IsMatch(f.Texto, @"\.IngresoEnPesosDeclarado\s*=[^=]"));
     }
 
+    /// <summary>
+    /// Quien mueve stock cambia la versión de fila del producto y congela su costo: tiene que tomar el bloqueo de precios
+    /// como primera instrucción, para no intercalarse con una conversión. Una ruta nueva rompe esta prueba.
+    /// </summary>
+    [Fact]
+    public void QuienMueveStock_AseguraLosPreciosDuranteTodaLaOperacion()
+    {
+        var mueve = new Regex(@"\.Registrar(Entradas|Salidas|Ajuste)Async\(|\.StockActual\s*(\+=|-=|=(?!=)\s*(nuevoStock|cantidad))");
+
+        var sinAsegurar = Fuentes()
+            .Where(f => f.Ruta.Contains($"{Path.DirectorySeparatorChar}Services{Path.DirectorySeparatorChar}")
+                        && mueve.IsMatch(f.Texto) && !f.Texto.Contains("MonedaBloqueo.AsegurarPreciosAsync("))
+            .Select(f => Path.GetFileName(f.Ruta));
+
+        Assert.Empty(sinAsegurar);
+    }
+
     private static IEnumerable<(string Ruta, string Texto)> Fuentes()
     {
         var raiz = new DirectoryInfo(AppContext.BaseDirectory);

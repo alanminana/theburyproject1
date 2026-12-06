@@ -197,7 +197,7 @@ file sealed class StubContratoVentaCreditoServiceConversion : IContratoVentaCred
     public Task<ContratoVentaCredito?> ObtenerContratoPorCreditoAsync(int creditoId) => throw new NotImplementedException();
 }
 
-public sealed class CotizacionConversionServiceTests : IDisposable
+public sealed partial class CotizacionConversionServiceTests : IDisposable
 {
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _context;

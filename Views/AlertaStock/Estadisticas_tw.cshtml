@@ -29,6 +29,7 @@
     </header>
 
     <partial name="~/Views/CambiosPrecios/_LoteAvisos.cshtml" />
+    @await Component.InvokeAsync("NotaCotizacionAplicada")
 
     <dl class="inv-panel inv-resumen">
         <div><dt>Pendientes</dt><dd>@Model.AlertasPendientes de @Model.TotalAlertas</dd></div>

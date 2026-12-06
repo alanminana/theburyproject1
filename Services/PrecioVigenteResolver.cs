@@ -54,7 +54,8 @@ public sealed class PrecioVigenteResolver : IPrecioVigenteResolver
 
         var productos = producto.ToDictionary(p => p.Id);
         var listaActivaId = await ResolverListaActivaIdAsync(listaId, cancellationToken);
-        var preciosListaPorProductoId = new Dictionary<int, (int Id, int ListaId, decimal Precio, decimal Costo)>();
+        var preciosListaPorProductoId =
+            new Dictionary<int, (int Id, int ListaId, decimal Precio, decimal Costo, decimal? PrecioUsd, decimal? CostoUsd)>();
 
         if (listaActivaId.HasValue)
         {
@@ -75,7 +76,9 @@ public sealed class PrecioVigenteResolver : IPrecioVigenteResolver
                     p.ProductoId,
                     p.ListaId,
                     p.Precio,
-                    p.Costo
+                    p.Costo,
+                    p.PrecioUsd,
+                    p.CostoUsd
                 })
                 .ToListAsync(cancellationToken);
 
@@ -86,7 +89,7 @@ public sealed class PrecioVigenteResolver : IPrecioVigenteResolver
                     g =>
                     {
                         var p = g.First();
-                        return (p.Id, p.ListaId, p.Precio, p.Costo);
+                        return (p.Id, p.ListaId, p.Precio, p.Costo, p.PrecioUsd, p.CostoUsd);
                     });
         }
 
@@ -104,6 +107,8 @@ public sealed class PrecioVigenteResolver : IPrecioVigenteResolver
                     ProductoPrecioListaId = precioLista.Id,
                     PrecioBaseProducto = item.PrecioVenta,
                     CostoSnapshot = precioLista.Costo,
+                    PrecioListaUsd = precioLista.PrecioUsd,
+                    CostoListaUsd = precioLista.CostoUsd,
                     EsFallbackProductoBase = false
                 };
                 continue;

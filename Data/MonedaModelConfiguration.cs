@@ -14,6 +14,8 @@ namespace TheBuryProject.Data
                 ["PrecioCompraUsd", "CostoEnvioUsd", "PercepcionesCompraUsd", "OtrosCostosCompraUsd", "PrecioVentaUsd"]),
             (typeof(ProductoPrecioLista), ["PrecioUsd", "CostoUsd"]),
             (typeof(ServicioVentaPrecio), ["PrecioUsd", "CostoUsd"]),
+            (typeof(VentaDetalle), ["PrecioUnitarioUsd", "CostoUnitarioUsd"]),
+            (typeof(CotizacionDetalle), ["PrecioUnitarioUsd"]),
             (typeof(PriceChangeItem), ["PrecioAnteriorUsd", "PrecioNuevoUsd", "CostoUsd"]),
             (typeof(CambioPrecioDetalle),
                 ["PrecioAnteriorUsd", "PrecioNuevoUsd", "PrecioBaseAnteriorUsd", "ListaPrecioAnteriorUsd", "ListaCostoAnteriorUsd"]),
@@ -23,6 +25,9 @@ namespace TheBuryProject.Data
 
         public static void ConfigurarMoneda(this ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<Venta>().Property(v => v.CotizacionAplicada).HasPrecision(18, 4);
+            modelBuilder.Entity<Cotizacion>().Property(c => c.CotizacionAplicada).HasPrecision(18, 4);
+
             foreach (var (entidad, propiedades) in ReferenciasUsd)
                 foreach (var propiedad in propiedades)
                     modelBuilder.Entity(entidad).Property(propiedad).HasPrecision(19, 8);

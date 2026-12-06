@@ -111,13 +111,10 @@ para SuperAdmin, y el servicio exige además ese rol. La aplicación automática
 
 - Las pantallas actuales de Inventario siguen mostrando y aceptando pesos (se deriva el USD). La carga directa en USD
   está en **Precios en dólares**.
-- **Ventas sin costo registrado:** se cuentan y muestran en la vista previa, sin modificarlas. El reporte de
-  rentabilidad todavía usa para ellas el costo actual: **hay que corregirlo en la fase 3, antes de habilitar fuera
-  del laboratorio.**
-- Editar una venta sin confirmar recalcula sus precios con la cotización aplicada, sin pedir confirmación (D-06, fase 3).
-- Una revaluación cambia la versión de fila de los productos: una operación en curso que guarde el mismo producto
-  (por ejemplo, confirmar una venta que descuenta stock) puede fallar por concurrencia y haber que reintentarla. No
-  hay prueba específica de ese cruce; se aborda en la fase 3.
+- **Ventas sin costo registrado:** se cuentan y muestran en la vista previa, sin modificarlas. En esta rama el reporte
+  de rentabilidad todavía usa para ellas el costo actual; se corrige en la [fase 3](fase-3.md).
+- En esta rama, editar una venta sin confirmar recalcula sus precios sin pedir confirmación, y una revaluación puede
+  cruzarse con una operación que mueve stock. Las dos cosas se resuelven en la [fase 3](fase-3.md).
 - Los importes de la auditoría identifican cada registro por su número interno.
 - La auditoría guarda una fila por importe que cambia en cada revaluación: con revaluaciones automáticas frecuentes,
   la tabla crece en proporción a la cantidad de precios.

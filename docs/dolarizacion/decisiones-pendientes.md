@@ -33,6 +33,24 @@ La activación efectiva de la dolarización queda bloqueada fuera del laboratori
 - Se mantienen los bloqueos por la sincronización automática de precios de Mercado Libre.
 - La activación sigue bloqueada fuera del laboratorio hasta la aprobación integral de la fase 3.
 
+**Aprobado el 2026-12-01:**
+
+- La confirmación de cambios de precio (D-06) también rige en modo pesos.
+- Corrección de la rentabilidad histórica de lo vendido sin costo registrado (D-09).
+- **D-15 = A.** Un costo en cero se trata como «sin costo registrado» cuando no se puede distinguir de uno no cargado. Una
+  marca de «costo cero confirmado» (B) solo se evaluaría si aparece mercadería bonificada; nunca se reclasifica lo anterior.
+- La revaluación automática queda **desactivada** inicialmente (es el valor predeterminado).
+- Se difieren las fechas en UTC de Movimientos valorizados y el tamaño del cartel de error de la edición de venta.
+
+**Aprobado el 2026-12-02:**
+
+- La rentabilidad estimada actual se mantiene como está implementada y se identifica como **ganancia histórica revaluada**.
+- La revaluación automática sigue **desactivada** inicialmente.
+- Las mejoras opcionales (fechas en UTC de Movimientos valorizados, cartel de error de la edición de venta) siguen diferidas.
+- Prueba de Mora con fecha fija: corregida con un reloj controlado, sin tocar reglas de negocio.
+
+Propuesta de la fase 4 (C-00 a C-15): [fase-4-propuesta.md](fase-4-propuesta.md). Cuestionario para responder con el propietario, el contador y el asesor legal: [fase-4-cuestionario.md](fase-4-cuestionario.md).
+
 Nota de procedencia para D-12: la documentación de DolarAPI se contradice sobre el origen del oficial (Ámbito / DolarHoy).
 La pantalla identifica al proveedor consultado; no puede afirmar de dónde obtiene el proveedor cada valor.
 

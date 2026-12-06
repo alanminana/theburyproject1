@@ -19,7 +19,7 @@ namespace TheBuryProject.Tests.Integration;
 /// RechazarDevolucionAsync (lanza si Completada, happy path), CompletarDevolucionAsync
 /// (solo si Aprobada, reintegra stock), PuedeDevolverVentaAsync y GenerarNumero.
 /// </summary>
-public class DevolucionServiceTests : IDisposable
+public partial class DevolucionServiceTests : IDisposable
 {
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _context;

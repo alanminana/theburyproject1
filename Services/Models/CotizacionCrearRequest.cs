@@ -12,6 +12,12 @@ public sealed class CotizacionCrearRequest
     public string? TelefonoClienteLibre { get; init; }
     public DateTime? FechaVencimiento { get; init; }
 
+    /// <summary>
+    /// Total que mostraba la simulación al pedir el guardado. En modo dolarizado tiene que coincidir con el recalculado:
+    /// una cotización del dólar que cambió mientras se preparaba no se guarda en silencio.
+    /// </summary>
+    public decimal? TotalMostrado { get; init; }
+
     /// <summary>Checkbox "Esta venta tiene envío a domicilio" del simulador.</summary>
     public bool TieneEnvio { get; init; }
 
@@ -62,6 +68,9 @@ public sealed class CotizacionResultado
     public decimal Anticipo { get; init; }
 
     public DateTime? FechaVencimiento { get; init; }
+
+    /// <summary>Pesos por dólar registrados al guardar el presupuesto; null si se guardó en modo pesos.</summary>
+    public decimal? CotizacionAplicada { get; init; }
     public bool TieneEnvio { get; init; }
 
     /// <summary>Importe del envío persistido en la cotización (0 si no hay envío o no tiene costo).</summary>

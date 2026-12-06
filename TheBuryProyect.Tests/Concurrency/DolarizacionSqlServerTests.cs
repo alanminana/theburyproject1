@@ -14,7 +14,7 @@ namespace TheBuryProject.Tests.Concurrency;
 // Exclusión real entre conexiones de la conversión monetaria sobre SQL Server efímero (sp_getapplock).
 // Mismo gate que los demás harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL (catálogo "qa_fin_conc*").
 
-public sealed class DolarizacionSqlHostFixture : ConcSqlHostFixture
+public class DolarizacionSqlHostFixture : ConcSqlHostFixture
 {
     protected override string SufijoCatalogo => "_dolarizacion";
 

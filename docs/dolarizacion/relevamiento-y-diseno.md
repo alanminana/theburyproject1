@@ -208,7 +208,7 @@ Ver [decisiones-pendientes.md](decisiones-pendientes.md): D-01 a D-14 aprobadas 
 | 0 | relevamiento y diseño | hecho |
 | 1 | cotizaciones, historial, configuración, Dashboard | implementada en esta rama |
 | 2 | modelo en USD, servicio único de escritura, conversión, revaluación y reversión con vista previa; inventario y listas | implementada, solo laboratorio: [fase-2.md](fase-2.md) |
-| 3 | ventas, presupuestos, compras, devoluciones, reportes, Mercado Libre | D-06, D-07, D-10, D-11 |
+| 3 | ventas, presupuestos, compras, devoluciones, reportes, Mercado Libre | implementada, pendiente de aprobación integral: [fase-3.md](fase-3.md) |
 | 4 | créditos referenciados en USD | C-01 a C-15, validadas con contador y asesor legal. No se habilita en producción sin eso |
 | 5 | pruebas de integración, concurrencia sobre SQL Server y navegador; revisión de Codex; PR por tanda | continua |
 
