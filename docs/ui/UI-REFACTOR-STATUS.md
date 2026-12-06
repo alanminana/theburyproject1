@@ -13,6 +13,7 @@ faltan. Actualizar esta tabla al cerrar cada pantalla.
 | Cotización | `Simular` (`_CotizadorForm.cshtml`) | ✅ Cerrado | serie COTIZACION-SIMULAR-REDESIGN (ver resumen abajo) + ENVIO-ML (ver resumen abajo) |
 | ConfiguracionPago | `MediosPago` + `CreditoPersonal` | ✅ Unificado en un solo módulo con pestañas (2026-09-25) | CONFIGPAGO-UNIFICACION-01 (ver resumen abajo) |
 | Dashboard | `Index` | ✅ Cerrado (2026-11-24) | estado del día en lugar de hero, tabs con contador, permisos en accesos/acciones, paneles planos, composición por ancho de columna; filas reales de cuotas verificadas en el saneamiento pre-PR; validado con roles restringidos (2026-09-24, cierre de módulo); datos financieros gateados por permiso de módulo ; **cierre 2026-11-24**: roles restringidos y filas con datos validados sobre Docker+Caddy (7 roles × 5 viewports × 3 navegadores: 0 axe, 0 desbordes; todo acceso visible abre para su rol; corregido «Ver alertas»). Ver `docs/qa-ronda-interfaz-20261124.md` |
+| Configuración | `ConfiguracionMoneda` (Moneda y cotizaciones) + tarjeta de cotizaciones en `Dashboard/Index` | ✅ Cerrado técnico (2026-11-28) | dolarización fase 1: 5 viewports (1440/1280/1024/768/390) sin desborde, axe 0 en 1440 y 390, CSP Enforce sin violaciones. Dashboard reabierto solo para agregar la tarjeta |
 | Cliente | `Index` | ✅ Cerrado | CLIENTE-INDEX-SIN-HERO-01 (ver resumen abajo) |
 | Cliente | `Nuevo cliente` (drawer Create) | ✅ Cerrado | serie wizard Cliente (ver resumen abajo) |
 | Cliente | `Details` | ✅ Cerrado | serie CLIENTE-DETAILS-TABS (ver resumen abajo) |
