@@ -17,7 +17,13 @@
     <div class="kv-row"><dt>Moneda de la deuda</dt><dd><span class="chip chip-info">Dólares (referenciado)</span></dd></div>
     <div class="kv-row"><dt>Cuota</dt><dd class="num">@Usd(d.MontoTotalUsd)</dd></div>
     <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num"><strong>@Usd(d.SaldoUsd)</strong></dd></div>
-    <div class="kv-row"><dt>Cotización de cobro (dólar oficial comprador)</dt><dd class="num">@(d.SinCotizacion ? "No disponible" : "$ " + d.TipoCambio.ToString("N4"))</dd></div>
+    @if (d.MontoGastosUsd > 0m)
+    {
+        <div class="kv-row"><dt>De la cuota, gastos administrativos</dt><dd class="num">@Usd(d.MontoGastosUsd)</dd></div>
+    }
+    <div class="kv-row"><dt>Punitorio aplicado pendiente</dt><dd class="num" data-dolares-punitorio-pendiente>@Usd(d.PunitorioPendienteUsd)</dd></div>
+    <div class="kv-row"><dt>Punitorio calculado hoy (se cobra solo si se aplica)</dt><dd class="num muted-2" data-dolares-punitorio-calculado>@(d.PunitorioCalculadoUsd is { } calc ? Usd(calc) : "No calculable")</dd></div>
+    <div class="kv-row"><dt>Cotización de cobro (dólar oficial comprador)</dt><dd class="num">@(d.SinCotizacion ? "No disponible" : "$\u00A0" + d.TipoCambio.ToString("N4"))</dd></div>
     <div class="kv-row"><dt>Estado de la cotización</dt><dd data-dolares-estado-cotizacion>@d.EstadoCotizacionTexto</dd></div>
     <div class="kv-row"><dt>Para cancelar todo el saldo hoy</dt><dd class="num"><strong>@(Model.TotalCobrableActual.HasValue ? Ars(Model.TotalCobrableActual.Value) : "No disponible")</strong></dd></div>
     <div class="kv-row"><dt>Ese saldo a la cotización de origen ($ @d.TipoCambioOrigen.ToString("N4"))</dt><dd class="num muted-2">@Ars(d.SaldoEquivalenteAlOrigen) <span class="text-xs">(informativo)</span></dd></div>
@@ -34,9 +40,10 @@ else if (d.RequiereAutorizacionVencida)
     <div class="alert alert-warn" style="margin-top:1rem" role="alert" data-dolares-cotizacion-vencida>
         @* 4.6: .alert es flex; el texto va en un solo span para que no se parta en columnas. *@
         <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-        <span>La cotización del dólar está <strong>vencida</strong>. Cobrar con la última cotización válida (@("$ " + d.TipoCambio.ToString("N4"))) exige la autorización expresa de un SuperAdmin, con motivo.</span>
+        <span>La cotización del dólar está <strong>vencida</strong>. Cobrar con la última cotización válida (@("$\u00A0" + d.TipoCambio.ToString("N4"))) exige la autorización expresa de un SuperAdmin, con motivo.</span>
     </div>
 }
 <p class="hint" style="margin-top:.75rem">
-    Los créditos en dólares no tienen punitorio hasta definir la tasa (C-07). El cobro y el movimiento de caja son en pesos; se registran los dólares cancelados y la cotización aplicada.
+    Cada cobro cancela primero el punitorio aplicado y después la cuota, en dólares. El cobro y el movimiento de caja son en pesos (con el recargo o descuento del medio);
+    se registran los dólares cancelados, la cotización aplicada y la diferencia de cambio.
 </p>

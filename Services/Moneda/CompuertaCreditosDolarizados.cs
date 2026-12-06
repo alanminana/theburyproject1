@@ -97,7 +97,7 @@ namespace TheBuryProject.Services.Moneda
             {
                 var cadena = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
                 return string.Equals(cadena.DataSource, LaboratorioGuard.ServidorExclusivo, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(cadena.InitialCatalog, LaboratorioGuard.BaseFase4, StringComparison.OrdinalIgnoreCase);
+                    && LaboratorioGuard.BasesLaboratorioDolares.Contains(cadena.InitialCatalog, StringComparer.OrdinalIgnoreCase);
             }
             catch (ArgumentException)
             {

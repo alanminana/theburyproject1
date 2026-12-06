@@ -1,4 +1,4 @@
-﻿/* credito-pagar-cuota.js — La aritmética del cobro pertenece al servidor. */
+/* credito-pagar-cuota.js — La aritmética del cobro pertenece al servidor. */
 
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
@@ -86,6 +86,11 @@ document.addEventListener('DOMContentLoaded', function () {
             escribirCampo('usdPesosAplicados', d.pesosAplicados, true);
             escribirCampo('usdPesosNoAplicados', d.pesosNoAplicados, true);
             escribirCampo('usdSaldoRestante', 'US$ ' + usd.format(d.saldoUsdRestante), false);
+            // 4.7: desglose informado antes de confirmar.
+            escribirCampo('usdDesglose', 'US$\u00a0' + usd.format(d.usdAPunitorio || 0) + ' · US$\u00a0' + usd.format(d.usdACuota || 0), false);
+            escribirCampo('usdAjuste', d.ajusteMedioPago || 0, true);
+            escribirCampo('usdTotalACobrar', d.totalACobrar || 0, true);
+            escribirCampo('usdDiferencia', d.diferenciaCambio || 0, true);
         }
 
         if (rowVersion && payload.cuotaRowVersionBase64) {

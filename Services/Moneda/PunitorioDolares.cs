@@ -40,11 +40,14 @@ namespace TheBuryProject.Services.Moneda
     /// </summary>
     public static class PunitorioDolares
     {
-        /// <summary>C-07 sigue pendiente: sin tasa aprobada para créditos en dólares. Cambiarla es una decisión del propietario, no técnica.</summary>
-        public const bool TasaAprobada = false;
+        /// <summary>
+        /// Fase 4.7: C-07 aprobada (la decisión es del propietario; la TASA la carga un usuario autorizado en la configuración de punitorios en dólares).
+        /// No hay ninguna tasa predeterminada: sin una versión en dólares cargada el punitorio sigue sin poder calcularse.
+        /// </summary>
+        public const bool TasaAprobada = true;
 
         public const string MotivoTasaPendiente =
-            "El punitorio de este crédito en dólares todavía no puede calcularse: falta aprobar la tasa y la cláusula (C-07).";
+            "El punitorio de este crédito en dólares no puede calcularse: no hay una configuración de punitorios en dólares cargada.";
 
         /// <summary>Arma la entrada del motor con los importes en DÓLARES de la cuota y de sus cobros (nunca los pesos cobrados).</summary>
         public static PunitorioCalculoEntrada ConstruirEntrada(

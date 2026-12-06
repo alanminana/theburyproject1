@@ -46,6 +46,16 @@ public class CreditosDolarizadosArquitecturaTests
         "Models/DTOs/ConfiguracionCreditoComando.cs", // transporta la modalidad y la cotización aceptada
         "Views/Credito/_ConfigurarVentaModalidad.cshtml", // selector de moneda del asistente (solo laboratorio, el servidor revalida)
         "Views/Venta/Details_tw.cshtml", // muestra los datos del crédito en dólares de la venta
+        // 4.7: punitorios por moneda (configuraciones independientes, ninguna predeterminada)
+        "Models/Entities/ConfiguracionPunitorio.cs",
+        "Models/Entities/PunitorioAplicado.cs",
+        "Models/DTOs/ConfiguracionPunitorioComando.cs",
+        "Services/ConfiguracionPunitorioService.cs",
+        "Services/Interfaces/IConfiguracionPunitorioService.cs",
+        "Views/ConfiguracionPago/CreditoPersonal_tw.cshtml", // sección de punitorios: versión en dólares solo en el laboratorio
+        // 4.7: reporte de diferencias de cambio (C-13 B): muestra y exporta lo registrado en cada cobro; no calcula deuda
+        "Controllers/DiferenciasCambioController.cs",
+        "Views/DiferenciasCambio/Index_tw.cshtml",
     };
 
     private static readonly Regex LecturaDeCuotas = new(

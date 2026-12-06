@@ -694,6 +694,36 @@
                     <p class="cp-hint">@pun.Actual.ReglaTexto</p>
                 </div>
 
+                @if (pun.Dolares is { } punUsd)
+                {
+                    <div class="cp-card mb-4" data-punitorio-dolares>
+                        <h3 class="text-sm font-semibold text-white mb-2 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[18px] text-cyan-300" aria-hidden="true">currency_exchange</span>
+                            Créditos en dólares (laboratorio)
+                        </h3>
+                        <p class="cp-hint mb-3">
+                            Cadena de versiones propia, independiente de la de pesos: se calcula sobre el saldo vencido en US$ con las mismas reglas de gracia y se cobra en pesos a la
+                            cotización del cobro, antes que la cuota. No hay tasa predeterminada: sin una versión en dólares cargada, el punitorio no se calcula.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span class="cp-pill @(punUsd.Actual.EsActiva ? "cp-pill-green" : punUsd.Actual.EsInactiva ? "cp-pill-amber" : "")" data-punitorio-dolares-estado>@punUsd.Actual.EstadoTexto</span>
+                            @if (punUsd.Actual.TieneConfiguracion)
+                            {
+                                <span class="text-xs text-slate-400 font-mono">@punUsd.Actual.Porcentaje?.ToString("0.##")% cada @punUsd.Actual.PeriodoDias @(punUsd.Actual.PeriodoDias == 1 ? "día" : "días") · gracia @punUsd.Actual.DiasGracia @(punUsd.Actual.DiasGracia == 1 ? "día" : "días") · desde @punUsd.Actual.VigenteDesde?.ToString("dd/MM/yyyy")</span>
+                            }
+                        </div>
+                        @if (punUsd.Historial.Count > 0)
+                        {
+                            <ul class="text-xs text-slate-400 space-y-1" data-punitorio-dolares-historial>
+                                @foreach (var v in punUsd.Historial)
+                                {
+                                    <li><span class="font-mono">@v.VigenteDesde.ToString("dd/MM/yyyy")</span> · @(v.Activa ? $"{v.Porcentaje.ToString("0.##")}% cada {v.PeriodoDias} día(s), gracia {v.DiasGracia}" : "Inactiva")@(string.IsNullOrWhiteSpace(v.MotivoCambio) ? "" : $" · {v.MotivoCambio}")</li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+
                 @if (pun.Actual.ProximaVersion != null)
                 {
                     var prox = pun.Actual.ProximaVersion;
@@ -734,6 +764,16 @@
                             <div asp-validation-summary="ModelOnly" class="mb-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-semibold text-rose-400 empty:hidden"></div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
+                                @if (pun.Dolares is not null)
+                                {
+                                    <fieldset class="sm:col-span-2 lg:col-span-4" data-punitorio-moneda>
+                                        <legend class="cp-label">Créditos a los que aplica</legend>
+                                        <div class="flex flex-wrap gap-4 text-sm text-slate-200">
+                                            <label class="flex items-center gap-2"><input type="radio" name="Punitorios.CrearForm.Moneda" value="PesosFijos" @(pun.CrearForm.Moneda != TheBuryProject.Models.Enums.ModalidadCredito.Dolares ? "checked" : "") /> En pesos</label>
+                                            <label class="flex items-center gap-2"><input type="radio" name="Punitorios.CrearForm.Moneda" value="Dolares" @(pun.CrearForm.Moneda == TheBuryProject.Models.Enums.ModalidadCredito.Dolares ? "checked" : "") /> En dólares</label>
+                                        </div>
+                                    </fieldset>
+                                }
                                 <div>
                                     <label asp-for="Punitorios!.CrearForm.VigenteDesde" class="cp-label"></label>
                                     <input asp-for="Punitorios!.CrearForm.VigenteDesde" type="date" data-fecha="hoy-libre" id="pun-vigente-desde" class="cp-field font-mono" />

@@ -36,6 +36,9 @@ public sealed class CreditoSimulacionVentaJson
     public decimal interesTotal { get; init; }
     public decimal totalAPagar { get; init; }
     public decimal gastosAdministrativos { get; init; }
+    /// <summary>Fase 4.7 (dólares): gastos del plan en pesos y si se financian (convertidos a la cotización de origen) o solo se declaran.</summary>
+    public decimal? gastosAdministrativosDeclaradosPesos { get; init; }
+    public bool? gastosFinanciados { get; init; }
     public decimal totalPlan { get; init; }
     public string fechaPrimerPago { get; init; } = string.Empty;
 
@@ -96,5 +99,7 @@ public sealed class CreditoSimulacionCuotaJson
     public int numeroCuota { get; init; }
     public decimal capital { get; init; }
     public decimal interes { get; init; }
+    /// <summary>Fase 4.7: gastos administrativos financiados de la cuota (solo créditos en dólares; null en pesos).</summary>
+    public decimal? gastos { get; init; }
     public decimal total { get; init; }
 }

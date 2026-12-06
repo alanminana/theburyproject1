@@ -20,7 +20,8 @@ namespace TheBuryProject.Data
     public sealed class GuardDdlFase4Interceptor(IConfiguration configuration) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
     {
         private static readonly System.Text.RegularExpressions.Regex Ddl = new(
-            @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo|PermiteDolares|Credito_Dolarizacion_Fase45_Habilitacion",
+            @"TipoCambioOrigen|TipoCambioCobro|CreditosEnDolaresHabilitados|CK_Creditos_Modalidad_Dolares|Credito_Dolarizacion_Fase4_Modelo|PermiteDolares|Credito_Dolarizacion_Fase45_Habilitacion" +
+            @"|Credito_Dolarizacion_Fase47_Complementos|TasaMensualUsd|GastosAdministrativosDolares|MontoGastosUsd|DiferenciaCambio|ComprobantesDiferenciaCambio",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         public override Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> NonQueryExecuting(
@@ -59,8 +60,6 @@ namespace TheBuryProject.Data
                 return;
             if (!BaseConDatosReales(command))
                 return; // base nueva o vacía (CI, instalación nueva): el esquema completo se crea sin pedir nada
-            if (!BaseConDatosReales(command))
-                return; // base nueva o vacía (CI, instalación nueva): el esquema completo se crea sin pedir nada
 
             throw new MigracionesNoAutorizadasException(
                 $"La migración {MigracionesGuard.MigracionFase4} (créditos en dólares, fase 4) solo se aplica en el laboratorio " +
@@ -92,7 +91,7 @@ namespace TheBuryProject.Data
             {
                 var cadena = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
                 return string.Equals(cadena.DataSource, LaboratorioGuard.ServidorExclusivo, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(cadena.InitialCatalog, LaboratorioGuard.BaseFase4, StringComparison.OrdinalIgnoreCase);
+                    && LaboratorioGuard.BasesLaboratorioDolares.Contains(cadena.InitialCatalog, StringComparer.OrdinalIgnoreCase);
             }
             catch (ArgumentException)
             {

@@ -22,6 +22,10 @@
     string Celda(Dictionary<string, object?> fila, string clave) => fila.TryGetValue(clave, out var v) && v is not null
         ? v switch { DateTime d => d.ToString("dd/MM/yyyy"), decimal m => m.ToString("N2", es), _ => v.ToString() ?? "—" }
         : "—";
+    // Cierre 4.7 (navegador): importes en pesos de la fila con signo, moneda y separador de miles (las claves *Formato son para plantillas).
+    string PesosCelda(Dictionary<string, object?> fila, string clave) => fila.TryGetValue(clave, out var v) && v is decimal m
+        ? (m < 0m ? "−$ " : "$ ") + Math.Abs(m).ToString("N2", es)
+        : "—";
 }
 
 @section Styles {
@@ -51,11 +55,17 @@
         <dl class="kv" style="margin-top:.75rem">
             <div class="kv-row"><dt>Moneda de la deuda</dt><dd>@Texto("credito.modalidad")</dd></div>
             <div class="kv-row"><dt>Capital financiado</dt><dd class="num"><strong>@Texto("credito.capitalUsdFormato")</strong></dd></div>
-            <div class="kv-row"><dt>Total del plan (capital + interés)</dt><dd class="num">@(planGenerado ? Texto("credito.totalUsdFormato") : "— (las cuotas se generan al confirmar)")</dd></div>
-            <div class="kv-row"><dt>Saldo actual</dt><dd class="num">@Texto("credito.saldoUsdFormato")</dd></div>
+            <div class="kv-row"><dt>Interés del plan</dt><dd class="num">@(planGenerado ? Texto("credito.interesUsdFormato") : "—")</dd></div>
+            <div class="kv-row"><dt>Gastos administrativos</dt><dd class="num" data-gastos>@(Model.Valores.TryGetValue("credito.gastosFinanciados", out var gf) && gf is true
+                ? Texto("credito.gastosUsdFormato") + " (" + Pesos("credito.gastosDeclaradosPesos") + " a la cotización de origen, en las cuotas)"
+                : Pesos("credito.gastosDeclaradosPesos") + " declarados (no se financian)")</dd></div>
+            <div class="kv-row"><dt>Total del plan (capital + interés + gastos)</dt><dd class="num">@(planGenerado ? Texto("credito.totalUsdFormato") : "— (las cuotas se generan al confirmar)")</dd></div>
+            <div class="kv-row"><dt>Saldo de las cuotas (capital + interés + gastos)</dt><dd class="num" data-saldo-cuotas>@(planGenerado ? Texto("credito.saldoCuotasUsdFormato") : "—")</dd></div>
+            <div class="kv-row"><dt>Capital pendiente</dt><dd class="num">@Texto("credito.saldoUsdFormato")</dd></div>
             <div class="kv-row"><dt>Anticipo (en pesos)</dt><dd class="num">@Pesos("credito.entregaInicial")</dd></div>
             <div class="kv-row"><dt>Cotización de origen (dólar oficial comprador)</dt><dd class="num">$ @Texto("credito.cotizacionOrigenFormato") <span class="text-xs muted-2">del @Texto("credito.fechaCotizacionOrigen")</span></dd></div>
             <div class="kv-row"><dt>Equivalente informativo en pesos</dt><dd class="num">@Pesos("credito.equivalenteInformativoPesos") <span class="block text-xs muted-2">@Texto("credito.equivalenteInformativoLeyenda")</span></dd></div>
+            <div class="kv-row"><dt>Condiciones de pago</dt><dd data-condiciones-pago>@Texto("credito.condicionesPago")</dd></div>
         </dl>
     </section>
 
@@ -64,11 +74,11 @@
         <div class="table-wrap" style="margin-top:.75rem">
             <table class="table" data-plan-usd>
                 <caption class="sr-only">Plan de cuotas del crédito, importes en dólares</caption>
-                <thead><tr><th scope="col">Cuota</th><th scope="col">Vencimiento</th><th scope="col" class="r">Total (US$)</th><th scope="col" class="r">Pagado (US$)</th><th scope="col" class="r">Saldo (US$)</th><th scope="col">Estado</th></tr></thead>
+                <thead><tr><th scope="col">Cuota</th><th scope="col">Vencimiento</th><th scope="col" class="r">Capital (US$)</th><th scope="col" class="r">Interés (US$)</th><th scope="col" class="r">Gastos (US$)</th><th scope="col" class="r">Total (US$)</th><th scope="col" class="r">Pagado (US$)</th><th scope="col" class="r">Saldo (US$)</th><th scope="col">Estado</th></tr></thead>
                 <tbody>
                     @foreach (var c in Coleccion("cuotasUsd"))
                     {
-                        <tr><td>@Celda(c, "numero")</td><td>@Celda(c, "vencimiento")</td><td class="r num">@Celda(c, "totalUsd")</td><td class="r num">@Celda(c, "pagadoUsd")</td><td class="r num">@Celda(c, "saldoUsd")</td><td>@Celda(c, "estado")</td></tr>
+                        <tr><td>@Celda(c, "numero")</td><td>@Celda(c, "vencimiento")</td><td class="r num">@Celda(c, "capitalUsd")</td><td class="r num">@Celda(c, "interesUsd")</td><td class="r num">@Celda(c, "gastosUsd")</td><td class="r num">@Celda(c, "totalUsd")</td><td class="r num">@Celda(c, "pagadoUsd")</td><td class="r num">@Celda(c, "saldoUsd")</td><td>@Celda(c, "estado")</td></tr>
                     }
                 </tbody>
             </table>
@@ -86,14 +96,15 @@
             <div class="table-wrap" style="margin-top:.75rem">
                 <table class="table" data-cobros-usd>
                     <caption class="sr-only">Cobros del crédito: pesos efectivamente cobrados, dólares cancelados y cotización de cada cobro</caption>
-                    <thead><tr><th scope="col">Fecha</th><th scope="col">Cuota</th><th scope="col" class="r">Pesos cobrados</th><th scope="col" class="r">Dólares cancelados</th><th scope="col" class="r">Cotización del cobro</th></tr></thead>
+                    <thead><tr><th scope="col">Fecha</th><th scope="col">Cuota</th><th scope="col" class="r">Pesos aplicados a la deuda</th><th scope="col" class="r">Dólares cancelados (cuota · punitorio)</th><th scope="col" class="r">Cotización del cobro</th><th scope="col" class="r">Ajuste del medio</th><th scope="col" class="r">Total cobrado</th></tr></thead>
                     <tbody>
                         @foreach (var p in Coleccion("cobrosDolares"))
                         {
                             <tr>
                                 <td>@Celda(p, "fecha")</td><td>@Celda(p, "cuotaNumero")</td>
-                                <td class="r num">@(p.TryGetValue("pesosCobrados", out var pc) && pc is decimal pcm ? "$ " + pcm.ToString("N2", es) : "—")</td><td class="r num">@Celda(p, "usdCanceladosFormato")</td>
+                                <td class="r num">@(p.TryGetValue("pesosCobrados", out var pc) && pc is decimal pcm ? "$ " + pcm.ToString("N2", es) : "—")</td><td class="r num">@Celda(p, "usdCanceladosFormato") <span class="block text-xs muted-2">@Celda(p, "usdACuota") · @Celda(p, "usdAPunitorio")</span></td>
                                 <td class="r num">$ @Celda(p, "cotizacionFormato")@(p.TryGetValue("cotizacionVencidaAutorizada", out var venc) && venc is true ? " (vencida, autorizada)" : "")</td>
+                                <td class="r num">@PesosCelda(p, "ajusteMedioPago")</td><td class="r num">@PesosCelda(p, "totalCobrado")</td>
                             </tr>
                         }
                     </tbody>

@@ -103,6 +103,76 @@
         }
     </section>
 
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="condiciones-titulo">
+        <h2 id="condiciones-titulo" class="text-base font-bold text-white">Condiciones de los créditos en dólares por plan</h2>
+        <p class="mt-1 text-xs text-slate-400">
+            Independientes de las de pesos, que no cambian. La tasa es el recargo total del plan sobre el capital en US$ (la misma fórmula que en pesos);
+            sin tasa cargada el plan no otorga en dólares. Los gastos se cargan en pesos: si se financian se convierten una sola vez a la cotización de origen
+            y se cobran en las cuotas, aparte del capital y del interés. Un cambio no altera los créditos ya otorgados.
+        </p>
+        @if (Model.Planes.Count > 0)
+        {
+            <div class="mt-3 overflow-x-auto">
+                <table class="w-full text-sm" data-condiciones-usd>
+                    <caption class="sr-only">Tasa y gastos administrativos de los créditos en dólares de cada plan</caption>
+                    <thead>
+                        <tr class="text-left text-slate-400">
+                            <th scope="col" class="py-2 pr-3">Plan</th>
+                            <th scope="col" class="py-2 pr-3 whitespace-nowrap">Tasa en dólares</th>
+                            <th scope="col" class="py-2 pr-3 whitespace-nowrap">Gastos administrativos</th>
+                            @if (esSuperAdmin) {<th scope="col" class="py-2"><span class="sr-only">Cambiar condiciones</span></th>}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var plan in Model.Planes)
+                        {
+                            <tr class="border-t border-slate-800 align-top" data-plan-condiciones="@plan.Id">
+                                <td class="py-2 pr-3 font-semibold whitespace-nowrap">@plan.CantidadCuotas cuota@(plan.CantidadCuotas == 1 ? "" : "s")</td>
+                                <td class="py-2 pr-3 whitespace-nowrap" data-tasa-usd>@(plan.TasaMensualUsd is { } tasaUsd ? tasaUsd.ToString("0.####", cultura) + " %" : "Sin configurar")</td>
+                                <td class="py-2 pr-3" data-gastos-usd>
+                                    @if (plan.GastosAdministrativosDolares is { } gastosPlan)
+                                    {
+                                        <span class="whitespace-nowrap">$&nbsp;@gastosPlan.ToString("N2", cultura)</span>
+                                        <span class="text-xs text-slate-400">@(plan.FinanciarGastosDolares ? "· financiados" : "· solo declarados")</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Sin gastos</span>
+                                    }
+                                </td>
+                                @if (esSuperAdmin)
+                                {
+                                    <td class="py-2">
+                                        <form method="post" asp-action="Condiciones" asp-route-id="@plan.Id" class="grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+                                            @Html.AntiForgeryToken()
+                                            <div class="flex flex-col gap-1">
+                                                <label class="text-xs text-slate-400" for="tasa-usd-@plan.Id">Tasa (%)</label>
+                                                <input id="tasa-usd-@plan.Id" name="tasaMensualUsd" inputmode="decimal" class="moneda-input w-28" value="@(plan.TasaMensualUsd?.ToString("0.####", cultura))" />
+                                            </div>
+                                            <div class="flex flex-col gap-1">
+                                                <label class="text-xs text-slate-400" for="gastos-usd-@plan.Id">Gastos ($)</label>
+                                                <input id="gastos-usd-@plan.Id" name="gastosAdministrativosDolares" inputmode="decimal" class="moneda-input w-32" value="@(plan.GastosAdministrativosDolares?.ToString("0.00", cultura))" />
+                                            </div>
+                                            <label class="flex items-center gap-2 text-xs text-slate-300 lg:pb-2">
+                                                <input type="checkbox" name="financiarGastos" value="true" @(plan.FinanciarGastosDolares ? "checked" : "") />
+                                                Financiar los gastos
+                                            </label>
+                                            <div class="flex flex-col gap-1">
+                                                <label class="text-xs text-slate-400" for="motivo-cond-@plan.Id">Motivo</label>
+                                                <input id="motivo-cond-@plan.Id" name="motivo" required minlength="5" maxlength="300" class="moneda-input" />
+                                            </div>
+                                            <button type="submit" class="btn-erp-secondary btn-erp-sm">Guardar condiciones</button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
     <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="historial-titulo">
         <h2 id="historial-titulo" class="text-base font-bold text-white">Últimos cambios</h2>
         @if (Model.Historial.Count == 0)

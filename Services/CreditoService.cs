@@ -1,4 +1,4 @@
-﻿using TheBuryProject.Validation;
+using TheBuryProject.Validation;
 using AutoMapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -85,7 +85,7 @@ namespace TheBuryProject.Services
             // El fallback solo evita romper tests preexistentes que no lo inyectan y no ejercitan
             // punitorio (cuota siempre no vencida): en ese camino nunca se invoca.
             _punitorioService = punitorioService ?? new PunitorioService(
-                context, new PunitorioCalculator(), _reloj, currentUserService, NullLogger<PunitorioService>.Instance);
+                context, new PunitorioCalculator(), _reloj, currentUserService, NullLogger<PunitorioService>.Instance, compuertaDolares);
             // Opcional: sin motor documental (tests que construyen el servicio a mano) no se emite
             // ningún recibo; en producción DI siempre lo resuelve.
             _documentoService = documentoService;
@@ -2622,11 +2622,19 @@ namespace TheBuryProject.Services
                     MotivoRechazoConfiguracionCreditoServicio.Conflicto,
                     "La modalidad del crédito (pesos o dólares) no se puede cambiar una vez configurado.");
             CotizacionDeuda? cotizacionAceptada = null;
+            CondicionesPlanDolares? condicionesUsd = null;
             if (esDolares)
+            {
                 cotizacionAceptada = await AutorizarConfiguracionEnDolaresAsync(cmd);
+                // 4.7: la tasa y los gastos de un crédito en dólares salen del plan (configuración propia de dólares), nunca del formulario ni de pesos.
+                condicionesUsd = await _habilitacionDolares!.ObtenerCondicionesAsync(cmd.CantidadCuotas)
+                    ?? throw new CreditoDolarizadoNoHabilitadoException(PermisoCreditosDolares.MotivoPlanSinTasa(cmd.CantidadCuotas));
+            }
+            var tasa = condicionesUsd?.TasaMensualUsd ?? cmd.TasaMensual;
+            var gastosDeclarados = condicionesUsd?.GastosAdministrativosPesos ?? cmd.GastosAdministrativos;
 
             credito.CantidadCuotas            = cmd.CantidadCuotas;
-            credito.TasaInteres               = cmd.TasaMensual;
+            credito.TasaInteres               = tasa;
             credito.FechaPrimeraCuota         = cmd.FechaPrimeraCuota;
             credito.MontoAprobado             = Math.Max(0, cmd.Monto - cmd.Anticipo);
             credito.MontoSolicitado           = credito.MontoAprobado;
@@ -2638,7 +2646,7 @@ namespace TheBuryProject.Services
             // aplica FinancialCalculationService.SimularPlanCredito, anualizado sobre la
             // cantidad de cuotas real. Antes quedaba en el default 0 de la entidad (nunca
             // se seteaba acá), indistinguible de "0% real" con TasaMensual=0.
-            var recargoTotal = Math.Round(credito.MontoAprobado * cmd.TasaMensual / 100m, 2, MidpointRounding.AwayFromZero);
+            var recargoTotal = Math.Round(credito.MontoAprobado * tasa / 100m, 2, MidpointRounding.AwayFromZero);
             var totalAPagarPlan = credito.MontoAprobado + recargoTotal;
             credito.CFTEA = _financialService.CalcularCFTEA(totalAPagarPlan, credito.MontoAprobado, cmd.CantidadCuotas);
 
@@ -2652,8 +2660,13 @@ namespace TheBuryProject.Services
                         MotivoRechazoConfiguracionCreditoServicio.Conflicto,
                         "El monto financiado es menor a US$ 0,01 a la cotización vigente: no se puede otorgar en dólares.");
 
-                var recargoUsd = Math.Round(financiadoUsd * cmd.TasaMensual / 100m, 2, MidpointRounding.AwayFromZero);
-                credito.CFTEA = _financialService.CalcularCFTEA(financiadoUsd + recargoUsd, financiadoUsd, cmd.CantidadCuotas);
+                var recargoUsd = Math.Round(financiadoUsd * tasa / 100m, 2, MidpointRounding.AwayFromZero);
+                // 4.7: gastos financiados convertidos UNA vez a la cotización de origen; una reconfiguración (antes de confirmar) los recalcula, no los suma.
+                var gastosUsd = condicionesUsd!.FinanciarGastos
+                    ? CreditoDolaresCalculador.ConvertirFinanciadoAUsd(condicionesUsd.GastosAdministrativosPesos, cotizacionAceptada.Compra)
+                    : (decimal?)null;
+                credito.GastosAdministrativosUsd = gastosUsd is > 0m ? gastosUsd : null;
+                credito.CFTEA = _financialService.CalcularCFTEA(financiadoUsd + recargoUsd + (credito.GastosAdministrativosUsd ?? 0m), financiadoUsd, cmd.CantidadCuotas);
                 credito.Modalidad = ModalidadCredito.Dolares;
                 credito.MontoFinanciadoUsd = financiadoUsd;
                 credito.SaldoPendienteUsd = financiadoUsd;
@@ -2666,8 +2679,8 @@ namespace TheBuryProject.Services
             }
             credito.MetodoCalculoAplicado     = cmd.MetodoCalculo;
             credito.FuenteConfiguracionAplicada = cmd.FuenteConfiguracion;
-            credito.GastosAdministrativos     = cmd.GastosAdministrativos;
-            credito.TasaInteresAplicada       = cmd.TasaMensual;
+            credito.GastosAdministrativos     = gastosDeclarados;
+            credito.TasaInteresAplicada       = tasa;
             credito.CuotasMinimasPermitidas       = cmd.CuotasMinPermitidas;
             credito.CuotasMaximasPermitidas       = cmd.CuotasMaxPermitidas;
             credito.FuenteRestriccionCuotasSnap   = cmd.FuenteRestriccionCuotasSnap;
@@ -2763,7 +2776,7 @@ namespace TheBuryProject.Services
             if (cmd.GastosAdministrativos != 0m)
                 throw new ConfiguracionCreditoRechazadaException(
                     MotivoRechazoConfiguracionCreditoServicio.Conflicto,
-                    "Los gastos administrativos de un crédito en dólares todavía no están definidos (pendiente del contador).");
+                    "Los gastos administrativos de un crédito en dólares salen de la configuración del plan, no del formulario.");
             if (!cmd.AceptaDolares)
                 throw new ConfiguracionCreditoRechazadaException(
                     MotivoRechazoConfiguracionCreditoServicio.Conflicto,

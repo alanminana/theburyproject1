@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Helpers;
 using System.Globalization;
 using TheBuryProject.Data;
@@ -328,7 +328,12 @@ namespace TheBuryProject.Services
 
         private sealed record PagoUsdLedger(DateOnly Fecha, int CuotaId, DateTime VencimientoCuota, decimal Usd, decimal Pesos);
 
-        /// <summary>Pagos aplicados de créditos en dólares por su fecha comercial de pago: dólares acreditados y pesos efectivamente cobrados (sin revaluar).</summary>
+        /// <summary>
+        /// Pagos aplicados de créditos en dólares por su fecha comercial de pago: dólares y pesos de CUOTA cancelados (sin revaluar). Cierre de la 4.7: un cobro puede
+        /// cancelar además punitorio y llevar recargo o descuento del medio; la cobranza mide la deuda de cuota cancelada, igual que en pesos (Cuota.MontoPagado), así
+        /// que se toma la parte de cuota (ImporteAplicadoCuota / ImporteAplicadoCuotaUsd). El dinero ingresado (con punitorio y ajuste) es el de caja
+        /// (PagoCuota.ImporteCobrado). Los cobros anteriores a la 4.7 no tienen la parte en dólares: ahí todo lo acreditado fue cuota (no había punitorio en dólares).
+        /// </summary>
         private async Task<List<PagoUsdLedger>> PagosEnDolaresAsync(DateOnly desde, DateTime? vencimientoDesde)
         {
             var consulta = _context.PagosCuota
@@ -341,7 +346,8 @@ namespace TheBuryProject.Services
             if (vencimientoDesde.HasValue)
                 consulta = consulta.Where(p => p.Cuota.FechaVencimiento >= vencimientoDesde.Value);
             return await consulta
-                .Select(p => new PagoUsdLedger(p.FechaPagoComercial, p.CuotaId, p.Cuota.FechaVencimiento, p.ImporteUsdAcreditado ?? 0m, p.ImporteTotal))
+                .Select(p => new PagoUsdLedger(p.FechaPagoComercial, p.CuotaId, p.Cuota.FechaVencimiento,
+                    p.ImporteAplicadoCuotaUsd ?? p.ImporteUsdAcreditado ?? 0m, p.ImporteAplicadoCuota ?? p.ImporteTotal))
                 .ToListAsync();
         }
 

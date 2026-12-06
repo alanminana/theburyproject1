@@ -35,6 +35,21 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public bool PermiteDolares { get; set; }
 
+        /// <summary>
+        /// Fase 4.7: porcentaje de recargo total del plan para créditos en DÓLARES (misma fórmula que <see cref="TasaMensual"/>, sobre el capital en US$).
+        /// Independiente de la tasa en pesos. <c>null</c> = no configurada: el plan no otorga en dólares (nunca se toma la de pesos ni un valor inventado).
+        /// </summary>
+        public decimal? TasaMensualUsd { get; set; }
+
+        /// <summary>Fase 4.7: gastos administrativos en PESOS de los créditos en dólares de este plan. <c>null</c> = sin gastos.</summary>
+        public decimal? GastosAdministrativosDolares { get; set; }
+
+        /// <summary>
+        /// Fase 4.7: si se financian, los gastos se convierten UNA vez a dólares con la cotización de origen y se distribuyen en las cuotas como un
+        /// componente aparte (ni capital ni interés). Si no, quedan declarados como en los créditos en pesos.
+        /// </summary>
+        public bool FinanciarGastosDolares { get; set; }
+
         public int Orden { get; set; }
 
         public DateTime FechaActualizacion { get; set; } = DateTime.UtcNow;

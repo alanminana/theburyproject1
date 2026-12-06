@@ -2253,6 +2253,67 @@ namespace TheBuryProject.Migrations
                     b.ToTable("ClienteReferencias");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ComprobanteDiferenciaCambio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("PagoCuotaId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PagoCuotaId");
+
+                    b.ToTable("ComprobantesDiferenciaCambio", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ComprobantesDiferenciaCambio_Importe", "[Importe] IS NULL OR [Importe] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.ComprobanteProveedor", b =>
                 {
                     b.Property<int>("Id")
@@ -2729,6 +2790,13 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETUTCDATE()");
 
+                    b.Property<bool>("FinanciarGastosDolares")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("GastosAdministrativosDolares")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Orden")
                         .HasColumnType("int");
 
@@ -2736,6 +2804,10 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("TasaMensual")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("decimal(8,4)");
+
+                    b.Property<decimal?>("TasaMensualUsd")
                         .HasPrecision(8, 4)
                         .HasColumnType("decimal(8,4)");
 
@@ -2750,6 +2822,8 @@ namespace TheBuryProject.Migrations
 
                     b.ToTable("ConfiguracionCreditoPersonalCuotas", null, t =>
                         {
+                            t.HasCheckConstraint("CK_ConfCreditoPersonalCuota_CondicionesUsd", "([TasaMensualUsd] IS NULL OR [TasaMensualUsd] >= 0) AND ([GastosAdministrativosDolares] IS NULL OR [GastosAdministrativosDolares] >= 0)");
+
                             t.HasCheckConstraint("CK_ConfCreditoPersonalCuota_Cuotas", "[CantidadCuotas] >= 1 AND [CantidadCuotas] <= 120");
 
                             t.HasCheckConstraint("CK_ConfCreditoPersonalCuota_Tasa", "[TasaMensual] >= 0");
@@ -3313,6 +3387,11 @@ namespace TheBuryProject.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<int>("Moneda")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("MotivoCambio")
                         .HasColumnType("nvarchar(max)");
 
@@ -3343,7 +3422,7 @@ namespace TheBuryProject.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("VigenteDesde")
+                    b.HasIndex("Moneda", "VigenteDesde")
                         .IsUnique()
                         .HasFilter("IsDeleted = 0");
 
@@ -4253,6 +4332,10 @@ namespace TheBuryProject.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("GastosAdministrativosUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -4415,6 +4498,10 @@ namespace TheBuryProject.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("MontoGastosUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("MontoInteres")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -4477,7 +4564,7 @@ namespace TheBuryProject.Migrations
 
                     b.ToTable("Cuotas", t =>
                         {
-                            t.HasCheckConstraint("CK_Cuotas_Usd_Coherente", "([MontoCapitalUsd] IS NULL AND [MontoInteresUsd] IS NULL AND [MontoTotalUsd] IS NULL AND [MontoPagadoUsd] IS NULL AND [MontoPunitorioUsd] IS NULL) OR ([MontoCapitalUsd] IS NOT NULL AND [MontoInteresUsd] IS NOT NULL AND [MontoTotalUsd] IS NOT NULL AND [MontoPagadoUsd] IS NOT NULL AND [MontoTotalUsd] = [MontoCapitalUsd] + [MontoInteresUsd] AND [MontoPagadoUsd] >= 0 AND [MontoPagadoUsd] <= [MontoTotalUsd])");
+                            t.HasCheckConstraint("CK_Cuotas_Usd_Coherente", "([MontoCapitalUsd] IS NULL AND [MontoInteresUsd] IS NULL AND [MontoTotalUsd] IS NULL AND [MontoPagadoUsd] IS NULL AND [MontoPunitorioUsd] IS NULL) OR ([MontoCapitalUsd] IS NOT NULL AND [MontoInteresUsd] IS NOT NULL AND [MontoTotalUsd] IS NOT NULL AND [MontoPagadoUsd] IS NOT NULL AND [MontoTotalUsd] = [MontoCapitalUsd] + [MontoInteresUsd] + COALESCE([MontoGastosUsd], 0) AND ([MontoGastosUsd] IS NULL OR [MontoGastosUsd] >= 0) AND [MontoPagadoUsd] >= 0 AND [MontoPagadoUsd] <= [MontoTotalUsd])");
                         });
                 });
 
@@ -8639,6 +8726,10 @@ namespace TheBuryProject.Migrations
                     b.Property<int>("CuotaId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("DiferenciaCambio")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
@@ -8650,6 +8741,10 @@ namespace TheBuryProject.Migrations
 
                     b.Property<bool>("HistorialCompleto")
                         .HasColumnType("bit");
+
+                    b.Property<decimal?>("ImporteAjusteMedioPago")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("ImporteAplicadoCuota")
                         .HasPrecision(18, 2)
@@ -8664,6 +8759,14 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("ImporteAplicadoPunitorioUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ImporteCobrado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ImporteCuotaAOrigen")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
@@ -8695,6 +8798,10 @@ namespace TheBuryProject.Migrations
 
                     b.Property<int?>("PagoCuotaOrigenId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("PorcentajeAjusteMedioPago")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("decimal(8,4)");
 
                     b.Property<int?>("PunitorioAplicadoId")
                         .HasColumnType("int");
@@ -8749,6 +8856,8 @@ namespace TheBuryProject.Migrations
 
                     b.ToTable("PagosCuota", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PagosCuota_Complementos_Usd", "([ImporteCobrado] IS NULL AND [ImporteAjusteMedioPago] IS NULL AND [DiferenciaCambio] IS NULL) OR ([TipoCambioCobro] IS NOT NULL AND [ImporteCobrado] IS NOT NULL AND [ImporteCobrado] >= 0 AND [ImporteCobrado] = [ImporteTotal] + COALESCE([ImporteAjusteMedioPago], 0))");
+
                             t.HasCheckConstraint("CK_PagosCuota_Usd_Coherente", "([TipoCambioCobro] IS NULL AND [ImporteUsdAcreditado] IS NULL) OR ([TipoCambioCobro] IS NOT NULL AND [TipoCambioCobro] > 0 AND [ImporteUsdAcreditado] IS NOT NULL AND [ImporteUsdAcreditado] > 0)");
                         });
                 });
@@ -10847,6 +10956,11 @@ namespace TheBuryProject.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<int>("Moneda")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("MotivoAnulacion")
                         .HasColumnType("nvarchar(max)");
 
@@ -12879,6 +12993,17 @@ namespace TheBuryProject.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ComprobanteDiferenciaCambio", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.PagoCuota", "PagoCuota")
+                        .WithMany()
+                        .HasForeignKey("PagoCuotaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PagoCuota");
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.ComprobanteProveedor", b =>

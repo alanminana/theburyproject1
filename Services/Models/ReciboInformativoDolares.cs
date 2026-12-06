@@ -22,7 +22,18 @@ public sealed record ReciboInformativoDolares(
     string? CotizacionVencidaAutorizadaPor,
     string? CotizacionVencidaMotivo)
 {
-    /// <summary>Lo que costaban esos dólares a la cotización de origen: dato informativo (insumo de C-13), sin tratamiento contable asignado.</summary>
-    public decimal PesosAlOrigen => TheBuryProject.Services.Moneda.CreditoDolaresCalculador.ImporteEnPesos(UsdCancelados, TipoCambioOrigen);
-    public decimal DiferenciaRespectoDelOrigen => PesosCobrados - PesosAlOrigen;
+    // ---- Fase 4.7: desglose registrado en el cobro (cobros anteriores a 4.7: solo parte de cuota, sin ajuste) ----
+    public decimal UsdACuota { get; init; }
+    public decimal UsdAPunitorio { get; init; }
+    public decimal PesosACuota { get; init; }
+    public decimal PesosAPunitorio { get; init; }
+    public decimal PorcentajeAjusteMedioPago { get; init; }
+    public decimal AjusteMedioPago { get; init; }
+    public decimal TotalCobrado { get; init; }
+    public decimal? CuotaAOrigenRegistrado { get; init; }
+    public decimal? DiferenciaCambioRegistrada { get; init; }
+
+    /// <summary>Lo que valía la parte de cuota a la cotización de origen: dato registrado (C-13 B), sin tratamiento contable asignado.</summary>
+    public decimal PesosAlOrigen => CuotaAOrigenRegistrado ?? TheBuryProject.Services.Moneda.CreditoDolaresCalculador.ImporteEnPesos(UsdACuota, TipoCambioOrigen);
+    public decimal DiferenciaRespectoDelOrigen => DiferenciaCambioRegistrada ?? PesosACuota - PesosAlOrigen;
 }

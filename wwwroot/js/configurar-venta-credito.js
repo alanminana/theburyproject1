@@ -179,7 +179,16 @@
             set('[data-usd-capital-pesos]', formatCurrency(data.montoFinanciadoPesos));
             set('[data-usd-cuota]', formatUsd(data.cuotas?.[0]?.total ?? data.cuotaEstimada));
             set('[data-usd-cuota-pesos]', formatCurrency(data.cuotaEstimadaEquivalentePesos));
-            set('[data-usd-total]', formatUsd(data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
+            // 4.7: desglose antes de confirmar. Capital, interés y gastos por separado; el total incluye los gastos financiados.
+            set('[data-usd-interes]', formatUsd(data.interesTotal));
+            const gastosUsd = Number(data.gastosAdministrativos) || 0;
+            const gastosPesos = Number(data.gastosAdministrativosDeclaradosPesos) || 0;
+            set('[data-usd-gastos]', gastosPesos <= 0
+                ? 'Sin gastos'
+                : data.gastosFinanciados
+                    ? formatUsd(gastosUsd) + ' (' + formatCurrency(gastosPesos) + ' a la cotización de origen, en las cuotas)'
+                    : formatCurrency(gastosPesos) + ' declarados (no se financian)');
+            set('[data-usd-total]', formatUsd(data.totalPlan ?? data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
         }
 
         function avisarCambioCotizacion(mensaje) {
@@ -188,10 +197,29 @@
             avisoCambioUsd.classList.remove('hidden');
         }
 
+        // Cierre 4.7: en dólares los gastos salen del plan (el servidor rechaza un importe del formulario); el campo en pesos queda en 0 y de solo lectura.
+        const hintGastos = $('[data-gastos-hint]');
+        const textoHintGastosPesos = hintGastos?.textContent ?? '';
+        let gastosPesosGuardados = null;
         function sincronizarModalidad() {
             const dolares = esDolaresSeleccionado();
             panelUsd?.classList.toggle('hidden', !dolares);
             if (!dolares) usdActivo = false;
+            if (txtGastos) {
+                // Revisión de Codex (cierre 4.7): el importe en pesos se guarda al pasar a dólares y se restaura al volver; nunca se pierde sin edición del operador.
+                if (dolares && !txtGastos.readOnly) {
+                    gastosPesosGuardados = txtGastos.value;
+                    txtGastos.value = '0';
+                } else if (!dolares && txtGastos.readOnly && gastosPesosGuardados !== null) {
+                    txtGastos.value = gastosPesosGuardados;
+                    gastosPesosGuardados = null;
+                }
+                txtGastos.readOnly = dolares;
+                txtGastos.classList.toggle('cursor-not-allowed', dolares);
+            }
+            if (hintGastos) hintGastos.textContent = dolares
+                ? 'En dólares los gastos administrativos los define el plan de cuotas; se informan en el detalle en dólares.'
+                : textoHintGastosPesos;
         }
 
         function show(el) { el?.classList.remove('hidden'); }
@@ -441,6 +469,9 @@
             if (!planCuotasTablaBody) return;
             planCuotasTablaBody.innerHTML = '';
             sincronizarEncabezadoMoneda();
+            // 4.7: la columna de gastos solo aparece si el plan (en dólares) financia gastos.
+            const conGastos = Array.isArray(cuotas) && cuotas.some((c) => Number(c.gastos) > 0);
+            root.querySelectorAll('[data-col-gastos]').forEach((th) => th.classList.toggle('hidden', !conGastos));
             if (!Array.isArray(cuotas)) return;
 
             cuotas.forEach((c) => {
@@ -469,6 +500,14 @@
                     tdRecargo.appendChild(badge);
                 }
                 tr.appendChild(tdRecargo);
+
+                if (conGastos) {
+                    const tdGastos = document.createElement('td');
+                    tdGastos.className = 'num';
+                    tdGastos.style.textAlign = 'right';
+                    tdGastos.textContent = celdaMonto(c.gastos ?? 0);
+                    tr.appendChild(tdGastos);
+                }
 
                 const tdTotal = document.createElement('td');
                 tdTotal.className = 'num';
@@ -508,7 +547,10 @@
             planCapital.textContent = formatMonto(data.montoFinanciado);
             if (txtMontoFin) txtMontoFin.textContent = formatMonto(data.montoFinanciado);
             if (hdnMontoFin) hdnMontoFin.value = (data.montoFinanciadoPesos ?? data.montoFinanciado ?? 0).toFixed(2);
-            planGastos.textContent = formatMonto(data.gastosAdministrativos);
+            const gastosDeclaradosPesos = Number(data.gastosAdministrativosDeclaradosPesos) || 0;
+            planGastos.textContent = usdActivo && !data.gastosFinanciados && gastosDeclaradosPesos > 0
+                ? formatCurrency(gastosDeclaradosPesos) + ' (no se financian)'
+                : formatMonto(data.gastosAdministrativos);
             // Total financiado = saldo a financiar + recargo (totalAPagar). Los gastos
             // administrativos son informativos aparte, nunca se suman a este total.
             planTotal.textContent = formatMonto(data.totalAPagar);

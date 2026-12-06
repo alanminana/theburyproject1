@@ -30,5 +30,13 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>Todas las versiones no eliminadas, de más reciente a más antigua por <c>VigenteDesde</c>.</summary>
         Task<IReadOnlyList<ConfiguracionPunitorio>> ListarHistorialAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Fase 4.7: vigente de una moneda (pesos fijos o dólares; cada una con su cadena de versiones, sin valores predeterminados).</summary>
+        Task<ConfiguracionPunitorioVigente> ObtenerVigenteAsync(
+            DateOnly fechaComercial, TheBuryProject.Models.Enums.ModalidadCredito moneda, CancellationToken cancellationToken = default);
+
+        /// <summary>Fase 4.7: historial de una moneda.</summary>
+        Task<IReadOnlyList<ConfiguracionPunitorio>> ListarHistorialAsync(
+            TheBuryProject.Models.Enums.ModalidadCredito moneda, CancellationToken cancellationToken = default);
     }
 }

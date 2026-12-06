@@ -47,6 +47,9 @@ namespace TheBuryProject.Models.Entities
         public decimal? MontoPagadoUsd { get; set; }
         public decimal? MontoPunitorioUsd { get; set; }
 
+        /// <summary>Fase 4.7: parte de la cuota que corresponde a gastos administrativos financiados (US$). Total = capital + interés + gastos.</summary>
+        public decimal? MontoGastosUsd { get; set; }
+
         [StringLength(500)]
         public string? Observaciones { get; set; }
 

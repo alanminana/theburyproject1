@@ -160,7 +160,7 @@
                     <a asp-controller="Credito" asp-action="Index" class="card-erp-metric dashboard-kpi-link">
                         <p class="text-xs text-slate-400 uppercase tracking-wide">Cobranza del mes</p>
                         <p class="dashboard-kpi-value mt-1 font-bold text-slate-100">@Model.CobranzaMes.ToString("C")</p>
-                        <p class="text-xs text-slate-400 mt-1">cuotas cobradas</p>
+                        <p class="text-xs text-slate-400 mt-1" data-cobranza-aplicada>aplicada a cuotas, sin punitorios ni recargos; el dinero recibido figura en Caja</p>
                         <span class="dash-chip dash-kpi-chip dash-tone-success" aria-hidden="true"><span class="material-symbols-outlined">credit_card</span></span>
                     </a>
                     }
@@ -203,11 +203,11 @@
                     @if (Model.CobranzaUltimos6Meses.Any(m => m.TieneDolares))
                     {
                         @* 4.6: el título visible va fuera del contenedor con scroll (a 390 px el caption se cortaba); el caption queda para lectores de pantalla. *@
-                        <p class="mt-4 text-xs text-slate-400" aria-hidden="true">Cobranza mensual de créditos en dólares (lo cobrado en pesos es lo efectivamente cobrado, sin revaluar)</p>
+                        <p class="mt-4 text-xs text-slate-400" aria-hidden="true">Cobranza mensual de créditos en dólares, aplicada a cuotas (sin punitorios ni recargos del medio de pago; pesos al valor de cada cobro, sin revaluar)</p>
                         <div class="mt-2 overflow-x-auto">
                             <table class="w-full text-sm whitespace-nowrap" data-cobranza-usd>
-                                <caption class="sr-only">Cobranza mensual de créditos en dólares (lo cobrado en pesos es lo efectivamente cobrado, sin revaluar)</caption>
-                                <thead><tr class="text-left text-slate-400"><th scope="col" class="py-1 pr-3">Mes</th><th scope="col" class="py-1 pr-3 text-right">Esperado (US$)</th><th scope="col" class="py-1 pr-3 text-right">Cobrado (US$)</th><th scope="col" class="py-1 pr-3 text-right">Pesos cobrados</th><th scope="col" class="py-1 text-right">Efectividad</th></tr></thead>
+                                <caption class="sr-only">Cobranza mensual de créditos en dólares, aplicada a cuotas (sin punitorios ni recargos del medio de pago; pesos al valor de cada cobro, sin revaluar)</caption>
+                                <thead><tr class="text-left text-slate-400"><th scope="col" class="py-1 pr-3">Mes</th><th scope="col" class="py-1 pr-3 text-right">Esperado (US$)</th><th scope="col" class="py-1 pr-3 text-right">Cobrado (US$)</th><th scope="col" class="py-1 pr-3 text-right">Pesos aplicados a cuotas</th><th scope="col" class="py-1 text-right">Efectividad</th></tr></thead>
                                 <tbody>
                                     @foreach (var m in Model.CobranzaUltimos6Meses.Where(x => x.TieneDolares))
                                     {

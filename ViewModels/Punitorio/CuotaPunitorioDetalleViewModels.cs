@@ -13,6 +13,8 @@ namespace TheBuryProject.ViewModels.Punitorio
         public int CreditoId { get; init; }
         public int CuotaId { get; init; }
         public int NumeroCuota { get; init; }
+        /// <summary>Fase 4.7: cuota de un crédito en dólares; todos los importes de este detalle están en US$.</summary>
+        public bool EnDolares { get; init; }
         public DateOnly FechaVencimiento { get; init; }
         public DateOnly FechaCalculoComercial { get; init; }
         public bool HistorialCompleto { get; init; }
@@ -39,6 +41,7 @@ namespace TheBuryProject.ViewModels.Punitorio
                 CreditoId = detalle.CreditoId,
                 CuotaId = detalle.CuotaId,
                 NumeroCuota = detalle.NumeroCuota,
+                EnDolares = detalle.EnDolares,
                 FechaVencimiento = detalle.FechaVencimiento,
                 FechaCalculoComercial = detalle.FechaCalculoComercial,
                 HistorialCompleto = detalle.HistorialCompleto,

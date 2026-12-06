@@ -621,6 +621,27 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("credito.totalUsdFormato", FormatoUsd.Texto(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)));
             ctx.Set("credito.saldoUsd", credito.SaldoPendienteUsd ?? 0m);
             ctx.Set("credito.saldoUsdFormato", FormatoUsd.Texto(credito.SaldoPendienteUsd ?? 0m));
+            // Cierre 4.7: SaldoPendienteUsd es el capital pendiente; lo que resta pagar de las cuotas incluye interés y gastos financiados.
+            var saldoCuotasUsd = cuotas.Where(c => c.Estado != EstadoCuota.Cancelada).Sum(c => Math.Max(0m, (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m)));
+            ctx.Set("credito.saldoCuotasUsd", saldoCuotasUsd);
+            ctx.Set("credito.saldoCuotasUsdFormato", FormatoUsd.Texto(saldoCuotasUsd));
+            // 4.7: componentes del plan en dólares por separado (capital, interés y gastos financiados) y condiciones de pago, para las plantillas.
+            var interesUsd = cuotas.Sum(c => c.MontoInteresUsd ?? 0m);
+            // Cierre 4.7 (navegador): antes de confirmar todavía no hay cuotas; los gastos financiados son los del crédito (convertidos una vez al configurarlo).
+            var gastosUsd = cuotas.Count > 0 ? cuotas.Sum(c => c.MontoGastosUsd ?? 0m) : credito.GastosAdministrativosUsd ?? 0m;
+            ctx.Set("credito.interesUsd", interesUsd);
+            ctx.Set("credito.interesUsdFormato", FormatoUsd.Texto(interesUsd));
+            ctx.Set("credito.gastosUsd", gastosUsd);
+            ctx.Set("credito.gastosUsdFormato", FormatoUsd.Texto(gastosUsd));
+            ctx.Set("credito.gastosDeclaradosPesos", credito.GastosAdministrativos);
+            ctx.Set("credito.gastosDeclaradosFormato", FormatoArgentino.Importe(credito.GastosAdministrativos));
+            ctx.Set("credito.gastosFinanciados", credito.GastosAdministrativosUsd is > 0m);
+            ctx.Set("credito.tasaUsd", credito.TasaInteresAplicada);
+            ctx.Set("credito.cantidadCuotas", credito.CantidadCuotas);
+            ctx.Set("credito.condicionesPago",
+                $"{credito.CantidadCuotas} cuota{(credito.CantidadCuotas == 1 ? "" : "s")} mensual{(credito.CantidadCuotas == 1 ? "" : "es")} en dólares estadounidenses, " +
+                "pagaderas en pesos al dólar oficial comprador vigente el día de cada pago; cada pago cancela primero los punitorios aplicados y después la cuota. " +
+                "Texto de PRUEBA: no es una cláusula aprobada.");
             ctx.Set("credito.cotizacionOrigen", origen);
             ctx.Set("credito.cotizacionOrigenFormato", origen.ToString("N4", Cultura));
             // 4.6: la fecha del dato se guarda en UTC; el documento la muestra en el día comercial (Argentina).
@@ -644,6 +665,7 @@ namespace TheBuryProject.Services.Documentos
                 ["vencimiento"] = c.FechaVencimiento.Date,
                 ["capitalUsd"] = c.MontoCapitalUsd ?? 0m,
                 ["interesUsd"] = c.MontoInteresUsd ?? 0m,
+                ["gastosUsd"] = c.MontoGastosUsd ?? 0m,
                 ["totalUsd"] = c.MontoTotalUsd ?? 0m,
                 ["totalUsdFormato"] = FormatoUsd.Texto(c.MontoTotalUsd ?? 0m),
                 ["pagadoUsd"] = c.MontoPagadoUsd ?? 0m,
@@ -664,6 +686,14 @@ namespace TheBuryProject.Services.Documentos
                 ["pesosCobradosFormato"] = FormatoArgentino.Importe(x.Pago.ImporteTotal),
                 ["usdCancelados"] = x.Pago.ImporteUsdAcreditado ?? 0m,
                 ["usdCanceladosFormato"] = FormatoUsd.Texto(x.Pago.ImporteUsdAcreditado ?? 0m),
+                // 4.7: desglose del cobro; el ajuste del medio y el total cobrado van aparte de la deuda cancelada.
+                ["usdACuota"] = x.Pago.ImporteAplicadoCuotaUsd ?? x.Pago.ImporteUsdAcreditado ?? 0m,
+                ["usdAPunitorio"] = x.Pago.ImporteAplicadoPunitorioUsd ?? 0m,
+                ["ajusteMedioPago"] = x.Pago.ImporteAjusteMedioPago ?? 0m,
+                ["ajusteMedioPagoFormato"] = FormatoArgentino.Importe(x.Pago.ImporteAjusteMedioPago ?? 0m),
+                ["totalCobrado"] = x.Pago.ImporteCobrado ?? x.Pago.ImporteTotal,
+                ["totalCobradoFormato"] = FormatoArgentino.Importe(x.Pago.ImporteCobrado ?? x.Pago.ImporteTotal),
+                ["medioPago"] = x.Pago.MedioPago,
                 ["cotizacion"] = x.Pago.TipoCambioCobro,
                 ["cotizacionFormato"] = x.Pago.TipoCambioCobro?.ToString("N4", Cultura),
                 ["cotizacionVencidaAutorizada"] = x.Pago.TipoCambioVencidoAutorizadoPor != null

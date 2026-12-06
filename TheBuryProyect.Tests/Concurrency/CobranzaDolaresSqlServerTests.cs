@@ -484,9 +484,12 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
         ctx.Productos.Add(producto);
         var plan4 = await ctx.ConfiguracionCreditoPersonalCuotas.FirstOrDefaultAsync(x => x.CantidadCuotas == 4 && x.Activo);
         if (plan4 is null)
-            ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = 4, TasaMensual = 10m, Activo = true, Orden = 4, PermiteDolares = true });
+            ctx.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota { CantidadCuotas = 4, TasaMensual = 10m, Activo = true, Orden = 4, PermiteDolares = true, TasaMensualUsd = 10m });
         else
+        {
             plan4.PermiteDolares = true;                                    // C-15: el plan admite dólares
+            plan4.TasaMensualUsd ??= 10m;                                   // 4.7: tasa propia de dólares
+        }
         (await ctx.ConfiguracionesMoneda.SingleAsync(c => c.Id == ConfiguracionMoneda.IdUnico)).CreditosEnDolaresHabilitados = true;   // C-15: habilitación global
 
         var credito = new Credito
