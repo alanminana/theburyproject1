@@ -103,6 +103,12 @@ namespace TheBuryProject.Services.Interfaces
         /// confirmación y vuelve con el envío; <see cref="ConfirmacionEsperada"/> la hace verificar dentro de la transacción. Null si no existe.
         /// </summary>
         Task<string?> CalcularHuellaConfirmacionAsync(int id) => Task.FromResult<string?>(null);
+        /// <summary>
+        /// Fase 4.9: aviso anticipado (solo lectura) de que la autorización de un crédito en dólares ya no vale (importes, moneda, cotización, plan o
+        /// cliente cambiaron, o el registro está incompleto). No reemplaza la validación de <see cref="ConfirmarVentaCreditoAsync"/>, que vuelve a
+        /// exigirla con los bloqueos tomados. Null si no corresponde (no es un crédito en dólares, no tiene autorización registrada o sigue vigente).
+        /// </summary>
+        Task<string?> MotivoAutorizacionDolaresInvalidadaAsync(int id) => Task.FromResult<string?>(null);
         Task<bool> CancelarVentaAsync(int id, string motivo);
         /// <summary>
         /// H2-C2: cancela un borrador de crédito abandonado (PendienteFinanciacion + crédito PendienteConfiguracion sin

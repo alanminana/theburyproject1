@@ -8109,7 +8109,7 @@
     "verbo": "POST",
     "ruta": "/Venta/Confirmacion",
     "permisos": [
-      "ventas.confirm|create",
+      "ventas.confirm",
       "ventas.view"
     ],
     "rolesRequeridos": [],
@@ -8155,6 +8155,7 @@
     "verbo": "POST",
     "ruta": "/Venta/Confirmar",
     "permisos": [
+      "ventas.confirm",
       "ventas.create",
       "ventas.view"
     ],

@@ -1928,6 +1928,30 @@ namespace TheBuryProject.Services
             return venta is null ? null : VentaHuellaCondiciones.Calcular(venta, venta.Credito, null);
         }
 
+        /// <summary>Aviso anticipado de autorización en dólares invalidada (solo lectura; ver <see cref="IVentaService.MotivoAutorizacionDolaresInvalidadaAsync"/>).</summary>
+        public async Task<string?> MotivoAutorizacionDolaresInvalidadaAsync(int id)
+        {
+            var venta = await CargarVentaCompleta(id);
+            var credito = venta?.Credito;
+            if (venta is null || credito is null || credito.Modalidad != ModalidadCredito.Dolares || _habilitacionDolares is null)
+                return null;
+
+            var camposAutorizacion = new[]
+            {
+                credito.AutorizacionDolaresPor, credito.AutorizacionDolaresUserId,
+                credito.AutorizacionDolaresUtc?.ToString("O"), credito.AutorizacionDolaresHuella
+            };
+            if (camposAutorizacion.All(string.IsNullOrWhiteSpace))
+                return null;
+            if (camposAutorizacion.Any(string.IsNullOrWhiteSpace))
+                return MensajeAutorizacionDolaresInvalidada;
+
+            var planActual = await _habilitacionDolares.ObtenerCondicionesAsync(credito.CantidadCuotas);
+            return string.Equals(VentaHuellaCondiciones.Calcular(venta, credito, planActual), credito.AutorizacionDolaresHuella, StringComparison.Ordinal)
+                ? null
+                : MensajeAutorizacionDolaresInvalidada;
+        }
+
         internal const string MensajeAutorizacionDolaresInvalidada =
             "Las condiciones del crédito en dólares cambiaron desde que se autorizaron (importes, moneda, cotización, plan o cliente). " +
             "No se confirmó nada: alguien con el permiso para otorgar créditos en dólares tiene que volver a configurarlo.";

@@ -934,11 +934,10 @@ namespace TheBuryProject.Controllers
             var usuarioActual = User ?? new ClaimsPrincipal(new ClaimsIdentity());
             var puedeFacturar = usuarioActual.TienePermiso(ModuloVentas, AccionFacturar);
 
-            // FIN-S-005: Edit exige ventas.update, pero Venta/Confirmar exige ventas.create. Encadenar la confirmación
+            // FIN-S-005: Edit exige ventas.update (o editdraft), pero confirmar exige ventas.confirm. Encadenar la confirmación
             // desde Edit no puede saltarse ese permiso: sin él, el guardado ya aplicado se conserva y la venta NO se
-            // confirma (mismo criterio de degradación que el checkbox "Facturar" sin ventas.invoice).
+            // confirma (mismo criterio de degradación que el checkbox "Facturar" sin ventas.invoice). ventas.create no alcanza.
             if (accionConfirmacion is "confirmar" or "confirmar-facturar"
-                && !usuarioActual.TienePermiso(ModuloVentas, AccionCrear)
                 && !usuarioActual.TienePermiso(ModuloVentas, AccionConfirmar))
             {
                 TempData["Warning"] = "La venta se guardó, pero tu usuario no tiene permiso para confirmarla. Pedile a un usuario autorizado que la confirme.";
@@ -1221,7 +1220,10 @@ namespace TheBuryProject.Controllers
         // POST: Venta/Confirmar/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        // Fase 4.9: sigue exigiendo ventas.create; con solo ventas.confirm se confirma desde Venta/Confirmacion, que verifica la versión revisada.
+        // Fase 4.9: confirmar exige ventas.confirm (ya no alcanza con ventas.create: el vendedor prepara, no confirma). Este endpoint confirma sin la
+        // pantalla de revisión, así que además exige ventas.create (quien prepara y confirma: Gerente, Administrador, SuperAdmin; dos atributos = AND):
+        // el cajero (solo confirm) confirma únicamente desde Venta/Confirmacion, que verifica la versión que revisó.
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar)]
         [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionCrear)]
         public async Task<IActionResult> Confirmar(
             int id,
@@ -1234,7 +1236,7 @@ namespace TheBuryProject.Controllers
         // GET: Venta/Confirmacion/5 — Fase 4.9 (circuito de permisos): confirmar, cobrar y facturar una venta preparada SIN poder editarla.
         // La venta y el crédito se muestran en solo lectura; solo se elige cómo cobra el cliente y si se factura. Exige turno de caja propio.
         [HttpGet]
-        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar, AccionAlternativa = AccionCrear)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar)]
         public async Task<IActionResult> Confirmacion(int id)
         {
             var cajaGuard = await RedirigirSiCajaCerradaAsync(
@@ -1248,6 +1250,7 @@ namespace TheBuryProject.Controllers
             VentaViewModel? venta;
             string? huella;
             CreditoConfirmacionResumen? credito;
+            string? autorizacionDolaresInvalidada;
             try
             {
                 await using var lectura = _context.Database.CurrentTransaction is null
@@ -1275,6 +1278,8 @@ namespace TheBuryProject.Controllers
                 }
 
                 credito = venta.CreditoId is { } creditoId ? await ResumirCreditoParaConfirmarAsync(creditoId, id) : null;
+                // Aviso anticipado (no reemplaza la validación del servidor al confirmar): si la autorización en dólares ya no vale, se dice acá.
+                autorizacionDolaresInvalidada = credito?.EnDolares == true ? await _ventaService.MotivoAutorizacionDolaresInvalidadaAsync(id) : null;
                 if (lectura is not null)
                     await lectura.CommitAsync();
             }
@@ -1293,7 +1298,7 @@ namespace TheBuryProject.Controllers
                 Huella = huella,
                 PuedeFacturar = usuario.TienePermiso(ModuloVentas, AccionFacturar),
                 Credito = credito,
-                Bloqueos = BloqueosParaConfirmar(venta, credito, usuario)
+                Bloqueos = BloqueosParaConfirmar(venta, credito, usuario, autorizacionDolaresInvalidada)
             });
         }
 
@@ -1301,7 +1306,7 @@ namespace TheBuryProject.Controllers
         // dentro de la transacción de confirmación (ConfirmacionEsperada): si la venta o el crédito cambiaron, no se confirma nada.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar, AccionAlternativa = AccionCrear)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar)]
         public async Task<IActionResult> Confirmacion(
             int id,
             [FromForm] string? huella,
@@ -1377,7 +1382,8 @@ namespace TheBuryProject.Controllers
         }
 
         /// <summary>Lo que falta para confirmar (se muestra; las reglas reales las vuelve a aplicar la confirmación).</summary>
-        private static List<string> BloqueosParaConfirmar(VentaViewModel venta, CreditoConfirmacionResumen? credito, ClaimsPrincipal usuario)
+        private static List<string> BloqueosParaConfirmar(
+            VentaViewModel venta, CreditoConfirmacionResumen? credito, ClaimsPrincipal usuario, string? autorizacionDolaresInvalidada = null)
         {
             var bloqueos = new List<string>();
             if (venta.RequiereAutorizacion && venta.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada)
@@ -1394,6 +1400,9 @@ namespace TheBuryProject.Controllers
 
             if (!credito.EnDolares && !credito.ContratoGenerado)
                 bloqueos.Add("Falta generar e imprimir el contrato del crédito (lo hace quien preparó la venta).");
+
+            if (credito.EnDolares && !string.IsNullOrWhiteSpace(autorizacionDolaresInvalidada))
+                bloqueos.Add(autorizacionDolaresInvalidada);
 
             if (credito.EnDolares && credito.AutorizadoPor == null
                 && !usuario.TienePermiso(PermisoCreditosDolares.Modulo, PermisoCreditosDolares.Accion))

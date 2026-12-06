@@ -194,9 +194,72 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
         var response = await client.PostAsync($"/Venta/Confirmar/{venta.VentaId}",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
 
-        // El endpoint anterior sigue exigiendo ventas.create: el cajero solo confirma desde la pantalla de revisión.
+        // El endpoint anterior exige ventas.confirm Y ventas.create: el cajero (solo confirm) confirma únicamente desde la pantalla de revisión.
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(EstadoVenta.Presupuesto, await EstadoAsync(venta.VentaId));
+    }
+
+    // ---------------------------------------------------------------- ventas.create ya no confirma
+
+    [Fact]
+    public async Task Vendedor_ConCreateYTurnoPropio_NoConfirmaPorNingunaVia()
+    {
+        await PrepararAsync();   // abre el turno del usuario de prueba: el vendedor TIENE turno propio
+        var propia = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        var token = await TokenAsync(client, $"/Venta/Edit/{propia.VentaId}");
+        var vacio = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+
+        // Endpoint anterior y pantalla de confirmación: sin ventas.confirm.
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/Venta/Confirmar/{propia.VentaId}", new FormUrlEncodedContent(vacio))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/Venta/Confirmacion/{propia.VentaId}")).StatusCode);
+        var conHuella = new Dictionary<string, string>(vacio)
+        {
+            ["huella"] = new string('a', 64), ["accionConfirmacion"] = "confirmar", ["claveConfirmacion"] = Guid.NewGuid().ToString()
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/Venta/Confirmacion/{propia.VentaId}", new FormUrlEncodedContent(conHuella))).StatusCode);
+
+        // «Confirmar venta» encadenado desde el asistente de edición: se guarda, pero NO se confirma.
+        var form = FormVenta(token, propia, cantidad: 3);
+        form["accionConfirmacion"] = "confirmar";
+        form["RowVersion"] = Convert.ToBase64String(await RowVersionAsync(propia.VentaId));
+        var edit = await client.PostAsync($"/Venta/Edit/{propia.VentaId}", new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.Redirect, edit.StatusCode);
+        Assert.Contains($"/Venta/Details/{propia.VentaId}", edit.Headers.Location!.OriginalString);
+
+        Assert.Equal(EstadoVenta.Presupuesto, await EstadoAsync(propia.VentaId));
+        Assert.Equal(0, await MovimientosDeCajaDeVentaAsync(propia.VentaId));
+    }
+
+    [Fact]
+    public async Task Gerente_ConCreateYConfirm_ConservaElEndpointDeConfirmarSinPantallaDeRevision()
+    {
+        await PrepararAsync();
+        var venta = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoGerenteUserId);
+        var token = await TokenAsync(client, $"/Venta/Edit/{venta.VentaId}");
+
+        var response = await client.PostAsync($"/Venta/Confirmar/{venta.VentaId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(EstadoVenta.Confirmada, await EstadoAsync(venta.VentaId));
+    }
+
+    [Fact]
+    public async Task PantallaDeConfirmacion_BloqueaElDobleEnvio_YNoOfreceEditar()
+    {
+        await PrepararAsync();
+        var venta = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoCajeroUserId);
+
+        var html = await client.GetStringAsync($"/Venta/Confirmacion/{venta.VentaId}");
+
+        // El anti doble envío lo aplica shared-ui.js a todo formulario marcado: se deshabilita el botón recién después de un envío válido.
+        Assert.Matches("<form[^>]*id=\"form-confirmacion\"[^>]*data-prevent-double-submit|<form[^>]*data-prevent-double-submit[^>]*id=\"form-confirmacion\"", html);
+        Assert.Contains("name=\"claveConfirmacion\"", html);
+        var layout = await client.GetStringAsync($"/Venta/Details/{venta.VentaId}");
+        Assert.Contains("shared-ui.js", layout);
     }
 
     [Fact]
@@ -343,6 +406,12 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
 
     private Task<EstadoVenta> EstadoAsync(int ventaId) => ConContextoAsync(async c =>
         (await c.Ventas.AsNoTracking().SingleAsync(v => v.Id == ventaId)).Estado);
+
+    private Task<byte[]> RowVersionAsync(int ventaId) => ConContextoAsync(async c =>
+        (await c.Ventas.AsNoTracking().SingleAsync(v => v.Id == ventaId)).RowVersion);
+
+    private Task<int> MovimientosDeCajaDeVentaAsync(int ventaId) => ConContextoAsync(c =>
+        c.MovimientosCaja.AsNoTracking().CountAsync(m => m.ReferenciaId == ventaId));
 
     private Task<decimal> TotalAsync(int ventaId) => ConContextoAsync(async c =>
         (await c.Ventas.AsNoTracking().SingleAsync(v => v.Id == ventaId)).Total);

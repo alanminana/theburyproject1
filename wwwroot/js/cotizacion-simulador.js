@@ -111,6 +111,9 @@
     // backend igual rechazaría (VentaController.Facturar/ConfirmarYFacturar exigen
     // ventas/invoice); CotizacionConversionService revalida este permiso de nuevo.
     const puedeFacturar = root.dataset.puedeFacturar === 'true';
+    // Fase 4.9: Venta/Confirmar exige ventas.confirm y ventas.create (el vendedor prepara y deja el contrato listo; el cajero confirma).
+    // Solo evita ofrecer un botón que el servidor rechazaría; Venta/Confirmar lo exige igual.
+    const puedeConfirmarCredito = root.dataset.puedeConfirmarCredito === 'true';
     // DESCUENTO-PERMISO-01: fail-closed; sólo 'true' muestra/envía descuentos (el servidor decide igual).
     const puedeDescuentos = root.dataset.puedeDescuentos === 'true';
 
@@ -2021,11 +2024,18 @@
             els2.fecha.disabled = yaGenerado;
         }
         els2.generar.classList.toggle('hidden', yaGenerado);
-        els2.confirmar.classList.toggle('hidden', !yaGenerado);
+        els2.confirmar.classList.toggle('hidden', !yaGenerado || !puedeConfirmarCredito);
+        const verVenta = document.getElementById('cotizacion-credito-ver-venta');
+        if (verVenta) {
+            verVenta.classList.toggle('hidden', !yaGenerado || puedeConfirmarCredito);
+            if (credito.ventaId) verVenta.href = `${urls.ventaDetails}${credito.ventaId}`;
+        }
         els2.contratoWrap.classList.toggle('hidden', !yaGenerado);
         if (yaGenerado) els2.contratoLink.href = credito.contratoUrl;
         els2.subtitulo.textContent = yaGenerado
-            ? 'Contrato generado. Revisalo y confirmá la venta.'
+            ? (puedeConfirmarCredito
+                ? 'Contrato generado. Revisalo y confirmá la venta.'
+                : 'Contrato generado. La venta queda lista: la confirma el cajero desde su detalle.')
             : 'Elegí la fecha de la primera cuota y generá el contrato.';
         creditoMostrarError('');
         window.openModal?.('modal-confirmar-credito');

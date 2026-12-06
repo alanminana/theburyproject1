@@ -88,6 +88,7 @@
      data-aptitud-credito-url="@Url.Content("~/api/cotizacion/aptitud-credito")" data-caja-url="@Url.Content("~/Caja")"
      data-puede-excepcion-documental="@User.TienePermiso("ventas", "authorize").ToString().ToLowerInvariant()"
      data-puede-confirmar-venta="@User.TienePermiso("ventas", "update").ToString().ToLowerInvariant()"
+     data-puede-confirmar-credito="@((User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create")).ToString().ToLowerInvariant())"
      data-puede-facturar="@User.TienePermiso("ventas", "invoice").ToString().ToLowerInvariant()"
      data-puede-descuentos="@puedeDescuentos.ToString().ToLowerInvariant()">
 
@@ -1035,6 +1036,10 @@
                                                                                                             <span class="material-symbols-outlined" style="font-size:18px">picture_as_pdf</span>
                                                                                                             <span>Generar contrato</span>
                                                                                                         </button>
+                                                                                                        <a id="cotizacion-credito-ver-venta" class="btn btn-primary hidden no-underline" href="#">
+                                                                                                            <span class="material-symbols-outlined" style="font-size:18px">receipt_long</span>
+                                                                                                            <span>Ver la venta</span>
+                                                                                                        </a>
                                                                                                         <button type="button" id="cotizacion-credito-confirmar" class="btn btn-primary hidden">
                                                                                                             <span class="material-symbols-outlined" style="font-size:18px">task_alt</span>
                                                                                                             <span>Confirmar venta</span>

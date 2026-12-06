@@ -75,7 +75,7 @@
     var puedeActualizarVentas = User.TienePermiso("ventas", "update");
     // Fase 4.9 (circuito de permisos): editar ESTA venta (ventas.update, o ventas.editdraft si es un borrador propio; lo decide el servidor).
     var puedeEditarEstaVenta = (bool?)ViewBag.PuedeEditarEstaVenta ?? puedeActualizarVentas;
-    var puedeConfirmarVentas = User.TienePermiso("ventas", "confirm") || User.TienePermiso("ventas", "create");
+    var puedeConfirmarVentas = User.TienePermiso("ventas", "confirm");
     var puedeAutorizarVentas = User.TienePermiso("ventas", "authorize");
     var puedeRechazarVentas = User.TienePermiso("ventas", "reject");
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");

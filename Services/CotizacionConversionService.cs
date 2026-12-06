@@ -442,7 +442,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         // que ConfirmarYFacturarSiCorrespondeAsync termina invocando — se revalidan igual ahí,
         // esto sólo evita crear una Venta que después ese mismo método va a dejar sin confirmar.
         const string modulo = "ventas";
-        if (!_currentUserService.HasPermission(modulo, "update"))
+        // Ronda de seguridad 4.9: confirmar exige ventas.confirm (ya no basta ventas.update).
+        if (!_currentUserService.HasPermission(modulo, "confirm"))
             bloqueos.Add(new CotizacionMiVentaBloqueo { Codigo = "sin_permiso_confirmar", Mensaje = "No tenés permiso para confirmar ventas." });
 
         if (request.Facturar && !TipoFacturaEmision.EsPermitido(request.TipoFactura))
@@ -946,7 +947,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             return (false, false, null);
 
         const string modulo = "ventas";
-        const string accionActualizar = "update";
+        const string accionActualizar = "confirm"; // ventas.confirm: única facultad que confirma
         const string accionFacturar = "invoice";
 
         if (!_currentUserService.HasPermission(modulo, accionActualizar))

@@ -127,7 +127,8 @@ validó **solo con los permisos definitivos**: se restauraron las asignaciones t
 | `ventas.confirm` «Confirmar y cobrar» | Confirmar, cobrar y (con `ventas.invoice`) facturar desde `Venta/Confirmacion/{id}`, de solo lectura | Turno de caja propio; la venta y el crédito se muestran sin poder editarlos (el crédito con sus condiciones, quién lo configuró y quién autorizó los dólares). El POST no guarda la venta: confirma la que se mostró, verificando su huella **dentro** de la transacción de confirmación. El GET lee la venta mostrada, el crédito y la huella en una sola transacción serializable. |
 
 - `PermisoRequerido.AccionAlternativa`: una acción alternativa (OR). Edit/EditAjax/PrepararVenta aceptan `update` o `editdraft`; Confirmacion
-  acepta `confirm` o `create`. El endpoint anterior `Venta/Confirmar` sigue exigiendo `ventas.create`.
+  acepta solo `confirm` (desde la ronda de seguridad ya no acepta `create`). El endpoint anterior `Venta/Confirmar` exige `ventas.confirm` **y**
+  `ventas.create` (dos atributos = AND); la cadena «guardar y confirmar» de Edit (FIN-S-005) exige `ventas.confirm`.
 - **Propietario de la venta.** Se registra `VendedorUserId` al crear la venta en el asistente y, desde ahora, también al convertir un presupuesto
   (`CotizacionConversionService`, solo si el usuario existe). Las ventas históricas con `VendedorUserId` vacío **no** se asignan a nadie: solo las
   edita quien tiene `ventas.update`.
@@ -157,8 +158,29 @@ validó **solo con los permisos definitivos**: se restauraron las asignaciones t
 El seeder solo **agrega** permisos: en una base existente, quitar `ventas.invoice` al Vendedor es manual (Seguridad › Roles). Los permisos de
 producción no se tocaron.
 
-**Residual conocido:** el Vendedor conserva `ventas.create`, que también es alternativa de `confirm`; si abriera un turno de caja propio podría
-confirmar. Hoy no abre caja (no tiene `caja.*`); quitarle `create` le impediría preparar ventas.
+**Confirmar es independiente de crear (ronda de seguridad).** `ventas.create` ya no confirma: un Vendedor con `create` y un turno de caja propio
+no puede confirmar por ninguna vía (pantalla, POST directo, endpoint anterior ni cadena de Edit). Gerente, Administrador y SuperAdmin conservan la
+facultad (tienen `confirm` y `create`). Consecuencias de interfaz: en el detalle de la venta y en el contrato listo, el Vendedor ve el estado sin
+botón de confirmar; el panel del crédito del cotizador muestra «Ver la venta» en lugar de «Confirmar»; el botón «Confirmar venta» del asistente,
+para quien no tiene `confirm`, queda como guardar con aviso.
+
+### Actualización de permisos en bases existentes (no aplicada en producción)
+
+El seeder solo agrega permisos. Para una base existente se preparó `scripts/ops/permisos-circuito-venta.ps1` (modos `Preflight`, `Respaldo`,
+`Aplicar`, `Verificar`, `Rollback`):
+
+- Modelo: quita `ventas.invoice` al Vendedor; agrega `ventas.editdraft` al Vendedor y `ventas.confirm` + `ventas.invoice` al Cajero.
+- El Rollback no depende de un archivo: usa las marcas en la base (`UpdatedBy`/`CreatedBy` = `permisos-circuito-4.9`), reactiva solo lo que el
+  procedimiento revocó y elimina solo lo que agregó (y sigue activo); por eso es seguro entre instancias con el mismo nombre de base. El diario
+  en archivo es informativo; si no se puede escribir, se advierte y lo aplicado sigue siendo reversible.
+- Preserva los permisos personalizados: lo que el administrador quitó a mano (baja manual) **no se revive**; lo que ya estaba asignado no se
+  duplica; los permisos extra de usuarios y roles no listados no se tocan. Con `-Conservar` se mantienen las asignaciones que hoy tengan los
+  roles aunque el modelo las quitaría (por ejemplo, un Vendedor que facture con autorización del propietario).
+- Seguridad operativa: copia previa de la base antes de aplicar, token de confirmación `PERM49-aaaammdd`, `-ConfirmarBaseReal` obligatorio para
+  `TheBuryProjectDb`, diario de cada cambio en `D:\tmp\permisos-circuito\diario-<base>.txt` y `Rollback` que deshace solo lo que el script
+  insertó o revocó (según las marcas de la base).
+- Probado en un **clon descartable** del laboratorio: preflight, aplicar, verificar, reaplicar (idempotente) y rollback. Nunca se ejecutó contra
+  una base real ni de producción. La aplicación queda como paso del despliegue, con decisión del propietario.
 
 ### Recorrido en el laboratorio, solo con los permisos definitivos
 
@@ -177,6 +199,23 @@ confirmar. Hoy no abre caja (no tiene `caja.*`); quitarle `create` le impediría
 Para el recorrido, el Gerente se agregó por SQL al padrón de la caja 2 (`CreatedBy = 'qa-f49-circuito'`), porque el padrón de una caja abierta no
 se edita desde la interfaz.
 
+## Ronda de seguridad (2026-12-06)
+
+- **Confirmar separado de crear.** Ver «Confirmar es independiente de crear». Hallazgo de Codex confirmado y corregido: la conversión del
+  cotizador (`CotizacionConversionService`, preflight y confirmación) todavía confirmaba con `ventas.update`; ahora exige `ventas.confirm`
+  (prueba nueva `Convertir_ConConfirmarVenta_ConUpdateSinConfirm_…`: crea la venta, no confirma ni llama al servicio de ventas).
+- **Concurrencia en SQL Server (LocalDB), edición vs confirmación** (`VentaEdicionVsConfirmacionSqlServerTests`, con `QA_RELEASE_TURNO=1`): EC-01
+  la lectura de la pantalla de confirmación es una instantánea (una edición simultánea espera y la huella no cambia), EC-02 una edición posterior
+  a la revisión rechaza la confirmación sin efectos, EC-03 en paralelo nunca se confirma contenido distinto del revisado. **3/3 con RCSI 0 y 3/3
+  con RCSI 1.** Los catálogos temporales `qa_fin_conc*` se eliminaron.
+- **Aviso anticipado.** `Venta/Confirmacion` (GET) muestra, dentro de la misma transacción serializable de solo lectura, que la autorización del
+  crédito en dólares quedó invalidada (`MotivoAutorizacionDolaresInvalidadaAsync`, recalcula la huella con las condiciones del plan vigente) y la
+  trata como bloqueo del botón. No reemplaza ninguna validación: el POST sigue verificando la huella y las condiciones dentro de la transacción de
+  confirmación. 4 pruebas `AvisoAnticipado_*`.
+- **Doble envío.** Corrección a un informe anterior: la pantalla de confirmación **ya** deshabilitaba el botón tras un envío válido
+  (`data-prevent-double-submit`, `shared-ui.js`); no se agregó código. Queda cubierta por la prueba de contrato de la vista.
+- **Resumen por alícuota:** ver «Diagnóstico del resumen por alícuota».
+
 ## Pendientes que deciden otros (no se asumió ninguna regla)
 
 | Tema | Quién decide | Estado en el sistema |
@@ -186,11 +225,19 @@ se edita desde la interfaz.
 | Cotización de facturación de una venta financiada | Contador | Provisorio: la del pacto. |
 | Pagos mixtos (parte en pesos, parte en dólares) | Propietario + contador | Bloqueados (D49-04); el anticipo es en pesos **o** en billetes. |
 | Mención del pacto en US$ en la factura fiscal | Contador | Solo en el comprobante interno («Operación pactada en US$ …»). |
-| Quitar `ventas.invoice` al Vendedor en bases existentes (el seeder solo agrega) | Propietario | Manual desde Seguridad › Roles; permisos de producción sin tocar. |
-| Vendedor con `ventas.create` como alternativa de `ventas.confirm` (confirmaría si abriera un turno propio) | Propietario | Documentado; hoy el Vendedor no abre caja. |
+| Quitar `ventas.invoice` al Vendedor en bases existentes (el seeder solo agrega) | Propietario | Procedimiento preparado (`permisos-circuito-venta.ps1`), probado en clon; **no aplicado** en producción. |
+| Resumen por alícuota del modal de factura frente a los totales de cabecera | Contador | Diagnosticado, sin cambio de código (ver «Diagnóstico del resumen por alícuota»). |
 | Permiso del paso previo del cotizador (`ventas.update`) frente a confirmar (`ventas.create`) | Propietario | Divergencia preexistente, solo documentada. |
 | Convertir y confirmar en un paso desde el cotizador en USD | Propietario | Bloqueado: el presupuesto en USD se convierte sin confirmar. |
 | Cuenta corriente y cheques en USD | Propietario + contador | Bloqueados. |
+
+## Diagnóstico del resumen por alícuota
+
+El resumen por alícuota del modal de factura y los totales de cabecera salen del mismo criterio fiscal vigente (`CriterioFiscal` V1:
+`TruncarAPesos` = `Math.Floor`). El total de la venta se trunca a pesos enteros; el resumen reparte ese total entero entre las alícuotas y la
+cabecera suma los netos e IVA calculados por línea con centavos, de modo que puede aparecer una diferencia de centavos entre ambos. No es un
+defecto de la dolarización (ocurre igual en pesos) ni se introdujo ningún criterio nuevo. Cambiar el redondeo o el reparto es una decisión
+fiscal: queda pendiente con el contador, junto con la cotización de facturación de las ventas financiadas.
 
 ## Garantías técnicas
 
@@ -247,6 +294,11 @@ se edita desde la interfaz.
 | 35 | F2 en pantalla: simular, guardar y convertir con la misma cotización conservan los importes (sin precio publicado) | Navegador con el laboratorio revertido a pesos (COT-20261205-0004/0005, venta 28) + base | OK |
 | 36 | «Pasar a venta» del cotizador con un presupuesto en USD | Corregido (convertía y confirmaba en un paso, que el servidor rechaza); navegador (venta 28) + `Script_PasarAVenta_PresupuestoEnDolares_…` | OK |
 | 37 | Circuito de permisos definitivo | Ver «Circuito de permisos definitivo»; laboratorio con las asignaciones temporales restauradas | OK |
+| 47 | Vendedor con `ventas.create` y turno propio no confirma por ninguna vía (Confirmacion GET/POST, `Confirmar`, cadena de Edit); Gerente con `create`+`confirm` conserva | `VentaCircuitoPermisosHttpTests` (3 nuevas) | OK |
+| 48 | Procedimiento de permisos para bases existentes: preserva bajas manuales y personalizados, idempotente, con rollback | `permisos-circuito-venta.ps1` en clon descartable | OK (clon); producción **no** tocada |
+| 49 | Edición vs confirmación en SQL Server: la lectura de confirmación es una instantánea, una edición posterior invalida la confirmación sin efectos y nunca se confirma contenido distinto del revisado | `VentaEdicionVsConfirmacionSqlServerTests` EC-01/02/03, con RCSI 0 y 1 | OK |
+| 50 | Aviso anticipado de autorización en dólares invalidada en la pantalla de confirmación (no reemplaza la validación del servidor) | `AvisoAnticipado_*` (4); navegador | Ver «Ronda de seguridad» |
+| 51 | Botón de confirmar deshabilitado tras un envío válido (preexistente: `data-prevent-double-submit`) | Prueba de contrato de la vista; navegador | Ver «Ronda de seguridad» |
 | 38 | `editdraft`: borrador ajeno o histórico sin propietario, por pantalla y por acceso directo (Edit, EditAjax, PrepararVenta, ConfigurarVenta GET/POST, Generar contrato) | `VentaCircuitoPermisosHttpTests`, `ConfigurarVentaSeguridadHttpTests`; navegador | OK (denegado) |
 | 39 | `editdraft`: venta propia en estado no editable; ids cruzados crédito/venta | `VentaCircuitoPermisosHttpTests` (409 con ids cruzados) | OK (denegado) |
 | 40 | `confirm`: confirmación de solo lectura con turno propio; sin turno, sin permiso o por el endpoint anterior `Confirmar`, denegado | `VentaCircuitoPermisosHttpTests`; navegador (cajero, vendedor) | OK |
@@ -282,6 +334,11 @@ Circuito de permisos definitivo (C: con ~2 GB libres; copias en D:):
 | Ejecución | Resultado |
 |---|---|
 | Suite completa (`dotnet test`) con el circuito implementado | 10.037 superadas, 0 con error, 304 omitidas |
+| Ronda de seguridad: suite completa antes de las correcciones de Codex | 10.044 superadas, 0 con error, 307 omitidas |
+| Ronda de seguridad, tras las correcciones de Codex: conversión del cotizador, cotizador y circuito | 190/190 |
+| SQL Server LocalDB, `VentaEdicionVsConfirmacionSqlServerTests` con RCSI 0 y 1 | 3/3 y 3/3 |
+| `permisos-circuito-venta.ps1` en clon descartable (estado «base anterior»): aplicar, respetar baja manual, idempotencia, rollback | OK; clon eliminado |
+| `node --check` de `cotizacion-simulador.js` | Sin errores |
 | Después de los ajustes visuales (vistas, CSS del crédito): clases de UI, contratos de vista, venta, crédito y permisos | 934/934 |
 | Después de la corrección del hallazgo de Codex (lectura serializable del GET): circuito, `ConfigurarVentaSeguridadHttpTests`, `OtorgamientoDolaresTests`, matrices por rol y `VentaController*` | 347/347 |
 
@@ -291,8 +348,7 @@ ausente o inventada, endpoint anterior, sin `ventas.invoice`, sin `confirm` ni `
 Las matrices de permisos por rol (`AutorizacionMatrizPorRolHttpTests`, `PerfilesPorRolQaHttpTests`, inventario de acciones mutantes) entienden
 ahora la acción alternativa (`ventas.confirm|create`).
 
-No ejecutado: una prueba de concurrencia en SQL Server que intercale una edición entre las lecturas del GET de confirmación (la garantía es la
-transacción serializable, revisada por Codex; el GET se verificó contra SQL Server en el laboratorio).
+La prueba de concurrencia en SQL Server pendiente se ejecutó en la ronda de seguridad (ver abajo).
 
 ## Verificaciones propias en el navegador (laboratorio `:5248`)
 
@@ -344,10 +400,19 @@ Valores sintéticos de laboratorio, no reales. Antes de cada paso de riesgo se r
 - **Confirmación de solo lectura a 1440, 768 y 390 px:** corregidas utilidades que no existían en el CSS compilado (el bloque de totales se
   desarmaba) y el importe del botón, que se partía en dos líneas.
 - **Hallazgos no corregidos:** el «▸» duplicado junto a «Ver desglose» (preexistente, fijado por pruebas de contrato, en ambas monedas); la
-  confirmación no anticipa en el GET que la autorización en dólares quedó invalidada (el rechazo llega al confirmar, sin efectos); el redondeo del
+  confirmación no anticipaba en el GET que la autorización en dólares quedó invalidada (**resuelto en la ronda de seguridad**); el redondeo del
   total a pesos enteros (preexistente); el resumen por alícuota del modal de factura difiere de sus totales de cabecera (relacionado con la
   decisión pendiente de la cotización de facturación); los radios de «moneda de cobro» son nativos (componente compartido, sin cambios).
 - **No validado en esta ronda:** el cobro de una cuota del crédito 13 (la cobranza en dólares se validó en 4.7 y en la segunda ronda).
+
+### Ronda de seguridad (cuarta ronda, mismo laboratorio)
+
+Vendedor en `:5248`, 1440 px: los detalles de las ventas 25 y 28 no ofrecen ninguna acción visible de confirmar (el único «Confirmar» del DOM es
+un botón oculto de un diálogo) y `Venta/Confirmacion/28` por URL directa devuelve «Acceso denegado».
+**No validado en el navegador en esta ronda:** el aviso anticipado y el botón deshabilitado tras el envío, porque el laboratorio no tiene ahora
+una venta con crédito en dólares pendiente de confirmar y no se fabricaron datos; quedan cubiertos por pruebas (`AvisoAnticipado_*`, contrato de
+la vista, `shared-ui.js` preexistente). Tampoco se revisaron en 768/390 px los cambios mínimos de visibilidad por permiso (botón ausente o enlace
+«Ver la venta» del cotizador). El panel del crédito en el cotizador no se abrió (la ruta usada devolvió 404 y no se reintentó).
 
 ## Revisión independiente (Codex)
 
@@ -378,3 +443,17 @@ en solo lectura; el hash del árbol de trabajo fue el mismo antes y después de 
 | ID | Hallazgo | Corrección |
 |---|---|---|
 | P1 (high) | El GET de confirmación leía la venta mostrada y después, en otra consulta, la huella: una edición entre ambas lecturas haría confirmar condiciones que el cajero no vio | Venta mostrada, resumen del crédito y huella en una sola transacción serializable de solo lectura; ante un choque con una escritura (interbloqueo) no se muestra nada y se pide reintentar |
+
+### Ronda de seguridad (N2)
+
+| Job | Resultado |
+|---|---|
+| Consulta de plan | No se hizo esta ronda (alcance cerrado y acotado) |
+| Revisión adversarial final | needs-attention: 2 high, 1 medium (abajo), todos confirmados y corregidos |
+| Re-revisión enfocada en las correcciones | approve, sin hallazgos (lectura estática); hash del árbol idéntico antes y después |
+
+| ID | Hallazgo | Corrección |
+|---|---|---|
+| S1 (high) | La conversión del cotizador confirmaba con `ventas.update` (sin `ventas.confirm`) | Preflight y confirmación exigen `ventas.confirm`; prueba nueva |
+| S2 (high) | El diario del rollback se identificaba solo por nombre de base: otra instancia podía reactivar o borrar filas ajenas | El rollback usa las marcas de la propia base; reactiva/elimina con los predicados revalidados |
+| S3 (medium) | El commit podía quedar sin diario recuperable | El diario ya no es necesario para revertir; su fallo se advierte sin invalidar lo aplicado |

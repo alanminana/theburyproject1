@@ -48,8 +48,8 @@ namespace TheBuryProject.Models.Constants
 
         /// <summary>
         /// Fase 4.9 (circuito de permisos): confirmar, cobrar y facturar (con <c>ventas.invoice</c>) una venta preparada desde la pantalla de
-        /// confirmación de solo lectura, con turno de caja propio, sin poder crear ni editar ventas. <c>ventas.create</c> conserva la facultad de
-        /// confirmar que ya tenía.
+        /// confirmación de solo lectura, con turno de caja propio, sin poder crear ni editar ventas. Es el ÚNICO permiso que confirma una venta
+        /// (<c>ventas.create</c> ya no alcanza: el vendedor prepara, no confirma).
         /// </summary>
         public static class PermisoConfirmar
         {

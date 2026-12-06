@@ -160,6 +160,61 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.NotEqual(base0, VentaHuellaCondiciones.Calcular(venta, credito, plan));
     }
 
+    // ---- aviso anticipado (pantalla de confirmación): solo lectura; la validación real sigue siendo la de ConfirmarVentaCreditoAsync ----
+
+    [Fact]
+    public async Task AvisoAnticipado_ConLaAutorizacionVigente_NoHayAviso()
+    {
+        var v = await ConfiguradaEnDolaresAsync();
+        ComoUsuario("cajero", superAdmin: false);
+
+        Assert.Null(await _ventas.MotivoAutorizacionDolaresInvalidadaAsync(v.VentaId));
+        await AssertSinOtorgarAsync(v);   // consultar no otorga nada
+    }
+
+    [Fact]
+    public async Task AvisoAnticipado_SiCambiaLaVenta_AvisaLoMismoQueRechazaLaConfirmacion_YSiVuelveAlOriginalDejaDeAvisar()
+    {
+        var v = await ConfiguradaEnDolaresAsync();
+        await _ctx.Database.ExecuteSqlRawAsync("UPDATE Ventas SET Total = Total + 1 WHERE Id = {0}", v.VentaId);
+        _ctx.ChangeTracker.Clear();
+        ComoUsuario("cajero", superAdmin: false);
+
+        var aviso = await _ventas.MotivoAutorizacionDolaresInvalidadaAsync(v.VentaId);
+        Assert.Equal(VentaService.MensajeAutorizacionDolaresInvalidada, aviso);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _ventas.ConfirmarVentaCreditoAsync(v.VentaId));
+        Assert.Equal(aviso, ex.Message);
+
+        // La huella es de contenido, no una versión: si las condiciones vuelven a las autorizadas, la autorización vuelve a valer.
+        await _ctx.Database.ExecuteSqlRawAsync("UPDATE Ventas SET Total = Total - 1 WHERE Id = {0}", v.VentaId);
+        _ctx.ChangeTracker.Clear();
+        Assert.Null(await _ventas.MotivoAutorizacionDolaresInvalidadaAsync(v.VentaId));
+    }
+
+    [Fact]
+    public async Task AvisoAnticipado_SiCambiaElPlanEnDolares_Avisa()
+    {
+        var v = await ConfiguradaEnDolaresAsync(cuotas: 4);
+        var plan = _ctx.ConfiguracionCreditoPersonalCuotas.Single(p => p.CantidadCuotas == 4);
+        plan.TasaMensualUsd = 12m;
+        _ctx.SaveChanges();
+        _ctx.ChangeTracker.Clear();
+
+        Assert.Equal(VentaService.MensajeAutorizacionDolaresInvalidada, await _ventas.MotivoAutorizacionDolaresInvalidadaAsync(v.VentaId));
+    }
+
+    [Fact]
+    public async Task AvisoAnticipado_RegistroIncompleto_Avisa_YSinRegistro_NoOpina()
+    {
+        var v = await ConfiguradaEnDolaresAsync();
+        await _ctx.Database.ExecuteSqlRawAsync("UPDATE Creditos SET AutorizacionDolaresHuella = NULL WHERE Id = {0}", v.CreditoId);
+        Assert.Equal(VentaService.MensajeAutorizacionDolaresInvalidada, await _ventas.MotivoAutorizacionDolaresInvalidadaAsync(v.VentaId));
+
+        // Sin ningún registro (crédito anterior a la regla) no hay autorización que invalidar: rige la regla anterior al confirmar.
+        await BorrarAutorizacionRegistradaAsync(v.CreditoId);
+        Assert.Null(await _ventas.MotivoAutorizacionDolaresInvalidadaAsync(v.VentaId));
+    }
+
     private async Task BorrarAutorizacionRegistradaAsync(int creditoId)
     {
         await _ctx.Database.ExecuteSqlRawAsync(

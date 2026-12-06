@@ -935,6 +935,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public const string CircuitoOtroVendedorUserId = "test-circuito-otro-vendedor-id";
     public const string CircuitoCajeroUserId = "test-circuito-cajero-id";
     public const string CircuitoCajeroSinFacturarUserId = "test-circuito-cajero-sin-facturar-id";
+    public const string CircuitoGerenteUserId = "test-circuito-gerente-id";
 
     /// <summary>Vendedor del modelo definitivo: crea y edita SUS borradores (editdraft), configura créditos en pesos; sin update ni invoice.</summary>
     public async Task SeedUsuariosCircuitoAsync()
@@ -949,6 +950,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             "cobranzas.view", "cobranzas.payinstallment", "clientes.view");
         await SeedPermissionUserAsync(CircuitoCajeroSinFacturarUserId, "test-circuito-cajero-sf-role-id", "TestCircuitoCajeroSfRole", 9360,
             "ventas.view", "ventas.confirm", "caja.view", "caja.open");
+        // Gerente del modelo: prepara y confirma (create + update + confirm + invoice); conserva el endpoint de confirmación sin pantalla de revisión.
+        await SeedPermissionUserAsync(CircuitoGerenteUserId, "test-circuito-gerente-role-id", "TestCircuitoGerenteRole", 9380,
+            "ventas.view", "ventas.create", "ventas.update", "ventas.confirm", "ventas.invoice", "creditos.view", "creditos.configure", "clientes.view");
     }
 
     public const string VentaSoloActualizarUserId = "test-venta-solo-actualizar-id";

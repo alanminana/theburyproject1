@@ -44,12 +44,15 @@ file sealed class StubCurrentUserServiceConversion : ICurrentUserService
     private readonly bool _tienePermisoAutorizar;
     private readonly bool _tienePermisoActualizar;
     private readonly bool _tienePermisoFacturar;
+    private readonly bool _soloActualizarSinConfirmar;
 
     public StubCurrentUserServiceConversion(
         bool tienePermisoAutorizar,
         bool tienePermisoActualizar = false,
-        bool tienePermisoFacturar = false)
+        bool tienePermisoFacturar = false,
+        bool soloActualizarSinConfirmar = false)
     {
+        _soloActualizarSinConfirmar = soloActualizarSinConfirmar;
         _tienePermisoAutorizar = tienePermisoAutorizar;
         _tienePermisoActualizar = tienePermisoActualizar;
         _tienePermisoFacturar = tienePermisoFacturar;
@@ -66,7 +69,10 @@ file sealed class StubCurrentUserServiceConversion : ICurrentUserService
         return accion switch
         {
             "authorize" => _tienePermisoAutorizar,
-            "update" => _tienePermisoActualizar,
+            // Ronda de seguridad 4.9: el flag histórico «actualizar» concede ahora ventas.confirm (la única facultad que confirma);
+            // ventas.update solo se concede con soloActualizarSinConfirmar.
+            "confirm" => _tienePermisoActualizar,
+            "update" => _soloActualizarSinConfirmar,
             "invoice" => _tienePermisoFacturar,
             _ => false
         };
@@ -97,7 +103,13 @@ file sealed class StubVentaServiceConfirmarFacturar : IVentaService
         _facturar = facturar ?? ((_, __) => Task.FromResult(true));
     }
 
-    public Task<bool> ConfirmarVentaAsync(int id) => _confirmar(id);
+    public int ConfirmarLlamadas { get; private set; }
+
+    public Task<bool> ConfirmarVentaAsync(int id)
+    {
+        ConfirmarLlamadas++;
+        return _confirmar(id);
+    }
 
     public Task<bool> FacturarVentaAsync(int id, FacturaViewModel facturaViewModel)
     {
@@ -1281,6 +1293,30 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
         Assert.False(resultado.Facturada);
         Assert.Contains("permiso", resultado.MensajeConfirmacion, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(ventaServiceStub.FacturasSolicitadas);
+    }
+
+    // Ronda de seguridad 4.9: ventas.update (sin ventas.confirm) ya no confirma al convertir; tampoco se llama al servicio de ventas.
+    [Fact]
+    public async Task Convertir_ConConfirmarVenta_ConUpdateSinConfirm_CreaLaVentaPeroNoLaConfirma()
+    {
+        var cotizacion = CotizacionEmitida(conCliente: true);
+        _context.Cotizaciones.Add(cotizacion);
+        await _context.SaveChangesAsync();
+
+        var ventaServiceStub = new StubVentaServiceConfirmarFacturar();
+        var currentUser = new StubCurrentUserServiceConversion(
+            tienePermisoAutorizar: false, tienePermisoActualizar: false, tienePermisoFacturar: true, soloActualizarSinConfirmar: true);
+        var service = BuildServiceParaConfirmarFacturar(currentUser, ventaServiceStub);
+
+        var resultado = await service.ConvertirAVentaAsync(cotizacion.Id,
+            new CotizacionConversionRequest { UsarPrecioCotizado = true, ConfirmarAdvertencias = true, ConfirmarVenta = true, Facturar = true }, "carlos");
+
+        Assert.True(resultado.Exitoso);
+        Assert.NotNull(resultado.VentaId);
+        Assert.False(resultado.VentaConfirmada);
+        Assert.False(resultado.Facturada);
+        Assert.Empty(ventaServiceStub.FacturasSolicitadas);
+        Assert.Equal(0, ventaServiceStub.ConfirmarLlamadas);
     }
 
     // Idem, pero con permiso para confirmar y sin permiso para facturar: la venta se
