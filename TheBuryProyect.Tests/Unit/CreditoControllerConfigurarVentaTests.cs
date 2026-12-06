@@ -789,7 +789,7 @@ public class CreditoControllerConfigurarVentaTests
             productoCreditoRestriccionService: productoCreditoRestriccionService,
             ofertaDolares: ofertaDolares);
         // ConfigurarVenta fija Response.StatusCode al rechazar: el controller necesita HttpContext.
-        var httpContext = new DefaultHttpContext();
+        var httpContext = TheBuryProject.Tests.Helpers.EdicionVentaPermitida.En(new DefaultHttpContext());
         controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
         controller.TempData = new TempDataDictionary(httpContext, new InMemoryTempDataProvider());
         return controller;

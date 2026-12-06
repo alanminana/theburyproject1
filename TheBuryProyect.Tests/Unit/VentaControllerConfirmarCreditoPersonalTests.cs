@@ -320,7 +320,7 @@ public class VentaControllerConfirmarCreditoPersonalTests
         StubContratoVentaCreditoService? contratoService = null,
         ICompuertaCreditosDolarizados? compuerta = null)
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = TheBuryProject.Tests.Helpers.EdicionVentaPermitida.En(new DefaultHttpContext());
         var controller = new VentaController(
             ventaService,
             NullLogger<VentaController>.Instance,

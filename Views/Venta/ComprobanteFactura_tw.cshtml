@@ -480,6 +480,10 @@
                 }
             }
             <div class="total-row"><span>Total</span><strong>@Model.Totales.Total.ToString("C2")</strong></div>
+            @if (!string.IsNullOrWhiteSpace(Model.ReferenciaMonedaComercial))
+            {
+                <p class="referencia-moneda" data-comprobante-moneda-comercial>@Model.ReferenciaMonedaComercial</p>
+            }
         </section>
 
         <div class="leyenda-interna leyenda-interna-pie" id="leyenda-comprobante-interno-pie" role="note">@leyendaInterna</div>

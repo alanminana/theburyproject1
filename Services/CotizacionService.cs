@@ -83,6 +83,15 @@ public sealed class CotizacionService : ICotizacionService
 
         ValidarCamposLibres(request);
 
+        // Fase 4.9 (Codex N2, F3): un presupuesto en USD se calcula y se guarda con la cotización que estaba vigente AL GUARDAR. El bloqueo de
+        // cargas manuales (que también toma la publicación automática) se pide antes de resolver la cotización y dura hasta el commit, igual que
+        // al convertir o al configurar el crédito: ninguna cotización nueva se publica entre la simulación y el guardado.
+        await using var transaccionPacto = request.Simulacion.MonedaComercial == CodigoMoneda.USD
+            ? await _context.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (transaccionPacto is not null)
+            await Moneda.MonedaBloqueo.TomarAsync(_context, Moneda.MonedaBloqueo.CargaManual, cancellationToken: cancellationToken);
+
         var simulacion = await _calculator.SimularAsync(request.Simulacion, cancellationToken);
         if (!simulacion.Exitoso)
         {
@@ -100,6 +109,7 @@ public sealed class CotizacionService : ICotizacionService
             throw new InvalidOperationException("El total de la cotización no puede superar $20.000.000.");
 
         var seleccion = ResolverSeleccion(simulacion, request.OpcionSeleccionada);
+        var pactoUsd = ExigirPactoPresupuestoUsd(request, simulacion);
         var cotizacion = new Cotizacion
         {
             Numero = await GenerarNumeroAsync(cancellationToken),
@@ -142,6 +152,7 @@ public sealed class CotizacionService : ICotizacionService
                 NombreProductoSnapshot = producto.Nombre,
                 Cantidad = producto.Cantidad,
                 PrecioUnitarioSnapshot = producto.PrecioUnitario,
+                PrecioUnitarioPactadoUsd = pactoUsd is null ? null : producto.PrecioUnitarioUsd,
                 DescuentoPorcentajeSnapshot = original?.DescuentoPorcentaje,
                 DescuentoImporteSnapshot = original?.DescuentoImporte,
                 Subtotal = producto.Subtotal,
@@ -168,6 +179,15 @@ public sealed class CotizacionService : ICotizacionService
         }
 
         (await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Sellar(cotizacion);
+        if (pactoUsd is not null)
+        {
+            cotizacion.MonedaComercial = CodigoMoneda.USD;
+            cotizacion.CotizacionPactada = pactoUsd.Valor;
+            cotizacion.CotizacionPactadaId = pactoUsd.Id;
+            cotizacion.CotizacionPactadaFuente = pactoUsd.Fuente;
+            cotizacion.CotizacionPactadaFechaUtc = pactoUsd.FechaDatoUtc;
+            cotizacion.TotalPactadoUsd = Moneda.PactoVentaUsd.TotalUsd(cotizacion.TotalSeleccionado ?? cotizacion.TotalBase, pactoUsd.Valor);
+        }
 
         _context.Cotizaciones.Add(cotizacion);
 
@@ -188,12 +208,33 @@ public sealed class CotizacionService : ICotizacionService
             }
         }
 
+        if (transaccionPacto is not null)
+            await transaccionPacto.CommitAsync(cancellationToken);
+
         _logger.LogInformation(
             "Cotizacion {Numero} guardada por {Usuario} sin crear venta.",
             cotizacion.Numero,
             cotizacion.CreatedBy);
 
         return (await ObtenerAsync(cotizacion.Id, cancellationToken))!;
+    }
+
+    /// <summary>
+    /// Fase 4.9: presupuesto en USD. La simulación del guardado ya calculó con la cotización VIGENTE; si no es la que se le mostró al vendedor
+    /// no se guarda y se pide reconfirmar (mismo contrato que la venta). Null para un presupuesto en pesos.
+    /// </summary>
+    private static Moneda.CotizacionPacto? ExigirPactoPresupuestoUsd(CotizacionCrearRequest request, CotizacionSimulacionResultado simulacion)
+    {
+        if (request.Simulacion.MonedaComercial != CodigoMoneda.USD)
+            return null;
+        if (simulacion.Moneda is not { Disponible: true, Cotizacion: { } q, CotizacionId: { } id } moneda)
+            throw new InvalidOperationException("No se puede guardar el presupuesto en dólares: " + (simulacion.Moneda?.Motivo ?? "no hay una cotización vigente."));
+        var vigente = new Moneda.CotizacionPacto(q, id, moneda.Fuente ?? string.Empty, moneda.FechaUtc ?? DateTime.UtcNow);
+        if (request.CotizacionPactoMostradaId != id)
+            throw new Moneda.CotizacionPactoCambiadaException(
+                $"La cotización del dólar cambió (ahora $ {q:N2}): los importes del presupuesto en dólares se recalcularon. Revisalos y volvé a guardar.",
+                vigente);
+        return vigente;
     }
 
     public async Task<CotizacionResultado?> ObtenerAsync(int id, CancellationToken cancellationToken = default)
@@ -282,7 +323,9 @@ public sealed class CotizacionService : ICotizacionService
                     : (c.NombreClienteLibre ?? "Cliente mostrador"),
                 TotalBase = c.TotalBase,
                 TotalSeleccionado = c.TotalSeleccionado,
-                MedioPagoSeleccionado = c.MedioPagoSeleccionado
+                MedioPagoSeleccionado = c.MedioPagoSeleccionado,
+                MonedaComercial = c.MonedaComercial,
+                TotalPactadoUsd = c.TotalPactadoUsd
             })
             .ToListAsync(cancellationToken);
 
@@ -514,6 +557,12 @@ public sealed class CotizacionService : ICotizacionService
             TelefonoClienteLibre = cotizacion.TelefonoClienteLibre,
             Observaciones = cotizacion.Observaciones,
             CotizacionAplicada = cotizacion.CotizacionAplicada,
+            MonedaComercial = cotizacion.MonedaComercial,
+            CotizacionPactada = cotizacion.CotizacionPactada,
+            CotizacionPactadaId = cotizacion.CotizacionPactadaId,
+            CotizacionPactadaFuente = cotizacion.CotizacionPactadaFuente,
+            CotizacionPactadaFechaUtc = cotizacion.CotizacionPactadaFechaUtc,
+            TotalPactadoUsd = cotizacion.TotalPactadoUsd,
             Subtotal = cotizacion.Subtotal,
             DescuentoTotal = cotizacion.DescuentoTotal,
             TotalBase = cotizacion.TotalBase,
@@ -542,6 +591,7 @@ public sealed class CotizacionService : ICotizacionService
                     NombreProductoSnapshot = d.NombreProductoSnapshot,
                     Cantidad = d.Cantidad,
                     PrecioUnitarioSnapshot = d.PrecioUnitarioSnapshot,
+                    PrecioUnitarioPactadoUsd = d.PrecioUnitarioPactadoUsd,
                     DescuentoPorcentajeSnapshot = d.DescuentoPorcentajeSnapshot,
                     DescuentoImporteSnapshot = d.DescuentoImporteSnapshot,
                     Subtotal = d.Subtotal,

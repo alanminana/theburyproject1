@@ -46,6 +46,8 @@ public class CreditosDolarizadosArquitecturaTests
         "Models/DTOs/ConfiguracionCreditoComando.cs", // transporta la modalidad y la cotización aceptada
         "Views/Credito/_ConfigurarVentaModalidad.cshtml", // selector de moneda del asistente (solo laboratorio, el servidor revalida)
         "Views/Venta/Details_tw.cshtml", // muestra los datos del crédito en dólares de la venta
+        "Views/Venta/Confirmacion_tw.cshtml", // confirmación de solo lectura (4.9): muestra el crédito en dólares configurado, sin modificarlo
+        "Services/VentaHuellaCondiciones.cs", // huella de las condiciones autorizadas (C-15 ajustada): solo lee los campos para compararlos
         // 4.7: punitorios por moneda (configuraciones independientes, ninguna predeterminada)
         "Models/Entities/ConfiguracionPunitorio.cs",
         "Models/Entities/PunitorioAplicado.cs",

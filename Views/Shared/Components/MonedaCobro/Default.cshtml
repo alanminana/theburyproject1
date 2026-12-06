@@ -34,7 +34,7 @@
         <p id="@(id)-calculo" class="text-xs text-slate-300" aria-live="polite" data-moneda-cobro-calculo>
             Cotización $&nbsp;@Model.Condiciones.TipoCambio.ToString("N2", ar) (@Model.Condiciones.OrigenCotizacion).
         </p>
-        <p class="text-xs text-slate-400">
+        <p class="text-xs text-slate-400" data-moneda-cobro-condiciones>
             Los dólares tienen que cubrir todo el total; el vuelto se entrega en pesos y debe ser menor a US$&nbsp;@Model.Condiciones.VueltoMaximoUsd.ToString("N2", ar)
             ($&nbsp;@vueltoMaximoPesos.ToString("N2", ar)). Para un pago mixto elegí «Pesos» y recibí los dólares desde el detalle de la venta.
         </p>

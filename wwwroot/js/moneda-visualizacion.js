@@ -9,8 +9,11 @@
  *  - No se convierte: formularios que guardan (form[method=post]), campos, [data-moneda-fija] (cotizaciones, moneda comercial,
  *    lo cobrado), [data-moneda-operacion] y los importes precedidos por palabras de cotización («cotización», «dólar»,
  *    «oficial», «tipo de cambio»): un precio del dólar no se convierte a dólares.
- *  - Cotización: la de la operación si un contenedor la declara con data-moneda-cotizacion (preserva lo histórico); si la
- *    declara vacía (operación sin cotización registrada) el importe queda en pesos. Si no declara nada, la vigente del encabezado.
+ *  - Fase 4.9: se convierte SOLO lo que declara con qué cotización hacerlo (nunca se asume la vigente para un importe ya ocurrido):
+ *      · data-moneda-cotizacion="<valor>": la cotización de la operación (preserva lo histórico); vacía = queda en pesos.
+ *      · pantallas de precios del catálogo: la cotización APLICADA a los precios.
+ *      · data-moneda-convertible="vigente": la vigente del encabezado, solo para importes que todavía no ocurrieron (estimaciones).
+ *    Todo lo demás (movimientos de caja, cobros, deudas, facturas, IVA, reportes históricos, cotizaciones) queda en pesos.
  *  - El importe original en pesos y la cotización usada quedan en el título y en texto para lectores de pantalla.
  */
 (function () {
@@ -42,7 +45,11 @@
 
     function cotizacionDe(elemento) {
         var cont = elemento.closest('[data-moneda-cotizacion]');
-        if (!cont) return pantallaDePrecios ? { valor: cotizacionPrecios, propia: false, precios: true } : { valor: cotizacionGlobal, propia: false };
+        if (!cont) {
+            if (pantallaDePrecios) return { valor: cotizacionPrecios, propia: false, precios: true };
+            if (elemento.closest('[data-moneda-convertible="vigente"]')) return { valor: cotizacionGlobal, propia: false };
+            return undefined; // sin cotización declarada: el importe se deja en pesos, sin aviso
+        }
         var v = parseFloat(String(cont.getAttribute('data-moneda-cotizacion')).replace(',', '.'));
         return v > 0 ? { valor: v, propia: true } : null;
     }
@@ -65,6 +72,7 @@
             var previo = texto.slice(Math.max(0, m.index - 60), m.index);
             if (CONTEXTO_COTIZACION.test(previo)) continue;
             var cot = cotizacionDe(padre);
+            if (cot === undefined) continue;
             if (!cot) {
                 // La operación no tiene cotización registrada: queda en pesos, y se explica por qué.
                 if (!padre.title) padre.title = 'Operación sin cotización del dólar registrada: se muestra en pesos.';

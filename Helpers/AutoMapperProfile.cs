@@ -224,6 +224,10 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.TipoCambioOrigen, o => o.Ignore())
                 .ForMember(d => d.FechaTipoCambioOrigenUtc, o => o.Ignore())
                 .ForMember(d => d.GastosAdministrativos, o => o.Ignore())
+                // Fase 4.9: el anticipo del pacto en USD lo fija solo la configuración del crédito.
+                .ForMember(d => d.AnticipoPactoUsd, o => o.Ignore())
+                .ForMember(d => d.AnticipoBilletePactoUsd, o => o.Ignore())
+                .ForMember(d => d.CotizacionPactoVentaId, o => o.Ignore())
                 .ForMember(d => d.Cliente, o => o.Ignore())
                 .ForMember(d => d.Garante, o => o.Ignore())
                 .ForMember(d => d.Cuotas, o => o.Ignore());
@@ -286,6 +290,14 @@ namespace TheBuryProject.Helpers
                 .ForMember(dest => dest.ClienteId, opt => opt.MapFrom(src => src.ClienteId > 0 ? (int?)src.ClienteId : null))
                 // H-01: el número de origen lo fija solo el servidor al renumerar; nunca viene del formulario.
                 .ForMember(dest => dest.NumeroOrigen, opt => opt.Ignore())
+                // Fase 4.9: la clave de confirmación la fija solo el servidor al confirmar; nunca viene del formulario.
+                .ForMember(dest => dest.ClaveConfirmacion, opt => opt.Ignore())
+                // Fase 4.9: el pacto en USD lo calcula y lo fija solo el servidor (la moneda comercial sí la elige el vendedor).
+                .ForMember(dest => dest.TotalPactadoUsd, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactada, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaId, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaFuente, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaFechaUtc, opt => opt.Ignore())
                 .ForMember(dest => dest.NombreClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.DniClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.TelefonoClienteLibre, opt => opt.Ignore())

@@ -211,15 +211,19 @@
                             </button>
                         </form>
 
-                        <form asp-controller="Venta" asp-action="Confirmar" method="post"
-                              class="w-full sm:w-auto @(contratoGenerado || creditoDolaresLab != null ? "" : "hidden")" data-contrato-confirmar-form>
-                            <input type="hidden" name="id" value="@ventaId" />
-                            <button type="submit"
-                                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 sm:w-auto">
-                                <span class="material-symbols-outlined text-[20px]">check_circle</span>
-                                Confirmar operación
-                            </button>
-                        </form>
+                        @* Fase 4.9: este botón usa Venta/Confirmar (exige ventas.confirm y ventas.create); quien solo prepara (vendedor) deja el contrato listo y el cajero confirma desde la venta. *@
+                        @if (User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create"))
+                        {
+                            <form asp-controller="Venta" asp-action="Confirmar" method="post"
+                                  class="w-full sm:w-auto @(contratoGenerado || creditoDolaresLab != null ? "" : "hidden")" data-contrato-confirmar-form>
+                                <input type="hidden" name="id" value="@ventaId" />
+                                <button type="submit"
+                                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 sm:w-auto">
+                                    <span class="material-symbols-outlined text-[20px]">check_circle</span>
+                                    Confirmar operación
+                                </button>
+                            </form>
+                        }
                     </div>
                 </footer>
             </aside>

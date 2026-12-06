@@ -403,6 +403,11 @@
         if (aceptaDolares) params.append('AceptaDolares', aceptaDolares.checked ? 'true' : 'false');
         const cotizacionAceptada = contenedor.querySelector('[data-usd-cotizacion-id]');
         if (cotizacionAceptada?.value) params.append('TipoCambioAceptadoId', cotizacionAceptada.value);
+        // Fase 4.9 (D49-P1): venta pactada en dólares; cotización del pacto mostrada y, si el anticipo es en billetes, los dólares.
+        const cotizacionPacto = contenedor.querySelector('[data-pacto-cotizacion-id]');
+        if (cotizacionPacto?.value) params.append('CotizacionPactoMostradaId', cotizacionPacto.value);
+        const anticipoBillete = contenedor.querySelector('[data-pacto-billete]');
+        if (anticipoBillete && !anticipoBillete.disabled && anticipoBillete.value) params.append('AnticipoBilleteUsd', anticipoBillete.value);
         const chkCobrar = contenedor.querySelector('[data-primera-cuota-cobrar]');
         params.append('CobrarPrimeraCuota', chkCobrar?.checked ? 'true' : 'false');
         if (tokenInput) params.append('__RequestVerificationToken', tokenInput.value);

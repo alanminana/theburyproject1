@@ -111,6 +111,9 @@
     // backend igual rechazaría (VentaController.Facturar/ConfirmarYFacturar exigen
     // ventas/invoice); CotizacionConversionService revalida este permiso de nuevo.
     const puedeFacturar = root.dataset.puedeFacturar === 'true';
+    // Fase 4.9: Venta/Confirmar exige ventas.confirm y ventas.create (el vendedor prepara y deja el contrato listo; el cajero confirma).
+    // Solo evita ofrecer un botón que el servidor rechazaría; Venta/Confirmar lo exige igual.
+    const puedeConfirmarCredito = root.dataset.puedeConfirmarCredito === 'true';
     // DESCUENTO-PERMISO-01: fail-closed; sólo 'true' muestra/envía descuentos (el servidor decide igual).
     const puedeDescuentos = root.dataset.puedeDescuentos === 'true';
 
@@ -486,10 +489,7 @@
                             <input type="number" value="${producto.descuentoImporte ?? ''}" min="0" step="0.01" placeholder="0" data-cotizacion-desc-importe-index="${index}" aria-label="Descuento importe producto" class="mini${modo === 'importe' ? '' : ' hidden'}">
                         </div>
                     </div>`}
-                    <div class="cart-row__precio">
-                        <span class="total-display">${formatCurrency(producto.precioUnitario)}</span>
-                        <span class="cart-row__subtotal" title="Subtotal de la línea"><span class="cart-row__label">Subtotal</span> <span class="total-display">${formatCurrency(subtotal)}</span></span>
-                    </div>
+                    <div class="cart-row__precio" data-cotizacion-precio-index="${index}">${precioLineaHtml(producto)}</div>
                     <button type="button" data-cotizacion-eliminar-index="${index}" class="cart-row__quitar" aria-label="Quitar">
                         <span class="material-symbols-outlined" style="font-size:15px">close</span>
                     </button>
@@ -1117,7 +1117,9 @@
                 productoUnidadId: p.productoUnidadId || null
             })),
             // Envío Ciudad/Rural: el importe sale de la tabla global en el servidor, no de acá.
-            tipoEnvio: hayEnvioGuardado() ? (state.envio.tipoEnvio || null) : null
+            tipoEnvio: hayEnvioGuardado() ? (state.envio.tipoEnvio || null) : null,
+            // Fase 4.9: moneda del presupuesto (0 = pesos, 1 = dólares). El servidor calcula con la cotización vigente.
+            monedaComercial: monedaPresupuesto()
         };
 
         $$('[data-cotizacion-medio]').forEach(input => {
@@ -1484,7 +1486,9 @@
             dniClienteLibre: els.dniLibre?.value?.trim() || null,
             fechaVencimiento: els.fechaVencimiento?.value || null,
             // El tipo de envío viaja dentro de simulacion (tipoEnvio); el importe lo fija el servidor.
-            tieneEnvio: hayEnvioGuardado()
+            tieneEnvio: hayEnvioGuardado(),
+            // Fase 4.9: en dólares, la cotización con la que se mostraron los importes (si cambió, el servidor no guarda y se recalcula).
+            cotizacionPactoMostradaId: monedaPresupuesto() === 1 ? (state.ultimaSimulacion?.moneda?.cotizacionId ?? null) : null
         };
         // VENTA-COTIZACION-EXCEPCION-01: sin selección normal vigente, el plan objetivo
         // para excepción (state.excepcion) es lo que se guarda como elegido — así
@@ -1615,6 +1619,8 @@
             envioTransportista: state.envio?.transportista || null,
             envioFechaProgramada: state.envio?.fechaProgramada || null,
             envioObservaciones: state.envio?.observaciones || null,
+            // Fase 4.9: presupuesto en dólares cuya cotización cambió: solo después de que el servidor mostró la vigente.
+            cotizacionPactoMostradaId: state.cotizacionPactoReconfirmada || null,
             ...overrides
         };
     }
@@ -1628,7 +1634,14 @@
             },
             body: JSON.stringify(construirPayloadConversion(overrides))
         });
-        return { resp, data: await resp.json().catch(() => ({})) };
+        const data = await resp.json().catch(() => ({}));
+        // Fase 4.9: la cotización del dólar cambió desde el presupuesto en dólares. El próximo intento convierte con la vigente que
+        // informó el servidor (reconfirmación explícita del operador).
+        if (data?.cotizacionDolarCambio && data.cotizacionVigenteId) {
+            state.cotizacionPactoReconfirmada = data.cotizacionVigenteId;
+            data.errores = [...(data.errores || []), 'Para convertir con la cotización vigente, volvé a intentarlo.'];
+        }
+        return { resp, data };
     }
 
     // COTIZACION-MIVENTA-02 (§NUEVA REGLA FUNDAMENTAL/§3 del pedido): chequeo de sólo
@@ -1822,12 +1835,23 @@
         }
 
         try {
-            const { resp, data } = await postConversion('convertir', {
-                confirmarVenta: true,
-                facturar: !!state.facturarConfig,
-                // Fase 4.8: null = cobro en pesos.
-                cobroDolares: state.cobroDolares || null
-            });
+            // Fase 4.9 (D49): un presupuesto en dólares se convierte en una venta SIN confirmar (el servidor rechaza confirmar en
+            // el mismo paso); el cobro y la factura se eligen en la venta. Se abre la venta (edición o detalle, según permisos).
+            const enDolares = monedaPresupuesto() === 1;
+            const { resp, data } = await postConversion('convertir', enDolares
+                ? { confirmarVenta: false, facturar: false }
+                : {
+                    confirmarVenta: true,
+                    facturar: !!state.facturarConfig,
+                    // Fase 4.8: null = cobro en pesos.
+                    cobroDolares: state.cobroDolares || null
+                });
+
+            if (enDolares && resp.ok && data.exitoso && data.ventaId) {
+                showFeedback(`Venta ${data.numeroVenta || ''} creada sin confirmar: confirmala y facturala desde la venta. Abriendo…`, 'ok');
+                window.location.assign(`${urls.ventaEdit}${data.ventaId}`);
+                return;
+            }
 
             if (!resp.ok || !data.exitoso || !data.ventaId) {
                 const mensaje = (data.errores && data.errores.length)
@@ -2000,11 +2024,18 @@
             els2.fecha.disabled = yaGenerado;
         }
         els2.generar.classList.toggle('hidden', yaGenerado);
-        els2.confirmar.classList.toggle('hidden', !yaGenerado);
+        els2.confirmar.classList.toggle('hidden', !yaGenerado || !puedeConfirmarCredito);
+        const verVenta = document.getElementById('cotizacion-credito-ver-venta');
+        if (verVenta) {
+            verVenta.classList.toggle('hidden', !yaGenerado || puedeConfirmarCredito);
+            if (credito.ventaId) verVenta.href = `${urls.ventaDetails}${credito.ventaId}`;
+        }
         els2.contratoWrap.classList.toggle('hidden', !yaGenerado);
         if (yaGenerado) els2.contratoLink.href = credito.contratoUrl;
         els2.subtitulo.textContent = yaGenerado
-            ? 'Contrato generado. Revisalo y confirmá la venta.'
+            ? (puedeConfirmarCredito
+                ? 'Contrato generado. Revisalo y confirmá la venta.'
+                : 'Contrato generado. La venta queda lista: la confirma el cajero desde su detalle.')
             : 'Elegí la fecha de la primera cuota y generá el contrato.';
         creditoMostrarError('');
         window.openModal?.('modal-confirmar-credito');
@@ -2604,8 +2635,82 @@
         return { cls: 'pill-red', label: 'Sin planes' };
     }
 
+    // ------------------------------------------------------------------ Fase 4.9: moneda del presupuesto
+    function monedaPresupuesto() {
+        const opcion = document.querySelector('[data-cotizacion-moneda-opcion]:checked');
+        return Number.parseInt(opcion?.value, 10) === 1 ? 1 : 0;
+    }
+
+    const formatoUsd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // En la zona comercial que informa el servidor (la misma del detalle del presupuesto), no en la del navegador.
+    const formatoFecha = (() => {
+        const zona = document.querySelector('[data-cotizacion-moneda]')?.dataset.zonaComercial || undefined;
+        try { return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: zona }); }
+        catch { return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }); }
+    })();
+    function formatUsd(valor) { return `US$ ${formatoUsd.format(Number(valor) || 0)}`; }
+
+    // Solo muestra lo que calculó el servidor: total en la otra moneda, cotización con fuente y fecha.
+    // Precio de una tarjeta: el de la búsqueda hasta que el servidor calcula; en un presupuesto en USD, con su precio en US$ (fijo al guardar).
+    function precioLineaHtml(producto) {
+        const subtotal = Number(producto.precioUnitario) * Number(producto.cantidad);
+        const usd = producto.precioUnitarioUsd != null
+            ? `<span class="cart-row__usd" data-moneda-fija>${esc(formatUsd(producto.precioUnitarioUsd))} c/u</span>` : '';
+        return `<span class="total-display">${formatCurrency(producto.precioUnitario)}</span>${usd}
+                        <span class="cart-row__subtotal" title="Subtotal de la línea"><span class="cart-row__label">Subtotal</span> <span class="total-display">${formatCurrency(subtotal)}</span></span>`;
+    }
+
+    // Fase 4.9: las tarjetas toman el precio que calculó el servidor (en USD, el equivalente del precio en US$), sin volver a dibujar la
+    // fila (no se pierde el foco de la cantidad ni de los descuentos).
+    function sincronizarPreciosLineas(productosCalculados) {
+        const enUsd = monedaPresupuesto() === 1;
+        state.productos.forEach((producto, index) => {
+            const calculado = (productosCalculados || []).find((v) => v.productoId === producto.productoId
+                && (v.productoUnidadId || null) === (producto.productoUnidadId || null));
+            if (!calculado) return;
+            producto.precioUnitario = Number(calculado.precioUnitario);
+            producto.precioUnitarioUsd = enUsd && calculado.precioUnitarioUsd != null ? Number(calculado.precioUnitarioUsd) : null;
+            const celda = els.productosTbody?.querySelector(`[data-cotizacion-precio-index="${index}"]`);
+            if (celda) celda.innerHTML = precioLineaHtml(producto);
+        });
+        updateHeaderCounts();
+    }
+
+    function renderMonedaPresupuesto(moneda) {
+        const destino = document.querySelector('[data-cotizacion-moneda-resumen]');
+        if (!destino) return;
+        if (!moneda || moneda.cotizacion == null) {
+            if (document.querySelector('[data-cotizacion-moneda]')?.dataset.disponible === 'true') destino.textContent = '';
+            return;
+        }
+        destino.replaceChildren();
+        const enUsd = monedaPresupuesto() === 1;
+        const total = document.createElement('strong');
+        total.textContent = formatUsd(moneda.totalBaseUsd);
+        const fecha = moneda.fechaUtc ? ` · ${formatoFecha.format(new Date(moneda.fechaUtc))}` : '';
+        const cotizacion = ` · cotización $ ${formatoUsd.format(Number(moneda.cotizacion))} (${moneda.fuente || 'oficial comprador'}${fecha})`;
+        destino.append(enUsd ? 'Total en dólares ' : 'Equivalente en dólares (informativo) ', total, cotizacion + (enUsd
+            ? '. Los pesos son el equivalente; los precios en dólares quedan fijos al guardar el presupuesto.'
+            : '.'));
+    }
+
+    // Equivalente en US$ de una opción (solo en un presupuesto en dólares).
+    function usdOpcionHtml(plan) {
+        if (monedaPresupuesto() !== 1 || plan?.totalUsd == null) return '';
+        return `<div class="rmedio-sub" data-moneda-fija>${esc(formatUsd(plan.totalUsd))}</div>`;
+    }
+
+    document.querySelectorAll('[data-cotizacion-moneda-opcion]').forEach((opcion) => {
+        opcion.addEventListener('change', () => {
+            state.cotizacionPactoReconfirmada = null;
+            invalidarSimulacion();
+        });
+    });
+
     function renderResultado(data) {
         if (!data || !els.resultadosTbody) return;
+        renderMonedaPresupuesto(data.moneda);
+        sincronizarPreciosLineas(data.productos);
 
         if (els.subtotal) els.subtotal.textContent = formatCurrency(data.subtotal);
         if (els.descuento) {
@@ -3063,7 +3168,7 @@
         const aptitudNota = esCreditoPersonalMedio(row.opcion.medioPago) ? aptitudNotaHtml() : '';
         tr.innerHTML = `
             <td><span class="rmedio"><span class="pay-ico pay-ico--${meta.tone}"><span class="material-symbols-outlined" style="font-size:16px">${meta.icon}</span></span><span><span class="rmedio-nombre">${esc(medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago))}</span>${mejorPrecioBadge(key, bestKey)}${fuenteTxt}</span></span></td>
-            <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span></td>
+            <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span>${usdOpcionHtml(plan)}</td>
             <td class="text-slate-400">${planLabelCuotas(plan)}</td>
             <td class="rt-cuota r ${Number(plan.cantidadCuotas) > 1 ? 'font-semibold text-slate-200 total-display' : 'text-slate-500 is-empty'}">${cuotasTxt}</td>
             <td class="r font-semibold ${recargoClass(r)}">${r > 0 ? '+' : ''}${pct(r)}</td>
@@ -3089,7 +3194,7 @@
         const planName = plan.plan || medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago);
         tr.innerHTML = `
             <td><span class="plan-medio"><span class="plan-nombre text-slate-200">${esc(planName)}</span>${mejorPrecioBadge(key, bestKey)}</span></td>
-            <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span></td>
+            <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span>${usdOpcionHtml(plan)}</td>
             <td class="rt-plan text-slate-400">${planLabelCuotas(plan)}</td>
             <td class="rt-cuota r font-semibold total-display text-slate-200${Number(plan.cantidadCuotas) > 1 ? '' : ' is-empty'}">${Number(plan.cantidadCuotas) > 1 ? formatCurrency(plan.valorCuota) : '—'}</td>
             <td class="r font-semibold ${recargoClass(r)}">${r > 0 ? '+' : ''}${pct(r)}</td>

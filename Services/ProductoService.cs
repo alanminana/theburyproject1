@@ -1106,7 +1106,8 @@ namespace TheBuryProject.Services
                 StockActual = producto.StockActual,
                 RequiereNumeroSerie = producto.RequiereNumeroSerie,
                 UnidadesEnStock = unidadesEnStock,
-                StockNoTrazado = producto.StockActual - unidadesEnStock
+                StockNoTrazado = producto.StockActual - unidadesEnStock,
+                PrecioUsdPublicado = Moneda.PactoVentaUsd.UsdPublicado(precioVigente, producto.PrecioVentaUsd)
             };
         }
 

@@ -112,6 +112,36 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
             totalVentaVal = request.TotalVenta;
         }
 
+        // Fase 4.9 (D49-P1): venta pactada en USD. El anticipo (pesos o billetes) se convierte una vez a la cotización del pacto, que es también la
+        // de origen de un crédito en dólares; el capital en US$ es el total pactado menos el anticipo en US$ (misma aritmética que la configuración).
+        PactoVentaUsd.AnticipoPacto? anticipoPacto = null;
+        decimal? totalPactadoUsd = null;
+        if (venta is { MonedaComercial: CodigoMoneda.USD, CotizacionPactada: { } cotizacionPacto, CotizacionPactadaId: { } cotizacionPactoId, TotalPactadoUsd: { } pactado })
+        {
+            try
+            {
+                anticipoPacto = PactoVentaUsd.CalcularAnticipo(anticipoVal, request.AnticipoBilleteUsd, cotizacionPacto);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return CreditoSimulacionVentaResultado.Invalido(ex.Message);
+            }
+            if (anticipoPacto.Usd > pactado || PactoVentaUsd.CapitalUsd(pactado, anticipoPacto) < 0.01m)
+                return CreditoSimulacionVentaResultado.Invalido("El anticipo cubre todo el total pactado: no queda capital para financiar.");
+            anticipoVal = anticipoPacto.Pesos;
+            totalPactadoUsd = pactado;
+            if (cotizacionUsd is not null)
+            {
+                if (cotizacionUsd.Id != cotizacionPactoId)
+                    return CreditoSimulacionVentaResultado.Invalido(
+                        "La cotización del dólar cambió desde que se pactó la venta: abrí la venta, revisá los importes y guardala otra vez.");
+            }
+        }
+        else if (request.AnticipoBilleteUsd is not null)
+        {
+            return CreditoSimulacionVentaResultado.Invalido("El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
+        }
+
         // Resolución de planes sin venta persistida (p. ej. Cotización): mismos productos/cliente
         // que usaría una venta real, para no reconstruir la precedencia plan/cliente/global en un
         // calculator paralelo. Solo aplica cuando el caller no tiene aún una venta contra la cual
@@ -240,9 +270,14 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         var gastosUsd = esDolares && condicionesUsd!.FinanciarGastos
             ? CreditoDolaresCalculador.ConvertirFinanciadoAUsd(condicionesUsd.GastosAdministrativosPesos, cotizacionUsd!.Compra)
             : 0m;
+        var capitalUsdPlan = esDolares
+            ? anticipoPacto is not null
+                ? PactoVentaUsd.CapitalUsd(totalPactadoUsd!.Value, anticipoPacto)
+                : CreditoDolaresCalculador.ConvertirFinanciadoAUsd(financiadoPesos, cotizacionUsd!.Compra)
+            : 0m;
         var plan = esDolares
             ? _financialService.SimularPlanCredito(
-                CreditoDolaresCalculador.ConvertirFinanciadoAUsd(financiadoPesos, cotizacionUsd!.Compra),
+                capitalUsdPlan,
                 0m, request.Cuotas, tasaVal, 0m, fecha, semaforo.RatioVerdeMax, semaforo.RatioAmarilloMax, cuotasSinRecargoVal)
             : _financialService.SimularPlanCredito(
                 totalVentaVal,
@@ -271,6 +306,12 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
             totalAPagarEquivalentePesos   = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(totalPlanUsd!.Value, cotizacionUsd!.Compra) : null,
             gastosAdministrativosDeclaradosPesos = esDolares ? condicionesUsd!.GastosAdministrativosPesos : null,
             gastosFinanciados     = esDolares ? condicionesUsd!.FinanciarGastos : null,
+            totalPactadoUsd       = totalPactadoUsd,
+            anticipoUsd           = anticipoPacto?.Usd,
+            anticipoBilleteUsd    = anticipoPacto?.Billete,
+            capitalPactoUsd       = anticipoPacto is null ? null : PactoVentaUsd.CapitalUsd(totalPactadoUsd!.Value, anticipoPacto),
+            cotizacionPacto       = venta?.CotizacionPactada is { } qPacto && anticipoPacto is not null ? qPacto : null,
+            cotizacionPactoId     = anticipoPacto is not null ? venta?.CotizacionPactadaId : null,
             totalVenta            = totalVentaVal,
             anticipo              = anticipoVal,
             montoFinanciado       = plan.MontoFinanciado,

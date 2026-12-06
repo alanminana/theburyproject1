@@ -82,12 +82,13 @@
      data-productos-url="@Url.Action("BuscarProductos", "Cotizacion")"
      data-producto-resumen-url="@Url.Action("ProductoResumen", "Cotizacion")"
      data-clientes-url="@Url.Action("BuscarClientes", "Cotizacion")"
-     data-convertir-base-url="@Url.Content("~/api/cotizacion")" data-venta-edit-url="@Url.Content("~/Venta/Edit/")"
+     data-convertir-base-url="@Url.Content("~/api/cotizacion")" data-venta-edit-url="@Url.Content(User.TienePermiso("ventas", "update") || User.TienePermiso("ventas", "editdraft") ? "~/Venta/Edit/" : "~/Venta/Details/")"
      data-venta-details-url="@Url.Content("~/Venta/Details/")"
      data-venta-facturar-url="@Url.Content("~/Venta/Facturar/")"
      data-aptitud-credito-url="@Url.Content("~/api/cotizacion/aptitud-credito")" data-caja-url="@Url.Content("~/Caja")"
      data-puede-excepcion-documental="@User.TienePermiso("ventas", "authorize").ToString().ToLowerInvariant()"
      data-puede-confirmar-venta="@User.TienePermiso("ventas", "update").ToString().ToLowerInvariant()"
+     data-puede-confirmar-credito="@((User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create")).ToString().ToLowerInvariant())"
      data-puede-facturar="@User.TienePermiso("ventas", "invoice").ToString().ToLowerInvariant()"
      data-puede-descuentos="@puedeDescuentos.ToString().ToLowerInvariant()">
 
@@ -513,6 +514,12 @@
 
                     <!-- =================== RESULTADOS · COMPARADOR =================== -->
                     <div class="col" data-zone="resultados">
+                        @* Fase 4.9: solo en el cotizador propio (arriba del comparador: en mobile la zona de totales es sticky y lo taparía). En el paso «Cotizar» del asistente de ventas la moneda la elige la venta
+                           (selector del asistente); sin este bloque el presupuesto viaja en pesos (monedaPresupuesto() = 0). *@
+                        @if (string.Equals(ViewContext.RouteData.Values["controller"] as string, "Cotizacion", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <partial name="~/Views/Cotizacion/_CotizadorMoneda.cshtml" />
+                        }
                         <section class="panel flex-1">
                             <div class="panel-head panel-head--stack">
                                 <div class="min-w-0">
@@ -1029,6 +1036,10 @@
                                                                                                             <span class="material-symbols-outlined" style="font-size:18px">picture_as_pdf</span>
                                                                                                             <span>Generar contrato</span>
                                                                                                         </button>
+                                                                                                        <a id="cotizacion-credito-ver-venta" class="btn btn-primary hidden no-underline" href="#">
+                                                                                                            <span class="material-symbols-outlined" style="font-size:18px">receipt_long</span>
+                                                                                                            <span>Ver la venta</span>
+                                                                                                        </a>
                                                                                                         <button type="button" id="cotizacion-credito-confirmar" class="btn btn-primary hidden">
                                                                                                             <span class="material-symbols-outlined" style="font-size:18px">task_alt</span>
                                                                                                             <span>Confirmar venta</span>

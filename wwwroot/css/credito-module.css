@@ -78,6 +78,29 @@ header.topbar input[type="checkbox"],
   accent-color: var(--primary);
 }
 
+/* Fase 4.9 (revisión visual del crédito en dólares): el paso Crédito embebido en el asistente de Venta queda fuera de .shell, así que
+   la moneda del crédito, la moneda del anticipo y la aceptación del cliente usaban el control y la tipografía nativos (16px, sin acento).
+   Misma escala que el resto del paso (filas kv a 12.8px, cuerpo a 14px) y el acento del sistema. */
+[data-credito-modalidad] input[type="radio"],
+[data-pacto-usd] input[type="radio"],
+[data-usd-panel] input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+  margin: 0 .45rem 0 0;
+  vertical-align: -.15rem;
+  flex: none;
+}
+[data-credito-modalidad] input[type="radio"] + label,
+[data-pacto-usd] input[type="radio"] + label,
+[data-usd-panel] input[type="checkbox"] + label {
+  font-size: .875rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+[data-usd-panel] input[type="checkbox"] { margin-top: .15rem; }
+[data-usd-panel] input[type="checkbox"] + label { font-weight: 600; }
+
 /* ---------- Layout shell ---------- */
 /* DEUDA: migrar a erp-page-shell erp-page-shell-md en fase futura (mismo pendiente que cliente/caja). */
 .shell {
@@ -472,6 +495,11 @@ select.field {
 .field-money .field {
   padding-left: 1.9rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Fase 4.9: prefijo «US$» (más ancho que «$»), mismo criterio que caja-module.css. */
+.field-money--usd .field {
+  padding-left: 3.1rem;
 }
 
 /* VENTA-CREDITO-REDESIGN-VISUAL-POLISH-01: mismo patrón que .field-money pero con el

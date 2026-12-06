@@ -1186,6 +1186,27 @@ namespace TheBuryProject.Data
                     "OR ([Modalidad] = 1 AND [MontoFinanciadoUsd] IS NOT NULL AND [MontoFinanciadoUsd] > 0 " +
                     "AND [TipoCambioOrigen] IS NOT NULL AND [TipoCambioOrigen] > 0)"));
 
+                // Fase 4.9 (D49-P1): anticipo de una venta pactada en USD. Todo o nada; los billetes, si los hay, son el anticipo exacto.
+                entity.Property(e => e.AnticipoPactoUsd).HasPrecision(18, 2);
+                entity.Property(e => e.AnticipoBilletePactoUsd).HasPrecision(18, 2);
+                entity.ToTable(t => t.HasCheckConstraint(
+                    "CK_Creditos_AnticipoPactoUsd",
+                    "([AnticipoPactoUsd] IS NULL AND [AnticipoBilletePactoUsd] IS NULL AND [CotizacionPactoVentaId] IS NULL) " +
+                    "OR ([AnticipoPactoUsd] IS NOT NULL AND [AnticipoPactoUsd] >= 0 AND [CotizacionPactoVentaId] IS NOT NULL " +
+                    "AND ([AnticipoBilletePactoUsd] IS NULL OR ([AnticipoBilletePactoUsd] > 0 AND [AnticipoBilletePactoUsd] = [AnticipoPactoUsd])))"));
+                entity.HasOne<DolarCotizacion>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CotizacionPactoVentaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Fase 4.9 (C-15 ajustada): la autorización de un crédito en dólares se registra completa o no se registra; solo en dólares.
+                entity.ToTable(t => t.HasCheckConstraint(
+                    "CK_Creditos_AutorizacionDolaresCompleta",
+                    "([AutorizacionDolaresPor] IS NULL AND [AutorizacionDolaresUserId] IS NULL AND [AutorizacionDolaresUtc] IS NULL " +
+                    "AND [AutorizacionDolaresHuella] IS NULL) " +
+                    "OR ([Modalidad] = 1 AND [AutorizacionDolaresPor] IS NOT NULL AND [AutorizacionDolaresUserId] IS NOT NULL " +
+                    "AND [AutorizacionDolaresUtc] IS NOT NULL AND [AutorizacionDolaresHuella] IS NOT NULL)"));
+
                 entity.HasOne(e => e.Garante)
                     .WithMany()
                     .HasForeignKey(e => e.GaranteId)
@@ -1549,13 +1570,34 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<Venta>(entity =>
             {
-                entity.ToTable("Ventas");
+                entity.ToTable("Ventas", t =>
+                {
+                    // Fase 4.9 (VP-02): el pacto en USD solo existe en ventas en USD, completo (valor + registro) y positivo.
+                    t.HasCheckConstraint("CK_Ventas_MonedaComercial", "[MonedaComercial] IN (0, 1)");
+                    t.HasCheckConstraint("CK_Ventas_PactoSoloUsd",
+                        "[MonedaComercial] = 1 OR ([TotalPactadoUsd] IS NULL AND [CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL)");
+                    t.HasCheckConstraint("CK_Ventas_PactoUsdCompleto",
+                        "([CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL) OR ([CotizacionPactada] IS NOT NULL AND [CotizacionPactada] > 0 AND [CotizacionPactadaId] IS NOT NULL)");
+                    t.HasCheckConstraint("CK_Ventas_TotalPactadoUsd", "[TotalPactadoUsd] IS NULL OR [TotalPactadoUsd] > 0");
+                });
+                entity.Property(e => e.MonedaComercial).HasDefaultValue(TheBuryProject.Models.Enums.CodigoMoneda.ARS);
+                entity.Property(e => e.TotalPactadoUsd).HasPrecision(18, 2);
+                entity.Property(e => e.CotizacionPactada).HasPrecision(18, 4);
+                entity.Property(e => e.CotizacionPactadaFuente).HasMaxLength(80);
+                entity.HasOne<DolarCotizacion>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CotizacionPactadaId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 entity.HasKey(e => e.Id);
 
                 // FIN-S-018: garantía persistente contra duplicar la venta por reintento/doble envío.
                 entity.HasIndex(e => e.IdempotencyKey)
                     .IsUnique()
                     .HasFilter("[IdempotencyKey] IS NOT NULL");
+                // Fase 4.9: un envío de «Confirmar (y facturar)» confirma a lo sumo una venta, una vez.
+                entity.HasIndex(e => e.ClaveConfirmacion)
+                    .IsUnique()
+                    .HasFilter("[ClaveConfirmacion] IS NOT NULL");
                 entity.Property(e => e.IdempotencyHuella).HasMaxLength(64);
                 entity.Property(e => e.NumeroOrigen).HasMaxLength(20);
                 // P-02 / P5: versión de criterio fiscal; default 1 = reglas vigentes al 2026-11-12 (backfill de lo existente).
@@ -1737,7 +1779,24 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<Cotizacion>(entity =>
             {
-                entity.ToTable("Cotizaciones");
+                // Fase 4.9: mismo contrato que el pacto de la venta (solo en USD, completo y positivo).
+                entity.ToTable("Cotizaciones", t =>
+                {
+                    t.HasCheckConstraint("CK_Cotizaciones_MonedaComercial", "[MonedaComercial] IN (0, 1)");
+                    t.HasCheckConstraint("CK_Cotizaciones_PactoSoloUsd",
+                        "[MonedaComercial] = 1 OR ([TotalPactadoUsd] IS NULL AND [CotizacionPactada] IS NULL AND [CotizacionPactadaId] IS NULL)");
+                    t.HasCheckConstraint("CK_Cotizaciones_PactoUsdCompleto",
+                        "[MonedaComercial] = 0 OR ([CotizacionPactada] IS NOT NULL AND [CotizacionPactada] > 0 AND [CotizacionPactadaId] IS NOT NULL " +
+                        "AND [TotalPactadoUsd] IS NOT NULL AND [TotalPactadoUsd] > 0)");
+                });
+                entity.Property(e => e.MonedaComercial).HasDefaultValue(TheBuryProject.Models.Enums.CodigoMoneda.ARS);
+                entity.Property(e => e.TotalPactadoUsd).HasPrecision(18, 2);
+                entity.Property(e => e.CotizacionPactada).HasPrecision(18, 4);
+                entity.Property(e => e.CotizacionPactadaFuente).HasMaxLength(80);
+                entity.HasOne<DolarCotizacion>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CotizacionPactadaId)
+                    .OnDelete(DeleteBehavior.Restrict);
                 entity.HasKey(e => e.Id);
 
                 entity.Property(e => e.Numero).IsRequired().HasMaxLength(50);
@@ -1790,6 +1849,9 @@ namespace TheBuryProject.Data
                 entity.Property(e => e.NombreProductoSnapshot).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.Cantidad).HasPrecision(18, 2);
                 entity.Property(e => e.PrecioUnitarioSnapshot).HasPrecision(18, 2);
+                entity.Property(e => e.PrecioUnitarioPactadoUsd).HasPrecision(18, 2);
+                entity.ToTable("CotizacionDetalles", t => t.HasCheckConstraint("CK_CotizacionDetalles_PrecioPactadoUsd",
+                    "[PrecioUnitarioPactadoUsd] IS NULL OR [PrecioUnitarioPactadoUsd] >= 0"));
                 entity.Property(e => e.DescuentoPorcentajeSnapshot).HasPrecision(5, 2);
                 entity.Property(e => e.DescuentoImporteSnapshot).HasPrecision(18, 2);
                 entity.Property(e => e.Subtotal).HasPrecision(18, 2);
@@ -1844,8 +1906,15 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<Factura>(entity =>
             {
-                entity.ToTable("Facturas");
+                entity.ToTable("Facturas", t =>
+                    // Fase 4.9 (VP-05): la cotización de facturación, si existe, es completa y positiva.
+                    t.HasCheckConstraint("CK_Facturas_CotizacionFactura",
+                        "([CotizacionFactura] IS NULL AND [CotizacionFacturaId] IS NULL) OR ([CotizacionFactura] > 0 AND [CotizacionFacturaId] IS NOT NULL)"));
                 entity.HasKey(e => e.Id);
+                entity.HasOne<DolarCotizacion>()
+                    .WithMany()
+                    .HasForeignKey(e => e.CotizacionFacturaId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 entity.Property(e => e.Numero)
                     .IsRequired()
@@ -3681,6 +3750,7 @@ namespace TheBuryProject.Data
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             CreditosDolaresSaveGuard.Verificar(this);
+            VentaPactoUsdSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChanges(acceptAllChangesOnSuccess);
@@ -3694,6 +3764,7 @@ namespace TheBuryProject.Data
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
             CreditosDolaresSaveGuard.Verificar(this);
+            VentaPactoUsdSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

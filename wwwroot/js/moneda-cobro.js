@@ -39,6 +39,32 @@
             return { valido: false, mensaje: 'Ingresá los dólares billete que entrega el cliente.' };
         }
         const equivalente = redondear(usd * tipoCambio);
+        // Fase 4.9: venta pactada en dólares. La cobertura se mide en US$ contra el total pactado (como el servidor) y el vuelto es el
+        // excedente en US$ llevado a pesos.
+        const totalUsd = Number.parseFloat(root.dataset.totalUsd || '');
+        if (Number.isFinite(totalUsd) && totalUsd > 0) {
+            if (usd < totalUsd) {
+                return {
+                    valido: false,
+                    montoUsd: usd,
+                    mensaje: `Faltan US$ ${ar.format(redondear(totalUsd - usd))} para cubrir el total pactado (US$ ${ar.format(totalUsd)}).`
+                };
+            }
+            const vueltoUsd = redondear(usd - totalUsd);
+            const vueltoPesos = redondear(vueltoUsd * tipoCambio);
+            if (vueltoPesos >= vueltoMaximo) {
+                return {
+                    valido: false,
+                    montoUsd: usd,
+                    mensaje: `El vuelto sería $ ${ar.format(vueltoPesos)}: tiene que ser menor a $ ${ar.format(vueltoMaximo)}. Recibí menos dólares.`
+                };
+            }
+            return {
+                valido: true,
+                montoUsd: usd,
+                mensaje: `Total pactado US$ ${ar.format(totalUsd)}. Vuelto en pesos: $ ${ar.format(vueltoPesos)}.`
+            };
+        }
         const total = totalDe(root);
         if (total === null || !Number.isFinite(total)) {
             return { valido: true, montoUsd: usd, mensaje: `Equivale a $\u00a0${ar.format(equivalente)}.` };

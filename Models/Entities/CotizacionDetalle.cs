@@ -21,6 +21,12 @@ public class CotizacionDetalle : AuditableEntity
 
     /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
     public decimal? PrecioUnitarioUsd { get; set; }
+
+    /// <summary>
+    /// Fase 4.9: presupuesto en USD. Precio unitario CONTRACTUAL en US$ (el publicado en US$ o, sin él, el equivalente del precio en pesos a la
+    /// cotización pactada). Es lo que conserva la conversión en venta. Null en un presupuesto en pesos.
+    /// </summary>
+    public decimal? PrecioUnitarioPactadoUsd { get; set; }
     public decimal? DescuentoPorcentajeSnapshot { get; set; }
     public decimal? DescuentoImporteSnapshot { get; set; }
     public decimal Subtotal { get; set; }

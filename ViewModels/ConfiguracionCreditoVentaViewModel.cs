@@ -127,6 +127,25 @@ namespace TheBuryProject.ViewModels
         /// <summary>Solo vista: la modalidad ya fijada en el crédito (no se puede cambiar).</summary>
         public bool ModalidadFijada { get; set; }
 
+        // ===== Fase 4.9 (D49-P1): financiación de una venta pactada en USD. =====
+
+        /// <summary>Dólares billete con los que el cliente paga el anticipo. Vacío: el anticipo se paga en pesos (<see cref="Anticipo"/>).</summary>
+        [Display(Name = "Anticipo en dólares billete")]
+        [Range(0, 1000000, ErrorMessage = "El valor debe ser mayor o igual a 0")]
+        public decimal? AnticipoBilleteUsd { get; set; }
+
+        /// <summary>Cotización del pacto con la que se mostraron los importes; el servidor exige que siga siendo la de la venta.</summary>
+        public int? CotizacionPactoMostradaId { get; set; }
+
+        /// <summary>Solo vista: la venta está pactada en dólares.</summary>
+        public bool VentaEnDolares { get; set; }
+
+        /// <summary>Solo vista: total pactado y cotización del pacto de la venta.</summary>
+        public decimal? VentaTotalPactadoUsd { get; set; }
+        public decimal? VentaCotizacionPactada { get; set; }
+        public string? VentaCotizacionPactadaFuente { get; set; }
+        public DateTime? VentaCotizacionPactadaFechaUtc { get; set; }
+
         /// <summary>
         /// F2 (Micro-lote 6): el operador decide en la configuración cobrar la primera cuota al
         /// confirmar la venta. Solo aplica cuando la primera cuota vence en la fecha comercial actual.

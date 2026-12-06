@@ -1531,7 +1531,7 @@
                     </div>
                     <p id="detalle-cantidad-error-${i}" class="venta-quantity-error" aria-live="polite"></p>
                 </td>
-                <td class="py-4 px-2 text-sm text-right">${formatCurrency(d.precioUnitario)}</td>
+                <td class="py-4 px-2 text-sm text-right" data-line-precio="${i}">${renderPrecioLinea(d)}</td>
                 ${puedeDescuentos ? `<td data-col="descuento" class="py-4 px-2 text-sm text-right">${d.descuento}%</td>` : '<td data-col="descuento" style="display:none" aria-hidden="true"></td>'}
                 <td class="py-4 px-2 text-sm font-bold text-right" data-line-subtotal="${i}">${formatCurrency(d.subtotal)}</td>
                 <td class="py-4 px-2 text-right">
@@ -1685,7 +1685,8 @@
                     lineaId: d.lineaId ?? null,
                     productoId: d.productoId,
                     cantidad: d.cantidad,
-                    precioUnitario: d.precioUnitario,
+                    // Fase 4.9: siempre el precio en pesos del catálogo; en USD el servidor lo lleva a la cotización del pacto.
+                    precioUnitario: d.precioBaseArs ?? d.precioUnitario,
                     descuento: d.descuento,
                     tipoArmado: d.tipoArmado ?? null,
                     entregaCajaCerrada: !!d.entregaCajaCerrada
@@ -1698,12 +1699,14 @@
                 tipoPago: parseInt(selectTipoPago?.value) || 0,
                 tarjetaId: tarjetaId,
                 configuracionPagoPlanId: planId,
-                tipoEnvio: leerTipoEnvioSeleccionado()
+                tipoEnvio: leerTipoEnvioSeleccionado(),
+                monedaComercial: leerMonedaComercial()
             };
 
             const result = await postJson('/api/ventas/CalcularTotalesVenta', body);
             if (seq !== recalculoSeq) return;
             ultimoResultadoTotales = result;
+            aplicarPreciosMoneda(result, body.monedaComercial);
             sincronizarSubtotalesDesdeBackend(result);
             actualizarTotalesUI(result.subtotal, result.descuentoGeneralAplicado, result.iva, result.total, result);
             aplicarLimiteCuotasSinInteres(result.maxCuotasSinInteresEfectivo ?? null, result.cuotasSinInteresLimitadasPorProducto ?? false);
@@ -1721,6 +1724,54 @@
         actualizarAvisoCredito();
         verificarElegibilidadAuto();
     }
+
+    // Fase 4.9: moneda de la venta (0 = ARS, 1 = USD). Sin selector, la del campo oculto (o pesos).
+    function leerMonedaComercial() {
+        const elegido = document.querySelector('[data-moneda-comercial-opcion]:checked')
+            ?? document.querySelector('input[name="MonedaComercial"][type="hidden"]');
+        return parseInt(elegido?.value, 10) === 1 ? 1 : 0;
+    }
+
+    // Fase 4.9: en USD los precios de las líneas son los que calculó el servidor con la cotización del pacto (los publicados en USD se
+    // respetan al centavo, VP-03); se postean ésos para que el guardado no los tome como un cambio de importes. Al volver a pesos se
+    // restituye el precio del catálogo. El equivalente en US$ de cada línea es informativo.
+    function aplicarPreciosMoneda(result, moneda) {
+        const lineas = Array.isArray(result?.moneda?.lineas) ? result.moneda.lineas : [];
+        const enUsd = moneda === 1 && result?.moneda?.disponible === true;
+        detalles.forEach((detalle, i) => {
+            const linea = lineas[i];
+            if (enUsd && linea && linea.productoId === detalle.productoId) {
+                if (detalle.precioBaseArs == null) detalle.precioBaseArs = detalle.precioUnitario;
+                detalle.precioUnitario = Number(linea.precioUnitarioPesos);
+            } else if (detalle.precioBaseArs != null) {
+                detalle.precioUnitario = detalle.precioBaseArs;
+                delete detalle.precioBaseArs;
+            }
+            detalle.precioUnitarioUsd = linea && Number.isFinite(Number(linea.precioUnitarioUsd)) ? Number(linea.precioUnitarioUsd) : null;
+            const calculado = result?.detalles?.[i];
+            if (Number.isFinite(Number(calculado?.subtotal))) detalle.subtotal = Number(calculado.subtotal);
+
+            const celdaPrecio = tbodyDetalles?.querySelector(`[data-line-precio="${i}"]`);
+            if (celdaPrecio) celdaPrecio.innerHTML = renderPrecioLinea(detalle);
+            const celdaSubtotal = tbodyDetalles?.querySelector(`[data-line-subtotal="${i}"]`);
+            if (celdaSubtotal) celdaSubtotal.textContent = formatCurrency(detalle.subtotal);
+            const precioOculto = detallesHiddenInputs?.querySelector(`[name="Detalles[${i}].PrecioUnitario"]`);
+            if (precioOculto) precioOculto.value = detalle.precioUnitario;
+            const subtotalOculto = detallesHiddenInputs?.querySelector(`[name="Detalles[${i}].Subtotal"]`);
+            if (subtotalOculto) subtotalOculto.value = detalle.subtotal;
+        });
+    }
+
+    function renderPrecioLinea(detalle) {
+        const usd = leerMonedaComercial() === 1 && Number.isFinite(detalle.precioUnitarioUsd)
+            ? `<div class="text-xs text-slate-400">US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(detalle.precioUnitarioUsd)}</div>`
+            : '';
+        return `${formatCurrency(detalle.precioUnitario)}${usd}`;
+    }
+
+    document.addEventListener('change', (event) => {
+        if (event.target?.matches?.('[data-moneda-comercial-opcion]')) recalcularTotales();
+    });
 
     // Sin ventas.discount el navegador no conoce el descuento de las líneas persistidas: el subtotal
     // por línea (importe final, no el descuento) viene del preview del servidor, en el mismo orden.

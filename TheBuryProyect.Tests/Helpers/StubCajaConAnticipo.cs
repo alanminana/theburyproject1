@@ -70,7 +70,24 @@ internal sealed class StubCajaConAnticipo : ICajaService
         Cobros.Add(monto);
         return movimiento;
     }
-    public List<decimal> Anticipos { get; } = new(); public bool FallarAnticipo { get; set; } public Task<MovimientoCaja?> RegistrarMovimientoAnticipoAsync(int creditoId, string creditoNumero, decimal montoAnticipo, string usuario, int? ventaId = null) { if (FallarAnticipo) return Task.FromResult<MovimientoCaja?>(null); Anticipos.Add(montoAnticipo); return Task.FromResult<MovimientoCaja?>(new MovimientoCaja { Id = 1 }); }
+    public List<decimal> Anticipos { get; } = new(); public bool FallarAnticipo { get; set; }
+    /// <summary>Fase 4.9: asienta el anticipo como un ingreso real en efectivo (como la caja real), para recibir dólares billete contra él.</summary>
+    public bool AsentarAnticipos { get; set; }
+    public async Task<MovimientoCaja?> RegistrarMovimientoAnticipoAsync(int creditoId, string creditoNumero, decimal montoAnticipo, string usuario, int? ventaId = null)
+    {
+        if (FallarAnticipo) return null;
+        Anticipos.Add(montoAnticipo);
+        if (!AsentarAnticipos) return new MovimientoCaja { Id = 1 };
+        var movimiento = new MovimientoCaja
+        {
+            AperturaCajaId = _apertura.Id, Tipo = TipoMovimientoCaja.Ingreso, Concepto = ConceptoMovimientoCaja.AnticipoCredito, Monto = montoAnticipo,
+            ImporteBase = montoAnticipo, TipoPago = TipoPago.Efectivo, Descripcion = $"Anticipo crédito {creditoNumero}", Referencia = creditoNumero,
+            ReferenciaId = creditoId, VentaId = ventaId, Usuario = usuario, FechaMovimiento = DateTime.UtcNow
+        };
+        Contexto!.MovimientosCaja.Add(movimiento);
+        await Contexto.SaveChangesAsync();
+        return movimiento;
+    }
     public Task<MovimientoCaja> RegistrarMovimientoDevolucionAsync(int devolucionId, int ventaId, string ventaNumero, string devolucionNumero, decimal monto, string usuario) => throw new NotImplementedException();
     public Task<MovimientoCaja?> RegistrarContramovimientoVentaAsync(int ventaId, string ventaNumero, string motivo, string usuario) => Task.FromResult<MovimientoCaja?>(null);
     public Task<CierreCaja> CerrarCajaAsync(CerrarCajaViewModel model, string usuario) => throw new NotImplementedException();

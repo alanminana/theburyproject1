@@ -20,6 +20,9 @@ namespace TheBuryProject.ViewModels.Responses
 
         public List<DetalleCalculoTotalesVentaResponse> Detalles { get; set; } = new();
 
+        /// <summary>Fase 4.9: los mismos importes en la moneda comercial y en la otra (null si no hay cotización disponible).</summary>
+        public ResumenMonedaVentaResponse? Moneda { get; set; }
+
         public int? MaxCuotasSinInteresEfectivo { get; set; }
 
         public bool CuotasSinInteresLimitadasPorProducto { get; set; }
@@ -79,5 +82,42 @@ namespace TheBuryProject.ViewModels.Responses
 
         /// <summary>ArmadoPrecioUnitario × cantidad.</summary>
         public decimal ArmadoSubtotal { get; set; }
+    }
+}
+
+namespace TheBuryProject.ViewModels.Responses
+{
+    /// <summary>
+    /// Fase 4.9: resumen de la venta en las dos monedas. En una venta en USD es el pacto (cotización vigente con la que se calcularon los
+    /// importes); en una venta en pesos es solo un equivalente informativo a la cotización vigente. El IVA no se convierte: es fiscal, en pesos.
+    /// </summary>
+    public sealed class ResumenMonedaVentaResponse
+    {
+        public string MonedaComercial { get; set; } = "ARS";
+        public bool Disponible { get; set; }
+        public string? Motivo { get; set; }
+        public decimal? Cotizacion { get; set; }
+        public int? CotizacionId { get; set; }
+        public string? CotizacionFuente { get; set; }
+        public DateTime? CotizacionFechaUtc { get; set; }
+        public decimal TotalPesos { get; set; }
+        public decimal? TotalUsd { get; set; }
+        public decimal? DescuentoUsd { get; set; }
+        public decimal? AjusteMedioPagoPesos { get; set; }
+        public decimal? AjusteMedioPagoUsd { get; set; }
+        public decimal? ArmadosUsd { get; set; }
+        public decimal? EnvioUsd { get; set; }
+        public List<LineaMonedaVentaResponse> Lineas { get; set; } = new();
+    }
+
+    public sealed class LineaMonedaVentaResponse
+    {
+        public int ProductoId { get; set; }
+        public decimal PrecioUnitarioPesos { get; set; }
+        public decimal? PrecioUnitarioUsd { get; set; }
+        public decimal SubtotalPesos { get; set; }
+        public decimal? SubtotalUsd { get; set; }
+        /// <summary>El precio en USD es el publicado en el catálogo dolarizado (no una conversión desde pesos).</summary>
+        public bool PrecioPublicadoUsd { get; set; }
     }
 }

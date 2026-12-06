@@ -708,6 +708,10 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // Fase 4.9: con la relación ya validada, configurar el crédito de la venta exige poder modificarla (ventas.update o el borrador propio).
+            if (await DenegarSiNoPuedeEditarVentaDelCreditoAsync(id, ventaId, embedded) is { } denegadoGet)
+                return denegadoGet;
+
             // Validar que el crédito esté en estado que permita configuración
             if (!EsConfigurable(credito.Estado))
             {
@@ -896,6 +900,7 @@ namespace TheBuryProject.Controllers
             modelo.PerfilesActivos = MapearPerfilesActivos(perfilesActivos);
 
             await PoblarOfertaDolaresAsync(modelo, credito.Modalidad);
+            PoblarPactoUsd(modelo, venta, credito);
             await PoblarFaltantesContratoAsync(modelo);
 
             // El wizard de Venta pide este mismo GET con embedded=true para inyectar el
@@ -931,6 +936,24 @@ namespace TheBuryProject.Controllers
                 modelo.TipoCambioMostrado = oferta.Cotizacion.Compra;
                 modelo.TipoCambioAceptadoId = oferta.Cotizacion.Id;
             }
+        }
+
+        /// <summary>
+        /// Fase 4.9 (D49-P1): datos del pacto de una venta en USD para el configurador (solo vista; el servidor recalcula todo al guardar). Un crédito ya
+        /// configurado con anticipo en billetes se reabre con esos billetes.
+        /// </summary>
+        private static void PoblarPactoUsd(ConfiguracionCreditoVentaViewModel modelo, VentaViewModel? venta, CreditoViewModel? credito)
+        {
+            if (venta is not { MonedaComercial: CodigoMoneda.USD, CotizacionPactadaId: { } cotizacionPactoId })
+                return;
+            modelo.VentaEnDolares = true;
+            modelo.VentaTotalPactadoUsd = venta.TotalPactadoUsd;
+            modelo.VentaCotizacionPactada = venta.CotizacionPactada;
+            modelo.VentaCotizacionPactadaFuente = venta.CotizacionPactadaFuente;
+            modelo.VentaCotizacionPactadaFechaUtc = venta.CotizacionPactadaFechaUtc;
+            modelo.CotizacionPactoMostradaId = cotizacionPactoId;
+            if (credito?.Estado == EstadoCredito.Configurado && credito.CotizacionPactoVentaId == cotizacionPactoId && credito.AnticipoBilletePactoUsd is { } billete)
+                modelo.AnticipoBilleteUsd ??= billete;
         }
 
         /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
@@ -1009,6 +1032,23 @@ namespace TheBuryProject.Controllers
                 .ToArray();
 
             return BadRequest(new { success = false, errors = errores });
+        }
+
+        /// <summary>
+        /// Fase 4.9 (circuito de permisos): configurar el crédito de una venta es modificar esa venta. Sin ventas.update, solo el borrador propio
+        /// (ventas.editdraft, validado en el servidor contra la venta persistida del crédito). Sin el servicio (dobles de prueba) solo pasa ventas.update.
+        /// </summary>
+        private async Task<IActionResult?> DenegarSiNoPuedeEditarVentaDelCreditoAsync(int creditoId, int? ventaId, bool embedded)
+        {
+            var autorizacion = HttpContext?.RequestServices?.GetService<IVentaEdicionAutorizacion>();
+            var motivo = autorizacion is not null
+                ? await autorizacion.MotivoParaNoEditarCreditoAsync(creditoId, ventaId)
+                : (User ?? new System.Security.Claims.ClaimsPrincipal()).TienePermiso("ventas", "update") ? null : VentaEdicionAutorizacion.MensajeSinPermiso;
+            if (motivo is null)
+                return null;
+
+            _logger.LogWarning("Configurar el crédito {CreditoId} (venta {VentaId}) denegado: {Motivo}", creditoId, ventaId, motivo);
+            return embedded ? ErrorConfigurarVenta(StatusCodes.Status403Forbidden, motivo) : Forbid();
         }
 
         // Errores de ConfigurarVenta (crédito/venta inexistente, estado no configurable,
@@ -1096,6 +1136,10 @@ namespace TheBuryProject.Controllers
                 ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
                 return await RetornarVistaConPerfilesAsync(modelo);
             }
+
+            // Fase 4.9: antes de cualquier escritura, configurar el crédito de la venta exige poder modificarla (ventas.update o el borrador propio).
+            if (await DenegarSiNoPuedeEditarVentaDelCreditoAsync(modelo.CreditoId, modelo.VentaId, embedded) is { } denegadoPost)
+                return denegadoPost;
 
             var venta = modelo.VentaId.HasValue
                 ? await _ventaService.GetByIdAsync(modelo.VentaId.Value)
@@ -1262,7 +1306,8 @@ namespace TheBuryProject.Controllers
             int? ventaId = null,
             MetodoCalculoCredito? metodoCalculo = null,
             FuenteConfiguracionCredito? fuenteConfiguracion = null,
-            ModalidadCredito modalidad = ModalidadCredito.PesosFijos)
+            ModalidadCredito modalidad = ModalidadCredito.PesosFijos,
+            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? anticipoBilleteUsd = null)
         {
             // Fase 4: simular en dólares exige ser SuperAdmin (rol del servidor); la compuerta y la cotización vigente las valida el servicio de simulación.
             if (modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
@@ -1295,6 +1340,7 @@ namespace TheBuryProject.Controllers
                 {
                     TotalVenta = totalVenta,
                     Anticipo = anticipo,
+                    AnticipoBilleteUsd = anticipoBilleteUsd is > 0m ? anticipoBilleteUsd : null,
                     Cuotas = cuotas,
                     GastosAdministrativos = gastosAdministrativos,
                     FechaPrimeraCuota = fechaPrimeraCuota,
@@ -1345,6 +1391,9 @@ namespace TheBuryProject.Controllers
                 MotivoSinPlanes = planes.MensajeRechazo
             };
             await PoblarOfertaDolaresAsync(modelo);
+            // Fase 4.9: se vuelve a mostrar con el pacto ACTUAL de la venta (si cambió, el operador ve la cotización nueva).
+            modelo.CotizacionPactoMostradaId = null;
+            PoblarPactoUsd(modelo, ventaCuotas, null);
             await PoblarFaltantesContratoAsync(modelo);
             return View("ConfigurarVenta_tw", modelo);
         }

@@ -39,10 +39,12 @@ public class ConfigurarVentaSeguridadHttpTests : IClassFixture<CustomWebApplicat
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await RolesPermisosSeeder.SeedAsync(context, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
 
+        // Fase 4.9 (circuito de permisos): configurar el crédito de una venta es modificarla; estos roles editan cualquier venta
+        // (ventas.update) para que lo que se mida acá sea creditos.configure y la relación crédito-venta.
         var rolView = $"CredView_{_sfx}";
-        await CrearRolConPermisosAsync(context, rolView, "creditos.view");
+        await CrearRolConPermisosAsync(context, rolView, "creditos.view", "ventas.update");
         var rolConfigurar = $"CredCfg_{_sfx}";
-        await CrearRolConPermisosAsync(context, rolConfigurar, "creditos.view", "creditos.configure");
+        await CrearRolConPermisosAsync(context, rolConfigurar, "creditos.view", "creditos.configure", "ventas.update");
 
         _soloViewId = await CrearUsuarioAsync(scope, $"cv_{_sfx}", rolView);
         _configuradorId = await CrearUsuarioAsync(scope, $"cc_{_sfx}", rolConfigurar);
@@ -50,7 +52,7 @@ public class ConfigurarVentaSeguridadHttpTests : IClassFixture<CustomWebApplicat
         _cajeroId = await CrearUsuarioAsync(scope, $"caj_{_sfx}", Roles.Cajero);
         _contadorId = await CrearUsuarioAsync(scope, $"cont_{_sfx}", Roles.Contador);
 
-        _a = await SembrarCircuitoAsync(context, "A");
+        _a = await SembrarCircuitoAsync(context, "A", vendedorUserId: _vendedorId); // el borrador A es del vendedor (ventas.editdraft)
         _b = await SembrarCircuitoAsync(context, "B");
     }
 
@@ -269,7 +271,7 @@ public class ConfigurarVentaSeguridadHttpTests : IClassFixture<CustomWebApplicat
             new FormUrlEncodedContent(campos));
     }
 
-    private async Task<(int ClienteId, int CreditoId, int VentaId)> SembrarCircuitoAsync(AppDbContext context, string clave)
+    private async Task<(int ClienteId, int CreditoId, int VentaId)> SembrarCircuitoAsync(AppDbContext context, string clave, string? vendedorUserId = null)
     {
         var cliente = new Cliente
         {
@@ -301,6 +303,7 @@ public class ConfigurarVentaSeguridadHttpTests : IClassFixture<CustomWebApplicat
             Numero = $"VTA-{_sfx}-{clave}",
             Estado = EstadoVenta.PendienteFinanciacion,
             Total = 10_000m,
+            VendedorUserId = vendedorUserId,
             IsDeleted = false
         };
         context.Ventas.Add(venta);

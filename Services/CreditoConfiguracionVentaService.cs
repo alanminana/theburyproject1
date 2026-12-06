@@ -80,6 +80,24 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
         // el monto lo define el formulario.
         var montoAutoritativo = venta is not null ? venta.Total : modelo.Monto;
 
+        // Fase 4.9 (D49-P1): en una venta pactada en USD el anticipo puede pagarse en dólares billete; su equivalente en pesos sale de la
+        // cotización del pacto (una sola conversión). El servidor del crédito vuelve a calcularlo todo sobre la venta bloqueada.
+        if (modelo.AnticipoBilleteUsd is > 0m)
+        {
+            if (venta?.MonedaComercial != CodigoMoneda.USD || venta.CotizacionPactada is not { } cotizacionPacto)
+                return CreditoConfiguracionVentaResultado.Invalido(
+                    nameof(modelo.AnticipoBilleteUsd),
+                    "El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
+            try
+            {
+                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(0m, modelo.AnticipoBilleteUsd, cotizacionPacto).Pesos;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return CreditoConfiguracionVentaResultado.Invalido(nameof(modelo.AnticipoBilleteUsd), ex.Message);
+            }
+        }
+
         if (anticipo > montoAutoritativo)
         {
             return CreditoConfiguracionVentaResultado.Invalido(
@@ -304,7 +322,9 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
             MedioPagoPrimeraCuota       = medioPrimeraCuota,
             Modalidad                   = modelo.Modalidad,
             AceptaDolares               = modelo.AceptaDolares,
-            TipoCambioAceptadoId        = modelo.TipoCambioAceptadoId
+            TipoCambioAceptadoId        = modelo.TipoCambioAceptadoId,
+            AnticipoBilleteUsd          = modelo.AnticipoBilleteUsd is > 0m ? modelo.AnticipoBilleteUsd : null,
+            CotizacionPactoMostradaId   = modelo.CotizacionPactoMostradaId
         };
 
         return CreditoConfiguracionVentaResultado.Valido(comando, rangoEfectivo);

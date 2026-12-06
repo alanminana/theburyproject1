@@ -27,6 +27,9 @@ public sealed class CotizacionSimulacionRequest
     /// <summary>Envío Ciudad/Rural (null = sin envío). El precio sale de la tabla global.</summary>
     public TheBuryProject.Models.Enums.TipoServicioVenta? TipoEnvio { get; init; }
 
+    /// <summary>Fase 4.9: moneda comercial del presupuesto. En USD los productos con precio publicado en US$ se cotizan por ese precio.</summary>
+    public TheBuryProject.Models.Enums.CodigoMoneda MonedaComercial { get; init; } = TheBuryProject.Models.Enums.CodigoMoneda.ARS;
+
     /// <summary>
     /// True si el pedido trae algún descuento comercial manual (general o por línea). Es el dato que
     /// exige el permiso independiente <c>ventas.discount</c>; los ajustes automáticos por medio de

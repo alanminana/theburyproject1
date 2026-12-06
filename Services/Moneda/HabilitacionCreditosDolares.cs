@@ -45,6 +45,14 @@ namespace TheBuryProject.Services.Moneda
         /// <summary>Null si el usuario actual puede otorgar un crédito en dólares con <paramref name="cantidadCuotas"/> cuotas (permiso + global + plan); si no, el motivo.</summary>
         Task<string?> MotivoParaOtorgarAsync(int? cantidadCuotas, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Fase 4.9 (C-15 ajustada): como <see cref="MotivoParaOtorgarAsync"/> pero SIN el permiso del usuario actual (habilitación global y plan).
+        /// Lo usa la confirmación de un crédito cuyas condiciones ya autorizó alguien con el permiso. Por defecto (dobles de prueba) es la regla
+        /// completa, que también exige el permiso.
+        /// </summary>
+        Task<string?> MotivoHabilitacionSinPermisoAsync(int cantidadCuotas, CancellationToken cancellationToken = default) =>
+            MotivoParaOtorgarAsync(cantidadCuotas, cancellationToken);
+
         Task<EstadoHabilitacionDolares> ObtenerEstadoAsync(CancellationToken cancellationToken = default);
         Task CambiarGlobalAsync(bool habilitar, string motivo, CancellationToken cancellationToken = default);
         Task CambiarPlanAsync(int planId, bool permiteDolares, string motivo, CancellationToken cancellationToken = default);
@@ -70,6 +78,14 @@ namespace TheBuryProject.Services.Moneda
         {
             if (!usuario.HasPermission(PermisoCreditosDolares.Modulo, PermisoCreditosDolares.Accion))
                 return PermisoCreditosDolares.MotivoSinPermiso;
+            return await MotivoGlobalYPlanAsync(cantidadCuotas, cancellationToken);
+        }
+
+        public Task<string?> MotivoHabilitacionSinPermisoAsync(int cantidadCuotas, CancellationToken cancellationToken = default) =>
+            MotivoGlobalYPlanAsync(cantidadCuotas, cancellationToken);
+
+        private async Task<string?> MotivoGlobalYPlanAsync(int? cantidadCuotas, CancellationToken cancellationToken)
+        {
             if (!await GlobalHabilitadoAsync(cancellationToken))
                 return PermisoCreditosDolares.MotivoGlobalDeshabilitado;
             if (cantidadCuotas is not int cuotas)

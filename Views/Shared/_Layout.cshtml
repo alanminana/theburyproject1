@@ -80,7 +80,8 @@
             // Caja muestra la moneda COBRADA (efectivo físico): pesos y dólares billete con saldos y arqueos propios.
             or "Caja" or "CajaDolares";
         // Precios y costos del catálogo: con los precios dolarizados se ven en dólares a la cotización APLICADA a los precios.
-        bool PantallaDePreciosDeCatalogo() => currentController is "Catalogo" or "Producto" or "ListaPrecio" or "CambiosPrecios" or "ValoracionStock";
+        // Fase 4.9: sin «CambiosPrecios»: su historial tiene precios de otras cotizaciones aplicadas y queda en pesos.
+        bool PantallaDePreciosDeCatalogo() => currentController is "Catalogo" or "Producto" or "ListaPrecio" or "ValoracionStock";
 
         var canViewNotifications = User.TienePermiso("notificaciones", "view");
         var canUpdateNotifications = User.TienePermiso("notificaciones", "update");

@@ -8103,12 +8103,59 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Venta.Confirmacion:POST",
+    "controller": "Venta",
+    "accion": "Confirmacion",
+    "verbo": "POST",
+    "ruta": "/Venta/Confirmacion",
+    "permisos": [
+      "ventas.confirm",
+      "ventas.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "accionConfirmacion",
+        "tipo": "String",
+        "fuente": "Form"
+      },
+      {
+        "nombre": "claveConfirmacion",
+        "tipo": "Guid?",
+        "fuente": "Form"
+      },
+      {
+        "nombre": "cobroDolares",
+        "tipo": "CobroDolaresFormulario",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "huella",
+        "tipo": "String",
+        "fuente": "Form"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "tipoFactura",
+        "tipo": "TipoFactura",
+        "fuente": "Form"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Venta.Confirmar:POST",
     "controller": "Venta",
     "accion": "Confirmar",
     "verbo": "POST",
     "ruta": "/Venta/Confirmar",
     "permisos": [
+      "ventas.confirm",
       "ventas.create",
       "ventas.view"
     ],
@@ -8203,7 +8250,7 @@
     "verbo": "POST",
     "ruta": "/Venta/Edit",
     "permisos": [
-      "ventas.update",
+      "ventas.update|editdraft",
       "ventas.view"
     ],
     "rolesRequeridos": [],
@@ -8212,6 +8259,11 @@
       {
         "nombre": "accionConfirmacion",
         "tipo": "String",
+        "fuente": "Form"
+      },
+      {
+        "nombre": "claveConfirmacion",
+        "tipo": "Guid?",
         "fuente": "Form"
       },
       {
@@ -8244,7 +8296,7 @@
     "verbo": "POST",
     "ruta": "/Venta/EditAjax",
     "permisos": [
-      "ventas.update",
+      "ventas.update|editdraft",
       "ventas.view"
     ],
     "rolesRequeridos": [],
@@ -8291,7 +8343,7 @@
     "verbo": "POST",
     "ruta": "/Venta/PrepararVenta",
     "permisos": [
-      "ventas.update",
+      "ventas.update|editdraft",
       "ventas.view"
     ],
     "rolesRequeridos": [],

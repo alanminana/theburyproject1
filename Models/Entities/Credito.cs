@@ -118,6 +118,37 @@ namespace TheBuryProject.Models.Entities
         /// <summary>Fase 4.7: gastos administrativos FINANCIADOS, convertidos una sola vez a la cotización de origen (US$). <c>null</c> si no se financiaron.</summary>
         public decimal? GastosAdministrativosUsd { get; set; }
 
+        // ===== Fase 4.9 (D49-P1): financiación de una venta pactada en USD (cualquier modalidad). =====
+
+        /// <summary>
+        /// Anticipo expresado en US$, convertido UNA vez a la cotización del pacto al configurar: billetes recibidos (exactos) o
+        /// <c>round2(anticipo en pesos ÷ cotización)</c>. El capital en dólares es el total pactado menos este importe. <c>null</c> si la venta es en pesos.
+        /// </summary>
+        public decimal? AnticipoPactoUsd { get; set; }
+
+        /// <summary>Dólares billete con los que se paga el anticipo (igual a <see cref="AnticipoPactoUsd"/>). <c>null</c> si el anticipo se paga en pesos.</summary>
+        public decimal? AnticipoBilletePactoUsd { get; set; }
+
+        /// <summary>Cotización del pacto de la venta con la que se configuró la financiación (debe seguir siendo la de la venta al confirmar).</summary>
+        public int? CotizacionPactoVentaId { get; set; }
+
+        // ===== Fase 4.9 (C-15 ajustada): autorización de las condiciones de un crédito en dólares. =====
+        // La registra el servidor al configurar el crédito en dólares, con el usuario autenticado (que necesita creditos.otorgardolarizado).
+        // Quien confirma ya no necesita ese permiso: alcanza con esta autorización, si la huella de las condiciones sigue siendo la misma.
+        // Los cuatro campos van juntos (o ninguno: créditos configurados antes de esta regla, que siguen exigiendo el permiso a quien confirma).
+
+        [StringLength(100)]
+        public string? AutorizacionDolaresPor { get; set; }
+
+        [StringLength(450)]
+        public string? AutorizacionDolaresUserId { get; set; }
+
+        public DateTime? AutorizacionDolaresUtc { get; set; }
+
+        /// <summary>Huella (<c>VentaHuellaCondiciones</c>, SHA-256 hex) de la venta, el crédito y el plan en dólares autorizados.</summary>
+        [StringLength(64)]
+        public string? AutorizacionDolaresHuella { get; set; }
+
         public DateTime FechaSolicitud { get; set; } = DateTime.UtcNow;
         public DateTime? FechaAprobacion { get; set; }
         public DateTime? FechaFinalizacion { get; set; }

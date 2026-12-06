@@ -21,7 +21,7 @@ namespace TheBuryProject.Tests.Integration;
 /// de los dólares ocurren en la misma transacción: no queda un ingreso en pesos ficticio ni una venta confirmada sin su cambio.
 /// VentaService, CajaService y CajaDolaresService reales sobre SQLite.
 /// </summary>
-public sealed class CobroDolaresAlConfirmarTests : IDisposable
+public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
 {
     private const decimal Cotizacion = 1_000m;
     private const int CotizacionId = 77;
@@ -69,11 +69,16 @@ public sealed class CobroDolaresAlConfirmarTests : IDisposable
     private sealed class UsuarioCobro : ICurrentUserService
     {
         public bool PermisoMovimientos { get; set; } = true;
-        public string GetUsername() => Cajero;
-        public string GetUserId() => "u-cajero";
+        /// <summary>Fase 4.9: las altas por CreateAsync exigen el padrón de la caja salvo a los supervisores.</summary>
+        public bool Supervisor { get; set; }
+        /// <summary>Fase 4.9 (circuito vendedor / cajero): la prueba puede actuar como otro usuario.</summary>
+        public string Nombre { get; set; } = Cajero;
+        public string Id { get; set; } = "u-cajero";
+        public string GetUsername() => Nombre;
+        public string GetUserId() => Id;
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
-        public bool IsInRole(string role) => false;
+        public bool IsInRole(string role) => Supervisor && role == TheBuryProject.Models.Constants.Roles.Administrador;
         public bool HasPermission(string modulo, string accion) => PermisoMovimientos && modulo == "caja" && accion == "movements";
         public string? GetIpAddress() => "127.0.0.1";
     }
@@ -137,8 +142,8 @@ public sealed class CobroDolaresAlConfirmarTests : IDisposable
     private async Task<Venta> PresupuestoAsync(decimal total = 145_500m, TipoPago tipoPago = TipoPago.Efectivo)
     {
         var sufijo = Guid.NewGuid().ToString("N")[..6];
-        var categoria = new Categoria { Nombre = "Cat" + sufijo };
-        var marca = new Marca { Nombre = "Marca" + sufijo };
+        var categoria = new Categoria { Codigo = "C" + sufijo, Nombre = "Cat" + sufijo };
+        var marca = new Marca { Codigo = "M" + sufijo, Nombre = "Marca" + sufijo };
         var cliente = new Cliente { Nombre = "Cliente", Apellido = sufijo, NumeroDocumento = "D" + sufijo, NivelRiesgo = NivelRiesgoCredito.AprobadoTotal };
         _context.AddRange(categoria, marca, cliente);
         await _context.SaveChangesAsync();

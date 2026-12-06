@@ -38,6 +38,20 @@ public sealed class CreditoSimulacionVentaJson
     public decimal gastosAdministrativos { get; init; }
     /// <summary>Fase 4.7 (dólares): gastos del plan en pesos y si se financian (convertidos a la cotización de origen) o solo se declaran.</summary>
     public decimal? gastosAdministrativosDeclaradosPesos { get; init; }
+
+    /// <summary>Fase 4.9 (D49-P1): venta pactada en USD. Total pactado, anticipo en US$ (y billetes), capital en US$ y la cotización del pacto. Ausentes en pesos.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? totalPactadoUsd { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? anticipoUsd { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? anticipoBilleteUsd { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? capitalPactoUsd { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? cotizacionPacto { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? cotizacionPactoId { get; init; }
     public bool? gastosFinanciados { get; init; }
     public decimal totalPlan { get; init; }
     public string fechaPrimerPago { get; init; } = string.Empty;

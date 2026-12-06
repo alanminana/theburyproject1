@@ -145,6 +145,32 @@
         let usdActivo = false;
         let confirmarBloqueadoPorPlan = true;
 
+        // Fase 4.9 (D49-P1): venta pactada en dólares. El anticipo se paga en pesos o en billetes; el servidor lo convierte una vez a la
+        // cotización del pacto y devuelve el anticipo y el capital en US$ (este script no calcula importes).
+        const panelPacto = $('[data-pacto-usd]');
+        const radAnticipoMoneda = Array.from(root.querySelectorAll('[data-pacto-anticipo-moneda]'));
+        const campoBillete = $('[data-pacto-billete-campo]');
+        const txtAnticipoUsd = $('[data-pacto-billete]');
+        function anticipoEnBilletes() { return radAnticipoMoneda.some((r) => r.checked && r.value === 'USD'); }
+        function sincronizarAnticipoMoneda() {
+            if (!panelPacto) return;
+            const billetes = anticipoEnBilletes();
+            campoBillete?.classList.toggle('hidden', !billetes);
+            if (txtAnticipoUsd) txtAnticipoUsd.disabled = !billetes;
+            if (txtAnticipo) {
+                txtAnticipo.readOnly = billetes;
+                txtAnticipo.classList.toggle('cursor-not-allowed', billetes);
+            }
+        }
+        function actualizarPanelPacto(data) {
+            if (!panelPacto) return;
+            const set = (sel, txt) => { const el = panelPacto.querySelector(sel); if (el) el.textContent = txt; };
+            set('[data-pacto-anticipo-usd]', data.anticipoUsd != null ? formatUsd(data.anticipoUsd) : '—');
+            set('[data-pacto-capital-usd]', data.capitalPactoUsd != null ? formatUsd(data.capitalPactoUsd) : '—');
+            // En billetes, el anticipo en pesos es el equivalente que calculó el servidor (solo se muestra; el servidor lo recalcula al guardar).
+            if (anticipoEnBilletes() && txtAnticipo && data.anticipo != null) txtAnticipo.value = Number(data.anticipo).toFixed(2);
+        }
+
         function formatUsd(valor) {
             const n = Number(valor);
             if (!Number.isFinite(n)) return '-';
@@ -337,7 +363,8 @@
 
         async function simularPlan() {
             const totalVenta = parseFloat(hdnMontoVenta?.value) || 0;
-            const anticipo = parseFloat(txtAnticipo?.value) || 0;
+            const billetes = anticipoEnBilletes();
+            const anticipo = billetes ? 0 : (parseFloat(txtAnticipo?.value) || 0);
             const cuotas = parseInt(txtCuotas?.value) || 0;
             const gastos = parseFloat(txtGastos?.value) || 0;
             const fecha = txtFecha?.value || '';
@@ -367,6 +394,7 @@
                 // plan de cuotas, nunca de un valor local (ver CreditoController.SimularPlanVenta).
                 if (ventaId) params.set('ventaId', ventaId);
                 if (esDolaresSeleccionado()) params.set('modalidad', 'Dolares');
+                if (billetes) params.set('anticipoBilleteUsd', (parseFloat(txtAnticipoUsd?.value) || 0).toString());
 
                 const resp = await fetch(`/Credito/SimularPlanVenta?${params}`);
                 if (token !== simulacionToken) return; // superada por una simulación más nueva
@@ -381,6 +409,7 @@
                 if (token !== simulacionToken) return;
                 actualizarPlanResumen(data, cuotas);
                 actualizarPanelDolares(data);
+                actualizarPanelPacto(data);
                 actualizarSemaforo(data);
                 deshabilitarConfirmar(false);
 
@@ -782,6 +811,9 @@
             agendarSimulacion();
         });
         sincronizarModalidad();
+        radAnticipoMoneda.forEach((r) => r.addEventListener('change', () => { sincronizarAnticipoMoneda(); marcarSimulacionPendiente(); }));
+        txtAnticipoUsd?.addEventListener('input', marcarSimulacionPendiente);
+        sincronizarAnticipoMoneda();
         txtFecha?.addEventListener('change', programarSimulacion);
 
         if (btnCancelar) {
