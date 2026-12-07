@@ -60,3 +60,7 @@ Alcance: lista de controles que deben cumplirse **antes** de pasar la dolarizaci
 ## 8. Pendientes que no son técnicos
 
 Criterios fiscales y contables sin definir y que no se asumieron: VP-06 (diferencia de cambio), VP-07 (devoluciones USD, bloqueadas), factura *quote*, pagos mixtos, mención fiscal, C-00, C-12, C-13.
+
+## 9. Continuación
+
+El procedimiento ordenado de integración, despliegue, B-1, respaldo/rollback y las autorizaciones necesarias está en `fase-6-procedimiento-produccion.md`; el preflight de solo lectura, en `scripts/sql/dolarizacion-f6-preflight.sql`.
