@@ -57,19 +57,74 @@ IF @libreVolMB IS NOT NULL AND @libreVolMB < @requerido
 IF @ed LIKE N'%Express%' AND @usadoMB > @LimiteExpressMB * 0.7
   INSERT #R VALUES ('ADVERTENCIA', 'Límite Express', CONCAT(N'Datos usados ', CAST(@usadoMB AS int), N' MB de ', @LimiteExpressMB, N' MB (>70 %): la migración agrega tablas e índices.'));
 
------------------------------------------------------------------- 3. Historial de migraciones
-DECLARE @nMig int = NULL, @ultima nvarchar(150) = NULL, @fase4 int = 0, @fase1 int = 0;
+------------------------------------------------------------------ 3. Historial de migraciones (comparado nombre por nombre; cualquier discrepancia BLOQUEA)
+-- Fase 0 = linea base de main (145). Fase 1 = dolarizacion (18). Estados admitidos: exactamente la linea base (antes de la ventana)
+-- o linea base + dolarizacion completa (despues). Regenerar esta lista si main o la rama agregan migraciones.
+CREATE TABLE #M (Id nvarchar(150) COLLATE DATABASE_DEFAULT PRIMARY KEY, Fase int NOT NULL);
+INSERT #M VALUES (N'20251227061658_InitialCreate', 0), (N'20251228083000_AddDefaultsMarcaProducto', 0), (N'20251229042000_AddUniqueVigenteIndexProductosPrecios', 0), (N'20251230062944_AddConyugeToCliente', 0);
+INSERT #M VALUES (N'20251230145224_AddMoraModuleEntities', 0), (N'20251230200000_AddClienteAptitudCredito', 0), (N'20251230210000_AddVentaValidacionUnificada', 0), (N'20251231014751_AddVentaDatosCreditoPersonallJson', 0);
+INSERT #M VALUES (N'20260103055614_AddFechaConfiguracionCreditoToVenta', 0), (N'20260104053100_AddSoftDeleteFilterToFacturaNumeroIndex', 0), (N'20260104065515_AddNivelRiesgoToCliente', 0), (N'20260104071646_AddSubcategoriaSubmarcaToProducto', 0);
+INSERT #M VALUES (N'20260105074823_AddBatchPadreIdToReversion', 0), (N'20260106043601_FixDecimalPrecision', 0), (N'20260106160520_AddCambioPrecioEventos', 0), (N'20260106215438_AddVentaCajaVendedor', 0);
+INSERT #M VALUES (N'20260109211408_AddTasaInteresMensualCreditoPersonalToConfiguracionPago', 0), (N'20260208225726_AddAlertaMora', 0), (N'20260208232407_AddConfiguracionCreditoPersonalizadaCliente', 0), (N'20260208233717_AddPerfilesCreditoYDefaultsGlobales', 0);
+INSERT #M VALUES (N'20260208234350_AddPerfilCreditoPreferidoToCliente', 0), (N'20260209001536_AddAuditabilidadMetodoCalculoCredito', 0), (N'20260209004007_AddTasaInteresAplicadaAudit', 0), (N'20260209193239_AddSoftDeleteToUsers', 0);
+INSERT #M VALUES (N'20260209235308_AddPorcentajeIVAToProducto', 0), (N'20260213061047_AddProductoCaracteristicasEtapa2', 0), (N'20260214055512_AddPuntajeCreditoLimites', 0), (N'20260217200247_AddClienteCreditoConfiguracionEtapa2LimiteEfectivo', 0);
+INSERT #M VALUES (N'20260313073317_AddCuilCuitAndBcraFields', 0), (N'20260315005618_AddUsuarioNombreSucursalAcceso', 0), (N'20260315010817_SplitNombreApellidoTelefono', 0), (N'20260315164453_AddRoleMetadataForSecurityModule', 0);
+INSERT #M VALUES (N'20260315170342_AddSeguridadAuditoriaEvents', 0), (N'20260316171645_AddRowVersionToApplicationUser', 0), (N'20260316174143_AddUserSucursalRelationAndPermissionAliases', 0), (N'20260317034424_AddQuickDevolucionResolutionFlow', 0);
+INSERT #M VALUES (N'20260328072035_MakeEvaluacionCreditoCreditoIdNullable', 0), (N'20260414182706_AddTicketModule', 0), (N'20260426214719_AddContratosVentaCredito', 0), (N'20260427015225_AddSellerCommissionFields', 0);
+INSERT #M VALUES (N'20260429000000_AddScoringThresholdsToConfiguracionCredito', 0), (N'20260429000001_AddScoringBandsToConfiguracionCredito', 0), (N'20260429000002_AddSemaforoFinancieroThresholdsToConfiguracionCredito', 0), (N'20260429000003_AddConfiguracionRentabilidad', 0);
+INSERT #M VALUES (N'20260429212459_AddAlicuotaIVA', 0), (N'20260429224713_AddVentaDetalleIvaSnapshots', 0), (N'20260430020647_AddVentaDetalleDescuentoGeneralProrrateado', 0), (N'20260430030000_AddVentaDetalleCostoSnapshots', 0);
+INSERT #M VALUES (N'20260430033000_AddMovimientoStockCostoSnapshots', 0), (N'20260502073010_AddProductoMaxCuotasSinInteres', 0), (N'20260502082719_AddDatosTarjetaMaxCuotasSnapshot', 0), (N'20260506072108_AddMovimientoCajaPagoEstructurado', 0);
+INSERT #M VALUES (N'20260506202529_AddProductoCondicionesPago', 0), (N'20260507000000_AddCreditoRestriccionCuotasSnap', 0), (N'20260507232606_AddProductoCondicionPagoPlan', 0), (N'20260508012116_AddDatosTarjetaProductoCondicionPagoPlanId', 0);
+INSERT #M VALUES (N'20260508045350_AddDatosTarjetaAjustePlanAplicado', 0), (N'20260508072305_AddVentaDetallePagoPorItem', 0), (N'20260512211213_AddConfiguracionPagoPlan', 0), (N'20260513011030_AddDatosTarjetaPagoGlobalSnapshot', 0);
+INSERT #M VALUES (N'20260513154151_AddProductoCreditoRestriccion', 0), (N'20260513170000_BackfillProductoCreditoRestriccionesFromCondicionesPago', 0), (N'20260514034159_AddProductoUnidades', 0), (N'20260514051004_AddVentaDetalleProductoUnidad', 0);
+INSERT #M VALUES (N'20260515152426_AddEstadoAcreditacionMovimientoCaja', 0), (N'20260515165759_AddProductoUnidadToDevolucionDetalle', 0), (N'20260515194116_AddCotizaciones', 0), (N'20260515234236_AddCotizacionOrigenToVenta', 0);
+INSERT #M VALUES (N'20260516174350_AddCotizacionMotivoCancelacion', 0), (N'20260603182000_AddCreditoMontoPorPuntajeConfig', 0), (N'20260615012502_AddMercadoLibreModule', 0), (N'20260615174953_AddProductoEsDestacado', 0);
+INSERT #M VALUES (N'20260616164527_AddBorradorCategoriaSnapshot', 0), (N'20260617020659_AddBorradorImagenes', 0), (N'20260617060432_AddMercadoLibreCategoryCatalog', 0), (N'20260617063221_AddBorradorAtributosCompletados', 0);
+INSERT #M VALUES (N'20260619140000_AddAuditColumnsToConfiguracionesCredito', 0), (N'20260622211826_AddPuntajeClienteScoring', 0), (N'20260622213600_AddConfiguracionScoringCliente', 0), (N'20260623153000_AddNivelCreditoManualCliente', 0);
+INSERT #M VALUES (N'20260625042903_AddCajaVendedor', 0), (N'20260630120000_AddCantidadComprasClienteScoring', 0), (N'20260701010417_AlterPuntajeClienteDefaultCero', 0), (N'20260701043907_AlterCupoPorPuntajeInterno', 0);
+INSERT #M VALUES (N'20260701155943_AddGaranteFechaBajaMotivo', 0), (N'20260703161937_AgregarUltimoExitoBcraCliente', 0), (N'20260703201835_EliminarEvaluacionesCreditoLegacy', 0), (N'20260711050449_AgregarIvaCompraPorLineaYCostosCompraProducto', 0);
+INSERT #M VALUES (N'20260713221407_AddConfiguracionCreditoPersonalCuota', 0), (N'20260719075831_AddTerminosCondicionesAceptacion', 0), (N'20260719120000_AddDesafioALosDiosesAFlags', 0), (N'20260720100000_AddProductoCreditoPersonalCuota', 0);
+INSERT #M VALUES (N'20260720110000_AddRecargoMedioPagoCobros', 0), (N'20260722120000_MakeCreditoPersonalCuotaTasaNullable', 0), (N'20260723213000_VentaDetalleSnapshotProducto', 0), (N'20260723220000_CreditoCobroPrimeraCuotaDecision', 0);
+INSERT #M VALUES (N'20260730233422_ML8_CotizacionAnticipoYCreditoAnticipoPreseleccionado', 0), (N'20260731211649_AddPagoCuotaLedger', 0), (N'20260801020228_AddConfiguracionPunitorio', 0), (N'20260801061625_AddPunitorioAplicado', 0);
+INSERT #M VALUES (N'20260801175306_AddPunitorioAplicadoIdToPagoCuota', 0), (N'20260807212501_NormalizarPlanCreditoPersonalCuotaNullHistorico', 0), (N'20260808155800_AddConfiguracionCreditoPersonalCuotaSinRecargo', 0), (N'20260913155532_AddVentaEnvio', 0);
+INSERT #M VALUES (N'20260916162948_EliminarCaeFactura', 0), (N'20260920175040_AddCotizacionCostoEnvio', 0), (N'20260926194022_AddServiciosVentaEnvioArmado', 0), (N'20260926211626_AddServiciosCotizacion', 0);
+INSERT #M VALUES (N'20260926225923_AddVentaContactoLibre', 0), (N'20260930053635_AddCotizacionDetalleProductoUnidad', 0), (N'20260930151318_AddConfiguracionPagoAplicaAjusteCobroCuotas', 0), (N'20261001160221_AddProductoPorcentajeIVACompra', 0);
+INSERT #M VALUES (N'20261001201632_VentaDetalleEnviarADomicilio', 0), (N'20261002185713_AddNotasRapidas', 0), (N'20261002191443_NotasRapidasTipoEItems', 0), (N'20261004053859_AddMotorDocumental', 0);
+INSERT #M VALUES (N'20261004065604_AddEmpresaConfiguracion', 0), (N'20261004074614_EmpresaPresentacionDocumentos', 0), (N'20261006054105_AddActualizacionDatosCliente', 0), (N'20261006155700_DropVentaCreditoCuotasLegacy', 0);
+INSERT #M VALUES (N'20261010181838_DropColumnasCreditoSinUso', 0), (N'20261014175359_QaPrdP1MovimientoStockRequestId', 0), (N'20261017043435_FinIdemP0MovimientoCajaIdempotencyKey', 0), (N'20261025025053_FinS018VentaIdempotencyKey', 0);
+INSERT #M VALUES (N'20261026061459_NumeracionVentaContador', 0), (N'20261026225333_PrefijosNumeracion', 0), (N'20261027004351_AjusteMedioPagoVentaYAcuerdoVigenteUnico', 0), (N'20261027014633_AcuerdoPagoMontoEntregaPagada', 0);
+INSERT #M VALUES (N'20261027032606_AcuerdoPagoImputaciones', 0), (N'20261028013804_AcuerdoPagoDeudaCongelada', 0), (N'20261028021207_AcuerdoPagoIncumplimientoAutomatico', 0), (N'20261028172934_BorradorCreditoVencimientoConfig', 0);
+INSERT #M VALUES (N'20261029012048_H4E2NotaCreditoCanje', 0), (N'20261030030301_H10ChequesRecibidos', 0), (N'20261105142232_H12CostoServiciosVenta', 0), (N'20261106072023_H01NumeroOrigenVenta', 0);
+INSERT #M VALUES (N'20261108185231_D04AperturaCajaUnicaAbierta', 0), (N'20261112160856_P02CriterioFiscalVersion', 0), (N'20261113215926_P02AlicuotaServiciosSnapshot', 0), (N'20261114233056_AddClienteReferencia', 0);
+INSERT #M VALUES (N'20261114235500_AddCuentasPorPagar', 0), (N'20261115005149_D01_ListaPrecioPredeterminadaUnica', 0), (N'20261115035751_D02_ReferenciasVerificadasMinimasCredito', 0), (N'20261118172846_D03_TesoreriaOrigenesAnticipos', 0);
+INSERT #M VALUES (N'20261120015427_P02NotaCreditoFiscalExterna', 0);
+INSERT #M VALUES (N'20261128180309_Moneda_CotizacionesDolar', 1), (N'20261128210433_Moneda_ReferenciasUsd', 1), (N'20261129003348_Moneda_RecuperacionConversiones', 1), (N'20261129015937_Moneda_TrazabilidadOperaciones', 1);
+INSERT #M VALUES (N'20261202144545_Credito_Dolarizacion_Fase4_Modelo', 1), (N'20261203002237_Credito_Dolarizacion_Fase45_Habilitacion', 1), (N'20261203131743_Credito_Dolarizacion_Fase47_Complementos', 1), (N'20261203183231_Moneda_Fase48_Visualizacion', 1);
+INSERT #M VALUES (N'20261203184710_Moneda_Fase48_CajaDolares', 1), (N'20261203191131_Moneda_Fase48_RecepcionDolares', 1), (N'20261203203528_Moneda_Fase48_CobroPendienteYVuelto', 1), (N'20261204162705_Moneda_Fase48_TrasladosDolares', 1);
+INSERT #M VALUES (N'20261205070544_Moneda_Fase49_ConfirmacionIdempotente', 1), (N'20261205072327_Moneda_Fase49_VentaComercialUsd', 1), (N'20261205154502_Moneda_Fase49_FinanciacionUsd', 1), (N'20261205160114_Moneda_Fase49_PresupuestoUsd', 1);
+INSERT #M VALUES (N'20261205171959_Moneda_Fase49_PactoUsdSinNulos', 1), (N'20261205212802_Moneda_Fase49_AutorizacionCreditoDolares', 1);
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory') IS NOT NULL
 BEGIN
+  DECLARE @nMig int, @ultima nvarchar(150), @faltanBase int, @aplNuevas int, @ajenas int, @detalle nvarchar(300);
   SELECT @nMig = COUNT(*), @ultima = MAX(MigrationId) FROM dbo.__EFMigrationsHistory;
-  SELECT @fase4 = COUNT(*) FROM dbo.__EFMigrationsHistory WHERE MigrationId LIKE N'%Credito_Dolarizacion_Fase4_Modelo';
-  SELECT @fase1 = COUNT(*) FROM dbo.__EFMigrationsHistory WHERE MigrationId LIKE N'%Moneda_CotizacionesDolar';
+  SELECT @faltanBase = COUNT(*) FROM #M m WHERE m.Fase = 0 AND NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h WHERE h.MigrationId = m.Id);
+  SELECT @aplNuevas  = COUNT(*) FROM #M m WHERE m.Fase = 1 AND EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h WHERE h.MigrationId = m.Id);
+  SELECT @ajenas     = COUNT(*) FROM dbo.__EFMigrationsHistory h WHERE NOT EXISTS (SELECT 1 FROM #M m WHERE m.Id = h.MigrationId);
   INSERT #R VALUES ('INFO', 'Historial de migraciones',
-    CONCAT(@nMig, N' migraciones · última ', @ultima, N' · Moneda_CotizacionesDolar=', @fase1, N' · Credito_Dolarizacion_Fase4_Modelo=', @fase4));
-  IF @fase1 = 0 AND @nMig <> 145
-    INSERT #R VALUES ('ADVERTENCIA', 'Línea base de main', CONCAT(N'Esquema previo con ', @nMig, N' migraciones; la línea base ensayada (main 5823ce82) tiene 145. Reconciliar antes de la ventana.'));
+    CONCAT(@nMig, N' aplicadas · ultima ', @ultima, N' · faltan de la linea base ', @faltanBase, N' · de dolarizacion aplicadas ', @aplNuevas, N'/18 · desconocidas ', @ajenas));
+  IF @faltanBase > 0
+  BEGIN
+    SELECT @detalle = STRING_AGG(CAST(x.Id AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY x.Id)
+    FROM (SELECT TOP 5 m.Id FROM #M m WHERE m.Fase = 0 AND NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h WHERE h.MigrationId = m.Id) ORDER BY m.Id) x;
+    INSERT #R VALUES ('BLOQUEO', 'Migraciones: faltan de la linea base', CONCAT(@faltanBase, N' sin aplicar (', @detalle, N'...). Reconciliar y ensayar antes de abrir la ventana.'));
+  END;
+  IF @ajenas > 0
+    INSERT #R VALUES ('BLOQUEO', 'Migraciones: desconocidas en la base', CONCAT(@ajenas, N' aplicadas que no existen en el codigo a desplegar.'));
+  IF @aplNuevas > 0 AND @aplNuevas < 18
+    INSERT #R VALUES ('BLOQUEO', 'Migraciones: dolarizacion incompleta', CONCAT(@aplNuevas, N' de 18 aplicadas: secuencia interrumpida. Restaurar el respaldo previo.'));
 END
-ELSE INSERT #R VALUES ('BLOQUEO', 'Historial de migraciones', N'No existe __EFMigrationsHistory: no es una base de la aplicación.');
+ELSE INSERT #R VALUES ('BLOQUEO', 'Historial de migraciones', N'No existe __EFMigrationsHistory: no es una base de la aplicacion.');
+DROP TABLE #M;
 
 ------------------------------------------------------------------ 4. Lotes de precios sin resolver (impiden activar)
 IF OBJECT_ID(N'dbo.PriceChangeBatches') IS NOT NULL
@@ -165,13 +220,20 @@ END
 CLOSE c; DEALLOCATE c;
 INSERT #R VALUES ('INFO', 'Huella de conteos', @huella);
 
+------------------------------------------------------------------ 9. Ventana limpia (BLOQUEA: ejecutar con la aplicacion detenida, antes y despues de migrar)
 IF OBJECT_ID(N'dbo.AperturasCaja') IS NOT NULL
 BEGIN
   DECLARE @cajas int; SELECT @cajas = COUNT(*) FROM dbo.AperturasCaja WHERE Cerrada = 0 AND IsDeleted = 0;
-  INSERT #R VALUES (CASE WHEN @cajas > 0 THEN 'ADVERTENCIA' ELSE 'INFO' END, 'Cajas abiertas', CONCAT(@cajas, N' turno(s) abierto(s): la ventana debe hacerse sin turno de caja en curso.'));
+  INSERT #R VALUES (CASE WHEN @cajas > 0 THEN 'BLOQUEO' ELSE 'INFO' END, 'Cajas abiertas', CONCAT(@cajas, N' turno(s) abierto(s): la ventana exige cerrar todas las cajas.'));
 END;
-DECLARE @aj int = (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND session_id <> @@SPID AND is_user_process = 1);
-INSERT #R VALUES (CASE WHEN @aj > 0 THEN 'ADVERTENCIA' ELSE 'INFO' END, 'Conexiones ajenas', CONCAT(@aj, N' sesión(es) de usuario en la base (la ventana exige la aplicación detenida).'));
+-- Sin VIEW SERVER STATE la vista de sesiones solo muestra la propia: no se puede afirmar que no haya otras (falla cerrada).
+IF ISNULL(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) = 0
+  INSERT #R VALUES ('BLOQUEO', 'Sesiones activas', N'Este login no tiene VIEW SERVER STATE: no puede ver las sesiones ajenas. Ejecutar el preflight con un login administrador.');
+ELSE
+BEGIN
+  DECLARE @aj int = (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND session_id <> @@SPID AND is_user_process = 1);
+  INSERT #R VALUES (CASE WHEN @aj > 0 THEN 'BLOQUEO' ELSE 'INFO' END, 'Sesiones activas', CONCAT(@aj, N' sesion(es) ajena(s) en la base: la ventana exige la aplicacion y otros clientes detenidos.'));
+END;
 
 ------------------------------------------------------------------ Resultado
 SELECT Nivel, Control, Detalle FROM #R ORDER BY CASE Nivel WHEN 'BLOQUEO' THEN 0 WHEN 'ADVERTENCIA' THEN 1 ELSE 2 END, Control;
