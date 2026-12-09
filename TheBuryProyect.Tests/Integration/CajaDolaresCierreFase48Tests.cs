@@ -210,7 +210,7 @@ public sealed class CajaDolaresCierreFase48Tests : IDisposable
 
         var enElTope = await VentaCobradaAsync(apertura.Id, 140_000m);  // vuelto $ 10.000 = el tope: se rechaza (tiene que ser menor)
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Dolares().RecibirAsync(Pedido(apertura.Id, 150m, enElTope.Id), "cajero"));
-        Assert.Contains("US$ 10,00", ex.Message);
+        Assert.Contains($"US$ {10m:N2}", ex.Message);
     }
 
     [Fact]
