@@ -231,7 +231,15 @@ IF ISNULL(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) = 0
   INSERT #R VALUES ('BLOQUEO', 'Sesiones activas', N'Este login no tiene VIEW SERVER STATE: no puede ver las sesiones ajenas. Ejecutar el preflight con un login administrador.');
 ELSE
 BEGIN
-  DECLARE @aj int = (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND session_id <> @@SPID AND is_user_process = 1);
+  -- Cuentan las sesiones paradas en la base y también las que, desde OTRA base, tienen bloqueos o una transacción sobre ella (nombres de tres partes).
+  DECLARE @aj int = (
+    SELECT COUNT(*) FROM sys.dm_exec_sessions s
+    WHERE s.is_user_process = 1 AND s.session_id <> @@SPID
+      AND (s.database_id = DB_ID()
+           OR EXISTS (SELECT 1 FROM sys.dm_tran_locks l WHERE l.request_session_id = s.session_id AND l.resource_database_id = DB_ID())
+           OR EXISTS (SELECT 1 FROM sys.dm_tran_session_transactions st
+                      JOIN sys.dm_tran_database_transactions dt ON dt.transaction_id = st.transaction_id
+                      WHERE st.session_id = s.session_id AND dt.database_id = DB_ID())));
   INSERT #R VALUES (CASE WHEN @aj > 0 THEN 'BLOQUEO' ELSE 'INFO' END, 'Sesiones activas', CONCAT(@aj, N' sesion(es) ajena(s) en la base: la ventana exige la aplicacion y otros clientes detenidos.'));
 END;
 

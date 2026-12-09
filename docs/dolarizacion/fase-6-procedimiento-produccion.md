@@ -104,13 +104,19 @@ El bloqueo detiene **toda** la secuencia pendiente, no solo la fase 4: una base 
 1. Solo si la base tiene menos de 145: `migrate` con la imagen de `main`/instalada (sin la variable), hasta 145, y preflight en GO. (Ensayado 137 → 145 sobre una copia de la base de desarrollo.)
 2. B-1 con la imagen nueva: 145 → 163.
 
-Pasos (Docker, ensayados completos en §13):
-1. `scripts/deploy/preflight.sh --image <tag>`.
-2. Cerrar todas las cajas y detener la aplicación: `docker compose -p <proyecto> stop app`. Preflight SQL en GO.
-3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. `backup.sh all` vuelve a levantar `app`: **detenerla otra vez** y repetir el preflight SQL.
-4. `ERP_IMAGE=<tag> docker compose --env-file .env -p <proyecto> run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
+Pasos (Docker, ensayados completos en §13). **Todos los comandos nombran el proyecto**: sin `--project`, `deploy.sh`, `rollback.sh` y `preflight.sh` actúan sobre `theburyproject`, que **no** es la instalación del piloto. Desde el clon de la instalación (`~/theburyproject-prov`), al abrir la sesión:
+
+```bash
+export PROY=theburyproject-prov ENVF="$PWD/.env" COMPOSE_PROJECT_NAME=theburyproject-prov COMPOSE_ENV_FILES="$PWD/.env"
+docker compose ps        # confirmar que son los contenedores del piloto antes de seguir
+```
+
+1. `scripts/deploy/preflight.sh --image <tag> --env-file "$ENVF" --project "$PROY"`.
+2. Cerrar todas las cajas y `docker compose stop app`. Preflight SQL en GO.
+3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. `backup.sh all` vuelve a levantar `app`: **`docker compose stop app` otra vez** y repetir el preflight SQL.
+4. `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
 5. Preflight SQL: 163 migraciones, huella idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto; no se repitió en la segunda corrida).
-6. `scripts/deploy/deploy.sh --image <tag>` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
+6. `scripts/deploy/deploy.sh --image <tag> --env-file "$ENVF" --project "$PROY"` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
 7. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
 
 Si algo falla en el paso 4: no reintentar a ciegas; la secuencia no es atómica. Restaurar el respaldo del paso 3 (§8).
@@ -152,7 +158,7 @@ Matriz de rollback:
 |---|---|---|
 | Falla en el paso 1 o 2 (preflight, respaldo) | Detener; nada se tocó | Ninguna |
 | Falla en `migrate` | Restaurar el respaldo previo; analizar fuera de producción | Nada posterior al respaldo (la app estaba detenida) |
-| `migrate` bien, falla `app`/health/smoke, **dolarización sin activar** | `scripts/deploy/rollback.sh --to-image <anterior> --confirm-compatible` (esquema categoría A, ver 6) | Ninguna: no hay datos en dólares posibles |
+| `migrate` bien, falla `app`/health/smoke, **dolarización sin activar** | `scripts/deploy/rollback.sh --to-image <anterior> --confirm-compatible --env-file "$ENVF" --project "$PROY"` (esquema categoría A, ver 6) | Ninguna: no hay datos en dólares posibles |
 | Problema detectado después de operar normalmente, dolarización sin activar | Igual al anterior; alternativamente forward-fix | Ninguna por la dolarización |
 | Después de la activación comercial | **No** hay vuelta atrás por imagen. Restaurar el respaldo (se pierde lo posterior) o corregir hacia adelante; revertir precios con la reversión propia de la dolarización | Depende del momento |
 | Permisos | `permisos-circuito-venta.ps1 -Modo Rollback` | Ninguna |
@@ -252,7 +258,7 @@ Las 4 fallas de los recorridos son del script de pruebas y aparecen igual en las
 | 2 | Respaldo completo, restore-test, copia fuera de la notebook | exit distinto de 0 |
 | 3 | B-1 | exit distinto de 0 → restaurar |
 | 4 | Preflight SQL (163, huella igual, dolarización inactiva) | discrepancia → restaurar |
-| 5 | `deploy.sh` | falla → `rollback.sh` a la imagen anterior |
+| 5 | `deploy.sh` | falla → `rollback.sh` a la imagen anterior (con `--project theburyproject-prov`) |
 | 6 | Verificación funcional: ingreso, apertura de caja, venta cargada por Vendedor y confirmada por Cajero desde Confirmación, factura, cierre | falla → `rollback.sh` |
 
 Punto de no retorno: **ninguno** mientras la dolarización no se active. Hora límite propuesta: a los 40 minutos sin el paso 5 en verde, volver atrás.
