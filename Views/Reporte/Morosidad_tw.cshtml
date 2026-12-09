@@ -47,6 +47,10 @@
                 <p class="text-xs text-slate-400 uppercase tracking-wide">Deuda vencida total</p>
                 <p class="mt-1 text-2xl font-bold text-red-400">$@Model.TotalDeudaVencida.ToString("N2")</p>
                 <p class="text-xs text-slate-500 mt-1">@Model.CantidadCreditosVencidos créditos</p>
+                @if (Model.TotalDeudaVencidaUsd > 0m)
+                {
+                    <p class="text-xs text-slate-400 mt-1" data-kpi="deuda-vencida-usd">Incluye US$ @Model.TotalDeudaVencidaUsd.ToString("N2") en dólares, convertidos @Model.EtiquetaCotizacionEquivalente</p>
+                }
                 <p class="text-xs text-slate-400 mt-1" data-kpi="desglose-gracia">
                     En mora: $@Model.TotalDeudaEnMora.ToString("N2") · En gracia (@Model.DiasGracia d): $@Model.TotalDeudaEnGracia.ToString("N2")
                 </p>
@@ -138,7 +142,7 @@
                                     <td class="px-4 py-3 text-slate-400">@c.ClienteDocumento</td>
                                     <td class="px-4 py-3 text-slate-400">@(c.ClienteTelefono ?? "—")</td>
                                     <td class="px-4 py-3 text-center text-slate-300">@c.CantidadCreditosVencidos</td>
-                                    <td class="px-4 py-3 text-right font-medium text-red-400">$@c.TotalDeudaVencida.ToString("N2")</td>
+                                    <td class="px-4 py-3 text-right font-medium text-red-400">$@c.TotalDeudaVencida.ToString("N2")@if (c.TotalDeudaVencidaUsd > 0m) {<span class="block text-xs font-normal text-slate-400" data-deuda-usd>incl. US$ @c.TotalDeudaVencidaUsd.ToString("N2")</span>}</td>
                                     <td class="px-4 py-3 text-right text-red-300">$@c.DeudaEnMora.ToString("N2")</td>
                                     <td class="px-4 py-3 text-right text-amber-300">$@c.DeudaEnGracia.ToString("N2")</td>
                                     <td class="px-4 py-3 text-right text-slate-400">$@c.TotalDeudaVigente.ToString("N2")</td>

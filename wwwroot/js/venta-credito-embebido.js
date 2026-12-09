@@ -156,6 +156,14 @@
         }
 
         const data = await resp.json().catch(() => null);
+
+        // D-06: el borrador no se guardó porque cambiaron precios. Con la aceptación, se reintenta con la huella.
+        if (data?.confirmacionImportes && window.TheBury?.confirmarImportes) {
+            if (await window.TheBury.confirmarImportes(data.confirmacionImportes)) return asegurarBorradorPersistido();
+            mostrarError('No se guardó nada: faltó aceptar los importes nuevos.');
+            return false;
+        }
+
         if (!data || !data.success || !data.creditoId) {
             const detalle = data?.errors ? Object.values(data.errors).flat().join(' ') : data?.message;
             mostrarError(detalle || 'No se pudo preparar la venta para configurar el crédito.');
@@ -194,6 +202,12 @@
 
     // ── Cargar / recargar el fragmento embebido ────────────────────────────
     async function cargarConfigurador() {
+        if ((await cargarConfiguradorUnaVez(false)) === 'reintentar') {
+            await cargarConfiguradorUnaVez(true);
+        }
+    }
+
+    async function cargarConfiguradorUnaVez(esReintentoGuardando) {
         if (enCurso || !requiereCredito()) return;
         enCurso = true;
         ocultarError();
@@ -208,6 +222,12 @@
 
             if (!resp.ok) {
                 const data = await resp.json().catch(() => null);
+                // La venta figura autorizada pero hoy hay una razón nueva sin autorizar: se guarda el borrador una vez más
+                // (EditAjax la devuelve a pendiente de autorización) y se recarga. Si sigue bloqueada, se muestra el motivo.
+                if (data?.guardarVentaDeNuevo && !esReintentoGuardando) {
+                    debeResincronizarBorrador = true;
+                    return 'reintentar';
+                }
                 mostrarError(data?.message || 'No se pudo cargar la configuración del crédito.');
                 cargado = false;
                 return;
@@ -388,6 +408,18 @@
             const el = contenedor.querySelector(`[name="${nombre}"]`);
             if (el) params.append(nombre, el.value ?? '');
         });
+        // Fase 4: moneda elegida, aceptación expresa y cotización que se le mostró al cliente (el servidor revalida todo).
+        const modalidad = contenedor.querySelector('input[name="Modalidad"]:checked') || contenedor.querySelector('input[type="hidden"][name="Modalidad"]');
+        if (modalidad) params.append('Modalidad', modalidad.value);
+        const aceptaDolares = contenedor.querySelector('[data-usd-acepta]');
+        if (aceptaDolares) params.append('AceptaDolares', aceptaDolares.checked ? 'true' : 'false');
+        const cotizacionAceptada = contenedor.querySelector('[data-usd-cotizacion-id]');
+        if (cotizacionAceptada?.value) params.append('TipoCambioAceptadoId', cotizacionAceptada.value);
+        // Fase 4.9 (D49-P1): venta pactada en dólares; cotización del pacto mostrada y, si el anticipo es en billetes, los dólares.
+        const cotizacionPacto = contenedor.querySelector('[data-pacto-cotizacion-id]');
+        if (cotizacionPacto?.value) params.append('CotizacionPactoMostradaId', cotizacionPacto.value);
+        const anticipoBillete = contenedor.querySelector('[data-pacto-billete]');
+        if (anticipoBillete && !anticipoBillete.disabled && anticipoBillete.value) params.append('AnticipoBilleteUsd', anticipoBillete.value);
         const chkCobrar = contenedor.querySelector('[data-primera-cuota-cobrar]');
         params.append('CobrarPrimeraCuota', chkCobrar?.checked ? 'true' : 'false');
         if (tokenInput) params.append('__RequestVerificationToken', tokenInput.value);
@@ -400,6 +432,9 @@
                 body: params.toString()
             });
             const data = await resp.json().catch(() => null);
+            if (data?.cotizacionCambio) {
+                contenedor.dispatchEvent(new CustomEvent('credito:cotizacion-cambio', { detail: data }));
+            }
             if (!resp.ok || !data?.success) {
                 mostrarError(data?.message || (data?.errors && Object.values(data.errors).flat().join(' ')) || 'No se pudo confirmar el crédito. Revisá los valores.');
                 return false;

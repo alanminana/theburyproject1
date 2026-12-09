@@ -162,6 +162,9 @@ public class PriceChangeBatch  : AuditableEntity
     /// </summary>
     public int? BatchPadreId { get; set; }
 
+    /// <summary>Período monetario en el que se creó (null o 0: nunca hubo una conversión).</summary>
+    public int? EpocaMonetaria { get; set; }
+
     /// <summary>
     /// Batch padre - usado cuando este batch es una reversión
     /// </summary>

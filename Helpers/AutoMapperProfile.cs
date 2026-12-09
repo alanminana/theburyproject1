@@ -191,9 +191,14 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.Edad, o => o.MapFrom(s => ClienteHelper.CalcularEdad(s.FechaNacimiento)))
                 .ForMember(d => d.CreditosActivos, o => o.MapFrom(s => s.Creditos.Count(c =>
                     !c.IsDeleted && c.Estado == EstadoCredito.Activo)))
+                // Fase 4.4 (C-14): MontoAdeudado es SOLO deuda fija en pesos. Un crédito en dólares tiene en SaldoPendiente un equivalente congelado que
+                // NO es deuda: su deuda va aparte, en dólares (MontoAdeudadoUsd), sin mezclarla ni revaluarla acá.
                 .ForMember(d => d.MontoAdeudado, o => o.MapFrom(s => s.Creditos
-                    .Where(c => !c.IsDeleted && c.Estado == EstadoCredito.Activo)
-                    .Sum(c => c.SaldoPendiente)));
+                    .Where(c => !c.IsDeleted && c.Estado == EstadoCredito.Activo && c.Modalidad == ModalidadCredito.PesosFijos)
+                    .Sum(c => c.SaldoPendiente)))
+                .ForMember(d => d.MontoAdeudadoUsd, o => o.MapFrom(s => s.Creditos
+                    .Where(c => !c.IsDeleted && c.Estado == EstadoCredito.Activo && c.Modalidad == ModalidadCredito.Dolares)
+                    .Sum(c => c.SaldoPendienteUsd ?? 0m)));
 
             CreateMap<ClienteViewModel, Cliente>()
                 .ForMember(d => d.Telefono, o => o.MapFrom(s => s.Telefono ?? string.Empty))
@@ -212,7 +217,17 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.ProductosAsociados, o => o.Ignore());
 
             CreateMap<CreditoViewModel, Credito>()
+                // Fase 4: la modalidad y los datos en dólares los fija solo el servidor al otorgar (nunca el formulario).
+                .ForMember(d => d.Modalidad, o => o.Ignore())
+                .ForMember(d => d.MontoFinanciadoUsd, o => o.Ignore())
+                .ForMember(d => d.SaldoPendienteUsd, o => o.Ignore())
+                .ForMember(d => d.TipoCambioOrigen, o => o.Ignore())
+                .ForMember(d => d.FechaTipoCambioOrigenUtc, o => o.Ignore())
                 .ForMember(d => d.GastosAdministrativos, o => o.Ignore())
+                // Fase 4.9: el anticipo del pacto en USD lo fija solo la configuración del crédito.
+                .ForMember(d => d.AnticipoPactoUsd, o => o.Ignore())
+                .ForMember(d => d.AnticipoBilletePactoUsd, o => o.Ignore())
+                .ForMember(d => d.CotizacionPactoVentaId, o => o.Ignore())
                 .ForMember(d => d.Cliente, o => o.Ignore())
                 .ForMember(d => d.Garante, o => o.Ignore())
                 .ForMember(d => d.Cuotas, o => o.Ignore());
@@ -221,17 +236,27 @@ namespace TheBuryProject.Helpers
             // Cuota
             // =======================
             CreateMap<Cuota, CuotaViewModel>()
+                .ForMember(d => d.Modalidad, o => o.MapFrom(s => s.Credito != null ? s.Credito.Modalidad : ModalidadCredito.PesosFijos))
+                .ForMember(d => d.SaldoEquivalentePesos, o => o.Ignore())
+                .ForMember(d => d.CotizacionEquivalente, o => o.Ignore())
                 .ForMember(d => d.CreditoNumero, o => o.MapFrom(s => s.Credito != null ? s.Credito.Numero : string.Empty))
                 .ForMember(d => d.ClienteNombre, o => o.MapFrom(s => s.Credito != null && s.Credito.Cliente != null ? s.Credito.Cliente.ToDisplayName() : string.Empty))
                 .ForMember(d => d.CuotaRowVersionBase64, o => o.MapFrom(s => Convert.ToBase64String(s.RowVersion ?? Array.Empty<byte>())));
 
             CreateMap<CuotaViewModel, Cuota>()
+                // Fase 4: los importes en dólares de una cuota nunca vuelven desde un formulario.
+                .ForMember(d => d.MontoCapitalUsd, o => o.Ignore())
+                .ForMember(d => d.MontoInteresUsd, o => o.Ignore())
+                .ForMember(d => d.MontoTotalUsd, o => o.Ignore())
+                .ForMember(d => d.MontoPagadoUsd, o => o.Ignore())
+                .ForMember(d => d.MontoPunitorioUsd, o => o.Ignore())
                 .ForMember(d => d.Credito, o => o.Ignore());
 
             // =======================
             // Mappings para Ventas
             // =======================
             CreateMap<Venta, VentaViewModel>()
+                .ForMember(dest => dest.CotizacionOperacion, opt => opt.MapFrom(src => src.CotizacionAplicada))
                 // P-02 / C15: FechaVenta se guarda como instante UTC; las pantallas (y el formulario de edición) usan la hora comercial argentina.
                 .ForMember(dest => dest.FechaVenta, opt => opt.MapFrom(src => FechaComercial.AComercial(src.FechaVenta)))
                 // VENTA-DETAILS-DUPLICACION-01 (H11): ToDisplayName() incrusta "- DNI: ..."
@@ -265,6 +290,14 @@ namespace TheBuryProject.Helpers
                 .ForMember(dest => dest.ClienteId, opt => opt.MapFrom(src => src.ClienteId > 0 ? (int?)src.ClienteId : null))
                 // H-01: el número de origen lo fija solo el servidor al renumerar; nunca viene del formulario.
                 .ForMember(dest => dest.NumeroOrigen, opt => opt.Ignore())
+                // Fase 4.9: la clave de confirmación la fija solo el servidor al confirmar; nunca viene del formulario.
+                .ForMember(dest => dest.ClaveConfirmacion, opt => opt.Ignore())
+                // Fase 4.9: el pacto en USD lo calcula y lo fija solo el servidor (la moneda comercial sí la elige el vendedor).
+                .ForMember(dest => dest.TotalPactadoUsd, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactada, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaId, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaFuente, opt => opt.Ignore())
+                .ForMember(dest => dest.CotizacionPactadaFechaUtc, opt => opt.Ignore())
                 .ForMember(dest => dest.NombreClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.DniClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.TelefonoClienteLibre, opt => opt.Ignore())

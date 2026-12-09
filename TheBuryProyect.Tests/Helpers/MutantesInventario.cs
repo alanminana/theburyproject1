@@ -51,7 +51,9 @@ public static class MutantesInventario
             var ruta = "/" + (d.AttributeRouteInfo?.Template ?? $"{d.ControllerName}/{d.ActionName}").TrimStart('/');
             var permisos = d.ControllerTypeInfo.GetCustomAttributes<PermisoRequeridoAttribute>(true)
                 .Concat(d.MethodInfo.GetCustomAttributes<PermisoRequeridoAttribute>(true))
-                .Select(p => $"{PermissionAliasHelper.Canon(p.Modulo)}.{PermissionAliasHelper.Canon(p.Accion)}")
+                // Fase 4.9: AccionAlternativa (OR) se serializa como "modulo.accion|alternativa".
+                .Select(p => $"{PermissionAliasHelper.Canon(p.Modulo)}.{PermissionAliasHelper.Canon(p.Accion)}"
+                    + (string.IsNullOrWhiteSpace(p.AccionAlternativa) ? "" : "|" + PermissionAliasHelper.Canon(p.AccionAlternativa)))
                 .Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
             var roles = d.ControllerTypeInfo.GetCustomAttributes<AuthorizeAttribute>(true)
                 .Concat(d.MethodInfo.GetCustomAttributes<AuthorizeAttribute>(true))
@@ -84,7 +86,8 @@ public static class MutantesInventario
                || a.Permisos.Any(p =>
                {
                    var partes = p.Split('.', 2);
-                   return !lista.Any(c => PermissionAliasHelper.MatchesPermissionClaim(c, partes[0], partes[1]));
+                   return !partes[1].Split('|').Any(accion =>
+                       lista.Any(c => PermissionAliasHelper.MatchesPermissionClaim(c, partes[0], accion)));
                });
     }
 

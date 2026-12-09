@@ -13,6 +13,10 @@ faltan. Actualizar esta tabla al cerrar cada pantalla.
 | Cotización | `Simular` (`_CotizadorForm.cshtml`) | ✅ Cerrado | serie COTIZACION-SIMULAR-REDESIGN (ver resumen abajo) + ENVIO-ML (ver resumen abajo) |
 | ConfiguracionPago | `MediosPago` + `CreditoPersonal` | ✅ Unificado en un solo módulo con pestañas (2026-09-25) | CONFIGPAGO-UNIFICACION-01 (ver resumen abajo) |
 | Dashboard | `Index` | ✅ Cerrado (2026-11-24) | estado del día en lugar de hero, tabs con contador, permisos en accesos/acciones, paneles planos, composición por ancho de columna; filas reales de cuotas verificadas en el saneamiento pre-PR; validado con roles restringidos (2026-09-24, cierre de módulo); datos financieros gateados por permiso de módulo ; **cierre 2026-11-24**: roles restringidos y filas con datos validados sobre Docker+Caddy (7 roles × 5 viewports × 3 navegadores: 0 axe, 0 desbordes; todo acceso visible abre para su rol; corregido «Ver alertas»). Ver `docs/qa-ronda-interfaz-20261124.md` |
+| Configuración | `ConfiguracionMoneda` (Moneda y cotizaciones) + tarjeta de cotizaciones en `Dashboard/Index` | ✅ Cerrado técnico (2026-11-28) | dolarización fase 1: 5 viewports (1440/1280/1024/768/390) sin desborde, axe 0 en 1440 y 390, CSP Enforce sin violaciones. Dashboard reabierto solo para agregar la tarjeta |
+| Configuración | `ConversionMoneda/VistaPrevia` y `Detalle`, `PreciosDolares/Index` y `Producto`, sección de dolarización en `ConfiguracionMoneda` | ✅ Cerrado técnico (2026-11-28) | dolarización fase 2 (solo laboratorio): 5 viewports sin desborde, axe 0 en 1440 y 390, CSP Enforce, Firefox y WebKit en 390. Pendiente aceptación visual del propietario |
+| Venta | `Create` y `Edit`: diálogo de confirmación de importes | ✅ Cerrado técnico (2026-11-28) | dolarización fase 3 (D-06), solo se agrega el diálogo: 5 viewports (1440/1280/1024/768/390) sin desborde, axe 0 en 1440 y 390, foco inicial en la opción segura, Esc. Observado sin modificar: al rechazar un guardado en `Edit`, el cartel de error queda muy alto en escritorio y las migas pierden el número. Pendiente aceptación visual del propietario |
+| Reportes / Inventario | Nota de cotización aplicada en `AlertaStock/Criticos`, `AlertaStock/Estadisticas` y `ValoracionStock`; ventas sin costo registrado en `Reporte/Ventas` | ✅ Cerrado técnico (2026-11-28) | dolarización fase 3: nota solo en modo dolarizado, 5 viewports sin desborde, axe 0 en la nota; `Reporte/Ventas` con una venta sin costo: 5 viewports sin desborde y axe 0 en 1440 y 390. Pendiente aceptación visual del propietario |
 | Cliente | `Index` | ✅ Cerrado | CLIENTE-INDEX-SIN-HERO-01 (ver resumen abajo) |
 | Cliente | `Nuevo cliente` (drawer Create) | ✅ Cerrado | serie wizard Cliente (ver resumen abajo) |
 | Cliente | `Details` | ✅ Cerrado | serie CLIENTE-DETAILS-TABS (ver resumen abajo) |
@@ -2422,6 +2426,26 @@ usuario…", recargar y guardar funciona). Nota: registrar `UltimoAcceso` en el 
 SuperAdmin o un rol propio del usuario actual; la pestaña Permisos de Rol contiene WIP ajeno ("Comparar
 roles", sin tests ni commit) que se preservó sin tocar su lógica.
 
+## Inventario — modernización integral (2026-11-27, rama `task/inventario-modernizacion-20261127`; aprobada visualmente el 2026-11-28)
+
+Reabre las pantallas de Inventario y reemplaza el cierre "Stock" del 2026-09-25 en lo visual.
+
+- **Alcance:** Catálogo (productos, categorías, marcas, alertas, movimientos) con una sección por URL;
+  diálogos de producto, categoría, marca, comisión, historial, ajuste masivo y movimientos; ficha de
+  inventario; unidades por producto, global e historial de unidad; movimientos, alta y Kardex (con
+  impresión); alertas; lotes de precios; listas de precios.
+- **Componentes:** `wwwroot/js/inventario-ui.js`, `wwwroot/css/inventario-ui.css`,
+  `wwwroot/css/inventario-pantallas.css` (solo tokens). Reglas nuevas en `ERP-UI-STANDARD.md` §10.
+- **Validado:** axe (WCAG 2.1 AA) sin violaciones en 21 pantallas y 9 diálogos; sin desborde a 1440, 1024,
+  768, 683 y 390 px; foco visible con Tab; escenarios CSP Enforce del Catálogo y recorrido por 7 roles en
+  Chromium, Firefox y WebKit; `e2e/listas-precios-flujo.spec.js`; PDF del Kardex.
+- **NO VALIDADA:** lector de pantalla real; dispositivo táctil físico; venta y devolución de una unidad
+  serializada desde el navegador (solo pruebas automatizadas); publicación efectiva en Mercado Libre
+  (solo la apertura del borrador).
+- **Pendientes de decisión (sin cambiar reglas de negocio):** aplicar un lote con vigencia futura cierra
+  el precio actual en el momento; los filtros por fecha de movimientos y alertas pueden comparar contra
+  la fecha UTC.
+
 ## Regla para mantener estos documentos
 
 Al cerrar una pantalla:
@@ -2651,3 +2675,13 @@ Estado: pantallas cerradas reabiertas solo para el defecto puntual de cada una (
 ## Agente 4 — UX funcional: envíos involuntarios (2026-11-22)
 
 Sin reabrir pantallas cerradas ni cambiar diseño. (1) Compras/Create|Edit: Enter en el buscador de productos sin coincidencias enviaba la orden completa; ahora elige el primer resultado o explica el motivo. (2) Forms de Caja (Registrar movimiento, Abrir, Cerrar), Compras (Create/Edit), Tesorería (Guardar) y Cuentas por pagar (Crear, Anticipar) no tenían guard anti doble envío: nuevo `data-prevent-double-submit` en `shared-ui.js` (no bloquea si la validación o la confirmación cancelan el envío; se libera con bfcache). Prueba: `e2e-js/compras-caja-envio-involuntario.spec.js` (falla con el JS anterior, pasa con el nuevo). No validado en la app real: este entorno no tiene `dotnet`.
+
+## Inventario: categorías, marcas y comisión (2026-11-28)
+
+Estado: aprobada visualmente por el propietario (2026-11-28). Reabre solo los diálogos de categoría, marca y comisión y el texto de conciliación.
+
+- **Cambio:** alta y edición de Categoría y Marca usan un único parcial (`Views/Catalogo/_EntidadDialogo.cshtml`) y un único script (`wwwroot/js/catalogo-entidad-modal.js`), en lugar de cuatro formularios, dos juegos de campos y cuatro scripts. Comisión del vendedor rediseñada con los mismos componentes; el éxito se avisa con el toast del catálogo. Componentes nuevos en `inventario-ui.css`: `.inv-dialog__form`, `.inv-dialog__header--cerrar`, `.inv-form-grid`, `.inv-opciones`, `.inv-sufijo`. Sin cambios de endpoints, permisos ni validaciones del servidor.
+- **Defecto de la rama corregido:** al separar una URL por sección, `window.CatalogoData` quedó solo en Productos; la edición de marca armaba desde ahí el combo «Marca padre», que llegaba vacío, y guardar borraba el padre. Ahora los padres salen del servidor con todas las marcas.
+- **Trampas:** una regla global centra las etiquetas con casilla (usar `.inv-opciones > .inv-opcion`); en WebKit el diálogo se cierra un ciclo después de Escape.
+- **Validado:** alta, edición, desactivación y baja con datos ficticios en Chromium (81 comprobaciones, con axe), Firefox y WebKit (70); 1440x900, 390x844, 320x568 y 683x384; escenarios CSP Enforce de catálogo 6/6; 1586 pruebas relacionadas sin fallas.
+- **NO VALIDADO:** diálogos con un usuario sin permiso de alta o edición en el navegador (cubierto por pruebas HTTP), lector de pantalla y dispositivo táctil físico.

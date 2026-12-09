@@ -711,6 +711,7 @@ public static class CajaConciliacionBuilder
         ConceptoMovimientoCaja.AcreditacionCheque => "Acreditación de cheque",
         ConceptoMovimientoCaja.RechazoCheque => "Rechazo de cheque",
         ConceptoMovimientoCaja.AjusteCaja => "Ajuste caja",
+        ConceptoMovimientoCaja.CambioMoneda => "Cambio por dólares billete",
         ConceptoMovimientoCaja.Otro => "Otro",
         _ => concepto.ToString()
     };

@@ -25,15 +25,32 @@ namespace TheBuryProject.Services
             "No hay planes de Credito Personal globales activos, por lo que no puede financiarse con " +
             "este medio de pago. Configure al menos un plan activo en Administracion -> Credito Personal.";
 
+        private readonly ISeguridadAuditoriaService? _auditoria;
+
         public ConfiguracionPagoService(
             AppDbContext context,
             IMapper mapper,
-            ILogger<ConfiguracionPagoService> logger)
+            ILogger<ConfiguracionPagoService> logger,
+            ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
             _mapper = mapper;
             _logger = logger;
+            _auditoria = auditoria;
         }
+
+        public const string ModuloAuditoriaPlanes = "configuracion";
+        public const string AccionAuditoriaPlan = "PlanPagoGlobal";
+
+        /// <summary>Fase 4.7: los cambios de planes de medios de pago (recargos y descuentos) quedan auditados con el estado anterior y el nuevo.</summary>
+        private static string DescribirPlan(ConfiguracionPagoPlan plan) =>
+            $"{(plan.ConfiguracionTarjetaId is null ? "sin tarjeta" : "tarjeta " + plan.ConfiguracionTarjetaId)}, {plan.CantidadCuotas} cuota(s), " +
+            $"ajuste {plan.AjustePorcentaje.ToString("+0.####;-0.####;0", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))} %, " +
+            (plan.Activo ? "activo" : "inactivo");
+
+        private void AuditarPlan(string medio, ConfiguracionPagoPlan plan, string? antes, string verbo) =>
+            _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, AccionAuditoriaPlan, nameof(ConfiguracionPagoPlan),
+                $"{verbo} el plan del medio {medio}: {(antes is null ? "" : antes + " → ")}{DescribirPlan(plan)}.");
 
         public async Task<List<ConfiguracionPagoViewModel>> GetAllAsync()
         {
@@ -271,6 +288,7 @@ namespace TheBuryProject.Services
                         medio.Id, medio.TipoPago, command.ConfiguracionTarjetaId,
                         command.CantidadCuotas, existenteInactivo.Id);
 
+                var antesReactivado = DescribirPlan(existenteInactivo);
                 existenteInactivo.Activo = true;
                 existenteInactivo.AjustePorcentaje = command.AjustePorcentaje;
                 existenteInactivo.TipoAjuste = command.TipoAjuste;
@@ -278,6 +296,7 @@ namespace TheBuryProject.Services
                 existenteInactivo.Orden = command.Orden;
                 existenteInactivo.Observaciones = NormalizarTexto(command.Observaciones);
                 existenteInactivo.UpdatedAt = DateTime.UtcNow;
+                AuditarPlan(medio.Nombre, existenteInactivo, antesReactivado, "Reactivó");
                 await _context.SaveChangesAsync();
                 return MapPlanGlobalAdmin(existenteInactivo);
             }
@@ -302,6 +321,7 @@ namespace TheBuryProject.Services
             };
 
             _context.ConfiguracionPagoPlanes.Add(plan);
+            AuditarPlan(medio.Nombre, plan, null, "Creó");
             await _context.SaveChangesAsync();
 
             await _context.Entry(plan).Reference(p => p.ConfiguracionTarjeta).LoadAsync();
@@ -322,6 +342,7 @@ namespace TheBuryProject.Services
 
             var medio = await ObtenerMedioPagoParaPlanAsync(command.ConfiguracionPagoId);
             await ValidarPlanGlobalCommandAsync(command, medio, plan.Id);
+            var antes = DescribirPlan(plan);
 
             plan.ConfiguracionPagoId = medio.Id;
             plan.ConfiguracionTarjetaId = command.ConfiguracionTarjetaId;
@@ -334,6 +355,7 @@ namespace TheBuryProject.Services
             plan.Orden = command.Orden;
             plan.Observaciones = NormalizarTexto(command.Observaciones);
             plan.UpdatedAt = DateTime.UtcNow;
+            AuditarPlan(medio.Nombre, plan, antes, "Modificó");
 
             await _context.SaveChangesAsync();
 
@@ -451,8 +473,10 @@ namespace TheBuryProject.Services
                     plan.Id);
             }
 
+            var antesEstado = DescribirPlan(plan);
             plan.Activo = activo;
             plan.UpdatedAt = DateTime.UtcNow;
+            AuditarPlan(plan.ConfiguracionPago?.Nombre ?? plan.ConfiguracionPagoId.ToString(), plan, antesEstado, activo ? "Activó" : "Desactivó");
             await _context.SaveChangesAsync();
             return true;
         }
@@ -1658,6 +1682,15 @@ namespace TheBuryProject.Services
 
                 if (entidad != null)
                 {
+                    // Fase 4.5 (C-15, revisión de Codex): la habilitación para dólares la dio un SuperAdmin para ESA cantidad de cuotas. Si se cambia la
+                    // cantidad del plan, la habilitación no se traslada: queda desactivada y hay que volver a pedirla (auditada) en Créditos en dólares.
+                    if (entidad.PermiteDolares && entidad.CantidadCuotas != item.CantidadCuotas)
+                    {
+                        _logger.LogWarning(
+                            "Plan de crédito personal {Id}: cambió de {Antes} a {Despues} cuotas; se quitó la habilitación para créditos en dólares (C-15).",
+                            entidad.Id, entidad.CantidadCuotas, item.CantidadCuotas);
+                        entidad.PermiteDolares = false;
+                    }
                     entidad.CantidadCuotas = item.CantidadCuotas;
                     entidad.TasaMensual = item.TasaMensual;
                     entidad.Activo = item.Activo;

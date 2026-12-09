@@ -179,6 +179,16 @@
             </div>
         </div>
 
+        @if (r.CantidadVentasSinCosto > 0 || r.TotalDevolucionesNetoSinCosto != 0)
+        {
+            <p id="reporte-sin-costo" class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                <strong>Sin costo registrado:</strong>
+                @r.CantidadVentasSinCosto @(r.CantidadVentasSinCosto == 1 ? "venta tiene" : "ventas tienen") líneas sin costo.
+                Su ingreso neto ($@r.TotalIngresoNetoSinCosto.ToString("N2")@(r.TotalDevolucionesNetoSinCosto != 0 ? $", menos ${r.TotalDevolucionesNetoSinCosto.ToString("N2")} devueltos" : ""))
+                no se incluye en la ganancia ni en el margen: no se le estima un costo. Las ventas totales no cambian.
+            </p>
+        }
+
         <div class="flex flex-wrap gap-2 justify-end">
             <a asp-action="ExportarVentasExcel"
                asp-route-FechaDesde="@filtro.FechaDesde?.ToString("yyyy-MM-dd")"
@@ -255,7 +265,7 @@
                         <tbody class="divide-y divide-slate-800">
                             @foreach (var v in r.Ventas)
                             {
-                                <tr class="hover:bg-slate-800/50 transition-colors">
+                                <tr class="hover:bg-slate-800/50 transition-colors" data-moneda-cotizacion="@(v.CotizacionAplicada?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
                                     <td class="px-4 py-3 font-mono text-xs">
                                         <a asp-controller="Venta" asp-action="Details" asp-route-id="@v.Id"
                                            class="text-primary hover:underline">@v.NumeroVenta</a>
@@ -266,8 +276,21 @@
                                     <td class="px-4 py-3 text-slate-400">@v.TipoPagoDescripcion</td>
                                     <td class="px-4 py-3 text-right text-amber-400">$@v.RecargoDebitoAplicado.ToString("N2")</td>
                                     <td class="px-4 py-3 text-right font-medium text-slate-100">$@v.Total.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right text-emerald-400">$@v.Ganancia.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right text-slate-400">@v.MargenPorcentaje.ToString("N1")%</td>
+                                    <td class="px-4 py-3 text-right text-emerald-400">
+                                        @if (v.SinCostoRegistrado && v.IngresoNetoSinCosto == v.IngresoNeto)
+                                        {
+                                            <span class="text-amber-300">Sin costo registrado</span>
+                                        }
+                                        else
+                                        {
+                                            <text>$@v.Ganancia.ToString("N2")</text>
+                                            @if (v.SinCostoRegistrado)
+                                            {
+                                                <span class="block text-xs text-amber-300">Parcial: hay líneas sin costo</span>
+                                            }
+                                        }
+                                    </td>
+                                    <td class="px-4 py-3 text-right text-slate-400">@(v.SinCostoRegistrado && v.IngresoNetoSinCosto == v.IngresoNeto ? "—" : v.MargenPorcentaje.ToString("N1") + "%")</td>
                                 </tr>
                             }
                         </tbody>
@@ -281,6 +304,11 @@
                 <span class="material-symbols-outlined text-3xl block mb-2">receipt_long</span>
                 No se encontraron ventas para los filtros seleccionados.
             </div>
+        }
+
+        @if (r.ReferenciaUsd != null)
+        {
+            <partial name="_VentasReferenciaUsd" model="r" />
         }
 
         @if (r.ProductosMasVendidos.Any() || r.ClientesTop.Any())
@@ -312,7 +340,7 @@
                                         </div>
                                         <div class="text-right shrink-0">
                                             <p class="text-sm font-semibold text-slate-100">$@p.MontoTotal.ToString("N0")</p>
-                                            <p class="text-xs text-emerald-400">@p.MargenPromedio.ToString("N1")%</p>
+                                            <p class="text-xs text-emerald-400">@p.MargenPromedio.ToString("N1")%@(p.SinCostoRegistrado ? " · hay ventas sin costo" : "")</p>
                                         </div>
                                     </div>
                                 }

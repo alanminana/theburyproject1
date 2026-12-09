@@ -13,6 +13,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services;
@@ -356,7 +357,7 @@ public class PrecioService : IPrecioService
         var productos = await query
             .OrderBy(p => p.Codigo)
             .Skip((pagina - 1) * tamano).Take(tamano)
-            .Select(p => new { p.Id, p.Codigo, p.Nombre, p.PrecioCompra, p.PrecioVenta })
+            .Select(p => new { p.Id, p.Codigo, p.Nombre, p.PrecioCompra, p.PrecioVenta, p.PrecioCompraUsd, p.PrecioVentaUsd })
             .ToListAsync();
 
         var ids = productos.Select(p => p.Id).ToList();
@@ -384,6 +385,9 @@ public class PrecioService : IPrecioService
                     CostoProducto = p.PrecioCompra,
                     PrecioBase = p.PrecioVenta,
                     PrecioEnLista = v?.Precio,
+                    CostoProductoUsd = p.PrecioCompra > 0m ? p.PrecioCompraUsd : null,
+                    PrecioBaseUsd = p.PrecioVentaUsd,
+                    PrecioEnListaUsd = v?.PrecioUsd,
                     CostoEnLista = v?.Costo,
                     MargenPorcentaje = v?.MargenPorcentaje,
                     VigenciaDesde = v?.VigenciaDesde,
@@ -532,6 +536,11 @@ public class PrecioService : IPrecioService
                 alcanceAcotado = true;
             }
         }
+
+        // El bloqueo se toma antes de leer los precios sobre los que se calcula: ninguna conversión de moneda se puede
+        // intercalar entre la lectura y el guardado. Toda salida sin commit deshace la transacción.
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
 
         var productos = await query.ToListAsync();
         if (!productos.Any())
@@ -707,10 +716,23 @@ public class PrecioService : IPrecioService
         }).ToList();
 
         evento.Detalles = detalles;
+        evento.ListaPrecioId = listaPrecioIdObjetivo;
 
-        foreach (var cambio in cambios)
+        foreach (var (cambio, detalle) in cambios.Zip(detalles))
         {
+            // Referencias en USD (null en modo pesos), tomadas antes de modificar el producto.
+            var baseAnteriorUsd = cambio.producto.PrecioVentaUsd;
+            var anteriorUsd = cambio.precioListaAnterior != null ? cambio.precioListaAnterior.PrecioUsd : baseAnteriorUsd;
+            var nuevoUsd = referencia.Usd(cambio.nuevo);
+
+            detalle.PrecioAnteriorUsd = anteriorUsd;
+            detalle.PrecioNuevoUsd = nuevoUsd;
+            detalle.PrecioBaseAnteriorUsd = baseAnteriorUsd;
+            detalle.ListaPrecioAnteriorUsd = cambio.precioListaAnterior?.PrecioUsd;
+            detalle.ListaCostoAnteriorUsd = cambio.precioListaAnterior?.CostoUsd;
+
             cambio.producto.PrecioVenta = cambio.nuevo;
+            cambio.producto.PrecioVentaUsd = nuevoUsd;
             cambio.producto.UpdatedAt = now;
             cambio.producto.UpdatedBy = usuario;
 
@@ -731,6 +753,8 @@ public class PrecioService : IPrecioService
                     VigenciaDesde = now,
                     Costo = cambio.producto.PrecioCompra,
                     Precio = cambio.nuevo,
+                    CostoUsd = referencia.Dolarizado ? cambio.producto.PrecioCompraUsd : null,
+                    PrecioUsd = nuevoUsd,
                     MargenPorcentaje = cambio.producto.PrecioCompra > 0
                         ? Math.Round(((cambio.nuevo - cambio.producto.PrecioCompra) / cambio.producto.PrecioCompra) * 100m, 2)
                         : 0,
@@ -753,16 +777,21 @@ public class PrecioService : IPrecioService
                 PrecioCompraNuevo = cambio.producto.PrecioCompra,
                 PrecioVentaAnterior = cambio.anterior,
                 PrecioVentaNuevo = cambio.nuevo,
+                PrecioCompraAnteriorUsd = cambio.producto.PrecioCompraUsd,
+                PrecioCompraNuevoUsd = cambio.producto.PrecioCompraUsd,
+                PrecioVentaAnteriorUsd = anteriorUsd,
+                PrecioVentaNuevoUsd = nuevoUsd,
                 MotivoCambio = motivoFinal,
                 FechaCambio = now,
                 UsuarioModificacion = usuario,
-                PuedeRevertirse = true,
+                // En modo dolarizado, un cambio hecho sobre una lista se revierte por su evento (que restaura lista y
+                // base): revertir solo el historial copiaría el precio de la lista al precio base.
+                PuedeRevertirse = !(referencia.Dolarizado && listaPrecioIdObjetivo.HasValue),
                 CreatedAt = now,
                 CreatedBy = usuario
             });
         }
 
-        using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
             _context.CambioPrecioEventos.Add(evento);
@@ -888,6 +917,9 @@ public class PrecioService : IPrecioService
 
     public async Task<(bool Exitoso, string Mensaje, int? EventoReversionId)> RevertirCambioPrecioEventoAsync(int eventoId)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+
         var evento = await _context.CambioPrecioEventos
             .Where(e => !e.IsDeleted)
             .Include(e => e.Detalles)
@@ -905,6 +937,9 @@ public class PrecioService : IPrecioService
         if (evento.Detalles == null || evento.Detalles.Count == 0)
             return (false, "El evento no tiene detalles para revertir.", null);
 
+        if (!referencia.EsDeEstePeriodo(evento.EpocaMonetaria))
+            return (false, MensajeOtroPeriodo, null);
+
         var productoIds = evento.Detalles.Select(d => d.ProductoId).Distinct().ToList();
         var productos = await _context.Productos
             .Where(p => productoIds.Contains(p.Id) && !p.IsDeleted)
@@ -918,9 +953,13 @@ public class PrecioService : IPrecioService
         // Con un cambio posterior la reversión pisaría un precio vigente: se bloquea el evento completo, sin
         // escribir nada y sin marcarlo como revertido. (Revertir parcial o "forzar" son decisiones de negocio
         // pendientes y no se implementan.)
+        // En modo dolarizado se compara la referencia en USD: una revaluación cambia los pesos sin que nadie haya
+        // tocado el precio.
         var conflictos = evento.Detalles
             .Select(d => (Detalle: d, Producto: productos.First(p => p.Id == d.ProductoId)))
-            .Where(x => x.Producto.PrecioVenta != x.Detalle.PrecioNuevo)
+            .Where(x => referencia.Dolarizado
+                ? x.Producto.PrecioVentaUsd != x.Detalle.PrecioNuevoUsd
+                : x.Producto.PrecioVenta != x.Detalle.PrecioNuevo)
             .ToList();
 
         if (conflictos.Count > 0)
@@ -943,12 +982,86 @@ public class PrecioService : IPrecioService
         var now = DateTime.UtcNow;
         var historicos = new List<PrecioHistorico>();
 
+        // Cambio sobre una lista en modo dolarizado: además del precio base hay que restaurar la lista, y solo si su
+        // precio vigente sigue siendo exactamente el que creó el evento.
+        var filasDeLista = new Dictionary<int, ProductoPrecioLista>();
+        if (referencia.Dolarizado && evento.ListaPrecioId is { } listaId)
+        {
+            var vigentes = await _context.ProductosPrecios
+                .Where(p => !p.IsDeleted && p.EsVigente && p.ListaId == listaId && productoIds.Contains(p.ProductoId))
+                .ToListAsync();
+
+            foreach (var detalle in evento.Detalles)
+            {
+                var fila = vigentes.FirstOrDefault(p => p.ProductoId == detalle.ProductoId);
+                if (fila == null || fila.PrecioUsd != detalle.PrecioNuevoUsd || fila.VigenciaDesde != evento.Fecha)
+                    return (false, "No se puede revertir: el precio de la lista cambió después de este evento.", null);
+                filasDeLista[detalle.ProductoId] = fila;
+            }
+        }
+
+        var nuevasFilas = new List<ProductoPrecioLista>();
+        var detallesReversion = new List<CambioPrecioDetalle>();
+
         foreach (var detalle in evento.Detalles)
         {
             var producto = productos.First(p => p.Id == detalle.ProductoId);
             var precioActual = producto.PrecioVenta;
-            var precioRevertido = detalle.PrecioAnterior;
+            var actualUsd = producto.PrecioVentaUsd;
+            var restauradoUsd = referencia.Dolarizado
+                ? detalle.PrecioBaseAnteriorUsd
+                    ?? throw new InvalidOperationException("El evento no guardó la referencia en dólares anterior.")
+                : (decimal?)null;
+            var precioRevertido = restauradoUsd is { } usd
+                ? ConversionPrecios.APesos(usd, referencia.Compra!.Value)
+                : detalle.PrecioAnterior;
 
+            detallesReversion.Add(new CambioPrecioDetalle
+            {
+                ProductoId = producto.Id,
+                PrecioAnterior = referencia.Dolarizado ? precioActual : detalle.PrecioNuevo,
+                PrecioNuevo = referencia.Dolarizado ? precioRevertido : detalle.PrecioAnterior,
+                PrecioAnteriorUsd = actualUsd,
+                PrecioNuevoUsd = restauradoUsd,
+                PrecioBaseAnteriorUsd = actualUsd,
+                CreatedAt = now,
+                CreatedBy = usuario
+            });
+
+            if (filasDeLista.TryGetValue(producto.Id, out var filaActual))
+            {
+                filaActual.EsVigente = false;
+                filaActual.VigenciaHasta = now;
+                filaActual.UpdatedAt = now;
+                filaActual.UpdatedBy = usuario;
+
+                if (detalle.ListaPrecioAnteriorUsd is { } precioListaUsd)
+                {
+                    var costoListaUsd = detalle.ListaCostoAnteriorUsd ?? 0m;
+                    var precio = ConversionPrecios.APesos(precioListaUsd, referencia.Compra!.Value);
+                    var costo = ConversionPrecios.APesos(costoListaUsd, referencia.Compra.Value);
+                    nuevasFilas.Add(new ProductoPrecioLista
+                    {
+                        ProductoId = producto.Id,
+                        ListaId = filaActual.ListaId,
+                        VigenciaDesde = now,
+                        Precio = precio,
+                        Costo = costo,
+                        PrecioUsd = precioListaUsd,
+                        CostoUsd = costoListaUsd,
+                        MargenValor = precio - costo,
+                        MargenPorcentaje = costo > 0 ? Math.Round((precio - costo) / costo * 100m, 2) : 0,
+                        EsManual = true,
+                        EsVigente = true,
+                        CreadoPor = usuario,
+                        Notas = $"Reversion evento #{evento.Id}",
+                        CreatedAt = now,
+                        CreatedBy = usuario
+                    });
+                }
+            }
+
+            producto.PrecioVentaUsd = restauradoUsd;
             producto.PrecioVenta = precioRevertido;
             producto.UpdatedAt = now;
             producto.UpdatedBy = usuario;
@@ -960,10 +1073,14 @@ public class PrecioService : IPrecioService
                 PrecioCompraNuevo = producto.PrecioCompra,
                 PrecioVentaAnterior = precioActual,
                 PrecioVentaNuevo = precioRevertido,
+                PrecioCompraAnteriorUsd = producto.PrecioCompraUsd,
+                PrecioCompraNuevoUsd = producto.PrecioCompraUsd,
+                PrecioVentaAnteriorUsd = actualUsd,
+                PrecioVentaNuevoUsd = restauradoUsd,
                 MotivoCambio = $"Reversion evento #{evento.Id}",
                 FechaCambio = now,
                 UsuarioModificacion = usuario,
-                PuedeRevertirse = true,
+                PuedeRevertirse = !referencia.Dolarizado,
                 CreatedAt = now,
                 CreatedBy = usuario
             });
@@ -980,17 +1097,9 @@ public class PrecioService : IPrecioService
             CantidadProductos = evento.Detalles.Count,
             CreatedAt = now,
             CreatedBy = usuario,
-            Detalles = evento.Detalles.Select(d => new CambioPrecioDetalle
-            {
-                ProductoId = d.ProductoId,
-                PrecioAnterior = d.PrecioNuevo,
-                PrecioNuevo = d.PrecioAnterior,
-                CreatedAt = now,
-                CreatedBy = usuario
-            }).ToList()
+            Detalles = detallesReversion
         };
 
-        using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
             evento.RevertidoEn = now;
@@ -998,6 +1107,11 @@ public class PrecioService : IPrecioService
             evento.UpdatedAt = now;
             evento.UpdatedBy = usuario;
 
+            // Primero se cierran las filas de lista: la base admite una sola vigente por producto y lista.
+            if (filasDeLista.Count > 0)
+                await _context.SaveChangesAsync();
+
+            _context.ProductosPrecios.AddRange(nuevasFilas);
             _context.CambioPrecioEventos.Add(eventoReversion);
             _context.PreciosHistoricos.AddRange(historicos);
             await _context.SaveChangesAsync();
@@ -1263,6 +1377,7 @@ public class PrecioService : IPrecioService
             throw new InvalidOperationException("La vigencia no puede ser futura: el precio anterior quedaría sin vigencia hasta esa fecha.");
 
         using var transaction = await _context.Database.BeginTransactionAsync();
+        await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.Precios, exclusivo: false);
 
         var now = DateTime.UtcNow;
         var currentUser = GetCurrentUser();
@@ -1383,6 +1498,10 @@ public class PrecioService : IPrecioService
     {
         var currentUser = GetCurrentUser();
 
+        // La simulación lee precios y guarda importes calculados sobre ellos: todo bajo el mismo período y cotización.
+        await using var transaccion = await _context.Database.BeginTransactionAsync();
+        var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+
         // Obtener productos afectados
         var query = _context.Productos
             .Where(p => !p.IsDeleted)
@@ -1476,6 +1595,9 @@ public class PrecioService : IPrecioService
                     tipoAplicacion,
                     valorCambio);
 
+                if (referencia.Dolarizado)
+                    precioNuevo = Math.Round(precioNuevo, 2, MidpointRounding.AwayFromZero);
+
                 var diferencia = precioNuevo - precioActual.Precio;
                 var diferenciaPorcentaje = precioActual.Precio > 0
                     ? (diferencia / precioActual.Precio) * 100
@@ -1497,6 +1619,9 @@ public class PrecioService : IPrecioService
                     DiferenciaValor = diferencia,
                     DiferenciaPorcentaje = diferenciaPorcentaje,
                     Costo = precioActual.Costo,
+                    PrecioAnteriorUsd = precioActual.PrecioUsd,
+                    PrecioNuevoUsd = referencia.Usd(precioNuevo),
+                    CostoUsd = precioActual.CostoUsd,
                     MargenAnterior = precioActual.MargenPorcentaje,
                     MargenNuevo = margenNuevo
                 };
@@ -1548,6 +1673,7 @@ public class PrecioService : IPrecioService
         batch.CantidadProductos = items.Select(i => i.ProductoId).Distinct().Count();
 
         await _context.SaveChangesAsync();
+        await transaccion.CommitAsync();
 
         _logger.LogInformation(
             "Simulación creada: {BatchId} - {Nombre} por {User}",
@@ -1819,6 +1945,13 @@ public class PrecioService : IPrecioService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
+            var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+            if (!referencia.EsDeEstePeriodo(batch.EpocaMonetaria))
+                throw new InvalidOperationException(MensajeOtroPeriodo);
+            if (referencia.Dolarizado && fechaVigencia.Value > DateTime.UtcNow.AddMinutes(1))
+                throw new InvalidOperationException(
+                    "En modo dolarizado un lote no admite vigencia futura: el precio actual quedaría sin vigencia.");
+
             var nuevosPrecios = new List<ProductoPrecioLista>();
             var now = DateTime.UtcNow;
 
@@ -1869,6 +2002,11 @@ public class PrecioService : IPrecioService
                     Notas = $"Aplicado desde batch: {batch.Nombre}"
                 };
 
+                // En modo dolarizado rige la referencia en USD del lote: los pesos simulados pueden ser de una
+                // cotización anterior.
+                if (referencia.Dolarizado)
+                    ProyectarDesdeUsd(nuevoPrecio, item.PrecioNuevoUsd, item.CostoUsd, referencia);
+
                 nuevosPrecios.Add(nuevoPrecio);
 
                 // Marcar item como aplicado
@@ -1906,6 +2044,21 @@ public class PrecioService : IPrecioService
             _logger.LogError(ex, "Error al aplicar batch {BatchId}", batchId);
             throw;
         }
+    }
+
+    private const string MensajeOtroPeriodo =
+        "No se puede: el cambio es anterior a una activación o desactivación de la dolarización y sus importes ya no " +
+        "significan lo mismo. Corregí los precios manualmente.";
+
+    private static void ProyectarDesdeUsd(
+        ProductoPrecioLista fila, decimal? precioUsd, decimal? costoUsd, ReferenciaMonetaria referencia)
+    {
+        fila.PrecioUsd = precioUsd
+            ?? throw new InvalidOperationException("El lote no tiene referencia en dólares. Simulalo nuevamente.");
+        fila.CostoUsd = costoUsd ?? 0m;
+        fila.Precio = ConversionPrecios.APesos(fila.PrecioUsd.Value, referencia.Compra!.Value);
+        fila.Costo = ConversionPrecios.APesos(fila.CostoUsd.Value, referencia.Compra.Value);
+        fila.MargenValor = fila.Precio - fila.Costo;
     }
 
     private const string IndicePrecioVigente = "IX_ProductosPrecios_ProductoId_ListaId_Vigente";
@@ -1956,6 +2109,24 @@ public class PrecioService : IPrecioService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
+            var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+            if (!referencia.EsDeEstePeriodo(batch.EpocaMonetaria))
+                throw new InvalidOperationException(MensajeOtroPeriodo);
+
+            if (referencia.Dolarizado)
+            {
+                // Misma época no alcanza: cada precio vigente tiene que ser todavía el que dejó este lote.
+                var vigentes = await _context.ProductosPrecios.AsNoTracking()
+                    .Where(p => p.BatchId == batchId && p.EsVigente && !p.IsDeleted)
+                    .ToListAsync();
+                var pisado = batch.Items.Where(i => i.Aplicado).Any(i => !vigentes.Any(v =>
+                    v.ProductoId == i.ProductoId && v.ListaId == i.ListaId
+                    && v.PrecioUsd == i.PrecioNuevoUsd && v.CostoUsd == (i.CostoUsd ?? 0m)));
+                if (pisado)
+                    throw new InvalidOperationException(
+                        "No se puede revertir: algún precio del lote cambió después de aplicarlo.");
+            }
+
             var fechaReversion = DateTime.UtcNow;
             var now = DateTime.UtcNow;
 
@@ -2024,6 +2195,9 @@ public class PrecioService : IPrecioService
                     Notas = $"Revertido desde batch #{batchId}: {motivo}"
                 };
 
+                if (referencia.Dolarizado)
+                    ProyectarDesdeUsd(nuevoPrecio, item.PrecioAnteriorUsd, item.CostoUsd, referencia);
+
                 nuevosPrecios.Add(nuevoPrecio);
 
                 // Crear item de reversión para el nuevo batch
@@ -2039,6 +2213,9 @@ public class PrecioService : IPrecioService
                     DiferenciaValor = item.PrecioAnterior - item.PrecioNuevo,
                     DiferenciaPorcentaje = -item.DiferenciaPorcentaje,
                     Costo = item.Costo,
+                    PrecioAnteriorUsd = item.PrecioNuevoUsd,
+                    PrecioNuevoUsd = item.PrecioAnteriorUsd,
+                    CostoUsd = item.CostoUsd,
                     MargenAnterior = item.MargenNuevo,
                     MargenNuevo = item.MargenAnterior,
                     Aplicado = true

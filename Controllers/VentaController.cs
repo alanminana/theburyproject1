@@ -15,6 +15,7 @@ using TheBuryProject.Services;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Controllers
@@ -31,6 +32,8 @@ namespace TheBuryProject.Controllers
         private const string AccionRechazar = "reject";
         private const string AccionFacturar = "invoice";
         private const string AccionCancelar = "cancel";
+        private const string AccionEditarBorrador = VentaConstants.PermisoEditarBorrador.Accion;
+        private const string AccionConfirmar = VentaConstants.PermisoConfirmar.Accion;
         private readonly IVentaService _ventaService;
         private readonly ILogger<VentaController> _logger;
         private readonly ICreditoService _creditoService;
@@ -101,9 +104,16 @@ namespace TheBuryProject.Controllers
             return CajaDisponibilidad.Resolver(cajas, aperturas, padron, usuarioTieneTurno: false);
         }
 
-        private async Task<IActionResult?> RedirigirSiCajaCerradaAsync(string mensaje, string actionName, object? routeValues = null)
+        /// <summary>
+        /// Fase 4.9 (circuito vendedor / cajero): alta y edición (preparar, sin cobrar). Además del turno propio, sirve el turno abierto hoy de
+        /// una caja del padrón del usuario (ver <see cref="AperturaParaPrepararVenta"/>). Confirmar, cobrar y facturar siguen con el turno propio.
+        /// </summary>
+        private async Task<bool> UsuarioPuedePrepararVentasAsync() =>
+            await AperturaParaPrepararVenta.ResolverAsync(_context, _cajaService, _reloj, _currentUser.GetUsername(), _currentUser.GetUserId()) != null;
+
+        private async Task<IActionResult?> RedirigirSiCajaCerradaAsync(string mensaje, string actionName, object? routeValues = null, bool preparar = false)
         {
-            if (await UsuarioTieneCajaAbiertaAsync())
+            if (preparar ? await UsuarioPuedePrepararVentasAsync() : await UsuarioTieneCajaAbiertaAsync())
             {
                 return null;
             }
@@ -113,6 +123,9 @@ namespace TheBuryProject.Controllers
         }
 
         private readonly IChequeRecibidoService? _chequeService;
+        private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
+        private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
+        private readonly IMonedaVisualizacion? _monedaVisualizacion;
 
         public VentaController(
             IVentaService ventaService,
@@ -128,8 +141,14 @@ namespace TheBuryProject.Controllers
             AppDbContext context,
             IRelojComercial reloj,
             IVentaEnvioService ventaEnvioService,
-            IChequeRecibidoService? chequeService = null)
+            IChequeRecibidoService? chequeService = null,
+            ICompuertaCreditosDolarizados? compuertaDolares = null,
+            ICreditoLecturaConfiguracion? lecturaConfiguracion = null,
+            IMonedaVisualizacion? monedaVisualizacion = null)
         {
+            _monedaVisualizacion = monedaVisualizacion;
+            _compuertaDolares = compuertaDolares;
+            _lecturaConfiguracion = lecturaConfiguracion;
             _chequeService = chequeService;
             _ventaService = ventaService;
             _logger = logger;
@@ -145,6 +164,26 @@ namespace TheBuryProject.Controllers
             _reloj = reloj;
             _ventaEnvioService = ventaEnvioService;
         }
+
+        internal async Task<string?> MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(int ventaId)
+        {
+            var creditoId = await _context.Ventas.AsNoTracking().Where(v => v.Id == ventaId).Select(v => v.CreditoId).FirstOrDefaultAsync();
+            if (creditoId is null)
+                return null;
+
+            var enDolaresConfigurado = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(c => c.Id == creditoId && c.Modalidad == ModalidadCredito.Dolares && c.Estado == EstadoCredito.Configurado);
+            if (!enDolaresConfigurado)
+                return null;
+
+            return _compuertaDolares is null
+                ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+                : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
+        }
+
+        /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
+        private Task<CreditoViewModel?> ObtenerCreditoParaConfiguracionAsync(int id) =>
+            _lecturaConfiguracion is null ? _creditoService.GetByIdAsync(id) : _lecturaConfiguracion.ObtenerParaConfiguracionAsync(id);
 
         #endregion
 
@@ -184,7 +223,8 @@ namespace TheBuryProject.Controllers
                 ViewBag.EstadosAutorizacion = new SelectList(Enum.GetValues(typeof(EstadoAutorizacionVenta)));
                 ViewBag.Filter = filter;
 
-                ViewBag.PuedeCrearVenta = aperturaActiva != null;
+                // Circuito vendedor / cajero: crear (preparar) admite la caja del padrón; operar (confirmar, cobrar) exige el turno propio.
+                ViewBag.PuedeCrearVenta = aperturaActiva != null || await UsuarioPuedePrepararVentasAsync();
                 ViewBag.PuedeOperarVentas = aperturaActiva != null;
                 ViewBag.UserNameCaja = userName;
                 if (aperturaActiva == null)
@@ -194,7 +234,7 @@ namespace TheBuryProject.Controllers
                 }
 
                 // Cargar datos del formulario de creación solo cuando hay caja abierta
-                if (aperturaActiva != null)
+                if (ViewBag.PuedeCrearVenta == true)
                 {
                     await CargarViewBags();
                 }
@@ -244,6 +284,48 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// Aviso de la primera cuota que vence hoy (fecha comercial de Argentina). Micro-lote 6: la DECISIÓN de cobrarla al confirmar se toma en la configuración del
+        /// crédito; esta pantalla solo la muestra. Fase 4.4: un crédito en dólares NO admite cobrar la primera cuota al generar (se rechaza al configurar), así que antes
+        /// de confirmar no se ofrece; una vez confirmada, la cuota se cobra como cualquier otra (el cobro en dólares existe desde 4.3).
+        /// </summary>
+        internal async Task AplicarAvisoPrimeraCuotaHoyAsync(VentaViewModel venta)
+        {
+            if (venta.TipoPago != TipoPago.CreditoPersonal || !venta.CreditoId.HasValue)
+                return;
+
+            var creditoDetalle = await ObtenerCreditoParaConfiguracionAsync(venta.CreditoId.Value);
+            var hoy = _reloj.HoyComercial;
+            if (creditoDetalle?.Modalidad == ModalidadCredito.Dolares && venta.Estado != EstadoVenta.Confirmada)
+                creditoDetalle = null;
+
+            if (venta.Estado == EstadoVenta.Confirmada)
+            {
+                // Post-confirmación: la 1ª cuota ya existe, está pendiente y vence hoy → banner
+                // con link al cobro (flujo PagarCuota). Fallback si no se cobró al confirmar.
+                var primeraCuota = creditoDetalle?.Cuotas?
+                    .OrderBy(c => c.NumeroCuota)
+                    .FirstOrDefault();
+                if (primeraCuota != null &&
+                    primeraCuota.Estado == EstadoCuota.Pendiente &&
+                    DateOnly.FromDateTime(primeraCuota.FechaVencimiento) == hoy)
+                {
+                    ViewBag.PrimeraCuotaHoyCreditoId = venta.CreditoId.Value;
+                    ViewBag.PrimeraCuotaHoyCuotaId = primeraCuota.Id;
+                }
+            }
+            else if (venta.PuedeConfirmar &&
+                     creditoDetalle?.FechaPrimeraCuota.HasValue == true &&
+                     DateOnly.FromDateTime(creditoDetalle.FechaPrimeraCuota.Value) == hoy)
+            {
+                // Pre-confirmación: la 1ª cuota vence hoy. Se muestra el resumen de la decisión
+                // tomada en la configuración (cobrar o no + medio); no se re-pregunta.
+                ViewBag.PrimeraCuotaVenceHoy = true;
+                ViewBag.PrimeraCuotaDecisionCobrar = creditoDetalle.CobrarPrimeraCuotaSolicitada;
+                ViewBag.PrimeraCuotaDecisionMedio = creditoDetalle.MedioPagoPrimeraCuota;
+            }
+        }
+
         // GET: Venta/Details/5
         public async Task<IActionResult> Details(int id)
         {
@@ -258,6 +340,10 @@ namespace TheBuryProject.Controllers
                 }
 
                 ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
+                // Circuito vendedor / cajero: editar, configurar el crédito y preparar admiten la caja del padrón; cobrar y facturar, no.
+                ViewBag.PuedePrepararVentas = (bool)ViewBag.PuedeOperarVentas || await UsuarioPuedePrepararVentasAsync();
+                // Fase 4.9 (circuito de permisos): ventas.update, o ventas.editdraft sobre un borrador propio (lo decide el servidor).
+                ViewBag.PuedeEditarEstaVenta = await MotivoParaNoEditarAsync(id) is null;
                 if (!(bool)ViewBag.PuedeOperarVentas)
                 {
                     ViewBag.TurnoVencido = await ObtenerTurnoVencidoDescripcionAsync(_currentUser.GetUsername());
@@ -269,37 +355,7 @@ namespace TheBuryProject.Controllers
                 // Cobro de la primera cuota el mismo día (fecha comercial de Argentina, no la zona
                 // del proceso). Micro-lote 6: la DECISIÓN se toma en la configuración del crédito;
                 // esta pantalla solo la muestra (no la vuelve a pedir).
-                if (venta.TipoPago == TipoPago.CreditoPersonal && venta.CreditoId.HasValue)
-                {
-                    var creditoDetalle = await _creditoService.GetByIdAsync(venta.CreditoId.Value);
-                    var hoy = _reloj.HoyComercial;
-
-                    if (venta.Estado == EstadoVenta.Confirmada)
-                    {
-                        // Post-confirmación: la 1ª cuota ya existe, está pendiente y vence hoy → banner
-                        // con link al cobro (flujo PagarCuota). Fallback si no se cobró al confirmar.
-                        var primeraCuota = creditoDetalle?.Cuotas?
-                            .OrderBy(c => c.NumeroCuota)
-                            .FirstOrDefault();
-                        if (primeraCuota != null &&
-                            primeraCuota.Estado == EstadoCuota.Pendiente &&
-                            DateOnly.FromDateTime(primeraCuota.FechaVencimiento) == hoy)
-                        {
-                            ViewBag.PrimeraCuotaHoyCreditoId = venta.CreditoId.Value;
-                            ViewBag.PrimeraCuotaHoyCuotaId = primeraCuota.Id;
-                        }
-                    }
-                    else if (venta.PuedeConfirmar &&
-                             creditoDetalle?.FechaPrimeraCuota.HasValue == true &&
-                             DateOnly.FromDateTime(creditoDetalle.FechaPrimeraCuota.Value) == hoy)
-                    {
-                        // Pre-confirmación: la 1ª cuota vence hoy. Se muestra el resumen de la decisión
-                        // tomada en la configuración (cobrar o no + medio); no se re-pregunta.
-                        ViewBag.PrimeraCuotaVenceHoy = true;
-                        ViewBag.PrimeraCuotaDecisionCobrar = creditoDetalle.CobrarPrimeraCuotaSolicitada;
-                        ViewBag.PrimeraCuotaDecisionMedio = creditoDetalle.MedioPagoPrimeraCuota;
-                    }
-                }
+                await AplicarAvisoPrimeraCuotaHoyAsync(venta);
 
                 // Datos para modal de facturación
                 var facturaViewModel = CrearFacturaViewModel(venta);
@@ -358,7 +414,7 @@ namespace TheBuryProject.Controllers
             {
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de crear una venta.",
-                    nameof(Index));
+                    nameof(Index), preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
@@ -405,6 +461,24 @@ namespace TheBuryProject.Controllers
                 TempData[venta.RequiereAutorizacion ? "Warning" : "Success"] = mensajeCreacion;
                 return RedirectToAction(nameof(Details), new { id = venta.Id });
             }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                _logger.LogInformation("Create(POST) espera la confirmación de importes nuevos");
+                ModelState.Remove(nameof(VentaViewModel.ConfirmacionImportes));
+                ModelState.AddModelError("", ex.Message);
+                viewModel.ImportesAConfirmar = ex.Comparacion;
+                return await RetornarVistaConDatos(viewModel);
+            }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                // Fase 4.9 (VP-04/VP-05): la cotización del dólar cambió desde que el vendedor vio los importes en USD. Se vuelve a
+                // mostrar con la cotización vigente y se exige reconfirmar; no se guardó nada.
+                _logger.LogInformation("Venta en USD: la cotización cambió; se pide reconfirmar");
+                ModelState.Remove(nameof(VentaViewModel.CotizacionPactoMostradaId));
+                ModelState.AddModelError("", ex.Message);
+                viewModel.CotizacionPactoMostradaId = ex.Vigente?.Id;
+                return await RetornarVistaConDatos(viewModel);
+            }
             catch (CondicionesPagoVentaException ex)
             {
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
@@ -434,14 +508,19 @@ namespace TheBuryProject.Controllers
         {
             var cajaGuard = await RedirigirSiCajaCerradaAsync(
                 "Debe abrir una caja antes de crear una venta.",
-                nameof(Index));
+                nameof(Index), preparar: true);
             if (cajaGuard != null)
             {
                 return cajaGuard;
             }
 
             await CargarViewBags();
-            return View("Create_tw", CrearVentaInicial());
+            var inicial = CrearVentaInicial();
+            // Fase 4.9 (VP-02): la preferencia de visualización solo SUGIERE la moneda de una operación nueva; el vendedor la cambia en el asistente.
+            if (_monedaVisualizacion is not null
+                && await _monedaVisualizacion.ObtenerAsync(HttpContext.RequestAborted) is { Preferida: CodigoMoneda.USD, CotizacionVigente: true })
+                inicial.MonedaComercial = CodigoMoneda.USD;
+            return View("Create_tw", inicial);
         }
 
         // POST: Venta/CreateAjax — version AJAX para el modal del Index
@@ -462,7 +541,7 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                if (!await UsuarioTieneCajaAbiertaAsync())
+                if (!await UsuarioPuedePrepararVentasAsync())
                 {
                     return Json(new
                     {
@@ -519,6 +598,32 @@ namespace TheBuryProject.Controllers
                     errors = ErrorGlobal(ex.Message)
                 });
             }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    confirmacionImportes = ex.Comparacion
+                });
+            }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    cotizacionPactoVigente = ex.Vigente is null ? null : new
+                    {
+                        id = ex.Vigente.Id,
+                        valor = ex.Vigente.Valor,
+                        fuente = ex.Vigente.Fuente,
+                        fechaDatoUtc = ex.Vigente.FechaDatoUtc
+                    }
+                });
+            }
             catch (CondicionesPagoVentaException ex)
             {
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
@@ -546,15 +651,18 @@ namespace TheBuryProject.Controllers
         #region Editar
 
         // GET: Venta/Edit/5
-        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar, AccionAlternativa = AccionEditarBorrador)]
         public async Task<IActionResult> Edit(int id)
         {
             try
             {
+                if (await DenegarSiNoPuedeEditarAsync(id) is { } denegado)
+                    return denegado;
+
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de editar ventas.",
                     nameof(Details),
-                    new { id });
+                    new { id }, preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
@@ -619,7 +727,7 @@ namespace TheBuryProject.Controllers
         // POST: Venta/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar, AccionAlternativa = AccionEditarBorrador)]
         public async Task<IActionResult> Edit(
             int id,
             VentaViewModel viewModel,
@@ -628,20 +736,36 @@ namespace TheBuryProject.Controllers
             // (ver ProcesarAccionPostGuardadoAsync). "guardar" preserva el comportamiento
             // histórico de este botón (botón secundario "Guardar sin confirmar").
             [FromForm] string accionConfirmacion = "guardar",
-            [FromForm] TipoFactura tipoFactura = TipoFactura.B)
+            [FromForm] TipoFactura tipoFactura = TipoFactura.B,
+            // Fase 4.8: moneda de cobro elegida antes de confirmar (pesos o dólares billete).
+            [Bind(Prefix = CobroDolaresFormulario.Prefijo)] CobroDolaresFormulario? cobroDolares = null,
+            // Fase 4.9: clave del envío de «Confirmar (y facturar)» (la emite el formulario).
+            [FromForm] Guid? claveConfirmacion = null)
         {
             try
             {
+                if (await DenegarSiNoPuedeEditarAsync(id) is { } denegado)
+                    return denegado;
+
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de editar ventas.",
                     nameof(Details),
-                    new { id });
+                    new { id }, preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
                 }
 
                 var ventaAntes = await _ventaService.GetByIdAsync(id);
+
+                // Fase 4.9: reintento (o doble envío) del MISMO formulario sobre la venta que ese envío ya confirmó: no se vuelve a
+                // guardar ni a confirmar. Si pidió facturar y la factura falta, se completa solo la factura.
+                if (accionConfirmacion is "confirmar" or "confirmar-facturar"
+                    && claveConfirmacion is { } clave && clave != Guid.Empty
+                    && ventaAntes?.ClaveConfirmacion == clave)
+                {
+                    return await ReanudarConfirmacionAsync(id, accionConfirmacion, tipoFactura, clave);
+                }
 
                 // Se rechaza ANTES de UpdateAsync/Confirmar: un tipo inválido no debe dejar la venta
                 // guardada o confirmada a medias. Solo aplica si el POST realmente va a facturar.
@@ -730,7 +854,7 @@ namespace TheBuryProject.Controllers
                     // configurar los créditos que siguen PendienteConfiguracion.
                     if (resultado.CreditoConfigurado)
                     {
-                        return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura);
+                        return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
                     }
 
                     TempData["Success"] = "Venta actualizada. Crédito listo para configurar.";
@@ -740,7 +864,24 @@ namespace TheBuryProject.Controllers
                         new { id = resultado.CreditoId, ventaId = resultado.Id, returnUrl = returnToVentaDetailsUrl });
                 }
 
-                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura);
+                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+            }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                _logger.LogInformation("Edit(POST) venta {Id} espera la confirmación de importes nuevos", id);
+                ModelState.AddModelError("", ex.Message);
+                viewModel.ImportesAConfirmar = ex.Comparacion;
+                return await RetornarVistaEdicionConDatos(viewModel);
+            }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                // Fase 4.9 (VP-04/VP-05): la cotización del dólar cambió desde que el vendedor vio los importes en USD. Se vuelve a
+                // mostrar con la cotización vigente y se exige reconfirmar; no se guardó nada.
+                _logger.LogInformation("Venta en USD: la cotización cambió; se pide reconfirmar");
+                ModelState.Remove(nameof(VentaViewModel.CotizacionPactoMostradaId));
+                ModelState.AddModelError("", ex.Message);
+                viewModel.CotizacionPactoMostradaId = ex.Vigente?.Id;
+                return await RetornarVistaEdicionConDatos(viewModel);
             }
             catch (CondicionesPagoVentaException ex)
             {
@@ -766,6 +907,18 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        // Fase 4.9: el mismo envío ya confirmó la venta (reintento, doble clic, «volver» del navegador). Nada se repite.
+        private async Task<IActionResult> ReanudarConfirmacionAsync(int id, string accionConfirmacion, TipoFactura tipoFactura, Guid clave)
+        {
+            var puedeFacturar = (User ?? new ClaimsPrincipal(new ClaimsIdentity())).TienePermiso(ModuloVentas, AccionFacturar);
+            if (accionConfirmacion == "confirmar-facturar" && puedeFacturar)
+                return await EjecutarConfirmarYFacturarAsync(id, tipoFactura, cobroDolares: null, clave);
+
+            _logger.LogInformation("Edit(POST) venta {Id}: reintento de una confirmación ya aplicada; no se repite", id);
+            TempData["Info"] = "La venta ya había quedado confirmada con este mismo envío: no se repitió nada.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         // "Confirmar venta" (+ checkbox "Facturar") del wizard de edición: decide qué pasa
         // después de guardar según lo que pidió el operador, reutilizando la misma lógica
         // de negocio de Confirmar/ConfirmarYFacturar que ya usa Details en vez de
@@ -774,16 +927,18 @@ namespace TheBuryProject.Controllers
         private async Task<IActionResult> ProcesarAccionPostGuardadoAsync(
             int id,
             string accionConfirmacion,
-            TipoFactura tipoFactura)
+            TipoFactura tipoFactura,
+            CobroDolaresFormulario? cobroDolares = null,
+            Guid? claveConfirmacion = null)
         {
             var usuarioActual = User ?? new ClaimsPrincipal(new ClaimsIdentity());
             var puedeFacturar = usuarioActual.TienePermiso(ModuloVentas, AccionFacturar);
 
-            // FIN-S-005: Edit exige ventas.update, pero Venta/Confirmar exige ventas.create. Encadenar la confirmación
+            // FIN-S-005: Edit exige ventas.update (o editdraft), pero confirmar exige ventas.confirm. Encadenar la confirmación
             // desde Edit no puede saltarse ese permiso: sin él, el guardado ya aplicado se conserva y la venta NO se
-            // confirma (mismo criterio de degradación que el checkbox "Facturar" sin ventas.invoice).
+            // confirma (mismo criterio de degradación que el checkbox "Facturar" sin ventas.invoice). ventas.create no alcanza.
             if (accionConfirmacion is "confirmar" or "confirmar-facturar"
-                && !usuarioActual.TienePermiso(ModuloVentas, AccionCrear))
+                && !usuarioActual.TienePermiso(ModuloVentas, AccionConfirmar))
             {
                 TempData["Warning"] = "La venta se guardó, pero tu usuario no tiene permiso para confirmarla. Pedile a un usuario autorizado que la confirme.";
                 return RedirectToAction(nameof(Details), new { id });
@@ -792,13 +947,13 @@ namespace TheBuryProject.Controllers
             switch (accionConfirmacion)
             {
                 case "confirmar-facturar" when puedeFacturar:
-                    return await EjecutarConfirmarYFacturarAsync(id, tipoFactura);
+                    return await EjecutarConfirmarYFacturarAsync(id, tipoFactura, cobroDolares, claveConfirmacion);
                 case "confirmar":
                 case "confirmar-facturar":
                     // Sin permiso de facturar (checkbox forzado a mano sin el permiso real,
                     // o venta con Crédito Personal donde ConfirmarYFacturar ya se autobloquea):
                     // degrada a "solo confirmar" en vez de descartar el guardado ya aplicado.
-                    return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental: false, motivoExcepcionDocumental: null);
+                    return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental: false, motivoExcepcionDocumental: null, cobroDolares, claveConfirmacion);
                 default:
                     TempData["Success"] = "Venta actualizada exitosamente";
                     return RedirectToAction(nameof(Details), new { id });
@@ -813,12 +968,18 @@ namespace TheBuryProject.Controllers
         // duplicaría la venta (crea una segunda fila) en vez de actualizar ésta.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar, AccionAlternativa = AccionEditarBorrador)]
         public async Task<IActionResult> EditAjax(int id, VentaViewModel viewModel)
         {
             try
             {
-                if (!await UsuarioTieneCajaAbiertaAsync())
+                if (await MotivoParaNoEditarAsync(id) is { } motivoEdicion)
+                {
+                    Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Json(new { success = false, message = motivoEdicion, errors = ErrorGlobal(motivoEdicion) });
+                }
+
+                if (!await UsuarioPuedePrepararVentasAsync())
                 {
                     return Json(new
                     {
@@ -834,6 +995,12 @@ namespace TheBuryProject.Controllers
                 {
                     return Json(new { success = false, errors = ErroresDeModelState() });
                 }
+
+                // Fase 4: si la venta tiene un crédito en dólares ya configurado, invalidarlo exige la compuerta abierta; se comprueba ANTES de guardar
+                // la venta para no dejar cambios a medias.
+                var motivoBloqueoDolares = await MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(id);
+                if (motivoBloqueoDolares != null)
+                    return Json(new { success = false, message = motivoBloqueoDolares, errors = ErrorGlobal(motivoBloqueoDolares) });
 
                 var resultado = await _ventaService.UpdateAsync(id, viewModel);
                 if (resultado == null)
@@ -855,9 +1022,17 @@ namespace TheBuryProject.Controllers
                 if (resultado.CreditoId.HasValue)
                 {
                     var creditoActual = await _context.Creditos
+                        .ConCreditosEnDolares()
                         .FirstOrDefaultAsync(c => c.Id == resultado.CreditoId.Value && !c.IsDeleted);
                     if (creditoActual != null && creditoActual.Estado == EstadoCredito.Configurado)
                     {
+                        // Fase 4: modificar un crédito en dólares exige la compuerta abierta; el cliente tendrá que volver a aceptar la cotización al reconfigurar.
+                        if (creditoActual.Modalidad == ModalidadCredito.Dolares)
+                        {
+                            if (_compuertaDolares is null)
+                                throw new TheBuryProject.Data.CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                            await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
+                        }
                         creditoActual.Estado = EstadoCredito.PendienteConfiguracion;
                         var ventaEntidad = await _context.Ventas.FindAsync(resultado.Id);
                         if (ventaEntidad != null)
@@ -876,6 +1051,32 @@ namespace TheBuryProject.Controllers
                     creditoId = resultado.CreditoId,
                     rowVersion = resultado.RowVersion,
                     message = "Venta actualizada."
+                });
+            }
+            catch (CambioDeImportesSinConfirmarException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    confirmacionImportes = ex.Comparacion
+                });
+            }
+            catch (CotizacionPactoCambiadaException ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message,
+                    errors = ErrorGlobal(ex.Message),
+                    cotizacionPactoVigente = ex.Vigente is null ? null : new
+                    {
+                        id = ex.Vigente.Id,
+                        valor = ex.Vigente.Valor,
+                        fuente = ex.Vigente.Fuente,
+                        fechaDatoUtc = ex.Vigente.FechaDatoUtc
+                    }
                 });
             }
             catch (CondicionesPagoVentaException ex)
@@ -975,15 +1176,18 @@ namespace TheBuryProject.Controllers
         // POST: Venta/PrepararVenta/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionActualizar, AccionAlternativa = AccionEditarBorrador)]
         public async Task<IActionResult> PrepararVenta(int id)
         {
             try
             {
+                if (await DenegarSiNoPuedeEditarAsync(id) is { } denegado)
+                    return denegado;
+
                 var cajaGuard = await RedirigirSiCajaCerradaAsync(
                     "Debe abrir una caja antes de preparar una venta.",
                     nameof(Details),
-                    new { id });
+                    new { id }, preparar: true);
                 if (cajaGuard != null)
                 {
                     return cajaGuard;
@@ -1016,13 +1220,196 @@ namespace TheBuryProject.Controllers
         // POST: Venta/Confirmar/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "ventas", Accion = "create")]
+        // Fase 4.9: confirmar exige ventas.confirm (ya no alcanza con ventas.create: el vendedor prepara, no confirma). Este endpoint confirma sin la
+        // pantalla de revisión, así que además exige ventas.create (quien prepara y confirma: Gerente, Administrador, SuperAdmin; dos atributos = AND):
+        // el cajero (solo confirm) confirma únicamente desde Venta/Confirmacion, que verifica la versión que revisó.
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar)]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionCrear)]
         public async Task<IActionResult> Confirmar(
             int id,
             bool aplicarExcepcionDocumental = false,
             string? motivoExcepcionDocumental = null)
         {
             return await EjecutarConfirmarVentaAsync(id, aplicarExcepcionDocumental, motivoExcepcionDocumental);
+        }
+
+        // GET: Venta/Confirmacion/5 — Fase 4.9 (circuito de permisos): confirmar, cobrar y facturar una venta preparada SIN poder editarla.
+        // La venta y el crédito se muestran en solo lectura; solo se elige cómo cobra el cliente y si se factura. Exige turno de caja propio.
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar)]
+        public async Task<IActionResult> Confirmacion(int id)
+        {
+            var cajaGuard = await RedirigirSiCajaCerradaAsync(
+                "Abrí tu caja (turno propio) antes de confirmar una venta.", nameof(Details), new { id });
+            if (cajaGuard != null)
+                return cajaGuard;
+
+            // La venta mostrada, el resumen del crédito y la huella que viaja en el formulario salen de UNA misma instantánea: lectura en una
+            // transacción serializable (solo lectura). Sin ella, una edición entre la lectura mostrada y el cálculo de la huella haría confirmar
+            // condiciones que el cajero no vio (la huella coincidiría con la base, no con la pantalla).
+            VentaViewModel? venta;
+            string? huella;
+            CreditoConfirmacionResumen? credito;
+            string? autorizacionDolaresInvalidada;
+            try
+            {
+                await using var lectura = _context.Database.CurrentTransaction is null
+                    ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
+                    : null;
+
+                venta = await _ventaService.GetByIdAsync(id);
+                if (venta == null)
+                {
+                    TempData["Error"] = "Venta no encontrada";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (!EstadosConfirmables.Contains(venta.Estado))
+                {
+                    TempData["Info"] = $"La venta está en estado {venta.EstadoDisplay}: no hay nada que confirmar.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                huella = await _ventaService.CalcularHuellaConfirmacionAsync(id);
+                if (huella == null)
+                {
+                    TempData["Error"] = "Venta no encontrada";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                credito = venta.CreditoId is { } creditoId ? await ResumirCreditoParaConfirmarAsync(creditoId, id) : null;
+                // Aviso anticipado (no reemplaza la validación del servidor al confirmar): si la autorización en dólares ya no vale, se dice acá.
+                autorizacionDolaresInvalidada = credito?.EnDolares == true ? await _ventaService.MotivoAutorizacionDolaresInvalidadaAsync(id) : null;
+                if (lectura is not null)
+                    await lectura.CommitAsync();
+            }
+            catch (System.Data.Common.DbException ex)
+            {
+                // Choque con una edición simultánea (p. ej. víctima de interbloqueo): no se muestra nada a medias.
+                _logger.LogWarning(ex, "Confirmacion GET: lectura consistente de la venta {VentaId} interrumpida", id);
+                TempData["Error"] = "La venta se estaba modificando mientras se abría la confirmación. Volvé a intentarlo.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            var usuario = User ?? new ClaimsPrincipal(new ClaimsIdentity());
+            return View("Confirmacion_tw", new VentaConfirmacionViewModel
+            {
+                Venta = venta,
+                Huella = huella,
+                PuedeFacturar = usuario.TienePermiso(ModuloVentas, AccionFacturar),
+                Credito = credito,
+                Bloqueos = BloqueosParaConfirmar(venta, credito, usuario, autorizacionDolaresInvalidada)
+            });
+        }
+
+        // POST: Venta/Confirmacion/5 — no guarda la venta (no llama a UpdateAsync): confirma la que se mostró. La huella mostrada se verifica
+        // dentro de la transacción de confirmación (ConfirmacionEsperada): si la venta o el crédito cambiaron, no se confirma nada.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloVentas, Accion = AccionConfirmar)]
+        public async Task<IActionResult> Confirmacion(
+            int id,
+            [FromForm] string? huella,
+            [FromForm] string accionConfirmacion = "confirmar",
+            [FromForm] TipoFactura tipoFactura = TipoFactura.B,
+            [Bind(Prefix = CobroDolaresFormulario.Prefijo)] CobroDolaresFormulario? cobroDolares = null,
+            [FromForm] Guid? claveConfirmacion = null)
+        {
+            if (accionConfirmacion is not ("confirmar" or "confirmar-facturar"))
+                return BadRequest();
+
+            var ventaAntes = await _ventaService.GetByIdAsync(id);
+            if (ventaAntes == null)
+            {
+                TempData["Error"] = "Venta no encontrada";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Reintento (o doble envío) del mismo formulario sobre la venta que ese envío ya confirmó: no se repite nada.
+            if (claveConfirmacion is { } clave && clave != Guid.Empty && ventaAntes.ClaveConfirmacion == clave)
+                return await ReanudarConfirmacionAsync(id, accionConfirmacion, tipoFactura, clave);
+
+            var esperada = HttpContext?.RequestServices?.GetService<ConfirmacionEsperada>();
+            if (string.IsNullOrWhiteSpace(huella) || esperada is null)
+            {
+                TempData["Error"] = "Falta la versión de la venta que revisaste. Volvé a abrir la confirmación.";
+                return RedirectToAction(nameof(Confirmacion), new { id });
+            }
+
+            if (accionConfirmacion == "confirmar-facturar" && !TipoFacturaEmision.EsPermitido(tipoFactura))
+            {
+                TempData["Error"] = TipoFacturaEmision.MensajeInvalido;
+                return RedirectToAction(nameof(Confirmacion), new { id });
+            }
+
+            esperada.HuellaVenta = huella;
+            return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+        }
+
+        private static readonly EstadoVenta[] EstadosConfirmables =
+            [EstadoVenta.Cotizacion, EstadoVenta.Presupuesto, EstadoVenta.PendienteRequisitos, EstadoVenta.PendienteFinanciacion];
+
+        /// <summary>Condiciones del crédito configurado, para mostrarlas en solo lectura (incluye los créditos en dólares).</summary>
+        private async Task<CreditoConfirmacionResumen?> ResumirCreditoParaConfirmarAsync(int creditoId, int ventaId)
+        {
+            var c = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .Where(x => x.Id == creditoId && !x.IsDeleted)
+                .Select(x => new
+                {
+                    x.Numero, x.Modalidad, x.Estado, x.CantidadCuotas, x.TasaInteres, x.MontoAprobado, x.GastosAdministrativos,
+                    x.MontoFinanciadoUsd, x.GastosAdministrativosUsd, x.AnticipoPactoUsd, x.AnticipoBilletePactoUsd, x.TipoCambioOrigen,
+                    x.FechaPrimeraCuota, x.AutorizacionDolaresPor, x.AutorizacionDolaresUtc, x.AceptacionDolaresPor
+                })
+                .FirstOrDefaultAsync();
+            if (c == null)
+                return null;
+
+            var configuradoPor = await _context.Ventas.AsNoTracking()
+                .Where(v => v.Id == ventaId)
+                .Select(v => v.UsuarioSolicita)
+                .FirstOrDefaultAsync();
+            decimal? interesUsd = c.MontoFinanciadoUsd is { } fin
+                ? Math.Round(fin * c.TasaInteres / 100m, 2, MidpointRounding.AwayFromZero)
+                : null;
+            decimal? totalUsd = c.MontoFinanciadoUsd is { } financiado ? financiado + interesUsd!.Value + (c.GastosAdministrativosUsd ?? 0m) : null;
+            var contrato = await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(ventaId);
+
+            return new CreditoConfirmacionResumen(
+                c.Numero, c.Modalidad, c.Estado, c.CantidadCuotas, c.TasaInteres, c.MontoAprobado, c.GastosAdministrativos,
+                c.MontoFinanciadoUsd, interesUsd, c.GastosAdministrativosUsd, totalUsd, c.AnticipoPactoUsd, c.AnticipoBilletePactoUsd,
+                c.TipoCambioOrigen, c.FechaPrimeraCuota, configuradoPor, c.AutorizacionDolaresPor, c.AutorizacionDolaresUtc,
+                c.AceptacionDolaresPor, contrato);
+        }
+
+        /// <summary>Lo que falta para confirmar (se muestra; las reglas reales las vuelve a aplicar la confirmación).</summary>
+        private static List<string> BloqueosParaConfirmar(
+            VentaViewModel venta, CreditoConfirmacionResumen? credito, ClaimsPrincipal usuario, string? autorizacionDolaresInvalidada = null)
+        {
+            var bloqueos = new List<string>();
+            if (venta.RequiereAutorizacion && venta.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada)
+                bloqueos.Add("La venta espera autorización: la autoriza un gerente desde el detalle de la venta.");
+
+            if (venta.TipoPago != TipoPago.CreditoPersonal)
+                return bloqueos;
+
+            if (credito == null || venta.Estado == EstadoVenta.PendienteFinanciacion || !venta.CreditoConfigurado)
+            {
+                bloqueos.Add("El crédito todavía no está configurado: lo configura el vendedor (o el gerente, si es en dólares).");
+                return bloqueos;
+            }
+
+            if (!credito.EnDolares && !credito.ContratoGenerado)
+                bloqueos.Add("Falta generar e imprimir el contrato del crédito (lo hace quien preparó la venta).");
+
+            if (credito.EnDolares && !string.IsNullOrWhiteSpace(autorizacionDolaresInvalidada))
+                bloqueos.Add(autorizacionDolaresInvalidada);
+
+            if (credito.EnDolares && credito.AutorizadoPor == null
+                && !usuario.TienePermiso(PermisoCreditosDolares.Modulo, PermisoCreditosDolares.Accion))
+                bloqueos.Add("Este crédito en dólares se configuró antes de registrar autorizaciones: hay que volver a configurarlo "
+                    + "(alguien con el permiso para otorgar créditos en dólares) o confirmarlo con ese permiso.");
+
+            return bloqueos;
         }
 
         // Lógica real de "Confirmar", extraída para reutilizarla desde Edit(POST) (botón
@@ -1032,7 +1419,9 @@ namespace TheBuryProject.Controllers
         private async Task<IActionResult> EjecutarConfirmarVentaAsync(
             int id,
             bool aplicarExcepcionDocumental,
-            string? motivoExcepcionDocumental)
+            string? motivoExcepcionDocumental,
+            CobroDolaresFormulario? cobroDolares = null,
+            Guid? claveConfirmacion = null)
         {
             try
             {
@@ -1067,6 +1456,10 @@ namespace TheBuryProject.Controllers
                     venta.RequiereAutorizacion,
                     venta.EstadoAutorizacion);
 
+                var cobro = cobroDolares?.ACobro();
+                if (cobro is not null && venta.TipoPago != TipoPago.Efectivo)
+                    throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
+
                 if (venta.TipoPago == TipoPago.CreditoPersonal)
                 {
                     return await ConfirmarVentaCreditoPersonalAsync(
@@ -1074,14 +1467,18 @@ namespace TheBuryProject.Controllers
                 }
 
                 // Para otros tipos de pago
-                var resultado = await _ventaService.ConfirmarVentaAsync(id);
+                var resultado = claveConfirmacion is null
+                    ? await _ventaService.ConfirmarVentaAsync(id, cobro)
+                    : await _ventaService.ConfirmarVentaAsync(id, cobro, claveConfirmacion);
                 _logger.LogInformation(
                     "Confirmar(POST) venta {Id} resultado confirmacion {Resultado}",
                     id,
                     resultado);
                 if (resultado)
                 {
-                    TempData["Success"] = "Venta confirmada exitosamente. El stock ha sido descontado.";
+                    TempData["Success"] = cobro is null
+                        ? "Venta confirmada exitosamente. El stock ha sido descontado."
+                        : $"Venta confirmada y cobrada en dólares billete (US$ {cobro.MontoUsd:N2}). El stock ha sido descontado.";
                 }
                 else
                 {
@@ -1146,7 +1543,7 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Details), new { id });
             }
 
-            var credito = await _creditoService.GetByIdAsync(venta.CreditoId.Value);
+            var credito = await ObtenerCreditoParaConfiguracionAsync(venta.CreditoId.Value);
 
             // REGLA 2: Si el crédito ya está Generado/Activo → venta ya confirmada
             if (credito != null && (credito.Estado == EstadoCredito.Generado ||
@@ -1177,7 +1574,23 @@ namespace TheBuryProject.Controllers
 
             // REGLA 3.5: Crédito configurado → contrato obligatorio antes de confirmar
             var contratoGenerado = await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(id);
-            if (!contratoGenerado)
+            if (!contratoGenerado && credito?.Modalidad == ModalidadCredito.Dolares)
+            {
+                // Fase 4.6 (C-12): el contrato y el pagaré de un crédito en dólares no se pueden generar (cláusulas sin aprobar). Solo con la compuerta
+                // REAL abierta para otorgar (laboratorio + habilitación) se confirma sin contrato; ConfirmarVentaCreditoAsync vuelve a exigir compuerta,
+                // permiso, plan y cotización. Fuera del laboratorio esto nunca abre.
+                var motivoDolares = _compuertaDolares is null
+                    ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+                    : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
+                if (motivoDolares is not null)
+                {
+                    _logger.LogWarning("Confirmar(POST) venta {Id}: crédito en dólares sin contrato y compuerta cerrada ({Motivo})", id, motivoDolares);
+                    TempData["Error"] = motivoDolares;
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                _logger.LogInformation("Confirmar(POST) venta {Id}: crédito en dólares de laboratorio, sin contrato legal (C-12)", id);
+            }
+            else if (!contratoGenerado)
             {
                 _logger.LogInformation(
                     "Confirmar(POST) venta {Id}: contrato no generado, redirigiendo a Preparar",
@@ -1308,7 +1721,7 @@ namespace TheBuryProject.Controllers
         {
             var decisionCredito = venta.CreditoId.HasValue
                 ? await _creditoService.GetByIdAsync(venta.CreditoId.Value)
-                : null;
+                : null; // un crédito en dólares no es visible acá: su primera cuota no se cobra al confirmar (4.3)
 
             if (decisionCredito?.CobrarPrimeraCuotaSolicitada == true && venta.CreditoId.HasValue)
             {
@@ -1733,7 +2146,7 @@ namespace TheBuryProject.Controllers
         // Confirmar + facturar en un paso (mostrador). Sólo la invoca Edit(POST) cuando el
         // operador tilda "Facturar" al confirmar desde el wizard; ya no existe una acción
         // pública propia (Venta/ConfirmarYFacturar fue retirada: ningún formulario la posteaba).
-        private async Task<IActionResult> EjecutarConfirmarYFacturarAsync(int id, TipoFactura tipo)
+        private async Task<IActionResult> EjecutarConfirmarYFacturarAsync(int id, TipoFactura tipo, CobroDolaresFormulario? cobroDolares = null, Guid? claveConfirmacion = null)
         {
             // Antes de cualquier efecto (confirmar descuenta stock): tipo inválido => nada se procesa.
             if (!TipoFacturaEmision.EsPermitido(tipo))
@@ -1773,13 +2186,7 @@ namespace TheBuryProject.Controllers
                     venta.TipoPago,
                     _currentUser.GetUsername());
 
-                var confirmada = await _ventaService.ConfirmarVentaAsync(id);
-                if (!confirmada)
-                {
-                    TempData["Error"] = "No se pudo confirmar la venta; no se generó la factura.";
-                    return RedirectToAction(nameof(Details), new { id });
-                }
-
+                var cobro = cobroDolares?.ACobro();
                 var facturaViewModel = new FacturaViewModel
                 {
                     VentaId = id,
@@ -1787,14 +2194,21 @@ namespace TheBuryProject.Controllers
                     Tipo = tipo
                 };
 
-                var facturada = await _ventaService.FacturarVentaAsync(id, facturaViewModel);
-                if (facturada)
+                // Fase 4.9: confirmar, cobrar y facturar en UNA transacción. Si la factura falla, no queda nada confirmado.
+                var resultado = await _ventaService.ConfirmarYFacturarAsync(id, cobro, facturaViewModel, claveConfirmacion);
+                if (!resultado.Confirmada)
                 {
-                    TempData["Success"] = "Venta confirmada y facturada en un solo paso. El stock fue descontado.";
+                    TempData["Error"] = "No se pudo confirmar la venta; no se generó la factura.";
+                }
+                else if (resultado.YaProcesada)
+                {
+                    TempData["Info"] = $"La venta ya había quedado confirmada y facturada con este mismo envío ({resultado.NumeroFactura}): no se repitió nada.";
                 }
                 else
                 {
-                    TempData["Warning"] = "La venta se confirmó pero no se pudo generar la factura. Reintente facturar.";
+                    TempData["Success"] = cobro is null
+                        ? "Venta confirmada y facturada en un solo paso. El stock fue descontado."
+                        : $"Venta confirmada, cobrada en dólares billete (US$ {cobro.MontoUsd:N2}) y facturada en un solo paso. El stock fue descontado.";
                 }
 
                 return RedirectToAction(nameof(Details), new { id });
@@ -1807,7 +2221,7 @@ namespace TheBuryProject.Controllers
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "ConfirmarYFacturar venta {Id} bloqueada", id);
-                TempData["Error"] = ex.Message;
+                TempData["Error"] = ex.Message + " No se confirmó ni se facturó nada: podés corregirlo y volver a intentar.";
             }
             catch (Exception ex)
             {
@@ -1918,6 +2332,48 @@ namespace TheBuryProject.Controllers
                 .ToDictionary(
                     k => k.Key,
                     k => k.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
+
+        /// <summary>
+        /// Fase 4.9 (circuito de permisos): null si el usuario puede modificar la venta (<c>ventas.update</c>, o <c>ventas.editdraft</c> sobre un
+        /// borrador propio o asignado en estado editable, validado en el servidor); si no, el motivo. Sin el servicio (dobles de prueba) solo
+        /// pasa <c>ventas.update</c>.
+        /// </summary>
+        private async Task<string?> MotivoParaNoEditarAsync(int id)
+        {
+            var autorizacion = HttpContext?.RequestServices?.GetService<IVentaEdicionAutorizacion>();
+            if (autorizacion is not null)
+                return await autorizacion.MotivoParaNoEditarAsync(id);
+
+            return (User ?? new ClaimsPrincipal(new ClaimsIdentity())).TienePermiso(ModuloVentas, AccionActualizar)
+                ? null
+                : VentaEdicionAutorizacion.MensajeSinPermiso;
+        }
+
+        /// <summary>
+        /// Acceso directo a la edición de una venta ajena (o sin permiso): 403. Una venta propia que ya no está en borrador vuelve al detalle con
+        /// el motivo, como hacía la edición.
+        /// </summary>
+        private async Task<IActionResult?> DenegarSiNoPuedeEditarAsync(int id)
+        {
+            var motivo = await MotivoParaNoEditarAsync(id);
+            if (motivo is null)
+                return null;
+
+            _logger.LogWarning(
+                "Edición de la venta {Id} denegada: {Motivo}. UsuarioId: {UserId}", id, motivo, _currentUser.GetUserId());
+            if (motivo == VentaEdicionAutorizacion.MensajeNoEncontrada)
+            {
+                TempData["Error"] = "Venta no encontrada";
+                return RedirectToAction(nameof(Index));
+            }
+            if (motivo == VentaEdicionAutorizacion.MensajeEstadoNoEditable)
+            {
+                TempData["Error"] = motivo;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            return Forbid();
+        }
 
         private static Dictionary<string, string[]> ErrorGlobal(string mensaje) =>
             new() { { "", new[] { mensaje } } };

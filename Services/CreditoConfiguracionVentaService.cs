@@ -80,6 +80,24 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
         // el monto lo define el formulario.
         var montoAutoritativo = venta is not null ? venta.Total : modelo.Monto;
 
+        // Fase 4.9 (D49-P1): en una venta pactada en USD el anticipo puede pagarse en dólares billete; su equivalente en pesos sale de la
+        // cotización del pacto (una sola conversión). El servidor del crédito vuelve a calcularlo todo sobre la venta bloqueada.
+        if (modelo.AnticipoBilleteUsd is > 0m)
+        {
+            if (venta?.MonedaComercial != CodigoMoneda.USD || venta.CotizacionPactada is not { } cotizacionPacto)
+                return CreditoConfiguracionVentaResultado.Invalido(
+                    nameof(modelo.AnticipoBilleteUsd),
+                    "El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
+            try
+            {
+                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(0m, modelo.AnticipoBilleteUsd, cotizacionPacto).Pesos;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return CreditoConfiguracionVentaResultado.Invalido(nameof(modelo.AnticipoBilleteUsd), ex.Message);
+            }
+        }
+
         if (anticipo > montoAutoritativo)
         {
             return CreditoConfiguracionVentaResultado.Invalido(
@@ -254,6 +272,27 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
                 MotivoRechazoConfiguracionCredito.SolicitudInvalida);
         }
 
+        // Fase 4 (C-02): los gastos administrativos de un crédito en dólares no están definidos (pendiente del contador): se rechazan si se piden y no se
+        // arrastran los de la configuración. El resto del circuito (planes, rango, anticipo en pesos) es el de siempre.
+        if (modelo.Modalidad == ModalidadCredito.Dolares)
+        {
+            if (modelo.GastosAdministrativos is > 0m)
+                return CreditoConfiguracionVentaResultado.Invalido(
+                    nameof(modelo.GastosAdministrativos),
+                    "Los gastos administrativos de un crédito en dólares todavía no están definidos (pendiente del contador).",
+                    rangoEfectivo,
+                    MotivoRechazoConfiguracionCredito.SolicitudInvalida);
+            gastosAdministrativos = 0m;
+
+            // Cobrar es la etapa 4.3: la primera cuota de un crédito en dólares no se cobra al confirmar.
+            if (modelo.CobrarPrimeraCuota)
+                return CreditoConfiguracionVentaResultado.Invalido(
+                    nameof(modelo.CobrarPrimeraCuota),
+                    "El cobro de la primera cuota al confirmar todavía no está disponible para créditos en dólares.",
+                    rangoEfectivo,
+                    MotivoRechazoConfiguracionCredito.SolicitudInvalida);
+        }
+
         var (cobrarPrimeraCuota, medioPrimeraCuota) = ResolverDecisionPrimeraCuota(modelo);
 
         var comando = new ConfiguracionCreditoComando
@@ -280,7 +319,12 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
             ProductoIdRestrictivoSnap   = rangoEfectivo.ProductoIdRestrictivo,
             MaxCuotasBaseSnap           = rangoEfectivo.MaxBase,
             CobrarPrimeraCuota          = cobrarPrimeraCuota,
-            MedioPagoPrimeraCuota       = medioPrimeraCuota
+            MedioPagoPrimeraCuota       = medioPrimeraCuota,
+            Modalidad                   = modelo.Modalidad,
+            AceptaDolares               = modelo.AceptaDolares,
+            TipoCambioAceptadoId        = modelo.TipoCambioAceptadoId,
+            AnticipoBilleteUsd          = modelo.AnticipoBilleteUsd is > 0m ? modelo.AnticipoBilleteUsd : null,
+            CotizacionPactoMostradaId   = modelo.CotizacionPactoMostradaId
         };
 
         return CreditoConfiguracionVentaResultado.Valido(comando, rangoEfectivo);

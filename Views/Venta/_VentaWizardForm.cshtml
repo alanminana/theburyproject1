@@ -206,6 +206,8 @@
         </div>
     }
 
+    <p id="venta-importes-estado" class="hidden mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-200" role="status"></p>
+
     <p id="wizard-feedback" class="hidden mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-200" role="alert" aria-live="assertive"></p>
 
     <form id="venta-form" asp-action="@formAction" method="post"
@@ -216,9 +218,21 @@
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Estado" />
         <input type="hidden" asp-for="RowVersion" />
+        @* D-06: la completa venta-confirmacion-importes.js solo cuando se aceptan importes nuevos; nace vacía. *@
+        <input type="hidden" name="ConfirmacionImportes" id="venta-confirmacion-importes" value="" />
+        @* Precios de armado y envío con los que se arma la pantalla. Al volver a mostrarla se conservan los enviados,
+           para que una diferencia no aceptada se siga preguntando. *@
+        <input type="hidden" name="PreciosServiciosMostrados"
+               value="@(Model.PreciosServiciosMostrados ?? string.Join(';', serviciosVenta.Select(s => $"{(int)s.Tipo}:{s.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)}")))" />
         @if (esEdicion)
         {
             <input type="hidden" asp-for="Id" />
+            @* Fase 4.9: clave del envío de «Confirmar (y facturar)». Un reintento con la misma clave sobre la venta ya confirmada
+               no repite stock, caja, cobro ni factura. Al volver a mostrar el formulario tras un rechazo se conserva la enviada. *@
+            var claveConfirmacion = Context.Request.HasFormContentType
+                && Guid.TryParse(Context.Request.Form["claveConfirmacion"], out var claveEnviada) && claveEnviada != Guid.Empty
+                ? claveEnviada : Guid.NewGuid();
+            <input type="hidden" name="claveConfirmacion" value="@claveConfirmacion" />
         }
         else
         {
@@ -728,6 +742,18 @@
 
                                                                                     <div class="flex flex-col gap-6">
 
+                                                                                        @* Fase 4.9 (VP-02): moneda de la venta, antes del medio (en USD solo se admiten medios de cobro inmediato). *@
+                                                                                        <div class="empty:hidden">@await Component.InvokeAsync("MonedaComercialVenta", new
+                                                                                        {
+                                                                                            moneda = Model.MonedaComercial,
+                                                                                            cotizacionMostradaId = Model.CotizacionPactoMostradaId,
+                                                                                            pactoFijado = Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada,
+                                                                                            totalPactadoUsd = Model.TotalPactadoUsd,
+                                                                                            cotizacionPactada = Model.CotizacionPactada,
+                                                                                            cotizacionPactadaFuente = Model.CotizacionPactadaFuente,
+                                                                                            cotizacionPactadaFechaUtc = Model.CotizacionPactadaFechaUtc
+                                                                                        })</div>
+
                                                                                         <div class="venta-sub-panel">
                                                                                             <label class="venta-label" for="select-tipo-pago">Forma de pago</label>
                             <select asp-for="TipoPago" id="select-tipo-pago" class="venta-input"
@@ -742,6 +768,11 @@
                                                                                             </select>
                                                                                             <p class="mt-2 text-xs text-slate-300">Elegí el medio principal de cobro. Los datos adicionales aparecen debajo cuando correspondan.</p>
                                                                                             <p id="configuracion-pagos-global-estado" class="mt-2 text-xs text-slate-400" aria-live="polite">Cargando configuración global de pagos...</p>
+                                                                                            @if (esEdicion)
+                                                                                            {
+                                                                                                @* Fase 4.8: moneda de cobro elegida antes de confirmar (solo efectivo, con la caja en dólares disponible). *@
+                                                                                                <div class="mt-3 empty:hidden">@await Component.InvokeAsync("MonedaCobro", new { contexto = "venta" })</div>
+                                                                                            }
                                                                                         </div>
 
                                                                                         @* Tarjeta *@
@@ -1433,6 +1464,8 @@
                                                                                                                     <span data-rev-total-label class="font-bold text-white">Total</span>
                                                                                                                     <span data-rev-total class="text-2xl font-black text-white">$0,00</span>
                                                                                                                 </div>
+                                                                                                                @* Fase 4.9: moneda de la venta (total pactado en US$ y su equivalente, o el equivalente informativo). venta-moneda-comercial.js. *@
+                                                                                                                <div data-moneda-resumen data-moneda-fija class="mt-3 space-y-1 border-t border-slate-800 pt-3 text-xs" aria-live="polite" hidden></div>
                                                                                                                 @* Detalle impositivo: con armados/envío/recargo el desglose de arriba ya cierra contra el Total; el
                                                                                                                    neto/IVA queda plegado (se abre solo cuando no hay servicios, como siempre). *@
                                                                                                                 <details data-rev-impuestos open class="mt-3 border-t border-slate-800 pt-3 text-sm">

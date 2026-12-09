@@ -55,7 +55,7 @@ namespace TheBuryProject.Services.Documentos
             await context.SaveChangesAsync();
 
             // El contador de contratos/pagarés continúa desde los ya emitidos para no pisar números legados.
-            var emitidos = await context.ContratosVentaCredito.IgnoreQueryFilters().CountAsync();
+            var emitidos = await context.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().CountAsync();
             tipoContrato.UltimoNumero = emitidos;
             tipoPagare.UltimoNumero = emitidos;
 

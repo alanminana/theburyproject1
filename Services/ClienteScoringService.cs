@@ -49,6 +49,7 @@ namespace TheBuryProject.Services
                 .ToListAsync(ct);
 
             var creditos = await _context.Creditos
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Cuotas)
                 .Where(c => c.ClienteId == clienteId && !c.IsDeleted)
@@ -275,6 +276,7 @@ namespace TheBuryProject.Services
                 .ToListAsync(ct);
 
             var creditos = await _context.Creditos
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Cuotas)
                 .Where(c => c.ClienteId == clienteId && !c.IsDeleted)

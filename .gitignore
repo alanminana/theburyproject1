@@ -120,3 +120,6 @@ caddy-root-ca.crt
 e2e-tx/financiero/.auth/
 e2e-tx/financiero/lib/_explore*.js
 e2e-tx/financiero/evidencia/
+
+# Marca local de laboratorio de dolarizacion: obliga a usar TheBuryDolar_dev (ver Data/LaboratorioGuard.cs). No se versiona.
+/.laboratorio-dolarizacion

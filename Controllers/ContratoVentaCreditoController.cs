@@ -16,14 +16,17 @@ namespace TheBuryProject.Controllers
         private readonly ILogger<ContratoVentaCreditoController> _logger;
         private readonly IDescuentoVisibilidadService _descuentoVisibilidad;
         private readonly IDocumentosEmitidosTracker? _tracker;
+        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
 
         public ContratoVentaCreditoController(
             IContratoVentaCreditoService contratoService,
             ICurrentUserService currentUser,
             ILogger<ContratoVentaCreditoController> logger,
             IDescuentoVisibilidadService descuentoVisibilidad,
-            IDocumentosEmitidosTracker? tracker = null)
+            IDocumentosEmitidosTracker? tracker = null,
+            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
         {
+            _laboratorio = laboratorio;
             _descuentoVisibilidad = descuentoVisibilidad;
             _tracker = tracker;
             _contratoService = contratoService;
@@ -47,6 +50,11 @@ namespace TheBuryProject.Controllers
                 var validacion = await _contratoService.ValidarDatosParaGenerarAsync(ventaId);
                 ViewBag.DatosFaltantes = validacion.EsValido ? new List<string>() : validacion.Errores;
                 ViewBag.ClienteId = validacion.ClienteId;
+                // Fase 4.6 (C-12): un crédito en dólares no tiene contrato ni pagaré aprobados. Solo en el laboratorio se ofrece la vista previa de PRUEBA y
+                // confirmar sin contrato (VentaController vuelve a exigir la compuerta real). Fuera del laboratorio queda solo el motivo C-12.
+                ViewBag.CreditoDolaresLaboratorioId = validacion.CreditoEnDolaresId is int idUsd && _laboratorio?.EsLaboratorio() == true
+                    ? idUsd
+                    : (int?)null;
             }
             else
             {
@@ -64,6 +72,22 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Generar(int ventaId)
         {
             var isAjax = Request.Headers.XRequestedWith == "XMLHttpRequest";
+
+            // Fase 4.9 (circuito de permisos): generar el contrato modifica la venta. Sin ventas.update, solo el borrador propio
+            // (ventas.editdraft, validado en el servidor). Sin el servicio (dobles de prueba) solo pasa ventas.update.
+            var autorizacion = HttpContext?.RequestServices?.GetService<TheBuryProject.Services.IVentaEdicionAutorizacion>();
+            var motivoEdicion = autorizacion is not null
+                ? await autorizacion.MotivoParaNoEditarCreditoDeVentaAsync(ventaId)
+                : _currentUser.HasPermission("ventas", "update") ? null : TheBuryProject.Services.VentaEdicionAutorizacion.MensajeSinPermiso;
+            // Venta inexistente: sigue la respuesta de negocio de siempre (GenerarPdfAsync la rechaza), no un 403.
+            if (motivoEdicion is not null && motivoEdicion != TheBuryProject.Services.VentaEdicionAutorizacion.MensajeNoEncontrada)
+            {
+                _logger.LogWarning("Generar el contrato de la venta {VentaId} denegado: {Motivo}", ventaId, motivoEdicion);
+                if (!isAjax)
+                    return Forbid();
+                Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Json(new { success = false, message = motivoEdicion });
+            }
 
             try
             {

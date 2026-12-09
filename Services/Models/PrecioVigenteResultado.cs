@@ -14,6 +14,11 @@ public sealed class PrecioVigenteResultado
     public int? ListaId { get; init; }
     public int? ProductoPrecioListaId { get; init; }
     public decimal PrecioBaseProducto { get; init; }
+    /// <summary>Referencias en USD del precio y costo de lista; null en modo pesos o con precio base.</summary>
+    public decimal? PrecioListaUsd { get; init; }
+
+    public decimal? CostoListaUsd { get; init; }
+
     public decimal CostoSnapshot { get; init; }
     public bool EsFallbackProductoBase { get; init; }
 }

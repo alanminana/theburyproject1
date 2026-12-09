@@ -8,6 +8,7 @@ namespace TheBuryProject.ViewModels
         public FiltroValoracionStock Filtro { get; set; } = new();
         public List<ItemValoracionStock> Items { get; set; } = new();
         public ResumenValoracionStock Resumen { get; set; } = new();
+        public ValuacionActualReferencia? ValuacionActual { get; set; }
         public DateTime FechaCalculo { get; set; }
         public int Pagina { get; set; } = 1;
         public int TamanoPagina { get; set; } = 50;

@@ -45,7 +45,7 @@ file sealed class StubCurrentUserServicios : ICurrentUserService
 /// Venta.Total (y por lo tanto alcanzados por el recargo del medio de pago), con detalle separado.
 /// SQLite real, VentaService real (Create/Update/preview) y el servicio de precios globales.
 /// </summary>
-public class VentaServiciosEnvioArmadoTests : IDisposable
+public partial class VentaServiciosEnvioArmadoTests : IDisposable
 {
     private const decimal PrecioProducto = 1_000m;
     private const decimal PrecioArmado3 = 300m;

@@ -150,6 +150,82 @@ public class CreditoUiQueryServiceTests
         Assert.Equal("Ana Lopez", grupo.Cliente.NombreCompleto);
     }
 
+    // ---- Fase 4.3: créditos en dólares ----
+
+    [Fact]
+    public void AgruparCreditosPorCliente_ConCreditoEnDolares_NoMezclaMonedasYMideLaMoraEnDolares()
+    {
+        var service = new CreditoUiQueryService();
+        var cliente = Cliente(1, "Ana Lopez", "301");
+        var ayer = TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial.AddDays(-3);
+        var cuotaUsd = Cuota(1, 1, EstadoCuota.Parcial, ayer, 64_000m);          // las columnas en pesos de un crédito en dólares NO son deuda
+        cuotaUsd.Modalidad = ModalidadCredito.Dolares;
+        cuotaUsd.MontoTotalUsd = 40m;
+        cuotaUsd.MontoPagadoUsd = 10m;
+        var creditoUsd = Credito(20, cliente, EstadoCredito.Generado, 64_000m, ayer, cuotaUsd);
+        creditoUsd.Modalidad = ModalidadCredito.Dolares;
+        creditoUsd.SaldoPendienteUsd = 40m;
+        var creditoPesos = Credito(21, cliente, EstadoCredito.Generado, 100m, ayer, Cuota(2, 1, EstadoCuota.Pendiente, ayer, 100m));
+
+        var grupo = Assert.Single(service.AgruparCreditosPorCliente(new[] { creditoUsd, creditoPesos }));
+
+        Assert.Equal(100m, grupo.SaldoPendienteTotal);        // solo pesos
+        Assert.Equal(40m, grupo.SaldoPendienteUsdTotal);       // dólares aparte
+        Assert.Equal(100m, grupo.MontoMoraCapital);            // la cuota en pesos vencida
+        Assert.Equal(30m, grupo.MontoMoraCapitalUsd);          // 40 - 10 pagados
+        Assert.Equal(2, grupo.CuotasVencidas);
+    }
+
+    [Fact]
+    public async Task PagarCuota_ConCuotaEnDolares_LlevaLaIdentidadDeLaOperacionYLosDatosEnDolaresAlFormulario()
+    {
+        var cliente = Cliente(1, "Ana Lopez", "301");
+        var cuota = Cuota(9, 1, EstadoCuota.Pendiente, new DateTime(2026, 7, 20), 160_000m);
+        var credito = Credito(1, cliente, EstadoCredito.Generado, 160_000m, TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial, cuota);
+        credito.Numero = "CR-USD";
+        var info = new PagoCuotaDolaresInfo(1_600m, 7, DateTime.UtcNow, EstadoCotizacionDolar.Desactualizada, 1_000m, 100m, 100m, 160_000m);
+        var contexto = new PagoCuotaContextoResultado(
+            cuota.Id, credito.Id, 1, credito.Numero, cliente.NombreCompleto, new DateOnly(2026, 7, 20), new DateOnly(2026, 8, 3), cuota.Estado, 14,
+            160_000m, null, EstadoCalculoPunitorioDetalle.SinConfiguracion, "C-07", 0m, 160_000m, true, null, Convert.ToBase64String(new byte[8]))
+        { Dolares = info };
+        var controller = new CreditoController(
+            creditoService: new RecordingCreditoService(new List<CreditoViewModel> { credito }, contexto, null),
+            financialService: null!, configuracionPagoService: null!, configuracionMoraService: null!, ventaService: null!,
+            logger: NullLogger<CreditoController>.Instance, creditoDisponibleService: null!, currentUser: null!, contratoVentaCreditoService: null!,
+            creditoUiQueryService: new CreditoUiQueryService());
+
+        var model = Assert.IsType<PagarCuotaPageViewModel>(Assert.IsType<ViewResult>(await controller.PagarCuota(cuota.Id)).Model);
+
+        Assert.NotNull(model.Input.OperacionExternaId);                         // cada apertura de la pantalla es una intención nueva
+        Assert.NotEqual(Guid.Empty, model.Input.OperacionExternaId!.Value);
+        Assert.Equal(100m, model.Contexto.Dolares!.SaldoUsd);
+        Assert.Equal(1_600m, model.Contexto.Dolares.TipoCambio);
+        Assert.True(model.Contexto.Dolares.RequiereAutorizacionVencida);       // cotización vencida: pide motivo
+        Assert.Equal(160_000m, model.Input.MontoIngresado);
+    }
+
+    [Fact]
+    public async Task PagarCuota_ConCuotaEnPesos_NoGeneraIdentidadDeOperacionNiDatosEnDolares()
+    {
+        var cliente = Cliente(1, "Ana Lopez", "301");
+        var cuota = Cuota(9, 4, EstadoCuota.Pendiente, new DateTime(2026, 7, 20), 2500m);
+        var credito = Credito(1, cliente, EstadoCredito.Activo, 2500m, TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial, cuota);
+        credito.Numero = "CR-1";
+        var contexto = new PagoCuotaContextoResultado(
+            cuota.Id, credito.Id, 4, credito.Numero, cliente.NombreCompleto, new DateOnly(2026, 7, 20), new DateOnly(2026, 8, 3), cuota.Estado, 14,
+            2500m, 300m, EstadoCalculoPunitorioDetalle.Calculado, null, 0m, 2500m, true, null, Convert.ToBase64String(new byte[8]));
+        var controller = new CreditoController(
+            creditoService: new RecordingCreditoService(new List<CreditoViewModel> { credito }, contexto, null),
+            financialService: null!, configuracionPagoService: null!, configuracionMoraService: null!, ventaService: null!,
+            logger: NullLogger<CreditoController>.Instance, creditoDisponibleService: null!, currentUser: null!, contratoVentaCreditoService: null!,
+            creditoUiQueryService: new CreditoUiQueryService());
+
+        var model = Assert.IsType<PagarCuotaPageViewModel>(Assert.IsType<ViewResult>(await controller.PagarCuota(cuota.Id)).Model);
+
+        Assert.Null(model.Input.OperacionExternaId);
+        Assert.Null(model.Contexto.Dolares);
+    }
+
     [Fact]
     public async Task PagarCuota_UsaIdDeCuotaYContextoAutoritativoTipado()
     {

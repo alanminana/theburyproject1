@@ -1,0 +1,97 @@
+namespace TheBuryProject.Services.Moneda
+{
+    public enum EstadoLectorDeuda
+    {
+        /// <summary>Lee deuda y todavía NO sabe manejar créditos en dólares: hoy no los ve (filtro SoloPesosFijos). Bloquea la compuerta.</summary>
+        PendienteUsd = 1,
+
+        /// <summary>Maneja créditos en dólares de forma explícita (opt-in con <c>ConCreditosEnDolares</c> o <c>DeudaCreditoCalculador</c>).</summary>
+        Adaptado = 2,
+
+        /// <summary>Rechaza expresamente operar sobre créditos en dólares (con mensaje claro) hasta que haya criterio aprobado; tiene la barrera y su prueba.</summary>
+        RechazaExpresamente = 5,
+
+        /// <summary>Seguirá sin ver créditos en dólares a propósito (p. ej. el backfill histórico solo existe para créditos en pesos).</summary>
+        SoloPesosPorDiseno = 3,
+
+        /// <summary>El archivo coincide con la búsqueda por texto pero no lee deuda de créditos (cuotas de tarjeta, cuentas por pagar, mapeos).</summary>
+        NoAplica = 4
+    }
+
+    public sealed record LectorDeDeuda(string Archivo, EstadoLectorDeuda Estado, string Etapa, string Nota);
+
+    /// <summary>
+    /// Inventario ejecutable de todo código que lee cuotas, cobros o saldos de crédito (fase 4, ver docs/dolarizacion/fase-4-consumidores.md).
+    /// Una prueba de arquitectura exige que coincida con los archivos reales, y la compuerta de créditos en dólares permanece CERRADA
+    /// mientras quede algún lector en <see cref="EstadoLectorDeuda.PendienteUsd"/>: no se puede otorgar ni cobrar un crédito en dólares
+    /// que algún lector de deuda no sepa leer.
+    /// </summary>
+    public static class LectoresDeDeudaEnDolares
+    {
+        public static readonly IReadOnlyList<LectorDeDeuda> Todos =
+        [
+            // Cobros y operaciones (4.3)
+            Ado("Services/CreditoService.cs", "4.4", "cobro, adelanto, estado, saldo, cancelación, detalle, cuotas vencidas, job de estado y listados (Index y panel por cliente) con el crédito en dólares y su equivalente aparte; el pago múltiple lo rechaza expresamente; el cobro exige identificar la operación; probado"),
+            Ado("Services/CreditoService.Dolares.cs", "4.3", "circuito de cobranza en dólares (cotización, redondeo acumulativo, ledger, caja en pesos, saldo y estado del crédito); probado en OtorgamientoDolaresTests y CreditosDolaresSqlServerTests"),
+            Ado("Controllers/CajaController.cs", "4.3", "el vínculo cobro-crédito-cliente de la conciliación ve los cobros de créditos en dólares (la caja sigue en pesos); probado"),
+            Ado("Controllers/CreditoController.cs", "4.4", "cobro, adelanto, detalle, cuotas vencidas, comprobante, Index y panel por cliente en dólares (separados de los pesos); no lee deuda por su cuenta: usa el servicio y el servicio de consulta de UI; probado"),
+            Ado("Controllers/VentaController.cs", "4.4", "ve el crédito en dólares de la venta (confirmar, banner de primera cuota, borrador); EditAjax rechaza antes de guardar con la compuerta cerrada; el aviso de la primera cuota que vence hoy distingue pesos y dólares; probado"),
+            Ado("Services/VentaService.cs", "4.5", "otorgamiento (permiso, habilitación global y por plan, compuerta, cotización aceptada, cuotas en USD, anticipo en pesos), consultas de la venta y cupo propio; cancelación con las mismas restricciones que en pesos (C-11 revisada en 4.3: un crédito otorgado sin cobros se cancela; con cobros, anticipo o devoluciones se rechaza); probado"),
+            Ado("Services/CreditoSimulacionVentaService.cs", "4.2", "simulación en USD tras la compuerta, una conversión, sin gastos (C-02); probada"),
+            Ado("Services/PlanCuotasProyector.cs", "4.2", "plan persistido y proyectado en USD con Moneda explícita; probado"),
+            Ado("Helpers/AutoMapperProfile.cs", "4.2", "ViewModels con modalidad y dólares; el formulario nunca los escribe; probado"),
+            new("Helpers/VentaViewBagBuilder.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "4.2", "lista los créditos de pesos del cliente que se pueden aplicar a una venta; un crédito en dólares nace de la venta en el asistente de crédito, nunca se elige acá"),
+
+            // Mora, punitorios, cupo, reportes (4.4)
+            Ado("Services/MoraService.cs", "4.4", "proceso de mora, alertas, prioridades, ficha, bandeja y KPIs con deuda en dólares: la mora se decide por días y saldo en dólares y el equivalente solo compara umbrales (C-08); los acuerdos siguen rechazados (C-09); probado"),
+            Ado("Services/Moneda/DiferenciasCambioService.cs", "4.7", "reporte de diferencias de cambio (C-13 B): solo lee lo registrado en cada cobro en dólares; vincula comprobantes a mano, sin emitir ni recalcular; probado"),
+            Ado("Services/PunitorioService.cs", "4.7", "mismo motor en las dos monedas: en dólares usa sus propias configuraciones (sin tasa predeterminada), el saldo vencido y los cobros en US$, las mismas reglas de gracia; aplica y anula con la compuerta (laboratorio); probado"),
+            Ado("Services/CreditoDisponibleService.cs", "4.4", "cupo: saldo en dólares a la cotización del día (C-10); pruebas en CreditosDolaresLectoresTests"),
+            Ado("Services/ValidacionVentaService.cs", "4.4", "saldo propio y cupo contra un crédito específico en pesos equivalentes (C-10); probado"),
+            Ado("Services/ClienteAptitudService.cs", "4.4", "mora en dólares con su equivalente para los umbrales monetarios y crédito utilizado al dólar de hoy (C-08, C-10); probado"),
+            Ado("Services/ClienteScoringService.cs", "4.4", "el scoring ve los créditos en dólares del cliente; probado"),
+            Ado("Services/ClienteScoringCalculator.cs", "4.4", "atraso de una cuota en dólares por días y saldo en dólares, nunca por pesos; probado"),
+            Ado("Services/ClienteService.cs", "4.4", "baja protegida con créditos y cuotas en dólares; listado y ficha cuentan los créditos en dólares y separan MontoAdeudado (pesos) de MontoAdeudadoUsd (C-14); probado"),
+            Ado("Services/DashboardService.cs", "4.4", "KPIs, efectividad de cobranza, cobranza mensual y créditos por estado con pesos fijos, dólares y equivalente separados; lo cobrado son los pesos efectivamente cobrados, sin revaluar (C-14); probado"),
+            Ado("Services/ReporteService.cs", "4.4", "morosidad: deuda en dólares con su equivalente y aparte (C-14); probado"),
+            Ado("Services/CreditoUiQueryService.cs", "4.3", "agrupación por cliente: saldo y mora en dólares aparte de los pesos (C-14); probado"),
+
+            // Documentos (4.5)
+            Rec("Services/ContratoVentaCreditoService.cs", "4.5", "contrato y pagaré de un crédito en dólares rechazados con motivo explícito (C-12: cláusulas del asesor legal pendientes); la vista previa de prueba vive en DocumentoContextoBuilder; probado"),
+            Ado("Services/Documentos/DocumentoContextoBuilder.cs", "4.5", "rechaza emitir documentos definitivos de créditos en dólares (C-12); arma el contexto de PRUEBA con capital y plan en USD, anticipo en pesos, cotización de origen, equivalente informativo y cobros (pesos, USD y cotización); probado"),
+            Rec("Services/Documentos/DocumentoService.cs", "4.5", "no emite contratos, pagarés ni recibos de créditos en dólares (C-12): queda como documento no emitido, nunca obligatorio, sin revertir el cobro u otorgamiento; probado"),
+            Ado("Services/Documentos/DocumentoConfiguracionService.cs", "4.5", "vista previa: una operación de crédito en dólares solo se previsualiza como DOCUMENTO DE PRUEBA en el laboratorio (nunca emitible); fuera de él se rechaza con el motivo C-12; probado"),
+
+            Ado("Services/Moneda/CajaDolares.cs", "4.8", "recepción de dólares billete por el cobro de una cuota: lee solo el cobro registrado (pesos cobrados, cotización y movimiento de caja) con ConCreditosEnDolares; no recalcula deuda; probado"),
+
+            new("Services/PagoCuotaBackfillService.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "-", "reconstruye el ledger histórico: solo existe para créditos en pesos"),
+
+            // Coinciden con la búsqueda por texto pero no leen deuda de créditos
+            Na("Data/AppDbContext.cs", "mapeo y barreras del modelo"),
+            Na("Data/CreditosDolaresSaveGuard.cs", "barrera de guardado: consulta la moneda del crédito padre para validar, no lee deuda"),
+            Na("Services/Documentos/DocumentoConfiguracionCredito.cs", "cuenta contratos emitidos (numeración), no lee deuda"),
+            Na("Services/Documentos/DocumentoSeeder.cs", "cuenta contratos emitidos (numeración), no lee deuda"),
+            Na("Controllers/ConfiguracionPagoController.cs", "cuotas de tarjeta y recargos"),
+            Na("Controllers/ProductoController.cs", "configuración de crédito personal por producto"),
+            Na("Controllers/CuentaPorPagarController.cs", "cuentas por pagar a proveedores"),
+            Na("Services/CuentaPorPagarService.cs", "cuentas por pagar a proveedores"),
+            Na("Services/ProveedorService.cs", "saldo de proveedores"),
+            Na("Services/ProductoCreditoPersonalConfigService.cs", "configuración, no deuda"),
+            Na("Services/Interfaces/IFinancialCalculationService.cs", "contrato de cálculo puro"),
+        ];
+
+        public static int Pendientes => Todos.Count(l => l.Estado == EstadoLectorDeuda.PendienteUsd);
+
+        private static LectorDeDeuda Ado(string archivo, string etapa, string nota) =>
+            new(archivo, EstadoLectorDeuda.Adaptado, etapa, nota);
+
+        private static LectorDeDeuda Rec(string archivo, string etapa, string nota) =>
+            new(archivo, EstadoLectorDeuda.RechazaExpresamente, etapa, nota);
+
+        private static LectorDeDeuda Pend(string archivo, string etapa, string nota) =>
+            new(archivo, EstadoLectorDeuda.PendienteUsd, etapa, nota);
+
+        private static LectorDeDeuda Na(string archivo, string nota) =>
+            new(archivo, EstadoLectorDeuda.NoAplica, "-", nota);
+    }
+}

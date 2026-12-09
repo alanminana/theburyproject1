@@ -17,6 +17,11 @@ namespace TheBuryProject.ViewModels
         public decimal DevolucionesMes { get; set; }
         public int CantidadDevolucionesMes { get; set; }
         public int CantidadVentasMes { get; set; }
+
+        /// <summary>Fase 4.9: ventas del mes pactadas en dólares (en US$ pactados; su equivalente en pesos ya está en los totales en pesos).</summary>
+        public int CantidadVentasUsdMes { get; set; }
+        public decimal VentasUsdPactadoMes { get; set; }
+        public decimal VentasUsdPesosMes { get; set; }
         public decimal TicketPromedio { get; set; }
 
         // KPIs de Créditos
@@ -26,12 +31,22 @@ namespace TheBuryProject.ViewModels
         public int CuotasVencidasTotal { get; set; }
         public decimal MontoVencidoTotal { get; set; }
 
+        // Fase 4 (C-14): la deuda en dólares se muestra aparte, en dólares. Los totales en pesos de arriba ya incluyen su equivalente a la cotización
+        // del día, para que ninguna deuda quede sin contar; con solo créditos en pesos estos dos valores son 0.
+        public decimal SaldoPendienteUsd { get; set; }
+        public decimal MontoVencidoUsd { get; set; }
+        /// <summary>Fase 4.5: de qué cotización sale el equivalente en pesos de la parte en dólares (vigente, vencida u origen). Null sin deuda en dólares.</summary>
+        public string? EtiquetaCotizacionEquivalente { get; set; }
+
         // KPIs de Cobranza
         public decimal CobranzaHoy { get; set; }
         public decimal CobranzaMes { get; set; }
         public decimal CobranzaAnio { get; set; }
         public decimal TasaMorosidad { get; set; }
         public decimal EfectividadCobranza { get; set; }
+        /// <summary>Fase 4.4 (C-14): efectividad de cobranza de los créditos en dólares, medida en dólares (recaudado / esperado). <see cref="EfectividadCobranza"/> es solo pesos fijos.</summary>
+        /// <remarks>4.6: null cuando en el mes no venció ninguna cuota en dólares (no hay base para medir: no es 0 %).</remarks>
+        public decimal? EfectividadCobranzaUsd { get; set; }
 
         // KPIs de Stock
         public int ProductosTotales { get; set; }
@@ -82,6 +97,8 @@ namespace TheBuryProject.ViewModels
         public int ClienteId { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public decimal Monto { get; set; }
+        /// <summary>Fase 4: saldo en dólares si la cuota es de un crédito en dólares (entonces <see cref="Monto"/> es su equivalente en pesos); null en pesos fijos.</summary>
+        public decimal? MontoUsd { get; set; }
         public int DiasParaVencer { get; set; }
         public List<CreditoProductoAsociadoViewModel> ProductosAsociados { get; set; } = new();
     }
@@ -100,6 +117,8 @@ namespace TheBuryProject.ViewModels
         public int ClienteId { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public decimal Monto { get; set; }
+        /// <summary>Fase 4: saldo en dólares si la cuota es de un crédito en dólares (entonces <see cref="Monto"/> es su equivalente en pesos); null en pesos fijos.</summary>
+        public decimal? MontoUsd { get; set; }
         public int DiasVencidos { get; set; }
         public decimal MontoPunitorio { get; set; }
         public List<CreditoProductoAsociadoViewModel> ProductosAsociados { get; set; } = new();

@@ -1,0 +1,79 @@
+@model TheBuryProject.ViewModels.TrasladoDolaresViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Trasladar dólares";
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+}
+
+<div class="caja-page-shell space-y-4" data-moneda-fija>
+    <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaOrigenId" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
+        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver al turno
+    </a>
+
+    <div class="page-head">
+        <div class="min-w-0">
+            <h1 class="page-title">Trasladar dólares billete</h1>
+            <p class="page-sub">Salen del turno de <strong>@(Model.CajaNombre ?? "Caja")</strong> y quedan en tránsito hasta que la caja destino los recibe.</p>
+        </div>
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400 empty:hidden" role="alert"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <form asp-action="Trasladar" method="post" data-prevent-double-submit class="lg:col-span-2 card card-pad space-y-4">
+            <input type="hidden" asp-for="AperturaOrigenId" />
+            <input type="hidden" asp-for="IdempotencyKey" />
+
+            @if (Model.CajasDestino.Count == 0)
+            {
+                <p class="text-sm muted">No hay otra caja activa a la que trasladar.</p>
+            }
+            else
+            {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label asp-for="CajaDestinoId" class="label">Caja destino <span class="req">*</span></label>
+                        <select asp-for="CajaDestinoId" class="field" required>
+                            <option value="">Elegí una caja</option>
+                            @foreach (var caja in Model.CajasDestino)
+                            {
+                                <option value="@caja.Id" selected="@(Model.CajaDestinoId == caja.Id)">@caja.Nombre</option>
+                            }
+                        </select>
+                        <span asp-validation-for="CajaDestinoId" class="text-rose-500 text-xs"></span>
+                    </div>
+                    <div>
+                        <label asp-for="MontoUsd" class="label">Dólares a trasladar <span class="req">*</span></label>
+                        <div class="field-money field-money--usd">
+                            <span class="cur">US$</span>
+                            <input asp-for="MontoUsd" type="number" step="0.01" min="0.01" max="1000000" class="field" placeholder="0.00" required />
+                        </div>
+                        <span asp-validation-for="MontoUsd" class="text-rose-500 text-xs"></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label asp-for="Motivo" class="label">Motivo <span class="req">*</span></label>
+                    <textarea asp-for="Motivo" class="field" rows="2" maxlength="300" required aria-describedby="traslado-motivo-ayuda"></textarea>
+                    <p id="traslado-motivo-ayuda" class="hint">Queda registrado en las dos cajas y en la auditoría.</p>
+                    <span asp-validation-for="Motivo" class="text-rose-500 text-xs"></span>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaOrigenId" class="btn btn-ghost no-underline">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Enviar traslado</button>
+                </div>
+            }
+        </form>
+
+        <aside class="card card-pad space-y-2" aria-label="Saldo en dólares">
+            <div class="result-label">Dólares en caja</div>
+            <div class="result-value">US$ @Model.SaldoUsd.ToString("N2", ar)</div>
+            <p class="text-sm muted">El traslado no puede superar este saldo. Hasta que la caja destino lo reciba, quien lo envió o un supervisor puede anularlo: los dólares vuelven a esta caja.</p>
+        </aside>
+    </div>
+</div>
+
+@section Styles {
+    <partial name="~/Views/Caja/_CajaModuleStyles.cshtml" />
+}

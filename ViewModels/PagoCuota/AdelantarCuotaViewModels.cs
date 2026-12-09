@@ -24,6 +24,16 @@ public sealed class AdelantoCuotaInputModel
 
     [Required(ErrorMessage = "La versión de la cuota es obligatoria. Recargá la pantalla.")]
     public string CuotaRowVersionBase64 { get; set; } = string.Empty;
+
+    /// <summary>Fase 4.3: identidad de la intención (idempotencia del doble envío) y motivo de la autorización con cotización vencida.</summary>
+    public Guid? OperacionExternaId { get; set; }
+
+    /// <summary>Cotización (id) que se le mostró al operador; el servidor exige que siga siendo la vigente al cobrar.</summary>
+    public int? TipoCambioAceptadoId { get; set; }
+
+    [Display(Name = "Motivo de la autorización")]
+    [StringLength(500, ErrorMessage = "El motivo admite hasta 500 caracteres.")]
+    public string? MotivoCotizacionVencida { get; set; }
 }
 
 public sealed class AdelantarCuotaPageViewModel

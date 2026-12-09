@@ -16,11 +16,40 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public byte[]? RowVersion { get; set; }
 
+        /// <summary>D-06: huella de la comparación de importes que el usuario aceptó. Solo la usa la edición.</summary>
+        public string? ConfirmacionImportes { get; set; }
+
+        /// <summary>
+        /// Precios de armado y envío que el formulario tenía en pantalla ("tipo:precio;..."). Solo se compara con los
+        /// vigentes en modo dolarizado; nunca se usa para calcular un importe.
+        /// </summary>
+        public string? PreciosServiciosMostrados { get; set; }
+
+        /// <summary>D-06: comparación pendiente de confirmar al volver a mostrar el formulario.</summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public ComparacionImportesViewModel? ImportesAConfirmar { get; set; }
+
         /// <summary>
         /// FIN-S-018: la emite el formulario de alta (GET) y es obligatoria en el POST de alta; el servicio la usa para que un
         /// reintento o doble envío devuelva la venta ya creada. Nunca se aplica en la edición.
         /// </summary>
         public Guid? IdempotencyKey { get; set; }
+
+        /// <summary>Fase 4.9: clave del envío que confirmó la venta (solo lectura: la fija el servidor).</summary>
+        public Guid? ClaveConfirmacion { get; set; }
+
+        /// <summary>Fase 4.9: moneda comercial elegida por el vendedor (ARS por defecto; la sugerencia sale del selector global solo en ventas nuevas).</summary>
+        public TheBuryProject.Models.Enums.CodigoMoneda MonedaComercial { get; set; } = TheBuryProject.Models.Enums.CodigoMoneda.ARS;
+
+        /// <summary>Fase 4.9: registro de la cotización con la que el vendedor vio los importes en USD. Si al guardar o confirmar la vigente es otra, se pide reconfirmar.</summary>
+        public int? CotizacionPactoMostradaId { get; set; }
+
+        // Fase 4.9: pacto en USD (solo lectura: lo calcula y lo fija el servidor).
+        public decimal? TotalPactadoUsd { get; set; }
+        public decimal? CotizacionPactada { get; set; }
+        public int? CotizacionPactadaId { get; set; }
+        public string? CotizacionPactadaFuente { get; set; }
+        public DateTime? CotizacionPactadaFechaUtc { get; set; }
 
         /// <summary>
         /// FIN-S-018: huella del formulario enviado, calculada por el controlador (HuellaFormulario). No se enlaza desde el
@@ -95,6 +124,13 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Total")]
         [DisplayFormat(DataFormatString = "{0:C2}")]
         public decimal Total { get; set; }
+
+        /// <summary>
+        /// Fase 4.8: cotización del dólar registrada en la operación (Venta.CotizacionAplicada), solo para mostrarla en la moneda de
+        /// visualización con SU cotización. Null = operación en pesos sin cotización: se muestra en pesos. Nunca se lee del formulario.
+        /// </summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public decimal? CotizacionOperacion { get; set; }
 
         [Display(Name = "Crédito Personal")]
         public int? CreditoId { get; set; }

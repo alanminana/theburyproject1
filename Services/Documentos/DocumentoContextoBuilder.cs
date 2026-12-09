@@ -7,6 +7,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Services.Documentos
 {
@@ -14,8 +15,16 @@ namespace TheBuryProject.Services.Documentos
     /// Traduce las entidades internas (venta, crédito, cuotas, pago, cotización) al contexto plano
     /// que consumen plantillas y reglas. Es el único lugar que conoce el modelo de dominio.
     /// </summary>
-    public class DocumentoContextoBuilder : IDocumentoContextoBuilder
+    public class DocumentoContextoBuilder : IDocumentoContextoBuilder, IDocumentoPruebaDolaresBuilder
     {
+        public const string MotivoC12 =
+            "Los documentos de un crédito en dólares (contrato, pagaré, recibo) no pueden emitirse: sus textos legales no están aprobados (C-12). Solo hay vistas previas de prueba en el laboratorio.";
+        public const string LeyendaPrueba =
+            "DOCUMENTO DE PRUEBA — LABORATORIO — SIN VALIDEZ LEGAL NI FISCAL. Los textos de los créditos en dólares no están aprobados (C-12).";
+
+        /// <summary>Solo durante <see cref="ConstruirPruebaDolaresAsync"/>: las consultas ven los créditos en dólares.</summary>
+        private bool _pruebaDolares;
+
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
         private readonly AppDbContext _context;
         private readonly IPlanCuotasProyector? _proyector;
@@ -32,6 +41,11 @@ namespace TheBuryProject.Services.Documentos
         {
             var info = EventosDocumentales.Obtener(evento)
                 ?? throw new DocumentoException(DocumentoErrores.ContextoIncompleto, $"Evento documental desconocido: {evento}.");
+
+            // Fase 4.5 (C-12): sin esta comprobación el filtro SoloPesosFijos haría que el crédito en dólares de la venta «desaparezca» y el documento
+            // saliera como si fuera una venta sin crédito. Se rechaza de forma explícita.
+            if (!_pruebaDolares && await EsOperacionEnDolaresAsync(origen))
+                throw new DocumentoException(DocumentoErrores.CreditoEnDolares, MotivoC12);
 
             var ctx = new DocumentoContexto { Ancla = info.Ancla };
             var empresa = await AplicarEmpresaAsync(ctx);
@@ -321,7 +335,7 @@ namespace TheBuryProject.Services.Documentos
         }
 
         private IQueryable<Venta> VentaCompleta()
-            => _context.Ventas
+            => (_pruebaDolares ? _context.Ventas.ConCreditosEnDolares() : _context.Ventas)
                 .AsNoTracking()
                 .Include(v => v.Cliente)
                 .Include(v => v.Credito).ThenInclude(c => c!.Garante).ThenInclude(g => g!.GaranteCliente)
@@ -409,7 +423,7 @@ namespace TheBuryProject.Services.Documentos
         private async Task CargarPagoAsync(DocumentoContexto ctx, IReadOnlyList<int> pagoCuotaIds, EmpresaConfiguracion? empresa)
         {
             var ids = pagoCuotaIds.Distinct().OrderBy(i => i).ToList();
-            var pagos = await _context.PagosCuota
+            var pagos = await (_pruebaDolares ? _context.PagosCuota.ConCreditosEnDolares() : _context.PagosCuota)
                 .AsNoTracking()
                 .Where(p => ids.Contains(p.Id) && !p.IsDeleted)
                 .OrderBy(p => p.Id)
@@ -420,13 +434,13 @@ namespace TheBuryProject.Services.Documentos
             var pago = pagos[0];   // el pago ancla da la identidad (idempotencia) y la operación principal del recibo
 
             var cuotaIds = pagos.Select(p => p.CuotaId).Distinct().ToList();
-            var cuotas = await _context.Cuotas.AsNoTracking().Where(c => cuotaIds.Contains(c.Id)).ToListAsync();
+            var cuotas = await (_pruebaDolares ? _context.Cuotas.ConCreditosEnDolares() : _context.Cuotas).AsNoTracking().Where(c => cuotaIds.Contains(c.Id)).ToListAsync();
             var cuota = cuotas.FirstOrDefault(c => c.Id == pago.CuotaId)
                 ?? throw new DocumentoException(DocumentoErrores.ContextoIncompleto, $"El pago {pago.Id} no tiene cuota.");
 
             // El crédito se carga aparte: Cuota→Credito→Cuotas sería un ciclo (no admitido en consultas sin tracking).
             var creditoIds = cuotas.Select(c => c.CreditoId).Distinct().ToList();
-            var creditos = await _context.Creditos
+            var creditos = await (_pruebaDolares ? _context.Creditos.ConCreditosEnDolares() : _context.Creditos)
                 .AsNoTracking()
                 .Include(c => c.Cliente)
                 .Include(c => c.Garante).ThenInclude(g => g!.GaranteCliente)
@@ -532,6 +546,168 @@ namespace TheBuryProject.Services.Documentos
                     ["importeFormato"] = FormatoArgentino.Importe(p.ImporteTotal)
                 };
             }).ToList();
+        }
+
+        // ------------------------------------------------------------------ fase 4.5: créditos en dólares
+
+        public async Task<bool> EsOperacionEnDolaresAsync(DocumentoOrigen origen)
+        {
+            if (origen.VentaId is int ventaId)
+            {
+                var creditoId = await _context.Ventas.AsNoTracking().Where(v => v.Id == ventaId).Select(v => v.CreditoId).FirstOrDefaultAsync();
+                if (creditoId is int id && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                        .AnyAsync(c => c.Id == id && c.Modalidad == ModalidadCredito.Dolares))
+                    return true;
+            }
+
+            var pagoIds = origen.PagoCuotaIds is { Count: > 0 } lista ? lista.ToList()
+                : origen.PagoCuotaId is int unico ? new List<int> { unico } : new List<int>();
+            return pagoIds.Count > 0 && await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(p => pagoIds.Contains(p.Id) && p.Cuota.Credito.Modalidad == ModalidadCredito.Dolares);
+        }
+
+        public async Task<DocumentoContexto?> ConstruirPruebaDolaresDeCreditoAsync(int creditoId)
+        {
+            var ventaId = await _context.Ventas.ConCreditosEnDolares().AsNoTracking()
+                .Where(v => v.CreditoId == creditoId && !v.IsDeleted && v.Credito!.Modalidad == ModalidadCredito.Dolares)
+                .Select(v => (int?)v.Id)
+                .FirstOrDefaultAsync();
+            return ventaId is int id
+                ? await ConstruirPruebaDolaresAsync(EventosDocumentales.ContratoCreditoSolicitado, new DocumentoOrigen { VentaId = id })
+                : null;
+        }
+
+        public async Task<DocumentoContexto> ConstruirPruebaDolaresAsync(string evento, DocumentoOrigen origen)
+        {
+            if (!await EsOperacionEnDolaresAsync(origen))
+                throw new DocumentoException(DocumentoErrores.Operacion, "La vista previa de prueba en dólares es solo para operaciones de créditos en dólares.");
+
+            _pruebaDolares = true;
+            try
+            {
+                var ctx = await ConstruirAsync(evento, origen);
+                if (ctx.CreditoId is int creditoId)
+                    await AplicarDolaresAsync(ctx, creditoId);
+                return ctx;
+            }
+            finally
+            {
+                _pruebaDolares = false;
+            }
+        }
+
+        /// <summary>
+        /// Datos en dólares de un documento de prueba (C-12, estructura seleccionada): capital y plan en US$, anticipo en pesos (ya cargado como entrega inicial),
+        /// cotización de origen con su fecha, equivalente INFORMATIVO en pesos a esa cotización (no es deuda en pesos) y, por cada cobro, los pesos efectivamente
+        /// cobrados, los dólares cancelados y la cotización de ese cobro. Los importes en pesos congelados del crédito se vacían para que nadie los lea como deuda.
+        /// </summary>
+        private async Task AplicarDolaresAsync(DocumentoContexto ctx, int creditoId)
+        {
+            var credito = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted).OrderBy(cu => cu.NumeroCuota)).ThenInclude(cu => cu.Pagos)
+                .AsSplitQuery()
+                .FirstAsync(c => c.Id == creditoId);
+            var cuotas = credito.Cuotas.Where(c => !c.IsDeleted).OrderBy(c => c.NumeroCuota).ToList();
+            var origen = credito.TipoCambioOrigen ?? 0m;
+            var capitalUsd = credito.MontoFinanciadoUsd ?? 0m;
+            var equivalenteOrigen = origen > 0m ? CreditoDolaresCalculador.ImporteEnPesos(capitalUsd, origen) : (decimal?)null;
+
+            ctx.Set("documento.esPrueba", true);
+            ctx.Set("documento.leyendaPrueba", LeyendaPrueba);
+            ctx.Set("credito.modalidad", "Dólares");
+            ctx.Set("credito.capitalUsd", capitalUsd);
+            ctx.Set("credito.capitalUsdFormato", FormatoUsd.Texto(capitalUsd));
+            ctx.Set("credito.totalUsd", cuotas.Sum(c => c.MontoTotalUsd ?? 0m));
+            ctx.Set("credito.totalUsdFormato", FormatoUsd.Texto(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)));
+            ctx.Set("credito.saldoUsd", credito.SaldoPendienteUsd ?? 0m);
+            ctx.Set("credito.saldoUsdFormato", FormatoUsd.Texto(credito.SaldoPendienteUsd ?? 0m));
+            // Cierre 4.7: SaldoPendienteUsd es el capital pendiente; lo que resta pagar de las cuotas incluye interés y gastos financiados.
+            var saldoCuotasUsd = cuotas.Where(c => c.Estado != EstadoCuota.Cancelada).Sum(c => Math.Max(0m, (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m)));
+            ctx.Set("credito.saldoCuotasUsd", saldoCuotasUsd);
+            ctx.Set("credito.saldoCuotasUsdFormato", FormatoUsd.Texto(saldoCuotasUsd));
+            // 4.7: componentes del plan en dólares por separado (capital, interés y gastos financiados) y condiciones de pago, para las plantillas.
+            var interesUsd = cuotas.Sum(c => c.MontoInteresUsd ?? 0m);
+            // Cierre 4.7 (navegador): antes de confirmar todavía no hay cuotas; los gastos financiados son los del crédito (convertidos una vez al configurarlo).
+            var gastosUsd = cuotas.Count > 0 ? cuotas.Sum(c => c.MontoGastosUsd ?? 0m) : credito.GastosAdministrativosUsd ?? 0m;
+            ctx.Set("credito.interesUsd", interesUsd);
+            ctx.Set("credito.interesUsdFormato", FormatoUsd.Texto(interesUsd));
+            ctx.Set("credito.gastosUsd", gastosUsd);
+            ctx.Set("credito.gastosUsdFormato", FormatoUsd.Texto(gastosUsd));
+            ctx.Set("credito.gastosDeclaradosPesos", credito.GastosAdministrativos);
+            ctx.Set("credito.gastosDeclaradosFormato", FormatoArgentino.Importe(credito.GastosAdministrativos));
+            ctx.Set("credito.gastosFinanciados", credito.GastosAdministrativosUsd is > 0m);
+            ctx.Set("credito.tasaUsd", credito.TasaInteresAplicada);
+            ctx.Set("credito.cantidadCuotas", credito.CantidadCuotas);
+            ctx.Set("credito.condicionesPago",
+                $"{credito.CantidadCuotas} cuota{(credito.CantidadCuotas == 1 ? "" : "s")} mensual{(credito.CantidadCuotas == 1 ? "" : "es")} en dólares estadounidenses, " +
+                "pagaderas en pesos al dólar oficial comprador vigente el día de cada pago; cada pago cancela primero los punitorios aplicados y después la cuota. " +
+                "Texto de PRUEBA: no es una cláusula aprobada.");
+            ctx.Set("credito.cotizacionOrigen", origen);
+            ctx.Set("credito.cotizacionOrigenFormato", origen.ToString("N4", Cultura));
+            // 4.6: la fecha del dato se guarda en UTC; el documento la muestra en el día comercial (Argentina).
+            ctx.Set("credito.fechaCotizacionOrigen", credito.FechaTipoCambioOrigenUtc is { } fOrigen
+                ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fOrigen, DateTimeKind.Utc), RelojComercial.Sistema.ZonaComercial)
+                : (DateTime?)null);
+            ctx.Set("credito.equivalenteInformativoPesos", equivalenteOrigen);
+            ctx.Set("credito.equivalenteInformativoFormato", equivalenteOrigen is { } eq ? FormatoArgentino.Importe(eq) : null);
+            ctx.Set("credito.equivalenteInformativoLeyenda", origen > 0m
+                ? $"Equivalente informativo a la cotización de origen ($ {origen.ToString("N4", Cultura)} del {(credito.FechaTipoCambioOrigenUtc is { } fLeyenda ? ReferenciaCotizacion.FechaComercial(fLeyenda) : "—")}); no es una deuda en pesos."
+                : "Sin cotización de origen registrada.");
+
+            // Los importes en pesos del crédito en dólares son un equivalente congelado: no se ofrecen como deuda.
+            foreach (var clave in new[] { "credito.total", "credito.saldo", "credito.montoFinanciado", "credito.importeCuota",
+                                          "credito.saldoFinanciado", "credito.saldoFinanciadoFormato", "credito.saldoFinanciadoLetras" })
+                ctx.Set(clave, null);
+
+            ctx.Colecciones["cuotasUsd"] = cuotas.Select(c => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["numero"] = c.NumeroCuota,
+                ["vencimiento"] = c.FechaVencimiento.Date,
+                ["capitalUsd"] = c.MontoCapitalUsd ?? 0m,
+                ["interesUsd"] = c.MontoInteresUsd ?? 0m,
+                ["gastosUsd"] = c.MontoGastosUsd ?? 0m,
+                ["totalUsd"] = c.MontoTotalUsd ?? 0m,
+                ["totalUsdFormato"] = FormatoUsd.Texto(c.MontoTotalUsd ?? 0m),
+                ["pagadoUsd"] = c.MontoPagadoUsd ?? 0m,
+                ["saldoUsd"] = Math.Max(0m, (c.MontoTotalUsd ?? 0m) - (c.MontoPagadoUsd ?? 0m)),
+                ["estado"] = c.Estado.ToString()
+            }).ToList();
+            ctx.Colecciones["cuotas"] = new List<Dictionary<string, object?>>();   // el plan en pesos no existe para un crédito en dólares
+
+            var cobros = cuotas
+                .SelectMany(c => c.Pagos.Where(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado).Select(p => (Cuota: c, Pago: p)))
+                .OrderBy(x => x.Pago.FechaPagoComercial).ThenBy(x => x.Pago.Id)
+                .ToList();
+            ctx.Colecciones["cobrosDolares"] = cobros.Select(x => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["fecha"] = x.Pago.FechaPagoComercial.ToDateTime(TimeOnly.MinValue),
+                ["cuotaNumero"] = x.Cuota.NumeroCuota,
+                ["pesosCobrados"] = x.Pago.ImporteTotal,
+                ["pesosCobradosFormato"] = FormatoArgentino.Importe(x.Pago.ImporteTotal),
+                ["usdCancelados"] = x.Pago.ImporteUsdAcreditado ?? 0m,
+                ["usdCanceladosFormato"] = FormatoUsd.Texto(x.Pago.ImporteUsdAcreditado ?? 0m),
+                // 4.7: desglose del cobro; el ajuste del medio y el total cobrado van aparte de la deuda cancelada.
+                ["usdACuota"] = x.Pago.ImporteAplicadoCuotaUsd ?? x.Pago.ImporteUsdAcreditado ?? 0m,
+                ["usdAPunitorio"] = x.Pago.ImporteAplicadoPunitorioUsd ?? 0m,
+                ["ajusteMedioPago"] = x.Pago.ImporteAjusteMedioPago ?? 0m,
+                ["ajusteMedioPagoFormato"] = FormatoArgentino.Importe(x.Pago.ImporteAjusteMedioPago ?? 0m),
+                ["totalCobrado"] = x.Pago.ImporteCobrado ?? x.Pago.ImporteTotal,
+                ["totalCobradoFormato"] = FormatoArgentino.Importe(x.Pago.ImporteCobrado ?? x.Pago.ImporteTotal),
+                ["medioPago"] = x.Pago.MedioPago,
+                ["cotizacion"] = x.Pago.TipoCambioCobro,
+                ["cotizacionFormato"] = x.Pago.TipoCambioCobro?.ToString("N4", Cultura),
+                ["cotizacionVencidaAutorizada"] = x.Pago.TipoCambioVencidoAutorizadoPor != null
+            }).ToList();
+            ctx.Set("credito.pesosCobradosTotal", cobros.Sum(x => x.Pago.ImporteTotal));
+            ctx.Set("credito.usdCanceladosTotal", cobros.Sum(x => x.Pago.ImporteUsdAcreditado ?? 0m));
+
+            if (ctx.PagoCuotaIds.Count > 0)
+            {
+                var delRecibo = cobros.Where(x => ctx.PagoCuotaIds.Contains(x.Pago.Id)).ToList();
+                ctx.Set("pago.usdCancelados", delRecibo.Sum(x => x.Pago.ImporteUsdAcreditado ?? 0m));
+                ctx.Set("pago.usdCanceladosFormato", FormatoUsd.Texto(delRecibo.Sum(x => x.Pago.ImporteUsdAcreditado ?? 0m)));
+                ctx.Set("pago.cotizacion", delRecibo.FirstOrDefault().Pago?.TipoCambioCobro);
+            }
         }
 
         private async Task CargarCotizacionAsync(DocumentoContexto ctx, int cotizacionId, EmpresaConfiguracion? empresa)

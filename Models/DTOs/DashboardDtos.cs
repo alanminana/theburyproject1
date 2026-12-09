@@ -44,6 +44,9 @@ namespace TheBuryProject.Models.DTOs
         public string Estado { get; set; } = string.Empty;
         public int Cantidad { get; set; }
         public decimal Monto { get; set; }
+        /// <summary>Fase 4.4 (C-14): capital financiado (US$) de los créditos en dólares de este estado. <see cref="Monto"/> es solo deuda fija en pesos; no se mezclan.</summary>
+        public decimal MontoFinanciadoUsd { get; set; }
+        public int CantidadEnDolares { get; set; }
     }
 
     public class CobranzaPorMesDto
@@ -54,6 +57,14 @@ namespace TheBuryProject.Models.DTOs
         public decimal MontoEsperado { get; set; }
         public decimal MontoRecaudado { get; set; }
         public decimal PorcentajeEfectividad { get; set; }
+
+        // Fase 4.4 (C-14): créditos en dólares, siempre aparte y en su moneda. La efectividad es dólares recaudados / dólares esperados (nunca pesos contra dólares).
+        public decimal MontoEsperadoUsd { get; set; }
+        public decimal MontoRecaudadoUsd { get; set; }
+        public decimal PorcentajeEfectividadUsd { get; set; }
+        /// <summary>Pesos aplicados a esas cuotas en dólares, al valor de cada cobro (no se revalúa con la cotización de hoy). Cierre 4.7: sin punitorio ni recargo/descuento del medio; el dinero recibido es el de Caja (PagoCuota.ImporteCobrado).</summary>
+        public decimal PesosCobradosEnDolares { get; set; }
+        public bool TieneDolares => MontoEsperadoUsd > 0m || MontoRecaudadoUsd > 0m;
     }
 
     /// <summary>

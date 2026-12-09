@@ -11,6 +11,17 @@ namespace TheBuryProject.ViewModels
         [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
         public Guid? OperacionExternaId { get; set; }
 
+        /// <summary>Fase 4.3: cotización (id) que se le mostró al operador en un cobro en dólares; el servidor exige que siga siendo la vigente.</summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public int? TipoCambioAceptadoId { get; set; }
+
+        /// <summary>
+        /// Fase 4.8: moneda de cobro «Dólares billete» elegida antes de confirmar el cobro de una cuota de un crédito en dólares: dólares que entrega
+        /// el cliente. Se reciben en la misma transacción que el cobro (cubren todo lo cobrado; el vuelto, en pesos).
+        /// </summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public decimal? DolaresBilleteUsd { get; set; }
+
         // NUEVA PROPIEDAD
         public int CreditoId { get; set; }
 

@@ -241,6 +241,8 @@ namespace TheBuryProject.Services
             int? ordenCompraId = null,
             Guid? requestId = null)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             // Idempotencia (QA-PRD-P1 B4): mismo RequestId = reintento de la misma intención, se devuelve
             // el movimiento ya registrado. Sin RequestId (flujos internos) cada llamada es un movimiento.
             if (requestId.HasValue)
@@ -477,6 +479,8 @@ namespace TheBuryProject.Services
             int? ordenCompraId = null,
             IReadOnlyList<MovimientoStockCostoLinea>? costos = null)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             if (entradas == null || entradas.Count == 0)
                 return new List<MovimientoStock>();
 
@@ -572,6 +576,8 @@ namespace TheBuryProject.Services
             string? usuarioActual = null,
             IReadOnlyList<MovimientoStockCostoLinea>? costos = null)
         {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
             if (salidas == null || salidas.Count == 0)
                 return new List<MovimientoStock>();
 
@@ -691,6 +697,9 @@ namespace TheBuryProject.Services
             return (true, "Cantidad válida");
         }
 
+        private const string FuenteSnapshotDeVenta = MovimientoStockCostoLinea.FuenteSnapshotDeVenta;
+        private const string FuenteSinCostoRegistrado = MovimientoStockCostoLinea.FuenteSinCostoRegistrado;
+
         private static void CompletarCostoMovimiento(
             MovimientoStock movimiento,
             Producto? producto,
@@ -716,7 +725,9 @@ namespace TheBuryProject.Services
                 return;
             }
 
-            if (producto?.PrecioCompra > 0m)
+            // D-09: una devolución o anulación de una venta sin costo registrado no se valoriza con el costo actual.
+            if (movimiento.FuenteCosto is not (FuenteSinCostoRegistrado or MovimientoStockCostoLinea.FuenteCostoParcial)
+                && producto?.PrecioCompra > 0m)
             {
                 movimiento.CostoUnitarioAlMomento = RedondearMoneda(producto.PrecioCompra);
                 movimiento.CostoTotalAlMomento = RedondearMoneda(producto.PrecioCompra * Math.Abs(movimiento.Cantidad));
@@ -726,7 +737,8 @@ namespace TheBuryProject.Services
 
             movimiento.CostoUnitarioAlMomento = 0m;
             movimiento.CostoTotalAlMomento = 0m;
-            movimiento.FuenteCosto = FuenteCostoNoInformado;
+            if (movimiento.FuenteCosto is not (FuenteSinCostoRegistrado or MovimientoStockCostoLinea.FuenteCostoParcial))
+                movimiento.FuenteCosto = FuenteCostoNoInformado;
         }
 
         private static decimal RedondearMoneda(decimal value) =>
@@ -747,8 +759,15 @@ namespace TheBuryProject.Services
             if (costo.CostoUnitario > 0m)
                 movimiento.CostoUnitarioAlMomento = costo.CostoUnitario;
 
+            // Total ya calculado por quien informa: evita perder centavos al multiplicar un unitario redondeado.
+            if (costo.CostoTotal > 0m)
+                movimiento.CostoTotalAlMomento = costo.CostoTotal;
+
             if (!string.IsNullOrWhiteSpace(costo.FuenteCosto))
                 movimiento.FuenteCosto = costo.FuenteCosto!;
+
+            if (costo.CostoUnitario <= 0m && costo.FuenteCosto == FuenteSnapshotDeVenta)
+                movimiento.FuenteCosto = FuenteSinCostoRegistrado;
         }
 
         /// <summary>

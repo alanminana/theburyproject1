@@ -61,6 +61,9 @@ public sealed class ItemValoracionStock
     /// <summary>Costo de ficha del producto (<c>Producto.PrecioCompra</c>), el que usan precios y márgenes. Solo informativo.</summary>
     public decimal CostoFichaProducto { get; set; }
 
+    /// <summary>Referencia en USD del costo de ficha; null en modo pesos o sin costo registrado.</summary>
+    public decimal? CostoFichaUsd { get; set; }
+
     /// <summary>Unidades del stock actual cubiertas por el cálculo (0..stock).</summary>
     public decimal UnidadesCubiertas { get; set; }
 
@@ -100,9 +103,17 @@ public sealed class ResumenValoracionStock
     public decimal ValorParcialTotal { get; set; }
 }
 
+/// <summary>
+/// Valuación actual de referencia (solo en modo dolarizado): stock × costo de ficha vigente, en USD y en pesos a la
+/// cotización aplicada. No reemplaza al valor gerencial, que es histórico en pesos.
+/// </summary>
+public sealed record ValuacionActualReferencia(
+    decimal CotizacionAplicada, decimal TotalUsd, decimal TotalPesos, int Productos, int ProductosSinCosto);
+
 public sealed class ResultadoValoracionStock
 {
     public DateTime FechaCalculo { get; set; }
     public List<ItemValoracionStock> Items { get; set; } = new();
     public ResumenValoracionStock Resumen { get; set; } = new();
+    public ValuacionActualReferencia? ValuacionActual { get; set; }
 }

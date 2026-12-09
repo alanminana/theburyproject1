@@ -5,6 +5,7 @@ using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Models;
 using TheBuryProject.Services.Validators;
 using TheBuryProject.ViewModels;
@@ -38,6 +39,46 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     private readonly IContratoVentaCreditoService _contratoVentaCreditoService;
     private readonly IProductoUnidadService _productoUnidadService;
     private readonly ILogger<CotizacionConversionService> _logger;
+    // Fase 4.9: presupuestos en USD (opcionales: sin ellos un presupuesto en USD no se convierte).
+    private readonly ICotizacionPactoProvider? _cotizacionPacto;
+    private readonly ICajaDolaresService? _cajaDolares;
+
+    /// <summary>
+    /// Fase 4.9: cotización con la que se convierte un presupuesto en USD. La del presupuesto si sigue vigente; si cambió, la vigente solo si se
+    /// le mostró al operador (reconfirmación). Devuelve un resultado fallido (sin efectos) en cualquier otro caso.
+    /// </summary>
+    private async Task<(CotizacionPacto? Pacto, CotizacionConversionResultado? Rechazo)> ResolverPactoConversionAsync(
+        Cotizacion cotizacion, CotizacionConversionRequest request, CancellationToken cancellationToken)
+    {
+        if (_cotizacionPacto is null || _cajaDolares is null)
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, ["Las ventas en dólares no están disponibles en esta instalación."]));
+        if (_cajaDolares.MotivoNoDisponible() is { } motivo)
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, ["Las ventas en dólares no están disponibles: " + motivo]));
+        if (request.ConfirmarVenta)
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id,
+                ["Un presupuesto en dólares se convierte en una venta sin confirmar: confirmala y facturala desde la venta, donde se elige el cobro."]));
+        if (PactoVentaUsd.MotivoMedioNoPermitido(MapearTipoPago(cotizacion.MedioPagoSeleccionado)) is { } medio)
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, [medio]));
+        var vigente = await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken);
+        if (vigente is null)
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id,
+                ["No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar."]));
+        if (vigente.Id != cotizacion.CotizacionPactadaId && request.CotizacionPactoMostradaId != vigente.Id)
+            return (null, new CotizacionConversionResultado
+            {
+                Exitoso = false,
+                CotizacionId = cotizacion.Id,
+                CotizacionDolarCambio = true,
+                CotizacionVigente = vigente.Valor,
+                CotizacionVigenteId = vigente.Id,
+                Errores =
+                [
+                    $"La cotización del dólar cambió desde el presupuesto (de $ {cotizacion.CotizacionPactada:N2} a $ {vigente.Valor:N2}). " +
+                    "Los precios en dólares se conservan; sus pesos se recalculan con la cotización vigente. Revisá el importe y confirmá la conversión."
+                ]
+            });
+        return (vigente, null);
+    }
 
     public CotizacionConversionService(
         AppDbContext context,
@@ -50,8 +91,12 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         ICajaService cajaService,
         IContratoVentaCreditoService contratoVentaCreditoService,
         IProductoUnidadService productoUnidadService,
-        ILogger<CotizacionConversionService> logger)
+        ILogger<CotizacionConversionService> logger,
+        ICotizacionPactoProvider? cotizacionPacto = null,
+        ICajaDolaresService? cajaDolares = null)
     {
+        _cotizacionPacto = cotizacionPacto;
+        _cajaDolares = cajaDolares;
         _context = context;
         _numberGenerator = numberGenerator;
         _precioResolver = precioResolver;
@@ -93,6 +138,10 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         int cotizacionId,
         CancellationToken cancellationToken = default)
     {
+        // Se lee ANTES que los precios: si cambia en el medio, la referencia queda vieja y la conversión se rechaza.
+        var referencia = await ReferenciaMonetaria.LeerAsync(_context, cancellationToken);
+        var referenciaVista = referencia.Token;
+
         var cotizacion = await _context.Cotizaciones
             .Include(c => c.Detalles)
             .FirstOrDefaultAsync(c => c.Id == cotizacionId, cancellationToken);
@@ -141,6 +190,14 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             }
         }
 
+        // Fase 4.9: un presupuesto en USD se revisa en dólares (los US$ de cada línea son el contrato; sus pesos dependen de la cotización) y
+        // contra la cotización vigente, que es con la que se convertiría (reconfirmación si cambió).
+        var enUsd = cotizacion.MonedaComercial == CodigoMoneda.USD;
+        var vigenteUsd = enUsd && _cotizacionPacto is not null ? await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken) : null;
+        var cotizacionCambio = enUsd && vigenteUsd is not null && vigenteUsd.Id != cotizacion.CotizacionPactadaId;
+        if (enUsd && vigenteUsd is null)
+            errores.Add("No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.");
+
         var detallesPreview = new List<CotizacionConversionDetallePreview>();
         bool hayCambiosDePrecios = false;
         bool hayProductosTrazables = false;
@@ -157,6 +214,17 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             decimal? precioActual = precioActualResult?.PrecioFinalConIva;
             bool precioCambio = precioActual.HasValue
                 && Math.Abs(precioActual.Value - detalle.PrecioUnitarioSnapshot) > 0.01m;
+            decimal? cotizadoUsd = null, actualUsd = null;
+            if (enUsd)
+            {
+                cotizadoUsd = detalle.PrecioUnitarioPactadoUsd;
+                // US$ contractual = publicado al centavo (mismo redondeo que el simulador y el pacto).
+                actualUsd = referencia.Dolarizado
+                    ? PactoVentaUsd.UsdPublicado(precioActualResult, producto?.PrecioVentaUsd) is { } publicado
+                        ? decimal.Round(publicado, PactoVentaUsd.DecimalesUsd, MidpointRounding.AwayFromZero) : null
+                    : precioActual is { } pesosHoy && vigenteUsd is not null ? PactoVentaUsd.TotalUsd(pesosHoy, vigenteUsd.Valor) : null;
+                precioCambio = cotizadoUsd.HasValue && actualUsd.HasValue && cotizadoUsd.Value != actualUsd.Value;
+            }
 
             // Ya elegida en la cotización (ProductoUnidadId): no hace falta advertir, se revalida y
             // se marca Vendida recién al convertir (ver ConvertirAVentaAsync).
@@ -166,8 +234,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             if (precioCambio)
             {
                 hayCambiosDePrecios = true;
-                detalleAdvertencias.Add(
-                    $"El precio cambió de {detalle.PrecioUnitarioSnapshot:C} a {precioActual:C}.");
+                detalleAdvertencias.Add(enUsd
+                    ? $"El precio en dólares cambió de US$ {cotizadoUsd:N2} a US$ {actualUsd:N2}."
+                    : $"El precio cambió de {detalle.PrecioUnitarioSnapshot:C} a {precioActual:C}.");
             }
             if (requiereUnidad)
             {
@@ -175,9 +244,11 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 detalleAdvertencias.Add("Requiere selección de unidad física antes de confirmar la venta.");
             }
 
-            decimal? diferenciaUnitaria = precioActual.HasValue
+            // En USD la diferencia en pesos mezclaría el cambio de precio con el de cotización: se informa en dólares.
+            decimal? diferenciaUnitaria = precioActual.HasValue && !enUsd
                 ? precioActual.Value - detalle.PrecioUnitarioSnapshot
                 : null;
+            decimal? diferenciaUnitariaUsd = cotizadoUsd.HasValue && actualUsd.HasValue ? actualUsd.Value - cotizadoUsd.Value : null;
             decimal? diferenciaTotal = diferenciaUnitaria.HasValue
                 ? diferenciaUnitaria.Value * (int)detalle.Cantidad
                 : null;
@@ -195,12 +266,19 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 RequiereUnidadFisica = requiereUnidad,
                 DiferenciaUnitaria = diferenciaUnitaria,
                 DiferenciaTotal = diferenciaTotal,
+                PrecioCotizadoUsd = cotizadoUsd,
+                PrecioActualUsd = actualUsd,
+                DiferenciaUnitariaUsd = diferenciaUnitariaUsd,
+                DiferenciaTotalUsd = diferenciaUnitariaUsd * (int)detalle.Cantidad,
                 Advertencias = detalleAdvertencias
             });
         }
 
         if (hayCambiosDePrecios)
             advertencias.Add("Uno o más precios cambiaron desde que se emitió la cotización. Revisar antes de confirmar la venta.");
+        if (cotizacionCambio)
+            advertencias.Add($"La cotización del dólar cambió desde el presupuesto (de $ {cotizacion.CotizacionPactada:N2} a $ {vigenteUsd!.Valor:N2}). " +
+                             "Con el precio cotizado se conservan los US$ de cada producto y sus pesos se recalculan con la vigente; se pedirá reconfirmar.");
 
         if (hayProductosTrazables)
             advertencias.Add("Hay productos que requieren selección de unidad física. Deberán asignarse antes de confirmar la venta.");
@@ -218,11 +296,17 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             ClienteFaltante = clienteFaltante,
             CotizacionVencida = vencida,
             HayCambiosDePrecios = hayCambiosDePrecios,
+            ReferenciaMonetaria = referenciaVista,
             HayProductosTrazables = hayProductosTrazables,
             TotalCotizado = cotizacion.TotalSeleccionado ?? cotizacion.TotalBase,
             ImporteEnvio = cotizacion.ImporteEnvio,
             TotalACobrar = cotizacion.TotalACobrar,
             AnticipoCotizado = cotizacion.Anticipo,
+            MonedaComercial = cotizacion.MonedaComercial,
+            TotalPactadoUsd = cotizacion.TotalPactadoUsd,
+            CotizacionPresupuesto = cotizacion.CotizacionPactada,
+            CotizacionVigente = vigenteUsd?.Valor,
+            CotizacionCambio = cotizacionCambio,
             Detalles = detallesPreview
         };
     }
@@ -257,6 +341,15 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
 
         if (TieneDescuentosManuales(cotizacion) && !PuedeAplicarDescuentos())
             bloqueos.Add(new CotizacionMiVentaBloqueo { Codigo = "sin_permiso_descuento", Mensaje = MensajeConversionSinPermisoDescuento });
+
+        // Fase 4.9: un presupuesto en dólares se convierte en una venta sin confirmar (el cobro en dólares se elige en la venta).
+        if (cotizacion.MonedaComercial == CodigoMoneda.USD)
+            bloqueos.Add(new CotizacionMiVentaBloqueo
+            {
+                Codigo = "presupuesto_usd",
+                Mensaje = "Un presupuesto en dólares no se confirma desde el cotizador: continuá con el asistente y confirmá y facturá desde la venta.",
+                AccionSugerida = "Continuar con wizard"
+            });
 
         var clienteId = request.ClienteIdOverride ?? cotizacion.ClienteId;
         if (clienteId is null && ErrorContactoLibre(cotizacion) is { } errorContacto)
@@ -349,7 +442,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         // que ConfirmarYFacturarSiCorrespondeAsync termina invocando — se revalidan igual ahí,
         // esto sólo evita crear una Venta que después ese mismo método va a dejar sin confirmar.
         const string modulo = "ventas";
-        if (!_currentUserService.HasPermission(modulo, "update"))
+        // Ronda de seguridad 4.9: confirmar exige ventas.confirm (ya no basta ventas.update).
+        if (!_currentUserService.HasPermission(modulo, "confirm"))
             bloqueos.Add(new CotizacionMiVentaBloqueo { Codigo = "sin_permiso_confirmar", Mensaje = "No tenés permiso para confirmar ventas." });
 
         if (request.Facturar && !TipoFacturaEmision.EsPermitido(request.TipoFactura))
@@ -442,6 +536,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         string usuario,
         CancellationToken cancellationToken = default)
     {
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         // Validación previa fuera de la transacción
         var cotizacion = await _context.Cotizaciones
             .Include(c => c.Detalles)
@@ -465,6 +561,15 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 VentaConstants.PermisoDescuento.Claim,
                 _currentUserService.GetUsername());
             return CotizacionConversionResultado.Fallido(cotizacionId, [MensajeConversionSinPermisoDescuento]);
+        }
+
+        CotizacionPacto? pactoUsd = null;
+        if (cotizacion.MonedaComercial == CodigoMoneda.USD)
+        {
+            var (pacto, rechazo) = await ResolverPactoConversionAsync(cotizacion, request, cancellationToken);
+            if (rechazo is not null)
+                return rechazo;
+            pactoUsd = pacto;
         }
 
         // Antes de crear la venta (y mucho antes de confirmarla): si se pidió facturar con un tipo
@@ -508,6 +613,16 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             return CotizacionConversionResultado.Fallido(cotizacionId, productosInactivos);
 
         // Evaluar advertencias según política de precios y opciones del request
+        // Con precio ACTUAL en modo dolarizado, aceptar las advertencias vale para la cotización del dólar que se vio.
+        // Con el precio cotizado el importe sale de la cotización guardada y el dólar no lo cambia.
+        if (!request.UsarPrecioCotizado)
+        {
+            var vigente = await ReferenciaMonetaria.LeerAsync(_context, cancellationToken);
+            if (vigente.Dolarizado && request.ReferenciaVista != vigente.Token)
+                return CotizacionConversionResultado.Fallido(cotizacionId,
+                    ["La cotización del dólar cambió desde la vista previa: los precios actuales son otros. No se convirtió nada: volvé a abrir la vista previa y revisalos."]);
+        }
+
         var advertencias = EvaluarAdvertencias(cotizacion, preciosActuales, request);
         if (advertencias.Count > 0 && !request.ConfirmarAdvertencias)
             return CotizacionConversionResultado.Fallido(cotizacionId,
@@ -526,12 +641,22 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 return CotizacionConversionResultado.Fallido(cotizacionId,
                     [$"La cotización ya no está en estado Emitida (estado actual: {cotizacionEnTx?.Estado}). Puede haber sido convertida concurrentemente."]);
 
+            // Fase 4.9: ninguna carga manual de cotización se intercala; la vigente tiene que seguir siendo la que se resolvió arriba.
+            if (pactoUsd is not null)
+            {
+                await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual);
+                if ((await _cotizacionPacto!.ObtenerVigenteAsync(cancellationToken))?.Id != pactoUsd.Id)
+                    return CotizacionConversionResultado.Fallido(cotizacionId,
+                        ["La cotización del dólar cambió mientras se convertía el presupuesto. No se convirtió nada: volvé a intentarlo."]);
+            }
+
             if (clienteId is null && ErrorContactoLibre(cotizacionEnTx) is { } errorContactoEnTx)
                 return CotizacionConversionResultado.Fallido(cotizacionId, [errorContactoEnTx]);
 
             var numero = await _numberGenerator.GenerarNumeroAsync(EstadoVenta.Confirmada);
 
             var tipoPago = MapearTipoPago(cotizacionEnTx.MedioPagoSeleccionado);
+            var vendedorUserId = await UsuarioIdAutenticadoAsync(cancellationToken);
 
             var venta = new Venta
             {
@@ -547,7 +672,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 Estado = EstadoVenta.Cotizacion,
                 TipoPago = tipoPago,
                 AperturaCajaId = null,
-                VendedorUserId = null,
+                // Fase 4.9 (circuito de permisos): la venta convertida es del usuario autenticado que la prepara (mismo criterio que
+                // VentaService.CreateAsync); con ventas.editdraft solo él la puede modificar después.
+                VendedorUserId = vendedorUserId,
                 VendedorNombre = usuario,
                 Observaciones = ConstruirObservaciones(cotizacionEnTx, request),
                 EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere,
@@ -555,7 +682,13 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 CotizacionOrigenId = cotizacionId
             };
 
-            var detalles = ConstruirDetalles(cotizacionEnTx, request, preciosActuales, productos);
+            if (pactoUsd is not null)
+            {
+                venta.MonedaComercial = CodigoMoneda.USD;
+                PactoVentaUsd.FijarCotizacion(venta, pactoUsd);
+            }
+            var catalogoDolarizado = pactoUsd is not null && (await ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Dolarizado;
+            var detalles = ConstruirDetalles(cotizacionEnTx, request, preciosActuales, productos, pactoUsd?.Valor, catalogoDolarizado);
 
             var erroresUnidades = await ValidarUnidadesFisicasAsync(detalles, productos, cancellationToken);
             if (erroresUnidades.Count > 0)
@@ -704,6 +837,17 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             if (venta.Envio is { IncluidoEnTotal: true, TipoEnvio: not null } envioConvertido)
                 envioConvertido.CostoEstandarServicio = await ServiciosVentaPrecios.ObtenerCostoAsync(_context, envioConvertido.TipoEnvio!.Value);
 
+            // Con el precio que quedó en la venta (el cotizado o el vigente) y la cotización del dólar de ahora.
+            (await ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Sellar(venta, venta.Detalles);
+            if (pactoUsd is not null)
+            {
+                // Igual que la venta en USD directa: se traza con su cotización pactada y el total pactado sale del total a cobrar.
+                venta.CotizacionAplicada = pactoUsd.Valor;
+                foreach (var linea in venta.Detalles)
+                    linea.PrecioUnitarioUsd = ConversionPrecios.AUsd(linea.PrecioUnitario, pactoUsd.Valor);
+                PactoVentaUsd.CompletarTotal(venta);
+            }
+
             _context.Ventas.Add(venta);
             cotizacionEnTx.Estado = EstadoCotizacion.ConvertidaAVenta;
 
@@ -803,16 +947,41 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             return (false, false, null);
 
         const string modulo = "ventas";
-        const string accionActualizar = "update";
+        const string accionActualizar = "confirm"; // ventas.confirm: única facultad que confirma
         const string accionFacturar = "invoice";
 
         if (!_currentUserService.HasPermission(modulo, accionActualizar))
             return (false, false, "No tenés permiso para confirmar la venta. Quedó creada; podés confirmarla desde Venta/Edit.");
 
+        // Fase 4.9: con «Facturar» (y el permiso), confirmar, cobrar y facturar van en UNA transacción: si la factura falla, la venta
+        // queda creada sin confirmar (nada de stock, caja ni cobro) y se puede reintentar desde Venta/Edit.
+        if (request.Facturar && _currentUserService.HasPermission(modulo, accionFacturar))
+        {
+            try
+            {
+                var facturaViewModel = new FacturaViewModel
+                {
+                    VentaId = venta.Id,
+                    FechaEmision = RelojComercial.Sistema.InicioDiaComercial,
+                    Tipo = request.TipoFactura
+                };
+                var resultado = await _ventaService.ConfirmarYFacturarAsync(
+                    venta.Id, request.CobroDolares?.ACobro(), facturaViewModel, claveOperacion: null);
+                return resultado.Confirmada
+                    ? (true, resultado.Facturada, null)
+                    : (false, false, "No se pudo confirmar la venta.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return (false, false, ex.Message + " La venta quedó creada sin confirmar: podés completarla desde Venta/Edit.");
+            }
+        }
+
         bool ventaConfirmada;
         try
         {
-            ventaConfirmada = await _ventaService.ConfirmarVentaAsync(venta.Id);
+            // Fase 4.8: con «Dólares billete» la recepción va en la misma transacción que la confirmación; si se rechaza, la venta queda sin confirmar.
+            ventaConfirmada = await _ventaService.ConfirmarVentaAsync(venta.Id, request.CobroDolares?.ACobro());
         }
         catch (InvalidOperationException ex)
         {
@@ -828,24 +997,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         if (!request.Facturar)
             return (true, false, null);
 
-        if (!_currentUserService.HasPermission(modulo, accionFacturar))
-            return (true, false, "La venta se confirmó pero no tenés permiso para facturar. Podés facturarla desde Venta/Details.");
-
-        try
-        {
-            var facturaViewModel = new FacturaViewModel
-            {
-                VentaId = venta.Id,
-                FechaEmision = RelojComercial.Sistema.InicioDiaComercial,
-                Tipo = request.TipoFactura
-            };
-            var facturada = await _ventaService.FacturarVentaAsync(venta.Id, facturaViewModel);
-            return (true, facturada, facturada ? null : "La venta se confirmó pero no se pudo generar la factura. Reintente facturar.");
-        }
-        catch (InvalidOperationException ex)
-        {
-            return (true, false, ex.Message);
-        }
+        return (true, false, "La venta se confirmó pero no tenés permiso para facturar. Podés facturarla desde Venta/Details.");
     }
 
     private static decimal? ResolverCostoEnvioConversion(decimal? costoRequest, decimal? costoCotizacion)
@@ -861,8 +1013,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     {
         var advertencias = new List<string>();
 
-        // Cambio de precios solo es advertencia "fuerte" si vamos a usar el precio cotizado
-        if (request.UsarPrecioCotizado)
+        // Cambio de precios solo es advertencia "fuerte" si vamos a usar el precio cotizado. Fase 4.9: no en un presupuesto en USD, que con el
+        // precio cotizado conserva los US$ de cada línea (comparar pesos mezclaría el cambio de cotización; el preview lo informa en US$).
+        if (request.UsarPrecioCotizado && cotizacion.MonedaComercial != CodigoMoneda.USD)
         {
             bool hayCambios = cotizacion.Detalles.Any(d =>
                 preciosActuales.TryGetValue(d.ProductoId, out var p)
@@ -873,6 +1026,17 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         }
 
         return advertencias;
+    }
+
+    // Solo un usuario real queda como dueño: sin sesión ("system") o con un id que no es un usuario, la venta queda sin vendedor
+    // (y entonces solo la edita quien tenga ventas.update), en lugar de romper la clave foránea.
+    private async Task<string?> UsuarioIdAutenticadoAsync(CancellationToken cancellationToken)
+    {
+        // Sin servicio de usuario (dobles de prueba) no hay dueño, igual que sin sesión.
+        var userId = _currentUserService?.GetUserId();
+        if (string.IsNullOrWhiteSpace(userId) || userId == "system")
+            return null;
+        return await _context.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken) ? userId : null;
     }
 
     private static void ValidarEstadoConvertible(Cotizacion cotizacion, List<string> errores)
@@ -1016,10 +1180,15 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         if (cotizacion.CantidadCuotasSeleccionada.HasValue)
         {
             var cuotaInfo = $"Plan cotizado: {cotizacion.CantidadCuotasSeleccionada} cuota(s)";
+            // Fase 4.9: en un presupuesto en USD el plan referencial se anota en US$ a la cotización del presupuesto (texto histórico).
+            var qUsd = cotizacion.MonedaComercial == CodigoMoneda.USD && cotizacion.CotizacionPactada is > 0m ? cotizacion.CotizacionPactada : null;
+            string Importe(decimal pesos) => qUsd is { } q ? $"US$ {PactoVentaUsd.TotalUsd(pesos, q):N2}" : pesos.ToString("C");
             if (cotizacion.ValorCuotaSeleccionada.HasValue)
-                cuotaInfo += $" de {cotizacion.ValorCuotaSeleccionada:C}";
+                cuotaInfo += $" de {Importe(cotizacion.ValorCuotaSeleccionada.Value)}";
             if (cotizacion.Anticipo > 0m)
-                cuotaInfo += $", anticipo {cotizacion.Anticipo:C}";
+                cuotaInfo += $", anticipo {Importe(cotizacion.Anticipo)}";
+            if (qUsd is { } cotizacionPresupuesto)
+                cuotaInfo += $" a $ {cotizacionPresupuesto:N2}";
             partes.Add(cuotaInfo + " (referencial — revisar antes de confirmar).");
         }
 
@@ -1061,7 +1230,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         Cotizacion cotizacion,
         CotizacionConversionRequest request,
         IReadOnlyDictionary<int, PrecioVigenteResultado> preciosActuales,
-        IReadOnlyDictionary<int, Producto> productos)
+        IReadOnlyDictionary<int, Producto> productos,
+        decimal? cotizacionPactoUsd = null,
+        bool catalogoDolarizado = false)
     {
         var detalles = new List<VentaDetalle>();
 
@@ -1074,6 +1245,19 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 && actual.PrecioFinalConIva > 0)
             {
                 precioUnitario = actual.PrecioFinalConIva;
+            }
+
+            // Fase 4.9: presupuesto en USD. Con el precio cotizado se conserva el precio CONTRACTUAL en US$ de la línea y sus pesos salen de la
+            // cotización de la conversión; con el precio actual manda el publicado en US$ hoy (mismo criterio que la venta en USD).
+            if (cotizacionPactoUsd is { } q)
+            {
+                preciosActuales.TryGetValue(detalle.ProductoId, out var vigenteUsd);
+                productos.TryGetValue(detalle.ProductoId, out var productoUsd);
+                var usd = request.UsarPrecioCotizado
+                    ? detalle.PrecioUnitarioPactadoUsd
+                    : catalogoDolarizado ? PactoVentaUsd.UsdPublicado(vigenteUsd, productoUsd?.PrecioVentaUsd) : null;
+                if (usd is { } precioUsd)
+                    precioUnitario = PactoVentaUsd.PesosDesdeUsdPublicado(precioUsd, q);
             }
 
             int cantidad = (int)detalle.Cantidad;

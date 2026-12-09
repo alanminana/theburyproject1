@@ -231,6 +231,8 @@ namespace TheBuryProject.Services.Interfaces
         
         // Montos
         public decimal MontoTotalVencido { get; set; }
+        /// <summary>Fase 4.4: parte en dólares (US$) del total vencido; MontoTotalVencido la incluye convertida a la cotización de hoy.</summary>
+        public decimal MontoTotalVencidoUsd { get; set; }
         
         // Alertas
         public int AlertasActivas { get; set; }

@@ -127,6 +127,10 @@
                 .then(function (d) {
                     out.textContent = '';
                     if (!d.success) { out.appendChild(el('p', { 'class': 'doc-error', text: d.message || 'No se pudo generar la vista previa.' })); return; }
+                    if (d.documentoDePrueba) {
+                        // Fase 4.5 (C-12): crédito en dólares. Vista previa informativa del laboratorio, nunca un documento emitible.
+                        out.appendChild(el('p', { 'class': 'doc-error', role: 'status', text: 'DOCUMENTO DE PRUEBA de un crédito en dólares: solo informativo, sin validez legal (textos pendientes de aprobación, C-12).' }));
+                    }
                     out.appendChild(el('p', { 'class': 'doc-hint', text: d.datosReales ? 'Con datos de la operación indicada.' : 'Con datos de ejemplo.' }));
                     [lista('Errores de la plantilla', d.errores, 'doc-error'),
                      lista('Datos requeridos que faltan (bloquearían la emisión)', d.requeridasFaltantes, 'doc-error'),

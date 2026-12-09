@@ -46,6 +46,7 @@ namespace TheBuryProject.Controllers
             {
                 Filtro = filtro,
                 Resumen = resultado.Resumen,
+                ValuacionActual = resultado.ValuacionActual,
                 FechaCalculo = resultado.FechaCalculo,
                 Pagina = pagina,
                 TamanoPagina = TamanoPagina,

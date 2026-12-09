@@ -68,6 +68,28 @@ namespace TheBuryProject.Models.Entities
         [StringLength(2000)]
         public string? DetalleArqueo { get; set; }
 
+        // Fase 4.8: arqueo de DÓLARES BILLETE, independiente del de pesos. Null = la apertura no tuvo dólares (ni fondo ni movimientos).
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? ArqueoDolaresInicial { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? ArqueoDolaresIngresos { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? ArqueoDolaresEgresos { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? ArqueoDolaresEsperado { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? ArqueoDolaresContado { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? ArqueoDolaresDiferencia { get; set; }
+
+        [StringLength(1000)]
+        public string? ArqueoDolaresJustificacion { get; set; }
+
         // Navegaci�n
         public virtual AperturaCaja AperturaCaja { get; set; } = null!;
     }

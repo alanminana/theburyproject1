@@ -6,7 +6,16 @@ public sealed class CreditoSimulacionVentaRequest
 {
     /// <summary>Ignorado cuando <see cref="VentaId"/> tiene valor: el total real de la venta manda.</summary>
     public decimal TotalVenta { get; init; }
+
+    /// <summary>
+    /// Fase 4: unidad de cuenta del plan simulado. Por defecto pesos fijos (comportamiento de siempre). Con
+    /// <see cref="TheBuryProject.Models.Enums.ModalidadCredito.Dolares"/> la simulación solo corre si la compuerta de créditos en dólares está abierta.
+    /// </summary>
+    public TheBuryProject.Models.Enums.ModalidadCredito Modalidad { get; init; } = TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos;
     public decimal? Anticipo { get; init; }
+
+    /// <summary>Fase 4.9 (D49-P1): dólares billete del anticipo de una venta pactada en USD (sustituye a <see cref="Anticipo"/>).</summary>
+    public decimal? AnticipoBilleteUsd { get; init; }
     public int Cuotas { get; init; }
     public decimal? GastosAdministrativos { get; init; }
     public string? FechaPrimeraCuota { get; init; }

@@ -31,6 +31,7 @@
 
     <!-- App CSS -->
     <link rel="stylesheet" href="~/css/shared-components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/moneda-visualizacion.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/validation-motion.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/notas-rapidas.css" asp-append-version="true" />
@@ -41,6 +42,11 @@
 
     <!-- Tema Mercado Libre global (override de tokens; debe ir último) -->
     <link rel="stylesheet" href="~/css/theme-ml.css" asp-append-version="true" />
+    @if (NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString()))
+    {
+        <link rel="stylesheet" href="~/css/inventario-ui.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/inventario-pantallas.css" asp-append-version="true" />
+    }
 
     @RenderSection("Styles", required: false)
 
@@ -66,6 +72,16 @@
         string NavFont(bool active) => active ? "text-sm font-semibold" : "text-sm font-medium";
 
         string? NavCurrent(bool active) => active ? "page" : null;
+
+        // Fase 4.8: pantallas de cotizaciones y conversión, que ya trabajan en las dos monedas, no se convierten a la moneda de
+        // visualización (un precio del dólar no se muestra «en dólares»). Una vista también puede pedirlo con ViewData["MonedaFija"].
+        bool PantallaMonedaFija() => ViewData["MonedaFija"] is true
+            || currentController is "ConfiguracionMoneda" or "ConversionMoneda" or "PreciosDolares" or "CreditosDolares" or "DiferenciasCambio"
+            // Caja muestra la moneda COBRADA (efectivo físico): pesos y dólares billete con saldos y arqueos propios.
+            or "Caja" or "CajaDolares";
+        // Precios y costos del catálogo: con los precios dolarizados se ven en dólares a la cotización APLICADA a los precios.
+        // Fase 4.9: sin «CambiosPrecios»: su historial tiene precios de otras cotizaciones aplicadas y queda en pesos.
+        bool PantallaDePreciosDeCatalogo() => currentController is "Catalogo" or "Producto" or "ListaPrecio" or "ValoracionStock";
 
         var canViewNotifications = User.TienePermiso("notificaciones", "view");
         var canUpdateNotifications = User.TienePermiso("notificaciones", "update");
@@ -188,6 +204,8 @@
                 </div>
 
                 <div class="header-actions flex items-center gap-4 shrink-0">
+                    @* Fase 4.8: moneda de visualización (solo con la dolarización disponible; hoy, el laboratorio). *@
+                    @await Component.InvokeAsync("MonedaVisualizacion")
 
 
 
@@ -278,6 +296,7 @@
                             <div class="px-3 py-2 border-b border-slate-700 mb-1 sm:hidden">
                                 <p class="text-xs font-bold text-white truncate">@(User.Identity?.Name ?? "?")</p>
                                 <p class="text-xs text-slate-300 truncate">@roleDisplay</p>
+                                @await Component.InvokeAsync("MonedaVisualizacion", new { enMenu = true })
                             </div>
                             @if (showSistemas)
                             {
@@ -296,7 +315,8 @@
                                         var cfgActive = IsActive("ConfiguracionPago") || IsActive("ServiciosVenta")
                                             || IsActive("ConfiguracionRentabilidad") || IsActive("ConfiguracionMora")
                                             || IsActive("ConfiguracionContratoCredito") || IsActive("PlantillaContratoCredito")
-                                            || IsActive("DocumentosConfig") || IsActive("ConfiguracionCliente") || IsActive("PrefijosNumeracion");
+                                            || IsActive("DocumentosConfig") || IsActive("ConfiguracionCliente") || IsActive("PrefijosNumeracion")
+                                            || IsActive("ConfiguracionMoneda");
                                         <a class="user-menu-item" role="menuitem" aria-current="@NavCurrent(cfgActive)"
                                            asp-controller="ConfiguracionPago" asp-action="MediosPago">
                                             <span class="material-symbols-outlined icon-erp" aria-hidden="true">settings</span>
@@ -329,7 +349,9 @@
             </header>
 
             <!-- Page content -->
-            <div class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8"
+            <div class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8" data-moneda-raiz
+                 data-moneda-pantalla="@(PantallaMonedaFija() ? "fija" : "convertible")"
+                 data-moneda-precios="@(PantallaDePreciosDeCatalogo() ? "true" : "false")"
                  style="background-color:var(--pal-neutral-950);padding-bottom:6rem;">
                 @* Una vista que ya muestra su propio contexto (ficha de proveedor) puede ocultar la barra del módulo. *@
                 @if (barraModulo is not null && ViewData["SinBarraModulo"] is not true)
@@ -375,8 +397,13 @@
     <!-- App JS -->
     <script src="~/js/csrf-fetch.js" asp-append-version="true"></script>
     <script src="~/js/csp-actions.js" asp-append-version="true"></script>
+    @await Component.InvokeAsync("TokenMonetario")
     <script src="~/js/fecha-defaults.js" asp-append-version="true"></script>
     <script src="~/js/shared-ui.js" asp-append-version="true"></script>
+    @if (NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString()))
+    {
+        <script src="~/js/inventario-ui.js" asp-append-version="true"></script>
+    }
     <script src="~/js/validation-motion.js" asp-append-version="true"></script>
     <script src="~/js/input-rules.js" asp-append-version="true"></script>
     <script src="~/js/erp-table-cards.js" asp-append-version="true"></script>
@@ -389,6 +416,7 @@
     }
 
     <script src="~/js/layout.js" asp-append-version="true"></script>
+    <script src="~/js/moneda-visualizacion.js" asp-append-version="true"></script>
     <script src="~/js/modulo-tabs.js" asp-append-version="true"></script>
     <script src="~/js/notas-rapidas.js" asp-append-version="true"></script>
 

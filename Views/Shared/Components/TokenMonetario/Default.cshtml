@@ -1,0 +1,6 @@
+@model string
+@if (!string.IsNullOrEmpty(Model))
+{
+    <meta name="token-monetario" content="@Model" />
+    <script src="~/js/token-monetario.js" asp-append-version="true"></script>
+}

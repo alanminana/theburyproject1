@@ -82,6 +82,9 @@ namespace TheBuryProject.ViewModels.Punitorio
         [StringLength(500, ErrorMessage = "El motivo no puede superar los 500 caracteres.")]
         [Display(Name = "Motivo del cambio")]
         public string? MotivoCambio { get; set; }
+
+        /// <summary>Fase 4.7: moneda de los créditos a los que aplica la versión. Dólares solo se ofrece (y se acepta) en el laboratorio.</summary>
+        public TheBuryProject.Models.Enums.ModalidadCredito Moneda { get; set; } = TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos;
     }
 
     /// <summary>Agrupa todo lo que necesita la pestaña "Punitorios por mora" de CreditoPersonal_tw (PUN-ML8).</summary>
@@ -98,6 +101,9 @@ namespace TheBuryProject.ViewModels.Punitorio
         /// derivación autoritativa de <c>AplicacionRetroactiva</c> siempre la vuelve a hacer el servidor.
         /// </summary>
         public DateOnly HoyComercial { get; set; }
+
+        /// <summary>Fase 4.7: la misma información para los créditos en dólares (solo en el laboratorio; null fuera). Sin tasa predeterminada.</summary>
+        public ConfiguracionPunitorioPageViewModel? Dolares { get; set; }
     }
 
     /// <summary>Un punto de la vista previa (no autoritativa) devuelta por <c>PreviewPunitorio</c>.</summary>

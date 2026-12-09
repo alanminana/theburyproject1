@@ -66,7 +66,7 @@ namespace TheBuryProject.Services.Documentos
             var recibo = await TipoAsync(context, resultado, "RECIBO", "Recibo", "REC", CategoriaDocumento.Financiero, multiples: true);
 
             // Si el sistema anterior ya emitió contratos, la numeración continúa después de ellos (no pisa números existentes).
-            var emitidos = await context.ContratosVentaCredito.IgnoreQueryFilters().CountAsync();
+            var emitidos = await context.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().CountAsync();
             foreach (var t in new[] { contrato, pagare })
             {
                 if (t.UltimoNumero < emitidos)

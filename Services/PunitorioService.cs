@@ -37,6 +37,7 @@ namespace TheBuryProject.Services
         private readonly IRelojComercial _reloj;
         private readonly ICurrentUserService _currentUserService;
         private readonly ILogger<PunitorioService> _logger;
+        private readonly Moneda.ICompuertaCreditosDolarizados? _compuertaDolares;
 
         private const string ModuloCobranzas = "cobranzas";
         private const string AccionAplicarPunitorio = "applyfine";
@@ -52,19 +53,51 @@ namespace TheBuryProject.Services
             IPunitorioCalculator calculator,
             IRelojComercial reloj,
             ICurrentUserService currentUserService,
-            ILogger<PunitorioService> logger)
+            ILogger<PunitorioService> logger,
+            Moneda.ICompuertaCreditosDolarizados? compuertaDolares = null)
         {
             _context = context;
             _calculator = calculator;
             _reloj = reloj;
             _currentUserService = currentUserService;
             _logger = logger;
+            _compuertaDolares = compuertaDolares;
         }
+
+        /// <summary>
+        /// Fase 4.7 (C-07 aprobada): el motor es el mismo para las dos monedas. Una cuota en dólares usa SUS configuraciones (las de
+        /// <see cref="ModalidadCredito.Dolares"/>, independientes de las de pesos y sin ninguna predeterminada), sus importes en US$ (saldo
+        /// vencido en dólares, cobros en dólares) y las mismas reglas de gracia. El punitorio queda en US$ y se cobra en pesos a la cotización del cobro.
+        /// </summary>
+        private async Task<ModalidadCredito> ModalidadDeCuotaAsync(int cuotaId, CancellationToken cancellationToken) =>
+            await _context.Cuotas.ConCreditosEnDolares().AsNoTracking()
+                .Where(c => c.Id == cuotaId)
+                .Select(c => c.Credito.Modalidad)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        private Task<List<ConfiguracionPunitorio>> ConfiguracionesAsync(ModalidadCredito moneda, CancellationToken cancellationToken) =>
+            _context.ConfiguracionesPunitorio.AsNoTracking()
+                .Where(c => !c.IsDeleted && c.Moneda == moneda)
+                .ToListAsync(cancellationToken);
+
+        /// <summary>Escribir sobre un crédito en dólares exige la compuerta (laboratorio); se autoriza como cobranza: aplicar o anular un punitorio no es otorgar.</summary>
+        private async Task AutorizarEscrituraEnDolaresAsync(CancellationToken cancellationToken)
+        {
+            if (_compuertaDolares is null)
+                throw new CreditoDolarizadoNoHabilitadoException(Moneda.CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+            await _compuertaDolares.AutorizarAsync(Moneda.OperacionCreditoDolares.Cobrar, null, cancellationToken);
+        }
+
+        private static decimal MontoTotalCuota(Cuota c, bool usd) => usd ? c.MontoTotalUsd ?? 0m : c.MontoTotal;
+        private static decimal MontoPagadoCuota(Cuota c, bool usd) => usd ? c.MontoPagadoUsd ?? 0m : c.MontoPagado;
+        private static decimal? ImportePunitorioDelPago(PagoCuota p, bool usd) => usd ? p.ImporteAplicadoPunitorioUsd : p.ImporteAplicadoPunitorio;
+        private static decimal? ImporteCuotaDelPago(PagoCuota p, bool usd) => usd ? p.ImporteAplicadoCuotaUsd : p.ImporteAplicadoCuota;
 
         public async Task<PunitorioConsultaResultado> CalcularCuotaAsync(
             int cuotaId, DateOnly? fechaCalculo = null, CancellationToken cancellationToken = default)
         {
-            var cuota = await _context.Cuotas
+            var moneda = await ModalidadDeCuotaAsync(cuotaId, cancellationToken);
+            var cuota = await _context.Cuotas.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Pagos)
                 .FirstOrDefaultAsync(c => c.Id == cuotaId && !c.IsDeleted, cancellationToken)
@@ -72,13 +105,10 @@ namespace TheBuryProject.Services
 
             var fecha = fechaCalculo ?? _reloj.HoyComercial;
 
-            var configuraciones = await _context.ConfiguracionesPunitorio
-                .AsNoTracking()
-                .Where(c => !c.IsDeleted)
-                .ToListAsync(cancellationToken);
+            var configuraciones = await ConfiguracionesAsync(moneda, cancellationToken);
 
             var graciaRetroactiva = await ResolverReglaDeLaCuotaAsync(cuotaId, cancellationToken) == ReglaGraciaAplicada.Retroactiva;
-            var resultado = _calculator.Calcular(ConstruirEntrada(cuota, configuraciones, fecha, graciaRetroactiva));
+            var resultado = _calculator.Calcular(ConstruirEntrada(cuota, configuraciones, fecha, graciaRetroactiva, moneda));
 
             var pendiente = await ObtenerPunitorioAplicadoPendienteAsync(cuotaId, cancellationToken);
 
@@ -86,6 +116,7 @@ namespace TheBuryProject.Services
 
             return new PunitorioConsultaResultado
             {
+                EnDolares = moneda == ModalidadCredito.Dolares,
                 CuotaId = cuota.Id,
                 CreditoId = cuota.CreditoId,
                 FechaCalculo = fecha,
@@ -106,18 +137,17 @@ namespace TheBuryProject.Services
         public async Task<PunitorioCuotaDetalleResultado> ObtenerDetalleCuotaAsync(
             int cuotaId, CancellationToken cancellationToken = default)
         {
-            var cuota = await _context.Cuotas
+            var moneda = await ModalidadDeCuotaAsync(cuotaId, cancellationToken);
+            var usd = moneda == ModalidadCredito.Dolares;
+            var cuota = await _context.Cuotas.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Pagos)
                 .FirstOrDefaultAsync(c => c.Id == cuotaId && !c.IsDeleted, cancellationToken)
                 ?? throw new KeyNotFoundException($"Cuota #{cuotaId} no encontrada.");
 
-            var configuraciones = await _context.ConfiguracionesPunitorio
-                .AsNoTracking()
-                .Where(c => !c.IsDeleted)
-                .ToListAsync(cancellationToken);
+            var configuraciones = await ConfiguracionesAsync(moneda, cancellationToken);
 
-            var aplicaciones = await _context.PunitoriosAplicados
+            var aplicaciones = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(p => p.CuotaId == cuotaId)
                 .OrderByDescending(p => p.FechaAplicacion)
@@ -127,7 +157,7 @@ namespace TheBuryProject.Services
             var fechaCalculo = _reloj.HoyComercial;
             var graciaRetroactiva = ResolverReglaDeLaCuota(
                 aplicaciones.Where(a => a.Estado != EstadoPunitorioAplicado.Anulado).Select(a => a.DesgloseSnapshotJson)) == ReglaGraciaAplicada.Retroactiva;
-            var resultadoCalculo = _calculator.Calcular(ConstruirEntrada(cuota, configuraciones, fechaCalculo, graciaRetroactiva));
+            var resultadoCalculo = _calculator.Calcular(ConstruirEntrada(cuota, configuraciones, fechaCalculo, graciaRetroactiva, moneda));
 
             var pagosOrdenados = cuota.Pagos
                 .OrderByDescending(p => p.FechaPagoComercial)
@@ -135,28 +165,29 @@ namespace TheBuryProject.Services
                 .ToList();
 
             var aplicacionesProyectadas = aplicaciones
-                .Select(a => ProyectarAplicacion(a, pagosOrdenados))
+                .Select(a => ProyectarAplicacion(a, pagosOrdenados, usd))
                 .ToList();
             var aplicacionActiva = aplicacionesProyectadas.FirstOrDefault(a => a.EsActiva);
 
             var pagosIncompletos = pagosOrdenados
                 .Where(p => !p.HistorialCompleto ||
-                            p.ImporteAplicadoCuota is null ||
-                            p.ImporteAplicadoPunitorio is null)
+                            ImporteCuotaDelPago(p, usd) is null ||
+                            ImportePunitorioDelPago(p, usd) is null)
                 .ToList();
             var historialCompleto = pagosIncompletos.Count == 0;
 
             return new PunitorioCuotaDetalleResultado
             {
+                EnDolares = usd,
                 CuotaId = cuota.Id,
                 CreditoId = cuota.CreditoId,
                 NumeroCuota = cuota.NumeroCuota,
                 FechaVencimiento = DateOnly.FromDateTime(cuota.FechaVencimiento),
                 FechaCalculoComercial = fechaCalculo,
                 EstadoCuota = cuota.Estado,
-                MontoTotalCuota = cuota.MontoTotal,
-                MontoPagadoCapital = cuota.MontoPagado,
-                CapitalPendiente = Math.Max(0m, cuota.MontoTotal - cuota.MontoPagado),
+                MontoTotalCuota = MontoTotalCuota(cuota, usd),
+                MontoPagadoCapital = MontoPagadoCuota(cuota, usd),
+                CapitalPendiente = Math.Max(0m, MontoTotalCuota(cuota, usd) - MontoPagadoCuota(cuota, usd)),
                 HistorialCompleto = historialCompleto,
                 MotivoHistorialIncompleto = MotivoHistorialIncompleto(pagosIncompletos),
                 CuotaRowVersionBase64 = RowVersionBase64(cuota.RowVersion),
@@ -192,9 +223,10 @@ namespace TheBuryProject.Services
                     {
                         PagoCuotaId = p.Id,
                         FechaPagoComercial = p.FechaPagoComercial,
-                        ImporteTotal = p.ImporteTotal,
-                        ImporteAplicadoPunitorio = p.ImporteAplicadoPunitorio,
-                        ImporteAplicadoCuota = p.ImporteAplicadoCuota,
+                        // En dólares el detalle del punitorio habla en US$: lo acreditado, su parte de punitorio y su parte de cuota.
+                        ImporteTotal = usd ? p.ImporteUsdAcreditado ?? 0m : p.ImporteTotal,
+                        ImporteAplicadoPunitorio = ImportePunitorioDelPago(p, usd),
+                        ImporteAplicadoCuota = ImporteCuotaDelPago(p, usd),
                         MedioPago = p.MedioPago,
                         Estado = p.Estado,
                         Origen = p.Origen,
@@ -203,8 +235,8 @@ namespace TheBuryProject.Services
                         EsReversion = p.Origen == OrigenPagoCuota.Reversion,
                         ReversionDePagoCuotaId = p.PagoCuotaOrigenId,
                         HistorialCompleto = p.HistorialCompleto &&
-                            p.ImporteAplicadoCuota is not null &&
-                            p.ImporteAplicadoPunitorio is not null,
+                            ImporteCuotaDelPago(p, usd) is not null &&
+                            ImportePunitorioDelPago(p, usd) is not null,
                         MotivoHistorialIncompleto = p.MotivoIncompleto
                     })
                     .ToList()
@@ -215,16 +247,16 @@ namespace TheBuryProject.Services
             int cuotaId, CancellationToken cancellationToken = default)
         {
             // Modelo A: a lo sumo una fila Estado=Aplicado por cuota (índice único filtrado).
-            var activa = await _context.PunitoriosAplicados
+            var activa = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(p => p.CuotaId == cuotaId && p.Estado == EstadoPunitorioAplicado.Aplicado)
-                .Select(p => new { p.Id, p.Importe })
+                .Select(p => new { p.Id, p.Importe, p.Moneda })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (activa is null)
                 return 0m;
 
-            var pagado = await ObtenerMontoPagadoAplicacionAsync(activa.Id, cancellationToken);
+            var pagado = await ObtenerMontoPagadoAplicacionAsync(activa.Id, activa.Moneda == ModalidadCredito.Dolares, cancellationToken);
             return Math.Max(0m, activa.Importe - pagado);
         }
 
@@ -242,17 +274,17 @@ namespace TheBuryProject.Services
             // autoridad que ObtenerPunitorioAplicadoPendienteAsync, ejecutada en batch: una query trae
             // las aplicaciones activas de todas las cuotas pedidas, una segunda trae únicamente los
             // pagos atribuidos a esas aplicaciones. Nunca N+1, sin importar cuántas cuotas se pidan.
-            var activas = await _context.PunitoriosAplicados
+            var activas = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(p => idsUnicos.Contains(p.CuotaId) && p.Estado == EstadoPunitorioAplicado.Aplicado)
-                .Select(p => new { p.Id, p.CuotaId, p.Importe })
+                .Select(p => new { p.Id, p.CuotaId, p.Importe, p.Moneda })
                 .ToListAsync(cancellationToken);
 
             var idsAplicacionesActivas = activas.Select(a => a.Id).ToList();
 
             var pagos = idsAplicacionesActivas.Count == 0
                 ? new List<PagoCuota>()
-                : await _context.PagosCuota
+                : await _context.PagosCuota.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Where(p => p.PunitorioAplicadoId != null &&
                                 idsAplicacionesActivas.Contains(p.PunitorioAplicadoId.Value) &&
@@ -272,7 +304,7 @@ namespace TheBuryProject.Services
                 // Mismo fallback a cero que ObtenerMontoPagadoAplicacionAsync: los productores
                 // vigentes siempre guardan composición completa; una fila histórica ambigua no debe
                 // convertir el pendiente en una excepción ni en un valor negativo.
-                var pagado = ResolverMontoPagadoAplicacion(pagos, activa.Id) ?? 0m;
+                var pagado = ResolverMontoPagadoAplicacion(pagos, activa.Id, activa.Moneda == ModalidadCredito.Dolares) ?? 0m;
                 resultado[cuotaId] = Math.Max(0m, activa.Importe - pagado);
             }
 
@@ -284,13 +316,13 @@ namespace TheBuryProject.Services
         {
             // Tracked a propósito (sin AsNoTracking): el caller (cobro, PUN-ML6) necesita poder mutar
             // Estado dentro de su propia transacción/AppDbContext sin una consulta adicional.
-            var activa = await _context.PunitoriosAplicados
+            var activa = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                 .FirstOrDefaultAsync(p => p.CuotaId == cuotaId && p.Estado == EstadoPunitorioAplicado.Aplicado, cancellationToken);
 
             if (activa is null)
                 return null;
 
-            var pagado = await ObtenerMontoPagadoAplicacionAsync(activa.Id, cancellationToken);
+            var pagado = await ObtenerMontoPagadoAplicacionAsync(activa.Id, activa.Moneda == ModalidadCredito.Dolares, cancellationToken);
 
             return new PunitorioAplicadoProgreso
             {
@@ -309,10 +341,10 @@ namespace TheBuryProject.Services
         /// redundante en <see cref="PunitorioAplicado"/>.
         /// </summary>
         private async Task<decimal> ObtenerMontoPagadoAplicacionAsync(
-            int punitorioAplicadoId, CancellationToken cancellationToken)
+            int punitorioAplicadoId, bool usd, CancellationToken cancellationToken)
         {
             // Suma en cliente: el proveedor Sqlite (tests) no traduce Sum sobre decimal a SQL.
-            var pagos = await _context.PagosCuota
+            var pagos = await _context.PagosCuota.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(p => p.PunitorioAplicadoId == punitorioAplicadoId && p.Estado == EstadoPagoCuota.Aplicado)
                 .ToListAsync(cancellationToken);
@@ -320,7 +352,7 @@ namespace TheBuryProject.Services
             // Los productores vigentes siempre guardan composición completa. El fallback a cero
             // conserva el contrato histórico de este helper si apareciera una fila antigua ambigua;
             // el read model de PUN-ML9-B1, en cambio, expone null para no inventar ese progreso.
-            return ResolverMontoPagadoAplicacion(pagos, punitorioAplicadoId) ?? 0m;
+            return ResolverMontoPagadoAplicacion(pagos, punitorioAplicadoId, usd) ?? 0m;
         }
 
         /// <summary>
@@ -343,9 +375,12 @@ namespace TheBuryProject.Services
                     MotivoRechazoPunitorioAplicado.SolicitudInvalida,
                     "El motivo es obligatorio para aplicar un punitorio.");
 
+            var moneda = await ModalidadDeCuotaAsync(cuotaId, cancellationToken);
+            var usd = moneda == ModalidadCredito.Dolares;
+
             // El crédito se resuelve ANTES de abrir la transacción (sin locks retenidos): el lock del crédito es lo primero
             // que se toma adentro, igual que en el cobro y en la activación de un acuerdo (orden de locks de CreditoConcurrencia).
-            var creditoIdDeLaCuota = await _context.Cuotas.AsNoTracking()
+            var creditoIdDeLaCuota = await _context.Cuotas.ConCreditosEnDolares().AsNoTracking()
                 .Where(c => c.Id == cuotaId && !c.IsDeleted)
                 .Select(c => (int?)c.CreditoId)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -371,7 +406,7 @@ namespace TheBuryProject.Services
                         MotivoRechazoPunitorioAplicado.Conflicto,
                         $"La cuota quedó saldada por el acuerdo cumplido {acuerdoCumplido.NumeroAcuerdo}: no se aplican punitorios retroactivos sobre ella.");
 
-                var cuota = await _context.Cuotas
+                var cuota = await _context.Cuotas.ConCreditosEnDolares()
                     .Include(c => c.Pagos)
                     .FirstOrDefaultAsync(c => c.Id == cuotaId && !c.IsDeleted, cancellationToken);
 
@@ -388,17 +423,14 @@ namespace TheBuryProject.Services
                 // verificación previa (mensaje específico); el índice único filtrado sobre
                 // PunitoriosAplicados.CuotaId (ver AppDbContext) es la garantía real contra una
                 // carrera concurrente entre dos aplicaciones simultáneas.
-                var existeActiva = await _context.PunitoriosAplicados
+                var existeActiva = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                     .AnyAsync(p => p.CuotaId == cuotaId && p.Estado == EstadoPunitorioAplicado.Aplicado, cancellationToken);
                 if (existeActiva)
                     throw new PunitorioAplicadoRechazadoException(
                         MotivoRechazoPunitorioAplicado.Conflicto,
                         "Ya existe una aplicación activa de punitorio para esta cuota. Anulala antes de volver a aplicar.");
 
-                var configuraciones = await _context.ConfiguracionesPunitorio
-                    .AsNoTracking()
-                    .Where(c => !c.IsDeleted)
-                    .ToListAsync(cancellationToken);
+                var configuraciones = await ConfiguracionesAsync(moneda, cancellationToken);
 
                 var fechaCalculo = _reloj.HoyComercial;
                 var reglaDeLaCuota = await ResolverReglaDeLaCuotaAsync(cuotaId, cancellationToken);
@@ -409,7 +441,7 @@ namespace TheBuryProject.Services
                         "Para no cobrar de más no se aplican nuevos punitorios hasta que se revise y, de corresponder, se anule esa aplicación. " +
                         "Los importes ya confirmados y su cobro no se modifican.");
                 var graciaRetroactiva = reglaDeLaCuota == ReglaGraciaAplicada.Retroactiva;
-                var resultado = _calculator.Calcular(ConstruirEntrada(cuota, configuraciones, fechaCalculo, graciaRetroactiva));
+                var resultado = _calculator.Calcular(ConstruirEntrada(cuota, configuraciones, fechaCalculo, graciaRetroactiva, moneda));
 
                 ValidarEstadoCalculable(resultado);
 
@@ -418,7 +450,7 @@ namespace TheBuryProject.Services
                 // rechazado arriba — y pagadas; anuladas no cuentan) evita cobrar dos veces los mismos
                 // días cuando una aplicación anterior ya fue pagada y se quiere aplicar el diferencial
                 // de días transcurridos desde entonces.
-                var previas = await _context.PunitoriosAplicados
+                var previas = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                     .AsNoTracking()
                     .Where(p => p.CuotaId == cuotaId && p.Estado != EstadoPunitorioAplicado.Anulado)
                     .Select(p => p.Importe)
@@ -465,6 +497,7 @@ namespace TheBuryProject.Services
                     // historia, sigue siendo el atraso total como siempre.
                     DiasComputados = graciaRetroactiva ? resultado.DiasTranscurridos : resultado.Segmentos.Sum(sg => sg.DiasPunitorio),
                     Importe = diferencial,
+                    Moneda = moneda,
                     Estado = EstadoPunitorioAplicado.Aplicado,
                     ConfiguracionPunitorioId = configUnica?.Id,
                     Porcentaje = configUnica?.Porcentaje,
@@ -478,6 +511,8 @@ namespace TheBuryProject.Services
                     UsuarioAplicacion = usuarioAutorizado
                 };
 
+                if (usd)
+                    await AutorizarEscrituraEnDolaresAsync(cancellationToken);
                 _context.PunitoriosAplicados.Add(aplicado);
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -489,7 +524,7 @@ namespace TheBuryProject.Services
                 // arriba si existía) y las pagadas/anuladas no aportan pendiente.
                 var estadoAnterior = cuota.Estado;
                 cuota.Estado = EstadoCuotaResolver.Resolver(
-                    cuota.Estado, cuota.FechaVencimiento, fechaCalculo, cuota.MontoPagado, cuota.MontoTotal, diferencial);
+                    cuota.Estado, cuota.FechaVencimiento, fechaCalculo, MontoPagadoCuota(cuota, usd), MontoTotalCuota(cuota, usd), diferencial);
 
                 // Si la cuota deja de estar Pagada por esta aplicación, FechaPago ya no representa
                 // "cuándo quedó saldada" (contrato PUN-ML7 de Cuota.FechaPago) — se limpia.
@@ -553,12 +588,15 @@ namespace TheBuryProject.Services
 
             var usuarioAutorizado = ValidarAutorizacion(AccionAnularPunitorio, "anular");
 
+            var anularEnDolares = await _context.PunitoriosAplicados.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(p => p.Id == punitorioAplicadoId && p.Cuota.Credito.Modalidad == ModalidadCredito.Dolares, cancellationToken);
+
             if (string.IsNullOrWhiteSpace(comando.Motivo))
                 throw new PunitorioAplicadoRechazadoException(
                     MotivoRechazoPunitorioAplicado.SolicitudInvalida,
                     "El motivo es obligatorio para anular una aplicación de punitorio.");
 
-            var creditoIdDelPunitorio = await _context.PunitoriosAplicados.AsNoTracking()
+            var creditoIdDelPunitorio = await _context.PunitoriosAplicados.ConCreditosEnDolares().AsNoTracking()
                 .Where(p => p.Id == punitorioAplicadoId)
                 .Select(p => (int?)p.Cuota.CreditoId)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -571,7 +609,7 @@ namespace TheBuryProject.Services
                 if (creditoIdDelPunitorio.HasValue)
                     await CreditoConcurrencia.BloquearAsync(_context, creditoIdDelPunitorio.Value, cancellationToken);
 
-                var aplicado = await _context.PunitoriosAplicados
+                var aplicado = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                     .Include(p => p.Cuota)
                     .FirstOrDefaultAsync(p => p.Id == punitorioAplicadoId, cancellationToken);
 
@@ -602,7 +640,7 @@ namespace TheBuryProject.Services
                 // ya la habría pasado a Pagado, cubierto por el chequeo de arriba) no puede anularse
                 // silenciosamente: se perdería la atribución de un cobro real ya registrado en el
                 // ledger. Anular primero requiere resolver esos pagos por otra vía (fuera de alcance).
-                var montoPagado = await ObtenerMontoPagadoAplicacionAsync(aplicado.Id, cancellationToken);
+                var montoPagado = await ObtenerMontoPagadoAplicacionAsync(aplicado.Id, anularEnDolares, cancellationToken);
                 if (montoPagado > 0m)
                     throw new PunitorioAplicadoRechazadoException(
                         MotivoRechazoPunitorioAplicado.Conflicto,
@@ -621,11 +659,14 @@ namespace TheBuryProject.Services
                 var cuota = aplicado.Cuota;
                 var estadoAnterior = cuota.Estado;
                 cuota.Estado = EstadoCuotaResolver.Resolver(
-                    cuota.Estado, cuota.FechaVencimiento, _reloj.HoyComercial, cuota.MontoPagado, cuota.MontoTotal, 0m);
+                    cuota.Estado, cuota.FechaVencimiento, _reloj.HoyComercial,
+                    MontoPagadoCuota(cuota, anularEnDolares), MontoTotalCuota(cuota, anularEnDolares), 0m);
 
                 if (estadoAnterior != EstadoCuota.Pagada && cuota.Estado == EstadoCuota.Pagada)
                     cuota.FechaPago = _reloj.HoyComercial.ToDateTime(TimeOnly.MinValue);
 
+                if (anularEnDolares)
+                    await AutorizarEscrituraEnDolaresAsync(cancellationToken);
                 await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
 
@@ -702,9 +743,9 @@ namespace TheBuryProject.Services
         }
 
         private static PunitorioAplicacionDetalle ProyectarAplicacion(
-            PunitorioAplicado aplicacion, IReadOnlyList<PagoCuota> pagos)
+            PunitorioAplicado aplicacion, IReadOnlyList<PagoCuota> pagos, bool usd)
         {
-            var importePagado = ResolverMontoPagadoAplicacion(pagos, aplicacion.Id);
+            var importePagado = ResolverMontoPagadoAplicacion(pagos, aplicacion.Id, usd);
 
             var estado = importePagado.HasValue &&
                          aplicacion.Estado is EstadoPunitorioAplicado.Aplicado or EstadoPunitorioAplicado.Pagado
@@ -742,18 +783,19 @@ namespace TheBuryProject.Services
         }
 
         private static decimal? ResolverMontoPagadoAplicacion(
-            IEnumerable<PagoCuota> pagos, int punitorioAplicadoId)
+            IEnumerable<PagoCuota> pagos, int punitorioAplicadoId, bool usd = false)
         {
             var pagosEfectivos = pagos
                 .Where(p => p.PunitorioAplicadoId == punitorioAplicadoId &&
                             p.Estado == EstadoPagoCuota.Aplicado)
                 .ToList();
 
+            // En dólares, lo pagado de un punitorio se mide en US$ (los pesos cobrados dependen de la cotización de cada cobro).
             if (pagosEfectivos.Any(p =>
-                    !p.HistorialCompleto || p.ImporteAplicadoPunitorio is null))
+                    !p.HistorialCompleto || ImportePunitorioDelPago(p, usd) is null))
                 return null;
 
-            return pagosEfectivos.Sum(p => p.ImporteAplicadoPunitorio!.Value);
+            return pagosEfectivos.Sum(p => ImportePunitorioDelPago(p, usd)!.Value);
         }
 
         private static EstadoCalculoPunitorioDetalle ResolverEstadoDetalle(PunitorioCalculoResultado resultado)
@@ -898,7 +940,7 @@ namespace TheBuryProject.Services
 
         private async Task<ReglaGraciaAplicada> ResolverReglaDeLaCuotaAsync(int cuotaId, CancellationToken cancellationToken)
         {
-            var snapshots = await _context.PunitoriosAplicados
+            var snapshots = await _context.PunitoriosAplicados.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(p => p.CuotaId == cuotaId && p.Estado != EstadoPunitorioAplicado.Anulado)
                 .Select(p => p.DesgloseSnapshotJson)
@@ -908,22 +950,34 @@ namespace TheBuryProject.Services
         }
 
         private static PunitorioCalculoEntrada ConstruirEntrada(
-            Cuota cuota, IReadOnlyList<ConfiguracionPunitorio> configuraciones, DateOnly fechaCalculo, bool graciaRetroactiva = false) => new()
+            Cuota cuota, IReadOnlyList<ConfiguracionPunitorio> configuraciones, DateOnly fechaCalculo, bool graciaRetroactiva = false,
+            ModalidadCredito moneda = ModalidadCredito.PesosFijos)
         {
-            GraciaRetroactiva = graciaRetroactiva,
-            MontoOriginalCuota = cuota.MontoTotal,
-            FechaVencimiento = DateOnly.FromDateTime(cuota.FechaVencimiento),
-            FechaCalculo = fechaCalculo,
-            PagosAplicados = cuota.Pagos
-                .Select(p => new PagoAplicadoPunitorioEntrada
+            var entradas = AEntradas(configuraciones);
+            // Fase 4.7: en dólares, el mismo motor sobre el saldo vencido en US$ y lo cancelado en US$ (PunitorioDolares.ConstruirEntrada).
+            return moneda == ModalidadCredito.Dolares
+                ? Moneda.PunitorioDolares.ConstruirEntrada(cuota, entradas, fechaCalculo, graciaRetroactiva)
+                : new PunitorioCalculoEntrada
                 {
-                    FechaPagoComercial = p.FechaPagoComercial,
-                    ImporteAplicadoCuota = p.ImporteAplicadoCuota,
-                    Estado = p.Estado,
-                    HistorialCompleto = p.HistorialCompleto
-                })
-                .ToList(),
-            Configuraciones = configuraciones
+                    GraciaRetroactiva = graciaRetroactiva,
+                    MontoOriginalCuota = cuota.MontoTotal,
+                    FechaVencimiento = DateOnly.FromDateTime(cuota.FechaVencimiento),
+                    FechaCalculo = fechaCalculo,
+                    PagosAplicados = cuota.Pagos
+                        .Select(p => new PagoAplicadoPunitorioEntrada
+                        {
+                            FechaPagoComercial = p.FechaPagoComercial,
+                            ImporteAplicadoCuota = p.ImporteAplicadoCuota,
+                            Estado = p.Estado,
+                            HistorialCompleto = p.HistorialCompleto
+                        })
+                        .ToList(),
+                    Configuraciones = entradas
+                };
+        }
+
+        internal static List<ConfiguracionPunitorioEntrada> AEntradas(IReadOnlyList<ConfiguracionPunitorio> configuraciones) =>
+            configuraciones
                 .Select(c => new ConfiguracionPunitorioEntrada
                 {
                     Id = c.Id,
@@ -935,8 +989,7 @@ namespace TheBuryProject.Services
                     Activa = c.Activa,
                     AplicacionRetroactiva = c.AplicacionRetroactiva
                 })
-                .ToList()
-        };
+                .ToList();
 
         private static List<ConfiguracionPunitorio> ConfiguracionesUsadasEnSegmentos(
             PunitorioCalculoResultado resultado, IReadOnlyList<ConfiguracionPunitorio> configuraciones)

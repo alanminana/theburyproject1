@@ -20,6 +20,11 @@ public class ListaPrecioFilaProducto
     public decimal PrecioBase { get; set; }
     public decimal? PrecioEnLista { get; set; }
     public decimal? CostoEnLista { get; set; }
+
+    /// <summary>Referencias en USD (solo con la dolarización activa).</summary>
+    public decimal? CostoProductoUsd { get; set; }
+    public decimal? PrecioBaseUsd { get; set; }
+    public decimal? PrecioEnListaUsd { get; set; }
     public decimal? MargenPorcentaje { get; set; }
     public DateTime? VigenciaDesde { get; set; }
     public bool? EsManual { get; set; }
@@ -141,6 +146,10 @@ public class FijarPrecioViewModel
     public string ProductoNombre { get; set; } = string.Empty;
     public decimal CostoProducto { get; set; }
     public decimal PrecioBase { get; set; }
+
+    /// <summary>Referencias en USD (solo con la dolarización activa).</summary>
+    public decimal? CostoProductoUsd { get; set; }
+    public decimal? PrecioBaseUsd { get; set; }
     public decimal? PrecioSugerido { get; set; }
 
     public decimal? Precio { get; set; }

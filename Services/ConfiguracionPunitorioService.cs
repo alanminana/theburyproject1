@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.DTOs;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -36,11 +37,15 @@ namespace TheBuryProject.Services
         }
 
         public async Task<ConfiguracionPunitorioVigente> ObtenerVigenteAsync(
-            DateOnly fechaComercial, CancellationToken cancellationToken = default)
+            DateOnly fechaComercial, CancellationToken cancellationToken = default) =>
+            await ObtenerVigenteAsync(fechaComercial, ModalidadCredito.PesosFijos, cancellationToken);
+
+        public async Task<ConfiguracionPunitorioVigente> ObtenerVigenteAsync(
+            DateOnly fechaComercial, ModalidadCredito moneda, CancellationToken cancellationToken = default)
         {
             var version = await _context.ConfiguracionesPunitorio
                 .AsNoTracking()
-                .Where(c => !c.IsDeleted && c.VigenteDesde <= fechaComercial)
+                .Where(c => !c.IsDeleted && c.Moneda == moneda && c.VigenteDesde <= fechaComercial)
                 .OrderByDescending(c => c.VigenteDesde)
                 .ThenByDescending(c => c.Id)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -66,9 +71,10 @@ namespace TheBuryProject.Services
             if (esRetroactiva)
                 ValidarRetroactividad(comando);
 
+            // Fase 4.7: cada moneda tiene su propia cadena de versiones.
             var ultimaVigencia = await _context.ConfiguracionesPunitorio
                 .AsNoTracking()
-                .Where(c => !c.IsDeleted)
+                .Where(c => !c.IsDeleted && c.Moneda == comando.Moneda)
                 .OrderByDescending(c => c.VigenteDesde)
                 .Select(c => (DateOnly?)c.VigenteDesde)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -91,7 +97,8 @@ namespace TheBuryProject.Services
                 AplicacionRetroactiva = comando.AplicacionRetroactiva,
                 VigenteDesde = comando.VigenteDesde,
                 Activa = comando.Activa,
-                MotivoCambio = comando.MotivoCambio
+                MotivoCambio = comando.MotivoCambio,
+                Moneda = comando.Moneda
             };
 
             _context.ConfiguracionesPunitorio.Add(nueva);
@@ -114,12 +121,16 @@ namespace TheBuryProject.Services
             return nueva;
         }
 
+        public Task<IReadOnlyList<ConfiguracionPunitorio>> ListarHistorialAsync(
+            CancellationToken cancellationToken = default) =>
+            ListarHistorialAsync(ModalidadCredito.PesosFijos, cancellationToken);
+
         public async Task<IReadOnlyList<ConfiguracionPunitorio>> ListarHistorialAsync(
-            CancellationToken cancellationToken = default)
+            ModalidadCredito moneda, CancellationToken cancellationToken = default)
         {
             return await _context.ConfiguracionesPunitorio
                 .AsNoTracking()
-                .Where(c => !c.IsDeleted)
+                .Where(c => !c.IsDeleted && c.Moneda == moneda)
                 .OrderByDescending(c => c.VigenteDesde)
                 .ToListAsync(cancellationToken);
         }

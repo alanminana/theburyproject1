@@ -107,6 +107,46 @@ namespace TheBuryProject.ViewModels
         public bool CreditoEstaConfigurado { get; set; }
 
         /// <summary>
+        /// Fase 4: unidad de cuenta elegida para el crédito. Pesos fijos por defecto. Dólares solo si la compuerta del laboratorio está abierta y el usuario
+        /// es SuperAdmin (se verifica en el servidor, nunca por este campo). Una vez configurado el crédito la modalidad no cambia.
+        /// </summary>
+        public ModalidadCredito Modalidad { get; set; } = ModalidadCredito.PesosFijos;
+
+        /// <summary>Aceptación expresa del cliente al plan en dólares (C-15).</summary>
+        public bool AceptaDolares { get; set; }
+
+        /// <summary>Cotización que se le mostró al cliente; el servidor exige que siga vigente al otorgar.</summary>
+        public int? TipoCambioAceptadoId { get; set; }
+
+        /// <summary>Solo para mostrar: el servidor nunca toma la cotización de este campo.</summary>
+        public decimal? TipoCambioMostrado { get; set; }
+
+        /// <summary>Solo vista: la compuerta está abierta y el usuario puede otorgar en dólares; si no, el selector de modalidad no se muestra.</summary>
+        public bool DolaresDisponibles { get; set; }
+
+        /// <summary>Solo vista: la modalidad ya fijada en el crédito (no se puede cambiar).</summary>
+        public bool ModalidadFijada { get; set; }
+
+        // ===== Fase 4.9 (D49-P1): financiación de una venta pactada en USD. =====
+
+        /// <summary>Dólares billete con los que el cliente paga el anticipo. Vacío: el anticipo se paga en pesos (<see cref="Anticipo"/>).</summary>
+        [Display(Name = "Anticipo en dólares billete")]
+        [Range(0, 1000000, ErrorMessage = "El valor debe ser mayor o igual a 0")]
+        public decimal? AnticipoBilleteUsd { get; set; }
+
+        /// <summary>Cotización del pacto con la que se mostraron los importes; el servidor exige que siga siendo la de la venta.</summary>
+        public int? CotizacionPactoMostradaId { get; set; }
+
+        /// <summary>Solo vista: la venta está pactada en dólares.</summary>
+        public bool VentaEnDolares { get; set; }
+
+        /// <summary>Solo vista: total pactado y cotización del pacto de la venta.</summary>
+        public decimal? VentaTotalPactadoUsd { get; set; }
+        public decimal? VentaCotizacionPactada { get; set; }
+        public string? VentaCotizacionPactadaFuente { get; set; }
+        public DateTime? VentaCotizacionPactadaFechaUtc { get; set; }
+
+        /// <summary>
         /// F2 (Micro-lote 6): el operador decide en la configuración cobrar la primera cuota al
         /// confirmar la venta. Solo aplica cuando la primera cuota vence en la fecha comercial actual.
         /// </summary>
