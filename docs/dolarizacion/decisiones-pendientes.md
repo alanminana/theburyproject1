@@ -23,6 +23,8 @@ D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-01 a C-12 y
 
 La activación efectiva de la dolarización queda bloqueada fuera del laboratorio hasta completar la fase 3.
 
+> **A10 (2026-12-09):** la activación ya no depende solo del laboratorio: requiere la autorización explícita de la instalación por un SuperAdmin (cerrada por defecto). Las decisiones fiscales, contables y legales que siguen abiertas (C-00, C-12, C-13, VP-05, VP-06, VP-07) están registradas en código y cerradas fuera del laboratorio. Ver [activacion-comercial-a10.md](activacion-comercial-a10.md) §3 y §8.
+
 **Aprobado después (2026-11-28):**
 
 - Administrador puede consultar y actualizar cotizaciones.

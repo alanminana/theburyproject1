@@ -8,16 +8,41 @@ namespace TheBuryProject.Controllers
 {
     /// <summary>
     /// Fase 4.5 (C-15): habilitación de los créditos en dólares (global y por plan); fase 4.7: condiciones en dólares de cada plan (tasa y gastos). Ver el estado exige el permiso de configurar créditos; cambiarlo, el rol
-    /// SuperAdmin (verificado también por el servicio) y un motivo, que queda auditado. Fuera del laboratorio la compuerta sigue cerrada por código.
+    /// SuperAdmin (verificado también por el servicio) y un motivo, que queda auditado. A10: además la instalación debe estar autorizada explícitamente (cerrada por defecto).
     /// </summary>
     [Authorize]
     [PermisoRequerido(Modulo = "creditos", Accion = "configure")]
     [Route("Configuracion/CreditosDolares")]
-    public class CreditosDolaresController(IHabilitacionCreditosDolares habilitacion) : Controller
+    public class CreditosDolaresController(IHabilitacionCreditosDolares habilitacion, IInstalacionDolares instalacion) : Controller
     {
         [HttpGet("")]
         public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
             View("Index_tw", await habilitacion.ObtenerEstadoAsync(cancellationToken));
+
+        /// <summary>A10 (T1): autoriza esta instalación a operar en dólares. Exige la palabra de confirmación, el motivo y la declaración de aprobaciones.</summary>
+        [HttpPost("Instalacion/Autorizar")]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.SuperAdmin)]
+        public Task<IActionResult> AutorizarInstalacion(string? motivo, bool declaraAprobaciones, string? confirmacion, CancellationToken cancellationToken) =>
+            !string.Equals(confirmacion?.Trim(), ConfirmacionAutorizar, StringComparison.Ordinal)
+                ? Task.FromResult(Rechazar($"Escribí {ConfirmacionAutorizar} para confirmar la autorización."))
+                : EjecutarAsync(() => instalacion.AutorizarAsync(motivo ?? string.Empty, declaraAprobaciones, cancellationToken),
+                    "Instalación autorizada para operar en dólares. Siguen bloqueadas las operaciones con criterio fiscal, contable o legal pendiente.");
+
+        [HttpPost("Instalacion/Revocar")]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.SuperAdmin)]
+        public Task<IActionResult> RevocarInstalacion(string? motivo, CancellationToken cancellationToken) =>
+            EjecutarAsync(() => instalacion.RevocarAsync(motivo ?? string.Empty, cancellationToken),
+                "Autorización revocada: no se pueden iniciar operaciones nuevas en dólares. Los créditos en dólares ya otorgados se siguen cobrando.");
+
+        public const string ConfirmacionAutorizar = "AUTORIZAR";
+
+        private IActionResult Rechazar(string mensaje)
+        {
+            TempData["Error"] = mensaje;
+            return RedirectToAction(nameof(Index));
+        }
 
         [HttpPost("Global")]
         [ValidateAntiForgeryToken]

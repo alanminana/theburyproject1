@@ -3,29 +3,38 @@ using TheBuryProject.Data;
 
 namespace TheBuryProject.Services.Moneda
 {
-    /// <summary>Decide si en esta instalación se puede activar o revaluar la dolarización.</summary>
+    /// <summary>Decide si en esta instalación se puede activar o revaluar la dolarización (y operar caja, traslados y visualización en dólares).</summary>
     public interface ICompuertaDolarizacion
     {
         /// <summary>Null si se permite; si no, el motivo para mostrar.</summary>
         string? MotivoDeBloqueo(AppDbContext context);
+
+        /// <summary>
+        /// A10: cobrar cuotas de créditos en dólares que YA existen. Tras revocar la autorización sigue abierto (como en pesos: deshabilitar nunca impide cobrar).
+        /// Por defecto igual a <see cref="MotivoDeBloqueo"/>; la compuerta real lo separa por capacidad.
+        /// </summary>
+        string? MotivoDeBloqueoCobroCredito(AppDbContext context) => MotivoDeBloqueo(context);
     }
 
     /// <summary>
-    /// Hasta completar la integración comercial (fase 3), la activación y la revaluación solo funcionan en el
-    /// laboratorio: Development conectado a la base exclusiva de LocalDB. Está en el código a propósito: ninguna
-    /// configuración ni permiso lo habilita en otra instalación. La reversión no pasa por esta compuerta.
+    /// A10 (T2): abre en el laboratorio (Development conectado a la base exclusiva de LocalDB) o en una instalación que un SuperAdmin autorizó
+    /// explícitamente (<see cref="IInstalacionDolares"/>). Nunca por <c>Environment</c>, variable ni permiso. La reversión no pasa por esta compuerta.
     /// </summary>
-    public sealed class CompuertaSoloLaboratorio(IHostEnvironment entorno) : ICompuertaDolarizacion
+    public sealed class CompuertaInstalacionDolares(IHostEnvironment entorno) : ICompuertaDolarizacion
     {
-        public const string Motivo =
-            "La activación está bloqueada fuera del laboratorio hasta completar la integración con ventas, " +
-            "presupuestos, compras, devoluciones y reportes.";
-
         public string? MotivoDeBloqueo(AppDbContext context) =>
+            EsLaboratorio(entorno, context)
+                ? null
+                : ReglaInstalacionDolares.Evaluar(false, InstalacionDolares.LeerEstado(context), CapacidadDolares.OperarEnDolares);
+
+        public string? MotivoDeBloqueoCobroCredito(AppDbContext context) =>
+            EsLaboratorio(entorno, context)
+                ? null
+                : ReglaInstalacionDolares.Evaluar(false, InstalacionDolares.LeerEstado(context), CapacidadDolares.CobrarCredito);
+
+        private static bool EsLaboratorio(IHostEnvironment entorno, AppDbContext context) =>
             entorno.IsDevelopment()
             && context.Database.IsSqlServer()
-            && LaboratorioGuard.EsBaseDeLaboratorio(context.Database.GetConnectionString())
-                ? null
-                : Motivo;
+            && LaboratorioGuard.EsBaseDeLaboratorio(context.Database.GetConnectionString());
     }
 }

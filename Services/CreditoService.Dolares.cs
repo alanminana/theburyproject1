@@ -352,7 +352,7 @@ namespace TheBuryProject.Services
         private async Task<(CotizacionDeuda Cotizacion, AutorizacionCotizacionVencida? Autorizacion)> AutorizarCobroEnDolaresAsync(string? motivoCotizacionVencida)
         {
             if (_compuertaDolares is null || _cotizacionesDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
 
             // Ninguna publicación de cotización se intercala hasta el commit del cobro (el bloqueo vive toda la transacción).
             await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual);
@@ -379,7 +379,7 @@ namespace TheBuryProject.Services
         /// <summary>Fase 4.8: dólares billete al cobrar: caja en dólares disponible, permiso de movimientos de caja, efectivo y sin recargo ni descuento del medio.</summary>
         private void ExigirCobroEnDolaresBillete(string medioPago, decimal porcentajeAjuste)
         {
-            if (_cajaDolares is null || _cajaDolares.MotivoNoDisponible() is not null)
+            if (_cajaDolares is null || _cajaDolares.MotivoNoDisponibleParaCobroCredito() is not null)
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, "La caja en dólares no está disponible: cobrá en pesos.");
             if (!_currentUserService.HasPermission("caja", "movements"))
                 throw new PagoCuotaRechazadoException(MotivoRechazoPagoCuota.SolicitudInvalida, "Para recibir dólares billete hace falta el permiso de movimientos de caja (caja.movements).");

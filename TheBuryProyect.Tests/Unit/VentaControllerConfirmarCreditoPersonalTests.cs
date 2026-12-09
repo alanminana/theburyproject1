@@ -251,7 +251,7 @@ public class VentaControllerConfirmarCreditoPersonalTests
 
             Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
             Assert.Equal(0, ventaService.ConfirmarVentaCreditoCallCount);
-            Assert.Equal(compuerta is null ? TheBuryProject.Services.Moneda.CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio : "cerrada por prueba",
+            Assert.Equal(compuerta is null ? TheBuryProject.Services.Moneda.ReglaInstalacionDolares.MotivoNoAutorizada : "cerrada por prueba",
                 controller.TempData["Error"]);
         }
     }

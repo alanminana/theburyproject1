@@ -893,9 +893,9 @@ namespace TheBuryProject.Controllers
                     ModelState.AddModelError(nameof(form.VigenteDesde), "La fecha elegida es retroactiva y requiere permiso administrativo específico.");
             }
 
-            // 4.7: la configuración de punitorios en dólares solo existe en el laboratorio de créditos en dólares.
-            if (form.Moneda == ModalidadCredito.Dolares && !EsLaboratorioDolares())
-                ModelState.AddModelError(nameof(form.Moneda), "Los punitorios de créditos en dólares solo se configuran en el laboratorio.");
+            // 4.7 / A10: la configuración de punitorios en dólares solo existe en el laboratorio o en una instalación autorizada por un SuperAdmin.
+            if (form.Moneda == ModalidadCredito.Dolares && !DolaresDisponibles())
+                ModelState.AddModelError(nameof(form.Moneda), "Los punitorios de créditos en dólares se configuran cuando la instalación está autorizada para operar en dólares.");
 
             if (ModelState.IsValid)
             {
@@ -1005,14 +1005,15 @@ namespace TheBuryProject.Controllers
             return Json(new PunitorioPreviewViewModel { MontoReferencia = montoReferencia, Puntos = puntos });
         }
 
-        private bool EsLaboratorioDolares() =>
-            HttpContext?.RequestServices?.GetService(typeof(TheBuryProject.Services.Moneda.ILaboratorioDolares))
-                is TheBuryProject.Services.Moneda.ILaboratorioDolares laboratorio && laboratorio.EsLaboratorio();
+        private bool DolaresDisponibles() =>
+            HttpContext?.RequestServices?.GetService(typeof(TheBuryProject.Services.Moneda.IInstalacionDolares))
+                is TheBuryProject.Services.Moneda.IInstalacionDolares instalacion
+            && instalacion.MotivoDeBloqueo(TheBuryProject.Services.Moneda.CapacidadDolares.OperarEnDolares) is null;
 
         private async Task<ConfiguracionPunitorioPageViewModel> ConstruirPunitorioPageAsync()
         {
             var pesos = await ConstruirPunitorioPageAsync(ModalidadCredito.PesosFijos);
-            if (EsLaboratorioDolares())
+            if (DolaresDisponibles())
                 pesos.Dolares = await ConstruirPunitorioPageAsync(ModalidadCredito.Dolares);
             return pesos;
         }

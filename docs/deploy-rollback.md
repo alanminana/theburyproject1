@@ -317,6 +317,16 @@ Se bloquea siempre que el operador no pase el flag explícitamente — independi
 cambio es en realidad compatible o no; la decisión de categoría (§14) queda a cargo del operador,
 nunca automatizada.
 
+### 18.1 Guarda de dólares (A10)
+
+Aunque el operador pase `--confirm-compatible`, `rollback.sh` rechaza (exit 9, registro `etapa=rollback-dolares`) volver a una imagen que **no declara
+soporte de dólares** (etiqueta `com.theburyproject.dolares.soporte`, la agrega el `Dockerfile`) cuando la base ya tiene operaciones en dólares: precios
+dolarizados, conversiones, créditos, cobros, ventas, presupuestos, movimientos de caja o traslados (`scripts/sql/dolarizacion-detectar-operaciones.sql`,
+solo lectura). Si no puede consultar la base, también rechaza salvo que la imagen declare soporte. No hay bandera para saltearla. Corre con el lock tomado y la app detenida (nadie escribe mientras se cuenta) y antes de sustituir la imagen; si rechaza, vuelve a levantar la app actual.
+
+Las imágenes anteriores a A10 no tienen la etiqueta. Una vez que existan operaciones en dólares, la salida es un *forward-fix* o restaurar un respaldo anterior
+a la primera operación (se pierde lo posterior). Probado sin Docker: `bash scripts/deploy/test-rollback-dolares.sh`. Detalle: [dolarizacion/activacion-comercial-a10.md](dolarizacion/activacion-comercial-a10.md) §4.
+
 ## 19. DB rollback (distinto de rollback de aplicación)
 
 - **Application rollback** (`B → A` manteniendo la DB): lo hace `rollback.sh`. Es lo único que

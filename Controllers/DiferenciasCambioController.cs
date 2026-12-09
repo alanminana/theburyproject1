@@ -15,14 +15,14 @@ namespace TheBuryProject.Controllers
     [Authorize]
     [PermisoRequerido(Modulo = "reportes", Accion = "view")]
     [Route("Reporte/DiferenciasCambio")]
-    public class DiferenciasCambioController(IDiferenciasCambioService diferencias, ILaboratorioDolares laboratorio) : Controller
+    public class DiferenciasCambioController(IDiferenciasCambioService diferencias, IInstalacionDolares laboratorio) : Controller
     {
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
 
         [HttpGet("")]
         public async Task<IActionResult> Index(DateOnly? desde, DateOnly? hasta, int? clienteId, string? credito, CancellationToken cancellationToken)
         {
-            if (!laboratorio.EsLaboratorio())
+            if (laboratorio.MotivoCriterioPendiente(CriterioPendienteDolares.DiferenciaDeCambio) is not null)
                 return NotFound();
             if (desde is { } d && hasta is { } h && d > h)
             {
@@ -36,7 +36,7 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "reportes", Accion = "export")]
         public async Task<IActionResult> Csv(DateOnly? desde, DateOnly? hasta, int? clienteId, string? credito, CancellationToken cancellationToken)
         {
-            if (!laboratorio.EsLaboratorio())
+            if (laboratorio.MotivoCriterioPendiente(CriterioPendienteDolares.DiferenciaDeCambio) is not null)
                 return NotFound();
             var reporte = await diferencias.ConsultarAsync(new FiltroDiferenciasCambio(desde, hasta, clienteId, credito), cancellationToken);
             var sb = new StringBuilder();
@@ -60,7 +60,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Vincular(int pagoCuotaId, TipoComprobanteDiferenciaCambio tipo, string? numero, DateOnly? fecha, string? importe,
             string? observaciones, string? volverA, CancellationToken cancellationToken)
         {
-            if (!laboratorio.EsLaboratorio())
+            if (laboratorio.MotivoCriterioPendiente(CriterioPendienteDolares.DiferenciaDeCambio) is not null)
                 return NotFound();
             try
             {
@@ -90,7 +90,7 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "creditos", Accion = "configure")]
         public async Task<IActionResult> Quitar(int id, string? motivo, string? volverA, CancellationToken cancellationToken)
         {
-            if (!laboratorio.EsLaboratorio())
+            if (laboratorio.MotivoCriterioPendiente(CriterioPendienteDolares.DiferenciaDeCambio) is not null)
                 return NotFound();
             try
             {

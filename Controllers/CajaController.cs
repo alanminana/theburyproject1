@@ -410,7 +410,7 @@ namespace TheBuryProject.Controllers
 
         #endregion
 
-        /// <summary>Fase 4.8: la caja en dólares billete solo existe con la compuerta de dolarización abierta (hoy, el laboratorio).</summary>
+        /// <summary>Fase 4.8: la caja en dólares billete solo existe con la compuerta de dolarización abierta (laboratorio o instalación autorizada por un SuperAdmin).</summary>
         private bool CajaDolaresDisponible() =>
             HttpContext?.RequestServices?.GetService(typeof(Services.Moneda.ICompuertaDolarizacion)) is Services.Moneda.ICompuertaDolarizacion compuerta
             && compuerta.MotivoDeBloqueo(_context) is null;

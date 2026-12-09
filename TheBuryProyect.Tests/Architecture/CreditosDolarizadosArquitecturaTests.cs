@@ -193,7 +193,47 @@ public class CreditosDolarizadosArquitecturaTests
     }
 
     [Fact]
-    public void Etapa45_NoQuedaNingunLectorPendiente_PeroFueraDelLaboratorioLaCompuertaSigueCerrada()
+    public void LaAutorizacionDeLaInstalacion_SoloLaEscribeElServicioDeInstalacion()
+    {
+        // A10 (T1): los campos de autorización y la llave que habilita su escritura solo los toca InstalacionDolares (y la barrera/modelo que los definen).
+        var permitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Data/AppDbContext.cs", "Data/CreditosDolaresSaveGuard.cs", "Data/MonedaModelConfiguration.cs",
+            "Models/Entities/ConfiguracionMoneda.cs", "Services/Moneda/InstalacionDolares.cs"
+        };
+        var escritura = new Regex(
+            @"(CambioAutorizacionInstalacionDolaresPermitido|InstalacionDolares(Autorizada|CambiadaPor|CambiadaUtc|PrimeraAutorizacionUtc))\s*(=|\?\?=)[^=]",
+            RegexOptions.Compiled);
+        var infractores = ArchivosCs()
+            .Where(a => !a.Relativa.StartsWith("Migrations/") && !permitidos.Contains(a.Relativa))
+            .Where(a => escritura.IsMatch(File.ReadAllText(a.Ruta)))
+            .Select(a => a.Relativa).ToList();
+
+        Assert.True(infractores.Count == 0,
+            "Solo InstalacionDolares puede escribir la autorización de la instalación para operar en dólares: " + string.Join(", ", infractores));
+    }
+
+    [Fact]
+    public void LasCompuertasDeDolarizacion_NoDecidenPorElEntornoSoloEnProduccion()
+    {
+        // A10 (T2): la regla de la instalación vive en un solo lugar. Ningún servicio, controlador ni vista consulta el laboratorio por su cuenta.
+        var infractores = ArchivosCs()
+            .Where(a => a.Relativa.StartsWith("Services/") || a.Relativa.StartsWith("Controllers/") || a.Relativa.StartsWith("ViewComponents/"))
+            .Where(a => !a.Relativa.StartsWith("Services/Moneda/"))
+            .Where(a =>
+            {
+                var t = File.ReadAllText(a.Ruta);
+                return t.Contains("EsLaboratorioFase4", StringComparison.Ordinal) || t.Contains("BasesLaboratorioDolares", StringComparison.Ordinal)
+                       || t.Contains("ILaboratorioDolares", StringComparison.Ordinal);
+            })
+            .Select(a => a.Relativa).ToList();
+
+        Assert.True(infractores.Count == 0,
+            "Usan el laboratorio directamente en vez de IInstalacionDolares/CriteriosPendientesDolares: " + string.Join(", ", infractores));
+    }
+
+    [Fact]
+    public void Etapa45_NoQuedaNingunLectorPendiente_PeroSinAutorizacionDeLaInstalacionLaCompuertaSigueCerrada()
     {
         // El contador real es el único que vale: ningún lector de deuda queda sin saber manejar dólares.
         Assert.Equal(0, LectoresDeDeudaEnDolares.Pendientes);
@@ -201,8 +241,8 @@ public class CreditosDolarizadosArquitecturaTests
 
         // Aun sin lectores pendientes, con la habilitación y con cotización vigente, fuera del laboratorio no abre para nada.
         foreach (var operacion in new[] { OperacionCreditoDolares.Otorgar, OperacionCreditoDolares.Cobrar })
-            Assert.Equal(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio,
-                CompuertaCreditosDolarizados.Evaluar(false, true, TheBuryProject.Models.Enums.EstadoCotizacionDolar.Vigente, 0, operacion, true));
+            Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada,
+                CompuertaCreditosDolarizados.Evaluar(ReglaInstalacionDolares.MotivoNoAutorizada, true, TheBuryProject.Models.Enums.EstadoCotizacionDolar.Vigente, 0, operacion, true));
         Assert.False(CompuertaCreditosDolarizados.EsLaboratorioFase4("Production", true,
             @"Server=(localdb)\MSSQLLocalDB;Database=" + TheBuryProject.Data.LaboratorioGuard.BaseFase4 + ";Trusted_Connection=True"));
     }

@@ -35,7 +35,7 @@ public sealed partial class OtorgamientoDolaresTests
             new VentaNumberGenerator(_ctx, NullLogger<VentaNumberGenerator>.Instance),
             new PrecioVigenteResolver(_ctx), _usuario, validacion, _caja, creditoDisponible,
             new StubContratoVentaCreditoService(), new StubConfiguracionPagoServiceVenta(),
-            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones, habilitacionDolares: _habilitacion, cajaDolares: CajaDolares());
+            compuertaDolares: _compuerta, cotizacionesDolares: _cotizaciones, habilitacionDolares: _habilitacion, cajaDolares: CajaDolares(), instalacionDolares: new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba());
     }
 
     /// <summary>Registros de cotización para las FK del pacto (la cotización vigente la decide el doble <see cref="CotizacionControlada"/>).</summary>

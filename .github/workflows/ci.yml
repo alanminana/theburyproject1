@@ -291,6 +291,7 @@ jobs:
       - name: Tests de scripts de backup y monitor
         run: |
           bash scripts/backup/test-hardening.sh
+          bash scripts/deploy/test-rollback-dolares.sh
           bash scripts/install/test-install.sh
           bash scripts/install/test-verificadores-sql.sh
           bash scripts/install/test-tailscale-policy.sh

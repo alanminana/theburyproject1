@@ -186,7 +186,7 @@ public sealed partial class DolarizacionTests : IDisposable
     [InlineData("lote", "lote(s) de precios sin resolver")]
     [InlineData("vigencia-futura", "vigencia futura")]
     [InlineData("mercadolibre", "Mercado Libre")]
-    [InlineData("compuerta", "bloqueada")]
+    [InlineData("compuerta", "no está autorizada")]
     [InlineData("extrema", "cambiarían al activar")]
     public async Task Activar_ConPrecondicionIncumplida_SeBloqueaYNoCambiaNada(string caso, string esperado)
     {
@@ -209,7 +209,7 @@ public sealed partial class DolarizacionTests : IDisposable
         if (caso == "mercadolibre")
             _context.MercadoLibreConfiguraciones.Add(new MercadoLibreConfiguracion { SyncAutomaticaPrecio = true });
         if (caso == "compuerta")
-            _compuerta.Motivo = CompuertaSoloLaboratorio.Motivo;
+            _compuerta.Motivo = ReglaInstalacionDolares.MotivoNoAutorizada;
         await _context.SaveChangesAsync();
 
         var vista = await Conversiones().PrevisualizarAsync(TipoConversionMonetaria.Activacion);
@@ -223,20 +223,20 @@ public sealed partial class DolarizacionTests : IDisposable
     [Fact]
     public void CompuertaDeProduccion_BloqueaTodoLoQueNoSeaElLaboratorio()
     {
-        var compuerta = new CompuertaSoloLaboratorio(new EntornoDePrueba("Development"));
+        var compuerta = new CompuertaInstalacionDolares(new EntornoDePrueba("Development"));
 
         // SQLite no es la base exclusiva del laboratorio.
-        Assert.Equal(CompuertaSoloLaboratorio.Motivo, compuerta.MotivoDeBloqueo(_context));
+        Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada, compuerta.MotivoDeBloqueo(_context));
 
         using var otraBase = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=TheBuryProjectDb;Trusted_Connection=True").Options);
-        Assert.Equal(CompuertaSoloLaboratorio.Motivo, compuerta.MotivoDeBloqueo(otraBase));
+        Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada, compuerta.MotivoDeBloqueo(otraBase));
 
         using var laboratorio = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=" + LaboratorioGuard.BaseActiva + ";Trusted_Connection=True").Options);
         // BaseActiva depende del marcador local del laboratorio (TheBuryDolar_dev en las fases 1 a 3, TheBuryDolar_f4 en la fase 4).
         Assert.Null(compuerta.MotivoDeBloqueo(laboratorio));
-        Assert.NotNull(new CompuertaSoloLaboratorio(new EntornoDePrueba("Production")).MotivoDeBloqueo(laboratorio));
+        Assert.NotNull(new CompuertaInstalacionDolares(new EntornoDePrueba("Production")).MotivoDeBloqueo(laboratorio));
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public sealed partial class DolarizacionTests : IDisposable
     public async Task Revertir_NoDependeDeLaCompuerta_PeroSiDeResolverLotes()
     {
         await ActivarAsync(1000m);
-        _compuerta.Motivo = CompuertaSoloLaboratorio.Motivo;
+        _compuerta.Motivo = ReglaInstalacionDolares.MotivoNoAutorizada;
         var lote = await Precios().SimularCambioMasivoAsync("pendiente", TipoCambio.PorcentajeSobrePrecioActual,
             TipoAplicacion.Aumento, 10m, [_listaId]);
 
