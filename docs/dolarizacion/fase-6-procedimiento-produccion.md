@@ -1,6 +1,6 @@
 # Fase 6: procedimiento de integración y despliegue a producción (ENSAYADO, NO EJECUTADO EN PRODUCCIÓN)
 
-Estado: **ensayado en pilas descartables** (autorizaciones A1, A3, A4 y A5; ver §13). **La ventana de producción (§14) no está autorizada ni ejecutada.** Este documento no ejecuta nada: no fusiona, no migra bases reales, no despliega y no toca infraestructura. Cada acción que cambia algo fuera de esta rama figura en la sección 11 con su pedido de autorización. Resultados del ensayo: `fase-5-integracion-ensayo.md`; controles previos: `fase-5-preparacion-produccion.md` (este documento los ordena y completa).
+Estado: **ensayado en pilas descartables** (autorizaciones A1, A3, A4 y A5; ver §13). **La ventana de producción (§14) no está autorizada ni ejecutada.** Este documento no ejecuta nada: no fusiona, no migra bases reales, no despliega y no toca infraestructura. Cada acción que cambia algo fuera de esta rama figura en la sección 11 con su pedido de autorización. Matriz de aceptación y pruebas posteriores: `fase-6-aceptacion.md`. Pendientes de la activación comercial: `activacion-comercial-pendientes-tecnicos.md`. Resultados del ensayo: `fase-5-integracion-ensayo.md`; controles previos: `fase-5-preparacion-produccion.md` (este documento los ordena y completa).
 
 ## 1. Estado verificado e instalación de destino
 
@@ -112,14 +112,17 @@ docker compose ps        # confirmar que son los contenedores del piloto antes d
 ```
 
 1. `scripts/deploy/preflight.sh --image <tag> --env-file "$ENVF" --project "$PROY"`.
-2. Cerrar todas las cajas y `docker compose stop app`. Preflight SQL en GO.
-3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. `backup.sh all` vuelve a levantar `app`: **`docker compose stop app` otra vez** y repetir el preflight SQL.
-4. `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
-5. Preflight SQL: 163 migraciones, huella idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto; no se repitió en la segunda corrida).
-6. `scripts/deploy/deploy.sh --image <tag> --env-file "$ENVF" --project "$PROY"` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
-7. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
+2. Cerrar todas las cajas y **congelar las escrituras**: `scripts/deploy/escrituras.sh congelar --env-file "$ENVF" --project "$PROY"` (detiene `app`, deshabilita su login SQL y guarda la huella del contenido de todas las tablas). Preflight SQL en GO.
+3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. Con `app` ya detenida, el respaldo **no** la vuelve a levantar.
+4. **Justo antes de migrar:** `scripts/deploy/escrituras.sh verificar --env-file "$ENVF" --project "$PROY"`. Si falla, algo escribió: `descongelar`, `congelar` y repetir el paso 3.
+5. `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
+6. Preflight SQL: 163 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto).
+7. `scripts/deploy/escrituras.sh descongelar --env-file "$ENVF" --project "$PROY"` y luego `scripts/deploy/deploy.sh --image <tag> --env-file "$ENVF" --project "$PROY"` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
+8. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
 
-Si algo falla en el paso 4: no reintentar a ciegas; la secuencia no es atómica. Restaurar el respaldo del paso 3 (§8).
+Mientras dure el congelamiento no programar nada que escriba como `sa`. El respaldo diario por cron no lo rompe: no levanta una `app` detenida a mano y, aunque la recuperara tras un corte, no podría conectarse.
+
+Si algo falla en el paso 5: no reintentar a ciegas; la secuencia no es atómica. Restaurar el respaldo del paso 3 (§8). Si se abandona la ventana en cualquier punto, `descongelar` antes de levantar `app`.
 
 ## 6. Qué cambia en el esquema (revisión estática de las 18 migraciones)
 
@@ -141,7 +144,18 @@ Si algo falla en el paso 4: no reintentar a ciegas; la secuencia no es atómica.
 
 **Cambio operativo del despliegue (no de la activación):** hoy `Venta/Confirmar` exige `ventas.create`, así que Vendedor confirma ventas. En la rama, confirmar desde el asistente exige `ventas.confirm` **y** `ventas.create`, y la pantalla `/Venta/Confirmacion` exige `ventas.confirm`. Después del despliegue **Vendedor y los roles personalizados sin `ventas.confirm` dejan de poder confirmar**. Cajero (sin `ventas.create`) confirma solo desde la pantalla de Confirmación; Gerente, Administrador y SuperAdmin, por ambas vías. Antes de la ventana, el propietario debe aceptar el circuito vendedor → cajero y verificar que haya un usuario que confirme.
 
-El script `scripts/ops/permisos-circuito-venta.ps1` (Preflight → Respaldo → Aplicar → Verificar / Rollback) sigue siendo necesario para **quitar** `ventas.invoice` a Vendedor; es una decisión aparte (A7) y está escrito para LocalDB/SQL con autenticación de Windows: **contra el contenedor de la notebook no está ensayado**.
+**El propietario aprobó el circuito Vendedor → Cajero → Gerente** (Gerente cuando haga falta autorizar). Requisito para que funcione: **Cajero y Vendedor en el padrón de la caja** (`fase-6-aceptacion.md` §3).
+
+Para **quitar** `ventas.invoice` a Vendedor (decisión aparte, A7), en la instalación Docker se usa `scripts/ops/permisos-circuito-venta.sh` (en Windows/LocalDB, el `.ps1` equivalente), ensayado con SQL Server en contenedor:
+
+```bash
+scripts/ops/permisos-circuito-venta.sh preflight --env-file "$ENVF" --project "$PROY"
+scripts/backup/backup.sh full
+scripts/ops/permisos-circuito-venta.sh aplicar   --env-file "$ENVF" --project "$PROY" --autorizado PERM49-<yyyyMMdd>
+scripts/ops/permisos-circuito-venta.sh verificar --env-file "$ENVF" --project "$PROY"
+# deshacer:
+scripts/ops/permisos-circuito-venta.sh rollback  --env-file "$ENVF" --project "$PROY" --autorizado PERM49-<yyyyMMdd>
+```
 
 La vuelta atrás de la imagen no quita las filas agregadas; la versión anterior las ignora. Se eliminan solo restaurando el respaldo o a mano.
 
@@ -161,7 +175,7 @@ Matriz de rollback:
 | `migrate` bien, falla `app`/health/smoke, **dolarización sin activar** | `scripts/deploy/rollback.sh --to-image <anterior> --confirm-compatible --env-file "$ENVF" --project "$PROY"` (esquema categoría A, ver 6) | Ninguna: no hay datos en dólares posibles |
 | Problema detectado después de operar normalmente, dolarización sin activar | Igual al anterior; alternativamente forward-fix | Ninguna por la dolarización |
 | Después de la activación comercial | **No** hay vuelta atrás por imagen. Restaurar el respaldo (se pierde lo posterior) o corregir hacia adelante; revertir precios con la reversión propia de la dolarización | Depende del momento |
-| Permisos | `permisos-circuito-venta.ps1 -Modo Rollback` | Ninguna |
+| Permisos (solo si se aplicó A7) | `permisos-circuito-venta.sh rollback`. Volver la imagen **no** restaura permisos | Ninguna |
 
 No se ensayó `Down` de las migraciones sobre datos con dólares: la vía de datos es siempre restaurar el respaldo.
 
@@ -215,7 +229,7 @@ Activación comercial (**fuera del alcance del despliegue**), en este orden: (1)
 | A4 | Ensayo en SQL Server 2022 | **Hecha** |
 | A5 | Ensayo de B-1 con `migrate` en Docker | **Hecha** |
 | A6 | Ventana de producción (§14), nombrando imagen, fecha y hora | Pendiente |
-| A7 | Quitar `ventas.invoice` a Vendedor con el script de permisos | Pendiente (el resto de §7 llega con A6) |
+| A7 | Quitar `ventas.invoice` a Vendedor con el script de permisos | Pendiente (ensayado; el resto de §7 llega con A6) |
 | A8 | Decisión sobre cada lote de precios | Pendiente, antes de activar |
 | A9 | Texto legal de plantillas | Pendiente, antes de activar |
 | A10 | Activación comercial | Fase posterior, separada |
@@ -239,7 +253,9 @@ Pilas descartables (`docker-compose.yml` de producción más puertos locales), S
 | Preflight: app conectada / caja abierta / login sin permiso / 137 migraciones | NO-GO en los cuatro |
 | Pruebas SQL de dolarización contra 2022 | 42 correctas, 0 con error (10 clases) |
 
-Las 4 fallas de los recorridos son del script de pruebas y aparecen igual en las dos versiones: usa fechas fijas de noviembre en reportes y la conversión a crédito (R8.8) no devuelve crédito. Por esa causa **no se ejercitaron en ejecución las cuotas y cobros de crédito personal en pesos de la versión anterior sobre el esquema nuevo**, ni los tres últimos controles de permisos; eso se apoya en la revisión estática de §6. Los recorridos se corrieron con una copia del script que omite el tramo de crédito en vez de abortar.
+Primera ronda (2026-12-08). Las 4 fallas de los recorridos son del script de pruebas y aparecen igual en las dos versiones: usa fechas fijas de noviembre en reportes y la conversión a crédito (R8.8) no devuelve crédito. Por esa causa **no se ejercitaron en ejecución las cuotas y cobros de crédito personal en pesos de la versión anterior sobre el esquema nuevo**, ni los tres últimos controles de permisos; eso se apoya en la revisión estática de §6. Los recorridos se corrieron con una copia del script que omite el tramo de crédito en vez de abortar.
+
+**Segunda ronda (2026-12-09): ese hueco quedó cerrado.** Con las fechas del script corregidas, la versión instalada pasa 131/131 sobre su esquema (la falla de R8.8 no se reprodujo; causa no determinada) y 18/18 de crédito sobre el esquema 163. Detalle completo en `fase-6-aceptacion.md`.
 
 ## 14. Propuesta de ventana de producción (requiere A2 y A6)
 
@@ -248,18 +264,21 @@ Las 4 fallas de los recorridos son del script de pruebas y aparecen igual en las
 2. Comprobar que vuelven los respaldos (diario y copia a la PC).
 3. Preflight SQL y rendimiento Release en la notebook (cierra A3). Confirmar imagen instalada e historial (145 esperadas).
 4. A2: fusionar, construir la imagen en la notebook desde el commit fusionado y etiquetarla.
-5. Aceptar el cambio del circuito de confirmación (§7).
+5. Decidir A7 (si Vendedor deja de facturar) y confirmar quiénes son Vendedor, Cajero y Gerente.
+
+El despliegue incluye también la navegación nueva (#380) y la modernización de Inventario (#384): **aprobado por el propietario**.
 
 **Ventana:** fuera del horario de ventas, notebook enchufada, operador presente. Duración propuesta: **60 minutos reservados** (en el ensayo, con base mínima, respaldo, migración y despliegue sumaron pocos minutos).
 
 | Paso | Acción | Corte si |
 |---|---|---|
-| 1 | Cerrar cajas, detener `app`, preflight SQL | NO-GO |
+| 1 | Cerrar cajas, `escrituras.sh congelar`, preflight SQL | NO-GO |
 | 2 | Respaldo completo, restore-test, copia fuera de la notebook | exit distinto de 0 |
-| 3 | B-1 | exit distinto de 0 → restaurar |
+| 3 | `escrituras.sh verificar` y, enseguida, B-1 | `verificar` falla → repetir 2; B-1 falla → restaurar |
 | 4 | Preflight SQL (163, huella igual, dolarización inactiva) | discrepancia → restaurar |
-| 5 | `deploy.sh` | falla → `rollback.sh` a la imagen anterior (con `--project theburyproject-prov`) |
-| 6 | Verificación funcional: ingreso, apertura de caja, venta cargada por Vendedor y confirmada por Cajero desde Confirmación, factura, cierre | falla → `rollback.sh` |
+| 5 | `escrituras.sh descongelar` y `deploy.sh` | falla → `rollback.sh` a la imagen anterior (con `--project theburyproject-prov`) |
+| 6 | Permisos (si se autorizó A7), padrón de cajas y `verificar-post-despliegue.py` por rol | falla → `rollback.sh` |
+| 7 | Operaciones P1 a P9 de `fase-6-aceptacion.md` | falla en P3, P5, P7 u P8 → `rollback.sh` |
 
 Punto de no retorno: **ninguno** mientras la dolarización no se active. Hora límite propuesta: a los 40 minutos sin el paso 5 en verde, volver atrás.
 

@@ -91,6 +91,7 @@ app_wait_healthy() {
 }
 stop_app() {
   if ! service_running app; then
+    SET_APP_STOPPED=true   # detenida por el operador (p. ej. ventana de migracion): el par tambien es consistente
     log INFO "app no estaba corriendo: no se detiene ni se reinicia"; return 0
   fi
   log INFO "deteniendo app (consistencia del par SQL+archivos)"
