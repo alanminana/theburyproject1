@@ -68,10 +68,23 @@ fi
 bash "$DP_SCRIPT_DIR/preflight.sh" --image "$TO_IMAGE" --env-file "$DP_ENV_FILE" --project "$DP_PROJECT" --require-db-up \
   || die $EX_USAGE "preflight fallo, rollback no iniciado"
 
-# A10 (T5): una imagen que no entiende dolares no puede volver a levantarse sobre una base que ya tiene operaciones en dolares. Va antes de tocar nada.
+acquire_lock || exit $EX_BUSY
+cleanup() { release_lock; }
+trap cleanup EXIT
+trap 'trap_interrupt' INT TERM
+
+# A10 (T5): una imagen que no entiende dolares no puede volver a levantarse sobre una base que ya tiene operaciones en dolares. Se decide con el lock
+# tomado y la app DETENIDA (nadie escribe mientras se cuenta): si se consultara antes, una operacion en dolares podria entrar entre la consulta y el
+# reemplazo de la imagen. Si se rechaza, se restaura la disponibilidad de la imagen actual.
+log INFO "--- deteniendo app (imagen actual: ${CURRENT_IMAGE:-desconocida}) ---"
+dc stop -t 30 app || true
+
 DB_NAME_ROLLBACK=$(dp_env_value MSSQL_DATABASE); DB_NAME_ROLLBACK=${DB_NAME_ROLLBACK:-TheBuryProjectDb}
 if ! guarda_rollback_dolares "$TO_IMAGE" "$DB_NAME_ROLLBACK"; then
   append_release_record "resultado=RECHAZADO" "etapa=rollback-dolares" "imagen=$TO_IMAGE" "reemplazada=${CURRENT_IMAGE:-desconocida}"
+  [[ -n "$CURRENT_IMAGE" ]] && export ERP_IMAGE="$CURRENT_IMAGE"
+  log WARN "restaurando la aplicacion actual (${CURRENT_IMAGE:-desconocida}) tras el rechazo"
+  dc up -d --no-deps app || log ERROR "no se pudo volver a levantar la app actual: levantarla a mano (docker compose up -d app)"
   cat <<EOT >&2
 STOP: rollback rechazado por la guarda de dolares. La base tiene operaciones en dolares y '$TO_IMAGE' no declara soporte (etiqueta
 $DP_LABEL_DOLARES). Opciones: volver a una imagen que si la declare, corregir hacia adelante (forward-fix) o restaurar un respaldo
@@ -80,21 +93,13 @@ EOT
   exit $EX_ROLLBACK_REJECTED
 fi
 
-acquire_lock || exit $EX_BUSY
-cleanup() { release_lock; }
-trap cleanup EXIT
-trap 'trap_interrupt' INT TERM
-
 export ERP_IMAGE="$TO_IMAGE"
 
 # El contenedor `migrate` del despliegue anterior conserva la imagen NUEVA. Si alguien lo arranca (`docker compose start`/`restart`, o los
 # respaldos de versiones anteriores al hacer `start app`), vuelve a migrar la base ya restaurada. Se lo recrea con la imagen destino SIN
-# ejecutarlo. Va antes de tocar app: si no se puede, el rollback no empieza.
+# ejecutarlo. Si no se puede, el rollback no sigue.
 log INFO "--- alineando el contenedor migrate con la imagen destino (se crea, no se ejecuta) ---"
 dc up --no-start --no-deps --force-recreate migrate || die $EX_PREREQ "no se pudo alinear el contenedor migrate con $TO_IMAGE; no se inicio el rollback"
-
-log INFO "--- deteniendo app (imagen actual: ${CURRENT_IMAGE:-desconocida}) ---"
-dc stop -t 30 app || true
 
 log INFO "--- levantando app con imagen destino ($TO_IMAGE), sin re-ejecutar migrate ---"
 dc up -d --no-deps app || die $EX_HEALTH "no se pudo levantar app con la imagen destino"

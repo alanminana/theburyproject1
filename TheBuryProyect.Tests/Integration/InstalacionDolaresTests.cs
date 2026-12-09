@@ -210,6 +210,7 @@ public sealed class InstalacionDolaresTests : IDisposable
         Assert.Equal(ReglaInstalacionDolares.MotivoRevocada, servicio.MotivoDeBloqueo(CapacidadDolares.OtorgarCredito));
         Assert.Null(servicio.MotivoDeBloqueo(CapacidadDolares.CobrarCredito));
         Assert.NotNull(new CompuertaInstalacionDolares(new EntornoDePrueba("Production")).MotivoDeBloqueo(_ctx));
+        Assert.Null(new CompuertaInstalacionDolares(new EntornoDePrueba("Production")).MotivoDeBloqueoCobroCredito(_ctx));
     }
 
     [Fact]

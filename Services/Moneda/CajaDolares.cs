@@ -161,6 +161,9 @@ namespace TheBuryProject.Services.Moneda
         /// <summary>Null si la caja en dólares está disponible; si no, el motivo (compuerta de dolarización: hoy, solo el laboratorio).</summary>
         string? MotivoNoDisponible();
 
+        /// <summary>A10: como <see cref="MotivoNoDisponible"/> pero para cobrar cuotas de créditos en dólares ya existentes: sigue abierto si la instalación fue autorizada alguna vez.</summary>
+        string? MotivoNoDisponibleParaCobroCredito() => MotivoNoDisponible();
+
         Task<ResumenCajaDolares> ObtenerResumenAsync(int aperturaId, CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<MovimientoCajaDolares>> ObtenerMovimientosAsync(int aperturaId, CancellationToken cancellationToken = default);
@@ -250,6 +253,8 @@ namespace TheBuryProject.Services.Moneda
 
         public string? MotivoNoDisponible() => compuerta.MotivoDeBloqueo(context);
 
+        public string? MotivoNoDisponibleParaCobroCredito() => compuerta.MotivoDeBloqueoCobroCredito(context);
+
         public Task<ResumenCajaDolares> ObtenerResumenAsync(int aperturaId, CancellationToken cancellationToken = default) =>
             CajaDolaresCalculo.CalcularAsync(context, aperturaId, cancellationToken);
 
@@ -261,7 +266,7 @@ namespace TheBuryProject.Services.Moneda
 
         public async Task<PendienteRecepcion> ObtenerPendienteAsync(int aperturaId, int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken = default)
         {
-            if (MotivoNoDisponible() is { } motivo)
+            if ((pagoCuotaId.HasValue ? MotivoNoDisponibleParaCobroCredito() : MotivoNoDisponible()) is { } motivo)
                 throw new InvalidOperationException("La caja en dólares no está disponible: " + motivo);
             if (ventaId.HasValue == pagoCuotaId.HasValue)
                 throw new InvalidOperationException("Indicá una venta o un cobro de cuota.");

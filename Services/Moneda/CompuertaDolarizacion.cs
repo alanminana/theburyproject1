@@ -8,6 +8,12 @@ namespace TheBuryProject.Services.Moneda
     {
         /// <summary>Null si se permite; si no, el motivo para mostrar.</summary>
         string? MotivoDeBloqueo(AppDbContext context);
+
+        /// <summary>
+        /// A10: cobrar cuotas de créditos en dólares que YA existen. Tras revocar la autorización sigue abierto (como en pesos: deshabilitar nunca impide cobrar).
+        /// Por defecto igual a <see cref="MotivoDeBloqueo"/>; la compuerta real lo separa por capacidad.
+        /// </summary>
+        string? MotivoDeBloqueoCobroCredito(AppDbContext context) => MotivoDeBloqueo(context);
     }
 
     /// <summary>
@@ -20,6 +26,11 @@ namespace TheBuryProject.Services.Moneda
             EsLaboratorio(entorno, context)
                 ? null
                 : ReglaInstalacionDolares.Evaluar(false, InstalacionDolares.LeerEstado(context), CapacidadDolares.OperarEnDolares);
+
+        public string? MotivoDeBloqueoCobroCredito(AppDbContext context) =>
+            EsLaboratorio(entorno, context)
+                ? null
+                : ReglaInstalacionDolares.Evaluar(false, InstalacionDolares.LeerEstado(context), CapacidadDolares.CobrarCredito);
 
         private static bool EsLaboratorio(IHostEnvironment entorno, AppDbContext context) =>
             entorno.IsDevelopment()

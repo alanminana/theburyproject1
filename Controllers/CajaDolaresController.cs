@@ -78,7 +78,7 @@ namespace TheBuryProject.Controllers
         {
             if (ventaId.HasValue == pagoCuotaId.HasValue)
                 return BadRequest();
-            if (cajaDolares.MotivoNoDisponible() is { } motivo)
+            if ((pagoCuotaId.HasValue ? cajaDolares.MotivoNoDisponibleParaCobroCredito() : cajaDolares.MotivoNoDisponible()) is { } motivo)
             {
                 TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
                 return VolverAOperacion(ventaId, pagoCuotaId);
@@ -91,7 +91,7 @@ namespace TheBuryProject.Controllers
                 return VolverAOperacion(ventaId, pagoCuotaId);
             }
 
-            var rechazo = await ValidarAccesoAsync(aperturaId.Value);
+            var rechazo = await ValidarAccesoAsync(aperturaId.Value, pagoCuotaId.HasValue);
             if (rechazo is not null)
                 return rechazo;
 
@@ -111,7 +111,7 @@ namespace TheBuryProject.Controllers
         {
             if (model.VentaId.HasValue == model.PagoCuotaId.HasValue)
                 return BadRequest();
-            var rechazo = await ValidarAccesoAsync(model.AperturaCajaId);
+            var rechazo = await ValidarAccesoAsync(model.AperturaCajaId, model.PagoCuotaId.HasValue);
             if (rechazo is not null)
                 return rechazo;
 
@@ -155,7 +155,7 @@ namespace TheBuryProject.Controllers
         {
             if (ventaId.HasValue == pagoCuotaId.HasValue)
                 return BadRequest();
-            if (cajaDolares.MotivoNoDisponible() is { } motivo)
+            if ((pagoCuotaId.HasValue ? cajaDolares.MotivoNoDisponibleParaCobroCredito() : cajaDolares.MotivoNoDisponible()) is { } motivo)
             {
                 TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
                 return VolverAOperacion(ventaId, pagoCuotaId);
@@ -168,7 +168,7 @@ namespace TheBuryProject.Controllers
                 return VolverAOperacion(ventaId, pagoCuotaId);
             }
 
-            var rechazo = await ValidarAccesoAsync(aperturaId.Value);
+            var rechazo = await ValidarAccesoAsync(aperturaId.Value, pagoCuotaId.HasValue);
             if (rechazo is not null)
                 return rechazo;
 
@@ -201,7 +201,7 @@ namespace TheBuryProject.Controllers
                 return VolverAOperacion(ventaId, pagoCuotaId);
             }
 
-            var rechazo = await ValidarAccesoAsync(declaracion.AperturaCajaId);
+            var rechazo = await ValidarAccesoAsync(declaracion.AperturaCajaId, pagoCuotaId.HasValue);
             if (rechazo is not null)
                 return rechazo;
 
@@ -374,9 +374,9 @@ namespace TheBuryProject.Controllers
         }
 
         /// <summary>Compuerta, apertura existente y padrón de la caja (igual que los movimientos en pesos).</summary>
-        private async Task<IActionResult?> ValidarAccesoAsync(int aperturaId)
+        private async Task<IActionResult?> ValidarAccesoAsync(int aperturaId, bool paraCobroCuota = false)
         {
-            if (cajaDolares.MotivoNoDisponible() is { } motivo)
+            if ((paraCobroCuota ? cajaDolares.MotivoNoDisponibleParaCobroCredito() : cajaDolares.MotivoNoDisponible()) is { } motivo)
             {
                 TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
                 return RedirectToAction("Index", "Caja");

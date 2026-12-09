@@ -54,6 +54,7 @@ Ya bloqueadas por código aparte, que A10 no toca:
 
 - Base con registros en dólares + imagen sin la etiqueta → **rechaza** (exit 9). `--confirm-compatible` no lo saltea y no existe otra bandera.
 - No poder consultar la base también rechaza, salvo que la imagen declare soporte.
+- La consulta corre con el lock tomado y la app detenida, antes de sustituir la imagen; si rechaza, se vuelve a levantar la app actual (hallazgo alto de la revisión de Codex).
 - Base sin operaciones en dólares → no cambia nada: la sola autorización de la instalación no bloquea un rollback.
 - Las imágenes anteriores a A10 no tienen la etiqueta: **no se puede volver a ellas una vez que existan operaciones en dólares**. Es lo buscado; la salida es corregir hacia adelante o restaurar un respaldo anterior a la primera operación (ver [deploy-rollback.md](../deploy-rollback.md) §18).
 
@@ -97,3 +98,11 @@ Revisión independiente con Codex (solo lectura) sobre el diff completo; hallazg
 - `rollback.sh` se probó con dobles de `docker` y `dc` y con una imagen real etiquetada de forma temporal; **no** se ejecutó un rollback completo contra un stack Docker.
 - Las pruebas SQL Server de concurrencia de dolarización requieren LocalDB de laboratorio; ver el resumen de la PR para lo que corrió y lo que quedó omitido.
 - Las bases de laboratorio existentes no tienen las columnas nuevas hasta aplicar la migración (con la guarda de la fase 4).
+
+## 10. Revisión adversarial (Codex, N2) y su disposición
+
+- **[alto] Carrera en el rollback** (la guarda consultaba antes de detener los escritores): **corregido**. `rollback.sh` toma el lock, detiene la app, consulta, y recién entonces sustituye la imagen; si rechaza restaura la app actual. `test-rollback-dolares.sh` verifica el orden y la restauración.
+- **[medio] Cobro de cuotas en billete tras revocar**: **corregido**. `ICompuertaDolarizacion.MotivoDeBloqueoCobroCredito` y `ICajaDolaresService.MotivoNoDisponibleParaCobroCredito` usan la capacidad `CobrarCredito`: cobrar cuotas de créditos ya otorgados (billete incluido: recibir, declarar, descartar) sigue abierto tras una revocación; operar, otorgar y vender en dólares quedan cerrados.
+- Inventario versionado de acciones mutantes regenerado con `AutorizarInstalacion` y `RevocarInstalacion`.
+- No se hizo la consulta de plan previa a Codex; sí la revisión adversarial final.
+- Suite completa tras las correcciones: 10078 superados, 0 con error, 307 omitidos (incluye las pruebas de concurrencia SQL Server, que no corren sin base dedicada).

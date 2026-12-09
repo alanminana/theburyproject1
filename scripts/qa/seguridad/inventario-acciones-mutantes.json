@@ -2909,6 +2909,45 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CreditosDolares.AutorizarInstalacion:POST",
+    "controller": "CreditosDolares",
+    "accion": "AutorizarInstalacion",
+    "verbo": "POST",
+    "ruta": "/Configuracion/CreditosDolares/Instalacion/Autorizar",
+    "permisos": [
+      "creditos.configure"
+    ],
+    "rolesRequeridos": [
+      [
+        "SuperAdmin"
+      ]
+    ],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "confirmacion",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "declaraAprobaciones",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CreditosDolares.Condiciones:POST",
     "controller": "CreditosDolares",
     "accion": "Condiciones",
@@ -3025,6 +3064,35 @@
       {
         "nombre": "permiteDolares",
         "tipo": "Boolean",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CreditosDolares.RevocarInstalacion:POST",
+    "controller": "CreditosDolares",
+    "accion": "RevocarInstalacion",
+    "verbo": "POST",
+    "ruta": "/Configuracion/CreditosDolares/Instalacion/Revocar",
+    "permisos": [
+      "creditos.configure"
+    ],
+    "rolesRequeridos": [
+      [
+        "SuperAdmin"
+      ]
+    ],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],

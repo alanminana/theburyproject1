@@ -61,11 +61,17 @@ ETIQUETA="<no value>"; HUELLA="$SIN_DOLARES"; espera "guarda: nombre de base inv
 raiz="$REPO_DIR"
 grep -q 'com.theburyproject.dolares.soporte="1"' "$raiz/Dockerfile" && ok "el Dockerfile declara la etiqueta de soporte de dolares" || falla "el Dockerfile no declara la etiqueta"
 grep -q 'guarda_rollback_dolares' "$raiz/scripts/deploy/rollback.sh" && ok "rollback.sh invoca la guarda" || falla "rollback.sh no invoca la guarda"
-# La guarda va ANTES de tomar el lock y de detener app, y no hay bandera que la saltee.
-linea_guarda=$(grep -n 'guarda_rollback_dolares' "$raiz/scripts/deploy/rollback.sh" | head -1 | cut -d: -f1)
-linea_lock=$(grep -n '^acquire_lock' "$raiz/scripts/deploy/rollback.sh" | head -1 | cut -d: -f1)
-linea_stop=$(grep -n 'dc stop -t 30 app' "$raiz/scripts/deploy/rollback.sh" | head -1 | cut -d: -f1)
-(( linea_guarda > 0 && linea_guarda < linea_lock && linea_lock < linea_stop )) && ok "la guarda corre antes del lock y de detener app" || falla "orden incorrecto en rollback.sh"
+# La guarda va DESPUES de tomar el lock y de detener app (nadie escribe mientras se cuenta) y ANTES de sustituir la imagen; si rechaza, se
+# restaura la app actual. No hay bandera que la saltee.
+r="$raiz/scripts/deploy/rollback.sh"
+linea_lock=$(grep -n '^acquire_lock' "$r" | head -1 | cut -d: -f1)
+linea_stop=$(grep -n 'dc stop -t 30 app' "$r" | head -1 | cut -d: -f1)
+linea_guarda=$(grep -n '^if ! guarda_rollback_dolares' "$r" | head -1 | cut -d: -f1)
+linea_export=$(grep -n '^export ERP_IMAGE="\$TO_IMAGE"' "$r" | head -1 | cut -d: -f1)
+linea_up=$(grep -n 'dc up -d --no-deps app || die' "$r" | head -1 | cut -d: -f1)
+(( linea_lock > 0 && linea_lock < linea_stop && linea_stop < linea_guarda && linea_guarda < linea_export && linea_export < linea_up ))   && ok "la guarda corre con el lock tomado y la app detenida, antes de sustituir la imagen" || falla "orden incorrecto en rollback.sh"
+bloque=$(sed -n "${linea_guarda},$((linea_export - 1))p" "$r")
+grep -q 'dc up -d --no-deps app' <<<"$bloque" && grep -q 'EX_ROLLBACK_REJECTED' <<<"$bloque"   && ok "si la guarda rechaza, se vuelve a levantar la app actual y se sale con rechazo" || falla "el rechazo no restaura la app actual"
 grep -qiE -- '--(force|skip|forzar|omitir)[a-z-]*dolares' "$raiz/scripts/deploy/rollback.sh" && falla "rollback.sh ofrece una bandera para saltear la guarda" || ok "rollback.sh no ofrece bandera para saltear la guarda"
 [[ -f "$raiz/scripts/sql/dolarizacion-detectar-operaciones.sql" ]] && ok "existe el SQL de deteccion" || falla "falta el SQL de deteccion"
 grep -qi 'DELETE\|UPDATE\|INSERT [^@]\|DROP\|ALTER\|TRUNCATE' "$raiz/scripts/sql/dolarizacion-detectar-operaciones.sql" && falla "el SQL de deteccion no es de solo lectura" || ok "el SQL de deteccion es de solo lectura"
