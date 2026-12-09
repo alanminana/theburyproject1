@@ -176,7 +176,7 @@ namespace TheBuryProject.Services.Moneda
                 return context.ConfiguracionesMoneda.AsNoTracking().Where(c => c.Id == ConfiguracionMoneda.IdUnico)
                     .Select(Proyeccion).FirstOrDefault() ?? EstadoAutorizacionDolares.Cerrada;
             }
-            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            catch (Exception ex) when (ex is DbException or InvalidOperationException or PlatformNotSupportedException)
             {
                 return EstadoAutorizacionDolares.Cerrada;
             }
@@ -189,7 +189,7 @@ namespace TheBuryProject.Services.Moneda
                 return await context.ConfiguracionesMoneda.AsNoTracking().Where(c => c.Id == ConfiguracionMoneda.IdUnico)
                     .Select(Proyeccion).FirstOrDefaultAsync(cancellationToken) ?? EstadoAutorizacionDolares.Cerrada;
             }
-            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            catch (Exception ex) when (ex is DbException or InvalidOperationException or PlatformNotSupportedException)
             {
                 return EstadoAutorizacionDolares.Cerrada;
             }

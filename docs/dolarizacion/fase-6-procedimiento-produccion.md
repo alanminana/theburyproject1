@@ -8,7 +8,7 @@ Estado: **ensayado en pilas descartables** (autorizaciones A1, A3, A4 y A5; ver 
 |---|---|
 | `main` | `5823ce82` (PR #384). |
 | Integración | **Una sola PR** desde `task/dolarizacion-fase5-integracion-20261206` contra `main`, con las fases 1 a 5 completas (A1). **Sin fusionar.** #385, #386 y #387 son ancestro de la rama: quedan contenidas y se cierran al fusionar. |
-| Migraciones | `main` 145 → rama 163: 18 nuevas, todas aditivas (§6). |
+| Migraciones | `main` 145 → rama 163: 18 nuevas, todas aditivas (§6); A10 agrega la 164 (`Moneda_A10_AutorizacionInstalacionDolares`, aditiva: 4 columnas, instalación desautorizada). |
 | #383 (firewall) | No se toca. |
 
 **Instalación real del ERP:** la notebook Ubuntu `192.168.50.223`, proyecto Compose `theburyproject-prov` (`https://tbp-prov:8443`), la del piloto. Según el último registro corre la imagen de `1ba62e7a` (145 migraciones, fiscal V2 activo). La base `TheBuryProjectDb` de la PC de desarrollo (LocalDB, 137 migraciones) **no es** la instalación real.
@@ -56,7 +56,7 @@ En el contenedor, con un **login administrador (`sa`)**: sin `VIEW SERVER STATE`
 |---|---|---|---|
 | C1 | Versión de SQL Server | `ProductVersion`, edición, compatibilidad, collation | Producción documentada: SQL Server **2022 (16.0.4295.3)** en contenedor. El ensayo F5 se hizo en **17.0 (LocalDB)**: ver diferencias (9). Menor que 2019 = bloqueo |
 | C2 | Capacidad | tamaño de datos y log, espacio libre del volumen de los archivos | libre ≥ 2,5 × el tamaño de la base y nunca menos de 2 GB (migración + respaldo previo + posterior); en Express, advertencia con más del 70 % de los 10 GB |
-| C3 | Historial de migraciones | comparado **nombre por nombre** con la línea base (145) y las 18 nuevas | Solo se admite exactamente 145 (antes) o 163 (después). Faltantes, desconocidas o dolarización incompleta = **bloqueo** |
+| C3 | Historial de migraciones | comparado **nombre por nombre** con la línea base (145) y las 18 nuevas | Solo se admite exactamente 145 (antes), 163 (dolarización sin A10) o 164 (con A10, que exige las 18 anteriores). Faltantes, desconocidas o dolarización incompleta = **bloqueo** |
 | C4 | Lotes de precios | `PriceChangeBatches` en estado Simulado/Aprobado; precios vigentes con vigencia incompatible; sincronización automática de Mercado Libre | **Impiden la activación, no el despliegue.** Decisión del propietario lote por lote |
 | C5 | Permisos | cantidad por rol, claims de usuario, tres marcas del circuito de venta | informativo; el cambio se hace con el procedimiento de permisos (sección 7) |
 | C6 | Plantillas | plantillas activas con `{{INTERES_MORA}}`/`interesMoraDiario`; DNI del vendedor con caracteres no numéricos | advertencia: bloquean generar contratos en pesos con punitorio > 0 |
@@ -102,7 +102,7 @@ Las migraciones de la fase 4 y siguientes se rechazan sobre una base **con datos
 El bloqueo detiene **toda** la secuencia pendiente, no solo la fase 4: una base atrasada respecto de `main` no se puede poner al día con la imagen nueva sin autorizar también la fase 4. Se reconcilia en dos pasos:
 
 1. Solo si la base tiene menos de 145: `migrate` con la imagen de `main`/instalada (sin la variable), hasta 145, y preflight en GO. (Ensayado 137 → 145 sobre una copia de la base de desarrollo.)
-2. B-1 con la imagen nueva: 145 → 163.
+2. B-1 con la imagen nueva: 145 → 164 (o 163 → 164 si la base ya tenía la dolarización sin A10).
 
 Pasos (Docker, ensayados completos en §13). **Todos los comandos nombran el proyecto**: sin `--project`, `deploy.sh`, `rollback.sh` y `preflight.sh` actúan sobre `theburyproject`, que **no** es la instalación del piloto. Desde el clon de la instalación (`~/theburyproject-prov`), al abrir la sesión:
 
@@ -116,7 +116,7 @@ docker compose ps        # confirmar que son los contenedores del piloto antes d
 3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. Con `app` ya detenida, el respaldo **no** la vuelve a levantar.
 4. **Justo antes de migrar:** `scripts/deploy/escrituras.sh verificar --env-file "$ENVF" --project "$PROY"`. Si falla, algo escribió: `descongelar`, `congelar` y repetir el paso 3.
 5. `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
-6. Preflight SQL: 163 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto).
+6. Preflight SQL: 164 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto).
 7. `scripts/deploy/escrituras.sh descongelar --env-file "$ENVF" --project "$PROY"` y luego `scripts/deploy/deploy.sh --image <tag> --env-file "$ENVF" --project "$PROY"` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
 8. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
 
@@ -275,7 +275,7 @@ El despliegue incluye también la navegación nueva (#380) y la modernización d
 | 1 | Cerrar cajas, `escrituras.sh congelar`, preflight SQL | NO-GO |
 | 2 | Respaldo completo, restore-test, copia fuera de la notebook | exit distinto de 0 |
 | 3 | `escrituras.sh verificar` y, enseguida, B-1 | `verificar` falla → repetir 2; B-1 falla → restaurar |
-| 4 | Preflight SQL (163, huella igual, dolarización inactiva) | discrepancia → restaurar |
+| 4 | Preflight SQL (164, huella igual, dolarización inactiva) | discrepancia → restaurar |
 | 5 | `escrituras.sh descongelar` y `deploy.sh` | falla → `rollback.sh` a la imagen anterior (con `--project theburyproject-prov`) |
 | 6 | Permisos (si se autorizó A7), padrón de cajas y `verificar-post-despliegue.py` por rol | falla → `rollback.sh` |
 | 7 | Operaciones P1 a P9 de `fase-6-aceptacion.md` | falla en P3, P5, P7 u P8 → `rollback.sh` |

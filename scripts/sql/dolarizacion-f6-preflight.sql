@@ -58,8 +58,8 @@ IF @ed LIKE N'%Express%' AND @usadoMB > @LimiteExpressMB * 0.7
   INSERT #R VALUES ('ADVERTENCIA', 'Límite Express', CONCAT(N'Datos usados ', CAST(@usadoMB AS int), N' MB de ', @LimiteExpressMB, N' MB (>70 %): la migración agrega tablas e índices.'));
 
 ------------------------------------------------------------------ 3. Historial de migraciones (comparado nombre por nombre; cualquier discrepancia BLOQUEA)
--- Fase 0 = linea base de main (145). Fase 1 = dolarizacion (18). Estados admitidos: exactamente la linea base (antes de la ventana)
--- o linea base + dolarizacion completa (despues). Regenerar esta lista si main o la rama agregan migraciones.
+-- Fase 0 = linea base de main (145). Fase 1 = dolarizacion (18, hasta 163). Fase 2 = A10, autorizacion de la instalacion (1, hasta 164).
+-- Estados admitidos: exactamente la linea base (145), linea base + dolarizacion completa (163) o ese esquema + A10 (164). Regenerar esta lista si main o la rama agregan migraciones.
 CREATE TABLE #M (Id nvarchar(150) COLLATE DATABASE_DEFAULT PRIMARY KEY, Fase int NOT NULL);
 INSERT #M VALUES (N'20251227061658_InitialCreate', 0), (N'20251228083000_AddDefaultsMarcaProducto', 0), (N'20251229042000_AddUniqueVigenteIndexProductosPrecios', 0), (N'20251230062944_AddConyugeToCliente', 0);
 INSERT #M VALUES (N'20251230145224_AddMoraModuleEntities', 0), (N'20251230200000_AddClienteAptitudCredito', 0), (N'20251230210000_AddVentaValidacionUnificada', 0), (N'20251231014751_AddVentaDatosCreditoPersonallJson', 0);
@@ -103,15 +103,17 @@ INSERT #M VALUES (N'20261202144545_Credito_Dolarizacion_Fase4_Modelo', 1), (N'20
 INSERT #M VALUES (N'20261203184710_Moneda_Fase48_CajaDolares', 1), (N'20261203191131_Moneda_Fase48_RecepcionDolares', 1), (N'20261203203528_Moneda_Fase48_CobroPendienteYVuelto', 1), (N'20261204162705_Moneda_Fase48_TrasladosDolares', 1);
 INSERT #M VALUES (N'20261205070544_Moneda_Fase49_ConfirmacionIdempotente', 1), (N'20261205072327_Moneda_Fase49_VentaComercialUsd', 1), (N'20261205154502_Moneda_Fase49_FinanciacionUsd', 1), (N'20261205160114_Moneda_Fase49_PresupuestoUsd', 1);
 INSERT #M VALUES (N'20261205171959_Moneda_Fase49_PactoUsdSinNulos', 1), (N'20261205212802_Moneda_Fase49_AutorizacionCreditoDolares', 1);
+INSERT #M VALUES (N'20261209164330_Moneda_A10_AutorizacionInstalacionDolares', 2);
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory') IS NOT NULL
 BEGIN
-  DECLARE @nMig int, @ultima nvarchar(150), @faltanBase int, @aplNuevas int, @ajenas int, @detalle nvarchar(300);
+  DECLARE @nMig int, @ultima nvarchar(150), @faltanBase int, @aplNuevas int, @aplA10 int, @ajenas int, @detalle nvarchar(300);
   SELECT @nMig = COUNT(*), @ultima = MAX(MigrationId) FROM dbo.__EFMigrationsHistory;
   SELECT @faltanBase = COUNT(*) FROM #M m WHERE m.Fase = 0 AND NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h WHERE h.MigrationId = m.Id);
   SELECT @aplNuevas  = COUNT(*) FROM #M m WHERE m.Fase = 1 AND EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h WHERE h.MigrationId = m.Id);
+  SELECT @aplA10     = COUNT(*) FROM #M m WHERE m.Fase = 2 AND EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h WHERE h.MigrationId = m.Id);
   SELECT @ajenas     = COUNT(*) FROM dbo.__EFMigrationsHistory h WHERE NOT EXISTS (SELECT 1 FROM #M m WHERE m.Id = h.MigrationId);
   INSERT #R VALUES ('INFO', 'Historial de migraciones',
-    CONCAT(@nMig, N' aplicadas · ultima ', @ultima, N' · faltan de la linea base ', @faltanBase, N' · de dolarizacion aplicadas ', @aplNuevas, N'/18 · desconocidas ', @ajenas));
+    CONCAT(@nMig, N' aplicadas · ultima ', @ultima, N' · faltan de la linea base ', @faltanBase, N' · de dolarizacion aplicadas ', @aplNuevas, N'/18 · A10 aplicada ', @aplA10, N'/1 · desconocidas ', @ajenas));
   IF @faltanBase > 0
   BEGIN
     SELECT @detalle = STRING_AGG(CAST(x.Id AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY x.Id)
@@ -122,6 +124,8 @@ BEGIN
     INSERT #R VALUES ('BLOQUEO', 'Migraciones: desconocidas en la base', CONCAT(@ajenas, N' aplicadas que no existen en el codigo a desplegar.'));
   IF @aplNuevas > 0 AND @aplNuevas < 18
     INSERT #R VALUES ('BLOQUEO', 'Migraciones: dolarizacion incompleta', CONCAT(@aplNuevas, N' de 18 aplicadas: secuencia interrumpida. Restaurar el respaldo previo.'));
+  IF @aplA10 > 0 AND @aplNuevas < 18
+    INSERT #R VALUES ('BLOQUEO', 'Migraciones: A10 sin la dolarizacion completa', CONCAT(N'A10 aplicada con ', @aplNuevas, N' de 18 migraciones de dolarizacion: secuencia inconsistente. Restaurar el respaldo previo.'));
 END
 ELSE INSERT #R VALUES ('BLOQUEO', 'Historial de migraciones', N'No existe __EFMigrationsHistory: no es una base de la aplicacion.');
 DROP TABLE #M;
