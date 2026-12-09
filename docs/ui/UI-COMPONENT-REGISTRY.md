@@ -5,7 +5,7 @@ Catálogo de lo reutilizable del frontend. Consultarlo **antes** de crear CSS, J
 [ERP-UI-STANDARD.md](./ERP-UI-STANDARD.md); el estado por pantalla, en
 [UI-REFACTOR-STATUS.md](./UI-REFACTOR-STATUS.md).
 
-Línea base: GLOB-00, 2026-12-09, `origin/main` `fdd7cdd7`. Los conteos de consumidores son archivos que
+Línea base: GLOB-00 y GLOB-01A, 2026-12-09, `origin/main` `fdd7cdd7`. Lista nominal de archivos: [ui-frontend-inventory.csv](./ui-frontend-inventory.csv). Los conteos de consumidores son archivos que
 mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no como prueba de uso en runtime.
 
 **Estados**
@@ -24,7 +24,7 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 |---|---|---|---|
 | Paleta | `css/palette.css` (`--pal-*`) | Única fuente de color. Sin hex ni rgb literales en CSS o vistas nuevas. | canónico |
 | Tokens ERP | `css/tailwind-input.css` (`--erp-*`), `css/theme-ml.css` | Superficies, bordes, texto y primario. | canónico |
-| Utilidades Tailwind v4 | `css/tailwind.css` (compilado, versionado) | **No hay build reproducible en el repo** (sin dependencia ni script). Una utilidad nueva puede no existir en el CSS: comprobarlo en el archivo compilado. | consolidar |
+| Utilidades Tailwind v4 | `css/tailwind-input.css` → `css/tailwind.css` (generado, versionado) | `npm run css:build` / `css:check` (`AGENTS.md` → "CSS compilado"). Hay 73 clases usadas en código que se excluyen a propósito (pendientes de revisión visual, lista en la fuente): no tienen efecto. | canónico |
 | Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link, `main` único. | canónico |
 | Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-*`, `erp-modal-*`, `erp-empty-state`, `erp-kpi-*`, `erp-filter-*`) | Casi sin adopción: `erp-page-shell` en 2 vistas; `erp-page-header`, `erp-modal`, `erp-empty-state`, `erp-kpi`, `erp-filter-grid` en 0. | verificar |
 

@@ -354,7 +354,7 @@ Criterio de cierre visual
 
 Build verde, tests verdes, consola limpia y ausencia de overflow son condiciones necesarias, pero no suficientes para declarar una tarea visual terminada.
 
-Cuando exista una referencia visual o un objetivo visual explícito, antes de emitir Listo para commit:
+Cuando exista una referencia visual o un objetivo visual explícito, antes de emitir Listo para commit (estado de cierre, no pedido de permiso):
 
 abrir la pantalla real en el viewport principal;
 
@@ -370,7 +370,7 @@ repetir la captura y la comparación;
 
 validar al menos un estado adicional relevante si la pantalla cambia sustancialmente según datos;
 
-recién después ejecutar el cierre técnico y proponer commit.
+recién después ejecutar el cierre técnico y commitear.
 
 No declarar Listo para commit mientras queden diferencias relevantes de:
 
@@ -510,7 +510,7 @@ una ronda de corrección;
 
 build/tests/QA;
 
-commit si el usuario lo autoriza.
+commit según AGENTS.md → "Autonomía y autorizaciones".
 
 Evitar:
 
@@ -524,7 +524,7 @@ usar el roadmap como sustituto de completar el objetivo actual.
 
 Límites
 
-No hacer commit ni push sin pedido explícito.
+Commit, push, PR y fusión siguen "Autonomía y autorizaciones" e "Integración por tandas y CI" de AGENTS.md.
 
 No usar git add -A.
 
@@ -560,7 +560,7 @@ riesgos reales;
 
 working tree;
 
-comando git add exacto;
+commits realizados (hash) o, si no se commiteó, comando git add exacto;
 
 roadmap mínimo, solo si queda deuda real fuera del objetivo actual.
 
