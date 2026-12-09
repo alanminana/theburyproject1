@@ -1,24 +1,21 @@
-# Fase 6: procedimiento de integración y despliegue a producción (PREPARADO, NO EJECUTADO)
+# Fase 6: procedimiento de integración y despliegue a producción (ENSAYADO, NO EJECUTADO EN PRODUCCIÓN)
 
-Estado: **preparación**. Este documento no ejecuta nada: no fusiona, no migra bases reales, no despliega y no toca infraestructura. Cada acción que cambia algo fuera de esta rama figura en la sección 11 con su pedido de autorización. Resultados del ensayo: `fase-5-integracion-ensayo.md`; controles previos: `fase-5-preparacion-produccion.md` (este documento los ordena y completa).
+Estado: **ensayado en pilas descartables** (autorizaciones A1, A3, A4 y A5; ver §13). **La ventana de producción (§14) no está autorizada ni ejecutada.** Este documento no ejecuta nada: no fusiona, no migra bases reales, no despliega y no toca infraestructura. Cada acción que cambia algo fuera de esta rama figura en la sección 11 con su pedido de autorización. Resultados del ensayo: `fase-5-integracion-ensayo.md`; controles previos: `fase-5-preparacion-produccion.md` (este documento los ordena y completa).
 
-## 1. Estado verificado (2026-12-06)
+## 1. Estado verificado e instalación de destino
 
 | Elemento | Estado |
 |---|---|
-| `main` | `5823ce82` (PR #384). Sin avances desde la base del ensayo. |
-| PR #385 (fase 1), #386 (fase 2), #387 (fase 3) | Abiertas, mergeables, CI 16/16 verde. Todas apuntan a `main` y **son ancestro** de la rama de integración (cabezas `b1fd0be4`, `e4941ab7`, `cb53d883`). Cubren solo las fases 1 a 3 (33 commits). |
-| Fases 4 a 4.9 | **No tienen PR**: viven solo en la rama de integración. |
-| Rama definitiva | `task/dolarizacion-fase5-integracion-20261206` en `332340b3`: 92 commits sobre `main`, incluye la corrección de reautorización (la venta autorizada vuelve a pendiente al aparecer una causal nueva). Árbol de F4.9 más `LaboratorioGuard.BaseFase5`. |
-| Migraciones | `main` 145 → rama 163: **18 migraciones nuevas**, todas aditivas (ver 6). |
-| Otras PR abiertas | #383 (firewall): no se toca. |
+| `main` | `5823ce82` (PR #384). |
+| Integración | **Una sola PR** desde `task/dolarizacion-fase5-integracion-20261206` contra `main`, con las fases 1 a 5 completas (A1). **Sin fusionar.** #385, #386 y #387 son ancestro de la rama: quedan contenidas y se cierran al fusionar. |
+| Migraciones | `main` 145 → rama 163: 18 nuevas, todas aditivas (§6). |
+| #383 (firewall) | No se toca. |
 
-Consecuencia para la integración: las PR #385–#387 no alcanzan por sí solas (faltan 59 commits de las fases 4 a 5). Opciones:
+**Instalación real del ERP:** la notebook Ubuntu `192.168.50.223`, proyecto Compose `theburyproject-prov` (`https://tbp-prov:8443`), la del piloto. Según el último registro corre la imagen de `1ba62e7a` (145 migraciones, fiscal V2 activo). La base `TheBuryProjectDb` de la PC de desarrollo (LocalDB, 137 migraciones) **no es** la instalación real.
 
-- **A (recomendada, coherente con `integracion-por-tandas`):** abrir **una** PR desde la rama de integración contra `main`, con una sola corrida de CI sobre lo que se ensayó junto, y fusionar con *merge commit* (como #384). #385–#387 quedan contenidas: se cierran como integradas (GitHub las marca fusionadas si sus cabezas ya están en `main`; si no, se cierran con referencia a la PR nueva).
-- B: fusionar #385 → #386 → #387 en orden y luego abrir una PR con lo restante: cuatro corridas de CI para el mismo árbol final y estados intermedios que nunca se ensayaron en producción.
+**La notebook está apagada desde el 2026-11-30 23:27** (el observador registró la batería agotándose sin corriente). Por eso el preflight sobre el destino, la medición de rendimiento ahí y la confirmación de su imagen e historial **siguen pendientes**; no hay respaldos externos posteriores al 2026-11-30.
 
-La rama de integración ya se validó **completa** (fase 5); la opción A es la única que despliega exactamente lo ensayado.
+Consecuencia: la ventana lleva a la notebook no solo la dolarización, sino todo lo fusionado en `main` después de `1ba62e7a` (reorganización de la navegación #380, infraestructura #382 y modernización de Inventario #384), además del cambio de permisos de §7.
 
 ## 2. Suite completa sobre el código definitivo
 
@@ -53,19 +50,19 @@ Todos usan `scripts/sql/dolarizacion-f6-preflight.sql` (solo lectura) y se repit
 sqlcmd -S <servidor> -d <base> -E -C -I -b -f 65001 -W -s "|" -i scripts\sql\dolarizacion-f6-preflight.sql
 ```
 
-En el contenedor, con la credencial de **migraciones** (no la de la aplicación). Salida: tabla con `BLOQUEO` / `ADVERTENCIA` / `INFO`, `RESULTADO: GO|NO-GO` y código de salida distinto de cero si hay bloqueo.
+En el contenedor, con un **login administrador (`sa`)**: sin `VIEW SERVER STATE` no se pueden ver las sesiones ajenas y el script responde NO-GO (los usuarios de migraciones y de la aplicación no lo tienen). Salida: tabla con `BLOQUEO` / `ADVERTENCIA` / `INFO`, `RESULTADO: GO|NO-GO` y código de salida distinto de cero si hay bloqueo.
 
 | # | Control | Qué mira | Criterio |
 |---|---|---|---|
 | C1 | Versión de SQL Server | `ProductVersion`, edición, compatibilidad, collation | Producción documentada: SQL Server **2022 (16.0.4295.3)** en contenedor. El ensayo F5 se hizo en **17.0 (LocalDB)**: ver diferencias (9). Menor que 2019 = bloqueo |
 | C2 | Capacidad | tamaño de datos y log, espacio libre del volumen de los archivos | libre ≥ 2,5 × el tamaño de la base y nunca menos de 2 GB (migración + respaldo previo + posterior); en Express, advertencia con más del 70 % de los 10 GB |
-| C3 | Historial de migraciones | cantidad y última migración; presencia de las de fase 1 y fase 4 | Debe coincidir con la línea base conocida (`main` = 145); si no, reconciliar antes |
+| C3 | Historial de migraciones | comparado **nombre por nombre** con la línea base (145) y las 18 nuevas | Solo se admite exactamente 145 (antes) o 163 (después). Faltantes, desconocidas o dolarización incompleta = **bloqueo** |
 | C4 | Lotes de precios | `PriceChangeBatches` en estado Simulado/Aprobado; precios vigentes con vigencia incompatible; sincronización automática de Mercado Libre | **Impiden la activación, no el despliegue.** Decisión del propietario lote por lote |
 | C5 | Permisos | cantidad por rol, claims de usuario, tres marcas del circuito de venta | informativo; el cambio se hace con el procedimiento de permisos (sección 7) |
 | C6 | Plantillas | plantillas activas con `{{INTERES_MORA}}`/`interesMoraDiario`; DNI del vendedor con caracteres no numéricos | advertencia: bloquean generar contratos en pesos con punitorio > 0 |
 | C7 | Estado de la dolarización | `ConfiguracionesMoneda` (modo, créditos habilitados) | Si ya está activa: **bloqueo**, el despliegue no la activa y alguien debe explicar por qué |
 | C8 | Huella | conteos de Clientes, Productos, Ventas, Créditos, Cuotas, Pagos, Movimientos de caja, Aperturas | Antes y después de migrar deben ser idénticos (la migración no reescribe datos) |
-| C9 | Ventana limpia | cajas abiertas y sesiones ajenas en la base | La aplicación detenida y sin turno de caja en curso |
+| C9 | Ventana limpia | cajas abiertas, sesiones ajenas y permiso para verlas | Cualquiera de las tres = **bloqueo** |
 
 ### Rendimiento en Release (control C10)
 
@@ -87,52 +84,60 @@ Medición ya hecha aquí en **Release** (LocalDB 17.0, equipo de desarrollo, sin
 | 5.000 | revaluar | 30.000 | 122 | 0,4 s | 6,7 s | ≤ 15 s: cumple |
 | 20.000 | revaluar | 120.000 | 122 | 0,9 s | 38,4 s | supera 20 s, esperado |
 
-Bytes/fila ≤ 151 en todos los casos. Debe repetirse en el equipo destino (A3).
+Bytes/fila ≤ 151 en todos los casos. Repetido en **Release contra SQL Server 2022 (16.0.4295.3, contenedor con el digest de producción)**:
+
+| Productos | Operación | Vista previa | Aplicación | Umbral |
+|---|---|---|---|---|
+| 1.000 | activar | 0,5 s | 4,6 s | ≤ 5 s: cumple (margen de 0,4 s) |
+| 1.000 | revaluar | 0,1 s | 3,1 s | ≤ 5 s: cumple |
+| 5.000 | revaluar | 0,2 s | 12,0 s | ≤ 15 s: cumple |
+| 20.000 | revaluar | 0,9 s | 53,7 s | supera 20 s, esperado |
+
+Falta medir en la notebook (equipo destino).
 
 ## 5. Procedimiento B-1 (migración autorizada)
 
-Qué es: las migraciones de la fase 4 y siguientes se rechazan sobre una base **con datos** salvo en las bases de laboratorio. `Database:AllowMigrations` y `--migrate` solos **no** levantan el bloqueo (a propósito); hace falta nombrar la fase: `Database:AllowDolarizacionFase4=true` (variable `Database__AllowDolarizacionFase4`), solo durante la ventana. El guard no se modifica.
+Las migraciones de la fase 4 y siguientes se rechazan sobre una base **con datos** salvo en las bases de laboratorio. `Database:AllowMigrations` y `--migrate` solos **no** levantan el bloqueo; hace falta `Database__AllowDolarizacionFase4=true`, solo en esa corrida. El guard no se modifica.
 
-Sobre la base nueva o vacía (CI, instalación desde cero) el esquema se crea sin pedir nada.
+El bloqueo detiene **toda** la secuencia pendiente, no solo la fase 4: una base atrasada respecto de `main` no se puede poner al día con la imagen nueva sin autorizar también la fase 4. Se reconcilia en dos pasos:
 
-Precondiciones (todas deben cumplirse antes de la autorización A6):
-1. PR fusionada e imagen Release construida y etiquetada (A2).
-2. Controles C1 a C9 en GO, resultados guardados fuera del servidor.
-3. Respaldo completo y **restauración verificada** en un catálogo aparte (sección 8).
-4. Aplicación detenida, sin turno de caja abierto, sin sesiones ajenas.
-5. Base y servidor confirmados por el operador: nombre de la base, que no es de laboratorio y la imagen exacta.
+1. Solo si la base tiene menos de 145: `migrate` con la imagen de `main`/instalada (sin la variable), hasta 145, y preflight en GO. (Ensayado 137 → 145 sobre una copia de la base de desarrollo.)
+2. B-1 con la imagen nueva: 145 → 163.
 
-Pasos (instalación Docker, la ruta documentada en `deploy-rollback.md`):
-1. `scripts/deploy/preflight.sh --image <tag>` (solo lectura).
-2. Respaldo con `scripts/backup/backup.sh` y verificación (ver `backup-restore.md`).
-3. Aplicar **solo las migraciones**, con la autorización explícita y por única vez:
-   `docker compose --env-file .env -p <proyecto> run --rm -e Database__AllowDolarizacionFase4=true migrate`
-   con `ERP_IMAGE=<tag>`. El servicio `migrate` de `docker-compose.yml` **no** declara esa variable, por eso hace falta pasarla en esa corrida; sin ella `migrate` falla cerrado (exit ≠ 0, nada modificado). Este paso **no se ensayó en Docker** (el ensayo se hizo en LocalDB con el mismo guard): ensayarlo en el stack de QA antes de la ventana (A5).
-4. Verificar: exit 0 de `migrate`; el preflight SQL muestra 163 migraciones, última `20261205212802_Moneda_Fase49_AutorizacionCreditoDolares`, huella idéntica a la previa y dolarización sin activar.
-5. `scripts/deploy/deploy.sh --image <tag>`: repite `migrate` (0 pendientes, exit 0, sin necesidad de la variable) y reemplaza `app`; health y smoke.
-6. Retirar la autorización: no hay nada que quitar (la variable se pasó solo en el paso 3). Confirmar que `.env` y el compose no la contienen.
-7. Permisos (sección 7), si el propietario lo decide.
+Pasos (Docker, ensayados completos en §13):
+1. `scripts/deploy/preflight.sh --image <tag>`.
+2. Cerrar todas las cajas y detener la aplicación: `docker compose -p <proyecto> stop app`. Preflight SQL en GO.
+3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. `backup.sh all` vuelve a levantar `app`: **detenerla otra vez** y repetir el preflight SQL.
+4. `ERP_IMAGE=<tag> docker compose --env-file .env -p <proyecto> run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
+5. Preflight SQL: 163 migraciones, huella idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto; no se repitió en la segunda corrida).
+6. `scripts/deploy/deploy.sh --image <tag>` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
+7. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
 
-Variante LocalDB (ejecución en Windows sin Docker): igual con `dotnet TheBuryProyect.dll --migrate` y la variable de entorno de la sesión, o el procedimiento de scripts SQL de D-04 si se prefiere un script auditable.
-
-Si algo falla durante el paso 3: **no reintentar a ciegas**. Cada migración corre en su propia transacción pero la secuencia no es atómica; un fallo a mitad puede dejar migraciones aplicadas y otras no. Se restaura el respaldo previo (sección 8) y se analiza fuera de producción.
+Si algo falla en el paso 4: no reintentar a ciegas; la secuencia no es atómica. Restaurar el respaldo del paso 3 (§8).
 
 ## 6. Qué cambia en el esquema (revisión estática de las 18 migraciones)
 
 - 114 `AddColumn`, **ninguna** `NOT NULL` sin valor por defecto; 10 `CreateTable`; 14 `AddCheckConstraint` (sobre columnas nuevas, satisfechas por sus valores por defecto: pesos / nulos).
 - Solo dos migraciones eliminan algo (F4.7 y F4.9 reemplazan CHECK/índices **propios** de la dolarización). Sin `DropColumn`, `DropTable`, renombres ni `AlterColumn` sobre estructuras previas, y sin SQL que reescriba datos.
-- Efecto: **la imagen anterior sigue funcionando contra el esquema nuevo** (categoría A de `deploy-rollback.md` §14: la versión anterior ignora lo agregado). Es una conclusión estática; el ensayo dinámico (arrancar `main` contra un clon migrado y operar una venta) queda como control opcional C11 del ensayo en QA.
+- Efecto: **la imagen anterior sigue funcionando contra el esquema nuevo** (categoría A de `deploy-rollback.md` §14). Verificado en ejecución, no solo por lectura: §13, escenario B.
 
-## 7. Permisos: actualización y rollback
+## 7. Permisos: el despliegue ya los cambia
 
-Procedimiento ya implementado y ensayado en clon (`scripts/ops/permisos-circuito-venta.ps1`, **sin cambios** en esta fase):
+`migrate` ejecuta el *seeder*, que **agrega** permisos (no quita ninguno). Medido en el ensayo 145 → 163:
 
-1. `Preflight` (solo lectura) sobre la base real: informa qué cambiaría y qué permisos personalizados existen.
-2. `Respaldo` (`COPY_ONLY` + `CHECKSUM` + `RESTORE VERIFYONLY`).
-3. `Aplicar` con token `PERM49-AAAAMMDD` del día y, sobre `TheBuryProjectDb`, `-ConfirmarBaseReal`. Revoca solo `ventas.invoice` a Vendedor y agrega solo `ventas.editdraft` (Vendedor) y `ventas.confirm`/`ventas.invoice` (Cajero); respeta bajas manuales y `-Conservar` para lo que el propietario decida mantener.
-4. `Verificar`; si algo no cierra, `Rollback` (se basa en las marcas `permisos-circuito-4.9` en la base; no depende del archivo de diario).
+| Rol | Gana al desplegar |
+|---|---|
+| SuperAdmin | `moneda.view/configure/activate/revalue/updaterate`, `creditos.otorgardolarizado`, `ventas.confirm`, `ventas.editdraft` |
+| Administrador | `moneda.view`, `moneda.updaterate`, `ventas.confirm`, `ventas.editdraft` |
+| Gerente | `ventas.confirm`, `ventas.editdraft` |
+| Cajero | `ventas.confirm`, `ventas.invoice` |
+| Vendedor | `ventas.editdraft` |
 
-Los permisos rigen en el siguiente request, sin reiniciar. Tras la migración, repetir el Preflight de permisos: el *seeder* solo **agrega** permisos nuevos y no debe cambiar los existentes; cualquier diferencia respecto de la huella previa se informa al propietario antes de seguir.
+**Cambio operativo del despliegue (no de la activación):** hoy `Venta/Confirmar` exige `ventas.create`, así que Vendedor confirma ventas. En la rama, confirmar desde el asistente exige `ventas.confirm` **y** `ventas.create`, y la pantalla `/Venta/Confirmacion` exige `ventas.confirm`. Después del despliegue **Vendedor y los roles personalizados sin `ventas.confirm` dejan de poder confirmar**. Cajero (sin `ventas.create`) confirma solo desde la pantalla de Confirmación; Gerente, Administrador y SuperAdmin, por ambas vías. Antes de la ventana, el propietario debe aceptar el circuito vendedor → cajero y verificar que haya un usuario que confirme.
+
+El script `scripts/ops/permisos-circuito-venta.ps1` (Preflight → Respaldo → Aplicar → Verificar / Rollback) sigue siendo necesario para **quitar** `ventas.invoice` a Vendedor; es una decisión aparte (A7) y está escrito para LocalDB/SQL con autenticación de Windows: **contra el contenedor de la notebook no está ensayado**.
+
+La vuelta atrás de la imagen no quita las filas agregadas; la versión anterior las ignora. Se eliminan solo restaurando el respaldo o a mano.
 
 ## 8. Respaldo, restauración y rollback
 
@@ -158,8 +163,8 @@ No se ensayó `Down` de las migraciones sobre datos con dólares: la vía de dat
 
 | Aspecto | Ensayo F5 | Instalación real | Control |
 |---|---|---|---|
-| Motor | LocalDB, SQL Server **17.0** (Express) | SQL Server **2022 (16.0.4295.3)** en contenedor (imagen fijada por digest) | C1 + ensayo A4: migrar y correr las pruebas SQL contra el digest de producción. Ninguna migración usa funciones posteriores a 2022 (solo `rowversion`, índices, CHECK) |
-| Despliegue | `dotnet` directo / LocalDB | Docker: `db-init` → `migrate` → `app` con usuarios de base distintos (la app sin DDL) | A5: ensayar B-1 con el servicio `migrate` |
+| Motor | LocalDB 17.0 (fase 5) y **SQL Server 2022 16.0.4295.3** con el digest de producción (fase 6) | SQL Server 2022 en contenedor | Cubierto (§13). El ensayo usó la edición Developer: verificar la edición real (`MSSQL_PID`) con C1 |
+| Despliegue | Docker en WSL con los scripts oficiales | Docker en la notebook, con Caddy y firewall | Caddy no se levantó en el ensayo |
 | Compilación | Debug | Release | C10 |
 | Datos | Sintéticos; un cliente sin CUIL | Clientes reales con BCRA/Veraz | Las pruebas de BCRA/Veraz no se omitieron; ver ensayo §5 |
 | Base de laboratorio | `LaboratorioGuard` abre las compuertas | Production: compuertas cerradas por código | Sección 3 |
@@ -167,21 +172,20 @@ No se ensayó `Down` de las migraciones sobre datos con dólares: la vía de dat
 | Plantillas | Editadas en el laboratorio | Texto legal definitivo pendiente | C6 |
 | Concurrencia | Pruebas SQL por clase; el namespace `Concurrency` entero se colgó una vez en un solo proceso | Operación real | Correr por clase con `--blame-hang-timeout` |
 
-## 10. Configuración, permisos, lotes y plantillas que requieren intervención **antes de habilitar la dolarización**
+## 10. Qué requiere intervención **antes de habilitar la dolarización**
 
-Medido, solo lectura, sobre `TheBuryProjectDb` de esta máquina (LocalDB) con el preflight; es la línea base del ensayo, no necesariamente la instalación real, que debe medirse igual:
+Medir en la notebook con el preflight cuando esté encendida. Referencia de la base de desarrollo (no es la instalación real): 12 lotes de precios sin resolver (el más antiguo 2026-09-29), una plantilla con `{{INTERES_MORA}}` y DNI del vendedor con puntos. Según los registros, el piloto no tenía productos ni clientes al 2026-11-27.
 
-| Tema | Hallazgo (línea base local) | Quién decide | Acción |
-|---|---|---|---|
-| Lotes de precios | **12** Simulado/Aprobado, el más antiguo 2026-09-29: impiden activar | Propietario, lote por lote | Aplicar, rechazar o cancelar con motivo (queda auditado). **No se cancelan en masa ni como paso del despliegue** |
-| Permisos del circuito de venta | Vendedor con `ventas.invoice`=1 (modelo 0); Cajero sin `ventas.confirm`; Vendedor sin `ventas.editdraft` | Propietario | Procedimiento de la sección 7 |
-| Plantilla de contrato | 1 activa con `{{INTERES_MORA}}`; DNI del vendedor con caracteres no numéricos | Propietario + asesor legal | `INTERES_MORA_TEXTO`/`interesMoraTexto`; DNI sin puntos; **texto legal definitivo es del propietario** |
-| Historial de migraciones | 137 (`main` espera 145): la ventana aplicará 8 + 18 | Operador | Reconciliar con el preflight |
-| Mercado Libre | Sincronización automática de precios: ninguna activa | Operador | Debe estar desactivada para activar |
-| Cotización del dólar | Sin cotización cargada | Propietario | Fuente y política antes de activar |
-| Moneda | Modo pesos, créditos en dólares sin habilitar | SuperAdmin | Solo después de las capas 1 y 2 |
+| Tema | Quién decide | Acción |
+|---|---|---|
+| Lotes de precios Simulado/Aprobado | Propietario, lote por lote | Aplicar, rechazar o cancelar con motivo. No en masa ni como paso del despliegue |
+| Permisos | Propietario | §7 |
+| Plantillas de contrato | Propietario + asesor legal | `INTERES_MORA_TEXTO`/`interesMoraTexto`; DNI sin puntos; texto legal definitivo |
+| Mercado Libre | Operador | Sincronización automática de precios desactivada |
+| Cotización del dólar | Propietario | Fuente y política |
+| Moneda | SuperAdmin | Solo después de las capas 1 y 2 de §3 |
 
-Activación comercial (**fuera del alcance del despliegue**), en este orden: (1) aprobaciones legal y contable pendientes (sección 11); (2) PR de código que reemplace las compuertas por una regla de producción, con revisión N2 y CI; (3) lotes y precios resueltos; (4) cotización vigente cargada; (5) permisos aplicados; (6) habilitación por un SuperAdmin, global y por plan; (7) prueba con una operación mínima y respaldo previo.
+Activación comercial (**fuera del alcance del despliegue**), en este orden: (1) aprobaciones legal y contable; (2) PR de código que reemplace las compuertas, con revisión N2 y CI; (3) lotes resueltos; (4) cotización vigente; (5) permisos; (6) habilitación por un SuperAdmin, global y por plan; (7) operación mínima de prueba con respaldo previo.
 
 ## 11. Funcionalidades que siguen bloqueadas (no se asumió ningún criterio)
 
@@ -195,19 +199,61 @@ Activación comercial (**fuera del alcance del despliegue**), en este orden: (1)
 | Convertir y confirmar en un paso desde el cotizador en USD | Bloqueado | Se convierte sin confirmar | Propietario |
 | Cancelación anticipada, acuerdos y refinanciaciones en USD (C-06, C-09) | Sin habilitar | Sin camino | Asesor |
 
-## 12. Autorizaciones necesarias (nada de esto se hizo)
+## 12. Autorizaciones
 
-| # | Acción | Quién autoriza | Cuándo |
-|---|---|---|---|
-| A1 | Abrir la PR de la rama de integración contra `main` (opción A) y qué hacer con #385–#387 | Propietario | Ahora |
-| A2 | Fusionar la PR (CI verde, revisión) y construir/etiquetar la imagen Release | Propietario | Después de A1 |
-| A3 | Medir en el equipo destino: preflight (C1–C9) y rendimiento Release (C10) | Propietario (acceso al equipo) | Antes de la ventana |
-| A4 | Ensayo en SQL Server 2022 con el digest de producción (levantar Docker en un entorno de prueba; consume disco) | Propietario | Antes de la ventana |
-| A5 | Ensayo de B-1 con el servicio `migrate` en el stack de QA (con una copia de la base real) | Propietario | Antes de la ventana |
-| A6 | **Ventana de producción**: respaldo + migración B-1 (con `Database__AllowDolarizacionFase4=true` una sola vez) + despliegue de la imagen. Debe nombrar base, imagen, fecha y hora | Propietario | Con A1–A5 hechos |
-| A7 | Aplicar el procedimiento de permisos sobre la base real (token del día, `-ConfirmarBaseReal`, `-Conservar` si corresponde) | Propietario | Después de A6 (o antes, a elección) |
-| A8 | Decisión sobre cada lote de precios pendiente | Propietario | Antes de activar, no del despliegue |
-| A9 | Texto legal de las plantillas y DNI del vendedor | Propietario + asesor legal | Antes de activar |
-| A10 | Activación comercial: criterios C-00/C-13/VP-06/VP-07/factura/mención fiscal, PR de compuertas, cotización, habilitación | Propietario + legal + contable | Fase posterior, separada |
+| # | Acción | Estado |
+|---|---|---|
+| A1 | PR única contra `main` | **Hecha** (sin fusionar) |
+| A2 | Fusionar la PR y construir/etiquetar la imagen Release | Pendiente |
+| A3 | Preflight y rendimiento Release en el destino | **Bloqueada**: notebook apagada. Hecho sobre copias y contenedores |
+| A4 | Ensayo en SQL Server 2022 | **Hecha** |
+| A5 | Ensayo de B-1 con `migrate` en Docker | **Hecha** |
+| A6 | Ventana de producción (§14), nombrando imagen, fecha y hora | Pendiente |
+| A7 | Quitar `ventas.invoice` a Vendedor con el script de permisos | Pendiente (el resto de §7 llega con A6) |
+| A8 | Decisión sobre cada lote de precios | Pendiente, antes de activar |
+| A9 | Texto legal de plantillas | Pendiente, antes de activar |
+| A10 | Activación comercial | Fase posterior, separada |
 
-El **despliegue** de software termina en A7; la **activación comercial** es A8–A10 y no se inicia sin autorización expresa y separada.
+## 13. Resultados del ensayo de fase 6
+
+Pilas descartables (`docker-compose.yml` de producción más puertos locales), SQL Server 2022 16.0.4295.3, imagen anterior `1ba62e7a` e imagen nueva de la rama.
+
+| Prueba | Resultado |
+|---|---|
+| A. Instalación anterior con datos sintéticos (recorridos P-07) | 105 controles correctos, 4 fallas |
+| B. **Versión anterior sobre el esquema de 163** (mismos recorridos) | Idéntico a A: 105 y las mismas 4 |
+| C. Versión nueva sobre SQL Server 2022 | 105 y las mismas 4 |
+| `backup.sh all` + `restore-test.sh` | exit 0; DBCC correcto; 145 migraciones y 141 tablas |
+| `migrate` nuevo **sin** autorización sobre base con datos | exit 1, 145, datos intactos |
+| B-1 autorizado 145 → 163 | exit 0; conteos y sumas de ventas, caja y stock idénticos |
+| `deploy.sh` con la imagen nueva | exit 0 (health y smoke) |
+| `rollback.sh` a la versión anterior | exit 0; 12 pantallas en 200 sobre datos migrados, sin errores SQL en el log |
+| Restauración del respaldo previo sobre la base | 145 migraciones, mismos datos, app anterior sana |
+| 137 → 145 → 163 sobre copia de la base de desarrollo (LocalDB) | exit 0 en ambos pasos; huella de productos intacta |
+| Preflight: app conectada / caja abierta / login sin permiso / 137 migraciones | NO-GO en los cuatro |
+| Pruebas SQL de dolarización contra 2022 | 42 correctas, 0 con error (10 clases) |
+
+Las 4 fallas de los recorridos son del script de pruebas y aparecen igual en las dos versiones: usa fechas fijas de noviembre en reportes y la conversión a crédito (R8.8) no devuelve crédito. Por esa causa **no se ejercitaron en ejecución las cuotas y cobros de crédito personal en pesos de la versión anterior sobre el esquema nuevo**, ni los tres últimos controles de permisos; eso se apoya en la revisión estática de §6. Los recorridos se corrieron con una copia del script que omite el tramo de crédito en vez de abortar.
+
+## 14. Propuesta de ventana de producción (requiere A2 y A6)
+
+**Antes (sin ventana, en este orden):**
+1. Conectar el cargador y encender la notebook; revisar por qué se queda sin corriente. Con el equipo dependiendo de la batería **no** se abre la ventana.
+2. Comprobar que vuelven los respaldos (diario y copia a la PC).
+3. Preflight SQL y rendimiento Release en la notebook (cierra A3). Confirmar imagen instalada e historial (145 esperadas).
+4. A2: fusionar, construir la imagen en la notebook desde el commit fusionado y etiquetarla.
+5. Aceptar el cambio del circuito de confirmación (§7).
+
+**Ventana:** fuera del horario de ventas, notebook enchufada, operador presente. Duración propuesta: **60 minutos reservados** (en el ensayo, con base mínima, respaldo, migración y despliegue sumaron pocos minutos).
+
+| Paso | Acción | Corte si |
+|---|---|---|
+| 1 | Cerrar cajas, detener `app`, preflight SQL | NO-GO |
+| 2 | Respaldo completo, restore-test, copia fuera de la notebook | exit distinto de 0 |
+| 3 | B-1 | exit distinto de 0 → restaurar |
+| 4 | Preflight SQL (163, huella igual, dolarización inactiva) | discrepancia → restaurar |
+| 5 | `deploy.sh` | falla → `rollback.sh` a la imagen anterior |
+| 6 | Verificación funcional: ingreso, apertura de caja, venta cargada por Vendedor y confirmada por Cajero desde Confirmación, factura, cierre | falla → `rollback.sh` |
+
+Punto de no retorno: **ninguno** mientras la dolarización no se active. Hora límite propuesta: a los 40 minutos sin el paso 5 en verde, volver atrás.
+
