@@ -1,0 +1,165 @@
+@model TheBuryProject.ViewComponents.CajaDolaresViewComponent.Modelo
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@{
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    string Usd(decimal v) => "US$ " + v.ToString("N2", ar);
+    var cierre = Model.Cierre;
+    var difUsd = cierre?.ArqueoDolaresDiferencia;
+}
+@* Fase 4.8: dólares billete de la apertura. Saldo, arqueo y movimientos propios: nunca se suman a los pesos. *@
+<section class="card-erp-panel p-4 sm:p-5 space-y-4" aria-labelledby="caja-usd-titulo" data-caja-dolares data-moneda-fija>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 id="caja-usd-titulo" class="text-base font-semibold text-slate-100">Dólares billete</h2>
+            <p class="text-sm muted">Saldo, arqueo y cierre propios. No se suman a la caja en pesos.</p>
+        </div>
+        @if (Model.PuedeRegistrar)
+        {
+            <div class="flex flex-wrap gap-2 cc-noprint">
+                <a asp-controller="CajaDolares" asp-action="RegistrarMovimiento" asp-route-aperturaId="@Model.AperturaId" class="btn btn-soft no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">add_card</span>Movimiento en dólares
+                </a>
+                <a asp-controller="CajaDolares" asp-action="Trasladar" asp-route-aperturaId="@Model.AperturaId" class="btn btn-soft no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>Trasladar a otra caja
+                </a>
+            </div>
+        }
+    </div>
+
+    @if (Model.TrasladosEnTransito.Count > 0)
+    {
+        <div class="rounded-xl border border-sky-500/25 bg-sky-500/10 px-4 py-3 text-sm text-sky-100" data-traslados-en-transito>
+            <p><strong>Dólares en tránsito.</strong> Salieron de una caja y todavía no los recibió la otra. No bloquean el cierre: cada caja arquea lo que tiene.</p>
+            <ul class="mt-2 space-y-3">
+                @foreach (var t in Model.TrasladosEnTransito)
+                {
+                    var enviado = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(t.FechaEnvio, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial);
+                    var puedeAnular = Model.PuedeRegistrar && t.Saliente
+                        && (Model.EsSupervisor || string.Equals(t.UsuarioEnvio, Model.UsuarioActual, StringComparison.OrdinalIgnoreCase));
+                    <li class="rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-traslado="@t.Id">
+                        <p>
+                            <strong>@(t.Saliente ? "Enviado a " + t.CajaDestino : "Llega de " + t.CajaOrigen)</strong>:
+                            <span class="mono whitespace-nowrap">@Usd(t.MontoUsd)</span>
+                            <span class="muted"> · traslado #@t.Id · @enviado.ToString("dd/MM HH:mm") · por @t.UsuarioEnvio</span>
+                        </p>
+                        <p class="muted">@t.Motivo</p>
+                        @if (Model.PuedeRegistrar && !t.Saliente)
+                        {
+                            <form asp-controller="CajaDolares" asp-action="RecibirTraslado" method="post" class="mt-2 cc-noprint" data-prevent-double-submit>
+                                <input type="hidden" name="id" value="@t.Id" />
+                                <input type="hidden" name="aperturaId" value="@Model.AperturaId" />
+                                <button type="submit" class="btn btn-primary btn-sm">Recibir @Usd(t.MontoUsd)</button>
+                            </form>
+                        }
+                        @if (puedeAnular)
+                        {
+                            <form asp-controller="CajaDolares" asp-action="AnularTraslado" method="post" class="mt-2 flex flex-wrap items-end gap-2 cc-noprint" data-prevent-double-submit>
+                                <input type="hidden" name="id" value="@t.Id" />
+                                <input type="hidden" name="aperturaId" value="@Model.AperturaId" />
+                                <div class="min-w-[14rem] flex-1">
+                                    <label for="anular-traslado-@t.Id" class="label">Motivo para anular</label>
+                                    <input id="anular-traslado-@t.Id" name="motivo" class="field" minlength="5" maxlength="300" required />
+                                </div>
+                                <button type="submit" class="btn btn-ghost btn-sm">Anular y reintegrar</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (Model.CobrosPendientes.Count > 0)
+    {
+        <div class="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200" role="status" data-cobros-dolares-pendientes>
+            <p><strong>Cobros en dólares sin completar.</strong> La caja no se puede cerrar hasta registrar los dólares o descartar el cobro con motivo.</p>
+            <ul class="mt-2 space-y-1">
+                @foreach (var p in Model.CobrosPendientes)
+                {
+                    <li>
+                        <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@p.VentaId" asp-route-pagoCuotaId="@p.PagoCuotaId"
+                           class="underline text-amber-100">@p.Operacion</a>
+                        <span class="muted"> · declarado por @p.Usuario</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="cc-cards">
+        <div class="result-card">
+            <div class="result-label">Fondo inicial</div>
+            <div class="result-value">@Usd(Model.Resumen.Inicial)</div>
+        </div>
+        <div class="result-card">
+            <div class="result-label">Ingresos</div>
+            <div class="result-value">@Usd(Model.Resumen.Ingresos)</div>
+        </div>
+        <div class="result-card">
+            <div class="result-label">Egresos</div>
+            <div class="result-value">@Usd(Model.Resumen.Egresos)</div>
+        </div>
+        <div class="result-card cc-card-accent">
+            <div class="result-label">Dólares esperados</div>
+            <div class="result-value">@Usd(Model.Resumen.Esperado)</div>
+            <div class="cc-card-foot">billetes que debería haber en caja</div>
+        </div>
+        @if (cierre?.ArqueoDolaresContado is { } contado)
+        {
+            <div class="result-card @(difUsd is { } d && d != 0m ? (d > 0 ? "is-warn" : "is-bad") : "is-ok")">
+                <div class="result-label">Arqueo en dólares</div>
+                <div class="result-value">@Usd(contado)</div>
+                <div class="cc-card-foot">@(difUsd is { } dd && dd != 0m ? (dd < 0 ? "faltan " : "sobran ") + Usd(Math.Abs(dd)) : "sin diferencia")@(string.IsNullOrWhiteSpace(cierre.ArqueoDolaresJustificacion) ? "" : " · " + cierre.ArqueoDolaresJustificacion)</div>
+            </div>
+        }
+    </div>
+
+    @if (Model.Movimientos.Count == 0)
+    {
+        <p class="text-sm muted">No hubo movimientos en dólares en este turno.</p>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="tbl" data-erp-cards>
+                <caption class="sr-only">Movimientos de dólares billete del turno</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Hora</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Concepto</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col" class="text-right">Dólares</th>
+                        <th scope="col" class="text-right">Cotización · pesos</th>
+                        <th scope="col">Usuario</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Movimientos)
+                    {
+                        var hora = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(m.FechaMovimiento, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial);
+                        <tr>
+                            <td data-label="Hora">@hora.ToString("dd/MM HH:mm")</td>
+                            <td data-label="Tipo">@(m.Tipo == TipoMovimientoCaja.Ingreso ? "Ingreso" : "Egreso")</td>
+                            <td data-label="Concepto">@TheBuryProject.Services.Moneda.CajaDolaresService.NombreConcepto(m.Concepto)</td>
+                            <td data-label="Descripción">@m.Descripcion</td>
+                            <td data-label="Dólares" class="text-right mono whitespace-nowrap">@(m.Tipo == TipoMovimientoCaja.Egreso ? "− " : "")@Usd(m.MontoUsd)</td>
+                            <td data-label="Cotización · pesos" class="text-right mono">
+                                @if (m.TipoCambio is { } tc)
+                                {
+                                    <text><span class="whitespace-nowrap">$ @tc.ToString("N2", ar)</span> · <span class="whitespace-nowrap">$ @((m.EquivalentePesos ?? 0m).ToString("N2", ar))</span></text>
+                                }
+                                else
+                                {
+                                    <span class="muted">—</span>
+                                }
+                            </td>
+                            <td data-label="Usuario">@m.Usuario</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

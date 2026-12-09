@@ -56,6 +56,9 @@ namespace TheBuryProject.Services
             _reloj = reloj ?? RelojComercial.Sistema;
         }
 
+        public const string MotivoContratoDolares =
+            "El contrato y el pagaré de un crédito en dólares no pueden generarse: sus cláusulas no están aprobadas (C-12). En el laboratorio hay una vista previa de prueba, sin validez legal.";
+
         public async Task<ContratoVentaCreditoValidacionResult> ValidarDatosParaGenerarAsync(int ventaId)
         {
             var result = new ContratoVentaCreditoValidacionResult();
@@ -313,6 +316,16 @@ namespace TheBuryProject.Services
             }
 
             result.ClienteId = venta.ClienteId;
+
+            // Fase 4.5 (C-12): el contrato y el pagaré de un crédito en dólares no tienen textos aprobados. Sin esta comprobación el filtro SoloPesosFijos
+            // ocultaría el crédito y el motivo sería un engañoso «la venta no tiene crédito». Nunca se emite: solo hay vista previa de prueba en el laboratorio.
+            if (venta.CreditoId is int creditoIdVenta && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                    .AnyAsync(c => c.Id == creditoIdVenta && c.Modalidad == ModalidadCredito.Dolares))
+            {
+                result.Errores.Add(MotivoContratoDolares);
+                result.CreditoEnDolaresId = creditoIdVenta;
+                return null;
+            }
 
             ValidarVenta(venta, result);
             ValidarCliente(venta.Cliente, result);
@@ -790,7 +803,7 @@ namespace TheBuryProject.Services
         private async Task<string> GenerarNumeroAsync(TipoPrefijoNumeracion tipoPrefijo)
         {
             var prefijo = await PrefijosNumeracion.ObtenerAsync(_context, tipoPrefijo);
-            var count = await _context.ContratosVentaCredito.IgnoreQueryFilters().CountAsync();
+            var count = await _context.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().CountAsync();
             return $"{prefijo}-{_reloj.HoyComercial:yyyyMM}-{count + 1:D6}";
         }
 

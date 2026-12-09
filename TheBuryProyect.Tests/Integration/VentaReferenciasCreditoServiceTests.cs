@@ -1107,6 +1107,14 @@ public class VentaReferenciasCreditoServiceTests : IDisposable
         var ex2 = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.AsegurarReferenciasAutorizadasAsync(creada.Id));
         Assert.Contains("Mora activa", ex2.Message);
 
+        // Autorizada con una razón nueva sin autorizar: el bloqueo indica que hay que guardar la venta de nuevo (sale de pendiente
+        // recién al guardar). La misma situación con la venta ya pendiente NO lleva la marca: ahí solo falta que autoricen.
+        Assert.True(ex.Data.Contains(VentaService.ClaveAutorizacionDesactualizada));
+        Assert.True(ex2.Data.Contains(VentaService.ClaveAutorizacionDesactualizada));
+        venta.EstadoAutorizacion = EstadoAutorizacionVenta.PendienteAutorizacion;
+        var exPendiente = Assert.Throws<InvalidOperationException>(() => VentaService.ExigirTodasLasRazonesAutorizadas(venta, vigente));
+        Assert.False(exPendiente.Data.Contains(VentaService.ClaveAutorizacionDesactualizada));
+
     }
 
     [Fact]

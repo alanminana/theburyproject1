@@ -24,6 +24,8 @@
         _                      => t.ToString()
     };
     string FuenteLbl(string? f) => f switch {
+        "SinCostoRegistrado" => "Sin costo registrado",
+        "CostoParcialRegistrado" => "Costo parcial",
         "VentaDetalleSnapshot" => "Venta",
         "OrdenCompraDetalle"   => "OC",
         "ProductoActual"       => "Costo actual",
@@ -131,8 +133,8 @@
         <div><dt>Stock del producto</dt><dd>@stockActual.ToString("G29")</dd></div>
         <div><dt>Entradas históricas</dt><dd class="inv-text-ok">+@totalEntradas.ToString("G29")</dd></div>
         <div><dt>Salidas históricas</dt><dd class="inv-text-danger">@(totalSalidas > 0 ? "−" : "")@totalSalidas.ToString("G29")</dd></div>
-        <div><dt>Último costo unitario</dt><dd>@FormatMoney(ultimoCostoU)</dd></div>
-        <div><dt title="Stock del producto × último costo unitario">Valorización del saldo</dt><dd>@FormatMoney(valorizSaldo)</dd></div>
+        <div><dt>Último costo unitario</dt><dd>@(ultimoCostoU > 0 ? FormatMoney(ultimoCostoU) : "—")</dd></div>
+        <div><dt title="Stock del producto × último costo unitario">Valorización del saldo</dt><dd>@(ultimoCostoU > 0 ? FormatMoney(valorizSaldo) : "—")</dd></div>
     </dl>
 
     @if (chartPts.Any())
@@ -232,8 +234,17 @@
                                 <td data-label="Salida" class="inv-col-num"><span class="@(esSal ? "inv-text-danger" : null)">@(esSal ? $"−{Math.Abs(m.Cantidad):G29}" : "—")</span></td>
                                 <td data-label="Saldo" class="inv-col-num"><span class="inv-importe">@m.StockNuevo.ToString("G29")</span></td>
                                 <td data-label="Saldo valorizado" class="inv-col-num">
-                                    @FormatMoney(m.StockNuevo * m.CostoUnitarioAlMomento)
-                                    <p class="inv-sub">a @FormatMoney(m.CostoUnitarioAlMomento)@(string.IsNullOrEmpty(fuente) ? "" : " · " + fuente)</p>
+                                    @* Sin costo registrado no es costo cero: no se muestra un importe. *@
+                                    @if (m.CostoUnitarioAlMomento > 0)
+                                    {
+                                        @FormatMoney(m.StockNuevo * m.CostoUnitarioAlMomento)
+                                        <p class="inv-sub">a @FormatMoney(m.CostoUnitarioAlMomento)@(string.IsNullOrEmpty(fuente) ? "" : " · " + fuente)</p>
+                                    }
+                                    else
+                                    {
+                                        <text>—</text>
+                                        <p class="inv-sub">Sin costo registrado</p>
+                                    }
                                 </td>
                                 <td data-label="Usuario">@(m.CreatedBy ?? "—")</td>
                             </tr>
@@ -251,7 +262,7 @@
                             <td data-label="Entradas" class="inv-col-num inv-text-ok" id="kdx-foot-ent">@(footEnt > 0 ? "+" + footEnt.ToString("G29") : "—")</td>
                             <td data-label="Salidas" class="inv-col-num inv-text-danger" id="kdx-foot-sal">@(footSal > 0 ? "−" + footSal.ToString("G29") : "—")</td>
                             <td data-label="Saldo" class="inv-col-num">@ultimoStock.ToString("G29")</td>
-                            <td data-label="Saldo valorizado" class="inv-col-num">@FormatMoney(ultimoValor)</td>
+                            <td data-label="Saldo valorizado" class="inv-col-num">@(ultimoCostoU > 0 ? FormatMoney(ultimoValor) : "—")</td>
                             <td class="inv-celda-vacia"></td>
                         </tr>
                     </tfoot>

@@ -19,6 +19,10 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
     private readonly IConfiguracionPagoService _configuracionPagoService;
     private readonly IServicioVentaPrecioService _servicioVentaPrecioService;
     private readonly IProductoUnidadService _productoUnidadService;
+    // Fase 4.9: presupuesto en USD (opcionales: sin ellos el presupuesto solo puede ser en pesos).
+    private readonly TheBuryProject.Data.AppDbContext? _context;
+    private readonly Moneda.ICotizacionPactoProvider? _cotizacionPacto;
+    private readonly Moneda.ICajaDolaresService? _cajaDolares;
 
     public CotizacionPagoCalculator(
         IProductoService productoService,
@@ -27,8 +31,14 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         IProductoCreditoRestriccionService productoCreditoRestriccionService,
         IConfiguracionPagoService configuracionPagoService,
         IServicioVentaPrecioService servicioVentaPrecioService,
-        IProductoUnidadService productoUnidadService)
+        IProductoUnidadService productoUnidadService,
+        TheBuryProject.Data.AppDbContext? context = null,
+        Moneda.ICotizacionPactoProvider? cotizacionPacto = null,
+        Moneda.ICajaDolaresService? cajaDolares = null)
     {
+        _context = context;
+        _cotizacionPacto = cotizacionPacto;
+        _cajaDolares = cajaDolares;
         _productoService = productoService;
         _configuracionPagoGlobalQueryService = configuracionPagoGlobalQueryService;
         _creditoSimulacionVentaService = creditoSimulacionVentaService;
@@ -60,6 +70,9 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         var errores = new List<string>();
         var advertencias = new List<string>();
         var productosResultado = new List<CotizacionProductoResultado>();
+        // Fase 4.9: cotización vigente para el presupuesto en USD (y para el equivalente informativo de uno en pesos).
+        var moneda = await ResolverMonedaAsync(request.MonedaComercial, errores, cancellationToken);
+        var pactoUsd = request.MonedaComercial == CodigoMoneda.USD && moneda?.Disponible == true ? moneda.Cotizacion : null;
         var subtotal = 0m;
         var descuentoTotal = 0m;
         var totalArmados = 0m;
@@ -100,6 +113,24 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
             }
 
             var precioUnitario = RedondearMoneda(precio.PrecioVenta);
+            // VP-03 (mismo criterio que la venta en USD): con el catálogo dolarizado manda el precio publicado en US$ y sus pesos son su
+            // equivalente a la cotización vigente; sin precio en US$, el precio en pesos de siempre convertido.
+            decimal? precioUnitarioUsd = null;
+            if (pactoUsd is { } q)
+            {
+                if (moneda!.CatalogoDolarizado && precio.PrecioUsdPublicado is { } usdPublicado)
+                {
+                    precioUnitario = Moneda.PactoVentaUsd.PesosDesdeUsdPublicado(usdPublicado, q);
+                    precioUnitarioUsd = decimal.Round(usdPublicado, Moneda.PactoVentaUsd.DecimalesUsd, MidpointRounding.AwayFromZero);
+                }
+                else
+                {
+                    // El precio contractual de la línea es el US$ al centavo y sus pesos salen de él (como al convertir con el precio cotizado):
+                    // si no, guardar y convertir con la misma cotización darían totales distintos (Codex N2, F2).
+                    precioUnitarioUsd = Moneda.PactoVentaUsd.TotalUsd(precioUnitario, q);
+                    precioUnitario = Moneda.PactoVentaUsd.PesosDesdeUsdPublicado(precioUnitarioUsd.Value, q);
+                }
+            }
             var subtotalProductoBruto = RedondearMoneda(precioUnitario * producto.Cantidad);
             var descuentoProducto = CalcularDescuentoProducto(producto, subtotalProductoBruto, errores);
             var subtotalProducto = RedondearMoneda(subtotalProductoBruto - descuentoProducto);
@@ -169,6 +200,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
                 Nombre = precio.Nombre,
                 Cantidad = producto.Cantidad,
                 PrecioUnitario = precioUnitario,
+                PrecioUnitarioUsd = precioUnitarioUsd,
                 Subtotal = subtotalProducto,
                 TipoArmado = producto.TipoArmado,
                 EntregaCajaCerrada = producto.EntregaCajaCerrada,
@@ -218,10 +250,31 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
                 cancellationToken);
         }
 
+        // Equivalentes en US$ de cada opción, a la misma cotización (el motor de cada medio calcula en pesos, como siempre).
+        if (moneda?.Cotizacion is { } cotizacionEquivalente)
+        {
+            foreach (var plan in opciones.SelectMany(o => o.Planes))
+            {
+                plan.TotalUsd = Moneda.PactoVentaUsd.TotalUsd(plan.Total, cotizacionEquivalente);
+                plan.ValorCuotaUsd = plan.ValorCuota is { } cuota ? Moneda.PactoVentaUsd.TotalUsd(cuota, cotizacionEquivalente) : null;
+            }
+        }
+
         return new CotizacionSimulacionResultado
         {
             Exitoso = errores.Count == 0,
             FechaCalculo = fechaCalculo,
+            Moneda = moneda is null ? null : new CotizacionSimulacionMoneda
+            {
+                Moneda = request.MonedaComercial,
+                Disponible = moneda.Disponible,
+                Motivo = moneda.Motivo,
+                Cotizacion = moneda.Cotizacion,
+                CotizacionId = moneda.CotizacionId,
+                Fuente = moneda.Fuente,
+                FechaUtc = moneda.FechaUtc,
+                TotalBaseUsd = moneda.Cotizacion is { } qTotal ? Moneda.PactoVentaUsd.TotalUsd(totalBase, qTotal) : null
+            },
             Errores = errores,
             Advertencias = advertencias,
             Productos = productosResultado,
@@ -234,6 +287,38 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
             ImporteEnvio = importeEnvio,
             TipoEnvio = request.TipoEnvio
         };
+    }
+
+    private sealed record MonedaSimulacion(
+        bool Disponible, string? Motivo, decimal? Cotizacion, int? CotizacionId, string? Fuente, DateTime? FechaUtc, bool CatalogoDolarizado);
+
+    /// <summary>
+    /// Fase 4.9: cotización con la que se calcula. En USD exige la caja en dólares disponible y una cotización VIGENTE (si no, error: el
+    /// presupuesto no se puede calcular en dólares). En pesos solo agrega el equivalente informativo cuando hay cotización vigente.
+    /// </summary>
+    private async Task<MonedaSimulacion?> ResolverMonedaAsync(CodigoMoneda monedaPedida, List<string> errores, CancellationToken cancellationToken)
+    {
+        if (_cotizacionPacto is null)
+        {
+            if (monedaPedida == CodigoMoneda.USD)
+                errores.Add("Los presupuestos en dólares no están disponibles en esta instalación.");
+            return null;
+        }
+        var motivo = monedaPedida == CodigoMoneda.USD
+            ? (_cajaDolares is null ? "la caja en dólares no está configurada." : _cajaDolares.MotivoNoDisponible())
+            : null;
+        var vigente = motivo is null ? await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken) : null;
+        if (motivo is null && vigente is null)
+            motivo = "no hay una cotización del dólar vigente.";
+        if (monedaPedida == CodigoMoneda.USD && motivo is not null)
+        {
+            errores.Add("No se puede calcular el presupuesto en dólares: " + motivo);
+            return new MonedaSimulacion(false, motivo, null, null, null, null, false);
+        }
+        if (vigente is null)
+            return null;
+        var dolarizado = _context is not null && (await Moneda.ReferenciaMonetaria.LeerAsync(_context, cancellationToken)).Dolarizado;
+        return new MonedaSimulacion(true, null, vigente.Valor, vigente.Id, vigente.Fuente, vigente.FechaDatoUtc, dolarizado);
     }
 
     private static decimal CalcularDescuentoProducto(

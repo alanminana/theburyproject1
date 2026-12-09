@@ -75,10 +75,40 @@ namespace TheBuryProject.Services.Interfaces
         }
 
         Task<bool> ConfirmarVentaAsync(int id);
+
+        /// <summary>
+        /// Fase 4.8: confirma una venta en efectivo cobrándola en dólares billete en la MISMA transacción (ingreso en pesos, cambio y dólares).
+        /// Sin <paramref name="cobroDolares"/> equivale a <see cref="ConfirmarVentaAsync(int)"/>.
+        /// </summary>
+        Task<bool> ConfirmarVentaAsync(int id, TheBuryProject.Services.Moneda.CobroDolaresConfirmacion? cobroDolares) =>
+            cobroDolares is null
+                ? ConfirmarVentaAsync(id)
+                : throw new NotSupportedException("Esta implementación no admite cobrar en dólares al confirmar.");
+
+        /// <summary>
+        /// Fase 4.9: como <see cref="ConfirmarVentaAsync(int, TheBuryProject.Services.Moneda.CobroDolaresConfirmacion?)"/> y guarda la
+        /// clave del envío (<see cref="Venta.ClaveConfirmacion"/>), para reconocer un reintento del mismo formulario.
+        /// </summary>
+        Task<bool> ConfirmarVentaAsync(int id, TheBuryProject.Services.Moneda.CobroDolaresConfirmacion? cobroDolares, Guid? claveOperacion) =>
+            claveOperacion is null
+                ? ConfirmarVentaAsync(id, cobroDolares)
+                : throw new NotSupportedException("Esta implementación no admite claves de confirmación.");
         /// <summary>
         /// Confirma una venta con crédito personal: genera cuotas, marca crédito como Generado
         /// </summary>
         Task<bool> ConfirmarVentaCreditoAsync(int id);
+
+        /// <summary>
+        /// Fase 4.9: huella de la venta y su crédito tal como se confirmarían (<see cref="VentaHuellaCondiciones"/>). La muestra la pantalla de
+        /// confirmación y vuelve con el envío; <see cref="ConfirmacionEsperada"/> la hace verificar dentro de la transacción. Null si no existe.
+        /// </summary>
+        Task<string?> CalcularHuellaConfirmacionAsync(int id) => Task.FromResult<string?>(null);
+        /// <summary>
+        /// Fase 4.9: aviso anticipado (solo lectura) de que la autorización de un crédito en dólares ya no vale (importes, moneda, cotización, plan o
+        /// cliente cambiaron, o el registro está incompleto). No reemplaza la validación de <see cref="ConfirmarVentaCreditoAsync"/>, que vuelve a
+        /// exigirla con los bloqueos tomados. Null si no corresponde (no es un crédito en dólares, no tiene autorización registrada o sigue vigente).
+        /// </summary>
+        Task<string?> MotivoAutorizacionDolaresInvalidadaAsync(int id) => Task.FromResult<string?>(null);
         Task<bool> CancelarVentaAsync(int id, string motivo);
         /// <summary>
         /// H2-C2: cancela un borrador de crédito abandonado (PendienteFinanciacion + crédito PendienteConfiguracion sin
@@ -91,6 +121,31 @@ namespace TheBuryProject.Services.Interfaces
         }
         Task AsociarCreditoAVentaAsync(int ventaId, int creditoId);
         Task<bool> FacturarVentaAsync(int id, FacturaViewModel facturaViewModel);
+
+        /// <summary>
+        /// Fase 4.9: confirmar y facturar en UNA transacción (stock, caja, cobro en dólares y factura): si la facturación falla no
+        /// queda nada confirmado. <paramref name="claveOperacion"/> identifica el envío del formulario: un reintento con la misma
+        /// clave sobre una venta ya procesada no repite nada y devuelve <see cref="ResultadoConfirmarYFacturar.YaProcesada"/>.
+        /// </summary>
+        Task<ResultadoConfirmarYFacturar> ConfirmarYFacturarAsync(
+            int id,
+            TheBuryProject.Services.Moneda.CobroDolaresConfirmacion? cobroDolares,
+            FacturaViewModel facturaViewModel,
+            Guid? claveOperacion)
+        {
+            // Implementación mínima para dobles de prueba: los dos pasos por separado (sin atomicidad). VentaService la reemplaza.
+            return ConfirmarYFacturarEnDosPasosAsync(this, id, cobroDolares, facturaViewModel);
+        }
+
+        private static async Task<ResultadoConfirmarYFacturar> ConfirmarYFacturarEnDosPasosAsync(
+            IVentaService servicio, int id, TheBuryProject.Services.Moneda.CobroDolaresConfirmacion? cobro, FacturaViewModel factura)
+        {
+            if (!await servicio.ConfirmarVentaAsync(id, cobro))
+                return new ResultadoConfirmarYFacturar(false, false, false, null);
+            var facturada = await servicio.FacturarVentaAsync(id, factura);
+            return new ResultadoConfirmarYFacturar(true, facturada, false, null);
+        }
+
         Task<int?> AnularFacturaAsync(int facturaId, string motivo);
 
         // Autorización
@@ -161,4 +216,12 @@ namespace TheBuryProject.Services.Interfaces
         Task<IReadOnlyList<Models.NotaCreditoDisponibleDto>> ObtenerNotasCreditoDisponiblesAsync(int clienteId)
             => Task.FromResult<IReadOnlyList<Models.NotaCreditoDisponibleDto>>(Array.Empty<Models.NotaCreditoDisponibleDto>());
     }
+}
+
+namespace TheBuryProject.Services.Interfaces
+{
+    /// <summary>Resultado de <see cref="IVentaService.ConfirmarYFacturarAsync"/>.</summary>
+    /// <param name="YaProcesada">El mismo envío (misma clave) ya había confirmado y facturado la venta: no se repitió nada.</param>
+    /// <param name="NumeroFactura">Factura vigente de la venta, si la tiene.</param>
+    public sealed record ResultadoConfirmarYFacturar(bool Confirmada, bool Facturada, bool YaProcesada, string? NumeroFactura);
 }

@@ -26,6 +26,10 @@
         .sv-field[readonly] { opacity: .62; }
         .sv-money { position: relative; }
         .sv-money > span { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: var(--pal-neutral-400); font-size: .875rem; }
+        .sv-ref { grid-row: 2; margin: -.5rem 0 0; font-size: .75rem; color: var(--pal-neutral-400); font-variant-numeric: tabular-nums; }
+        .sv-ref--precio { grid-column: 2; }
+        .sv-ref--costo { grid-column: 3; }
+        @@media (max-width: 639px) { .sv-ref { grid-row: auto; grid-column: 1 / -1; margin: -.5rem 0 0; } }
         .sv-activo { display: inline-flex; align-items: center; gap: .4rem; font-size: .8125rem; color: var(--pal-neutral-300); min-height: 2.75rem; }
         .sv-hint { color: var(--pal-neutral-400); font-size: .8125rem; line-height: 1.5; margin: .25rem 0 .75rem; }
         @@media (max-width: 639px) {
@@ -61,6 +65,8 @@
     </div>
 }
 
+@await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
+
 <form asp-controller="ServiciosVenta" asp-action="Guardar" method="post" id="servicios-venta-form" class="space-y-5">
     @Html.AntiForgeryToken()
 
@@ -78,13 +84,21 @@
                 <div class="sv-money" data-label="Precio al cliente">
                     <span aria-hidden="true">$</span>
                     <label class="sr-only" for="envio-precio-@i">Precio de @Model.Envios[i].Nombre</label>
-                    <input asp-for="Envios[i].Precio" id="envio-precio-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" />
+                    <input asp-for="Envios[i].Precio" id="envio-precio-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" aria-describedby="@(Model.Envios[i].PrecioUsd.HasValue ? $"envio-precio-ref-{i}" : null)" />
                 </div>
+                @if (Model.Envios[i].PrecioUsd.HasValue)
+                {
+                    <p class="sv-ref sv-ref--precio" id="envio-precio-ref-@i" data-ref-usd>Precio: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.Envios[i].PrecioUsd!.Value)</p>
+                }
                 <div class="sv-money" data-label="Costo estándar">
                     <span aria-hidden="true">$</span>
                     <label class="sr-only" for="envio-costo-@i">Costo estándar de @Model.Envios[i].Nombre</label>
-                    <input asp-for="Envios[i].Costo" id="envio-costo-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" />
+                    <input asp-for="Envios[i].Costo" id="envio-costo-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" aria-describedby="@(Model.Envios[i].CostoUsd.HasValue ? $"envio-costo-ref-{i}" : null)" />
                 </div>
+                @if (Model.Envios[i].CostoUsd.HasValue)
+                {
+                    <p class="sv-ref sv-ref--costo" id="envio-costo-ref-@i" data-ref-usd>Costo: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.Envios[i].CostoUsd!.Value)</p>
+                }
                 <label class="sv-activo"><input asp-for="Envios[i].Activo" type="checkbox" disabled="@(!puedeEditar)" /> Activo</label>
             </div>
         }
@@ -110,13 +124,21 @@
                 <div class="sv-money" data-label="Precio al cliente">
                     <span aria-hidden="true">$</span>
                     <label class="sr-only" for="armado-precio-@i">Precio de @Model.Armados[i].Nombre</label>
-                    <input asp-for="Armados[i].Precio" id="armado-precio-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" />
+                    <input asp-for="Armados[i].Precio" id="armado-precio-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" aria-describedby="@(Model.Armados[i].PrecioUsd.HasValue ? $"armado-precio-ref-{i}" : null)" />
                 </div>
+                @if (Model.Armados[i].PrecioUsd.HasValue)
+                {
+                    <p class="sv-ref sv-ref--precio" id="armado-precio-ref-@i" data-ref-usd>Precio: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.Armados[i].PrecioUsd!.Value)</p>
+                }
                 <div class="sv-money" data-label="Costo estándar (por unidad)">
                     <span aria-hidden="true">$</span>
                     <label class="sr-only" for="armado-costo-@i">Costo estándar de @Model.Armados[i].Nombre</label>
-                    <input asp-for="Armados[i].Costo" id="armado-costo-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" />
+                    <input asp-for="Armados[i].Costo" id="armado-costo-@i" type="number" min="0" step="0.01" class="sv-field" readonly="@(!puedeEditar)" aria-describedby="@(Model.Armados[i].CostoUsd.HasValue ? $"armado-costo-ref-{i}" : null)" />
                 </div>
+                @if (Model.Armados[i].CostoUsd.HasValue)
+                {
+                    <p class="sv-ref sv-ref--costo" id="armado-costo-ref-@i" data-ref-usd>Costo: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.Armados[i].CostoUsd!.Value)</p>
+                }
                 <label class="sv-activo"><input asp-for="Armados[i].Activo" type="checkbox" disabled="@(!puedeEditar)" /> Activo</label>
             </div>
         }

@@ -10,6 +10,12 @@ namespace TheBuryProject.ViewModels
 
         public decimal SaldoPendienteTotal { get; set; }
 
+        /// <summary>Fase 4.3: saldo de los créditos en dólares, en dólares y aparte del de pesos (nunca se mezclan).</summary>
+        public decimal SaldoPendienteUsdTotal { get; set; }
+
+        /// <summary>Fase 4.3: mora de capital de las cuotas en dólares, en dólares.</summary>
+        public decimal MontoMoraCapitalUsd { get; set; }
+
         public int CuotasVencidas { get; set; }
 
         /// <summary>

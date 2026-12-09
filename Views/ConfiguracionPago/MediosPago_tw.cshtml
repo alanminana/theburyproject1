@@ -1926,6 +1926,123 @@
                                     </article>
                                 </div>
                             }
+
+                            @* Fase 4.7: recargo o descuento EN UN PAGO de un medio con tarjetas, sin tarjeta específica. Es el que usan el cobro de cuotas y moras
+                               (pesos y dólares) y las operaciones en un pago; reutiliza el plan general del medio (ConfiguracionPagoPlanes, 1 cuota). *@
+                            @if (permiteTarjetas && permitePlanesGlobales && (planesGenerales.Any(p => p.CantidadCuotas == 1) || puedeEditar))
+                            {
+                                var planesUnPago = planesGenerales.Where(p => p.CantidadCuotas == 1).ToList();
+                                <div class="cards-grid" data-medio-un-pago>
+                                    <article class="payment-card">
+                                        <header class="payment-card-header">
+                                            <div>
+                                                <div class="card-title-row">
+                                                    <span class="card-title">Recargo o descuento en un pago</span>
+                                                    <span class="pay-badge pay-badge-muted">@(planesUnPago.Any(p => p.Activo) ? "Configurado" : "Sin ajuste")</span>
+                                                </div>
+                                                <p class="card-subtitle">Ajuste del medio cuando se paga en un solo pago sin elegir tarjeta: lo aplica el cobro de cuotas y moras (si el medio lo habilita). Positivo = recargo, negativo = descuento.</p>
+                                            </div>
+                                        </header>
+                                        <div class="plan-list">
+                                            @foreach (var plan in planesUnPago)
+                                            {
+                                                <details class="plan-row" data-plan-un-pago="@plan.Id">
+                                                    <summary class="plan-summary">
+                                                        <span class="plan-chevron material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                                                        <span class="plan-main">
+                                                            <span>1 pago</span>
+                                                            <span class="@AjusteClass(plan.AjustePorcentaje)">@AjusteFirmado(plan.AjustePorcentaje) @AjusteModo(plan.AjustePorcentaje)</span>
+                                                            <span class="@EstadoClass(plan.Activo)">@(plan.Activo ? "Activo" : "Inactivo")</span>
+                                                        </span>
+                                                    </summary>
+                                                    @if (puedeEditar)
+                                                    {
+                                                        <div class="details-body">
+                                                            <form asp-controller="ConfiguracionPago" asp-action="EditarPlanGlobal" asp-route-id="@plan.Id" method="post">
+                                                                @Html.AntiForgeryToken()
+                                                                <input type="hidden" name="ConfiguracionPagoId" value="@medio.Id" />
+                                                                <input type="hidden" name="TipoAjuste" value="@plan.TipoAjuste" />
+                                                                <input type="hidden" name="CantidadCuotas" value="1" />
+                                                                <div class="form-grid">
+                                                                    <div>
+                                                                        <label class="pay-label">Ajuste %</label>
+                                                                        <input name="AjustePorcentaje" type="number" step="0.0001" min="-100.0000" max="999.9999" value="@plan.AjustePorcentaje.ToString(CultureInfo.InvariantCulture)" required class="pay-field" />
+                                                                    </div>
+                                                                    <label class="pay-check">
+                                                                        <input name="Activo" type="checkbox" value="true" checked="@plan.Activo" />
+                                                                        <input type="hidden" name="Activo" value="false" />
+                                                                        Activo
+                                                                    </label>
+                                                                    <div>
+                                                                        <label class="pay-label">Etiqueta</label>
+                                                                        <input name="Etiqueta" maxlength="100" value="@plan.Etiqueta" class="pay-field" />
+                                                                    </div>
+                                                                    <div class="span-2">
+                                                                        <label class="pay-label">Observaciones</label>
+                                                                        <input name="Observaciones" maxlength="500" value="@plan.Observaciones" class="pay-field" />
+                                                                    </div>
+                                                                    <input type="hidden" name="Orden" value="@plan.Orden" />
+                                                                </div>
+                                                                <div class="pay-button-row">
+                                                                    <button type="submit" class="pay-mini-button primary">
+                                                                        <span class="material-symbols-outlined text-[17px]">save</span>
+                                                                        Guardar ajuste
+                                                                    </button>
+                                                                </div>
+                                                            </form>
+                                                        </div>
+                                                    }
+                                                </details>
+                                            }
+                                            @if (puedeEditar && !planesUnPago.Any(p => p.Activo))
+                                            {
+                                                <details class="pay-details" data-crear-un-pago>
+                                                    <summary class="compact-summary">
+                                                        <span class="flex items-center gap-2">
+                                                            <span class="material-symbols-outlined">add_circle</span>
+                                                            Configurar recargo o descuento en un pago
+                                                        </span>
+                                                    </summary>
+                                                    <div class="details-body">
+                                                        <form asp-controller="ConfiguracionPago" asp-action="CrearPlanGlobal" method="post">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="ConfiguracionPagoId" value="@medio.Id" />
+                                                            <input type="hidden" name="TipoAjuste" value="@TipoAjustePagoPlan.Porcentaje" />
+                                                            <input type="hidden" name="CantidadCuotas" value="1" />
+                                                            <input type="hidden" name="Orden" value="0" />
+                                                            <div class="form-grid">
+                                                                <div>
+                                                                    <label class="pay-label">Ajuste %</label>
+                                                                    <input name="AjustePorcentaje" type="number" step="0.0001" min="-100.0000" max="999.9999" value="0" required class="pay-field" />
+                                                                </div>
+                                                                <label class="pay-check">
+                                                                    <input name="Activo" type="checkbox" value="true" checked />
+                                                                    <input type="hidden" name="Activo" value="false" />
+                                                                    Activo
+                                                                </label>
+                                                                <div>
+                                                                    <label class="pay-label">Etiqueta</label>
+                                                                    <input name="Etiqueta" maxlength="100" value="1 pago" class="pay-field" />
+                                                                </div>
+                                                                <div class="span-2">
+                                                                    <label class="pay-label">Observaciones</label>
+                                                                    <input name="Observaciones" maxlength="500" class="pay-field" />
+                                                                </div>
+                                                            </div>
+                                                            <div class="pay-button-row">
+                                                                <button type="submit" class="pay-mini-button primary">
+                                                                    <span class="material-symbols-outlined text-[17px]">save</span>
+                                                                    Guardar ajuste
+                                                                </button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </details>
+                                            }
+                                        </div>
+                                    </article>
+                                </div>
+                            }
                         </section>
                     }
                 </div>

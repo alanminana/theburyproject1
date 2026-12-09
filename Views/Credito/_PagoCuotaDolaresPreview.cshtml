@@ -1,0 +1,15 @@
+@using TheBuryProject.ViewModels.PagoCuota
+@model PagoCuotaDolaresViewModel
+@* Fase 4.3: lo que cancela el importe ingresado, en dólares. Los campos los completan credito-pagar-cuota.js y credito-adelanto.js con la respuesta del servidor. *@
+<dl class="kv mt-3" data-dolares-preview>
+    <div class="kv-row"><dt>Cotización aplicada</dt><dd class="num" data-moneda-fija data-preview-field="usdTipoCambio">@("$ " + Model.TipoCambio.ToString("N4"))</dd></div>
+    <div class="kv-row"><dt>Dólares que cancela</dt><dd class="num" data-preview-field="usdAcreditados">@(Model.UsdAcreditados > 0 ? "US$ " + Model.UsdAcreditados.ToString("N2") : "—")</dd></div>
+    @* 4.7: primero el punitorio aplicado, después la cuota (C-04). *@
+    <div class="kv-row"><dt>De esos, a punitorio · a la cuota</dt><dd class="num" data-preview-field="usdDesglose">@(Model.UsdAcreditados > 0 ? $"US$ {Model.UsdAPunitorio:N2} · US$ {Model.UsdACuota:N2}" : "—")</dd></div>
+    <div class="kv-row"><dt>Pesos aplicados a la deuda</dt><dd class="num" data-preview-field="usdPesosAplicados">@(Model.PesosAplicados > 0 ? Model.PesosAplicados.ToString("C2") : "—")</dd></div>
+    <div class="kv-row"><dt>Recargo o descuento del medio de pago</dt><dd class="num" data-preview-field="usdAjuste">@(Model.PesosAplicados > 0 ? Model.AjusteMedioPago.ToString("C2") : "—")</dd></div>
+    <div class="kv-row"><dt>Total a cobrar (entra a caja)</dt><dd class="num" data-preview-field="usdTotalACobrar"><strong>@(Model.PesosAplicados > 0 ? Model.TotalACobrar.ToString("C2") : "—")</strong></dd></div>
+    <div class="kv-row"><dt>Pesos no aplicados (no se cobran)</dt><dd class="num" data-preview-field="usdPesosNoAplicados">@(Model.PesosAplicados > 0 ? Model.PesosNoAplicados.ToString("C2") : "—")</dd></div>
+    <div class="kv-row"><dt>Saldo restante</dt><dd class="num" data-preview-field="usdSaldoRestante">@(Model.PesosAplicados > 0 ? "US$ " + Model.SaldoUsdRestante.ToString("N2") : "—")</dd></div>
+    <div class="kv-row"><dt>Diferencia de cambio que se registra</dt><dd class="num muted-2" data-preview-field="usdDiferencia">@(Model.PesosAplicados > 0 ? Model.DiferenciaCambio.ToString("C2") : "—") <span class="text-xs">(dato, sin tratamiento fiscal)</span></dd></div>
+</dl>

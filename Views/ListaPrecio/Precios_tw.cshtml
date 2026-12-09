@@ -39,6 +39,8 @@
 
     <partial name="_ListaPrecioAlertas" />
 
+    @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
+
     <section class="inv-panel inv-panel--tabla" aria-label="Precios por producto">
         <form asp-action="Precios" asp-route-id="@lista.Id" method="get" class="inv-filters" role="search" aria-label="Buscar productos">
             <div class="inv-search">
@@ -80,16 +82,30 @@
                                     <strong>@p.Codigo</strong>
                                     <p class="inv-ayuda-texto">@p.Nombre</p>
                                 </th>
-                                <td data-label="Costo" class="inv-col-num">@ListaPrecioUiHelper.Moneda(p.CostoProducto)</td>
+                                <td data-label="Costo" class="inv-col-num">
+                                    @ListaPrecioUiHelper.Moneda(p.CostoProducto)
+                                    @if (p.CostoProductoUsd.HasValue)
+                                    {
+                                        <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(p.CostoProductoUsd.Value)</p>
+                                    }
+                                </td>
                                 <td data-label="Precio en la lista" class="inv-col-num">
                                     @if (p.PrecioEnLista.HasValue)
                                     {
                                         <span class="inv-importe">@ListaPrecioUiHelper.Moneda(p.PrecioEnLista.Value)</span>
+                                        @if (p.PrecioEnListaUsd.HasValue)
+                                        {
+                                            <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(p.PrecioEnListaUsd.Value)</p>
+                                        }
                                         <p class="inv-sub">margen @ListaPrecioUiHelper.Porcentaje(p.MargenPorcentaje) · desde @ListaPrecioUiHelper.Fecha(p.VigenciaDesde)</p>
                                     }
                                     else
                                     {
                                         <p class="inv-sub">Sin precio fijado (precio base @ListaPrecioUiHelper.Moneda(p.PrecioBase))</p>
+                                        @if (p.PrecioBaseUsd.HasValue)
+                                        {
+                                            <p class="inv-sub" data-ref-usd>Ref. del precio base @TheBuryProject.Helpers.FormatoUsd.Texto(p.PrecioBaseUsd.Value)</p>
+                                        }
                                     }
                                 </td>
                                 <td data-label="Sugerido" class="inv-col-num">@(sugeridos.GetValueOrDefault(p.ProductoId) is decimal s ? ListaPrecioUiHelper.Moneda(s) : "—")</td>

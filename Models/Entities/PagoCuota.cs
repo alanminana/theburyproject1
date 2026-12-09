@@ -88,6 +88,49 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public Guid? OperacionExternaId { get; set; }
 
+        // ===== Dolarización fase 4: datos de cada cobro de un crédito en dólares (base de C-13). NULL en pesos fijos. =====
+
+        /// <summary>Dólar oficial comprador aplicado a este cobro. <see cref="ImporteTotal"/> son los pesos efectivamente cobrados.</summary>
+        public decimal? TipoCambioCobro { get; set; }
+
+        /// <summary>Id de la <c>DolarCotizacion</c> usada (referencia lógica, sin FK dura).</summary>
+        public int? TipoCambioCobroId { get; set; }
+
+        /// <summary>Dólares cancelados por este cobro.</summary>
+        public decimal? ImporteUsdAcreditado { get; set; }
+
+        public decimal? ImporteAplicadoCuotaUsd { get; set; }
+        public decimal? ImporteAplicadoPunitorioUsd { get; set; }
+
+        /// <summary>SuperAdmin que autorizó usar la última cotización válida estando vencida (C-01).</summary>
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string? TipoCambioVencidoAutorizadoPor { get; set; }
+
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? TipoCambioVencidoMotivo { get; set; }
+
+        public DateTime? TipoCambioVencidoAutorizadoUtc { get; set; }
+
+        // ---- Fase 4.7: complementos de un cobro en dólares (NULL en pesos). Deuda, ajustes y dinero cobrado quedan por separado. ----
+
+        /// <summary>Porcentaje del ajuste del medio de pago (recargo positivo, descuento negativo) vigente al cobrar.</summary>
+        public decimal? PorcentajeAjusteMedioPago { get; set; }
+
+        /// <summary>Ajuste del medio de pago en pesos, calculado sobre el equivalente en pesos de la deuda cancelada (<see cref="ImporteTotal"/>).</summary>
+        public decimal? ImporteAjusteMedioPago { get; set; }
+
+        /// <summary>Pesos efectivamente cobrados: deuda (<see cref="ImporteTotal"/>) + ajuste. Es lo que entra a caja.</summary>
+        public decimal? ImporteCobrado { get; set; }
+
+        /// <summary>Pesos que la parte de cuota cancelada (<see cref="ImporteAplicadoCuotaUsd"/>) valía a la cotización de origen del crédito.</summary>
+        public decimal? ImporteCuotaAOrigen { get; set; }
+
+        /// <summary>
+        /// Diferencia de cambio (C-13 B): pesos cobrados por la parte de cuota menos su valor a la cotización de origen. Positiva o negativa. No incluye
+        /// punitorios (nacen después del otorgamiento) ni ajustes por medio de pago. Dato registrado; sin tratamiento fiscal.
+        /// </summary>
+        public decimal? DiferenciaCambio { get; set; }
+
         public virtual Cuota Cuota { get; set; } = null!;
         public virtual MovimientoCaja? MovimientoCaja { get; set; }
         public virtual PagoCuota? PagoCuotaOrigen { get; set; }

@@ -158,9 +158,18 @@ public class ReporteServiceTests : IDisposable
         decimal recargoDebitoAplicado = 0m,
         decimal? totalVentaOverride = null,
         TipoPago? tipoPagoDetalleLegacy = null,
-        int? productoCondicionPagoPlanIdLegacy = null)
+        int? productoCondicionPagoPlanIdLegacy = null,
+        bool sinCostoRegistrado = false)
     {
         var total = precioUnitario * cantidad;
+        // Como toda venta registrada hoy, congela el costo del producto salvo que se pida una sin costo.
+        if (!sinCostoRegistrado && costoUnitarioAlMomento == 0m && costoTotalAlMomento == 0m)
+        {
+            costoUnitarioAlMomento = await _context.Productos.Where(p => p.Id == productoId)
+                .Select(p => p.PrecioCompra).SingleAsync();
+            costoTotalAlMomento = costoUnitarioAlMomento * cantidad;
+        }
+
         var venta = new Venta
         {
             Numero = Guid.NewGuid().ToString("N")[..8],
@@ -409,17 +418,18 @@ public class ReporteServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GenerarReporteVentas_LegacySinSnapshot_UsaPrecioCompraActualComoFallback()
+    public async Task GenerarReporteVentas_LegacySinSnapshot_SeIdentificaYNoUsaElCostoActual()
     {
         var cliente = await SeedClienteAsync();
         var producto = await SeedProductoAsync(precioCompra: 15m, precioVenta: 50m);
-        await SeedVentaAsync(cliente.Id, producto.Id, precioUnitario: 50m, cantidad: 2);
+        await SeedVentaAsync(cliente.Id, producto.Id, precioUnitario: 50m, cantidad: 2, sinCostoRegistrado: true);
 
         var resultado = await _service.GenerarReporteVentasAsync(new ReporteVentasFiltroViewModel());
 
         var item = Assert.Single(resultado.Ventas);
-        Assert.Equal(30m, item.Costo);
-        Assert.Equal(70m, item.Ganancia);
+        Assert.True(item.SinCostoRegistrado);
+        Assert.Equal((0m, 0m, 100m), (item.Costo, item.Ganancia, item.IngresoNetoSinCosto));
+        Assert.Equal(100m, resultado.TotalVentas);
     }
 
     [Fact]

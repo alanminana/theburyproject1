@@ -18,6 +18,8 @@ namespace TheBuryProject.ViewModels.Mora
         public int CuotasVencidas { get; set; }
         public int DiasMaxAtraso { get; set; }
         public decimal MontoVencido { get; set; }
+        /// <summary>Fase 4.4: parte de la deuda vencida que está en dólares (US$). <see cref="MontoVencido"/> la incluye convertida a la cotización de hoy, solo para ordenar y comparar umbrales.</summary>
+        public decimal MontoVencidoUsd { get; set; }
         // Sin importe de mora estimado: solo capital pendiente, cuotas y días (el punitorio real vive en PunitorioAplicado).
         public decimal MontoTotal => MontoVencido;
         
@@ -71,6 +73,8 @@ namespace TheBuryProject.ViewModels.Mora
         
         // Resumen general
         public decimal MontoTotalVencido { get; set; }
+        /// <summary>Fase 4.4: parte en dólares del total vencido (ya incluida, convertida, en <see cref="MontoTotalVencido"/>).</summary>
+        public decimal MontoTotalVencidoUsd { get; set; }
         public int ClientesCriticos { get; set; }
         public int ClientesConPromesa { get; set; }
         public int ClientesConAcuerdo { get; set; }

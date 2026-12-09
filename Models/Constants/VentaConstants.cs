@@ -33,6 +33,31 @@ namespace TheBuryProject.Models.Constants
                 "No tenés permiso para aplicar ni modificar descuentos en las ventas.";
         }
 
+        /// <summary>
+        /// Fase 4.9 (circuito de permisos): editar SOLO los borradores propios o asignados (<c>Venta.VendedorUserId</c> igual
+        /// al usuario actual) en un estado editable. <c>ventas.update</c> sigue editando cualquier venta editable.
+        /// </summary>
+        public static class PermisoEditarBorrador
+        {
+            public const string Modulo = "ventas";
+            public const string Accion = "editdraft";
+            public const string Claim = "ventas.editdraft";
+            public const string MensajeVentaAjena =
+                "Solo podés modificar tus propias ventas en borrador (o las que tenés asignadas).";
+        }
+
+        /// <summary>
+        /// Fase 4.9 (circuito de permisos): confirmar, cobrar y facturar (con <c>ventas.invoice</c>) una venta preparada desde la pantalla de
+        /// confirmación de solo lectura, con turno de caja propio, sin poder crear ni editar ventas. Es el ÚNICO permiso que confirma una venta
+        /// (<c>ventas.create</c> ya no alcanza: el vendedor prepara, no confirma).
+        /// </summary>
+        public static class PermisoConfirmar
+        {
+            public const string Modulo = "ventas";
+            public const string Accion = "confirm";
+            public const string Claim = "ventas.confirm";
+        }
+
         public static class ErrorMessages
         {
             public const string VENTA_NO_ENCONTRADA = "Venta no encontrada";

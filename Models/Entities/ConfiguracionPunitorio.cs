@@ -1,4 +1,5 @@
 using TheBuryProject.Models.Base;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Models.Entities
 {
@@ -70,5 +71,11 @@ namespace TheBuryProject.Models.Entities
 
         /// <summary>Motivo del cambio. Obligatorio cuando <see cref="VigenteDesde"/> es retroactiva (anterior a hoy comercial).</summary>
         public string? MotivoCambio { get; set; }
+
+        /// <summary>
+        /// Fase 4.7: moneda de los créditos a los que se aplica esta versión. Cada moneda tiene su propia cadena de versiones (vigencias, tasa,
+        /// período y gracia); las de pesos son las de siempre (valor por defecto). No hay ninguna versión en dólares hasta que se cargue una.
+        /// </summary>
+        public ModalidadCredito Moneda { get; set; } = ModalidadCredito.PesosFijos;
     }
 }

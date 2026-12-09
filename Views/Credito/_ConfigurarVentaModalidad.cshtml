@@ -1,0 +1,67 @@
+@model TheBuryProject.ViewModels.ConfiguracionCreditoVentaViewModel
+@using TheBuryProject.Models.Enums
+@*
+    Fase 4 (solo laboratorio): moneda del crédito. No se dibuja nada si la compuerta está cerrada o el usuario no es SuperAdmin: un crédito en pesos queda
+    idéntico a siempre. Esta vista es solo presentación; el servidor revalida rol, compuerta, aceptación y cotización al guardar.
+*@
+@if (Model.DolaresDisponibles || Model.Modalidad == ModalidadCredito.Dolares)
+{
+    var enDolares = Model.Modalidad == ModalidadCredito.Dolares;
+    <fieldset class="space-y-2" style="margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--line)" data-credito-modalidad>
+        <legend class="label">Moneda del crédito</legend>
+        <div class="flex flex-wrap gap-4">
+            <div>
+                <input type="radio" name="Modalidad" id="rad-modalidad-pesos" value="@nameof(ModalidadCredito.PesosFijos)"
+                       checked="@(!enDolares)" disabled="@(Model.ModalidadFijada && enDolares)" data-modalidad-radio />
+                <label for="rad-modalidad-pesos">Pesos fijos</label>
+            </div>
+            <div>
+                <input type="radio" name="Modalidad" id="rad-modalidad-dolares" value="@nameof(ModalidadCredito.Dolares)"
+                       checked="@enDolares" disabled="@(Model.ModalidadFijada && !enDolares)" data-modalidad-radio />
+                <label for="rad-modalidad-dolares">Dólares (referenciado)</label>
+            </div>
+        </div>
+        @if (Model.ModalidadFijada)
+        {
+            @* Un radio deshabilitado no se envía: la modalidad ya fijada viaja aparte. El servidor igual la compara con la del crédito. *@
+            <input type="hidden" name="Modalidad" value="@Model.Modalidad" />
+            <p class="hint">La moneda ya quedó fijada al configurar el crédito y no se puede cambiar.</p>
+        }
+    </fieldset>
+
+    <div class="@(enDolares ? "" : "hidden")" style="margin-top:.75rem" data-usd-panel>
+        <input type="hidden" name="TipoCambioAceptadoId" value="@Model.TipoCambioAceptadoId" data-usd-cotizacion-id />
+        <div class="alert alert-info" role="note">
+            <span class="material-symbols-outlined" aria-hidden="true">currency_exchange</span>
+            <span>
+                @if (Model.VentaEnDolares)
+                {
+                    @:La deuda queda expresada en dólares: el capital es el total pactado menos el anticipo, a la cotización del pacto, y no se vuelve a convertir.
+                    @:Cada cuota se cobra en pesos al dólar oficial comprador del día del pago. Cotización del pacto (vigente):
+                }
+                else
+                {
+                    @:La deuda queda expresada en dólares. Cada cuota se cobra en pesos al dólar oficial comprador del día del pago;
+                    @:el anticipo se paga en pesos y no se convierte. Cotización vigente:
+                }
+                <strong data-usd-cotizacion>@(Model.TipoCambioMostrado is { } tc ? "$ " + tc.ToString("N4") : "—")</strong>.
+            </span>
+        </div>
+        @* 4.6: «kv» da el formato de filas del módulo. El monto en pesos es el saldo que se convierte (no el equivalente de la deuda redondeada en US$),
+           y la cuota informada es la primera cuota real del plan. *@
+        <dl class="kv mt-3" data-usd-resumen>
+            <div class="kv-row"><dt>Capital financiado</dt><dd class="num" data-usd-capital>—</dd></div>
+            <div class="kv-row"><dt>Saldo en pesos que se convierte</dt><dd class="num" data-usd-capital-pesos>—</dd></div>
+            <div class="kv-row"><dt>Interés del plan</dt><dd class="num" data-usd-interes>—</dd></div>
+            <div class="kv-row"><dt>Gastos administrativos</dt><dd class="num" data-usd-gastos>—</dd></div>
+            <div class="kv-row"><dt>Primera cuota</dt><dd class="num" data-usd-cuota>—</dd></div>
+            <div class="kv-row"><dt>Equivalente de la primera cuota hoy</dt><dd class="num" data-usd-cuota-pesos>—</dd></div>
+            <div class="kv-row"><dt>Total a pagar</dt><dd class="num" data-usd-total>—</dd></div>
+        </dl>
+        <div class="flex items-start" style="margin-top:.75rem">
+            <input type="checkbox" name="AceptaDolares" id="chk-acepta-dolares" value="true" data-usd-acepta checked="@Model.AceptaDolares" />
+            <label for="chk-acepta-dolares">El cliente acepta expresamente deber dólares y pagar en pesos a la cotización del día de cada pago.</label>
+        </div>
+        <div class="alert alert-warn hidden" style="margin-top:.5rem" role="status" tabindex="-1" data-usd-cambio></div>
+    </div>
+}

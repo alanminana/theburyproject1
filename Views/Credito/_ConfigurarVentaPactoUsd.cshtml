@@ -1,0 +1,51 @@
+@model TheBuryProject.ViewModels.ConfiguracionCreditoVentaViewModel
+@*
+    Fase 4.9 (D49-P1): financiación de una venta pactada en dólares. El anticipo se paga en pesos o en dólares billete y se convierte UNA vez a la
+    cotización del pacto; el capital en dólares es el total pactado menos ese anticipo. Esta vista solo muestra: el servidor recalcula todo al guardar
+    y al confirmar. La cotización mostrada viaja en un campo propio (sin asp-for: al volver a mostrar el formulario manda la del pacto ACTUAL).
+*@
+@if (Model.VentaEnDolares)
+{
+    var enBilletes = Model.AnticipoBilleteUsd is > 0m;
+    var fecha = Model.VentaCotizacionPactadaFechaUtc is { } f
+        ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(f, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy HH:mm")
+        : null;
+    <fieldset class="space-y-2" style="margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--line)" data-pacto-usd
+              data-pacto-total-usd="@Model.VentaTotalPactadoUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+        <legend class="label">Venta pactada en dólares</legend>
+        <input type="hidden" name="CotizacionPactoMostradaId" value="@Model.CotizacionPactoMostradaId" data-pacto-cotizacion-id />
+        <dl class="kv">
+            <div class="kv-row"><dt>Total pactado</dt><dd class="num">US$ @(Model.VentaTotalPactadoUsd?.ToString("N2") ?? "—")</dd></div>
+            <div class="kv-row">
+                <dt>Cotización del pacto</dt>
+                <dd class="num">$ @(Model.VentaCotizacionPactada?.ToString("N2") ?? "—")</dd>
+            </div>
+        </dl>
+        <p class="hint">@Model.VentaCotizacionPactadaFuente@(fecha is null ? "" : " · " + fecha). El anticipo se convierte una sola vez a esta cotización; el capital en dólares no se vuelve a convertir.</p>
+
+        <div class="flex flex-wrap gap-4" role="radiogroup" aria-label="Moneda del anticipo">
+            <div>
+                <input type="radio" name="pacto-anticipo-moneda" id="rad-anticipo-pesos" value="ARS" checked="@(!enBilletes)" data-pacto-anticipo-moneda />
+                <label for="rad-anticipo-pesos">Anticipo en pesos</label>
+            </div>
+            <div>
+                <input type="radio" name="pacto-anticipo-moneda" id="rad-anticipo-billetes" value="USD" checked="@enBilletes" data-pacto-anticipo-moneda />
+                <label for="rad-anticipo-billetes">Anticipo en dólares billete</label>
+            </div>
+        </div>
+        <div class="@(enBilletes ? "" : "hidden")" style="max-width:280px" data-pacto-billete-campo>
+            <label for="txt-anticipo-usd" class="label">Dólares billete del anticipo</label>
+            <div class="field-money field-money--usd">
+                <span class="cur">US$</span>
+                <input type="number" step="0.01" min="0" class="field" id="txt-anticipo-usd" name="AnticipoBilleteUsd"
+                       value="@Model.AnticipoBilleteUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                       disabled="@(!enBilletes)" inputmode="decimal" data-pacto-billete />
+            </div>
+            <p class="hint" style="margin-top:.35rem">Se cobran al confirmar la venta, en la caja en dólares; el anticipo en pesos es su equivalente.</p>
+        </div>
+        <dl class="kv" data-pacto-resumen aria-live="polite">
+            <div class="kv-row"><dt>Anticipo en dólares</dt><dd class="num" data-pacto-anticipo-usd>—</dd></div>
+            <div class="kv-row"><dt>Capital a financiar en dólares</dt><dd class="num" data-pacto-capital-usd>—</dd></div>
+        </dl>
+    </fieldset>
+}

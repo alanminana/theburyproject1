@@ -173,4 +173,20 @@ namespace TheBuryProject.Services.Interfaces
     {
         Task<DocumentoContexto> ConstruirAsync(string evento, DocumentoOrigen origen);
     }
+
+    /// <summary>
+    /// Fase 4.5 (C-12): contexto de un documento DE PRUEBA de un crédito en dólares (laboratorio). Trae los datos en dólares (capital, plan, cobros con su
+    /// cotización), el anticipo en pesos y el equivalente informativo a la cotización de origen, con la leyenda de documento de prueba. No sirve para emitir:
+    /// la emisión definitiva sigue bloqueada hasta aprobar los textos legales. Quien lo llama debe comprobar antes que es el laboratorio.
+    /// </summary>
+    public interface IDocumentoPruebaDolaresBuilder
+    {
+        Task<DocumentoContexto> ConstruirPruebaDolaresAsync(string evento, DocumentoOrigen origen);
+
+        /// <summary>El crédito de la operación (venta o pagos) es en dólares.</summary>
+        Task<bool> EsOperacionEnDolaresAsync(DocumentoOrigen origen);
+
+        /// <summary>Contexto de prueba del contrato de un crédito en dólares (por su venta). Null si el crédito no es en dólares o no tiene venta.</summary>
+        Task<DocumentoContexto?> ConstruirPruebaDolaresDeCreditoAsync(int creditoId);
+    }
 }

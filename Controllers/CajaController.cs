@@ -374,6 +374,12 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // Fase 4.8: sin la caja en dólares disponible (compuerta del laboratorio) no se acepta fondo en dólares, venga lo que venga.
+            if (!CajaDolaresDisponible())
+            {
+                model.MontoInicialUsd = 0m;
+            }
+
             try
             {
                 var apertura = await _cajaService.AbrirCajaAsync(model, _currentUser.GetUsername());
@@ -403,6 +409,11 @@ namespace TheBuryProject.Controllers
         }
 
         #endregion
+
+        /// <summary>Fase 4.8: la caja en dólares billete solo existe con la compuerta de dolarización abierta (hoy, el laboratorio).</summary>
+        private bool CajaDolaresDisponible() =>
+            HttpContext?.RequestServices?.GetService(typeof(Services.Moneda.ICompuertaDolarizacion)) is Services.Moneda.ICompuertaDolarizacion compuerta
+            && compuerta.MotivoDeBloqueo(_context) is null;
 
         #region Movimientos
 
@@ -741,9 +752,14 @@ namespace TheBuryProject.Controllers
             {
                 var cierre = await _cajaService.CerrarCajaAsync(model, _currentUser.GetUsername());
 
-                if (cierre.TieneDiferencia)
+                var conDiferenciaUsd = cierre.ArqueoDolaresDiferencia is { } difUsd && Math.Abs(difUsd) > CajaConstants.TOLERANCIA_DIFERENCIA;
+                if (cierre.TieneDiferencia || conDiferenciaUsd)
                 {
-                    TempData["Warning"] = $"Caja cerrada con diferencia de ${cierre.Diferencia:N2}";
+                    TempData["Warning"] = string.Join(" ", new[]
+                    {
+                        cierre.TieneDiferencia ? $"Caja cerrada con diferencia de ${cierre.Diferencia:N2}." : null,
+                        conDiferenciaUsd ? $"Diferencia en dólares: US$ {cierre.ArqueoDolaresDiferencia:N2}." : null
+                    }.Where(t => t is not null));
                 }
                 else
                 {
@@ -758,8 +774,10 @@ namespace TheBuryProject.Controllers
             }
             catch (DiferenciaCajaSinJustificacionException ex)
             {
-                // Rechazo de validación esperado (ya registrado por el servicio): error pegado al campo.
-                ModelState.AddModelError(nameof(model.JustificacionDiferencia), ex.Message);
+                // Rechazo de validación esperado (ya registrado por el servicio): error pegado al campo (pesos o dólares).
+                ModelState.AddModelError(
+                    ex.Message.Contains("US$", StringComparison.Ordinal) ? nameof(model.JustificacionDiferenciaDolares) : nameof(model.JustificacionDiferencia),
+                    ex.Message);
                 await TryPopulateCerrarModelAsync(model);
                 ViewBag.ReturnUrl = returnUrl;
                 return View("Cerrar_tw", model);
@@ -857,7 +875,8 @@ namespace TheBuryProject.Controllers
                 return;
 
             var movimientoIds = cobros.Select(m => m.MovimientoId).ToList();
-            var pagos = await _context.PagosCuota.AsNoTracking()
+            // Fase 4.3: con ConCreditosEnDolares el vínculo cobro ↔ crédito alcanza también a los cobros de créditos en dólares (la caja sigue en pesos).
+            var pagos = await _context.PagosCuota.ConCreditosEnDolares().AsNoTracking()
                 .Where(p => p.MovimientoCajaId != null && movimientoIds.Contains(p.MovimientoCajaId.Value) && !p.IsDeleted)
                 .Select(p => new { p.Id, MovimientoId = p.MovimientoCajaId!.Value, p.Cuota.CreditoId })
                 .ToListAsync();
@@ -901,7 +920,7 @@ namespace TheBuryProject.Controllers
         /// Mapa cuotaId ⇒ creditoId para los cobros de cuota del turno: el builder lo usa para
         /// linkear esas referencias (que guardan el id de la cuota) al detalle del crédito.
         /// </summary>
-        private async Task<IReadOnlyDictionary<int, int>> ObtenerMapaCuotaCreditoAsync(
+        internal async Task<IReadOnlyDictionary<int, int>> ObtenerMapaCuotaCreditoAsync(
             IEnumerable<MovimientoCaja>? movimientos)
         {
             var cuotaIds = (movimientos ?? Enumerable.Empty<MovimientoCaja>())
@@ -916,6 +935,7 @@ namespace TheBuryProject.Controllers
                 return new Dictionary<int, int>();
 
             return await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(c => cuotaIds.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, c => c.CreditoId);
@@ -925,7 +945,7 @@ namespace TheBuryProject.Controllers
         /// Mapa cuotaId ⇒ nombre del cliente titular del crédito, para mostrar a quién se le cobró
         /// cada cuota en la pestaña Movimientos.
         /// </summary>
-        private async Task<IReadOnlyDictionary<int, string>> ObtenerMapaCuotaClienteAsync(
+        internal async Task<IReadOnlyDictionary<int, string>> ObtenerMapaCuotaClienteAsync(
             IEnumerable<MovimientoCaja>? movimientos)
         {
             var cuotaIds = (movimientos ?? Enumerable.Empty<MovimientoCaja>())
@@ -940,6 +960,7 @@ namespace TheBuryProject.Controllers
                 return new Dictionary<int, string>();
 
             var filas = await _context.Cuotas
+                .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Where(c => cuotaIds.Contains(c.Id))
                 .Select(c => new { c.Id, c.Credito.Cliente })

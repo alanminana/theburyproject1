@@ -12,8 +12,20 @@ public sealed class CotizacionCrearRequest
     public string? TelefonoClienteLibre { get; init; }
     public DateTime? FechaVencimiento { get; init; }
 
+    /// <summary>
+    /// Total que mostraba la simulación al pedir el guardado. En modo dolarizado tiene que coincidir con el recalculado:
+    /// una cotización del dólar que cambió mientras se preparaba no se guarda en silencio.
+    /// </summary>
+    public decimal? TotalMostrado { get; init; }
+
     /// <summary>Checkbox "Esta venta tiene envío a domicilio" del simulador.</summary>
     public bool TieneEnvio { get; init; }
+
+    /// <summary>
+    /// Fase 4.9: presupuesto en USD (la moneda viaja en <c>Simulacion.MonedaComercial</c>). Cotización con la que se le mostraron los importes:
+    /// si ya no es la vigente no se guarda y se pide reconfirmar con la nueva.
+    /// </summary>
+    public int? CotizacionPactoMostradaId { get; init; }
 
     // El importe del envío ya no viaja desde el cliente: lo fija el tipo (Simulacion.TipoEnvio) contra
     // la tabla global de precios.
@@ -62,6 +74,16 @@ public sealed class CotizacionResultado
     public decimal Anticipo { get; init; }
 
     public DateTime? FechaVencimiento { get; init; }
+
+    /// <summary>Pesos por dólar registrados al guardar el presupuesto; null si se guardó en modo pesos.</summary>
+    public decimal? CotizacionAplicada { get; init; }
+    /// <summary>Fase 4.9: moneda comercial y pacto del presupuesto en USD.</summary>
+    public CodigoMoneda MonedaComercial { get; init; }
+    public decimal? CotizacionPactada { get; init; }
+    public int? CotizacionPactadaId { get; init; }
+    public string? CotizacionPactadaFuente { get; init; }
+    public DateTime? CotizacionPactadaFechaUtc { get; init; }
+    public decimal? TotalPactadoUsd { get; init; }
     public bool TieneEnvio { get; init; }
 
     /// <summary>Importe del envío persistido en la cotización (0 si no hay envío o no tiene costo).</summary>
@@ -95,6 +117,7 @@ public sealed class CotizacionDetalleResultado
     public string NombreProductoSnapshot { get; init; } = string.Empty;
     public decimal Cantidad { get; init; }
     public decimal PrecioUnitarioSnapshot { get; init; }
+    public decimal? PrecioUnitarioPactadoUsd { get; init; }
     public decimal? DescuentoPorcentajeSnapshot { get; init; }
     public decimal? DescuentoImporteSnapshot { get; init; }
     public decimal Subtotal { get; init; }
@@ -135,6 +158,8 @@ public sealed class CotizacionListadoItem
     public decimal TotalBase { get; init; }
     public decimal? TotalSeleccionado { get; init; }
     public CotizacionMedioPagoTipo? MedioPagoSeleccionado { get; init; }
+    public CodigoMoneda MonedaComercial { get; init; }
+    public decimal? TotalPactadoUsd { get; init; }
 }
 
 public sealed class CotizacionListadoResultado

@@ -1,6 +1,7 @@
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services;
@@ -20,14 +21,23 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
     private readonly IClienteAptitudService? _aptitudService;
     private readonly IVentaService? _ventaService;
     private readonly ICreditoRangoProductoService? _creditoRangoProductoService;
+    private readonly ICompuertaCreditosDolarizados? _compuerta;
+    private readonly ICotizacionDeudaProvider? _cotizaciones;
+    private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
 
     public CreditoSimulacionVentaService(
         IFinancialCalculationService financialService,
         IConfiguracionPagoService? configuracionPagoService,
         IClienteAptitudService? aptitudService = null,
         IVentaService? ventaService = null,
-        ICreditoRangoProductoService? creditoRangoProductoService = null)
+        ICreditoRangoProductoService? creditoRangoProductoService = null,
+        ICompuertaCreditosDolarizados? compuerta = null,
+        ICotizacionDeudaProvider? cotizaciones = null,
+        IHabilitacionCreditosDolares? habilitacionDolares = null)
     {
+        _habilitacionDolares = habilitacionDolares;
+        _compuerta = compuerta;
+        _cotizaciones = cotizaciones;
         _financialService = financialService;
         _configuracionPagoService = configuracionPagoService;
         _aptitudService = aptitudService;
@@ -51,6 +61,38 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         if (gastosVal < 0)
             return CreditoSimulacionVentaResultado.Invalido("Los gastos administrativos no pueden ser negativos.");
 
+        // Fase 4: un plan en dólares solo se simula con la compuerta abierta y una cotización vigente; los gastos administrativos en dólares
+        // esperan la definición del contador (C-02) y por ahora no se admiten (no se inventa su conversión).
+        CotizacionDeuda? cotizacionUsd = null;
+        CondicionesPlanDolares? condicionesUsd = null;
+        if (request.Modalidad == TheBuryProject.Models.Enums.ModalidadCredito.Dolares)
+        {
+            if (gastosVal != 0m)
+                return CreditoSimulacionVentaResultado.Invalido(
+                    "Los gastos administrativos de un crédito en dólares salen de la configuración del plan, no del formulario.");
+            if (_compuerta is null || _cotizaciones is null)
+                return CreditoSimulacionVentaResultado.Invalido(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+
+            var motivo = await _compuerta.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar, null, cancellationToken);
+            if (motivo is not null)
+                return CreditoSimulacionVentaResultado.Invalido(motivo);
+
+            // C-15 (revisión de Codex): no se ofrecen condiciones que no se pueden contratar: el plan elegido debe admitir dólares (y el usuario tener el permiso).
+            if (_habilitacionDolares is null)
+                return CreditoSimulacionVentaResultado.Invalido(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+            if (await _habilitacionDolares.MotivoParaOtorgarAsync(request.Cuotas, cancellationToken) is { } motivoHabilitacion)
+                return CreditoSimulacionVentaResultado.Invalido(motivoHabilitacion);
+
+            cotizacionUsd = await _cotizaciones.ObtenerAsync(cancellationToken);
+            if (cotizacionUsd is null || cotizacionUsd.Estado != EstadoCotizacionDolar.Vigente)
+                return CreditoSimulacionVentaResultado.Invalido(CompuertaCreditosDolarizados.MotivoSinCotizacionVigente);
+
+            // 4.7: condiciones propias de dólares del plan (tasa y gastos), las mismas que aplicará el otorgamiento.
+            condicionesUsd = await _habilitacionDolares.ObtenerCondicionesAsync(request.Cuotas, cancellationToken);
+            if (condicionesUsd is null)
+                return CreditoSimulacionVentaResultado.Invalido(PermisoCreditosDolares.MotivoPlanSinTasa(request.Cuotas));
+        }
+
         // Autoridad del monto: con VentaId, el total real de la venta manda siempre sobre
         // cualquier totalVenta que haya mandado el navegador (hidden manipulado, DevTools, etc.).
         // Sin VentaId se preserva el único escenario legítimo demostrado hoy: el total lo manda
@@ -68,6 +110,36 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         else
         {
             totalVentaVal = request.TotalVenta;
+        }
+
+        // Fase 4.9 (D49-P1): venta pactada en USD. El anticipo (pesos o billetes) se convierte una vez a la cotización del pacto, que es también la
+        // de origen de un crédito en dólares; el capital en US$ es el total pactado menos el anticipo en US$ (misma aritmética que la configuración).
+        PactoVentaUsd.AnticipoPacto? anticipoPacto = null;
+        decimal? totalPactadoUsd = null;
+        if (venta is { MonedaComercial: CodigoMoneda.USD, CotizacionPactada: { } cotizacionPacto, CotizacionPactadaId: { } cotizacionPactoId, TotalPactadoUsd: { } pactado })
+        {
+            try
+            {
+                anticipoPacto = PactoVentaUsd.CalcularAnticipo(anticipoVal, request.AnticipoBilleteUsd, cotizacionPacto);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return CreditoSimulacionVentaResultado.Invalido(ex.Message);
+            }
+            if (anticipoPacto.Usd > pactado || PactoVentaUsd.CapitalUsd(pactado, anticipoPacto) < 0.01m)
+                return CreditoSimulacionVentaResultado.Invalido("El anticipo cubre todo el total pactado: no queda capital para financiar.");
+            anticipoVal = anticipoPacto.Pesos;
+            totalPactadoUsd = pactado;
+            if (cotizacionUsd is not null)
+            {
+                if (cotizacionUsd.Id != cotizacionPactoId)
+                    return CreditoSimulacionVentaResultado.Invalido(
+                        "La cotización del dólar cambió desde que se pactó la venta: abrí la venta, revisá los importes y guardala otra vez.");
+            }
+        }
+        else if (request.AnticipoBilleteUsd is not null)
+        {
+            return CreditoSimulacionVentaResultado.Invalido("El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
         }
 
         // Resolución de planes sin venta persistida (p. ej. Cotización): mismos productos/cliente
@@ -188,37 +260,86 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
             ? await _aptitudService.GetSemaforoFinancieroAsync()
             : new SemaforoFinancieroViewModel();
 
-        var plan = _financialService.SimularPlanCredito(
-            totalVentaVal,
-            anticipoVal,
-            request.Cuotas,
-            tasaVal,
-            gastosVal,
-            fecha,
-            semaforo.RatioVerdeMax,
-            semaforo.RatioAmarilloMax,
-            cuotasSinRecargoVal);
+        // Pesos: exactamente como siempre. Dólares (C-02): el monto financiado en pesos se convierte UNA vez y el mismo motor arma el plan en USD
+        // (anticipo ya descontado, sin gastos); las cuotas y totales quedan en dólares y se informa su equivalente en pesos.
+        var esDolares = cotizacionUsd is not null;
+        var financiadoPesos = totalVentaVal - anticipoVal;
+        if (esDolares)
+            tasaVal = condicionesUsd!.TasaMensualUsd;
+        // 4.7: los gastos financiados se convierten UNA vez a la cotización (la misma que acepta el cliente y queda como origen) y van aparte.
+        var gastosUsd = esDolares && condicionesUsd!.FinanciarGastos
+            ? CreditoDolaresCalculador.ConvertirFinanciadoAUsd(condicionesUsd.GastosAdministrativosPesos, cotizacionUsd!.Compra)
+            : 0m;
+        var capitalUsdPlan = esDolares
+            ? anticipoPacto is not null
+                ? PactoVentaUsd.CapitalUsd(totalPactadoUsd!.Value, anticipoPacto)
+                : CreditoDolaresCalculador.ConvertirFinanciadoAUsd(financiadoPesos, cotizacionUsd!.Compra)
+            : 0m;
+        var plan = esDolares
+            ? _financialService.SimularPlanCredito(
+                capitalUsdPlan,
+                0m, request.Cuotas, tasaVal, 0m, fecha, semaforo.RatioVerdeMax, semaforo.RatioAmarilloMax, cuotasSinRecargoVal)
+            : _financialService.SimularPlanCredito(
+                totalVentaVal,
+                anticipoVal,
+                request.Cuotas,
+                tasaVal,
+                gastosVal,
+                fecha,
+                semaforo.RatioVerdeMax,
+                semaforo.RatioAmarilloMax,
+                cuotasSinRecargoVal);
+
+        var cuotasUsd = esDolares
+            ? CreditoDolaresCalculador.PlanConGastos(plan.Cuotas.Select(c => (c.NumeroCuota, c.Capital, c.Interes)), gastosUsd)
+            : null;
+        var totalPlanUsd = cuotasUsd?.Sum(c => c.Total);
 
         return CreditoSimulacionVentaResultado.Valido(new CreditoSimulacionVentaJson
         {
+            moneda                = esDolares ? "USD" : null,
+            cotizacion            = esDolares ? cotizacionUsd!.Compra : null,
+            cotizacionId          = esDolares ? cotizacionUsd!.Id : null,
+            montoFinanciadoPesos  = esDolares ? financiadoPesos : null,
+            // 4.6: el equivalente informado es el de la PRIMERA cuota real del plan (la estimada redondea el promedio y puede no coincidir con ninguna cuota).
+            cuotaEstimadaEquivalentePesos = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(cuotasUsd!.FirstOrDefault()?.Total ?? plan.CuotaEstimada, cotizacionUsd!.Compra) : null,
+            totalAPagarEquivalentePesos   = esDolares ? CreditoDolaresCalculador.ImporteEnPesos(totalPlanUsd!.Value, cotizacionUsd!.Compra) : null,
+            gastosAdministrativosDeclaradosPesos = esDolares ? condicionesUsd!.GastosAdministrativosPesos : null,
+            gastosFinanciados     = esDolares ? condicionesUsd!.FinanciarGastos : null,
+            totalPactadoUsd       = totalPactadoUsd,
+            anticipoUsd           = anticipoPacto?.Usd,
+            anticipoBilleteUsd    = anticipoPacto?.Billete,
+            capitalPactoUsd       = anticipoPacto is null ? null : PactoVentaUsd.CapitalUsd(totalPactadoUsd!.Value, anticipoPacto),
+            cotizacionPacto       = venta?.CotizacionPactada is { } qPacto && anticipoPacto is not null ? qPacto : null,
+            cotizacionPactoId     = anticipoPacto is not null ? venta?.CotizacionPactadaId : null,
             totalVenta            = totalVentaVal,
             anticipo              = anticipoVal,
             montoFinanciado       = plan.MontoFinanciado,
-            cuotaEstimada         = plan.CuotaEstimada,
+            // Cierre 4.7: en dólares la cuota informada es la PRIMERA real del plan, con los gastos financiados (antes el resumen mostraba la cuota sin gastos).
+            cuotaEstimada         = esDolares ? cuotasUsd!.FirstOrDefault()?.Total ?? plan.CuotaEstimada : plan.CuotaEstimada,
             tasaAplicada          = plan.TasaAplicada,
             interesTotal          = plan.InteresTotal,
             totalAPagar           = plan.TotalAPagar,
-            gastosAdministrativos = plan.GastosAdministrativos,
-            totalPlan             = plan.TotalPlan,
+            gastosAdministrativos = esDolares ? gastosUsd : plan.GastosAdministrativos,
+            totalPlan             = esDolares ? totalPlanUsd!.Value : plan.TotalPlan,
             fechaPrimerPago       = plan.FechaPrimerPago.ToString("yyyy-MM-dd"),
             fuentePorcentaje      = FuentePorcentajePlan,
-            cuotas                = plan.Cuotas.Select(c => new CreditoSimulacionCuotaJson
-            {
-                numeroCuota = c.NumeroCuota,
-                capital     = c.Capital,
-                interes     = c.Interes,
-                total       = c.Total
-            }).ToArray(),
+            cuotas                = esDolares
+                ? cuotasUsd!.Select(c => new CreditoSimulacionCuotaJson
+                {
+                    numeroCuota = c.NumeroCuota,
+                    capital     = c.Capital,
+                    interes     = c.Interes,
+                    gastos      = c.Gastos,
+                    total       = c.Total
+                }).ToArray()
+                : plan.Cuotas.Select(c => new CreditoSimulacionCuotaJson
+                {
+                    numeroCuota = c.NumeroCuota,
+                    capital     = c.Capital,
+                    interes     = c.Interes,
+                    total       = c.Total
+                }).ToArray(),
             // CSR-ML6: metadata del plan (qué cuotas se configuraron sin recargo), no inferida del
             // vector. Viaja tal cual la resolvió el plan de cuotas más arriba (cuotasSinRecargoVal).
             cuotasSinRecargo      = cuotasSinRecargoVal,

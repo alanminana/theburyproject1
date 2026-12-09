@@ -158,6 +158,11 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         new object[] { "configuracion.update", Array.Empty<string>() },
         new object[] { "configuracion.managepunitorio", Array.Empty<string>() },
         new object[] { "configuracion.recalcularscoringglobal", Array.Empty<string>() },
+        new object[] { "moneda.configure", Array.Empty<string>() },
+        new object[] { "moneda.activate", Array.Empty<string>() },
+        new object[] { "moneda.revalue", Array.Empty<string>() },
+        // Fase 4.5 (C-15): otorgar créditos en dólares: solo SuperAdmin por defecto; se asigna a mano desde Seguridad > Roles.
+        new object[] { "creditos.otorgardolarizado", Array.Empty<string>() },
     };
 
     [Theory]
@@ -197,6 +202,12 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         {
             "usuarios.delete", "roles.delete", "configuracion.update", "configuracion.managepunitorio",
             "configuracion.retroactivepunitorio", "configuracion.recalcularscoringglobal",
+            // Dolarización fase 1: valor restrictivo por defecto, pendiente de aprobación del propietario (D-12).
+            "moneda.configure",
+            // D-13: activar y revertir es solo de SuperAdmin; aplicar la cotización nace igual de restringido.
+            "moneda.activate", "moneda.revalue",
+            // Fase 4.5 (C-15): otorgar créditos en dólares es un permiso específico que se asigna a mano.
+            "creditos.otorgardolarizado",
         };
         var noAprobadas = faltan.Except(aprobadas, StringComparer.OrdinalIgnoreCase).ToList();
         Assert.True(noAprobadas.Count == 0, "Administrador carece de permisos fuera de la lista aprobada: " + string.Join(", ", noAprobadas));
@@ -343,7 +354,9 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
             var ruta = "/" + (d.AttributeRouteInfo?.Template ?? $"{d.ControllerName}/{d.ActionName}").TrimStart('/');
             var permisos = d.ControllerTypeInfo.GetCustomAttributes<PermisoRequeridoAttribute>(true)
                 .Concat(d.MethodInfo.GetCustomAttributes<PermisoRequeridoAttribute>(true))
-                .Select(p => (p.Modulo, p.Accion)).Distinct().ToList();
+                // Fase 4.9: AccionAlternativa (OR) viaja como "accion|alternativa".
+                .Select(p => (p.Modulo, string.IsNullOrWhiteSpace(p.AccionAlternativa) ? p.Accion : $"{p.Accion}|{p.AccionAlternativa}"))
+                .Distinct().ToList();
             var roles = d.ControllerTypeInfo.GetCustomAttributes<AuthorizeAttribute>(true)
                 .Concat(d.MethodInfo.GetCustomAttributes<AuthorizeAttribute>(true))
                 .Where(a => a is not PermisoRequeridoAttribute && !string.IsNullOrWhiteSpace(a.Roles))
@@ -355,7 +368,7 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
 
     private static bool DebeDenegar(Accion a, HashSet<string> claims, string rol) =>
         a.RolesRequeridos.Any(req => !req.Contains(rol, StringComparer.OrdinalIgnoreCase))
-        || a.Permisos.Any(p => !claims.Any(c => PermissionAliasHelper.MatchesPermissionClaim(c, p.Modulo, p.Accion)));
+        || a.Permisos.Any(p => !p.Accion.Split('|').Any(accion => claims.Any(c => PermissionAliasHelper.MatchesPermissionClaim(c, p.Modulo, accion))));
 
     private static bool Denegado(HttpResponseMessage r) =>
         r.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized

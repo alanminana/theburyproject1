@@ -99,7 +99,8 @@
                  data-preview-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/conversion/preview")"
                  data-convertir-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/conversion/convertir")"
                  data-clientes-url="@Url.Action("BuscarClientes", "Cotizacion")"
-                 data-venta-edit-url="@Url.Content("~/Venta/Edit/")"
+                 @* Circuito vendedor / cajero: sin ventas.update (vendedor del seed) la venta convertida se abre en su detalle, no en Edit. *@
+                 data-venta-edit-url="@Url.Content(User.TienePermiso("ventas", "update") ? "~/Venta/Edit/" : "~/Venta/Details/")"
                  class="rounded-lg border border-amber-500/20 bg-amber-500/10 p-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -220,7 +221,7 @@
                 </div>
                 @if (Model.VentaConvertidaId.HasValue)
                 {
-                    <a href="@Url.Action("Edit", "Venta", new { id = Model.VentaConvertidaId.Value })"
+                    <a href="@Url.Action(User.TienePermiso("ventas", "update") ? "Edit" : "Details", "Venta", new { id = Model.VentaConvertidaId.Value })"
                        class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500">
                         <span class="material-symbols-outlined text-base">open_in_new</span>
                         Ver venta @(Model.NumeroVentaConvertida ?? Model.VentaConvertidaId.Value.ToString())
@@ -321,6 +322,23 @@
         </section>
     }
 
+    @* Fase 4.9: presupuesto pactado en dólares. Importes en US$ fijos (data-moneda-fija: la preferencia de visualización no los convierte). *@
+    @if (Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD)
+    {
+        var arUsd = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+        var fechaPacto = Model.CotizacionPactadaFechaUtc is { } fp
+            ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fp, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy HH:mm")
+            : null;
+        <section id="cotizacion-pacto-usd" class="rounded-lg border border-sky-500/30 bg-sky-500/10 p-4" data-moneda-fija>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Presupuesto en dólares</p>
+            <p class="mt-2 text-xl font-black text-white">US$ @(Model.TotalPactadoUsd?.ToString("N2", arUsd) ?? "—")</p>
+            <p class="mt-1 text-xs text-sky-100/80">
+                Cotización $ @(Model.CotizacionPactada?.ToString("N2", arUsd) ?? "—") · @Model.CotizacionPactadaFuente@(fechaPacto is null ? "" : " · " + fechaPacto).
+                Los pesos son el equivalente a esa cotización. Al convertirlo en venta se conservan los precios en dólares de cada producto; si la cotización cambió, se pide reconfirmar con la vigente.
+            </p>
+        </section>
+    }
+
     @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
     {
         <section class="rounded-lg border border-slate-800 bg-slate-900/60 p-5">
@@ -361,7 +379,13 @@
                             </td>
                             <td class="px-4 py-3 text-sm font-mono text-slate-400">@item.CodigoProductoSnapshot</td>
                             <td class="px-4 py-3 text-right text-sm text-slate-300">@item.Cantidad</td>
-                            <td class="px-4 py-3 text-right text-sm text-slate-300">@item.PrecioUnitarioSnapshot.ToString("C")</td>
+                            <td class="px-4 py-3 text-right text-sm text-slate-300">
+                                @item.PrecioUnitarioSnapshot.ToString("C")
+                                @if (item.PrecioUnitarioPactadoUsd is { } usdLinea)
+                                {
+                                    <span class="block text-xs text-sky-300" data-moneda-fija>US$ @usdLinea.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</span>
+                                }
+                            </td>
                             <td class="px-4 py-3 text-right text-sm font-bold text-white">@item.Subtotal.ToString("C")</td>
                         </tr>
                     }

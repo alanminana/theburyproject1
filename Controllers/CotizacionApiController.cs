@@ -183,6 +183,15 @@ public sealed class CotizacionApiController : ControllerBase
         {
             return DescuentoSinPermiso();
         }
+        catch (TheBuryProject.Services.Exceptions.CotizacionPreciosCambiadosException ex)
+        {
+            return BadRequest(new { error = ex.Message, preciosCambiaron = true });
+        }
+        catch (TheBuryProject.Services.Moneda.CotizacionPactoCambiadaException ex)
+        {
+            // Fase 4.9: presupuesto en USD con otra cotización vigente: mismo tratamiento (recalcular y reconfirmar).
+            return BadRequest(new { error = ex.Message, preciosCambiaron = true, cotizacionVigenteId = ex.Vigente?.Id });
+        }
         catch (InvalidOperationException ex)
         {
             return BadRequest(new { error = ex.Message });
@@ -341,7 +350,15 @@ public sealed class CotizacionApiController : ControllerBase
             var resultado = await _conversionService.ConvertirAVentaAsync(id, request, usuario, cancellationToken);
 
             if (!resultado.Exitoso)
-                return BadRequest(new { errores = resultado.Errores, advertencias = resultado.Advertencias });
+                return BadRequest(new
+                {
+                    errores = resultado.Errores,
+                    advertencias = resultado.Advertencias,
+                    // Fase 4.9: presupuesto en USD con otra cotización vigente: se reconfirma enviando su id.
+                    cotizacionDolarCambio = resultado.CotizacionDolarCambio,
+                    cotizacionVigente = resultado.CotizacionVigente,
+                    cotizacionVigenteId = resultado.CotizacionVigenteId
+                });
 
             return Ok(resultado);
         }

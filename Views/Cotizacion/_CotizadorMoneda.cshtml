@@ -1,0 +1,39 @@
+@using TheBuryProject.Models.Enums
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
+@inject TheBuryProject.Services.Moneda.ICotizacionPactoProvider CotizacionesPacto
+@inject TheBuryProject.Services.Moneda.IMonedaVisualizacion MonedaVisualizacion
+@*
+    Fase 4.9: moneda comercial del presupuesto. La preferencia de visualización del usuario solo la SUGIERE al abrir el cotizador; cambiarla acá
+    es explícito y vuelve a calcular con la cotización oficial comprador vigente (VP-04). El servidor calcula todo (precios publicados en US$,
+    equivalentes, total en US$) y exige reconfirmar si la cotización cambia antes de guardar o convertir. cotizacion-simulador.js solo muestra.
+*@
+@{
+    var motivo = CajaDolares.MotivoNoDisponible();
+    var vigente = motivo is null ? await CotizacionesPacto.ObtenerVigenteAsync() : null;
+    if (motivo is null && vigente is null)
+        motivo = "No hay una cotización del dólar vigente.";
+    var disponible = motivo is null;
+    var preferida = await MonedaVisualizacion.ObtenerAsync();
+    var inicialUsd = disponible && preferida is { Preferida: CodigoMoneda.USD, CotizacionVigente: true };
+    // Fecha de la cotización en la zona comercial (no en la del navegador), igual que el detalle del presupuesto.
+    var zona = Reloj.ZonaComercial.HasIanaId ? Reloj.ZonaComercial.Id
+        : TimeZoneInfo.TryConvertWindowsIdToIanaId(Reloj.ZonaComercial.Id, out var iana) ? iana : null;
+}
+<div class="moneda-presupuesto" data-cotizacion-moneda data-moneda-fija data-disponible="@disponible.ToString().ToLowerInvariant()" data-zona-comercial="@zona">
+    <div class="moneda-presupuesto__opciones" role="radiogroup" aria-label="Moneda del presupuesto" aria-describedby="cotizacion-moneda-ayuda">
+        <span class="seg-label">Moneda del presupuesto</span>
+        <label class="medio-chip">
+            <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.ARS)" checked="@(!inicialUsd)" data-cotizacion-moneda-opcion /> Pesos
+        </label>
+        <label class="medio-chip" @(disponible ? "" : "aria-disabled=true")>
+            <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.USD)" checked="@inicialUsd" disabled="@(!disponible)"
+                   data-cotizacion-moneda-opcion /> Dólares
+        </label>
+    </div>
+    <p id="cotizacion-moneda-ayuda" class="moneda-presupuesto__ayuda" data-cotizacion-moneda-resumen aria-live="polite">
+        @if (!disponible)
+        {
+            @:Presupuestos en dólares no disponibles: @motivo
+        }
+    </p>
+</div>

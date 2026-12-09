@@ -146,6 +146,10 @@
                 <div class="card-erp-metric-danger">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Capital vencido</p>
                     <p class="mc-kpi-value" data-kpi="capital-vencido">@Model.MontoTotalVencido.ToString("C2")</p>
+                    @if (Model.MontoTotalVencidoUsd > 0m)
+                    {
+                        <p class="mt-1 text-xs text-slate-400" data-kpi="capital-vencido-usd">Incluye US$ @Model.MontoTotalVencidoUsd.ToString("N2") en dólares (su equivalente en pesos se calculó en el último proceso de mora)</p>
+                    }
                 </div>
                 <div class="card-erp-metric-danger">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Prioridad crítica</p>
@@ -365,7 +369,7 @@
                                             @c.CuotasVencidas @(c.CuotasVencidas == 1 ? "cuota vencida" : "cuotas vencidas") · @c.CreditosConMora @(c.CreditosConMora == 1 ? "crédito" : "créditos")
                                         </span>
                                     </td>
-                                    <td class="px-3 py-3 text-right whitespace-nowrap font-semibold tabular-nums text-slate-100">@c.MontoVencido.ToString("C2")</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap font-semibold tabular-nums text-slate-100">@c.MontoVencido.ToString("C2")@if (c.MontoVencidoUsd > 0m) {<span class="block text-xs font-normal text-slate-400" data-monto-usd>incl. US$ @c.MontoVencidoUsd.ToString("N2")</span>}</td>
                                     <td class="px-3 py-3 text-xs text-slate-400">
                                         <span class="block whitespace-nowrap">
                                             Último contacto: @(c.UltimoContacto.HasValue ? c.UltimoContacto.Value.ToString("dd/MM/yyyy") : "sin contactos")

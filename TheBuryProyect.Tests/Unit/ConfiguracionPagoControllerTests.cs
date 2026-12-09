@@ -1048,6 +1048,13 @@ public sealed class ConfiguracionPagoControllerTests
 
         public Task<IReadOnlyList<ConfiguracionPunitorio>> ListarHistorialAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ConfiguracionPunitorio>>(Historial);
+
+        // Fase 4.7: la moneda de pesos responde como siempre; dólares no tiene configuraciones en este doble.
+        public Task<ConfiguracionPunitorioVigente> ObtenerVigenteAsync(DateOnly fechaComercial, TheBuryProject.Models.Enums.ModalidadCredito moneda, CancellationToken cancellationToken = default) =>
+            Task.FromResult(moneda == TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos ? Vigente : ConfiguracionPunitorioVigente.SinConfiguracion);
+
+        public Task<IReadOnlyList<ConfiguracionPunitorio>> ListarHistorialAsync(TheBuryProject.Models.Enums.ModalidadCredito moneda, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ConfiguracionPunitorio>>(moneda == TheBuryProject.Models.Enums.ModalidadCredito.PesosFijos ? Historial : new List<ConfiguracionPunitorio>());
     }
 
     private sealed class TestTempDataProvider : ITempDataProvider

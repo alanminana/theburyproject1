@@ -88,6 +88,9 @@ namespace TheBuryProject.Controllers
                     Domiciliario = p.Tipo.EsDomiciliario(),
                     Precio = p.Precio,
                     Costo = p.Costo,
+                    // Un importe en cero es «sin precio/costo cargado»: no se le muestra una referencia.
+                    PrecioUsd = p.Precio > 0m ? p.PrecioUsd : null,
+                    CostoUsd = p.Costo > 0m ? p.CostoUsd : null,
                     Activo = p.Activo
                 };
 

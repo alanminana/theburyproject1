@@ -33,6 +33,9 @@ public class Cotizacion : AuditableEntity
     public decimal DescuentoTotal { get; set; }
     public decimal TotalBase { get; set; }
 
+    /// <summary>Trazabilidad informativa (ver TrazabilidadMonetaria). Null en modo pesos y en lo anterior.</summary>
+    public decimal? CotizacionAplicada { get; set; }
+
     public CotizacionMedioPagoTipo? MedioPagoSeleccionado { get; set; }
 
     [StringLength(200)]
@@ -89,6 +92,20 @@ public class Cotizacion : AuditableEntity
 
     [StringLength(500)]
     public string? MotivoCancelacion { get; set; }
+
+    /// <summary>
+    /// Fase 4.9: moneda comercial del presupuesto. En USD guarda la cotización oficial comprador vigente al guardarlo (valor, registro, fuente y
+    /// fecha), el total en US$ y, por línea, el precio contractual en US$. Al convertirlo en venta se conservan los US$ de las líneas; si la
+    /// cotización cambió, se pide reconfirmar con la vigente. Null/ARS: como siempre.
+    /// </summary>
+    public CodigoMoneda MonedaComercial { get; set; } = CodigoMoneda.ARS;
+    public decimal? CotizacionPactada { get; set; }
+    public int? CotizacionPactadaId { get; set; }
+    [StringLength(80)]
+    public string? CotizacionPactadaFuente { get; set; }
+    public DateTime? CotizacionPactadaFechaUtc { get; set; }
+    /// <summary>Total del presupuesto en US$ (el de la opción elegida o, sin elección, el total base) a la cotización pactada.</summary>
+    public decimal? TotalPactadoUsd { get; set; }
 
     public virtual Cliente? Cliente { get; set; }
     public virtual ICollection<CotizacionDetalle> Detalles { get; set; } = new List<CotizacionDetalle>();

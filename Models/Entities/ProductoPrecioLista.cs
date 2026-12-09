@@ -47,6 +47,11 @@ public class ProductoPrecioLista  : AuditableEntity
     [Required]
     public decimal Precio { get; set; }
 
+    /// <summary>Referencia en USD; null en modo pesos y en el historial cerrado anterior a la dolarización.</summary>
+    public decimal? CostoUsd { get; set; }
+
+    public decimal? PrecioUsd { get; set; }
+
     /// <summary>
     /// Margen de ganancia en porcentaje
     /// </summary>

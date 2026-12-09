@@ -551,14 +551,15 @@ public class ProductoServiceTests : IDisposable
 
         await _service.UpdateAsync(update);
 
-        // El stub registra en la BD — verificamos que se llamó via el contador
-        Assert.Equal(1, StubPrecioHistoricoServiceProd.LlamadasRegistrar);
+        var historial = await _context.PreciosHistoricos.AsNoTracking().SingleAsync(h => h.ProductoId == producto.Id);
+        Assert.Equal((10m, 15m, 50m, 60m),
+            (historial.PrecioCompraAnterior, historial.PrecioCompraNuevo,
+             historial.PrecioVentaAnterior, historial.PrecioVentaNuevo));
     }
 
     [Fact]
     public async Task Update_PreciosSinCambio_NoRegistraHistorico()
     {
-        StubPrecioHistoricoServiceProd.LlamadasRegistrar = 0;
         var producto = await SeedProductoAsync(precioCompra: 10m, precioVenta: 50m);
 
         var update = new Producto
@@ -578,7 +579,7 @@ public class ProductoServiceTests : IDisposable
 
         await _service.UpdateAsync(update);
 
-        Assert.Equal(0, StubPrecioHistoricoServiceProd.LlamadasRegistrar);
+        Assert.False(await _context.PreciosHistoricos.AnyAsync(h => h.ProductoId == producto.Id));
     }
 
     [Fact]
@@ -873,7 +874,6 @@ public class ProductoServiceTests : IDisposable
     public async Task PROD08_Update_CambiaRelacionesYPrecio_RegistraHistorialDePrecio()
     {
         var j = await SeedProductoConJerarquiaAsync();
-        var llamadasAntes = StubPrecioHistoricoServiceProd.LlamadasRegistrar;
         var edicion = BuildEdicion(j.Producto, j.SubB.Id, j.SubmarcaB.Id);
         edicion.PrecioVenta = 80m;
 
@@ -882,7 +882,8 @@ public class ProductoServiceTests : IDisposable
         var bd = await LeerConContextoNuevoAsync(j.Producto.Id);
         Assert.Equal(80m, bd.PrecioVenta);
         Assert.Equal(j.SubB.Id, bd.SubcategoriaId);
-        Assert.True(StubPrecioHistoricoServiceProd.LlamadasRegistrar > llamadasAntes);
+        var historial = await _context.PreciosHistoricos.AsNoTracking().SingleAsync(h => h.ProductoId == j.Producto.Id);
+        Assert.Equal(80m, historial.PrecioVentaNuevo);
         Assert.Equal(1, await _context.CambioPrecioEventos.CountAsync());
     }
 

@@ -1,4 +1,5 @@
 @model VentaViewModel
+@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 @{
     ViewData["Title"] = "Detalle de venta";
     var detalles = Model.Detalles ?? new List<VentaDetalleViewModel>();
@@ -72,11 +73,16 @@
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
     var puedeConfigurarCreditos = User.TienePermiso("creditos", "configure");
     var puedeActualizarVentas = User.TienePermiso("ventas", "update");
+    // Fase 4.9 (circuito de permisos): editar ESTA venta (ventas.update, o ventas.editdraft si es un borrador propio; lo decide el servidor).
+    var puedeEditarEstaVenta = (bool?)ViewBag.PuedeEditarEstaVenta ?? puedeActualizarVentas;
+    var puedeConfirmarVentas = User.TienePermiso("ventas", "confirm");
     var puedeAutorizarVentas = User.TienePermiso("ventas", "authorize");
     var puedeRechazarVentas = User.TienePermiso("ventas", "reject");
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");
     var puedeCancelarVentas = User.TienePermiso("ventas", "cancel");
     var puedeOperarVentas = (bool?)ViewBag.PuedeOperarVentas ?? false;
+    // Circuito vendedor / cajero: preparar (editar, configurar crédito) admite la caja del padrón abierta por el cajero.
+    var puedePrepararVentas = (bool?)ViewBag.PuedePrepararVentas ?? puedeOperarVentas;
     var turnoVencido = ViewBag.TurnoVencido as string;
     var recargoDebitoAplicado = Model.RecargoDebitoAplicado;
     var datosTarjeta = Model.DatosTarjeta;
@@ -132,7 +138,7 @@
         };
 }
 
-<div id="venta-details-page" class="w-full py-4">
+<div id="venta-details-page" class="w-full py-4" data-moneda-cotizacion="@(Model.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
     @* VENTA-DETAILS-GEOMETRIA-01: converge al mismo criterio de ancho fluido que
        #venta-index-rework (ventas-index.css) y .shell.cliente-details
        (cliente-module.css) — el gutter lateral real ya lo aporta el padding
@@ -142,24 +148,24 @@
        mientras Venta/Index y Cliente/Details usan el ancho fluido completo). *@
     <div class="space-y-4">
 
-        <!-- TempData Messages -->
+        <!-- TempData Messages: informan lo que se registró, en su moneda (no los reconvierte la moneda de visualización). -->
         @if (TempData["Success"] != null)
         {
-            <div class="toast-msg flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
+            <div data-moneda-fija class="toast-msg flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
                 <span class="material-symbols-outlined">check_circle</span>
                 @TempData["Success"]
             </div>
         }
         @if (TempData["Error"] != null)
         {
-            <div class="toast-msg flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
+            <div data-moneda-fija class="toast-msg flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
                 <span class="material-symbols-outlined">error</span>
                 @TempData["Error"]
             </div>
         }
         @if (TempData["Warning"] != null)
         {
-            <div class="toast-msg flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm font-semibold text-amber-400" role="status">
+            <div data-moneda-fija class="toast-msg flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm font-semibold text-amber-400" role="status">
                 <span class="material-symbols-outlined">warning</span>
                 @TempData["Warning"]
             </div>
@@ -316,7 +322,7 @@
                     <p class="mt-1 text-xs @(tieneFactura ? "text-emerald-400/80" : "text-slate-400")">@facturacionDetalle</p>
                     @if (tieneEnvioACobrar)
                     {
-                        <p id="venta-comprobante-nota" class="mt-2 text-[11px] @(tieneFactura ? "text-emerald-300/80" : "text-slate-400")">
+                        <p id="venta-comprobante-nota" data-moneda-fija class="mt-2 text-[11px] @(tieneFactura ? "text-emerald-300/80" : "text-slate-400")">
                             Comprobante: @Model.TotalFacturable.ToString("C2") · el envío (@Model.ImporteEnvio.ToString("C2")) se cobra aparte y no integra el comprobante.
                         </p>
                     }
@@ -394,7 +400,8 @@
                     {
                         <div class="mt-4 p-3 bg-slate-800/50 rounded-lg">
                             <p class="text-[10px] font-bold text-slate-500 uppercase mb-1">Observaciones</p>
-                            <p class="text-xs text-slate-400">@Model.Observaciones</p>
+                            @* Texto libre e histórico: sus importes quedan como se escribieron (no los convierte la preferencia de moneda). *@
+                            <p class="text-xs text-slate-400" data-moneda-fija>@Model.Observaciones</p>
                         </div>
                     }
                 </section>
@@ -432,7 +439,8 @@
                             <div data-oc-scroll-fade="left" hidden></div>
                             <div data-oc-scroll-fade="right" hidden></div>
                             <div data-oc-scroll-region tabindex="0">
-                                <table data-erp-cards data-oc-scroll-table class="w-full text-sm">
+                                @* Desglose fiscal por línea (neto, IVA, total): siempre en pesos; la preferencia global no lo convierte (fase 4.9). *@
+                                <table data-erp-cards data-oc-scroll-table data-moneda-fija class="w-full text-sm">
                                     <thead>
                                         <tr class="bg-slate-800/50 text-[10px] font-black uppercase tracking-wider text-slate-500">
                                             <th data-card="title" class="px-6 py-3 text-left">Producto</th>
@@ -666,7 +674,7 @@
                             {
                                 <div class="flex justify-between w-full max-w-xs text-sm">
                                     <span class="text-slate-500">Subtotal</span>
-                                    <span class="font-medium text-slate-300">@Model.Subtotal.ToString("C2")</span>
+                                    <span class="font-medium text-slate-300" data-moneda-fija>@Model.Subtotal.ToString("C2")</span>
                                 </div>
                             }
                             @if (puedeDescuentos && Model.Descuento > 0)
@@ -705,7 +713,7 @@
                                 </div>
                                 @if (Model.IVA > 0m)
                                 {
-                                    <div id="venta-iva-incluido" class="flex justify-between w-full max-w-xs text-xs text-slate-400">
+                                    <div id="venta-iva-incluido" data-moneda-fija class="flex justify-between w-full max-w-xs text-xs text-slate-400">
                                         <span>Incluye IVA</span>
                                         <span>@Model.IVA.ToString("C2")</span>
                                     </div>
@@ -727,7 +735,7 @@
                                 </div>
                                 @if (Model.IVA > 0m)
                                 {
-                                    <div id="venta-iva-incluido" class="flex justify-between w-full max-w-xs text-xs text-slate-400">
+                                    <div id="venta-iva-incluido" data-moneda-fija class="flex justify-between w-full max-w-xs text-xs text-slate-400">
                                         <span>Incluye IVA</span>
                                         <span>@Model.IVA.ToString("C2")</span>
                                     </div>
@@ -762,11 +770,30 @@
                             {
                                 <div class="venta-stat">
                                     <p class="text-[10px] text-slate-500 font-bold uppercase">Monto Financiado</p>
-                                    <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.MontoAFinanciar.ToString("C2")</p>
+                                    @if (Model.DatosCreditoPersonall.EsEnDolares)
+                                    {
+                                        <p class="text-sm font-bold text-white">US$ @Model.DatosCreditoPersonall.MontoAFinanciarUsd?.ToString("N2")</p>
+                                        <p class="text-[10px] font-normal text-slate-500">Equivalente a @Model.DatosCreditoPersonall.MontoAFinanciar.ToString("C2") al dólar de origen (@Model.DatosCreditoPersonall.TipoCambioOrigen?.ToString("N4"))</p>
+                                    }
+                                    else
+                                    {
+                                        <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.MontoAFinanciar.ToString("C2")</p>
+                                    }
                                 </div>
+                                @if (Model.DatosCreditoPersonall.EsEnDolares && Model.DatosCreditoPersonall.AnticipoPesos is > 0m)
+                                {
+                                    <div class="venta-stat">
+                                        <p class="text-[10px] text-slate-500 font-bold uppercase">Anticipo (en pesos)</p>
+                                        <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.AnticipoPesos.Value.ToString("C2")</p>
+                                    </div>
+                                }
                                 <div class="venta-stat">
                                     <p class="text-[10px] text-slate-500 font-bold uppercase">Cuotas</p>
-                                    @if (Model.DatosCreditoPersonall.MontoCuotaDisponible)
+                                    @if (Model.DatosCreditoPersonall.EsEnDolares && Model.DatosCreditoPersonall.MontoCuotaUsd is { } cuotaUsd)
+                                    {
+                                        <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.CantidadCuotas x US$ @cuotaUsd.ToString("N2")</p>
+                                    }
+                                    else if (Model.DatosCreditoPersonall.MontoCuotaDisponible)
                                     {
                                         <p class="text-sm font-bold text-white">@Model.DatosCreditoPersonall.CantidadCuotas x @Model.DatosCreditoPersonall.MontoCuota.ToString("C2")</p>
                                     }
@@ -840,10 +867,76 @@
                 @* Documentos emitidos por el motor documental (contrato, pagaré, recibos, constancias…). *@
                 @await Component.InvokeAsync("DocumentosOperacion", new { ventaId = Model.Id, ofrecerPresupuesto = Model.TipoPago == TipoPago.CreditoPersonal && Model.CreditoId.HasValue })
 
+                @* Fase 4.9: moneda COMERCIAL. Lo pactado en dólares queda fijo (cotización, fuente y fecha); la factura y su IVA son en pesos. *@
+                @if (Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD)
+                {
+                    var fechaPacto = Model.CotizacionPactadaFechaUtc is { } fp
+                        ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fp, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial).ToString("dd/MM/yyyy HH:mm")
+                        : null;
+                    var pactoFijado = Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada;
+                    <section class="card-erp-panel-padded" data-moneda-fija data-venta-pacto-usd aria-labelledby="venta-pacto-titulo">
+                        <div class="flex items-center gap-2 mb-4 border-b border-slate-800 pb-3">
+                            <span class="material-symbols-outlined text-primary" aria-hidden="true">currency_exchange</span>
+                            <h2 id="venta-pacto-titulo" class="text-white text-xl font-bold">Venta pactada en dólares</h2>
+                        </div>
+                        @if (Model.TotalPactadoUsd is { } totalUsd && Model.CotizacionPactada is { } q)
+                        {
+                            <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                                <div><dt class="text-slate-400">@(pactoFijado ? "Total pactado" : "Total en dólares (provisorio)")</dt><dd class="text-lg font-bold text-white">US$ @totalUsd.ToString("N2")</dd></div>
+                                <div><dt class="text-slate-400">Cotización del pacto</dt><dd class="text-white">$ @q.ToString("N2")<span class="block text-xs text-slate-400">@Model.CotizacionPactadaFuente@(fechaPacto is null ? "" : " · " + fechaPacto)</span></dd></div>
+                                <div><dt class="text-slate-400">Equivalente en pesos (se factura)</dt><dd class="text-white">$ @Model.TotalACobrar.ToString("N2")</dd></div>
+                            </dl>
+                            <p class="mt-3 text-xs text-slate-400">@(pactoFijado
+                                ? "El importe en dólares quedó fijo con esta cotización. La factura y el IVA se emiten en pesos."
+                                : "Calculado con la cotización vigente al guardar. Queda fijo al confirmar y facturar; si la cotización cambia antes, se recalcula y se pide revisar.")</p>
+                        }
+                        else
+                        {
+                            <p class="text-sm text-slate-400">Venta en dólares todavía sin confirmar: el total pactado se fija al confirmar y facturar, con la cotización vigente en ese momento.</p>
+                        }
+                    </section>
+                }
+
+                @* Fase 4.8: moneda COBRADA. Dólares billete que el cliente entregó por esta venta (la venta sigue en pesos). *@
+                @{
+                    var recepcionesDolares = CajaDolares.MotivoNoDisponible() is null
+                        ? await CajaDolares.ObtenerRecepcionesAsync(Model.Id, null)
+                        : new List<TheBuryProject.Models.Entities.MovimientoCajaDolares>();
+                }
+                @if (recepcionesDolares.Count > 0)
+                {
+                    <section class="card-erp-panel-padded" data-moneda-fija data-venta-dolares-recibidos aria-labelledby="venta-dolares-titulo">
+                        <div class="flex items-center gap-2 mb-4 border-b border-slate-800 pb-3">
+                            <span class="material-symbols-outlined text-primary" aria-hidden="true">payments</span>
+                            <h2 id="venta-dolares-titulo" class="text-white text-xl font-bold">Dólares billete recibidos</h2>
+                        </div>
+                        <p class="text-sm text-slate-400 mb-3">@(recepcionesDolares.All(r => r.Concepto == TheBuryProject.Models.Enums.ConceptoMovimientoCaja.AnticipoCredito)
+                            // Fase 4.9 (D49-P1): billetes del anticipo de un crédito; el resto se financia.
+                            ? "El cliente pagó el anticipo del crédito en dólares billete, a la cotización del pacto; el capital restante se financia."
+                            : Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD
+                            ? "El cliente pagó la venta en dólares billete; el vuelto, si hubo, se entregó en pesos."
+                            : "La venta se cobró en pesos; el cliente entregó estos dólares y la caja los cambió a la cotización indicada.")</p>
+                        <ul class="flex flex-col gap-2">
+                            @foreach (var r in recepcionesDolares)
+                            {
+                                var horaR = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.FechaMovimiento, DateTimeKind.Utc), TheBuryProject.Services.RelojComercial.Sistema.ZonaComercial);
+                                <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-slate-800 px-3 py-2">
+                                    <span class="text-sm text-slate-400">@horaR.ToString("dd/MM/yyyy HH:mm") · @r.Usuario</span>
+                                    <span class="text-right">
+                                        <strong class="text-white">US$ @r.MontoUsd.ToString("N2")</strong>
+                                        <span class="block text-xs text-slate-400"><span class="whitespace-nowrap">a $ @r.TipoCambio?.ToString("N2")</span> = <span class="whitespace-nowrap">$ @r.EquivalentePesos?.ToString("N2")</span>@(string.IsNullOrEmpty(r.Observaciones) ? "" : " · " + r.Observaciones)</span>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+
                 <!-- Invoice Section (if facturada) -->
                 @if (facturas.Any())
                 {
-                    <section class="card-erp-panel-padded">
+                    @* Fase 4.9: la factura y su IVA son documentos fiscales en pesos: nunca se convierten. *@
+                    <section class="card-erp-panel-padded" data-moneda-fija>
                         <div class="flex items-center gap-2 mb-6 border-b border-slate-800 pb-3">
                             <span class="material-symbols-outlined text-primary">description</span>
                             <h2 class="text-white text-xl font-bold">Facturación</h2>
@@ -1044,8 +1137,10 @@
                     // de configurar el crédito." (CreditoController). Mostrar el CTA igual —y antes
                     // que Autorizar/Rechazar— es una contradicción de acciones (§14): no se renderiza
                     // mientras la autorización esté pendiente, sin duplicar la regla del backend.
-                    var hayAccionConfigurarCredito = puedeOperarVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar;
-                    var hayAccionGenerarContrato = puedeOperarVentas && Model.CreditoConfigurado && contratoVentaCredito == null;
+                    var hayAccionConfigurarCredito = puedePrepararVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar
+                        && puedeEditarEstaVenta;
+                    var hayAccionGenerarContrato = puedeOperarVentas && Model.CreditoConfigurado && contratoVentaCredito == null
+                        && puedeConfigurarCreditos && puedeEditarEstaVenta;
                     // VENTA-DETAILS-DUPLICACION-02 (H12): "Ver contrato" es de solo lectura
                     // (ContratoVentaCreditoController.Ver sirve el PDF ya generado, sin
                     // ninguna verificación de caja) — igual que hayAccionImprimirFactura, que
@@ -1057,7 +1152,7 @@
                     var documentosRestringidosPorDescuento = !puedeDescuentos
                         && (Model.Descuento > 0 || detalles.Any(d => d.Descuento > 0 || d.DescuentoGeneralProrrateado > 0));
                     var hayAccionVerContrato = contratoVentaCredito != null && !documentosRestringidosPorDescuento;
-                    var hayAccionPrepararVenta = puedeOperarVentas && Model.PuedePrepararVenta && puedeActualizarVentas;
+                    var hayAccionPrepararVenta = puedePrepararVentas && Model.PuedePrepararVenta && puedeEditarEstaVenta;
                     // Reapertura (reporte directo del usuario): "Confirmar Venta" (+ checkbox
                     // "Facturar al confirmar") se retira de Details — quedaba duplicado contra
                     // el mismo botón/modal del paso Revisión de Venta/Edit para la misma venta,
@@ -1070,17 +1165,29 @@
                     var hayAccionImprimirFactura = tieneFactura && facturaActiva != null && !documentosRestringidosPorDescuento;
                     var hayAccionAutorizar = Model.PuedeAutorizar && (puedeAutorizarVentas || puedeRechazarVentas);
                     var hayAccionDevolucion = puedeOperarVentas && Model.PuedeCrearDevolucion && puedeCrearDevoluciones;
-                    var hayAccionEditar = puedeOperarVentas && Model.PuedeEditar && puedeActualizarVentas;
+                    var hayAccionEditar = puedePrepararVentas && Model.PuedeEditar && puedeEditarEstaVenta;
+                    // Fase 4.9: quien confirma sin poder editar (cajero con ventas.confirm) lo hace desde la pantalla de confirmación de solo
+                    // lectura; quien puede editar sigue confirmando desde el asistente (una sola vía por usuario).
+                    var hayAccionConfirmar = puedeOperarVentas && puedeConfirmarVentas && !puedeEditarEstaVenta
+                        && Model.Estado is EstadoVenta.Cotizacion or EstadoVenta.Presupuesto or EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion;
                     var hayAccionCancelar = puedeCancelarVentas && puedeOperarVentas && Model.PuedeCancelar
                         && Model.Estado != EstadoVenta.Facturada && Model.Estado != EstadoVenta.Entregada;
                     var hayAccionAnularFactura = puedeOperarVentas && tieneFactura && facturaActiva != null && puedeFacturarVentas;
                     var hayAccionActualizarEnvio = puedeOperarVentas && puedeActualizarVentas && Model.PuedeCambiarEstadoEnvio;
 
+                    // Fase 4.8, lote 3: recibir dólares billete por una venta en efectivo ya cobrada (solo con la caja en dólares disponible).
+                    var hayAccionRecibirDolares = CajaDolares.MotivoNoDisponible() is null && User.TienePermiso("caja", "movements")
+                        && Model.TipoPago == TipoPago.Efectivo
+                        && Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada
+                        && recepcionesDolares.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) < Model.TotalACobrar;
+                    // D48-04: cobro en dólares declarado y sin completar (bloquea el cierre de la caja).
+                    var cobroDolaresPendiente = hayAccionRecibirDolares && await CajaDolares.ObtenerDeclaracionAbiertaAsync(Model.Id, null) is not null;
+
                     var hayAccionesDestructivas = hayAccionCancelar || hayAccionAnularFactura;
                     var hayAccionesDisponibles = hayAccionConfigurarCredito || hayAccionGenerarContrato || hayAccionVerContrato
-                        || hayAccionPrepararVenta || hayAccionFacturar
+                        || hayAccionPrepararVenta || hayAccionConfirmar || hayAccionFacturar
                         || hayAccionImprimirFactura || hayAccionAutorizar || hayAccionDevolucion || hayAccionEditar
-                        || hayAccionActualizarEnvio
+                        || hayAccionActualizarEnvio || hayAccionRecibirDolares
                         || hayAccionesDestructivas;
                 }
                 <section class="card-erp-panel-padded">
@@ -1143,6 +1250,15 @@
                             </form>
                         }
 
+                        @* Confirmar (pantalla de confirmación de solo lectura) *@
+                        @if (hayAccionConfirmar)
+                        {
+                            <a asp-action="Confirmacion" asp-route-id="@Model.Id" id="btn-ir-confirmacion"
+                               class="btn-erp-primary btn-erp-block no-underline">
+                                <span class="material-symbols-outlined text-sm" aria-hidden="true">task_alt</span> Confirmar venta
+                            </a>
+                        }
+
                         @* Facturar *@
                         @if (hayAccionFacturar)
                         {
@@ -1198,6 +1314,16 @@
                                class="btn-erp-ghost btn-erp-block">
                                 <span class="material-symbols-outlined text-sm">undo</span> Crear Devolución
                             </button>
+                        }
+
+                        @if (hayAccionRecibirDolares)
+                        {
+                            <form asp-controller="CajaDolares" asp-action="Declarar" asp-route-ventaId="@Model.Id" method="post" data-prevent-double-submit>
+                                <button type="submit" class="btn-erp-ghost btn-erp-block">
+                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
+                                    @(cobroDolaresPendiente ? "Completar cobro en dólares (pendiente)" : "Recibir dólares billete")
+                                </button>
+                            </form>
                         }
 
                         @* Actualizar estado de envío *@

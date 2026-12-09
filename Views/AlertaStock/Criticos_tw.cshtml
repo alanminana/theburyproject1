@@ -27,6 +27,7 @@
     </header>
 
     <partial name="~/Views/CambiosPrecios/_LoteAvisos.cshtml" />
+    @await Component.InvokeAsync("NotaCotizacionAplicada")
 
     @if (lista.Any())
     {

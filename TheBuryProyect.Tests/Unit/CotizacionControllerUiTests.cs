@@ -106,6 +106,23 @@ public sealed class CotizacionControllerUiTests
     }
 
     [Fact]
+    public void Script_PasarAVenta_PresupuestoEnDolares_ConvierteSinConfirmar_YAbreLaVenta()
+    {
+        // Fase 4.9 (D49, cierre): el servidor rechaza confirmar en el mismo paso un presupuesto en dólares. "Pasar a venta" lo
+        // pedía siempre y en USD fallaba sin crear la venta. En dólares convierte sin confirmar y abre la venta; en pesos, igual que antes.
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
+        var inicio = script.IndexOf("async function pasarAVenta()", StringComparison.Ordinal);
+        Assert.True(inicio >= 0);
+        var fin = script.IndexOf("async function continuarConWizard()", inicio, StringComparison.Ordinal);
+        var pasarAVenta = script[inicio..fin];
+
+        Assert.Contains("const enDolares = monedaPresupuesto() === 1;", pasarAVenta);
+        Assert.Contains("? { confirmarVenta: false, facturar: false }", pasarAVenta);
+        Assert.Contains("confirmarVenta: true,", pasarAVenta);
+        Assert.Contains("window.location.assign(`${urls.ventaEdit}${data.ventaId}`);", pasarAVenta);
+    }
+
+    [Fact]
     public void Script_EnviaAnticipoYNoMezclaImportePesosConPorcentajeDeRecargo()
     {
         // ML8: costoFinancieroTotal es un importe en pesos (informativo, usado aparte en el

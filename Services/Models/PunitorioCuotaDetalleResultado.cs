@@ -24,6 +24,9 @@ namespace TheBuryProject.Services.Models
     /// </summary>
     public sealed class PunitorioCuotaDetalleResultado
     {
+        /// <summary>Fase 4.7: la cuota es de un crédito en dólares y todos los importes de este resultado están en US$.</summary>
+        public bool EnDolares { get; init; }
+
         public required int CuotaId { get; init; }
         public required int CreditoId { get; init; }
         public required int NumeroCuota { get; init; }

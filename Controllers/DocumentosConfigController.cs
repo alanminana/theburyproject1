@@ -161,6 +161,7 @@ namespace TheBuryProject.Controllers
                     noResueltas = preview.VariablesNoResueltas,
                     requeridasFaltantes = preview.RequeridasFaltantes,
                     datosReales = preview.UsaDatosReales,
+                    documentoDePrueba = preview.EsDocumentoDePrueba,
                     generable = preview.EsGenerable
                 });
             }

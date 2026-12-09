@@ -119,7 +119,13 @@ public static class RolesPermisosSeeder
                 // Descuentos comerciales manuales (línea/general): permiso independiente. Ni
                 // ventas.create/update/invoice ni el grant en bloque del módulo para Gerente lo
                 // otorgan (ver exclusión en SeedPermisosAsync).
-                ("Aplicar descuentos", "discount", 11)
+                ("Aplicar descuentos", "discount", 11),
+                // Fase 4.9 (circuito de permisos): editar solo los borradores propios o asignados (Venta.VendedorUserId = usuario), validado en el
+                // servidor. ventas.update sigue editando cualquier venta editable.
+                ("Editar borradores propios", "editdraft", 12),
+                // Fase 4.9: confirmar y cobrar una venta preparada desde la pantalla de confirmación de solo lectura, con turno propio, sin crear ni
+                // editar ventas (facturar sigue exigiendo ventas.invoice). ventas.create conserva la facultad de confirmar.
+                ("Confirmar y cobrar", "confirm", 13)
             }),
             ("Cotizaciones", "cotizaciones", "Ventas", "bi-file-text", 21, new List<(string, string, int)>
             {
@@ -142,7 +148,11 @@ public static class RolesPermisosSeeder
                 // mutación distinta de "view". Admin/SuperAdmin/Gerente lo reciben por grant de
                 // módulo; Vendedor por grant específico (arma el crédito en el wizard de Venta).
                 // Cajero y Contador quedan solo lectura.
-                ("Configurar", "configure", 8)
+                ("Configurar", "configure", 8),
+                // Fase 4.5 (C-15): otorgar un crédito NUEVO en dólares. Desactivado por defecto: solo SuperAdmin lo tiene de entrada (ni Administrador ni
+                // Gerente lo reciben por los grants en bloque); se asigna o revoca a mano desde Seguridad > Roles. Cobrar un crédito en dólares ya
+                // otorgado NO depende de este permiso (usa cobranzas.payinstallment).
+                ("Otorgar en dólares", "otorgardolarizado", 9)
             }),
             ("Cobranzas", "cobranzas", "Ventas", "bi-cash-stack", 23, new List<(string, string, int)>
             {
@@ -349,6 +359,17 @@ public static class RolesPermisosSeeder
                 // retroactivepunitorio: excluida del grant en bloque de Admin más abajo).
                 ("Recalcular Scoring Global", "recalcularscoringglobal", 6)
             }),
+            ("Moneda y cotizaciones", "moneda", "Configuración", "bi-currency-exchange", 98, new List<(string, string, int)>
+            {
+                ("Ver", "view", 1),
+                // Consultar la fuente, cargar/quitar la cotización manual y confirmar variaciones retenidas.
+                ("Actualizar cotización", "updaterate", 2),
+                // Fuente, frecuencia y límites de la actualización: solo SuperAdmin por defecto (como configuracion.update).
+                ("Configurar", "configure", 3),
+                // D-13: activar y revertir la dolarización exige además el rol SuperAdmin.
+                ("Activar o revertir dolarización", "activate", 4),
+                ("Aplicar cotización a precios", "revalue", 5)
+            }),
             ("Usuarios", "usuarios", "Configuración", "bi-person", 93, new List<(string, string, int)>
             {
                 ("Ver", "view", 1),
@@ -511,7 +532,10 @@ public static class RolesPermisosSeeder
                 "configuracion.managepunitorio", "configuracion.retroactivepunitorio",
                 // PUN-ML10-G: recálculo global de scoring — máximo privilegio, solo SuperAdmin
                 // (mismo criterio que las dos líneas de arriba).
-                "configuracion.recalcularscoringglobal"
+                "configuracion.recalcularscoringglobal",
+                "moneda.configure", "moneda.activate", "moneda.revalue",
+                // Fase 4.5 (C-15): otorgar créditos en dólares se asigna a mano; nadie más que SuperAdmin lo tiene por defecto.
+                "creditos.otorgardolarizado"
             });
 
         var gerenteRole = roles.FirstOrDefault(r => r.Name == Models.Constants.Roles.Gerente);
@@ -539,7 +563,9 @@ public static class RolesPermisosSeeder
                     // Regla aprobada: la baja de clientes se reserva a Administrador/SuperAdmin (Gerente cancela ventas, no da de baja clientes).
                     "clientes.delete",
                     // P-02 / P3: el vínculo con la NC fiscal externa no entra en el grant en bloque del módulo «notascredito».
-                    "notascredito.linkfiscal"
+                    "notascredito.linkfiscal",
+                    // Fase 4.5 (C-15): otorgar créditos en dólares no entra en el grant en bloque de «creditos».
+                    "creditos.otorgardolarizado"
                 });
 
             // Documentos: gestiona plantillas y reglas, pero no los tipos documentales (alta/baja de clases de documento).
@@ -554,7 +580,9 @@ public static class RolesPermisosSeeder
         {
             await AsignarPermisosEspecificosAsync(context, vendedorRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "ventas", new[] { "view", "create", "requestexception", "invoice" } },
+                // Fase 4.9 (circuito de permisos): prepara y edita SUS borradores (editdraft); confirmar, cobrar y facturar es del Cajero.
+                // Sin ventas.invoice (el seeder solo agrega: en bases existentes, quitarlo es manual desde Seguridad > Roles).
+                { "ventas", new[] { "view", "create", "requestexception", VentaConstants.PermisoEditarBorrador.Accion } },
                 { "creditos", new[] { "view", "viewinstallments", "configure" } },
                 { "cotizaciones", new[] { "view", "create", "update", "convert" } },
                 { "clientes", new[] { "view", "create", "update", "viewdocs", "uploaddocs" } },
@@ -573,7 +601,9 @@ public static class RolesPermisosSeeder
         {
             await AsignarPermisosEspecificosAsync(context, cajeroRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "ventas", new[] { "view" } },
+                // Fase 4.9 (circuito de permisos): confirma, cobra y factura ventas preparadas con turno propio, sin crear ni editar ventas ni
+                // configurar créditos (el crédito se ve en solo lectura en la pantalla de confirmación).
+                { "ventas", new[] { "view", VentaConstants.PermisoConfirmar.Accion, "invoice" } },
                 { "creditos", new[] { "view" } },
                 { "cobranzas", new[] { "view", "payinstallment", "viewarrears", "viewalerts" } },
                 { "mora", new[] { "view" } },

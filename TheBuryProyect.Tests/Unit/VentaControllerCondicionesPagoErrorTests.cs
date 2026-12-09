@@ -139,7 +139,7 @@ public class VentaControllerCondicionesPagoErrorTests
 
     private static VentaController CreateController(StubVentaService ventaService)
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = TheBuryProject.Tests.Helpers.EdicionVentaPermitida.En(new DefaultHttpContext());
         var controller = new VentaController(
             ventaService,
             NullLogger<VentaController>.Instance,

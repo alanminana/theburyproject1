@@ -13,6 +13,12 @@ namespace TheBuryProject.Services.Models
         /// ofrecer "Completar datos del cliente" sin una segunda consulta.
         /// </summary>
         public int? ClienteId { get; set; }
+
+        /// <summary>
+        /// Fase 4.6 (C-12): id del crédito cuando la venta tiene un crédito en dólares. Su contrato y pagaré no se pueden generar; quien llama lo usa para
+        /// ofrecer, solo en el laboratorio, la vista previa de prueba en lugar del contrato.
+        /// </summary>
+        public int? CreditoEnDolaresId { get; set; }
     }
 
     public class ContratoVentaCreditoPdfArchivo

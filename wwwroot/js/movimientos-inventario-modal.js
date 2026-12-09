@@ -221,10 +221,10 @@
                 <td data-label="Producto">${esc(m.productoNombre || '—')}<p class="inv-ayuda-texto">${esc(m.productoCodigo || '')}</p></td>
                 <td data-label="Cantidad" class="inv-col-num"><span class="${cv.cls}">${cv.signo}${esc(String(Math.abs(m.cantidad)))}</span></td>
                 <td data-label="Costo unitario" class="inv-col-num">
-                    <span>${esc(formatMoney(m.costoUnitarioAlMomento))}</span>
+                    <span>${esc(formatCosto(m.costoUnitarioAlMomento))}</span>
                     <p class="inv-ayuda-texto" title="Origen usado para valuar el costo del movimiento." data-fuente-costo="${esc(m.fuenteCosto || 'NoInformado')}">${esc(fuenteCostoLabel(m.fuenteCosto))}</p>
                 </td>
-                <td data-label="Costo total" class="inv-col-num"><span class="inv-importe">${esc(formatMoney(m.costoTotalAlMomento))}</span></td>
+                <td data-label="Costo total" class="inv-col-num"><span class="inv-importe">${esc(formatCosto(m.costoTotalAlMomento))}</span></td>
                 <td data-label="Saldo" class="inv-col-num">${esc(String(m.stockNuevo))} uds</td>
                 <td class="inv-col-actions">
                     <a href="/Producto/Inventario/${Number(m.productoId)}?tab=movimientos" class="inv-btn inv-btn--ghost inv-btn--sm"
@@ -238,6 +238,8 @@
 
     const FUENTE_COSTO_LABELS = {
         'VentaDetalleSnapshot': 'Venta',
+        'SinCostoRegistrado': 'Sin costo registrado',
+        'CostoParcialRegistrado': 'Costo parcial',
         'OrdenCompraDetalle': 'Orden de compra',
         'ProductoActual': 'Costo actual del producto',
         'AjusteManual': 'Ajuste manual',
@@ -265,6 +267,11 @@
             return { signo: '', cls: '' };
         }
         return { signo: '', cls: '' };
+    }
+
+    // Sin costo registrado no es costo cero: no se muestra un importe.
+    function formatCosto(value) {
+        return Number(value) > 0 ? formatMoney(value) : '—';
     }
 
     function formatMoney(value) {

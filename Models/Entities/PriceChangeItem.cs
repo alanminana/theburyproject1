@@ -70,6 +70,11 @@ public class PriceChangeItem  : AuditableEntity
     /// </summary>
     public decimal? Costo { get; set; }
 
+    /// <summary>Referencias en USD cuando el lote se simuló en modo dolarizado.</summary>
+    public decimal? PrecioAnteriorUsd { get; set; }
+    public decimal? PrecioNuevoUsd { get; set; }
+    public decimal? CostoUsd { get; set; }
+
     /// <summary>
     /// Margen anterior en porcentaje
     /// </summary>

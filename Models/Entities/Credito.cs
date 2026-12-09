@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using TheBuryProject.Models.Base;
 using TheBuryProject.Models.Enums;
 
@@ -90,6 +90,64 @@ namespace TheBuryProject.Models.Entities
         public int? MaxCuotasBaseSnap { get; set; }
 
         public EstadoCredito Estado { get; set; } = EstadoCredito.Solicitado;
+
+        // ===== Dolarización fase 4: créditos referenciados en dólares (C-02, C-15). =====
+
+        /// <summary>Unidad de cuenta del crédito. Inmutable una vez otorgado. Por defecto, pesos fijos.</summary>
+        public ModalidadCredito Modalidad { get; set; } = ModalidadCredito.PesosFijos;
+
+        /// <summary>Capital financiado en USD, convertido una sola vez al confirmar (C-02). Solo si <see cref="Modalidad"/> es Dólares.</summary>
+        public decimal? MontoFinanciadoUsd { get; set; }
+
+        /// <summary>Dólar oficial comprador usado al otorgar (cotización de origen).</summary>
+        public decimal? TipoCambioOrigen { get; set; }
+
+        /// <summary>Id de la <c>DolarCotizacion</c> usada al otorgar (referencia lógica, sin FK dura).</summary>
+        public int? TipoCambioOrigenId { get; set; }
+
+        public DateTime? FechaTipoCambioOrigenUtc { get; set; }
+
+        [StringLength(100)]
+        public string? AceptacionDolaresPor { get; set; }
+
+        public DateTime? AceptacionDolaresUtc { get; set; }
+
+        /// <summary>Saldo pendiente (capital) en USD. Espejo de <see cref="SaldoPendiente"/> para créditos en dólares.</summary>
+        public decimal? SaldoPendienteUsd { get; set; }
+
+        /// <summary>Fase 4.7: gastos administrativos FINANCIADOS, convertidos una sola vez a la cotización de origen (US$). <c>null</c> si no se financiaron.</summary>
+        public decimal? GastosAdministrativosUsd { get; set; }
+
+        // ===== Fase 4.9 (D49-P1): financiación de una venta pactada en USD (cualquier modalidad). =====
+
+        /// <summary>
+        /// Anticipo expresado en US$, convertido UNA vez a la cotización del pacto al configurar: billetes recibidos (exactos) o
+        /// <c>round2(anticipo en pesos ÷ cotización)</c>. El capital en dólares es el total pactado menos este importe. <c>null</c> si la venta es en pesos.
+        /// </summary>
+        public decimal? AnticipoPactoUsd { get; set; }
+
+        /// <summary>Dólares billete con los que se paga el anticipo (igual a <see cref="AnticipoPactoUsd"/>). <c>null</c> si el anticipo se paga en pesos.</summary>
+        public decimal? AnticipoBilletePactoUsd { get; set; }
+
+        /// <summary>Cotización del pacto de la venta con la que se configuró la financiación (debe seguir siendo la de la venta al confirmar).</summary>
+        public int? CotizacionPactoVentaId { get; set; }
+
+        // ===== Fase 4.9 (C-15 ajustada): autorización de las condiciones de un crédito en dólares. =====
+        // La registra el servidor al configurar el crédito en dólares, con el usuario autenticado (que necesita creditos.otorgardolarizado).
+        // Quien confirma ya no necesita ese permiso: alcanza con esta autorización, si la huella de las condiciones sigue siendo la misma.
+        // Los cuatro campos van juntos (o ninguno: créditos configurados antes de esta regla, que siguen exigiendo el permiso a quien confirma).
+
+        [StringLength(100)]
+        public string? AutorizacionDolaresPor { get; set; }
+
+        [StringLength(450)]
+        public string? AutorizacionDolaresUserId { get; set; }
+
+        public DateTime? AutorizacionDolaresUtc { get; set; }
+
+        /// <summary>Huella (<c>VentaHuellaCondiciones</c>, SHA-256 hex) de la venta, el crédito y el plan en dólares autorizados.</summary>
+        [StringLength(64)]
+        public string? AutorizacionDolaresHuella { get; set; }
 
         public DateTime FechaSolicitud { get; set; } = DateTime.UtcNow;
         public DateTime? FechaAprobacion { get; set; }

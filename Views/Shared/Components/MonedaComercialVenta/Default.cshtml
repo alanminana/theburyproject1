@@ -1,0 +1,58 @@
+@model TheBuryProject.ViewComponents.MonedaComercialVentaViewComponent.Modelo
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@{
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var inv = CultureInfo.InvariantCulture;
+    var enUsd = Model.Moneda == CodigoMoneda.USD;
+    // Con las ventas en dólares no disponibles, una venta que ya está en USD se sigue mostrando (y el servidor no la deja avanzar);
+    // una en pesos no muestra nada: la moneda queda en el campo oculto.
+    var mostrar = Model.Disponible || enUsd || Model.PactoFijado;
+}
+@* Fase 4.9 (VP-02): moneda en la que se pacta la venta. La preferencia de visualización solo la SUGIERE para un alta;
+   cambiarla acá es explícito y recalcula los importes con la cotización vigente (VP-04). *@
+@if (!mostrar)
+{
+    <input type="hidden" name="MonedaComercial" value="@((int)Model.Moneda)" data-moneda-comercial-oculta />
+    return;
+}
+<fieldset class="rounded-xl border border-white/10 bg-white/5 p-3 text-sm" data-moneda-comercial data-moneda-fija
+          data-disponible="@Model.Disponible.ToString().ToLowerInvariant()"
+          data-pacto-fijado="@Model.PactoFijado.ToString().ToLowerInvariant()"
+          data-cotizacion="@(Model.Vigente?.Valor.ToString(inv))">
+    <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Moneda de la venta</legend>
+    @if (Model.PactoFijado)
+    {
+        <input type="hidden" name="MonedaComercial" value="@((int)Model.Moneda)" />
+        <p class="text-white">@(enUsd ? "Dólares (USD)" : "Pesos (ARS)")</p>
+    }
+    else
+    {
+        <div class="flex flex-wrap gap-x-6 gap-y-2" role="radiogroup" aria-describedby="moneda-comercial-ayuda">
+            <label class="inline-flex items-center gap-2 text-white">
+                <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.ARS)" @(enUsd ? "" : "checked") data-moneda-comercial-opcion /> Pesos (ARS)
+            </label>
+            <label class="inline-flex items-center gap-2 @(Model.Disponible ? "text-white" : "text-slate-500")">
+                <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.USD)" @(enUsd ? "checked" : "")
+                       @(Model.Disponible || enUsd ? "" : "disabled") data-moneda-comercial-opcion /> Dólares (USD)
+            </label>
+        </div>
+    }
+    <input type="hidden" name="CotizacionPactoMostradaId" value="@Model.CotizacionMostradaId" data-moneda-comercial-cotizacion-id />
+    <p id="moneda-comercial-ayuda" class="mt-1 text-xs text-slate-400">
+        @if (Model.PactoFijado && enUsd && Model.CotizacionPactada is { } q)
+        {
+            <text>Pactada en US$&nbsp;@Model.TotalPactadoUsd?.ToString("N2", ar) a $&nbsp;@q.ToString("N2", ar) (@Model.CotizacionPactadaFuente@(Model.CotizacionPactadaFechaUtc is { } f ? ", " + f.AHoraComercial().ToString("dd/MM/yyyy HH:mm", ar) : "")). La factura es en pesos.</text>
+        }
+        else if (Model.Disponible && Model.Vigente is { } v)
+        {
+            <text>En dólares, el cliente debe el total en US$ a la cotización oficial comprador vigente ($&nbsp;@v.Valor.ToString("N2", ar), @v.Fuente). Se cobra en el momento (efectivo, transferencia, débito, crédito o Mercado Pago) o se financia con crédito personal (anticipo en pesos o en dólares billete); la factura es en pesos.</text>
+        }
+        else if (Model.Motivo is { } motivo)
+        {
+            <text>@motivo</text>
+        }
+    </p>
+    @* Resumen en las dos monedas: lo completa venta-moneda-comercial.js con el cálculo del servidor (evento venta:totales). *@
+    <div class="mt-3 space-y-1 text-xs" data-moneda-resumen aria-live="polite" hidden></div>
+</fieldset>

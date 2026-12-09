@@ -163,6 +163,12 @@ public class DevolucionService : IDevolucionService
             if (venta == null)
                 throw new InvalidOperationException("La venta no existe");
 
+            // Fase 4.9 (VP-07): devoluciones y notas de crédito de ventas pactadas en dólares: criterio pendiente del contador y del
+            // propietario (en pesos a la cotización de la factura, en dólares o a la del día). No se asume ninguno.
+            if (venta.MonedaComercial == CodigoMoneda.USD)
+                throw new InvalidOperationException(
+                    "Esta venta está pactada en dólares: las devoluciones de ventas en dólares esperan la definición del criterio (VP-07). No se registró nada.");
+
             // Devolucion.ClienteId es obligatorio: una venta sin cliente (ClienteId null) no puede
             // devolverse; sin esta guarda el insert falla con FK_Devoluciones_Clientes_ClienteId.
             if (venta.ClienteId is null || devolucion.ClienteId != venta.ClienteId)
@@ -619,6 +625,8 @@ public class DevolucionService : IDevolucionService
 
     public async Task<Devolucion> CompletarDevolucionAsync(int id, byte[] rowVersion)
     {
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         var devolucion = await ObtenerDevolucionAsync(id);
         if (devolucion == null)
         {
@@ -679,7 +687,7 @@ public class DevolucionService : IDevolucionService
 
             // Procesar stock según acción recomendada en cada detalle
             var referencia = devolucion.NumeroDevolucion; // H-02: el número ya lleva el prefijo configurado; antes salía "DEV-DEV-…"
-            var costosVentaPorProducto = await ObtenerCostosVentaPorProductoAsync(devolucion.VentaId);
+            var lineasVenta = await ObtenerLineasVentaPorProductoAsync(devolucion.VentaId);
 
             var reintegros = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.ReintegrarStock)
@@ -687,12 +695,7 @@ public class DevolucionService : IDevolucionService
                 .ToList();
             var costosReintegros = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.ReintegrarStock)
-                .Select(d => new MovimientoStockCostoLinea(
-                    d.ProductoId,
-                    d.Cantidad,
-                    referencia,
-                    costosVentaPorProducto.GetValueOrDefault(d.ProductoId),
-                    "VentaDetalleSnapshot"))
+                .Select(d => CostoDeReingreso(lineasVenta, d, referencia))
                 .ToList();
 
             var cuarentenas = devolucion.Detalles
@@ -701,12 +704,7 @@ public class DevolucionService : IDevolucionService
                 .ToList();
             var costosCuarentenas = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.Cuarentena)
-                .Select(d => new MovimientoStockCostoLinea(
-                    d.ProductoId,
-                    d.Cantidad,
-                    referencia,
-                    costosVentaPorProducto.GetValueOrDefault(d.ProductoId),
-                    "VentaDetalleSnapshot"))
+                .Select(d => CostoDeReingreso(lineasVenta, d, referencia))
                 .ToList();
 
             if (reintegros.Count > 0)
@@ -1006,40 +1004,18 @@ public class DevolucionService : IDevolucionService
             estadoDestino, devolucion.NumeroDevolucion, detalles.Count);
     }
 
-    private async Task<Dictionary<int, decimal>> ObtenerCostosVentaPorProductoAsync(int ventaId)
-    {
-        var detalles = await _context.VentaDetalles
+    private async Task<ILookup<int, VentaDetalle>> ObtenerLineasVentaPorProductoAsync(int ventaId) =>
+        (await _context.VentaDetalles
             .AsNoTracking()
             .Where(d => d.VentaId == ventaId && !d.IsDeleted)
-            .Select(d => new
-            {
-                d.ProductoId,
-                d.Cantidad,
-                d.CostoUnitarioAlMomento,
-                d.CostoTotalAlMomento
-            })
-            .ToListAsync();
+            .ToListAsync())
+        .ToLookup(d => d.ProductoId);
 
-        return detalles
-            .GroupBy(d => d.ProductoId)
-            .ToDictionary(
-                g => g.Key,
-                g =>
-                {
-                    var cantidad = g.Sum(d => d.Cantidad);
-                    if (cantidad <= 0)
-                        return 0m;
-
-                    var totalCosto = g.Sum(d =>
-                        d.CostoTotalAlMomento > 0m
-                            ? d.CostoTotalAlMomento
-                            : d.CostoUnitarioAlMomento * d.Cantidad);
-
-                    return totalCosto > 0m
-                        ? Math.Round(totalCosto / cantidad, 2, MidpointRounding.AwayFromZero)
-                        : 0m;
-                });
-    }
+    /// <summary>Costo con el que vuelve al stock lo devuelto: el mismo que usa la rentabilidad.</summary>
+    private static MovimientoStockCostoLinea CostoDeReingreso(
+        ILookup<int, VentaDetalle> lineasVenta, DevolucionDetalle detalle, string? referencia) =>
+        VentasNetas.CostoDeDevolucion(lineasVenta[detalle.ProductoId], detalle.Cantidad)
+            .ComoLineaDeMovimiento(detalle.ProductoId, detalle.Cantidad, referencia);
 
     #endregion
 

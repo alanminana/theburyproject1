@@ -16,7 +16,7 @@ Variables de entorno:
   P07_REPORT           ruta del JSON de resultados (opcional)
 Los usuarios de prueba (administrador, vendedor, cajero...) los siembra DbInitializer en Development.
 """
-import json, os, re, subprocess, sys, time
+import datetime, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from erp_http import Erp, msgs  # noqa: E402
 from synthetic import cuit, cuit_digit, pdf  # noqa: E402
@@ -31,7 +31,7 @@ RESULTS = []
 SECTION = [""]
 
 
-def guardia_descartable():
+def guardia_descartable(exigir_vacia=True):
     """Antes de CUALQUIER login o escritura: el destino debe ser la pila efimera creada por run-p07.sh y estar vacio.
     Rechaza destinos arbitrarios, HTTP y SQL de instalaciones distintas y bases con datos comerciales."""
     proyecto = os.environ.get("P07_PROJECT", "")
@@ -52,7 +52,7 @@ def guardia_descartable():
     if not port or ("127.0.0.1:" + port.group(1)) not in o.stdout:
         sys.exit("RECHAZADO: P07_BASE_URL debe ser http://127.0.0.1:<puerto publicado por %s>." % app_c)
     n = sql("select (select count(*) from Clientes)+(select count(*) from Ventas)+(select count(*) from Productos)+(select count(*) from Proveedores)+(select count(*) from Cajas)")
-    if n[0][0] != "0":
+    if exigir_vacia and n[0][0] != "0":
         sys.exit("RECHAZADO: la base no esta vacia (datos comerciales presentes); el recorrido solo corre sobre una instalacion nueva.")
 
 
@@ -97,8 +97,18 @@ def denied(r):
     return r.status in (401, 403) or "AccessDenied" in (r.location + r.url) or "/Account/Login" in r.location
 
 
+def fechas_cuotas():
+    """Primera cuota: mismo dia del mes siguiente (dia comercial argentino, tope 28); la sexta, cinco meses despues."""
+    hoy = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).date()
+    def mas(n):
+        a, m = divmod(hoy.month - 1 + n, 12)
+        return datetime.date(hoy.year + a, m + 1, min(hoy.day, 28)).isoformat()
+    return hoy, mas(1), mas(6)
+
+
 def main():
     guardia_descartable()
+    hoy_com, primera, sexta = fechas_cuotas()
     t0 = time.time()
     adm = new_session("administrador", "Admin123!")
     sup = new_session(ADMIN_USER, ADMIN_PASS)
@@ -380,7 +390,6 @@ def main():
     chk("R8.3", "SuperAdmin guarda tasa, limites por puntaje y 3 planes (3/6/12 cuotas)", r.status == 302 and q1("select count(*) from ConfiguracionCreditoPersonalCuotas where Activo=1") == "3", r.location)
     # Mora contractual (#363): el contrato de credito solo se genera con una version de punitorios vigente y activa (puede ser 0 %).
     # Se crea por la pantalla real, como SuperAdmin (tasa SINTETICA, solo para esta pila descartable).
-    import datetime
     hoy_ar = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).date().isoformat()  # dia comercial argentino, no el del host
     r, _ = sup.submit("/ConfiguracionPago/CreditoPersonal", {
         "Punitorios.CrearForm.VigenteDesde": hoy_ar, "Punitorios.CrearForm.Porcentaje": "1",
@@ -417,8 +426,8 @@ def main():
         r.json and r.json.get("exitoso") and r.json.get("estadoVenta") == 7 and r.json.get("creditoId"), r.text[:200])
     v4 = r.json["ventaId"]; cr = r.json["creditoId"]
     s_ant = stock()
-    r, _ = adm.submit("/Credito/ConfigurarVenta/%d?ventaId=%d" % (cr, v4), {"FechaPrimeraCuota": "2026-12-14"}, action_contains="/Credito/ConfigurarVenta", follow=False)
-    chk("R8.9", "configurar plan (6 cuotas, primera cuota 14/12)", r.status == 302, r.location)
+    r, _ = adm.submit("/Credito/ConfigurarVenta/%d?ventaId=%d" % (cr, v4), {"FechaPrimeraCuota": primera}, action_contains="/Credito/ConfigurarVenta", follow=False)
+    chk("R8.9", "configurar plan (6 cuotas, primera cuota %s)" % primera, r.status == 302, r.location)
     pg = adm.get("/ContratoVentaCredito/Preparar?ventaId=%d" % v4)
     adm.post("/ContratoVentaCredito/Generar", {"ventaId": str(v4), "__RequestVerificationToken": adm.token(pg.text)}, follow=False)
     pg = adm.get("/ContratoVentaCredito/Preparar?ventaId=%d" % v4)
@@ -426,8 +435,8 @@ def main():
     c = sql("select Estado,MontoSolicitado,TasaInteres,CantidadCuotas,MontoCuota,TotalAPagar,SaldoPendiente from Creditos where Id=%d" % cr)[0]
     chk("R8.10", "SQL: credito Generado, 6 cuotas de 36.300, total 217.800, saldo de capital 181.500", c[0] == "8" and c[3] == "6" and dec(c[4]) == 36300 and dec(c[5]) == 217800 and dec(c[6]) == 181500, c)
     cu_rows = sql("select NumeroCuota,MontoCapital,MontoInteres,MontoTotal,convert(varchar(10),FechaVencimiento,23) from Cuotas where CreditoId=%d order by NumeroCuota" % cr)
-    chk("R8.11", "SQL: sum(cuotas) = total a pagar; capital = 181.500; vencimientos mensuales desde 14/12/2026",
-        dec(sum(float(x[3]) for x in cu_rows)) == 217800 and dec(sum(float(x[1]) for x in cu_rows)) == 181500 and cu_rows[0][4] == "2026-12-14" and cu_rows[5][4] == "2027-05-14", cu_rows[:2])
+    chk("R8.11", "SQL: sum(cuotas) = total a pagar; capital = 181.500; vencimientos mensuales desde %s" % primera,
+        dec(sum(float(x[3]) for x in cu_rows)) == 217800 and dec(sum(float(x[1]) for x in cu_rows)) == 181500 and cu_rows[0][4] == primera and cu_rows[5][4] == sexta, cu_rows[:2])
     chk("R8.12", "venta de credito Confirmada (estado 2) y stock -1; sin ingreso de caja inmediato", q1("select Estado from Ventas where Id=%d" % v4) == "2" and stock() == s_ant - 1 and q1("select count(*) from MovimientosCaja where VentaId=%d" % v4) == "0")
     r, _ = adm.submit("/Venta/Details/%d" % v4, {}, action_contains="/Venta/Facturar", follow=False)
     fa = q1("select Total from Facturas where VentaId=%d and Anulada=0" % v4)
@@ -493,7 +502,7 @@ def main():
             ent = re.sub(r"[.,]", "", sx[:m.start()])
             return float("%s.%s" % (ent, m.group(1)))
         return float(re.sub(r"[.,]", "", sx))
-    rep, _ = adm.submit("/Reporte/Ventas", {"FechaDesde": "2026-11-01", "FechaHasta": "2026-11-30"}, fields_marker="FechaDesde", follow=False)
+    rep, _ = adm.submit("/Reporte/Ventas", {"FechaDesde": hoy_com.replace(day=1).isoformat(), "FechaHasta": hoy_com.isoformat()}, fields_marker="FechaDesde", follow=False)
     txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", "", rep.text, flags=re.S)))
     def kpi(label):
         m = re.search(re.escape(label) + r" (-?[^ ]*[\d.,]+)", txt)
@@ -508,11 +517,11 @@ def main():
     chk("R10.4", "Reporte de ventas: lista las %d ventas vigentes y ninguna cancelada" % nv, txt.count("VTA-2026") == nv and all(c not in txt for c in canc), "%s listadas" % txt.count("VTA-2026"))
     mv = adm.get("/Reporte/MovimientosValorizados")
     chk("R10.5", "Movimientos valorizados abre", mv.status == 200)
-    for url, magic, nom in (("/Reporte/ExportarVentasExcel?FechaDesde=2026-11-01&FechaHasta=2026-11-30", b"PK", "Ventas Excel"),
-                            ("/Reporte/ExportarVentasPdf?FechaDesde=2026-11-01&FechaHasta=2026-11-30", b"%PDF", "Ventas PDF"),
+    for url, magic, nom in (("/Reporte/ExportarVentasExcel?FechaDesde=%s&FechaHasta=%s" % (hoy_com.replace(day=1), hoy_com), b"PK", "Ventas Excel"),
+                            ("/Reporte/ExportarVentasPdf?FechaDesde=%s&FechaHasta=%s" % (hoy_com.replace(day=1), hoy_com), b"%PDF", "Ventas PDF"),
                             ("/Reporte/ExportarMorosidadExcel", b"PK", "Morosidad Excel"), ("/Reporte/ExportarMorosidadPdf", b"%PDF", "Morosidad PDF"),
                             ("/Reporte/ExportarMargenesExcel", b"PK", "Margenes Excel"),
-                            ("/Reporte/ExportarMovimientosValorizadosExcel?FechaDesde=2026-11-01&FechaHasta=2026-11-30", b"PK", "Movimientos Excel"),
+                            ("/Reporte/ExportarMovimientosValorizadosExcel?FechaDesde=%s&FechaHasta=%s" % (hoy_com.replace(day=1), hoy_com), b"PK", "Movimientos Excel"),
                             ("/Cotizacion/DescargarPdf/%d" % cot1, b"%PDF", "Cotizacion PDF")):
         x = adm.get(url)
         chk("R10.x", "exportacion %s: 200, firma %s, %d bytes (fuentes del contenedor para QuestPDF)" % (nom, magic.decode(), len(x.body)), x.status == 200 and x.body[:len(magic)] == magic and len(x.body) > 500, x.status)

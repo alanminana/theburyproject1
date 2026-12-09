@@ -80,9 +80,22 @@ var defaultConnectionString = ProductionSecrets.ConnectionString(builder.Configu
 if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration["MercadoLibre:ClientId"]))
     ProductionSecrets.Require(builder.Configuration["MercadoLibre:ClientSecret"], "MercadoLibre:ClientSecret");
 
+// Laboratorio de dolarización: la copia de trabajo marcada solo puede usar su base exclusiva (ver LaboratorioGuard).
+// En Testing no se valida la cadena al arrancar porque las pruebas reemplazan el DbContext; el interceptor sigue puesto,
+// así que una conexión real armada con el registro de abajo también se rechaza.
+var esLaboratorio = LaboratorioGuard.EsLaboratorio(
+    builder.Configuration, builder.Environment.ContentRootPath, AppContext.BaseDirectory);
+if (esLaboratorio && !builder.Environment.IsEnvironment("Testing"))
+{
+    LaboratorioGuard.VerificarArranque(builder.Environment.EnvironmentName, defaultConnectionString);
+}
+
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
 {
     options.UseSqlServer(defaultConnectionString);
+    options.AddInterceptors(new GuardDdlFase4Interceptor(builder.Configuration));
+    if (esLaboratorio)
+        options.AddInterceptors(LaboratorioGuard.Interceptor);
 });
 
 // Si tu app ya inyecta AppDbContext en servicios/scopes (MVC), crealo desde el factory:
@@ -170,6 +183,7 @@ builder.Services.AddVentaServices();
 builder.Services.AddCreditoServices();
 builder.Services.AddTicketServices();
 builder.Services.AddMercadoLibreModule(builder.Configuration);
+builder.Services.AddMonedaModule();
 
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
 builder.Services.AddScoped<IMarcaService, MarcaService>();
@@ -194,11 +208,15 @@ builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();
 builder.Services.AddScoped<ITesoreriaService, TesoreriaService>();
 builder.Services.AddScoped<IValoracionStockGerencialService, ValoracionStockGerencialService>();
 builder.Services.AddScoped<ICreditoService, CreditoService>();
+builder.Services.AddScoped<ICreditoLecturaConfiguracion>(sp => (CreditoService)sp.GetRequiredService<ICreditoService>());
 builder.Services.AddScoped<IPagoCuotaBackfillService, PagoCuotaBackfillService>();
 builder.Services.AddScoped<IConfiguracionPunitorioService, ConfiguracionPunitorioService>();
 builder.Services.AddScoped<IPunitorioCalculator, PunitorioCalculator>();
 builder.Services.AddScoped<IPunitorioService, PunitorioService>();
 builder.Services.AddScoped<IVentaService, VentaService>();
+// Fase 4.9 (circuito de permisos): edición de borradores propios (ventas.editdraft) y huella de la venta que revisó quien confirma.
+builder.Services.AddScoped<IVentaEdicionAutorizacion, VentaEdicionAutorizacion>();
+builder.Services.AddScoped<ConfirmacionEsperada>();
 builder.Services.AddScoped<IVentaEnvioService, VentaEnvioService>();
 builder.Services.AddScoped<IVentaCostoServiciosService, VentaCostoServiciosService>();
 builder.Services.AddScoped<IServicioVentaPrecioService, ServicioVentaPrecioService>();
@@ -220,7 +238,11 @@ builder.Services.AddScoped<IClienteDatosContractualesService, ClienteDatosContra
 builder.Services.AddScoped<IDocumentoNumeracionService, TheBuryProject.Services.Documentos.DocumentoNumeracionService>();
 builder.Services.AddScoped<IPlanCuotasProyector, PlanCuotasProyector>();
 builder.Services.AddScoped<TheBuryProject.Services.Documentos.IDocumentosEmitidosTracker, TheBuryProject.Services.Documentos.DocumentosEmitidosTracker>();
-builder.Services.AddScoped<IDocumentoContextoBuilder, TheBuryProject.Services.Documentos.DocumentoContextoBuilder>();
+builder.Services.AddScoped<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>();
+builder.Services.AddScoped<IDocumentoContextoBuilder>(sp => sp.GetRequiredService<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>());
+// Fase 4.5 (C-12): vistas previas de PRUEBA de documentos de créditos en dólares (solo laboratorio; la emisión definitiva sigue bloqueada).
+builder.Services.AddScoped<TheBuryProject.Services.Moneda.ILaboratorioDolares, TheBuryProject.Services.Moneda.LaboratorioDolares>();
+builder.Services.AddScoped<IDocumentoPruebaDolaresBuilder>(sp => sp.GetRequiredService<TheBuryProject.Services.Documentos.DocumentoContextoBuilder>());
 builder.Services.AddScoped<IDocumentoPdfService, TheBuryProject.Services.Documentos.DocumentoPdfService>();
 builder.Services.AddScoped<IDocumentoService, TheBuryProject.Services.Documentos.DocumentoService>();
 builder.Services.AddScoped<IDocumentoConfiguracionService, TheBuryProject.Services.Documentos.DocumentoConfiguracionService>();

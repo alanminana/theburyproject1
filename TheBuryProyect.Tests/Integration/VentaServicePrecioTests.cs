@@ -1116,7 +1116,8 @@ public class VentaServicePrecioTests
         }
     }
 
-    // Lo afirma la ayuda de Listas de precios: una venta todavía editable toma el precio vigente al volver a guardarla.
+    // Lo afirma la ayuda de Listas de precios: una venta todavía editable toma el precio vigente al volver a guardarla,
+    // después de que se confirme el importe nuevo (D-06).
     [Fact]
     public async Task UpdateAsync_VentaEditable_TomaElPrecioVigenteAlVolverAGuardar()
     {
@@ -1144,6 +1145,11 @@ public class VentaServicePrecioTests
             model.FechaVenta = original.FechaVenta;
             model.Estado = original.Estado;
 
+            var rechazo = await Assert.ThrowsAsync<TheBuryProject.Services.Exceptions.CambioDeImportesSinConfirmarException>(
+                () => svc.UpdateAsync(original.Id, model));
+            Assert.Equal(121m, (await ctx.VentaDetalles.AsNoTracking().SingleAsync(d => !d.IsDeleted)).PrecioUnitario);
+
+            model.ConfirmacionImportes = rechazo.Comparacion.Huella;
             await svc.UpdateAsync(original.Id, model);
 
             Assert.Equal(242m, (await ctx.VentaDetalles.AsNoTracking().SingleAsync(d => !d.IsDeleted)).PrecioUnitario);

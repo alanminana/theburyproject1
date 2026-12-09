@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services
@@ -167,6 +168,9 @@ namespace TheBuryProject.Services
             config.ReglaRedondeo = regla;
             config.OrigenStock = viewModel.OrigenStock;
             config.SyncAutomaticaStock = viewModel.SyncAutomaticaStock;
+            if (viewModel.SyncAutomaticaPrecio && (await ReferenciaMonetaria.LeerAsync(context, ct)).Dolarizado)
+                throw new InvalidOperationException(
+                    "Con la dolarización activa no se puede habilitar la sincronización automática de precios.");
             config.SyncAutomaticaPrecio = viewModel.SyncAutomaticaPrecio;
             config.ImportacionAutomaticaOrdenes = viewModel.ImportacionAutomaticaOrdenes;
             config.CrearVentaAutomatica = viewModel.CrearVentaAutomatica;

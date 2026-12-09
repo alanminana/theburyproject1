@@ -51,6 +51,11 @@ namespace TheBuryProject.ViewModels
     /// </summary>
     public class FilaCatalogo
     {
+        /// <summary>Referencias en USD (solo con la dolarización activa; en pesos quedan en null).</summary>
+        public decimal? PrecioActualUsd { get; set; }
+        public decimal? PrecioBaseUsd { get; set; }
+        public decimal? CostoUsd { get; set; }
+
         // ============================================
         // PRODUCTO
         // ============================================

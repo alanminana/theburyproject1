@@ -69,6 +69,12 @@ namespace TheBuryProject.Helpers
 
             return new FacturaComprobanteViewModel
             {
+                // Fase 4.9: referencia comercial de una venta pactada en dólares. La factura y su IVA siguen en pesos; si este dato debe
+                // figurar en la factura fiscal es un criterio pendiente del contador (solo va en este comprobante interno).
+                ReferenciaMonedaComercial = factura.TotalPactadoUsd is { } usd && factura.CotizacionFactura is { } q
+                    ? string.Create(System.Globalization.CultureInfo.GetCultureInfo("es-AR"),
+                        $"Operación pactada en US$ {usd:N2}. Importes en pesos a la cotización $ {q:N2}{(string.IsNullOrWhiteSpace(factura.CotizacionFacturaFuente) ? "" : " (" + factura.CotizacionFacturaFuente + ")")}.")
+                    : null,
                 Factura = new FacturaComprobanteFacturaViewModel
                 {
                     Id = factura.Id,

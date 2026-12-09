@@ -1,0 +1,46 @@
+@model TheBuryProject.Services.Moneda.ContextoMonedaVisualizacion
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Moneda
+@{
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var volver = Context.Request.Path + Context.Request.QueryString;
+    var cot = Model.Cotizacion;
+    var enMenu = ViewData["MonedaVisEnMenu"] is true;
+    var fecha = cot is null ? null : ReferenciaCotizacion.FechaComercial(cot.FechaDatoUtc);
+    var detalle = cot is null
+        ? (Model.Aviso ?? "Los importes se muestran en pesos.")
+        : $"US$ equivalentes al dólar oficial comprador $ {cot.Compra.ToString("N2", ar)} (dato del {fecha}){(Model.CotizacionVigente ? "" : ", DESACTUALIZADO")}. Se muestran en US$ los precios del catálogo y cada venta con SU cotización; los movimientos de caja, los cobros, las deudas y los importes fiscales quedan en pesos.";
+}
+@* Selector global de moneda de VISUALIZACIÓN (fase 4.8). Formulario común: funciona sin JavaScript. *@
+<form method="post" asp-controller="MonedaVisualizacion" asp-action="Cambiar" class="moneda-vis @(enMenu ? "moneda-vis--menu" : "moneda-vis--encabezado")" data-moneda-fija
+      role="group" aria-label="Moneda en la que se muestran los importes" title="@detalle">
+    <input type="hidden" name="returnUrl" value="@volver" />
+    <span class="moneda-vis__rotulo" aria-hidden="true">Ver en</span>
+    <button type="submit" name="moneda" value="@CodigoMoneda.ARS" class="moneda-vis__opcion"
+            aria-pressed="@(Model.Preferida == CodigoMoneda.ARS ? "true" : "false")">ARS</button>
+    <button type="submit" name="moneda" value="@CodigoMoneda.USD" class="moneda-vis__opcion"
+            aria-pressed="@(Model.Preferida == CodigoMoneda.USD ? "true" : "false")">USD</button>
+    @if (Model.Preferida == CodigoMoneda.USD)
+    {
+        <span class="moneda-vis__estado @(Model.EnDolares && Model.CotizacionVigente ? "" : "moneda-vis__estado--aviso")">
+            @if (Model.EnDolares)
+            {
+                <text>oficial $ @cot!.Compra.ToString("N2", ar)</text>
+            }
+            else
+            {
+                <text>sin cotización</text>
+            }
+        </span>
+    }
+</form>
+@if (Model.EnDolares && !enMenu)
+{
+    <div id="moneda-visualizacion-config" hidden
+         data-moneda="USD"
+         data-cotizacion="@cot!.Compra.ToString(CultureInfo.InvariantCulture)"
+         data-cotizacion-fecha="@fecha"
+         data-cotizacion-vigente="@(Model.CotizacionVigente ? "true" : "false")"
+         data-cotizacion-precios="@(Model.CotizacionPrecios?.ToString(CultureInfo.InvariantCulture))"></div>
+}

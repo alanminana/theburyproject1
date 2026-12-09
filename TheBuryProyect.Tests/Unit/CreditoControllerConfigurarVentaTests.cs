@@ -8,6 +8,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.Requests;
 using TheBuryProject.ViewModels.Responses;
@@ -628,12 +629,151 @@ public class CreditoControllerConfigurarVentaTests
         Assert.Equal(StatusCodes.Status409Conflict, controller.Response.StatusCode);
     }
 
+    // ---- Fase 4.2: crédito en dólares en el asistente de ventas (la autorización sale del usuario autenticado en el servidor) ----
+
+    [Fact]
+    public async Task ConfigurarVentaPost_EnDolares_ConUnUsuarioQueNoEsSuperAdmin_Rechaza403SinLlamarAlServicio()
+    {
+        var creditoService = new RecordingCreditoService(CreditoBase());
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m), currentUser: new UsuarioFalso(superAdmin: false));
+        var modelo = ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global);
+        modelo.Modalidad = ModalidadCredito.Dolares;
+        modelo.AceptaDolares = true; // lo que diga el formulario no autoriza nada
+
+        var result = await controller.ConfigurarVenta(modelo, embedded: true);
+
+        Assert.IsType<JsonResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, controller.Response.StatusCode);
+        Assert.Null(creditoService.LastCommand);
+    }
+
+    [Fact]
+    public async Task ConfigurarVentaPost_EnDolares_SuperAdmin_LlevaModalidadAceptacionYCotizacionVistaAlComando()
+    {
+        var creditoService = new RecordingCreditoService(CreditoBase());
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m), currentUser: new UsuarioFalso(superAdmin: true));
+        var modelo = ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global);
+        modelo.Modalidad = ModalidadCredito.Dolares;
+        modelo.AceptaDolares = true;
+        modelo.TipoCambioAceptadoId = 42;
+
+        await controller.ConfigurarVenta(modelo, embedded: true);
+
+        Assert.NotNull(creditoService.LastCommand);
+        Assert.Equal(ModalidadCredito.Dolares, creditoService.LastCommand!.Modalidad);
+        Assert.True(creditoService.LastCommand.AceptaDolares);
+        Assert.Equal(42, creditoService.LastCommand.TipoCambioAceptadoId);
+        Assert.Equal(0m, creditoService.LastCommand.GastosAdministrativos);
+    }
+
+    [Fact]
+    public async Task ConfigurarVentaPost_EnDolares_ConGastosAdministrativos_SeRechaza()
+    {
+        var creditoService = new RecordingCreditoService(CreditoBase());
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m), currentUser: new UsuarioFalso(superAdmin: true));
+        var modelo = ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global);
+        modelo.Modalidad = ModalidadCredito.Dolares;
+        modelo.GastosAdministrativos = 100m;
+
+        var result = await controller.ConfigurarVenta(modelo, embedded: true);
+
+        Assert.IsType<JsonResult>(result);
+        Assert.Null(creditoService.LastCommand);
+    }
+
+    [Fact]
+    public async Task ConfigurarVentaPost_EnDolares_ConCobroDePrimeraCuota_SeRechazaHastaLaEtapaDeCobranzas()
+    {
+        var creditoService = new RecordingCreditoService(CreditoBase());
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m), currentUser: new UsuarioFalso(superAdmin: true));
+        var modelo = ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global);
+        modelo.Modalidad = ModalidadCredito.Dolares;
+        modelo.CobrarPrimeraCuota = true;
+        modelo.MedioPagoPrimeraCuota = "Efectivo";
+
+        await controller.ConfigurarVenta(modelo, embedded: true);
+
+        Assert.Null(creditoService.LastCommand);
+    }
+
+    [Fact]
+    public async Task ConfigurarVentaPost_SiCambioLaCotizacion_Devuelve409ConLaNuevaParaQueElClienteVuelvaAAceptar()
+    {
+        var creditoService = new RecordingCreditoService(CreditoBase())
+        {
+            ConfigurarThrows = new CotizacionCambioDuranteOtorgamientoException("Cambió", 1_100m, 9)
+        };
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m), currentUser: new UsuarioFalso(superAdmin: true));
+        var modelo = ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global);
+        modelo.Modalidad = ModalidadCredito.Dolares;
+        modelo.AceptaDolares = true;
+
+        var result = await controller.ConfigurarVenta(modelo, embedded: true);
+
+        var json = Assert.IsType<JsonResult>(result);
+        Assert.Equal(StatusCodes.Status409Conflict, controller.Response.StatusCode);
+        var texto = System.Text.Json.JsonSerializer.Serialize(json.Value);
+        Assert.Contains("\"cotizacionCambio\":true", texto);
+        Assert.Contains("1100", texto);
+    }
+
+    [Fact]
+    public async Task ConfigurarVentaPost_PesosFijos_NoConsultaRolesNiOferta_ComoSiempre()
+    {
+        var creditoService = new RecordingCreditoService(CreditoBase());
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m), currentUser: null);
+
+        await controller.ConfigurarVenta(ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global), embedded: true);
+
+        Assert.Equal(ModalidadCredito.PesosFijos, creditoService.LastCommand!.Modalidad);
+    }
+
+    [Fact]
+    public async Task ConfigurarVentaGet_OfreceDolaresSoloSiLaOfertaLoPermite()
+    {
+        var oferta = new OfertaFalsa(new OfertaCreditoDolares(true, null, new CotizacionDeuda(1_000m, 7, DateTime.UtcNow, EstadoCotizacionDolar.Vigente)));
+        var controller = CrearController(
+            new RecordingCreditoService(CreditoBase()), ConfigService(tasaGlobal: 4m),
+            currentUser: new UsuarioFalso(superAdmin: true), ofertaDolares: oferta);
+
+        var modelo = AssertViewModel(await controller.ConfigurarVenta(id: 10, ventaId: null));
+
+        Assert.True(modelo.DolaresDisponibles);
+        Assert.Equal(1_000m, modelo.TipoCambioMostrado);
+        Assert.Equal(7, modelo.TipoCambioAceptadoId);
+        Assert.Equal(ModalidadCredito.PesosFijos, modelo.Modalidad);
+
+        var cerrada = CrearController(
+            new RecordingCreditoService(CreditoBase()), ConfigService(tasaGlobal: 4m),
+            currentUser: new UsuarioFalso(superAdmin: false),
+            ofertaDolares: new OfertaFalsa(new OfertaCreditoDolares(false, "cerrada", null)));
+        Assert.False(AssertViewModel(await cerrada.ConfigurarVenta(id: 10, ventaId: null)).DolaresDisponibles);
+    }
+
+    private sealed class UsuarioFalso(bool superAdmin) : ICurrentUserService
+    {
+        public string GetUsername() => "usuario";
+        public string GetUserId() => "1";
+        public bool IsAuthenticated() => true;
+        public string? GetEmail() => null;
+        public bool IsInRole(string role) => superAdmin && role == "SuperAdmin";
+        public bool HasPermission(string modulo, string accion) => false;
+        public string? GetIpAddress() => null;
+    }
+
+    private sealed class OfertaFalsa(OfertaCreditoDolares oferta) : IOfertaCreditoDolaresService
+    {
+        public Task<OfertaCreditoDolares> ObtenerAsync(bool esSuperAdmin, CancellationToken cancellationToken = default) => Task.FromResult(oferta);
+    }
+
     private static CreditoController CrearController(
         RecordingCreditoService creditoService,
         StubConfiguracionPagoService configuracionPagoService,
         IVentaService? ventaService = null,
         IContratoVentaCreditoService? contratoService = null,
-        IProductoCreditoRestriccionService? productoCreditoRestriccionService = null)
+        IProductoCreditoRestriccionService? productoCreditoRestriccionService = null,
+        ICurrentUserService? currentUser = null,
+        IOfertaCreditoDolaresService? ofertaDolares = null)
     {
         var controller = new CreditoController(
             creditoService: creditoService,
@@ -643,12 +783,13 @@ public class CreditoControllerConfigurarVentaTests
             ventaService: ventaService ?? new StubVentaService(),
             logger: NullLogger<CreditoController>.Instance,
             creditoDisponibleService: null!,
-            currentUser: null!,
+            currentUser: currentUser!,
             contratoVentaCreditoService: contratoService ?? new StubContratoVentaCreditoService(),
             aptitudService: null,
-            productoCreditoRestriccionService: productoCreditoRestriccionService);
+            productoCreditoRestriccionService: productoCreditoRestriccionService,
+            ofertaDolares: ofertaDolares);
         // ConfigurarVenta fija Response.StatusCode al rechazar: el controller necesita HttpContext.
-        var httpContext = new DefaultHttpContext();
+        var httpContext = TheBuryProject.Tests.Helpers.EdicionVentaPermitida.En(new DefaultHttpContext());
         controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
         controller.TempData = new TempDataDictionary(httpContext, new InMemoryTempDataProvider());
         return controller;

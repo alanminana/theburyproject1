@@ -89,6 +89,14 @@ public class AbrirCajaViewModel
     [Display(Name = "Monto Inicial")]
     public decimal MontoInicial { get; set; }
 
+    /// <summary>
+    /// Fase 4.8: fondo inicial en dólares billete. Solo se acepta con la caja en dólares disponible (el controlador lo fuerza a 0 si no);
+    /// va al saldo y al arqueo en dólares, nunca a los de pesos.
+    /// </summary>
+    [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "El fondo en dólares debe estar entre 0 y 1.000.000")]
+    [Display(Name = "Fondo inicial en dólares (US$)")]
+    public decimal MontoInicialUsd { get; set; }
+
     [StringLength(500)]
     [Display(Name = "Observaciones")]
     public string? ObservacionesApertura { get; set; }
@@ -209,6 +217,15 @@ public class CerrarCajaViewModel
     [StringLength(2000)]
     [Display(Name = "Detalle de Arqueo (billetes/monedas)")]
     public string? DetalleArqueo { get; set; }
+
+    // Fase 4.8: arqueo de DÓLARES BILLETE, independiente del de pesos. Obligatorio si la apertura tuvo dólares.
+    [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Los dólares contados deben estar entre 0 y 1.000.000")]
+    [Display(Name = "Dólares contados (US$)")]
+    public decimal? DolaresContados { get; set; }
+
+    [StringLength(1000)]
+    [Display(Name = "Justificación de la diferencia en dólares")]
+    public string? JustificacionDiferenciaDolares { get; set; }
 
     // Info de la apertura (solo lectura)
     public string? CajaNombre { get; set; }

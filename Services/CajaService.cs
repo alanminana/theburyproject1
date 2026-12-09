@@ -284,11 +284,18 @@ namespace TheBuryProject.Services
                         $"Ya tenés una caja abierta ({aperturaPropia.Codigo}). Cerrala antes de abrir otra.");
                 }
 
+                // Fase 4.8: el fondo en dólares billete es opcional (el controlador lo pone en 0 sin la caja en dólares disponible).
+                if (model.MontoInicialUsd < 0m || decimal.Round(model.MontoInicialUsd, 2) != model.MontoInicialUsd)
+                {
+                    throw new InvalidOperationException("El fondo inicial en dólares debe ser cero o positivo, con hasta dos decimales.");
+                }
+
                 var apertura = new AperturaCaja
                 {
                     CajaId = model.CajaId,
                     FechaApertura = DateTime.UtcNow,
                     MontoInicial = model.MontoInicial,
+                    MontoInicialUsd = model.MontoInicialUsd,
                     UsuarioApertura = usuario,
                     ObservacionesApertura = model.ObservacionesApertura,
                     Cerrada = false,
@@ -1597,6 +1604,9 @@ namespace TheBuryProject.Services
                     throw new InvalidOperationException("La caja ya está cerrada");
                 }
 
+                // Fase 4.8 (D48-04): un cobro en dólares declarado y sin completar es un ingreso en pesos que no existe: no se cierra así.
+                await Moneda.CobrosDolaresPendientesCierre.VerificarAsync(_context, model.AperturaCajaId, usuario);
+
                 var movimientos = await ObtenerMovimientosDeAperturaAsync(model.AperturaCajaId);
                 var (ingresos, egresos) = CalcularTotalesMovimientosFisicos(movimientos);
                 var montoEsperado = apertura.MontoInicial + ingresos - egresos;
@@ -1607,6 +1617,25 @@ namespace TheBuryProject.Services
                 if (Math.Abs(diferencia) > TOLERANCIA_DIFERENCIA && string.IsNullOrWhiteSpace(model.JustificacionDiferencia))
                 {
                     throw new DiferenciaCajaSinJustificacionException();
+                }
+
+                // Fase 4.8: arqueo de dólares billete, independiente del de pesos, bajo el mismo lock y la misma transacción.
+                var dolares = await Moneda.CajaDolaresCalculo.CalcularAsync(_context, model.AperturaCajaId);
+                decimal? diferenciaDolares = null;
+                if (dolares.TieneDolares)
+                {
+                    if (model.DolaresContados is not { } contados || contados < 0m)
+                    {
+                        throw new InvalidOperationException(
+                            $"La caja tuvo dólares billete (esperado US$ {dolares.Esperado:N2}): ingresá los dólares contados.");
+                    }
+
+                    diferenciaDolares = contados - dolares.Esperado;
+                    if (Math.Abs(diferenciaDolares.Value) > TOLERANCIA_DIFERENCIA && string.IsNullOrWhiteSpace(model.JustificacionDiferenciaDolares))
+                    {
+                        throw new DiferenciaCajaSinJustificacionException(
+                            $"{(diferenciaDolares.Value < 0 ? "Faltan" : "Sobran")} US$ {Math.Abs(diferenciaDolares.Value):N2} en los dólares: justificá la diferencia para cerrar la caja.");
+                    }
                 }
 
                 var cierre = new CierreCaja
@@ -1627,6 +1656,15 @@ namespace TheBuryProject.Services
                     UsuarioCierre = usuario,
                     ObservacionesCierre = model.ObservacionesCierre,
                     DetalleArqueo = model.DetalleArqueo,
+                    ArqueoDolaresInicial = dolares.TieneDolares ? dolares.Inicial : null,
+                    ArqueoDolaresIngresos = dolares.TieneDolares ? dolares.Ingresos : null,
+                    ArqueoDolaresEgresos = dolares.TieneDolares ? dolares.Egresos : null,
+                    ArqueoDolaresEsperado = dolares.TieneDolares ? dolares.Esperado : null,
+                    ArqueoDolaresContado = dolares.TieneDolares ? model.DolaresContados : null,
+                    ArqueoDolaresDiferencia = diferenciaDolares,
+                    ArqueoDolaresJustificacion = diferenciaDolares is { } d && Math.Abs(d) > TOLERANCIA_DIFERENCIA
+                        ? model.JustificacionDiferenciaDolares?.Trim()
+                        : null,
                     CreatedAt = DateTime.UtcNow
                 };
 
@@ -1635,7 +1673,8 @@ namespace TheBuryProject.Services
                 // SEG-BAJA: el evento se confirma en la misma transacción/SaveChanges que el cierre. Sin PII ni importes
                 // de clientes: solo caja, usuario y resultado del arqueo.
                 _auditoria?.AgregarEvento("Caja", "CerrarCaja", $"AperturaCaja:{model.AperturaCajaId}",
-                    $"Caja={apertura.Caja?.Codigo}; Esperado={montoEsperado:0.00}; Real={montoReal:0.00}; Diferencia={diferencia:0.00}; Usuario={usuario}");
+                    $"Caja={apertura.Caja?.Codigo}; Esperado={montoEsperado:0.00}; Real={montoReal:0.00}; Diferencia={diferencia:0.00}; Usuario={usuario}"
+                    + (dolares.TieneDolares ? $"; EsperadoUsd={dolares.Esperado:0.00}; ContadoUsd={model.DolaresContados:0.00}; DiferenciaUsd={diferenciaDolares:0.00}" : ""));
 
                 // Marcar apertura como cerrada
                 apertura.Cerrada = true;

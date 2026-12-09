@@ -13,6 +13,7 @@ namespace TheBuryProject.Models.Entities
         public virtual AcuerdoPago? AcuerdoPago { get; set; }
 
         public int CuotaId { get; set; }
+        public virtual Cuota? Cuota { get; set; }
 
         /// <summary>Orden de imputación (1 = la cuota más vieja).</summary>
         public int Orden { get; set; }

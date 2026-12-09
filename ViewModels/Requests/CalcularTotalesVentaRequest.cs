@@ -28,6 +28,9 @@ namespace TheBuryProject.ViewModels.Requests
 
         /// <summary>Envío opcional (Ciudad/Rural). Null = sin envío. El importe sale del precio global.</summary>
         public TipoServicioVenta? TipoEnvio { get; set; }
+
+        /// <summary>Fase 4.9: moneda comercial de la venta. Con USD el servidor recalcula los precios con la cotización del pacto.</summary>
+        public CodigoMoneda MonedaComercial { get; set; } = CodigoMoneda.ARS;
     }
 
     public class DetalleCalculoVentaRequest
