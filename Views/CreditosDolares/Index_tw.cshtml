@@ -40,7 +40,7 @@
     <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="estado-titulo">
         <h2 id="estado-titulo" class="text-base font-bold text-white">Estado</h2>
         <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-            <div><dt class="text-slate-400">Instalación</dt><dd class="font-semibold" data-es-laboratorio="@Model.EsLaboratorio.ToString().ToLowerInvariant()">@(Model.EsLaboratorio ? "Laboratorio de la fase 4" : "Fuera del laboratorio: los créditos en dólares están bloqueados por código")</dd></div>
+            <div><dt class="text-slate-400">Instalación</dt><dd class="font-semibold" data-es-laboratorio="@Model.EsLaboratorio.ToString().ToLowerInvariant()">@(Model.EsLaboratorio ? "Laboratorio de dolarización" : Model.AutorizacionInstalacion.Autorizada ? "Instalación autorizada para operar en dólares" : Model.AutorizacionInstalacion.PuedeTenerOperaciones ? "Autorización revocada: solo se cobran los créditos en dólares ya otorgados" : "Instalación NO autorizada: los créditos en dólares están bloqueados")</dd></div>
             <div><dt class="text-slate-400">Habilitación global para otorgar</dt><dd class="font-semibold" data-global="@Model.GlobalHabilitado.ToString().ToLowerInvariant()">@(Model.GlobalHabilitado ? "Habilitada" : "Deshabilitada")</dd></div>
             <div class="sm:col-span-2"><dt class="text-slate-400">Compuerta para otorgar</dt><dd class="font-semibold" data-compuerta>@(Model.MotivoCompuertaOtorgar ?? "Abierta")</dd></div>
         </dl>
@@ -60,6 +60,74 @@
                     @(Model.GlobalHabilitado ? "Deshabilitar el otorgamiento" : "Habilitar el otorgamiento")
                 </button>
             </form>
+        }
+    </section>
+
+    @{
+        var instalacion = Model.AutorizacionInstalacion;
+    }
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="instalacion-titulo" data-instalacion-dolares data-autorizada="@instalacion.Autorizada.ToString().ToLowerInvariant()">
+        <h2 id="instalacion-titulo" class="text-base font-bold text-white">Autorización de esta instalación</h2>
+        <p class="mt-1 text-xs text-slate-400">
+            Todas las operaciones en dólares (precios, caja, otorgar y pactar ventas) están cerradas hasta que un SuperAdmin autorice esta instalación de forma explícita.
+            Revocar cierra lo nuevo; los créditos en dólares ya otorgados se siguen cobrando. Cada cambio queda auditado.
+        </p>
+        <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+            <div><dt class="text-slate-400">Autorización</dt><dd class="font-semibold" data-estado-instalacion>@(instalacion.Autorizada ? "Autorizada" : instalacion.PuedeTenerOperaciones ? "Revocada" : "Cerrada (nunca autorizada)")</dd></div>
+            <div><dt class="text-slate-400">Último cambio</dt><dd class="font-semibold">@(instalacion.CambiadaUtc is DateTime cambio ? $"{Fecha(cambio)} · {instalacion.CambiadaPor}" : "Sin cambios")</dd></div>
+        </dl>
+        <p class="mt-3 text-xs text-amber-300" data-criterios-pendientes>
+            Aunque se autorice, siguen bloqueadas las operaciones con criterio fiscal, contable o legal pendiente: diferencias de cambio, contratos y pagarés en dólares,
+            devoluciones y notas de crédito de ventas en dólares, pagos mixtos, cuenta corriente y cheques en dólares, cancelaciones anticipadas, acuerdos y refinanciaciones.
+        </p>
+
+        @if (esSuperAdmin)
+        {
+            @if (!instalacion.Autorizada)
+            {
+                <form method="post" asp-action="AutorizarInstalacion" class="mt-4 space-y-3" data-form-autorizar>
+                    @Html.AntiForgeryToken()
+                    <div class="moneda-campo">
+                        <label for="motivo-instalacion">Motivo de la autorización <span aria-hidden="true">*</span></label>
+                        <textarea id="motivo-instalacion" name="motivo" rows="2" required minlength="5" maxlength="300" class="moneda-input"></textarea>
+                    </div>
+                    <label class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" name="declaraAprobaciones" value="true" required class="mt-1" />
+                        <span>Declaro que cuento con las aprobaciones del propietario, el contador y el asesor legal que correspondan.</span>
+                    </label>
+                    <div class="moneda-campo">
+                        <label for="confirmacion-instalacion">Para confirmar, escribí AUTORIZAR <span aria-hidden="true">*</span></label>
+                        <input id="confirmacion-instalacion" name="confirmacion" required autocomplete="off" class="moneda-input" />
+                    </div>
+                    <button type="submit" class="btn-erp-primary">Autorizar esta instalación</button>
+                </form>
+            }
+            else
+            {
+                <form method="post" asp-action="RevocarInstalacion" class="mt-4 space-y-3" data-form-revocar>
+                    @Html.AntiForgeryToken()
+                    <div class="moneda-campo">
+                        <label for="motivo-revocar">Motivo de la revocación <span aria-hidden="true">*</span></label>
+                        <textarea id="motivo-revocar" name="motivo" rows="2" required minlength="5" maxlength="300" class="moneda-input"></textarea>
+                    </div>
+                    <button type="submit" class="btn-erp-warning">Revocar la autorización</button>
+                </form>
+            }
+        }
+        else
+        {
+            <p class="mt-3 text-xs text-slate-400">Solo un SuperAdmin puede autorizar o revocar.</p>
+        }
+
+        @if (Model.EventosInstalacion.Count > 0)
+        {
+            <h3 class="mt-4 text-sm font-bold text-white">Historial de la autorización</h3>
+            <ul class="mt-2 space-y-1 text-xs text-slate-300" data-historial-instalacion>
+                @foreach (var e in Model.EventosInstalacion)
+                {
+                    <li><span class="text-slate-400">@Fecha(e.FechaUtc)</span> · @e.Usuario · @e.Detalle</li>
+                }
+            </ul>
         }
     </section>
 

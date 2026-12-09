@@ -177,7 +177,7 @@ namespace TheBuryProject.Controllers
                 return null;
 
             return _compuertaDolares is null
-                ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+                ? ReglaInstalacionDolares.MotivoNoAutorizada
                 : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
         }
 
@@ -1030,7 +1030,7 @@ namespace TheBuryProject.Controllers
                         if (creditoActual.Modalidad == ModalidadCredito.Dolares)
                         {
                             if (_compuertaDolares is null)
-                                throw new TheBuryProject.Data.CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                                throw new TheBuryProject.Data.CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
                             await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
                         }
                         creditoActual.Estado = EstadoCredito.PendienteConfiguracion;
@@ -1580,7 +1580,7 @@ namespace TheBuryProject.Controllers
                 // REAL abierta para otorgar (laboratorio + habilitación) se confirma sin contrato; ConfirmarVentaCreditoAsync vuelve a exigir compuerta,
                 // permiso, plan y cotización. Fuera del laboratorio esto nunca abre.
                 var motivoDolares = _compuertaDolares is null
-                    ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+                    ? ReglaInstalacionDolares.MotivoNoAutorizada
                     : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
                 if (motivoDolares is not null)
                 {

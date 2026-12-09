@@ -71,7 +71,7 @@ public sealed class VentaControllerEditAjaxDolaresTests : IDisposable
         var id = await SembrarVentaAsync(ModalidadCredito.Dolares, EstadoCredito.Configurado);
 
         Assert.Equal("cerrada", await Controlador(new Compuerta("cerrada")).MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(id));
-        Assert.Equal(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio, await Controlador(null).MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(id));
+        Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada, await Controlador(null).MotivoBloqueoSiTieneCreditoEnDolaresConfiguradoAsync(id));
     }
 
     [Fact]

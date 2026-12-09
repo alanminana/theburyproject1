@@ -36,6 +36,9 @@ RUN dotnet publish TheBuryProyect.csproj -c Release -o /app/publish --no-restore
 
 # ---------- Final ----------
 FROM base AS final
+# A10 (T5): esta imagen entiende el esquema y las reglas de dolares (creditos, cobros, ventas, caja, autorizacion de la instalacion). scripts/deploy/rollback.sh
+# rechaza volver a una imagen SIN esta etiqueta si la base ya tiene operaciones en dolares. Subir el numero solo si cambia el esquema de dolares de forma incompatible.
+LABEL com.theburyproject.dolares.soporte="1"
 WORKDIR /app
 COPY --from=build --chown=$APP_UID:$APP_UID /app/publish .
 

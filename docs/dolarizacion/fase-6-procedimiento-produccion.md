@@ -31,8 +31,8 @@ Desplegar la rama **no activa nada comercial**. Para operar en dólares tienen q
 
 | Capa | Qué la controla | Estado tras el despliegue |
 |---|---|---|
-| 1. Compuerta de activación de la dolarización (`CompuertaSoloLaboratorio`) | **Código**: solo Development + base de laboratorio de la lista cerrada de `LaboratorioGuard` | **Cerrada** en Production: no se puede activar ni revaluar precios |
-| 2. Compuerta de créditos y ventas en dólares (`CompuertaCreditosDolarizados`, `CreditosDolaresSaveGuard`) | **Código**: mismo criterio | **Cerrada**: no se puede otorgar ni cobrar ningún crédito en dólares; `CreditosDolarizadosArquitecturaTests` y `CreditosDolaresCompuertaTests` lo verifican |
+| 1. Compuerta de activación de la dolarización (`CompuertaInstalacionDolares`; antes de A10, `CompuertaSoloLaboratorio`) | **Código + autorización explícita de la instalación** (A10): laboratorio, o la autorización que solo un SuperAdmin guarda en la base ([activacion-comercial-a10.md](activacion-comercial-a10.md)) | **Cerrada** por defecto: no se puede activar ni revaluar precios hasta que un SuperAdmin autorice la instalación |
+| 2. Compuerta de créditos y ventas en dólares (`CompuertaCreditosDolarizados`, `CreditosDolaresSaveGuard`) | **Código**: mismo criterio, más los criterios fiscales, contables y legales pendientes (`CriteriosPendientesDolares`) | **Cerrada**: no se puede otorgar ni cobrar ningún crédito en dólares; aun autorizada la instalación, otorgar créditos y vender en dólares siguen cerrados hasta resolver C-12 y C-13; `CreditosDolarizadosArquitecturaTests`, `CreditosDolaresCompuertaTests` e `InstalacionDolaresTests` lo verifican |
 | 3. Configuración | `ConfiguracionMoneda`: modo pesos, `CreditosEnDolaresHabilitados=false`, habilitación por plan (solo SuperAdmin) | Por defecto en pesos y sin habilitar |
 | 4. Permisos y cotización vigente | Permiso específico de otorgamiento en dólares; cotización oficial vigente | Sin cotización cargada |
 

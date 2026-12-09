@@ -127,7 +127,7 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
             new FinancialCalculationService(), new VentaValidator(),
             new VentaNumberGenerator(_context, NullLogger<VentaNumberGenerator>.Instance), new PrecioVigenteResolver(_context),
             _usuario, new ValidacionOk(), _caja, new CreditoDisponibleNulo(), new StubContratoVentaCreditoService(),
-            new StubConfiguracionPagoServiceVenta(), cajaDolares: conCajaDolares ? Dolares() : null);
+            new StubConfiguracionPagoServiceVenta(), cajaDolares: conCajaDolares ? Dolares() : null, instalacionDolares: new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba());
 
     // ------------------------------------------------------------------ datos
 

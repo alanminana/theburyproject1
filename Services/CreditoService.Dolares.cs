@@ -352,7 +352,7 @@ namespace TheBuryProject.Services
         private async Task<(CotizacionDeuda Cotizacion, AutorizacionCotizacionVencida? Autorizacion)> AutorizarCobroEnDolaresAsync(string? motivoCotizacionVencida)
         {
             if (_compuertaDolares is null || _cotizacionesDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
 
             // Ninguna publicación de cotización se intercala hasta el commit del cobro (el bloqueo vive toda la transacción).
             await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual);

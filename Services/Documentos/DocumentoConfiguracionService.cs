@@ -22,7 +22,7 @@ namespace TheBuryProject.Services.Documentos
         private readonly ISeguridadAuditoriaService _auditoria;
         private readonly ILogger<DocumentoConfiguracionService> _logger;
         private readonly IDocumentoPruebaDolaresBuilder? _pruebaDolares;
-        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
+        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _laboratorio;
 
         public DocumentoConfiguracionService(
             AppDbContext context,
@@ -30,7 +30,7 @@ namespace TheBuryProject.Services.Documentos
             ISeguridadAuditoriaService auditoria,
             ILogger<DocumentoConfiguracionService> logger,
             IDocumentoPruebaDolaresBuilder? pruebaDolares = null,
-            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
+            TheBuryProject.Services.Moneda.IInstalacionDolares? laboratorio = null)
         {
             _pruebaDolares = pruebaDolares;
             _laboratorio = laboratorio;
@@ -596,7 +596,7 @@ namespace TheBuryProject.Services.Documentos
         {
             // Fase 4.5: en el laboratorio también las operaciones de créditos en dólares, marcadas (su vista previa es solo de prueba, C-12). Fuera del
             // laboratorio no se listan (revisión de Codex): ni siquiera sus datos de cliente o importes llegan al selector.
-            var enLaboratorio = _laboratorio?.EsLaboratorio() == true;
+            var enLaboratorio = _laboratorio is not null && _laboratorio.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.ContratosYPagares) is null;
             var ventas = await (enLaboratorio ? _context.Ventas.ConCreditosEnDolares() : _context.Ventas.Where(v => v.Credito != null)).AsNoTracking()
                 .Where(v => !v.IsDeleted && v.TipoPago == TheBuryProject.Models.Enums.TipoPago.CreditoPersonal && v.CreditoId != null)
                 .OrderByDescending(v => v.Id)
@@ -635,7 +635,7 @@ namespace TheBuryProject.Services.Documentos
             if (real && _pruebaDolares != null && await _pruebaDolares.EsOperacionEnDolaresAsync(origenReal))
             {
                 // Fase 4.5 (C-12): un crédito en dólares solo tiene vista previa DE PRUEBA, y solo en el laboratorio. Fuera de él no se muestra ningún dato.
-                if (_laboratorio?.EsLaboratorio() == true)
+                if (_laboratorio is not null && _laboratorio.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.ContratosYPagares) is null)
                 {
                     ctx = await _pruebaDolares.ConstruirPruebaDolaresAsync(info.Codigo, origenReal);
                     esPrueba = true;

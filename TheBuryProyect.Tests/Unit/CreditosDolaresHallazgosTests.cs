@@ -125,7 +125,7 @@ public sealed class CreditosDolaresHallazgosTests : IDisposable
     [InlineData(OperacionCreditoDolares.Cobrar, EstadoCotizacionDolar.SinCotizacion, false, CompuertaCreditosDolarizados.MotivoSinCotizacion)]
     public void H3_LaCotizacionSeExigeSegunLaOperacion(
         OperacionCreditoDolares operacion, EstadoCotizacionDolar estado, bool autorizacionVencida, string? esperado) =>
-        Assert.Equal(esperado, CompuertaCreditosDolarizados.Evaluar(true, true, estado, 0, operacion, autorizacionVencida));
+        Assert.Equal(esperado, CompuertaCreditosDolarizados.Evaluar(null, true, estado, 0, operacion, autorizacionVencida));
 
     [Fact]
     public void H3_LaAutorizacionDeCotizacionVencida_NecesitaMotivoYSuperAdmin()

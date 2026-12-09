@@ -3014,6 +3014,19 @@ namespace TheBuryProject.Migrations
                     b.Property<int>("HorasVigenciaDato")
                         .HasColumnType("int");
 
+                    b.Property<bool>("InstalacionDolaresAutorizada")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("InstalacionDolaresCambiadaPor")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("InstalacionDolaresCambiadaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("InstalacionDolaresPrimeraAutorizacionUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -3066,6 +3079,7 @@ namespace TheBuryProject.Migrations
                             FrecuenciaMinutos = 180,
                             FuenteAutomatica = 1,
                             HorasVigenciaDato = 96,
+                            InstalacionDolaresAutorizada = false,
                             IsDeleted = false,
                             Modo = 0,
                             RevaluacionAutomatica = false,

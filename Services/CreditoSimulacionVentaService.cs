@@ -71,7 +71,7 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
                 return CreditoSimulacionVentaResultado.Invalido(
                     "Los gastos administrativos de un crédito en dólares salen de la configuración del plan, no del formulario.");
             if (_compuerta is null || _cotizaciones is null)
-                return CreditoSimulacionVentaResultado.Invalido(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                return CreditoSimulacionVentaResultado.Invalido(ReglaInstalacionDolares.MotivoNoAutorizada);
 
             var motivo = await _compuerta.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar, null, cancellationToken);
             if (motivo is not null)
@@ -79,7 +79,7 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
 
             // C-15 (revisión de Codex): no se ofrecen condiciones que no se pueden contratar: el plan elegido debe admitir dólares (y el usuario tener el permiso).
             if (_habilitacionDolares is null)
-                return CreditoSimulacionVentaResultado.Invalido(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                return CreditoSimulacionVentaResultado.Invalido(ReglaInstalacionDolares.MotivoNoAutorizada);
             if (await _habilitacionDolares.MotivoParaOtorgarAsync(request.Cuotas, cancellationToken) is { } motivoHabilitacion)
                 return CreditoSimulacionVentaResultado.Invalido(motivoHabilitacion);
 

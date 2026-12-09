@@ -85,7 +85,7 @@ public class ListadosDolaresUiContractTests
         Assert.Contains("asp-action=\"DocumentoPruebaDolares\"", vista);
         Assert.Contains("contratoGenerado || creditoDolaresLab != null ? \"\" : \"hidden\"", vista);   // el botón Confirmar aparece sin contrato
         Assert.Contains("(contratoGenerado || muestraFaltantes || creditoDolaresLab != null) ? \"hidden\"", vista);   // y no se ofrece generar
-        Assert.Contains("_laboratorio?.EsLaboratorio() == true", controlador);   // fuera del laboratorio solo queda el motivo C-12
+        Assert.Contains("CriterioPendienteDolares.ContratosYPagares", controlador);   // fuera del laboratorio solo queda el motivo C-12 hasta que el asesor legal lo resuelva
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public class ListadosDolaresUiContractTests
         Assert.Contains("required minlength=\"5\"", vista);
         Assert.Contains("@if (esSuperAdmin)", vista);
         Assert.Contains("<caption class=\"sr-only\">", vista);
-        // Global, plan y (4.7) condiciones en dólares del plan: las tres acciones de escritura son solo de SuperAdmin.
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(controlador, @"\[Authorize\(Roles = Roles\.SuperAdmin\)\]").Count);
+        // Global, plan, (4.7) condiciones en dólares del plan y (A10) autorizar/revocar la instalación: las cinco acciones de escritura son solo de SuperAdmin.
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(controlador, @"\[Authorize\(Roles = Roles\.SuperAdmin\)\]").Count);
         Assert.Contains("for=\"motivo-cond-@plan.Id\"", vista);
         Assert.Contains("[ValidateAntiForgeryToken]", controlador);
     }

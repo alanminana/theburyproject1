@@ -10,10 +10,7 @@ namespace TheBuryProject.Tests.Unit;
 /// <summary>Fase 4.5 (C-12): la vista previa de prueba de un crédito en dólares solo existe en el laboratorio; en cualquier otra instalación responde 404.</summary>
 public class CreditoControllerDocumentoPruebaDolaresTests
 {
-    private sealed class Laboratorio(bool es) : ILaboratorioDolares
-    {
-        public bool EsLaboratorio() => es;
-    }
+    private static IInstalacionDolares Laboratorio(bool es) => new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(es);
 
     private sealed class Prueba : IDocumentoPruebaDolaresBuilder
     {
@@ -29,7 +26,7 @@ public class CreditoControllerDocumentoPruebaDolaresTests
 
     private static CreditoController Controlador(bool laboratorio, Prueba prueba) => new(
         null!, null!, null!, null!, null!, NullLogger<CreditoController>.Instance, null!, null!, null!,
-        pruebaDolares: prueba, laboratorio: new Laboratorio(laboratorio));
+        pruebaDolares: prueba, laboratorio: Laboratorio(laboratorio));
 
     [Fact]
     public async Task FueraDelLaboratorio_Responde404_SinConstruirNada()

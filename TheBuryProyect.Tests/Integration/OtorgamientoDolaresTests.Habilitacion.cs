@@ -192,10 +192,7 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.True(ctx.Valores.ContainsKey("credito.entregaInicial"));          // el anticipo, en pesos
     }
 
-    private sealed class Laboratorio(bool es) : ILaboratorioDolares
-    {
-        public bool EsLaboratorio() => es;
-    }
+    private static IInstalacionDolares Laboratorio(bool es) => new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(es);
 
     [Theory]
     [InlineData(true)]
@@ -205,7 +202,7 @@ public sealed partial class OtorgamientoDolaresTests
         var v = await ConfiguradaEnDolaresAsync();
         var builder = new DocumentoContextoBuilder(_ctx);
         var config = new DocumentoConfiguracionService(_ctx, builder, _auditoria, NullLogger<DocumentoConfiguracionService>.Instance,
-            builder, new Laboratorio(laboratorio));
+            builder, Laboratorio(laboratorio));
 
         var preview = await config.PrevisualizarAsync("Capital {{credito.capitalUsdFormato}}", null, EventosDocumentales.ContratoCreditoSolicitado, ventaId: v.VentaId);
 
@@ -321,7 +318,7 @@ public sealed partial class OtorgamientoDolaresTests
     {
         var v = await ConfiguradaEnDolaresAsync();
         var builder = new DocumentoContextoBuilder(_ctx);
-        DocumentoConfiguracionService Config(bool lab) => new(_ctx, builder, _auditoria, NullLogger<DocumentoConfiguracionService>.Instance, builder, new Laboratorio(lab));
+        DocumentoConfiguracionService Config(bool lab) => new(_ctx, builder, _auditoria, NullLogger<DocumentoConfiguracionService>.Instance, builder, Laboratorio(lab));
 
         var fuera = await Config(false).ListarOperacionesRecientesAsync();
         var dentro = await Config(true).ListarOperacionesRecientesAsync();

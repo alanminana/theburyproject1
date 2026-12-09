@@ -13,7 +13,8 @@ namespace TheBuryProject.Extensions
 
             services.AddSingleton<DolarActualizacionCandado>();
             services.AddScoped<IDolarCotizacionService, DolarCotizacionService>();
-            services.AddSingleton<ICompuertaDolarizacion, CompuertaSoloLaboratorio>();
+            services.AddSingleton<ICompuertaDolarizacion, CompuertaInstalacionDolares>();
+            services.AddScoped<IInstalacionDolares, InstalacionDolares>();
             services.AddScoped<ICompuertaCreditosDolarizados, CompuertaCreditosDolarizados>();
             services.AddScoped<ICotizacionDeudaProvider, CotizacionDeudaProvider>();
             // Fase 4.9: cotización con la que se pacta una venta en USD.

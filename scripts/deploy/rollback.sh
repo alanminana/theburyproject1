@@ -9,6 +9,9 @@
 #   el esquema de la release actual debe ser categoria A (backward-compatible) respecto de --to-image.
 #   Si es categoria B o C: NO usar este script. Evaluar forward-fix / migracion correctiva / restore de backup.
 #
+# Guarda de dolares (A10, T5): si la base ya tiene operaciones en dolares, rechaza (exit 9) volver a una imagen que no declara soporte de dolares
+# (etiqueta com.theburyproject.dolares.soporte). No se puede saltear con --confirm-compatible; si no puede consultar la base, tambien rechaza.
+#
 # No hace: docker compose down -v, restore de base de datos, prune, eliminar la imagen reemplazada.
 # Exit codes: ver scripts/deploy/lib.sh (EX_*).
 # shellcheck source=lib.sh
@@ -64,6 +67,18 @@ fi
 
 bash "$DP_SCRIPT_DIR/preflight.sh" --image "$TO_IMAGE" --env-file "$DP_ENV_FILE" --project "$DP_PROJECT" --require-db-up \
   || die $EX_USAGE "preflight fallo, rollback no iniciado"
+
+# A10 (T5): una imagen que no entiende dolares no puede volver a levantarse sobre una base que ya tiene operaciones en dolares. Va antes de tocar nada.
+DB_NAME_ROLLBACK=$(dp_env_value MSSQL_DATABASE); DB_NAME_ROLLBACK=${DB_NAME_ROLLBACK:-TheBuryProjectDb}
+if ! guarda_rollback_dolares "$TO_IMAGE" "$DB_NAME_ROLLBACK"; then
+  append_release_record "resultado=RECHAZADO" "etapa=rollback-dolares" "imagen=$TO_IMAGE" "reemplazada=${CURRENT_IMAGE:-desconocida}"
+  cat <<EOT >&2
+STOP: rollback rechazado por la guarda de dolares. La base tiene operaciones en dolares y '$TO_IMAGE' no declara soporte (etiqueta
+$DP_LABEL_DOLARES). Opciones: volver a una imagen que si la declare, corregir hacia adelante (forward-fix) o restaurar un respaldo
+anterior a la primera operacion en dolares (se pierde lo posterior). Ver docs/deploy-rollback.md.
+EOT
+  exit $EX_ROLLBACK_REJECTED
+fi
 
 acquire_lock || exit $EX_BUSY
 cleanup() { release_lock; }

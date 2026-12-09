@@ -51,6 +51,8 @@ namespace TheBuryProject.Data
 
             var modalidades = ResolverModalidades(context, entradas);
 
+            VerificarAutorizacionInstalacion(context, entradas);
+
             foreach (var entry in entradas)
             {
                 switch (entry.Entity)
@@ -65,6 +67,35 @@ namespace TheBuryProject.Data
                         VerificarPago(entry, pago, autorizado, modalidades.DePago(pago));
                         break;
                 }
+            }
+        }
+
+        private static readonly string[] PropiedadesAutorizacionInstalacion =
+        {
+            nameof(ConfiguracionMoneda.InstalacionDolaresAutorizada), nameof(ConfiguracionMoneda.InstalacionDolaresCambiadaPor),
+            nameof(ConfiguracionMoneda.InstalacionDolaresCambiadaUtc), nameof(ConfiguracionMoneda.InstalacionDolaresPrimeraAutorizacionUtc)
+        };
+
+        /// <summary>
+        /// A10 (T1): la autorización de la instalación para operar en dólares solo se escribe desde <c>InstalacionDolares</c> (SuperAdmin, motivo,
+        /// auditoría). Cualquier otro guardado que la toque —por error, un formulario genérico o código nuevo— se rechaza.
+        /// </summary>
+        private static void VerificarAutorizacionInstalacion(AppDbContext context, List<EntityEntry> entradas)
+        {
+            if (context.CambioAutorizacionInstalacionDolaresPermitido)
+                return;
+            foreach (var entry in entradas.Where(e => e.Entity is ConfiguracionMoneda))
+            {
+                var cambia = entry.State == EntityState.Added
+                    ? PropiedadesAutorizacionInstalacion.Any(p => entry.Property(p).CurrentValue is true or string or DateTime)
+                    : PropiedadesAutorizacionInstalacion.Any(p =>
+                    {
+                        var propiedad = entry.Property(p);
+                        return propiedad.IsModified && !Equals(propiedad.OriginalValue, propiedad.CurrentValue);
+                    });
+                if (cambia)
+                    throw new CreditoDolarizadoNoHabilitadoException(
+                        "La autorización de la instalación para operar en dólares solo la cambia un SuperAdmin desde Configuración → Créditos en dólares.");
             }
         }
 
@@ -211,6 +242,6 @@ namespace TheBuryProject.Data
 
         private static CreditoDolarizadoNoHabilitadoException NoHabilitado(string accion) =>
             new($"No se puede {accion}: los créditos en dólares no están habilitados en esta instalación " +
-                "(solo el laboratorio de la fase 4, con la compuerta abierta).");
+                "(solo el laboratorio o una instalación autorizada explícitamente por un SuperAdmin, con la compuerta abierta).");
     }
 }

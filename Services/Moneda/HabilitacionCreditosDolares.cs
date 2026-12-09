@@ -33,12 +33,19 @@ namespace TheBuryProject.Services.Moneda
 
     public sealed record EstadoHabilitacionDolares(
         bool GlobalHabilitado, bool EsLaboratorio, string? MotivoCompuertaOtorgar, IReadOnlyList<PlanCreditoDolares> Planes,
-        IReadOnlyList<EventoHabilitacionDolares> Historial);
+        IReadOnlyList<EventoHabilitacionDolares> Historial,
+        EstadoAutorizacionDolares? Instalacion = null, IReadOnlyList<EventoAutorizacionDolares>? HistorialInstalacion = null)
+    {
+        /// <summary>A10: autorización de la instalación (cerrada si no se informó).</summary>
+        public EstadoAutorizacionDolares AutorizacionInstalacion => Instalacion ?? EstadoAutorizacionDolares.Cerrada;
+
+        public IReadOnlyList<EventoAutorizacionDolares> EventosInstalacion => HistorialInstalacion ?? [];
+    }
 
     /// <summary>
     /// Fase 4.5 (C-15): habilitación de los créditos en dólares. Todo nace desactivado. La habilitación global y la de cada plan solo la cambia un SuperAdmin
     /// (rol verificado en el servidor), con motivo y auditoría. La habilitación controla OTORGAR créditos nuevos; nunca impide cobrar los ya otorgados.
-    /// Fuera del laboratorio la compuerta sigue cerrada por código, haga lo que haga esta configuración.
+    /// Esta habilitación no alcanza sola: la instalación además debe estar autorizada (<see cref="IInstalacionDolares"/>) o ser el laboratorio.
     /// </summary>
     public interface IHabilitacionCreditosDolares
     {
@@ -67,7 +74,7 @@ namespace TheBuryProject.Services.Moneda
 
     public sealed class HabilitacionCreditosDolares(
         AppDbContext context, ICurrentUserService usuario, ISeguridadAuditoriaService auditoria, ICompuertaCreditosDolarizados? compuerta = null,
-        ILaboratorioDolares? laboratorio = null) : IHabilitacionCreditosDolares
+        IInstalacionDolares? instalacion = null) : IHabilitacionCreditosDolares
     {
         public const string ModuloAuditoria = "creditos";
         public const string AccionGlobal = "HabilitacionCreditosDolares";
@@ -121,9 +128,11 @@ namespace TheBuryProject.Services.Moneda
                 .OrderByDescending(e => e.FechaEvento).Take(20)
                 .Select(e => new EventoHabilitacionDolares(e.FechaEvento, e.UsuarioNombre, e.Accion, e.Detalle))
                 .ToListAsync(cancellationToken);
-            var motivo = compuerta is null ? CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio
+            var motivo = compuerta is null ? ReglaInstalacionDolares.MotivoNoAutorizada
                 : await compuerta.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar, null, cancellationToken);
-            return new EstadoHabilitacionDolares(await GlobalHabilitadoAsync(cancellationToken), laboratorio?.EsLaboratorio() == true, motivo, planes, historial);
+            return new EstadoHabilitacionDolares(await GlobalHabilitadoAsync(cancellationToken), instalacion?.EsLaboratorio() == true, motivo, planes, historial,
+                instalacion is null ? null : await instalacion.ObtenerEstadoAsync(cancellationToken),
+                instalacion is null ? null : await instalacion.ListarHistorialAsync(20, cancellationToken));
         }
 
         public async Task CambiarGlobalAsync(bool habilitar, string motivo, CancellationToken cancellationToken = default)

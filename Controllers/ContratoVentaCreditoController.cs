@@ -16,7 +16,7 @@ namespace TheBuryProject.Controllers
         private readonly ILogger<ContratoVentaCreditoController> _logger;
         private readonly IDescuentoVisibilidadService _descuentoVisibilidad;
         private readonly IDocumentosEmitidosTracker? _tracker;
-        private readonly TheBuryProject.Services.Moneda.ILaboratorioDolares? _laboratorio;
+        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _laboratorio;
 
         public ContratoVentaCreditoController(
             IContratoVentaCreditoService contratoService,
@@ -24,7 +24,7 @@ namespace TheBuryProject.Controllers
             ILogger<ContratoVentaCreditoController> logger,
             IDescuentoVisibilidadService descuentoVisibilidad,
             IDocumentosEmitidosTracker? tracker = null,
-            TheBuryProject.Services.Moneda.ILaboratorioDolares? laboratorio = null)
+            TheBuryProject.Services.Moneda.IInstalacionDolares? laboratorio = null)
         {
             _laboratorio = laboratorio;
             _descuentoVisibilidad = descuentoVisibilidad;
@@ -52,7 +52,7 @@ namespace TheBuryProject.Controllers
                 ViewBag.ClienteId = validacion.ClienteId;
                 // Fase 4.6 (C-12): un crédito en dólares no tiene contrato ni pagaré aprobados. Solo en el laboratorio se ofrece la vista previa de PRUEBA y
                 // confirmar sin contrato (VentaController vuelve a exigir la compuerta real). Fuera del laboratorio queda solo el motivo C-12.
-                ViewBag.CreditoDolaresLaboratorioId = validacion.CreditoEnDolaresId is int idUsd && _laboratorio?.EsLaboratorio() == true
+                ViewBag.CreditoDolaresLaboratorioId = validacion.CreditoEnDolaresId is int idUsd && _laboratorio?.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.ContratosYPagares) is null && _laboratorio is not null
                     ? idUsd
                     : (int?)null;
             }

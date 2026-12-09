@@ -62,12 +62,12 @@ public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationF
 
         var configuracion = await TextoAsync(client, "/ConfiguracionMoneda");
         Assert.Contains("Dolarización de precios y costos", configuracion);
-        Assert.Contains("bloqueada fuera del laboratorio", configuracion);
+        Assert.Contains("no está autorizada para operar en dólares", configuracion);
         Assert.DoesNotContain("name=\"token-monetario\"", configuracion);
 
         var vista = await TextoAsync(client, "/ConversionMoneda/VistaPrevia?tipo=Activacion");
         Assert.Contains("No se puede ejecutar todavía", vista);
-        Assert.Contains("bloqueada fuera del laboratorio", vista);
+        Assert.Contains("no está autorizada para operar en dólares", vista);
         Assert.DoesNotContain("name=\"ClaveOperacion\"", vista);
 
         var token = Antiforgery(await client.GetStringAsync("/ConfiguracionMoneda"));

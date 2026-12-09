@@ -60,6 +60,7 @@ namespace TheBuryProject.Services
         private readonly ISeguridadAuditoriaService? _auditoria;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICotizacionDeudaProvider? _cotizacionesDolares;
+        private readonly IInstalacionDolares? _instalacionDolares;
 
         public VentaService(
             AppDbContext context,
@@ -86,8 +87,10 @@ namespace TheBuryProject.Services
             ICotizacionDeudaProvider? cotizacionesDolares = null,
             IHabilitacionCreditosDolares? habilitacionDolares = null,
             ICajaDolaresService? cajaDolares = null,
-            ConfirmacionEsperada? confirmacionEsperada = null)
+            ConfirmacionEsperada? confirmacionEsperada = null,
+            IInstalacionDolares? instalacionDolares = null)
         {
+            _instalacionDolares = instalacionDolares;
             _confirmacionEsperada = confirmacionEsperada;
             _cajaDolares = cajaDolares;
             _habilitacionDolares = habilitacionDolares;
@@ -1859,7 +1862,7 @@ namespace TheBuryProject.Services
         private async Task AutorizarOtorgamientoEnDolaresAsync(Credito credito, Venta venta)
         {
             if (_habilitacionDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
 
             // C-15 ajustada (fase 4.9): si quien configuró el crédito (con creditos.otorgardolarizado) dejó registrada su autorización, quien confirma
             // no necesita el permiso: alcanza con la habilitación global y del plan. Sin ningún registro (créditos configurados antes de esta regla)
@@ -1879,7 +1882,7 @@ namespace TheBuryProject.Services
             if (motivoHabilitacion is not null)
                 throw new CreditoDolarizadoNoHabilitadoException(motivoHabilitacion);
             if (_compuertaDolares is null || _cotizacionesDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
 
             await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
 
@@ -1984,7 +1987,7 @@ namespace TheBuryProject.Services
                 return;
 
             if (_compuertaDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
 
             await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
         }
@@ -3896,6 +3899,8 @@ namespace TheBuryProject.Services
                 return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles en esta instalación." : null, publicados);
             if (_cajaDolares.MotivoNoDisponible() is { } cerrada)
                 return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles: " + cerrada : null, publicados);
+            if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is { } criterio)
+                return (null, "Las ventas en dólares no están disponibles: " + criterio, publicados);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync();
             if (cotizacion is null)
                 return (null, "No hay una cotización del dólar vigente.", publicados);
@@ -5742,7 +5747,18 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("Las ventas en dólares no están disponibles en esta instalación.");
             if (_cajaDolares.MotivoNoDisponible() is { } motivo)
                 throw new InvalidOperationException("Las ventas en dólares no están disponibles: " + motivo);
+            if (MotivoFacturacionUsdPendiente() is { } criterio)
+                throw new InvalidOperationException("Las ventas en dólares no están disponibles: " + criterio);
         }
+
+        /// <summary>
+        /// A10 (T7): el criterio fiscal de la factura de una venta en dólares (cotización y mención, C-13/VP-05) lo define el contador. Fuera del
+        /// laboratorio la venta en dólares sigue cerrada aunque la instalación esté autorizada. Sin el servicio de instalación se falla cerrado.
+        /// </summary>
+        private string? MotivoFacturacionUsdPendiente() =>
+            _instalacionDolares is null
+                ? ReglaInstalacionDolares.MotivoNoAutorizada
+                : _instalacionDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares);
 
         /// <summary>
         /// Fase 4.9: en una venta en USD fija la cotización vigente con la que se calculan sus importes (VP-04). En una venta en pesos limpia

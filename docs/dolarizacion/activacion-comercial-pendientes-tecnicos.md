@@ -1,6 +1,8 @@
 # Activación comercial de la dolarización: pendientes técnicos
 
-**No es parte del despliegue y nada de esto está hecho ni autorizado (A10).** Lista el trabajo técnico que hará falta cuando existan las aprobaciones. No define criterios fiscales ni legales.
+> **Actualización A10 (2026-12-09):** T1 a T7 están implementados en la rama `task/dolarizacion-a10-activacion-20261209` y **desactivados por defecto**. Qué se hizo, cómo se autoriza y qué decisiones siguen abiertas: [activacion-comercial-a10.md](activacion-comercial-a10.md). La tabla de §1 describe el estado **anterior** a A10 y se conserva como referencia.
+
+**No es parte del despliegue y nada de esto está autorizado (A10).** Lista el trabajo técnico que hizo falta para poder activar con las aprobaciones. No define criterios fiscales ni legales.
 
 ## 1. Qué la bloquea hoy en el código
 

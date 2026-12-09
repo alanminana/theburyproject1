@@ -81,6 +81,7 @@ namespace TheBuryProject.Data
                 entity.Property(e => e.VariacionMaximaPorcentaje).HasPrecision(5, 2);
                 entity.Property(e => e.VueltoMaximoUsd).HasPrecision(18, 2).HasDefaultValue(100m);
                 entity.Property(e => e.CompraAplicada).HasPrecision(18, 4);
+                entity.Property(e => e.InstalacionDolaresCambiadaPor).HasMaxLength(256);
                 entity.HasData(new
                 {
                     Id = ConfiguracionMoneda.IdUnico,
@@ -94,6 +95,7 @@ namespace TheBuryProject.Data
                     VariacionMaximaPorcentaje = 15m,
                     CreditosEnDolaresHabilitados = false,
                     VueltoMaximoUsd = 100m,
+                    InstalacionDolaresAutorizada = false,
                     CreatedAt = FechaSemilla,
                     CreatedBy = "System",
                     IsDeleted = false

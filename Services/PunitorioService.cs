@@ -84,7 +84,7 @@ namespace TheBuryProject.Services
         private async Task AutorizarEscrituraEnDolaresAsync(CancellationToken cancellationToken)
         {
             if (_compuertaDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(Moneda.CompuertaCreditosDolarizados.MotivoFueraDelLaboratorio);
+                throw new CreditoDolarizadoNoHabilitadoException(Moneda.ReglaInstalacionDolares.MotivoNoAutorizada);
             await _compuertaDolares.AutorizarAsync(Moneda.OperacionCreditoDolares.Cobrar, null, cancellationToken);
         }
 

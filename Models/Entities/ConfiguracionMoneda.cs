@@ -54,5 +54,23 @@ namespace TheBuryProject.Models.Entities
         /// El valor definitivo queda sujeto a la aprobación comercial.
         /// </summary>
         public decimal VueltoMaximoUsd { get; set; } = 100m;
+
+        /// <summary>
+        /// A10 (T1): autorización EXPLÍCITA de ESTA instalación para operar en dólares. Nace en false (cerrada). Solo la cambia
+        /// <c>IInstalacionDolares</c>, un SuperAdmin, con motivo y auditoría; <c>CreditosDolaresSaveGuard</c> rechaza cualquier otro camino de escritura.
+        /// Nunca se deduce del entorno (<c>Environment</c>) ni de una variable de configuración.
+        /// </summary>
+        public bool InstalacionDolaresAutorizada { get; set; }
+
+        /// <summary>Usuario que dejó la autorización en su estado actual (autorizó o revocó).</summary>
+        public string? InstalacionDolaresCambiadaPor { get; set; }
+
+        public DateTime? InstalacionDolaresCambiadaUtc { get; set; }
+
+        /// <summary>
+        /// Primera vez que se autorizó (no se borra al revocar). Si no es null, la instalación puede tener operaciones en dólares: revocar cierra lo nuevo
+        /// (precios, otorgar, caja) pero NO impide cobrar lo ya otorgado, igual que deshabilitar el otorgamiento (C-15).
+        /// </summary>
+        public DateTime? InstalacionDolaresPrimeraAutorizacionUtc { get; set; }
     }
 }

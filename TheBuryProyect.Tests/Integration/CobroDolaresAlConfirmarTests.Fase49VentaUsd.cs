@@ -39,7 +39,8 @@ public sealed partial class CobroDolaresAlConfirmarTests
             new VentaNumberGenerator(_context, NullLogger<VentaNumberGenerator>.Instance), new PrecioVigenteResolver(_context),
             _usuario, new ValidacionOk(), _caja, new CreditoDisponibleNulo(), new StubContratoVentaCreditoService(),
             new StubConfiguracionPagoServiceVenta(), cotizacionesDolares: _cotizacionUsd,
-            cajaDolares: new CajaDolaresService(_context, _compuerta, new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance, _cotizacionUsd));
+            cajaDolares: new CajaDolaresService(_context, _compuerta, new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance, _cotizacionUsd),
+            instalacionDolares: new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba());
 
     private async Task SembrarCotizacionesAsync()
     {

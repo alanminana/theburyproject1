@@ -164,6 +164,71 @@ append_release_record() { # append_release_record "campo1=valor1" "campo2=valor2
   { printf 'timestamp=%s ' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; printf '%s ' "$@"; printf '\n'; } >>"$DP_RECORD_FILE"
 }
 
+# ---------------------------------------------------------------- A10 (T5): rollback e imagenes que no entienden dolares
+# La imagen declara que entiende el esquema y las reglas de dolares con la etiqueta DP_LABEL_DOLARES (Dockerfile). Una imagen sin la etiqueta
+# (anterior a A10, o de antes de la dolarizacion) NO la declara: si la base ya tiene operaciones en dolares, volver a ella dejaria datos que no
+# sabe leer (creditos, cobros, ventas, cajas) y que podria mostrar o cobrar mal. El script no ofrece forma de saltearse esta guarda.
+DP_LABEL_DOLARES="com.theburyproject.dolares.soporte"
+DP_DETECTAR_DOLARES_SQL="${REPO_DIR:-.}/scripts/sql/dolarizacion-detectar-operaciones.sql"
+
+# imagen_soporta_dolares <imagen> -> 0 si la imagen declara soporte de dolares (etiqueta numerica >= 1)
+imagen_soporta_dolares() {
+  local v
+  v=$(docker image inspect --format "{{ index .Config.Labels \"$DP_LABEL_DOLARES\" }}" "$1" 2>/dev/null || true)
+  [[ "$v" =~ ^[0-9]+$ ]] && (( 10#$v >= 1 ))
+}
+
+# dp_env_value <clave> -> valor de DP_ENV_FILE sin comillas
+dp_env_value() { sed -n "s/^$1=//p" "$DP_ENV_FILE" | tail -n1 | tr -d '\r' | sed -E "s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/"; }
+
+# operaciones_en_dolares_en_base <base> -> imprime las lineas clave|filas (solo lectura). Falla si no se pudo consultar.
+operaciones_en_dolares_en_base() {
+  local db=${1:-}
+  [[ "$db" =~ ^[A-Za-z_][A-Za-z0-9_]{0,127}$ ]] || return 1
+  [[ -f "$DP_DETECTAR_DOLARES_SQL" ]] || return 1
+  local out
+  out=$(dc exec -T db bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -C -b -I -S localhost -U sa -f 65001 -h -1 -W -d "$0" -i /dev/stdin' "$db" <"$DP_DETECTAR_DOLARES_SQL" 2>/dev/null | tr -d '\r' | grep '|') || return 1
+  grep -q '^TOTAL|[0-9][0-9]*$' <<<"$out" || return 1
+  printf '%s\n' "$out"
+}
+
+# decidir_rollback_dolares <soporta:0|1> <total:entero|ERROR>  -> 0 permite; 1 rechaza (imprime el motivo en stdout)
+# Falla CERRADO: si no se pudo saber si la base tiene dolares, se rechaza salvo que la imagen declare soporte.
+decidir_rollback_dolares() {
+  local soporta=${1:-0} total=${2:-ERROR}
+  if [[ ! "$total" =~ ^[0-9]+$ ]]; then
+    (( soporta == 1 )) && return 0
+    echo "no se pudo consultar si la base tiene operaciones en dolares; sin esa certeza no se vuelve a una imagen que no declara soporte de dolares ($DP_LABEL_DOLARES)"
+    return 1
+  fi
+  (( 10#$total == 0 )) && return 0
+  (( soporta == 1 )) && return 0
+  echo "la base ya tiene $total registro(s) en dolares (creditos, cobros, ventas, caja o precios) y la imagen destino no declara soporte de dolares ($DP_LABEL_DOLARES)"
+  return 1
+}
+
+# guarda_rollback_dolares <imagen_destino> <base> -> 0 permite; 1 rechaza
+guarda_rollback_dolares() {
+  local imagen=$1 db=$2 soporta=0 total detalle motivo
+  imagen_soporta_dolares "$imagen" && soporta=1
+  if detalle=$(operaciones_en_dolares_en_base "$db"); then
+    total=$(sed -n 's/^TOTAL|//p' <<<"$detalle")
+    if motivo=$(decidir_rollback_dolares "$soporta" "$total"); then
+      log INFO "guarda de dolares: OK (soporte en la imagen destino: $soporta; registros en dolares en la base: $total)"
+      return 0
+    fi
+    log ERROR "guarda de dolares: $motivo"
+    grep -v '|0$' <<<"$detalle" | grep -v '^TOTAL|' | while IFS= read -r l; do log ERROR "  $l"; done
+    return 1
+  fi
+  if motivo=$(decidir_rollback_dolares "$soporta" ERROR); then
+    log WARN "guarda de dolares: no se pudo consultar la base, pero la imagen destino declara soporte de dolares: se permite"
+    return 0
+  fi
+  log ERROR "guarda de dolares: $motivo"
+  return 1
+}
+
 pending_migrations_count() {
   # El unico modo soportado de contar pendientes sin credenciales DDL extra es leer el resultado de `migrate` (Data/DbMigrationRunner.cs
   # ya lo deja en stdout: "[migrate] OK: N migraciones aplicadas, 0 pendientes." o "[migrate] FALLO: N migraciones pendientes.").
