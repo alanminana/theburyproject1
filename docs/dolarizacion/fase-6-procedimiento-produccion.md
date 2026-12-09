@@ -282,3 +282,16 @@ El despliegue incluye también la navegación nueva (#380) y la modernización d
 
 Punto de no retorno: **ninguno** mientras la dolarización no se active. Hora límite propuesta: a los 40 minutos sin el paso 5 en verde, volver atrás.
 
+
+## 15. Cómo retomar cuando la notebook esté disponible (A3, A2, A6, A7)
+
+Estado al cerrar el trabajo técnico: la PR #388 sigue **sin fusionar**; compila con el SDK fijado por `global.json` (10.0.401, `latestPatch`; instalado 10.0.405, convive con el 11.0.101) y el CI pasa completo. No hay funcionalidades nuevas pendientes y la dolarización comercial no está activa.
+
+| Orden | Autorización | Qué hacer | Evidencia que se espera |
+|---|---|---|---|
+| 1 | A3 | Enchufar y encender la notebook; confirmar que vuelven los respaldos (§14 "Antes", 1–2). Preflight SQL y rendimiento Release en el destino; verificar imagen instalada y 145 migraciones | Preflight sin NO-GO; tiempos Release anotados en `fase-6-aceptacion.md` |
+| 2 | A2 | Fusionar la PR #388 (requiere autorización expresa); construir la imagen en la notebook desde el commit fusionado y etiquetarla | Imagen etiquetada con el SHA fusionado; imagen anterior conservada para `rollback.sh` |
+| 3 | A7 | Decidir si Vendedor deja de facturar. Si se autoriza: `permisos-circuito-venta.sh preflight`, luego `aplicar`, luego `verificar` (token `PERM49-<yyyyMMdd>`, respaldo completo de menos de 120 min). Confirmar quiénes son Vendedor, Cajero y Gerente y el padrón de cajas | `verificar` en verde; rollback ensayado disponible |
+| 4 | A6 | Fijar imagen, fecha y hora de la ventana y ejecutar la tabla de §14 (pasos 1–7) con `--project theburyproject-prov` y `--env-file` | `verificar-post-despliegue.py` por rol y P1–P9 de `fase-6-aceptacion.md` |
+
+Lo que **no** se retoma aquí: A8 (lotes de precios), A9 (texto legal) y A10 (activación comercial), que son decisiones separadas y posteriores.
