@@ -32,6 +32,7 @@ Para cualquier trabajo UI/UX:
 
 - leer `docs/ui/ERP-UI-STANDARD.md`;
 - leer `docs/ui/UI-REFACTOR-STATUS.md`;
+- consultar `docs/ui/UI-COMPONENT-REGISTRY.md` y seguir "Antirredundancia de frontend" de `AGENTS.md`;
 - usar `.claude/skills/modulo-ui-refactor/SKILL.md`;
 - preservar reglas de negocio, contratos backend, permisos y funcionalidad salvo pedido explícito;
 - actualizar STATUS al cerrar una pantalla;

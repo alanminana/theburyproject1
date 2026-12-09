@@ -43,6 +43,8 @@ leer docs/ui/ERP-UI-STANDARD.md;
 
 leer docs/ui/UI-REFACTOR-STATUS.md.
 
+antes de proponer CSS, JavaScript o Razor nuevo, consultar docs/ui/UI-COMPONENT-REGISTRY.md y aplicar "Antirredundancia de frontend" de AGENTS.md; para HTML/CSS/JS, consultar primero la skill modern-web-guidance.
+
 Leer AGENTS.md y CLAUDE.md.
 
 Ejecutar:
