@@ -72,6 +72,7 @@ linea_up=$(grep -n 'dc up -d --no-deps app || die' "$r" | head -1 | cut -d: -f1)
 (( linea_lock > 0 && linea_lock < linea_stop && linea_stop < linea_guarda && linea_guarda < linea_export && linea_export < linea_up ))   && ok "la guarda corre con el lock tomado y la app detenida, antes de sustituir la imagen" || falla "orden incorrecto en rollback.sh"
 bloque=$(sed -n "${linea_guarda},$((linea_export - 1))p" "$r")
 grep -q 'dc up -d --no-deps app' <<<"$bloque" && grep -q 'EX_ROLLBACK_REJECTED' <<<"$bloque"   && ok "si la guarda rechaza, se vuelve a levantar la app actual y se sale con rechazo" || falla "el rechazo no restaura la app actual"
+grep -q 'RUNNING_IMAGE=.*docker inspect' "$r" && grep -q 'RESTORE_IMAGE=\${RUNNING_IMAGE:-' "$r"   && ok "al rechazar se restaura la imagen que corria (no la del registro, que puede estar desactualizada)" || falla "el rechazo no restaura la imagen en ejecucion"
 grep -qiE -- '--(force|skip|forzar|omitir)[a-z-]*dolares' "$raiz/scripts/deploy/rollback.sh" && falla "rollback.sh ofrece una bandera para saltear la guarda" || ok "rollback.sh no ofrece bandera para saltear la guarda"
 [[ -f "$raiz/scripts/sql/dolarizacion-detectar-operaciones.sql" ]] && ok "existe el SQL de deteccion" || falla "falta el SQL de deteccion"
 grep -qi 'DELETE\|UPDATE\|INSERT [^@]\|DROP\|ALTER\|TRUNCATE' "$raiz/scripts/sql/dolarizacion-detectar-operaciones.sql" && falla "el SQL de deteccion no es de solo lectura" || ok "el SQL de deteccion es de solo lectura"

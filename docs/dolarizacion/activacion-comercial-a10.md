@@ -106,3 +106,28 @@ Revisión independiente con Codex (solo lectura) sobre el diff completo; hallazg
 - Inventario versionado de acciones mutantes regenerado con `AutorizarInstalacion` y `RevocarInstalacion`.
 - No se hizo la consulta de plan previa a Codex; sí la revisión adversarial final.
 - Suite completa tras las correcciones: 10078 superados, 0 con error, 307 omitidos (incluye las pruebas de concurrencia SQL Server, que no corren sin base dedicada).
+
+## 11. Cierre técnico en Docker y SQL Server 2022 (2026-12-09)
+
+Todo contra bases **descartables** (proyectos Compose propios, secretos sintéticos, volúmenes eliminados al terminar), sin tocar producción ni la notebook. Reproducible: `bash scripts/qa/a10-ensayo-docker.sh --img-145 <imagen> --img-163 <imagen> --img-new <imagen>` (imágenes construidas de `1ba62e7a`, de `main` y de esta rama).
+
+| Verificación | Resultado |
+|---|---|
+| Instalación limpia (`scripts/qa/instalacion-limpia.sh`) | **164 migraciones** aplicadas = ids del repo, 1 SuperAdmin, 0 datos de negocio (se agregó `ConfiguracionesMoneda`, fila semilla de las migraciones de dolarización, a la lista esperada) |
+| 145 → 164, imagen nueva **sin** `AllowDolarizacionFase4` | rechaza (exit 1); historial y huella de datos intactos |
+| 145 → 164 con la autorización de la fase 4 | exit 0; 19 migraciones aplicadas; `migrate` repetido: 0 pendientes |
+| 163 → 164 sin / con la autorización | rechaza (exit 1, nada cambia) / exit 0, 1 migración |
+| Estado tras migrar (ambos caminos) | `InstalacionDolaresAutorizada = 0`, sin autor, fecha ni primera autorización; modo de precios en pesos; 4 columnas presentes |
+| Preflight SQL de la fase 6 en 145, 163 y 164 | sin BLOQUEO (acepta exactamente 145, 163 o 164; A10 sin la dolarización completa es BLOQUEO). Justo después de `migrate` puede informar «1 sesión ajena» unos segundos: es el comportamiento documentado (§5 paso 6); se espera y se repite |
+| `rollback.sh` completo, sin operaciones en dólares | acepta (exit 0); la app vieja arranca sana sobre el esquema 164; base intacta |
+| `rollback.sh`, con operaciones en dólares y destino sin etiqueta | **rechaza (exit 9)**; la app actual se restaura y responde sana; base intacta; registro `RECHAZADO` |
+| `rollback.sh`, con operaciones y destino que declara soporte | acepta (exit 0) |
+| Bandera para saltear la guarda | no existe (exit 1); con `--confirm-compatible` sigue rechazando |
+
+El ensayo encontró un defecto real y se corrigió: al rechazar, `rollback.sh` restauraba la imagen del *registro* (que puede estar desactualizada si alguien cambió la app por fuera de los scripts) y no la que corría; ahora restaura la imagen en ejecución.
+
+**Concurrencia SQL Server** (RCSI 0 y 1, SQL Server 2022): 49 pruebas de dólares sin omitidas ni fallas, entre ellas 7 nuevas de A10 (`InstalacionDolaresSqlServerTests`): autorizar en paralelo, autorizar vs revocar (el estado final coincide con el último evento auditado y la primera autorización no se reescribe), no-SuperAdmin sin efecto, barrera de guardado, desautorizada por defecto tras migrar y cobranza de lo ya otorgado que **nunca** se cierra mientras otro usuario alterna autorizar y revocar. `VentaUsdSqlServerTests` modela el laboratorio (la venta en USD fuera del laboratorio sigue cerrada por C-13/VP-05). Las clases de dólares que antes solo corrían en el laboratorio pasan a correr en CI (`fin-dev-sqlserver.yml`, ambos modos RCSI).
+
+Compuerta fail-closed ante plataforma sin LocalDB: `LeerEstado` también cierra ante `PlatformNotSupportedException` (la prueba de producción ya no depende de LocalDB en Linux).
+
+**No hecho / límites:** no se probó en la notebook ni en producción; el ensayo usa imágenes y bases sintéticas; los criterios fiscales, contables y legales (C-12, C-13/VP-05, C-13/VP-06) siguen sin resolverse y bloqueados.

@@ -76,14 +76,18 @@ trap 'trap_interrupt' INT TERM
 # A10 (T5): una imagen que no entiende dolares no puede volver a levantarse sobre una base que ya tiene operaciones en dolares. Se decide con el lock
 # tomado y la app DETENIDA (nadie escribe mientras se cuenta): si se consultara antes, una operacion en dolares podria entrar entre la consulta y el
 # reemplazo de la imagen. Si se rechaza, se restaura la disponibilidad de la imagen actual.
-log INFO "--- deteniendo app (imagen actual: ${CURRENT_IMAGE:-desconocida}) ---"
+# La imagen que corre AHORA (no la del registro, que puede estar desactualizada si alguien cambio la app por fuera de deploy.sh/rollback.sh):
+# es la que se restaura si la guarda rechaza.
+RUNNING_IMAGE=$(docker inspect --format '{{.Config.Image}}' "$(dc ps -q app 2>/dev/null | head -n1)" 2>/dev/null || true)
+log INFO "--- deteniendo app (imagen actual: ${RUNNING_IMAGE:-${CURRENT_IMAGE:-desconocida}}) ---"
 dc stop -t 30 app || true
 
 DB_NAME_ROLLBACK=$(dp_env_value MSSQL_DATABASE); DB_NAME_ROLLBACK=${DB_NAME_ROLLBACK:-TheBuryProjectDb}
 if ! guarda_rollback_dolares "$TO_IMAGE" "$DB_NAME_ROLLBACK"; then
   append_release_record "resultado=RECHAZADO" "etapa=rollback-dolares" "imagen=$TO_IMAGE" "reemplazada=${CURRENT_IMAGE:-desconocida}"
-  [[ -n "$CURRENT_IMAGE" ]] && export ERP_IMAGE="$CURRENT_IMAGE"
-  log WARN "restaurando la aplicacion actual (${CURRENT_IMAGE:-desconocida}) tras el rechazo"
+  RESTORE_IMAGE=${RUNNING_IMAGE:-$CURRENT_IMAGE}
+  [[ -n "$RESTORE_IMAGE" ]] && export ERP_IMAGE="$RESTORE_IMAGE"
+  log WARN "restaurando la aplicacion actual (${RESTORE_IMAGE:-desconocida}) tras el rechazo"
   dc up -d --no-deps app || log ERROR "no se pudo volver a levantar la app actual: levantarla a mano (docker compose up -d app)"
   cat <<EOT >&2
 STOP: rollback rechazado por la guarda de dolares. La base tiene operaciones en dolares y '$TO_IMAGE' no declara soporte (etiqueta

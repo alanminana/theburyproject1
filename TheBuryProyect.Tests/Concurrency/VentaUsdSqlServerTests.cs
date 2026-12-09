@@ -27,6 +27,10 @@ public sealed class VentaUsdSqlHostFixture : ConcSqlHostFixture
     {
         services.RemoveAll<ICompuertaDolarizacion>();
         services.AddSingleton<ICompuertaDolarizacion, CompuertaDolarizacionAbierta>();
+        // A10 (T7): la venta en USD tambien exige el criterio fiscal C-13/VP-05, que fuera del laboratorio sigue cerrado. Esta prueba mide la
+        // concurrencia de la venta, no esa compuerta: se modela el laboratorio (todo abierto), igual que la compuerta de dolarizacion de arriba.
+        services.RemoveAll<IInstalacionDolares>();
+        services.AddSingleton<IInstalacionDolares>(new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(laboratorio: true));
     }
 }
 

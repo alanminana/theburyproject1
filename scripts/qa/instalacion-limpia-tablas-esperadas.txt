@@ -9,6 +9,7 @@ AspNetUsers
 Categorias
 ConfiguracionCreditoMontosPorPuntaje
 ConfiguracionesCredito
+ConfiguracionesMoneda
 ConfiguracionesRentabilidad
 EmpresasConfiguracion
 Marcas
