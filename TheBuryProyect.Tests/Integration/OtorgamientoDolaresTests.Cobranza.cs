@@ -421,8 +421,9 @@ public sealed partial class OtorgamientoDolaresTests
         var movimiento = await _ctx.MovimientosCaja.AsNoTracking().FirstAsync(m => m.Id == r!.MovimientoCajaId);
         Assert.Equal(80_000m, movimiento.Monto);
         Assert.Equal(TipoMovimientoCaja.Ingreso, movimiento.Tipo);
-        Assert.Contains("US$ 50,00", movimiento.Descripcion);
-        Assert.Contains("1.600,0000", movimiento.Descripcion);
+        // La aplicación fija es-AR (Program.cs); la prueba usa la cultura del hilo para no depender del sistema operativo del runner.
+        Assert.Contains($"US$ {50m:N2}", movimiento.Descripcion);
+        Assert.Contains($"{1_600m:N4}", movimiento.Descripcion);
         Assert.Equal(movimiento.Id, (await CuotaAsync(cuotas[0])).Pagos.Single().MovimientoCajaId);
     }
 
