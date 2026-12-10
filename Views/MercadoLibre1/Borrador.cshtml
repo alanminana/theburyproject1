@@ -82,7 +82,8 @@
                         <input type="hidden" name="id" value="@Model.Id" />
                         <button type="submit" class="btn sm" disabled="@(Model.PuedeValidar ? null : "disabled")"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Validar</button>
                     </form>
-                    <form asp-action="BorradorPublicar" method="post" id="ml-publish-form" style="display:flex;gap:9px;align-items:flex-end">
+                    <form asp-action="BorradorPublicar" method="post" id="ml-publish-form" style="display:flex;gap:9px;align-items:flex-end"
+                          data-confirm="¿Simular este borrador localmente? No llama a Mercado Libre." data-confirm-tone="primary" data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
                         @if (estaValidado)
@@ -279,8 +280,10 @@ else
             var validado = flow.getAttribute('data-validado') === '1';
             function setBlock(msg) { if (!block) return; if (msg) { block.textContent = msg; block.hidden = false; } else { block.textContent = ''; block.hidden = true; } }
             function apply() {
-                if (!btn || !validado) return;
                 var quiereReal = real && real.checked;
+                // El texto de la confirmación (data-confirm, csp-actions.js) sigue al check de publicación real.
+                if (form) form.setAttribute('data-confirm', quiereReal ? '¿Publicar este borrador REALMENTE en Mercado Libre?' : '¿Simular este borrador localmente? No llama a Mercado Libre.');
+                if (!btn || !validado) return;
                 if (!quiereReal) {
                     if (btnText) btnText.textContent = 'Simular publicación';
                     if (btnIcon) btnIcon.textContent = 'science';
@@ -292,8 +295,9 @@ else
                 if (btnText) btnText.textContent = 'Publicar en Mercado Libre'; if (btnIcon) btnIcon.textContent = 'publish'; btn.disabled = false; if (status) status.textContent = 'Publicación real: se enviará a Mercado Libre tras confirmar.'; setBlock('');
             }
             if (real) real.addEventListener('change', apply);
-            if (form) { form.addEventListener('submit', function (e) { var quiereReal = real && real.checked; var msg = quiereReal ? '¿Publicar este borrador REALMENTE en Mercado Libre?' : '¿Simular este borrador localmente? No llama a Mercado Libre.'; if (!window.confirm(msg)) { e.preventDefault(); } }); }
             apply();
+            // El navegador puede restaurar el check sin disparar change (volver atrás, recarga).
+            window.addEventListener('pageshow', apply);
         })();
         (function () {
             var summary = document.querySelector('[data-ml-campos-error]');

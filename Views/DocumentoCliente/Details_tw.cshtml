@@ -299,7 +299,8 @@
                           asp-route-returnUrl="@Url.Action("Index", new { clienteId = Model.ClienteId })"
                           method="post"
                           data-documento-delete-form
-                          data-documento-label="@deleteLabel">
+                          data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
+                          data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         <button type="submit"
                                 class="inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold text-slate-500 transition-colors hover:bg-red-500/10 hover:text-red-500 border-slate-700 text-slate-300">

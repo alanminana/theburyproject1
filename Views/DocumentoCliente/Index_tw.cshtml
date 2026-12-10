@@ -652,7 +652,8 @@
                                                           method="post"
                                                           class="inline"
                                                           data-documento-delete-form
-                                                          data-documento-label="@deleteLabel">
+                                                          data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
+                                                          data-prevent-double-submit>
                                                         @Html.AntiForgeryToken()
 
                                                         <button type="submit"
@@ -887,7 +888,8 @@
                                                       method="post"
                                                       class="inline"
                                                       data-documento-delete-form
-                                                      data-documento-label="@deleteLabel">
+                                                      data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
+                                                      data-prevent-double-submit>
                                                     @Html.AntiForgeryToken()
 
                                                     <button type="submit"

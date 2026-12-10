@@ -150,8 +150,17 @@
     // Cerrar por Escape, fondo o Cancelar: en edición, con datos modificados y
     // sin guardar, pide confirmación en vez de descartarlos en silencio.
     function requestClose() {
-        if (isEditDirty() && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y cerrar?')) return;
-        close();
+        if (!isEditDirty()) {
+            close();
+            return;
+        }
+        var mensaje = 'Hay cambios sin guardar. ¿Descartarlos y cerrar?';
+        // Confirmador global; si no cargó, confirm() nativo: nunca descartar sin preguntar.
+        if (window.TheBury && typeof window.TheBury.confirmAction === 'function') {
+            window.TheBury.confirmAction(mensaje, close, { title: 'Descartar cambios', confirmLabel: 'Descartar' });
+        } else if (window.confirm(mensaje)) {
+            close();
+        }
     }
 
     /* ── open / close ───────────────────────────────────────────── */
@@ -777,6 +786,8 @@
         /* ESC key */
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                // Sin esto, la acción por defecto de este mismo Esc puede cerrar la confirmación recién abierta.
+                if (isEditDirty()) e.preventDefault();
                 requestClose();
             }
         });

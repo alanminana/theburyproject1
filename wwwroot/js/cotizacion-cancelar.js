@@ -12,13 +12,17 @@
         error.classList.remove('hidden');
     }
 
-    form.addEventListener('submit', async function (e) {
+    form.addEventListener('submit', function (e) {
         e.preventDefault();
         error.classList.add('hidden');
         var texto = (motivo.value || '').trim();
         if (!texto) { mostrarError('Ingresá el motivo de la cancelación.'); motivo.focus(); return; }
-        if (!window.confirm('¿Cancelar esta cotización? Ya no podrá convertirse en venta.')) return;
+        window.TheBury.confirmAction('¿Cancelar esta cotización? Ya no podrá convertirse en venta.', function () {
+            cancelar(texto);
+        }, { title: 'Cancelar cotización', confirmLabel: 'Sí, cancelar cotización' });
+    });
 
+    async function cancelar(texto) {
         boton.disabled = true;
         try {
             var token = form.querySelector('input[name="__RequestVerificationToken"]');
@@ -37,5 +41,5 @@
         } finally {
             boton.disabled = false;
         }
-    });
+    }
 })();

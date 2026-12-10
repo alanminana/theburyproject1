@@ -40,6 +40,36 @@
         errBox.classList.add('hidden');
     }
 
+    // Confirmador global (TheBury.confirmAction). Si no cargó, confirm() nativo: nunca ejecutar sin preguntar.
+    function confirmar(mensaje, accion, opciones) {
+        if (window.TheBury && typeof window.TheBury.confirmAction === 'function') {
+            window.TheBury.confirmAction(mensaje, accion, opciones);
+        } else if (window.confirm(mensaje)) {
+            accion();
+        }
+    }
+
+    function removerGarante(clienteId) {
+        var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        fetch('/Cliente/RemoverGarante', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+            body: JSON.stringify({ clienteId: parseInt(clienteId), motivo: 'Removido desde ficha de cliente.' })
+        })
+            .then(function (resp) {
+                if (resp.ok) {
+                    window.location.reload();
+                    return;
+                }
+                return resp.json().then(function (data) {
+                    alert(data.error ?? 'Error al quitar el garante.');
+                });
+            })
+            .catch(function () {
+                alert('Error de red. Intentá de nuevo.');
+            });
+    }
+
     function init() {
         modal = document.getElementById('garanteModal');
         if (!modal) return; // no está en el DOM (sin permiso o sin sección)
@@ -173,27 +203,9 @@
         // ── Remover garante ──────────────────────────────────────────────────
         document.querySelectorAll('[data-garante-remover]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                if (!confirm('¿Confirmás que querés quitar el garante de este cliente?')) return;
-
-                var clienteId = btn.dataset.clienteId;
-                var token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
-                fetch('/Cliente/RemoverGarante', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
-                    body: JSON.stringify({ clienteId: parseInt(clienteId), motivo: 'Removido desde ficha de cliente.' })
-                })
-                    .then(function (resp) {
-                        if (resp.ok) {
-                            window.location.reload();
-                            return;
-                        }
-                        return resp.json().then(function (data) {
-                            alert(data.error ?? 'Error al quitar el garante.');
-                        });
-                    })
-                    .catch(function () {
-                        alert('Error de red. Intentá de nuevo.');
-                    });
+                confirmar('¿Confirmás que querés quitar el garante de este cliente?', function () {
+                    removerGarante(btn.dataset.clienteId);
+                }, { title: 'Quitar garante', confirmLabel: 'Quitar garante' });
             });
         });
     }

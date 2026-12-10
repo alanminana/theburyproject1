@@ -86,7 +86,8 @@ public sealed class CotizacionControllerUiTests
         Assert.Contains("required", view);
         Assert.Contains("RequestVerificationToken", script);
         Assert.Contains("motivo", script);
-        Assert.Contains("confirm(", script);
+        Assert.Contains("TheBury.confirmAction(", script);
+        Assert.DoesNotContain("window.confirm", script);
     }
 
     [Fact]

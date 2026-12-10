@@ -535,14 +535,6 @@
         }
     });
 
-    document.addEventListener('submit', event => {
-        const unlockForm = event.target.closest('.js-unlock-user-form');
-        if (!unlockForm) return;
-        event.preventDefault();
-        const userName = seguridad.getUserName(unlockForm) || 'este usuario';
-        seguridad.confirmAction(`¿Desbloquear a ${userName}?`, () => unlockForm.submit());
-    });
-
     applyFilters(true); // skipHide=true en init para evitar el CLS por hide masivo + re-append
     initUsersScrollAffordance();
     refreshUsersScrollAffordance();

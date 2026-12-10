@@ -18,7 +18,18 @@
 
     const form = document.getElementById('form-cambiar-estado');
     const sel = document.getElementById('select-estado');
+    const ESTADO_CANCELADA = '5'; // EstadoOrdenCompra.Cancelada: la única destructiva (tono rojo)
     let confirmedSubmit = false;
+
+    // La marca dura solo el reenvío (sincrónico): si la validación HTML lo frena, el próximo intento vuelve a preguntar.
+    const reenviarConfirmado = (target) => {
+        confirmedSubmit = true;
+        try {
+            target.requestSubmit();
+        } finally {
+            confirmedSubmit = false;
+        }
+    };
 
     if (form && sel) {
         form.addEventListener('submit', (e) => {
@@ -30,26 +41,12 @@
 
             const label = sel.options[sel.selectedIndex]?.text?.trim() || '';
 
-            if (typeof window.TheBury?.confirmAction === 'function') {
-                window.TheBury.confirmAction(
-                    `¿Confirmás cambiar el estado de la orden a "${label}"?`,
-                    () => {
-                        confirmedSubmit = true;
-
-                        if (typeof form.requestSubmit === 'function') {
-                            form.requestSubmit();
-                            return;
-                        }
-
-                        form.submit();
-                    }
-                );
-
-                return;
-            }
-
-            confirmedSubmit = true;
-            form.submit();
+            // Sin confirmador no se envía: confirmAction ya cae a confirm() nativo si falta el diálogo.
+            window.TheBury.confirmAction(
+                `¿Confirmás cambiar el estado de la orden a "${label}"?`,
+                () => reenviarConfirmado(form),
+                { tone: sel.value === ESTADO_CANCELADA ? 'danger' : 'primary' }
+            );
         });
     }
 
@@ -79,7 +76,6 @@
         const feedbackIcon = document.getElementById('recepcionar-feedback-icon');
         const feedbackText = document.getElementById('recepcionar-feedback-text');
         const totalPendienteInicial = Number(summary?.dataset.totalPendiente || lblPendientes?.dataset.initial || 0);
-        let recConfirmed = false;
         let feedbackTimer = null;
 
         function setFeedback(message, variant) {
@@ -183,7 +179,7 @@
         });
 
         recForm.addEventListener('submit', (event) => {
-            if (recConfirmed) {
+            if (confirmedSubmit) {
                 return;
             }
 
@@ -199,25 +195,11 @@
 
             setFeedback('', '');
 
-            const submit = () => {
-                recConfirmed = true;
-                if (typeof recForm.requestSubmit === 'function') {
-                    recForm.requestSubmit();
-                    return;
-                }
-
-                recForm.submit();
-            };
-
-            if (typeof window.TheBury?.confirmAction === 'function') {
-                window.TheBury.confirmAction(
-                    `¿Confirmás la recepción de ${totalIngresar} unidad(es) distribuidas en ${productosSeleccionados} producto(s)?`,
-                    submit
-                );
-                return;
-            }
-
-            submit();
+            window.TheBury.confirmAction(
+                `¿Confirmás la recepción de ${totalIngresar} unidad(es) distribuidas en ${productosSeleccionados} producto(s)?`,
+                () => reenviarConfirmado(recForm),
+                { tone: 'primary' }
+            );
         });
 
         updateSummary();

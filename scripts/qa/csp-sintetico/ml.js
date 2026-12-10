@@ -9,7 +9,7 @@ const res = []; const ok = (n, c, d) => res.push([c ? 'OK  ' : 'FAIL', n, d || '
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', e => window.__v(e.effectiveDirective + ' @' + location.pathname)));
   const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 140)));
   let dialogs = []; page.on('dialog', async d => { dialogs.push(d.message().slice(0, 60)); await d.dismiss(); });
-  // data-confirm usa el dialogo global (#confirmModal): se anota el mensaje y se cancela. Borrador sigue con confirm() nativo.
+  // data-confirm (incluido el de publicar Borrador) usa el dialogo global (#confirmModal): se anota el mensaje y se cancela; el handler de dialog nativo cubre el respaldo.
   const cerrarConfirmacion = async () => {
     const modal = page.locator('#confirmModal');
     if (!await modal.isVisible()) return;
