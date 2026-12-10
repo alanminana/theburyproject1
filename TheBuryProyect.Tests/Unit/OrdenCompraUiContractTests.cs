@@ -31,14 +31,10 @@ public class OrdenCompraUiContractTests
     public void AvanzarElEnvioDesdeElListadoPideConfirmacion()
     {
         var vista = Leer("Views", "OrdenCompra", "Index_tw.cshtml");
-        var js = Leer("wwwroot", "js", "ordencompra-index.js");
 
-        Assert.Contains("data-oc-confirm", vista);
         Assert.Contains("data-confirm-message", vista);
-        Assert.Contains("form[data-oc-confirm]", js);
-        Assert.Contains("confirmAction", js);
         // No destruye nada: confirmación en tono primario, con título y rótulo propios y el cambio de estado dicho.
-        Assert.Contains("tone: 'primary'", js);
+        Assert.Contains("data-confirm-tone=\"primary\"", vista);
         Assert.Contains("data-confirm-title", vista);
         Assert.Contains("data-confirm-label", vista);
         Assert.Contains("pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig)", vista);

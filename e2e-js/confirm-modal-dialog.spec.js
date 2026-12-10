@@ -2,7 +2,7 @@
 /**
  * GLOB-02A — confirmador global sobre <dialog> nativo.
  *
- * Sin app ni base: carga el partial, shared-ui.js, proveedor-modal-base.js y tailwind.css reales en una página sintética.
+ * Sin app ni base: carga el partial, csp-actions.js, shared-ui.js, proveedor-modal-base.js y tailwind.css reales en una página sintética.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js confirm-modal-dialog
  * Otros motores:  agregar --browser=firefox  o  --browser=webkit
@@ -24,7 +24,7 @@ const PAGINA = `<!doctype html><html lang="es" class="dark"><head><meta charset=
 <dialog id="otro" aria-label="Otro modal" class="m-auto p-4"><button type="button" id="desdeOtro">Eliminar</button></dialog>
 <form id="f" method="get" action="/enviado" data-confirm-message="¿Enviar?"><button type="submit" name="accion" value="si">Enviar</button></form>
 ${PARTIAL}
-<script src="/shared-ui.js"></script>
+<script src="/csp-actions.js"></script><script src="/shared-ui.js"></script>
 <script>
   window.llamadas = [];
   window.escDebajo = 0;
@@ -40,6 +40,7 @@ async function cargar(page) {
         const url = new URL(route.request().url());
         if (url.pathname === '/tailwind.css') return route.fulfill({ contentType: 'text/css', body: leer('wwwroot/css/tailwind.css') });
         if (url.pathname === '/shared-ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/shared-ui.js') });
+        if (url.pathname === '/csp-actions.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/csp-actions.js') });
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: url.pathname === '/' ? PAGINA : 'ok' });
     });
     await page.goto(`${ORIGIN}/`);

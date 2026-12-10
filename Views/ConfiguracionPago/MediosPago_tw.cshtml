@@ -2079,26 +2079,6 @@
             }
             associateLabels(root);
 
-            // Confirmacion de acciones destructivas con el dialogo del ERP (data-confirm),
-            // en vez del confirm() nativo del navegador.
-            root.addEventListener('submit', (event) => {
-                const form = event.target.closest('form');
-                if (!form || !form.hasAttribute('data-confirm') || form.dataset.confirmed === '1') {
-                    return;
-                }
-                event.preventDefault();
-                const message = form.getAttribute('data-confirm');
-                const proceed = () => {
-                    form.dataset.confirmed = '1';
-                    form.requestSubmit();
-                };
-                if (window.TheBury && typeof window.TheBury.confirmAction === 'function') {
-                    window.TheBury.confirmAction(message, proceed);
-                } else if (window.confirm(message)) {
-                    proceed();
-                }
-            });
-
             root.addEventListener('submit', (event) => {
                 const form = event.target.closest('form');
                 if (event.defaultPrevented || !form || !root.contains(form) || !form.checkValidity()) {

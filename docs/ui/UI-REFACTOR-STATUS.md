@@ -91,6 +91,22 @@ Laboratorio con base nueva y datos sintéticos, CSP en `Enforce`, 1440×900 y 39
   el layout del paquete Identity); ninguna vista enlaza esa ruta.
 - Procedencia y licencias de fuentes: `wwwroot/fonts/LICENCIAS.txt`.
 
+## GLOB-03A — confirmaciones declarativas sobre el confirmador global (2026-12-10)
+
+`data-confirm` y `data-confirm-message` tienen un único interceptor (`csp-actions.js`); se retiraron los
+handlers duplicados de `shared-ui.js`, Caja, Órdenes de compra y Medios de pago. Sin cambios de reglas,
+permisos ni backend. Cubierto por `e2e-js/confirmaciones-declarativas.spec.js` (harness: 82 pruebas; el
+control de `playwright.yml` espera 64 y se actualiza al integrar la tanda).
+
+Laboratorio con base nueva y datos sintéticos, CSP en `Enforce`:
+
+- VALIDADA (Chromium y Firefox 1440, WebKit 390): Scoring global, activar/desactivar plantilla de contrato,
+  eliminar medio de pago, avanzar envío de orden de compra y eliminar caja.
+- NO VALIDADA en la app real (mismo interceptor, sin datos): Mercado Libre, cotización de moneda,
+  documentos (reglas, plantillas, regenerar y cancelar) y Mora. `scripts/qa/csp-roles` y
+  `csp-sintetico/ml.js` quedaron adaptados al diálogo, sin ejecutar.
+- Pendiente (GLOB-03B): `confirm()` imperativos, handlers propios con `form.submit()` e `InvUI.confirmar`.
+
 ## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
 
 297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`
@@ -1451,11 +1467,11 @@ sub-agentes aislados (A diseño 25/40, B detector: 0 hallazgos) y `polish`.
 
 ## Backlog transversal
 
-**P2 — horizontal-scroll-affordance**
+**P2 — horizontal-scroll-affordance: resuelto (2026-12-10)**
 
-El fade derecho del scroll horizontal (componente compartido, `data-oc-scroll-fade`)
-puede quedar levemente visible al alcanzar el final del scroll en anchos intermedios
-(~768px / 1024px). No bloquea `Venta/Index`. No resuelto todavía.
+El final del desplazamiento era inalcanzable en Chromium: `scrollbar-gutter: stable` descontaba
+de `clientWidth` un canal que no reduce el recorrido real. Corregido en el helper compartido.
+Pendiente aparte: máscara fija en las pestañas de `Venta/Index` por debajo de 1024 px.
 
 ## Venta + Cotización / Envío a domicilio — cerrado (serie ENVIO-ML)
 

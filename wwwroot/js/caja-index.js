@@ -8,7 +8,6 @@
     const container = document.getElementById('modalCajaContainer');
     const feedbackSlot = document.getElementById('caja-index-feedback-slot');
     const lgMedia = window.matchMedia('(min-width: 1024px)');
-    const nativeSubmit = HTMLFormElement.prototype.submit;
 
     TheBury.autoDismissToasts();
     initScrollAffordances();
@@ -176,13 +175,6 @@
             .catch((err) => handleModalFetchError(`Modal load error: ${url}`, err));
     }
 
-    function confirmDelete(form) {
-        const message = form.dataset.confirmMessage || '¿Estás seguro de que deseas continuar?';
-        TheBury.confirmAction(message, () => {
-            nativeSubmit.call(form);
-        });
-    }
-
     // Tras guardar se recarga en vez de parchar el DOM: las filas/tarjetas armadas en el cliente no
     // traían "Eliminar" ni el RowVersion vigente, y los contadores (KPIs, chips "Todas/Disponibles/En uso")
     // quedaban desactualizados hasta el próximo F5.
@@ -275,14 +267,6 @@
             e.preventDefault();
             closeModal();
         }
-    });
-
-    document.addEventListener('submit', (e) => {
-        const deleteForm = e.target.closest('form[data-caja-delete-form]');
-        if (!deleteForm) return;
-
-        e.preventDefault();
-        confirmDelete(deleteForm);
     });
 
     // Cerrar con Escape

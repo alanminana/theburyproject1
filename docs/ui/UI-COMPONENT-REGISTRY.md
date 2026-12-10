@@ -53,7 +53,7 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Nombre | Archivo | Uso | Estado |
 |---|---|---|---|
 | Tabla a tarjetas en teléfono | `erp-table-cards.css` + `erp-table-cards.js` | `<table data-erp-cards>`; `data-card`, `data-card-label` en `<th>`. 47 vistas. | canónico |
-| Aviso de scroll horizontal | `horizontal-scroll-affordance.css` + `.js` | `data-oc-scroll*`; `TheBury.initHorizontalScrollAffordance()`. 34 vistas. Fade visible al final entre 768 y 1024 (backlog). | canónico |
+| Aviso de scroll horizontal | `horizontal-scroll-affordance.css` + `.js` | `data-oc-scroll*`; `TheBury.initHorizontalScrollAffordance()`. 34 vistas. | canónico |
 | Pestañas de módulo | `modulo-tabs.css` + `modulo-tabs.js` + `_ModuloTabs.cshtml` | Una URL por pestaña, `aria-current`; modelo `BarraModulo` desde `Helpers/NavegacionModulos.cs`. | canónico |
 | Resaltado de validación | `validation-motion.css` + `.js` | Automático; no valida. | canónico |
 | Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
@@ -69,8 +69,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | API / atributo | Archivo | Uso y contrato | Estado |
 |---|---|---|---|
 | `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global sobre `<dialog>` modal: apta sobre otro modal; retiene Esc y Tab mientras está abierta (STANDARD §10). | canónico |
-| `<form data-confirm-message>` (`-title`, `-label`, `-tone`) | `shared-ui.js` | Confirmación declarativa con el modal compartido. 5 vistas. | canónico |
-| `data-confirm="…"` | `csp-actions.js` | Usa `window.confirm()` nativo. 15 vistas. | legacy |
+| `data-confirm` (`<form>`, botón o enlace), `<form data-confirm-message>`; `-title`, `-label`, `-tone` | `csp-actions.js` (único interceptor) | Confirmación declarativa con el modal compartido. Al aceptar repite el gesto (`click()` o `requestSubmit(submitter)`); sin modal disponible usa `confirm()` nativo. No agregar handlers de confirmación propios sobre estos formularios. | canónico |
 | `InvUI.confirmar(opts)` | `inventario-ui.js` | `<dialog>` modal con motivo opcional; apto sobre otro modal. | local (candidato a canónico) |
 | `data-prevent-double-submit` | `shared-ui.js` | Obligatorio en formularios que mueven dinero o stock. 30 vistas. | canónico |
 | `venta-submit-guard.js` | propio (`data-vm-submitting`) | Anti doble envío de Venta sin deshabilitar el submitter. 5 vistas. | local |
@@ -126,7 +125,7 @@ Ninguna se corrige en GLOB-00.
 
 | Patrón | Hoy | Propuesta |
 |---|---|---|
-| Confirmación | `<dialog>` global (GLOB-02A), `window.confirm`, `InvUI.confirmar` | converger en `TheBury.confirmAction`, ya sobre `<dialog>` |
+| Confirmación | `<dialog>` global (declarativo migrado en GLOB-03A), `window.confirm` imperativo, `InvUI.confirmar`, handlers propios por `data-*-delete-form` | converger en `TheBury.confirmAction` o en `data-confirm` |
 | Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
 | Pestañas en la página | lógica `tablist` propia en unos 17 scripts | helper único de pestañas |
 | Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |
