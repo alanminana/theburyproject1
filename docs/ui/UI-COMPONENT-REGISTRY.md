@@ -1,0 +1,143 @@
+# UI Component Registry
+
+Catálogo de lo reutilizable del frontend. Consultarlo **antes** de crear CSS, JavaScript o Razor
+(protocolo en `AGENTS.md` → "Antirredundancia de frontend"). Las reglas de diseño siguen en
+[ERP-UI-STANDARD.md](./ERP-UI-STANDARD.md); el estado por pantalla, en
+[UI-REFACTOR-STATUS.md](./UI-REFACTOR-STATUS.md).
+
+Línea base: GLOB-00 y GLOB-01A, 2026-12-09, `origin/main` `fdd7cdd7`. Lista nominal de archivos: [ui-frontend-inventory.csv](./ui-frontend-inventory.csv). Los conteos de consumidores son archivos que
+mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no como prueba de uso en runtime.
+
+**Estados**
+
+| Estado | Significado |
+|---|---|
+| `canónico` | Usar este. No crear otro con el mismo fin. |
+| `local` | Válido dentro de su módulo; promoverlo antes de usarlo desde otro. |
+| `legacy` | No usar en código nuevo; migrar solo al intervenir esa pantalla. |
+| `consolidar` | Hay implementaciones paralelas; requiere decidir la canónica. |
+| `verificar` | Sin consumidores detectados o incierto; no borrar sin comprobarlo. |
+
+## 1. Base global (cargada por `Views/Shared/_Layout.cshtml`)
+
+| Nombre | Archivo | Uso y contrato | Estado |
+|---|---|---|---|
+| Paleta | `css/palette.css` (`--pal-*`) | Única fuente de color. Sin hex ni rgb literales en CSS o vistas nuevas. | canónico |
+| Tokens ERP | `css/tailwind-input.css` (`--erp-*`), `css/theme-ml.css` | Superficies, bordes, texto y primario. | canónico |
+| Utilidades Tailwind v4 | `css/tailwind-input.css` → `css/tailwind.css` (generado, versionado) | `npm run css:build` / `css:check` (`AGENTS.md` → "CSS compilado"). Hay 73 clases usadas en código que se excluyen a propósito (pendientes de revisión visual, lista en la fuente): no tienen efecto. | canónico |
+| Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link, `main` único. | canónico |
+| Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-*`, `erp-modal-*`, `erp-empty-state`, `erp-kpi-*`, `erp-filter-*`) | Casi sin adopción: `erp-page-shell` en 2 vistas; `erp-page-header`, `erp-modal`, `erp-empty-state`, `erp-kpi`, `erp-filter-grid` en 0. | verificar |
+
+## 2. Componentes CSS compartidos (`css/shared-components.css`)
+
+| Componente | Clases | Vistas | Estado |
+|---|---|---|---|
+| Botones | `btn-erp-{primary,secondary,ghost,success,warning,danger}`, `btn-erp-sm`, `btn-erp-icon`, `btn-erp-block` | 82 | canónico |
+| Botones anteriores | `btn btn-*`, `btn-xs` | 39 / 3 | legacy |
+| Acción de fila | `row-action` (+ modificadores) | 27 | canónico |
+| Card | `card-erp`, `card-erp-panel`, `card-erp-metric-*` | 56 | canónico |
+| Badge | `badge-erp-*` | 27 | canónico |
+| Chip | `chip-erp-*` | 3 | canónico (definir frente a badge) |
+| Alerta | `alert-erp-*` | 12 | canónico |
+| Campos | `input-erp`, `select-erp`, `*-sm` | 9 | canónico; los módulos tienen variantes (`catalogo-input`, `venta-input`, `caja-select`, `credito-input`): consolidar |
+| Filtros | `filter-panel-erp` (+ `__body`), `filter-input-erp`, `filter-select-erp` | 8 | canónico (comportamiento en `module-index.js`) |
+| Tabla | `table-erp-wrapper` | 20 | canónico |
+| Encabezado de sección | `section-header-erp`, `hero-erp` | 1 / 3 | legacy (`hero-erp`: ver STANDARD §4) |
+| Barra fija de acciones | `sticky-action-footer` | 0 | verificar |
+| Resumen de importes | `total-breakdown-card`, `factura-totales`, `commercial-summary-bar` | local | local (Venta/Cotización) |
+| Iconos | Material Symbols + `icon-erp-{sm,md,lg,inline,muted}` | global | canónico |
+| Ancho porcentual | `progress-w-0…100` | global | canónico (evita `style=` inline por CSP) |
+
+## 3. CSS transversal por función
+
+| Nombre | Archivo | Uso | Estado |
+|---|---|---|---|
+| Tabla a tarjetas en teléfono | `erp-table-cards.css` + `erp-table-cards.js` | `<table data-erp-cards>`; `data-card`, `data-card-label` en `<th>`. 47 vistas. | canónico |
+| Aviso de scroll horizontal | `horizontal-scroll-affordance.css` + `.js` | `data-oc-scroll*`; `TheBury.initHorizontalScrollAffordance()`. 34 vistas. Fade visible al final entre 768 y 1024 (backlog). | canónico |
+| Pestañas de módulo | `modulo-tabs.css` + `modulo-tabs.js` + `_ModuloTabs.cshtml` | Una URL por pestaña, `aria-current`; modelo `BarraModulo` desde `Helpers/NavegacionModulos.cs`. | canónico |
+| Resaltado de validación | `validation-motion.css` + `.js` | Automático; no valida. | canónico |
+| Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
+| Moneda visible | `moneda-visualizacion.css` + `.js` | Selector ARS/USD del header. | canónico |
+| Bordes de panel | `panel-borders.css` | Ajuste transversal, se carga al final. | local |
+| Componentes de Inventario | `inventario-ui.css`, `inventario-pantallas.css` (`inv-*`) | Solo se cargan en controllers del módulo inventario. 38 vistas con `inv-`. | local (candidato a promover) |
+| Standalone | `standalone-tokens.css` | Páginas sin `_Layout` (login, imprimibles). | canónico |
+| Sin referencias | `dark-theme.css`, `site.css`, `mercadolibre-dashboard.css`, `mercadolibre-module.css` | Mercado Libre vigente usa `mercadolibre1-*.css`. | verificar |
+
+El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local`, STANDARD §12.1).
+
+## 4. JavaScript compartido (global desde `_Layout`)
+
+| API / atributo | Archivo | Uso y contrato | Estado |
+|---|---|---|---|
+| `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global. Es un `div`: queda **debajo** de un `<dialog>` modal (STANDARD §10). | canónico |
+| `<form data-confirm-message>` (`-title`, `-label`, `-tone`) | `shared-ui.js` | Confirmación declarativa con el modal compartido. 5 vistas. | canónico |
+| `data-confirm="…"` | `csp-actions.js` | Usa `window.confirm()` nativo. 15 vistas. | legacy |
+| `InvUI.confirmar(opts)` | `inventario-ui.js` | `<dialog>` modal con motivo opcional; apto sobre otro modal. | local (candidato a canónico) |
+| `data-prevent-double-submit` | `shared-ui.js` | Obligatorio en formularios que mueven dinero o stock. 30 vistas. | canónico |
+| `venta-submit-guard.js` | propio (`data-vm-submitting`) | Anti doble envío de Venta sin deshabilitar el submitter. 5 vistas. | local |
+| `TheBury.formatCurrency(n)` | `shared-ui.js` | ARS. Solo 6 archivos lo usan; hay formateadores propios en más de 20 scripts. | canónico, adopción baja |
+| `TheBury.normalizeText`, `show`, `hide`, `autoDismissToasts` (`.toast-msg`) | `shared-ui.js` | Helpers y cierre automático de toasts. | canónico |
+| `data-action`, `data-toggle`, `data-hide`, `data-fn`… | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). | canónico |
+| CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen. No añadirlo a mano. | canónico |
+| `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. | canónico |
+| `data-fecha` (`hoy`, `hoy-libre`) | `fecha-defaults.js` | Defaults de fecha. 17 vistas. | canónico |
+| Token de cotización | `token-monetario.js` + VC `TokenMonetario` | Contrato del modo dolarizado; no quitar. | canónico |
+| Fixes jQuery Validate | `jquery-validate-{number-es-ar,step-fix,messages-es}.js` + `_ValidationScriptsPartial` | Formularios con validación cliente: usar el parcial. | canónico |
+
+### Opcionales (se incluyen por vista)
+
+| API | Archivo | Uso | Estado |
+|---|---|---|---|
+| Índices: limpiar filtros, panel colapsable, borrar | `module-index.js` | Ids `filterForm`, `btnLimpiar`, `btn-toggle-filtros`, `filtros-body`; `data-delete-url`. | canónico |
+| `TheBury.createProveedorModal` | `proveedor-modal-base.js` | Drawer con foco atrapado, aviso de cambios y errores del servidor. Solo Proveedor. | local (candidato) |
+| Diálogo de entidad | `catalogo-entidad-modal.js` + `_EntidadDialogo.cshtml` | Alta y edición de Categoría y Marca. | local |
+| `VentaModule.{bindModal, initSharedUi, initScrollAffordance, requiereCredito}` | `venta-module.js` | Comportamiento compartido de Venta. | local |
+| Documentos | `documentos-abrir.js` (+ `_DocumentosAbrir`), `documentos-preview.js`, `documentos-firma.js` | Abrir, previsualizar y firmar. | local |
+
+## 5. Razor compartido
+
+### ViewComponents (`ViewComponents/`, vistas en `Views/Shared/Components/`)
+
+| Componente | Fin | Estado |
+|---|---|---|
+| `MonedaVisualizacion`, `MonedaCobro`, `MonedaComercialVenta`, `DolarCotizacion`, `Dolarizacion`, `NotaCotizacionAplicada`, `TokenMonetario`, `CajaDolares` | Circuito de dólares. Reutilizar: no recalcular conversiones en vistas ni JS. | canónico |
+| `DocumentosOperacion` | Documentos de una operación (Venta, Crédito, Cotización). | canónico |
+| `ClienteReferencias`, `VentaCostoServicios` | Bloques de Cliente y Venta. | local |
+
+### Parciales transversales
+
+| Parcial | Consumidores | Estado |
+|---|---|---|
+| `_Layout`, `_ConfirmModal`, `_ModuloTabs`, `_DocumentosAbrir`, `_NotasRapidasPanel`, `_TicketModal`, `_TicketPanel` | `_Layout` | canónico |
+| `_ValidationScriptsPartial` | 21 vistas | canónico |
+| `_EstadoUnidadBadge` | Producto, Devolución (4) | canónico |
+| `_ActualizarDatosClienteModal`, `_CompletarDatosClienteModal` | Cliente, Venta, Crédito, Cotización | canónico |
+| `_FacturaCamposEmision`, `_VentaDevolucionModal` | Venta, Cotización | local compartido |
+| `_ProveedorContexto` | Proveedor, OrdenCompra, CuentaPorPagar | local compartido |
+| `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |
+| `_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS) |
+| `CambiosPrecios/_LoteAvisos`, `ConfiguracionPago/_ConfiguracionPagoTabs`, `CuentaPorPagar/_AyudaCuentasPorPagar` | dentro de su módulo | local |
+| `Venta/_VentaWizardForm` | Venta Create y Edit | canónico (con tests de paridad) |
+
+No hay TagHelpers propios.
+
+## 6. Duplicaciones detectadas (candidatas a consolidar)
+
+Ninguna se corrige en GLOB-00.
+
+| Patrón | Hoy | Propuesta |
+|---|---|---|
+| Confirmación | modal `div` global, `window.confirm`, `InvUI.confirmar` | un confirmador sobre `<dialog>` detrás de la API `TheBury.confirmAction` |
+| Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
+| Pestañas en la página | lógica `tablist` propia en unos 17 scripts | helper único de pestañas |
+| Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |
+| Escape de HTML | `esc`, `escHtml`, `escapeHtml` repetidos en unos 16 scripts | un helper en `shared-ui.js` |
+| Toasts | `.toast-msg` + `toast()`/`showToast()` propios | un emisor compartido |
+| Campos y botones | variantes por módulo y `btn btn-*` | clases `*-erp` |
+| Estilos en vistas | `<style>` en 18 vistas, `<script>` inline en 23 | mover a assets al intervenir cada pantalla |
+
+## 7. Cómo mantener este archivo
+
+- Componente compartido nuevo, promovido, retirado o con contrato cambiado: actualizar su fila en la misma PR.
+- Registrar solo lo reutilizable; el detalle de una pantalla va en STATUS.
+- Un `local` pasa a `canónico` cuando un segundo módulo lo necesita: se mueve, no se copia.

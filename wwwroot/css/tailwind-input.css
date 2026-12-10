@@ -1,8 +1,29 @@
-@import "tailwindcss";
+/* Compilar: npm run css:build (salida versionada: tailwind.css). Verificar: npm run css:check.
+   source(none) desactiva la detección automática: el CSS depende solo de las fuentes listadas acá,
+   no de docs, tests, skills ni archivos sin versionar. */
+@import "tailwindcss" source(none);
 
-/* Scan Razor views for class usage */
+/* Razor, JavaScript propio y C# que arma clases. */
 @source "../../Views/**/*.cshtml";
 @source "../../Areas/**/*.cshtml";
+@source "../js/**/*.js";
+@source "../../{Areas,Controllers,Data,Exceptions,Extensions,Filters,Helpers,Hubs,Middleware,Models,Security,Services,Validation,ViewComponents,ViewModels}/**/*.cs";
+
+/* PENDIENTES DE REVISIÓN VISUAL (GLOB-01A). Estas utilidades están escritas en el código pero nunca
+   formaron parte del CSS compilado: no tienen efecto en pantalla. Generarlas cambia pantallas, así que
+   se habilitan quitándolas de esta lista al revisar la pantalla que las usa. No agregar clases nuevas. */
+@source not inline("z-80 mb-0 mb-0! mb-1! h-[38px] h-[42px] h-auto! max-h-80 w-28 w-36 w-56 max-w-32 max-w-55 max-w-56");
+@source not inline("max-w-64 min-w-56 min-w-[13rem] min-w-[40rem] min-w-[44rem] min-w-max scroll-mt-4 gap-x-3");
+@source not inline("divide-slate-800/70 border-y border-rose-500/40 border-sky-500/25 border-sky-500/40");
+@source not inline("border-slate-800/60 border-white/30 bg-amber-600 bg-amber-950/10 bg-blue-400 bg-sky-500/20 pr-2");
+@source not inline("text-[24px] text-amber-200/90 text-amber-500/70 text-orange-200/80 text-red-200/80 text-rose-100");
+@source not inline("text-rose-100/75 text-rose-100/90 text-sky-100 text-sky-100/80 text-sky-200 text-sky-200/80");
+@source not inline("text-sky-400/90 capitalize decoration-slate-500 accent-sky-500 hover:bg-amber-500");
+@source not inline("hover:bg-rose-500/25 hover:bg-sky-500/25 hover:bg-sky-500/30 hover:bg-slate-600/20 hover:bg-white/20");
+@source not inline("focus-visible:ring-primary has-checked:border-amber-500 has-checked:border-primary");
+@source not inline("has-checked:bg-amber-500/10 has-checked:bg-primary/10 sm:w-105 sm:items-end sm:text-sm md:px-3");
+@source not inline("lg:flex-1 lg:flex-wrap lg:pb-2 xl:col-span-3 xl:min-w-60 ml-1.5 bg-indigo-500/20 ordinal");
+@source not inline("[&>*]:whitespace-nowrap");
 
 /* Cotización simulador: utilidades generadas por JS (cotizacion-simulador.js),
    no visibles para el scanner de Razor. Safelist explícito. */

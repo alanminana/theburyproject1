@@ -66,11 +66,60 @@ Para cualquier trabajo UI/UX:
 2. leer `docs/ui/UI-REFACTOR-STATUS.md`;
 3. usar `.claude/skills/modulo-ui-refactor/SKILL.md`;
 4. respetar pantallas marcadas como cerradas;
-5. actualizar STATUS al cerrar una pantalla;
-6. actualizar STANDARD solo ante reglas reusables nuevas.
+5. consultar `docs/ui/UI-COMPONENT-REGISTRY.md` (ver "Antirredundancia de frontend");
+6. actualizar STATUS al cerrar una pantalla;
+7. actualizar STANDARD solo ante reglas reusables nuevas.
 
 Toda auditoría UI/UX distingue técnica, visual, flujo UX y estados reales (ver
 `ERP-UI-STANDARD.md` §14).
+
+## Antirredundancia de frontend
+
+Obligatorio antes de crear CSS, JavaScript o un componente Razor (parcial, ViewComponent, TagHelper):
+
+1. **Buscar**: `docs/ui/UI-COMPONENT-REGISTRY.md`, `codebase-memory-mcp` y búsqueda textual en `Views/`, `Areas/`, `ViewComponents/` y `wwwroot/` por nombre, clase, `data-*` y comportamiento.
+2. **Reutilizar** lo `canónico`; si es `local` y lo necesita otro módulo, promoverlo (mover, no copiar). No sumar usos a lo `legacy`.
+3. **Justificar** lo nuevo en la PR: qué se buscó y por qué lo existente no alcanza.
+4. **Registrar** en el catálogo, en la misma PR, todo componente compartido nuevo, promovido, retirado o con contrato cambiado.
+5. **Verificar antes de integrar**: en el diff, ningún selector, función, formateador, modal, confirmador o parcial nuevo repite uno existente (`git diff origin/main... -- Views Areas wwwroot ViewComponents`).
+
+**Índice vigente.** El proyecto indexado por defecto es el checkout principal, que puede estar atrasado o en otra rama. Desde un worktree: indexarlo (`index_repository` con la ruta del worktree, modo `fast`; crea un proyecto aparte, excluye `docs/`, `scripts/` y `e2e/`, y se borra con `delete_project` al retirar el worktree) o buscar directamente en sus archivos. El checkout principal no se actualiza para poder indexar. Confirmar siempre en el archivo real.
+
+HTML, CSS y JavaScript de cliente: consultar primero `modern-web-guidance` y adaptar a la arquitectura real (CSP sin `unsafe-inline`, sin dependencias nuevas, sin APIs experimentales sin autorización).
+
+## Ejecución paralela
+
+Solo con independencia real. Un coordinador y **hasta tres ejecutores**, cada uno único escritor de su worktree. Antes de lanzarlos, el coordinador escribe por tarea esta ficha:
+
+| Campo | Contenido |
+|---|---|
+| Alcance | superficies y objetivo; qué queda fuera |
+| Escritura | lista cerrada de archivos; sin solapamiento entre tareas |
+| Lectura | dependencias que puede leer y no tocar |
+| Contratos | ids, `data-*`, endpoints, ViewModels y clases compartidas que no puede cambiar |
+| Worktree y rama | `D:\git\theburyproject1-t-<slug>`, `task/<slug>`, desde `origin/main` |
+| Pruebas aisladas | puerto, base (clon propio) y sesión de navegador propios; salida de build propia |
+| Aceptación | criterios verificables, viewports y pruebas |
+
+Reglas:
+
+- Recursos compartidos (`_Layout.cshtml`, `shared-components.css`, `shared-ui.js`, `palette.css`, `tailwind*.css`, el catálogo, STANDARD y STATUS) tienen **un solo escritor: el coordinador**. Si un ejecutor necesita un cambio ahí, lo pide; no lo duplica en su módulo.
+- Lo común a dos tareas se hace primero, en la tanda del coordinador, y recién después se paraleliza.
+- No usar `git stash` ni cerrar procesos o sesiones ajenas. Sin push ni PR desde los ejecutores: el coordinador integra en una rama y abre una PR por tanda ("Integración por tandas y CI").
+
+## CSS compilado (Tailwind)
+
+`wwwroot/css/tailwind.css` se genera; no se edita a mano. Fuente: `wwwroot/css/tailwind-input.css`.
+
+```powershell
+npm ci                 # una vez por worktree
+npm run css:build      # regenerar tras usar una utilidad nueva o cambiar la fuente
+npm run css:check      # el versionado coincide con su fuente
+```
+
+- Una utilidad nueva en Razor, JavaScript o C# no tiene efecto hasta regenerar; el CSS regenerado va en la misma PR.
+- Solo se escanean las fuentes listadas en `tailwind-input.css`. Las exclusiones `@source not inline(...)` son clases pendientes de revisión visual: se quitan al revisar su pantalla, no se agregan.
+- Versiones fijadas (`tailwindcss` y `@tailwindcss/cli` 4.2.2): actualizarlas es un cambio propio con comparación del CSS.
 
 ## Herramientas
 

@@ -46,6 +46,55 @@ Leyenda:
   (ej. scoping de `.hidden`, `main` único), sin auditoría ni refactor completo de la pantalla.
 - ⏳ Pendiente — sin trabajo de este estándar todavía.
 
+## GLOB-01A — compilación reproducible de Tailwind (2026-12-09)
+
+`tailwind.css` vuelve a ser exactamente la compilación de `tailwind-input.css` (Tailwind 4.2.2 fijado;
+`npm run css:check`; mismo resultado en Windows y Linux). Sin cambios en vistas ni en JavaScript.
+
+- Comparación de estilos calculados, CSS anterior contra nuevo sobre el mismo DOM, con base clonada:
+  170 rutas (168 comparadas, 2 sin `tailwind.css`) a 1440, 1024, 768 y 390 px; sin clases retiradas
+  presentes en el DOM. Únicas diferencias: el aviso autodescartable (`.toast-msg`, `shared-ui.js`)
+  capturado antes y después de ocultarse; depende del momento y no del CSS.
+- Alcance de la evidencia: primer estado de cada ruta alcanzada por enlaces con un usuario administrador;
+  modales, drawers y estados que requieren interacción NO VALIDADA. No es una auditoría visual de pantallas.
+- Pendiente (fuera de GLOB-01A): 73 utilidades escritas en el código que nunca se compilaron siguen
+  excluidas en `tailwind-input.css`; se habilitan al revisar la pantalla que las usa.
+
+## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
+
+297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`
+solo está `Areas/Identity`; no hay `.razor`. Los HTML de `docs/ui-reference/`, `pagina/` y `templates/` son
+referencias de diseño, no vistas de la aplicación. El estado resume esta página; "sin cierre registrado" no implica
+que la pantalla tenga defectos.
+
+| Módulo | Carpetas (`Views/`) | Archivos | Estado registrado |
+|---|---|---|---|
+| Global / Shared | `Shared` | 35 | Foundation cerrada |
+| Venta | `Venta` | 20 | Index, Create, Edit, Details cerradas. Sin cierre propio: Autorizar, Cancelar, ComprobanteFactura, Confirmacion, Delete, Facturar, Rechazar |
+| Cotización | `Cotizacion` | 6 | Simular (`_CotizadorForm`) cerrada. Sin cierre propio: Detalles, Imprimir, Listado |
+| Cliente | `Cliente` | 10 | Index, Details, drawer de alta cerradas; Create, Edit, Delete auditadas |
+| Catálogo e Inventario | `Catalogo`, `AlertaStock`, `MovimientoStock`, `Producto`, `CambiosPrecios` | 34 | Cerrado (modernización 2026-11-27/28) |
+| Listas de precio | `ListaPrecio` | 7 | Cerrado |
+| Proveedor | `Proveedor` | 5 | Cerrado; quedan estados NO VALIDADA |
+| Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); resto sin cierre registrado |
+| Cuentas por pagar | `CuentaPorPagar` | 14 | Solo Index cerrada |
+| Caja | `Caja` | 20 | Cerrado; Cheques sin cierre registrado |
+| Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
+| Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
+| Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
+| Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles, NotasCredito sin cierre |
+| Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); modales de Usuarios sin cierre propio |
+| Tickets | `Ticket` | 4 | Cerrado en módulo; queda táctil real NO VALIDADA |
+| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Reporte/Index revisada (REQUIERE AJUSTE: una variante de permiso); reportes internos y ValoracionStock sin cierre propio |
+| Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente, Contrato y Plantillas sin cierre registrado |
+| Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
+| Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
+| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Sin cierre registrado |
+| Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; el resto sin cierre registrado |
+| Mercado Libre | `MercadoLibre1` | 19 | Sin auditoría de módulo (solo ajustes mobile puntuales) |
+| Identity | `Areas/Identity` | 16 | Login y Lockout revisadas (REQUIERE AJUSTE); resto son páginas por defecto |
+| Imports raíz | `Views/_ViewImports`, `_ViewStart` | 2 | NO APLICA |
+
 ## Venta / Index — cerrado
 
 Resumen no cronológico de lo que quedó implementado:
