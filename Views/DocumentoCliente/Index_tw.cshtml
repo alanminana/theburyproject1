@@ -1,5 +1,4 @@
 @using Microsoft.AspNetCore.Mvc.Rendering
-@using TheBuryProject.Models.Enums
 @model DocumentoClienteFilterViewModel
 
 @{
@@ -153,14 +152,13 @@
                 </div>
 
                 <div class="documento-index-filter-actions flex items-end gap-2 md:col-span-2">
-                    <button type="submit"
-                            class="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-primary px-6 text-sm font-bold text-white transition-colors hover:bg-primary/90">
+                    <button type="submit" class="btn-erp-primary flex-1">
                         Buscar
                     </button>
 
                     <a asp-action="Index"
                        id="btnLimpiar"
-                       class="inline-flex h-10 items-center justify-center rounded-xl border border-slate-700 px-3 text-slate-400 transition-colors hover:bg-slate-800 no-underline"
+                       class="btn-erp-secondary no-underline"
                        title="Limpiar filtros"
                        aria-label="Limpiar filtros">
                         <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
@@ -240,7 +238,7 @@
                     @if (puedeSubirDocs)
                     {
                     <button type="button"
-                            id="btn-abrir-upload-modal"
+                            data-documento-open-upload
                             class="btn-erp-primary btn-sm">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_upload</span>
                         Subir Documento
@@ -272,11 +270,7 @@
                             @foreach (var grupo in Model.ClientesAgrupados)
                             {
                                 <tr class="documento-grouped-row transition-colors hover:bg-slate-800/30 cursor-pointer"
-                                    data-action="call" data-fn="documentoClienteAbrirModal" data-args='[@grupo.ClienteId]'
-                                    role="button"
-                                    tabindex="0"
-                                    aria-label="Ver documentos de @grupo.ClienteNombre"
-                                    data-key-fn="documentoClienteAbrirModal" data-keys="Enter, " data-args='[@grupo.ClienteId]'>
+                                    data-documento-abrir-cliente="@grupo.ClienteId">
                                     <td class="px-6 py-4" data-label="Cliente">
                                         <div class="flex items-center gap-3">
                                             <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
@@ -361,8 +355,9 @@
 
                                     <td class="px-6 py-4 text-right" data-label="Acciones">
                                         <button type="button"
-                                                data-action="call" data-fn="documentoClienteAbrirModal" data-args='[@grupo.ClienteId]' data-stop
-                                                class="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/20"
+                                                data-documento-abrir-cliente="@grupo.ClienteId"
+                                                aria-haspopup="dialog"
+                                                class="btn-erp-ghost btn-sm whitespace-nowrap"
                                                 aria-label="Ver documentos de @grupo.ClienteNombre">
                                             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_open</span>
                                             Ver documentos
@@ -374,70 +369,7 @@
                     </table>
                 </div>
 
-                @if (Model.TotalPages > 1)
-                {
-                    <div class="documento-pagination flex flex-col gap-3 border-t px-4 py-4 border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                        <p class="text-sm text-slate-400">
-                            Mostrando
-                            <span class="font-bold text-white">@((Model.PageNumber - 1) * Model.PageSize + 1)</span>
-                            a
-                            <span class="font-bold text-white">@Math.Min(Model.PageNumber * Model.PageSize, Model.TotalResultados)</span>
-                            de
-                            <span class="font-bold text-white">@Model.TotalResultados</span>
-                            cliente@(Model.TotalResultados == 1 ? "" : "s")
-                        </p>
-
-                        <div class="documento-pagination-pages flex flex-wrap items-center gap-1">
-                            @if (Model.HasPreviousPage)
-                            {
-                                <a asp-action="Index"
-                                   asp-route-PageNumber="@(Model.PageNumber - 1)"
-                                   asp-route-TipoDocumento="@Model.TipoDocumento"
-                                   asp-route-Estado="@Model.Estado"
-                                   asp-route-SoloPendientes="@Model.SoloPendientes"
-                                   asp-route-SoloVencidos="@Model.SoloVencidos"
-                                   asp-route-ReturnToVentaId="@returnToVentaId"
-                                   class="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 no-underline"
-                                   aria-label="Página anterior">
-                                    <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-                                </a>
-                            }
-
-                            @for (var i = 1; i <= Model.TotalPages; i++)
-                            {
-                                var isActive = i == Model.PageNumber;
-
-                                <a asp-action="Index"
-                                   asp-route-PageNumber="@i"
-                                   asp-route-TipoDocumento="@Model.TipoDocumento"
-                                   asp-route-Estado="@Model.Estado"
-                                   asp-route-SoloPendientes="@Model.SoloPendientes"
-                                   asp-route-SoloVencidos="@Model.SoloVencidos"
-                                   asp-route-ReturnToVentaId="@returnToVentaId"
-                                   class="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold transition-colors no-underline @(isActive ? "bg-primary text-white" : "text-slate-400 hover:bg-slate-800")"
-                                   aria-label="Ir a página @i"
-                                   aria-current="@(isActive ? "page" : null)">
-                                    @i
-                                </a>
-                            }
-
-                            @if (Model.HasNextPage)
-                            {
-                                <a asp-action="Index"
-                                   asp-route-PageNumber="@(Model.PageNumber + 1)"
-                                   asp-route-TipoDocumento="@Model.TipoDocumento"
-                                   asp-route-Estado="@Model.Estado"
-                                   asp-route-SoloPendientes="@Model.SoloPendientes"
-                                   asp-route-SoloVencidos="@Model.SoloVencidos"
-                                   asp-route-ReturnToVentaId="@returnToVentaId"
-                                   class="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 no-underline"
-                                   aria-label="Página siguiente">
-                                    <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-                                </a>
-                            }
-                        </div>
-                    </div>
-                }
+                <partial name="_DocumentoPaginacion" model="Model" />
             }
             else
             {
@@ -447,9 +379,7 @@
 
                     @if (puedeSubirDocs)
                     {
-                    <button type="button"
-                            data-action="click-id" data-target-id="btn-abrir-upload-modal"
-                            class="mt-2 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-primary/90">
+                    <button type="button" data-documento-open-upload class="btn-erp-primary mt-2">
                         <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
                         Subir Documento
                     </button>
@@ -465,16 +395,11 @@
         {
             var indexReturnUrl = Url.Action("Index", new { clienteId = grupo.ClienteId, returnToVentaId = returnToVentaId });
 
-            <div id="modal-cliente-@grupo.ClienteId"
-                 data-cliente-modal
-                 class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6"
-                 role="dialog"
-                 aria-modal="true"
-                 aria-label="Documentos de @grupo.ClienteNombre">
-                <div class="absolute inset-0 bg-slate-900/80 backdrop-blur-sm"
-                     data-action="call" data-fn="documentoClienteCerrarModal" data-args='[@grupo.ClienteId]'></div>
-
-                <div class="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
+            <dialog id="modal-cliente-@grupo.ClienteId"
+                    data-cliente-modal
+                    class="documento-dialog documento-dialog--ancho"
+                    aria-label="Documentos de @grupo.ClienteNombre">
+                <div class="documento-dialog__panel">
                     <header class="flex shrink-0 items-center justify-between border-b border-slate-800 px-6 py-4">
                         <div>
                             <div class="mb-1 flex items-center gap-2 text-xs font-medium text-slate-400">
@@ -508,10 +433,9 @@
                                 Ver todos
                             </a>
 
-                            <button type="button"
-                                    data-action="call" data-fn="documentoClienteCerrarModal" data-args='[@grupo.ClienteId]'
-                                    class="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
-                                    aria-label="Cerrar modal">
+                            <button type="button" data-documento-cerrar autofocus
+                                    class="btn-erp-ghost btn-sm"
+                                    aria-label="Cerrar">
                                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
                             </button>
                         </div>
@@ -535,139 +459,8 @@
                                 <tbody class="divide-y divide-slate-800">
                                     @foreach (var doc in grupo.Documentos)
                                     {
-                                        var estadoClasses = doc.Estado switch
-                                        {
-                                            EstadoDocumento.Verificado => "border border-emerald-500/30 bg-emerald-500/20 text-emerald-400",
-                                            EstadoDocumento.Rechazado => "border border-red-500/30 bg-red-500/20 text-red-400",
-                                            EstadoDocumento.Vencido => "border border-orange-500/30 bg-orange-500/20 text-orange-400",
-                                            _ => "border border-amber-500/30 bg-amber-500/20 text-amber-400"
-                                        };
-
-                                        var estadoIcon = doc.Estado switch
-                                        {
-                                            EstadoDocumento.Verificado => "check_circle",
-                                            EstadoDocumento.Rechazado => "cancel",
-                                            EstadoDocumento.Vencido => "schedule",
-                                            _ => "pending"
-                                        };
-
-                                        var deleteLabel = $"el documento {doc.TipoDocumentoNombre} de {(doc.ClienteNombre ?? "cliente")}";
-
-                                        <tr class="transition-colors hover:bg-slate-800/30">
-                                            <td class="px-5 py-3" data-label="Documento">
-                                                <div class="flex items-center gap-2">
-                                                    <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
-                                                    </div>
-
-                                                    <span class="documento-table-cell-strong text-sm font-bold text-white" title="@doc.TipoDocumentoNombre">
-                                                        @doc.TipoDocumentoNombre
-                                                    </span>
-                                                </div>
-                                            </td>
-
-                                            <td class="px-5 py-3" data-label="Archivo">
-                                                <div class="flex flex-col">
-                                                    <span class="documento-table-file-name max-w-[180px] truncate text-sm text-white" title="@doc.NombreArchivo">
-                                                        @doc.NombreArchivo
-                                                    </span>
-                                                    <span class="text-xs text-slate-500">@doc.TamanoFormateado</span>
-                                                </div>
-                                            </td>
-
-                                            <td class="px-5 py-3 text-sm text-slate-400" data-label="Fecha carga">
-                                                @doc.FechaSubida.ToString("dd/MM/yyyy HH:mm")
-                                            </td>
-
-                                            <td class="px-5 py-3 text-sm text-slate-400" data-label="Vencimiento">
-                                                @(doc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")
-                                            </td>
-
-                                            <td class="px-5 py-3" data-label="Estado">
-                                                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold @estadoClasses">
-                                                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">@estadoIcon</span>
-                                                    @doc.EstadoNombre
-                                                </span>
-                                            </td>
-
-                                            <td class="px-5 py-3 text-right" data-label="Acciones">
-                                                <div class="documento-row-actions flex justify-end gap-1.5">
-                                                    <a asp-action="Details"
-                                                       asp-route-id="@doc.Id"
-                                                       asp-route-returnUrl="@indexReturnUrl"
-                                                       class="documento-index-row-action row-action row-action--primary no-underline"
-                                                       title="Ver detalle"
-                                                       aria-label="Ver detalle de @doc.TipoDocumentoNombre">
-                                                        <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
-                                                        <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Ver</span>
-                                                    </a>
-
-                                                    <a asp-action="Descargar"
-                                                       asp-route-id="@doc.Id"
-                                                       class="documento-index-row-action row-action row-action--primary no-underline"
-                                                       title="Descargar"
-                                                       aria-label="Descargar @doc.TipoDocumentoNombre">
-                                                        <span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>
-                                                        <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Descargar</span>
-                                                    </a>
-
-                                                    @if (doc.Estado == EstadoDocumento.Pendiente && puedeEditarDocs)
-                                                    {
-                                                        <form asp-action="Verificar"
-                                                              asp-route-id="@doc.Id"
-                                                              asp-route-returnUrl="@indexReturnUrl"
-                                                              method="post"
-                                                              class="inline">
-                                                            @Html.AntiForgeryToken()
-
-                                                            <button type="submit"
-                                                                    class="documento-index-row-action inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-slate-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-400 sm:h-10 sm:w-10 sm:px-0 sm:py-0"
-                                                                    title="Verificar documento"
-                                                                    aria-label="Verificar @doc.TipoDocumentoNombre">
-                                                                <span class="material-symbols-outlined text-lg" aria-hidden="true">task_alt</span>
-                                                                <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Verificar</span>
-                                                            </button>
-                                                        </form>
-                                                    }
-
-                                                    @if (puedeSubirDocs)
-                                                    {
-                                                    <button type="button"
-                                                            class="documento-index-row-action row-action row-action--warning"
-                                                            title="Reemplazar"
-                                                            aria-label="Reemplazar @doc.TipoDocumentoNombre"
-                                                            data-documento-replace
-                                                            data-documento-replace-id="@doc.Id"
-                                                            data-documento-replace-nombre="@doc.NombreArchivo">
-                                                        <span class="material-symbols-outlined text-lg" aria-hidden="true">swap_horiz</span>
-                                                        <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Reemplazar</span>
-                                                    </button>
-                                                    }
-
-                                                    @if (puedeEditarDocs)
-                                                    {
-                                                    <form asp-action="Delete"
-                                                          asp-route-id="@doc.Id"
-                                                          asp-route-returnUrl="@indexReturnUrl"
-                                                          method="post"
-                                                          class="inline"
-                                                          data-documento-delete-form
-                                                          data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
-                                                          data-prevent-double-submit>
-                                                        @Html.AntiForgeryToken()
-
-                                                        <button type="submit"
-                                                                class="documento-index-row-action inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-slate-400 transition-colors hover:bg-red-500/20 hover:text-red-400 sm:h-10 sm:w-10 sm:px-0 sm:py-0"
-                                                                title="Eliminar"
-                                                                aria-label="Eliminar @doc.TipoDocumentoNombre">
-                                                            <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
-                                                            <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Eliminar</span>
-                                                        </button>
-                                                    </form>
-                                                    }
-                                                </div>
-                                            </td>
-                                        </tr>
+                                        <partial name="_DocumentoFila" model="doc"
+                                                 view-data='new ViewDataDictionary(ViewData) { { "MostrarCliente", false }, { "FilaReturnUrl", indexReturnUrl } }' />
                                     }
                                 </tbody>
                             </table>
@@ -693,14 +486,12 @@
                             }
                         </div>
 
-                        <button type="button"
-                                data-action="call" data-fn="documentoClienteCerrarModal" data-args='[@grupo.ClienteId]'
-                                class="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-400 transition-colors hover:bg-slate-800 hover:text-white">
+                        <button type="button" data-documento-cerrar class="btn-erp-secondary">
                             Cerrar
                         </button>
                     </footer>
                 </div>
-            </div>
+            </dialog>
         }
     }
     else
@@ -724,7 +515,7 @@
                     @if (puedeSubirDocs)
                     {
                     <button type="button"
-                            id="btn-abrir-upload-modal"
+                            data-documento-open-upload
                             class="btn-erp-primary btn-sm">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_upload</span>
                         Subir Documento
@@ -754,7 +545,7 @@
                                 <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Documento</th>
                                 <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Cliente</th>
                                 <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Fecha Subida</th>
+                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Fecha carga</th>
                                 <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencimiento</th>
                                 <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado</th>
                                 <th class="px-6 py-4 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">Acciones</th>
@@ -764,146 +555,12 @@
                         <tbody class="divide-y divide-slate-800">
                             @if (documentos.Any())
                             {
+                                var indexReturnUrl = Url.Action("Index", new { clienteId = Model.ClienteId, returnToVentaId = returnToVentaId });
+
                                 foreach (var doc in documentos)
                                 {
-                                    var estadoClasses = doc.Estado switch
-                                    {
-                                        EstadoDocumento.Verificado => "border border-emerald-500/30 bg-emerald-500/20 text-emerald-400",
-                                        EstadoDocumento.Rechazado => "border border-red-500/30 bg-red-500/20 text-red-400",
-                                        EstadoDocumento.Vencido => "border border-orange-500/30 bg-orange-500/20 text-orange-400",
-                                        _ => "border border-amber-500/30 bg-amber-500/20 text-amber-400"
-                                    };
-
-                                    var estadoIcon = doc.Estado switch
-                                    {
-                                        EstadoDocumento.Verificado => "check_circle",
-                                        EstadoDocumento.Rechazado => "cancel",
-                                        EstadoDocumento.Vencido => "schedule",
-                                        _ => "pending"
-                                    };
-
-                                    var indexReturnUrl = Url.Action("Index", new { clienteId = Model.ClienteId, returnToVentaId = returnToVentaId });
-                                    var deleteLabel = $"el documento {doc.TipoDocumentoNombre} de {(doc.ClienteNombre ?? "cliente")}";
-
-                                    <tr class="transition-colors hover:bg-slate-800/30">
-                                        <td class="px-6 py-4" data-label="Documento">
-                                            <div class="flex items-center gap-3">
-                                                <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                                    <span class="material-symbols-outlined" aria-hidden="true">description</span>
-                                                </div>
-
-                                                <span class="documento-table-cell-strong text-sm font-bold text-white" title="@doc.TipoDocumentoNombre">
-                                                    @doc.TipoDocumentoNombre
-                                                </span>
-                                            </div>
-                                        </td>
-
-                                        <td class="px-6 py-4 text-sm text-slate-400" data-label="Cliente">
-                                            @(doc.ClienteNombre ?? "—")
-                                        </td>
-
-                                        <td class="px-6 py-4" data-label="Archivo">
-                                            <div class="flex flex-col">
-                                                <span class="documento-table-file-name max-w-[220px] truncate text-sm text-white" title="@doc.NombreArchivo">
-                                                    @doc.NombreArchivo
-                                                </span>
-                                                <span class="text-xs text-slate-500">@doc.TamanoFormateado</span>
-                                            </div>
-                                        </td>
-
-                                        <td class="px-6 py-4 text-sm text-slate-400" data-label="Fecha subida">
-                                            @doc.FechaSubida.ToString("dd/MM/yyyy HH:mm")
-                                        </td>
-
-                                        <td class="px-6 py-4 text-sm text-slate-400" data-label="Vencimiento">
-                                            @(doc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")
-                                        </td>
-
-                                        <td class="px-6 py-4" data-label="Estado">
-                                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold @estadoClasses">
-                                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">@estadoIcon</span>
-                                                @doc.EstadoNombre
-                                            </span>
-                                        </td>
-
-                                        <td class="px-6 py-4 text-right" data-label="Acciones">
-                                            <div class="documento-row-actions flex justify-end gap-2">
-                                                <a asp-action="Details"
-                                                   asp-route-id="@doc.Id"
-                                                   asp-route-returnUrl="@indexReturnUrl"
-                                                   class="documento-index-row-action row-action row-action--primary no-underline"
-                                                   title="Ver detalle"
-                                                   aria-label="Ver detalle de @doc.TipoDocumentoNombre">
-                                                    <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
-                                                    <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Ver</span>
-                                                </a>
-
-                                                <a asp-action="Descargar"
-                                                   asp-route-id="@doc.Id"
-                                                   class="documento-index-row-action row-action row-action--primary no-underline"
-                                                   title="Descargar"
-                                                   aria-label="Descargar @doc.TipoDocumentoNombre">
-                                                    <span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>
-                                                    <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Descargar</span>
-                                                </a>
-
-                                                @if (doc.Estado == EstadoDocumento.Pendiente && puedeEditarDocs)
-                                                {
-                                                    <form asp-action="Verificar"
-                                                          asp-route-id="@doc.Id"
-                                                          asp-route-returnUrl="@indexReturnUrl"
-                                                          method="post"
-                                                          class="inline">
-                                                        @Html.AntiForgeryToken()
-
-                                                        <button type="submit"
-                                                                class="documento-index-row-action inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-slate-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-400 sm:h-10 sm:w-10 sm:px-0 sm:py-0"
-                                                                title="Verificar documento"
-                                                                aria-label="Verificar @doc.TipoDocumentoNombre">
-                                                            <span class="material-symbols-outlined text-lg" aria-hidden="true">task_alt</span>
-                                                            <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Verificar</span>
-                                                        </button>
-                                                    </form>
-                                                }
-
-                                                @if (puedeSubirDocs)
-                                                {
-                                                <button type="button"
-                                                        class="documento-index-row-action row-action row-action--warning"
-                                                        title="Reemplazar"
-                                                        aria-label="Reemplazar @doc.TipoDocumentoNombre"
-                                                        data-documento-replace
-                                                        data-documento-replace-id="@doc.Id"
-                                                        data-documento-replace-nombre="@doc.NombreArchivo">
-                                                    <span class="material-symbols-outlined text-lg" aria-hidden="true">swap_horiz</span>
-                                                    <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Reemplazar</span>
-                                                </button>
-                                                }
-
-                                                @if (puedeEditarDocs)
-                                                {
-                                                <form asp-action="Delete"
-                                                      asp-route-id="@doc.Id"
-                                                      asp-route-returnUrl="@indexReturnUrl"
-                                                      method="post"
-                                                      class="inline"
-                                                      data-documento-delete-form
-                                                      data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
-                                                      data-prevent-double-submit>
-                                                    @Html.AntiForgeryToken()
-
-                                                    <button type="submit"
-                                                            class="documento-index-row-action inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-slate-400 transition-colors hover:bg-red-500/20 hover:text-red-400 sm:h-10 sm:w-10 sm:px-0 sm:py-0"
-                                                            title="Eliminar"
-                                                            aria-label="Eliminar @doc.TipoDocumentoNombre">
-                                                        <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
-                                                        <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Eliminar</span>
-                                                    </button>
-                                                </form>
-                                                }
-                                            </div>
-                                        </td>
-                                    </tr>
+                                    <partial name="_DocumentoFila" model="doc"
+                                             view-data='new ViewDataDictionary(ViewData) { { "MostrarCliente", true }, { "FilaReturnUrl", indexReturnUrl } }' />
                                 }
                             }
                             else
@@ -916,9 +573,7 @@
 
                                             @if (puedeSubirDocs)
                                             {
-                                            <button type="button"
-                                                    data-documento-open-upload
-                                                    class="mt-2 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-700">
+                                            <button type="button" data-documento-open-upload class="btn-erp-primary mt-2">
                                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
                                                 Subir Documento
                                             </button>
@@ -932,85 +587,16 @@
                 </div>
             </div>
 
-            @if (Model.TotalPages > 1)
-            {
-                <div class="documento-pagination flex flex-col gap-3 border-t px-4 py-4 border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                    <p class="text-sm text-slate-400">
-                        Mostrando
-                        <span class="font-bold text-white">@((Model.PageNumber - 1) * Model.PageSize + 1)</span>
-                        a
-                        <span class="font-bold text-white">@Math.Min(Model.PageNumber * Model.PageSize, Model.TotalResultados)</span>
-                        de
-                        <span class="font-bold text-white">@Model.TotalResultados</span>
-                    </p>
-
-                    <div class="documento-pagination-pages flex flex-wrap items-center gap-1">
-                        @if (Model.HasPreviousPage)
-                        {
-                            <a asp-action="Index"
-                               asp-route-PageNumber="@(Model.PageNumber - 1)"
-                               asp-route-ClienteId="@Model.ClienteId"
-                               asp-route-TipoDocumento="@Model.TipoDocumento"
-                               asp-route-Estado="@Model.Estado"
-                               asp-route-SoloPendientes="@Model.SoloPendientes"
-                               asp-route-SoloVencidos="@Model.SoloVencidos"
-                               asp-route-ReturnToVentaId="@returnToVentaId"
-                               class="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 no-underline"
-                               aria-label="Página anterior">
-                                <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-                            </a>
-                        }
-
-                        @for (var i = 1; i <= Model.TotalPages; i++)
-                        {
-                            var isActive = i == Model.PageNumber;
-
-                            <a asp-action="Index"
-                               asp-route-PageNumber="@i"
-                               asp-route-ClienteId="@Model.ClienteId"
-                               asp-route-TipoDocumento="@Model.TipoDocumento"
-                               asp-route-Estado="@Model.Estado"
-                               asp-route-SoloPendientes="@Model.SoloPendientes"
-                               asp-route-SoloVencidos="@Model.SoloVencidos"
-                               asp-route-ReturnToVentaId="@returnToVentaId"
-                               class="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold transition-colors no-underline @(isActive ? "bg-primary text-white" : "text-slate-400 hover:bg-slate-800")"
-                               aria-label="Ir a página @i"
-                               aria-current="@(isActive ? "page" : null)">
-                                @i
-                            </a>
-                        }
-
-                        @if (Model.HasNextPage)
-                        {
-                            <a asp-action="Index"
-                               asp-route-PageNumber="@(Model.PageNumber + 1)"
-                               asp-route-ClienteId="@Model.ClienteId"
-                               asp-route-TipoDocumento="@Model.TipoDocumento"
-                               asp-route-Estado="@Model.Estado"
-                               asp-route-SoloPendientes="@Model.SoloPendientes"
-                               asp-route-SoloVencidos="@Model.SoloVencidos"
-                               asp-route-ReturnToVentaId="@returnToVentaId"
-                               class="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 no-underline"
-                               aria-label="Página siguiente">
-                                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-                            </a>
-                        }
-                    </div>
-                </div>
-            }
+            <partial name="_DocumentoPaginacion" model="Model" />
         </div>
     }
 </div>
 
 <!-- Modal: Subir Documento -->
-<div id="modal-upload-documento"
-     class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6"
-     role="dialog"
-     aria-modal="true"
-     aria-labelledby="modal-upload-titulo">
-    <div class="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" id="modal-upload-backdrop"></div>
-
-    <div class="relative w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden bg-slate-900 rounded-xl shadow-2xl border border-slate-800">
+<dialog id="modal-upload-documento"
+        class="documento-dialog"
+        aria-labelledby="modal-upload-titulo">
+    <div class="documento-dialog__panel">
         <header class="flex items-center justify-between border-b border-slate-800 px-6 py-4 shrink-0">
             <div>
                 <div class="flex items-center gap-2 text-xs font-medium text-slate-400 mb-1">
@@ -1022,10 +608,9 @@
                 <h2 class="text-xl font-bold text-white" id="modal-upload-titulo">Subir Documento</h2>
             </div>
 
-            <button type="button"
-                    id="btn-cerrar-upload-modal"
-                    class="p-2 hover:bg-slate-800 rounded-full transition-colors text-slate-400 hover:text-white"
-                    aria-label="Cerrar modal de subida">
+            <button type="button" data-documento-cerrar
+                    class="btn-erp-ghost btn-sm"
+                    aria-label="Cerrar">
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
         </header>
@@ -1036,7 +621,8 @@
               id="form-upload-modal"
               data-documento-upload-form
               data-documento-initial-tipo=""
-              class="flex flex-col flex-1 overflow-hidden">
+              data-prevent-double-submit
+              class="flex flex-col flex-1 min-h-0 overflow-hidden">
             @Html.AntiForgeryToken()
 
             <input type="hidden" name="returnToDetails" value="true" />
@@ -1047,7 +633,8 @@
 
             <div class="flex-1 overflow-y-auto p-6 space-y-5">
                 <div id="modal-upload-validation"
-                     class="hidden bg-red-500/10 border border-red-500/20 rounded-lg p-4 flex gap-3">
+                     role="alert"
+                     class="hidden bg-red-500/10 border border-red-500/20 rounded-lg p-4 gap-3">
                     <span class="material-symbols-outlined text-red-500 shrink-0" aria-hidden="true">error</span>
 
                     <div>
@@ -1057,13 +644,13 @@
                 </div>
 
                 <div id="modal-upload-reemplazo-aviso"
-                     class="hidden rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 flex items-center gap-2 text-amber-400 text-sm">
+                     class="hidden rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 items-center gap-2 text-amber-400 text-sm">
                     <span class="material-symbols-outlined shrink-0" aria-hidden="true">swap_horiz</span>
                     <span>Se reemplazará: <strong id="modal-upload-reemplazo-nombre"></strong></span>
                 </div>
 
                 <div>
-                    <label class="mb-1.5 block text-sm font-bold text-slate-300">Cliente</label>
+                    <label for="modal-upload-clienteId" class="mb-1.5 block text-sm font-bold text-slate-300">Cliente</label>
 
                     @if (Model.ClienteId.HasValue)
                     {
@@ -1082,8 +669,8 @@
                     {
                         <select name="ClienteId"
                                 id="modal-upload-clienteId"
-                                class="w-full rounded-lg border px-4 py-2.5 text-sm border-slate-700 bg-slate-800 text-white focus:border-primary focus:ring-2 focus:ring-primary/50 outline-none transition-colors"
-                                aria-label="Cliente">
+                                autofocus
+                                class="w-full rounded-lg border px-4 py-2.5 text-sm border-slate-700 bg-slate-800 text-white focus:border-primary focus:ring-2 focus:ring-primary/50 outline-none transition-colors">
                             <option value="">— Seleccionar cliente —</option>
 
                             @if (ViewBag.Clientes is SelectList clientes)
@@ -1104,6 +691,7 @@
 
                     <select name="TipoDocumento"
                             id="modal-upload-tipoDocumento"
+                            autofocus="@Model.ClienteId.HasValue"
                             class="w-full rounded-lg border px-4 py-2.5 text-sm border-slate-700 bg-slate-800 text-white focus:border-primary focus:ring-2 focus:ring-primary/50 outline-none transition-colors">
                         <option value="">— Seleccionar tipo —</option>
 
@@ -1123,7 +711,7 @@
                     </label>
 
                     <div id="modal-dropZone"
-                         class="relative rounded-xl border-2 border-dashed border-slate-600 p-8 text-center transition-colors hover:border-primary/50 cursor-pointer">
+                         class="documento-dropzone relative rounded-xl border-2 border-dashed border-slate-600 p-8 text-center transition-colors hover:border-primary/50 cursor-pointer">
                         <input name="Archivo"
                                type="file"
                                id="modal-archivoInput"
@@ -1171,58 +759,24 @@
             </div>
 
             <footer class="shrink-0 flex items-center justify-end gap-3 border-t border-slate-800 bg-slate-900/50 px-6 py-4">
-                <button type="button"
-                        id="btn-cancelar-upload-modal"
-                        class="px-5 py-2.5 text-sm font-semibold text-slate-400 hover:text-white transition-colors">
+                <button type="button" data-documento-cerrar class="btn-erp-ghost">
                     Cancelar
                 </button>
 
                 <button type="submit"
                         id="btn-submit-upload-modal"
-                        class="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/20 hover:bg-primary/90 transition-colors">
+                        class="btn-erp-primary">
                     <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
                     <span id="btn-submit-upload-label">Subir Documento</span>
                 </button>
             </footer>
         </form>
     </div>
-</div>
+</dialog>
 
 @section Scripts {
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/documento-module.js" asp-append-version="true"></script>
     <script src="~/js/documento-index.js" asp-append-version="true"></script>
     <script src="~/js/documento-upload-modal.js" asp-append-version="true"></script>
-
-    @if (modoAgrupado)
-    {
-        <script>
-            function documentoClienteAbrirModal(clienteId) {
-                var el = document.getElementById('modal-cliente-' + clienteId);
-
-                if (el) {
-                    el.classList.remove('hidden');
-                    el.classList.add('flex');
-                }
-            }
-
-            function documentoClienteCerrarModal(clienteId) {
-                var el = document.getElementById('modal-cliente-' + clienteId);
-
-                if (el) {
-                    el.classList.add('hidden');
-                    el.classList.remove('flex');
-                }
-            }
-
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') {
-                    document.querySelectorAll('[data-cliente-modal]:not(.hidden)').forEach(function (el) {
-                        el.classList.add('hidden');
-                        el.classList.remove('flex');
-                    });
-                }
-            });
-        </script>
-    }
 }

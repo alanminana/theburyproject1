@@ -1,0 +1,57 @@
+@model DocumentoClienteFilterViewModel
+@{
+    // En la vista agrupada se pagina por cliente; en la plana, por documento (ClienteId presente).
+    var sufijo = Model.ClienteId.HasValue ? "" : Model.TotalResultados == 1 ? " cliente" : " clientes";
+}
+@if (Model.TotalPages > 1)
+{
+    <div class="documento-pagination flex flex-col gap-3 border-t px-4 py-4 border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p class="text-sm text-slate-400">
+            Mostrando
+            <span class="font-bold text-white">@((Model.PageNumber - 1) * Model.PageSize + 1)</span>
+            a
+            <span class="font-bold text-white">@Math.Min(Model.PageNumber * Model.PageSize, Model.TotalResultados)</span>
+            de
+            <span class="font-bold text-white">@Model.TotalResultados</span>@sufijo
+        </p>
+
+        <nav class="documento-pagination-pages flex flex-wrap items-center gap-1" aria-label="Paginación">
+            @for (var i = 0; i <= Model.TotalPages + 1; i++)
+            {
+                var anterior = i == 0;
+                var siguiente = i == Model.TotalPages + 1;
+                if ((anterior && !Model.HasPreviousPage) || (siguiente && !Model.HasNextPage))
+                {
+                    continue;
+                }
+                var pagina = anterior ? Model.PageNumber - 1 : siguiente ? Model.PageNumber + 1 : i;
+                var activa = !anterior && !siguiente && i == Model.PageNumber;
+
+                <a asp-action="Index"
+                   asp-route-PageNumber="@pagina"
+                   asp-route-ClienteId="@Model.ClienteId"
+                   asp-route-TipoDocumento="@Model.TipoDocumento"
+                   asp-route-Estado="@Model.Estado"
+                   asp-route-SoloPendientes="@Model.SoloPendientes"
+                   asp-route-SoloVencidos="@Model.SoloVencidos"
+                   asp-route-ReturnToVentaId="@Model.ReturnToVentaId"
+                   class="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold transition-colors no-underline @(activa ? "bg-primary text-white" : "text-slate-400 hover:bg-slate-800")"
+                   aria-label="@(anterior ? "Página anterior" : siguiente ? "Página siguiente" : $"Ir a página {i}")"
+                   aria-current="@(activa ? "page" : null)">
+                    @if (anterior)
+                    {
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                    }
+                    else if (siguiente)
+                    {
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    }
+                    else
+                    {
+                        @i
+                    }
+                </a>
+            }
+        </nav>
+    </div>
+}

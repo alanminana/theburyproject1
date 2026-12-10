@@ -23,7 +23,7 @@
     --doc-primary-soft: color-mix(in srgb, var(--pal-accent) 14%, transparent);
     --doc-radius: 0.875rem;
     --doc-table-min-flat: 69rem;
-    --doc-table-min-grouped: 76rem;
+    --doc-table-min-grouped: 56rem;
     --doc-table-min-modal: 58rem;
     --doc-focus: var(--pal-accent);
 }
@@ -235,6 +235,43 @@
     white-space: nowrap;
 }
 
+/* Vista agrupada: diez columnas. Con padding compacto entran a 1440; más angosto hay scroll horizontal y la
+   columna de acción queda fija a la derecha para que no se pierda de vista. */
+
+@media (min-width: 900px) {
+    .documento-page .documento-responsive-table--grouped :is(th, td) {
+        padding-inline: 0.5rem;
+    }
+
+    .documento-page .documento-responsive-table--grouped :is(th, td):last-child {
+        position: sticky;
+        right: 0;
+    }
+
+    .documento-page .documento-responsive-table--grouped td:last-child {
+        background: var(--pal-neutral-900);
+    }
+
+    .documento-page .documento-responsive-table--grouped th:last-child {
+        z-index: 2;
+        background: var(--pal-neutral-800);
+    }
+}
+
+/* Entre 900 y 1279 la columna de acciones del filtro no alcanza: pasa a una fila propia. */
+
+@media (min-width: 900px) and (max-width: 1279px) {
+    .documento-page .documento-index-filter-actions {
+        display: flex;
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+
+    .documento-page .documento-index-filter-actions > button {
+        flex: 0 0 12rem;
+    }
+}
+
 /* Row actions */
 
 .documento-index-row-action {
@@ -321,16 +358,55 @@
     min-height: 2.75rem;
 }
 
-/* Upload modal */
+/* Diálogos nativos: el display solo se aplica abiertos (si no, anularía el estado cerrado). */
 
-.documento-upload-modal-panel {
-    width: 100%;
+.documento-dialog {
+    width: calc(100% - 2rem);
     max-width: 42rem;
-    max-height: 90vh;
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 0.75rem;
+    background: var(--pal-neutral-900);
+    color: var(--pal-neutral-200);
 }
 
-.documento-upload-dropzone {
-    min-height: 11rem;
+.documento-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.documento-dialog::backdrop {
+    background: color-mix(in srgb, var(--pal-neutral-925) 80%, transparent);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.documento-dialog--ancho {
+    max-width: 64rem;
+}
+
+.documento-dialog__panel {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.documento-dialog :focus-visible {
+    outline: 2px solid var(--doc-focus);
+    outline-offset: 2px;
+}
+
+/* El input de archivo es transparente: el foco se dibuja en la zona. */
+.documento-dropzone:focus-within,
+#dropZone:focus-within {
+    outline: 2px solid var(--doc-focus);
+    outline-offset: 2px;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -551,14 +627,9 @@
     }
 
     /* Modal responsive */
-    .documento-page [data-cliente-modal] {
-        padding: 0.75rem;
-    }
-
-    .documento-page [data-cliente-modal]>.relative,
-    #modal-upload-documento>.relative {
-        max-height: 94vh;
-        width: 100%;
+    .documento-dialog {
+        width: calc(100% - 1.5rem);
+        max-height: calc(100dvh - 1.5rem);
     }
 
     .documento-page [data-cliente-modal] header,
@@ -649,6 +720,7 @@
 
     #modal-upload-documento header button {
         position: absolute;
+        width: auto;
         top: 0.75rem;
         right: 0.75rem;
     }

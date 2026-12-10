@@ -1,0 +1,181 @@
+// @ts-check
+/**
+ * Diálogos de DocumentoCliente: JS real (documento-*.js + confirmador global) sobre marcado sintético con los mismos
+ * ids y data-* que las vistas. El último test fija ese contrato leyendo las vistas.
+ */
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('playwright/test');
+
+const ORIGIN = 'http://documento.test';
+const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+const PARTIAL = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
+const SCRIPTS = ['csp-actions.js', 'shared-ui.js', 'documento-module.js', 'documento-index.js', 'documento-upload-modal.js'];
+const opciones = '<option value=""></option><option value="1">Uno</option><option value="2">Dos</option>';
+
+const CUERPO = `
+<table><tbody><tr data-documento-abrir-cliente="1"><td id="celda">Ana</td>
+  <td><button type="button" data-documento-abrir-cliente="1">Ver documentos</button></td></tr></tbody></table>
+<button type="button" data-documento-open-upload>Subir</button>
+<dialog id="modal-cliente-1" class="documento-dialog documento-dialog--ancho" aria-label="Documentos de Ana">
+  <div class="documento-dialog__panel">
+    <button type="button" data-documento-cerrar autofocus>Cerrar</button>
+    <button type="button" data-documento-replace data-documento-replace-id="7" data-documento-replace-nombre="dni.pdf"
+            data-documento-replace-cliente="1" data-documento-replace-tipo="2">Reemplazar</button>
+    <form method="post" action="/DocumentoCliente/Delete/7" data-confirm-message="¿Eliminar?" data-prevent-double-submit>
+      <button type="submit">Eliminar</button></form>
+  </div>
+</dialog>
+<dialog id="modal-upload-documento" class="documento-dialog" aria-labelledby="modal-upload-titulo">
+  <div class="documento-dialog__panel">
+    <span id="modal-upload-titulo-breadcrumb"></span><h2 id="modal-upload-titulo">Subir</h2>
+    <button type="button" data-documento-cerrar>Cerrar carga</button>
+    <form method="post" action="/DocumentoCliente/Upload" enctype="multipart/form-data" id="form-upload-modal" data-prevent-double-submit>
+      <input type="hidden" id="modal-upload-replaceId" name="DocumentoAReemplazarId">
+      <input type="hidden" id="modal-upload-reemplazar" name="ReemplazarExistente">
+      <div id="modal-upload-validation" class="hidden"><p id="modal-upload-validation-text"></p></div>
+      <div id="modal-upload-reemplazo-aviso" class="hidden"><strong id="modal-upload-reemplazo-nombre"></strong></div>
+      <select name="ClienteId" id="modal-upload-clienteId" aria-label="Cliente" autofocus>${opciones}</select>
+      <select name="TipoDocumento" id="modal-upload-tipoDocumento" aria-label="Tipo">${opciones}</select>
+      <div id="modal-dropZone" class="documento-dropzone"><input type="file" name="Archivo" id="modal-archivoInput" aria-label="Archivo">
+        <div id="modal-dropZoneContent">Elegir</div>
+        <div id="modal-filePreview" class="hidden"><p id="modal-fileName"></p><p id="modal-fileSize"></p></div></div>
+      <button type="submit" id="btn-submit-upload-modal"><span id="btn-submit-upload-label">Subir</span></button>
+    </form>
+  </div>
+</dialog>`;
+
+async function montar(page) {
+    const posts = [];
+    const errores = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/documentocliente-module.css"></head>
+<body>${CUERPO}${PARTIAL}${SCRIPTS.map((s) => `<script src="/js/${s}"></script>`).join('')}</body></html>`;
+
+    await page.route(`${ORIGIN}/**`, async (route) => {
+        const req = route.request();
+        const { pathname } = new URL(req.url());
+        if (req.method() === 'POST') {
+            posts.push(pathname);
+            // 204 demorado: el documento no cambia y se puede insistir mientras "responde".
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            return route.fulfill({ status: 204 });
+        }
+        if (pathname === '/') {
+            return route.fulfill({
+                contentType: 'text/html; charset=utf-8', body: html,
+                headers: { 'content-security-policy': "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src data:" },
+            });
+        }
+        return route.fulfill({
+            contentType: pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: leer(`wwwroot${pathname}`),
+        });
+    });
+    await page.goto(`${ORIGIN}/`);
+    return { posts, errores };
+}
+
+const cliente = (page) => page.locator('#modal-cliente-1');
+const carga = (page) => page.locator('#modal-upload-documento');
+const ver = (page) => page.getByRole('button', { name: 'Ver documentos' });
+const archivo = (bytes) => ({ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(bytes) });
+
+test('abrir con teclado mete el foco en el diálogo y Esc lo devuelve', async ({ page }) => {
+    const { errores } = await montar(page);
+    await ver(page).press('Enter');
+    await expect(cliente(page)).toBeVisible();
+    await expect(cliente(page).getByRole('button', { name: 'Cerrar' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(cliente(page)).toBeHidden();
+    await expect(ver(page)).toBeFocused();
+    expect(errores).toEqual([]);
+});
+
+test('la fila abre con el mouse, el doble click no lo cierra y el fondo sí', async ({ page }) => {
+    await montar(page);
+    await page.locator('#celda').dblclick();
+    await expect(cliente(page)).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(cliente(page)).toBeHidden();
+    await expect(ver(page)).toBeFocused();
+});
+
+test('reemplazar precarga cliente y tipo; Esc cierra solo la carga', async ({ page }) => {
+    await montar(page);
+    await ver(page).press('Enter');
+    const reemplazar = cliente(page).getByRole('button', { name: 'Reemplazar' });
+    await reemplazar.press('Enter');
+    await expect(carga(page)).toBeVisible();
+    await expect(page.locator('#modal-upload-clienteId')).toHaveValue('1');
+    await expect(page.locator('#modal-upload-tipoDocumento')).toHaveValue('2');
+    await expect(page.locator('#modal-upload-reemplazar')).toHaveValue('true');
+    await page.keyboard.press('Escape');
+    await expect(carga(page)).toBeHidden();
+    await expect(cliente(page)).toBeVisible();
+    await expect(reemplazar).toBeFocused();
+});
+
+test('el confirmador global queda encima: cancelar no envía y aceptar envía una vez', async ({ page }) => {
+    const { posts } = await montar(page);
+    await ver(page).press('Enter');
+    const eliminar = cliente(page).getByRole('button', { name: 'Eliminar' });
+    await eliminar.click();
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirmModal')).toBeHidden();
+    await expect(cliente(page)).toBeVisible();
+    expect(posts).toEqual([]);
+
+    await eliminar.click();
+    await page.locator('#confirmModalAction').click();
+    await expect.poll(() => posts).toEqual(['/DocumentoCliente/Delete/7']);
+});
+
+test('carga: datos faltantes, archivo vacío o mayor a 5 MB no se envían', async ({ page }) => {
+    const { posts } = await montar(page);
+    await page.getByRole('button', { name: 'Subir', exact: true }).first().click();
+    const enviar = page.locator('#btn-submit-upload-modal');
+    const aviso = page.locator('#modal-upload-validation-text');
+    await enviar.click();
+    await expect(aviso).toContainText('El cliente es obligatorio');
+    await expect(page.locator('#modal-upload-clienteId')).toBeFocused();
+
+    await page.selectOption('#modal-upload-clienteId', '1');
+    await page.selectOption('#modal-upload-tipoDocumento', '1');
+    for (const [bytes, texto] of /** @type {const} */ ([[0, 'vacío'], [5 * 1024 * 1024 + 1, '5 MB']])) {
+        await page.setInputFiles('#modal-archivoInput', archivo(bytes));
+        await enviar.click();
+        await expect(aviso).toContainText(texto);
+        await expect(page.locator('#modal-archivoInput')).toHaveAttribute('aria-invalid', 'true');
+    }
+    expect(posts).toEqual([]);
+});
+
+test('carga válida con respuesta demorada: un solo POST', async ({ page }) => {
+    const { posts, errores } = await montar(page);
+    await page.getByRole('button', { name: 'Subir', exact: true }).first().click();
+    await page.selectOption('#modal-upload-clienteId', '1');
+    await page.selectOption('#modal-upload-tipoDocumento', '1');
+    await page.setInputFiles('#modal-archivoInput', archivo(10));
+    const enviar = page.locator('#btn-submit-upload-modal');
+    await enviar.click({ noWaitAfter: true });
+    await expect(enviar).toBeDisabled();
+    await enviar.click({ force: true, noWaitAfter: true });
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#btn-submit-upload-label')).toHaveText('Subiendo...');
+    await page.waitForTimeout(800);
+    expect(posts).toEqual(['/DocumentoCliente/Upload']);
+    expect(errores).toEqual([]);
+});
+
+test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble envío en cada POST', () => {
+    const vistas = ['Index_tw', 'Details_tw', 'Upload_tw', '_DocumentoFila'].map((v) => leer(`Views/DocumentoCliente/${v}.cshtml`));
+    for (const html of vistas) {
+        expect(html).not.toMatch(/role="dialog"|aria-modal|<script>/);
+        const posts = html.match(/<form[^>]*method="post"[^>]*>/g) || [];
+        for (const form of posts) expect(form).toContain('data-prevent-double-submit');
+    }
+    expect(vistas[0]).toContain('<dialog id="modal-cliente-@grupo.ClienteId"');
+    expect(vistas[0]).toContain('<dialog id="modal-upload-documento"');
+});
