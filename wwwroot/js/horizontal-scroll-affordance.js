@@ -32,8 +32,20 @@
 
         root.dataset.scrollAffordanceInitialized = 'true';
 
+        // Ancho que realmente limita el desplazamiento. Chromium descuenta de clientWidth el canal de
+        // `scrollbar-gutter: stable` aun sin barra vertical, pero no lo descuenta del recorrido: con
+        // clientWidth el final es inalcanzable y el fade derecho queda a la vista.
+        const viewportWidth = () => {
+            const style = getComputedStyle(region);
+            const hasVerticalBar = style.overflowY === 'scroll'
+                || (style.overflowY === 'auto' && region.scrollHeight > region.clientHeight);
+            if (hasVerticalBar) return region.clientWidth;
+            const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+            return Math.max(region.clientWidth, region.offsetWidth - Math.round(borders));
+        };
+
         const update = () => {
-            const maxScrollLeft = Math.max(0, region.scrollWidth - region.clientWidth);
+            const maxScrollLeft = Math.max(0, region.scrollWidth - viewportWidth());
             const scrollable = maxScrollLeft > 8;
             const atStart = region.scrollLeft <= 8;
             const atEnd = region.scrollLeft >= maxScrollLeft - 8;
