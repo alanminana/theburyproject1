@@ -17,6 +17,14 @@ TheBury.formatCurrency = function (value) {
 };
 
 /**
+ * Escape de HTML para armar markup con datos: sirve en texto y dentro de atributos entre comillas.
+ */
+TheBury.escapeHtml = function (value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+};
+
+/**
  * Show/hide an element by toggling the `hidden` utility class.
  * Null-safe: no-op if `el` is null/undefined.
  */

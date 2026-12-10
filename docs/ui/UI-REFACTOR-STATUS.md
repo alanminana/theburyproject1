@@ -1499,6 +1499,37 @@ Pendientes: «Desvincular» de Mercado Libre > Publicaciones no hace nada (formu
 Decisiones del propietario: tono del registro de pago de acuerdo, confirmación al activar un acuerdo y si la ficha debe
 mostrar el total con recargo.
 
+## GLOB-05 — validación global y preparación modular (2026-12-10)
+
+Rama `task/glob05-coord` sobre `a4035a64`. Sin migraciones ni cambios de reglas, moneda o workflows.
+
+- **Escape en atributos:** `textContent` → `innerHTML` no escapa comillas. Un nombre como `Monitor 24" LED` se
+  truncaba en Orden de compra (también en el campo enviado), en las características del producto y en el selector de
+  productos de Proveedor. Se agregó `TheBury.escapeHtml` y lo usan los tres. Regresión en `e2e-js` (harness: 132).
+- **Mercado Libre > Publicaciones:** retirados los formularios anidados; «Vincular» y «Desvincular» funcionan
+  también en la primera fila. Datos simulados; sin cuentas reales.
+- **Órdenes de compra:** eliminar una orden inexistente o ya eliminada informa error; corregido el texto mal
+  codificado de `OrdenCompraController`.
+- Validado en la app (base nueva, CSP Enforce): nombres con comillas en alta de orden y en el modal de producto
+  (1440 y 390, sin errores de consola) y mensaje de error al eliminar dos veces (1440).
+- Antes de integrar, en Chromium, Firefox y WebKit (1440, base nueva): selector de Proveedor, alta de orden, éxito y
+  error al eliminar, y formularios de Publicaciones, con los datos enviados comprobados. Observado, sin corregir: si el
+  buscador del selector queda en el borde inferior del panel, la lista se abre fuera de la ventana (visto en WebKit;
+  el posicionamiento no cambió en esta tanda). Queda para la intervención de Proveedor.
+- **Barrido de las 297 vistas:** sin otros formularios anidados ni handlers inline.
+- **Formato de moneda:** el canónico es `TheBury.formatCurrency` (ARS, 2 decimales). Las variantes locales difieren
+  en decimales o símbolo; se consolidan por módulo y solo si la salida es idéntica. Nada cambia globalmente.
+
+Deuda global (se resuelve por módulo, ver [UI-MODULAR-PLAN](./UI-MODULAR-PLAN.md)): 214 de 272 formularios POST sin
+`data-prevent-double-submit` (no todos mueven dinero o stock; algunos tienen guarda propia); modales `role="dialog"`
+manuales; `InvUI.confirmar` sin converger; scripts y estilos inline; textos mal codificados fuera de Órdenes de compra
+(validación de archivos, y mensajes de Producto, Categoría, Marca, Devolución, documentos y stock). Sin validar:
+respuestas y publicación reales de Mercado Libre. Mora espera decisiones del propietario.
+
+**Cierre de la etapa global:** (1) tanda GLOB-05 en `main` con CI verde; (2) sin defectos globales reproducibles
+abiertos; (3) cada duplicación del registro §6 con canónico o intervención asignada. Después, lo compartido se cambia
+solo cuando una intervención modular lo necesita.
+
 ## Backlog transversal
 
 **P2 — horizontal-scroll-affordance: resuelto (2026-12-10)**

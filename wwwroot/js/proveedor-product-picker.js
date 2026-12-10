@@ -49,10 +49,9 @@ const ProveedorProductPicker = (() => {
     }
 
     // ─── Helpers ────────────────────────────────────────────────────────────────
+    // Se usa también dentro de atributos: tiene que escapar comillas.
     function escHtml(str) {
-        const d = document.createElement('div');
-        d.textContent = str || '';
-        return d.innerHTML;
+        return window.TheBury.escapeHtml(str);
     }
 
     function productLabel(p) {
