@@ -25,7 +25,8 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Paleta | `css/palette.css` (`--pal-*`) | Única fuente de color. Sin hex ni rgb literales en CSS o vistas nuevas. | canónico |
 | Tokens ERP | `css/tailwind-input.css` (`--erp-*`), `css/theme-ml.css` | Superficies, bordes, texto y primario. | canónico |
 | Utilidades Tailwind v4 | `css/tailwind-input.css` → `css/tailwind.css` (generado, versionado) | `npm run css:build` / `css:check` (`AGENTS.md` → "CSS compilado"). Hay 73 clases usadas en código que se excluyen a propósito (pendientes de revisión visual, lista en la fuente): no tienen efecto. | canónico |
-| Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link, `main` único. | canónico |
+| Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link. Estructura: `#erp-app-shell` > `aside#sidebar` + `#erp-columna` > `header` + `main#main-content` (único contenedor con scroll, `data-moneda-raiz`; el header queda fuera). | canónico |
+| Fuentes | `css/local-fonts.css`, `wwwroot/fonts` | Inter, Hanken Grotesk, JetBrains Mono y Material Symbols, todas locales. No enlazar Google Fonts en vistas: la CSP no lo permite. | canónico |
 | Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-*`, `erp-modal-*`, `erp-empty-state`, `erp-kpi-*`, `erp-filter-*`) | Casi sin adopción: `erp-page-shell` en 2 vistas; `erp-page-header`, `erp-modal`, `erp-empty-state`, `erp-kpi`, `erp-filter-grid` en 0. | verificar |
 
 ## 2. Componentes CSS compartidos (`css/shared-components.css`)

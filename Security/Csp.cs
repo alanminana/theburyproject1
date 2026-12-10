@@ -36,9 +36,9 @@ public static class CspPolicy
         sb.Append("default-src 'self'; ");
         sb.Append($"script-src 'self' 'nonce-{nonce}'; ");
         sb.Append(opciones.EstrictoAtributosScript ? "script-src-attr 'none'; " : "script-src-attr 'unsafe-inline'; ");
-        sb.Append($"style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com; ");
+        sb.Append($"style-src 'self' 'nonce-{nonce}'; ");
         sb.Append("style-src-attr 'unsafe-inline'; ");
-        sb.Append("font-src 'self' https://fonts.gstatic.com data:; ");
+        sb.Append("font-src 'self' data:; ");
         sb.Append("img-src 'self' data: blob:; ");
         sb.Append("connect-src 'self'; ");
         // blob: solo para la vista previa PDF de DocumentosConfig (documentos-preview.js crea un blob: same-origin y lo muestra en un iframe);

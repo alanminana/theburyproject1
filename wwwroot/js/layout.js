@@ -17,7 +17,11 @@
         if (!sidebar) return;
         sidebar.inert = mobileMq.matches && !sidebar.classList.contains('open');
     }
-    mobileMq.addEventListener('change', syncSidebarInert);
+    mobileMq.addEventListener('change', function () {
+        // Con el menú abierto, pasar a escritorio dejaba el fondo oscurecido y la trampa de foco activa.
+        if (!mobileMq.matches && sidebar?.classList.contains('open')) closeSidebar(false);
+        syncSidebarInert();
+    });
     syncSidebarInert();
 
     // ── Sidebar toggle (mobile) ──
@@ -27,28 +31,29 @@
         overlay?.classList.add('active');
         overlay?.classList.remove('hidden');
         toggleBtn?.setAttribute('aria-expanded', 'true');
+        getFocusables()[0]?.focus();
     }
 
-    function closeSidebar() {
+    function closeSidebar(devolverFoco) {
         sidebar?.classList.remove('open');
         syncSidebarInert();
         overlay?.classList.remove('active');
         overlay?.classList.add('hidden');
         toggleBtn?.setAttribute('aria-expanded', 'false');
-        toggleBtn?.focus();
+        if (devolverFoco !== false) toggleBtn?.focus();
     }
 
     toggleBtn?.addEventListener('click', function () {
         sidebar?.classList.contains('open') ? closeSidebar() : openSidebar();
     });
 
-    overlay?.addEventListener('click', closeSidebar);
+    overlay?.addEventListener('click', () => closeSidebar());
 
     // ── Keyboard: Escape para cerrar + focus-trap mientras sidebar mobile está abierto ──
     function getFocusables() {
         return Array.from(sidebar?.querySelectorAll(
             'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        ) ?? []);
+        ) ?? []).filter(el => el.getClientRects().length > 0); // el botón de colapsar está oculto en mobile
     }
 
     document.addEventListener('keydown', function (e) {
