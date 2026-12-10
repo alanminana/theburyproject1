@@ -35,7 +35,7 @@
 }
 else
 {
-    <form asp-action="AplicarAnticipo" asp-route-id="@a.Id" method="post" data-cxp-imputacion aria-label="Aplicación de anticipo">
+    <form asp-action="AplicarAnticipo" asp-route-id="@a.Id" method="post" data-prevent-double-submit data-cxp-imputacion aria-label="Aplicación de anticipo">
         <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
         <section class="card-erp-panel" aria-labelledby="cxp-ant-aplicar">
             <div class="border-b border-slate-800 px-4 py-3">
@@ -49,7 +49,7 @@ else
                             <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Vencimiento</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</th>
-                            <th scope="col" data-card="actions" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a aplicar</th>
+                            <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a aplicar</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
@@ -82,7 +82,7 @@ else
                 </table>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-4 py-3">
-                <p class="text-sm text-slate-300" role="status" aria-live="polite" data-cxp-limite="@a.SaldoSinAplicar.ToString(inv)">
+                <p class="text-sm text-slate-300" role="status" aria-live="polite" data-cxp-limite="@a.SaldoSinAplicar.ToString(inv)" data-cxp-origen="anticipo">
                     Aplicado: <strong data-cxp-total>$ 0,00</strong> · <span data-cxp-diferencia></span>
                 </p>
                 <div class="flex gap-2">

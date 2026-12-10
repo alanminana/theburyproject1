@@ -53,7 +53,7 @@ else if (!filas.Any())
 }
 else
 {
-    <form asp-action="Pagar" method="post" class="space-y-4" data-cxp-imputacion aria-label="Registro de pago a proveedor">
+    <form asp-action="Pagar" method="post" data-prevent-double-submit class="space-y-4" data-cxp-imputacion aria-label="Registro de pago a proveedor">
         <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
         <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
 
@@ -129,7 +129,7 @@ else
                             <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Vencimiento</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</th>
-                            <th scope="col" data-card="actions" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a imputar</th>
+                            <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a imputar</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">

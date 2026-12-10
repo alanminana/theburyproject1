@@ -33,7 +33,7 @@
         </div>
     </div>
 
-    <dl class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div class="card-erp-metric">
             <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Monto</dt>
             <dd class="mt-2 whitespace-nowrap text-xl font-black text-white">@CuentaPorPagarUiHelper.Moneda(Model.Monto)</dd>
@@ -111,7 +111,7 @@
                                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
                                             Anular aplicación
                                         </summary>
-                                        <form asp-action="AnularAplicacionAnticipo" asp-route-id="@a.Id" method="post" class="space-y-3 px-3 pb-3 pt-1">
+                                        <form asp-action="AnularAplicacionAnticipo" asp-route-id="@a.Id" method="post" data-prevent-double-submit class="space-y-3 px-3 pb-3 pt-1">
                                             <input type="hidden" name="anticipoId" value="@Model.Id" />
                                             <label class="@CuentaPorPagarUiHelper.LabelClass" for="motivo-aplic-@a.Id">Motivo de la anulación</label>
                                             <textarea id="motivo-aplic-@a.Id" name="motivo" rows="2" maxlength="500" required class="@CuentaPorPagarUiHelper.InputClass"></textarea>

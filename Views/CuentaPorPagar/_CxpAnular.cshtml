@@ -6,7 +6,7 @@
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
         @Model.Etiqueta
     </summary>
-    <form asp-controller="CuentaPorPagar" asp-action="@Model.Accion" asp-route-id="@Model.Id" method="post" class="space-y-3 px-3 pb-3 pt-1">
+    <form asp-controller="CuentaPorPagar" asp-action="@Model.Accion" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="space-y-3 px-3 pb-3 pt-1">
         @if (Model.ComprobanteId.HasValue)
         {
             <input type="hidden" name="comprobanteId" value="@Model.ComprobanteId" />
