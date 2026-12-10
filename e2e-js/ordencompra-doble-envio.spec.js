@@ -101,7 +101,8 @@ test('recepción: insistir con el botón externo (form=) o con Enter registra un
     await expect.poll(() => envios.length).toBe(1);
     await expect(page.locator('#form-recepcionar')).toHaveAttribute('aria-busy', 'true');
 
-    await page.locator('#btn-confirmar').click();
+    await expect(page.locator('#btn-confirmar')).toBeDisabled(); // externo al <form>, asociado con form=
+    await page.evaluate(() => /** @type {HTMLFormElement} */ (document.getElementById('form-recepcionar')).requestSubmit());
     await asentar(page);
     await expect(dialogo(page)).toBeHidden(); // ya se está enviando: no vuelve a preguntar
     await insistir(page, () => page.locator('.input-recepcion').press('Enter'));
@@ -125,6 +126,7 @@ test('recepción: ni la validación sin unidades ni cancelar dejan el formulario
     await expect.poll(() => envios.length).toBe(1);
 
     await volverDelHistorial(page);
+    await expect(page.locator('#btn-confirmar')).toBeEnabled();
     await page.locator('#btn-confirmar').click();
     await aceptar(page).click();
     await expect.poll(() => envios.length).toBe(2);

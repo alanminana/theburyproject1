@@ -186,10 +186,14 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
  */
 (function () {
     'use strict';
+    // form.elements incluye los botones externos asociados con form="id", que querySelectorAll no ve.
+    function controles(form, selector) {
+        return Array.from(form.elements).filter(function (el) { return el.matches(selector); });
+    }
     function unlock(form) {
         delete form.dataset.submitting;
         form.removeAttribute('aria-busy');
-        form.querySelectorAll('[data-submit-locked]').forEach(function (btn) {
+        controles(form, '[data-submit-locked]').forEach(function (btn) {
             btn.disabled = false;
             btn.removeAttribute('data-submit-locked');
         });
@@ -203,7 +207,7 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
         form.setAttribute('aria-busy', 'true');
         // Deshabilitar recién después: el submitter ya entró en los datos del formulario.
         window.setTimeout(function () {
-            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+            controles(form, 'button[type="submit"], input[type="submit"]').forEach(function (btn) {
                 if (btn.disabled) return;
                 btn.disabled = true;
                 btn.setAttribute('data-submit-locked', 'true');

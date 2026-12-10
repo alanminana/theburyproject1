@@ -7,6 +7,9 @@
   "glob03b-cliente.spec.js": 8,
   "glob03b-cotizacion-ml.spec.js": 6,
   "glob03b-handlers.spec.js": 8,
+  "mora-confirmaciones.spec.js": 8,
+  "ordencompra-doble-envio.spec.js": 6,
+  "pestanas-teclado.spec.js": 6,
   "producto-editar-modal-dependientes.spec.js": 12,
   "scroll-affordance-fade.spec.js": 4,
   "xss-venta-buscador-clientes.spec.js": 5

@@ -1473,7 +1473,29 @@ sub-agentes aislados (A diseño 25/40, B detector: 0 hallazgos) y `polish`.
 - Rojo solo para acciones destructivas o irreversibles (decisión del propietario).
 - `data-prevent-double-submit` en los envíos que mueven stock o dinero tocados.
 - Pendiente: `InvUI.confirmar` (sin converger), acuerdos de Mora sin confirmación y formularios de
-  Orden de compra sin anti doble envío.
+  Orden de compra sin anti doble envío. Los dos últimos se resolvieron en GLOB-04.
+
+## GLOB-04 — helpers, anti doble envío, Mora y QA visual (2026-12-10)
+
+Rama local `integracion/glob04a` sobre `21b62a85`. Sin migraciones ni cambios de backend.
+
+- **GLOB-04A:** teclado compartido para pestañas (`data-tabs-teclado`) en Créditos, Conciliación de caja y Plantillas de
+  contrato. Validado en la app a 1440 y 390. No se tocaron moneda ni escape de HTML.
+- **Órdenes de compra:** anti doble envío en recepción, cambio de estado, avance desde el listado y eliminación
+  (alta y edición ya lo tenían). El botón externo «Confirmar recepción» también queda bloqueado. NO VALIDADA en 390:
+  cambio de estado y avance desde el listado.
+- **Mora/FichaCliente:** confirmación global al cancelar o marcar incumplido un acuerdo y al registrar su pago, con anti
+  doble envío en el pago. Validado a 1440 y 390 con datos sintéticos. NO VALIDADO: POST real de cancelar un acuerdo activo.
+- **Cliente/Details** (reabierta para este alcance): email largo y acciones de documentos ya no se superponen.
+- **Venta/Index** (reabierta para este alcance): retirada la máscara fija de pestañas; queda el aviso de scroll compartido.
+- **Confirmaciones GLOB-03A/03B:** recorridas en laboratorio con CSP Enforce (40 casos a 1440, 26 también a 390).
+  NO VALIDADAS: respuestas y publicación reales de Mercado Libre.
+
+Pendientes: «Desvincular» de Mercado Libre > Publicaciones no hace nada (formularios anidados en
+`Views/MercadoLibre1/Listings.cshtml`, anterior a GLOB); `OrdenCompraController.DeleteConfirmed` informa éxito aunque
+`DeleteAsync` devuelva `false`; texto mal codificado en «Mercadería recepcionada»; `InvUI.confirmar` sin converger.
+Decisiones del propietario: tono del registro de pago de acuerdo, confirmación al activar un acuerdo y si la ficha debe
+mostrar el total con recargo.
 
 ## Backlog transversal
 
@@ -1481,7 +1503,7 @@ sub-agentes aislados (A diseño 25/40, B detector: 0 hallazgos) y `polish`.
 
 El final del desplazamiento era inalcanzable en Chromium: `scrollbar-gutter: stable` descontaba
 de `clientWidth` un canal que no reduce el recorrido real. Corregido en el helper compartido.
-Pendiente aparte: máscara fija en las pestañas de `Venta/Index` por debajo de 1024 px.
+La máscara fija de las pestañas de `Venta/Index` por debajo de 1024 px se retiró en GLOB-04.
 
 ## Venta + Cotización / Envío a domicilio — cerrado (serie ENVIO-ML)
 
