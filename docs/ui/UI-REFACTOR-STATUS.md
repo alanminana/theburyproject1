@@ -46,6 +46,20 @@ Leyenda:
   (ej. scoping de `.hidden`, `main` único), sin auditoría ni refactor completo de la pantalla.
 - ⏳ Pendiente — sin trabajo de este estándar todavía.
 
+## GLOB-01A — compilación reproducible de Tailwind (2026-12-09)
+
+`tailwind.css` vuelve a ser exactamente la compilación de `tailwind-input.css` (Tailwind 4.2.2 fijado;
+`npm run css:check`; mismo resultado en Windows y Linux). Sin cambios en vistas ni en JavaScript.
+
+- Comparación de estilos calculados, CSS anterior contra nuevo sobre el mismo DOM, con base clonada:
+  170 rutas (168 comparadas, 2 sin `tailwind.css`) a 1440, 1024, 768 y 390 px; sin clases retiradas
+  presentes en el DOM. Únicas diferencias: el aviso autodescartable (`.toast-msg`, `shared-ui.js`)
+  capturado antes y después de ocultarse; depende del momento y no del CSS.
+- Alcance de la evidencia: primer estado de cada ruta alcanzada por enlaces con un usuario administrador;
+  modales, drawers y estados que requieren interacción NO VALIDADA. No es una auditoría visual de pantallas.
+- Pendiente (fuera de GLOB-01A): 73 utilidades escritas en el código que nunca se compilaron siguen
+  excluidas en `tailwind-input.css`; se habilitan al revisar la pantalla que las usa.
+
 ## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
 
 297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`
