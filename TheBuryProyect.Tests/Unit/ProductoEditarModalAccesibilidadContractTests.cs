@@ -32,8 +32,9 @@ public class ProductoEditarModalAccesibilidadContractTests
     {
         var js = Leer("wwwroot", "js", "shared-ui.js");
 
-        Assert.Contains("lastFocused", js);          // devuelve el foco a quien lo abrió
-        Assert.Contains("e.key !== 'Tab'", js);      // Tab queda dentro del diálogo
+        // <dialog> modal: el navegador retiene el foco y lo devuelve al cerrar (e2e-js/confirm-modal-dialog.spec.js).
+        Assert.Contains("modal.showModal()", js);
+        Assert.Contains("e.key === 'Tab'", js);      // Tab no llega a los modales que están debajo
         Assert.Contains("options.tone === 'primary'", js); // confirmaciones que no son de peligro
         Assert.Contains("options.confirmLabel", js);
     }

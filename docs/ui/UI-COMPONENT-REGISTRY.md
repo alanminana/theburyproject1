@@ -23,10 +23,11 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Nombre | Archivo | Uso y contrato | Estado |
 |---|---|---|---|
 | Paleta | `css/palette.css` (`--pal-*`) | Única fuente de color. Sin hex ni rgb literales en CSS o vistas nuevas. | canónico |
-| Tokens ERP | `css/tailwind-input.css` (`--erp-*`), `css/theme-ml.css` | Superficies, bordes, texto y primario. | canónico |
+| Tokens ERP | `css/theme-ml.css` (`--erp-*`) | Superficies, bordes, texto y primario. Se definen **solo** ahí; el archivo no redefine componentes. | canónico |
 | Utilidades Tailwind v4 | `css/tailwind-input.css` → `css/tailwind.css` (generado, versionado) | `npm run css:build` / `css:check` (`AGENTS.md` → "CSS compilado"). Hay 73 clases usadas en código que se excluyen a propósito (pendientes de revisión visual, lista en la fuente): no tienen efecto. | canónico |
-| Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link, `main` único. | canónico |
-| Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-*`, `erp-modal-*`, `erp-empty-state`, `erp-kpi-*`, `erp-filter-*`) | Casi sin adopción: `erp-page-shell` en 2 vistas; `erp-page-header`, `erp-modal`, `erp-empty-state`, `erp-kpi`, `erp-filter-grid` en 0. | verificar |
+| Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link. Estructura: `#erp-app-shell` > `aside#sidebar` + `#erp-columna` > `header` + `main#main-content` (único contenedor con scroll, `data-moneda-raiz`; el header queda fuera). | canónico |
+| Fuentes | `css/local-fonts.css`, `wwwroot/fonts` | Inter, Hanken Grotesk, JetBrains Mono y Material Symbols, todas locales. No enlazar Google Fonts en vistas: la CSP no lo permite. | canónico |
+| Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-shell*`, `erp-table`, alto del shell y ajustes táctiles) | El andamiaje sin consumidores (`erp-page-header`, `erp-filter-*`, `erp-kpi-*`, `erp-modal-*`, `erp-empty-state`, `erp-mobile-card`) se retiró en GLOB-02B. | canónico |
 
 ## 2. Componentes CSS compartidos (`css/shared-components.css`)
 
@@ -43,9 +44,8 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Filtros | `filter-panel-erp` (+ `__body`), `filter-input-erp`, `filter-select-erp` | 8 | canónico (comportamiento en `module-index.js`) |
 | Tabla | `table-erp-wrapper` | 20 | canónico |
 | Encabezado de sección | `section-header-erp`, `hero-erp` | 1 / 3 | legacy (`hero-erp`: ver STANDARD §4) |
-| Barra fija de acciones | `sticky-action-footer` | 0 | verificar |
-| Resumen de importes | `total-breakdown-card`, `factura-totales`, `commercial-summary-bar` | local | local (Venta/Cotización) |
-| Iconos | Material Symbols + `icon-erp-{sm,md,lg,inline,muted}` | global | canónico |
+| Resumen de importes | `factura-totales` (+ `factura-totales-host`) | parcial `_FacturaCamposEmision` | local (Venta/Cotización) |
+| Iconos | Material Symbols + `icon-erp-sm` (16), `icon-erp` (20), `icon-erp-md` (20), `icon-erp-lg` (22) | Normalización en `layout.css`; tamaños solo en `shared-components.css`. | canónico |
 | Ancho porcentual | `progress-w-0…100` | global | canónico (evita `style=` inline por CSP) |
 
 ## 3. CSS transversal por función
@@ -61,7 +61,6 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Bordes de panel | `panel-borders.css` | Ajuste transversal, se carga al final. | local |
 | Componentes de Inventario | `inventario-ui.css`, `inventario-pantallas.css` (`inv-*`) | Solo se cargan en controllers del módulo inventario. 38 vistas con `inv-`. | local (candidato a promover) |
 | Standalone | `standalone-tokens.css` | Páginas sin `_Layout` (login, imprimibles). | canónico |
-| Sin referencias | `dark-theme.css`, `site.css`, `mercadolibre-dashboard.css`, `mercadolibre-module.css` | Mercado Libre vigente usa `mercadolibre1-*.css`. | verificar |
 
 El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local`, STANDARD §12.1).
 
@@ -69,7 +68,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 
 | API / atributo | Archivo | Uso y contrato | Estado |
 |---|---|---|---|
-| `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global. Es un `div`: queda **debajo** de un `<dialog>` modal (STANDARD §10). | canónico |
+| `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global sobre `<dialog>` modal: apta sobre otro modal; retiene Esc y Tab mientras está abierta (STANDARD §10). | canónico |
 | `<form data-confirm-message>` (`-title`, `-label`, `-tone`) | `shared-ui.js` | Confirmación declarativa con el modal compartido. 5 vistas. | canónico |
 | `data-confirm="…"` | `csp-actions.js` | Usa `window.confirm()` nativo. 15 vistas. | legacy |
 | `InvUI.confirmar(opts)` | `inventario-ui.js` | `<dialog>` modal con motivo opcional; apto sobre otro modal. | local (candidato a canónico) |
@@ -127,7 +126,7 @@ Ninguna se corrige en GLOB-00.
 
 | Patrón | Hoy | Propuesta |
 |---|---|---|
-| Confirmación | modal `div` global, `window.confirm`, `InvUI.confirmar` | un confirmador sobre `<dialog>` detrás de la API `TheBury.confirmAction` |
+| Confirmación | `<dialog>` global (GLOB-02A), `window.confirm`, `InvUI.confirmar` | converger en `TheBury.confirmAction`, ya sobre `<dialog>` |
 | Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
 | Pestañas en la página | lógica `tablist` propia en unos 17 scripts | helper único de pestañas |
 | Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |

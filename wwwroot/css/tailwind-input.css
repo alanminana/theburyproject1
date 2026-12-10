@@ -35,8 +35,8 @@
 @theme {
     --color-primary: var(--pal-accent);
     --color-background-light: #f6f6f8;
-    --color-background-dark: #0b0e14;
-    --font-display: 'Hanken Grotesk', 'Inter', sans-serif;
+    --color-background-dark: var(--pal-neutral-950);
+    --font-display: 'Hanken Grotesk', 'Inter', system-ui, sans-serif;
 }
 
 @layer utilities {
@@ -98,25 +98,6 @@
         vertical-align: middle; /* align in non-flex inline contexts */
         flex-shrink: 0;         /* don't shrink when inside flex containers */
         user-select: none;      /* icons are not selectable text */
-    }
-
-    /* ── Design tokens globales (dark-first ERP) ──
-       Disponibles en todas las vistas que usan _Layout.cshtml.
-       Referenciados por las clases canónicas en shared-components.css.
-    */
-    :root {
-        --erp-bg:             #101622;   /* fondo base del layout */
-        --erp-surface:        #161c28;   /* cards, paneles sobre el bg */
-        --erp-surface-raised: #1a202c;   /* hero, modales, dropdowns */
-        --erp-surface-high:   #242a37;   /* hover states, tooltips */
-        --erp-border:         #1e293b;   /* borde standard */
-        --erp-border-muted:   #0f172a;   /* borde sutil */
-        --erp-text:           #dde2f4;   /* texto principal */
-        --erp-text-muted:     #94a3b8;   /* texto secundario */
-        --erp-text-faint:     #475569;   /* texto terciario, placeholder */
-        --erp-primary:        var(--pal-accent);   /* oro acción (estética ML) */
-        --erp-primary-hover:  var(--pal-accent-400);
-        --erp-primary-faint:  color-mix(in srgb, var(--pal-accent) 10%, transparent);
     }
 
     /* Links globales — no heredar el azul Bootstrap */

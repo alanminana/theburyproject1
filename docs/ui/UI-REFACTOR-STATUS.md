@@ -60,6 +60,37 @@ Leyenda:
 - Pendiente (fuera de GLOB-01A): 73 utilidades escritas en el código que nunca se compilaron siguen
   excluidas en `tailwind-input.css`; se habilitan al revisar la pantalla que las usa.
 
+## GLOB-02A — confirmador global sobre `<dialog>` nativo (2026-12-09)
+
+`_ConfirmModal.cshtml` + `shared-ui.js`: mismas API, IDs y atributos. Cubierto por
+`e2e-js/confirm-modal-dialog.spec.js` (Chromium, Firefox, WebKit; página sintética con el JS y CSS reales).
+`proveedor-modal-base.js` dejó de detectar el confirmador por la clase `hidden`.
+Fuera de alcance: `InvUI.confirmar`, `data-confirm` de `csp-actions.js` y el resto de los modales.
+
+## GLOB-02B — consolidación del CSS compartido (2026-12-09)
+
+Sin cambios de vistas ni de JavaScript. Una sola definición para tokens `--erp-*` (`theme-ml.css`),
+componentes (`shared-components.css`) e íconos; retirado el CSS sin consumidores (clases comerciales y
+de página nunca aplicadas, y `site.css`, `dark-theme.css`, `mercadolibre-dashboard.css`,
+`mercadolibre-module.css`, que ninguna vista enlazaba). Sin cambio visual buscado.
+
+- Pendiente: breakpoints dispares en hojas de módulo (639 / 639.98 / 640), `@layer` para el CSS propio,
+  `.material-symbols-outlined` definido además en `tailwind-input.css`, `local-fonts.css` y
+  `standalone-tokens.css`, y el literal `#f5c51880` de `section-header-erp`.
+
+## Integración de la tanda GLOB-01B + 02A + 02B (2026-12-10)
+
+Laboratorio con base nueva y datos sintéticos, CSP en `Enforce`, 1440×900 y 390×844:
+
+- VALIDADA: confirmador desde un formulario (Esc, Cancelar, fondo, foco devuelto, doble confirmación = un solo
+  envío), confirmador sobre el drawer de Proveedor, drawer de Proveedor, "Nueva categoría", "Nuevo producto",
+  Notas rápidas, enlace "Ir al contenido principal", menú móvil, fuentes locales sin pedidos externos.
+- VALIDADA (solo 1440; el botón se oculta hasta 1400 px, como antes): modal de reporte de incidencia.
+- NO VALIDADA: Mercado Libre con cuenta conectada (publicaciones y borradores).
+- Preexistente, fuera de la tanda: `/Identity/Account/Manage` responde 500 (sección `Scripts` sin renderizar en
+  el layout del paquete Identity); ninguna vista enlaza esa ruta.
+- Procedencia y licencias de fuentes: `wwwroot/fonts/LICENCIAS.txt`.
+
 ## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
 
 297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`

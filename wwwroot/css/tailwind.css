@@ -164,8 +164,8 @@
     --default-font-family: var(--font-sans);
     --default-mono-font-family: var(--font-mono);
     --color-primary: var(--pal-accent);
-    --color-background-dark: #0b0e14;
-    --font-display: 'Hanken Grotesk', 'Inter', sans-serif;
+    --color-background-dark: var(--pal-neutral-950);
+    --font-display: 'Hanken Grotesk', 'Inter', system-ui, sans-serif;
   }
 }
 @layer base {
@@ -502,6 +502,9 @@
   .m-0 {
     margin: calc(var(--spacing) * 0);
   }
+  .m-auto {
+    margin: auto;
+  }
   .mx-1\.5 {
     margin-inline: calc(var(--spacing) * 1.5);
   }
@@ -780,6 +783,9 @@
   .max-h-\[90vh\] {
     max-height: 90vh;
   }
+  .max-h-\[calc\(100dvh-2rem\)\] {
+    max-height: calc(100dvh - 2rem);
+  }
   .max-h-\[calc\(100vh-4rem\)\] {
     max-height: calc(100vh - 4rem);
   }
@@ -887,6 +893,9 @@
   }
   .w-\[600px\] {
     width: 600px;
+  }
+  .w-\[calc\(100\%-2rem\)\] {
+    width: calc(100% - 2rem);
   }
   .w-fit {
     width: fit-content;
@@ -1306,6 +1315,9 @@
   }
   .overflow-y-auto {
     overflow-y: auto;
+  }
+  .overscroll-contain {
+    overscroll-behavior: contain;
   }
   .overscroll-x-contain {
     overscroll-behavior-x: contain;
@@ -1818,7 +1830,7 @@
     }
   }
   .bg-background-dark\/80 {
-    background-color: color-mix(in srgb, #0b0e14 80%, transparent);
+    background-color: var(--color-background-dark);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-background-dark) 80%, transparent);
     }
@@ -3511,6 +3523,24 @@
   .placeholder\:text-slate-600 {
     &::placeholder {
       color: var(--color-slate-600);
+    }
+  }
+  .backdrop\:overflow-hidden {
+    &::backdrop {
+      overflow: hidden;
+    }
+  }
+  .backdrop\:overscroll-contain {
+    &::backdrop {
+      overscroll-behavior: contain;
+    }
+  }
+  .backdrop\:bg-black\/50 {
+    &::backdrop {
+      background-color: color-mix(in srgb, #000 50%, transparent);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--color-black) 50%, transparent);
+      }
     }
   }
   .after\:absolute {
@@ -5302,23 +5332,6 @@
     vertical-align: middle;
     flex-shrink: 0;
     user-select: none;
-  }
-  :root {
-    --erp-bg: #101622;
-    --erp-surface: #161c28;
-    --erp-surface-raised: #1a202c;
-    --erp-surface-high: #242a37;
-    --erp-border: #1e293b;
-    --erp-border-muted: #0f172a;
-    --erp-text: #dde2f4;
-    --erp-text-muted: #94a3b8;
-    --erp-text-faint: #475569;
-    --erp-primary: var(--pal-accent);
-    --erp-primary-hover: var(--pal-accent-400);
-    --erp-primary-faint: var(--pal-accent);
-    @supports (color: color-mix(in lab, red, red)) {
-      --erp-primary-faint: color-mix(in srgb, var(--pal-accent) 10%, transparent);
-    }
   }
   a {
     color: inherit;

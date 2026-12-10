@@ -372,7 +372,8 @@ public class MoraServiceTests : IDisposable
         var credito = await SeedCreditoAsync(cliente.Id);
         var alerta = await SeedAlertaAsync(cliente.Id, credito.Id);
         _creditoServiceFake.Db = _context;
-        await SeedCuotaVencidaAsync(credito.Id, diasVencido: 10, montoTotal: 10_000m);
+        var cuota = await SeedCuotaVencidaAsync(credito.Id, montoTotal: 10_000m);
+        cuota.FechaVencimiento = new DateTime(2026, 11, 20); // vencida respecto del "hoy" fijo de abajo, no del real
         var acuerdo = new AcuerdoPago
         {
             AlertaCobranzaId = alerta.Id, ClienteId = cliente.Id, CreditoId = credito.Id, NumeroAcuerdo = "ACU-C",

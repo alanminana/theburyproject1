@@ -158,9 +158,10 @@ centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocu
 
 Con `<dialog>` nativo (`showModal`):
 
-- una confirmación que pueda abrirse **sobre** un `<dialog>` modal tiene que ser otro `<dialog>` modal
-  (en Inventario, `InvUI.confirmar`). El confirmador global (`#confirmModal`, un `div`) queda debajo de
-  la capa superior: se ve tapado y no se puede pulsar ni enfocar;
+- una confirmación que pueda abrirse **sobre** un `<dialog>` modal tiene que ser otro `<dialog>` modal:
+  el confirmador global (`TheBury.confirmAction`) o, en Inventario, `InvUI.confirmar`;
+- un modal propio (no `<dialog>`) que escuche `Escape`/`Tab` en `document` no recibe esas teclas mientras
+  el confirmador global está abierto: no necesita detectarlo;
 - el foco inicial de una confirmación destructiva va a la opción segura; no se agrega trampa de foco ni
   `role="dialog"` a un modal nativo;
 - el descarte de un panel con cambios se pregunta desde el evento `cancel`.

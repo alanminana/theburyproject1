@@ -1,37 +1,14 @@
 /* ==========================================================================
-   theme-ml.css — Tema visual "Mercado Libre" aplicado a TODO el sistema.
+   theme-ml.css — Tema del ERP: tokens y escala de texto sobre fondo oscuro.
    --------------------------------------------------------------------------
-   Estrategia: CASCADA POR TOKENS (no se redefinen clases genéricas como
-   .btn/.card/.chip/.field/.tbl — ya existen en el CSS legacy de cada módulo
-   y colisionarían). Acá sólo se:
-     1. sobreescriben los tokens de tema (Tailwind --color-* y ERP --erp-*)
-        a la paleta del módulo Mercado Libre (oro + fondos casi-negros);
-     2. exponen los tokens ML (--ml-*) para normalización incremental por
-        módulo;
-     3. refuerzan 3 acentos sobre clases existentes (defensa por orden).
-   NOTA (jun-2026): la deuda de "azul cobalto hardcodeado como acento
-   primario" (var(--pal-info-600) / var(--pal-info-600) / var(--pal-info-700) / var(--pal-info-500) / var(--pal-info-400) / var(--pal-info-300) /
-   rgba 19,91,236 · 37,99,235 · 59,130,246) ya quedó normalizada a oro EN LA
-   FUENTE de cada módulo (venta/ventas-index/venta-modal/caja/catalogo/
-   plantillas/cliente/credito/documentocliente/shared-components/layout/
-   standalone-tokens) y en tailwind-input.css → tailwind.css regenerado. Por
-   eso los 3 overrides de abajo hoy son redundantes/refuerzo, no el único
-   origen del oro. Se conservan los colores semánticos no-cobalto: cian-info
-   (var(--pal-info-400)), verde-éxito (var(--pal-success-500)), sky-glow del wizard de venta.
-   Debe cargarse DESPUÉS de tailwind/shared-components/layout/erp-responsive
-   para ganar por orden. NO romper Tailwind: las utilidades bg-primary,
-   text-primary, etc. referencian var(--color-primary) en Tailwind v4, así que
-   este override las reapunta a oro sin recompilar.
+   Asigna valor a los tokens --erp-* (definidos solo acá; la paleta vive en
+   palette.css) y ajusta utilidades Tailwind de texto por contraste (AA).
+   No redefine componentes: su aspecto se declara en shared-components.css.
+   Debe cargarse DESPUÉS de tailwind/shared-components/layout para ganar
+   por orden a las utilidades de la misma capa.
    ========================================================================== */
 
 :root {
-    /* --- Acento: azul ML-anterior -> oro Mercado Libre --- */
-    --color-primary: var(--pal-accent);
-
-    /* --- Fondo/superficies: paleta oscura refinada ML --- */
-    --color-background-dark: var(--pal-neutral-950);
-
-    /* --- Remapeo de tokens ERP (consumidos por shared-components.css) --- */
     --erp-bg:             var(--pal-neutral-950);
     --erp-surface:        var(--pal-neutral-900);
     --erp-surface-raised: var(--pal-neutral-850);
@@ -39,66 +16,14 @@
     --erp-border:         color-mix(in srgb, var(--pal-white) 7%, transparent);
     --erp-border-muted:   color-mix(in srgb, var(--pal-white) 4.5%, transparent);
     --erp-text:           var(--pal-neutral-100);
-    --erp-text-muted:     var(--pal-neutral-400);
-    --erp-text-faint:     var(--pal-neutral-500);
     --erp-primary:        var(--pal-accent);
     --erp-primary-hover:  var(--pal-accent-400);
     --erp-primary-faint:  color-mix(in srgb, var(--pal-accent) 13%, transparent);
-
-    /* --- Tipografía ML --- */
-    --font-display: 'Hanken Grotesk', 'Inter', system-ui, sans-serif;
-
-    /* --- Tokens ML expuestos para normalización por módulo (.ml-*) --- */
-    --ml-bg:        var(--pal-neutral-950);
-    --ml-panel:     var(--pal-neutral-900);
-    --ml-panel-2:   var(--pal-neutral-850);
-    --ml-elev:      var(--pal-neutral-800);
-    --ml-ink:       var(--pal-neutral-100);
-    --ml-muted:     var(--pal-neutral-400);
-    --ml-faint:     var(--pal-neutral-500);
-    --ml-line:      color-mix(in srgb, var(--pal-white) 7%, transparent);
-    --ml-line-2:    color-mix(in srgb, var(--pal-white) 4.5%, transparent);
-    --ml-line-3:    color-mix(in srgb, var(--pal-white) 11%, transparent);
-    --ml-gold:      var(--pal-accent);
-    --ml-gold-soft: color-mix(in srgb, var(--pal-accent) 13%, transparent);
-    --ml-green:     var(--pal-success-400);
-    --ml-amber:     var(--pal-warning-400);
-    --ml-red:       var(--pal-danger-400);
-    --ml-blue:      var(--pal-info-400);
-    --ml-mono:      'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    --ml-radius:    13px;
 }
 
-/* Tipografía base ML en toda la app (las utilidades font-display también la usan vía var). */
+/* Tipografía base en toda la app. */
 body {
     font-family: var(--font-display);
-}
-
-/* --- Fixes puntuales de acento (clases existentes que hardcodean el azul) --- */
-
-/* Texto de acento sobre fondo oscuro: azul var(--pal-info-400) -> oro */
-.text-primary-on-dark {
-    color: var(--pal-accent);
-}
-
-/* Barra de item de nav activo: azul -> oro */
-.nav-item-active {
-    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--pal-accent) 85%, transparent);
-}
-
-/* Botón primario sólido (único acento sólido con texto claro):
-   azul + texto blanco -> oro + texto oscuro (contraste correcto, igual que .btn.primary de ML). */
-.btn-erp-primary {
-    background-color: var(--pal-accent);
-    color: var(--pal-on-accent);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--pal-accent) 22%, transparent);
-}
-.btn-erp-primary:hover {
-    background-color: var(--pal-accent-400);
-    color: var(--pal-on-accent);
-}
-.btn-erp-primary:focus-visible {
-    outline-color: var(--pal-accent);
 }
 
 /* ==========================================================================
@@ -118,8 +43,6 @@ body {
     --erp-fg-4: var(--pal-neutral-450);   /* placeholder / tenue ~6.4:1 (mínimo permitido) */
     --erp-text-muted: var(--erp-fg-2);
     --erp-text-faint: var(--erp-fg-3);
-    --ml-muted:       var(--erp-fg-2);
-    --ml-faint:       var(--erp-fg-3);
 
     --erp-fs-min: 0.75rem; /* tamaño mínimo absoluto de texto (12px) */
 
@@ -148,19 +71,6 @@ body {
     .text-\[9px\], .text-\[\.68rem\] { font-size: var(--erp-fs-min); }
 }
 input::placeholder, textarea::placeholder { color: var(--erp-fg-4); opacity: 1; }
-
-/* Componentes con color/tamaño hardcodeado en shared-components.css */
-.btn-erp-ghost { color: var(--erp-fg-1); }
-.row-action { color: var(--erp-fg-3); font-size: 0.8125rem; }
-.chip-erp { font-size: 0.75rem; color: var(--erp-fg-1); }
-.chip-erp-success { color: var(--pal-success-400); }
-.chip-erp-warning { color: var(--pal-warning-300); }
-.chip-erp-danger  { color: var(--pal-danger-300); }
-.chip-erp-primary { color: var(--pal-accent); }
-.badge-erp-neutral { color: var(--erp-fg-1); }
-.badge-erp-success { color: var(--pal-success-400); }
-.badge-erp-warning { color: var(--pal-warning-300); }
-.badge-erp-danger  { color: var(--pal-danger-300); }
 
 /* Texto sobre fondo dorado sólido: el blanco daba 1.6:1. Se usa la misma tinta oscura de .btn-erp-primary. */
 @layer utilities {

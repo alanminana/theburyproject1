@@ -120,6 +120,26 @@ public class LayoutUiContractTests
         Assert.Contains("data-open-ticket-modal", layout);
     }
 
+    // ── Landmarks y recursos (GLOB-01B) ──────────────────────────────────
+
+    [Fact]
+    public void Layout_ElHeaderQuedaFueraDeMain()
+    {
+        // "Ir al contenido principal" apunta a <main>: si envuelve al header, no saltea nada.
+        var layout = ReadLayout();
+        var main = layout.IndexOf("<main id=\"main-content\"", StringComparison.Ordinal);
+        Assert.True(layout.IndexOf("</header>", StringComparison.Ordinal) < main, "el header debe cerrar antes de <main>");
+        Assert.True(layout.IndexOf("@RenderBody()", StringComparison.Ordinal) > main);
+    }
+
+    [Fact]
+    public void Layout_NoPideRecursosAServidoresExternos()
+    {
+        var layout = ReadLayout();
+        Assert.DoesNotContain("href=\"http", layout);
+        Assert.DoesNotContain("src=\"http", layout);
+    }
+
     // ── _Layout.cshtml: scripts globales ─────────────────────────────────
 
     [Fact]
@@ -203,6 +223,16 @@ public class LayoutUiContractTests
     }
 
     [Fact]
+    public void ConfirmModal_EsDialogNativoSinSemanticaManual()
+    {
+        var modal = ReadShared("_ConfirmModal.cshtml");
+        Assert.Contains("<dialog id=\"confirmModal\"", modal);
+        Assert.DoesNotContain("role=\"dialog\"", modal);
+        Assert.DoesNotContain("aria-modal", modal);
+        Assert.Contains("showModal()", ReadJs("shared-ui.js"));
+    }
+
+    [Fact]
     public void ConfirmModal_TieneIdConfirmModalBody()
     {
         var modal = ReadShared("_ConfirmModal.cshtml");
@@ -212,7 +242,7 @@ public class LayoutUiContractTests
     [Fact]
     public void ConfirmModal_TieneIdConfirmModalAction()
     {
-        // shared-ui.js clona este botón para reemplazar listeners anteriores.
+        // shared-ui.js rotula este botón y ejecuta desde él el callback vigente.
         var modal = ReadShared("_ConfirmModal.cshtml");
         Assert.Contains("id=\"confirmModalAction\"", modal);
     }

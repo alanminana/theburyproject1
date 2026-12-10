@@ -28,7 +28,7 @@
 /* Sólo el host de pantalla completa (Views/Cotizacion/Index_tw.cshtml) come el
    padding del shell. Embebido en la pestaña Cotizar de Venta/Create el parcial
    convive con el wizard y debe respetar el padding de la página. */
-body:has(.cotz-standalone) #main-content>div:last-child {
+body:has(.cotz-standalone) #main-content {
    padding: 0 !important;
 }
 

@@ -1418,7 +1418,7 @@ fieldset.inv-panel {
         margin: 12mm;
     }
 
-    body:has(.inv-imprimible) :is(#sidebar, #main-content > header, .modulo-barra, .toast-msg, [data-ticket-fab], #ticket-fab, .inv-no-print),
+    body:has(.inv-imprimible) :is(#sidebar, #erp-columna > header, .modulo-barra, .toast-msg, [data-ticket-fab], #ticket-fab, .inv-no-print),
     body:has(.inv-imprimible) > :not(#erp-app-shell) {
         display: none !important;
     }
@@ -1426,7 +1426,7 @@ fieldset.inv-panel {
     /* El layout de la app es una caja con scroll propio: en papel todo tiene que fluir en varias páginas. */
     html:has(.inv-imprimible),
     body:has(.inv-imprimible),
-    body:has(.inv-imprimible) :is(#erp-app-shell, #main-content, #main-content > div, .inv-imprimible, .inv-table-wrap) {
+    body:has(.inv-imprimible) :is(#erp-app-shell, #erp-columna, #main-content, #main-content > div, .inv-imprimible, .inv-table-wrap) {
         display: block !important;
         height: auto !important;
         max-height: none !important;

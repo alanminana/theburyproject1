@@ -1,4 +1,8 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    // Pantallas del módulo Inventario: cargan además sus componentes (CSS en el head, JS al final).
+    var esInventario = NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString());
+}
 <!DOCTYPE html>
 <html class="dark" lang="es">
 
@@ -14,16 +18,14 @@
     <meta name="description"
           content="@(ViewData["MetaDescription"] as string ?? "Sistema de gestión integral TheBuryProject")" />
 
-    <link rel="icon" type="image/png" href="~/ico/bury-logo-256.png" asp-append-version="true" />
+    <link rel="icon" type="image/png" href="~/ico/bury-logo-64.png" asp-append-version="true" />
 
-    <!-- Fuentes locales: Inter + Material Symbols Outlined -->
+    @* Precarga de lo que se pinta en toda pantalla (texto e íconos). La URL coincide con la de local-fonts.css (sin versión). *@
+    <link rel="preload" href="~/fonts/hanken-grotesk-var-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/fonts/material-symbols-outlined-fill.woff2" as="font" type="font/woff2" crossorigin />
+
+    <!-- Fuentes locales: Inter, Hanken Grotesk, JetBrains Mono y Material Symbols Outlined -->
     <link rel="stylesheet" href="~/css/local-fonts.css" asp-append-version="true" />
-
-    <!-- Tipografía tema Mercado Libre (Hanken Grotesk + JetBrains Mono) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
     <!-- Tailwind CSS v4 -->
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
@@ -42,7 +44,7 @@
 
     <!-- Tema Mercado Libre global (override de tokens; debe ir último) -->
     <link rel="stylesheet" href="~/css/theme-ml.css" asp-append-version="true" />
-    @if (NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString()))
+    @if (esInventario)
     {
         <link rel="stylesheet" href="~/css/inventario-ui.css" asp-append-version="true" />
         <link rel="stylesheet" href="~/css/inventario-pantallas.css" asp-append-version="true" />
@@ -112,12 +114,13 @@
                style="background-color:var(--pal-neutral-925);">
 
             <!-- Brand -->
-            <a asp-controller="Home" asp-action="Index" title="TheBuryProject — Inicio"
+            <a asp-controller="Home" asp-action="Index" title="TheBuryProject — Inicio" aria-label="TheBuryProject — Inicio"
                class="p-6 flex items-center gap-3 no-underline text-inherit overflow-hidden">
 
                 <div
                     class="size-10 rounded-full shrink-0 overflow-hidden bg-slate-700 flex items-center justify-center">
-                    <img src="~/ico/bury-logo-256.png" alt="TheBuryProject" class="w-full h-full object-contain" />
+                    <img src="~/ico/bury-logo-64.png" srcset="/ico/bury-logo-64.png 1x, /ico/bury-logo-256.png 2x" width="40" height="40"
+                         alt="" class="w-full h-full object-contain" />
                 </div>
 
                 <div class="flex flex-col sidebar-label">
@@ -183,8 +186,8 @@
         <!-- Overlay mobile -->
         <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden" aria-hidden="true"></div>
 
-        <!-- Main content -->
-        <main id="main-content" tabindex="-1" class="flex-1 flex flex-col overflow-hidden">
+        <!-- Columna principal: header (banner) y, aparte, el contenido (main) -->
+        <div id="erp-columna" class="flex-1 flex flex-col overflow-hidden">
 
             <!-- Header -->
             <header class="h-16 border-b border-slate-700 flex items-center justify-between px-4 sm:px-6 lg:px-8"
@@ -348,8 +351,8 @@
                 </div>
             </header>
 
-            <!-- Page content -->
-            <div class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8" data-moneda-raiz
+            <!-- Page content: destino de "Ir al contenido principal" y único contenedor con scroll -->
+            <main id="main-content" tabindex="-1" class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8" data-moneda-raiz
                  data-moneda-pantalla="@(PantallaMonedaFija() ? "fija" : "convertible")"
                  data-moneda-precios="@(PantallaDePreciosDeCatalogo() ? "true" : "false")"
                  style="background-color:var(--pal-neutral-950);padding-bottom:6rem;">
@@ -359,8 +362,8 @@
                     <partial name="_ModuloTabs" model="barraModulo" />
                 }
                 @RenderBody()
-            </div>
-        </main>
+            </main>
+        </div>
     </div>
 
     <!-- Floating ticket button -->
@@ -400,7 +403,7 @@
     @await Component.InvokeAsync("TokenMonetario")
     <script src="~/js/fecha-defaults.js" asp-append-version="true"></script>
     <script src="~/js/shared-ui.js" asp-append-version="true"></script>
-    @if (NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString()))
+    @if (esInventario)
     {
         <script src="~/js/inventario-ui.js" asp-append-version="true"></script>
     }
