@@ -1511,8 +1511,11 @@ Rama `task/glob05-coord` sobre `a4035a64`. Sin migraciones ni cambios de reglas,
 - **Órdenes de compra:** eliminar una orden inexistente o ya eliminada informa error; corregido el texto mal
   codificado de `OrdenCompraController`.
 - Validado en la app (base nueva, CSP Enforce): nombres con comillas en alta de orden y en el modal de producto
-  (1440 y 390, sin errores de consola) y mensaje de error al eliminar dos veces (1440). Selector de Proveedor:
-  solo harness.
+  (1440 y 390, sin errores de consola) y mensaje de error al eliminar dos veces (1440).
+- Antes de integrar, en Chromium, Firefox y WebKit (1440, base nueva): selector de Proveedor, alta de orden, éxito y
+  error al eliminar, y formularios de Publicaciones, con los datos enviados comprobados. Observado, sin corregir: si el
+  buscador del selector queda en el borde inferior del panel, la lista se abre fuera de la ventana (visto en WebKit;
+  el posicionamiento no cambió en esta tanda). Queda para la intervención de Proveedor.
 - **Barrido de las 297 vistas:** sin otros formularios anidados ni handlers inline.
 - **Formato de moneda:** el canónico es `TheBury.formatCurrency` (ARS, 2 decimales). Las variantes locales difieren
   en decimales o símbolo; se consolidan por módulo y solo si la salida es idéntica. Nada cambia globalmente.
