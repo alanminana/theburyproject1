@@ -2,28 +2,27 @@
 
 /* ══════════════════════════════════════════════════════════════
    SISTEMA DE ÍCONOS — UI-5A
-   Base: normaliza comportamiento de Material Symbols Outlined.
-   Las reglas aquí actúan de inmediato para páginas con Layout.
-   La fuente canónica de futura compilación es tailwind-input.css.
+   Tamaños de Material Symbols. Familia, ligaduras y alineación: layout.css.
    ══════════════════════════════════════════════════════════════ */
 
-/* Base: normalización global de todos los íconos */
-.material-symbols-outlined {
-    line-height: 1;
-    vertical-align: middle;
-    flex-shrink: 0;
-    user-select: none;
-}
-
-/* Tamaños semánticos del ERP */
+/* Tamaños semánticos del ERP (única definición). */
 .icon-erp-sm { font-size: 16px; }   /* labels inline, checkboxes, indicadores pequeños */
-.icon-erp    { font-size: 18px; }   /* default ERP: nav, inputs, botones canónicos */
 .icon-erp-md { font-size: 20px; }   /* cards header, acciones destacadas */
-.icon-erp-lg { font-size: 24px; }   /* header, quick-actions, elementos prominentes */
 
-/* Roles de uso */
-.icon-erp-inline { vertical-align: -0.125em; }  /* ajuste para íconos en texto corrido */
-.icon-erp-muted  { opacity: 0.55; }              /* decorativo, no prioritario */
+/* Con caja fija: !important porque deben ganar a los utilitarios text-* del mismo elemento. */
+.icon-erp {                          /* default ERP: nav, inputs, botones */
+    width: 20px;
+    height: 20px;
+    font-size: 20px !important;
+    line-height: 20px !important;
+}
+.icon-erp-lg,                        /* header, elementos prominentes */
+.icon-size-22 {
+    width: 22px;
+    height: 22px;
+    font-size: 22px !important;
+    line-height: 22px !important;
+}
 
 /* ── Devolucion quick-modal layout ──
    Used by Views/Shared/_VentaDevolucionModal.cshtml
@@ -120,24 +119,6 @@
     #modal-devolucion-venta .devolucion-quick-modal__action-btn {
         width: auto;
     }
-}
-
-/* ── Seguridad: permisos-rol actions row ──
-   Used by Views/Shared/_SeguridadPermisosRolTab.cshtml
-*/
-@media (min-width: 640px) {
-    #permissionsRoleActions {
-        width: auto;
-        flex-direction: row;
-    }
-
-    #permissionsRoleActions .permissions-role-action {
-        width: auto;
-    }
-}
-
-.icon-size-22 {
-    font-size: 22px;
 }
 
 .modal-scroll-90-200 {
@@ -298,7 +279,7 @@
     box-shadow: 0 4px 14px color-mix(in srgb, var(--pal-accent) 22%, transparent);
     transition: background-color 0.15s ease, opacity 0.15s ease;
 }
-.btn-erp-primary:hover  { background-color: var(--pal-accent-400); }
+.btn-erp-primary:hover  { background-color: var(--pal-accent-400); color: var(--pal-on-accent); }
 .btn-erp-primary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 .btn-erp-primary:disabled,
 .btn-erp-primary[aria-disabled="true"] {
@@ -347,7 +328,7 @@
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: transparent;
-    color: var(--erp-fg-2, var(--pal-neutral-350));              /* slate-400 */
+    color: var(--erp-fg-1, var(--pal-neutral-250));
     font-size: 0.875rem;
     font-weight: 600;
     text-decoration: none;
@@ -641,10 +622,10 @@
 }
 
 .badge-erp-primary  { background-color: color-mix(in srgb, var(--pal-accent) 12%, transparent); color: var(--pal-accent); border: 1px solid color-mix(in srgb, var(--pal-accent) 20%, transparent); }
-.badge-erp-neutral  { background-color: var(--pal-neutral-800); color: var(--erp-fg-2, var(--pal-neutral-350)); border: 1px solid var(--pal-neutral-700); }
+.badge-erp-neutral  { background-color: var(--pal-neutral-800); color: var(--erp-fg-1, var(--pal-neutral-250)); border: 1px solid var(--pal-neutral-700); }
 .badge-erp-success  { background-color: color-mix(in srgb, var(--pal-success-500) 10%, transparent); color: var(--pal-success-400); border: 1px solid color-mix(in srgb, var(--pal-success-500) 20%, transparent); }
-.badge-erp-warning  { background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent); color: var(--pal-warning-400); border: 1px solid color-mix(in srgb, var(--pal-warning-500) 20%, transparent); }
-.badge-erp-danger   { background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);  color: var(--pal-danger-400); border: 1px solid transparent; }
+.badge-erp-warning  { background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent); color: var(--pal-warning-300); border: 1px solid color-mix(in srgb, var(--pal-warning-500) 20%, transparent); }
+.badge-erp-danger   { background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);  color: var(--pal-danger-300); border: 1px solid transparent; }
 .badge-erp-info     { background-color: color-mix(in srgb, var(--pal-info-500) 10%, transparent); color: var(--pal-info-400); border: 1px solid color-mix(in srgb, var(--pal-info-500) 20%, transparent); }
 
 /* ══════════════════════════════════════════════════════════════
@@ -670,8 +651,8 @@
     padding: 0.375rem 0.625rem;
     border-radius: 0.5rem;
     background-color: transparent;
-    color: var(--erp-fg-3, var(--pal-neutral-400));              /* slate-500 */
-    font-size: var(--erp-fs-min, 0.75rem);
+    color: var(--erp-fg-3, var(--pal-neutral-400));
+    font-size: 0.8125rem;
     font-weight: 600;
     text-decoration: none;
     border: none;
@@ -726,8 +707,7 @@
 }
 
 /* -- Disabled state -- */
-/* Doble clase: theme-ml.css (se carga después) redefine `.row-action { color }`
-   con la misma especificidad y dejaba los deshabilitados idénticos a los activos. */
+/* Doble clase: gana a `.row-action { color }` de hojas de módulo cargadas después. */
 .row-action.row-action--disabled,
 .row-action[aria-disabled="true"] {
     color: var(--erp-fg-3, var(--pal-neutral-400));
@@ -978,9 +958,9 @@ select:not(.filter-select-erp):not(.caja-select):not(.credito-select):not(.credi
     border: 1px solid var(--pal-neutral-700);
     background-color: var(--pal-neutral-800);
     padding: 0.25rem 0.75rem;
-    font-size: var(--erp-fs-min, 0.75rem);        /* 11px — metadato, no texto operativo */
+    font-size: 0.75rem;                           /* metadato, no texto operativo */
     font-weight: 600;
-    color: var(--erp-fg-2, var(--pal-neutral-350));
+    color: var(--erp-fg-1, var(--pal-neutral-250));
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -991,8 +971,8 @@ select:not(.filter-select-erp):not(.caja-select):not(.credito-select):not(.credi
 
 /* Variantes semánticas de chip */
 .chip-erp-success { background-color: color-mix(in srgb, var(--pal-success-500) 10%, transparent); color: var(--pal-success-400); border-color: color-mix(in srgb, var(--pal-success-500) 20%, transparent); }
-.chip-erp-warning { background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent); color: var(--pal-warning-400); border-color: color-mix(in srgb, var(--pal-warning-500) 20%, transparent); }
-.chip-erp-danger  { background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);  color: var(--pal-danger-400); border-color: transparent; }
+.chip-erp-warning { background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent); color: var(--pal-warning-300); border-color: color-mix(in srgb, var(--pal-warning-500) 20%, transparent); }
+.chip-erp-danger  { background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);  color: var(--pal-danger-300); border-color: transparent; }
 .chip-erp-primary { background-color: color-mix(in srgb, var(--pal-accent) 10%, transparent);  color: var(--pal-accent); border-color: color-mix(in srgb, var(--pal-accent) 20%, transparent); }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1055,201 +1035,7 @@ select:not(.filter-select-erp):not(.caja-select):not(.credito-select):not(.credi
 }
 
 /* ══════════════════════════════════════════════════════════════
-   GRUPO DE BOTONES — UI-5B
-   .btn-group-erp → toolbar compacta de botones relacionados
-   ══════════════════════════════════════════════════════════════ */
-
-.btn-group-erp {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--pal-neutral-800);
-    background-color: var(--pal-neutral-925);
-    padding: 0.25rem;
-}
-
-/* ══════════════════════════════════════════════════════════════
-   COMPONENTES COMERCIALES — UX-COMERCIAL-1A
-   Design tokens para Venta + Cotización.
-   NOTA: estas clases están definidas pero NO aplicadas en vistas todavía.
-   Se aplicarán en fases: COTIZ-1/2/3 y VENTAS-UX-1/2/3.
-   ══════════════════════════════════════════════════════════════ */
-
-/* ──────────────────────────────────────────────────────────────
-   1. PAYMENT-OPTION-CARD
-   Card clickeable/seleccionable para medios de pago en Venta.
-   Uso previsto: selector de efectivo / débito / crédito / QR / otro.
-   ────────────────────────────────────────────────────────────── */
-
-.payment-option-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.375rem;
-    padding: 0.875rem 1rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--pal-neutral-700);
-    background-color: var(--pal-neutral-875);
-    color: var(--pal-neutral-350);
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    min-height: 3rem;
-    min-width: 6rem;
-    text-align: left;
-    user-select: none;
-    position: relative;
-}
-
-.payment-option-card:hover {
-    background-color: var(--pal-neutral-850);
-    border-color: var(--pal-neutral-600);
-    color: var(--pal-neutral-200);
-}
-
-.payment-option-card:focus-visible {
-    outline: 2px solid var(--pal-accent);
-    outline-offset: 2px;
-}
-
-.payment-option-card--selected {
-    background-color: color-mix(in srgb, var(--pal-accent) 10%, transparent);
-    border-color: color-mix(in srgb, var(--pal-accent) 50%, transparent);
-    color: var(--pal-neutral-200);
-}
-
-.payment-option-card--selected:hover {
-    background-color: color-mix(in srgb, var(--pal-accent) 15%, transparent);
-    border-color: color-mix(in srgb, var(--pal-accent) 65%, transparent);
-}
-
-.payment-option-card--blocked {
-    background-color: var(--pal-neutral-925);
-    border-color: var(--pal-neutral-800);
-    color: var(--erp-fg-4, var(--pal-neutral-450));
-    cursor: not-allowed;
-    pointer-events: none;
-}
-
-.payment-option-card--warning {
-    background-color: color-mix(in srgb, var(--pal-warning-500) 6%, transparent);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 30%, transparent);
-    color: var(--pal-neutral-350);
-}
-
-.payment-option-card--warning:hover {
-    background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 45%, transparent);
-}
-
-/* ──────────────────────────────────────────────────────────────
-   2. PAYMENT-STATUS-CHIP
-   Chip compacto para estado del medio de pago en fila/modal.
-   Uso previsto: disponible / bloqueado / requiere cliente / seleccionado.
-   ────────────────────────────────────────────────────────────── */
-
-.payment-status-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 9999px;
-    padding: 0.125rem 0.5rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    border: 1px solid transparent;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.payment-status-chip .material-symbols-outlined {
-    font-size: 14px;
-    line-height: 1;
-}
-
-.payment-status-chip--available {
-    background-color: color-mix(in srgb, var(--pal-success-500) 10%, transparent);
-    color: var(--pal-success-400);
-    border-color: color-mix(in srgb, var(--pal-success-500) 20%, transparent);
-}
-
-.payment-status-chip--blocked {
-    background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
-    color: var(--pal-danger-400);
-    border-color: transparent;
-}
-
-.payment-status-chip--requires-client {
-    background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-    color: var(--pal-warning-400);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 20%, transparent);
-}
-
-.payment-status-chip--selected {
-    background-color: color-mix(in srgb, var(--pal-accent) 12%, transparent);
-    color: var(--pal-accent);
-    border-color: color-mix(in srgb, var(--pal-accent) 20%, transparent);
-}
-
-/* ──────────────────────────────────────────────────────────────
-   3. COMMERCIAL-CONTEXT-BAR
-   Barra de contexto para Venta / Cotización (cliente, condición, total).
-   Uso previsto: header secundario sticky-ready dentro del body de la vista.
-   No fuerza position:fixed global todavía.
-   ────────────────────────────────────────────────────────────── */
-
-.commercial-context-bar {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    padding: 0.625rem 1rem;
-    background-color: var(--pal-neutral-875);
-    border-bottom: 1px solid var(--pal-neutral-800);
-    border-radius: 0.5rem;
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--pal-black) 25%, transparent);
-    font-size: 0.8125rem;
-    color: var(--pal-neutral-350);
-    width: 100%;
-    min-height: 2.75rem;
-}
-
-.commercial-context-bar .material-symbols-outlined {
-    font-size: 16px;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-    flex-shrink: 0;
-}
-
-/* ──────────────────────────────────────────────────────────────
-   4. PRODUCT-PAYMENT-BADGE
-   Badge inline para fila/card de producto cuando el pago difiere del global.
-   Uso previsto: indicador visual compacto en listado de productos de venta.
-   ────────────────────────────────────────────────────────────── */
-
-.product-payment-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    border-radius: 0.375rem;
-    padding: 0.125rem 0.4rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-    color: var(--pal-warning-400);
-    border: 1px solid color-mix(in srgb, var(--pal-warning-500) 20%, transparent);
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.product-payment-badge .material-symbols-outlined {
-    font-size: 12px;
-    line-height: 1;
-}
-
-/* ──────────────────────────────────────────────────────────────
-   5. QUOTE-STATE-BADGE
+   QUOTE-STATE-BADGE
    Badge de estado para Cotización (presupuesto/simulación).
    Uso previsto: columna "Estado" en Cotizacion/Index, cabecera de Detalles.
    Estados: Emitida (acción pendiente) / Convertida (éxito) /
@@ -1300,172 +1086,7 @@ select:not(.filter-select-erp):not(.caja-select):not(.credito-select):not(.credi
     border-color: var(--pal-neutral-700);
 }
 
-/* ──────────────────────────────────────────────────────────────
-   6. TOTAL-BREAKDOWN-CARD
-   Card para desglose de totales: Subtotal / Descuento / IVA / Total.
-   Uso previsto: panel lateral o inferior en Venta/Create y Cotización.
-   ────────────────────────────────────────────────────────────── */
-
-.total-breakdown-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    border-radius: 0.75rem;
-    border: 1px solid var(--pal-neutral-800);
-    background-color: var(--pal-neutral-875);
-    overflow: hidden;
-    width: 100%;
-}
-
-.total-breakdown-card__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.5rem 0.875rem;
-    font-size: 0.8125rem;
-    color: var(--erp-fg-2, var(--pal-neutral-350));
-    border-bottom: 1px solid var(--pal-neutral-850);
-}
-
-.total-breakdown-card__row:last-child {
-    border-bottom: none;
-}
-
-.total-breakdown-card__row--total {
-    border-top: 1px solid var(--pal-neutral-700);
-    padding-top: 0.625rem;
-    padding-bottom: 0.625rem;
-    color: var(--pal-neutral-200);
-    font-weight: 700;
-    font-size: 0.9375rem;
-}
-
-.total-breakdown-card__label {
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-    font-size: var(--erp-fs-min, 0.75rem);
-}
-
-.total-breakdown-card__value {
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    color: var(--pal-neutral-350);
-}
-
-.total-breakdown-card__row--total .total-breakdown-card__value {
-    color: var(--pal-neutral-200);
-    font-size: 1rem;
-}
-
-/* ──────────────────────────────────────────────────────────────
-   7. STICKY-ACTION-FOOTER
-   Footer mobile para CTAs inferiores (Confirmar venta, Convertir cotización, etc.).
-   Uso previsto: overlay fixed en mobile para acciones primarias de Venta y Cotización.
-   No está aplicado en vistas todavía.
-   ────────────────────────────────────────────────────────────── */
-
-.sticky-action-footer {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.75rem 1rem;
-    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    background-color: color-mix(in srgb, var(--pal-neutral-925) 95%, transparent);
-    border-top: 1px solid var(--pal-neutral-800);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 -4px 16px color-mix(in srgb, var(--pal-black) 35%, transparent);
-}
-
-@media (min-width: 768px) {
-    .sticky-action-footer {
-        display: none;
-    }
-}
-
-/* ──────────────────────────────────────────────────────────────
-   OPCIONALES — UX-COMERCIAL-1A
-   ────────────────────────────────────────────────────────────── */
-
-/* 8. CONDITION-WARNING-PANEL
-   Panel de advertencia para condición de venta restringida o crédito limitado.
-   Uso previsto: alerta inline en Venta/Create cuando la condición requiere acción. */
-
-.condition-warning-panel {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.625rem;
-    padding: 0.75rem 1rem;
-    border-radius: 0.625rem;
-    background-color: color-mix(in srgb, var(--pal-warning-500) 7%, transparent);
-    border: 1px solid color-mix(in srgb, var(--pal-warning-500) 25%, transparent);
-    color: var(--pal-neutral-350);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    width: 100%;
-}
-
-.condition-warning-panel .material-symbols-outlined {
-    font-size: 18px;
-    color: var(--pal-warning-400);
-    flex-shrink: 0;
-    margin-top: 0.0625rem;
-}
-
-/* 9. CREDIT-SUMMARY-PANEL
-   Panel compacto de resumen de crédito disponible.
-   Uso previsto: contexto de crédito en Venta/Create cuando el cliente tiene crédito. */
-
-.credit-summary-panel {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.625rem 0.875rem;
-    border-radius: 0.625rem;
-    background-color: color-mix(in srgb, var(--pal-info-500) 7%, transparent);
-    border: 1px solid color-mix(in srgb, var(--pal-info-500) 20%, transparent);
-    color: var(--pal-neutral-350);
-    font-size: 0.8125rem;
-    width: 100%;
-}
-
-.credit-summary-panel .material-symbols-outlined {
-    font-size: 18px;
-    color: var(--pal-info-400);
-    flex-shrink: 0;
-}
-
-/* 10. COMMERCIAL-SUMMARY-BAR
-    Barra de resumen horizontal para totales comerciales en estado comprimido.
-    Uso previsto: versión colapsada del breakdown en mobile o header de sección. */
-
-.commercial-summary-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.5rem 0.875rem;
-    border-radius: 0.5rem;
-    background-color: var(--pal-neutral-850);
-    border: 1px solid var(--pal-neutral-800);
-    font-size: 0.8125rem;
-    color: var(--erp-fg-2, var(--pal-neutral-350));
-    width: 100%;
-    flex-wrap: wrap;
-}
-
-.commercial-summary-bar__total {
-    font-weight: 700;
-    color: var(--pal-neutral-200);
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-}
-
-/* 11. FACTURA-TOTALES
+/* FACTURA-TOTALES
     Tarjetas Subtotal / IVA / Total a facturar de Views/Shared/_FacturaCamposEmision.cshtml.
     El partial vive en hosts de ancho muy distinto (modal "Emitir factura" de Venta/Details y
     modal "Facturar al confirmar" del Cotizador, ~10rem más angosto), por eso la grilla responde

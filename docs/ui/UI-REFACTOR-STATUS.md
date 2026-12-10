@@ -67,6 +67,17 @@ Leyenda:
 `proveedor-modal-base.js` dejó de detectar el confirmador por la clase `hidden`.
 Fuera de alcance: `InvUI.confirmar`, `data-confirm` de `csp-actions.js` y el resto de los modales.
 
+## GLOB-02B — consolidación del CSS compartido (2026-12-09)
+
+Sin cambios de vistas ni de JavaScript. Una sola definición para tokens `--erp-*` (`theme-ml.css`),
+componentes (`shared-components.css`) e íconos; retirado el CSS sin consumidores (clases comerciales y
+de página nunca aplicadas, y `site.css`, `dark-theme.css`, `mercadolibre-dashboard.css`,
+`mercadolibre-module.css`, que ninguna vista enlazaba). Sin cambio visual buscado.
+
+- Pendiente: breakpoints dispares en hojas de módulo (639 / 639.98 / 640), `@layer` para el CSS propio,
+  `.material-symbols-outlined` definido además en `tailwind-input.css`, `local-fonts.css` y
+  `standalone-tokens.css`, y el literal `#f5c51880` de `section-header-erp`.
+
 ## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
 
 297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`
