@@ -217,6 +217,36 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
     });
 })();
 
+// ── Teclado de pestañas: <div role="tablist" data-tabs-teclado> ──
+// Flechas, Inicio y Fin mueven el foco y activan con click(): cada pantalla conserva su propia lógica de activación.
+// El tabindex itinerante sigue a aria-selected, también cuando la pestaña se cambia por código.
+(function () {
+    'use strict';
+    document.querySelectorAll('[role="tablist"][data-tabs-teclado]').forEach(function (tablist) {
+        var tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+
+        function sync() {
+            var selected = tabs.find(function (tab) { return tab.getAttribute('aria-selected') === 'true'; }) || tabs[0];
+            tabs.forEach(function (tab) { tab.tabIndex = tab === selected ? 0 : -1; });
+        }
+
+        tablist.addEventListener('keydown', function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            var i = tabs.indexOf(e.target);
+            if (i < 0) return;
+            var next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            var tab = tabs[(next + tabs.length) % tabs.length];
+            tab.focus();
+            tab.click();
+        });
+
+        new MutationObserver(sync).observe(tablist, { subtree: true, attributeFilter: ['aria-selected'] });
+        sync();
+    });
+})();
+
 /**
  * Normalize a string for accent-insensitive search (NFD + lowercase).
  */
