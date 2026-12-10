@@ -1465,6 +1465,16 @@ sub-agentes aislados (A diseño 25/40, B detector: 0 hallazgos) y `polish`.
   servicio sigue calculando todo (el gate del controller sigue siendo `dashboard.view`).
 - *Deuda menor restante:* ninguna conocida del módulo.
 
+## GLOB-03B — Confirmaciones unificadas (2026-12-10)
+
+- Cliente, garante, Seguridad, Proveedor, documentos de cliente, Cotización, Mercado Libre y Orden de
+  compra usan el diálogo global; ningún `form.submit()` tras confirmar en esos flujos y ningún camino
+  ejecuta sin preguntar cuando falta el confirmador.
+- Rojo solo para acciones destructivas o irreversibles (decisión del propietario).
+- `data-prevent-double-submit` en los envíos que mueven stock o dinero tocados.
+- Pendiente: `InvUI.confirmar` (sin converger), acuerdos de Mora sin confirmación y formularios de
+  Orden de compra sin anti doble envío.
+
 ## Backlog transversal
 
 **P2 — horizontal-scroll-affordance: resuelto (2026-12-10)**
