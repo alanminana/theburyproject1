@@ -103,7 +103,7 @@ const CASOS = [
     {
         nombre: 'registrar un pago', marca: 'data-mora-acuerdo-pago', estado: 'Activo',
         boton: 'Registrar pago', titulo: 'Registrar pago del acuerdo', rotulo: 'Registrar pago', motivo: false,
-        texto: '¿Registrar este pago del acuerdo ACU-1? Cuota 1 del acuerdo, pendiente $ 1.500,00. El cobro se asienta en tu caja abierta con el medio de pago elegido y no hay una opción para anularlo.',
+        texto: '¿Registrar este pago del acuerdo ACU-1? Cuota 1 del acuerdo, pendiente $ 1.500,00. El cobro se asienta en tu caja abierta con el medio de pago elegido (con su recargo o descuento, si tiene) y no hay una opción para anularlo.',
         envio: { ruta: '/Mora/RegistrarPagoAcuerdo', campos: { acuerdoId: '7', clienteId: '3', pasoEsperado: '1', medioPago: 'Transferencia', comprobante: 'TR-99' } },
     },
 ];

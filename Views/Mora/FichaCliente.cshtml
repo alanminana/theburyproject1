@@ -480,7 +480,7 @@
                                 @if (puedeGestionar && puedeCobrar && ac.Estado == EstadoAcuerdo.Activo && !string.IsNullOrEmpty(ac.ProximoPagoConcepto))
                                 {
                                     <form method="post" asp-controller="Mora" asp-action="RegistrarPagoAcuerdo" asp-route-returnUrl="@volverUrl" class="mt-2 flex flex-wrap items-end gap-2" data-mora-acuerdo-pago data-prevent-double-submit
-                                          data-confirm="¿Registrar este pago del acuerdo @ac.NumeroAcuerdo? @ac.ProximoPagoConcepto, pendiente @ac.ProximoPagoPendiente.ToString("C2"). El cobro se asienta en tu caja abierta con el medio de pago elegido y no hay una opción para anularlo."
+                                          data-confirm="¿Registrar este pago del acuerdo @ac.NumeroAcuerdo? @ac.ProximoPagoConcepto, pendiente @ac.ProximoPagoPendiente.ToString("C2"). El cobro se asienta en tu caja abierta con el medio de pago elegido (con su recargo o descuento, si tiene) y no hay una opción para anularlo."
                                           data-confirm-title="Registrar pago del acuerdo" data-confirm-label="Registrar pago">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="acuerdoId" value="@ac.AcuerdoId" />
