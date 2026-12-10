@@ -78,6 +78,19 @@ de página nunca aplicadas, y `site.css`, `dark-theme.css`, `mercadolibre-dashbo
   `.material-symbols-outlined` definido además en `tailwind-input.css`, `local-fonts.css` y
   `standalone-tokens.css`, y el literal `#f5c51880` de `section-header-erp`.
 
+## Integración de la tanda GLOB-01B + 02A + 02B (2026-12-10)
+
+Laboratorio con base nueva y datos sintéticos, CSP en `Enforce`, 1440×900 y 390×844:
+
+- VALIDADA: confirmador desde un formulario (Esc, Cancelar, fondo, foco devuelto, doble confirmación = un solo
+  envío), confirmador sobre el drawer de Proveedor, drawer de Proveedor, "Nueva categoría", "Nuevo producto",
+  Notas rápidas, enlace "Ir al contenido principal", menú móvil, fuentes locales sin pedidos externos.
+- VALIDADA (solo 1440; el botón se oculta hasta 1400 px, como antes): modal de reporte de incidencia.
+- NO VALIDADA: Mercado Libre con cuenta conectada (publicaciones y borradores).
+- Preexistente, fuera de la tanda: `/Identity/Account/Manage` responde 500 (sección `Scripts` sin renderizar en
+  el layout del paquete Identity); ninguna vista enlaza esa ruta.
+- Procedencia y licencias de fuentes: `wwwroot/fonts/LICENCIAS.txt`.
+
 ## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
 
 297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`
