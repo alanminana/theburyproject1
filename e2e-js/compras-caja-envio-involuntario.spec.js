@@ -97,7 +97,7 @@ test.describe('Compras: buscador de productos', () => {
 
     test('Enter con texto sin coincidencias no envía la orden y explica el motivo', async ({ page }) => {
         const posts = [];
-        await montar(page, HTML, ['ordencompra-form.js'], posts);
+        await montar(page, HTML, ['shared-ui.js', 'ordencompra-form.js'], posts);
         await page.fill('#inp-buscar-producto', 'zzzz');
         await page.press('#inp-buscar-producto', 'Enter');
         await page.waitForTimeout(500);
@@ -107,7 +107,7 @@ test.describe('Compras: buscador de productos', () => {
 
     test('Enter con coincidencia elige el producto y pasa a Cantidad, sin enviar', async ({ page }) => {
         const posts = [];
-        await montar(page, HTML, ['ordencompra-form.js'], posts);
+        await montar(page, HTML, ['shared-ui.js', 'ordencompra-form.js'], posts);
         await page.fill('#inp-buscar-producto', 'torn');
         await page.press('#inp-buscar-producto', 'Enter');
         await expect(page.locator('#inp-cantidad')).toBeFocused();

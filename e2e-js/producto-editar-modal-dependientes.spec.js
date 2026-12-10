@@ -62,6 +62,7 @@ function html() {
   window.ProductoModalTabs = { wire: function () { return { activate: function () {}, findTabForField: function () { return null; } }; } };
   window.ProductoCreditoPersonalUI = { renderCards: function () {}, aplicarModo: function () {}, wireModo: function () {} };
 </script>
+<script src="${ORIGIN}/shared-ui.js"></script>
 <script src="${ORIGIN}/inventario-ui.js"></script>
 <script src="${ORIGIN}/producto-modal-validacion.js"></script>
 <script src="${ORIGIN}/producto-editar-modal.js"></script>
@@ -105,7 +106,7 @@ async function preparar(page, cfg = {}) {
         if (p === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: html() });
         if (p === '/producto-editar-modal.js') return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(JS_PATH, 'utf8') });
         // Dependencias reales del modal: el componente compartido (_Layout lo carga en Inventario) y la validación.
-        if (p === '/inventario-ui.js' || p === '/producto-modal-validacion.js') {
+        if (p === '/shared-ui.js' || p === '/inventario-ui.js' || p === '/producto-modal-validacion.js') {
             return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '..', 'wwwroot', 'js', p.slice(1)), 'utf8') });
         }
         if (req.method() === 'POST') {
@@ -140,6 +141,20 @@ const guardar = page => page.click('#btn-guardar-producto-edit');
 const modalAbierto = page => page.locator('#modal-editar-producto');
 
 test.describe('Editar producto: Subcategoría/Submarca no se borran por carga asíncrona', () => {
+    test('una característica con comillas se muestra y se envía completa', async ({ page }) => {
+        const nombre = 'Pantalla 24"', valor = '"Full HD" 1080p';
+        PRODUCTOS[9] = { ...PRODUCTOS[8], id: 9, caracteristicas: [{ id: 1, nombre, valor }] };
+        const posts = await preparar(page);
+        await page.evaluate(() => document.querySelector('[data-prod-edit-id="8"]')?.setAttribute('data-prod-edit-id', '9'));
+        await abrir(page, 9);
+        await expect(page.locator('input[name="Caracteristicas[0].Nombre"]')).toHaveValue(nombre);
+        await expect(page.locator('input[name="Caracteristicas[0].Valor"]')).toHaveValue(valor);
+        await expect(page.locator('#btn-guardar-producto-edit')).toBeEnabled();
+        await guardar(page);
+        await expect(modalAbierto(page)).toBeHidden();
+        expect(campo(posts[0].body, 'Caracteristicas[0].Valor'.replace(/[[\]]/g, '\\$&'))).toBe(valor);
+    });
+
     test('abrir y guardar de inmediato (con las cargas ya resueltas) conserva ambas relaciones', async ({ page }) => {
         const posts = await preparar(page);
         await abrir(page);
