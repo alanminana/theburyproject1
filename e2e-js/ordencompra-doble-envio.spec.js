@@ -57,13 +57,14 @@ async function montar(page, cuerpo, scripts = ['csp-actions.js', 'shared-ui.js']
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
     page.on('pageerror', (e) => errores.push(e.message));
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/tailwind.css"></head><body class="bg-slate-950 text-slate-100">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/shared-components.css"></head><body class="bg-slate-950 text-slate-100">
 ${cuerpo}${PARTIAL}${scripts.map((s) => `<script src="/${s}"></script>`).join('')}</body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
         const url = new URL(req.url());
         if (url.pathname === '/tailwind.css') return route.fulfill({ contentType: 'text/css', body: leer('wwwroot/css/tailwind.css') });
+        if (url.pathname === '/shared-components.css') return route.fulfill({ contentType: 'text/css', body: leer('wwwroot/css/shared-components.css') });
         if (url.pathname.endsWith('.js')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot/js${url.pathname}`) });
         if (url.pathname === '/') {
             return route.fulfill({
@@ -102,6 +103,7 @@ test('recepción: insistir con el botón externo (form=) o con Enter registra un
     await expect(page.locator('#form-recepcionar')).toHaveAttribute('aria-busy', 'true');
 
     await expect(page.locator('#btn-confirmar')).toBeDisabled(); // externo al <form>, asociado con form=
+    await expect(page.locator('#btn-confirmar')).toHaveCSS('opacity', '0.6'); // el bloqueo se tiene que ver
     await page.evaluate(() => /** @type {HTMLFormElement} */ (document.getElementById('form-recepcionar')).requestSubmit());
     await asentar(page);
     await expect(dialogo(page)).toBeHidden(); // ya se está enviando: no vuelve a preguntar

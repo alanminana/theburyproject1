@@ -1477,15 +1477,17 @@ sub-agentes aislados (A diseño 25/40, B detector: 0 hallazgos) y `polish`.
 
 ## GLOB-04 — helpers, anti doble envío, Mora y QA visual (2026-12-10)
 
-Rama local `integracion/glob04a` sobre `21b62a85`. Sin migraciones ni cambios de backend.
+Rama `integracion/glob04a` sobre `21b62a85`. Sin migraciones ni cambios de backend.
 
 - **GLOB-04A:** teclado compartido para pestañas (`data-tabs-teclado`) en Créditos, Conciliación de caja y Plantillas de
   contrato. Validado en la app a 1440 y 390. No se tocaron moneda ni escape de HTML.
 - **Órdenes de compra:** anti doble envío en recepción, cambio de estado, avance desde el listado y eliminación
-  (alta y edición ya lo tenían). El botón externo «Confirmar recepción» también queda bloqueado. NO VALIDADA en 390:
-  cambio de estado y avance desde el listado.
+  (alta y edición ya lo tenían). El botón externo «Confirmar recepción» también queda bloqueado y ahora se ve
+  bloqueado (`[data-submit-locked]` en `shared-components.css`). Validado en la app a 390 con respuesta demorada
+  4 s: cambio de estado, avance desde el listado y recepción envían un solo POST; el stock ingresa una sola vez.
 - **Mora/FichaCliente:** confirmación global al cancelar o marcar incumplido un acuerdo y al registrar su pago, con anti
-  doble envío en el pago. Validado a 1440 y 390 con datos sintéticos. NO VALIDADO: POST real de cancelar un acuerdo activo.
+  doble envío en el pago. Validado a 1440 y 390 con datos sintéticos, incluida la cancelación real de un acuerdo activo
+  y un pago con respuesta demorada (un solo movimiento de caja).
 - **Cliente/Details** (reabierta para este alcance): email largo y acciones de documentos ya no se superponen.
 - **Venta/Index** (reabierta para este alcance): retirada la máscara fija de pestañas; queda el aviso de scroll compartido.
 - **Confirmaciones GLOB-03A/03B:** recorridas en laboratorio con CSP Enforce (40 casos a 1440, 26 también a 390).
