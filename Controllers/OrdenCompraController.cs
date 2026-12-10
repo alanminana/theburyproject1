@@ -161,7 +161,7 @@ namespace TheBuryProject.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al cargar el formulario de creaci�n");
+                _logger.LogError(ex, "Error al cargar el formulario de creación");
                 TempData["Error"] = "Error al cargar el formulario";
                 return RedirectToAction(nameof(Index));
             }
@@ -322,7 +322,7 @@ namespace TheBuryProject.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al cargar la orden de compra {Id} para eliminaci�n", id);
+                _logger.LogError(ex, "Error al cargar la orden de compra {Id} para eliminación", id);
                 TempData["Error"] = "Error al cargar la orden";
                 return RedirectToAction(nameof(Index));
             }
@@ -336,8 +336,16 @@ namespace TheBuryProject.Controllers
         {
             try
             {
-                await _ordenCompraService.DeleteAsync(id);
-                TempData["Success"] = "Orden de compra eliminada exitosamente";
+                if (await _ordenCompraService.DeleteAsync(id))
+                {
+                    TempData["Success"] = "Orden de compra eliminada exitosamente";
+                }
+                else
+                {
+                    // DeleteAsync devuelve false solo si la orden no existe o ya estaba dada de baja.
+                    TempData["Error"] = "No se eliminó: la orden de compra no existe o ya había sido eliminada.";
+                }
+
                 return RedirectToAction(nameof(Index));
             }
             catch (InvalidOperationException ex)
@@ -440,11 +448,11 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
-                // Solo se puede recepcionar si est� confirmada o en tr�nsito
+                // Solo se puede recepcionar si está confirmada o en tránsito
                 if (orden.Estado != EstadoOrdenCompra.Confirmada &&
                     orden.Estado != EstadoOrdenCompra.EnTransito)
                 {
-                    TempData["Error"] = "Solo se pueden recepcionar �rdenes confirmadas o en tr�nsito";
+                    TempData["Error"] = "Solo se pueden recepcionar órdenes confirmadas o en tránsito";
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -453,7 +461,7 @@ namespace TheBuryProject.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al cargar orden para recepci�n {Id}", id);
+                _logger.LogError(ex, "Error al cargar orden para recepción {Id}", id);
                 TempData["Error"] = "Error al cargar la orden";
                 return RedirectToAction(nameof(Index));
             }
@@ -476,7 +484,7 @@ namespace TheBuryProject.Controllers
 
                 await _ordenCompraService.RecepcionarAsync(id, rowVersion, detalles);
 
-                TempData["Success"] = "Mercader�a recepcionada exitosamente";
+                TempData["Success"] = "Mercadería recepcionada exitosamente";
                 return RedirectToAction(nameof(Details), new { id });
             }
             catch (InvalidOperationException ex)
@@ -487,7 +495,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al recepcionar orden {Id}", id);
-                TempData["Error"] = "Error al recepcionar mercader�a";
+                TempData["Error"] = "Error al recepcionar mercadería";
                 return RedirectToAction(nameof(Details), new { id });
             }
         }
