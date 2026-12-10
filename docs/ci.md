@@ -387,3 +387,8 @@ No modifique codigo funcional, tests existentes, Dockerfile, Compose, Caddy, bac
 VPN ni firewall.
 No hice staging, commit ni push.
 ```
+
+## Harness `e2e-js` y CSS compilado (2026-12-10)
+
+- `scripts/qa/verificar-harness.js` exige, por spec, al menos las pruebas declaradas en `e2e-js/expected-tests.json`, sin specs sin registrar, omitidas, falladas ni flaky. Al agregar un spec se registra en ese archivo; ya no hay un total fijo en el workflow.
+- El job `frontend-css` de `ci.yml` ejecuta `npm run css:check`. No es un check obligatorio de `main`.

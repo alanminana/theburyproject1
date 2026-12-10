@@ -133,9 +133,12 @@ check "detener bury-firewall.service NO abre el puerto" denied_no
 check "reiniciar bury-firewall.service no abre ventana" no_window systemctl restart bury-firewall
 
 echo "== Salida de los contenedores =="
+echo SALIDA-OK >"$TMP/salida.txt"
 ip netns exec buryfc-no python3 -m http.server "$PORT" --bind 198.19.77.20 --directory "$TMP" >/dev/null 2>&1 &
 SRV_PID=$!
-echo SALIDA-OK >"$TMP/salida.txt"; sleep 2
+# Espera activa: sin DNS en el netns, http.server puede tardar mas que una pausa fija en empezar a escuchar.
+for _ in $(seq 1 30); do ip netns exec buryfc-no curl -sf -m 2 "http://198.19.77.20:$PORT/salida.txt" >/dev/null 2>&1 && break; sleep 1; done
+check "precondicion: el equipo de prueba esta escuchando" ip netns exec buryfc-no curl -sf -m 2 "http://198.19.77.20:$PORT/salida.txt"
 check "un contenedor ABRE conexiones al puerto $PORT de otro equipo (no se filtra lo saliente)" bash -c 'docker exec "$1" wget -q -T 5 -O- "http://198.19.77.20:$2/salida.txt" | grep -q SALIDA-OK' _ $NAME $PORT
 kill "$SRV_PID" 2>/dev/null; SRV_PID=""
 
