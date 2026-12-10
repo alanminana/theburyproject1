@@ -8,7 +8,6 @@ function cuitValido(base10) { // 10 digitos + verificador
   return `${base10}${d}`; // el formulario exige 11 digitos sin guiones
 }
 const esperar = (page, re, metodo) => page.waitForResponse((r) => re.test(r.url()) && (!metodo || r.request().method() === metodo), { timeout: 20000 });
-const DLG = '[role=dialog]:not(.hidden), dialog[open]';
 
 module.exports = [
   {
@@ -120,11 +119,12 @@ module.exports = [
       E.check('aceptar la confirmacion cierra el modal', await page.waitForFunction(() => document.getElementById('modal-cliente').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true).catch(() => false));
       // limites por puntaje (partial remoto)
       await E.ir(page, '/Cliente');
-      await E.click(page, 'summary[aria-label="Más acciones de clientes"]');
-      await E.click(page, '[data-cliente-open-limites]');
-      await page.waitForTimeout(900);
-      E.check('el modal de limites por puntaje abre', await page.locator(DLG).first().isVisible().catch(() => false));
+      // El boton es una accion directa de la barra del listado (ya no vive dentro de un menu "Mas").
+      const [rl] = await Promise.all([esperar(page, /\/Cliente\/LimitesPorPuntajePartial/), E.click(page, '[data-cliente-open-limites]')]);
+      E.check('LimitesPorPuntajePartial responde 200', rl.status() === 200, rl.status());
+      E.check('el modal de limites por puntaje abre (partial con formulario)', await E.visible(page, '#limitesModal #formLimites'));
       await page.keyboard.press('Escape'); E.interacciones++;
+      E.check('Escape cierra el modal de limites', await page.locator('#limitesModal').waitFor({ state: 'detached', timeout: 3000 }).then(() => true).catch(() => false));
     },
   },
 ];
