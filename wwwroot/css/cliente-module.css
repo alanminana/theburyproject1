@@ -528,7 +528,7 @@
 
 @media (max-width: 640px) {
     .shell.cliente-details .tab-panel .kv.kv--fields {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -536,9 +536,31 @@
 .shell.cliente-details .kv.kv--fields .kv-row {
     flex-direction: column;
     align-items: flex-start;
+    justify-content: flex-start;
+    min-width: 0;
     gap: 0.2rem;
     padding: 0;
     border-top: 0;
+}
+
+/* Un email o domicilio sin espacios se corta dentro de su columna en vez de pisar la vecina. */
+.shell.cliente-details .kv.kv--metrics dd,
+.shell.cliente-details .kv.kv--fields dd {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* Fila de documento angosta: las acciones bajan a otra línea en vez de pisar el estado o salir de la tarjeta. */
+.shell.cliente-details .doc-row {
+    flex-wrap: wrap;
+}
+
+.shell.cliente-details .doc-row > .min-w-0 {
+    flex-basis: 7rem;
+}
+
+.shell.cliente-details .doc-row > :last-child {
+    margin-left: auto;
 }
 
 .shell.cliente-details .kv.kv--metrics dt,
