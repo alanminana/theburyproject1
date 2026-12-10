@@ -84,7 +84,7 @@
                 Verificá el valor en una fuente independiente antes de aceptarlo.
             </p>
             <form asp-action="ConfirmarRechazada" method="post" class="mt-3"
-                  data-confirm="¿Aceptar @Pesos(rechazo.CompraRecibida) como dólar oficial comprador?">
+                  data-confirm="¿Aceptar @Pesos(rechazo.CompraRecibida) como dólar oficial comprador?" data-confirm-tone="primary">
                 <input type="hidden" name="id" value="@rechazo.Id" />
                 <button type="submit" class="btn-erp-warning">Aceptar este valor</button>
             </form>
@@ -122,7 +122,7 @@
                         </p>
                         <p class="mt-1 text-xs text-slate-300">@manualVigente.CreatedBy · @manualVigente.Motivo</p>
                         <form asp-action="FinalizarManual" method="post" class="mt-2"
-                              data-confirm="¿Quitar la cotización manual? Pasará a regir la última cotización automática.">
+                              data-confirm="¿Quitar la cotización manual? Pasará a regir la última cotización automática." data-confirm-tone="primary">
                             <input type="hidden" name="id" value="@manualVigente.Id" />
                             <button type="submit" class="btn-erp-ghost btn-erp-sm">Quitar carga manual</button>
                         </form>

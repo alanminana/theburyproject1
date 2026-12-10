@@ -25,7 +25,7 @@
     <div class="acts">
         @if (Model.Estado == MercadoLibrePriceBatchEstado.Simulado)
         {
-            <form asp-action="AumentoAplicar" method="post" style="display:flex;align-items:center;gap:9px" data-confirm="¿Aplicar el lote de precios?">
+            <form asp-action="AumentoAplicar" method="post" data-prevent-double-submit style="display:flex;align-items:center;gap:9px" data-confirm="¿Aplicar el lote de precios?" data-confirm-tone="primary">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
                 @if (!Model.ModoSimulacion)
@@ -42,7 +42,7 @@
         }
         else if (Model.PuedeRevertir)
         {
-            <form asp-action="AumentoRevertir" method="post" style="display:flex;align-items:center;gap:9px" data-confirm="ROLLBACK: se re-publican los precios anteriores del snapshot. ¿Continuar?">
+            <form asp-action="AumentoRevertir" method="post" data-prevent-double-submit style="display:flex;align-items:center;gap:9px" data-confirm="ROLLBACK: se re-publican los precios anteriores del snapshot. ¿Continuar?">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
                 <input type="text" name="motivo" maxlength="500" placeholder="Motivo del rollback" style="background:var(--bg);border:1px solid var(--line-3);border-radius:9px;padding:8px 10px;color:var(--ink);font-size:12.5px;width:180px" />
