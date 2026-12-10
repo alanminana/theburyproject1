@@ -70,7 +70,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 
 | API / atributo | Archivo | Uso y contrato | Estado |
 |---|---|---|---|
-| `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global. Es un `div`: queda **debajo** de un `<dialog>` modal (STANDARD §10). | canónico |
+| `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global sobre `<dialog>` modal: apta sobre otro modal; retiene Esc y Tab mientras está abierta (STANDARD §10). | canónico |
 | `<form data-confirm-message>` (`-title`, `-label`, `-tone`) | `shared-ui.js` | Confirmación declarativa con el modal compartido. 5 vistas. | canónico |
 | `data-confirm="…"` | `csp-actions.js` | Usa `window.confirm()` nativo. 15 vistas. | legacy |
 | `InvUI.confirmar(opts)` | `inventario-ui.js` | `<dialog>` modal con motivo opcional; apto sobre otro modal. | local (candidato a canónico) |
@@ -128,7 +128,7 @@ Ninguna se corrige en GLOB-00.
 
 | Patrón | Hoy | Propuesta |
 |---|---|---|
-| Confirmación | modal `div` global, `window.confirm`, `InvUI.confirmar` | un confirmador sobre `<dialog>` detrás de la API `TheBury.confirmAction` |
+| Confirmación | `<dialog>` global (GLOB-02A), `window.confirm`, `InvUI.confirmar` | converger en `TheBury.confirmAction`, ya sobre `<dialog>` |
 | Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
 | Pestañas en la página | lógica `tablist` propia en unos 17 scripts | helper único de pestañas |
 | Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |

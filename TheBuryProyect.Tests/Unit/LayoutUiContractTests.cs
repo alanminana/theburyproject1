@@ -223,6 +223,16 @@ public class LayoutUiContractTests
     }
 
     [Fact]
+    public void ConfirmModal_EsDialogNativoSinSemanticaManual()
+    {
+        var modal = ReadShared("_ConfirmModal.cshtml");
+        Assert.Contains("<dialog id=\"confirmModal\"", modal);
+        Assert.DoesNotContain("role=\"dialog\"", modal);
+        Assert.DoesNotContain("aria-modal", modal);
+        Assert.Contains("showModal()", ReadJs("shared-ui.js"));
+    }
+
+    [Fact]
     public void ConfirmModal_TieneIdConfirmModalBody()
     {
         var modal = ReadShared("_ConfirmModal.cshtml");
@@ -232,7 +242,7 @@ public class LayoutUiContractTests
     [Fact]
     public void ConfirmModal_TieneIdConfirmModalAction()
     {
-        // shared-ui.js clona este botón para reemplazar listeners anteriores.
+        // shared-ui.js rotula este botón y ejecuta desde él el callback vigente.
         var modal = ReadShared("_ConfirmModal.cshtml");
         Assert.Contains("id=\"confirmModalAction\"", modal);
     }

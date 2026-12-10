@@ -256,18 +256,10 @@
         }
 
         // ── Teclado: ESC cierra, Tab queda dentro del drawer ────────────────────
-        // El modal de confirmación compartido cierra con ESC en un listener propio (shared-ui.js, registrado
-        // en DOMContentLoaded, o sea después de este). Por eso: (1) se anota en captura si estaba abierto, para
-        // que ese ESC solo lo cierre; (2) el pedido de cierre del drawer se difiere, para que la confirmación
-        // se abra cuando ese listener ya corrió y no la cierre en el mismo evento.
-        let confirmWasOpen = false;
-        document.addEventListener('keydown', () => {
-            const confirmModal = document.getElementById('confirmModal');
-            confirmWasOpen = !!confirmModal && !confirmModal.classList.contains('hidden');
-        }, true);
-
+        // Con el confirmador compartido abierto estas teclas no llegan acá (shared-ui.js las retiene).
+        // El pedido de cierre se difiere: abrir un <dialog> durante el mismo ESC lo cerraría enseguida.
         document.addEventListener('keydown', event => {
-            if (!isOpen() || confirmWasOpen) return;
+            if (!isOpen()) return;
 
             if (event.key === 'Escape') {
                 // En el filtro de categorías/marcas, el primer ESC borra el texto en vez de cerrar el drawer.

@@ -53,7 +53,7 @@ TheBury.autoDismissToasts = function (delay) {
     });
 };
 
-// ── Confirm modal (rendered via _ConfirmModal partial in _Layout) ──
+// ── Confirm modal (<dialog> nativo del partial _ConfirmModal en _Layout) ──
 (function () {
     'use strict';
 
@@ -61,17 +61,14 @@ TheBury.autoDismissToasts = function (delay) {
     // options.tone = 'primary' para no entrenar al usuario a confirmar a ciegas.
     var DANGER_CLASS = 'px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors';
     var PRIMARY_CLASS = 'px-4 py-2 text-sm rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors';
-    var lastFocused = null;
+    // Callback de la apertura vigente. Se consume una sola vez: una operación confirmada no se repite.
+    var pending = null;
 
-    function getModal()      { return document.getElementById('confirmModal'); }
-    function getActionBtn()  { return document.getElementById('confirmModalAction'); }
-    function isOpen(modal)   { return !!modal && !modal.classList.contains('hidden'); }
+    function getModal() { return document.getElementById('confirmModal'); }
 
     window.openConfirmModal = function (bodyText, onConfirm, options) {
         var modal = getModal();
         if (!modal) return;
-
-        lastFocused = document.activeElement;
 
         var body = document.getElementById('confirmModalBody');
         if (bodyText && body) body.textContent = bodyText;
@@ -92,80 +89,53 @@ TheBury.autoDismissToasts = function (delay) {
             noteInput.placeholder = (options && options.notePlaceholder) || 'Observaciones (opcional)...';
         }
 
-        // Replace action button to clear previous listeners
-        var actionBtn = getActionBtn();
+        var actionBtn = document.getElementById('confirmModalAction');
         if (actionBtn) {
-            var freshBtn = actionBtn.cloneNode(true);
-            freshBtn.className = (options && options.tone === 'primary') ? PRIMARY_CLASS : DANGER_CLASS;
-            freshBtn.textContent = (options && options.confirmLabel) || 'Confirmar';
-            actionBtn.parentNode.replaceChild(freshBtn, actionBtn);
-            if (typeof onConfirm === 'function') {
-                freshBtn.addEventListener('click', function () {
-                    var note = showNote && noteInput ? noteInput.value : '';
-                    onConfirm(note);
-                    window.closeConfirmModal();
-                });
-            }
+            actionBtn.className = (options && options.tone === 'primary') ? PRIMARY_CLASS : DANGER_CLASS;
+            actionBtn.textContent = (options && options.confirmLabel) || 'Confirmar';
         }
 
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+        pending = typeof onConfirm === 'function' ? { run: onConfirm, withNote: showNote } : null;
+
+        if (!modal.open) modal.showModal();
 
         // El foco entra al diálogo: en la nota si se pide, y si no en "Cancelar" (opción segura).
-        var cancelBtn = modal.querySelector('.border-t [data-confirm-modal-close]');
-        var initial = showNote && noteInput ? noteInput : cancelBtn;
-        if (initial && typeof initial.focus === 'function') initial.focus();
+        var initial = showNote ? noteInput : modal.querySelector('.border-t [data-confirm-modal-close]');
+        if (initial) initial.focus();
     };
 
+    // close() devuelve el foco a quien abrió el diálogo.
     window.closeConfirmModal = function () {
         var modal = getModal();
-        if (!isOpen(modal)) return;
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-
-        // Devuelve el foco a quien abrió el diálogo (si sigue en la página).
-        var target = lastFocused;
-        lastFocused = null;
-        if (target && typeof target.focus === 'function' && document.contains(target)) target.focus();
+        if (modal && modal.open) modal.close();
     };
+
+    // Mientras está abierto, Esc y Tab son solo suyos: sin esto los modales que escuchan en document se
+    // cerrarían o moverían el foco por debajo. No se cancela el evento: el navegador cierra y tabula igual.
+    window.addEventListener('keydown', function (e) {
+        var modal = getModal();
+        if (modal && modal.open && (e.key === 'Escape' || e.key === 'Tab')) e.stopPropagation();
+    }, true);
 
     document.addEventListener('DOMContentLoaded', function () {
         var modal = getModal();
         if (!modal) return;
 
-        // Backdrop click
         modal.addEventListener('click', function (e) {
-            if (e.target === modal) window.closeConfirmModal();
-        });
-
-        // Close buttons inside modal
-        modal.addEventListener('click', function (e) {
-            if (e.target.closest('[data-confirm-modal-close]')) {
+            // Click en el fondo (el propio <dialog>) o en un botón de cierre.
+            if (e.target === modal || e.target.closest('[data-confirm-modal-close]')) {
                 window.closeConfirmModal();
+                return;
             }
-        });
+            if (!pending || !e.target.closest('#confirmModalAction')) return;
 
-        // Tab queda dentro del diálogo mientras está abierto.
-        modal.addEventListener('keydown', function (e) {
-            if (e.key !== 'Tab' || !isOpen(modal)) return;
-            var focusables = Array.prototype.slice.call(
-                modal.querySelectorAll('button, textarea, input, select, a[href]')
-            ).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
-            if (!focusables.length) return;
-            var first = focusables[0];
-            var last = focusables[focusables.length - 1];
-            if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first.focus();
-            }
-        });
-
-        // Escape key
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') window.closeConfirmModal();
+            var action = pending;
+            pending = null;
+            var noteInput = document.getElementById('confirmModalNote');
+            var note = action.withNote && noteInput ? noteInput.value : '';
+            // Cerrar antes de ejecutar: el callback puede mover el foco o abrir otra confirmación.
+            window.closeConfirmModal();
+            action.run(note);
         });
     });
 })();

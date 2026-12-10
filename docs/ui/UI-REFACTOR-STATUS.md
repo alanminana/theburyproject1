@@ -60,6 +60,13 @@ Leyenda:
 - Pendiente (fuera de GLOB-01A): 73 utilidades escritas en el código que nunca se compilaron siguen
   excluidas en `tailwind-input.css`; se habilitan al revisar la pantalla que las usa.
 
+## GLOB-02A — confirmador global sobre `<dialog>` nativo (2026-12-09)
+
+`_ConfirmModal.cshtml` + `shared-ui.js`: mismas API, IDs y atributos. Cubierto por
+`e2e-js/confirm-modal-dialog.spec.js` (Chromium, Firefox, WebKit; página sintética con el JS y CSS reales).
+`proveedor-modal-base.js` dejó de detectar el confirmador por la clase `hidden`.
+Fuera de alcance: `InvUI.confirmar`, `data-confirm` de `csp-actions.js` y el resto de los modales.
+
 ## Inventario técnico de vistas (GLOB-00, 2026-12-09, `fdd7cdd7`)
 
 297 archivos `.cshtml` versionados (incluye parciales), obtenidos con `git ls-files '*.cshtml'`. Fuera de `Views/`

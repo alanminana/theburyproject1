@@ -1,32 +1,32 @@
-@* Modal de confirmación global — abierto vía window.openConfirmModal(bodyText, onConfirm) *@
-<div id="confirmModal"
-     class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50"
-     aria-labelledby="confirmModalLabel" aria-modal="true" role="dialog">
-    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-lg w-full max-w-md mx-4">
-        <div class="border-b border-slate-800 px-6 py-4 flex items-center justify-between">
-            <h5 class="text-lg font-bold" id="confirmModalLabel">Confirmar acción</h5>
-            <button type="button" data-confirm-modal-close
-                    class="p-1 rounded hover:bg-slate-800 transition-colors"
-                    aria-label="Cerrar">
-                <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
-            </button>
-        </div>
-        <div class="px-6 py-4" id="confirmModalBody">
-            ¿Estás seguro de que deseas continuar?
-        </div>
-        <div class="px-6 pb-4 hidden" id="confirmModalNoteWrapper">
-            <textarea id="confirmModalNote" rows="2" aria-label="Observaciones (opcional)" placeholder="Observaciones (opcional)..."
-                      class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50"></textarea>
-        </div>
-        <div class="border-t border-slate-800 px-6 py-3 flex justify-end gap-2">
-            <button type="button" data-confirm-modal-close
-                    class="px-4 py-2 text-sm rounded-lg bg-slate-700 hover:bg-slate-600 transition-colors">
-                Cancelar
-            </button>
-            <button type="button" id="confirmModalAction"
-                    class="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors">
-                Confirmar
-            </button>
-        </div>
+@* Modal de confirmación global — abierto vía window.openConfirmModal(bodyText, onConfirm).
+   <dialog> nativo (shared-ui.js usa showModal): queda en la top layer, también sobre otro modal.
+   No agregar clases de display al <dialog>: anularían su estado cerrado. *@
+<dialog id="confirmModal"
+        class="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-800 bg-slate-900 p-0 text-slate-100 shadow-lg backdrop:bg-black/50 backdrop:overflow-hidden backdrop:overscroll-contain"
+        aria-labelledby="confirmModalLabel" aria-describedby="confirmModalBody">
+    <div class="border-b border-slate-800 px-6 py-4 flex items-center justify-between">
+        <h2 class="text-lg font-bold" id="confirmModalLabel">Confirmar acción</h2>
+        <button type="button" data-confirm-modal-close
+                class="p-1 rounded hover:bg-slate-800 transition-colors"
+                aria-label="Cerrar">
+            <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+        </button>
     </div>
-</div>
+    <div class="px-6 py-4" id="confirmModalBody">
+        ¿Estás seguro de que deseas continuar?
+    </div>
+    <div class="px-6 pb-4 hidden" id="confirmModalNoteWrapper">
+        <textarea id="confirmModalNote" rows="2" aria-label="Observaciones (opcional)" placeholder="Observaciones (opcional)..."
+                  class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50"></textarea>
+    </div>
+    <div class="border-t border-slate-800 px-6 py-3 flex justify-end gap-2">
+        <button type="button" data-confirm-modal-close
+                class="px-4 py-2 text-sm rounded-lg bg-slate-700 hover:bg-slate-600 transition-colors">
+            Cancelar
+        </button>
+        <button type="button" id="confirmModalAction"
+                class="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors">
+            Confirmar
+        </button>
+    </div>
+</dialog>
