@@ -73,7 +73,7 @@ module.exports = [
     },
   },
   {
-    nombre: 'Cliente: modal AJAX (partial por innerHTML) de alta en pasos con validacion fallida, edicion remota con confirm() nativo, limites por puntaje',
+    nombre: 'Cliente: modal AJAX (partial por innerHTML) de alta en pasos con validacion fallida, edicion remota con confirmacion al descartar, limites por puntaje',
     escribe: true,
     async fn(E, page) {
       await E.ir(page, '/Cliente');
@@ -97,7 +97,7 @@ module.exports = [
       E.check('alta vacia: errores de validacion visibles y el modal sigue abierto', val.abierto && (val.resumen || val.inv > 0), JSON.stringify(val));
       await page.keyboard.press('Escape'); E.interacciones++;
       E.check('Escape cierra el modal de alta (sin confirm en alta)', await page.waitForFunction(() => document.getElementById('modal-cliente').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true).catch(() => false));
-      // edicion: partial remoto, tabs, confirm() nativo por cambios sin guardar
+      // edicion: partial remoto, tabs, confirmacion (modal compartido) por cambios sin guardar
       const [re] = await Promise.all([esperar(page, /\/Cliente\/ModalEdit\//), E.click(page, page.locator('[data-cliente-modal-open=edit]').first())]);
       E.check('ModalEdit responde 200 HTML', re.status() === 200, re.status());
       await E.visible(page, '#cliente-modal-form');
@@ -110,11 +110,14 @@ module.exports = [
       await campo.fill((await campo.inputValue()) + ' x'); E.interacciones++;
       await page.keyboard.press('Escape'); E.interacciones++;
       await page.waitForTimeout(400);
-      E.check('con cambios sin guardar aparece el confirm() nativo y descartarlo (Cancelar) mantiene el modal', E.dialogs.some((d) => /cambios sin guardar/i.test(d)) && await page.evaluate(() => !document.getElementById('modal-cliente').classList.contains('hidden')), E.dialogs.join('|'));
-      E.aceptarDialogos = true;
+      const abierto = () => page.evaluate(() => !document.getElementById('modal-cliente').classList.contains('hidden'));
+      E.check('con cambios sin guardar aparece la confirmacion (modal compartido)', await E.visible(page, '#confirmModal'));
+      await E.click(page, '#confirmModal .border-t [data-confirm-modal-close]');
+      E.check('cancelar la confirmacion mantiene el modal', await abierto());
       await page.keyboard.press('Escape'); E.interacciones++;
-      E.check('aceptar el confirm() cierra el modal', await page.waitForFunction(() => document.getElementById('modal-cliente').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true).catch(() => false));
-      E.aceptarDialogos = false;
+      await E.visible(page, '#confirmModal');
+      await E.click(page, '#confirmModalAction');
+      E.check('aceptar la confirmacion cierra el modal', await page.waitForFunction(() => document.getElementById('modal-cliente').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true).catch(() => false));
       // limites por puntaje (partial remoto)
       await E.ir(page, '/Cliente');
       await E.click(page, 'summary[aria-label="Más acciones de clientes"]');
