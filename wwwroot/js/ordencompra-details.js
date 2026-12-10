@@ -21,6 +21,13 @@
     const ESTADO_CANCELADA = '5'; // EstadoOrdenCompra.Cancelada: la única destructiva (tono rojo)
     let confirmedSubmit = false;
 
+    // Con el envío en vuelo (shared-ui.js, data-prevent-double-submit) no se vuelve a preguntar ni se reenvía.
+    const yaEnviando = (target, event) => {
+        if (target.dataset.submitting !== '1') return false;
+        event.preventDefault();
+        return true;
+    };
+
     // La marca dura solo el reenvío (sincrónico): si la validación HTML lo frena, el próximo intento vuelve a preguntar.
     const reenviarConfirmado = (target) => {
         confirmedSubmit = true;
@@ -33,7 +40,7 @@
 
     if (form && sel) {
         form.addEventListener('submit', (e) => {
-            if (confirmedSubmit) {
+            if (confirmedSubmit || yaEnviando(form, e)) {
                 return;
             }
 
@@ -179,7 +186,7 @@
         });
 
         recForm.addEventListener('submit', (event) => {
-            if (confirmedSubmit) {
+            if (confirmedSubmit || yaEnviando(recForm, event)) {
                 return;
             }
 

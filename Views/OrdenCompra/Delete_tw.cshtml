@@ -104,7 +104,7 @@
                 </li>
             </ul>
 
-            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-6 flex flex-col gap-3">
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-6 flex flex-col gap-3" data-prevent-double-submit>
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="Id" />
 
