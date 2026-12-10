@@ -479,7 +479,9 @@
                                 }
                                 @if (puedeGestionar && puedeCobrar && ac.Estado == EstadoAcuerdo.Activo && !string.IsNullOrEmpty(ac.ProximoPagoConcepto))
                                 {
-                                    <form method="post" asp-controller="Mora" asp-action="RegistrarPagoAcuerdo" asp-route-returnUrl="@volverUrl" class="mt-2 flex flex-wrap items-end gap-2" data-mora-acuerdo-pago>
+                                    <form method="post" asp-controller="Mora" asp-action="RegistrarPagoAcuerdo" asp-route-returnUrl="@volverUrl" class="mt-2 flex flex-wrap items-end gap-2" data-mora-acuerdo-pago data-prevent-double-submit
+                                          data-confirm="¿Registrar este pago del acuerdo @ac.NumeroAcuerdo? @ac.ProximoPagoConcepto, pendiente @ac.ProximoPagoPendiente.ToString("C2"). El cobro se asienta en tu caja abierta con el medio de pago elegido y no hay una opción para anularlo."
+                                          data-confirm-title="Registrar pago del acuerdo" data-confirm-label="Registrar pago">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="acuerdoId" value="@ac.AcuerdoId" />
                                         <input type="hidden" name="clienteId" value="@Model.ClienteId" />
@@ -516,7 +518,9 @@
                                         }
                                         @if (ac.Estado == EstadoAcuerdo.Activo)
                                         {
-                                            <form method="post" asp-controller="Mora" asp-action="CambiarEstadoAcuerdo" asp-route-returnUrl="@volverUrl">
+                                            <form method="post" asp-controller="Mora" asp-action="CambiarEstadoAcuerdo" asp-route-returnUrl="@volverUrl" data-mora-acuerdo-incumplir
+                                                  data-confirm="¿Marcar como incumplido el acuerdo @ac.NumeroAcuerdo? No se puede reactivar. Las cuotas que cubre vuelven a cobrarse por el circuito normal y los pagos ya registrados no se anulan."
+                                                  data-confirm-title="Marcar acuerdo incumplido" data-confirm-label="Marcar incumplido">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="acuerdoId" value="@ac.AcuerdoId" />
                                                 <input type="hidden" name="clienteId" value="@Model.ClienteId" />
@@ -526,7 +530,11 @@
                                                 <button type="submit" class="btn-erp-ghost">Marcar incumplido</button>
                                             </form>
                                         }
-                                        <form method="post" asp-controller="Mora" asp-action="CambiarEstadoAcuerdo" asp-route-returnUrl="@volverUrl">
+                                        <form method="post" asp-controller="Mora" asp-action="CambiarEstadoAcuerdo" asp-route-returnUrl="@volverUrl" data-mora-acuerdo-cancelar
+                                              data-confirm="@(ac.Estado == EstadoAcuerdo.Activo
+                                                  ? $"¿Cancelar el acuerdo {ac.NumeroAcuerdo}? No se puede reactivar. Las cuotas que cubre vuelven a cobrarse por el circuito normal y los pagos ya registrados no se anulan."
+                                                  : $"¿Cancelar el borrador del acuerdo {ac.NumeroAcuerdo}? Después de cancelarlo no se puede activar.")"
+                                              data-confirm-title="Cancelar acuerdo" data-confirm-label="Sí, cancelar acuerdo">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="acuerdoId" value="@ac.AcuerdoId" />
                                             <input type="hidden" name="clienteId" value="@Model.ClienteId" />
