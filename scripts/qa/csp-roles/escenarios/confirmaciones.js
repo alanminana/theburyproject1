@@ -1,12 +1,14 @@
-// Confirmaciones nativas declarativas (data-confirm de csp-actions.js) y acciones data-action, ejercitadas bajo Enforce.
+// Confirmaciones declarativas (data-confirm de csp-actions.js, sobre el confirmador global #confirmModal) y acciones data-action, ejercitadas bajo Enforce.
 // Las paginas reales con data-confirm necesitan datos que la base sintetica no tiene (medios de pago eliminables, plantillas, alertas de mora/stock,
 // lotes de precios): se verifica el MISMO manejador (csp-actions.js, cargado por el layout) sobre elementos con el mismo marcado, inyectados en una
 // pagina real del stack. Es una prueba del manejador, no de cada pantalla: ver docs/csp-enforce-pendientes.md (limites).
 'use strict';
 
 module.exports = [{
-  nombre: 'Manejadores data-confirm / data-action (csp-actions.js) sobre una pagina real: confirm cancelar/aceptar, call-self, toggle-hide, remove-closest, history-back, print',
+  nombre: 'Manejadores data-confirm / data-action (csp-actions.js) sobre una pagina real: dialogo cancelar/aceptar, call-self, toggle-hide, remove-closest, history-back, print',
   async fn(E, page) {
+    const cancelar = () => E.click(page, '#confirmModal .border-t [data-confirm-modal-close]');
+    const aceptar = () => E.click(page, '#confirmModalAction');
     const inyectar = () => page.evaluate(() => {
       const d = document.createElement('div'); d.id = 'qa-csp-zona'; d.style.cssText = 'position:fixed;top:60px;left:10px;z-index:99999;background:#fff;padding:8px';
       d.innerHTML = [
@@ -23,22 +25,19 @@ module.exports = [{
     await E.ir(page, '/Catalogo');
     await inyectar();
     // 1) formulario con data-confirm: cancelar no envia; aceptar envia (el POST lo aborta el arnes y queda registrado)
-    E.aceptarDialogos = false;
     let antes = E.bloqueadas.length;
     await E.click(page, '#qa-f-btn'); await page.waitForTimeout(300);
-    E.check('form data-confirm: aparece el confirm() con el texto', E.dialogs.some((x) => x.includes('¿Eliminar QA?')), E.dialogs.join('|'));
+    E.check('form data-confirm: aparece el dialogo con el texto', (await page.locator('#confirmModalBody').innerText()).includes('¿Eliminar QA?'));
+    await cancelar(); await page.waitForTimeout(300);
     E.check('form data-confirm: cancelar no envia', E.bloqueadas.length === antes);
-    E.aceptarDialogos = true;
-    await E.click(page, '#qa-f-btn'); await page.waitForTimeout(500);
+    await E.click(page, '#qa-f-btn'); await aceptar(); await page.waitForTimeout(500);
     E.check('form data-confirm: aceptar envia el formulario', E.bloqueadas.length > antes, E.bloqueadas.slice(-1)[0]);
     await E.ir(page, '/Catalogo');
     await inyectar();
     // 2) boton con data-confirm + data-action: cancelar detiene la accion, aceptar la ejecuta
-    E.aceptarDialogos = false;
-    await E.click(page, '#qa-b'); await page.waitForTimeout(200);
+    await E.click(page, '#qa-b'); await cancelar(); await page.waitForTimeout(200);
     E.check('boton data-confirm: cancelar detiene toggle-hide', await page.evaluate(() => document.getElementById('qa-t').classList.contains('hidden') && !document.getElementById('qa-h').classList.contains('hidden')));
-    E.aceptarDialogos = true;
-    await E.click(page, '#qa-b'); await page.waitForTimeout(200);
+    await E.click(page, '#qa-b'); await aceptar(); await page.waitForTimeout(200);
     E.check('boton data-confirm: aceptar ejecuta toggle-hide', await page.evaluate(() => !document.getElementById('qa-t').classList.contains('hidden') && document.getElementById('qa-h').classList.contains('hidden')));
     // 3) remove-closest, print, history-back
     await E.click(page, '#qa-rm');

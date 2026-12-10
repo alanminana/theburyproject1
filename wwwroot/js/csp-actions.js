@@ -4,7 +4,10 @@
  * Sin eval ni new Function: solo llama funciones globales existentes por nombre. La autorización sigue en el servidor.
  *
  *  data-action="print | history-back | stop | remove-closest | click-id | toggle-hide | submit-closest-form | call | call-self"
- *  data-confirm="mensaje"            en <form> (submit) o en botón/enlace (click): si se cancela, no se ejecuta nada más.
+ *  data-confirm="mensaje"            en <form> (submit) o en botón/enlace (click): pide confirmación con el diálogo
+ *                                    global (shared-ui.js) y recién al aceptar sigue; si se cancela no se ejecuta nada.
+ *  data-confirm-message="mensaje"    solo en <form>: lo mismo (nombre usado por documentos, caja y compras).
+ *                                    Opcionales en ambos: data-confirm-title, data-confirm-label, data-confirm-tone="primary".
  *  data-submit-fn="nombreFn"         en <form>: fn(form) === false cancela el envío.
  *  data-input-fn / data-change-fn    en inputs/selects: llama fn() en input / change.
  *  data-key-fn + data-keys="Enter, " en cualquier elemento: llama fn(args) ante esas teclas (previene el default).
@@ -73,23 +76,57 @@
         return undefined;
     }
 
-    // Confirmación previa (captura: corre antes que los demás listeners; cancelar detiene todo, como un "return false" real).
+    // ── Confirmación previa ──
+    // Único interceptor de data-confirm / data-confirm-message. Corre en captura y se carga antes que el resto de los
+    // scripts: mientras no se confirme, ningún otro listener ve el click o el envío. Al aceptar se repite el gesto
+    // (click() o requestSubmit() con el mismo botón), así validaciones y controles corren una sola vez.
+    var aprobado = null; // Elemento cuya repetición está en curso. Dura solo el dispatch (sincrónico).
+
+    function repetir(el, accion) {
+        aprobado = el;
+        try { accion(); } finally { aprobado = null; }
+    }
+
+    // true: el evento original sigue. false: quedó cancelado (por el usuario o a la espera del diálogo).
+    function confirmar(ev, el, mensaje, accion) {
+        var ui = window.TheBury;
+        var dialogo = ui && typeof ui.confirmAction === 'function' && document.getElementById('confirmModal');
+        // Sin diálogo global (layout propio o script que no cargó): confirm() nativo; nunca ejecutar sin preguntar.
+        if (!dialogo && window.confirm(mensaje)) return true;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (dialogo) {
+            ui.confirmAction(mensaje, function () { repetir(el, accion); }, {
+                title: el.getAttribute('data-confirm-title') || undefined,
+                confirmLabel: el.getAttribute('data-confirm-label') || undefined,
+                tone: el.getAttribute('data-confirm-tone') || undefined
+            });
+        }
+        return false;
+    }
+
     document.addEventListener('click', function (ev) {
         var el = ev.target.closest ? ev.target.closest('[data-confirm]:not(form)') : null;
-        if (el && !window.confirm(el.getAttribute('data-confirm'))) {
-            ev.preventDefault();
-            ev.stopImmediatePropagation();
-        }
+        if (!el || el === aprobado) return;
+        var mensaje = el.getAttribute('data-confirm');
+        if (!mensaje) return;
+        confirmar(ev, el, mensaje, function () {
+            downTarget = null; // el último mousedown fue en el diálogo, no sobre el elemento (ver call-self)
+            el.click();
+        });
     }, true);
 
     document.addEventListener('submit', function (ev) {
         var form = ev.target;
         if (!form || !form.getAttribute) return;
-        var msg = form.getAttribute('data-confirm');
-        if (msg && !window.confirm(msg)) {
-            ev.preventDefault();
-            ev.stopImmediatePropagation();
-            return;
+        var mensaje = form.getAttribute('data-confirm') ||
+            (form.hasAttribute('data-confirm-message')
+                ? form.getAttribute('data-confirm-message') || '¿Estás seguro de que deseas continuar?'
+                : '');
+        if (mensaje && form !== aprobado) {
+            var enviador = ev.submitter || undefined;
+            // requestSubmit (no submit()): conserva name/value y form* del botón y respeta la validación HTML.
+            if (!confirmar(ev, form, mensaje, function () { form.requestSubmit(enviador); })) return;
         }
         var fnName = form.getAttribute('data-submit-fn');
         if (fnName && callFn(form, fnName, [form]) === false) {

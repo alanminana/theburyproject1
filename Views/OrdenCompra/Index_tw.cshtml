@@ -339,7 +339,7 @@ else
                                 {
                                     if (siguienteEstado is { } sig)
                                     {
-                                        <form asp-action="CambiarEstado" method="post" class="inline-flex" data-oc-confirm
+                                        <form asp-action="CambiarEstado" method="post" class="inline-flex" data-confirm-tone="primary"
                                               data-confirm-title="Avanzar envío"
                                               data-confirm-label="Confirmar envío"
                                               data-confirm-message="La orden @o.Numero pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig). Si te equivocás, podés cambiar el estado de nuevo desde el detalle de la orden.">

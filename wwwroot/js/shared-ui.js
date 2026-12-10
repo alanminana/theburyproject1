@@ -122,6 +122,8 @@ TheBury.autoDismissToasts = function (delay) {
         if (!modal) return;
 
         modal.addEventListener('click', function (e) {
+            // El segundo click de un doble click sobre el botón que abrió el diálogo no puede responderlo.
+            if (e.detail > 1) return;
             // Click en el fondo (el propio <dialog>) o en un botón de cierre.
             if (e.target === modal || e.target.closest('[data-confirm-modal-close]')) {
                 window.closeConfirmModal();
@@ -145,7 +147,7 @@ TheBury.autoDismissToasts = function (delay) {
  * Falls back to native confirm only if the shared modal is unavailable.
  */
 TheBury.confirmAction = function (message, onConfirm, options) {
-    if (typeof window.openConfirmModal === 'function') {
+    if (typeof window.openConfirmModal === 'function' && document.getElementById('confirmModal')) {
         window.openConfirmModal(message, onConfirm, options);
         return;
     }
@@ -162,7 +164,7 @@ TheBury.confirmAction = function (message, onConfirm, options) {
  * value (string, possibly empty) as the argument to onConfirm.
  */
 TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
-    if (typeof window.openConfirmModal === 'function') {
+    if (typeof window.openConfirmModal === 'function' && document.getElementById('confirmModal')) {
         window.openConfirmModal(message, onConfirm, { showNote: true, notePlaceholder: notePlaceholder });
         return;
     }
@@ -175,37 +177,10 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
 };
 
 /**
- * Confirmación opt-in para formularios: <form data-confirm-message="..." [data-confirm-title] [data-confirm-label]
- * [data-confirm-tone="primary"]>. Reemplaza al confirm() nativo (onsubmit="return confirm(...)") con el modal compartido.
- * Corre después de la validación HTML (campos required) y vuelve a enviar el formulario al confirmar.
- */
-(function () {
-    'use strict';
-    document.addEventListener('submit', function (e) {
-        var form = e.target;
-        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm-message')) return;
-        if (form.dataset.confirmed === 'true') { delete form.dataset.confirmed; return; }
-
-        e.preventDefault();
-        var submitter = e.submitter || null;
-        var options = {
-            title: form.getAttribute('data-confirm-title') || undefined,
-            confirmLabel: form.getAttribute('data-confirm-label') || undefined,
-            tone: form.getAttribute('data-confirm-tone') || undefined
-        };
-        TheBury.confirmAction(form.getAttribute('data-confirm-message'), function () {
-            form.dataset.confirmed = 'true';
-            if (typeof form.requestSubmit === 'function') form.requestSubmit(submitter || undefined);
-            else form.submit();
-        }, options);
-    }, true);
-})();
-
-/**
  * Anti doble envío opt-in: <form data-prevent-double-submit>. Para formularios que mueven dinero o stock
  * (caja, compras, tesorería, cuentas por pagar): un doble click o un Enter repetido antes de que llegue la
  * respuesta no puede registrar la operación dos veces. Corre en burbuja, después de jQuery Validate y de
- * data-confirm-message: si algún handler canceló el envío (validación, confirmación pendiente) no bloquea
+ * data-confirm-message (csp-actions.js): si algún handler canceló el envío (validación, confirmación pendiente) no bloquea
  * nada; el bloqueo se aplica solo cuando el envío sigue adelante (incluido el reenvío tras confirmar).
  * Se libera al volver con el botón "atrás" (bfcache) y como salvaguarda a los 20 s sin navegación.
  */
