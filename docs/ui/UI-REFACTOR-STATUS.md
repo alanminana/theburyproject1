@@ -1467,11 +1467,11 @@ sub-agentes aislados (A diseño 25/40, B detector: 0 hallazgos) y `polish`.
 
 ## Backlog transversal
 
-**P2 — horizontal-scroll-affordance**
+**P2 — horizontal-scroll-affordance: resuelto (2026-12-10)**
 
-El fade derecho del scroll horizontal (componente compartido, `data-oc-scroll-fade`)
-puede quedar levemente visible al alcanzar el final del scroll en anchos intermedios
-(~768px / 1024px). No bloquea `Venta/Index`. No resuelto todavía.
+El final del desplazamiento era inalcanzable en Chromium: `scrollbar-gutter: stable` descontaba
+de `clientWidth` un canal que no reduce el recorrido real. Corregido en el helper compartido.
+Pendiente aparte: máscara fija en las pestañas de `Venta/Index` por debajo de 1024 px.
 
 ## Venta + Cotización / Envío a domicilio — cerrado (serie ENVIO-ML)
 

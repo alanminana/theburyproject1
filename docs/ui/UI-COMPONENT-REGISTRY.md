@@ -53,7 +53,7 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Nombre | Archivo | Uso | Estado |
 |---|---|---|---|
 | Tabla a tarjetas en teléfono | `erp-table-cards.css` + `erp-table-cards.js` | `<table data-erp-cards>`; `data-card`, `data-card-label` en `<th>`. 47 vistas. | canónico |
-| Aviso de scroll horizontal | `horizontal-scroll-affordance.css` + `.js` | `data-oc-scroll*`; `TheBury.initHorizontalScrollAffordance()`. 34 vistas. Fade visible al final entre 768 y 1024 (backlog). | canónico |
+| Aviso de scroll horizontal | `horizontal-scroll-affordance.css` + `.js` | `data-oc-scroll*`; `TheBury.initHorizontalScrollAffordance()`. 34 vistas. | canónico |
 | Pestañas de módulo | `modulo-tabs.css` + `modulo-tabs.js` + `_ModuloTabs.cshtml` | Una URL por pestaña, `aria-current`; modelo `BarraModulo` desde `Helpers/NavegacionModulos.cs`. | canónico |
 | Resaltado de validación | `validation-motion.css` + `.js` | Automático; no valida. | canónico |
 | Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
