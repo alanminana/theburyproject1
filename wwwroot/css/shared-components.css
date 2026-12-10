@@ -1149,3 +1149,10 @@ input.pl-10, select.pl-10, textarea.pl-10 { padding-left: calc(var(--spacing, .2
 input.pl-11, select.pl-11, textarea.pl-11 { padding-left: calc(var(--spacing, .25rem) * 11) !important; }
 input.pl-12, select.pl-12, textarea.pl-12 { padding-left: calc(var(--spacing, .25rem) * 12) !important; }
 
+
+/* Bloqueo anti doble envío (shared-ui.js): sin esto el botón deshabilitado se ve igual que uno activo. */
+button[data-submit-locked],
+input[data-submit-locked] {
+    opacity: .6;
+    cursor: progress;
+}

@@ -71,10 +71,11 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `TheBury.confirmAction(msg, fn, opts)`, `confirmActionWithNote` | `shared-ui.js` + `_ConfirmModal.cshtml` | Confirmación global sobre `<dialog>` modal: apta sobre otro modal; retiene Esc y Tab mientras está abierta (STANDARD §10). | canónico |
 | `data-confirm` (`<form>`, botón o enlace), `<form data-confirm-message>`; `-title`, `-label`, `-tone` | `csp-actions.js` (único interceptor) | Confirmación declarativa con el modal compartido. Al aceptar repite el gesto (`click()` o `requestSubmit(submitter)`); sin modal disponible usa `confirm()` nativo. No agregar handlers de confirmación propios sobre estos formularios. Rojo solo para acciones destructivas o irreversibles; el resto `data-confirm-tone="primary"`. Un `<input name="id">` pisa `form.id`: usar `getAttribute('id')`. | canónico |
 | `InvUI.confirmar(opts)` | `inventario-ui.js` | `<dialog>` modal con motivo opcional; apto sobre otro modal. | local (candidato a canónico) |
-| `data-prevent-double-submit` | `shared-ui.js` | Obligatorio en formularios que mueven dinero o stock. 30 vistas. | canónico |
+| `data-prevent-double-submit` | `shared-ui.js` | Obligatorio en formularios que mueven dinero o stock. Bloquea también los botones externos asociados con `form="id"`. Si el formulario tiene confirmación propia en JS, no volver a preguntar con `dataset.submitting === '1'`. 43 vistas. | canónico |
 | `venta-submit-guard.js` | propio (`data-vm-submitting`) | Anti doble envío de Venta sin deshabilitar el submitter. 5 vistas. | local |
 | `TheBury.formatCurrency(n)` | `shared-ui.js` | ARS. Solo 6 archivos lo usan; hay formateadores propios en más de 20 scripts. | canónico, adopción baja |
 | `TheBury.normalizeText`, `show`, `hide`, `autoDismissToasts` (`.toast-msg`) | `shared-ui.js` | Helpers y cierre automático de toasts. | canónico |
+| `<div role="tablist" data-tabs-teclado>` | `shared-ui.js` | Flechas, Inicio y Fin; tabindex itinerante que sigue a `aria-selected`. Activa con `click()`: la pantalla conserva su lógica. Solo tablists presentes al cargar la página. Créditos, Conciliación de caja y Plantillas de contrato. | canónico |
 | `data-action`, `data-toggle`, `data-hide`, `data-fn`… | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). | canónico |
 | CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen. No añadirlo a mano. | canónico |
 | `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. | canónico |
@@ -127,7 +128,7 @@ Ninguna se corrige en GLOB-00.
 |---|---|---|
 | Confirmación | `<dialog>` global (declarativo en GLOB-03A; imperativos y handlers propios en GLOB-03B; eliminar rol sigue en JS por su guarda previa), `InvUI.confirmar` | converger en `TheBury.confirmAction` o en `data-confirm` |
 | Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
-| Pestañas en la página | lógica `tablist` propia en unos 17 scripts | helper único de pestañas |
+| Pestañas en la página | lógica `tablist` propia en unos 17 scripts; el teclado ya tiene helper (`data-tabs-teclado`, GLOB-04A) | migrar el teclado propio al intervenir cada pantalla |
 | Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |
 | Escape de HTML | `esc`, `escHtml`, `escapeHtml` repetidos en unos 16 scripts | un helper en `shared-ui.js` |
 | Toasts | `.toast-msg` + `toast()`/`showToast()` propios | un emisor compartido |

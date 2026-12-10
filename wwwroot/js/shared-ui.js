@@ -186,10 +186,14 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
  */
 (function () {
     'use strict';
+    // form.elements incluye los botones externos asociados con form="id", que querySelectorAll no ve.
+    function controles(form, selector) {
+        return Array.from(form.elements).filter(function (el) { return el.matches(selector); });
+    }
     function unlock(form) {
         delete form.dataset.submitting;
         form.removeAttribute('aria-busy');
-        form.querySelectorAll('[data-submit-locked]').forEach(function (btn) {
+        controles(form, '[data-submit-locked]').forEach(function (btn) {
             btn.disabled = false;
             btn.removeAttribute('data-submit-locked');
         });
@@ -203,7 +207,7 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
         form.setAttribute('aria-busy', 'true');
         // Deshabilitar recién después: el submitter ya entró en los datos del formulario.
         window.setTimeout(function () {
-            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+            controles(form, 'button[type="submit"], input[type="submit"]').forEach(function (btn) {
                 if (btn.disabled) return;
                 btn.disabled = true;
                 btn.setAttribute('data-submit-locked', 'true');
@@ -214,6 +218,36 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
     window.addEventListener('pageshow', function (e) {
         if (!e.persisted) return;
         document.querySelectorAll('form[data-prevent-double-submit]').forEach(unlock);
+    });
+})();
+
+// ── Teclado de pestañas: <div role="tablist" data-tabs-teclado> ──
+// Flechas, Inicio y Fin mueven el foco y activan con click(): cada pantalla conserva su propia lógica de activación.
+// El tabindex itinerante sigue a aria-selected, también cuando la pestaña se cambia por código.
+(function () {
+    'use strict';
+    document.querySelectorAll('[role="tablist"][data-tabs-teclado]').forEach(function (tablist) {
+        var tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+
+        function sync() {
+            var selected = tabs.find(function (tab) { return tab.getAttribute('aria-selected') === 'true'; }) || tabs[0];
+            tabs.forEach(function (tab) { tab.tabIndex = tab === selected ? 0 : -1; });
+        }
+
+        tablist.addEventListener('keydown', function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            var i = tabs.indexOf(e.target);
+            if (i < 0) return;
+            var next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            var tab = tabs[(next + tabs.length) % tabs.length];
+            tab.focus();
+            tab.click();
+        });
+
+        new MutationObserver(sync).observe(tablist, { subtree: true, attributeFilter: ['aria-selected'] });
+        sync();
     });
 })();
 
