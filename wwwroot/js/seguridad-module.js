@@ -42,12 +42,9 @@
         document.body.classList.toggle('overflow-hidden', locked);
     }
 
+    // Sin confirmador (shared-ui.js sin cargar) falla acá y no se ejecuta nada.
     function confirmAction(message, callback) {
-        if (typeof theBury.confirmAction === 'function') {
-            theBury.confirmAction(message, callback);
-            return;
-        }
-        callback();
+        theBury.confirmAction(message, callback);
     }
 
     function resolveReturnUrl(form, result, fallbackUrl) {

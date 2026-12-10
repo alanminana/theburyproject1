@@ -223,26 +223,16 @@
         }
     });
 
-    // Desactivar un rol afecta el acceso de todos sus usuarios: se confirma antes, indicando el alcance.
-    document.addEventListener('submit', event => {
-        const deactivateForm = event.target.closest('.js-deactivate-role-form');
-        if (!deactivateForm) return;
-
-        event.preventDefault();
-        clearActionFeedback();
-
-        const roleName = seguridad.getRoleName(deactivateForm) || 'este rol';
-        const usersCount = Number(deactivateForm.dataset.seguridadUsersCount || 0);
-        const scope = usersCount > 0
-            ? ` Lo tienen asignado ${usersCount} ${usersCount === 1 ? 'usuario' : 'usuarios'}.`
-            : '';
-
-        seguridad.confirmAction(`¿Desactivar el rol ${roleName}?${scope} Podés volver a activarlo después.`, () => deactivateForm.submit());
+    // Desactivar pide confirmación declarativa (data-confirm en la vista): acá solo se limpia el aviso previo.
+    document.addEventListener('click', event => {
+        if (event.target.closest('.js-deactivate-role-form button[type="submit"]')) clearActionFeedback();
     });
 
+    // Eliminar queda en JS porque un rol con usuarios se rechaza antes de preguntar. En captura: así el anti doble
+    // envío (shared-ui.js, en burbuja) ve el envío cancelado y recién bloquea el confirmado.
     document.addEventListener('submit', event => {
         const deleteForm = event.target.closest('.js-delete-role-form');
-        if (!deleteForm) return;
+        if (!deleteForm || deleteForm.dataset.confirmed === 'true') return;
 
         event.preventDefault();
         clearActionFeedback();
@@ -255,8 +245,16 @@
             return;
         }
 
-        seguridad.confirmAction(`¿Eliminar el rol ${roleName}? Esta acción no se puede deshacer.`, () => deleteForm.submit());
-    });
+        const submitter = event.submitter;
+        seguridad.confirmAction(`¿Eliminar el rol ${roleName}? Esta acción no se puede deshacer.`, () => {
+            deleteForm.dataset.confirmed = 'true';
+            try {
+                deleteForm.requestSubmit(submitter);
+            } finally {
+                delete deleteForm.dataset.confirmed;
+            }
+        });
+    }, true);
 
     initRolesScrollAffordance();
     applyFilters();

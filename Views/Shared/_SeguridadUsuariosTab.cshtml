@@ -388,7 +388,7 @@
                                         {
                                             @if (isLocked)
                                             {
-                                                <form asp-controller="Usuarios" asp-action="Desbloquear" method="post" class="inline-flex js-unlock-user-form" data-seguridad-user-name="@user.UserName">
+                                                <form asp-controller="Usuarios" asp-action="Desbloquear" method="post" class="inline-flex" data-seguridad-user-name="@user.UserName" data-confirm="¿Desbloquear a @user.UserName?" data-confirm-tone="primary" data-prevent-double-submit>
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="id" value="@user.Id" />
                                                     <input type="hidden" name="returnUrl" value="@currentUrl" />

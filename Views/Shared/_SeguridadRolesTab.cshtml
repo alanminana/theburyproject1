@@ -159,6 +159,9 @@
                                         {
                                             <form asp-controller="Seguridad" asp-action="ToggleRolActivo" method="post"
                                                   class="inline-flex @(rol.Activo ? "js-deactivate-role-form" : string.Empty)"
+                                                  data-confirm="@(rol.Activo ? $"¿Desactivar el rol {rol.Nombre}?{(rol.CantidadUsuarios > 0 ? $" Lo tienen asignado {rol.CantidadUsuarios} {(rol.CantidadUsuarios == 1 ? "usuario" : "usuarios")}." : string.Empty)} Podés volver a activarlo después." : null)"
+                                                  data-confirm-tone="primary"
+                                                  data-prevent-double-submit
                                                   data-seguridad-role-name="@rol.Nombre"
                                                   data-seguridad-users-count="@rol.CantidadUsuarios">
                                                 @Html.AntiForgeryToken()
@@ -184,7 +187,8 @@
                                             <form asp-controller="Seguridad" asp-action="DeleteRol" method="post"
                                                   class="seg-actions__danger inline-flex js-delete-role-form"
                                                   data-seguridad-role-name="@rol.Nombre"
-                                                  data-seguridad-has-users="@(rol.CantidadUsuarios > 0 ? "true" : "false")">
+                                                  data-seguridad-has-users="@(rol.CantidadUsuarios > 0 ? "true" : "false")"
+                                                  data-prevent-double-submit>
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@rol.Id" />
                                                 <input type="hidden" name="returnUrl" value="@currentUrl" />

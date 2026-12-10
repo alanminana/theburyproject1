@@ -310,7 +310,7 @@
                                         }
                                         @if (puedeEliminar)
                                         {
-                                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" class="prov-row-danger">
+                                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" class="prov-row-danger" data-confirm="¿Estás seguro de eliminar &quot;@p.RazonSocial&quot;? Esta acción no se puede deshacer." data-prevent-double-submit>
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit"
                                                         class="row-action row-action--danger"

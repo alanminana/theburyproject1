@@ -4,7 +4,6 @@
  * Shared frontend module for Proveedor pages.
  * Keeps page-specific wrappers small while centralizing:
  * - delegated modal actions
- * - delete confirmation
  * - horizontal scroll affordance init
  * - details AJAX loading
  */
@@ -94,30 +93,6 @@
                 invokeModalAction(target, action, proveedorId);
                 return;
             }
-        });
-
-        document.addEventListener('submit', event => {
-            const form = event.target.closest('[data-proveedor-delete-form]');
-            if (!form || form.dataset.confirmed === 'true') {
-                return;
-            }
-
-            event.preventDefault();
-
-            const proveedorNombre = form.getAttribute('data-proveedor-name') || 'este proveedor';
-            const message = `¿Estás seguro de eliminar "${proveedorNombre}"? Esta acción no se puede deshacer.`;
-            const ui = getUi();
-
-            if (ui && typeof ui.confirmAction === 'function') {
-                ui.confirmAction(message, () => {
-                    form.dataset.confirmed = 'true';
-                    form.submit();
-                });
-                return;
-            }
-
-            form.dataset.confirmed = 'true';
-            form.submit();
         });
     }
 

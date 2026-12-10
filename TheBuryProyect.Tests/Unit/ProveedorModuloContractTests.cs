@@ -102,6 +102,19 @@ public class ProveedorModuloContractTests
     }
 
     [Fact]
+    public void LaBajaConfirmaDeclarativamenteYSinHandlerPropio()
+    {
+        var index = Leer("Views", "Proveedor", "Index_tw.cshtml");
+        var formulario = index.Split('\n').Single(linea => linea.Contains("data-proveedor-delete-form", StringComparison.Ordinal));
+
+        Assert.Contains("data-confirm=\"", formulario);
+        Assert.Contains("@p.RazonSocial", formulario);
+        Assert.Contains("data-prevent-double-submit", formulario);
+        // Un handler propio volvería a preguntar o a enviar por fuera del confirmador global (csp-actions.js).
+        Assert.DoesNotContain("data-proveedor-delete-form", Leer("wwwroot", "js", "proveedor-module.js"));
+    }
+
+    [Fact]
     public void LosCamposDelFormularioTienenLabelAsociadoPorFor()
     {
         var campos = Leer("Views", "Proveedor", "_ProveedorFormFields.cshtml");

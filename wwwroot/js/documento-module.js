@@ -2,58 +2,11 @@
     window.TheBury = window.TheBury || {};
 
     var module = window.TheBury.DocumentoClienteModule || {};
-    var deleteConfirmationBound = false;
-
-    function requestSubmit(form) {
-        if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit();
-            return;
-        }
-
-        form.submit();
-    }
-
-    function confirmDelete(form) {
-        var label = form.getAttribute('data-documento-label') || 'este documento';
-        var message = '¿Está seguro de eliminar ' + label + '? Esta acción no se puede deshacer.';
-
-        if (window.TheBury && typeof window.TheBury.confirmAction === 'function') {
-            window.TheBury.confirmAction(message, function () {
-                form.dataset.confirmed = 'true';
-                requestSubmit(form);
-            });
-            return;
-        }
-
-        if (window.confirm(message)) {
-            form.dataset.confirmed = 'true';
-            requestSubmit(form);
-        }
-    }
 
     function initAutoDismissToasts() {
         if (window.TheBury && typeof window.TheBury.autoDismissToasts === 'function') {
             window.TheBury.autoDismissToasts();
         }
-    }
-
-    function initDeleteConfirmation(root) {
-        if (deleteConfirmationBound) return;
-
-        (root || document).addEventListener('submit', function (event) {
-            var form = event.target.closest('[data-documento-delete-form]');
-            if (!form) return;
-
-            if (form.dataset.confirmed === 'true') {
-                delete form.dataset.confirmed;
-                return;
-            }
-
-            event.preventDefault();
-            confirmDelete(form);
-        });
-
-        deleteConfirmationBound = true;
     }
 
     function initScrollAffordance(root) {
@@ -87,7 +40,6 @@
 
     function initCommon(root) {
         initAutoDismissToasts();
-        initDeleteConfirmation(root);
         initScrollAffordance(root);
     }
 
