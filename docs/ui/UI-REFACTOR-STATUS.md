@@ -1533,24 +1533,35 @@ solo cuando una intervención modular lo necesita.
 ## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)
 
 Rama local `task/modular1-coord` sobre `23ca48ff`. Sin push, PR, migraciones ni cambios de backend, reglas o permisos.
-Validación conjunta: harness JS 162/162, .NET focalizadas 1834 correctas / 0 fallos / 23 omitidas (SQL Server de CI),
-`css:check` y `git diff --check` correctos; revisión adversarial de Codex sin hallazgos. Cada módulo se validó en
-laboratorio con CSP Enforce, datos sintéticos, Chromium/Firefox/WebKit y 1440 a 390 px.
+Validación conjunta tras la segunda ronda: harness JS 169/169; .NET focalizadas 1467 correctas / 0 fallos / 24 omitidas
+(filtro distinto del de la primera ronda: Devolución, CxP, DocumentoCliente, NotaCredito, Csp, Contract); E2E de CxP
+22/22 sobre la app integrada; 11 pantallas en Chromium, Firefox y WebKit de 1440 a 390 sin desborde ni errores de
+consola (CSP Enforce, datos sintéticos); `css:check` y `git diff --check` correctos; Codex adversarial sobre el delta
+sin hallazgos (revisión estática).
 
-| Módulo | Estado | Hecho | Pendiente / NO VALIDADO |
+| Módulo | Estado | Segunda ronda | Pendiente / NO VALIDADO |
 |---|---|---|---|
-| Devoluciones: `Detalles`, `NotasCredito` | Listo, pendiente de integración | Los 6 POST envían una vez; Completar confirma; tarjetas en teléfono; `btn-erp-*`; Escape en paneles | Estado «En revisión», venta a crédito, NC vencida o parcial, vacíos de Notas, otros roles |
-| Cuentas por pagar: 13 vistas secundarias | Requiere ajuste | 7 de 7 POST con guard compartido; importes y tablas sin recorte; anulaciones informan alcance; moneda con `TheBury.formatCurrency` | Decisión: «Saldo» completa más que lo disponible en NC o anticipo. Formulario de pago sin reagrupar; `h1` repetido. Sin permiso de anular o pagar, registros anulados, vacíos |
-| Documentos de cliente | Requiere ajuste | `<dialog>` nativo; sin script inline; filas y paginación en parciales; guard en 7 de 7; acciones y estado visibles | Safari real; Esc de `_ConfirmModal` apilado en WebKit; vista plana con scroll a 1024 y 900; arrastre real desde el sistema |
+| Devoluciones: `Detalles`, `NotasCredito` | Listo, pendiente de integración | En revisión, ventas a crédito/CC, NC vencida/parcial/agotada, vacíos, roles, escenario D-05 de Completar. Corregido: NC vencida figuraba disponible; reembolso sin caja anunciaba egreso | Flujo D-05 4 (contrato, falla la preparación); datos de crédito forzados por SQL |
+| Cuentas por pagar: vistas secundarias | Listo, pendiente de integración | «Saldo» limitado a lo disponible; sin formulario cuando no hay saldo; permisos, anulados y vacíos | NC anulada por URL; 1280/1024/768 en estados nuevos |
+| Documentos de cliente | Requiere ajuste (backend) | Sin scroll horizontal en vista plana ni diálogo por cliente; Escape en WebKit era el `<select>` enfocado, no la confirmación apilada | Safari real; arrastre desde el sistema; colisión de nombres y permisos del Vendedor |
 
-Detectado, fuera de alcance (no corregido):
-- `tailwind-input.css` redeclara `sm:grid-cols-2` y pisa `xl:grid-cols-*` posteriores.
-- `.input-erp` fija 44px de alto y recorta `textarea`.
-- Devolución muestra fechas en UTC (11/12 cuando el día local es 10/12).
-- `Cuentas por pagar/Index` (cerrada): a 390 el saldo se recorta 21px.
-- Documentos: nombre de archivo puede chocar entre cargas del mismo segundo; mensajes mal codificados; el servidor
-  acepta `.doc`/`.docx` y la pantalla anuncia PDF, JPG y PNG; el listado muestra solo el nombre del cliente; el rol
-  Vendedor (`clientes.update`) puede verificar y eliminar documentos.
+Usabilidad (Nielsen /40, Assessment A de `impeccable critique`, un evaluador aislado por módulo; Assessment B fue solo el
+detector): Devoluciones 27 → 26, CxP 24 → 23, Documentos 22 → 24. El «antes» se midió sobre la primera pasada de cada
+módulo, no sobre `main`. Una sola corrida por medición: diferencias de 1–2 puntos no son concluyentes.
+
+Defectos confirmados sin corregir:
+- **Documentos: dos cargas del mismo cliente y tipo en el mismo segundo comparten archivo** (`DocumentoClienteService`:
+  nombre al segundo + `FileMode.Create`); se pisa el contenido y eliminar uno deja al otro sin archivo.
+- El rol Vendedor verifica, rechaza y elimina documentos (`clientes.update` equivale a `edit`).
+- Fechas de Devolución (devolución, aprobación, emisión y vencimiento de NC) se muestran en UTC; la fiscal externa es
+  fecha comercial. Existe `Reloj.UtcAComercial`.
+- CxP `Detalle` no lista anticipos aplicados y ofrece «Anular comprobante» que el servidor rechaza.
+- `tailwind-input.css` redeclara `sm:grid-cols-2` y anula `lg:grid-cols-3/5` y `xl:grid-cols-3..6` (queda en 2
+  columnas): `Reporte/*`, `DiferenciasCambio`, diálogos de Producto, `Venta/Confirmacion` y `Venta/Details`.
+- `.input-erp` recorta `textarea`; `Cuentas por pagar/Index` recorta 21px el saldo a 390.
+
+Observaciones de usabilidad abiertas (evaluadores, sin tratar): CxP `Pagar` no traslada lo imputado al monto; Documentos
+sin vista previa en `Details` y «Rechazar» solo allí; Devolución con formularios opcionales siempre abiertos.
 
 ## Backlog transversal
 
