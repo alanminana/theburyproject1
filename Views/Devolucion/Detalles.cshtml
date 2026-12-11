@@ -10,66 +10,57 @@
 
     string DevState(EstadoDevolucion e) => e switch
     {
-        EstadoDevolucion.Pendiente   => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoDevolucion.EnRevision  => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        EstadoDevolucion.Aprobada    => "border-indigo-500/30 bg-indigo-500/10 text-indigo-300",
-        EstadoDevolucion.Completada  => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoDevolucion.Rechazada   => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        _                            => "border-slate-600/30 bg-slate-600/10 text-slate-400"
+        EstadoDevolucion.Pendiente  => "badge-erp-warning",
+        EstadoDevolucion.EnRevision => "badge-erp-info",
+        EstadoDevolucion.Aprobada   => "badge-erp-primary",
+        EstadoDevolucion.Completada => "badge-erp-success",
+        EstadoDevolucion.Rechazada  => "badge-erp-danger",
+        _                           => "badge-erp-neutral"
     };
 
     string ResClass(TipoResolucionDevolucion t) => t switch
     {
-        TipoResolucionDevolucion.ReembolsoDinero     => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        TipoResolucionDevolucion.CambioMismoProducto => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        TipoResolucionDevolucion.CambioOtroProducto  => "border-violet-500/30 bg-violet-500/10 text-violet-300",
-        _                                            => "border-amber-500/30 bg-amber-500/10 text-amber-300"
+        TipoResolucionDevolucion.ReembolsoDinero     => "badge-erp-neutral",
+        TipoResolucionDevolucion.CambioMismoProducto => "badge-erp-info",
+        TipoResolucionDevolucion.CambioOtroProducto  => "badge-erp-primary",
+        _                                            => "badge-erp-warning"
     };
 
     string AccionClass(AccionProducto a) => a switch
     {
-        AccionProducto.ReintegrarStock   => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        AccionProducto.Cuarentena        => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        AccionProducto.Reparacion        => "border-purple-500/30 bg-purple-500/10 text-purple-300",
-        AccionProducto.DevolverProveedor => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        AccionProducto.Descarte          => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        _                                => "border-slate-600/30 bg-slate-600/10 text-slate-400"
+        AccionProducto.ReintegrarStock   => "badge-erp-success",
+        AccionProducto.Cuarentena        => "badge-erp-warning",
+        AccionProducto.Reparacion        => "badge-erp-primary",
+        AccionProducto.DevolverProveedor => "badge-erp-info",
+        AccionProducto.Descarte          => "badge-erp-danger",
+        _                                => "badge-erp-neutral"
     };
 
     string EstadoProdClass(EstadoProductoDevuelto e) => e switch
     {
-        EstadoProductoDevuelto.Nuevo            => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoProductoDevuelto.NuevoSellado     => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoProductoDevuelto.AbiertoSinUso    => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        EstadoProductoDevuelto.UsadoBuenEstado  => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        EstadoProductoDevuelto.UsadoConDetalles => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoProductoDevuelto.Marcado          => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoProductoDevuelto.Incompleto       => "border-orange-500/30 bg-orange-500/10 text-orange-300",
-        EstadoProductoDevuelto.Defectuoso       => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        EstadoProductoDevuelto.Danado           => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        _                                       => "border-slate-600/30 bg-slate-600/10 text-slate-400"
+        EstadoProductoDevuelto.Nuevo or EstadoProductoDevuelto.NuevoSellado => "badge-erp-success",
+        EstadoProductoDevuelto.AbiertoSinUso or EstadoProductoDevuelto.UsadoBuenEstado => "badge-erp-info",
+        EstadoProductoDevuelto.UsadoConDetalles or EstadoProductoDevuelto.Marcado or EstadoProductoDevuelto.Incompleto => "badge-erp-warning",
+        EstadoProductoDevuelto.Defectuoso or EstadoProductoDevuelto.Danado => "badge-erp-danger",
+        _ => "badge-erp-neutral"
     };
 
     string EstadoNCClass(EstadoNotaCredito e) => e switch
     {
-        EstadoNotaCredito.Vigente               => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoNotaCredito.UtilizadaParcialmente => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoNotaCredito.UtilizadaTotalmente   => "border-slate-600/30 bg-slate-600/10 text-slate-400",
-        EstadoNotaCredito.Vencida               => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        EstadoNotaCredito.Cancelada             => "border-slate-600/30 bg-slate-600/10 text-slate-400",
-        _                                       => "border-slate-600/30 bg-slate-600/10 text-slate-400"
+        EstadoNotaCredito.Vigente               => "badge-erp-success",
+        EstadoNotaCredito.UtilizadaParcialmente => "badge-erp-warning",
+        EstadoNotaCredito.Vencida               => "badge-erp-danger",
+        _                                       => "badge-erp-neutral"
     };
 
     string EstadoRMAClass(EstadoRMA e) => e switch
     {
-        EstadoRMA.Pendiente          => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoRMA.AprobadoProveedor  => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        EstadoRMA.EnTransito         => "border-violet-500/30 bg-violet-500/10 text-violet-300",
-        EstadoRMA.RecibidoProveedor  => "border-indigo-500/30 bg-indigo-500/10 text-indigo-300",
-        EstadoRMA.EnEvaluacion       => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        EstadoRMA.Resuelto           => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoRMA.Rechazado          => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        _                            => "border-slate-600/30 bg-slate-600/10 text-slate-400"
+        EstadoRMA.Pendiente                                  => "badge-erp-warning",
+        EstadoRMA.AprobadoProveedor or EstadoRMA.EnEvaluacion => "badge-erp-info",
+        EstadoRMA.EnTransito or EstadoRMA.RecibidoProveedor  => "badge-erp-primary",
+        EstadoRMA.Resuelto                                   => "badge-erp-success",
+        EstadoRMA.Rechazado                                  => "badge-erp-danger",
+        _                                                    => "badge-erp-neutral"
     };
 
     var puedeAprobar   = User.TienePermiso("devoluciones", "approve");
@@ -84,6 +75,15 @@
     var pagoCredito  = dev.Venta != null &&
                        (dev.Venta.TipoPago == TipoPago.CreditoPersonal || dev.Venta.TipoPago == TipoPago.CuentaCorriente);
     var rowVersionBase64 = Convert.ToBase64String(dev.RowVersion);
+    // Completar es terminal (no se puede rechazar, cancelar ni revertir) y, con reembolso, siempre saca efectivo de la caja.
+    var mensajeCompletar = $"¿Completar la devolución {dev.NumeroDevolucion}? Se aplican las acciones de stock de cada producto"
+        + (esReembolso ? $" y se registra un egreso en caja por {dev.TotalDevolucion.ToString("C2")}" : "")
+        + ". Esta operación no se puede deshacer.";
+    var puedeVerVenta = User.TienePermiso("ventas", "view");
+    var hayAcciones = canAprobar || canRechazar || canCompletar;
+    var avisoCredito = pagoCredito
+        ? $"La venta se pagó con {dev.Venta!.TipoPago.GetDisplayName()}. Esta devolución no ajusta el crédito ni sus cuotas: el ajuste debe gestionarse manualmente en el módulo Créditos."
+        : null;
 }
 
 <div class="space-y-3">
@@ -91,22 +91,22 @@
     @* Barra superior: breadcrumb + título *@
     <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 shadow-sm sm:px-5">
         <div class="flex flex-wrap items-center gap-3 lg:flex-nowrap lg:justify-between">
-            <div class="flex min-w-0 items-center gap-2.5">
+            <nav aria-label="Ruta de navegación" class="flex min-w-0 items-center gap-2.5">
                 <a href="@indexUrl" class="inline-flex items-center gap-1 text-slate-400 no-underline hover:text-white transition-colors">
-                    <span class="material-symbols-outlined text-[18px]">assignment_return</span>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">assignment_return</span>
                     <span class="text-xs font-bold">Devoluciones</span>
                 </a>
-                <span class="text-slate-700">/</span>
+                <span class="text-slate-700" aria-hidden="true">/</span>
                 <div class="min-w-0">
                     <h1 class="text-base font-black leading-tight text-white lg:text-lg">@dev.NumeroDevolucion</h1>
-                    <p class="text-[11px] font-medium text-slate-500">@(dev.Cliente?.ToDisplayName()) · @dev.FechaDevolucion.ToString("dd/MM/yyyy")</p>
+                    <p class="text-xs font-medium text-slate-400">@(dev.Cliente?.ToDisplayName()) · @dev.FechaDevolucion.ToString("dd/MM/yyyy")</p>
                 </div>
-            </div>
+            </nav>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
-                <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] @DevState(dev.Estado)">
+                <span class="badge-erp @DevState(dev.Estado)" data-testid="devolucion-estado">
                     @dev.Estado.GetDisplayName()
                 </span>
-                <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] @ResClass(dev.TipoResolucion)">
+                <span class="badge-erp @ResClass(dev.TipoResolucion)">
                     @dev.TipoResolucion.GetDisplayName()
                 </span>
             </div>
@@ -116,21 +116,15 @@
     @* Alertas *@
     @if (TempData["Success"] != null)
     {
-        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-300 shadow-sm">
-            @TempData["Success"]
-        </div>
+        <div class="alert-erp alert-erp-success" role="status">@TempData["Success"]</div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 shadow-sm">
-            @TempData["Error"]
-        </div>
+        <div class="alert-erp alert-erp-error" role="alert">@TempData["Error"]</div>
     }
     @if (TempData["Info"] != null)
     {
-        <div class="rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-2.5 text-sm font-semibold text-sky-300 shadow-sm">
-            @TempData["Info"]
-        </div>
+        <div class="alert-erp alert-erp-info" role="status">@TempData["Info"]</div>
     }
 
     <div class="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(17rem,0.85fr)]">
@@ -141,43 +135,43 @@
             @* Tabla de detalles *@
             <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
                 <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Productos devueltos</p>
+                    <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Productos devueltos</h2>
                 </div>
 
                 <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Productos devueltos" tabindex="0">
-                    <table class="min-w-[40rem] w-full text-left">
-                        <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
+                    <table data-erp-cards class="w-full text-left">
+                        <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
                             <tr>
-                                <th class="px-4 py-2.5">Producto</th>
-                                <th class="px-4 py-2.5 text-center">Cant.</th>
-                                <th class="px-4 py-2.5">Estado producto</th>
-                                <th class="px-4 py-2.5">Acción</th>
-                                <th class="px-4 py-2.5">Unidad física</th>
-                                <th class="px-4 py-2.5 text-right">Subtotal</th>
+                                <th scope="col" class="px-2.5 py-2.5" data-card="title">Producto</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-center" data-card="half">Cant.</th>
+                                <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado producto</th>
+                                <th scope="col" class="px-2.5 py-2.5" data-card="half">Acción</th>
+                                <th scope="col" class="px-2.5 py-2.5" data-card="half">Unidad física</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800">
                             @foreach (var det in Model.Detalles)
                             {
                                 <tr class="transition-colors hover:bg-slate-900/40">
-                                    <td class="px-4 py-3">
+                                    <td class="px-2.5 py-3">
                                         <div class="flex flex-col">
                                             <span class="text-sm font-bold text-white">@det.Producto?.Nombre</span>
                                             <span class="text-xs text-slate-400">@det.Producto?.Codigo</span>
                                         </div>
                                     </td>
-                                    <td class="px-4 py-3 text-center text-sm font-bold tabular-nums text-slate-200">@det.Cantidad</td>
-                                    <td class="px-4 py-3">
-                                        <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] @EstadoProdClass(det.EstadoProducto)">
+                                    <td class="px-2.5 py-3 text-center text-sm font-bold tabular-nums text-slate-200">@det.Cantidad</td>
+                                    <td class="px-2.5 py-3">
+                                        <span class="badge-erp @EstadoProdClass(det.EstadoProducto)">
                                             @det.EstadoProducto.GetDisplayName()
                                         </span>
                                     </td>
-                                    <td class="px-4 py-3">
-                                        <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] @AccionClass(det.AccionRecomendada)">
+                                    <td class="px-2.5 py-3">
+                                        <span class="badge-erp @AccionClass(det.AccionRecomendada)">
                                             @det.AccionRecomendada.GetDisplayName()
                                         </span>
                                     </td>
-                                    <td class="px-4 py-3">
+                                    <td class="px-2.5 py-3">
                                         @if (det.ProductoUnidad != null)
                                         {
                                             <div class="flex flex-col gap-0.5">
@@ -194,19 +188,134 @@
                                             <span class="text-[11px] text-slate-500">Sin unidad física</span>
                                         }
                                     </td>
-                                    <td class="px-4 py-3 text-right text-sm font-black tabular-nums text-white">@det.Subtotal.ToString("C2")</td>
+                                    <td class="px-2.5 py-3 text-right text-sm font-black tabular-nums whitespace-nowrap text-white">@det.Subtotal.ToString("C2")</td>
                                 </tr>
                             }
                         </tbody>
                         <tfoot class="border-t border-slate-700 bg-slate-950/40">
                             <tr>
-                                <td colspan="5" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Total devolución</td>
-                                <td class="px-4 py-2.5 text-right text-sm font-black tabular-nums text-white">@dev.TotalDevolucion.ToString("C2")</td>
+                                <td colspan="4" class="px-2.5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wide text-slate-400">Total devolución</td>
+                                <td colspan="2" class="px-2.5 py-2.5 text-right text-sm font-black tabular-nums text-white">@dev.TotalDevolucion.ToString("C2")</td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
             </section>
+
+            @* Acciones operativas *@
+            @if (hayAcciones)
+            {
+                <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
+                    <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
+                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Acciones</h2>
+                    </div>
+                    @if (pagoCredito)
+                    {
+                        <div class="border-b border-slate-800 px-4 py-2.5 sm:px-5">
+                            <p class="text-xs font-semibold text-amber-300">@avisoCredito</p>
+                        </div>
+                    }
+                    @if (canCompletar && esReembolso)
+                    {
+                        <div class="border-b border-slate-800 px-4 py-2.5 sm:px-5">
+                            <p class="text-xs font-semibold text-amber-300">
+                                <span class="material-symbols-outlined align-middle text-[15px]" aria-hidden="true">payments</span>
+                                Al completar se registra un egreso en caja por @dev.TotalDevolucion.ToString("C2"). Requiere una caja abierta.
+                            </p>
+                        </div>
+                    }
+                    <div class="flex flex-wrap gap-2 px-4 py-3 sm:px-5" role="group" aria-label="Acciones de la devolución">
+
+                        @if (canAprobar)
+                        {
+                            <form asp-action="Aprobar" method="post" class="inline" data-prevent-double-submit>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@dev.Id" />
+                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
+                                <button type="submit" class="btn-erp-primary">
+                                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                                    Aprobar
+                                </button>
+                            </form>
+                        }
+
+                        @if (canCompletar)
+                        {
+                            <form asp-action="Completar" method="post" class="inline" data-prevent-double-submit
+                                  data-confirm="@mensajeCompletar" data-confirm-title="Completar devolución" data-confirm-label="Completar devolución">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@dev.Id" />
+                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
+                                <button type="submit" class="btn-erp-success">
+                                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">task_alt</span>
+                                    Completar
+                                </button>
+                            </form>
+                        }
+
+                        @if (canRechazar)
+                        {
+                            <button type="button"
+                                    data-action="toggle-hide" data-toggle="rechazar-panel" data-hide="cancelar-panel"
+                                    aria-controls="rechazar-panel" aria-expanded="false"
+                                    class="btn-erp-danger">
+                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">cancel</span>
+                                Rechazar
+                            </button>
+                        }
+
+                        @if (canCancelar)
+                        {
+                            <button type="button"
+                                    data-action="toggle-hide" data-toggle="cancelar-panel" data-hide="rechazar-panel"
+                                    aria-controls="cancelar-panel" aria-expanded="false"
+                                    class="btn-erp-secondary">
+                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">block</span>
+                                Cancelar devolución
+                            </button>
+                        }
+                    </div>
+
+                    @if (canRechazar)
+                    {
+                        <div id="rechazar-panel" class="hidden border-t border-slate-800 px-4 py-3 sm:px-5">
+                            <form asp-action="Rechazar" method="post" class="flex flex-wrap items-end gap-2" data-prevent-double-submit>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@dev.Id" />
+                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
+                                <div class="flex-1 min-w-[14rem]">
+                                    <label for="devolucion-rechazar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de rechazo</label>
+                                    <input type="text" id="devolucion-rechazar-motivo" name="motivo" required maxlength="500" autocomplete="off"
+                                           placeholder="Indicá el motivo..." class="input-erp" />
+                                </div>
+                                <button type="submit" class="btn-erp-danger">
+                                    Confirmar rechazo
+                                </button>
+                            </form>
+                        </div>
+                    }
+
+                    @if (canCancelar)
+                    {
+                        <div id="cancelar-panel" class="hidden border-t border-slate-800 px-4 py-3 sm:px-5">
+                            <p class="mb-2 text-xs text-slate-400">Cancelar anula una devolución cargada por error. No afecta stock ni caja.</p>
+                            <form asp-action="Cancelar" method="post" class="flex flex-wrap items-end gap-2" data-prevent-double-submit>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@dev.Id" />
+                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
+                                <div class="flex-1 min-w-[14rem]">
+                                    <label for="devolucion-cancelar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de cancelación</label>
+                                    <input type="text" id="devolucion-cancelar-motivo" name="motivo" required maxlength="500" autocomplete="off"
+                                           placeholder="Indicá el motivo..." class="input-erp" />
+                                </div>
+                                <button type="submit" class="btn-erp-secondary">
+                                    Confirmar cancelación
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </section>
+            }
 
             @* Observaciones técnicas *@
             @{
@@ -216,7 +325,7 @@
             {
                 <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
                     <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Observaciones técnicas</p>
+                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Observaciones técnicas</h2>
                     </div>
                     <div class="divide-y divide-slate-800">
                         @foreach (var det in detallesConObs)
@@ -230,118 +339,6 @@
                 </section>
             }
 
-            @* Acciones operativas *@
-            @if (canAprobar || canRechazar || canCompletar)
-            {
-                <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
-                    <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Acciones</p>
-                    </div>
-                    @if (canCompletar && esReembolso && dev.RegistrarEgresoCaja)
-                    {
-                        <div class="border-b border-slate-800 px-4 py-2.5 sm:px-5">
-                            <p class="text-xs font-semibold text-amber-300">
-                                <span class="material-symbols-outlined align-middle text-[15px]">payments</span>
-                                Al completar se registra un egreso en caja por @dev.TotalDevolucion.ToString("C2"). Requiere una caja abierta.
-                            </p>
-                        </div>
-                    }
-                    <div class="flex flex-wrap gap-2 px-4 py-3 sm:px-5">
-
-                        @if (canAprobar)
-                        {
-                            <form asp-action="Aprobar" method="post" class="inline">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@dev.Id" />
-                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
-                                <button type="submit"
-                                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-indigo-500">
-                                    <span class="material-symbols-outlined text-[16px]">check_circle</span>
-                                    Aprobar
-                                </button>
-                            </form>
-                        }
-
-                        @if (canCompletar)
-                        {
-                            <form asp-action="Completar" method="post" class="inline">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@dev.Id" />
-                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
-                                <button type="submit"
-                                        class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-emerald-600">
-                                    <span class="material-symbols-outlined text-[16px]">task_alt</span>
-                                    Completar
-                                </button>
-                            </form>
-                        }
-
-                        @if (canRechazar)
-                        {
-                            <button type="button"
-                                    data-action="toggle-hide" data-toggle="rechazar-panel" data-hide="cancelar-panel"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-rose-300 transition-colors hover:bg-rose-500/20">
-                                <span class="material-symbols-outlined text-[16px]">cancel</span>
-                                Rechazar
-                            </button>
-                        }
-
-                        @if (canCancelar)
-                        {
-                            <button type="button"
-                                    data-action="toggle-hide" data-toggle="cancelar-panel" data-hide="rechazar-panel"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-600/40 bg-slate-600/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-300 transition-colors hover:bg-slate-600/20">
-                                <span class="material-symbols-outlined text-[16px]">block</span>
-                                Cancelar
-                            </button>
-                        }
-                    </div>
-
-                    @if (canRechazar)
-                    {
-                        <div id="rechazar-panel" class="hidden border-t border-slate-800 px-4 py-3 sm:px-5">
-                            <form asp-action="Rechazar" method="post" class="flex flex-wrap items-end gap-2">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@dev.Id" />
-                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
-                                <div class="flex-1 min-w-[14rem]">
-                                    <label class="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Motivo de rechazo</label>
-                                    <input type="text" name="motivo" aria-label="Motivo" required
-                                           placeholder="Indicá el motivo..."
-                                           class="w-full rounded-xl border px-3 py-2 text-xs placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white" />
-                                </div>
-                                <button type="submit"
-                                        class="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-rose-600">
-                                    Confirmar rechazo
-                                </button>
-                            </form>
-                        </div>
-                    }
-
-                    @if (canCancelar)
-                    {
-                        <div id="cancelar-panel" class="hidden border-t border-slate-800 px-4 py-3 sm:px-5">
-                            <p class="mb-2 text-[11px] text-slate-400">Cancelar anula una devolución cargada por error. No afecta stock ni caja.</p>
-                            <form asp-action="Cancelar" method="post" class="flex flex-wrap items-end gap-2">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@dev.Id" />
-                                <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
-                                <div class="flex-1 min-w-[14rem]">
-                                    <label for="devolucion-cancelar-motivo" class="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Motivo de cancelación</label>
-                                    <input type="text" id="devolucion-cancelar-motivo" name="motivo" required
-                                           placeholder="Indicá el motivo..."
-                                           class="w-full rounded-xl border px-3 py-2 text-xs placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white" />
-                                </div>
-                                <button type="submit"
-                                        class="inline-flex items-center gap-1.5 rounded-xl bg-slate-700 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-slate-600">
-                                    Confirmar cancelación
-                                </button>
-                            </form>
-                        </div>
-                    }
-                </section>
-            }
-
         </div>
 
         @* Aside: info de la devolución *@
@@ -350,8 +347,8 @@
             @* Datos generales *@
             <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm">
                 <div class="mb-3 flex items-center justify-between gap-2">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Datos generales</p>
-                    <span class="material-symbols-outlined text-base text-primary">info</span>
+                    <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Datos generales</h2>
+                    <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">info</span>
                 </div>
                 <dl class="space-y-2">
                     <div class="flex justify-between gap-2">
@@ -368,7 +365,16 @@
                     </div>
                     <div class="flex justify-between gap-2">
                         <dt class="text-[11px] font-semibold text-slate-500">Venta</dt>
-                        <dd class="text-[11px] font-bold text-primary tabular-nums">@dev.Venta?.Numero</dd>
+                        <dd class="text-[11px] font-bold tabular-nums text-slate-200">
+                            @if (puedeVerVenta)
+                            {
+                                <a href="@Url.Action("Details", "Venta", new { id = dev.VentaId })" class="text-primary no-underline hover:underline">@dev.Venta?.Numero</a>
+                            }
+                            else
+                            {
+                                @dev.Venta?.Numero
+                            }
+                        </dd>
                     </div>
                     <div class="flex justify-between gap-2">
                         <dt class="text-[11px] font-semibold text-slate-500">Motivo</dt>
@@ -401,8 +407,8 @@
             @* Resolución e impacto en caja *@
             <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm">
                 <div class="mb-3 flex items-center justify-between gap-2">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Resolución y caja</p>
-                    <span class="material-symbols-outlined text-base text-primary">payments</span>
+                    <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Resolución y caja</h2>
+                    <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">payments</span>
                 </div>
                 <dl class="space-y-2">
                     <div class="flex justify-between gap-2">
@@ -413,31 +419,35 @@
                     {
                         <div class="flex justify-between gap-2">
                             <dt class="text-[11px] font-semibold text-slate-500">Egreso en caja</dt>
-                            <dd class="text-[11px] font-bold @(dev.RegistrarEgresoCaja ? "text-amber-300" : "text-slate-200")">
-                                @(dev.RegistrarEgresoCaja ? "Sí, al completar" : "No (se resuelve fuera de caja)")
+                            <dd class="text-right text-[11px] font-bold text-amber-300">
+                                @(dev.Estado switch
+                                {
+                                    EstadoDevolucion.Completada => dev.RegistrarEgresoCaja ? "Sí, registrado" : "No se registró",
+                                    EstadoDevolucion.Rechazada or EstadoDevolucion.Cancelada => "No se registra",
+                                    _ => "Sí, al completar"
+                                })
                             </dd>
                         </div>
-                        @if (dev.RegistrarEgresoCaja)
-                        {
-                            <p class="text-[11px] leading-relaxed text-slate-400">
-                                @(dev.Estado == EstadoDevolucion.Completada
-                                    ? "El egreso quedó registrado en caja como movimiento de devolución."
-                                    : "Al completar la devolución se registra un egreso en la caja abierta del usuario que completa.")
-                            </p>
-                        }
                     }
-                    else
+                </dl>
+                <div class="mt-2 space-y-2">
+                    @if (!esReembolso)
                     {
                         <p class="text-[11px] leading-relaxed text-slate-400">No genera movimiento automático en caja.</p>
                     }
-                    @if (pagoCredito)
+                    else if (dev.Estado is EstadoDevolucion.Pendiente or EstadoDevolucion.EnRevision or EstadoDevolucion.Aprobada)
                     {
-                        <p class="rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-300">
-                            La venta se pagó con @(dev.Venta!.TipoPago.GetDisplayName()). Esta devolución no ajusta
-                            el crédito ni sus cuotas: el ajuste debe gestionarse manualmente en el módulo Créditos.
-                        </p>
+                        <p class="text-[11px] leading-relaxed text-slate-400">Al completar la devolución se registra un egreso en la caja abierta del usuario que completa.</p>
                     }
-                </dl>
+                    else if (dev.Estado == EstadoDevolucion.Completada && dev.RegistrarEgresoCaja)
+                    {
+                        <p class="text-[11px] leading-relaxed text-slate-400">El egreso quedó registrado en caja como movimiento de devolución.</p>
+                    }
+                    @if (pagoCredito && !hayAcciones)
+                    {
+                        <p class="rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-300">@avisoCredito</p>
+                    }
+                </div>
             </section>
 
             @* Observaciones internas *@
@@ -445,8 +455,8 @@
             {
                 <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm">
                     <div class="mb-3 flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Observaciones internas</p>
-                        <span class="material-symbols-outlined text-base text-primary">sticky_note_2</span>
+                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Observaciones internas</h2>
+                        <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">sticky_note_2</span>
                     </div>
                     <p class="text-[11px] leading-relaxed text-slate-300">@dev.ObservacionesInternas</p>
                 </section>
@@ -457,8 +467,8 @@
             {
                 <section class="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 shadow-sm">
                     <div class="mb-3 flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-400">Nota de crédito</p>
-                        <span class="material-symbols-outlined text-base text-amber-400">receipt</span>
+                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-400">Nota de crédito</h2>
+                        <span class="material-symbols-outlined text-base text-amber-400" aria-hidden="true">receipt</span>
                     </div>
                     <dl class="space-y-2">
                         <div class="flex justify-between gap-2">
@@ -476,7 +486,7 @@
                         <div class="flex justify-between gap-2">
                             <dt class="text-[11px] font-semibold text-slate-500">Estado</dt>
                             <dd>
-                                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] @EstadoNCClass(Model.NotaCredito.Estado)">
+                                <span class="badge-erp @EstadoNCClass(Model.NotaCredito.Estado)">
                                     @Model.NotaCredito.Estado.GetDisplayName()
                                 </span>
                             </dd>
@@ -486,7 +496,7 @@
                     {
                         <a href="@Url.Action("NotasCredito", "Devolucion", new { clienteId = dev.ClienteId })"
                            class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 no-underline transition-colors hover:text-amber-200">
-                            <span class="material-symbols-outlined text-[14px]">receipt_long</span>
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">receipt_long</span>
                             Ver notas de crédito del cliente
                         </a>
                     }
@@ -495,11 +505,10 @@
                     @{
                         var ncf = Model.NotaCredito;
                         var ncfVinculada = !string.IsNullOrEmpty(ncf.FiscalExternaNumero);
-                        var ncfInput = "w-full rounded-xl border px-3 py-2 text-xs placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white";
-                        var ncfLabel = "mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400";
+                        var ncfLabel = "mb-1 block text-xs font-semibold text-slate-400";
                     }
                     <div id="nc-fiscal-externa" class="mt-4 border-t border-amber-500/20 pt-3">
-                        <p class="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-400">Nota de crédito fiscal externa</p>
+                        <h3 class="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-400">Nota de crédito fiscal externa</h3>
                         @if (ncfVinculada)
                         {
                             <dl class="space-y-2" data-testid="nc-fiscal-vinculada">
@@ -525,7 +534,7 @@
                                 <div class="flex justify-between gap-2">
                                     <dt class="text-[11px] font-semibold text-slate-500">Venta</dt>
                                     <dd class="text-[11px] font-black text-white">
-                                        @if (User.TienePermiso("ventas", "view"))
+                                        @if (puedeVerVenta)
                                         {
                                             <a href="@Url.Action("Details", "Venta", new { id = dev.VentaId })" class="text-amber-300 no-underline hover:text-amber-200">@dev.Venta?.Numero</a>
                                         }
@@ -545,12 +554,12 @@
                         else if (User.TienePermiso("notascredito", "linkfiscal"))
                         {
                             <p class="mb-2 text-[11px] leading-relaxed text-slate-400">Cargá los datos de la nota de crédito que emitiste en el sistema fiscal externo. El vínculo no se puede editar y no modifica importes ni el Reporte de IVA.</p>
-                            <form asp-action="VincularNcFiscal" method="post" class="grid grid-cols-2 gap-2" data-testid="nc-fiscal-form">
+                            <form asp-action="VincularNcFiscal" method="post" class="grid grid-cols-2 gap-2" data-testid="nc-fiscal-form" data-prevent-double-submit>
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@dev.Id" />
                                 <div>
                                     <label for="ncf-tipo" class="@ncfLabel">Tipo</label>
-                                    <select id="ncf-tipo" name="Tipo" required class="@ncfInput">
+                                    <select id="ncf-tipo" name="Tipo" required class="select-erp">
                                         <option value="NCA">NC A</option>
                                         <option value="NCB" selected>NC B</option>
                                         <option value="NCC">NC C</option>
@@ -560,27 +569,27 @@
                                 </div>
                                 <div>
                                     <label for="ncf-pv" class="@ncfLabel">Punto de venta</label>
-                                    <input id="ncf-pv" name="PuntoVenta" required inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" placeholder="00003" class="@ncfInput" />
+                                    <input id="ncf-pv" name="PuntoVenta" required inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" placeholder="00003" class="input-erp" />
                                 </div>
                                 <div>
                                     <label for="ncf-numero" class="@ncfLabel">Número</label>
-                                    <input id="ncf-numero" name="Numero" required inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" placeholder="00012345" class="@ncfInput" />
+                                    <input id="ncf-numero" name="Numero" required inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" placeholder="00012345" class="input-erp" />
                                 </div>
                                 <div>
                                     <label for="ncf-fecha" class="@ncfLabel">Fecha de emisión</label>
-                                    <input id="ncf-fecha" name="Fecha" type="date" required max="@Reloj.HoyIso()" value="@Reloj.HoyIso()" class="@ncfInput" />
+                                    <input id="ncf-fecha" name="Fecha" type="date" required max="@Reloj.HoyIso()" value="@Reloj.HoyIso()" class="input-erp" />
                                 </div>
                                 <div>
                                     <label for="ncf-importe" class="@ncfLabel">Importe</label>
-                                    <input id="ncf-importe" name="Importe" type="number" step="0.01" min="0.01" max="@ncf.MontoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required class="@ncfInput" />
+                                    <input id="ncf-importe" name="Importe" type="number" step="0.01" min="0.01" max="@ncf.MontoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required class="input-erp" aria-describedby="ncf-importe-ayuda" />
+                                    <p id="ncf-importe-ayuda" class="mt-1 text-[11px] text-slate-400">Máximo @ncf.MontoTotal.ToString("C2")</p>
                                 </div>
                                 <div>
                                     <label for="ncf-cae" class="@ncfLabel">CAE (opcional)</label>
-                                    <input id="ncf-cae" name="Cae" inputmode="numeric" maxlength="14" pattern="[0-9]{14}" placeholder="14 dígitos" class="@ncfInput" />
+                                    <input id="ncf-cae" name="Cae" inputmode="numeric" maxlength="14" pattern="[0-9]{14}" placeholder="14 dígitos" class="input-erp" />
                                 </div>
                                 <div class="col-span-2">
-                                    <button type="submit"
-                                            class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-amber-500">
+                                    <button type="submit" class="btn-erp-warning w-full">
                                         Vincular comprobante fiscal
                                     </button>
                                 </div>
@@ -599,8 +608,8 @@
             {
                 <section class="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 shadow-sm">
                     <div class="mb-3 flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">RMA</p>
-                        <span class="material-symbols-outlined text-base text-sky-400">sync_alt</span>
+                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">RMA</h2>
+                        <span class="material-symbols-outlined text-base text-sky-400" aria-hidden="true">sync_alt</span>
                     </div>
                     <dl class="space-y-2">
                         <div class="flex justify-between gap-2">
@@ -614,7 +623,7 @@
                         <div class="flex justify-between gap-2">
                             <dt class="text-[11px] font-semibold text-slate-500">Estado</dt>
                             <dd>
-                                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] @EstadoRMAClass(Model.RMA.Estado)">
+                                <span class="badge-erp @EstadoRMAClass(Model.RMA.Estado)">
                                     @Model.RMA.Estado.GetDisplayName()
                                 </span>
                             </dd>
@@ -626,16 +635,16 @@
             {
                 <section class="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 shadow-sm" data-devolucion-rma-form>
                     <div class="mb-3 flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">Solicitar RMA</p>
-                        <span class="material-symbols-outlined text-base text-sky-400">sync_alt</span>
+                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">Solicitar RMA</h2>
+                        <span class="material-symbols-outlined text-base text-sky-400" aria-hidden="true">sync_alt</span>
                     </div>
-                    <form asp-action="CrearRMA" method="post" class="space-y-3">
+                    <form asp-action="CrearRMA" method="post" class="space-y-3" data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="devolucionId" value="@dev.Id" />
                         <input type="hidden" name="devolucionRowVersion" value="@rowVersionBase64" />
                         <div>
                             <label for="rma-proveedor" class="mb-1 block text-[11px] font-semibold text-slate-400">Proveedor</label>
-                            <select id="rma-proveedor" name="proveedorId" required class="input-erp w-full">
+                            <select id="rma-proveedor" name="proveedorId" required class="select-erp">
                                 <option value="">Seleccioná un proveedor…</option>
                                 @foreach (var proveedor in proveedoresRma)
                                 {
@@ -645,7 +654,7 @@
                         </div>
                         <div>
                             <label for="rma-motivo" class="mb-1 block text-[11px] font-semibold text-slate-400">Motivo de la solicitud</label>
-                            <textarea id="rma-motivo" name="motivoSolicitud" rows="3" maxlength="1000" required class="input-erp w-full"
+                            <textarea id="rma-motivo" name="motivoSolicitud" rows="3" maxlength="1000" required class="filter-input-erp"
                                       placeholder="Describí la falla o el motivo del reclamo al proveedor"></textarea>
                         </div>
                         <button type="submit" class="btn-erp-secondary w-full">Crear RMA</button>
@@ -657,3 +666,7 @@
     </div>
 
 </div>
+
+@section Scripts {
+    <script src="~/js/devolucion-detalles.js" asp-append-version="true"></script>
+}

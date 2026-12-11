@@ -8,12 +8,10 @@
 
     string EstadoNCClass(EstadoNotaCredito e) => e switch
     {
-        EstadoNotaCredito.Vigente               => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoNotaCredito.UtilizadaParcialmente => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoNotaCredito.UtilizadaTotalmente   => "border-slate-600/30 bg-slate-600/10 text-slate-400",
-        EstadoNotaCredito.Vencida               => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        EstadoNotaCredito.Cancelada             => "border-slate-600/30 bg-slate-600/10 text-slate-400",
-        _                                       => "border-slate-600/30 bg-slate-600/10 text-slate-400"
+        EstadoNotaCredito.Vigente               => "badge-erp-success",
+        EstadoNotaCredito.UtilizadaParcialmente => "badge-erp-warning",
+        EstadoNotaCredito.Vencida               => "badge-erp-danger",
+        _                                       => "badge-erp-neutral"
     };
 }
 
@@ -22,17 +20,17 @@
     @* Barra superior: breadcrumb + título *@
     <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 shadow-sm sm:px-5">
         <div class="flex flex-wrap items-center gap-3 lg:flex-nowrap lg:justify-between">
-            <div class="flex min-w-0 items-center gap-2.5">
+            <nav aria-label="Ruta de navegación" class="flex min-w-0 items-center gap-2.5">
                 <a href="@indexUrl" class="inline-flex items-center gap-1 text-slate-400 no-underline hover:text-white transition-colors">
-                    <span class="material-symbols-outlined text-[18px]">assignment_return</span>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">assignment_return</span>
                     <span class="text-xs font-bold">Devoluciones</span>
                 </a>
-                <span class="text-slate-700">/</span>
+                <span class="text-slate-700" aria-hidden="true">/</span>
                 <div class="min-w-0">
                     <h1 class="text-base font-black leading-tight text-white lg:text-lg">Notas de crédito</h1>
-                    <p class="text-[11px] font-medium text-slate-500">@Model.ClienteNombre</p>
+                    <p class="text-xs font-medium text-slate-400">@Model.ClienteNombre</p>
                 </div>
-            </div>
+            </nav>
             <div class="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5">
                 <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Crédito disponible</span>
                 <span class="text-sm font-black tabular-nums text-emerald-300">@Model.CreditoTotalDisponible.ToString("C2")</span>
@@ -43,59 +41,55 @@
     @* Alertas *@
     @if (TempData["Success"] != null)
     {
-        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-300 shadow-sm">
-            @TempData["Success"]
-        </div>
+        <div class="alert-erp alert-erp-success" role="status">@TempData["Success"]</div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 shadow-sm">
-            @TempData["Error"]
-        </div>
+        <div class="alert-erp alert-erp-error" role="alert">@TempData["Error"]</div>
     }
 
     @* Notas con saldo disponible *@
     <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
         <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-            <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Con saldo disponible</p>
+            <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Con saldo disponible</h2>
         </div>
 
         @if (!Model.NotasVigentes.Any())
         {
-            <p class="px-4 py-6 text-center text-xs text-slate-500 sm:px-5">El cliente no tiene notas de crédito con saldo disponible.</p>
+            <p class="px-4 py-6 text-center text-xs text-slate-400 sm:px-5">El cliente no tiene notas de crédito con saldo disponible.</p>
         }
         else
         {
-            <div class="overflow-x-auto overscroll-x-contain">
-                <table class="min-w-[52rem] w-full text-left">
-                    <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
+            <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Notas de crédito con saldo disponible" tabindex="0">
+                <table data-erp-cards class="w-full text-left">
+                    <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
                         <tr>
-                            <th class="px-4 py-2.5 sm:px-5">Número</th>
-                            <th class="px-4 py-2.5 sm:px-5">Emisión</th>
-                            <th class="px-4 py-2.5 sm:px-5">Vence</th>
-                            <th class="px-4 py-2.5 sm:px-5">Devolución</th>
-                            <th class="px-4 py-2.5 text-right sm:px-5">Monto</th>
-                            <th class="px-4 py-2.5 text-right sm:px-5">Disponible</th>
-                            <th class="px-4 py-2.5 sm:px-5">Estado</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="title">Número y devolución</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Emisión y vencimiento</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Monto</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Disponible</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
                         @foreach (var nc in Model.NotasVigentes)
                         {
                             <tr class="transition-colors hover:bg-slate-900/40">
-                                <td class="px-4 py-3 text-sm font-black tabular-nums text-white sm:px-5">@nc.NumeroNotaCredito</td>
-                                <td class="px-4 py-3 text-xs text-slate-300 sm:px-5">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
-                                <td class="px-4 py-3 text-xs text-slate-300 sm:px-5">@(nc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                <td class="px-4 py-3 sm:px-5">
+                                <td class="px-2.5 py-3 text-sm font-black tabular-nums whitespace-nowrap text-white">
+                                    <span class="block">@nc.NumeroNotaCredito</span>
                                     <a href="@Url.Action("Detalles", "Devolucion", new { id = nc.DevolucionId })"
                                        class="text-xs font-bold text-primary no-underline hover:underline">
                                         @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
                                     </a>
                                 </td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-200 sm:px-5">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="px-4 py-3 text-right text-sm font-black tabular-nums text-emerald-300 sm:px-5">@nc.MontoDisponible.ToString("C2")</td>
-                                <td class="px-4 py-3 sm:px-5">
-                                    <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] @EstadoNCClass(nc.Estado)">
+                                <td class="px-2.5 py-3 text-xs text-slate-300 whitespace-nowrap">
+                                    <span class="block">@nc.FechaEmision.ToString("dd/MM/yyyy")</span>
+                                    <span class="block text-slate-400">Vence @(nc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</span>
+                                </td>
+                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-200">@nc.MontoTotal.ToString("C2")</td>
+                                <td class="px-2.5 py-3 text-right text-sm font-black tabular-nums whitespace-nowrap text-emerald-300">@nc.MontoDisponible.ToString("C2")</td>
+                                <td class="px-2.5 py-3">
+                                    <span class="badge-erp text-center @EstadoNCClass(nc.Estado)">
                                         @nc.Estado.GetDisplayName()
                                     </span>
                                 </td>
@@ -110,43 +104,42 @@
     @* Historial: agotadas, vencidas o canceladas *@
     <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
         <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-            <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Historial (sin saldo, vencidas o canceladas)</p>
+            <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Historial (sin saldo, vencidas o canceladas)</h2>
         </div>
 
         @if (!Model.NotasUtilizadas.Any())
         {
-            <p class="px-4 py-6 text-center text-xs text-slate-500 sm:px-5">Sin notas de crédito históricas.</p>
+            <p class="px-4 py-6 text-center text-xs text-slate-400 sm:px-5">Sin notas de crédito históricas.</p>
         }
         else
         {
-            <div class="overflow-x-auto overscroll-x-contain">
-                <table class="min-w-[44rem] w-full text-left">
-                    <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
+            <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Historial de notas de crédito" tabindex="0">
+                <table data-erp-cards class="w-full text-left">
+                    <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
                         <tr>
-                            <th class="px-4 py-2.5 sm:px-5">Número</th>
-                            <th class="px-4 py-2.5 sm:px-5">Emisión</th>
-                            <th class="px-4 py-2.5 sm:px-5">Devolución</th>
-                            <th class="px-4 py-2.5 text-right sm:px-5">Monto</th>
-                            <th class="px-4 py-2.5 text-right sm:px-5">Utilizado</th>
-                            <th class="px-4 py-2.5 sm:px-5">Estado</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="title">Número y devolución</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Emisión</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Monto</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Utilizado</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
                         @foreach (var nc in Model.NotasUtilizadas)
                         {
                             <tr class="transition-colors hover:bg-slate-900/40">
-                                <td class="px-4 py-3 text-sm font-bold tabular-nums text-slate-300 sm:px-5">@nc.NumeroNotaCredito</td>
-                                <td class="px-4 py-3 text-xs text-slate-400 sm:px-5">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
-                                <td class="px-4 py-3 sm:px-5">
+                                <td class="px-2.5 py-3 text-sm font-bold tabular-nums whitespace-nowrap text-slate-300">
+                                    <span class="block">@nc.NumeroNotaCredito</span>
                                     <a href="@Url.Action("Detalles", "Devolucion", new { id = nc.DevolucionId })"
                                        class="text-xs font-bold text-primary no-underline hover:underline">
                                         @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
                                     </a>
                                 </td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-400 sm:px-5">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-400 sm:px-5">@nc.MontoUtilizado.ToString("C2")</td>
-                                <td class="px-4 py-3 sm:px-5">
-                                    <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] @EstadoNCClass(nc.Estado)">
+                                <td class="px-2.5 py-3 text-xs text-slate-400 whitespace-nowrap">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
+                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoTotal.ToString("C2")</td>
+                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoUtilizado.ToString("C2")</td>
+                                <td class="px-2.5 py-3">
+                                    <span class="badge-erp text-center @EstadoNCClass(nc.Estado)">
                                         @nc.Estado.GetDisplayName()
                                     </span>
                                 </td>
