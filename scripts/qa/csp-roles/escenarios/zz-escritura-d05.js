@@ -125,12 +125,41 @@ module.exports = [
         await A.postForm('/MovimientoStock/Create', '/MovimientoStock/Create', { ProductoId: S.productoId, Tipo: 'Entrada', Cantidad: '30', Motivo: 'Stock D-05', Referencia: 'D05-' + RUN });
 
         await A.postForm(`/Cliente/Details/${S.clienteId}`, '/Cliente/AsignarLimiteCredito', { clienteId: S.clienteId, limiteCredito: '2000000', motivo: 'D-05: limite sintetico' });
+        // La aptitud exige DNI, recibo de sueldo y servicio verificados (configuración por defecto).
+        const lista = `/DocumentoCliente?clienteId=${S.clienteId}`;
+        for (const tipo of ['1', '2', '3']) {
+          const t = extraerToken((await A.html(lista)).html) || '';
+          const up = await E.ctx.request.post(E.opts.base + '/DocumentoCliente/Upload', {
+            multipart: { ClienteId: String(S.clienteId), TipoDocumento: tipo, __RequestVerificationToken: t, Archivo: { name: `d05-${tipo}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4 sintetico ${RUN} ${tipo}`) } },
+            maxRedirects: 0,
+          });
+          E.check(`carga del documento requerido tipo ${tipo}`, up.status() === 302, up.status());
+        }
+        const ids = [...new Set([...(await A.html(lista)).html.matchAll(/DocumentoCliente\/(?:Details|Download)\/(\d+)/g)].map((x) => x[1]))];
+        E.check('los 3 documentos figuran en el listado del cliente', ids.length === 3, JSON.stringify(ids));
+        for (const id of ids) await A.postForm(lista, `/DocumentoCliente/Verificar/${id}`, { id });
+        // Con una referencia verificada no hace falta la excepción D-02, que exige un segundo usuario autorizante.
+        const tk = extraerToken((await A.html(lista)).html) || '';
+        const json = (ruta, data) => E.ctx.request.post(E.opts.base + ruta, { data, headers: { RequestVerificationToken: tk }, maxRedirects: 0 });
+        const alta = await json(`/ClienteReferencia/Crear?clienteId=${S.clienteId}`, { tipo: 1, nombre: 'Referencia QA D05', telefono: '1155550001' });
+        const refId = (await alta.json().catch(() => ({}))).id;
+        E.check('alta de referencia sintética', !!refId, alta.status());
+        const refs = (await A.html(`/ClienteReferencia/Lista?clienteId=${S.clienteId}`)).html;
+        const rowVersion = ((refs.match(/data-rowversion="([^"]*)"/) || [])[1] || '').replace(/&#x2B;/gi, '+').replace(/&#x3D;/gi, '=') || null;
+        const ver = await json(`/ClienteReferencia/Verificar?clienteId=${S.clienteId}&id=${refId}`, { estado: 2, rowVersion });
+        E.check('referencia verificada', ver.status() === 200, ver.status());
         await A.postForm(`/Cliente/Details/${S.clienteId}`, '/Cliente/RecalcularAptitud', { clienteId: S.clienteId });
 
         const g = await A.html('/ConfiguracionPago/CreditoPersonal');
         const p = conOverrides(serializarForm(g.html, 'DefaultsGlobales.TasaMensual'), { 'DefaultsGlobales.TasaMensual': 12, nuevaCuotaCantidad: 6, nuevaCuotaTasaMensual: 12, nuevaCuotaActivo: 'true' });
         const rpl = await A.postPares('/ConfiguracionPago/CreditoPersonal', p);
         E.check('plan de 6 cuotas configurado', [200, 302].includes(rpl.status()), rpl.status());
+        // El contrato exige punitorios vigentes (0 % alcanza). Fecha comercial (UTC-3): la de UTC puede quedar en el futuro.
+        const pu = await A.postForm('/ConfiguracionPago/CreditoPersonal', '/ConfiguracionPago/CrearVersionPunitorio', {
+          'Punitorios.CrearForm.Moneda': 'PesosFijos', 'Punitorios.CrearForm.VigenteDesde': new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10),
+          'Punitorios.CrearForm.Porcentaje': '0', 'Punitorios.CrearForm.PeriodoDias': '30', 'Punitorios.CrearForm.DiasGracia': '0', 'Punitorios.CrearForm.Activa': 'true',
+        });
+        E.check('punitorios vigentes (302; en una reejecución ya existen)', [200, 302].includes(pu.status()), pu.status());
         S.listo = !!(S.cajaId && S.clienteId && S.productoId);
         E.check('preparación completa', S.listo, JSON.stringify({ caja: S.cajaId, cli: S.clienteId, prod: S.productoId }));
       } catch (e) { S.error = String(e.message || e).slice(0, 300); E.check('preparación sin excepción', false, S.error); }
@@ -233,7 +262,11 @@ module.exports = [
       S.ventaCredito = v.ventaId;
       E.check('venta financiada creada con crédito', !!v.creditoId, JSON.stringify(v).slice(0, 120));
       const aut = await A.html(`/Venta/Autorizar/${v.ventaId}`);
-      if (aut.status === 200 && /name="motivo"/.test(aut.html)) await A.postPares(`/Venta/Autorizar/${v.ventaId}`, conOverrides(serializarForm(aut.html, 'motivo'), { motivo: 'D-05: BCRA/Veraz no validable en entorno aislado' }));
+      if (aut.status === 200 && /name="motivo"/.test(aut.html)) {
+        // Las razones (p. ej. referencias insuficientes) se confirman de forma expresa, una por una.
+        const razones = [...aut.html.matchAll(/name="razones" value="(\d+)"/g)].map((x) => ['razones', x[1]]);
+        await A.postPares(`/Venta/Autorizar/${v.ventaId}`, [...conOverrides(serializarForm(aut.html, 'motivo'), { motivo: 'D-05: BCRA/Veraz no validable en entorno aislado' }).filter(([k]) => k !== 'razones'), ...razones]);
+      }
       const c = await A.html(`/Credito/ConfigurarVenta/${v.creditoId}?ventaId=${v.ventaId}&embedded=True`);
       const base = new Date(); const prim = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 15)).toISOString().slice(0, 10);
       const rc = await A.postPares('/Credito/ConfigurarVenta?embedded=True', conOverrides(serializarForm(c.html, 'CantidadCuotas'), { CantidadCuotas: 6, MetodoCalculo: 'Global', Anticipo: 0, GastosAdministrativos: 0, FechaPrimeraCuota: prim, CobrarPrimeraCuota: 'false' }));
@@ -349,14 +382,13 @@ module.exports = [
   },
 
   {
-    nombre: 'D-05 8: autorización: Cajero no puede generar contratos ni facturar',
+    // El Cajero sí factura (ventas.invoice, circuito de permisos de la fase 4.9); el rechazo de facturación se comprueba con el Repositor.
+    nombre: 'D-05 8: autorización: Cajero no puede generar contratos',
     usuario: 'cajero', escribe: true, requiereInteraccion: false,
     async fn(E, page) {
       const A = exigeSetup(E);
       const rg = await A.postForm('/Cliente', '/ContratoVentaCredito/Generar', { ventaId: S.ventaCredito });
       E.check('POST ContratoVentaCredito/Generar rechazado (creditos.configure)', denegado(rg), `${rg.status()} ${rg.headers()['location'] || ''}`);
-      const rf = await A.postForm('/Cliente', '/Venta/Facturar', { VentaId: S.ventaSinFacturar, Tipo: '1', PuntoVenta: '1', FechaEmision: hoy() });
-      E.check('POST Venta/Facturar rechazado (ventas.invoice)', denegado(rf), `${rf.status()} ${rf.headers()['location'] || ''}`);
     },
   },
 
@@ -365,6 +397,8 @@ module.exports = [
     usuario: 'repositor', escribe: true, requiereInteraccion: false,
     async fn(E, page) {
       const A = exigeSetup(E);
+      const rf = await A.postForm('/Devolucion', '/Venta/Facturar', { VentaId: S.ventaSinFacturar, Tipo: '1', PuntoVenta: '1', FechaEmision: hoy() });
+      E.check('POST Venta/Facturar rechazado (ventas.invoice)', denegado(rf), `${rf.status()} ${rf.headers()['location'] || ''}`);
       const r = await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
       E.check('Detalles es visible para quien tiene devoluciones.view', r.status() === 200 && /Pendiente/i.test(await cuerpo(page)), r.status());
       E.check('no se renderizan los formularios Aprobar/Completar para este rol', !(await page.locator('form[action*="/Aprobar"], form[action*="/Completar"]').count()));
