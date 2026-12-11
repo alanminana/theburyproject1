@@ -246,7 +246,7 @@ else
             <div class="cell"><span class="lbl">Precio</span><span class="val mono">@Model.Precio.ToString("N2")</span></div>
             <div class="cell"><span class="lbl">Stock</span><span class="val mono">@Model.Stock</span></div>
             <div class="cell"><span class="lbl">Categoría</span><span class="val">@(Model.CategoryNombre ?? "—")</span></div>
-            <div class="cell"><span class="lbl">Condición</span><span class="val">@Model.Condicion · @Model.ListingTypeId</span></div>
+            <div class="cell"><span class="lbl">Condición</span><span class="val">@await Html.PartialAsync("_MlTexto", ("condicion", Model.Condicion)) · @await Html.PartialAsync("_MlTexto", ("publicacion", Model.ListingTypeId))</span></div>
         </div>
         @if (Model.Imagenes.Count > 0)
         {

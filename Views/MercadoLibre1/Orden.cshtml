@@ -25,7 +25,7 @@
 <div class="phead">
     <div>
         <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"></path><path d="M9 13h6M9 17h6"></path></svg></span>Orden #@Model.MeliOrderId</h1>
-        <div class="sub" style="display:flex;gap:10px;align-items:center;margin-top:6px">@(Model.BuyerNickname ?? "—") · @Model.FechaCreacionUtc.AHoraComercial().ToString("dd/MM HH:mm") <span class="stag @mlStag">@(Model.Status == "paid" ? "pagada" : Model.Status == "cancelled" ? "cancelada" : Model.Status)</span><span class="chip @(Model.VentaId.HasValue ? "ok" : "warn")"><span class="dot"></span>@estadoInternoTexto</span></div>
+        <div class="sub" style="display:flex;gap:10px;align-items:center;margin-top:6px">@(Model.BuyerNickname ?? "—") · @Model.FechaCreacionUtc.AHoraComercial().ToString("dd/MM HH:mm") <span class="stag @mlStag">@await Html.PartialAsync("_MlTexto", ("orden", Model.Status))</span><span class="chip @(Model.VentaId.HasValue ? "ok" : "warn")"><span class="dot"></span>@estadoInternoTexto</span></div>
     </div>
     <div class="acts">
         @if (Model.PuedeCrearVenta)

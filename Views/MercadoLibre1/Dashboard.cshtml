@@ -215,7 +215,7 @@ else
                     @foreach (var l in Model.UltimosLogs)
                     {
                         <tr>
-                            <td title="@l.Detalle">@l.Operacion</td>
+                            <td title="@l.Detalle">@await Html.PartialAsync("_MlTexto", ("operacion", l.Operacion))</td>
                             <td>@if (l.Exito){<span class="chip ok"><span class="dot"></span>ok</span>}else{<span class="chip bad"><span class="dot"></span>error</span>}</td>
                             <td style="color:var(--muted)">@l.Fecha.AHoraComercial().ToString("dd/MM HH:mm")</td>
                         </tr>
