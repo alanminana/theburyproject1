@@ -44,14 +44,8 @@ Database__MigracionesPosterioresToleradas=<id1>,<id2>
 
 Los ids salen del log de la aplicación bloqueada o de la tabla `__EFMigrationsHistory`. Quitar la variable al volver a la versión nueva.
 
-**Falta en `docker-compose.yml`** (no se modificó en este cambio): para que la variable llegue a los contenedores hay que agregar, en el
-`environment` de `app` y de `migrate`:
-
-```yaml
-Database__MigracionesPosterioresToleradas: ${ERP_MIGRACIONES_TOLERADAS:-}
-```
-
-Hasta entonces, el rollback con `rollback.sh` entre dos imágenes que incluyan el control y difieran en migraciones falla en el health gate.
+`docker-compose.yml` la pasa a `app` y a `migrate` desde `ERP_MIGRACIONES_TOLERADAS` (en `.env` o en el entorno). Vacía, que es el valor
+por defecto, no tolera ninguna.
 
 Alternativas descartadas: tolerar por defecto las desconocidas (el código viejo escribiría sobre un esquema que no conoce) y un interruptor
 general que apague el control (queda puesto y deja de proteger).
