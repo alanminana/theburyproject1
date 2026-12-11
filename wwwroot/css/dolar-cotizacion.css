@@ -157,6 +157,13 @@
     [data-creditos-dolares] .cond-form__check,
     [data-creditos-dolares] .cond-form > button { grid-column: 1 / -1; }
 }
+/* Entre 640 y 1279 la columna del formulario no admite tres campos en fila: sin esto la casilla se recorta. */
+@media (min-width: 640px) and (max-width: 1279.98px) {
+    [data-creditos-dolares] .cond-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-creditos-dolares] .cond-form > .cond-form__motivo,
+    [data-creditos-dolares] .cond-form__check,
+    [data-creditos-dolares] .cond-form > button { grid-column: 1 / -1; }
+}
 [data-diferencias-cambio] .total-neto { border-color: color-mix(in srgb, var(--pal-accent) 40%, transparent); }
 [data-diferencias-cambio] .dif-totales,
 [data-diferencias-cambio] .dif-subtotales { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
