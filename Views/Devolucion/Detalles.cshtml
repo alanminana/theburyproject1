@@ -74,10 +74,15 @@
     var esReembolso  = dev.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero;
     var pagoCredito  = dev.Venta != null &&
                        (dev.Venta.TipoPago == TipoPago.CreditoPersonal || dev.Venta.TipoPago == TipoPago.CuentaCorriente);
+    // El backend rechaza completar un reembolso de una venta que no se cobró por caja (datos anteriores a esa regla).
+    var reembolsoSinCaja = esReembolso && dev.Venta?.TipoPago is TipoPago.CreditoPersonal or TipoPago.CuentaCorriente or TipoPago.NotaCredito;
+    // El vencimiento no cambia el estado guardado de la nota: se muestra con el mismo criterio con que deja de poder usarse.
+    var ncVencida = Model.NotaCredito is { Estado: EstadoNotaCredito.Vigente or EstadoNotaCredito.UtilizadaParcialmente } n
+        && n.FechaVencimiento < Reloj.AhoraUtc;
     var rowVersionBase64 = Convert.ToBase64String(dev.RowVersion);
     // Completar es terminal (no se puede rechazar, cancelar ni revertir) y, con reembolso, siempre saca efectivo de la caja.
     var mensajeCompletar = $"¿Completar la devolución {dev.NumeroDevolucion}? Se aplican las acciones de stock de cada producto"
-        + (esReembolso ? $" y se registra un egreso en caja por {dev.TotalDevolucion.ToString("C2")}" : "")
+        + (esReembolso && !reembolsoSinCaja ? $" y se registra un egreso en caja por {dev.TotalDevolucion.ToString("C2")}" : "")
         + ". Esta operación no se puede deshacer.";
     var puedeVerVenta = User.TienePermiso("ventas", "view");
     var hayAcciones = canAprobar || canRechazar || canCompletar;
@@ -220,7 +225,14 @@
                         <div class="border-b border-slate-800 px-4 py-2.5 sm:px-5">
                             <p class="text-xs font-semibold text-amber-300">
                                 <span class="material-symbols-outlined align-middle text-[15px]" aria-hidden="true">payments</span>
-                                Al completar se registra un egreso en caja por @dev.TotalDevolucion.ToString("C2"). Requiere una caja abierta.
+                                @if (reembolsoSinCaja)
+                                {
+                                    @:Esta venta no se cobró por caja: no admite reembolso en efectivo y completar será rechazado.
+                                }
+                                else
+                                {
+                                    @:Al completar se registra un egreso en caja por @dev.TotalDevolucion.ToString("C2"). Requiere una caja abierta.
+                                }
                             </p>
                         </div>
                     }
@@ -424,7 +436,7 @@
                                 {
                                     EstadoDevolucion.Completada => dev.RegistrarEgresoCaja ? "Sí, registrado" : "No se registró",
                                     EstadoDevolucion.Rechazada or EstadoDevolucion.Cancelada => "No se registra",
-                                    _ => "Sí, al completar"
+                                    _ => reembolsoSinCaja ? "No admite reembolso" : "Sí, al completar"
                                 })
                             </dd>
                         </div>
@@ -435,7 +447,7 @@
                     {
                         <p class="text-[11px] leading-relaxed text-slate-400">No genera movimiento automático en caja.</p>
                     }
-                    else if (dev.Estado is EstadoDevolucion.Pendiente or EstadoDevolucion.EnRevision or EstadoDevolucion.Aprobada)
+                    else if (!reembolsoSinCaja && dev.Estado is EstadoDevolucion.Pendiente or EstadoDevolucion.EnRevision or EstadoDevolucion.Aprobada)
                     {
                         <p class="text-[11px] leading-relaxed text-slate-400">Al completar la devolución se registra un egreso en la caja abierta del usuario que completa.</p>
                     }
@@ -480,14 +492,14 @@
                             <dd class="text-[11px] font-black tabular-nums text-white">@Model.NotaCredito.MontoTotal.ToString("C2")</dd>
                         </div>
                         <div class="flex justify-between gap-2">
-                            <dt class="text-[11px] font-semibold text-slate-500">Disponible</dt>
-                            <dd class="text-[11px] font-black tabular-nums text-emerald-300">@Model.NotaCredito.MontoDisponible.ToString("C2")</dd>
+                            <dt class="text-[11px] font-semibold text-slate-500">@(ncVencida ? "Saldo vencido" : "Disponible")</dt>
+                            <dd class="text-[11px] font-black tabular-nums @(ncVencida ? "text-slate-400" : "text-emerald-300")">@Model.NotaCredito.MontoDisponible.ToString("C2")</dd>
                         </div>
                         <div class="flex justify-between gap-2">
                             <dt class="text-[11px] font-semibold text-slate-500">Estado</dt>
                             <dd>
-                                <span class="badge-erp @EstadoNCClass(Model.NotaCredito.Estado)">
-                                    @Model.NotaCredito.Estado.GetDisplayName()
+                                <span class="badge-erp @EstadoNCClass(ncVencida ? EstadoNotaCredito.Vencida : Model.NotaCredito.Estado)">
+                                    @(ncVencida ? EstadoNotaCredito.Vencida.GetDisplayName() : Model.NotaCredito.Estado.GetDisplayName())
                                 </span>
                             </dd>
                         </div>
