@@ -124,16 +124,16 @@ que la pantalla tenga defectos.
 | Listas de precio | `ListaPrecio` | 7 | Cerrado |
 | Proveedor | `Proveedor` | 5 | Cerrado; quedan estados NO VALIDADA |
 | Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); resto sin cierre registrado |
-| Cuentas por pagar | `CuentaPorPagar` | 14 | Solo Index cerrada |
+| Cuentas por pagar | `CuentaPorPagar` | 14 | Index cerrada; secundarias intervenidas (tanda modular 1), requiere ajuste |
 | Caja | `Caja` | 20 | Cerrado; Cheques sin cierre registrado |
 | Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
 | Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
-| Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles, NotasCredito sin cierre |
+| Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles y NotasCredito listas (tanda modular 1), sin integrar |
 | Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); modales de Usuarios sin cierre propio |
 | Tickets | `Ticket` | 4 | Cerrado en módulo; queda táctil real NO VALIDADA |
 | Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Reporte/Index revisada (REQUIERE AJUSTE: una variante de permiso); reportes internos y ValoracionStock sin cierre propio |
-| Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente, Contrato y Plantillas sin cierre registrado |
+| Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
 | Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Sin cierre registrado |
@@ -1529,6 +1529,28 @@ respuestas y publicación reales de Mercado Libre. Mora espera decisiones del pr
 **Cierre de la etapa global:** (1) tanda GLOB-05 en `main` con CI verde; (2) sin defectos globales reproducibles
 abiertos; (3) cada duplicación del registro §6 con canónico o intervención asignada. Después, lo compartido se cambia
 solo cuando una intervención modular lo necesita.
+
+## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)
+
+Rama local `task/modular1-coord` sobre `23ca48ff`. Sin push, PR, migraciones ni cambios de backend, reglas o permisos.
+Validación conjunta: harness JS 162/162, .NET focalizadas 1834 correctas / 0 fallos / 23 omitidas (SQL Server de CI),
+`css:check` y `git diff --check` correctos; revisión adversarial de Codex sin hallazgos. Cada módulo se validó en
+laboratorio con CSP Enforce, datos sintéticos, Chromium/Firefox/WebKit y 1440 a 390 px.
+
+| Módulo | Estado | Hecho | Pendiente / NO VALIDADO |
+|---|---|---|---|
+| Devoluciones: `Detalles`, `NotasCredito` | Listo, pendiente de integración | Los 6 POST envían una vez; Completar confirma; tarjetas en teléfono; `btn-erp-*`; Escape en paneles | Estado «En revisión», venta a crédito, NC vencida o parcial, vacíos de Notas, otros roles |
+| Cuentas por pagar: 13 vistas secundarias | Requiere ajuste | 7 de 7 POST con guard compartido; importes y tablas sin recorte; anulaciones informan alcance; moneda con `TheBury.formatCurrency` | Decisión: «Saldo» completa más que lo disponible en NC o anticipo. Formulario de pago sin reagrupar; `h1` repetido. Sin permiso de anular o pagar, registros anulados, vacíos |
+| Documentos de cliente | Requiere ajuste | `<dialog>` nativo; sin script inline; filas y paginación en parciales; guard en 7 de 7; acciones y estado visibles | Safari real; Esc de `_ConfirmModal` apilado en WebKit; vista plana con scroll a 1024 y 900; arrastre real desde el sistema |
+
+Detectado, fuera de alcance (no corregido):
+- `tailwind-input.css` redeclara `sm:grid-cols-2` y pisa `xl:grid-cols-*` posteriores.
+- `.input-erp` fija 44px de alto y recorta `textarea`.
+- Devolución muestra fechas en UTC (11/12 cuando el día local es 10/12).
+- `Cuentas por pagar/Index` (cerrada): a 390 el saldo se recorta 21px.
+- Documentos: nombre de archivo puede chocar entre cargas del mismo segundo; mensajes mal codificados; el servidor
+  acepta `.doc`/`.docx` y la pantalla anuncia PDF, JPG y PNG; el listado muestra solo el nombre del cliente; el rol
+  Vendedor (`clientes.update`) puede verificar y eliminar documentos.
 
 ## Backlog transversal
 
