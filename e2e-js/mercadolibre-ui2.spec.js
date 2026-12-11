@@ -190,3 +190,19 @@ test('vistas: todo POST bloquea el doble envío y no quedan scripts ejecutables 
     }
     expect(posts).toBeGreaterThan(30);
 });
+
+test('miniaturas bloqueadas por la CSP muestran "Sin vista previa" en vez de imagen rota; la que carga se conserva', async ({ page }) => {
+    // La página de prueba trae img-src data: (como la CSP Enforce real, que no admite el CDN de Mercado Libre).
+    const cuerpo = `<div class="imgslots">
+  <div class="imgslot filled"><img id="a" src="https://http2.mlstatic.com/D_NQ_NP_1.jpg" alt="Imagen"></div>
+  <div class="imgslot filled"><img id="b" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="Imagen"></div></div>`;
+    const { errores } = await montar(page, cuerpo, ['mercadolibre1-module.js']);
+    const bloqueada = page.locator('.imgslot').first();
+    await expect(bloqueada).toHaveClass(/no-preview/);
+    await expect(bloqueada.getByText('Sin vista previa')).toBeVisible();
+    await expect(page.locator('#a')).toBeHidden();
+    await expect(page.locator('.imgslot').nth(1)).not.toHaveClass(/no-preview/);
+    await expect(page.locator('#b')).toBeVisible();
+    // Lo único que el navegador informa es la propia violación de CSP (esperada: la política NO se relaja).
+    expect(errores.filter((e) => !/mlstatic|Content Security Policy|img-src/i.test(e))).toEqual([]);
+});

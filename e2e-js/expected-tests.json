@@ -12,7 +12,7 @@
   "glob03b-cliente.spec.js": 8,
   "glob03b-cotizacion-ml.spec.js": 6,
   "glob03b-handlers.spec.js": 8,
-  "mercadolibre-ui2.spec.js": 6,
+  "mercadolibre-ui2.spec.js": 7,
   "mora-confirmaciones.spec.js": 8,
   "ordencompra-doble-envio.spec.js": 6,
   "ordencompra-ui2.spec.js": 5,

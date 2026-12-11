@@ -83,3 +83,26 @@
 
   refreshSel();
 })();
+
+// Miniaturas de publicaciones: si la imagen no carga (URL caída o bloqueada por la CSP img-src) se muestra un aviso en el
+// mismo recuadro en lugar del ícono de imagen rota. Sin excepciones de CSP: las fotos de Mercado Libre se ven solo si la
+// política las permite.
+(function () {
+  'use strict';
+  function sinVistaPrevia(img) {
+    var slot = img.closest('.imgslot');
+    if (!slot || slot.classList.contains('no-preview')) return;
+    slot.classList.add('no-preview');
+    slot.setAttribute('title', 'No se pudo cargar la imagen');
+    img.hidden = true;
+    var msg = document.createElement('span');
+    msg.className = 'imgslot-msg';
+    msg.textContent = 'Sin vista previa';
+    slot.appendChild(msg);
+  }
+  document.querySelectorAll('.imgslot.filled img').forEach(function (img) {
+    // La carga pudo fallar antes de enganchar el listener (el evento ya pasó): se revisa el estado actual.
+    if (img.complete && img.naturalWidth === 0) sinVistaPrevia(img);
+    else img.addEventListener('error', function () { sinVistaPrevia(img); }, { once: true });
+  });
+})();

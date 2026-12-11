@@ -312,6 +312,8 @@
 .imgslot:hover{border-color:var(--gold);color:var(--gold)}
 .imgslot svg{width:22px;height:22px}
 .imgslot.filled{border-style:solid;border-color:var(--line);background:var(--panel-2)}
+.imgslot.no-preview{cursor:default}
+.imgslot-msg{font-size:var(--erp-fs-min, 0.75rem);color:var(--muted, var(--faint));text-align:center;padding:4px;line-height:1.25}
 .imgslot.main::after{content:"Principal";position:absolute;top:6px;left:6px;font-size:var(--erp-fs-min, 0.75rem);font-weight:700;
   letter-spacing:.04em;text-transform:uppercase;color:var(--gold);background:var(--gold-soft);padding:2px 6px;border-radius:5px}
 
