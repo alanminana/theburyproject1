@@ -505,3 +505,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 [data-dolares-billete] .recepcion-calculo { margin-top: .6rem; padding: .55rem .8rem; border: 1px solid var(--pal-neutral-800); border-radius: 9px; background: var(--pal-neutral-900); font-size: .875rem; }
 [data-dolares-billete] .recepcion-calculo[data-excede] { border-color: color-mix(in srgb, var(--pal-danger-500) 55%, transparent); }
 [data-cheques-pendientes] .importe-cheque { font-weight: 700; font-size: .95rem; white-space: nowrap; }
+/* Cierre UI 2: el resumen se acomoda por ancho disponible (en 1024 con la barra lateral la columna del formulario es angosta: tres tarjetas fijas partían los importes). */
+[data-dolares-billete] .recepcion-resumen { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); }
+[data-dolares-billete] .recepcion-resumen .result-value,
+[data-dolares-billete] aside .result-value { white-space: nowrap; }
+[data-dolares-billete] [data-cobro-dolares-pendiente] .btn { white-space: normal; text-align: center; line-height: 1.25; padding-block: .5rem; }

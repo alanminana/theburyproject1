@@ -34,7 +34,7 @@
             <input type="hidden" asp-for="CotizacionAceptadaId" />
             <input type="hidden" asp-for="IdempotencyKey" />
 
-            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <dl class="recepcion-resumen">
                 <div class="result-card">
                     <dt class="result-label">Falta cubrir <span class="chip chip-neutral cur-chip">ARS</span></dt>
                     <dd class="result-value">$ @Model.PendientePesos.ToString("N2", ar)</dd>
