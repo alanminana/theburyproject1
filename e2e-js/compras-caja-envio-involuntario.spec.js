@@ -76,6 +76,54 @@ test.describe('anti doble envío', () => {
         await page.waitForTimeout(500);
         expect(posts.length).toBe(1);
     });
+    // WebKit: un envío cortado por la red no navega ni dispara pageshow; el botón quedaba bloqueado. El servidor nunca
+    // responde en estas pruebas (el envío queda "pendiente" dentro de un iframe, así la página principal sigue viva como en WebKit): liberar solo rehabilita el botón, no reenvía nada.
+    async function montarPendiente(page, posts) {
+        await page.route(`${ORIGIN}/**`, async (route) => {
+            const req = route.request();
+            if (req.method() === 'POST') { posts.push(req.url()); return; }
+            return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><html><body>${FORM_CAJA('data-prevent-double-submit').replace('<form ', '<form target="sink" ')}<iframe name="sink" title="sink"></iframe></body></html>` });
+        });
+        await page.goto(`${ORIGIN}/p`);
+        await page.addScriptTag({ content: read('shared-ui.js') });
+        await page.evaluate(() => { window.__enviados = 0; document.addEventListener('submit', (e) => { if (!e.defaultPrevented) window.__enviados++; }); });
+    }
+
+    // Envíos que siguieron adelante (no cancelados por el guard). Se cuenta en el DOM: el POST queda pendiente en un iframe.
+    const enviados = (page) => page.evaluate(() => window.__enviados);
+
+    test('envío pendiente: bloquea el doble envío y un corte de red lo libera sin reenviar', async ({ page }) => {
+        const posts = [];
+        await montarPendiente(page, posts);
+        await page.click('#go');
+        await expect(page.locator('#go')).toBeDisabled();
+        await expect(page.locator('#f')).toHaveAttribute('aria-busy', 'true');
+        await page.evaluate(() => document.getElementById('f').requestSubmit());
+        await page.waitForTimeout(300);
+        expect(await enviados(page)).toBe(1);
+
+        await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+        await expect(page.locator('#go')).toBeEnabled();
+        await expect(page.locator('#f')).not.toHaveAttribute('aria-busy', 'true');
+        await page.waitForTimeout(300);
+        expect(await enviados(page)).toBe(1); // nunca se reenvía solo
+
+        await page.click('#go'); // la persona decide reintentar
+        await expect.poll(() => enviados(page)).toBe(2);
+    });
+
+    test('envío pendiente: la salvaguarda de 20 s también libera el botón', async ({ page }) => {
+        const posts = [];
+        await page.clock.install();
+        await montarPendiente(page, posts);
+        await page.click('#go');
+        await expect(page.locator('#go')).toBeDisabled();
+        await page.clock.fastForward(19000);
+        await expect(page.locator('#go')).toBeDisabled();
+        await page.clock.fastForward(2000);
+        await expect(page.locator('#go')).toBeEnabled();
+        expect(await enviados(page)).toBe(1);
+    });
 });
 
 test.describe('Compras: buscador de productos', () => {

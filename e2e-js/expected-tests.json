@@ -1,6 +1,6 @@
 {
   "com-xss-render.spec.js": 15,
-  "compras-caja-envio-involuntario.spec.js": 5,
+  "compras-caja-envio-involuntario.spec.js": 7,
   "confirm-modal-dialog.spec.js": 13,
   "confirmaciones-declarativas.spec.js": 18,
   "credito-embebido-inicializacion.spec.js": 14,
