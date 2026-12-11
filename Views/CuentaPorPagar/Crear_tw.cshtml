@@ -17,7 +17,7 @@
         <span class="text-primary">Nuevo comprobante</span>
     </nav>
     <h1 class="mt-2 text-lg font-bold tracking-tight text-white">Nuevo comprobante de proveedor</h1>
-    <p class="mt-1 text-sm text-slate-400">Cargá los datos tal como figuran en el comprobante del proveedor. El ERP no calcula IVA ni modifica costos o stock.</p>
+    <p class="mt-1 max-w-3xl text-sm text-slate-400">Cargá los datos tal como figuran en el comprobante del proveedor. El ERP no calcula IVA ni modifica costos o stock.</p>
 </section>
 
 @if (Model.Proveedor is null)
@@ -51,7 +51,7 @@ else
     <form asp-action="Crear" method="post" data-prevent-double-submit class="card-erp-panel space-y-4 p-4" aria-label="Alta de comprobante de proveedor">
         <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
         <p class="text-sm text-slate-300">Proveedor: <strong class="text-white">@Model.Proveedor.Nombre</strong>
-            <a asp-action="Crear" class="ml-2 text-xs text-primary">cambiar</a></p>
+            <a asp-action="Crear" class="ml-2 inline-block py-2 text-xs text-primary">cambiar</a></p>
 
         <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
             <div class="md:col-span-3">

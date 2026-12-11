@@ -53,12 +53,8 @@
 
     <dl class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Proveedor</dt>
-            <dd class="mt-2 break-words text-base font-bold text-white">@c.ProveedorNombre</dd>
-        </div>
-        <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Emisión / vencimiento</dt>
-            <dd class="mt-2 text-base font-bold text-white">@CuentaPorPagarUiHelper.Fecha(c.FechaEmision) · @CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)</dd>
+            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">@(esNc ? "Sin aplicar" : "Saldo pendiente")</dt>
+            <dd class="mt-2 whitespace-nowrap text-xl font-black text-white">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</dd>
         </div>
         <div class="card-erp-metric">
             <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Total informado</dt>
@@ -66,8 +62,12 @@
             <dd class="mt-1 text-xs text-slate-400">Neto @CuentaPorPagarUiHelper.Moneda(Model.ImporteNeto) + IVA @CuentaPorPagarUiHelper.Moneda(Model.ImporteIva)</dd>
         </div>
         <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">@(esNc ? "Sin aplicar" : "Saldo pendiente")</dt>
-            <dd class="mt-2 whitespace-nowrap text-xl font-black text-white">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</dd>
+            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Proveedor</dt>
+            <dd class="mt-2 break-words text-base font-bold text-white">@c.ProveedorNombre</dd>
+        </div>
+        <div class="card-erp-metric">
+            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Emisión / vencimiento</dt>
+            <dd class="mt-2 text-base font-bold text-white">@CuentaPorPagarUiHelper.Fecha(c.FechaEmision) · @CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)</dd>
         </div>
     </dl>
 
@@ -114,7 +114,7 @@
                                     <td class="px-3 py-2 whitespace-nowrap"><a asp-action="Pago" asp-route-id="@p.PagoId" class="text-primary">@CuentaPorPagarUiHelper.Fecha(p.FechaPago)</a></td>
                                     <td class="px-3 py-2">@CuentaPorPagarUiHelper.NombreMedio(p.Medio)</td>
                                     <td class="px-3 py-2 text-right whitespace-nowrap">@CuentaPorPagarUiHelper.Moneda(p.Monto)</td>
-                                    <td class="px-3 py-2">@(p.PagoAnulado ? "Pago anulado" : "Vigente")</td>
+                                    <td class="px-3 py-2"><span class="@(p.PagoAnulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(p.PagoAnulado ? "Pago anulado" : "Vigente")</span></td>
                                 </tr>
                             }
                         </tbody>
@@ -141,6 +141,10 @@
                         <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Fecha</th>
                         <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Importe</th>
                         <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</th>
+                        @if (puedeAnular)
+                        {
+                            <th scope="col" data-card="actions" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Acciones</th>
+                        }
                     </tr></thead>
                     <tbody class="divide-y divide-slate-800">
                         @foreach (var n in Model.NotasCredito)
@@ -151,20 +155,16 @@
                                 </td>
                                 <td class="px-3 py-2 whitespace-nowrap">@CuentaPorPagarUiHelper.Fecha(n.Fecha)</td>
                                 <td class="px-3 py-2 text-right whitespace-nowrap">@CuentaPorPagarUiHelper.Moneda(n.Monto)</td>
-                                <td class="px-3 py-2">
-                                    @if (n.Anulada)
-                                    {
-                                        <span>Anulada</span>
-                                    }
-                                    else if (puedeAnular)
-                                    {
-                                        <partial name="_CxpAnular" model="@("AnularImputacionNotaCredito", n.Id, "Anular aplicación", "Restituye el saldo de la factura y de la nota de crédito.", (int?)c.Id)" />
-                                    }
-                                    else
-                                    {
-                                        <span>Vigente</span>
-                                    }
-                                </td>
+                                <td class="px-3 py-2"><span class="@(n.Anulada ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(n.Anulada ? "Anulada" : "Vigente")</span></td>
+                                @if (puedeAnular)
+                                {
+                                    <td class="px-3 py-2">
+                                        @if (!n.Anulada)
+                                        {
+                                            <partial name="_CxpAnular" model="@("AnularImputacionNotaCredito", n.Id, "Anular aplicación", $"Vas a anular la aplicación de {CuentaPorPagarUiHelper.Moneda(n.Monto)} ({n.NotaCreditoNumero} sobre {n.ComprobanteNumero}). Restituye el saldo de la factura y de la nota de crédito.", (int?)c.Id)" />
+                                        }
+                                    </td>
+                                }
                             </tr>
                         }
                     </tbody>
@@ -185,7 +185,7 @@
         {
             <p class="text-sm text-slate-400">
                 <span class="material-symbols-outlined align-middle text-[18px]" aria-hidden="true">info</span>
-                Este comprobante tiene pagos o notas de crédito aplicados: anulá primero esas imputaciones para poder anularlo.
+                @(esNc ? "Esta nota de crédito está aplicada a facturas: anulá primero esas aplicaciones para poder anularla." : "Este comprobante tiene pagos o notas de crédito aplicados: anulá primero esas imputaciones para poder anularlo.")
             </p>
         }
         else

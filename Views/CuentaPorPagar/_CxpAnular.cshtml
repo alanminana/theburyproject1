@@ -1,7 +1,7 @@
 @* D-03: anulación con motivo obligatorio, sin JavaScript. Model = (accion, rutaId, etiqueta, hiddenExtra). Antiforgery incluido por el form tag helper. *@
 @model (string Accion, int Id, string Etiqueta, string Ayuda, int? ComprobanteId)
 @using TheBuryProject.Helpers
-<details class="rounded-lg border border-rose-500/30 bg-slate-900">
+<details class="max-w-2xl rounded-lg border border-rose-500/30 bg-slate-900">
     <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold text-rose-300">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
         @Model.Etiqueta
