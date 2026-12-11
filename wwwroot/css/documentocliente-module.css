@@ -22,9 +22,9 @@
     --doc-primary: var(--pal-accent);
     --doc-primary-soft: color-mix(in srgb, var(--pal-accent) 14%, transparent);
     --doc-radius: 0.875rem;
-    --doc-table-min-flat: 69rem;
+    --doc-table-min-flat: 56rem;
     --doc-table-min-grouped: 56rem;
-    --doc-table-min-modal: 58rem;
+    --doc-table-min-modal: 56rem;
     --doc-focus: var(--pal-accent);
 }
 
@@ -258,9 +258,9 @@
     }
 }
 
-/* Entre 900 y 1279 la columna de acciones del filtro no alcanza: pasa a una fila propia. */
+/* Entre 900 y 1439 la columna de acciones del filtro no alcanza: pasa a una fila propia. */
 
-@media (min-width: 900px) and (max-width: 1279px) {
+@media (min-width: 900px) and (max-width: 1439px) {
     .documento-page .documento-index-filter-actions {
         display: flex;
         grid-column: 1 / -1;
@@ -269,6 +269,57 @@
 
     .documento-page .documento-index-filter-actions > button {
         flex: 0 0 12rem;
+    }
+
+    /* Con las acciones en fila propia, Estado usa el ancho libre y no corta su texto. */
+    .documento-page .filter-panel-erp div:has(> #estadoDocumentoFilter) {
+        grid-column: span 4 / span 4;
+    }
+}
+
+/* Portátiles: celdas compactas en la vista plana para que Estado no quede bajo las acciones fijas. */
+
+@media (min-width: 900px) and (max-width: 1439px) {
+    .documento-page .documento-responsive-table--flat :is(th, td) {
+        padding-inline: 0.625rem;
+    }
+
+    .documento-page .documento-responsive-table--flat .documento-table-file-name {
+        max-width: 11rem;
+    }
+}
+
+/* La columna de acciones queda a la vista aunque la tabla plana tenga que desplazarse. */
+
+@media (min-width: 900px) {
+    .documento-page .documento-responsive-table--flat :is(th, td):last-child {
+        position: sticky;
+        right: 0;
+    }
+
+    .documento-page .documento-responsive-table--flat td:last-child {
+        background: var(--pal-neutral-900);
+    }
+
+    .documento-page .documento-responsive-table--flat th:last-child {
+        z-index: 2;
+        background: var(--pal-neutral-800);
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1279px) {
+    .documento-page .filter-panel-erp [class*="rounded-xl"] {
+        padding-inline: 0.5rem;
+    }
+}
+
+/* Objetivo táctil: los botones compactos crecen en móvil y tablet. */
+
+@media (max-width: 899px) {
+    .documento-page .btn-sm,
+    .documento-dialog .btn-sm {
+        height: 2.75rem;
+        min-width: 2.75rem;
     }
 }
 
@@ -703,10 +754,6 @@
         margin-bottom: 0.1rem;
     }
 
-    .documento-row-actions,
-    .documento-responsive-table--cards td[data-label="Acciones"]>.flex {
-        grid-template-columns: 1fr;
-    }
 
     .documento-page [data-cliente-modal] header,
     #modal-upload-documento header {

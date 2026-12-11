@@ -110,10 +110,17 @@ test('reemplazar precarga cliente y tipo; Esc cierra solo la carga', async ({ pa
     await expect(page.locator('#modal-upload-clienteId')).toHaveValue('1');
     await expect(page.locator('#modal-upload-tipoDocumento')).toHaveValue('2');
     await expect(page.locator('#modal-upload-reemplazar')).toHaveValue('true');
+    // Cliente fijo y foco en lo que falta elegir.
+    await expect(page.locator('#modal-upload-clienteId option[value="2"]')).toBeDisabled();
+    await expect(page.locator('#modal-archivoInput')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(carga(page)).toBeHidden();
     await expect(cliente(page)).toBeVisible();
     await expect(reemplazar).toBeFocused();
+    // Una carga nueva posterior no hereda el cliente del reemplazo.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Subir', exact: true }).first().click();
+    await expect(page.locator('#modal-upload-clienteId')).toHaveValue('');
 });
 
 test('el confirmador global queda encima: cancelar no envía y aceptar envía una vez', async ({ page }) => {

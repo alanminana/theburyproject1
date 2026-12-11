@@ -46,10 +46,20 @@
         }
     }
 
+    // El servidor rechaza reemplazar el documento de otro cliente: las demás opciones quedan deshabilitadas.
+    function fijarCliente(fijo) {
+        var select = form.querySelector('select[name="ClienteId"]');
+        if (!select) return;
+        Array.from(select.options).forEach(function (o) {
+            o.disabled = fijo && !!select.value && o.value !== select.value;
+        });
+    }
+
     function open(opts) {
         opts = opts || {};
 
-        // Resetear formulario
+        // Resetear formulario (con las opciones habilitadas, si no reset() elige el cliente del reemplazo anterior)
+        fijarCliente(false);
         form.reset();
         dropzone.reset();
         hideValidation();
@@ -67,8 +77,11 @@
         // Al reemplazar, cliente y tipo salen del documento original (el servidor exige el mismo cliente).
         seleccionar('ClienteId', opts.clienteId);
         seleccionar('TipoDocumento', opts.tipo);
+        fijarCliente(reemplazo);
 
         if (!modal.open) modal.showModal();
+        // Al reemplazar, cliente y tipo ya están: lo que falta es el archivo.
+        if (reemplazo) archivoInput.focus();
     }
 
     // ── Validación ───────────────────────────────────────────

@@ -38,15 +38,15 @@
                         <p class="max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
                             @if (Model.ReemplazarExistente)
                             {
-                                <text>Actualizá el legajo documental reemplazando el archivo actual por una nueva versión, sin perder el contexto operativo del cliente.</text>
+                                <text>El archivo nuevo reemplaza al actual.</text>
                             }
                             else if (!string.IsNullOrWhiteSpace(Model.ClienteNombre))
                             {
-                                <text>Adjuntá documentación para @Model.ClienteNombre con un flujo claro de carga, control y trazabilidad.</text>
+                                <text>Adjuntá un documento para @Model.ClienteNombre.</text>
                             }
                             else
                             {
-                                <text>Completá la carga documental del cliente con un flujo mobile-first, manteniendo validación y seguimiento del archivo.</text>
+                                <text>Elegí el cliente, el tipo de documento y el archivo.</text>
                             }
                         </p>
                     </div>
@@ -74,7 +74,7 @@
                     Volver
                 </a>
                 <a asp-action="Index" asp-route-clienteId="@Model.ClienteId"
-                   class="documento-upload-hero-action btn-erp-primary no-underline">
+                   class="documento-upload-hero-action btn-erp-secondary no-underline">
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
                     Ver documentos
                 </a>

@@ -1,4 +1,4 @@
-@using Microsoft.AspNetCore.Mvc.Rendering
+﻿@using Microsoft.AspNetCore.Mvc.Rendering
 @model DocumentoClienteFilterViewModel
 
 @{
@@ -50,9 +50,6 @@
             <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-base font-bold text-white">Filtros y estado</h2>
-                    <p class="text-sm text-slate-400">
-                        Acotá el legajo por cliente, tipo y estado para resolver validaciones más rápido.
-                    </p>
                 </div>
 
                 <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
@@ -162,6 +159,7 @@
                        title="Limpiar filtros"
                        aria-label="Limpiar filtros">
                         <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
+                        <span class="md:hidden">Limpiar filtros</span>
                     </a>
                 </div>
             </div>
@@ -232,7 +230,7 @@
 
                     <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">people</span>
-                        @Model.ClientesAgrupados.Count cliente@(Model.ClientesAgrupados.Count == 1 ? "" : "s")
+                        @Model.ClientesAgrupados.Count en página
                     </span>
 
                     @if (puedeSubirDocs)
@@ -460,7 +458,7 @@
                                     @foreach (var doc in grupo.Documentos)
                                     {
                                         <partial name="_DocumentoFila" model="doc"
-                                                 view-data='new ViewDataDictionary(ViewData) { { "MostrarCliente", false }, { "FilaReturnUrl", indexReturnUrl } }' />
+                                                 view-data='new ViewDataDictionary(ViewData) { { "FilaReturnUrl", indexReturnUrl } }' />
                                     }
                                 </tbody>
                             </table>
@@ -501,7 +499,7 @@
            =================================================================== *@
 
         <div data-oc-scroll
-             style="--oc-scroll-min-width: 69rem;"
+             style="--oc-scroll-min-width: 56rem;"
              class="card-erp-panel documento-card-panel overflow-hidden">
             <div class="border-b px-4 py-4 border-slate-800 sm:px-6">
                 <div class="flex flex-wrap items-center gap-3">
@@ -542,13 +540,12 @@
                            class="documento-responsive-table documento-responsive-table--flat documento-responsive-table--cards w-full border-collapse text-left">
                         <thead>
                             <tr class="border-b border-slate-800 bg-slate-800/50">
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Documento</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Cliente</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Fecha carga</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencimiento</th>
-                                <th class="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado</th>
-                                <th class="px-6 py-4 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">Acciones</th>
+                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Documento</th>
+                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo</th>
+                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Fecha carga</th>
+                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencimiento</th>
+                                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">Estado</th>
+                                <th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">Acciones</th>
                             </tr>
                         </thead>
 
@@ -560,13 +557,13 @@
                                 foreach (var doc in documentos)
                                 {
                                     <partial name="_DocumentoFila" model="doc"
-                                             view-data='new ViewDataDictionary(ViewData) { { "MostrarCliente", true }, { "FilaReturnUrl", indexReturnUrl } }' />
+                                             view-data='new ViewDataDictionary(ViewData) { { "FilaReturnUrl", indexReturnUrl } }' />
                                 }
                             }
                             else
                             {
                                 <tr class="documento-empty-row">
-                                    <td colspan="7" class="px-6 py-16 text-center">
+                                    <td colspan="6" class="px-6 py-16 text-center">
                                         <div class="flex flex-col items-center gap-3">
                                             <span class="material-symbols-outlined text-5xl text-slate-600" aria-hidden="true">folder_open</span>
                                             <p class="text-sm font-medium text-slate-500">No se encontraron documentos</p>

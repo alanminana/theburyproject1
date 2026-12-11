@@ -2,9 +2,7 @@
 @model DocumentoClienteViewModel
 @{
     // Fila compartida por la vista plana y el modal por cliente (en móvil se muestra como tarjeta).
-    var mostrarCliente = ViewData["MostrarCliente"] as bool? ?? false;
     var returnUrlFila = ViewData["FilaReturnUrl"] as string;
-    var celda = mostrarCliente ? "px-6 py-4" : "px-5 py-3";
     var puedeEditarDocs = User.TienePermiso("clientes", "edit");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
     var deleteLabel = $"el documento {Model.TipoDocumentoNombre} de {(Model.ClienteNombre ?? "cliente")}";
@@ -18,7 +16,7 @@
     };
 }
 <tr class="transition-colors hover:bg-slate-800/30">
-    <td class="@celda" data-label="Documento">
+    <td class="px-4 py-3" data-label="Documento">
         <div class="flex items-center gap-3">
             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
@@ -27,29 +25,24 @@
         </div>
     </td>
 
-    @if (mostrarCliente)
-    {
-        <td class="@celda text-sm text-slate-400" data-label="Cliente">@(Model.ClienteNombre ?? "—")</td>
-    }
-
-    <td class="@celda" data-label="Archivo">
+    <td class="px-4 py-3" data-label="Archivo">
         <div class="flex flex-col">
             <span class="documento-table-file-name truncate text-sm text-white" title="@Model.NombreArchivo">@Model.NombreArchivo</span>
             <span class="text-xs text-slate-500">@Model.TamanoFormateado</span>
         </div>
     </td>
 
-    <td class="@celda text-sm text-slate-400" data-label="Fecha carga">@Model.FechaSubida.ToString("dd/MM/yyyy HH:mm")</td>
-    <td class="@celda text-sm text-slate-400" data-label="Vencimiento">@(Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
+    <td class="px-4 py-3 text-sm text-slate-400" data-label="Fecha carga">@Model.FechaSubida.ToString("dd/MM/yyyy HH:mm")</td>
+    <td class="px-4 py-3 text-sm text-slate-400" data-label="Vencimiento">@(Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
 
-    <td class="@celda" data-label="Estado">
+    <td class="px-4 py-3" data-label="Estado">
         <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold @estadoClasses">
             <span class="material-symbols-outlined text-[14px]" aria-hidden="true">@estadoIcon</span>
             @Model.EstadoNombre
         </span>
     </td>
 
-    <td class="@celda text-right" data-label="Acciones">
+    <td class="px-4 py-3 text-right" data-label="Acciones">
         <div class="documento-row-actions flex justify-end gap-1.5">
             <a asp-action="Details" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrlFila"
                class="documento-index-row-action row-action row-action--primary no-underline"

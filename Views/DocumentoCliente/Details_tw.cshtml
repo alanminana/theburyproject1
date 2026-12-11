@@ -50,7 +50,7 @@
                     <div class="space-y-2">
                         <h1 class="text-3xl font-black tracking-tight text-white sm:text-4xl">@Model.TipoDocumentoNombre</h1>
                         <p class="max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
-                            Legajo documental de @(Model.ClienteNombre ?? "cliente"), con trazabilidad de archivo, validación y acciones operativas del documento.
+                            Documento de @(Model.ClienteNombre ?? "cliente").
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3 text-sm text-slate-400">
@@ -125,7 +125,7 @@
                             <dd class="break-all text-sm font-medium text-white">@(Model.NombreArchivo ?? "—")</dd>
                         </div>
                         <div>
-                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Tipo MIME</dt>
+                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Formato</dt>
                             <dd class="text-sm font-medium text-white">@(Model.TipoMIME ?? "—")</dd>
                         </div>
                         <div>
