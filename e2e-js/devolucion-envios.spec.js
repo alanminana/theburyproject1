@@ -162,7 +162,8 @@ test('Rechazar y Cancelar devolución abren un solo panel, anuncian su estado y 
     await expect(page.locator('#rechazar-panel')).toBeHidden();
     await expect(page.getByLabel('Motivo de cancelación')).toBeFocused();
 
-    await cancelar.click();
+    await page.keyboard.press('Escape');
+    await expect(cancelar).toBeFocused();
     await expect(cancelar).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#cancelar-panel')).toBeHidden();
     expect(posts).toHaveLength(0);

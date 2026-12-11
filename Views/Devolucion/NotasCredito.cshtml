@@ -61,35 +61,35 @@
         else
         {
             <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Notas de crédito con saldo disponible" tabindex="0">
-                <table data-erp-cards class="min-w-[52rem] w-full text-left">
-                    <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
+                <table data-erp-cards class="w-full text-left">
+                    <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
                         <tr>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="title">Número</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Emisión</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Vence</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Devolución</th>
-                            <th scope="col" class="px-4 py-2.5 text-right sm:px-5" data-card="half">Monto</th>
-                            <th scope="col" class="px-4 py-2.5 text-right sm:px-5" data-card="half">Disponible</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Estado</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="title">Número y devolución</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Emisión y vencimiento</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Monto</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Disponible</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
                         @foreach (var nc in Model.NotasVigentes)
                         {
                             <tr class="transition-colors hover:bg-slate-900/40">
-                                <td class="px-4 py-3 text-sm font-black tabular-nums text-white sm:px-5">@nc.NumeroNotaCredito</td>
-                                <td class="px-4 py-3 text-xs text-slate-300 sm:px-5">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
-                                <td class="px-4 py-3 text-xs text-slate-300 sm:px-5">@(nc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                <td class="px-4 py-3 sm:px-5">
+                                <td class="px-2.5 py-3 text-sm font-black tabular-nums whitespace-nowrap text-white">
+                                    <span class="block">@nc.NumeroNotaCredito</span>
                                     <a href="@Url.Action("Detalles", "Devolucion", new { id = nc.DevolucionId })"
                                        class="text-xs font-bold text-primary no-underline hover:underline">
                                         @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
                                     </a>
                                 </td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-200 sm:px-5">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="px-4 py-3 text-right text-sm font-black tabular-nums text-emerald-300 sm:px-5">@nc.MontoDisponible.ToString("C2")</td>
-                                <td class="px-4 py-3 sm:px-5">
-                                    <span class="badge-erp @EstadoNCClass(nc.Estado)">
+                                <td class="px-2.5 py-3 text-xs text-slate-300 whitespace-nowrap">
+                                    <span class="block">@nc.FechaEmision.ToString("dd/MM/yyyy")</span>
+                                    <span class="block text-slate-400">Vence @(nc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</span>
+                                </td>
+                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-200">@nc.MontoTotal.ToString("C2")</td>
+                                <td class="px-2.5 py-3 text-right text-sm font-black tabular-nums whitespace-nowrap text-emerald-300">@nc.MontoDisponible.ToString("C2")</td>
+                                <td class="px-2.5 py-3">
+                                    <span class="badge-erp text-center @EstadoNCClass(nc.Estado)">
                                         @nc.Estado.GetDisplayName()
                                     </span>
                                 </td>
@@ -115,32 +115,31 @@
         {
             <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Historial de notas de crédito" tabindex="0">
                 <table data-erp-cards class="w-full text-left">
-                    <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
+                    <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
                         <tr>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="title">Número</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Emisión</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Devolución</th>
-                            <th scope="col" class="px-4 py-2.5 text-right sm:px-5" data-card="half">Monto</th>
-                            <th scope="col" class="px-4 py-2.5 text-right sm:px-5" data-card="half">Utilizado</th>
-                            <th scope="col" class="px-4 py-2.5 sm:px-5" data-card="half">Estado</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="title">Número y devolución</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Emisión</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Monto</th>
+                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Utilizado</th>
+                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
                         @foreach (var nc in Model.NotasUtilizadas)
                         {
                             <tr class="transition-colors hover:bg-slate-900/40">
-                                <td class="px-4 py-3 text-sm font-bold tabular-nums text-slate-300 sm:px-5">@nc.NumeroNotaCredito</td>
-                                <td class="px-4 py-3 text-xs text-slate-400 sm:px-5">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
-                                <td class="px-4 py-3 sm:px-5">
+                                <td class="px-2.5 py-3 text-sm font-bold tabular-nums whitespace-nowrap text-slate-300">
+                                    <span class="block">@nc.NumeroNotaCredito</span>
                                     <a href="@Url.Action("Detalles", "Devolucion", new { id = nc.DevolucionId })"
                                        class="text-xs font-bold text-primary no-underline hover:underline">
                                         @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
                                     </a>
                                 </td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-400 sm:px-5">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-400 sm:px-5">@nc.MontoUtilizado.ToString("C2")</td>
-                                <td class="px-4 py-3 sm:px-5">
-                                    <span class="badge-erp @EstadoNCClass(nc.Estado)">
+                                <td class="px-2.5 py-3 text-xs text-slate-400 whitespace-nowrap">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
+                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoTotal.ToString("C2")</td>
+                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoUtilizado.ToString("C2")</td>
+                                <td class="px-2.5 py-3">
+                                    <span class="badge-erp text-center @EstadoNCClass(nc.Estado)">
                                         @nc.Estado.GetDisplayName()
                                     </span>
                                 </td>
