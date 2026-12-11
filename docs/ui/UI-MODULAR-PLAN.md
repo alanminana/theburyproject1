@@ -9,6 +9,9 @@ Corregido en la tanda GLOB-05: formularios anidados de Mercado Libre > Publicaci
 Primera tanda (I-1 a I-3) integrada desde `task/modular1-coord`. Resultado y pendientes: STATUS
 ("Primera tanda modular"). Las filas y el §3 describen el estado previo a la tanda.
 
+Segunda tanda (Órdenes de compra, Mercado Libre, dólares y `Caja/Cheques`) en `task/ui2-coord`, sin integrar.
+Resultado y pendientes: STATUS ("Segunda tanda modular"). Las filas 22 a 24 describen el estado previo.
+
 ## 1. Matriz
 
 Prioridad: P1 mueve dinero o stock con defecto visible; P2 deuda con usuarios reales; P3 cosmética o secundaria; "-" no tocar.

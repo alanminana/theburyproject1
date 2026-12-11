@@ -123,9 +123,9 @@ que la pantalla tenga defectos.
 | Catálogo e Inventario | `Catalogo`, `AlertaStock`, `MovimientoStock`, `Producto`, `CambiosPrecios` | 34 | Cerrado (modernización 2026-11-27/28) |
 | Listas de precio | `ListaPrecio` | 7 | Cerrado |
 | Proveedor | `Proveedor` | 5 | Cerrado; quedan estados NO VALIDADA |
-| Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); resto sin cierre registrado |
+| Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); Index, Create y Delete intervenidas (UI 2), requiere ajuste |
 | Cuentas por pagar | `CuentaPorPagar` | 14 | Index cerrada; secundarias intervenidas (tanda modular 1), requiere ajuste |
-| Caja | `Caja` | 20 | Cerrado; Cheques sin cierre registrado |
+| Caja | `Caja` | 20 | Cerrado; Cheques intervenida (UI 2) |
 | Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
 | Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
@@ -136,9 +136,9 @@ que la pantalla tenga defectos.
 | Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
-| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Sin cierre registrado |
+| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2), requiere ajuste |
 | Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; el resto sin cierre registrado |
-| Mercado Libre | `MercadoLibre1` | 19 | Sin auditoría de módulo (solo ajustes mobile puntuales) |
+| Mercado Libre | `MercadoLibre1` | 19 | Intervenido (UI 2), requiere ajuste: sin cuenta real |
 | Identity | `Areas/Identity` | 16 | Login y Lockout revisadas (REQUIERE AJUSTE); resto son páginas por defecto |
 | Imports raíz | `Views/_ViewImports`, `_ViewStart` | 2 | NO APLICA |
 
@@ -2896,3 +2896,30 @@ Estado: aprobada visualmente por el propietario (2026-11-28). Reabre solo los di
 - **Trampas:** una regla global centra las etiquetas con casilla (usar `.inv-opciones > .inv-opcion`); en WebKit el diálogo se cierra un ciclo después de Escape.
 - **Validado:** alta, edición, desactivación y baja con datos ficticios en Chromium (81 comprobaciones, con axe), Firefox y WebKit (70); 1440x900, 390x844, 320x568 y 683x384; escenarios CSP Enforce de catálogo 6/6; 1586 pruebas relacionadas sin fallas.
 - **NO VALIDADO:** diálogos con un usuario sin permiso de alta o edición en el navegador (cubierto por pruebas HTTP), lector de pantalla y dispositivo táctil físico.
+
+## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)
+
+Rama `task/ui2-coord` sobre `133ad7f7`, sin push ni PR. Solo frontend y pruebas: sin backend, permisos, cálculos,
+dependencias ni configuración. Estado de los tres módulos: **REQUIERE AJUSTE** (quedan superficies NO VALIDADAS).
+
+| Módulo | Cambios | Nielsen /40 (autoevaluación) | NO VALIDADO |
+|---|---|---|---|
+| Órdenes de compra: `Index`, `Create`/`Edit`, `Delete` | Listado de cinco columnas con acciones visibles y tarjetas sin desborde; alta con proveedor primero, errores por campo y buscador con flechas; eliminar lista los productos. `Details` sin cambios | 23 → 29 | Guardar una edición; errores del servidor; permisos; tema claro; ficha de proveedor con órdenes |
+| Mercado Libre (`MercadoLibre1`) | Tablas como tarjetas en teléfono; pestañas con teclado; anti doble envío en todos los POST; acciones según los permisos que ya exige el servidor; scripts inline a assets; estados en español | 22 → 29 | Todo lo que requiere cuenta real; categorías y atributos importados; subida de imágenes; liquidación; lotes aplicados |
+| `Caja/Cheques`, `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | Moneda explícita (ARS/USD); jerarquía de importes; Créditos en teléfono como tarjetas; Diferencias reagrupada; anti doble envío | 23 → 29 | `DiferenciasCambio` en la app real (solo existe en las bases de laboratorio; validada con HTML sintético); variantes por permisos; sin cotización y caja cerrada; Recibir de una cuota |
+
+Los puntajes los puso quien implementó cada módulo, con la misma rúbrica antes y después; no son comparables con
+evaluaciones aisladas de otras tandas. Cheques tuvo cambios menores (rótulos y textos vacíos).
+
+Validación sobre la rama integrada: harness JS 197/197 (169 + 28 nuevas); .NET focalizadas (MercadoLibre, OrdenCompra,
+Cheque, Dolar, Cambio, Csp, Contract) 2362 correctas / 0 fallos / 68 omitidas; build 0 errores; `css:check` y
+`git diff --check` correctos; recorrido en Chromium, Firefox y WebKit a 1440, 1280, 1024, 768 y 390 sobre datos
+sintéticos con CSP Enforce, sin desbordes, errores de consola o HTTP ni violaciones CSP en las pantallas alcanzables
+(`DiferenciasCambio` responde 404 fuera del laboratorio); Codex adversarial aprobado sin hallazgos (revisión estática).
+
+Sin corregir:
+- `tailwind-input.css` sigue redeclarando `sm:grid-cols-2`/`3`. `DiferenciasCambio` lo resuelve localmente. Quitarlo
+  cambia `Reporte/*`, diálogos de Producto, `Venta/Confirmacion` y `Venta/Details` (pantallas cerradas): tanda propia.
+- `DiferenciasCambio` conserva scroll horizontal interno entre 640 y 1280 px.
+- Mercado Libre: los contadores de `Listings` se calculan sobre la lista filtrada (controller); «Probar conexión» solo
+  exige `view`.
