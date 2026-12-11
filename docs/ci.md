@@ -245,7 +245,7 @@ Son cinco los checks obligatorios vigentes en `main` (verificado con `gh api rep
 
 ## Politica de integracion por tandas
 
-Cada push a una rama con PR abierta dispara `ci.yml` y `playwright.yml` completos. Para reducir minutos sin tocar gates: pruebas focalizadas locales, commits locales intermedios (permitidos), una revision de Codex por tanda, **una PR por tanda compatible** y un unico push de la tanda validada; el CI completo corre sobre el commit final. Los cinco checks obligatorios nunca se omiten y, si cambia el commit, se esperan los del nuevo SHA. Procedimiento y diagnostico de fallos: `.claude/skills/integracion-por-tandas/SKILL.md`; autorizaciones: `AGENTS.md`.
+Cada push a una rama con PR abierta dispara `ci.yml` y `playwright.yml` completos. Para reducir minutos sin tocar gates: pruebas focalizadas locales, commits locales intermedios (permitidos), una revision de Codex por tanda, **una PR por tanda compatible** (planificada de antemano y amplia, con varios modulos compatibles cuando sea viable; sin PR por agente, modulo, correccion menor ni solo documental), suite completa local solo por riesgo o cierre de fase, y un unico push de la tanda consolidada y validada (mientras corre el CI se avanza en tareas independientes); excepciones: vulnerabilidad urgente, bloqueo operativo y cambios con rollback independiente; el CI completo corre sobre el commit final. Los cinco checks obligatorios nunca se omiten y, si cambia el commit, se esperan los del nuevo SHA. Procedimiento y diagnostico de fallos: `.claude/skills/integracion-por-tandas/SKILL.md`; autorizaciones: `AGENTS.md`.
 
 ## Optimizacion de tiempos (propuestas, sin aplicar)
 

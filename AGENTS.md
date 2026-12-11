@@ -164,11 +164,15 @@ Esta sección rige sobre cualquier frase más antigua de AGENTS.md, CLAUDE.md o 
 
 Política para minimizar corridas de CI sin perder gates. Procedimiento: `.claude/skills/integracion-por-tandas/SKILL.md`; workflows y propuestas de tiempo: `docs/ci.md`.
 
-- Agrupar tareas técnicas compatibles en una **tanda** con objetivo y criterios de aceptación. **Una PR por tanda compatible**, no por subtarea.
-- Durante el desarrollo: pruebas **focalizadas** locales. Los **commits locales intermedios están permitidos y recomendados**; lo que se evita son los **pushes innecesarios**, porque cada push a una rama con PR dispara el CI completo. Se pushea una vez, con la tanda ya validada.
+- **Planificar antes de empezar** tandas suficientemente amplias, con objetivo y criterios de aceptación, y agrupar **varios módulos compatibles** cuando sea técnicamente viable (sin archivos en común ni decisiones pendientes mezcladas). **Una PR por tanda compatible**; no se abre una PR por agente, por módulo ni por corrección menor. Sin frecuencias rígidas por día ni cantidad obligatoria de módulos: manda la compatibilidad técnica.
+- Durante el desarrollo: pruebas **focalizadas** locales. Los **commits locales intermedios están permitidos y recomendados**; lo que se evita son los **pushes innecesarios**, porque cada push a una rama con PR dispara el CI completo. Se pushea una vez, con la tanda ya consolidada y validada: todos los commits locales que hagan falta, nada de pushes "para ver si pasa".
+- La **suite completa local** se ejecuta solo cuando el riesgo lo exige o al cerrar una fase (ver Validación); no en cada tanda.
 - Antes del push: pruebas focalizadas, `git diff --check`, análisis estático aplicable y control de secretos.
 - **Una revisión de Codex por tanda** sobre el diff consolidado. Revisiones adicionales solo si el riesgo lo justifica (hallazgo `high`/`critical` corregido, nuevo código sensible); presupuesto en `codex-review-protocolo`.
 - **CI completo sobre el commit final** de la PR. Si cambia el commit (push, rebase, amend, merge de `main`), se esperan los checks del SHA nuevo; nunca se justifica una fusión con checks de un commit anterior.
+- Mientras el CI de una PR corre, **avanzar en tareas independientes** (siguiente tanda en otro worktree, diagnóstico, documentación) sin pushear a la rama de esa PR.
+- **No abrir PR exclusivamente documental** si el cambio puede viajar en una tanda compatible: se prepara en commit local y se incorpora a la próxima tanda. Se admite PR propia solo bajo las excepciones de abajo.
+- **Excepciones** que justifican PR/CI aparte: vulnerabilidad urgente, bloqueo operativo (p. ej. CI roto en `main`, servicio caído) y cambio que requiera rollback independiente. Se documenta el motivo en la PR.
 - Los cinco checks obligatorios de `main` (`build-test`, `docker-build`, `compose-validate`, `secret-scan`, `test`) no se omiten ni se debilitan.
 - Ante un check rojo: workflow, job, paso y mensaje exacto → logs → causa raíz → clasificar (código, test, configuración, permisos Git, Docker, runner, dependencia externa) → corregir la causa real. Si parece intermitente, evidencia antes de reintentar. Prohibido ocultarlo con excepciones, `continue-on-error`, skips o allowlists.
 - Fusión normal, limpiar solo worktrees y ramas propios y dejar `main` actualizado.

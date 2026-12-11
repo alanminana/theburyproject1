@@ -13,12 +13,15 @@ Objetivo: menos corridas de CI, mismos gates. El CI es la **verificación final*
 - Autorizaciones: AGENTS.md → "Autonomía y autorizaciones". Claude ejecuta sin pedir permiso por operación Git (commit, push de la tanda, PR, fusión normal). Siguen requiriendo autorización del usuario: migraciones productivas sensibles, cambios destructivos de datos reales, credenciales reales, decisiones funcionales/financieras críticas y cambios de alcance. Las restricciones que dé cada pedido (p. ej. no activar CSP Enforce, no desplegar) se respetan.
 
 ## 1. Armar la tanda
-- Agrupar tareas técnicas **compatibles**: mismo módulo o módulos sin archivos en común, sin mezclar reglas fiscales/financieras pendientes de decisión con trabajo ya decidido.
+- **Planificar la tanda completa antes de empezar** y dimensionarla amplia: agrupar tareas técnicas **compatibles**, incluso de varios módulos cuando sea viable (sin archivos en común, sin mezclar reglas fiscales/financieras pendientes de decisión con trabajo ya decidido). No hay frecuencia diaria ni cantidad de módulos obligatoria; el límite es la compatibilidad y poder revisar el diff consolidado.
+- No abrir una PR por agente, por módulo ni por corrección menor: se acumulan en la tanda.
+- Un cambio solo documental **no** abre PR propia: queda en commit local (rama o worktree propio) y se incorpora a la próxima tanda compatible.
 - Cada tanda declara: objetivo, tareas incluidas, archivos esperados, criterios de aceptación y qué queda fuera.
 - Separar en tanda distinta: migraciones EF con datos, cambios de seguridad/permisos sensibles y todo lo que dependa de una decisión del propietario.
 
 ## 2. Desarrollo local (sin CI)
 - Pruebas **focalizadas** (`--filter`, un proyecto, un spec) durante el desarrollo; AGENTS.md → Validación. No repetir suites extensas ajenas al cambio.
+- **Suite completa local** solo cuando corresponda: riesgo alto (dinero, permisos, migraciones, concurrencia, refactor transversal) o cierre de fase / pre-merge. Una tanda de bajo riesgo no la requiere.
 - **Commits locales intermedios: permitidos y recomendados** (puntos de retorno, un commit por unidad lógica). Lo que se evita es el **push** innecesario, no el commit.
 - Antes de pushear, una sola pasada local: build del proyecto afectado, tests focalizados, `git diff --check`, análisis estático aplicable (`dotnet build` con warnings del cambio, `dotnet ef migrations has-pending-model-changes` si tocó el modelo) y control de secretos (`gitleaks git --log-opts=<rango>` o equivalente local si está instalado).
 - Agentes y worktrees paralelos solo para tareas **independientes** (sin archivos compartidos). Cada uno trabaja en su worktree/rama propia `D:\git\theburyproject1-t-<slug>`; el coordinador reparte archivos antes de lanzar y consolida después. Nunca `git stash` (compartido entre worktrees).
@@ -29,10 +32,14 @@ Objetivo: menos corridas de CI, mismos gates. El CI es la **verificación final*
 - Los hallazgos verificados se corrigen en la rama de integración; el delta corregido se prueba local antes de pushear.
 
 ## 4. Push, PR y CI
-- **Una PR por tanda compatible**, no por subtarea. Mientras la tanda no esté lista se trabaja con commits locales **sin pushes intermedios**: cada push a una rama con PR abierta dispara el CI completo (`ci.yml` + `playwright.yml`). Abrir la PR cuando la tanda ya está validada y revisada.
+- **Consolidar y validar antes del primer push**: la rama de integración ya combinada, revisada y probada sube una sola vez. **Una PR por tanda compatible**, no por subtarea. Mientras la tanda no esté lista se trabaja con commits locales **sin pushes intermedios**: cada push a una rama con PR abierta dispara el CI completo (`ci.yml` + `playwright.yml`). Abrir la PR cuando la tanda ya está validada y revisada.
 - Acumular correcciones y pushear **una vez** el lote ya validado. Si hay que corregir algo, juntar todas las correcciones conocidas en un único push; no pushear "para ver si pasa". El CI completo debe correr sobre el **commit final**.
+- **Mientras el CI corre**, no esperar de brazos cruzados: avanzar en tareas independientes (planificar o desarrollar la siguiente tanda en otro worktree, diagnóstico, documentación) sin pushear a la rama en CI.
 - Al pushear, el `concurrency: cancel-in-progress` cancela la corrida anterior de esa rama; aun así cada push consume minutos: evitarlos.
 - Si **cambia el commit** (push, rebase, amend, merge de `main`), los checks anteriores dejan de valer: esperar los checks del nuevo SHA. No justificar una fusión con checks de un commit anterior.
+
+### Excepciones (PR/CI aparte)
+Solo tres: **vulnerabilidad urgente**, **bloqueo operativo** (CI roto en `main`, servicio caído, imposibilidad de seguir trabajando) y **cambio que requiera rollback independiente** (p. ej. migración o activación que debe poder revertirse sola). Documentar el motivo en la PR. Los gates no cambian: siguen los cinco checks sobre el SHA final.
 
 ## 5. Diagnóstico obligatorio ante un check rojo
 1. Identificar workflow, job, paso y mensaje exacto (`gh run list`, `gh run view <id> --log-failed`).
