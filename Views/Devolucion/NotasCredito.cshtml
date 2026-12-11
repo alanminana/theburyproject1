@@ -13,6 +13,15 @@
         EstadoNotaCredito.Vencida               => "badge-erp-danger",
         _                                       => "badge-erp-neutral"
     };
+
+    // El vencimiento no cambia el estado guardado de la nota: una vencida deja de poder usarse (y de sumar al crédito
+    // disponible) aunque siga como Vigente o Parcial. Se muestra como vencida y va al historial.
+    var ahoraUtc = Reloj.AhoraUtc;
+    bool Vencida(NotaCredito nc) =>
+        nc.Estado is EstadoNotaCredito.Vigente or EstadoNotaCredito.UtilizadaParcialmente && nc.FechaVencimiento < ahoraUtc;
+    var conSaldo = Model.NotasVigentes.Where(nc => !Vencida(nc)).ToList();
+    var historial = Model.NotasUtilizadas.Concat(Model.NotasVigentes.Where(Vencida))
+        .OrderByDescending(nc => nc.FechaEmision).ToList();
 }
 
 <div class="space-y-3">
@@ -54,7 +63,7 @@
             <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Con saldo disponible</h2>
         </div>
 
-        @if (!Model.NotasVigentes.Any())
+        @if (!conSaldo.Any())
         {
             <p class="px-4 py-6 text-center text-xs text-slate-400 sm:px-5">El cliente no tiene notas de crédito con saldo disponible.</p>
         }
@@ -72,7 +81,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
-                        @foreach (var nc in Model.NotasVigentes)
+                        @foreach (var nc in conSaldo)
                         {
                             <tr class="transition-colors hover:bg-slate-900/40">
                                 <td class="px-2.5 py-3 text-sm font-black tabular-nums whitespace-nowrap text-white">
@@ -107,7 +116,7 @@
             <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Historial (sin saldo, vencidas o canceladas)</h2>
         </div>
 
-        @if (!Model.NotasUtilizadas.Any())
+        @if (!historial.Any())
         {
             <p class="px-4 py-6 text-center text-xs text-slate-400 sm:px-5">Sin notas de crédito históricas.</p>
         }
@@ -125,7 +134,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
-                        @foreach (var nc in Model.NotasUtilizadas)
+                        @foreach (var nc in historial)
                         {
                             <tr class="transition-colors hover:bg-slate-900/40">
                                 <td class="px-2.5 py-3 text-sm font-bold tabular-nums whitespace-nowrap text-slate-300">
@@ -135,12 +144,18 @@
                                         @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
                                     </a>
                                 </td>
-                                <td class="px-2.5 py-3 text-xs text-slate-400 whitespace-nowrap">@nc.FechaEmision.ToString("dd/MM/yyyy")</td>
+                                <td class="px-2.5 py-3 text-xs text-slate-400 whitespace-nowrap">
+                                    <span class="block">@nc.FechaEmision.ToString("dd/MM/yyyy")</span>
+                                    @if (Vencida(nc))
+                                    {
+                                        <span class="block">Venció @nc.FechaVencimiento!.Value.ToString("dd/MM/yyyy")</span>
+                                    }
+                                </td>
                                 <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoTotal.ToString("C2")</td>
                                 <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoUtilizado.ToString("C2")</td>
                                 <td class="px-2.5 py-3">
-                                    <span class="badge-erp text-center @EstadoNCClass(nc.Estado)">
-                                        @nc.Estado.GetDisplayName()
+                                    <span class="badge-erp text-center @EstadoNCClass(Vencida(nc) ? EstadoNotaCredito.Vencida : nc.Estado)">
+                                        @(Vencida(nc) ? EstadoNotaCredito.Vencida.GetDisplayName() : nc.Estado.GetDisplayName())
                                     </span>
                                 </td>
                             </tr>
