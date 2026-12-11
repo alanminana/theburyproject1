@@ -93,6 +93,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `TheBury.createProveedorModal` | `proveedor-modal-base.js` | Drawer con foco atrapado, aviso de cambios y errores del servidor. Solo Proveedor. | local (candidato) |
 | Diálogo de entidad | `catalogo-entidad-modal.js` + `_EntidadDialogo.cshtml` | Alta y edición de Categoría y Marca. | local |
 | `VentaModule.{bindModal, initSharedUi, initScrollAffordance, requiereCredito}` | `venta-module.js` | Comportamiento compartido de Venta. | local |
+| Texto en español de códigos de Mercado Libre | `Views/MercadoLibre1/_MlTexto.cshtml` | `(tipo, valor)`: estados, enums y operaciones; un valor desconocido se muestra tal cual. | local |
 | Selector de producto de Mercado Libre | `mercadolibre-producto-picker.js` | Buscar y elegir el producto a vincular, en `Listings`, `Listing` y creación. | local |
 | Zona de arrastre y validación de archivo | `documento-module.js` (`DocumentoCliente`) | Compartida entre la página y el diálogo de carga. | local |
 | Documentos | `documentos-abrir.js` (+ `_DocumentosAbrir`), `documentos-preview.js`, `documentos-firma.js` | Abrir, previsualizar y firmar. | local |

@@ -129,7 +129,7 @@ razor,propio,Views/Dashboard,Views/Dashboard/Index.cshtml,675
 razor,propio,Views/Devolucion,Views/Devolucion/Detalles.cshtml,684
 razor,propio,Views/Devolucion,Views/Devolucion/Index.cshtml,551
 razor,propio,Views/Devolucion,Views/Devolucion/NotasCredito.cshtml,169
-razor,propio,Views/DiferenciasCambio,Views/DiferenciasCambio/Index_tw.cshtml,231
+razor,propio,Views/DiferenciasCambio,Views/DiferenciasCambio/Index_tw.cshtml,246
 razor,propio,Views/Documento,Views/Documento/Index.cshtml,239
 razor,propio,Views/DocumentoCliente,Views/DocumentoCliente/Details_tw.cshtml,274
 razor,propio,Views/DocumentoCliente,Views/DocumentoCliente/Index_tw.cshtml,789
@@ -164,11 +164,11 @@ razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Aumento.cshtml,112
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/AumentoNuevo.cshtml,99
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Aumentos.cshtml,79
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Borrador.cshtml,267
-razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Borradores.cshtml,127
+razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Borradores.cshtml,131
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Configuracion.cshtml,209
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Dashboard.cshtml,227
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Index.cshtml,133
-razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Listing.cshtml,451
+razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Listing.cshtml,450
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/ListingCrearProducto.cshtml,80
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Listings.cshtml,196
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Mensajes.cshtml,108
@@ -178,6 +178,7 @@ razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Pregunta.cshtml,64
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/Preguntas.cshtml,106
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/SyncPreview.cshtml,128
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/_MercadoLibre1Layout.cshtml,122
+razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/_MlTexto.cshtml,90
 razor,propio,Views/MercadoLibre1,Views/MercadoLibre1/_ViewStart.cshtml,3
 razor,propio,Views/Mora,Views/Mora/Alertas.cshtml,307
 razor,propio,Views/Mora,Views/Mora/ClientesMora.cshtml,427
@@ -298,7 +299,7 @@ razor,propio,Views/Venta,Views/Venta/_VentaRazonesAutorizacion.cshtml,66
 razor,propio,Views/Venta,Views/Venta/_VentaWizardForm.cshtml,1750
 razor,propio,Views,Views/_ViewImports.cshtml,9
 razor,propio,Views,Views/_ViewStart.cshtml,3
-css,propio,wwwroot/css,wwwroot/css/caja-module.css,507
+css,propio,wwwroot/css,wwwroot/css/caja-module.css,512
 css,propio,wwwroot/css,wwwroot/css/catalogo-module.css,316
 css,propio,wwwroot/css,wwwroot/css/cliente-module.css,3243
 css,propio,wwwroot/css,wwwroot/css/cotizacion-simulador.css,3334
@@ -317,13 +318,13 @@ css,propio,wwwroot/css,wwwroot/css/inventario-ui.css,465
 css,propio,wwwroot/css,wwwroot/css/layout.css,654
 css,propio,wwwroot/css,wwwroot/css/local-fonts.css,88
 css,propio,wwwroot/css,wwwroot/css/mercadolibre1-compat.css,68
-css,propio,wwwroot/css,wwwroot/css/mercadolibre1-module.css,490
+css,propio,wwwroot/css,wwwroot/css/mercadolibre1-module.css,502
 css,propio,wwwroot/css,wwwroot/css/modulo-tabs.css,189
 css,propio,wwwroot/css,wwwroot/css/moneda-visualizacion.css,107
 css,propio,wwwroot/css,wwwroot/css/mora-clientes.css,196
 css,propio,wwwroot/css,wwwroot/css/mora-module.css,41
 css,propio,wwwroot/css,wwwroot/css/notas-rapidas.css,56
-css,propio,wwwroot/css,wwwroot/css/ordencompra-module.css,522
+css,propio,wwwroot/css,wwwroot/css/ordencompra-module.css,565
 css,propio,wwwroot/css,wwwroot/css/palette.css,401
 css,propio,wwwroot/css,wwwroot/css/panel-borders.css,8
 css,propio,wwwroot/css,wwwroot/css/plantillas-contrato.css,405
@@ -332,7 +333,7 @@ css,propio,wwwroot/css,wwwroot/css/seguridad-module.css,511
 css,propio,wwwroot/css,wwwroot/css/shared-components.css,1158
 css,propio,wwwroot/css,wwwroot/css/standalone-tokens.css,212
 css,propio,wwwroot/css,wwwroot/css/tailwind-input.css,112
-css,generado,wwwroot/css,wwwroot/css/tailwind.css,5662
+css,generado,wwwroot/css,wwwroot/css/tailwind.css,5680
 css,propio,wwwroot/css,wwwroot/css/theme-ml.css,91
 css,propio,wwwroot/css,wwwroot/css/ticket-module.css,227
 css,propio,wwwroot/css,wwwroot/css/validation-motion.css,78
@@ -382,6 +383,7 @@ js,propio,wwwroot/js,wwwroot/js/details-venta.js,130
 js,propio,wwwroot/js,wwwroot/js/devolucion-detalles.js,33
 js,propio,wwwroot/js,wwwroot/js/devolucion-index.js,13
 js,propio,wwwroot/js,wwwroot/js/devolucion-module.js,89
+js,propio,wwwroot/js,wwwroot/js/diferencias-cambio.js,8
 js,propio,wwwroot/js,wwwroot/js/documento-details.js,6
 js,propio,wwwroot/js,wwwroot/js/documento-index.js,58
 js,propio,wwwroot/js,wwwroot/js/documento-module.js,115
@@ -423,7 +425,7 @@ js,propio,wwwroot/js,wwwroot/js/movimientos-inventario-modal.js,370
 js,propio,wwwroot/js,wwwroot/js/notas-rapidas.js,322
 js,propio,wwwroot/js,wwwroot/js/notificaciones.js,218
 js,propio,wwwroot/js,wwwroot/js/ordencompra-details.js,214
-js,propio,wwwroot/js,wwwroot/js/ordencompra-form.js,771
+js,propio,wwwroot/js,wwwroot/js/ordencompra-form.js,776
 js,propio,wwwroot/js,wwwroot/js/ordencompra-index.js,16
 js,propio,wwwroot/js,wwwroot/js/plantillas-contrato.js,196
 js,propio,wwwroot/js,wwwroot/js/precio-aumento-modal.js,713

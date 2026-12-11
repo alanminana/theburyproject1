@@ -10,7 +10,8 @@ Primera tanda (I-1 a I-3) integrada desde `task/modular1-coord`. Resultado y pen
 ("Primera tanda modular"). Las filas y el §3 describen el estado previo a la tanda.
 
 Segunda tanda (Órdenes de compra, Mercado Libre, dólares y `Caja/Cheques`) en `task/ui2-coord`, sin integrar.
-Resultado y pendientes: STATUS ("Segunda tanda modular"). Las filas 22 a 24 describen el estado previo.
+Resultado, evaluación independiente y pendientes: STATUS ("Segunda tanda modular"); cierre de validación hecho, los tres
+módulos siguen en requiere ajuste. Las filas 22 a 24 describen el estado previo.
 
 ## 1. Matriz
 
