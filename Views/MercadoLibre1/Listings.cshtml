@@ -107,7 +107,7 @@
                                 }
                                 else
                                 {
-                                    <span class="stag inactive">@(listing.Status == "closed" ? "finalizada" : listing.Status)</span>
+                                    <span class="stag inactive">@await Html.PartialAsync("_MlTexto", ("listing", listing.Status))</span>
                                 }
                                 @if (!string.IsNullOrEmpty(listing.SubStatus))
                                 {

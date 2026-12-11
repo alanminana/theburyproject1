@@ -120,8 +120,8 @@
                 <div class="field full">
                     <label asp-for="OrigenStock">Origen del stock publicado</label>
                     <select asp-for="OrigenStock">
-                        <option value="@MercadoLibreOrigenStock.StockLogicoProducto">Stock lógico del producto (StockActual)</option>
-                        <option value="@MercadoLibreOrigenStock.StockFisicoDisponible">Stock físico (unidades EnStock registradas)</option>
+                        <option value="@MercadoLibreOrigenStock.StockLogicoProducto">Stock lógico del producto</option>
+                        <option value="@MercadoLibreOrigenStock.StockFisicoDisponible">Stock físico (unidades registradas en stock)</option>
                     </select>
                     <span class="hint">Define cuánto stock empuja el sync a ML. Cada publicación puede sobreescribirlo en su detalle.</span>
                 </div>

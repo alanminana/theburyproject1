@@ -429,12 +429,24 @@
 @media (min-width:640px){
   .tbl .inlineform{min-width:230px}
   .tbl .inlineform .ml-producto-picker{width:150px}
-  /* la navegación del canal baja de línea en vez de ocultar Conexión/Configuración fuera de la vista */
-  .ml-subnav{overflow:visible}
-  .ml-subnav .tabs{flex-wrap:wrap}
 }
+/* la navegación del canal baja de línea en todos los anchos: ninguna opción queda fuera de la vista */
+.ml-subnav{overflow:visible}
+.ml-subnav .tabs{flex-wrap:wrap}
+@media (max-width:639.98px){
+  .tab{padding:7px 10px;font-size:13px}
+  .tab-sep{display:none}
+}
+.chg{white-space:nowrap}
 @media (min-width:640px) and (max-width:1439.98px){
   .tbl thead th,.tbl tbody td{padding-inline:10px}
+}
+/* entre 640 y 1279 px (con la barra lateral) las tablas anchas desplazan por dentro: la columna Acciones queda fija a la derecha */
+@media (min-width:640px) and (max-width:1279.98px){
+  .tbl .inlineform{min-width:170px}
+  .tbl .inlineform .ml-producto-picker{width:110px}
+  .ml-canvas table.tbl[data-erp-cards] thead th:last-child,
+  .ml-canvas table.tbl[data-erp-cards] tbody td:last-child{position:sticky;right:0;z-index:1;background:var(--panel);box-shadow:-8px 0 8px -8px rgb(0 0 0 / .35)}
 }
 /* alertas del panel: error no se pinta como correcto; el chip de cuenta no pisa la celda vecina */
 .tray.bad{background:linear-gradient(90deg,var(--red-soft),transparent);border-color:color-mix(in srgb, var(--pal-danger-400) 35%, transparent)}
