@@ -325,7 +325,7 @@ public class ConcSqlHostFixture : IAsyncLifetime
 
                 foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
                                                       && d.ImplementationType != null
-                                                      && BackgroundServicesToRemove.Contains(d.ImplementationType)).ToList())
+                                                      && BackgroundServicesToRemove.Contains(TheBuryProject.Data.Esquema.HostedServiceCondicionadoExtensions.TipoCondicionado(d.ImplementationType)!)).ToList())
                     services.Remove(d);
 
                 services.RemoveAll<TimeProvider>();

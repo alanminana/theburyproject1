@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TheBuryProject.Data.Esquema;
 
 namespace TheBuryProject.Data
 {
@@ -16,14 +17,14 @@ namespace TheBuryProject.Data
 
             try
             {
-                await DbInitializer.Initialize(services, migracionesExplicitas: true);
+                var inicializada = await DbInitializer.Initialize(services, migracionesExplicitas: true);
 
-                if (app.Services.GetRequiredService<IHostEnvironment>().IsDevelopment())
+                if (inicializada && app.Services.GetRequiredService<IHostEnvironment>().IsDevelopment())
                 {
                     await DbInitializer.CreateTestUsersAsync(services);
                 }
 
-                // DbInitializer omite migrar (solo con warning) si encuentra tablas sin historial coherente: aqui eso es un fallo.
+                // DbInitializer omite migrar si encuentra tablas sin historial coherente o migraciones desconocidas: aqui eso es un fallo.
                 using var scope = services.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var pending = (await context.Database.GetPendingMigrationsAsync()).ToList();
@@ -31,6 +32,15 @@ namespace TheBuryProject.Data
                 {
                     logger.LogCritical("Quedan {Count} migraciones pendientes tras ejecutar migrate; la app no debe arrancar.", pending.Count);
                     Console.Error.WriteLine($"[migrate] FALLO: {pending.Count} migraciones pendientes.");
+                    return 1;
+                }
+
+                var resultado = await VerificadorEsquema.VerificarAsync(
+                    context, VerificadorEsquema.LeerToleradas(scope.ServiceProvider.GetRequiredService<IConfiguration>()));
+                if (!resultado.EsCompatible)
+                {
+                    logger.LogCritical("migrate FALLO: esquema incompatible ({Detalle}).", resultado.Describir());
+                    Console.Error.WriteLine("[migrate] FALLO: esquema incompatible con esta imagen (ver el error registrado arriba).");
                     return 1;
                 }
 

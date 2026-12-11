@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using TheBuryProject.Data.Esquema;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Data.Seeds;
 using TheBuryProject.Models.Entities;
@@ -18,7 +19,8 @@ namespace TheBuryProject.Data
         /// <summary>
         /// Inicializa roles, módulos, permisos y usuario administrador
         /// </summary>
-        public static async Task Initialize(IServiceProvider serviceProvider, bool migracionesExplicitas = false)
+        /// <returns>false si el esquema es incompatible con este código: en ese caso no se siembra nada.</returns>
+        public static async Task<bool> Initialize(IServiceProvider serviceProvider, bool migracionesExplicitas = false)
         {
             using var scope = serviceProvider.CreateScope();
             var services = scope.ServiceProvider;
@@ -30,6 +32,16 @@ namespace TheBuryProject.Data
                 var logger = services.GetRequiredService<ILogger<Program>>();
 
                 logger.LogInformation("Iniciando inicialización de base de datos...");
+
+                var toleradas = VerificadorEsquema.LeerToleradas(services.GetRequiredService<IConfiguration>());
+
+                // Una base con migraciones que este código no conoce no se migra ni se siembra (una base inaccesible o nueva sigue de largo).
+                var previo = await VerificadorEsquema.VerificarAsync(context, toleradas);
+                if (previo.Desconocidas.Count > 0)
+                {
+                    logger.LogCritical("Inicialización omitida, no se modificó nada: {Detalle}", previo.Describir());
+                    return false;
+                }
 
                 // Protección de bases reales: sin habilitación explícita no se migra una base con historial (ver MigracionesGuard).
                 await MigracionesGuard.AsegurarAutorizadoAsync(context, services.GetRequiredService<IConfiguration>(), migracionesExplicitas);
@@ -115,6 +127,14 @@ namespace TheBuryProject.Data
                     await connection.CloseAsync();
                 }
 
+                // Los casos que omiten la migración arriba (sin historial, error 2714) no deben terminar sembrando un esquema incompleto.
+                var posterior = await VerificadorEsquema.VerificarAsync(context, toleradas);
+                if (!posterior.EsCompatible)
+                {
+                    logger.LogCritical("No se siembran datos: {Detalle}", posterior.Describir());
+                    return false;
+                }
+
                 // Ejecutar seeder de roles, módulos y permisos
                 await RolesPermisosSeeder.SeedAsync(context, roleManager);
                 await SucursalesSeeder.SeedAsync(context, logger);
@@ -129,6 +149,7 @@ namespace TheBuryProject.Data
                 await CreateAdminUserAsync(services, logger);
 
                 logger.LogInformation("Inicialización de base de datos completada");
+                return true;
             }
             catch (Exception ex)
             {

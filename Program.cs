@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using TheBuryProject.Data;
+using TheBuryProject.Data.Esquema;
 using TheBuryProject.Extensions;
 using TheBuryProject.Helpers;
 using TheBuryProject.Hubs;
@@ -307,8 +308,10 @@ builder.Services.AddRateLimiter(options =>
 
 // 5.8 Health checks. Liveness y readiness separados por tag:
 //   live  -> solo prueba que el proceso ASP.NET responde; NO depende de SQL ni de nada externo.
-//   ready -> ademas verifica que AppDbContext puede conectarse a SQL Server (CanConnectAsync: abre la conexion configurada, no lee ni escribe datos).
+//   ready -> ademas verifica que AppDbContext puede conectarse a SQL Server (CanConnectAsync: abre la conexion configurada, no lee ni escribe datos)
+//            y que el historial de migraciones es compatible con este código (Data/Esquema; docs/compatibilidad-esquema.md).
 builder.Services.AddHealthChecks()
+    .AddCheck<EsquemaHealthCheck>("esquema", tags: new[] { "ready" })
     .AddCheck("self", () => HealthCheckResult.Healthy(), tags: new[] { "live" })
     .AddDbContextCheck<AppDbContext>("sqlserver", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready" });
 // Con SQL caido el connect puede colgar hasta el timeout de SqlClient (15 s); el check se corta antes que el timeout del HEALTHCHECK de Docker (5 s).
@@ -327,6 +330,13 @@ builder.Services.AddHostedService<BorradorCreditoVencimientoBackgroundService>()
 builder.Services.AddHostedService<AlertaStockBackgroundService>();
 builder.Services.AddHostedService<DocumentoVencidoBackgroundService>();
 builder.Services.AddHostedService<CotizacionVencimientoBackgroundService>();
+
+// 5.9 Compatibilidad de esquema (independiente de Database:InitializeOnStartup). Mientras no sea compatible la app no atiende y los
+// servicios de fondo no arrancan. Testing usa SQLite sin historial de migraciones: es el único entorno que nace compatible.
+// Debe quedar después del último AddHostedService (incluidos los de AddMercadoLibreModule y AddMonedaModule).
+builder.Services.CondicionarHostedServicesAlEsquema();
+builder.Services.AddSingleton(new EstadoEsquema(compatibleDeEntrada: builder.Environment.IsEnvironment("Testing")));
+builder.Services.AddHostedService<MonitorEsquemaHostedService>();
 
 // 6. MVC
 // Binder decimal invariante-flexible global: los inputs type="number" postean con punto
@@ -451,9 +461,23 @@ if (args.Contains("--configurar-documentos"))
     using var scopeDocumentos = app.Services.CreateScope();
     var contextoDocumentos = scopeDocumentos.ServiceProvider.GetRequiredService<TheBuryProject.Data.AppDbContext>();
     var loggerDocumentos = scopeDocumentos.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("ConfiguracionDocumental");
+    var toleradas = VerificadorEsquema.LeerToleradas(app.Configuration);
+    // Antes de escribir nada: una base más nueva que este código no se toca.
+    var previo = await VerificadorEsquema.VerificarAsync(contextoDocumentos, toleradas);
+    if (previo.Desconocidas.Count > 0)
+    {
+        loggerDocumentos.LogCritical("No se configuran documentos: {Detalle}", previo.Describir());
+        return 1;
+    }
     // Aplica migraciones: exige habilitación explícita igual que el arranque (Database:AllowMigrations=true).
     await TheBuryProject.Data.MigracionesGuard.AsegurarAutorizadoAsync(contextoDocumentos, app.Configuration);
     await contextoDocumentos.Database.MigrateAsync();
+    var posterior = await VerificadorEsquema.VerificarAsync(contextoDocumentos, toleradas);
+    if (!posterior.EsCompatible)
+    {
+        loggerDocumentos.LogCritical("No se configuran documentos: {Detalle}", posterior.Describir());
+        return 1;
+    }
     var resumenDocumentos = await TheBuryProject.Services.Documentos.DocumentoConfiguracionCredito.ConfigurarAsync(contextoDocumentos, loggerDocumentos);
     Console.WriteLine(resumenDocumentos);
     return 0;
@@ -462,7 +486,6 @@ if (args.Contains("--configurar-documentos"))
 // 8. Pipeline
 // Forwarded Headers PRIMERO: todo lo que dependa de Request.Scheme/Host/RemoteIp (HSTS, redirects, cookies, auth, audit) lo necesita ya resuelto.
 app.UseForwardedHeaders();
-
 
 // Security headers (defensa básica). CSP (D-05): Csp:Mode = Off (defecto) / ReportOnly / Enforce; ver docs/seguridad-web.md.
 // No activar Enforce sin haber medido ReportOnly en un entorno aislado.
@@ -476,6 +499,9 @@ app.Use(async (context, next) =>
     headers["X-Permitted-Cross-Domain-Policies"] = "none";
     await next();
 });
+
+// Esquema incompatible: 503 genérico antes de estáticos, autenticación y controllers (solo pasa /health/*).
+app.UseMiddleware<EsquemaIncompatibleMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -626,9 +652,10 @@ else if (!app.Environment.IsEnvironment("Testing"))
 
     try
     {
-        await DbInitializer.Initialize(services);
+        // false: esquema incompatible; no se sembró nada y la app queda bloqueada (ver abajo).
+        var inicializada = await DbInitializer.Initialize(services);
 
-        if (app.Environment.IsDevelopment())
+        if (inicializada && app.Environment.IsDevelopment())
         {
             await DbInitializer.CreateTestUsersAsync(services);
         }
@@ -655,6 +682,12 @@ else if (!app.Environment.IsEnvironment("Testing"))
         logger.LogCritical(ex, "Error durante la inicialización de la base de datos: el arranque se detiene (exit 1). Verificar que la base exista y sea accesible.");
         return 1;
     }
+}
+
+// Primera comprobación antes de escuchar: con la base al día no hay ninguna ventana de 503. Si falla, MonitorEsquema reintenta.
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    await ComprobacionEsquema.EjecutarAsync(app.Services);
 }
 
 app.Run();
