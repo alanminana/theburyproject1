@@ -111,6 +111,8 @@ services:
       Admin__UserName: ${ADMIN_USERNAME:-admin}
       # Necesaria solo si el admin aun no existe. Una base nueva sin password falla en Production.
       Admin__Password: ${ADMIN_PASSWORD:-}
+      # Vacio = estricto. Solo para volver a una imagen anterior sobre una base ya migrada (docs/compatibilidad-esquema.md).
+      Database__MigracionesPosterioresToleradas: ${ERP_MIGRACIONES_TOLERADAS:-}
     networks:
       - bury-net
 
@@ -139,6 +141,8 @@ services:
       # (escapa cualquier caracter). `app` NO recibe MSSQL_SA_PASSWORD ni las credenciales de migraciones (no tiene DDL).
       # Migraciones y seeds los ejecuta `migrate`: la app arranca sin tocar el esquema.
       Database__InitializeOnStartup: "false"
+      # Vacio = estricto. Solo para volver a una imagen anterior sobre una base ya migrada (docs/compatibilidad-esquema.md).
+      Database__MigracionesPosterioresToleradas: ${ERP_MIGRACIONES_TOLERADAS:-}
       ConnectionStrings__DefaultConnection: "Server=db,1433;Database=${MSSQL_DATABASE:-TheBuryProjectDb};TrustServerCertificate=True;MultipleActiveResultSets=true"
       ErpDb__User: ${ERP_DB_USER:?Definir ERP_DB_USER en .env}
       ErpDb__Password: ${ERP_DB_PASSWORD:?Definir ERP_DB_PASSWORD en .env}

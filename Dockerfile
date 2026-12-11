@@ -6,8 +6,14 @@ WORKDIR /app
 
 # libfontconfig1 + fonts-liberation: requeridos por QuestPDF (PDFs de cotizaciones, contratos y reportes) en Linux.
 # curl: usado por el HEALTHCHECK.
+# libc6/libc-bin: CVE-2026-136270 (glibc, escalada local en programas setuid via OUTPUT_CHARSET). El digest de la imagen base trae
+# 2.39-0ubuntu8.12; la correccion de Ubuntu 24.04 es 2.39-0ubuntu8.13 (USN-9730-1). El build falla si no se alcanza ese minimo (no se fija
+# la version exacta: el repositorio de seguridad retira las anteriores). Retirar cuando el digest base ya la incluya.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libfontconfig1 fonts-liberation curl \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge 2.39-0ubuntu8.13 \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc-bin)" ge 2.39-0ubuntu8.13 \
     && rm -rf /var/lib/apt/lists/*
 
 ENV ASPNETCORE_HTTP_PORTS=8080 \

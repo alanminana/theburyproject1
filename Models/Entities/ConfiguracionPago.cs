@@ -6,7 +6,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Configuraci�n general de tipo de pago
+    /// Configuración general de tipo de pago
     /// </summary>
     public class ConfiguracionPago  : AuditableEntity
     {
@@ -82,7 +82,7 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public int? MaxCuotasDefaultCreditoPersonal { get; set; }
 
-        // Relaciones espec�ficas
+        // Relaciones específicas
         public virtual ICollection<ConfiguracionTarjeta> ConfiguracionesTarjeta { get; set; } = new List<ConfiguracionTarjeta>();
         public virtual ICollection<ConfiguracionPagoPlan> PlanesPago { get; set; } = new List<ConfiguracionPagoPlan>();
     }

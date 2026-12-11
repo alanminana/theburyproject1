@@ -22,6 +22,8 @@ silenciosamente a otra versión. Los prefijos siguientes identifican esos digest
 
 `:local` es comodidad de desarrollo, **no una etiqueta de release**. En producción definir `ERP_IMAGE`
 con una etiqueta nueva antes del build y conservar su ID/digest. Un reinicio no descarga ni reconstruye.
+La imagen de la aplicación actualiza además `libc6`/`libc-bin` sobre la base (CVE-2026-136270); ver [redespliegue-net-10016.md](redespliegue-net-10016.md).
+
 Los digests fijan las bases, pero APT y restore siguen consultando repositorios: reconstruir no garantiza
 igualdad bit a bit. La unidad de despliegue/rollback es la imagen final ya construida y conservada.
 

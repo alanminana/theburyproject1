@@ -4,7 +4,7 @@ using TheBuryProject.Models.Base;
 namespace TheBuryProject.Models.Entities;
 
 /// <summary>
-/// Representa el precio de un producto en una lista espec�fica con vigencia
+/// Representa el precio de un producto en una lista específica con vigencia
 /// Esta tabla mantiene el historial completo de precios (append-only)
 /// Clave compuesta: ProductoId + ListaId + VigenciaDesde
 /// </summary>
@@ -23,15 +23,15 @@ public class ProductoPrecioLista  : AuditableEntity
     public int ListaId { get; set; }
 
     /// <summary>
-    /// Fecha desde la cual este precio es v�lido
+    /// Fecha desde la cual este precio es válido
     /// Permite tener historial completo de cambios
     /// </summary>
     [Required]
     public DateTime VigenciaDesde { get; set; }
 
     /// <summary>
-    /// Fecha hasta la cual este precio es v�lido (null = vigente)
-    /// Se calcula autom�ticamente al insertar un nuevo registro
+    /// Fecha hasta la cual este precio es válido (null = vigente)
+    /// Se calcula automáticamente al insertar un nuevo registro
     /// </summary>
     public DateTime? VigenciaHasta { get; set; }
 
@@ -63,23 +63,23 @@ public class ProductoPrecioLista  : AuditableEntity
     public decimal MargenValor { get; set; }
 
     /// <summary>
-    /// Indica si este precio fue calculado autom�ticamente o es manual
+    /// Indica si este precio fue calculado automáticamente o es manual
     /// </summary>
     public bool EsManual { get; set; } = false;
 
     /// <summary>
-    /// ID del batch de cambio que gener� este precio (si aplica)
+    /// ID del batch de cambio que generó este precio (si aplica)
     /// </summary>
     public int? BatchId { get; set; }
 
     /// <summary>
-    /// Usuario que cre� o autoriz� este precio
+    /// Usuario que creó o autorizó este precio
     /// </summary>
     [StringLength(50)]
     public string? CreadoPor { get; set; }
 
     /// <summary>
-    /// Notas o justificaci�n del cambio de precio
+    /// Notas o justificación del cambio de precio
     /// </summary>
     [StringLength(500)]
     public string? Notas { get; set; }
@@ -89,7 +89,7 @@ public class ProductoPrecioLista  : AuditableEntity
     /// </summary>
     public bool EsVigente { get; set; } = true;
 
-    // Navegaci�n
+    // Navegación
     public virtual Producto Producto { get; set; } = null!;
     public virtual ListaPrecio Lista { get; set; } = null!;
     public virtual PriceChangeBatch? Batch { get; set; }

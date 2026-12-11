@@ -4,7 +4,7 @@ using TheBuryProject.Models.Base;
 namespace TheBuryProject.Models.Entities;
 
 /// <summary>
-/// Registra solicitudes de autorización para excepciones de umbrales
+/// Registra solicitudes de autorizaciÃ³n para excepciones de umbrales
 /// </summary>
 public class SolicitudAutorizacion : AuditableEntity
 {
@@ -48,7 +48,7 @@ public class SolicitudAutorizacion : AuditableEntity
 }
 
 /// <summary>
-/// Estados de una solicitud de autorización
+/// Estados de una solicitud de autorizaciÃ³n
 /// </summary>
 public enum EstadoSolicitud
 {

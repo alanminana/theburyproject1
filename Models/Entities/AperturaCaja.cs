@@ -32,7 +32,7 @@ namespace TheBuryProject.Models.Entities
 
         public bool Cerrada { get; set; } = false;
 
-        // Navegaci�n
+        // Navegación
         public virtual Caja Caja { get; set; } = null!;
         public virtual ICollection<MovimientoCaja> Movimientos { get; set; } = new List<MovimientoCaja>();
         public virtual CierreCaja? Cierre { get; set; }

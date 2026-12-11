@@ -1,7 +1,7 @@
 namespace TheBuryProject.Models.Enums
 {
     /// <summary>
-    /// Prioridad de la notificación
+    /// Prioridad de la notificaciÃ³n
     /// </summary>
     public enum PrioridadNotificacion
     {

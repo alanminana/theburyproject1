@@ -11,7 +11,7 @@ namespace TheBuryProject.Models.Entities
     public class Cheque  : AuditableEntity
     {
         /// <summary>
-        /// N�mero de cheque
+        /// Número de cheque
         /// </summary>
         [Required]
         [StringLength(50)]
@@ -31,7 +31,7 @@ namespace TheBuryProject.Models.Entities
         public string? Sucursal { get; set; }
 
         /// <summary>
-        /// N�mero de cuenta
+        /// Número de cuenta
         /// </summary>
         [StringLength(50)]
         public string? NumeroCuenta { get; set; }
@@ -42,7 +42,7 @@ namespace TheBuryProject.Models.Entities
         public decimal Monto { get; set; }
 
         /// <summary>
-        /// Fecha de emisi�n del cheque
+        /// Fecha de emisión del cheque
         /// </summary>
         public DateTime FechaEmision { get; set; } = DateTime.UtcNow;
 
@@ -66,12 +66,12 @@ namespace TheBuryProject.Models.Entities
         public EstadoCheque Estado { get; set; } = EstadoCheque.Emitido;
 
         /// <summary>
-        /// Fecha en que se entreg� el cheque al proveedor
+        /// Fecha en que se entregó el cheque al proveedor
         /// </summary>
         public DateTime? FechaEntrega { get; set; }
 
         /// <summary>
-        /// Fecha en que se cobr� el cheque
+        /// Fecha en que se cobró el cheque
         /// </summary>
         public DateTime? FechaCobro { get; set; }
 
@@ -81,7 +81,7 @@ namespace TheBuryProject.Models.Entities
         [StringLength(500)]
         public string? Observaciones { get; set; }
 
-        // Navegaci�n
+        // Navegación
         public virtual Proveedor Proveedor { get; set; } = null!;
         public virtual OrdenCompra? OrdenCompra { get; set; }
     }

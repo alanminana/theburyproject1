@@ -9,7 +9,7 @@ namespace TheBuryProject.Services.Interfaces;
 public interface IPrecioService
 {
     // ============================================
-    // GESTI�N DE LISTAS DE PRECIOS
+    // GESTIÓN DE LISTAS DE PRECIOS
     // ============================================
 
     /// <summary>
@@ -62,7 +62,7 @@ public interface IPrecioService
     // ============================================
 
     /// <summary>
-    /// Obtiene el precio vigente de un producto en una lista espec�fica
+    /// Obtiene el precio vigente de un producto en una lista específica
     /// </summary>
     /// <param name="productoId">ID del producto</param>
     /// <param name="listaId">ID de la lista de precios</param>
@@ -87,7 +87,7 @@ public interface IPrecioService
     Task<List<ProductoPrecioLista>> GetHistorialPreciosAsync(int productoId, int listaId);
 
     // ============================================
-    // GESTI�N DE PRECIOS INDIVIDUALES
+    // GESTIÓN DE PRECIOS INDIVIDUALES
     // ============================================
 
     /// <summary>
@@ -103,7 +103,7 @@ public interface IPrecioService
         string? notas = null);
 
     /// <summary>
-    /// Calcula el precio autom�tico basado en costo y reglas de la lista
+    /// Calcula el precio automático basado en costo y reglas de la lista
     /// </summary>
     Task<decimal> CalcularPrecioAutomaticoAsync(int productoId, int listaId, decimal costo);
 
@@ -143,7 +143,7 @@ public interface IPrecioService
     Task<(bool Exitoso, string Mensaje, int? EventoReversionId)> RevertirCambioPrecioEventoAsync(int eventoId);
 
     // ============================================
-    // CAMBIOS MASIVOS - SIMULACI�N
+    // CAMBIOS MASIVOS - SIMULACIÓN
     // ============================================
 
     /// <summary>
@@ -164,12 +164,12 @@ public interface IPrecioService
     /// </summary>
     /// <param name="nombre">Nombre descriptivo del cambio</param>
     /// <param name="tipoCambio">Tipo de cambio a aplicar</param>
-    /// <param name="tipoAplicacion">C�mo se aplica el cambio</param>
+    /// <param name="tipoAplicacion">Cómo se aplica el cambio</param>
     /// <param name="valorCambio">Valor del cambio (% o absoluto)</param>
     /// <param name="listasIds">IDs de listas afectadas</param>
-    /// <param name="categoriaIds">IDs de categor�as afectadas (null = todas)</param>
+    /// <param name="categoriaIds">IDs de categorías afectadas (null = todas)</param>
     /// <param name="marcaIds">IDs de marcas afectadas (null = todas)</param>
-    /// <param name="productoIds">IDs espec�ficos de productos (null = por categor�a/marca)</param>
+    /// <param name="productoIds">IDs específicos de productos (null = por categoría/marca)</param>
     Task<PriceChangeBatch> SimularCambioMasivoAsync(
         string nombre,
         TipoCambio tipoCambio,
@@ -181,12 +181,12 @@ public interface IPrecioService
         List<int>? productoIds = null);
 
     /// <summary>
-    /// Obtiene el detalle de una simulaci�n existente
+    /// Obtiene el detalle de una simulación existente
     /// </summary>
     Task<PriceChangeBatch?> GetSimulacionAsync(int batchId);
 
     /// <summary>
-    /// Obtiene los items de una simulaci�n con paginaci�n
+    /// Obtiene los items de una simulación con paginación
     /// </summary>
     Task<List<PriceChangeItem>> GetItemsSimulacionAsync(int batchId, int skip = 0, int take = 50);
 
@@ -196,7 +196,7 @@ public interface IPrecioService
     Task<List<int>> GetBatchIdsByProductoAsync(int productoId);
 
     // ============================================
-    // CAMBIOS MASIVOS - AUTORIZACI�N
+    // CAMBIOS MASIVOS - AUTORIZACIÓN
     /// ============================================
 
     /// <summary>
@@ -217,12 +217,12 @@ public interface IPrecioService
     Task<PriceChangeBatch> CancelarBatchAsync(int batchId, string canceladoPor, byte[] rowVersion, string? motivo = null);
 
     /// <summary>
-    /// Verifica si un batch requiere autorizaci�n seg�n umbrales configurados
+    /// Verifica si un batch requiere autorización según umbrales configurados
     /// </summary>
     Task<bool> RequiereAutorizacionAsync(int batchId);
 
     // ============================================
-    // CAMBIOS MASIVOS - APLICACI�N
+    // CAMBIOS MASIVOS - APLICACIÓN
     // ============================================
 
     /// <summary>
@@ -239,7 +239,7 @@ public interface IPrecioService
     Task<PriceChangeBatch> RevertirBatchAsync(int batchId, string revertidoPor, byte[] rowVersion, string motivo);
 
     // ============================================
-    // REPORTES Y ESTAD�STICAS
+    // REPORTES Y ESTADÍSTICAS
     // ============================================
 
     /// <summary>
@@ -253,7 +253,7 @@ public interface IPrecioService
         int take = 50);
 
     /// <summary>
-    /// Obtiene estad�sticas de un batch aplicado
+    /// Obtiene estadísticas de un batch aplicado
     /// </summary>
     Task<Dictionary<string, object>> GetEstadisticasBatchAsync(int batchId);
 
@@ -267,7 +267,7 @@ public interface IPrecioService
     // ============================================
 
     /// <summary>
-    /// Valida que un precio cumpla con el margen m�nimo configurado
+    /// Valida que un precio cumpla con el margen mínimo configurado
     /// </summary>
     Task<(bool esValido, string? mensaje)> ValidarMargenMinimoAsync(decimal precio, decimal costo, int listaId);
 
@@ -277,7 +277,7 @@ public interface IPrecioService
     decimal CalcularMargen(decimal precio, decimal costo);
 
     /// <summary>
-    /// Aplica redondeo seg�n reglas de la lista
+    /// Aplica redondeo según reglas de la lista
     /// </summary>
     decimal AplicarRedondeo(decimal precio, string? reglaRedondeo = null);
 }

@@ -327,6 +327,12 @@ solo lectura). Si no puede consultar la base, también rechaza salvo que la imag
 Las imágenes anteriores a A10 no tienen la etiqueta. Una vez que existan operaciones en dólares, la salida es un *forward-fix* o restaurar un respaldo anterior
 a la primera operación (se pierde lo posterior). Probado sin Docker: `bash scripts/deploy/test-rollback-dolares.sh`. Detalle: [dolarizacion/activacion-comercial-a10.md](dolarizacion/activacion-comercial-a10.md) §4.
 
+### 18.2 Compatibilidad de esquema
+
+Una imagen que incluya el control de esquema queda bloqueada (`/health/ready` 503) sobre una base con migraciones posteriores, también en
+categoría A, hasta que el operador las nombre en `Database__MigracionesPosterioresToleradas`. `docker-compose.yml` todavía no pasa esa
+variable. Detalle y decisión pendiente: [compatibilidad-esquema.md](compatibilidad-esquema.md).
+
 ## 19. DB rollback (distinto de rollback de aplicación)
 
 - **Application rollback** (`B → A` manteniendo la DB): lo hace `rollback.sh`. Es lo único que

@@ -5,7 +5,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Notificaci�n en el sistema
+    /// Notificación en el sistema
     /// </summary>
     public class Notificacion  : AuditableEntity
     {

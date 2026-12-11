@@ -4,7 +4,7 @@ using TheBuryProject.Models.Base;
 namespace TheBuryProject.Models.Entities;
 
 /// <summary>
-/// Define los umbrales de autorización por rol de usuario
+/// Define los umbrales de autorizaciÃ³n por rol de usuario
 /// </summary>
 public class UmbralAutorizacion : AuditableEntity
 {
@@ -25,7 +25,7 @@ public class UmbralAutorizacion : AuditableEntity
 }
 
 /// <summary>
-/// Tipos de umbral para autorización
+/// Tipos de umbral para autorizaciÃ³n
 /// </summary>
 public enum TipoUmbral
 {
@@ -35,7 +35,7 @@ public enum TipoUmbral
     [Display(Name = "Monto Total de Venta")]
     MontoTotalVenta = 1,
 
-    [Display(Name = "Monto de Crédito")]
+    [Display(Name = "Monto de CrÃ©dito")]
     MontoCredito = 2,
 
     [Display(Name = "Descuento en Compra")]

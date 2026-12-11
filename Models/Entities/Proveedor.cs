@@ -9,21 +9,21 @@ namespace TheBuryProject.Models.Entities
     public class Proveedor  : AuditableEntity
     {
         /// <summary>
-        /// CUIT del proveedor (11 d�gitos sin guiones)
+        /// CUIT del proveedor (11 dígitos sin guiones)
         /// </summary>
         [Required]
         [StringLength(11)]
         public string Cuit { get; set; } = string.Empty;
 
         /// <summary>
-        /// Raz�n Social del proveedor
+        /// Razón Social del proveedor
         /// </summary>
         [Required]
         [StringLength(200)]
         public string RazonSocial { get; set; } = string.Empty;
 
         /// <summary>
-        /// Nombre de fantas�a (opcional)
+        /// Nombre de fantasía (opcional)
         /// </summary>
         [StringLength(200)]
         public string? NombreFantasia { get; set; }
@@ -35,13 +35,13 @@ namespace TheBuryProject.Models.Entities
         public string? Email { get; set; }
 
         /// <summary>
-        /// Tel�fono de contacto
+        /// Teléfono de contacto
         /// </summary>
         [StringLength(50)]
         public string? Telefono { get; set; }
 
         /// <summary>
-        /// Direcci�n completa
+        /// Dirección completa
         /// </summary>
         [StringLength(300)]
         public string? Direccion { get; set; }
@@ -59,7 +59,7 @@ namespace TheBuryProject.Models.Entities
         public string? Provincia { get; set; }
 
         /// <summary>
-        /// C�digo Postal
+        /// Código Postal
         /// </summary>
         [StringLength(10)]
         public string? CodigoPostal { get; set; }
@@ -77,19 +77,19 @@ namespace TheBuryProject.Models.Entities
         public string? Aclaraciones { get; set; }
 
         /// <summary>
-        /// Indica si el proveedor est� activo
+        /// Indica si el proveedor está activo
         /// </summary>
         public bool Activo { get; set; } = true;
 
-        // Navegaci�n - Relaciones opcionales para facilitar b�squeda
+        // Navegación - Relaciones opcionales para facilitar búsqueda
         public virtual ICollection<ProveedorProducto> ProveedorProductos { get; set; } = new List<ProveedorProducto>();
         public virtual ICollection<ProveedorMarca> ProveedorMarcas { get; set; } = new List<ProveedorMarca>();
         public virtual ICollection<ProveedorCategoria> ProveedorCategorias { get; set; } = new List<ProveedorCategoria>();
 
-        // Navegaci�n - �rdenes de compra
+        // Navegación - órdenes de compra
         public virtual ICollection<OrdenCompra> OrdenesCompra { get; set; } = new List<OrdenCompra>();
 
-        // Navegaci�n - Cheques
+        // Navegación - Cheques
         public virtual ICollection<Cheque> Cheques { get; set; } = new List<Cheque>();
     }
 }

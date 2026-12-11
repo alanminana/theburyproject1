@@ -235,7 +235,7 @@ function Test-Http {
         if (-not $m.Success) { Add-R 'ATENCION' "HTTPS $ruta" 'respuesta no interpretable'; continue }
         $body = $m.Groups['body'].Value.Trim(); $code = $m.Groups['code'].Value; $t = $m.Groups['t'].Value
         if ($code -eq '200' -and $body -eq 'Healthy') { Add-R 'OK' "HTTPS $ruta" "200 Healthy en ${t}s" }
-        elseif ($code -eq '503' -or $body -eq 'Unhealthy') { Add-R 'FALLA' "HTTPS $ruta" "HTTP $code '$body' (la app reporta fallo; /health/ready incluye la conexion a SQL Server)" }
+        elseif ($code -eq '503' -or $body -eq 'Unhealthy') { Add-R 'FALLA' "HTTPS $ruta" "HTTP $code '$body' (la app reporta fallo; /health/ready incluye la conexion a SQL Server y la compatibilidad del esquema)" }
         else { Add-R 'FALLA' "HTTPS $ruta" "HTTP $code inesperado" }
     }
     # Certificado: sin -k, lo acepta este equipo? (solo informativo: los clientes necesitan instalar la CA de Caddy)

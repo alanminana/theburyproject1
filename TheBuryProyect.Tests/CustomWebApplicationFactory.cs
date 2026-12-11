@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using TheBuryProject.Data;
+using TheBuryProject.Data.Esquema;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services;
 using TheBuryProject.Tests.Infrastructure;
@@ -83,7 +84,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             var hostedToRemove = services
                 .Where(d => d.ServiceType == typeof(IHostedService)
                             && d.ImplementationType != null
-                            && BackgroundServicesToRemove.Contains(d.ImplementationType))
+                            && BackgroundServicesToRemove.Contains(HostedServiceCondicionadoExtensions.TipoCondicionado(d.ImplementationType)!))
                 .ToList();
 
             foreach (var descriptor in hostedToRemove)

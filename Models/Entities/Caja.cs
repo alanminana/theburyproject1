@@ -5,7 +5,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Representa una caja f�sica o punto de venta
+    /// Representa una caja física o punto de venta
     /// </summary>
     public class Caja : AuditableEntity
     {
@@ -30,10 +30,10 @@ namespace TheBuryProject.Models.Entities
 
         public EstadoCaja Estado { get; set; } = EstadoCaja.Cerrada;
 
-        // Navegaci�n
+        // Navegación
         public virtual ICollection<AperturaCaja> Aperturas { get; set; } = new List<AperturaCaja>();
 
-        /// <summary>Padr�n de vendedores asignados a esta caja (control/visibilidad, sin enforcement).</summary>
+        /// <summary>Padrón de vendedores asignados a esta caja (control/visibilidad, sin enforcement).</summary>
         public virtual ICollection<CajaVendedor> Vendedores { get; set; } = new List<CajaVendedor>();
     }
 }

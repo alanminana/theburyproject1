@@ -19,7 +19,7 @@ namespace TheBuryProject.Models.Entities
 
         [Required]
         [StringLength(500)]
-        public string RutaArchivo { get; set; } = string.Empty; // Ruta f�sica del archivo
+        public string RutaArchivo { get; set; } = string.Empty; // Ruta física del archivo
 
         [StringLength(100)]
         public string? TipoMIME { get; set; } // application/pdf, image/jpeg, etc.
@@ -32,7 +32,7 @@ namespace TheBuryProject.Models.Entities
 
         public DateTime? FechaVencimiento { get; set; } // Para docs que expiran (ej: recibo de sueldo)
 
-        // Verificaci�n
+        // Verificación
         public DateTime? FechaVerificacion { get; set; }
 
         [StringLength(100)]

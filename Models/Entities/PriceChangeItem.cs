@@ -5,7 +5,7 @@ namespace TheBuryProject.Models.Entities;
 
 /// <summary>
 /// Representa el detalle de un cambio de precio individual dentro de un batch
-/// Mantiene el estado antes/despu�s para auditor�a y posible reversi�n
+/// Mantiene el estado antes/después para auditoría y posible reversión
 /// </summary>
 public class PriceChangeItem  : AuditableEntity
 {
@@ -28,7 +28,7 @@ public class PriceChangeItem  : AuditableEntity
     public int ListaId { get; set; }
 
     /// <summary>
-    /// C�digo del producto (desnormalizado para reporting)
+    /// Código del producto (desnormalizado para reporting)
     /// </summary>
     [Required]
     [StringLength(50)]
@@ -48,7 +48,7 @@ public class PriceChangeItem  : AuditableEntity
     public decimal PrecioAnterior { get; set; }
 
     /// <summary>
-    /// Precio nuevo (despu�s del cambio)
+    /// Precio nuevo (después del cambio)
     /// </summary>
     [Required]
     public decimal PrecioNuevo { get; set; }
@@ -87,7 +87,7 @@ public class PriceChangeItem  : AuditableEntity
 
     /// <summary>
     /// Indica si hubo alguna advertencia en este item
-    /// Ejemplo: margen por debajo del m�nimo, precio negativo, etc.
+    /// Ejemplo: margen por debajo del mínimo, precio negativo, etc.
     /// </summary>
     public bool TieneAdvertencia { get; set; } = false;
 
@@ -107,7 +107,7 @@ public class PriceChangeItem  : AuditableEntity
     /// </summary>
     public bool Revertido { get; set; } = false;
 
-    // Navegaci�n
+    // Navegación
     public virtual PriceChangeBatch Batch { get; set; } = null!;
     public virtual Producto Producto { get; set; } = null!;
     public virtual ListaPrecio Lista { get; set; } = null!;

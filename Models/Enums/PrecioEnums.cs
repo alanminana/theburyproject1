@@ -1,7 +1,7 @@
 namespace TheBuryProject.Models.Enums;
 
 /// <summary>
-/// Tipo de cambio de precio masivo (sobre qué base se calcula)
+/// Tipo de cambio de precio masivo (sobre quÃ© base se calcula)
 /// </summary>
 public enum TipoCambio
 {
@@ -21,7 +21,7 @@ public enum TipoCambio
     ValorAbsoluto = 3,
 
     /// <summary>
-    /// Asignación directa de precio
+    /// AsignaciÃ³n directa de precio
     /// </summary>
     AsignacionDirecta = 4
 }
@@ -32,7 +32,7 @@ public enum TipoCambio
 public enum EstadoBatch
 {
     /// <summary>
-    /// Batch creado en modo simulación (preview)
+    /// Batch creado en modo simulaciÃ³n (preview)
     /// </summary>
     Simulado = 1,
 
@@ -47,12 +47,12 @@ public enum EstadoBatch
     Aplicado = 3,
 
     /// <summary>
-    /// Batch revertido (undo), se restauró vigencia anterior
+    /// Batch revertido (undo), se restaurÃ³ vigencia anterior
     /// </summary>
     Revertido = 4,
 
     /// <summary>
-    /// Batch rechazado por autorización
+    /// Batch rechazado por autorizaciÃ³n
     /// </summary>
     Rechazado = 5,
 
@@ -63,7 +63,7 @@ public enum EstadoBatch
 }
 
 /// <summary>
-/// Tipo de aplicación del cambio de precio (dirección del cambio)
+/// Tipo de aplicaciÃ³n del cambio de precio (direcciÃ³n del cambio)
 /// </summary>
 public enum TipoAplicacion
 {
@@ -73,7 +73,7 @@ public enum TipoAplicacion
     Aumento = 1,
 
     /// <summary>
-    /// Disminución de precios
+    /// DisminuciÃ³n de precios
     /// </summary>
     Disminucion = 2
 }
@@ -89,7 +89,7 @@ public enum TipoListaPrecio
     Contado = 1,
 
     /// <summary>
-    /// Lista de precios con tarjeta de crédito
+    /// Lista de precios con tarjeta de crÃ©dito
     /// </summary>
     Tarjeta = 2,
 

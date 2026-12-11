@@ -5,7 +5,7 @@ namespace TheBuryProject.Models.Entities
 {
     /// <summary>
     /// Entidad que registra el historial de cambios de precios de productos
-    /// Permite auditor�a completa y funci�n de Undo
+    /// Permite auditoría completa y función de Undo
     /// </summary>
     public class PrecioHistorico  : AuditableEntity
     {
@@ -22,7 +22,7 @@ namespace TheBuryProject.Models.Entities
         public decimal PrecioCompraAnterior { get; set; }
 
         /// <summary>
-        /// Nuevo precio de costo despu�s del cambio
+        /// Nuevo precio de costo después del cambio
         /// </summary>
         [Required]
         public decimal PrecioCompraNuevo { get; set; }
@@ -34,14 +34,14 @@ namespace TheBuryProject.Models.Entities
         public decimal PrecioVentaAnterior { get; set; }
 
         /// <summary>
-        /// Nuevo precio de venta despu�s del cambio
+        /// Nuevo precio de venta después del cambio
         /// </summary>
         [Required]
         public decimal PrecioVentaNuevo { get; set; }
 
         /// <summary>
         /// Motivo del cambio de precio (opcional)
-        /// Ej: "Ajuste por inflaci�n", "Cambio de proveedor", "Promoci�n"
+        /// Ej: "Ajuste por inflación", "Cambio de proveedor", "Promoción"
         /// </summary>
         [StringLength(500)]
         public string? MotivoCambio { get; set; }
@@ -53,13 +53,13 @@ namespace TheBuryProject.Models.Entities
         public bool PuedeRevertirse { get; set; } = true;
 
         /// <summary>
-        /// Fecha en que se realiz� el cambio de precio
+        /// Fecha en que se realizó el cambio de precio
         /// </summary>
         [Required]
         public DateTime FechaCambio { get; set; }
 
         /// <summary>
-        /// Usuario que realiz� el cambio (para auditor�a)
+        /// Usuario que realizó el cambio (para auditoría)
         /// </summary>
         [Required]
         [StringLength(100)]

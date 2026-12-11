@@ -18,7 +18,7 @@ using Xunit.Abstractions;
 namespace TheBuryProject.Tests.Concurrency;
 
 // ---------------------------------------------------------------------------------------------
-// FIN-S-006 â€” POST /Caja/AcreditarMovimiento autorizaba por el aperturaId del request (IDOR) y el servicio acreditaba el
+// FIN-S-006 — POST /Caja/AcreditarMovimiento autorizaba por el aperturaId del request (IDOR) y el servicio acreditaba el
 // movimientoId sin cruzarlo. Contra SQL Server real (efimero, aislado): controller real + servicios reales + padron
 // CajaVendedores real. Mismo gate de seguridad que los demas harness (QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL "qa_fin_conc*").
 // ---------------------------------------------------------------------------------------------
@@ -168,7 +168,7 @@ public class FinS006AcreditarMovimientoSqlServerTests : IClassFixture<FinS006Sql
         Assert.Equal(EstadoAcreditacionMovimientoCaja.Acreditado, (await FotoAsync(e.MovA)).Estado);
         Assert.Equal(EstadoAcreditacionMovimientoCaja.Acreditado, (await FotoAsync(e2.MovB)).Estado);
         Assert.Equal(EstadoAcreditacionMovimientoCaja.Acreditado, (await FotoAsync(e3.MovB)).Estado);
-        Assert.Equal(EstadoAcreditacionMovimientoCaja.Pendiente, (await FotoAsync(e.MovB)).Estado);   // la caja ajena no se tocÃ³
+        Assert.Equal(EstadoAcreditacionMovimientoCaja.Pendiente, (await FotoAsync(e.MovB)).Estado);   // la caja ajena no se tocó
     }
 
     [SqlServerConcFact(DisplayName = "FIN-S-006 [S006-04] concurrencia: dos acreditaciones legitimas simultaneas del mismo movimiento, una sola gana")]

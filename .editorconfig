@@ -1,0 +1,10 @@
+# Convenciones de codificacion. Ver docs/codificacion-y-dependencias.md.
+# Solo charset: los fines de linea los define .gitattributes.
+root = true
+
+[*]
+charset = utf-8
+
+# Windows PowerShell 5.1 lee como ANSI un script UTF-8 sin BOM.
+[*.{ps1,psm1,psd1}]
+charset = utf-8-bom

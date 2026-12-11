@@ -3,14 +3,14 @@ using TheBuryProject.Services.Interfaces;
 namespace TheBuryProject.Services
 {
     /// <summary>
-    /// Servicio en background para marcar documentos vencidos autom�ticamente
+    /// Servicio en background para marcar documentos vencidos automáticamente
     /// Se ejecuta diariamente a las 2:00 AM
     /// </summary>
     public class DocumentoVencidoBackgroundService : BackgroundService
     {
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<DocumentoVencidoBackgroundService> _logger;
-        // Definir la hora de ejecuci�n (2:00 AM)
+        // Definir la hora de ejecución (2:00 AM)
         private readonly TimeSpan _horaEjecucion = new TimeSpan(2, 0, 0);
 
         public DocumentoVencidoBackgroundService(
@@ -23,10 +23,10 @@ namespace TheBuryProject.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("DocumentoVencidoBackgroundService iniciado. Se ejecutar� diariamente a las {HoraEjecucion}", 
+            _logger.LogInformation("DocumentoVencidoBackgroundService iniciado. Se ejecutará diariamente a las {HoraEjecucion}",
                 _horaEjecucion.ToString(@"hh\:mm"));
 
-            // Esperar hasta la pr�xima ejecuci�n programada (m�ximo 30 segundos en desarrollo)
+            // Esperar hasta la próxima ejecución programada (máximo 30 segundos en desarrollo)
             try
             {
                 await EsperarHastaProximaEjecucionAsync(stoppingToken);
@@ -53,7 +53,7 @@ namespace TheBuryProject.Services
 
                     _logger.LogInformation("Marcado de documentos vencidos completado");
 
-                    // Esperar hasta la pr�xima ejecuci�n (ma�ana a las 2 AM)
+                    // Esperar hasta la próxima ejecución (mañana a las 2 AM)
                     await EsperarUnDiaAsync(stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -71,7 +71,7 @@ namespace TheBuryProject.Services
                     }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                     {
-                        _logger.LogInformation("DocumentoVencidoBackgroundService cancelado despu�s de un error");
+                        _logger.LogInformation("DocumentoVencidoBackgroundService cancelado después de un error");
                         break;
                     }
                 }
@@ -81,14 +81,14 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Calcula cu�nto tiempo esperar hasta la pr�xima ejecuci�n programada
+        /// Calcula cuánto tiempo esperar hasta la próxima ejecución programada
         /// </summary>
         private TimeSpan CalcularTiempoEsperaHastaSiguienteEjecucion()
         {
             var ahora = DateTime.UtcNow;
             var proximaEjecucion = ahora.Date.Add(_horaEjecucion);
 
-            // Si ya pas� la hora hoy, programar para ma�ana
+            // Si ya pasó la hora hoy, programar para mañana
             if (ahora >= proximaEjecucion)
             {
                 proximaEjecucion = proximaEjecucion.AddDays(1);
@@ -97,7 +97,7 @@ namespace TheBuryProject.Services
             var tiempoEspera = proximaEjecucion - ahora;
             
             _logger.LogInformation(
-                "Pr�xima ejecuci�n programada para: {FechaHora} ({MinutosRestantes} minutos)",
+                "Próxima ejecución programada para: {FechaHora} ({MinutosRestantes} minutos)",
                 proximaEjecucion.ToString("dd/MM/yyyy HH:mm:ss"),
                 (int)tiempoEspera.TotalMinutes);
 
@@ -105,7 +105,7 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Espera hasta la pr�xima ejecuci�n programada (ma�ana a las 2 AM)
+        /// Espera hasta la próxima ejecución programada (mañana a las 2 AM)
         /// </summary>
         private async Task EsperarUnDiaAsync(CancellationToken stoppingToken)
         {
@@ -114,19 +114,19 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Espera hasta la pr�xima ejecuci�n (solo para la primera vez)
+        /// Espera hasta la próxima ejecución (solo para la primera vez)
         /// </summary>
         private async Task EsperarHastaProximaEjecucionAsync(CancellationToken stoppingToken)
         {
             var tiempoEspera = CalcularTiempoEsperaHastaSiguienteEjecucion();
             
-            // En producci�n esperar hasta la hora exacta
-            // En desarrollo, esperar m�ximo 30 segundos para testing
+            // En producción esperar hasta la hora exacta
+            // En desarrollo, esperar máximo 30 segundos para testing
             #if DEBUG
             var tiempoEsperaMaximo = TimeSpan.FromSeconds(30);
             if (tiempoEspera > tiempoEsperaMaximo)
             {
-                _logger.LogWarning("Modo DEBUG: Esperando m�ximo 30 segundos en lugar de {MinutosRestantes} minutos", 
+                _logger.LogWarning("Modo DEBUG: Esperando máximo 30 segundos en lugar de {MinutosRestantes} minutos",
                     (int)tiempoEspera.TotalMinutes);
                 tiempoEspera = tiempoEsperaMaximo;
             }

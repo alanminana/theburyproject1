@@ -3,11 +3,11 @@ using TheBuryProject.Models.Entities;
 namespace TheBuryProject.Services.Interfaces;
 
 /// <summary>
-/// Servicio para gesti髇 de autorizaciones y umbrales por rol
+/// Servicio para gesti贸n de autorizaciones y umbrales por rol
 /// </summary>
 public interface IAutorizacionService
 {
-    // Gesti髇 de Umbrales
+    // Gesti贸n de Umbrales
     Task<List<UmbralAutorizacion>> ObtenerTodosUmbralesAsync();
     Task<List<UmbralAutorizacion>> ObtenerUmbralesPorRolAsync(string rol);
     Task<UmbralAutorizacion?> ObtenerUmbralAsync(int id);
@@ -15,13 +15,13 @@ public interface IAutorizacionService
     Task<UmbralAutorizacion> ActualizarUmbralAsync(UmbralAutorizacion umbral);
     Task EliminarUmbralAsync(int id);
 
-    // Validaci髇 de Autorizaciones
+    // Validaci贸n de Autorizaciones
     Task<(bool Permitido, decimal ValorPermitido, string Mensaje)> ValidarDescuentoVentaAsync(string rol, decimal descuento);
     Task<(bool Permitido, decimal ValorPermitido, string Mensaje)> ValidarMontoVentaAsync(string rol, decimal monto);
     Task<(bool Permitido, decimal ValorPermitido, string Mensaje)> ValidarMontoCreditoAsync(string rol, decimal monto);
     Task<(bool Permitido, decimal ValorPermitido, string Mensaje)> ValidarDescuentoCompraAsync(string rol, decimal descuento);
 
-    // Gesti髇 de Solicitudes
+    // Gesti贸n de Solicitudes
     Task<List<SolicitudAutorizacion>> ObtenerTodasSolicitudesAsync();
     Task<List<SolicitudAutorizacion>> ObtenerSolicitudesPendientesAsync();
     Task<List<SolicitudAutorizacion>> ObtenerSolicitudesPorUsuarioAsync(string usuario);

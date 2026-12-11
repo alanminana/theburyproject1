@@ -86,7 +86,7 @@ namespace TheBuryProject.ViewModels
         [DataType(DataType.Date)]
         public DateTime? FechaVencimiento { get; set; }
 
-        [Display(Name = "Fecha de Verificaci�n")]
+        [Display(Name = "Fecha de Verificación")]
         public DateTime? FechaVerificacion { get; set; }
 
         [Display(Name = "Verificado Por")]
