@@ -45,6 +45,8 @@
         if (!file) return 'Debe seleccionar un archivo';
         if (file.size === 0) return 'El archivo seleccionado está vacío';
         if (file.size > MAX_BYTES) return 'El archivo supera el máximo de 5 MB';
+        // Arrastrar saltea el accept del input: se avisa sin viaje al servidor lo que este igualmente rechaza.
+        if (!/\.(pdf|jpe?g|png|docx?)$/i.test(file.name)) return 'Formato no permitido: usá PDF, JPG o PNG';
         return '';
     }
 

@@ -258,6 +258,87 @@
     }
 }
 
+/* 1280-1439: la tabla agrupada entra sin desplazamiento (celdas y encabezados compactos, sin adornos). */
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+    .documento-page .documento-responsive-table--grouped :is(th, td) {
+        padding-inline: 0.25rem;
+    }
+
+    .documento-page .documento-responsive-table--grouped thead th {
+        letter-spacing: 0;
+    }
+
+    .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
+    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
+        display: none;
+    }
+
+    .documento-page .documento-responsive-table--grouped .documento-table-cell-strong {
+        max-width: 12rem;
+        white-space: normal;
+    }
+}
+
+/* 900-1279: diez columnas no entran; cada cliente pasa a una ficha de dos filas con sus rótulos. */
+
+@media (min-width: 900px) and (max-width: 1279px) {
+    .documento-page .documento-responsive-table--grouped {
+        display: block;
+        min-width: 0;
+    }
+
+    .documento-page .documento-responsive-table--grouped thead {
+        display: none;
+    }
+
+    .documento-page .documento-responsive-table--grouped tbody {
+        display: block;
+    }
+
+    .documento-page .documento-responsive-table--grouped tr {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.75rem 1rem;
+        padding: 0.875rem 1rem;
+    }
+
+    .documento-page .documento-responsive-table--grouped td:is(td, :last-child) {
+        display: block;
+        position: static;
+        min-width: 0;
+        padding: 0;
+        background: transparent;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .documento-page .documento-responsive-table--grouped td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.25rem;
+        color: var(--doc-muted-2);
+        font-size: var(--erp-fs-min, 0.75rem);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .documento-page .documento-responsive-table--grouped .documento-table-cell-strong {
+        white-space: normal;
+    }
+
+    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .btn-erp-ghost {
+        padding-inline: 0.5rem;
+        white-space: normal;
+    }
+
+    .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
+    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
+        display: none;
+    }
+}
+
 /* Entre 900 y 1439 la columna de acciones del filtro no alcanza: pasa a una fila propia. */
 
 @media (min-width: 900px) and (max-width: 1439px) {
@@ -867,4 +948,7 @@
         scroll-behavior: auto !important;
         transition-duration: 0.001ms !important;
     }
+}
+.documento-page .documento-volver-venta {
+    margin-inline-start: 1rem;
 }

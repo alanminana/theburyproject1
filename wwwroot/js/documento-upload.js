@@ -27,6 +27,8 @@ document.addEventListener('DOMContentLoaded', function () {
         errorEl.classList.remove('hidden');
         dropZone.classList.add('border-red-500', 'bg-red-500/5');
         archivoInput.setAttribute('aria-invalid', 'true');
+        // jQuery Validate borra aria-invalid al perder el foco: la descripción mantiene el aviso asociado.
+        archivoInput.setAttribute('aria-describedby', errorEl.id);
     }
 
     function clearArchivoError() {
@@ -38,6 +40,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         dropZone.classList.remove('border-red-500', 'bg-red-500/5');
         archivoInput.removeAttribute('aria-invalid');
+        archivoInput.removeAttribute('aria-describedby');
     }
 
     module.initDropzone({

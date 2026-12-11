@@ -38,6 +38,17 @@
         </a>
     }
 
+    @if (returnToVentaId.HasValue)
+    {
+        <a asp-controller="Venta"
+           asp-action="Details"
+           asp-route-id="@returnToVentaId"
+           class="documento-volver-venta inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-white transition-colors no-underline">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+            Volver a la venta
+        </a>
+    }
+
     <form id="filterForm"
           data-documento-filter-form
           method="get"
