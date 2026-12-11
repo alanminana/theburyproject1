@@ -289,7 +289,8 @@ module.exports = [
       await enviar(E, page, 'form[action*="/Aprobar"] button[type="submit"]');
       txt = await cuerpo(page);
       E.check('Aprobar: pasa a Aprobada', /Aprobad/i.test(txt));
-      await enviar(E, page, 'form[action*="/Completar"] button[type="submit"]');
+      await E.click(page, 'form[action*="/Completar"] button[type="submit"]');
+      await enviar(E, page, '#confirmModalAction');
       txt = await cuerpo(page);
       E.check('Completar: pasa a Completada', /Completad/i.test(txt));
       E.check('no quedan acciones pendientes (Aprobar/Completar) sobre la devolución completada', !(await page.locator('form[action*="/Aprobar"], form[action*="/Completar"]').count()));
