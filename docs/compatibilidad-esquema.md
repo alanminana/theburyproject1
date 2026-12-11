@@ -1,0 +1,93 @@
+# Compatibilidad entre la aplicación y el esquema de la base
+
+La aplicación comprueba al arrancar que el historial `__EFMigrationsHistory` coincida con las migraciones de su ensamblado. La
+comprobación es independiente de `Database:InitializeOnStartup`, hace solo lecturas (funciona con el login sin DDL) y **nunca migra**.
+Código: `Data/Esquema/`.
+
+## Qué es compatible
+
+| Situación | Resultado |
+|---|---|
+| Historial igual al código | Atiende |
+| Migraciones del código sin aplicar (pendientes) | Bloqueada |
+| Migraciones en la base que el código no conoce (desconocidas) | Bloqueada, salvo tolerancia explícita |
+| Base con o sin tablas pero sin historial | Bloqueada |
+| Base inaccesible o historial ilegible | Bloqueada, se reintenta cada 10 s |
+
+**Alcance:** se compara el historial, no el esquema físico. Una columna borrada a mano o un DDL parcial sin registrar no se detectan.
+
+## Qué pasa cuando está bloqueada
+
+- `/health/live` responde 200 y `/health/ready` 503 (el `HEALTHCHECK` de Docker y el gate de `deploy.sh` fallan).
+- Cualquier otra ruta responde 503 con un texto genérico. No se publican nombres de migraciones, servidor ni errores.
+- Los servicios de fondo no se construyen ni arrancan, y no se siembran datos.
+- El detalle va al log, una vez por problema: `ESQUEMA INCOMPATIBLE: ...` (nivel Critical).
+- El proceso no termina: si la base vuelve o `--migrate` la actualiza, se habilita solo, sin reiniciar.
+
+Se mantienen los cortes anteriores con `exit 1`: inicialización activada con la base inaccesible, o con migraciones pendientes sin
+autorizar (`MigracionesGuard`). `--migrate` y `--configurar-documentos` fallan con `exit 1`, sin escribir, si la base es más nueva.
+
+Una vez compatible, el proceso **no vuelve a comprobar** hasta reiniciarse. Es intencional: en un despliegue la versión anterior sigue
+atendiendo mientras `migrate` de la nueva actualiza la base. Consecuencias: las migraciones deben seguir siendo compatibles con la versión
+anterior (`deploy-rollback.md` §14-15), y después de restaurar una base hay que reiniciar la aplicación.
+
+## Rollback de imagen (decisión del propietario pendiente)
+
+Una imagen **que incluya este control**, levantada sobre una base más nueva, queda bloqueada aunque el cambio sea de categoría A. Las
+imágenes anteriores a este control no cambian de comportamiento.
+
+Para volver atrás de forma deliberada, nombrar cada migración posterior (nunca hay comodines y las pendientes no se toleran):
+
+```
+Database__MigracionesPosterioresToleradas=<id1>,<id2>
+```
+
+Los ids salen del log de la aplicación bloqueada o de la tabla `__EFMigrationsHistory`. Quitar la variable al volver a la versión nueva.
+
+**Falta en `docker-compose.yml`** (no se modificó en este cambio): para que la variable llegue a los contenedores hay que agregar, en el
+`environment` de `app` y de `migrate`:
+
+```yaml
+Database__MigracionesPosterioresToleradas: ${ERP_MIGRACIONES_TOLERADAS:-}
+```
+
+Hasta entonces, el rollback con `rollback.sh` entre dos imágenes que incluyan el control y difieran en migraciones falla en el health gate.
+
+Alternativas descartadas: tolerar por defecto las desconocidas (el código viejo escribiría sobre un esquema que no conoce) y un interruptor
+general que apague el control (queda puesto y deja de proteger).
+
+## Ensayo de actualización sobre un clon
+
+```powershell
+dotnet build TheBuryProyect.csproj
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\ensayo-actualizacion-esquema.ps1
+```
+
+El script hace `BACKUP ... WITH COPY_ONLY` de la base de origen (solo lectura), restaura un clon `T2Esq_Ensayo_*`, apunta la aplicación al
+clon con `ASPNETCORE_ENVIRONMENT=Staging` (no carga user-secrets) y al terminar borra clon y `.bak`.
+
+### Resultado del 2026-12-11 (clon de `TheBuryProjectDb`, LocalDB)
+
+| Comprobación | Resultado |
+|---|---|
+| Aplicación sobre el clon atrasado (137) | live 200, ready 503, login 503; no aplicó migraciones |
+| `--migrate` sin `Database__AllowDolarizacionFase4` | exit 1, sin aplicar nada |
+| `--migrate` con `Database__AllowDolarizacionFase4=true` | exit 0, 137 → 164, 0 pendientes; repetirlo no cambia nada |
+| Conteos y sumas decimales (409 comparados) | 3 diferencias, las tres de los seeds de permisos: `ModulosSistema` 33 → 37, `AccionesModulo` 174 → 190, `RolPermisos` 625 → 661 |
+| `DBCC CHECKDB` | sin errores |
+| Dolarización | `CreditosEnDolaresHabilitados=0`, actualización y revaluación automáticas `0`, `PermiteDolares=0` en 13 planes |
+| Fiscal | sin `Fiscal:CriterioV2Desde`; el clon no tiene ventas |
+| Dashboard y Ventas con usuario QA del clon | HTTP 200, sin `fail`/`crit` en el log |
+| Base de origen después | 137 migraciones |
+
+Límite: la base de origen no tiene ventas, así que las pantallas se probaron sin datos operativos.
+
+**Para actualizar una base real con datos** y anterior a la fase 4 de dolarización hace falta
+`Database__AllowDolarizacionFase4=true` en `migrate`. `docker-compose.yml` no la pasa. Habilita solo el esquema, no la operación en dólares,
+y requiere autorización del propietario y respaldo probado.
+
+## Pruebas
+
+- `Unit/CompatibilidadEsquemaTests`, `Integration/EsquemaIncompatibleHttpTests`: sin SQL Server.
+- `Integration/CompatibilidadEsquemaSqlServerTests`: proceso real en Production con login sin DDL. Requiere `QA_ARRANQUE_SQL`
+  (credenciales de administración a un SQL Server descartable en loopback).

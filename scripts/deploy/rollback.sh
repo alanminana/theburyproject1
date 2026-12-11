@@ -111,6 +111,7 @@ dc up -d --no-deps app || die $EX_HEALTH "no se pudo levantar app con la imagen 
 log INFO "--- health gate (timeout ${HEALTH_TIMEOUT}s) ---"
 if ! wait_health app /health/live "$HEALTH_TIMEOUT" || ! wait_health app /health/ready "$HEALTH_TIMEOUT"; then
   log ERROR "health gate fallo tras el rollback a $TO_IMAGE"
+  log ERROR "si el log de app dice ESQUEMA INCOMPATIBLE: la base tiene migraciones posteriores a la imagen; ver docs/compatibilidad-esquema.md"
   dc logs --no-color --tail 60 app | while IFS= read -r l; do log ERROR "  $l"; done
   append_release_record "resultado=FALLO" "etapa=rollback-health" "imagen=$TO_IMAGE" "reemplazada=${CURRENT_IMAGE:-desconocida}"
   die $EX_HEALTH "rollback fallo en el health gate. NO se reintenta automaticamente otra imagen; diagnosticar antes de continuar"
