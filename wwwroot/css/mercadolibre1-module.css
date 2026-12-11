@@ -407,7 +407,7 @@
 .phead > div:first-child{min-width:0;max-width:100%}
 .phead h1{overflow-wrap:anywhere}
 .phead h1 .gi{flex:none}
-.subtabs{overflow-x:auto;scrollbar-width:none}
+.subtabs{flex-wrap:wrap}
 .subtab{flex:none;white-space:nowrap}
 .twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
 .twocol > .card + .card{margin-top:0}

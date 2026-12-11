@@ -91,7 +91,7 @@ else
                             @{
                                 var mlStag = orden.Status == "paid" ? "active" : orden.Status == "cancelled" ? "inactive" : "paused";
                             }
-                            <span class="stag @mlStag">@orden.Status</span>
+                            <span class="stag @mlStag">@(orden.Status == "paid" ? "pagada" : orden.Status == "cancelled" ? "cancelada" : orden.Status)</span>
                             @if (orden.DevolucionEstado != MercadoLibreDevolucionEstado.Ninguna)
                             {
                                 <div class="le" style="font-size:var(--erp-fs-min, 0.75rem);color:var(--amber);margin-top:3px">devolución: @orden.DevolucionEstado</div>
