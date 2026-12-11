@@ -4504,13 +4504,6 @@
       line-height: var(--tw-leading, var(--text-xs--line-height));
     }
   }
-  .sm\:max-xl\:block {
-    @media (width >= 40rem) {
-      @media (width < 80rem) {
-        display: block;
-      }
-    }
-  }
   .md\:col-span-2 {
     @media (width >= 48rem) {
       grid-column: span 2 / span 2;
