@@ -25,7 +25,15 @@
     </p>
 </section>
 
-@if (!filas.Any())
+@if (a.Anulado || a.SaldoSinAplicar <= 0m)
+{
+    <section class="card-erp-panel px-6 py-12 text-center" data-cxp-vacio>
+        <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">block</span>
+        <p class="mt-2 text-base font-semibold text-slate-200">@(a.Anulado ? "El anticipo está anulado: no se puede aplicar." : "El anticipo no tiene saldo a favor sin aplicar.")</p>
+        <a asp-action="Anticipo" asp-route-id="@a.Id" class="btn-erp-secondary btn-sm mt-3 inline-flex no-underline">Volver al anticipo</a>
+    </section>
+}
+else if (!filas.Any())
 {
     <section class="card-erp-panel px-6 py-12 text-center" data-cxp-vacio>
         <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">task_alt</span>
@@ -40,7 +48,7 @@ else
         <section class="card-erp-panel" aria-labelledby="cxp-ant-aplicar">
             <div class="border-b border-slate-800 px-4 py-3">
                 <h2 id="cxp-ant-aplicar" class="text-base font-bold text-white">Facturas pendientes del proveedor</h2>
-                <p class="text-xs text-slate-400">Ninguna fila puede superar el saldo de su factura y la suma no puede superar el saldo a favor del anticipo.</p>
+                <p class="text-xs text-slate-400">Ninguna fila puede superar el saldo de su factura y la suma no puede superar el saldo a favor del anticipo. «Saldo» completa el saldo de la fila sin pasar lo que queda del anticipo.</p>
             </div>
             <div class="table-erp-wrapper" role="region" aria-label="Tabla de facturas con saldo" tabindex="0">
                 <table data-erp-cards class="w-full border-collapse text-left text-sm">
@@ -76,7 +84,7 @@ else
                                                value="@(previo.HasValue && previo.Value != 0 ? previo.Value.ToString(inv) : "")"
                                                class="@CuentaPorPagarUiHelper.InputClass" />
                                         <button type="button" class="btn-erp-ghost btn-sm shrink-0" data-cxp-saldo="@c.SaldoPendiente.ToString(inv)"
-                                                aria-label="Aplicar el saldo completo de @c.NumeroComprobante">Saldo</button>
+                                                aria-label="Completar con el saldo disponible de @c.NumeroComprobante">Saldo</button>
                                     </div>
                                 </td>
                             </tr>

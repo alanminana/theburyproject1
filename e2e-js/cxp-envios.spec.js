@@ -157,6 +157,74 @@ test('al aplicar un anticipo el resumen no habla de nota de crédito', async ({ 
     await expect(diferencia).not.toContainText('nota de crédito');
 });
 
+/** Formulario sintético de «Saldo» con el contrato de las vistas: una fila por saldo y, opcional, el disponible. */
+const conSaldo = (saldos, limite, origen) => `<form data-cxp-imputacion>${saldos.map((s, i) => `
+<div><div><input type="number" step="0.01" min="0" max="${s}" id="f${i}" name="imputaciones[${i}].Monto" data-cxp-imputar>
+<button type="button" id="s${i}" data-cxp-saldo="${s}">Saldo</button></div></div>`).join('')}
+<p ${limite === null ? '' : `data-cxp-limite="${limite}"`} ${origen ? `data-cxp-origen="${origen}"` : ''} role="status"><strong data-cxp-total></strong> <span data-cxp-diferencia></span></p></form>`;
+
+const valores = (page) => page.locator('[data-cxp-imputar]').evaluateAll((c) => c.map((i) => /** @type {HTMLInputElement} */ (i).value));
+
+test('«Saldo» se limita a lo disponible menos las otras filas, en cualquier orden y al recompletar', async ({ page }) => {
+    const { envios, errores } = await montar(page, conSaldo(['810.00', '50.00', '300.00'], '100.00'));
+    await page.locator('#s1').click();
+    expect(await valores(page)).toEqual(['', '50.00', '']);
+    await page.locator('#s0').click();
+    expect(await valores(page)).toEqual(['50.00', '50.00', '']);
+    await page.locator('#s0').click(); // recompletar no descuenta su propio importe
+    expect(await valores(page)).toEqual(['50.00', '50.00', '']);
+    await page.locator('#f1').fill('20.5');
+    await page.locator('#s0').click();
+    expect(await valores(page)).toEqual(['79.50', '20.5', '']);
+    await expect(page.locator('[data-cxp-diferencia]')).toContainText('0,00 de la nota de crédito.');
+    await page.locator('#f0').fill('');
+    await page.locator('#f1').fill('');
+    await page.locator('#s2').click(); // orden inverso
+    expect(await valores(page)).toEqual(['', '', '100.00']);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('«Saldo» opera a centavos exactos con disponibles decimales', async ({ page }) => {
+    await montar(page, conSaldo(['5.00', '5.00', '5.00'], '0.60'));
+    await page.locator('#f0').fill('0.1');
+    await page.locator('#f1').fill('0.2');
+    await page.locator('#s2').click(); // 0,60 - (0,1 + 0,2) sin 0.29999999999999993
+    expect(await valores(page)).toEqual(['0.1', '0.2', '0.30']);
+    await expect(page.locator('#f2')).toHaveJSProperty('validity.valid', true);
+    await expect(page.locator('[data-cxp-diferencia]')).not.toContainText('Supera');
+});
+
+for (const [origen, nombre] of [['', 'de la nota de crédito'], ['anticipo', 'del anticipo']]) {
+    test(`«Saldo» sin disponible ${nombre}: no completa y explica el motivo`, async ({ page }) => {
+        const { errores } = await montar(page, conSaldo(['810.00', '50.00'], '100.00', origen));
+        await page.locator('#f0').fill('120'); // sobreimputado a mano: nunca da negativo
+        await page.locator('#s1').click();
+        expect(await valores(page)).toEqual(['120', '']);
+        await expect(page.locator('#f1')).toBeFocused();
+        const aviso = page.locator('[data-cxp-aviso]');
+        await expect(aviso).toContainText(`No queda saldo disponible ${nombre}`);
+        await expect(page.getByRole('status')).toContainText(`No queda saldo disponible ${nombre}`);
+        await expect(page.locator('#f1')).toHaveAttribute('aria-describedby', 'cxp-sin-disponible');
+        await page.locator('#s1').click();
+        await expect(aviso).toHaveCount(1);
+        await page.locator('#f0').fill('60');
+        await expect(aviso).toHaveCount(0);
+        await expect(page.locator('#f1')).not.toHaveAttribute('aria-describedby', /./);
+        await page.locator('#s1').click();
+        expect(await valores(page)).toEqual(['60', '40.00']);
+        expect(errores).toEqual([]);
+    });
+}
+
+test('«Saldo» en el pago, sin disponible declarado, completa siempre el saldo de la fila', async ({ page }) => {
+    await montar(page, conSaldo(['810.00', '50.00'], null));
+    await page.locator('#f1').fill('999');
+    await page.locator('#s0').click();
+    expect(await valores(page)).toEqual(['810.00', '999']);
+    await expect(page.locator('[data-cxp-aviso]')).toHaveCount(0);
+});
+
 test('TheBury.formatCurrency produce la misma salida que el formateador que reemplaza', async ({ page }) => {
     await montar(page, '', ['shared-ui.js']);
     const diferencias = await page.evaluate(() => {
