@@ -177,7 +177,23 @@
 
 @container (max-width: 60rem) {
     @media (min-width: 640px) {
-        .oc-actions { width: 8.75rem; }
+        .oc-actions { width: 8rem; }
+        /* Con la barra lateral abierta (1024) la tabla de cinco columnas no entra con anchos automáticos: el
+           proveedor se partía en cuatro líneas y el desplegable de productos empujaba las acciones fuera de vista.
+           Anchos fijos por columna (suman 100 %): nada ensancha la tabla y las acciones quedan siempre visibles. */
+        .oc-list { table-layout: fixed; }
+        .oc-list th:nth-child(1) { width: 18%; }
+        .oc-list th:nth-child(2) { width: 25%; }
+        .oc-list th:nth-child(3) { width: 19%; }
+        .oc-list th:nth-child(4) { width: 17%; }
+        .oc-list th:nth-child(5) { width: 21%; }
+        .oc-list [data-oc-wrap] { white-space: normal; }
+        /* Objetivo de 40px (estándar del ERP) en vez de 44px para que las cinco acciones entren en dos filas de tres. */
+        [data-oc-scroll-table].oc-list .row-action { width: 2.5rem; height: 2.5rem; }
+        /* Productos solicitados dentro de la columna angosta: la cantidad baja debajo del nombre en vez de
+           comerle el ancho (las palabras se partían letra por letra). */
+        .oc-items-details ul { padding-left: 0.5rem; }
+        .oc-items-details li { flex-direction: column; gap: 0.125rem; }
     }
 }
 
@@ -321,6 +337,20 @@ html.dark .ordencompra-product-toolbar {
 .oc-dropdown {
     max-height: 24rem;
 }
+
+/* El aviso de productos no asociados queda fijo al pie y siempre a la vista; solo scrollea la lista de opciones
+   (antes todo el desplegable scrolleaba y en teléfono el aviso quedaba cortado). */
+.oc-dropdown:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.oc-dropdown > #oc-lista-productos {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+.oc-dropdown > [role="note"] { flex-shrink: 0; }
 
 .oc-option[aria-selected="true"] {
     background: color-mix(in srgb, var(--pal-accent) 16%, transparent);
@@ -497,8 +527,12 @@ html.dark .ordencompra-summary-totals {
 /* Index: desplegable de productos solicitados (recibido de pedido) */
 .oc-items-details > summary { list-style: none; min-height: 1.75rem; }
 .oc-items-details > summary::-webkit-details-marker { display: none; }
-@media (min-width: 640px) {
-    .oc-items-details[open] { min-width: 12rem; }
+/* Solo con ancho de sobra el desplegable ensancha su columna; con poco ancho se queda en la columna y el
+   listado no genera scroll horizontal que esconda las acciones. */
+@container (min-width: 60rem) {
+    @media (min-width: 640px) {
+        .oc-items-details[open] { min-width: 12rem; }
+    }
 }
 .oc-items-details__icon { transition: transform 0.15s ease; }
 .oc-items-details[open] .oc-items-details__icon { transform: rotate(180deg); }
@@ -520,3 +554,12 @@ html.dark .ordencompra-summary-totals {
         position: static;
     }
 }
+
+/* Delete: la acción irreversible lleva peso visual propio (relleno sólido), no el tinte tenue del botón de peligro
+   genérico, que se leía como una acción secundaria. */
+.btn-erp-danger.oc-danger-solid {
+    background-color: var(--pal-danger-700);
+    color: #fff;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pal-danger-400) 55%, transparent);
+}
+.btn-erp-danger.oc-danger-solid:hover { background-color: var(--pal-danger-600); }
