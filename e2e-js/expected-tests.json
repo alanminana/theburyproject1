@@ -6,6 +6,7 @@
   "credito-embebido-inicializacion.spec.js": 14,
   "cxp-envios.spec.js": 13,
   "devolucion-envios.spec.js": 10,
+  "documento-cliente-modales.spec.js": 7,
   "escape-atributos.spec.js": 3,
   "glob03b-cliente.spec.js": 8,
   "glob03b-cotizacion-ml.spec.js": 6,
