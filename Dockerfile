@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---------- Runtime base ----------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:d5633778c754e89a386882eddf8dbee6942447a8a4b8267c19cf1e1158d0b0ac AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS base
 WORKDIR /app
 
 # libfontconfig1 + fonts-liberation: requeridos por QuestPDF (PDFs de cotizaciones, contratos y reportes) en Linux.
@@ -24,7 +24,7 @@ EXPOSE 8080
 
 # ---------- Build ----------
 # global.json (SDK 10) participa del build: el SDK de la imagen debe coincidir con el pin (rollForward latestPatch).
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:0d99ebf1ccad15037b5c98c9fe8979d6b8dbac23812feae2277a0b277b5c5ffa AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 WORKDIR /src
 
 # Solo el .csproj primero: la capa de restore se cachea mientras no cambien las dependencias.

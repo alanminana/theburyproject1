@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # El SDK lo fija global.json (10.0.401, rollForward latestPatch): evita drift silencioso a otro SDK.
+      # El SDK lo fija global.json (10.0.405, rollForward latestPatch): evita drift silencioso a otro SDK.
       - name: Setup .NET (segun global.json)
         uses: actions/setup-dotnet@v4
         with:
