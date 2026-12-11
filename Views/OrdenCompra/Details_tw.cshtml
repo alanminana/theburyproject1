@@ -6,9 +6,12 @@
     var estadoBadgeClass = OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado);
     var estadoNombre = OrdenCompraUiHelper.EstadoNombre(Model.Estado);
 
-    var puedeCambiarEstado = Model.Estado != EstadoOrdenCompra.Recibida && Model.Estado != EstadoOrdenCompra.Cancelada;
-    var puedeRecepcionar = Model.Estado == EstadoOrdenCompra.Confirmada || Model.Estado == EstadoOrdenCompra.EnTransito;
+    // Las acciones se muestran solo a quien el servidor las deja ejecutar (CambiarEstado: update; Recepcionar: receive).
+    var estadoEditable = Model.Estado != EstadoOrdenCompra.Recibida && Model.Estado != EstadoOrdenCompra.Cancelada;
+    var tienePermisoActualizar = User.TienePermiso("ordenescompra", "update");
     var tienePermisoRecepcion = User.TienePermiso("ordenescompra", "receive");
+    var puedeCambiarEstado = estadoEditable && tienePermisoActualizar;
+    var puedeRecepcionar = (Model.Estado == EstadoOrdenCompra.Confirmada || Model.Estado == EstadoOrdenCompra.EnTransito) && tienePermisoRecepcion;
     var totalUnidades = Model.Detalles.Sum(d => d.Cantidad);
     var totalRecibidas = Model.Detalles.Sum(d => Math.Min(d.CantidadRecibida, d.Cantidad));
     var totalPendientes = Model.Detalles.Sum(d => Math.Max(d.Cantidad - d.CantidadRecibida, 0));
@@ -455,7 +458,14 @@
             <div class="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
                 <span class="material-symbols-outlined text-slate-400" aria-hidden="true">lock</span>
                 <p class="text-sm text-slate-400">
-                    Esta orden está <strong>@estadoNombre</strong> y no permite cambios de estado.
+                    @if (estadoEditable)
+                    {
+                        <text>Tu usuario no tiene permiso para cambiar el estado de esta orden.</text>
+                    }
+                    else
+                    {
+                        <text>Esta orden está <strong>@estadoNombre</strong> y no permite cambios de estado.</text>
+                    }
                 </p>
             </div>
         }
