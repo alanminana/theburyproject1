@@ -146,7 +146,7 @@
 [data-creditos-dolares] textarea.moneda-input { max-width: 40rem; }
 [data-creditos-dolares] .plan-form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; width: 100%; }
 [data-creditos-dolares] .plan-form .moneda-input { flex: 1 1 10rem; max-width: 22rem; width: auto; }
-[data-creditos-dolares] .cond-form { display: grid; grid-template-columns: repeat(2, minmax(0, 8.5rem)) minmax(0, 1fr); align-items: end; gap: 0.5rem 0.75rem; width: 100%; text-align: start; }
+[data-creditos-dolares] .cond-form { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 10rem) minmax(0, 1fr); align-items: end; gap: 0.5rem 0.75rem; width: 100%; text-align: start; }
 [data-creditos-dolares] .cond-form > .cond-form__motivo { grid-column: 1 / 3; }
 [data-creditos-dolares] .cond-form > button { justify-self: end; }
 [data-creditos-dolares] .cond-form__check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }

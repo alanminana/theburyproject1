@@ -221,7 +221,7 @@
                                                 <input id="tasa-usd-@plan.Id" name="tasaMensualUsd" inputmode="decimal" class="moneda-input" value="@(plan.TasaMensualUsd?.ToString("0.####", cultura))" />
                                             </div>
                                             <div class="flex flex-col gap-1">
-                                                <label class="text-xs text-slate-400" for="gastos-usd-@plan.Id">Gastos en pesos (ARS $)</label>
+                                                <label class="text-xs text-slate-400" for="gastos-usd-@plan.Id">Gastos (ARS $)</label>
                                                 <input id="gastos-usd-@plan.Id" name="gastosAdministrativosDolares" inputmode="decimal" class="moneda-input" value="@(plan.GastosAdministrativosDolares?.ToString("0.00", cultura))" />
                                             </div>
                                             <label class="cond-form__check text-xs text-slate-300">
