@@ -27,8 +27,8 @@ contenedor (que corre sin root); no se conoce un camino remoto.
 |---|---|---|
 | Rama | `task/t2-parche-instalado-10016`, base `1ba62e7a` | `main` con esta corrección |
 | Migraciones | **Ninguna** | 19 desde `1ba62e7a` (moneda/dólares) |
-| Vuelta atrás | Solo imagen | Con base restaurada (§5) |
-| Requiere | Confirmar que lo instalado es `1ba62e7a` | Autorización de migraciones, clasificación A/B/C y respaldo probado |
+| Vuelta atrás | Solo imagen | Según el procedimiento de dolarización (§5) |
+| Requiere | Confirmar que lo instalado es `1ba62e7a` | Autorización de migraciones, procedimiento específico de dolarización y respaldo probado |
 
 `1ba62e7a` es el **último registro (2026-11-25), sin reverificar**: el camino A es un candidato condicionado al paso 3.
 
@@ -87,9 +87,15 @@ La imagen anterior **reintroduce las vulnerabilidades**: es temporal. No restaur
 
 ## 5. Camino B: `main` completo (con migraciones)
 
-Solo con autorización del propietario. Seguir [operacion-servidor-ubuntu.md](operacion-servidor-ubuntu.md) §2 (clasificar las migraciones, `backup.sh all`, `restore-test.sh`,
-`git switch main && git pull --ff-only`, `install.sh`) y las verificaciones de §4 paso 5. Vuelta atrás: §5 de ese documento, **restaurando el full previo** (se pierde lo cargado después).
-Con operaciones en dólares, `rollback.sh` rechaza volver a una imagen sin soporte. La dolarización queda desactivada: este despliegue no la activa.
+**No usar `install.sh` a secas.** Sobre una base con datos, `main` rechaza las migraciones de dólares: ni `--migrate` ni `Database:AllowMigrations` las habilitan
+(`Data/MigracionesGuard.cs`), y `docker-compose.yml` no reenvía la variable desde `.env`. Probado el 2026-12-11: `deploy.sh` sobre una base de la versión `1ba62e7a`
+con datos termina con `migrate fallo` y la aplicación anterior sigue en servicio.
+
+Solo con autorización expresa del propietario, siguiendo [dolarizacion/fase-6-procedimiento-produccion.md](dolarizacion/fase-6-procedimiento-produccion.md) §5 (preflight, congelar escrituras, respaldo y
+`restore-test`, `run --rm -e Database__AllowDolarizacionFase4=true migrate`, luego `deploy.sh`). Considerar también el cambio de permisos de su §7
+(roles sin `ventas.confirm` dejan de confirmar ventas). La dolarización queda desactivada: este despliegue no la activa.
+
+Vuelta atrás: la de ese procedimiento y `docs/deploy-rollback.md` §14 (con operaciones en dólares, `rollback.sh` rechaza volver a una imagen sin soporte).
 
 ## 6. Regenerar el parche desde otro commit instalado
 
@@ -100,7 +106,13 @@ En un worktree nuevo desde `<commit-instalado>`:
 3. Verificar: `git diff --name-status <commit-instalado> HEAD -- Migrations/` vacío; `dotnet ef migrations has-pending-model-changes` sin cambios;
    `dotnet list package --vulnerable --include-transitive`; suite completa; `docker build` y Trivy.
 
-## 7. Escanear la imagen antes de desplegar
+## 7. Qué se ensayó (2026-12-11, Docker Desktop, proyecto aislado, datos sintéticos)
+
+Camino A: `deploy.sh` con `1ba62e7a` (145 migraciones) -> parche -> `rollback.sh` -> parche: health y login 200 en cada paso, mismas 145 migraciones.
+`main`: instalación nueva con health y login 200. **No ensayado**: respaldo/restauración (`backup.sh` exige `flock`, ausente en Git Bash: hacerlo en el servidor),
+`install.sh`, Caddy, inicio de sesión y recorrido funcional autenticado, PDF.
+
+## 8. Escanear la imagen antes de desplegar
 
 ```bash
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.0 image --severity CRITICAL,HIGH <imagen>
