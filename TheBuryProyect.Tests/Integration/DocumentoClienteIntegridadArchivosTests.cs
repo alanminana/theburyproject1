@@ -218,24 +218,29 @@ public sealed class DocumentoClienteIntegridadArchivosTests : IDisposable
         Assert.Equal(Pdf("confirmado"), await DescargarAsync(id));
     }
 
-    [Fact]
+    [FactBorradoBloqueable]
     public async Task FalloAlBorrarElArchivo_NoConvierteEnErrorUnaOperacionYaAplicada()
     {
-        // Solo Windows impide borrar un archivo abierto; en Linux el borrado procede y no hay fallo que simular.
-        if (!OperatingSystem.IsWindows())
-            return;
+        // Cada archivo en su carpeta: en Linux se bloquea la carpeta y la carga nueva debe poder escribirse.
+        var rutaEliminar = CrearArchivo("bloqueado/eliminar.pdf", Pdf("eliminar"));
+        var rutaReemplazar = CrearArchivo("bloqueado/reemplazar.pdf", Pdf("reemplazar"));
+        var aEliminar = await SembrarAsync($"{Carpeta}/bloqueado/eliminar.pdf");
+        var aReemplazar = await SembrarAsync($"{Carpeta}/bloqueado/reemplazar.pdf");
 
-        var aEliminar = await SubirAsync(Pdf("eliminar"));
-        var aReemplazar = await SubirAsync(Pdf("reemplazar"));
+        using (BloquearBorrado(rutaEliminar, rutaReemplazar))
+        {
+            using (var context = Contexto())
+                Assert.True(await Servicio(context).DeleteAsync(aEliminar));
+            var nueva = await SubirAsync(Pdf("nueva"), reemplaza: aReemplazar);
 
-        using var abiertoUno = new FileStream(Fisica(aEliminar.RutaArchivo!), FileMode.Open, FileAccess.Read, FileShare.None);
-        using var abiertoDos = new FileStream(Fisica(aReemplazar.RutaArchivo!), FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.Equal(Pdf("nueva"), await DescargarAsync(nueva.Id));
+        }
 
-        using (var context = Contexto())
-            Assert.True(await Servicio(context).DeleteAsync(aEliminar.Id));
-        var nueva = await SubirAsync(Pdf("nueva"), reemplaza: aReemplazar.Id);
-
-        Assert.Equal(Pdf("nueva"), await DescargarAsync(nueva.Id));
+        // Sin esto la prueba pasaría aunque el borrado no hubiera fallado.
+        Assert.True(File.Exists(rutaEliminar));
+        Assert.True(File.Exists(rutaReemplazar));
+        using var verificacion = Contexto();
+        Assert.Single(verificacion.DocumentosCliente.Where(d => !d.IsDeleted));
     }
 
     // ---------------------------------------------------------------- Helpers
@@ -292,10 +297,28 @@ public sealed class DocumentoClienteIntegridadArchivosTests : IDisposable
 
     private string Fisica(string rutaRelativa) => Path.Combine(_raiz, rutaRelativa);
 
+    // Windows impide borrar un archivo abierto sin compartir; Linux, borrar dentro de una carpeta sin escritura.
+    private static IDisposable BloquearBorrado(params string[] rutas)
+    {
+        if (OperatingSystem.IsWindows())
+            return new Liberar([.. rutas.Select(r => (IDisposable)new FileStream(r, FileMode.Open, FileAccess.Read, FileShare.None))]);
+
+        var carpetas = rutas.Select(r => Path.GetDirectoryName(r)!).Distinct().ToList();
+        var modos = carpetas.Select(c => (Carpeta: c, Modo: File.GetUnixFileMode(c))).ToList();
+        foreach (var c in carpetas)
+            File.SetUnixFileMode(c, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        return new Liberar([new AlLiberar(() =>
+        {
+            foreach (var (carpeta, modo) in modos)
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(carpeta, modo);
+        })]);
+    }
+
     private string CrearArchivo(string nombre, byte[] contenido)
     {
-        Directory.CreateDirectory(Fisica(Carpeta));
         var ruta = Path.Combine(Fisica(Carpeta), nombre);
+        Directory.CreateDirectory(Path.GetDirectoryName(ruta)!);
         File.WriteAllBytes(ruta, contenido);
         return ruta;
     }
@@ -305,6 +328,29 @@ public sealed class DocumentoClienteIntegridadArchivosTests : IDisposable
         : [];
 
     private static byte[] Pdf(string marca) => System.Text.Encoding.ASCII.GetBytes($"%PDF-1.4 {marca}");
+
+    private sealed class FactBorradoBloqueableAttribute : FactAttribute
+    {
+        public FactBorradoBloqueableAttribute()
+        {
+            if (!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess)
+                Skip = "Como root los permisos no impiden borrar: no hay fallo que simular.";
+        }
+    }
+
+    private sealed class Liberar(IDisposable[] recursos) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var recurso in recursos)
+                recurso.Dispose();
+        }
+    }
+
+    private sealed class AlLiberar(Action accion) : IDisposable
+    {
+        public void Dispose() => accion();
+    }
 
     private sealed class FallaAlGuardar(bool despuesDeConfirmar) : SaveChangesInterceptor
     {
