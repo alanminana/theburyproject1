@@ -491,3 +491,17 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 /* Fase 4.8, lote 3: vista previa de la recepción de dólares billete cuando el vuelto supera el máximo. */
 .hint[data-excede] { color: var(--pal-danger-300); font-weight: 600; }
+
+/* UI2 dólares: pantallas de dólares billete y cheques recibidos. Todo acotado a su contenedor. */
+[data-dolares-billete] .cur-chip,
+[data-cheques-pendientes] .cur-chip { padding: 0 .4rem; text-transform: none; letter-spacing: 0; }
+[data-dolares-billete] .tile-usd { border-color: color-mix(in srgb, var(--pal-accent) 40%, transparent); background: color-mix(in srgb, var(--pal-accent) 6%, transparent); }
+[data-dolares-billete] .field-money--lg .field { font-size: 1.25rem; font-weight: 700; min-height: 2.9rem; }
+[data-dolares-billete] .radio-tile { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: .45rem .75rem; border: 1px solid var(--pal-neutral-750); border-radius: 9px; cursor: pointer; font-weight: 600; }
+[data-dolares-billete] .radio-tile input { width: 1.05rem; height: 1.05rem; accent-color: var(--pal-accent); }
+[data-dolares-billete] .radio-tile--in:has(input:checked) { border-color: var(--pal-success-400); background: color-mix(in srgb, var(--pal-success-500) 12%, transparent); }
+[data-dolares-billete] .radio-tile--out:has(input:checked) { border-color: var(--pal-danger-400); background: color-mix(in srgb, var(--pal-danger-500) 12%, transparent); }
+[data-dolares-billete] .radio-tile:has(input:focus-visible) { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+[data-dolares-billete] .recepcion-calculo { margin-top: .6rem; padding: .55rem .8rem; border: 1px solid var(--pal-neutral-800); border-radius: 9px; background: var(--pal-neutral-900); font-size: .875rem; }
+[data-dolares-billete] .recepcion-calculo[data-excede] { border-color: color-mix(in srgb, var(--pal-danger-500) 55%, transparent); }
+[data-cheques-pendientes] .importe-cheque { font-weight: 700; font-size: .95rem; white-space: nowrap; }

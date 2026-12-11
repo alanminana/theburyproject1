@@ -470,6 +470,9 @@
   .z-\[70\] {
     z-index: 70;
   }
+  .order-first {
+    order: -9999;
+  }
   .col-span-2 {
     grid-column: span 2 / span 2;
   }
@@ -922,6 +925,9 @@
   .max-w-7xl {
     max-width: var(--container-7xl);
   }
+  .max-w-48 {
+    max-width: calc(var(--spacing) * 48);
+  }
   .max-w-\[10rem\] {
     max-width: 10rem;
   }
@@ -963,6 +969,9 @@
   }
   .min-w-9 {
     min-width: calc(var(--spacing) * 9);
+  }
+  .min-w-40 {
+    min-width: calc(var(--spacing) * 40);
   }
   .min-w-\[9rem\] {
     min-width: 9rem;
@@ -2663,6 +2672,9 @@
   .text-right {
     text-align: right;
   }
+  .align-bottom {
+    vertical-align: bottom;
+  }
   .align-middle {
     vertical-align: middle;
   }
@@ -4345,6 +4357,11 @@
       position: absolute;
     }
   }
+  .sm\:col-span-1 {
+    @media (width >= 40rem) {
+      grid-column: span 1 / span 1;
+    }
+  }
   .sm\:col-span-2 {
     @media (width >= 40rem) {
       grid-column: span 2 / span 2;
@@ -4373,6 +4390,11 @@
   .sm\:w-auto {
     @media (width >= 40rem) {
       width: auto;
+    }
+  }
+  .sm\:max-w-xs {
+    @media (width >= 40rem) {
+      max-width: var(--container-xs);
     }
   }
   .sm\:flex-none {
@@ -4495,6 +4517,13 @@
       line-height: var(--tw-leading, var(--text-xs--line-height));
     }
   }
+  .sm\:max-xl\:block {
+    @media (width >= 40rem) {
+      @media (width < 80rem) {
+        display: block;
+      }
+    }
+  }
   .md\:col-span-2 {
     @media (width >= 48rem) {
       grid-column: span 2 / span 2;
@@ -4608,6 +4637,11 @@
   .lg\:z-auto {
     @media (width >= 64rem) {
       z-index: auto;
+    }
+  }
+  .lg\:order-none {
+    @media (width >= 64rem) {
+      order: 0;
     }
   }
   .lg\:col-span-2 {
@@ -4791,6 +4825,11 @@
   .xl\:w-full {
     @media (width >= 80rem) {
       width: 100%;
+    }
+  }
+  .xl\:grid-cols-2 {
+    @media (width >= 80rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   .xl\:grid-cols-3 {
