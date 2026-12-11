@@ -1532,7 +1532,8 @@ solo cuando una intervención modular lo necesita.
 
 ## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)
 
-Rama local `task/modular1-coord` sobre `23ca48ff`. Sin push, PR, migraciones ni cambios de backend, reglas o permisos.
+Rama local `task/modular1-coord` sobre `23ca48ff`. Sin push, PR, migraciones ni cambios de reglas o permisos. El único
+cambio de backend es la corrección de integridad de archivos de documentos de cliente (autorizada el 2026-12-11).
 Validación conjunta tras la segunda ronda: harness JS 169/169; .NET focalizadas 1467 correctas / 0 fallos / 24 omitidas
 (filtro distinto del de la primera ronda: Devolución, CxP, DocumentoCliente, NotaCredito, Csp, Contract); E2E de CxP
 22/22 sobre la app integrada; 11 pantallas en Chromium, Firefox y WebKit de 1440 a 390 sin desborde ni errores de
@@ -1543,15 +1544,22 @@ sin hallazgos (revisión estática).
 |---|---|---|---|
 | Devoluciones: `Detalles`, `NotasCredito` | Listo, pendiente de integración | En revisión, ventas a crédito/CC, NC vencida/parcial/agotada, vacíos, roles, escenario D-05 de Completar. Corregido: NC vencida figuraba disponible; reembolso sin caja anunciaba egreso | Flujo D-05 4 (contrato, falla la preparación); datos de crédito forzados por SQL |
 | Cuentas por pagar: vistas secundarias | Listo, pendiente de integración | «Saldo» limitado a lo disponible; sin formulario cuando no hay saldo; permisos, anulados y vacíos | NC anulada por URL; 1280/1024/768 en estados nuevos |
-| Documentos de cliente | Requiere ajuste (backend) | Sin scroll horizontal en vista plana ni diálogo por cliente; Escape en WebKit era el `<select>` enfocado, no la confirmación apilada | Safari real; arrastre desde el sistema; colisión de nombres y permisos del Vendedor |
+| Documentos de cliente | Listo, pendiente de integración | Sin scroll horizontal en vista plana ni diálogo por cliente; Escape en WebKit era el `<select>` enfocado, no la confirmación apilada. Corregida la pérdida de archivos (ver abajo) | Safari real; arrastre desde el sistema; permisos del Vendedor (decisión del propietario) |
 
 Usabilidad (Nielsen /40, Assessment A de `impeccable critique`, un evaluador aislado por módulo; Assessment B fue solo el
 detector): Devoluciones 27 → 26, CxP 24 → 23, Documentos 22 → 24. El «antes» se midió sobre la primera pasada de cada
 módulo, no sobre `main`. Una sola corrida por medición: diferencias de 1–2 puntos no son concluyentes.
 
+**Integridad de archivos de documentos (2026-12-11).** Dos cargas del mismo cliente y tipo en el mismo segundo
+compartían archivo (nombre al segundo + `FileMode.Create`). Ahora: nombre con GUID y `FileMode.CreateNew`; una baja o
+reemplazo no borra un archivo que use otro documento activo; una carga fallida no deja archivo ni cambios pendientes; un
+borrado fallido tras guardar se registra y no convierte la operación en error. Validado: pruebas de integración
+(`DocumentoClienteIntegridadArchivosTests`), .NET Documento/Cliente/Upload/Seguridad/Permiso/Contract/Csp 2569 correctas /
+0 fallos / 18 omitidas, y 8 cargas simultáneas por HTTP contra SQL Server local con datos sintéticos. **No recupera
+archivos ya perdidos:** diagnóstico de solo lectura en `docs/documentos-cliente-diagnostico.md` (no ejecutado en
+instalaciones reales).
+
 Defectos confirmados sin corregir:
-- **Documentos: dos cargas del mismo cliente y tipo en el mismo segundo comparten archivo** (`DocumentoClienteService`:
-  nombre al segundo + `FileMode.Create`); se pisa el contenido y eliminar uno deja al otro sin archivo.
 - El rol Vendedor verifica, rechaza y elimina documentos (`clientes.update` equivale a `edit`).
 - Fechas de Devolución (devolución, aprobación, emisión y vencimiento de NC) se muestran en UTC; la fiscal externa es
   fecha comercial. Existe `Reloj.UtcAComercial`.
