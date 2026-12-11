@@ -2948,14 +2948,10 @@ degradados.
 **NO VALIDADO / pendiente**
 - `DiferenciasCambio` en la instancia real (requiere decisión del propietario sobre la compuerta, criterio C-13/VP-06).
 - Mercado Libre contra cuenta real; importación de catálogo, subida de imágenes y liquidación en caja; crear venta con cliente ML.
-- Sesiones `cajero` y `contador` sembradas (claves desconocidas); diálogos de Mercado Libre con usuarios sin permiso en el navegador.
-- Órdenes de compra: `Details` a 390/1024 (sin tocar: scroll horizontal e importes partidos); pestaña activa cortada en `Index`
-  390, vista por el evaluador y no reproducida (componente compartido `_ModuloTabs`).
+- Órdenes de compra: pestaña activa cortada en `Index` 390, vista por el evaluador y no reproducida (componente compartido `_ModuloTabs`).
 - `CajaDolares/RegistrarMovimiento` con error a 390: el botón Registrar queda unos 156 px bajo el primer viewport.
 
 **Sin corregir (frontend compartido y backend)**
-- `shared-ui.js`: en WebKit, un corte de red deja el botón con `data-prevent-double-submit` deshabilitado y `aria-busy`; solo se
-  desbloquea en `pageshow` persistido. Propuesta: desbloqueo por tiempo o por `visibilitychange`. Archivo del coordinador.
 - `tailwind-input.css` sigue redeclarando `sm:grid-cols-2`/`3`; no se tocó globalmente (cambia `Reporte/*`, diálogos de Producto,
   `Venta/Confirmacion` y `Venta/Details`). `DiferenciasCambio` lo resuelve localmente.
 - Backend, Mercado Libre: (a) los contadores de `Listings` se calculan sobre la lista filtrada
@@ -2966,3 +2962,18 @@ degradados.
 - Ficha de proveedor: la tarjeta de órdenes muestra la cantidad a quien no tiene `ordenescompra.view` (sin enlaces).
 - Mensajes de error de Mercado Libre con rutas técnicas (`GET /users/me`); códigos externos (`SubStatus`, `TrackingMethod`) sin
   traducir.
+
+### Integración final de la segunda tanda (2026-12-11)
+
+Rama `task/ui2-final` = `origin/main` (5cb35e8f) + `task/ui2-coord` + política de tandas (`7766f2d3`), una sola PR.
+
+**Corregido en esta pasada**
+- `shared-ui.js`: el guard `data-prevent-double-submit` se libera también con `offline`/`online` (WebKit no navega ni dispara `pageshow` si la red corta el envío). Solo rehabilita el botón: no reenvía nada, así que con resultado desconocido decide la persona. Pruebas en Chromium, Firefox y WebKit (la de corte falla con el JS anterior).
+- Mercado Libre: las miniaturas bloqueadas por `img-src` o caídas muestran «Sin vista previa» en lugar de imagen rota. La CSP no se tocó.
+- Órdenes de compra `Details`: «Cambiar estado» y «Recepcionar» se ofrecían a quien solo tenía `ordenescompra.view` (el POST ya devolvía 403). Ahora exigen `update` / `receive`, igual que el controller; prueba HTTP nueva. Con `view` solo se muestra el aviso de falta de permiso.
+
+**Validado** (servidor sintético en base `_sint` nueva, Development, CSP Enforce; Chromium, Firefox, WebKit; 1440/1024/390; sin desbordes, errores de consola ni violaciones CSP): `cajero` y `contador` reales del seed (Caja, Cheques, accesos denegados a CreditosDolares, OrdenCompra y DiferenciasCambio); roles sintéticos de Mercado Libre solo-ver y vincula/ordena (páginas permitidas, 403 en el resto, formularios visibles según permiso); `OrdenCompra/Details` a 390 y 1024.
+
+**Compuerta de Diferencias de cambio** (`CriterioPendienteDolares.DiferenciaDeCambio`, C-13/VP-06): el criterio contable es del contador y está sin resolver; la superficie solo abre en el laboratorio (`EsLaboratorioFase4`: Development + `(localdb)\MSSQLLocalDB` + una base de la lista cerrada `TheBuryDolar_f4/f47/f48/f49/f5`). Todas esas bases existen y son ajenas, así que no se validó en una instalación: con la instalación sintética responde 404 (también al `contador`, que sí tiene `reportes.view`), como corresponde. Sigue validada solo con el doble de pruebas. No se tocó la compuerta.
+
+**Bloqueo que requiere decisión de seguridad (no es frontend)**: con CSP Enforce, «Conectar» es un POST que responde 302 a Mercado Libre y `form-action 'self'` (`Security/Csp.cs:50`) lo bloquea en Chromium y WebKit. Un `fetch` tampoco sirve (`connect-src 'self'`, redirección opaca). Opciones: permitir solo los hosts de autorización de Mercado Libre en `form-action`, o que el POST devuelva la URL y la navegación la haga un enlace. Hoy Enforce está en `Off`. Las fotos de Mercado Libre requieren `img-src` (o un proxy propio): igual decisión.
