@@ -170,14 +170,22 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         });
         await page.getByRole('link', { name: /Aplicar a facturas/ }).click();
         await expect(page).toHaveURL(new RegExp(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`));
-        await page.getByRole('button', { name: new RegExp('Aplicar el saldo completo de A-E2E') }).click();
-        // El saldo completo de la factura (810) supera a la nota (100): el servidor lo rechaza.
+        const importeNc = page.getByLabel(/Importe a aplicar a la factura/);
+        // Sobreimputar a mano (810 contra una nota de 100): el servidor lo rechaza.
+        await importeNc.fill('810');
         await enviar(page, 'Aplicar nota de crédito');
         await expect(page.locator('#cxp-error')).toContainText('supera');
-        await page.getByLabel(/Importe a aplicar a la factura/).fill('100');
+        // «Saldo» completa como máximo lo disponible en la nota, no los 810 de la factura.
+        await importeNc.fill('');
+        await page.getByRole('button', { name: /Completar con el saldo disponible de A-E2E/ }).click();
+        await expect(importeNc).toHaveValue('100.00');
         await page.getByRole('button', { name: 'Aplicar nota de crédito' }).click();
         await expect(page.getByText('Nota de crédito aplicada.')).toBeVisible();
         await expect(page.getByText('Aplicada', { exact: true }).first()).toBeVisible();
+        // Sin saldo para aplicar, la URL directa explica el estado y no ofrece el formulario.
+        await page.goto(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-cxp-vacio]')).toContainText('no tiene saldo sin aplicar');
+        await expect(page.locator('[data-cxp-imputacion]')).toHaveCount(0);
 
         // 4) Saldo final de la factura: 1.210 - 400 - 100 = 710.
         await page.goto(`/CuentaPorPagar/Detalle/${facturaId}`, { waitUntil: 'domcontentloaded' });
@@ -264,7 +272,10 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await importes.nth(1).fill('400');
         await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
         await expect(page.locator('#cxp-error, [role="alert"]').first()).toContainText('supera el saldo a favor');
-        await importes.nth(1).fill('300');
+        // «Saldo» sobre la segunda fila completa solo lo que deja libre la primera (600 - 300), no sus 500.
+        await importes.nth(1).fill('');
+        await page.getByRole('button', { name: `Completar con el saldo disponible de A-ANT2-${sufijo}` }).click();
+        await expect(importes.nth(1)).toHaveValue('300.00');
         await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
         await expect(page.getByText('Anticipo aplicado a las facturas.')).toBeVisible();
 
@@ -287,6 +298,9 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await anular.locator('textarea').fill('carga duplicada');
         await anular.getByRole('button', { name: 'Confirmar anulación' }).click();
         await expect(page.getByText('Anticipo anulado.')).toBeVisible();
+        await page.goto(`${anticipoUrl.replace('/Anticipo/', '/AplicarAnticipo/')}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-cxp-vacio]')).toContainText('está anulado');
+        await expect(page.locator('[data-cxp-imputacion]')).toHaveCount(0);
         await page.goto(`/CuentaPorPagar/Detalle/${f2}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText(/500,00/).first()).toBeVisible();
 

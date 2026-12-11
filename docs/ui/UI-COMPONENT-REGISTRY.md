@@ -93,6 +93,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `TheBury.createProveedorModal` | `proveedor-modal-base.js` | Drawer con foco atrapado, aviso de cambios y errores del servidor. Solo Proveedor. | local (candidato) |
 | Diálogo de entidad | `catalogo-entidad-modal.js` + `_EntidadDialogo.cshtml` | Alta y edición de Categoría y Marca. | local |
 | `VentaModule.{bindModal, initSharedUi, initScrollAffordance, requiereCredito}` | `venta-module.js` | Comportamiento compartido de Venta. | local |
+| Zona de arrastre y validación de archivo | `documento-module.js` (`DocumentoCliente`) | Compartida entre la página y el diálogo de carga. | local |
 | Documentos | `documentos-abrir.js` (+ `_DocumentosAbrir`), `documentos-preview.js`, `documentos-firma.js` | Abrir, previsualizar y firmar. | local |
 
 ## 5. Razor compartido
@@ -114,6 +115,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `_EstadoUnidadBadge` | Producto, Devolución (4) | canónico |
 | `_ActualizarDatosClienteModal`, `_CompletarDatosClienteModal` | Cliente, Venta, Crédito, Cotización | canónico |
 | `_FacturaCamposEmision`, `_VentaDevolucionModal` | Venta, Cotización | local compartido |
+| `DocumentoCliente/_DocumentoFila`, `_DocumentoPaginacion` | DocumentoCliente | local |
 | `_ProveedorContexto` | Proveedor, OrdenCompra, CuentaPorPagar | local compartido |
 | `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |
 | `_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS) |

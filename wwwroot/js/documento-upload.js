@@ -27,6 +27,8 @@ document.addEventListener('DOMContentLoaded', function () {
         errorEl.classList.remove('hidden');
         dropZone.classList.add('border-red-500', 'bg-red-500/5');
         archivoInput.setAttribute('aria-invalid', 'true');
+        // jQuery Validate borra aria-invalid al perder el foco: la descripción mantiene el aviso asociado.
+        archivoInput.setAttribute('aria-describedby', errorEl.id);
     }
 
     function clearArchivoError() {
@@ -38,42 +40,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
         dropZone.classList.remove('border-red-500', 'bg-red-500/5');
         archivoInput.removeAttribute('aria-invalid');
+        archivoInput.removeAttribute('aria-describedby');
     }
 
-    function showPreview(file) {
-        if (!file) return;
-        clearArchivoError();
-        fileNameEl.textContent = file.name;
-        const sizeMB = file.size / (1024 * 1024);
-        fileSizeEl.textContent = sizeMB >= 1
-            ? sizeMB.toFixed(2) + ' MB'
-            : (file.size / 1024).toFixed(2) + ' KB';
-        dropZoneContent.classList.add('hidden');
-        filePreview.classList.remove('hidden');
-    }
-
-    archivoInput.addEventListener('change', function () {
-        if (this.files && this.files[0]) {
-            showPreview(this.files[0]);
-        }
-    });
-
-    // Drag and drop visual feedback
-    dropZone.addEventListener('dragover', function (e) {
-        e.preventDefault();
-        dropZone.classList.add('border-primary', 'bg-primary/5');
-    });
-
-    dropZone.addEventListener('dragleave', function () {
-        dropZone.classList.remove('border-primary', 'bg-primary/5');
-    });
-
-    dropZone.addEventListener('drop', function (e) {
-        e.preventDefault();
-        dropZone.classList.remove('border-primary', 'bg-primary/5');
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            archivoInput.files = e.dataTransfer.files;
-            showPreview(e.dataTransfer.files[0]);
+    module.initDropzone({
+        zone: dropZone,
+        input: archivoInput,
+        content: dropZoneContent,
+        preview: filePreview,
+        name: fileNameEl,
+        size: fileSizeEl,
+        onSelect: function (file) {
+            const message = module.errorDeArchivo(file);
+            if (message) setArchivoError(message);
+            else clearArchivoError();
         }
     });
 
@@ -93,16 +73,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (form) {
         form.addEventListener('submit', function (event) {
-            if (!archivoInput.files || archivoInput.files.length === 0) {
+            const message = module.errorDeArchivo(archivoInput.files && archivoInput.files[0]);
+            if (message) {
                 event.preventDefault();
-                setArchivoError('Debe seleccionar un archivo');
-                dropZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                return;
-            }
-
-            if (archivoInput.files[0].size === 0) {
-                event.preventDefault();
-                setArchivoError('El archivo seleccionado esta vacio');
+                setArchivoError(message);
+                dropZone.scrollIntoView({ block: 'center' });
+                archivoInput.focus();
             }
         });
     }

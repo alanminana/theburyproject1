@@ -136,7 +136,7 @@ test('las vistas reales declaran la confirmación, el anti doble envío y el ton
         /asp-action="Desbloquear"[^\n]*data-confirm="¿Desbloquear a @user\.UserName\?" data-confirm-tone="primary" data-prevent-double-submit/);
     expect(leer('Views/Proveedor/Index_tw.cshtml')).toMatch(
         /data-proveedor-delete-form[^\n]*data-confirm="[^\n]*@p\.RazonSocial[^\n]*data-prevent-double-submit/);
-    for (const [vista, cantidad] of /** @type {const} */ ([['Details_tw', 1], ['Index_tw', 2]])) {
+    for (const [vista, cantidad] of /** @type {const} */ ([['Details_tw', 1], ['_DocumentoFila', 1]])) {
         const html = leer(`Views/DocumentoCliente/${vista}.cshtml`);
         expect(html.match(/data-confirm-message="¿Está seguro de eliminar @deleteLabel\?[^\n]*\s+data-prevent-double-submit>/g)).toHaveLength(cantidad);
     }

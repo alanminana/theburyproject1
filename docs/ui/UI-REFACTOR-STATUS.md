@@ -124,16 +124,16 @@ que la pantalla tenga defectos.
 | Listas de precio | `ListaPrecio` | 7 | Cerrado |
 | Proveedor | `Proveedor` | 5 | Cerrado; quedan estados NO VALIDADA |
 | Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); resto sin cierre registrado |
-| Cuentas por pagar | `CuentaPorPagar` | 14 | Solo Index cerrada |
+| Cuentas por pagar | `CuentaPorPagar` | 14 | Index cerrada; secundarias intervenidas (tanda modular 1), requiere ajuste |
 | Caja | `Caja` | 20 | Cerrado; Cheques sin cierre registrado |
 | Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
 | Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
-| Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles, NotasCredito sin cierre |
+| Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles y NotasCredito listas (tanda modular 1), sin integrar |
 | Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); modales de Usuarios sin cierre propio |
 | Tickets | `Ticket` | 4 | Cerrado en módulo; queda táctil real NO VALIDADA |
 | Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Reporte/Index revisada (REQUIERE AJUSTE: una variante de permiso); reportes internos y ValoracionStock sin cierre propio |
-| Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente, Contrato y Plantillas sin cierre registrado |
+| Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
 | Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Sin cierre registrado |
@@ -1529,6 +1529,56 @@ respuestas y publicación reales de Mercado Libre. Mora espera decisiones del pr
 **Cierre de la etapa global:** (1) tanda GLOB-05 en `main` con CI verde; (2) sin defectos globales reproducibles
 abiertos; (3) cada duplicación del registro §6 con canónico o intervención asignada. Después, lo compartido se cambia
 solo cuando una intervención modular lo necesita.
+
+## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)
+
+Rama `task/modular1-coord` sobre `23ca48ff`, integrada a `main` en una única PR. Sin migraciones ni cambios de reglas o
+permisos. El único
+cambio de backend es la corrección de integridad de archivos de documentos de cliente (autorizada el 2026-12-11).
+Validación conjunta tras la segunda ronda: harness JS 169/169; .NET focalizadas 1467 correctas / 0 fallos / 24 omitidas
+(filtro distinto del de la primera ronda: Devolución, CxP, DocumentoCliente, NotaCredito, Csp, Contract); E2E de CxP
+22/22 sobre la app integrada; 11 pantallas en Chromium, Firefox y WebKit de 1440 a 390 sin desborde ni errores de
+consola (CSP Enforce, datos sintéticos); `css:check` y `git diff --check` correctos; Codex adversarial sobre el delta
+sin hallazgos (revisión estática).
+
+| Módulo | Estado | Segunda ronda | Pendiente / NO VALIDADO |
+|---|---|---|---|
+| Devoluciones: `Detalles`, `NotasCredito` | Integrado | En revisión, ventas a crédito/CC, NC vencida/parcial/agotada, vacíos, roles, escenario D-05 de Completar. Corregido: NC vencida figuraba disponible; reembolso sin caja anunciaba egreso | Datos de crédito forzados por SQL |
+| Cuentas por pagar: vistas secundarias | Integrado | «Saldo» limitado a lo disponible; sin formulario cuando no hay saldo; permisos, anulados y vacíos | NC anulada por URL; 1280/1024/768 en estados nuevos |
+| Documentos de cliente | Integrado | Sin scroll horizontal en vista plana ni diálogo por cliente; Escape en WebKit era el `<select>` enfocado, no la confirmación apilada. Corregida la pérdida de archivos (ver abajo) | Safari real; arrastre desde el sistema; permisos del Vendedor (decisión del propietario) |
+
+Usabilidad (Nielsen /40, Assessment A de `impeccable critique`, un evaluador aislado por módulo; Assessment B fue solo el
+detector): Devoluciones 27 → 26, CxP 24 → 23, Documentos 22 → 24. El «antes» se midió sobre la primera pasada de cada
+módulo, no sobre `main`. Una sola corrida por medición: diferencias de 1–2 puntos no son concluyentes.
+
+**Verificación previa a integrar (2026-12-11).** Codex adversarial sobre el diff consolidado (`7aab7490`): aprobado, sin
+hallazgos materiales (revisión estática). D-05 en Chromium con CSP Enforce sobre un stack Docker nuevo: 12/12, 0
+violaciones; incluye el contrato de crédito (generar, PDF, confirmar), que antes no llegaba a ejecutarse porque la
+preparación no dejaba al cliente apto ni configuraba punitorios, y el rechazo de facturación pasó al Repositor (el Cajero
+factura desde la fase 4.9). Diagnóstico de archivos probado sobre un volumen Docker con datos sintéticos (sano, alterado y
+listado con error). La prueba de borrado fallido ahora provoca el fallo también en Linux (14/14 en contenedor sin
+privilegios; como root se omite de forma visible).
+
+**Integridad de archivos de documentos (2026-12-11).** Dos cargas del mismo cliente y tipo en el mismo segundo
+compartían archivo (nombre al segundo + `FileMode.Create`). Ahora: nombre con GUID y `FileMode.CreateNew`; una baja o
+reemplazo no borra un archivo que use otro documento activo; una carga fallida no deja archivo ni cambios pendientes; un
+borrado fallido tras guardar se registra y no convierte la operación en error. Validado: pruebas de integración
+(`DocumentoClienteIntegridadArchivosTests`), .NET Documento/Cliente/Upload/Seguridad/Permiso/Contract/Csp 2569 correctas /
+0 fallos / 18 omitidas, y 8 cargas simultáneas por HTTP contra SQL Server local con datos sintéticos. **No recupera
+archivos ya perdidos:** diagnóstico de solo lectura en `docs/documentos-cliente-diagnostico.md` (no ejecutado en
+instalaciones reales).
+
+Defectos confirmados sin corregir:
+- El rol Vendedor verifica, rechaza y elimina documentos (`clientes.update` equivale a `edit`).
+- Fechas de Devolución (devolución, aprobación, emisión y vencimiento de NC) se muestran en UTC; la fiscal externa es
+  fecha comercial. Existe `Reloj.UtcAComercial`.
+- CxP `Detalle` no lista anticipos aplicados y ofrece «Anular comprobante» que el servidor rechaza.
+- `tailwind-input.css` redeclara `sm:grid-cols-2` y anula `lg:grid-cols-3/5` y `xl:grid-cols-3..6` (queda en 2
+  columnas): `Reporte/*`, `DiferenciasCambio`, diálogos de Producto, `Venta/Confirmacion` y `Venta/Details`.
+- `.input-erp` recorta `textarea`; `Cuentas por pagar/Index` recorta 21px el saldo a 390.
+
+Observaciones de usabilidad abiertas (evaluadores, sin tratar): CxP `Pagar` no traslada lo imputado al monto; Documentos
+sin vista previa en `Details` y «Rechazar» solo allí; Devolución con formularios opcionales siempre abiertos.
 
 ## Backlog transversal
 

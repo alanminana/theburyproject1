@@ -19,13 +19,21 @@
         <span class="text-primary">Aplicar</span>
     </nav>
     <h1 class="mt-2 text-lg font-bold tracking-tight text-white">Aplicar anticipo a facturas</h1>
-    <p class="mt-1 text-sm text-slate-400">
+    <p class="mt-1 max-w-3xl text-sm text-slate-400">
         @a.ProveedorNombre · saldo a favor sin aplicar: <strong class="text-white">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</strong>.
         El anticipo se puede repartir entre varias facturas del mismo proveedor; solo compensa deuda, no mueve dinero.
     </p>
 </section>
 
-@if (!filas.Any())
+@if (a.Anulado || a.SaldoSinAplicar <= 0m)
+{
+    <section class="card-erp-panel px-6 py-12 text-center" data-cxp-vacio>
+        <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">block</span>
+        <p class="mt-2 text-base font-semibold text-slate-200">@(a.Anulado ? "El anticipo está anulado: no se puede aplicar." : "El anticipo no tiene saldo a favor sin aplicar.")</p>
+        <a asp-action="Anticipo" asp-route-id="@a.Id" class="btn-erp-secondary btn-sm mt-3 inline-flex no-underline">Volver al anticipo</a>
+    </section>
+}
+else if (!filas.Any())
 {
     <section class="card-erp-panel px-6 py-12 text-center" data-cxp-vacio>
         <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">task_alt</span>
@@ -35,12 +43,12 @@
 }
 else
 {
-    <form asp-action="AplicarAnticipo" asp-route-id="@a.Id" method="post" data-cxp-imputacion aria-label="Aplicación de anticipo">
+    <form asp-action="AplicarAnticipo" asp-route-id="@a.Id" method="post" data-prevent-double-submit data-cxp-imputacion aria-label="Aplicación de anticipo">
         <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
         <section class="card-erp-panel" aria-labelledby="cxp-ant-aplicar">
             <div class="border-b border-slate-800 px-4 py-3">
                 <h2 id="cxp-ant-aplicar" class="text-base font-bold text-white">Facturas pendientes del proveedor</h2>
-                <p class="text-xs text-slate-400">Ninguna fila puede superar el saldo de su factura y la suma no puede superar el saldo a favor del anticipo.</p>
+                <p class="text-xs text-slate-400">Ninguna fila puede superar el saldo de su factura y la suma no puede superar el saldo a favor del anticipo. «Saldo» completa el saldo de la fila sin pasar lo que queda del anticipo.</p>
             </div>
             <div class="table-erp-wrapper" role="region" aria-label="Tabla de facturas con saldo" tabindex="0">
                 <table data-erp-cards class="w-full border-collapse text-left text-sm">
@@ -49,7 +57,7 @@ else
                             <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Vencimiento</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</th>
-                            <th scope="col" data-card="actions" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a aplicar</th>
+                            <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a aplicar</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
@@ -62,7 +70,10 @@ else
                                     <span class="block font-bold text-primary">@c.NumeroComprobante</span>
                                     <span class="block text-xs text-slate-400">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
                                 </td>
-                                <td class="px-3 py-2 whitespace-nowrap text-slate-400">@CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)</td>
+                                <td class="px-3 py-2 whitespace-nowrap @(c.DiasVencido > 0 ? "text-rose-300 font-semibold" : "text-slate-400")">
+                                    @CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)
+                                    @if (c.DiasVencido > 0) { <span class="block text-xs">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span> }
+                                </td>
                                 <td class="px-3 py-2 text-right whitespace-nowrap font-medium">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</td>
                                 <td class="px-3 py-2">
                                     <input type="hidden" name="imputaciones[@i].ComprobanteId" value="@c.Id" />
@@ -73,7 +84,7 @@ else
                                                value="@(previo.HasValue && previo.Value != 0 ? previo.Value.ToString(inv) : "")"
                                                class="@CuentaPorPagarUiHelper.InputClass" />
                                         <button type="button" class="btn-erp-ghost btn-sm shrink-0" data-cxp-saldo="@c.SaldoPendiente.ToString(inv)"
-                                                aria-label="Aplicar el saldo completo de @c.NumeroComprobante">Saldo</button>
+                                                aria-label="Completar con el saldo disponible de @c.NumeroComprobante">Saldo</button>
                                     </div>
                                 </td>
                             </tr>
@@ -82,7 +93,7 @@ else
                 </table>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-4 py-3">
-                <p class="text-sm text-slate-300" role="status" aria-live="polite" data-cxp-limite="@a.SaldoSinAplicar.ToString(inv)">
+                <p class="text-sm text-slate-300" role="status" aria-live="polite" data-cxp-limite="@a.SaldoSinAplicar.ToString(inv)" data-cxp-origen="anticipo">
                     Aplicado: <strong data-cxp-total>$ 0,00</strong> · <span data-cxp-diferencia></span>
                 </p>
                 <div class="flex gap-2">
