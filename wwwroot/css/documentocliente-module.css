@@ -280,30 +280,30 @@
     }
 }
 
-/* 900-1279: diez columnas no entran; cada cliente pasa a una ficha de dos filas con sus rótulos. */
+/* 900-1279: ni las diez columnas de la agrupada ni las seis de la plana y del diálogo entran; cada fila pasa a una ficha
+   de dos líneas con sus rótulos, sin desplazamiento horizontal. */
 
 @media (min-width: 900px) and (max-width: 1279px) {
-    .documento-page .documento-responsive-table--grouped {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) {
         display: block;
         min-width: 0;
     }
 
-    .documento-page .documento-responsive-table--grouped thead {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) thead {
         display: none;
     }
 
-    .documento-page .documento-responsive-table--grouped tbody {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) tbody {
         display: block;
     }
 
-    .documento-page .documento-responsive-table--grouped tr {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) tr {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 0.75rem 1rem;
         padding: 0.875rem 1rem;
     }
 
-    .documento-page .documento-responsive-table--grouped td:is(td, :last-child) {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) td:is(td, :last-child) {
         display: block;
         position: static;
         min-width: 0;
@@ -313,7 +313,7 @@
         overflow-wrap: anywhere;
     }
 
-    .documento-page .documento-responsive-table--grouped td::before {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) td::before {
         content: attr(data-label);
         display: block;
         margin-bottom: 0.25rem;
@@ -324,7 +324,7 @@
         text-transform: uppercase;
     }
 
-    .documento-page .documento-responsive-table--grouped .documento-table-cell-strong {
+    .documento-page :is(.documento-responsive-table--grouped, .documento-responsive-table--flat, .documento-responsive-table--modal) .documento-table-cell-strong {
         white-space: normal;
     }
 
@@ -336,6 +336,34 @@
     .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
     .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
         display: none;
+    }
+
+    .documento-page .documento-responsive-table--grouped tr {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) tr {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: center;
+    }
+
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) td[data-label="Acciones"] .documento-row-actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .documento-page :is(.documento-responsive-table--flat, .documento-responsive-table--modal) .documento-table-file-name {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .documento-page .documento-responsive-table--flat .documento-empty-row td {
+        grid-column: 1 / -1;
+        text-align: center;
+    }
+
+    .documento-page .documento-responsive-table--flat .documento-empty-row td::before {
+        content: none;
     }
 }
 
@@ -360,7 +388,7 @@
 
 /* Portátiles: celdas compactas en la vista plana para que Estado no quede bajo las acciones fijas. */
 
-@media (min-width: 900px) and (max-width: 1439px) {
+@media (min-width: 1280px) and (max-width: 1439px) {
     .documento-page .documento-responsive-table--flat :is(th, td) {
         padding-inline: 0.625rem;
     }
@@ -370,9 +398,21 @@
     }
 }
 
+/* Diálogo por cliente: mide como mucho 64rem; con celdas compactas las seis columnas entran sin desplazar. */
+
+@media (min-width: 1280px) {
+    .documento-page .documento-responsive-table--modal :is(th, td) {
+        padding-inline: 0.625rem;
+    }
+
+    .documento-page .documento-responsive-table--modal .documento-table-file-name {
+        max-width: 11rem;
+    }
+}
+
 /* La columna de acciones queda a la vista aunque la tabla plana tenga que desplazarse. */
 
-@media (min-width: 900px) {
+@media (min-width: 1280px) {
     .documento-page .documento-responsive-table--flat :is(th, td):last-child {
         position: sticky;
         right: 0;

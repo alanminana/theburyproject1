@@ -127,12 +127,14 @@ test('el confirmador global queda encima: cancelar no envía y aceptar envía un
     const { posts } = await montar(page);
     await ver(page).press('Enter');
     const eliminar = cliente(page).getByRole('button', { name: 'Eliminar' });
-    await eliminar.click();
+    await eliminar.press('Enter'); // WebKit no enfoca botones con el mouse
     await expect(page.locator('#confirmModal')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#confirmModal')).toBeHidden();
     await expect(cliente(page)).toBeVisible();
     expect(posts).toEqual([]);
+    await expect(eliminar).toBeEnabled();
+    await expect(eliminar).toBeFocused();
 
     await eliminar.click();
     await page.locator('#confirmModalAction').click();
@@ -150,8 +152,9 @@ test('carga: datos faltantes, archivo vacío o mayor a 5 MB no se envían', asyn
 
     await page.selectOption('#modal-upload-clienteId', '1');
     await page.selectOption('#modal-upload-tipoDocumento', '1');
-    for (const [bytes, texto] of /** @type {const} */ ([[0, 'vacío'], [5 * 1024 * 1024 + 1, '5 MB']])) {
-        await page.setInputFiles('#modal-archivoInput', archivo(bytes));
+    // El último caso es lo que entra al arrastrar: saltea el accept del input.
+    for (const [bytes, texto, nombre] of /** @type {const} */ ([[0, 'vacío', 'a.pdf'], [5 * 1024 * 1024 + 1, '5 MB', 'a.pdf'], [10, 'Formato no permitido', 'a.exe']])) {
+        await page.setInputFiles('#modal-archivoInput', { ...archivo(bytes), name: nombre });
         await enviar.click();
         await expect(aviso).toContainText(texto);
         await expect(page.locator('#modal-archivoInput')).toHaveAttribute('aria-invalid', 'true');
@@ -176,6 +179,30 @@ test('carga válida con respuesta demorada: un solo POST', async ({ page }) => {
     expect(errores).toEqual([]);
 });
 
+// El evento sintético no dispara el cierre nativo: es el caso de WebKit con un <select> enfocado.
+test('Esc cierra el diálogo del módulo aunque el navegador no dispare cancel', async ({ page }) => {
+    await montar(page);
+    await page.getByRole('button', { name: 'Subir', exact: true }).first().click();
+    await expect(page.locator('#modal-upload-clienteId')).toBeFocused();
+    await page.locator('#modal-upload-clienteId').dispatchEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    await expect(carga(page)).toBeHidden();
+});
+
+test('entre 900 y 1279 las tablas plana y del diálogo no desplazan en horizontal', async ({ page }) => {
+    await montar(page);
+    const celdas = ['Documento', 'Archivo', 'Fecha carga', 'Vencimiento', 'Estado', 'Acciones']
+        .map((t) => `<td class="px-4 py-3" data-label="${t}"><span style="white-space:nowrap">Recibo de Sueldo 01/01</span></td>`).join('');
+    await page.evaluate((fila) => {
+        document.body.insertAdjacentHTML('afterbegin', `<div class="documento-page">${['flat', 'modal'].map((v) =>
+            `<div class="caja" style="width:692px;overflow-x:auto"><table class="documento-responsive-table documento-responsive-table--${v} documento-responsive-table--cards w-full"><tbody><tr>${fila}</tr></tbody></table></div>`).join('')}</div>`);
+    }, celdas);
+    for (const width of [900, 1024, 1279]) {
+        await page.setViewportSize({ width, height: 800 });
+        const sobra = await page.locator('.caja').evaluateAll((cajas) => cajas.map((c) => c.scrollWidth - c.clientWidth));
+        expect(sobra, `a ${width}px`).toEqual([0, 0]);
+    }
+});
+
 test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble envío en cada POST', () => {
     const vistas = ['Index_tw', 'Details_tw', 'Upload_tw', '_DocumentoFila'].map((v) => leer(`Views/DocumentoCliente/${v}.cshtml`));
     for (const html of vistas) {
@@ -185,4 +212,6 @@ test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble enví
     }
     expect(vistas[0]).toContain('<dialog id="modal-cliente-@grupo.ClienteId"');
     expect(vistas[0]).toContain('<dialog id="modal-upload-documento"');
+    // Si se llegó desde una venta, el listado ofrece volver a ella.
+    expect(vistas[0]).toMatch(/asp-controller="Venta"\s+asp-action="Details"\s+asp-route-id="@returnToVentaId"[\s\S]{0,300}Volver a la venta/);
 });
