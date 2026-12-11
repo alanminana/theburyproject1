@@ -23,15 +23,16 @@
 
 
 @{
-    var filtroOCActivo = !string.IsNullOrEmpty(Model.SearchTerm)
-                      || Model.ProveedorId.HasValue
-                      || Model.MarcaId.HasValue
-                      || !string.IsNullOrEmpty(Model.ProductoTerm)
-                      || Model.Estado.HasValue
-                      || Model.FechaDesde.HasValue
-                      || Model.FechaHasta.HasValue;
-    var filtroOCExpanded = filtroOCActivo ? "true" : "false";
-    var filtroOCHidden   = filtroOCActivo ? "false" : "true";
+    // En la ficha de un proveedor, ese filtro es el contexto y no un criterio puesto por el usuario: no abre el panel.
+    var hayCriterios = !string.IsNullOrEmpty(Model.SearchTerm)
+                    || (Model.ProveedorId.HasValue && proveedorEnContexto is null)
+                    || Model.MarcaId.HasValue
+                    || !string.IsNullOrEmpty(Model.ProductoTerm)
+                    || Model.Estado.HasValue
+                    || Model.FechaDesde.HasValue
+                    || Model.FechaHasta.HasValue;
+    var filtroOCExpanded = hayCriterios ? "true" : "false";
+    var filtroOCHidden   = hayCriterios ? "false" : "true";
 }
 
 @if (proveedorEnContexto is not null)
@@ -49,18 +50,18 @@ else
 <!-- Filters -->
 <form asp-action="Index" method="get" id="form-filtros">
     <div class="filter-panel-erp mb-4">
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="oc-filter-head">
             <button type="button"
                     id="btn-toggle-filtros"
                     data-expanded="@filtroOCExpanded"
                     aria-expanded="@filtroOCExpanded"
                     aria-controls="filtros-body"
-                    class="oc-touch flex flex-1 items-center justify-between gap-3 text-left">
+                    class="oc-touch oc-filter-head__toggle flex items-center justify-between gap-3 text-left">
                 <div class="flex items-center gap-3">
                     <span class="material-symbols-outlined text-primary text-[18px]">filter_alt</span>
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Filtros</p>
-                        <p class="text-sm text-slate-400">Buscá por orden, proveedor, marca, producto o fecha.</p>
+                        <p class="oc-filter-head__hint text-sm text-slate-400">Buscá por orden, proveedor, marca, producto o fecha.</p>
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
@@ -70,7 +71,7 @@ else
             </button>
             @if (permCrearOC && proveedorEnContexto is null)
             {
-                <a asp-action="Create" class="oc-touch btn-erp-primary btn-sm no-underline shrink-0">
+                <a asp-action="Create" class="oc-touch oc-filter-head__new btn-erp-primary btn-sm no-underline shrink-0">
                     <span class="material-symbols-outlined text-[18px]">add_circle</span>
                     Nueva Orden
                 </a>
@@ -199,7 +200,7 @@ else
 <!-- Table -->
 <section class="mb-4"
          data-oc-scroll
-         style="--oc-scroll-min-width: 860px; --oc-scroll-fade-light: color-mix(in srgb, var(--pal-neutral-50) 98%, transparent); --oc-scroll-fade-dark: color-mix(in srgb, var(--pal-neutral-925) 95%, transparent);">
+         style="--oc-scroll-fade-light: color-mix(in srgb, var(--pal-neutral-50) 98%, transparent); --oc-scroll-fade-dark: color-mix(in srgb, var(--pal-neutral-925) 95%, transparent);">
     <div data-oc-scroll-hint
          class="mb-3 flex items-center justify-between gap-3 rounded-lg border bg-slate-100/80 px-3 py-2 text-xs text-slate-600 border-slate-700 bg-slate-800/60 text-slate-300 lg:hidden"
          hidden>
@@ -226,213 +227,230 @@ else
              aria-label="Tabla de órdenes de compra"
              aria-describedby="ordencompra-scroll-hint-text"
              tabindex="0">
-    <table data-erp-cards data-oc-scroll-table class="w-full text-left border-collapse">
+    @if (ordenes.Any())
+    {
+    <table data-erp-cards data-oc-scroll-table class="oc-list w-full text-left border-collapse">
         <thead>
             <tr class="border-b border-slate-800">
-                <th data-card="title" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Número</th>
-                <th class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Proveedor</th>
-                <th class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Marca</th>
-                <th data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Fecha Emisión</th>
-                <th data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Fecha Entrega</th>
-                <th data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Estado</th>
-                <th data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Items</th>
-                <th class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">Total</th>
-                <th data-card="actions" class="pl-3 pr-2 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 text-right whitespace-nowrap">Acciones</th>
+                <th scope="col" data-card="title" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Orden</th>
+                <th scope="col" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Proveedor y marcas</th>
+                <th scope="col" data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Estado y entrega</th>
+                <th scope="col" data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Total y recibido</th>
+                <th scope="col" data-card="actions" class="pl-3 pr-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 text-right">Acciones</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-800">
-            @if (ordenes.Any())
+            @foreach (var o in ordenes)
             {
-                @foreach (var o in ordenes)
+                var puedeRecepcionar = o.Estado == EstadoOrdenCompra.Confirmada || o.Estado == EstadoOrdenCompra.EnTransito;
+                EstadoOrdenCompra? siguienteEstado = o.Estado switch
                 {
-                    var puedeRecepcionar = o.Estado == EstadoOrdenCompra.Confirmada || o.Estado == EstadoOrdenCompra.EnTransito;
-                    EstadoOrdenCompra? siguienteEstado = o.Estado switch
-                    {
-                        EstadoOrdenCompra.Borrador => EstadoOrdenCompra.Enviada,
-                        EstadoOrdenCompra.Enviada => EstadoOrdenCompra.Confirmada,
-                        EstadoOrdenCompra.Confirmada => EstadoOrdenCompra.EnTransito,
-                        _ => null
-                    };
-                    var puedeEliminar = o.Estado != EstadoOrdenCompra.Recibida && o.Estado != EstadoOrdenCompra.EnTransito;
+                    EstadoOrdenCompra.Borrador => EstadoOrdenCompra.Enviada,
+                    EstadoOrdenCompra.Enviada => EstadoOrdenCompra.Confirmada,
+                    EstadoOrdenCompra.Confirmada => EstadoOrdenCompra.EnTransito,
+                    _ => null
+                };
+                var puedeEliminar = o.Estado != EstadoOrdenCompra.Recibida && o.Estado != EstadoOrdenCompra.EnTransito;
+                var entregaVencida = o.FechaEntregaEstimada.HasValue
+                    && o.FechaEntregaEstimada.Value.Date < Reloj.HoyComercial()
+                    && (o.Estado == EstadoOrdenCompra.Enviada || o.Estado == EstadoOrdenCompra.Confirmada || o.Estado == EstadoOrdenCompra.EnTransito);
 
-                    <tr class="hover:bg-slate-800/50 transition-colors">
-                        <td class="px-3 py-2.5 font-bold text-primary whitespace-nowrap">@o.Numero</td>
-                        <td class="px-3 py-2.5 font-medium">@o.ProveedorNombre</td>
-                        <td class="px-3 py-2.5 text-slate-300">@(string.IsNullOrWhiteSpace(o.MarcasResumen) ? "--" : o.MarcasResumen)</td>
-                        <td class="px-3 py-2.5 text-slate-400 whitespace-nowrap">@o.FechaEmision.ToString("dd/MM/yyyy")</td>
-                        @{
-                            var entregaVencida = o.FechaEntregaEstimada.HasValue
-                                && o.FechaEntregaEstimada.Value.Date < Reloj.HoyComercial()
-                                && (o.Estado == EstadoOrdenCompra.Enviada || o.Estado == EstadoOrdenCompra.Confirmada || o.Estado == EstadoOrdenCompra.EnTransito);
-                        }
-                        <td class="px-3 py-2.5 whitespace-nowrap @(entregaVencida ? "text-rose-300 font-semibold" : "text-slate-400")">
-                            @(o.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "--")
-                            @if (entregaVencida)
-                            {
-                                <span class="block text-xs font-semibold uppercase tracking-wide text-rose-300">Vencida</span>
-                            }
-                        </td>
-                        <td class="px-3 py-2.5">
-                            <span class="@OrdenCompraUiHelper.EstadoBadgeClass(o.Estado) whitespace-nowrap">
-                                @OrdenCompraUiHelper.EstadoNombre(o.Estado)
+                <tr class="hover:bg-slate-800/50 transition-colors">
+                    <td class="px-3 py-3">
+                        <a asp-action="Details" asp-route-id="@o.Id" class="oc-list__numero font-bold text-primary no-underline hover:underline whitespace-nowrap">@o.Numero</a>
+                        <span class="block text-xs text-slate-400 whitespace-nowrap">Emitida @o.FechaEmision.ToString("dd/MM/yyyy")</span>
+                    </td>
+                    <td class="px-3 py-3">
+                        <span class="block font-medium">@o.ProveedorNombre</span>
+                        <span class="block text-xs text-slate-400">@(string.IsNullOrWhiteSpace(o.MarcasResumen) ? "Sin marcas" : o.MarcasResumen)</span>
+                    </td>
+                    <td class="px-3 py-3">
+                        <span class="@OrdenCompraUiHelper.EstadoBadgeClass(o.Estado) whitespace-nowrap">
+                            @OrdenCompraUiHelper.EstadoNombre(o.Estado)
+                        </span>
+                        <span class="mt-1 block text-xs whitespace-nowrap @(entregaVencida ? "text-rose-300 font-semibold" : "text-slate-400")">
+                            @(o.FechaEntregaEstimada.HasValue ? $"Entrega {o.FechaEntregaEstimada.Value:dd/MM/yyyy}" : "Sin fecha de entrega")
+                        </span>
+                        @if (entregaVencida)
+                        {
+                            <span class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-rose-300">
+                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                                Vencida
                             </span>
-                        </td>
-                        <td class="px-3 py-2.5 align-top">
-                            <details class="oc-items-details" style="min-width: 13rem">
-                                <summary class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap font-semibold"
-                                         style="list-style: none"
-                                         aria-label="Ver productos solicitados: @o.TotalRecibido de @o.TotalItems recibidos">
-                                    <span>@o.TotalRecibido de @o.TotalItems</span>
-                                    <span class="material-symbols-outlined text-[18px] text-slate-400 oc-items-details__icon" aria-hidden="true">expand_more</span>
-                                </summary>
-                                <ul class="mt-2 space-y-1.5 border-l border-slate-700 pl-3 text-xs">
-                                    @foreach (var d in o.Detalles)
-                                    {
-                                        <li class="flex items-start justify-between gap-3">
-                                            <span class="text-slate-300">
-                                                @(d.ProductoNombre ?? "Producto")
-                                                @if (!string.IsNullOrWhiteSpace(d.ProductoCodigo))
-                                                {
-                                                    <span class="block text-slate-500">@d.ProductoCodigo</span>
-                                                }
-                                            </span>
-                                            <span class="shrink-0 whitespace-nowrap font-semibold @(d.CantidadRecibida >= d.Cantidad ? "text-emerald-300" : "text-slate-200")">@d.CantidadRecibida de @d.Cantidad</span>
-                                        </li>
-                                    }
-                                </ul>
-                            </details>
-                        </td>
-                        <td class="px-3 py-2.5 font-bold whitespace-nowrap">$@o.Total.ToString("N2")</td>
-                        <td class="pl-3 pr-2 py-2.5 text-right whitespace-nowrap">
-                            <div class="flex flex-nowrap justify-end gap-1">
-                                <a asp-action="Details" asp-route-id="@o.Id"
-                                   class="row-action row-action--primary no-underline"
-                                   aria-label="Ver detalle de la orden"
-                                   title="Ver detalle">
-                                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                                    <span class="row-action__label">Ver</span>
-                                </a>
-                                @if (permActualizarOC)
+                        }
+                    </td>
+                    <td class="px-3 py-3 align-top">
+                        <span class="block font-bold whitespace-nowrap">$@o.Total.ToString("N2")</span>
+                        <details class="oc-items-details text-xs">
+                            <summary class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-slate-400"
+                                     aria-label="Ver productos solicitados: @o.TotalRecibido de @o.TotalItems recibidos">
+                                <span>@o.TotalRecibido de @o.TotalItems recib.</span>
+                                <span class="material-symbols-outlined text-[18px] oc-items-details__icon" aria-hidden="true">expand_more</span>
+                            </summary>
+                            <ul class="mt-2 space-y-1.5 border-l border-slate-700 pl-3 text-xs">
+                                @foreach (var d in o.Detalles)
                                 {
-                                    if (o.Estado == EstadoOrdenCompra.Borrador || o.Estado == EstadoOrdenCompra.Enviada)
-                                    {
-                                        <a asp-action="Edit" asp-route-id="@o.Id"
-                                           class="row-action row-action--primary no-underline"
-                                           aria-label="Editar orden"
-                                           title="Editar orden">
-                                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                            <span class="row-action__label">Editar</span>
-                                        </a>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" disabled
-                                                class="row-action row-action--disabled"
-                                                aria-label="Editar no disponible"
-                                                title="Solo se pueden editar órdenes en estado Borrador o Enviada">
-                                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                            <span class="row-action__label">Editar</span>
-                                        </button>
-                                    }
+                                    <li class="flex items-start justify-between gap-3">
+                                        <span class="min-w-0 break-words text-slate-300">
+                                            @(d.ProductoNombre ?? "Producto")
+                                            @if (!string.IsNullOrWhiteSpace(d.ProductoCodigo))
+                                            {
+                                                <span class="block text-slate-400">@d.ProductoCodigo</span>
+                                            }
+                                        </span>
+                                        <span class="shrink-0 whitespace-nowrap font-semibold @(d.CantidadRecibida >= d.Cantidad ? "text-emerald-300" : "text-slate-200")">@d.CantidadRecibida de @d.Cantidad</span>
+                                    </li>
                                 }
-                                @if (permActualizarOC)
+                            </ul>
+                        </details>
+                    </td>
+                    <td class="pl-3 pr-3 py-3 text-right">
+                        <div class="oc-actions">
+                            <a asp-action="Details" asp-route-id="@o.Id"
+                               class="row-action row-action--primary no-underline"
+                               aria-label="Ver detalle de la orden"
+                               title="Ver detalle">
+                                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                                <span class="row-action__label">Ver</span>
+                            </a>
+                            @if (permActualizarOC)
+                            {
+                                if (o.Estado == EstadoOrdenCompra.Borrador || o.Estado == EstadoOrdenCompra.Enviada)
                                 {
-                                    if (siguienteEstado is { } sig)
-                                    {
-                                        <form asp-action="CambiarEstado" method="post" class="inline-flex" data-prevent-double-submit data-confirm-tone="primary"
-                                              data-confirm-title="Avanzar envío"
-                                              data-confirm-label="Confirmar envío"
-                                              data-confirm-message="La orden @o.Numero pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig). Si te equivocás, podés cambiar el estado de nuevo desde el detalle de la orden.">
-                                            <input type="hidden" name="id" value="@o.Id" />
-                                            <input type="hidden" name="nuevoEstado" value="@((int)sig)" />
-                                            <input type="hidden" name="desdeIndex" value="true" />
-                                            <button type="submit"
-                                                    class="row-action row-action--primary"
-                                                    aria-label="Avanzar envío a @OrdenCompraUiHelper.EstadoNombre(sig)"
-                                                    title="Avanzar envío: pasar a @OrdenCompraUiHelper.EstadoNombre(sig)">
-                                                <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
-                                                <span class="row-action__label">Envío</span>
-                                            </button>
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" disabled
-                                                class="row-action row-action--disabled"
-                                                aria-label="Envío no disponible"
-                                                title="El envío ya no se puede avanzar en este estado">
-                                            <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
-                                            <span class="row-action__label">Envío</span>
-                                        </button>
-                                    }
-                                }
-                                @if (permRecibirOC)
-                                {
-                                    if (puedeRecepcionar)
-                                    {
-                                        <a asp-action="Recepcionar" asp-route-id="@o.Id"
-                                           class="row-action row-action--warning no-underline"
-                                           aria-label="Recepcionar mercadería"
-                                           title="Recepcionar mercadería">
-                                            <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
-                                            <span class="row-action__label">Recibir</span>
-                                        </a>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" disabled
-                                                class="row-action row-action--disabled"
-                                                aria-label="Recepción no disponible"
-                                                title="Solo se puede recepcionar en estado Confirmada o En tránsito">
-                                            <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
-                                            <span class="row-action__label">Recibir</span>
-                                        </button>
-                                    }
-                                }
-                                @if (!permCancelarOC)
-                                {
-                                }
-                                else if (puedeEliminar)
-                                {
-                                    <a asp-action="Delete" asp-route-id="@o.Id"
-                                       class="row-action row-action--danger no-underline"
-                                       aria-label="Eliminar orden"
-                                       title="Eliminar">
-                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                        <span class="row-action__label">Eliminar</span>
+                                    <a asp-action="Edit" asp-route-id="@o.Id"
+                                       class="row-action row-action--primary no-underline"
+                                       aria-label="Editar orden"
+                                       title="Editar orden">
+                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                        <span class="row-action__label">Editar</span>
                                     </a>
                                 }
                                 else
                                 {
                                     <button type="button" disabled
                                             class="row-action row-action--disabled"
-                                            aria-label="Eliminar no disponible"
-                                            title="No se puede eliminar una orden en tránsito o recibida">
-                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                        <span class="row-action__label">Eliminar</span>
+                                            aria-label="Editar no disponible"
+                                            title="Solo se pueden editar órdenes en estado Borrador o Enviada">
+                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                        <span class="row-action__label">Editar</span>
                                     </button>
                                 }
-                            </div>
-                        </td>
-                    </tr>
-                }
+                            }
+                            @if (permActualizarOC)
+                            {
+                                if (siguienteEstado is { } sig)
+                                {
+                                    <form asp-action="CambiarEstado" method="post" class="inline-flex" data-prevent-double-submit data-confirm-tone="primary"
+                                          data-confirm-title="Avanzar envío"
+                                          data-confirm-label="Confirmar envío"
+                                          data-confirm-message="La orden @o.Numero pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig). Si te equivocás, podés cambiar el estado de nuevo desde el detalle de la orden.">
+                                        <input type="hidden" name="id" value="@o.Id" />
+                                        <input type="hidden" name="nuevoEstado" value="@((int)sig)" />
+                                        <input type="hidden" name="desdeIndex" value="true" />
+                                        <button type="submit"
+                                                class="row-action row-action--primary"
+                                                aria-label="Avanzar envío a @OrdenCompraUiHelper.EstadoNombre(sig)"
+                                                title="Avanzar envío: pasar a @OrdenCompraUiHelper.EstadoNombre(sig)">
+                                            <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                                            <span class="row-action__label">Envío</span>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" disabled
+                                            class="row-action row-action--disabled"
+                                            aria-label="Envío no disponible"
+                                            title="El envío ya no se puede avanzar en este estado">
+                                        <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                                        <span class="row-action__label">Envío</span>
+                                    </button>
+                                }
+                            }
+                            @if (permRecibirOC)
+                            {
+                                if (puedeRecepcionar)
+                                {
+                                    <a asp-action="Recepcionar" asp-route-id="@o.Id"
+                                       class="row-action row-action--warning no-underline"
+                                       aria-label="Recepcionar mercadería"
+                                       title="Recepcionar mercadería">
+                                        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                                        <span class="row-action__label">Recibir</span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <button type="button" disabled
+                                            class="row-action row-action--disabled"
+                                            aria-label="Recepción no disponible"
+                                            title="Solo se puede recepcionar en estado Confirmada o En tránsito">
+                                        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                                        <span class="row-action__label">Recibir</span>
+                                    </button>
+                                }
+                            }
+                            @if (!permCancelarOC)
+                            {
+                            }
+                            else if (puedeEliminar)
+                            {
+                                <a asp-action="Delete" asp-route-id="@o.Id"
+                                   class="row-action row-action--danger no-underline"
+                                   aria-label="Eliminar orden"
+                                   title="Eliminar">
+                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                    <span class="row-action__label">Eliminar</span>
+                                </a>
+                            }
+                            else
+                            {
+                                <button type="button" disabled
+                                        class="row-action row-action--disabled"
+                                        aria-label="Eliminar no disponible"
+                                        title="No se puede eliminar una orden en tránsito o recibida">
+                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                    <span class="row-action__label">Eliminar</span>
+                                </button>
+                            }
+                        </div>
+                    </td>
+                </tr>
             }
         </tbody>
     </table>
+    }
 
     <!-- Empty State -->
     @if (!ordenes.Any())
     {
+        var soloProveedor = proveedorEnContexto is not null && !hayCriterios;
+        var sinOrdenes = !hayCriterios;
         <div class="flex flex-col items-center justify-center py-12 px-6 text-center">
             <div class="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-slate-400 text-3xl">search_off</span>
+                <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">@(sinOrdenes ? "shopping_cart" : "search_off")</span>
             </div>
-            <h3 class="text-lg font-bold text-white">No se encontraron órdenes</h3>
-            <p class="text-slate-400 max-w-xs mt-1">No se encontraron órdenes de compra que coincidan con los filtros aplicados.</p>
-            <a asp-action="Index" class="mt-6 text-primary font-semibold hover:underline flex items-center gap-1 no-underline">
-                <span class="material-symbols-outlined text-[18px]">filter_alt_off</span>
-                Limpiar filtros
-            </a>
+            @if (sinOrdenes)
+            {
+                <h2 class="text-lg font-bold text-white">@(soloProveedor ? "Este proveedor todavía no tiene órdenes" : "Todavía no hay órdenes de compra")</h2>
+                <p class="text-slate-400 max-w-xs mt-1">Cuando registres una orden vas a ver acá su estado, entrega y recepción.</p>
+                @if (permCrearOC)
+                {
+                    <a asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary mt-5 no-underline">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
+                        Crear la primera orden
+                    </a>
+                }
+            }
+            else
+            {
+                <h2 class="text-lg font-bold text-white">No se encontraron órdenes</h2>
+                <p class="text-slate-400 max-w-xs mt-1">Ninguna orden de compra coincide con los filtros aplicados.</p>
+                <a asp-action="Index" class="btn-erp-secondary mt-5 no-underline">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">filter_alt_off</span>
+                    Limpiar filtros
+                </a>
+            }
         </div>
     }
 </div>
@@ -450,14 +468,14 @@ else
 
 @if (TempData["Error"] != null)
 {
-    <div id="toast-error" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-red-600 text-white shadow-xl text-sm font-semibold animate-fade-in">
+    <div id="toast-error" role="alert" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-red-600 text-white shadow-xl text-sm font-semibold animate-fade-in">
         <span class="material-symbols-outlined text-lg">error</span>
         @TempData["Error"]
     </div>
 }
 @if (TempData["Success"] != null)
 {
-    <div id="toast-success" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-emerald-600 text-white shadow-xl text-sm font-semibold animate-fade-in">
+    <div id="toast-success" role="status" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-emerald-600 text-white shadow-xl text-sm font-semibold animate-fade-in">
         <span class="material-symbols-outlined text-lg">check_circle</span>
         @TempData["Success"]
     </div>
