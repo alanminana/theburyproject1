@@ -14,7 +14,7 @@
 <!-- ============ ATENCIÓN · MENSAJES ============ -->
 <div class="phead">
     <div>
-        <h1><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-3.6A8.4 8.4 0 1 1 21 11.5z"></path></svg></span>Atención</h1>
+        <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-3.6A8.4 8.4 0 1 1 21 11.5z"></path></svg></span>Atención</h1>
         <div class="sub">@Model.Count mensajes · la respuesta es siempre manual.@(modoSimulacion ? " Modo simulación: los mensajes no se envían a ML." : "")</div>
     </div>
 </div>
@@ -37,7 +37,7 @@
 {
     <div class="card">
         <div class="empty">
-            <span class="eic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-3.6A8.4 8.4 0 1 1 21 11.5z"></path></svg></span>
+            <span class="eic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-3.6A8.4 8.4 0 1 1 21 11.5z"></path></svg></span>
             <b>Sin mensajes</b>
             <p>Los mensajes llegan por webhook. En modo simulación podés generar uno de prueba desde el detalle de una orden.</p>
         </div>
@@ -46,8 +46,8 @@
 else
 {
     <div class="card">
-        <table class="tbl">
-            <thead><tr><th>Fecha</th><th>Dirección</th><th>Orden</th><th>Mensaje</th><th>Estado</th><th style="text-align:right">Acción</th></tr></thead>
+        <table class="tbl" data-erp-cards>
+            <thead><tr><th data-card="half">Fecha</th><th data-card="half">Dirección</th><th data-card="half">Orden</th><th data-card="title">Mensaje</th><th data-card="half">Estado</th><th style="text-align:right" data-card="actions">Acción</th></tr></thead>
             <tbody>
                 @foreach (var m in Model)
                 {
@@ -96,7 +96,7 @@ else
                             <div class="rowacts">
                                 @if (m.OrderId.HasValue)
                                 {
-                                    <a asp-action="Orden" asp-route-id="@m.OrderId" class="iconbtn go" title="Ver conversación en la orden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg></a>
+                                    <a asp-action="Orden" asp-route-id="@m.OrderId" class="iconbtn go" title="Ver conversación en la orden" aria-label="Ver conversación de la orden @m.MeliOrderId"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg></a>
                                 }
                             </div>
                         </td>

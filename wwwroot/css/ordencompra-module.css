@@ -136,6 +136,85 @@
 
 .oc-touch { min-height: 2.75rem; min-width: 2.75rem; }
 
+/* Encabezado del panel de filtros: el alta baja a su propia línea cuando no entra al lado. */
+.oc-filter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.oc-filter-head__toggle {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.oc-filter-head__new {
+    justify-content: center;
+}
+
+@media (max-width: 639.98px) {
+    .oc-filter-head__hint { display: none; }
+    .oc-filter-head__new { width: 100%; }
+}
+
+/* Cinco columnas: orden, proveedor, estado, importe y acciones. */
+.oc-list td { vertical-align: top; }
+.oc-list__numero { display: inline-block; }
+
+.oc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+
+/* Con poco ancho (barra lateral abierta a 1024/1280) las acciones pasan a dos filas de tres. */
+@media (min-width: 640px) {
+    [data-oc-scroll]:has(.oc-list) { container-type: inline-size; }
+    .oc-actions { margin-left: auto; width: max-content; }
+}
+
+@container (max-width: 60rem) {
+    @media (min-width: 640px) {
+        .oc-actions { width: 8rem; }
+        /* Con la barra lateral abierta (1024) la tabla de cinco columnas no entra con anchos automáticos: el
+           proveedor se partía en cuatro líneas y el desplegable de productos empujaba las acciones fuera de vista.
+           Anchos fijos por columna (suman 100 %): nada ensancha la tabla y las acciones quedan siempre visibles. */
+        .oc-list { table-layout: fixed; }
+        .oc-list th:nth-child(1) { width: 18%; }
+        .oc-list th:nth-child(2) { width: 25%; }
+        .oc-list th:nth-child(3) { width: 19%; }
+        .oc-list th:nth-child(4) { width: 17%; }
+        .oc-list th:nth-child(5) { width: 21%; }
+        .oc-list [data-oc-wrap] { white-space: normal; }
+        /* Objetivo de 40px (estándar del ERP) en vez de 44px para que las cinco acciones entren en dos filas de tres. */
+        [data-oc-scroll-table].oc-list .row-action { width: 2.5rem; height: 2.5rem; }
+        /* Productos solicitados dentro de la columna angosta: la cantidad baja debajo del nombre en vez de
+           comerle el ancho (las palabras se partían letra por letra). */
+        .oc-items-details ul { padding-left: 0.5rem; }
+        .oc-items-details li { flex-direction: column; gap: 0.125rem; }
+    }
+}
+
+@container (max-width: 48rem) {
+    @media (min-width: 640px) {
+        .oc-list th,
+        .oc-list td { padding-inline: 0.5rem; }
+    }
+}
+
+@media (max-width: 639.98px) {
+    .oc-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .oc-actions > * { min-height: 2.75rem; justify-content: center; }
+    .oc-actions > form > button { width: 100%; min-height: 2.75rem; justify-content: center; }
+}
+
 /* Objetivo táctil de 44px en las acciones del listado (el estándar del ERP es 40px). */
 @media (min-width: 640px) {
     [data-oc-scroll-table] .row-action {
@@ -255,6 +334,29 @@ html.dark .ordencompra-product-toolbar {
     gap: 0.5rem;
 }
 
+.oc-dropdown {
+    max-height: 24rem;
+}
+
+/* El aviso de productos no asociados queda fijo al pie y siempre a la vista; solo scrollea la lista de opciones
+   (antes todo el desplegable scrolleaba y en teléfono el aviso quedaba cortado). */
+.oc-dropdown:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.oc-dropdown > #oc-lista-productos {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+.oc-dropdown > [role="note"] { flex-shrink: 0; }
+
+.oc-option[aria-selected="true"] {
+    background: color-mix(in srgb, var(--pal-accent) 16%, transparent);
+    box-shadow: inset 3px 0 0 var(--pal-accent);
+}
+
 /* Product table */
 .ordencompra-product-table-shell {
     border: 1px solid var(--pal-neutral-200);
@@ -294,7 +396,7 @@ html.dark .ordencompra-scroll-hint {
    (mayor especificidad que las utilities py-4/px-2 del markup) */
 .ordencompra-product-scroll th,
 .ordencompra-product-scroll td {
-    padding: 0.625rem 0.625rem;
+    padding: 0.625rem 0.5rem;
 }
 
 #empty-state td {
@@ -338,14 +440,19 @@ html.dark .ordencompra-summary-totals {
 
 @media (min-width: 768px) {
     .ordencompra-product-toolbar {
-        grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 6.5rem) minmax(7rem, 8rem) auto;
+        grid-template-columns: minmax(6rem, 8rem) minmax(8rem, 12rem) 1fr;
         align-items: end;
+    }
+
+    .ordencompra-product-toolbar__search {
+        grid-column: 1 / -1;
     }
 
     .ordencompra-add-button {
         width: auto;
         min-width: 10rem;
         justify-content: center;
+        justify-self: end;
     }
 }
 
@@ -418,7 +525,15 @@ html.dark .ordencompra-summary-totals {
 #main-content :is(a, button)[class~="h-10"] { min-height: 2.75rem; }
 
 /* Index: desplegable de productos solicitados (recibido de pedido) */
+.oc-items-details > summary { list-style: none; min-height: 1.75rem; }
 .oc-items-details > summary::-webkit-details-marker { display: none; }
+/* Solo con ancho de sobra el desplegable ensancha su columna; con poco ancho se queda en la columna y el
+   listado no genera scroll horizontal que esconda las acciones. */
+@container (min-width: 60rem) {
+    @media (min-width: 640px) {
+        .oc-items-details[open] { min-width: 12rem; }
+    }
+}
 .oc-items-details__icon { transition: transform 0.15s ease; }
 .oc-items-details[open] .oc-items-details__icon { transform: rotate(180deg); }
 
@@ -439,3 +554,12 @@ html.dark .ordencompra-summary-totals {
         position: static;
     }
 }
+
+/* Delete: la acción irreversible lleva peso visual propio (relleno sólido), no el tinte tenue del botón de peligro
+   genérico, que se leía como una acción secundaria. */
+.btn-erp-danger.oc-danger-solid {
+    background-color: var(--pal-danger-700);
+    color: #fff;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pal-danger-400) 55%, transparent);
+}
+.btn-erp-danger.oc-danger-solid:hover { background-color: var(--pal-danger-600); }

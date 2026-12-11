@@ -123,9 +123,9 @@ que la pantalla tenga defectos.
 | Catálogo e Inventario | `Catalogo`, `AlertaStock`, `MovimientoStock`, `Producto`, `CambiosPrecios` | 34 | Cerrado (modernización 2026-11-27/28) |
 | Listas de precio | `ListaPrecio` | 7 | Cerrado |
 | Proveedor | `Proveedor` | 5 | Cerrado; quedan estados NO VALIDADA |
-| Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); resto sin cierre registrado |
+| Órdenes de compra | `OrdenCompra` | 5 | Details revisada (2026-09-25); Index, Create/Edit y Delete intervenidas y cerradas con validación real (UI 2), requiere ajuste: Details 390/1024 |
 | Cuentas por pagar | `CuentaPorPagar` | 14 | Index cerrada; secundarias intervenidas (tanda modular 1), requiere ajuste |
-| Caja | `Caja` | 20 | Cerrado; Cheques sin cierre registrado |
+| Caja | `Caja` | 20 | Cerrado; Cheques intervenida (UI 2) |
 | Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
 | Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
@@ -136,9 +136,9 @@ que la pantalla tenga defectos.
 | Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
-| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Sin cierre registrado |
+| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2); `DiferenciasCambio` sin validar en la instancia real (compuerta de laboratorio), requiere ajuste |
 | Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; el resto sin cierre registrado |
-| Mercado Libre | `MercadoLibre1` | 19 | Sin auditoría de módulo (solo ajustes mobile puntuales) |
+| Mercado Libre | `MercadoLibre1` | 19 | Intervenido (UI 2); validado contra simulador local, requiere ajuste: sin cuenta real |
 | Identity | `Areas/Identity` | 16 | Login y Lockout revisadas (REQUIERE AJUSTE); resto son páginas por defecto |
 | Imports raíz | `Views/_ViewImports`, `_ViewStart` | 2 | NO APLICA |
 
@@ -2731,7 +2731,9 @@ modales (preexistentes en todo el módulo) y un falso positivo (texto casi negro
   asociado) aplicada sin explicación. El buscador avisa qué productos coinciden pero no están asociados (con enlace a la ficha); "sin
   proveedores para este producto" es un aviso fijo con enlace "Ir a Proveedores" y copy corregido ("o elegí otro producto", ya no
   "quitalo de la orden"); elegir un producto lleva el foco a Cantidad; los importes visibles usan formato `es-AR`
-  (`$ 1.234,50`; los hidden al servidor siguen con punto decimal).
+  (`$ 1.234,50`). Corrección (UI 2, verificada): los hidden que viajan al servidor llevan **coma** decimal y dos decimales, sin
+  miles (`1234,56`); `DecimalModelBinder` acepta coma o punto sin depender de la cultura. Los `type="number"` visibles entregan punto,
+  pero no se envían.
 - **OrdenCompra/Index**: botón "Proveedores", filtros Marca y Producto, columna Marca, avance de envío por fila con confirmación
   (tono primario, "Avanzar envío / Confirmar envío", dice de qué estado a cuál y que se puede revertir desde el detalle), botones según
   permisos; relleno de celdas reducido (la tabla desbordaba ~70px en 1440 y cortaba Acciones).
@@ -2896,3 +2898,82 @@ Estado: aprobada visualmente por el propietario (2026-11-28). Reabre solo los di
 - **Trampas:** una regla global centra las etiquetas con casilla (usar `.inv-opciones > .inv-opcion`); en WebKit el diálogo se cierra un ciclo después de Escape.
 - **Validado:** alta, edición, desactivación y baja con datos ficticios en Chromium (81 comprobaciones, con axe), Firefox y WebKit (70); 1440x900, 390x844, 320x568 y 683x384; escenarios CSP Enforce de catálogo 6/6; 1586 pruebas relacionadas sin fallas.
 - **NO VALIDADO:** diálogos con un usuario sin permiso de alta o edición en el navegador (cubierto por pruebas HTTP), lector de pantalla y dispositivo táctil físico.
+
+## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)
+
+Rama `task/ui2-coord` sobre `133ad7f7`, sin push ni PR. Solo frontend y pruebas: sin backend, permisos, cálculos,
+dependencias ni configuración. Estado de los tres módulos: **REQUIERE AJUSTE** (quedan superficies NO VALIDADAS, abajo).
+
+| Módulo | Cambios | Nielsen /40: autoevaluación | Nielsen /40: evaluador a ciegas |
+|---|---|---|---|
+| Órdenes de compra: `Index`, `Create`/`Edit`, `Delete` | Listado de cinco columnas con acciones visibles y tarjetas sin desborde; alta con proveedor primero, errores por campo y buscador con flechas; eliminar lista los productos; cierre: Index a 1024 con detalle abierto sin desborde, filtros sin truncar, aviso de no asociados fijo al pie, botón destructivo sólido. `Details` sin cambios | 23 → 29 | 23,2 → 26,8 |
+| Mercado Libre (`MercadoLibre1`) | Tablas como tarjetas en teléfono; pestañas con teclado; anti doble envío; acciones según permisos; scripts inline a assets; cierre: estados, operaciones y orígenes en español (`_MlTexto.cshtml`), Acciones fijas a la derecha entre 640 y 1279 px, navegación del canal con las 8 opciones en teléfono, editar por fila en Borradores | 22 → 29 | 23,6 → 26,8 |
+| `Caja/Cheques`, `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | Moneda explícita (ARS/USD); jerarquía de importes; Créditos en teléfono como tarjetas; Diferencias reagrupada; cierre: Recibir sin importes partidos a 1024, Diferencias con aviso y degradados de desplazamiento en todo ancho que desborda | 23 → 29 | 23,6 → 26,9 |
+
+**Evaluación visual independiente.** 165 pares de capturas (Chromium, 1440/1024/390) anonimizados con la asignación A/B al azar por
+par; el evaluador no vio código, informes ni puntajes. Sobre los comparables (158; 7 excluidos por estado o datos distintos): la
+versión nueva gana 144, empata 13 y pierde 1 (Borradores 1440, falta la acción de editar por fila; restaurada). La mejora medida
+es de unos 3,3 puntos Nielsen, menor que la autoevaluada (unos 6): los puntajes de los ejecutores sobreestiman. Limitación: captura
+estática; heurísticas de interacción puntuadas igual en ambas versiones.
+
+Validación sobre la rama integrada `d5650a10`: harness JS 197/197; .NET focalizadas (MercadoLibre, OrdenCompra, Cheque, Dolar,
+Cambio, Csp, Contract) 2362 correctas / 0 fallos / 68 omitidas; `css:check` y `git diff --check` correctos. Recorridos en Chromium,
+Firefox y WebKit sobre datos sintéticos con CSP Enforce, sin desbordes de página ni errores de consola o HTTP en las pantallas
+alcanzables. Codex adversarial aprobó la rama previa (`08130a5a`); los tres commits de cierre son CSS, vistas, un parcial de
+texto, un script de 8 líneas y comentarios, revisados por el coordinador.
+
+**Órdenes de compra: validado.** Guardado real de edición y alta con decimales (persisten y coinciden en los tres navegadores; un
+solo POST), errores de servidor (fechas, descuento, concurrencia, orden recibida) con foco y datos conservados, 500 y corte de red,
+permisos con cuatro roles sintéticos (solo ver, editor sin cancelar, solo recibir, sin acceso; también POST directos). Tema claro:
+NO APLICA, el ERP es solo oscuro (`<html class="dark">` fijo; las capturas con esquema claro son idénticas).
+
+**Mercado Libre: validado contra simulador local** (no cuenta real), servidor real: conectar, probar conexión, importar
+publicaciones y órdenes, pausar, editar precio, sincronizar, aumento masivo, publicar borrador, responder pregunta, envío y
+desvincular, cada una en éxito, 500 y 401. Barrido de 99 páginas en tres navegadores. Permisos: 21 acciones por POST con usuarios
+sintéticos. La vista 19 es `_ViewStart.cshtml` (sin superficie visible).
+
+Operaciones que exigen cuenta real: conectar/OAuth (credenciales y `RedirectUri` registrada); probar conexión e importar
+(cuenta); pausar, reactivar, finalizar y editar publicación (publicación real; fotos con URL pública); sincronizar y aplicar o
+revertir aumentos (publicaciones reales); publicar borrador (categorías y atributos importados y un ítem aceptado); preguntas y
+mensajes (reales); envío, reclamos y devoluciones (envío o reclamo real); crear venta (cliente ML configurado); liquidar (caja
+abierta y neto real); webhooks (cuenta con webhook).
+
+**Dólares: validado** (Cheques, CajaDolares con Recibir de una cuota, caja cerrada y sin cotización, CreditosDolares) con permisos
+sintéticos. `DiferenciasCambio`: instancia real **NO VALIDADA**; `IInstalacionDolares.EsLaboratorio()` exige Development,
+`(localdb)\MSSQLLocalDB` y una de las bases `TheBuryDolar_f4/_f47/_f48/_f49/_f5`, ya existentes y ajenas; fuera de ellas responde
+404. Validada con un servidor de prueba (mismo código, doble `InstalacionDolaresDePrueba` ya existente en los tests, no
+commiteado). ERP sin tema claro. Tabla con desplazamiento horizontal interno entre 640 y ~1320 px (necesita ~960 px), con aviso y
+degradados.
+
+**NO VALIDADO / pendiente**
+- `DiferenciasCambio` en la instancia real (requiere decisión del propietario sobre la compuerta, criterio C-13/VP-06).
+- Mercado Libre contra cuenta real; importación de catálogo, subida de imágenes y liquidación en caja; crear venta con cliente ML.
+- Órdenes de compra: pestaña activa cortada en `Index` 390, vista por el evaluador y no reproducida (componente compartido `_ModuloTabs`).
+- `CajaDolares/RegistrarMovimiento` con error a 390: el botón Registrar queda unos 156 px bajo el primer viewport.
+
+**Sin corregir (frontend compartido y backend)**
+- `tailwind-input.css` sigue redeclarando `sm:grid-cols-2`/`3`; no se tocó globalmente (cambia `Reporte/*`, diálogos de Producto,
+  `Venta/Confirmacion` y `Venta/Details`). `DiferenciasCambio` lo resuelve localmente.
+- Backend, Mercado Libre: (a) los contadores de `Listings` se calculan sobre la lista filtrada
+  (`MercadoLibreController.cs:199-201`, `MercadoLibreListingService.cs:146-176`; con `?filtro=vinculadas` dice «2 importadas · 0 sin
+  vincular» con 7 en total); (b) «Probar conexión» solo exige `view` (`MercadoLibreController.cs:172-185`) y el botón se muestra sin
+  permiso; (c) con CSP Enforce, `form-action 'self'` bloquea Conectar en Chromium y WebKit (`Security/Csp.cs:50`); (d) `img-src`
+  bloquea las fotos de Mercado Libre (`Csp.cs:42`). (c) y (d) solo aplican si el propietario activa Enforce (hoy `Off`).
+- Ficha de proveedor: la tarjeta de órdenes muestra la cantidad a quien no tiene `ordenescompra.view` (sin enlaces).
+- Mensajes de error de Mercado Libre con rutas técnicas (`GET /users/me`); códigos externos (`SubStatus`, `TrackingMethod`) sin
+  traducir.
+
+### Integración final de la segunda tanda (2026-12-11)
+
+Rama `task/ui2-final` = `origin/main` (5cb35e8f) + `task/ui2-coord` + política de tandas (`7766f2d3`), una sola PR.
+
+**Corregido en esta pasada**
+- `shared-ui.js`: el guard `data-prevent-double-submit` se libera también con `offline`/`online` (WebKit no navega ni dispara `pageshow` si la red corta el envío). Solo rehabilita el botón: no reenvía nada, así que con resultado desconocido decide la persona. Pruebas en Chromium, Firefox y WebKit (la de corte falla con el JS anterior).
+- Mercado Libre: las miniaturas bloqueadas por `img-src` o caídas muestran «Sin vista previa» en lugar de imagen rota. La CSP no se tocó.
+- Órdenes de compra `Details`: «Cambiar estado» y «Recepcionar» se ofrecían a quien solo tenía `ordenescompra.view` (el POST ya devolvía 403). Ahora exigen `update` / `receive`, igual que el controller; prueba HTTP nueva. Con `view` solo se muestra el aviso de falta de permiso.
+
+**Validado** (servidor sintético en base `_sint` nueva, Development, CSP Enforce; Chromium, Firefox, WebKit; 1440/1024/390; sin desbordes, errores de consola ni violaciones CSP): `cajero` y `contador` reales del seed (Caja, Cheques, accesos denegados a CreditosDolares, OrdenCompra y DiferenciasCambio); roles sintéticos de Mercado Libre solo-ver y vincula/ordena (páginas permitidas, 403 en el resto, formularios visibles según permiso); `OrdenCompra/Details` a 390 y 1024.
+
+**Compuerta de Diferencias de cambio** (`CriterioPendienteDolares.DiferenciaDeCambio`, C-13/VP-06): el criterio contable es del contador y está sin resolver; la superficie solo abre en el laboratorio (`EsLaboratorioFase4`: Development + `(localdb)\MSSQLLocalDB` + una base de la lista cerrada `TheBuryDolar_f4/f47/f48/f49/f5`). Todas esas bases existen y son ajenas, así que no se validó en una instalación: con la instalación sintética responde 404 (también al `contador`, que sí tiene `reportes.view`), como corresponde. Sigue validada solo con el doble de pruebas. No se tocó la compuerta.
+
+**Bloqueo que requiere decisión de seguridad (no es frontend)**: con CSP Enforce, «Conectar» es un POST que responde 302 a Mercado Libre y `form-action 'self'` (`Security/Csp.cs:50`) lo bloquea en Chromium y WebKit. Un `fetch` tampoco sirve (`connect-src 'self'`, redirección opaca). Opciones: permitir solo los hosts de autorización de Mercado Libre en `form-action`, o que el POST devuelva la URL y la navegación la haga un enlace. Hoy Enforce está en `Off`. Las fotos de Mercado Libre requieren `img-src` (o un proxy propio): igual decisión.

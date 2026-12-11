@@ -16,45 +16,45 @@
 <!-- ============ ÓRDENES ============ -->
 <div class="phead">
     <div>
-        <h1><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"></path><path d="M9 13h6M9 17h6"></path></svg></span>Órdenes</h1>
+        <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"></path><path d="M9 13h6M9 17h6"></path></svg></span>Órdenes</h1>
         <div class="sub">@Model.Count órdenes · las ventas ML quedan pendientes de liquidación (no son efectivo directo)</div>
     </div>
     <div class="acts">
         <span class="actlbl">Acciones</span>
-        <form asp-action="OrdenesImportarRecientes" method="post">
+        <form asp-action="OrdenesImportarRecientes" method="post" data-prevent-double-submit>
             @Html.AntiForgeryToken()
-            <button type="submit" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Importar recientes</button>
+            <button type="submit" class="btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Importar recientes</button>
         </form>
         @if (puedeGenerarOrdenSimulada)
         {
-            <form asp-action="OrdenGenerarSimulada" method="post">
+            <form asp-action="OrdenGenerarSimulada" method="post" data-prevent-double-submit>
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1l-5-10V3"></path></svg>Generar QA</button>
+                <button type="submit" class="btn ghost"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1l-5-10V3"></path></svg>Generar QA</button>
             </form>
         }
         @if (puedeGenerarOrdenOperativaSimulada)
         {
-            <form asp-action="OrdenGenerarOperativaSimulada" method="post" data-confirm="Generar una orden operativa simulada local? No llama a Mercado Libre, pero permite crear venta interna y descontar stock ERP." data-confirm-tone="primary">
+            <form asp-action="OrdenGenerarOperativaSimulada" method="post" data-prevent-double-submit data-confirm="Generar una orden operativa simulada local? No llama a Mercado Libre, pero permite crear venta interna y descontar stock ERP." data-confirm-tone="primary">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M7 8h10M7 12h10M7 16h6"></path></svg>Operativa simulada</button>
+                <button type="submit" class="btn ghost"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M7 8h10M7 12h10M7 16h6"></path></svg>Operativa simulada</button>
             </form>
         }
     </div>
 </div>
 
 <div class="filters">
-    <a asp-action="Ordenes" class="@FChip("")">Todas <span class="cnt">@Model.Count</span></a>
-    <a asp-action="Ordenes" asp-route-filtro="pendientes" class="@FChip("pendientes")">Pendientes <span class="cnt">@pendientes</span></a>
-    <a asp-action="Ordenes" asp-route-filtro="venta-creada" class="@FChip("venta-creada")">Con venta <span class="cnt">@conVenta</span></a>
-    <a asp-action="Ordenes" asp-route-filtro="liquidadas" class="@FChip("liquidadas")">Liquidadas <span class="cnt">@liquidadas</span></a>
-    <a asp-action="Ordenes" asp-route-filtro="devoluciones" class="@FChip("devoluciones")">Devoluciones <span class="cnt">@devoluciones</span></a>
+    <a asp-action="Ordenes" class="@FChip("")" aria-current="@(FChip("") == "fchip on" ? "page" : null)">Todas <span class="cnt">@Model.Count</span></a>
+    <a asp-action="Ordenes" asp-route-filtro="pendientes" class="@FChip("pendientes")" aria-current="@(FChip("pendientes") == "fchip on" ? "page" : null)">Pendientes <span class="cnt">@pendientes</span></a>
+    <a asp-action="Ordenes" asp-route-filtro="venta-creada" class="@FChip("venta-creada")" aria-current="@(FChip("venta-creada") == "fchip on" ? "page" : null)">Con venta <span class="cnt">@conVenta</span></a>
+    <a asp-action="Ordenes" asp-route-filtro="liquidadas" class="@FChip("liquidadas")" aria-current="@(FChip("liquidadas") == "fchip on" ? "page" : null)">Liquidadas <span class="cnt">@liquidadas</span></a>
+    <a asp-action="Ordenes" asp-route-filtro="devoluciones" class="@FChip("devoluciones")" aria-current="@(FChip("devoluciones") == "fchip on" ? "page" : null)">Devoluciones <span class="cnt">@devoluciones</span></a>
 </div>
 
 @if (Model.Count == 0)
 {
     <div class="card">
         <div class="empty">
-            <span class="eic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"></path><path d="M9 13h6M9 17h6"></path></svg></span>
+            <span class="eic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"></path><path d="M9 13h6M9 17h6"></path></svg></span>
             <b>Sin órdenes</b>
             <p>Las órdenes llegan automáticamente por webhook, o podés traerlas con "Importar recientes".</p>
         </div>
@@ -63,10 +63,10 @@
 else
 {
     <div class="card">
-        <table class="tbl">
+        <table class="tbl" data-erp-cards>
             <thead><tr>
-                <th>Orden</th><th>Fecha</th><th>Comprador</th><th class="num">Total</th><th class="num">Neto est.</th>
-                <th>Estado ML</th><th>Interno</th><th>Envío</th><th style="text-align:right">Acciones</th>
+                <th data-card="title">Orden</th><th data-card="half">Fecha</th><th data-card="half">Comprador</th><th class="num" data-card="half">Total</th><th class="num" data-card="half">Neto est.</th>
+                <th data-card="half">Estado ML</th><th data-card="half">Interno</th><th>Envío</th><th style="text-align:right" data-card="actions">Acciones</th>
             </tr></thead>
             <tbody>
                 @foreach (var orden in Model)
@@ -91,14 +91,14 @@ else
                             @{
                                 var mlStag = orden.Status == "paid" ? "active" : orden.Status == "cancelled" ? "inactive" : "paused";
                             }
-                            <span class="stag @mlStag">@orden.Status</span>
+                            <span class="stag @mlStag">@await Html.PartialAsync("_MlTexto", ("orden", orden.Status))</span>
                             @if (orden.DevolucionEstado != MercadoLibreDevolucionEstado.Ninguna)
                             {
-                                <div class="le" style="font-size:var(--erp-fs-min, 0.75rem);color:var(--amber);margin-top:3px">devolución: @orden.DevolucionEstado</div>
+                                <div class="le" style="font-size:var(--erp-fs-min, 0.75rem);color:var(--amber);margin-top:3px">devolución: @await Html.PartialAsync("_MlTexto", ("devolucion", orden.DevolucionEstado.ToString()))</div>
                             }
                             @if (orden.TieneClaimPendiente)
                             {
-                                <div class="le" style="font-size:var(--erp-fs-min, 0.75rem);color:var(--red);margin-top:3px">claim pendiente (@orden.ClaimsPendientes)</div>
+                                <div class="le" style="font-size:var(--erp-fs-min, 0.75rem);color:var(--red);margin-top:3px">reclamo pendiente (@orden.ClaimsPendientes)</div>
                             }
                         </td>
                         <td>
@@ -131,7 +131,7 @@ else
                             @if (orden.ShipmentId.HasValue)
                             {
                                 var envCls = orden.EnvioRequiereAtencion ? "bad" : orden.EstadoEnvioInterno == MercadoLibreShipmentEstadoInterno.Entregado ? "ok" : "info";
-                                <span class="chip @envCls"><span class="dot"></span>@orden.EstadoEnvioInterno</span>
+                                <span class="chip @envCls"><span class="dot"></span>@System.Text.RegularExpressions.Regex.Replace(orden.EstadoEnvioInterno.ToString(), "(?<=[a-z])[A-Z]", m => " " + char.ToLowerInvariant(m.Value[0]))</span>
                                 @if (!string.IsNullOrEmpty(orden.TrackingNumber))
                                 {
                                     <div class="le" style="font-family:var(--mono);font-size:var(--erp-fs-min, 0.75rem);color:var(--faint);margin-top:3px;max-width:150px;overflow:hidden;text-overflow:ellipsis" title="@orden.TrackingNumber">@orden.TrackingNumber</div>
@@ -144,10 +144,10 @@ else
                         </td>
                         <td>
                             <div class="rowacts">
-                                <a asp-action="Orden" asp-route-id="@orden.Id" class="iconbtn go" title="Abrir orden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg></a>
+                                <a asp-action="Orden" asp-route-id="@orden.Id" class="iconbtn go" title="Abrir orden" aria-label="Abrir orden @orden.MeliOrderId"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg></a>
                                 @if (orden.EstadoInterno == MercadoLibreOrderEstadoInterno.PendienteVinculacion)
                                 {
-                                    <a asp-action="Orden" asp-route-id="@orden.Id" class="iconbtn" title="Crear venta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg></a>
+                                    <a asp-action="Orden" asp-route-id="@orden.Id" class="iconbtn" title="Crear venta" aria-label="Crear venta de la orden @orden.MeliOrderId"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg></a>
                                 }
                             </div>
                         </td>

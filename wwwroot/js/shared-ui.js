@@ -190,7 +190,10 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
  * respuesta no puede registrar la operación dos veces. Corre en burbuja, después de jQuery Validate y de
  * data-confirm-message (csp-actions.js): si algún handler canceló el envío (validación, confirmación pendiente) no bloquea
  * nada; el bloqueo se aplica solo cuando el envío sigue adelante (incluido el reenvío tras confirmar).
- * Se libera al volver con el botón "atrás" (bfcache) y como salvaguarda a los 20 s sin navegación.
+ * Se libera al volver con el botón "atrás" (bfcache), cuando el navegador informa un cambio de conectividad
+ * (offline/online: en WebKit un envío cortado por la red NO navega ni dispara pageshow y el botón quedaba bloqueado) y
+ * como salvaguarda a los 20 s sin navegación. Liberar solo rehabilita el botón: nunca reenvía; con resultado desconocido
+ * la decisión de reintentar queda en la persona (el servidor sigue siendo la autoridad frente a duplicados).
  */
 (function () {
     'use strict';
@@ -223,6 +226,13 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
         }, 0);
         window.setTimeout(function () { unlock(form); }, 20000);
     });
+    // Corte o regreso de la red mientras un envío está pendiente: el navegador no navegó (si lo hubiera hecho, esta página
+    // ya no existiría), así que el formulario puede volver a enviarse manualmente. No se reenvía nada automáticamente.
+    function liberarPendientes() {
+        document.querySelectorAll('form[data-prevent-double-submit][data-submitting="1"]').forEach(unlock);
+    }
+    window.addEventListener('offline', liberarPendientes);
+    window.addEventListener('online', liberarPendientes);
     window.addEventListener('pageshow', function (e) {
         if (!e.persisted) return;
         document.querySelectorAll('form[data-prevent-double-submit]').forEach(unlock);

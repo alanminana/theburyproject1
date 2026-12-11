@@ -134,3 +134,37 @@
 .moneda-equivalente { display: block; font-size: 0.75rem; color: var(--pal-neutral-400); }
 /* El nombre conserva un ancho legible: sin esto, las columnas de importes lo parten palabra por palabra. */
 @media (min-width: 768px) { .moneda-tabla td.moneda-producto { min-width: 13rem; } }
+
+/* ── UI2 dólares: Créditos en dólares y Diferencias de cambio (acotado a esas pantallas) ── */
+[data-creditos-dolares] .cur-chip,
+[data-diferencias-cambio] .cur-chip { margin-inline-start: 0.25rem; padding: 0 0.4rem; }
+[data-creditos-dolares] .estado-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.5rem; }
+[data-creditos-dolares] .estado-grid > div { padding: 0.5rem 0.75rem; border: 1px solid var(--pal-neutral-800); border-radius: 0.75rem; }
+[data-creditos-dolares] .estado-grid__ancho { grid-column: 1 / -1; }
+[data-creditos-dolares] .estado-grid > .estado-aviso { border-color: color-mix(in srgb, var(--pal-warning-500) 35%, transparent); background: color-mix(in srgb, var(--pal-warning-500) 7%, transparent); }
+[data-creditos-dolares] .estado-grid > .estado-ok { border-color: color-mix(in srgb, var(--pal-success-500) 35%, transparent); }
+[data-creditos-dolares] textarea.moneda-input { max-width: 40rem; }
+[data-creditos-dolares] .plan-form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; width: 100%; }
+[data-creditos-dolares] .plan-form .moneda-input { flex: 1 1 10rem; max-width: 22rem; width: auto; }
+[data-creditos-dolares] .cond-form { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 10rem) minmax(0, 1fr); align-items: end; gap: 0.5rem 0.75rem; width: 100%; text-align: start; }
+[data-creditos-dolares] .cond-form > .cond-form__motivo { grid-column: 1 / 3; }
+[data-creditos-dolares] .cond-form > button { justify-self: end; }
+[data-creditos-dolares] .cond-form__check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+@media (max-width: 639.98px) {
+    [data-creditos-dolares] .plan-form .moneda-input { flex-basis: 100%; max-width: none; }
+    [data-creditos-dolares] .cond-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-creditos-dolares] .cond-form > .cond-form__motivo,
+    [data-creditos-dolares] .cond-form__check,
+    [data-creditos-dolares] .cond-form > button { grid-column: 1 / -1; }
+}
+/* Entre 640 y 1279 la columna del formulario no admite tres campos en fila: sin esto la casilla se recorta. */
+@media (min-width: 640px) and (max-width: 1279.98px) {
+    [data-creditos-dolares] .cond-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-creditos-dolares] .cond-form > .cond-form__motivo,
+    [data-creditos-dolares] .cond-form__check,
+    [data-creditos-dolares] .cond-form > button { grid-column: 1 / -1; }
+}
+[data-diferencias-cambio] .total-neto { border-color: color-mix(in srgb, var(--pal-accent) 40%, transparent); }
+[data-diferencias-cambio] .dif-totales,
+[data-diferencias-cambio] .dif-subtotales { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+[data-diferencias-cambio] .dif-subtotales { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }

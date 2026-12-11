@@ -885,6 +885,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             OrdenCompraConRecepcionUserId, "test-oc-con-recepcion-role-id", "TestOcConRecepcionRole", 9610,
             "ordenescompra.view", "ordenescompra.update", "ordenescompra.receive");
 
+    public const string OrdenCompraSoloVerUserId = "test-oc-solo-ver-id";
+
+    /// <summary>UI2: solo consulta órdenes de compra (ordenescompra.view): el detalle no debe ofrecer cambiar estado ni recepcionar.</summary>
+    public Task SeedUserWithOrdenCompraSoloVerAsync() =>
+        SeedPermissionUserAsync(
+            OrdenCompraSoloVerUserId, "test-oc-solo-ver-role-id", "TestOcSoloVerRole", 9670,
+            "ordenescompra.view");
+
     public const string OrdenCompraCancelaUserId = "test-oc-cancela-id";
 
     /// <summary>H9-M6: ordenescompra.view + update + cancel (puede cancelar y eliminar órdenes).</summary>

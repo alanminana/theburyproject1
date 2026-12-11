@@ -34,30 +34,6 @@
     <partial name="_OrdenCompraModuleStyles" />
 }
 
-<!-- Validation Errors -->
-@if (!ViewData.ModelState.IsValid)
-{
-    <div id="banner-errores" class="flex flex-1 flex-col items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 sm:flex-row sm:items-center mb-4">
-        <div class="flex items-center gap-3">
-            <span class="material-symbols-outlined text-red-500" aria-hidden="true">error</span>
-            <div class="flex flex-col gap-1">
-                <p class="text-white text-sm font-bold leading-tight">Corrige los errores antes de continuar</p>
-                <div class="text-slate-400 text-sm font-normal">
-                    @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-                    {
-                        <p>@error.ErrorMessage</p>
-                    }
-                </div>
-            </div>
-        </div>
-        <button type="button" data-dismiss-target="banner-errores"
-                class="text-sm font-bold leading-normal flex items-center gap-2 text-white opacity-70 hover:opacity-100">
-            Cerrar
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-        </button>
-    </div>
-}
-
 <!-- Header compacto -->
 <div class="oc-head mb-4">
     <div class="oc-head__title">
@@ -76,6 +52,46 @@
     </div>
 </div>
 
+@if (!ViewData.ModelState.IsValid)
+{
+    var etiquetas = new Dictionary<string, string>
+    {
+        ["ProveedorId"] = "Proveedor",
+        ["FechaEmision"] = "Fecha de emisión",
+        ["FechaEntregaEstimada"] = "Fecha de entrega estimada",
+        ["Estado"] = "Estado",
+        ["Observaciones"] = "Observaciones"
+    };
+    <div id="banner-errores" role="alert" tabindex="-1" class="mb-4 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+        <span class="material-symbols-outlined text-red-500" aria-hidden="true">error</span>
+        <div class="min-w-0 flex-1">
+            <p class="text-white text-sm font-bold leading-tight">Corregí los errores antes de continuar</p>
+            <ul class="mt-1 space-y-1 text-sm text-slate-300">
+                @foreach (var entrada in ViewData.ModelState)
+                {
+                    foreach (var error in entrada.Value!.Errors)
+                    {
+                        <li>
+                            @if (etiquetas.TryGetValue(entrada.Key, out var etiqueta))
+                            {
+                                <a href="#@entrada.Key" class="font-semibold text-white underline">@etiqueta</a><span>: @error.ErrorMessage</span>
+                            }
+                            else
+                            {
+                                @error.ErrorMessage
+                            }
+                        </li>
+                    }
+                }
+            </ul>
+        </div>
+        <button type="button" data-dismiss-target="banner-errores" aria-label="Cerrar errores"
+                class="oc-touch inline-flex items-center justify-center rounded-lg text-white hover:bg-red-500/10">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+    </div>
+}
+
 <form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden" data-prevent-double-submit>
     @Html.AntiForgeryToken()
     @if (esEdicion)
@@ -84,24 +100,20 @@
         <input type="hidden" asp-for="RowVersion" />
     }
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <!-- Left Column: Form Details -->
-        <div class="lg:col-span-2 flex flex-col gap-4">
+        <div class="xl:col-span-2 flex flex-col gap-4">
             <!-- Datos Generales Card -->
             <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 shadow-sm">
                 <h2 class="text-white text-base font-bold mb-3 flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">description</span>
                     Datos Generales
                 </h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <label class="flex flex-col gap-1.5">
-                        <span class="text-slate-300 text-sm font-medium">Número de Orden</span>
-                        <input type="text" asp-for="Numero" readonly
-                               class="rounded-lg border border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed h-10 px-3 focus:ring-0" />
-                    </label>
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
+                    <div class="flex flex-col gap-1.5 md:col-span-4">
                     <label class="flex flex-col gap-1.5">
                         <span class="text-slate-300 text-sm font-medium">Proveedor</span>
-                        <select asp-for="ProveedorId"
+                        <select asp-for="ProveedorId" aria-describedby="ordencompra-proveedor-info"
                                 class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none">
                             <option value="">Seleccione un proveedor</option>
                             @if (proveedores != null)
@@ -113,17 +125,31 @@
                             }
                         </select>
                     </label>
+                        <span asp-validation-for="ProveedorId" class="text-xs font-semibold text-rose-400 empty:hidden"></span>
+                        <p id="ordencompra-proveedor-info" class="text-xs text-slate-400" aria-live="polite"></p>
+                    </div>
+                    <label class="flex flex-col gap-1.5 md:col-span-2">
+                        <span class="text-slate-300 text-sm font-medium">Número de Orden</span>
+                        <input type="text" asp-for="Numero" readonly
+                               class="rounded-lg border border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed h-10 px-3 focus:ring-0" />
+                    </label>
+                    <div class="flex flex-col gap-1.5 md:col-span-2">
                     <label class="flex flex-col gap-1.5">
                         <span class="text-slate-300 text-sm font-medium">Fecha Emisión</span>
                         <input type="date" data-fecha="hoy" asp-for="FechaEmision"
                                class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none" />
                     </label>
+                        <span asp-validation-for="FechaEmision" class="text-xs font-semibold text-rose-400 empty:hidden"></span>
+                    </div>
+                    <div class="flex flex-col gap-1.5 md:col-span-2">
                     <label class="flex flex-col gap-1.5">
                         <span class="text-slate-300 text-sm font-medium">Fecha Entrega Estimada</span>
                         <input type="date" data-fecha="futura" asp-for="FechaEntregaEstimada"
                                class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none" />
                     </label>
-                    <label class="flex flex-col gap-1.5">
+                        <span asp-validation-for="FechaEntregaEstimada" class="text-xs font-semibold text-rose-400 empty:hidden"></span>
+                    </div>
+                    <label class="flex flex-col gap-1.5 md:col-span-2">
                         <span class="text-slate-300 text-sm font-medium">Estado</span>
                         @if (esEdicion)
                         {
@@ -143,9 +169,9 @@
                             </select>
                         }
                     </label>
-                    <label class="flex flex-col gap-1.5">
+                    <label class="flex flex-col gap-1.5 md:col-span-6">
                         <span class="text-slate-300 text-sm font-medium">Observaciones</span>
-                        <textarea asp-for="Observaciones" rows="1"
+                        <textarea asp-for="Observaciones" rows="2"
                                   class="rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 min-h-10 focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-y"
                                   placeholder="Notas adicionales sobre la orden..."></textarea>
                     </label>
@@ -183,7 +209,7 @@
                                    class="w-full rounded-lg border border-slate-700 bg-slate-900 text-white h-10 pl-10 pr-4 focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                                    placeholder="Código o nombre..." autocomplete="off" />
                             <!-- Dropdown de resultados -->
-                            <div id="dropdown-productos" role="listbox" class="absolute z-30 left-0 right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl max-h-48 overflow-y-auto hidden"></div>
+                            <div id="dropdown-productos" class="oc-dropdown absolute z-30 left-0 right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-y-auto hidden"></div>
                         </div>
                     </label>
                     <label class="flex flex-col gap-1.5 ordencompra-product-toolbar__field">
@@ -204,6 +230,7 @@
                     </button>
                 </div>
                 <!-- Table of Products -->
+                <p class="sr-only" id="ordencompra-resultados-estado" role="status"></p>
                 <div class="ordencompra-product-table-shell"
                      data-oc-scroll
                      style="--oc-scroll-min-width: 42rem; --oc-scrollbar-gutter: stable both-edges; --oc-scroll-fade-bottom: 0.5rem;">
@@ -229,9 +256,10 @@
                                     <!-- Empty State (visible when no products) -->
                                     <tr id="empty-state">
                                         <td colspan="5" class="text-center">
-                                            <div class="flex flex-col items-center gap-2 opacity-40">
-                                                <span class="material-symbols-outlined text-4xl" aria-hidden="true">inventory</span>
-                                                <p class="text-slate-400 text-base">No hay productos agregados</p>
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">inventory</span>
+                                                <p class="text-slate-300 text-sm font-semibold">No hay productos agregados</p>
+                                                <p class="text-slate-400 text-xs">Buscalos por nombre o código en el campo de arriba.</p>
                                             </div>
                                         </td>
                                     </tr>
@@ -251,6 +279,10 @@
                     Los precios unitarios ya incluyen IVA; el IVA se muestra desglosado sin sumarse al total.
                 </p>
                 <div class="space-y-3 ordencompra-summary-totals">
+                    <div class="flex justify-between items-center text-slate-400 text-sm">
+                        <span>Productos</span>
+                        <span class="font-semibold text-white" id="lbl-productos">Sin productos</span>
+                    </div>
                     <label class="flex flex-col gap-1.5 pb-3 border-b border-slate-800">
                         <span class="text-slate-300 text-sm font-medium">Aplicar Descuento ($)</span>
                         <input data-rule="monto" type="number" id="inp-descuento" step="0.01" placeholder="0.00" value="@descuentoInicial"

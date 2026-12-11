@@ -82,6 +82,40 @@ public class OrdenCompraBacklogHttpTests : IClassFixture<CustomWebApplicationFac
         }));
 
     [Fact]
+    public async Task Details_SoloConsulta_NoOfreceCambiarEstadoNiRecepcionarYElPostSigueBloqueado()
+    {
+        await _factory.SeedUserWithOrdenCompraSoloVerAsync();
+        await _factory.SeedUserWithOrdenCompraSinRecepcionAsync();
+        var id = await SeedOrdenConfirmadaAsync();
+
+        // Con view + update (editor) el detalle sí ofrece cambiar estado: el control no oculta de más.
+        using (var editor = _factory.CreateClientWithUserId(CustomWebApplicationFactory.OrdenCompraSinRecepcionUserId))
+        {
+            var (htmlEditor, _) = await DetailsAsync(editor, id);
+            Assert.Contains("id=\"form-cambiar-estado\"", htmlEditor);
+        }
+
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.OrdenCompraSoloVerUserId);
+        var response = await client.GetAsync($"/OrdenCompra/Details/{id}");
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        Assert.DoesNotContain("id=\"form-cambiar-estado\"", html);
+        Assert.DoesNotContain("id=\"form-recepcionar\"", html);
+        Assert.DoesNotContain("href=\"#recepcion-panel\"", html);
+        Assert.Contains("no tiene permiso para cambiar el estado", html);
+
+        var post = await client.PostAsync("/OrdenCompra/CambiarEstado", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["id"] = id.ToString(),
+            ["nuevoEstado"] = ((int)EstadoOrdenCompra.EnTransito).ToString()
+        }));
+        Assert.NotEqual(HttpStatusCode.OK, post.StatusCode);
+        var (estado, _) = await LeerAsync(id);
+        Assert.Equal(EstadoOrdenCompra.Confirmada, estado);
+    }
+
+    [Fact]
     public async Task CambiarEstado_ARecibida_SinPermisoDeRecepcion_NoCambiaYLaVistaNoLoOfrece()
     {
         await _factory.SeedUserWithOrdenCompraSinRecepcionAsync();

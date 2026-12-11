@@ -16,9 +16,9 @@ const ORIGIN = 'http://harness.test';
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').replace(/\r\n/g, '\n');
 const PARTIAL = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
 
-// El script de publicación vive en la vista: se sirve el bloque real (sin Razor) como archivo externo.
+// El script de publicación es un archivo del módulo; del markup real solo se toma la etiqueta del formulario.
 const BORRADOR = leer('Views/MercadoLibre1/Borrador.cshtml');
-const BORRADOR_JS = BORRADOR.slice(BORRADOR.lastIndexOf('<script>') + 8, BORRADOR.lastIndexOf('</script>'));
+const BORRADOR_JS = leer('wwwroot/js/mercadolibre-borrador.js');
 const BORRADOR_FORM = /id="ml-publish-form"[^>]*?(data-confirm="[^"]*"[^>]*)>/.exec(BORRADOR)?.[1] ?? '';
 
 async function montar(page, cuerpo, scripts, responder) {
@@ -201,28 +201,29 @@ test('orden de compra sin confirmador: no envía sin preguntar', async ({ page }
 });
 
 // Contrato de las vistas: [archivo, acción o fragmento que identifica la etiqueta, tono, anti doble envío].
+// En Mercado Libre todo POST bloquea el doble envío (UI 2).
 const ML = 'Views/MercadoLibre1/';
 const CONTRATO = [
     [ML + 'Aumento.cshtml', 'asp-action="AumentoAplicar"', 'primary', true],
-    [ML + 'Aumento.cshtml', 'asp-action="AumentoCancelar"', 'danger', false],
+    [ML + 'Aumento.cshtml', 'asp-action="AumentoCancelar"', 'danger', true],
     [ML + 'Aumento.cshtml', 'asp-action="AumentoRevertir"', 'danger', true],
-    [ML + 'Aumentos.cshtml', 'asp-action="AumentoCancelar"', 'danger', false],
-    [ML + 'Listing.cshtml', '¿Pausar la publicación', 'primary', false],
-    [ML + 'Listing.cshtml', '¿Reactivar la publicación', 'primary', false],
-    [ML + 'Listing.cshtml', 'FINALIZAR es IRREVERSIBLE', 'danger', false],
+    [ML + 'Aumentos.cshtml', 'asp-action="AumentoCancelar"', 'danger', true],
+    [ML + 'Listing.cshtml', '¿Pausar la publicación', 'primary', true],
+    [ML + 'Listing.cshtml', '¿Reactivar la publicación', 'primary', true],
+    [ML + 'Listing.cshtml', 'FINALIZAR es IRREVERSIBLE', 'danger', true],
     [ML + 'Listing.cshtml', 'asp-action="ListingEditar"', 'primary', true],
-    [ML + 'Listing.cshtml', 'asp-action="ListingEditarCategoria"', 'primary', false],
-    [ML + 'Listing.cshtml', 'asp-action="ListingEditarDescripcion"', 'primary', false],
-    [ML + 'Listing.cshtml', 'asp-action="ListingEditarImagenes"', 'danger', false],
+    [ML + 'Listing.cshtml', 'asp-action="ListingEditarCategoria"', 'primary', true],
+    [ML + 'Listing.cshtml', 'asp-action="ListingEditarDescripcion"', 'primary', true],
+    [ML + 'Listing.cshtml', 'asp-action="ListingEditarImagenes"', 'danger', true],
     [ML + 'Orden.cshtml', 'asp-action="OrdenCrearVenta"', 'primary', true],
-    [ML + 'Orden.cshtml', 'asp-action="OrdenIgnorar"', 'danger', false],
-    [ML + 'Orden.cshtml', 'asp-action="MensajeResponder"', 'danger', false],
+    [ML + 'Orden.cshtml', 'asp-action="OrdenIgnorar"', 'danger', true],
+    [ML + 'Orden.cshtml', 'asp-action="MensajeResponder"', 'danger', true],
     [ML + 'Orden.cshtml', 'asp-action="OrdenLiquidar"', 'primary', true],
     [ML + 'Orden.cshtml', 'asp-action="OrdenDevolucion"', 'danger', true],
-    [ML + 'Ordenes.cshtml', 'asp-action="OrdenGenerarOperativaSimulada"', 'primary', false],
-    [ML + 'Pregunta.cshtml', 'asp-action="PreguntaResponder"', 'danger', false],
+    [ML + 'Ordenes.cshtml', 'asp-action="OrdenGenerarOperativaSimulada"', 'primary', true],
+    [ML + 'Pregunta.cshtml', 'asp-action="PreguntaResponder"', 'danger', true],
     [ML + 'Borrador.cshtml', 'asp-action="BorradorPublicar"', 'primary', true],
-    [ML + 'Borrador.cshtml', 'asp-action="BorradorDescartar"', 'danger', false],
+    [ML + 'Borrador.cshtml', 'asp-action="BorradorDescartar"', 'danger', true],
     ['Views/ConfiguracionMoneda/Index_tw.cshtml', 'asp-action="ConfirmarRechazada"', 'primary', false],
     ['Views/ConfiguracionMoneda/Index_tw.cshtml', 'asp-action="FinalizarManual"', 'primary', false],
     ['Views/Mantenimiento/ScoringGlobal_tw.cshtml', 'recalcular y persistir', 'primary', false],

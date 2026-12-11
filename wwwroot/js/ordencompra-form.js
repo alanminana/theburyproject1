@@ -23,6 +23,9 @@
     const lblDescuento = document.getElementById('lbl-descuento');
     const lblIva = document.getElementById('lbl-iva');
     const lblTotal = document.getElementById('lbl-total');
+    const lblProductos = document.getElementById('lbl-productos');
+    const proveedorInfo = document.getElementById('ordencompra-proveedor-info');
+    const resultadosEstado = document.getElementById('ordencompra-resultados-estado');
 
     const hdnSubtotal = document.getElementById('hdn-subtotal');
     const hdnDescuento = document.getElementById('hdn-descuento');
@@ -124,11 +127,16 @@
         return parseFloat(value || 0).toFixed(2);
     }
 
-    // Importes para mostrar (miles con punto, decimales con coma); los hidden siguen yendo con numForPost.
+    // Importes para mostrar (miles con punto, decimales con coma): solo texto en pantalla, nunca se envían.
     function fmt(value) {
         return (parseFloat(value) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    // Formato de los campos hidden que viajan al servidor (Detalles[i].PrecioUnitario/Subtotal, Subtotal, Descuento,
+    // Iva, Total): dos decimales con COMA y sin separador de miles ("1234,56"). El servidor los lee con
+    // DecimalModelBinder, que acepta coma o punto sin depender de la cultura (verificado: "1234,56" se guarda 1234.56).
+    // Los inputs visibles type="number" (Precio, Descuento) sí trabajan con punto, porque así los entrega el navegador;
+    // solo alimentan el cálculo y no se envían (no tienen name).
     function numForPost(value) {
         return num(value).replace('.', ',');
     }
@@ -243,11 +251,48 @@
         return filas.filter(fila => !proveedor.productoIds.includes(fila.productoId));
     }
 
+    // Contexto del proveedor elegido: cuántos productos ofrece el buscador (el servidor es quien valida).
+    function actualizarInfoProveedor() {
+        if (!proveedorInfo) return;
+        const proveedor = getProveedorSeleccionado();
+        if (!proveedor) {
+            proveedorInfo.textContent = '';
+            return;
+        }
+
+        const cantidad = getProductosDisponibles().length;
+        proveedorInfo.textContent = proveedor.productoIds.length
+            ? `El buscador ofrece ${cantidad} producto${cantidad === 1 ? '' : 's'} asociado${cantidad === 1 ? '' : 's'} a este proveedor.`
+            : 'Este proveedor no tiene productos asociados: el buscador ofrece todo el catálogo.';
+    }
+
+    // Flechas sobre el buscador: la opción activa se anuncia con aria-activedescendant sin sacar el foco del campo.
+    function opciones() {
+        return Array.from(dropdown?.querySelectorAll('[role="option"]') || []);
+    }
+
+    function activarOpcion(indice) {
+        const items = opciones();
+        items.forEach((item, i) => item.setAttribute('aria-selected', i === indice ? 'true' : 'false'));
+        const activa = items[indice];
+        if (activa) {
+            inpBuscar?.setAttribute('aria-activedescendant', activa.id);
+            activa.scrollIntoView({ block: 'nearest' });
+        } else {
+            inpBuscar?.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    function indiceActivo() {
+        return opciones().findIndex(item => item.getAttribute('aria-selected') === 'true');
+    }
+
     function setDropdownVisible(visible) {
         if (!dropdown) return;
         dropdown.classList.toggle('hidden', !visible);
         if (inpBuscar) {
             inpBuscar.setAttribute('aria-expanded', visible ? 'true' : 'false');
+            if (!visible) inpBuscar.removeAttribute('aria-activedescendant');
         }
     }
 
@@ -265,7 +310,10 @@
         const items = results.map((producto) => `
             <button type="button"
                     role="option"
-                    class="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex justify-between items-center gap-4 transition-colors"
+                    id="oc-opcion-${producto.id}"
+                    aria-selected="false"
+                    tabindex="-1"
+                    class="oc-option w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex justify-between items-center gap-4 transition-colors"
                     data-id="${producto.id}"
                     data-nombre="${esc(producto.nombre)}"
                     data-codigo="${esc(producto.codigo)}"
@@ -296,7 +344,17 @@
             </div>`;
         }
 
-        dropdown.innerHTML = items + aviso;
+        // El listbox contiene solo opciones: el aviso (con enlace) queda fuera de él.
+        const lista = results.length
+            ? `<div id="oc-lista-productos" role="listbox" aria-label="Productos encontrados">${items}</div>`
+            : '';
+        dropdown.innerHTML = lista + aviso;
+        inpBuscar?.setAttribute('aria-controls', results.length ? 'oc-lista-productos' : 'dropdown-productos');
+        if (resultadosEstado) {
+            resultadosEstado.textContent = results.length
+                ? `${results.length} resultado${results.length === 1 ? '' : 's'}. Usá las flechas para elegir.`
+                : 'Sin resultados disponibles.';
+        }
 
         setDropdownVisible(true);
 
@@ -484,9 +542,10 @@
         tr.id = 'empty-state';
         tr.innerHTML = `
             <td colspan="5" class="py-12 text-center">
-                <div class="flex flex-col items-center gap-2 opacity-40">
-                    <span class="material-symbols-outlined text-4xl">inventory</span>
-                    <p class="text-slate-500 dark:text-slate-400 text-base">No hay productos agregados</p>
+                <div class="flex flex-col items-center gap-2">
+                    <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">inventory</span>
+                    <p class="text-slate-300 text-sm font-semibold">No hay productos agregados</p>
+                    <p class="text-slate-400 text-xs">Buscalos por nombre o código en el campo de arriba.</p>
                 </div>
             </td>
         `;
@@ -497,6 +556,13 @@
         if (!tbody) return;
 
         tbody.innerHTML = '';
+
+        if (lblProductos) {
+            const unidades = filas.reduce((sum, fila) => sum + fila.cantidad, 0);
+            lblProductos.textContent = filas.length
+                ? `${filas.length} · ${unidades} unidad${unidades === 1 ? '' : 'es'}`
+                : 'Sin productos';
+        }
 
         if (!filas.length) {
             tbody.appendChild(crearEmptyState());
@@ -522,8 +588,8 @@
                     <input type="hidden" name="Detalles[${index}].Subtotal" value="${numForPost(fila.subtotal)}" />
                 </td>
                 <td class="py-4 px-2 text-center font-medium text-slate-900 dark:text-white">${fila.cantidad}</td>
-                <td class="py-4 px-2 text-right font-medium text-slate-700 dark:text-slate-300">$ ${fmt(fila.precio)}</td>
-                <td class="py-4 px-2 text-right font-bold text-slate-900 dark:text-white">$ ${fmt(fila.subtotal)}</td>
+                <td class="py-4 px-2 text-right font-medium whitespace-nowrap text-slate-700 dark:text-slate-300">$ ${fmt(fila.precio)}</td>
+                <td class="py-4 px-2 text-right font-bold whitespace-nowrap text-slate-900 dark:text-white">$ ${fmt(fila.subtotal)}</td>
                 <td class="py-4 px-2 text-center">
                     <button type="button"
                             data-remove="${index}"
@@ -589,6 +655,7 @@
         }
 
         actualizarProveedoresPorProductoContexto();
+        actualizarInfoProveedor();
         setDropdownVisible(false);
     });
 
@@ -620,10 +687,19 @@
                 setDropdownVisible(false);
             }
 
-            if (event.key === 'Enter') {
-                // Enter en el buscador nunca envía la orden: elige el primer resultado o explica por qué no hay.
+            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !dropdown?.classList.contains('hidden')) {
                 event.preventDefault();
-                const firstResult = dropdown?.querySelector('[data-id]');
+                const total = opciones().length;
+                if (!total) return;
+                const actual = indiceActivo();
+                const paso = event.key === 'ArrowDown' ? 1 : -1;
+                activarOpcion(actual < 0 ? (paso > 0 ? 0 : total - 1) : (actual + paso + total) % total);
+            }
+
+            if (event.key === 'Enter') {
+                // Enter en el buscador nunca envía la orden: elige el resultado activo (o el primero) o explica por qué no hay.
+                event.preventDefault();
+                const firstResult = opciones()[Math.max(0, indiceActivo())];
                 if (firstResult) {
                     seleccionarProductoDesdeElemento(firstResult);
                 } else if (!productoSeleccionado) {
@@ -691,8 +767,10 @@
     });
 
     inpDescuento?.addEventListener('input', calcularTotales);
+    document.getElementById('banner-errores')?.focus();
     renderTabla();
     calcularTotales();
     actualizarProveedoresPorProductoContexto();
+    actualizarInfoProveedor();
     requestAnimationFrame(syncTableOverflow);
 })();

@@ -8,7 +8,7 @@
     var cubierta = Model.PendientePesos <= 0m;
 }
 
-<div class="caja-page-shell space-y-4" data-moneda-fija>
+<div class="caja-page-shell space-y-4" data-moneda-fija data-dolares-billete>
     <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
         <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver a la operación
     </a>
@@ -34,18 +34,18 @@
             <input type="hidden" asp-for="CotizacionAceptadaId" />
             <input type="hidden" asp-for="IdempotencyKey" />
 
-            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="rounded-xl border border-white/10 px-3 py-2">
-                    <dt class="result-label">Falta cubrir</dt>
+            <dl class="recepcion-resumen">
+                <div class="result-card">
+                    <dt class="result-label">Falta cubrir <span class="chip chip-neutral cur-chip">ARS</span></dt>
                     <dd class="result-value">$ @Model.PendientePesos.ToString("N2", ar)</dd>
                 </div>
-                <div class="rounded-xl border border-white/10 px-3 py-2">
-                    <dt class="result-label">Cotización</dt>
+                <div class="result-card">
+                    <dt class="result-label">Cotización <span class="chip chip-neutral cur-chip">ARS por USD</span></dt>
                     <dd class="result-value" data-moneda-fija>$ @Model.TipoCambio.ToString("N2", ar)</dd>
                     <dd class="text-xs muted">@Model.OrigenCotizacion</dd>
                 </div>
-                <div class="rounded-xl border border-white/10 px-3 py-2">
-                    <dt class="result-label">Equivale a</dt>
+                <div class="result-card tile-usd">
+                    <dt class="result-label">Equivale a <span class="chip chip-info cur-chip">USD</span></dt>
                     <dd class="result-value">US$ @Model.SugeridoUsd.ToString("N2", ar)</dd>
                 </div>
             </dl>
@@ -59,14 +59,14 @@
             else
             {
                 <div>
-                    <label asp-for="MontoUsd" class="label">Dólares recibidos <span class="req">*</span></label>
-                    <div class="field-money field-money--usd max-w-xs">
+                    <label asp-for="MontoUsd" class="label">Dólares recibidos <span class="chip chip-info cur-chip">USD</span> <span class="req">*</span></label>
+                    <div class="field-money field-money--usd field-money--lg max-w-xs">
                         <span class="cur">US$</span>
                         <input asp-for="MontoUsd" type="number" step="0.01" min="0.01" max="1000000" class="field" placeholder="@Model.SugeridoUsd.ToString("0.00", inv)"
                                required aria-describedby="recepcion-calculo recepcion-regla" />
                     </div>
                     <span asp-validation-for="MontoUsd" class="text-rose-500 text-xs"></span>
-                    <p id="recepcion-calculo" class="hint" aria-live="polite" data-recepcion-calculo>
+                    <p id="recepcion-calculo" class="hint recepcion-calculo" aria-live="polite" data-recepcion-calculo>
                         Ingresá los dólares que entrega el cliente para ver el equivalente y el vuelto.
                     </p>
                     <p id="recepcion-regla" class="hint">
@@ -75,7 +75,7 @@
                     </p>
                 </div>
 
-                <div class="flex justify-end gap-2">
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <a href="@volverHref" class="btn btn-ghost no-underline">Cancelar</a>
                     <button type="submit" class="btn btn-primary">Recibir dólares</button>
                 </div>
@@ -84,15 +84,15 @@
 
         <aside class="card card-pad space-y-3" aria-label="Resumen de la operación">
             <div>
-                <div class="result-label">Cobro en pesos de la operación</div>
+                <div class="result-label">Cobro en pesos de la operación <span class="chip chip-neutral cur-chip">ARS</span></div>
                 <div class="result-value">$ @Model.TotalPesos.ToString("N2", ar)</div>
             </div>
             <div>
-                <div class="result-label">Ya cubierto con dólares</div>
+                <div class="result-label">Ya cubierto con dólares <span class="chip chip-neutral cur-chip">ARS</span></div>
                 <div class="result-value">$ @Model.RecibidoPesos.ToString("N2", ar)</div>
             </div>
-            <div>
-                <div class="result-label">Dólares en caja</div>
+            <div class="border-t border-white/10 pt-3">
+                <div class="result-label">Dólares en caja <span class="chip chip-info cur-chip">USD</span></div>
                 <div class="result-value">US$ @Model.SaldoUsd.ToString("N2", ar)</div>
             </div>
             <p class="text-sm muted">En la caja entran los dólares y sale su equivalente en pesos («Cambio por dólares billete»). La venta o la cuota no cambian.</p>
