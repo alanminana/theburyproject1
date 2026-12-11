@@ -7,12 +7,12 @@
 <!-- ============ AUMENTOS ============ -->
 <div class="phead">
     <div>
-        <h1><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M21 7v5M21 7h-5"></path></svg></span>Aumentos</h1>
+        <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M21 7v5M21 7h-5"></path></svg></span>Aumentos</h1>
         <div class="sub">Lotes de precio masivos con preview, snapshot y rollback. No tocan precios internos del ERP.</div>
     </div>
     <div class="acts">
         <span class="actlbl">Acciones</span>
-        <a class="btn primary" asp-action="AumentoNuevo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>Nuevo lote</a>
+        <a class="btn primary" asp-action="AumentoNuevo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>Nuevo lote</a>
     </div>
 </div>
 
@@ -20,7 +20,7 @@
 {
     <div class="card">
         <div class="empty">
-            <span class="eic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M21 7v5M21 7h-5"></path></svg></span>
+            <span class="eic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M21 7v5M21 7h-5"></path></svg></span>
             <b>Sin lotes de aumento</b>
             <p>Creá un lote: siempre arranca como simulación con preview.</p>
         </div>
@@ -29,13 +29,13 @@
 else
 {
     <div class="card">
-        <table class="tbl">
-            <thead><tr><th>Lote</th><th>Origen</th><th class="num">Ajuste</th><th class="num">Items</th><th>Estado</th><th style="text-align:right">Acciones</th></tr></thead>
+        <table class="tbl" data-erp-cards>
+            <thead><tr><th data-card="title">Lote</th><th data-card="half">Origen</th><th class="num" data-card="half">Ajuste</th><th class="num" data-card="half">Items</th><th data-card="half">Estado</th><th style="text-align:right" data-card="actions">Acciones</th></tr></thead>
             <tbody>
                 @foreach (var batch in Model)
                 {
                     <tr>
-                        <td><b>@batch.Nombre</b></td>
+                        <td><a class="pt" asp-action="Aumento" asp-route-id="@batch.Id" style="color:inherit;font-weight:600;text-decoration:none">@batch.Nombre</a></td>
                         <td style="color:var(--muted)">@(batch.Origen == MercadoLibrePriceBatchOrigen.DesdePrecioErp ? "Precio ERP" : "Precio ML")</td>
                         <td class="num" style="color:var(--amber)">@batch.ValorAjustePorcentaje.ToString("+0.##;-0.##;0")%</td>
                         <td class="num">@batch.CantidadItems</td>
@@ -61,11 +61,11 @@ else
                         </td>
                         <td>
                             <div class="rowacts">
-                                <a asp-action="Aumento" asp-route-id="@batch.Id" class="iconbtn go" title="Abrir lote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg></a>
+                                <a asp-action="Aumento" asp-route-id="@batch.Id" class="iconbtn go" title="Abrir lote" aria-label="Abrir lote @batch.Nombre"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg></a>
                                 @if (batch.Estado == MercadoLibrePriceBatchEstado.Simulado)
                                 {
-                                    <button type="button" class="iconbtn danger" title="Cancelar lote" data-action="submit-closest-form" data-closest="tr" data-form=".ml-cancel-form"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6"></path></svg></button>
-                                    <form asp-action="AumentoCancelar" asp-route-id="@batch.Id" method="post" class="ml-cancel-form" data-confirm="¿Cancelar este lote simulado?" style="display:none">
+                                    <button type="button" class="iconbtn danger" title="Cancelar lote" aria-label="Cancelar lote @batch.Nombre" data-action="submit-closest-form" data-closest="tr" data-form=".ml-cancel-form"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6"></path></svg></button>
+                                    <form asp-action="AumentoCancelar" asp-route-id="@batch.Id" method="post" data-prevent-double-submit class="ml-cancel-form" data-confirm="¿Cancelar este lote simulado?" style="display:none">
                                         @Html.AntiForgeryToken()
                                     </form>
                                 }

@@ -9,32 +9,32 @@
 }
 
 <!-- ============ CONFIGURACIÓN ============ -->
-<form asp-action="Configuracion" method="post">
+<form asp-action="Configuracion" method="post" data-prevent-double-submit>
     @Html.AntiForgeryToken()
 
     <div class="phead">
         <div>
-            <h1><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></span>Configuración</h1>
+            <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></span>Configuración</h1>
             <div class="sub">Impacta precios, stock, ventas automáticas y publicación real</div>
         </div>
         <div class="acts">
-            <button type="submit" class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"></path></svg>Guardar configuración</button>
+            <button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"></path></svg>Guardar configuración</button>
         </div>
     </div>
 
     <div class="confirmreal" data-ml-publish-card style="margin-bottom:16px">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;flex:none"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;flex:none"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
         <span>Publicación real: <b data-ml-publish-state>@(Model.PermitirPublicacionDesdeErp ? "Permitida" : "Bloqueada")</b> · cada borrador igual exige marcar «Publicación REAL» antes de enviarse a ML.</span>
     </div>
 
-    <div class="subtabs" id="cfgTabs">
-        <button type="button" class="subtab active" data-cfg="cuenta">Cuenta</button>
-        <button type="button" class="subtab" data-cfg="precios">Precios y stock</button>
-        <button type="button" class="subtab" data-cfg="auto">Automatización</button>
+    <div class="subtabs" id="cfgTabs" role="tablist" aria-label="Secciones de configuración" data-tabs-teclado>
+        <button type="button" role="tab" class="subtab active" data-cfg="cuenta" id="cfg-tab-cuenta" aria-controls="cfg-panel-cuenta" aria-selected="true">Cuenta</button>
+        <button type="button" role="tab" class="subtab" data-cfg="precios" id="cfg-tab-precios" aria-controls="cfg-panel-precios" aria-selected="false">Precios y stock</button>
+        <button type="button" role="tab" class="subtab" data-cfg="auto" id="cfg-tab-auto" aria-controls="cfg-panel-auto" aria-selected="false">Automatización</button>
     </div>
 
     <!-- Cuenta -->
-    <div data-cfg-panel="cuenta">
+    <div data-cfg-panel="cuenta" id="cfg-panel-cuenta" role="tabpanel" aria-labelledby="cfg-tab-cuenta">
         <div class="card"><div class="cardpad">
             <div class="formgrid">
                 <div class="field">
@@ -82,7 +82,7 @@
     </div>
 
     <!-- Precios y stock -->
-    <div data-cfg-panel="precios" class="hide">
+    <div data-cfg-panel="precios" id="cfg-panel-precios" role="tabpanel" aria-labelledby="cfg-tab-precios" class="hide">
         <div class="card"><div class="cardpad">
             <div class="formgrid">
                 <div class="field">
@@ -139,7 +139,7 @@
     </div>
 
     <!-- Automatización -->
-    <div data-cfg-panel="auto" class="hide">
+    <div data-cfg-panel="auto" id="cfg-panel-auto" role="tabpanel" aria-labelledby="cfg-tab-auto" class="hide">
         <div class="card"><div style="padding:6px 20px 14px">
             <label class="switchrow">
                 <div class="txt"><b>Permitir publicación desde el ERP</b><p>Habilita crear y publicar ítems en ML directamente desde el ERP. Apagado: los borradores solo se simulan.</p></div>
@@ -172,7 +172,7 @@
 
 <!-- Catálogo de categorías (local) -->
 <div class="card" style="margin-top:16px"><div class="cardpad">
-    <div class="subsec" style="cursor:default"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"></path></svg>Catálogo de categorías de Mercado Libre (local)</div>
+    <div class="subsec" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"></path></svg>Catálogo de categorías de Mercado Libre (local)</div>
     <p class="hint" style="margin-bottom:14px">Importado desde un archivo local grande (no se sube ni versiona). Habilita la detección de atributos obligatorios por categoría al publicar.</p>
 
     @if (catalogo is { Importado: true })
@@ -191,29 +191,19 @@
 
     @if (!string.IsNullOrWhiteSpace(catalogo?.UltimoError))
     {
-        <div class="tray warn" style="margin-bottom:14px"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01"></path><circle cx="12" cy="12" r="9"></circle></svg></span><b>Último error: @catalogo!.UltimoError</b></div>
+        <div class="tray warn" style="margin-bottom:14px"><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01"></path><circle cx="12" cy="12" r="9"></circle></svg></span><b>Último error: @catalogo!.UltimoError</b></div>
     }
 
-    <form asp-action="ImportarCatalogo" method="post">
+    <form asp-action="ImportarCatalogo" method="post" data-prevent-double-submit>
         <div class="field full">
             <label for="rutaArchivo">Ruta local del archivo (.json o .json.gz)</label>
             <input type="text" id="rutaArchivo" name="rutaArchivo" value="@catalogo?.RutaSugerida" placeholder="E:\theburyproject1\_ml-cache\mla_categories_with_attributes.json.gz" />
             <span class="hint">Se lee por streaming desde el disco del servidor (no se sube por la web). Soporta .gz. Reemplaza el catálogo local existente.</span>
         </div>
-        <div style="margin-top:14px"><button type="submit" class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Importar catálogo</button></div>
+        <div class="formfoot"><button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Importar catálogo</button></div>
     </form>
 </div></div>
 
 @section Scripts {
-    <script>
-        (function () {
-            var toggle = document.querySelector('[data-ml-permitir]');
-            var card = document.querySelector('[data-ml-publish-card]');
-            if (!toggle || !card) return;
-            var state = card.querySelector('[data-ml-publish-state]');
-            function sync() { if (state) state.textContent = toggle.checked ? 'Permitida' : 'Bloqueada'; }
-            toggle.addEventListener('change', sync);
-            sync();
-        })();
-    </script>
+    <script src="~/js/mercadolibre-configuracion.js" asp-append-version="true"></script>
 }
