@@ -19,7 +19,7 @@
         <span class="text-primary">Aplicar</span>
     </nav>
     <h1 class="mt-2 text-lg font-bold tracking-tight text-white">Aplicar nota de crédito @nc.NumeroComprobante</h1>
-    <p class="mt-1 text-sm text-slate-400">
+    <p class="mt-1 max-w-3xl text-sm text-slate-400">
         @nc.ProveedorNombre · sin aplicar: <strong class="text-white">@CuentaPorPagarUiHelper.Moneda(nc.SaldoPendiente)</strong>.
         La nota solo compensa deuda de facturas o notas de débito del mismo proveedor; no mueve dinero.
     </p>
@@ -35,7 +35,7 @@
 }
 else
 {
-    <form asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" method="post" data-cxp-imputacion aria-label="Aplicación de nota de crédito">
+    <form asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" method="post" data-prevent-double-submit data-cxp-imputacion aria-label="Aplicación de nota de crédito">
         <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
         <section class="card-erp-panel" aria-labelledby="cxp-nc-aplicar">
             <div class="border-b border-slate-800 px-4 py-3">
@@ -49,7 +49,7 @@ else
                             <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Vencimiento</th>
                             <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</th>
-                            <th scope="col" data-card="actions" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a aplicar</th>
+                            <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Importe a aplicar</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
@@ -62,7 +62,10 @@ else
                                     <span class="block font-bold text-primary">@c.NumeroComprobante</span>
                                     <span class="block text-xs text-slate-400">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
                                 </td>
-                                <td class="px-3 py-2 whitespace-nowrap text-slate-400">@CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)</td>
+                                <td class="px-3 py-2 whitespace-nowrap @(c.DiasVencido > 0 ? "text-rose-300 font-semibold" : "text-slate-400")">
+                                    @CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)
+                                    @if (c.DiasVencido > 0) { <span class="block text-xs">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span> }
+                                </td>
                                 <td class="px-3 py-2 text-right whitespace-nowrap font-medium">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</td>
                                 <td class="px-3 py-2">
                                     <input type="hidden" name="imputaciones[@i].ComprobanteId" value="@c.Id" />

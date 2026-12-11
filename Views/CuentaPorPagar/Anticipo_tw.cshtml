@@ -33,7 +33,7 @@
         </div>
     </div>
 
-    <dl class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div class="card-erp-metric">
             <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Monto</dt>
             <dd class="mt-2 whitespace-nowrap text-xl font-black text-white">@CuentaPorPagarUiHelper.Moneda(Model.Monto)</dd>
@@ -111,8 +111,9 @@
                                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
                                             Anular aplicación
                                         </summary>
-                                        <form asp-action="AnularAplicacionAnticipo" asp-route-id="@a.Id" method="post" class="space-y-3 px-3 pb-3 pt-1">
+                                        <form asp-action="AnularAplicacionAnticipo" asp-route-id="@a.Id" method="post" data-prevent-double-submit class="space-y-3 px-3 pb-3 pt-1">
                                             <input type="hidden" name="anticipoId" value="@Model.Id" />
+                                            <p class="text-xs text-slate-400">Vas a anular la aplicación de @CuentaPorPagarUiHelper.Moneda(a.Monto) a @a.ComprobanteNumero: la factura recupera ese saldo.</p>
                                             <label class="@CuentaPorPagarUiHelper.LabelClass" for="motivo-aplic-@a.Id">Motivo de la anulación</label>
                                             <textarea id="motivo-aplic-@a.Id" name="motivo" rows="2" maxlength="500" required class="@CuentaPorPagarUiHelper.InputClass"></textarea>
                                             <button type="submit" class="btn-erp-danger btn-sm">Confirmar anulación</button>
@@ -135,7 +136,17 @@
 @if (puedeAnular && !Model.Anulado)
 {
     <section class="card-erp-panel mt-4 p-4" aria-label="Anular anticipo">
-        <partial name="_CxpAnular" model="@("AnularAnticipo", Model.Id, "Anular anticipo", "Contra-registro: el anticipo queda como historia y deja de contar como saldo a favor. Solo procede sin aplicaciones vigentes; libera el cheque, si tenía.", (int?)null)" />
+        @if (Model.Aplicaciones.Any(a => !a.Anulada))
+        {
+            <p class="text-sm text-slate-400">
+                <span class="material-symbols-outlined align-middle text-[18px]" aria-hidden="true">info</span>
+                Este anticipo está aplicado a facturas: anulá primero esas aplicaciones para poder anularlo.
+            </p>
+        }
+        else
+        {
+            <partial name="_CxpAnular" model="@("AnularAnticipo", Model.Id, "Anular anticipo", $"Vas a anular el anticipo de {CuentaPorPagarUiHelper.Moneda(Model.Monto)} a {Model.ProveedorNombre}. Queda como historia y deja de contar como saldo a favor; libera el cheque, si tenía.", (int?)null)" />
+        }
     </section>
 }
 

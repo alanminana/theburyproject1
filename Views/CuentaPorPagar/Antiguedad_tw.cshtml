@@ -13,7 +13,7 @@
         <span class="text-primary">Antigüedad de deuda</span>
     </nav>
     <h1 id="cxp-ant-titulo" class="mt-2 text-lg font-bold tracking-tight text-white">Antigüedad de deuda con proveedores</h1>
-    <p class="mt-1 text-sm text-slate-400">
+    <p class="mt-1 max-w-3xl text-sm text-slate-400">
         Saldos pendientes de facturas y notas de débito al @CuentaPorPagarUiHelper.Fecha(a.FechaCorte). Un comprobante que vence hoy o no tiene vencimiento figura como «Por vencer».
     </p>
     <form asp-action="Antiguedad" method="get" class="mt-3 flex flex-wrap items-end gap-3">
@@ -27,7 +27,7 @@
                 }
             </select>
         </div>
-        <button type="submit" class="btn-erp-primary btn-sm">Ver</button>
+        <button type="submit" class="btn-erp-primary btn-sm">Filtrar</button>
     </form>
 </section>
 

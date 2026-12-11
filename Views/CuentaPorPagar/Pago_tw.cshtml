@@ -23,7 +23,7 @@
         </a>
     </div>
 
-    <dl class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div class="card-erp-metric">
             <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Fecha</dt>
             <dd class="mt-2 text-base font-bold text-white">@CuentaPorPagarUiHelper.Fecha(Model.Fecha)</dd>
@@ -63,10 +63,10 @@
 <section class="card-erp-panel" aria-labelledby="cxp-pago-imp-titulo">
     <div class="border-b border-slate-800 px-4 py-3"><h2 id="cxp-pago-imp-titulo" class="text-base font-bold text-white">Comprobantes a los que se imputó</h2></div>
     <div class="table-erp-wrapper" role="region" aria-label="Imputaciones del pago" tabindex="0">
-        <table class="w-full border-collapse text-left text-sm">
+        <table data-erp-cards class="w-full border-collapse text-left text-sm">
             <thead><tr class="border-b border-slate-800">
-                <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
-                <th scope="col" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Importe imputado</th>
+                <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
+                <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Importe imputado</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-800">
                 @foreach (var i in Model.Imputaciones)

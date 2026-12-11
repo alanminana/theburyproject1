@@ -15,7 +15,7 @@
         <span class="text-primary">Registrar anticipo</span>
     </nav>
     <h1 class="mt-2 text-lg font-bold tracking-tight text-white">Registrar anticipo a proveedor</h1>
-    <p class="mt-1 text-sm text-slate-400">
+    <p class="mt-1 max-w-3xl text-sm text-slate-400">
         Entrega de dinero antes de recibir la factura. Queda como saldo a favor del proveedor y después se aplica a una o varias de sus facturas.
         Registro administrativo: sale de un origen de fondos de Tesorería, no de la Caja de ventas.
     </p>
@@ -58,7 +58,8 @@ else
         <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
 
         <section class="card-erp-panel space-y-4 p-4" aria-labelledby="cxp-ant-datos">
-            <h2 id="cxp-ant-datos" class="text-base font-bold text-white">Anticipo a @Model.Proveedor.Nombre</h2>
+            <h2 id="cxp-ant-datos" class="text-base font-bold text-white">Anticipo a @Model.Proveedor.Nombre
+                <a asp-action="Anticipar" class="ml-2 inline-block py-2 text-xs font-normal text-primary">cambiar proveedor</a></h2>
             <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
                 <div class="md:col-span-3">
                     <label class="@CuentaPorPagarUiHelper.LabelClass" for="Fecha">Fecha</label>
