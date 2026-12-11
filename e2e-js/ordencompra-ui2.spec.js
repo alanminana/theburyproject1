@@ -103,7 +103,8 @@ test('resumen: cuenta líneas y unidades, y los importes enviados no cambian de 
         await page.locator('#btn-agregar').click();
     }
     await expect(page.locator('#lbl-productos')).toHaveText('2 · 5 unidades');
-    // Contrato con el binding es-AR del servidor (sin separador de miles).
+    // Contrato real de envío: los hidden viajan con coma y dos decimales, sin miles. El DecimalModelBinder del
+    // servidor acepta coma o punto (verificado contra la base: "1234,56" se guarda como 1234.56).
     await expect(page.locator('input[name="Detalles[0].PrecioUnitario"]')).toHaveValue('1000,50');
     await expect(page.locator('input[name="Detalles[0].Subtotal"]')).toHaveValue('2001,00');
 

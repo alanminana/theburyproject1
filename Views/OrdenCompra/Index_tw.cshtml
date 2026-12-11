@@ -1,4 +1,4 @@
-@model TheBuryProject.ViewModels.OrdenCompraFilterViewModel
+﻿@model TheBuryProject.ViewModels.OrdenCompraFilterViewModel
 @using TheBuryProject.Models.Enums
 @{
     ViewData["Title"] = "Órdenes de Compra";
@@ -164,7 +164,7 @@ else
                     <option value="total" selected="@(orderBy == "total")">Total</option>
                 </select>
             </div>
-            <div class="md:col-span-2">
+            <div class="md:col-span-3 xl:col-span-2">
                 <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Dirección</label>
                 <select name="OrderDirection"
                         aria-label="Dirección de orden"
@@ -173,20 +173,20 @@ else
                     <option value="asc" selected="@(Model.OrderDirection == "asc")">Ascendente</option>
                 </select>
             </div>
-            <div class="md:col-span-2">
+            <div class="md:col-span-3 xl:col-span-2">
                 <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Desde</label>
                 <input type="date" name="FechaDesde" value="@Model.FechaDesde?.ToString("yyyy-MM-dd")"
                        aria-label="Fecha desde"
                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50" />
             </div>
-            <div class="md:col-span-2">
+            <div class="md:col-span-3 xl:col-span-2">
                 <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Hasta</label>
                 <input type="date" name="FechaHasta" value="@Model.FechaHasta?.ToString("yyyy-MM-dd")"
                        aria-label="Fecha hasta"
                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50" />
             </div>
-            <div class="flex items-end gap-2 md:col-span-3">
-                <button type="submit" class="inline-flex oc-touch flex-1 items-center justify-center rounded-xl bg-primary px-6 text-sm font-bold text-white transition-colors hover:bg-primary/90">Buscar</button>
+            <div class="flex items-end gap-2 md:col-span-12 md:justify-end xl:col-span-3">
+                <button type="submit" class="inline-flex oc-touch flex-1 items-center justify-center rounded-xl bg-primary px-6 text-sm md:flex-none md:px-10 xl:flex-1 xl:px-6 font-bold text-white transition-colors hover:bg-primary/90">Buscar</button>
                 <a asp-action="Index" class="inline-flex oc-touch items-center justify-center rounded-xl border border-slate-700 px-3 text-slate-400 transition-colors hover:bg-slate-800 no-underline" title="Limpiar filtros">
                     <span class="material-symbols-outlined">filter_alt_off</span>
                 </a>
@@ -258,7 +258,7 @@ else
                 <tr class="hover:bg-slate-800/50 transition-colors">
                     <td class="px-3 py-3">
                         <a asp-action="Details" asp-route-id="@o.Id" class="oc-list__numero font-bold text-primary no-underline hover:underline whitespace-nowrap">@o.Numero</a>
-                        <span class="block text-xs text-slate-400 whitespace-nowrap">Emitida @o.FechaEmision.ToString("dd/MM/yyyy")</span>
+                        <span data-oc-wrap class="block text-xs text-slate-400 whitespace-nowrap">Emitida @o.FechaEmision.ToString("dd/MM/yyyy")</span>
                     </td>
                     <td class="px-3 py-3">
                         <span class="block font-medium">@o.ProveedorNombre</span>

@@ -127,11 +127,16 @@
         return parseFloat(value || 0).toFixed(2);
     }
 
-    // Importes para mostrar (miles con punto, decimales con coma); los hidden siguen yendo con numForPost.
+    // Importes para mostrar (miles con punto, decimales con coma): solo texto en pantalla, nunca se envían.
     function fmt(value) {
         return (parseFloat(value) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    // Formato de los campos hidden que viajan al servidor (Detalles[i].PrecioUnitario/Subtotal, Subtotal, Descuento,
+    // Iva, Total): dos decimales con COMA y sin separador de miles ("1234,56"). El servidor los lee con
+    // DecimalModelBinder, que acepta coma o punto sin depender de la cultura (verificado: "1234,56" se guarda 1234.56).
+    // Los inputs visibles type="number" (Precio, Descuento) sí trabajan con punto, porque así los entrega el navegador;
+    // solo alimentan el cálculo y no se envían (no tienen name).
     function numForPost(value) {
         return num(value).replace('.', ',');
     }
