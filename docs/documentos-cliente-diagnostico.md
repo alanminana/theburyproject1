@@ -46,6 +46,8 @@ docker run --rm --network none \
 
 El listado identifica documentos de clientes: guardarlo fuera del repositorio y borrarlo al terminar.
 
+Con un listado vacío (por ejemplo, si `sqlcmd` falló y la salida se redirigió en lugar de usar `-o`) todos los archivos salen como `SIN_REGISTRO_ACTIVO`: generar siempre el listado como se indica arriba.
+
 ## 3. Qué hacer con los resultados
 
 No renombrar, borrar ni editar archivos o filas sin una decisión del propietario. Para un `FALTANTE` o `TAMANO_DISTINTO`, las opciones son recuperar el archivo desde un respaldo (`docs/backup-restore.md`) o pedir de nuevo el documento al cliente.

@@ -6,7 +6,7 @@ Los defectos "estáticos" salen de leer el código: reproducirlos en la app ante
 Reglas: no cambiar moneda, cálculos, reglas comerciales ni permisos; pantallas cerradas no se reabren sin motivo; `InvUI.confirmar` no se toca sin necesidad demostrada; Mora espera decisiones del propietario.
 Corregido en la tanda GLOB-05: formularios anidados de Mercado Libre > Publicaciones; éxito falso al eliminar y texto mal codificado en Órdenes de compra; escape de comillas en atributos (`TheBury.escapeHtml`). Órdenes de compra y Mercado Libre quedan disponibles cuando esa tanda esté en `main`.
 
-Primera tanda (I-1 a I-3) implementada en `task/modular1-coord`, sin integrar. Resultado y pendientes: STATUS
+Primera tanda (I-1 a I-3) integrada desde `task/modular1-coord`. Resultado y pendientes: STATUS
 ("Primera tanda modular"). Las filas y el §3 describen el estado previo a la tanda.
 
 ## 1. Matriz

@@ -1532,7 +1532,8 @@ solo cuando una intervención modular lo necesita.
 
 ## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)
 
-Rama local `task/modular1-coord` sobre `23ca48ff`. Sin push, PR, migraciones ni cambios de reglas o permisos. El único
+Rama `task/modular1-coord` sobre `23ca48ff`, integrada a `main` en una única PR. Sin migraciones ni cambios de reglas o
+permisos. El único
 cambio de backend es la corrección de integridad de archivos de documentos de cliente (autorizada el 2026-12-11).
 Validación conjunta tras la segunda ronda: harness JS 169/169; .NET focalizadas 1467 correctas / 0 fallos / 24 omitidas
 (filtro distinto del de la primera ronda: Devolución, CxP, DocumentoCliente, NotaCredito, Csp, Contract); E2E de CxP
@@ -1542,13 +1543,21 @@ sin hallazgos (revisión estática).
 
 | Módulo | Estado | Segunda ronda | Pendiente / NO VALIDADO |
 |---|---|---|---|
-| Devoluciones: `Detalles`, `NotasCredito` | Listo, pendiente de integración | En revisión, ventas a crédito/CC, NC vencida/parcial/agotada, vacíos, roles, escenario D-05 de Completar. Corregido: NC vencida figuraba disponible; reembolso sin caja anunciaba egreso | Flujo D-05 4 (contrato, falla la preparación); datos de crédito forzados por SQL |
-| Cuentas por pagar: vistas secundarias | Listo, pendiente de integración | «Saldo» limitado a lo disponible; sin formulario cuando no hay saldo; permisos, anulados y vacíos | NC anulada por URL; 1280/1024/768 en estados nuevos |
-| Documentos de cliente | Listo, pendiente de integración | Sin scroll horizontal en vista plana ni diálogo por cliente; Escape en WebKit era el `<select>` enfocado, no la confirmación apilada. Corregida la pérdida de archivos (ver abajo) | Safari real; arrastre desde el sistema; permisos del Vendedor (decisión del propietario) |
+| Devoluciones: `Detalles`, `NotasCredito` | Integrado | En revisión, ventas a crédito/CC, NC vencida/parcial/agotada, vacíos, roles, escenario D-05 de Completar. Corregido: NC vencida figuraba disponible; reembolso sin caja anunciaba egreso | Datos de crédito forzados por SQL |
+| Cuentas por pagar: vistas secundarias | Integrado | «Saldo» limitado a lo disponible; sin formulario cuando no hay saldo; permisos, anulados y vacíos | NC anulada por URL; 1280/1024/768 en estados nuevos |
+| Documentos de cliente | Integrado | Sin scroll horizontal en vista plana ni diálogo por cliente; Escape en WebKit era el `<select>` enfocado, no la confirmación apilada. Corregida la pérdida de archivos (ver abajo) | Safari real; arrastre desde el sistema; permisos del Vendedor (decisión del propietario) |
 
 Usabilidad (Nielsen /40, Assessment A de `impeccable critique`, un evaluador aislado por módulo; Assessment B fue solo el
 detector): Devoluciones 27 → 26, CxP 24 → 23, Documentos 22 → 24. El «antes» se midió sobre la primera pasada de cada
 módulo, no sobre `main`. Una sola corrida por medición: diferencias de 1–2 puntos no son concluyentes.
+
+**Verificación previa a integrar (2026-12-11).** Codex adversarial sobre el diff consolidado (`7aab7490`): aprobado, sin
+hallazgos materiales (revisión estática). D-05 en Chromium con CSP Enforce sobre un stack Docker nuevo: 12/12, 0
+violaciones; incluye el contrato de crédito (generar, PDF, confirmar), que antes no llegaba a ejecutarse porque la
+preparación no dejaba al cliente apto ni configuraba punitorios, y el rechazo de facturación pasó al Repositor (el Cajero
+factura desde la fase 4.9). Diagnóstico de archivos probado sobre un volumen Docker con datos sintéticos (sano, alterado y
+listado con error). La prueba de borrado fallido ahora provoca el fallo también en Linux (14/14 en contenedor sin
+privilegios; como root se omite de forma visible).
 
 **Integridad de archivos de documentos (2026-12-11).** Dos cargas del mismo cliente y tipo en el mismo segundo
 compartían archivo (nombre al segundo + `FileMode.Create`). Ahora: nombre con GUID y `FileMode.CreateNew`; una baja o
