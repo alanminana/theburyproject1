@@ -44,6 +44,14 @@ namespace TheBuryProject.Data
                     return 1;
                 }
 
+                if (!inicializada)
+                {
+                    // El esquema quedó al día pero los seeds se omitieron: no es un despliegue válido.
+                    logger.LogCritical("migrate FALLO: la inicialización se omitió y no se sembraron los datos base.");
+                    Console.Error.WriteLine("[migrate] FALLO: la inicialización se omitió (ver el error registrado arriba).");
+                    return 1;
+                }
+
                 var applied = (await context.Database.GetAppliedMigrationsAsync()).Count();
                 logger.LogInformation("migrate OK: {Applied} migraciones aplicadas, 0 pendientes.", applied);
                 // Salida directa: en Production el nivel de log por defecto oculta Information y este es el unico rastro del resultado.

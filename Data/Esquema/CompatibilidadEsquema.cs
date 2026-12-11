@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace TheBuryProject.Data.Esquema
 {
@@ -51,6 +52,30 @@ namespace TheBuryProject.Data.Esquema
         public static IReadOnlyCollection<string> LeerToleradas(IConfiguration configuration) =>
             (configuration[ClaveToleradas] ?? string.Empty)
                 .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        /// <summary>
+        /// Comprobación previa a cualquier DDL: sin una lectura verificada no se migra, porque no se sabe si la base tiene migraciones
+        /// desconocidas. Una base que no existe se crea vacía y se vuelve a verificar. Si existe pero no se puede leer, lanza.
+        /// </summary>
+        public static async Task<ResultadoEsquema> VerificarAntesDeMigrarAsync(
+            AppDbContext context, IReadOnlyCollection<string> toleradas, CancellationToken cancellationToken = default)
+        {
+            var resultado = await VerificarAsync(context, toleradas, cancellationToken);
+            if (resultado.Verificado)
+                return resultado;
+
+            var creador = context.GetService<IRelationalDatabaseCreator>();
+            if (!await creador.ExistsAsync(cancellationToken))
+            {
+                await creador.CreateAsync(cancellationToken);
+                resultado = await VerificarAsync(context, toleradas, cancellationToken);
+            }
+
+            return resultado.Verificado
+                ? resultado
+                : throw new InvalidOperationException(
+                    "No se migra: no se pudo leer el historial de migraciones de una base existente.", resultado.Error);
+        }
 
         public static async Task<ResultadoEsquema> VerificarAsync(
             AppDbContext context, IReadOnlyCollection<string> toleradas, CancellationToken cancellationToken = default)

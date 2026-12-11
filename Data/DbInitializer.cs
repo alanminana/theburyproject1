@@ -35,8 +35,8 @@ namespace TheBuryProject.Data
 
                 var toleradas = VerificadorEsquema.LeerToleradas(services.GetRequiredService<IConfiguration>());
 
-                // Una base con migraciones que este código no conoce no se migra ni se siembra (una base inaccesible o nueva sigue de largo).
-                var previo = await VerificadorEsquema.VerificarAsync(context, toleradas);
+                // Una base con migraciones que este código no conoce no se migra ni se siembra (ni una que no se pudo leer; una nueva sigue de largo).
+                var previo = await VerificadorEsquema.VerificarAntesDeMigrarAsync(context, toleradas);
                 if (previo.Desconocidas.Count > 0)
                 {
                     logger.LogCritical("Inicialización omitida, no se modificó nada: {Detalle}", previo.Describir());

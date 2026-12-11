@@ -463,7 +463,7 @@ if (args.Contains("--configurar-documentos"))
     var loggerDocumentos = scopeDocumentos.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("ConfiguracionDocumental");
     var toleradas = VerificadorEsquema.LeerToleradas(app.Configuration);
     // Antes de escribir nada: una base más nueva que este código no se toca.
-    var previo = await VerificadorEsquema.VerificarAsync(contextoDocumentos, toleradas);
+    var previo = await VerificadorEsquema.VerificarAntesDeMigrarAsync(contextoDocumentos, toleradas);
     if (previo.Desconocidas.Count > 0)
     {
         loggerDocumentos.LogCritical("No se configuran documentos: {Detalle}", previo.Describir());

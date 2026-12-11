@@ -113,6 +113,18 @@ public class CompatibilidadEsquemaTests : IDisposable
     }
 
     [Fact]
+    public async Task AntesDeMigrar_BaseExistenteConHistorialIlegible_NoPermiteDdl()
+    {
+        using (var cmd = _conexion.CreateCommand())
+        {
+            cmd.CommandText = "CREATE TABLE \"__EFMigrationsHistory\" (\"Otra\" TEXT)";
+            cmd.ExecuteNonQuery();
+        }
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => VerificadorEsquema.VerificarAntesDeMigrarAsync(_context, []));
+    }
+
+    [Fact]
     public void Estado_SeRecupera_YDespuesQuedaCompatibleHastaReiniciar()
     {
         var estado = new EstadoEsquema();
