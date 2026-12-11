@@ -13,8 +13,8 @@ silenciosamente a otra versión. Los prefijos siguientes identifican esos digest
 | Servicio | Imagen anterior | Imagen final | Estrategia |
 |---|---|---|---|
 | app / migrate | `theburyproject/erp:latest` | `${ERP_IMAGE:-theburyproject/erp:local}`; ensayo `:production-qa` | Tag único por release/commit en producción; conservar anterior |
-| Runtime base | `dotnet/aspnet:10.0` | mismo tag + digest `2d584d8147fa…` (10.0.12) | Digest |
-| SDK build | `dotnet/sdk:10.0` | mismo tag + digest `2fa828c68761…` (10.0.401) | Digest, compatible con global.json |
+| Runtime base | `dotnet/aspnet:10.0` | mismo tag + digest `e4f02c02f087…` (10.0.16) | Digest |
+| SDK build | `dotnet/sdk:10.0` | mismo tag + digest `aff8e56307cc…` (10.0.405) | Digest, compatible con global.json |
 | db / db-init | `mssql/server:2022-latest` | `mssql/server@sha256:4402d880dd4c…` (16.0.4295.3) | Digest |
 | caddy | `caddy:2-alpine` | mismo tag + digest `de23def33b17…` (2.11.4) | Digest |
 | backup-files / restore-files | `alpine:3` | mismo tag + digest `294b683cb724…` | Digest; sin cambiar procedimientos |

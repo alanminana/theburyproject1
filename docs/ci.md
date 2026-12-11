@@ -69,12 +69,12 @@ eso requiere agregarlo a los required checks (decision del propietario; no se mo
 
 ## .NET / SDK
 
-- `global.json` fija `10.0.401` con `rollForward: latestPatch`.
+- `global.json` fija `10.0.405` con `rollForward: latestPatch`.
 - El workflow usa `actions/setup-dotnet@v4` con `global-json-file: global.json` (no una version
   generica como `'10.0.x'`): el SDK que se instala siempre es el que exige `global.json`, sin
   drift silencioso.
 - Un paso `dotnet --info` deja registrada la version efectiva en el log de cada corrida.
-- Verificado en local: `dotnet --info` reporta `10.0.401`, coincide con `global.json`.
+- Verificado en local: `dotnet --info` reporta `10.0.405`, coincide con `global.json`.
 
 ## Tests
 
