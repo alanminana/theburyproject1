@@ -22,9 +22,9 @@
     --doc-primary: var(--pal-accent);
     --doc-primary-soft: color-mix(in srgb, var(--pal-accent) 14%, transparent);
     --doc-radius: 0.875rem;
-    --doc-table-min-flat: 69rem;
-    --doc-table-min-grouped: 76rem;
-    --doc-table-min-modal: 58rem;
+    --doc-table-min-flat: 56rem;
+    --doc-table-min-grouped: 56rem;
+    --doc-table-min-modal: 56rem;
     --doc-focus: var(--pal-accent);
 }
 
@@ -235,6 +235,175 @@
     white-space: nowrap;
 }
 
+/* Vista agrupada: diez columnas. Con padding compacto entran a 1440; más angosto hay scroll horizontal y la
+   columna de acción queda fija a la derecha para que no se pierda de vista. */
+
+@media (min-width: 900px) {
+    .documento-page .documento-responsive-table--grouped :is(th, td) {
+        padding-inline: 0.5rem;
+    }
+
+    .documento-page .documento-responsive-table--grouped :is(th, td):last-child {
+        position: sticky;
+        right: 0;
+    }
+
+    .documento-page .documento-responsive-table--grouped td:last-child {
+        background: var(--pal-neutral-900);
+    }
+
+    .documento-page .documento-responsive-table--grouped th:last-child {
+        z-index: 2;
+        background: var(--pal-neutral-800);
+    }
+}
+
+/* 1280-1439: la tabla agrupada entra sin desplazamiento (celdas y encabezados compactos, sin adornos). */
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+    .documento-page .documento-responsive-table--grouped :is(th, td) {
+        padding-inline: 0.25rem;
+    }
+
+    .documento-page .documento-responsive-table--grouped thead th {
+        letter-spacing: 0;
+    }
+
+    .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
+    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
+        display: none;
+    }
+
+    .documento-page .documento-responsive-table--grouped .documento-table-cell-strong {
+        max-width: 12rem;
+        white-space: normal;
+    }
+}
+
+/* 900-1279: diez columnas no entran; cada cliente pasa a una ficha de dos filas con sus rótulos. */
+
+@media (min-width: 900px) and (max-width: 1279px) {
+    .documento-page .documento-responsive-table--grouped {
+        display: block;
+        min-width: 0;
+    }
+
+    .documento-page .documento-responsive-table--grouped thead {
+        display: none;
+    }
+
+    .documento-page .documento-responsive-table--grouped tbody {
+        display: block;
+    }
+
+    .documento-page .documento-responsive-table--grouped tr {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.75rem 1rem;
+        padding: 0.875rem 1rem;
+    }
+
+    .documento-page .documento-responsive-table--grouped td:is(td, :last-child) {
+        display: block;
+        position: static;
+        min-width: 0;
+        padding: 0;
+        background: transparent;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .documento-page .documento-responsive-table--grouped td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.25rem;
+        color: var(--doc-muted-2);
+        font-size: var(--erp-fs-min, 0.75rem);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .documento-page .documento-responsive-table--grouped .documento-table-cell-strong {
+        white-space: normal;
+    }
+
+    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .btn-erp-ghost {
+        padding-inline: 0.5rem;
+        white-space: normal;
+    }
+
+    .documento-page .documento-responsive-table--grouped td[data-label="Cliente"] > div > div:first-child,
+    .documento-page .documento-responsive-table--grouped td[data-label="Acciones"] .material-symbols-outlined {
+        display: none;
+    }
+}
+
+/* Entre 900 y 1439 la columna de acciones del filtro no alcanza: pasa a una fila propia. */
+
+@media (min-width: 900px) and (max-width: 1439px) {
+    .documento-page .documento-index-filter-actions {
+        display: flex;
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+
+    .documento-page .documento-index-filter-actions > button {
+        flex: 0 0 12rem;
+    }
+
+    /* Con las acciones en fila propia, Estado usa el ancho libre y no corta su texto. */
+    .documento-page .filter-panel-erp div:has(> #estadoDocumentoFilter) {
+        grid-column: span 4 / span 4;
+    }
+}
+
+/* Portátiles: celdas compactas en la vista plana para que Estado no quede bajo las acciones fijas. */
+
+@media (min-width: 900px) and (max-width: 1439px) {
+    .documento-page .documento-responsive-table--flat :is(th, td) {
+        padding-inline: 0.625rem;
+    }
+
+    .documento-page .documento-responsive-table--flat .documento-table-file-name {
+        max-width: 11rem;
+    }
+}
+
+/* La columna de acciones queda a la vista aunque la tabla plana tenga que desplazarse. */
+
+@media (min-width: 900px) {
+    .documento-page .documento-responsive-table--flat :is(th, td):last-child {
+        position: sticky;
+        right: 0;
+    }
+
+    .documento-page .documento-responsive-table--flat td:last-child {
+        background: var(--pal-neutral-900);
+    }
+
+    .documento-page .documento-responsive-table--flat th:last-child {
+        z-index: 2;
+        background: var(--pal-neutral-800);
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1279px) {
+    .documento-page .filter-panel-erp [class*="rounded-xl"] {
+        padding-inline: 0.5rem;
+    }
+}
+
+/* Objetivo táctil: los botones compactos crecen en móvil y tablet. */
+
+@media (max-width: 899px) {
+    .documento-page .btn-sm,
+    .documento-dialog .btn-sm {
+        height: 2.75rem;
+        min-width: 2.75rem;
+    }
+}
+
 /* Row actions */
 
 .documento-index-row-action {
@@ -321,16 +490,55 @@
     min-height: 2.75rem;
 }
 
-/* Upload modal */
+/* Diálogos nativos: el display solo se aplica abiertos (si no, anularía el estado cerrado). */
 
-.documento-upload-modal-panel {
-    width: 100%;
+.documento-dialog {
+    width: calc(100% - 2rem);
     max-width: 42rem;
-    max-height: 90vh;
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 0.75rem;
+    background: var(--pal-neutral-900);
+    color: var(--pal-neutral-200);
 }
 
-.documento-upload-dropzone {
-    min-height: 11rem;
+.documento-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.documento-dialog::backdrop {
+    background: color-mix(in srgb, var(--pal-neutral-925) 80%, transparent);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.documento-dialog--ancho {
+    max-width: 64rem;
+}
+
+.documento-dialog__panel {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.documento-dialog :focus-visible {
+    outline: 2px solid var(--doc-focus);
+    outline-offset: 2px;
+}
+
+/* El input de archivo es transparente: el foco se dibuja en la zona. */
+.documento-dropzone:focus-within,
+#dropZone:focus-within {
+    outline: 2px solid var(--doc-focus);
+    outline-offset: 2px;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -551,14 +759,9 @@
     }
 
     /* Modal responsive */
-    .documento-page [data-cliente-modal] {
-        padding: 0.75rem;
-    }
-
-    .documento-page [data-cliente-modal]>.relative,
-    #modal-upload-documento>.relative {
-        max-height: 94vh;
-        width: 100%;
+    .documento-dialog {
+        width: calc(100% - 1.5rem);
+        max-height: calc(100dvh - 1.5rem);
     }
 
     .documento-page [data-cliente-modal] header,
@@ -632,10 +835,6 @@
         margin-bottom: 0.1rem;
     }
 
-    .documento-row-actions,
-    .documento-responsive-table--cards td[data-label="Acciones"]>.flex {
-        grid-template-columns: 1fr;
-    }
 
     .documento-page [data-cliente-modal] header,
     #modal-upload-documento header {
@@ -649,6 +848,7 @@
 
     #modal-upload-documento header button {
         position: absolute;
+        width: auto;
         top: 0.75rem;
         right: 0.75rem;
     }
@@ -748,4 +948,7 @@
         scroll-behavior: auto !important;
         transition-duration: 0.001ms !important;
     }
+}
+.documento-page .documento-volver-venta {
+    margin-inline-start: 1rem;
 }
