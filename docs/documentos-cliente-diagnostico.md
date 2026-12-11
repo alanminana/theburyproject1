@@ -23,7 +23,7 @@ En una instalación Docker, ejecutar `sqlcmd` dentro del contenedor de SQL Serve
 Generar el listado (sin encabezados) y compararlo con el disco:
 
 ```bash
-sqlcmd -S <servidor> -d <base> -E -I -f 65001 -h -1 -W -i scripts/sql/documentos-cliente-listado-archivos.sql -o listado.txt
+sqlcmd -S <servidor> -d <base> -E -I -b -f 65001 -h -1 -W -w 65535 -i scripts/sql/documentos-cliente-listado-archivos.sql -o listado.txt &&
 bash scripts/documentos/verificar-archivos-documentos-cliente.sh listado.txt <wwwroot>
 ```
 
@@ -41,6 +41,7 @@ docker run --rm --network none \
 | `FALTANTE` | El documento activo no tiene archivo |
 | `TAMANO_DISTINTO` | El archivo no es el que se cargó (indicio de sobrescritura). Dos contenidos del mismo tamaño no se detectan así |
 | `RUTA_INVALIDA` | Ruta vacía, absoluta o con `..`; revisar a mano |
+| `LISTADO_INVALIDO` | El listado trae un error de `sqlcmd` o líneas cortadas; el resultado no sirve, generarlo de nuevo (código de salida 2) |
 | `SIN_REGISTRO_ACTIVO` | Archivo en disco que ningún documento activo usa |
 
 El listado identifica documentos de clientes: guardarlo fuera del repositorio y borrarlo al terminar.
