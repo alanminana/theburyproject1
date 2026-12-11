@@ -37,18 +37,19 @@
         </div>
     }
 
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
     <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="estado-titulo">
         <h2 id="estado-titulo" class="text-base font-bold text-white">Estado</h2>
-        <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        <dl class="estado-grid mt-3 text-sm">
             <div><dt class="text-slate-400">Instalación</dt><dd class="font-semibold" data-es-laboratorio="@Model.EsLaboratorio.ToString().ToLowerInvariant()">@(Model.EsLaboratorio ? "Laboratorio de dolarización" : Model.AutorizacionInstalacion.Autorizada ? "Instalación autorizada para operar en dólares" : Model.AutorizacionInstalacion.PuedeTenerOperaciones ? "Autorización revocada: solo se cobran los créditos en dólares ya otorgados" : "Instalación NO autorizada: los créditos en dólares están bloqueados")</dd></div>
             <div><dt class="text-slate-400">Habilitación global para otorgar</dt><dd class="font-semibold" data-global="@Model.GlobalHabilitado.ToString().ToLowerInvariant()">@(Model.GlobalHabilitado ? "Habilitada" : "Deshabilitada")</dd></div>
-            <div class="sm:col-span-2"><dt class="text-slate-400">Compuerta para otorgar</dt><dd class="font-semibold" data-compuerta>@(Model.MotivoCompuertaOtorgar ?? "Abierta")</dd></div>
+            <div class="estado-grid__ancho @(Model.MotivoCompuertaOtorgar is null ? "estado-ok" : "estado-aviso")"><dt class="text-slate-400">Compuerta para otorgar</dt><dd class="font-semibold" data-compuerta>@(Model.MotivoCompuertaOtorgar ?? "Abierta")</dd></div>
         </dl>
         <p class="mt-3 text-xs text-slate-400">Además, quien otorga necesita el permiso «Créditos → Otorgar en dólares» (Seguridad → Roles) y el plan elegido debe admitir dólares.</p>
 
         @if (esSuperAdmin)
         {
-            <form method="post" asp-action="Global" class="mt-4 space-y-3" data-form-global>
+            <form method="post" data-prevent-double-submit asp-action="Global" class="mt-4 space-y-3" data-form-global>
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="habilitar" value="@((!Model.GlobalHabilitado).ToString().ToLowerInvariant())" />
                 <div class="moneda-campo">
@@ -72,7 +73,7 @@
             Todas las operaciones en dólares (precios, caja, otorgar y pactar ventas) están cerradas hasta que un SuperAdmin autorice esta instalación de forma explícita.
             Revocar cierra lo nuevo; los créditos en dólares ya otorgados se siguen cobrando. Cada cambio queda auditado.
         </p>
-        <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        <dl class="estado-grid mt-3 text-sm">
             <div><dt class="text-slate-400">Autorización</dt><dd class="font-semibold" data-estado-instalacion>@(instalacion.Autorizada ? "Autorizada" : instalacion.PuedeTenerOperaciones ? "Revocada" : "Cerrada (nunca autorizada)")</dd></div>
             <div><dt class="text-slate-400">Último cambio</dt><dd class="font-semibold">@(instalacion.CambiadaUtc is DateTime cambio ? $"{Fecha(cambio)} · {instalacion.CambiadaPor}" : "Sin cambios")</dd></div>
         </dl>
@@ -85,7 +86,7 @@
         {
             @if (!instalacion.Autorizada)
             {
-                <form method="post" asp-action="AutorizarInstalacion" class="mt-4 space-y-3" data-form-autorizar>
+                <form method="post" data-prevent-double-submit asp-action="AutorizarInstalacion" class="mt-4 space-y-3" data-form-autorizar>
                     @Html.AntiForgeryToken()
                     <div class="moneda-campo">
                         <label for="motivo-instalacion">Motivo de la autorización <span aria-hidden="true">*</span></label>
@@ -104,7 +105,7 @@
             }
             else
             {
-                <form method="post" asp-action="RevocarInstalacion" class="mt-4 space-y-3" data-form-revocar>
+                <form method="post" data-prevent-double-submit asp-action="RevocarInstalacion" class="mt-4 space-y-3" data-form-revocar>
                     @Html.AntiForgeryToken()
                     <div class="moneda-campo">
                         <label for="motivo-revocar">Motivo de la revocación <span aria-hidden="true">*</span></label>
@@ -131,6 +132,8 @@
         }
     </section>
 
+    </div>
+
     <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="planes-titulo">
         <h2 id="planes-titulo" class="text-base font-bold text-white">Planes de crédito personal</h2>
         <p class="mt-1 text-xs text-slate-400">Un crédito en dólares solo puede otorgarse con un plan (cantidad de cuotas) activo que admita dólares. Todos nacen sin admitirlos.</p>
@@ -141,20 +144,20 @@
         else
         {
             <div class="mt-3 overflow-x-auto">
-                <table class="w-full text-sm" data-planes>
+                <table class="w-full text-sm" data-planes data-erp-cards>
                     <caption class="sr-only">Planes de crédito personal y si admiten créditos en dólares</caption>
-                    <thead><tr class="text-left text-slate-400"><th scope="col" class="py-2 pr-3">Plan</th><th scope="col" class="py-2 pr-3">Activo</th><th scope="col" class="py-2 pr-3">Admite dólares</th>@if (esSuperAdmin) {<th scope="col" class="py-2"><span class="sr-only">Cambiar</span></th>}</tr></thead>
+                    <thead><tr class="text-left text-slate-400"><th scope="col" data-card="title" class="py-2 pr-3">Plan</th><th scope="col" data-card="half" class="py-2 pr-3">Activo</th><th scope="col" data-card="half" class="py-2 pr-3">Admite dólares</th>@if (esSuperAdmin) {<th scope="col" data-card="actions" class="py-2"><span class="sr-only">Cambiar</span></th>}</tr></thead>
                     <tbody>
                         @foreach (var plan in Model.Planes)
                         {
                             <tr class="border-t border-slate-800" data-plan-id="@plan.Id">
                                 <td class="py-2 pr-3 font-semibold">@plan.CantidadCuotas cuota@(plan.CantidadCuotas == 1 ? "" : "s")</td>
-                                <td class="py-2 pr-3">@(plan.Activo ? "Sí" : "No")</td>
-                                <td class="py-2 pr-3" data-permite="@plan.PermiteDolares.ToString().ToLowerInvariant()">@(plan.PermiteDolares ? "Sí" : "No")</td>
+                                <td class="py-2 pr-3"><span class="chip-erp @(plan.Activo ? "chip-erp-success" : "")">@(plan.Activo ? "Sí" : "No")</span></td>
+                                <td class="py-2 pr-3" data-permite="@plan.PermiteDolares.ToString().ToLowerInvariant()"><span class="chip-erp @(plan.PermiteDolares ? "chip-erp-primary" : "")">@(plan.PermiteDolares ? "Sí" : "No")</span></td>
                                 @if (esSuperAdmin)
                                 {
                                     <td class="py-2">
-                                        <form method="post" asp-action="Plan" asp-route-id="@plan.Id" class="flex flex-wrap items-center gap-2">
+                                        <form method="post" data-prevent-double-submit asp-action="Plan" asp-route-id="@plan.Id" class="plan-form">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="permiteDolares" value="@((!plan.PermiteDolares).ToString().ToLowerInvariant())" />
                                             <label class="sr-only" for="motivo-plan-@plan.Id">Motivo del cambio del plan de @plan.CantidadCuotas cuotas</label>
@@ -181,14 +184,14 @@
         @if (Model.Planes.Count > 0)
         {
             <div class="mt-3 overflow-x-auto">
-                <table class="w-full text-sm" data-condiciones-usd>
+                <table class="w-full text-sm" data-condiciones-usd data-erp-cards>
                     <caption class="sr-only">Tasa y gastos administrativos de los créditos en dólares de cada plan</caption>
                     <thead>
                         <tr class="text-left text-slate-400">
-                            <th scope="col" class="py-2 pr-3">Plan</th>
-                            <th scope="col" class="py-2 pr-3 whitespace-nowrap">Tasa en dólares</th>
-                            <th scope="col" class="py-2 pr-3 whitespace-nowrap">Gastos administrativos</th>
-                            @if (esSuperAdmin) {<th scope="col" class="py-2"><span class="sr-only">Cambiar condiciones</span></th>}
+                            <th scope="col" data-card="title" class="py-2 pr-3">Plan</th>
+                            <th scope="col" data-card="half" class="py-2 pr-3">Tasa en dólares</th>
+                            <th scope="col" data-card="half" class="py-2 pr-3">Gastos administrativos (ARS)</th>
+                            @if (esSuperAdmin) {<th scope="col" data-card="actions" class="py-2"><span class="sr-only">Cambiar condiciones</span></th>}
                         </tr>
                     </thead>
                     <tbody>
@@ -211,25 +214,25 @@
                                 @if (esSuperAdmin)
                                 {
                                     <td class="py-2">
-                                        <form method="post" asp-action="Condiciones" asp-route-id="@plan.Id" class="grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+                                        <form method="post" data-prevent-double-submit asp-action="Condiciones" asp-route-id="@plan.Id" class="cond-form">
                                             @Html.AntiForgeryToken()
                                             <div class="flex flex-col gap-1">
-                                                <label class="text-xs text-slate-400" for="tasa-usd-@plan.Id">Tasa (%)</label>
-                                                <input id="tasa-usd-@plan.Id" name="tasaMensualUsd" inputmode="decimal" class="moneda-input w-28" value="@(plan.TasaMensualUsd?.ToString("0.####", cultura))" />
+                                                <label class="text-xs text-slate-400" for="tasa-usd-@plan.Id">Tasa en USD (%)</label>
+                                                <input id="tasa-usd-@plan.Id" name="tasaMensualUsd" inputmode="decimal" class="moneda-input" value="@(plan.TasaMensualUsd?.ToString("0.####", cultura))" />
                                             </div>
                                             <div class="flex flex-col gap-1">
-                                                <label class="text-xs text-slate-400" for="gastos-usd-@plan.Id">Gastos ($)</label>
-                                                <input id="gastos-usd-@plan.Id" name="gastosAdministrativosDolares" inputmode="decimal" class="moneda-input w-32" value="@(plan.GastosAdministrativosDolares?.ToString("0.00", cultura))" />
+                                                <label class="text-xs text-slate-400" for="gastos-usd-@plan.Id">Gastos (ARS $)</label>
+                                                <input id="gastos-usd-@plan.Id" name="gastosAdministrativosDolares" inputmode="decimal" class="moneda-input" value="@(plan.GastosAdministrativosDolares?.ToString("0.00", cultura))" />
                                             </div>
-                                            <label class="flex items-center gap-2 text-xs text-slate-300 lg:pb-2">
+                                            <label class="cond-form__check text-xs text-slate-300">
                                                 <input type="checkbox" name="financiarGastos" value="true" @(plan.FinanciarGastosDolares ? "checked" : "") />
                                                 Financiar los gastos
                                             </label>
-                                            <div class="flex flex-col gap-1">
+                                            <div class="cond-form__motivo flex flex-col gap-1">
                                                 <label class="text-xs text-slate-400" for="motivo-cond-@plan.Id">Motivo</label>
                                                 <input id="motivo-cond-@plan.Id" name="motivo" required minlength="5" maxlength="300" class="moneda-input" />
                                             </div>
-                                            <button type="submit" class="btn-erp-secondary btn-erp-sm">Guardar condiciones</button>
+                                            <button type="submit" class="btn-erp-secondary btn-erp-sm whitespace-nowrap">Guardar condiciones</button>
                                         </form>
                                     </td>
                                 }

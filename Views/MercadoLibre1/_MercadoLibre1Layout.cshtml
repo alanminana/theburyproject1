@@ -38,7 +38,7 @@
         ["conn"] = "<path d=\"M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1\"/><path d=\"M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1\"/>",
         ["cfg"] = "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H1a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.6 1.6 0 0 0 1-1.5V1a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z\"/>"
     };
-    string Svg(string key) => $"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">{icon[key]}</svg>";
+    string Svg(string key) => $"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">{icon[key]}</svg>";
 
     var canOrders = User.TienePermiso("mercadolibre", "orders");
     var canSync = User.TienePermiso("mercadolibre", "sync");
@@ -74,12 +74,12 @@
         <div class="tabs" id="tabs">
             @foreach (var n in mainNav.Where(x => x.Show))
             {
-                <a asp-action="@n.Action" class="@LinkClass("tab", n.Id)">@Html.Raw(Svg(n.Icon))@n.Label</a>
+                <a asp-action="@n.Action" class="@LinkClass("tab", n.Id)" aria-current="@(active == n.Id ? "page" : null)">@Html.Raw(Svg(n.Icon))@n.Label</a>
             }
-            <span class="tab-sep"></span>
+            <span class="tab-sep" aria-hidden="true"></span>
             @foreach (var n in utilNav.Where(x => x.Show))
             {
-                <a asp-action="@n.Action" class="@LinkClass("tab util", n.Id)">@Html.Raw(Svg(n.Icon))@n.Label</a>
+                <a asp-action="@n.Action" class="@LinkClass("tab util", n.Id)" aria-current="@(active == n.Id ? "page" : null)">@Html.Raw(Svg(n.Icon))@n.Label</a>
             }
         </div>
     </nav>
@@ -100,14 +100,14 @@
 
     @if (TempData["Success"] != null)
     {
-        <div class="tray" style="margin-bottom:18px">
+        <div class="tray" role="status" style="margin-bottom:18px">
             <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"></path></svg></span>
             <b>@TempData["Success"]</b>
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="tray warn" style="margin-bottom:18px">
+        <div class="tray warn" role="alert" style="margin-bottom:18px">
             <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg></span>
             <b>@TempData["Error"]</b>
         </div>

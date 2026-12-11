@@ -400,3 +400,103 @@
 .warnpill svg{width:14px;height:14px}
 .okpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--green)}
 .okpill svg{width:14px;height:14px}
+
+/* ---- UI2: composición adaptable, foco visible y estados ---- */
+.ml-canvas :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.phead{flex-wrap:wrap}
+.phead > div:first-child{min-width:0;max-width:100%}
+.phead h1{overflow-wrap:anywhere}
+.phead h1 .gi{flex:none}
+.subtabs{flex-wrap:wrap}
+.subtab{flex:none;white-space:nowrap}
+.twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
+.twocol > .card + .card{margin-top:0}
+.crearwrap > *{min-width:0}
+.card + .tiles,.tiles + .card{margin-top:16px}
+
+/* acciones al pie de un formulario */
+.formfoot{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:16px}
+.formfoot .hint{color:var(--blue);font-size:12px}
+.pageacts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:18px}
+
+/* controles sueltos (fuera de .field) */
+.ctl{background:var(--bg);border:1px solid var(--line-3);border-radius:9px;padding:7px 10px;color:var(--ink);font-family:inherit;font-size:13px;min-width:0;max-width:100%}
+.ctl::placeholder{color:var(--faint)}
+.inlineform{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ml-aviso{flex-basis:100%;font-size:var(--erp-fs-min, 0.75rem);color:var(--amber)}
+.hint{font-size:var(--erp-fs-min, 0.75rem);color:var(--faint)}
+/* la columna de vinculación no se apila en escritorio */
+@media (min-width:640px){
+  .tbl .inlineform{min-width:230px}
+  .tbl .inlineform .ml-producto-picker{width:150px}
+}
+/* la navegación del canal baja de línea en todos los anchos: ninguna opción queda fuera de la vista */
+.ml-subnav{overflow:visible}
+.ml-subnav .tabs{flex-wrap:wrap}
+@media (max-width:639.98px){
+  .tab{padding:7px 10px;font-size:13px}
+  .tab-sep{display:none}
+}
+.chg{white-space:nowrap}
+@media (min-width:640px) and (max-width:1439.98px){
+  .tbl thead th,.tbl tbody td{padding-inline:10px}
+}
+/* entre 640 y 1279 px (con la barra lateral) las tablas anchas desplazan por dentro: la columna Acciones queda fija a la derecha */
+@media (min-width:640px) and (max-width:1279.98px){
+  .tbl .inlineform{min-width:170px}
+  .tbl .inlineform .ml-producto-picker{width:110px}
+  .ml-canvas table.tbl[data-erp-cards] thead th:last-child,
+  .ml-canvas table.tbl[data-erp-cards] tbody td:last-child{position:sticky;right:0;z-index:1;background:var(--panel);box-shadow:-8px 0 8px -8px rgb(0 0 0 / .35)}
+}
+/* alertas del panel: error no se pinta como correcto; el chip de cuenta no pisa la celda vecina */
+.tray.bad{background:linear-gradient(90deg,var(--red-soft),transparent);border-color:color-mix(in srgb, var(--pal-danger-400) 35%, transparent)}
+.tray.bad .ic{background:var(--red-soft);color:var(--red);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--pal-danger-400) 40%, transparent)}
+.tray.bad b{color:var(--red)}
+/* las casillas dentro de .field heredaban width:100% y se dibujaban como barras */
+.field input.cbx{width:18px;height:18px;flex:none;padding:0;background:var(--panel)}
+.field input.cbx:checked{background:var(--gold)}
+.strip .chip{max-width:100%;overflow-wrap:anywhere}
+
+/* zona de estado de la publicación: lo irreversible va separado */
+.estadoacts{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px}
+.estadoacts .peligro{margin-left:auto}
+.btn.danger{color:var(--red);border-color:color-mix(in srgb, var(--pal-danger-400) 40%, transparent);background:none}
+.btn.danger:hover{background:var(--red-soft);border-color:var(--red)}
+
+/* envío en curso (data-prevent-double-submit) */
+form[aria-busy="true"]{cursor:progress}
+
+/* el input del interruptor sigue siendo alcanzable con teclado */
+.switchrow{cursor:pointer}
+.switch input{display:block;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:1;cursor:pointer}
+.switch input:focus-visible ~ .track{outline:2px solid var(--gold);outline-offset:2px}
+
+@media (max-width:760px){
+  .twocol,.formgrid{grid-template-columns:minmax(0,1fr)}
+  .estadoacts .peligro{margin-left:0}
+  .phead .acts{width:100%}
+  .tray{flex-wrap:wrap}
+}
+
+/* tablas del módulo como tarjetas (erp-table-cards, <640px) */
+@media (max-width:639.98px){
+  .card:has(> table[data-erp-cards]){overflow:visible}
+  .ml-canvas table[data-erp-cards] td.num{font-family:var(--mono)}
+  .ml-canvas table[data-erp-cards] .inlineform .ml-producto-picker{flex:1 1 10rem}
+}
+
+/* miga: el enlace de vuelta no tenia estilo y su icono se dibujaba gigante */
+.crumb{flex-wrap:wrap}
+.crumb a{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;text-decoration:none}
+.crumb a:hover{color:var(--gold)}
+.crumb a svg{width:14px;height:14px;flex:none}
+.crumb .cur{min-width:0;overflow-wrap:anywhere}
+.strip .val{overflow-wrap:anywhere}
+.strip .lbl{white-space:normal}
+.card .empty .btn{justify-content:center}
+
+/* Contraste AA sobre fondos teñidos */
+.chip.violet{color:var(--pal-violet-300)}
+.fchip.bad-f.on{color:var(--pal-neutral-950)}
+.fchip.bad-f.on .n{color:inherit}
+span.ml-real-check__flag{color:color-mix(in srgb, var(--red) 70%, white)}

@@ -7,119 +7,97 @@
     var estadoNombre = OrdenCompraUiHelper.EstadoNombre(Model.Estado);
 }
 
-@if (TempData["Error"] is string errorMsg)
-{
-    <div class="mb-4 flex items-center gap-3 rounded-lg border border-rose-500/20 bg-rose-500/10 p-4 text-rose-400">
-        <span class="material-symbols-outlined">error</span>
-        <p class="text-sm font-medium">@errorMsg</p>
-    </div>
+@section Styles {
+    <partial name="_OrdenCompraModuleStyles" />
 }
 
-<div class="mx-auto flex max-w-4xl flex-col gap-6">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="flex items-start gap-3">
-            <a asp-action="Details"
-               asp-route-id="@Model.Id"
-               class="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 transition-colors hover:bg-slate-200 bg-slate-800 text-slate-200 hover:bg-slate-700 no-underline"
-               aria-label="Volver al detalle de la orden">
-                <span class="material-symbols-outlined text-sm">arrow_back</span>
-            </a>
-            <div class="flex flex-col gap-1">
-                <p class="text-xs font-bold uppercase tracking-[0.18em] text-rose-500">Zona de riesgo</p>
-                <h1 class="text-3xl font-black tracking-tight text-white">Eliminar Orden de Compra</h1>
-                <p class="max-w-2xl text-sm text-slate-400">
-                    Revisá la información antes de confirmar. Esta operación elimina la orden y sus detalles activos del circuito operativo.
-                </p>
-            </div>
+<div class="mx-auto flex max-w-3xl flex-col gap-4">
+    @if (TempData["Error"] is string errorMsg)
+    {
+        <div role="alert" class="flex items-center gap-3 rounded-lg border border-rose-500/20 bg-rose-500/10 p-4 text-rose-300">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <p class="text-sm font-medium">@errorMsg</p>
         </div>
-        <span class="@estadoBadgeClass">@estadoNombre</span>
+    }
+
+    <header>
+        <nav class="flex items-center gap-2 text-xs font-medium text-slate-400" aria-label="Ruta de navegación">
+            <a asp-action="Index" class="hover:text-primary no-underline">Órdenes de Compra</a>
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="hover:text-primary no-underline">@Model.Numero</a>
+        </nav>
+        <div class="mt-1 flex flex-wrap items-center gap-3">
+            <h1 class="text-xl font-bold tracking-tight text-white">Eliminar la orden @Model.Numero</h1>
+            <span class="@estadoBadgeClass">@estadoNombre</span>
+        </div>
     </header>
 
-    <section class="rounded-xl border border-rose-900/40 bg-rose-950/20 p-5">
-        <div class="flex items-start gap-3">
-            <span class="material-symbols-outlined mt-0.5 text-rose-500">warning</span>
-            <div class="space-y-1">
-                <p class="text-sm font-bold text-rose-300">¿Confirmás la eliminación de esta orden?</p>
-                <p class="text-sm text-rose-700/80 text-rose-300/80">
-                    No vas a poder seguir operándola desde el módulo. Si la orden tiene restricciones de negocio, el sistema va a bloquear la operación.
-                </p>
+    <section class="rounded-xl border border-slate-800 bg-slate-900/50 p-4" aria-labelledby="oc-delete-resumen">
+        <h2 id="oc-delete-resumen" class="sr-only">Resumen de la orden</h2>
+        <dl class="oc-meta">
+            <div>
+                <dt>Proveedor</dt>
+                <dd>@(Model.ProveedorNombre ?? "—")</dd>
             </div>
-        </div>
+            <div>
+                <dt>Fecha de emisión</dt>
+                <dd>@Model.FechaEmision.ToString("dd/MM/yyyy")</dd>
+            </div>
+            <div>
+                <dt>Entrega estimada</dt>
+                <dd>@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "No definida")</dd>
+            </div>
+            <div>
+                <dt>Total</dt>
+                <dd class="whitespace-nowrap">$@Model.Total.ToString("N2")</dd>
+            </div>
+        </dl>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
+        {
+            <p class="mt-3 text-sm text-slate-300"><span class="font-semibold text-slate-400">Observaciones:</span> @Model.Observaciones</p>
+        }
+
+        <h3 class="mt-4 border-t border-slate-800 pt-3 text-sm font-bold text-white">Productos que se eliminan con la orden (@Model.TotalItems unidades)</h3>
+        <ul class="mt-2 divide-y divide-slate-800 text-sm">
+            @foreach (var d in Model.Detalles)
+            {
+                <li class="flex items-start justify-between gap-3 py-2">
+                    <span class="min-w-0 text-slate-200">
+                        @(d.ProductoNombre ?? "Producto")
+                        @if (!string.IsNullOrWhiteSpace(d.ProductoCodigo))
+                        {
+                            <span class="block text-xs text-slate-400">@d.ProductoCodigo</span>
+                        }
+                    </span>
+                    <span class="shrink-0 whitespace-nowrap text-right font-semibold text-slate-200">@d.Cantidad u.</span>
+                </li>
+            }
+        </ul>
     </section>
 
-    <section class="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)]">
-        <div class="overflow-hidden rounded-xl border shadow-sm border-slate-800 bg-slate-900/50">
-            <div class="border-b px-6 py-5 border-slate-800">
-                <div class="flex items-center gap-3">
-                    <span class="material-symbols-outlined text-primary">description</span>
-                    <h2 class="text-lg font-bold text-white">Resumen de la orden</h2>
-                </div>
-            </div>
-            <div class="grid gap-5 px-6 py-6 sm:grid-cols-2">
-                <div class="space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Número</p>
-                    <p class="font-mono text-lg font-bold text-white">@Model.Numero</p>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Proveedor</p>
-                    <p class="font-semibold text-white">@(Model.ProveedorNombre ?? "—")</p>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Fecha de emisión</p>
-                    <p class="font-medium text-white">@Model.FechaEmision.ToString("dd/MM/yyyy")</p>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Entrega estimada</p>
-                    <p class="font-medium text-white">@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "No definida")</p>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Items</p>
-                    <p class="font-semibold text-white">@Model.TotalItems</p>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total</p>
-                    <p class="text-xl font-black text-rose-400">$@Model.Total.ToString("N2")</p>
-                </div>
-                <div class="space-y-1 sm:col-span-2">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Observaciones</p>
-                    <p class="text-sm text-slate-300">@(string.IsNullOrWhiteSpace(Model.Observaciones) ? "Sin observaciones registradas." : Model.Observaciones)</p>
-                </div>
+    <section class="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4" aria-labelledby="oc-delete-aviso">
+        <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-rose-300" aria-hidden="true">warning</span>
+            <div class="min-w-0 space-y-1 text-sm">
+                <h2 id="oc-delete-aviso" class="font-bold text-white">¿Confirmás la eliminación de esta orden?</h2>
+                <p class="text-slate-300">La orden y sus productos dejan de aparecer en el listado y no vas a poder seguir operándola.</p>
+                <p class="text-slate-300">Si hay cheques asociados u otra restricción de negocio, el sistema bloquea la eliminación.</p>
             </div>
         </div>
 
-        <aside class="rounded-xl border p-5 border-slate-800 bg-slate-900/70">
-            <h2 class="text-base font-bold text-white">Antes de confirmar</h2>
-            <ul class="mt-4 space-y-3 text-sm text-slate-300">
-                <li class="flex items-start gap-2">
-                    <span class="material-symbols-outlined mt-0.5 text-base text-slate-400">check_circle</span>
-                    <span>La orden dejará de aparecer en el listado operativo.</span>
-                </li>
-                <li class="flex items-start gap-2">
-                    <span class="material-symbols-outlined mt-0.5 text-base text-slate-400">check_circle</span>
-                    <span>Los detalles activos asociados también se marcarán como eliminados.</span>
-                </li>
-                <li class="flex items-start gap-2">
-                    <span class="material-symbols-outlined mt-0.5 text-base text-slate-400">info</span>
-                    <span>Si existen cheques asociados u otra restricción de negocio, el sistema cancelará la eliminación.</span>
-                </li>
-            </ul>
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-4 flex flex-col gap-2 sm:flex-row-reverse sm:justify-start" data-prevent-double-submit>
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
 
-            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-6 flex flex-col gap-3" data-prevent-double-submit>
-                @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="Id" />
+            <button type="submit" class="btn-erp-danger oc-danger-solid">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+                Confirmar eliminación
+            </button>
 
-                <button type="submit"
-                        class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-bold text-white shadow-lg shadow-rose-600/20 transition-colors hover:bg-rose-700">
-                    <span class="material-symbols-outlined text-lg">delete</span>
-                    Confirmar eliminación
-                </button>
-
-                <a asp-action="Details"
-                   asp-route-id="@Model.Id"
-                   class="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 border-slate-700 text-slate-300 hover:bg-slate-800 no-underline">
-                    Volver al detalle
-                </a>
-            </form>
-        </aside>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-secondary justify-center no-underline">
+                Volver al detalle
+            </a>
+        </form>
     </section>
 </div>
