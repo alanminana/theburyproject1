@@ -109,20 +109,15 @@ namespace TheBuryProject.Services
                 }
 
                 var uploadPath = Path.Combine(_environment.WebRootPath, UPLOAD_FOLDER);
-                if (!Directory.Exists(uploadPath))
-                    Directory.CreateDirectory(uploadPath);
-
                 var extension = Path.GetExtension(viewModel.Archivo.FileName).ToLowerInvariant();
-                var nombreArchivo = $"{viewModel.ClienteId}_{viewModel.TipoDocumento}_{DateTime.UtcNow:yyyyMMddHHmmss}{extension}";
+                // El identificador único es lo que impide que dos cargas compartan archivo; el resto solo ayuda a leerlo.
+                var nombreArchivo = $"{viewModel.ClienteId}_{viewModel.TipoDocumento}_{DateTime.UtcNow:yyyyMMddHHmmss}_{Guid.NewGuid():N}{extension}";
 
                 var (pathValid, rutaCompleta, pathError) = DocumentoValidationHelper.NormalizePath(uploadPath, nombreArchivo);
                 if (!pathValid)
                     throw new ArgumentException(pathError);
 
-                using (var stream = new FileStream(rutaCompleta, FileMode.Create))
-                {
-                    await viewModel.Archivo.CopyToAsync(stream);
-                }
+                await GuardarArchivoNuevoAsync(viewModel.Archivo, uploadPath, rutaCompleta);
 
                 _logger.LogInformation("Archivo guardado: {Ruta}", rutaCompleta);
 
@@ -145,17 +140,18 @@ namespace TheBuryProject.Services
                 if (documentoAnterior != null)
                     documentoAnterior.IsDeleted = true;
 
-                await _context.SaveChangesAsync();
-
-                if (documentoAnterior != null && !string.IsNullOrWhiteSpace(documentoAnterior.RutaArchivo))
+                try
                 {
-                    var rutaAnteriorCompleta = ResolverRutaArchivo(documentoAnterior.RutaArchivo);
-                    if (File.Exists(rutaAnteriorCompleta))
-                    {
-                        File.Delete(rutaAnteriorCompleta);
-                        _logger.LogInformation("Archivo anterior eliminado: {Ruta}", rutaAnteriorCompleta);
-                    }
+                    await _context.SaveChangesAsync();
                 }
+                catch
+                {
+                    await DeshacerCargaFallidaAsync(documento, documentoAnterior, rutaCompleta);
+                    throw;
+                }
+
+                if (documentoAnterior != null)
+                    await EliminarArchivoSinReferenciasAsync(documentoAnterior);
 
                 viewModel.Id = documento.Id;
                 viewModel.NombreArchivo = documento.NombreArchivo;
@@ -291,12 +287,7 @@ namespace TheBuryProject.Services
                 documento.IsDeleted = true;
                 await _context.SaveChangesAsync();
 
-                var rutaCompleta = ResolverRutaArchivo(documento.RutaArchivo);
-                if (File.Exists(rutaCompleta))
-                {
-                    File.Delete(rutaCompleta);
-                    _logger.LogInformation("Archivo físico eliminado: {Ruta}", rutaCompleta);
-                }
+                await EliminarArchivoSinReferenciasAsync(documento);
 
                 _logger.LogInformation("Documento {Id} eliminado", id);
 
@@ -330,6 +321,121 @@ namespace TheBuryProject.Services
             {
                 _logger.LogError(ex, "Error al descargar documento {Id}", id);
                 throw;
+            }
+        }
+
+        #endregion
+
+        #region Archivos físicos
+
+        private async Task GuardarArchivoNuevoAsync(IFormFile archivo, string carpeta, string rutaCompleta)
+        {
+            var creado = false;
+            try
+            {
+                Directory.CreateDirectory(carpeta);
+                await using var stream = new FileStream(rutaCompleta, FileMode.CreateNew);
+                creado = true;
+                await archivo.CopyToAsync(stream);
+                await stream.FlushAsync();
+            }
+            catch (Exception ex)
+            {
+                // Solo se borra lo que creó esta carga: si CreateNew falló, el archivo es de otro.
+                if (creado)
+                    IntentarBorrar(rutaCompleta);
+
+                if (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogError(ex, "No se pudo escribir el archivo {Ruta}", rutaCompleta);
+                    // El mensaje original incluye la ruta del servidor y el controlador lo muestra al usuario.
+                    throw new InvalidOperationException("No se pudo guardar el archivo en el servidor. Intente nuevamente.", ex);
+                }
+
+                throw;
+            }
+        }
+
+        private async Task DeshacerCargaFallidaAsync(
+            DocumentoCliente nuevo,
+            DocumentoCliente? anterior,
+            string rutaCompletaNueva)
+        {
+            var guardado = true;
+            var confirmado = false;
+            try
+            {
+                guardado = await _context.Set<DocumentoCliente>()
+                    .AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .AnyAsync(d => d.RutaArchivo == nuevo.RutaArchivo);
+                confirmado = guardado;
+            }
+            catch (Exception ex)
+            {
+                // Sin saber si el registro quedó guardado, un huérfano es preferible a un documento sin archivo.
+                _logger.LogError(ex, "No se pudo confirmar la carga; se conserva el archivo {Ruta}", rutaCompletaNueva);
+            }
+
+            // El contexto no debe reintentar en un guardado posterior lo que acaba de fallar.
+            _context.Entry(nuevo).State = EntityState.Detached;
+            if (anterior != null)
+                _context.Entry(anterior).State = EntityState.Detached;
+
+            if (!guardado)
+                IntentarBorrar(rutaCompletaNueva);
+            else if (confirmado && anterior != null)
+                await EliminarArchivoSinReferenciasAsync(anterior); // se confirmó pese al error
+        }
+
+        // Se llama después de confirmar la baja: ningún fallo acá puede convertir la operación en error.
+        private async Task EliminarArchivoSinReferenciasAsync(DocumentoCliente documento)
+        {
+            if (string.IsNullOrWhiteSpace(documento.RutaArchivo))
+                return;
+
+            try
+            {
+                var ruta = Path.GetFullPath(ResolverRutaArchivo(documento.RutaArchivo));
+                var nombre = Path.GetFileName(ruta).ToLower();
+
+                // Cargas anteriores podían compartir archivo, con separadores o segmentos escritos de otra forma.
+                var candidatas = await _context.Set<DocumentoCliente>()
+                    .AsNoTracking()
+                    .Where(d => d.Id != documento.Id && !d.IsDeleted && d.RutaArchivo.ToLower().EndsWith(nombre))
+                    .Select(d => d.RutaArchivo)
+                    .ToListAsync();
+
+                if (candidatas.Any(c => string.Equals(
+                        Path.GetFullPath(ResolverRutaArchivo(c)), ruta, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _logger.LogWarning(
+                        "Documento {Id}: se conserva {Ruta} porque otro documento activo usa el mismo archivo",
+                        documento.Id, ruta);
+                    return;
+                }
+
+                IntentarBorrar(ruta);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Documento {Id}: no se pudo revisar su archivo; se conserva", documento.Id);
+            }
+        }
+
+        private void IntentarBorrar(string rutaCompleta)
+        {
+            try
+            {
+                if (!File.Exists(rutaCompleta))
+                    return;
+
+                File.Delete(rutaCompleta);
+                _logger.LogInformation("Archivo físico eliminado: {Ruta}", rutaCompleta);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Quedó un archivo sin eliminar: {Ruta}", rutaCompleta);
             }
         }
 
