@@ -86,7 +86,7 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public int? MovimientoOrigenId { get; set; }
 
-        // Navegaci�n
+        // Navegación
         public virtual AperturaCaja AperturaCaja { get; set; } = null!;
         public virtual Venta? Venta { get; set; }
         public virtual MovimientoCaja? MovimientoOrigen { get; set; }

@@ -4,7 +4,7 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Services.Interfaces
 {
     /// <summary>
-    /// Interfaz para el servicio de gesti�n de historial de precios
+    /// Interfaz para el servicio de gestión de historial de precios
     /// </summary>
     public interface IPrecioHistoricoService
     {
@@ -13,11 +13,11 @@ namespace TheBuryProject.Services.Interfaces
         /// </summary>
         /// <param name="productoId">ID del producto</param>
         /// <param name="precioCompraAnterior">precio de costo antes del cambio</param>
-        /// <param name="precioCompraNuevo">precio de costo despu�s del cambio</param>
+        /// <param name="precioCompraNuevo">precio de costo después del cambio</param>
         /// <param name="precioVentaAnterior">Precio de venta antes del cambio</param>
-        /// <param name="precioVentaNuevo">Precio de venta despu�s del cambio</param>
+        /// <param name="precioVentaNuevo">Precio de venta después del cambio</param>
         /// <param name="motivoCambio">Motivo del cambio (opcional)</param>
-        /// <param name="usuarioModificacion">Usuario que realiz� el cambio</param>
+        /// <param name="usuarioModificacion">Usuario que realizó el cambio</param>
         Task<PrecioHistorico> RegistrarCambioAsync(
             int productoId,
             decimal precioCompraAnterior,
@@ -48,29 +48,29 @@ namespace TheBuryProject.Services.Interfaces
                 motivoCambio, usuarioModificacion);
 
         /// <summary>
-        /// Obtiene el �ltimo cambio de precio de un producto
+        /// Obtiene el último cambio de precio de un producto
         /// </summary>
         /// <param name="productoId">ID del producto</param>
         Task<PrecioHistorico?> GetUltimoCambioAsync(int productoId);
 
         /// <summary>
-        /// Revierte el �ltimo cambio de precio (Undo)
+        /// Revierte el último cambio de precio (Undo)
         /// Solo si no hay ventas posteriores al cambio
         /// </summary>
         /// <param name="historialId">ID del registro de historial a revertir</param>
         Task<bool> RevertirCambioAsync(int historialId);
 
         /// <summary>
-        /// Obtiene estad�sticas de cambios de precios
+        /// Obtiene estadísticas de cambios de precios
         /// </summary>
-        /// <param name="fechaDesde">Fecha inicial del per�odo</param>
-        /// <param name="fechaHasta">Fecha final del per�odo</param>
+        /// <param name="fechaDesde">Fecha inicial del período</param>
+        /// <param name="fechaHasta">Fecha final del período</param>
         Task<PrecioHistoricoEstadisticasViewModel> GetEstadisticasAsync(DateTime? fechaDesde, DateTime? fechaHasta);
 
         /// <summary>
         /// Busca historial de precios con filtros
         /// </summary>
-        /// <param name="filtro">Filtros de b�squeda</param>
+        /// <param name="filtro">Filtros de búsqueda</param>
         Task<PaginatedResult<PrecioHistoricoViewModel>> BuscarAsync(PrecioHistoricoFiltroViewModel filtro);
 
         /// <summary>

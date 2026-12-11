@@ -28,7 +28,7 @@ namespace TheBuryProject.Models.Entities
         public decimal PrecioUnitario { get; set; }
 
         /// <summary>
-        /// Subtotal de la l�nea (Cantidad * PrecioUnitario)
+        /// Subtotal de la línea (Cantidad * PrecioUnitario)
         /// </summary>
         public decimal Subtotal { get; set; }
 
@@ -55,7 +55,7 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public string? Observaciones { get; set; }
 
-        // Navegaci�n
+        // Navegación
         public virtual OrdenCompra OrdenCompra { get; set; } = null!;
         public virtual Producto Producto { get; set; } = null!;
     }

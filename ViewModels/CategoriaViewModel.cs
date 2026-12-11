@@ -20,8 +20,8 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Nombre")]
         public string Nombre { get; set; } = string.Empty;
 
-        [StringLength(500, ErrorMessage = "La descripci�n no puede tener más de 500 caracteres")]
-        [Display(Name = "Descripci�n")]
+        [StringLength(500, ErrorMessage = "La descripción no puede tener más de 500 caracteres")]
+        [Display(Name = "Descripción")]
         public string? Descripcion { get; set; }
 
         [Display(Name = "Categoría Padre")]

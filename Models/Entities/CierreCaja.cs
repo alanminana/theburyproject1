@@ -32,7 +32,7 @@ namespace TheBuryProject.Models.Entities
         [Column(TypeName = "decimal(18,2)")]
         public decimal MontoEsperadoSistema { get; set; }
 
-        // Montos del arqueo f�sico
+        // Montos del arqueo físico
         [Required]
         [Column(TypeName = "decimal(18,2)")]
         public decimal EfectivoContado { get; set; }
@@ -90,7 +90,7 @@ namespace TheBuryProject.Models.Entities
         [StringLength(1000)]
         public string? ArqueoDolaresJustificacion { get; set; }
 
-        // Navegaci�n
+        // Navegación
         public virtual AperturaCaja AperturaCaja { get; set; } = null!;
     }
 }

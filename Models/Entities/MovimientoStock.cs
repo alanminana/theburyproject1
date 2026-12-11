@@ -26,7 +26,7 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public Guid? RequestId { get; set; }
 
-        // Navegaci�n
+        // Navegación
         public virtual Producto Producto { get; set; } = null!;
         public virtual OrdenCompra? OrdenCompra { get; set; }
     }

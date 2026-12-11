@@ -16,7 +16,7 @@ namespace TheBuryProject.Services.Interfaces
         Task<int> ObtenerCantidadNoLeidasAsync(string usuario);
         Task<Notificacion?> ObtenerNotificacionPorIdAsync(int id);
 
-        // Marcar como le�da
+        // Marcar como leída
         Task MarcarComoLeidaAsync(int notificacionId, string usuario, byte[]? rowVersion = null);
         Task MarcarTodasComoLeidasAsync(string usuario);
 
@@ -24,7 +24,7 @@ namespace TheBuryProject.Services.Interfaces
         Task EliminarNotificacionAsync(int id, string usuario, byte[]? rowVersion = null);
         Task LimpiarNotificacionesAntiguasAsync(int diasAntiguedad = 30);
 
-        // Estad�sticas
+        // Estadísticas
         Task<ListaNotificacionesViewModel> ObtenerResumenNotificacionesAsync(string usuario);
     }
 }

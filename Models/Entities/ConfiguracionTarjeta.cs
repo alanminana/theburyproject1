@@ -5,7 +5,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Configuraci�n espec�fica para pagos con tarjeta
+    /// Configuración específica para pagos con tarjeta
     /// </summary>
     public class ConfiguracionTarjeta  : AuditableEntity
     {
@@ -20,13 +20,13 @@ namespace TheBuryProject.Models.Entities
 
         public bool Activa { get; set; } = true;
 
-        // Para tarjeta de cr�dito
+        // Para tarjeta de crédito
         public bool PermiteCuotas { get; set; } = false;
         public int? CantidadMaximaCuotas { get; set; }
         public TipoCuotaTarjeta? TipoCuota { get; set; }
-        public decimal? TasaInteresesMensual { get; set; } // Si tiene inter�s
+        public decimal? TasaInteresesMensual { get; set; } // Si tiene interés
 
-        // Para tarjeta de d�bito
+        // Para tarjeta de débito
         public bool TieneRecargoDebito { get; set; } = false;
         public decimal? PorcentajeRecargoDebito { get; set; }
 

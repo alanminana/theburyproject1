@@ -5,8 +5,8 @@ using TheBuryProject.Models.Base;
 namespace TheBuryProject.Models.Entities;
 
 /// <summary>
-/// Asocia un rol con un permiso espec韋ico (claim)
-/// Permite gesti髇 granular de permisos por rol
+/// Asocia un rol con un permiso espec铆fico (claim)
+/// Permite gesti贸n granular de permisos por rol
 /// </summary>
 public class RolPermiso : AuditableEntity
 {
@@ -18,13 +18,13 @@ public class RolPermiso : AuditableEntity
     public string RoleId { get; set; } = string.Empty;
 
     /// <summary>
-    /// ID del m骴ulo del sistema
+    /// ID del m贸dulo del sistema
     /// </summary>
     [Required]
     public int ModuloId { get; set; }
 
     /// <summary>
-    /// ID de la acci髇 del m骴ulo
+    /// ID de la acci贸n del m贸dulo
     /// </summary>
     [Required]
     public int AccionId { get; set; }
@@ -43,7 +43,7 @@ public class RolPermiso : AuditableEntity
     [StringLength(500)]
     public string? Observaciones { get; set; }
 
-    // Navegaci髇
+    // Navegaci贸n
     public virtual IdentityRole Role { get; set; } = null!;
     public virtual ModuloSistema Modulo { get; set; } = null!;
     public virtual AccionModulo Accion { get; set; } = null!;

@@ -5,7 +5,7 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Services.Interfaces
 {
     /// <summary>
-    /// Interfaz para el servicio de gesti�n de alertas de stock
+    /// Interfaz para el servicio de gestión de alertas de stock
     /// </summary>
     public interface IAlertaStockService
     {
@@ -58,7 +58,7 @@ namespace TheBuryProject.Services.Interfaces
         Task<bool> MarcarEnProcesoAsync(int id, string usuario, string? observaciones = null, byte[]? rowVersion = null);
 
         /// <summary>
-        /// Obtiene estad�sticas de alertas de stock
+        /// Obtiene estadísticas de alertas de stock
         /// </summary>
         Task<AlertaStockEstadisticasViewModel> GetEstadisticasAsync();
 
@@ -68,17 +68,17 @@ namespace TheBuryProject.Services.Interfaces
         Task<List<AlertaStockViewModel>> GetAlertasByProductoIdAsync(int productoId);
 
         /// <summary>
-        /// Verifica y genera alerta para un producto espec�fico
+        /// Verifica y genera alerta para un producto específico
         /// </summary>
         Task<AlertaStock?> VerificarYGenerarAlertaAsync(int productoId);
 
         /// <summary>
-        /// Elimina alertas resueltas antiguas (m�s de X d�as)
+        /// Elimina alertas resueltas antiguas (más de X días)
         /// </summary>
         Task<int> LimpiarAlertasAntiguasAsync(int diasAntiguedad = 30, CancellationToken ct = default);
 
         /// <summary>
-        /// Obtiene productos cr�ticos (sin stock o stock agotado)
+        /// Obtiene productos críticos (sin stock o stock agotado)
         /// </summary>
         Task<List<ProductoCriticoViewModel>> GetProductosCriticosAsync();
     }

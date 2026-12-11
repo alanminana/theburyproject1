@@ -18,7 +18,7 @@ public class ListaPrecio  : AuditableEntity
     public string Nombre { get; set; } = string.Empty;
 
     /// <summary>
-    /// C�digo �nico de la lista
+    /// Código único de la lista
     /// </summary>
     [Required]
     [StringLength(20)]
@@ -31,18 +31,18 @@ public class ListaPrecio  : AuditableEntity
     public TipoListaPrecio Tipo { get; set; }
 
     /// <summary>
-    /// Descripci�n de la lista y sus reglas
+    /// Descripción de la lista y sus reglas
     /// </summary>
     [StringLength(500)]
     public string? Descripcion { get; set; }
 
     /// <summary>
-    /// Porcentaje de margen sobre costo (para c�lculo autom�tico)
+    /// Porcentaje de margen sobre costo (para cálculo automático)
     /// </summary>
     public decimal? MargenPorcentaje { get; set; }
 
     /// <summary>
-    /// Margen m�nimo permitido en porcentaje (validaci�n)
+    /// Margen mínimo permitido en porcentaje (validación)
     /// </summary>
     public decimal? MargenMinimoPorcentaje { get; set; }
 
@@ -63,7 +63,7 @@ public class ListaPrecio  : AuditableEntity
     public string? ReglaRedondeo { get; set; }
 
     /// <summary>
-    /// Indica si esta lista est� activa
+    /// Indica si esta lista está activa
     /// </summary>
     public bool Activa { get; set; } = true;
 
@@ -73,7 +73,7 @@ public class ListaPrecio  : AuditableEntity
     public bool EsPredeterminada { get; set; } = false;
 
     /// <summary>
-    /// Orden de visualizaci�n en el sistema
+    /// Orden de visualización en el sistema
     /// </summary>
     public int Orden { get; set; }
 
@@ -89,6 +89,6 @@ public class ListaPrecio  : AuditableEntity
     [StringLength(1000)]
     public string? Notas { get; set; }
 
-    // Navegaci�n
+    // Navegación
     public virtual ICollection<ProductoPrecioLista> Precios { get; set; } = new List<ProductoPrecioLista>();
 }

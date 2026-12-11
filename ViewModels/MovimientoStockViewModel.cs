@@ -13,7 +13,7 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Producto")]
         public string? ProductoNombre { get; set; }
 
-        [Display(Name = "C�digo")]
+        [Display(Name = "Código")]
         public string? ProductoCodigo { get; set; }
 
         [Display(Name = "Tipo de Movimiento")]

@@ -4,7 +4,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Services.Interfaces;
 
 /// <summary>
-/// Servicio para gesti�n de devoluciones, garant�as y RMAs
+/// Servicio para gestión de devoluciones, garantías y RMAs
 /// </summary>
 public interface IDevolucionService
 {
@@ -40,7 +40,7 @@ public interface IDevolucionService
     Task<IReadOnlyList<TheBuryProject.Services.Models.DevolucionPreviewProducto>> ObtenerPreviewDevolucionAsync(int ventaId);
 
     // ============================================
-    // DETALLES DE DEVOLUCI�N
+    // DETALLES DE DEVOLUCIÓN
     // ============================================
 
     Task<List<DevolucionDetalle>> ObtenerDetallesDevolucionAsync(int devolucionId);
@@ -49,7 +49,7 @@ public interface IDevolucionService
     Task<bool> VerificarAccesoriosAsync(int detalleId, bool completos, string? faltantes);
 
     // ============================================
-    // GARANT�AS
+    // GARANTÍAS
     // ============================================
 
     Task<List<Garantia>> ObtenerTodasGarantiasAsync();
@@ -81,7 +81,7 @@ public interface IDevolucionService
     Task<string> GenerarNumeroRMAAsync();
 
     // ============================================
-    // NOTAS DE CR�DITO
+    // NOTAS DE CRÉDITO
     // ============================================
 
     Task<List<NotaCredito>> ObtenerTodasNotasCreditoAsync();
@@ -94,7 +94,7 @@ public interface IDevolucionService
     Task<string> GenerarNumeroNotaCreditoAsync();
 
     // ============================================
-    // REPORTES Y ESTAD�STICAS
+    // REPORTES Y ESTADÍSTICAS
     // ============================================
 
     Task<Dictionary<MotivoDevolucion, int>> ObtenerEstadisticasMotivoDevolucionAsync(DateTime? desde = null, DateTime? hasta = null);

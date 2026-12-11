@@ -57,7 +57,7 @@ namespace TheBuryProject.Models.Entities
         [StringLength(500)]
         public string? MotivoAnulacion { get; set; }
 
-        // Navegaci�n
+        // Navegación
         public virtual Venta Venta { get; set; } = null!;
     }
 }

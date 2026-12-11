@@ -5,13 +5,13 @@ namespace TheBuryProject.Models.Entities
 {
     /// <summary>
     /// Representa una marca de productos en el sistema.
-    /// Soporta jerarqu�a (marcas padre e hijas/submarcas).
+    /// Soporta jerarquía (marcas padre e hijas/submarcas).
     /// </summary>
     public class Marca  : AuditableEntity
 
     {
         /// <summary>
-        /// C�digo �nico de la marca (ej: "SAM", "LG", "WHI")
+        /// Código único de la marca (ej: "SAM", "LG", "WHI")
         /// </summary>
         [Required]
         [StringLength(20)]
@@ -25,32 +25,32 @@ namespace TheBuryProject.Models.Entities
         public string Nombre { get; set; } = string.Empty;
 
         /// <summary>
-        /// Descripci�n opcional de la marca
+        /// Descripción opcional de la marca
         /// </summary>
         [StringLength(500)]
         public string? Descripcion { get; set; }
 
         /// <summary>
-        /// Id de la marca padre (null si es ra�z, ej: Samsung es padre, Samsung Galaxy es hija)
+        /// Id de la marca padre (null si es raíz, ej: Samsung es padre, Samsung Galaxy es hija)
         /// </summary>
         public int? ParentId { get; set; }
 
         /// <summary>
-        /// Pa�s de origen de la marca
+        /// País de origen de la marca
         /// </summary>
         [StringLength(100)]
         public string? PaisOrigen { get; set; }
 
         /// <summary>
-        /// Marca padre (navegaci�n)
+        /// Marca padre (navegación)
         /// </summary>
         public virtual Marca? Parent { get; set; }
         /// <summary>
-        /// Indica si la marca est� activa
+        /// Indica si la marca está activa
         /// </summary>
         public bool Activo { get; set; } = true;
         /// <summary>
-        /// SubMarcas (navegaci�n)
+        /// SubMarcas (navegación)
         /// </summary>
         public virtual ICollection<Marca> Children { get; set; } = new List<Marca>();
     }

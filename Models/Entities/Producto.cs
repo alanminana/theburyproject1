@@ -11,10 +11,10 @@ namespace TheBuryProject.Models.Entities
 
     {
         /// <summary>
-        /// C�digo �nico del producto
+        /// Código único del producto
         /// </summary>
-        [Required(ErrorMessage = "El c�digo es obligatorio")]
-        [StringLength(50, ErrorMessage = "El c�digo no puede superar 50 caracteres")]
+        [Required(ErrorMessage = "El código es obligatorio")]
+        [StringLength(50, ErrorMessage = "El código no puede superar 50 caracteres")]
         public string Codigo { get; set; } = string.Empty;
 
         /// <summary>
@@ -25,19 +25,19 @@ namespace TheBuryProject.Models.Entities
         public string Nombre { get; set; } = string.Empty;
 
         /// <summary>
-        /// Descripci�n detallada del producto
+        /// Descripción detallada del producto
         /// </summary>
-        [StringLength(1000, ErrorMessage = "La descripci�n no puede superar 1000 caracteres")]
+        [StringLength(1000, ErrorMessage = "La descripción no puede superar 1000 caracteres")]
         public string? Descripcion { get; set; }
 
         /// <summary>
-        /// ID de la categor�a a la que pertenece
+        /// ID de la categoría a la que pertenece
         /// </summary>
-        [Required(ErrorMessage = "La categor�a es obligatoria")]
+        [Required(ErrorMessage = "La categoría es obligatoria")]
         public int CategoriaId { get; set; }
 
         /// <summary>
-        /// ID de la subcategor�a (opcional, debe ser hija de CategoriaId)
+        /// ID de la subcategoría (opcional, debe ser hija de CategoriaId)
         /// </summary>
         public int? SubcategoriaId { get; set; }
 
@@ -129,14 +129,14 @@ namespace TheBuryProject.Models.Entities
         public int? MaxCuotasSinInteresPermitidas { get; set; }
 
         /// <summary>
-        /// Indica si el producto requiere n�mero de serie para control individual
+        /// Indica si el producto requiere número de serie para control individual
         /// </summary>
         public bool RequiereNumeroSerie { get; set; } = false;
 
         /// <summary>
-        /// Stock m�nimo que debe mantener el producto (alerta)
+        /// Stock mínimo que debe mantener el producto (alerta)
         /// </summary>
-        [Range(0, double.MaxValue, ErrorMessage = "El stock m�nimo debe ser mayor o igual a 0")]
+        [Range(0, double.MaxValue, ErrorMessage = "El stock mínimo debe ser mayor o igual a 0")]
         public decimal StockMinimo { get; set; } = 0;
 
         /// <summary>
@@ -152,7 +152,7 @@ namespace TheBuryProject.Models.Entities
         public string UnidadMedida { get; set; } = "UN";
 
         /// <summary>
-        /// Indica si el producto est� activo para la venta
+        /// Indica si el producto está activo para la venta
         /// </summary>
         public bool Activo { get; set; } = true;
 
@@ -161,14 +161,14 @@ namespace TheBuryProject.Models.Entities
         /// </summary>
         public bool EsDestacado { get; set; } = false;
 
-        // Propiedades de navegaci�n
+        // Propiedades de navegación
         /// <summary>
-        /// Categor�a a la que pertenece el producto
+        /// Categoría a la que pertenece el producto
         /// </summary>
         public virtual Categoria Categoria { get; set; } = null!;
 
         /// <summary>
-        /// Subcategor�a del producto (opcional)
+        /// Subcategoría del producto (opcional)
         /// </summary>
         public virtual Categoria? Subcategoria { get; set; }
 

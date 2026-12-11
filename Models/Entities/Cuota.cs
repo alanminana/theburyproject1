@@ -5,7 +5,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Representa una cuota individual de un cr�dito
+    /// Representa una cuota individual de un crédito
     /// </summary>
     public class Cuota  : AuditableEntity
     {

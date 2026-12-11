@@ -207,13 +207,13 @@ public class RMA  : AuditableEntity
     [StringLength(500)]
     public string? ObservacionesProveedor { get; set; }
 
-    // Navegaci�n
+    // Navegación
     public virtual Proveedor Proveedor { get; set; } = null!;
     public virtual Devolucion Devolucion { get; set; } = null!;
 }
 
 /// <summary>
-/// Nota de cr�dito generada por devoluci�n
+/// Nota de crédito generada por devolución
 /// </summary>
 public class NotaCredito  : AuditableEntity
 {
@@ -276,7 +276,7 @@ public class NotaCredito  : AuditableEntity
 
     public DateTime? FiscalExternaRegistradaEn { get; set; }
 
-    // Navegaci�n
+    // Navegación
     public virtual Devolucion Devolucion { get; set; } = null!;
     public virtual Cliente Cliente { get; set; } = null!;
 }
@@ -425,13 +425,13 @@ public enum EstadoRMA
     [Display(Name = "Aprobado por Proveedor")]
     AprobadoProveedor = 1,
 
-    [Display(Name = "En Tr�nsito")]
+    [Display(Name = "En Tránsito")]
     EnTransito = 2,
 
     [Display(Name = "Recibido por Proveedor")]
     RecibidoProveedor = 3,
 
-    [Display(Name = "En Evaluaci�n")]
+    [Display(Name = "En Evaluación")]
     EnEvaluacion = 4,
 
     [Display(Name = "Resuelto")]
@@ -446,7 +446,7 @@ public enum TipoResolucionRMA
     [Display(Name = "Reemplazo")]
     Reemplazo = 0,
 
-    [Display(Name = "Reparaci�n")]
+    [Display(Name = "Reparación")]
     Reparacion = 1,
 
     [Display(Name = "Reembolso Total")]
@@ -455,7 +455,7 @@ public enum TipoResolucionRMA
     [Display(Name = "Reembolso Parcial")]
     ReembolsoParcial = 3,
 
-    [Display(Name = "Cr�dito")]
+    [Display(Name = "Crédito")]
     Credito = 4
 }
 

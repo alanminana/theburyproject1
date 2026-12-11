@@ -18,7 +18,7 @@ namespace TheBuryProject.Services.Interfaces
         Task<Marca?> GetByIdAsync(int id);
 
         /// <summary>
-        /// Obtiene una marca por su c�digo
+        /// Obtiene una marca por su código
         /// </summary>
         Task<Marca?> GetByCodigoAsync(string codigo);
 
@@ -38,7 +38,7 @@ namespace TheBuryProject.Services.Interfaces
         Task<bool> DeleteAsync(int id);
 
         /// <summary>
-        /// Verifica si existe una marca con el c�digo especificado
+        /// Verifica si existe una marca con el código especificado
         /// </summary>
         Task<bool> ExistsCodigoAsync(string codigo, int? excludeId = null);
 

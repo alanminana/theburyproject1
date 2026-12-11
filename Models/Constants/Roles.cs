@@ -6,17 +6,17 @@ namespace TheBuryProject.Models.Constants;
 public static class Roles
 {
     /// <summary>
-    /// Super Administrador - Todos los permisos sin restricci髇
+    /// Super Administrador - Todos los permisos sin restricci贸n
     /// </summary>
     public const string SuperAdmin = "SuperAdmin";
 
     /// <summary>
-    /// Administrador - Todos los permisos excepto gesti髇 de configuraci髇 cr韙ica
+    /// Administrador - Todos los permisos excepto gesti贸n de configuraci贸n cr铆tica
     /// </summary>
     public const string Administrador = "Administrador";
 
     /// <summary>
-    /// Gerente - Gesti髇 de ventas, compras, reportes, autorizaciones
+    /// Gerente - Gesti贸n de ventas, compras, reportes, autorizaciones
     /// </summary>
     public const string Gerente = "Gerente";
 
@@ -31,17 +31,17 @@ public static class Roles
     public const string Cajero = "Cajero";
 
     /// <summary>
-    /// Repositor - Gesti髇 de stock, movimientos
+    /// Repositor - Gesti贸n de stock, movimientos
     /// </summary>
     public const string Repositor = "Repositor";
 
     /// <summary>
-    /// T閏nico - Devoluciones, garant韆s, RMAs
+    /// T茅cnico - Devoluciones, garant铆as, RMAs
     /// </summary>
     public const string Tecnico = "Tecnico";
 
     /// <summary>
-    /// Contador - Reportes, consultas, visualizaci髇 sin modificaci髇
+    /// Contador - Reportes, consultas, visualizaci贸n sin modificaci贸n
     /// </summary>
     public const string Contador = "Contador";
 

@@ -5,12 +5,12 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Alerta de stock generada autom�ticamente por el sistema
+    /// Alerta de stock generada automáticamente por el sistema
     /// </summary>
     public class AlertaStock  : AuditableEntity
     {
         /// <summary>
-        /// ID del producto que gener� la alerta
+        /// ID del producto que generó la alerta
         /// </summary>
         [Required]
         public int ProductoId { get; set; }
@@ -41,35 +41,35 @@ namespace TheBuryProject.Models.Entities
         public string Mensaje { get; set; } = string.Empty;
 
         /// <summary>
-        /// Stock actual cuando se gener� la alerta
+        /// Stock actual cuando se generó la alerta
         /// </summary>
         [Required]
         public decimal StockActual { get; set; }
 
         /// <summary>
-        /// Stock m�nimo configurado
+        /// Stock mínimo configurado
         /// </summary>
         [Required]
         public decimal StockMinimo { get; set; }
 
         /// <summary>
-        /// Cantidad sugerida para reposici�n
+        /// Cantidad sugerida para reposición
         /// </summary>
         public decimal? CantidadSugeridaReposicion { get; set; }
 
         /// <summary>
-        /// Fecha en que se gener� la alerta
+        /// Fecha en que se generó la alerta
         /// </summary>
         [Required]
         public DateTime FechaAlerta { get; set; }
 
         /// <summary>
-        /// Fecha en que se resolvi� la alerta
+        /// Fecha en que se resolvió la alerta
         /// </summary>
         public DateTime? FechaResolucion { get; set; }
 
         /// <summary>
-        /// Usuario que resolvi� la alerta
+        /// Usuario que resolvió la alerta
         /// </summary>
         [StringLength(100)]
         public string? UsuarioResolucion { get; set; }
@@ -93,19 +93,19 @@ namespace TheBuryProject.Models.Entities
 
         // Propiedades calculadas
         /// <summary>
-        /// Porcentaje de stock respecto al m�nimo
+        /// Porcentaje de stock respecto al mínimo
         /// </summary>
         public decimal PorcentajeStockMinimo =>
             StockMinimo == 0 ? 0 : (StockActual / StockMinimo) * 100;
 
         /// <summary>
-        /// D�as transcurridos desde la alerta
+        /// Días transcurridos desde la alerta
         /// </summary>
         public int DiasDesdeAlerta =>
             (DateTime.UtcNow - FechaAlerta).Days;
 
         /// <summary>
-        /// Indica si la alerta est� vencida (m�s de 7 d�as sin resolver)
+        /// Indica si la alerta está vencida (más de 7 días sin resolver)
         /// </summary>
         public bool EstaVencida =>
             Estado == EstadoAlerta.Pendiente && DiasDesdeAlerta > 7;

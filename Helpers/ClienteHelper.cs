@@ -6,7 +6,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Helpers
 {
     /// <summary>
-    /// Contiene m�todos auxiliares para operaciones comunes con clientes
+    /// Contiene métodos auxiliares para operaciones comunes con clientes
     /// </summary>
     public static class ClienteHelper
     {
@@ -21,7 +21,7 @@ namespace TheBuryProject.Helpers
             var hoy = RelojComercial.Sistema.InicioDiaComercial;
             var edad = hoy.Year - fechaNacimiento.Value.Year;
 
-            // Restar 1 si el cumplea�os a�n no ha ocurrido este a�o
+            // Restar 1 si el cumpleaños aún no ha ocurrido este año
             if (fechaNacimiento.Value.Date > hoy.AddYears(-edad))
                 edad--;
 

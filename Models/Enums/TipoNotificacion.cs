@@ -1,7 +1,7 @@
 namespace TheBuryProject.Models.Enums
 {
     /// <summary>
-    /// Tipo de notificación
+    /// Tipo de notificaciÃ³n
     /// </summary>
     public enum TipoNotificacion
     {
@@ -9,7 +9,7 @@ namespace TheBuryProject.Models.Enums
         StockBajo = 0,
         StockAgotado = 1,
 
-        // Créditos y Cobranza
+        // CrÃ©ditos y Cobranza
         CuotaProximaVencer = 10,
         CuotaVencida = 11,
         CreditoAprobado = 12,
@@ -27,7 +27,7 @@ namespace TheBuryProject.Models.Enums
         DevolucionAprobada = 32,
         NotaCreditoGenerada = 33,
 
-        // RMA y Garantías
+        // RMA y GarantÃ­as
         RMAPendiente = 40,
         RMAAprobado = 41,
         RMARechazado = 42,
