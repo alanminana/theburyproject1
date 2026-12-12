@@ -176,7 +176,7 @@ public class BajasSimultaneasSqlServerTests : IClassFixture<BajasConcSqlHostFixt
         var (r1, r2) = (await primera, await segunda);
         _out.WriteLine($"primera: {r1}\nsegunda: {r2}");
         Assert.Contains("Success=", r1);
-        Assert.Contains("Warning=", r2);
+        Assert.Contains("Error=", r2);
         using var check = _fx.Services.CreateScope();
         var despues = await check.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(id);
         Assert.False(despues!.Activo);

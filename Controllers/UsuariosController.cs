@@ -330,7 +330,7 @@ public class UsuariosController : Controller
 
             if (!user.Activo)
             {
-                TempData["Warning"] = MensajeBajaYaRegistrada;
+                TempData["Error"] = MensajeBajaYaRegistrada;
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
 
@@ -386,7 +386,7 @@ public class UsuariosController : Controller
             // simultáneas que la vean activa las separa el ConcurrencyStamp de Identity en UpdateAsync.
             if (!user.Activo)
             {
-                TempData["Warning"] = MensajeBajaYaRegistrada;
+                TempData["Error"] = MensajeBajaYaRegistrada;
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
 
@@ -414,7 +414,7 @@ public class UsuariosController : Controller
             }
             else if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
             {
-                TempData["Warning"] = "Otra operación modificó el usuario al mismo tiempo: no se registró esta baja. Revisá su estado antes de reintentar.";
+                TempData["Error"] = "Otra operación modificó el usuario al mismo tiempo: no se registró esta baja. Revisá su estado antes de reintentar.";
             }
             else
             {
