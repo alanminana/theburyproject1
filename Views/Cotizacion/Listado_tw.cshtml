@@ -100,7 +100,7 @@
     <section class="cot-card cot-tabla" aria-labelledby="cotlist-resultados">
         <div class="cot-tabla__head">
             <h2 id="cotlist-resultados">@Model.Total @(Model.Total == 1 ? "cotización" : "cotizaciones")</h2>
-            @if (hayFiltros)
+            @if (hayFiltros && Model.Total > 0)
             {
                 <a href="@Url.Action("Listado", "Cotizacion")" class="cot-link">Limpiar filtros</a>
             }
