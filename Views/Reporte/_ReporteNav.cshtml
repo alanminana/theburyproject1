@@ -1,0 +1,22 @@
+@model string
+@* Cambio rápido entre reportes, con las mismas condiciones de acceso que el hub (Reporte/Index). *@
+@{
+    var reportes = new List<(string Accion, string Titulo)>
+    {
+        ("Ventas", "Ventas"),
+        ("Margenes", "Márgenes"),
+        ("ComisionesVendedores", "Comisiones"),
+        ("Morosidad", "Morosidad"),
+        ("Iva", "IVA")
+    };
+    if (User.TienePermiso("reportes", "stock"))
+    {
+        reportes.Add(("MovimientosValorizados", "Movimientos valorizados"));
+    }
+}
+<nav class="rep-nav" aria-label="Otros reportes">
+    @foreach (var r in reportes)
+    {
+        <a asp-controller="Reporte" asp-action="@r.Accion" aria-current="@(Model == r.Accion ? "page" : null)">@r.Titulo</a>
+    }
+</nav>
