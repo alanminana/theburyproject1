@@ -1,4 +1,5 @@
 @model TheBuryProject.ViewModels.ReporteVentasResultadoViewModel
+@using TheBuryProject.Helpers
 @using TheBuryProject.Models.Enums
 @using Microsoft.AspNetCore.Mvc.Rendering
 @{
@@ -10,300 +11,321 @@
     var categorias = ViewBag.Categorias as SelectList ?? new SelectList(Enumerable.Empty<object>());
     var vendedores = ViewBag.Vendedores as SelectList ?? new SelectList(Enumerable.Empty<object>());
     var tieneResultados = Model != null;
+    var puedeExportar = User.TienePermiso("reportes", "export");
+    var puedeVerVenta = User.TienePermiso("ventas", "view");
+
+    // Solo presentación: el servicio agrupa por el nombre del enum.
+    string NombrePago(string clave) => Enum.TryParse<TipoPago>(clave, out var t) ? t.GetDisplayName() : clave;
 }
 
-<div class="max-w-7xl mx-auto space-y-6">
+@section Styles {
+    <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reportes-ui.css" asp-append-version="true" />
+}
 
-    <div class="flex items-center gap-3">
-        <a asp-action="Index" class="text-slate-400 hover:text-slate-300 transition-colors">
-            <span class="material-symbols-outlined text-xl">arrow_back</span>
-        </a>
+<div class="rep-page">
+
+    <nav class="rep-miga" aria-label="Ruta de navegación">
+        <a asp-action="Index">Reportes</a>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span aria-current="page">Ventas</span>
+    </nav>
+
+    <div class="rep-cabecera">
         <div>
-            <h1 class="text-2xl font-bold text-slate-100">Reporte de Ventas</h1>
-            <p class="text-sm text-slate-400">Resumen por período, tipo de pago y vendedor.</p>
+            <h1>Reporte de Ventas</h1>
+            <p>Resumen por período, tipo de pago y vendedor.</p>
         </div>
+        @if (tieneResultados && puedeExportar)
+        {
+            <div class="rep-acciones">
+                <a asp-action="ExportarVentasExcel"
+                   asp-route-FechaDesde="@filtro.FechaDesde?.ToString("yyyy-MM-dd")"
+                   asp-route-FechaHasta="@filtro.FechaHasta?.ToString("yyyy-MM-dd")"
+                   asp-route-ClienteId="@filtro.ClienteId"
+                   asp-route-ProductoId="@filtro.ProductoId"
+                   asp-route-CategoriaId="@filtro.CategoriaId"
+                   asp-route-TipoPago="@((int?)filtro.TipoPago)"
+                   asp-route-VendedorId="@filtro.VendedorId"
+                   class="btn-erp-secondary btn-sm no-underline">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">download</span>
+                    Exportar Excel
+                </a>
+                <a asp-action="ExportarVentasPdf"
+                   asp-route-FechaDesde="@filtro.FechaDesde?.ToString("yyyy-MM-dd")"
+                   asp-route-FechaHasta="@filtro.FechaHasta?.ToString("yyyy-MM-dd")"
+                   asp-route-ClienteId="@filtro.ClienteId"
+                   asp-route-ProductoId="@filtro.ProductoId"
+                   asp-route-CategoriaId="@filtro.CategoriaId"
+                   asp-route-TipoPago="@((int?)filtro.TipoPago)"
+                   asp-route-VendedorId="@filtro.VendedorId"
+                   class="btn-erp-secondary btn-sm no-underline">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">picture_as_pdf</span>
+                    Exportar PDF
+                </a>
+            </div>
+        }
     </div>
+
+    <partial name="_ReporteNav" model='"Ventas"' />
 
     @if (TempData["Error"] != null)
     {
-        <div class="rounded-xl border border-red-800 bg-red-900/20 px-4 py-3 text-sm text-red-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">error</span>@TempData["Error"]
-        </div>
+        <p class="rep-aviso rep-aviso--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>@TempData["Error"]</p>
     }
     @if (TempData["Warning"] != null)
     {
-        <div class="rounded-xl border border-amber-800 bg-amber-900/20 px-4 py-3 text-sm text-amber-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">warning</span>@TempData["Warning"]
-        </div>
+        <p class="rep-aviso rep-aviso--alerta" role="alert"><span class="material-symbols-outlined" aria-hidden="true">warning</span>@TempData["Warning"]</p>
     }
 
-    <section class="card-erp-panel">
-        <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-            <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-xl">filter_list</span>
-                Filtros
-            </h2>
-        </div>
-        <div class="px-6 py-5">
-            <form asp-action="Ventas" method="post">
-                @Html.AntiForgeryToken()
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-
-                    <div class="space-y-1">
-                        <label for="f-FechaDesde" class="text-xs font-medium text-slate-400">Desde</label>
-                        <input id="f-FechaDesde" type="date" name="FechaDesde"
-                               value="@filtro.FechaDesde?.ToString("yyyy-MM-dd")"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-FechaHasta" class="text-xs font-medium text-slate-400">Hasta</label>
-                        <input id="f-FechaHasta" type="date" name="FechaHasta"
-                               value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-ClienteId" class="text-xs font-medium text-slate-400">Cliente</label>
-                        <select id="f-ClienteId" name="ClienteId"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                            @foreach (var item in clientes)
-                            {
-                                <option value="@item.Value" selected="@(filtro.ClienteId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-ProductoId" class="text-xs font-medium text-slate-400">Producto</label>
-                        <select id="f-ProductoId" name="ProductoId"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                            @foreach (var item in productos)
-                            {
-                                <option value="@item.Value" selected="@(filtro.ProductoId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-CategoriaId" class="text-xs font-medium text-slate-400">Categoría</label>
-                        <select id="f-CategoriaId" name="CategoriaId"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todas</option>
-                            @foreach (var item in categorias)
-                            {
-                                <option value="@item.Value" selected="@(filtro.CategoriaId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-TipoPago" class="text-xs font-medium text-slate-400">Tipo de pago</label>
-                        <select id="f-TipoPago" name="TipoPago"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                            <option value="0" selected="@(filtro.TipoPago == TipoPago.Efectivo       ? "selected" : null)">Efectivo</option>
-                            <option value="1" selected="@(filtro.TipoPago == TipoPago.Transferencia  ? "selected" : null)">Transferencia</option>
-                            <option value="2" selected="@(filtro.TipoPago == TipoPago.TarjetaDebito  ? "selected" : null)">Tarjeta Débito</option>
-                            <option value="3" selected="@(filtro.TipoPago == TipoPago.TarjetaCredito ? "selected" : null)">Tarjeta Crédito</option>
-                            <option value="4" selected="@(filtro.TipoPago == TipoPago.Cheque         ? "selected" : null)">Cheque</option>
-                            <option value="5" selected="@(filtro.TipoPago == TipoPago.CreditoPersonal ? "selected" : null)">Crédito Personal</option>
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-VendedorId" class="text-xs font-medium text-slate-400">Vendedor</label>
-                        <select id="f-VendedorId" name="VendedorId"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                            @foreach (var item in vendedores)
-                            {
-                                <option value="@item.Value" selected="@(filtro.VendedorId == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="flex items-end">
-                        <button type="submit" class="btn-erp-primary w-full">
-                            <span class="material-symbols-outlined text-base">search</span>
-                            Generar reporte
-                        </button>
-                    </div>
-
+    <section class="filter-panel-erp" aria-label="Filtros del reporte">
+        <form asp-action="Ventas" method="post" data-rep-filtros data-prevent-double-submit>
+            @Html.AntiForgeryToken()
+            <div class="rep-filtros__grid">
+                <div>
+                    <label for="f-FechaDesde" class="rep-campo">Desde</label>
+                    <input id="f-FechaDesde" type="date" name="FechaDesde" value="@filtro.FechaDesde?.ToString("yyyy-MM-dd")" class="input-erp input-erp-sm" />
                 </div>
-            </form>
-        </div>
+                <div>
+                    <label for="f-FechaHasta" class="rep-campo">Hasta</label>
+                    <input id="f-FechaHasta" type="date" name="FechaHasta" value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")" class="input-erp input-erp-sm" />
+                </div>
+                <div>
+                    <label for="f-ClienteId" class="rep-campo">Cliente</label>
+                    <select id="f-ClienteId" name="ClienteId" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                        @foreach (var item in clientes)
+                        {
+                            <option value="@item.Value" selected="@(filtro.ClienteId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="f-ProductoId" class="rep-campo">Producto</label>
+                    <select id="f-ProductoId" name="ProductoId" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                        @foreach (var item in productos)
+                        {
+                            <option value="@item.Value" selected="@(filtro.ProductoId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="f-CategoriaId" class="rep-campo">Categoría</label>
+                    <select id="f-CategoriaId" name="CategoriaId" class="select-erp select-erp-sm">
+                        <option value="">Todas</option>
+                        @foreach (var item in categorias)
+                        {
+                            <option value="@item.Value" selected="@(filtro.CategoriaId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="f-TipoPago" class="rep-campo">Tipo de pago</label>
+                    <select id="f-TipoPago" name="TipoPago" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                        <option value="0" selected="@(filtro.TipoPago == TipoPago.Efectivo       ? "selected" : null)">Efectivo</option>
+                        <option value="1" selected="@(filtro.TipoPago == TipoPago.Transferencia  ? "selected" : null)">Transferencia</option>
+                        <option value="2" selected="@(filtro.TipoPago == TipoPago.TarjetaDebito  ? "selected" : null)">Tarjeta Débito</option>
+                        <option value="3" selected="@(filtro.TipoPago == TipoPago.TarjetaCredito ? "selected" : null)">Tarjeta Crédito</option>
+                        <option value="4" selected="@(filtro.TipoPago == TipoPago.Cheque         ? "selected" : null)">Cheque</option>
+                        <option value="5" selected="@(filtro.TipoPago == TipoPago.CreditoPersonal ? "selected" : null)">Crédito Personal</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="f-VendedorId" class="rep-campo">Vendedor</label>
+                    <select id="f-VendedorId" name="VendedorId" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                        @foreach (var item in vendedores)
+                        {
+                            <option value="@item.Value" selected="@(filtro.VendedorId == item.Value ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <p id="rep-error-rango" class="rep-error-campo" role="alert" data-rep-error-rango hidden></p>
+            <div class="rep-filtros__pie">
+                <div class="rep-atajos" role="group" aria-label="Período">
+                    <span class="rep-atajos__rotulo" aria-hidden="true">Período</span>
+                    <button type="button" data-rep-periodo="hoy" aria-pressed="false">Hoy</button>
+                    <button type="button" data-rep-periodo="mes" aria-pressed="false">Este mes</button>
+                    <button type="button" data-rep-periodo="mes-anterior" aria-pressed="false">Mes anterior</button>
+                    <button type="button" data-rep-periodo="anio" aria-pressed="false">Este año</button>
+                </div>
+                <div class="rep-filtros__botones">
+                    <a asp-action="Ventas" class="btn-erp-ghost btn-sm no-underline">Limpiar</a>
+                    <button type="submit" class="btn-erp-primary btn-sm">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">search</span>
+                        Generar reporte
+                    </button>
+                </div>
+            </div>
+        </form>
     </section>
 
     @if (tieneResultados)
     {
         var r = Model!;
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="reporte-ventas-kpis">
-            <div class="card-erp-metric" id="reporte-ventas-brutas">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Ventas brutas</p>
-                <p class="mt-1 text-2xl font-bold text-slate-100">$@r.TotalVentas.ToString("N2")</p>
-                <p class="text-xs text-slate-500 mt-1">@r.CantidadVentas transacciones, con IVA</p>
+        <div class="rep-contexto" data-rep-contexto>
+            <h2>Resultados</h2>
+            <p>Período: @(filtro.FechaDesde?.ToString("dd/MM/yyyy") ?? "desde el inicio") al @(filtro.FechaHasta?.ToString("dd/MM/yyyy") ?? "hoy")</p>
+        </div>
+
+        @if (!r.Ventas.Any())
+        {
+            <section class="card-erp-panel rep-vacio" role="status">
+                <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                <p><strong>No se encontraron ventas para los filtros seleccionados.</strong></p>
+                <p>Probá con un período más amplio o quitá alguno de los filtros.</p>
+            </section>
+        }
+
+        <div id="reporte-ventas-kpis" class="rep-grupo">
+            <div class="rep-kpis rep-kpis--principales">
+                <div class="rep-kpi" id="reporte-ventas-netas">
+                    <p class="rep-kpi__rotulo">Ventas netas</p>
+                    <p class="rep-kpi__valor">$@r.TotalVentasNetas.ToString("N2")</p>
+                    <p class="rep-kpi__nota">Brutas menos devoluciones</p>
+                </div>
+                <div class="rep-kpi rep-kpi--positivo">
+                    <p class="rep-kpi__rotulo">Ganancia neta</p>
+                    <p class="rep-kpi__valor">$@r.TotalGanancia.ToString("N2")</p>
+                    <p class="rep-kpi__nota">Sin IVA y neta de devoluciones. Costo: $@r.TotalCosto.ToString("N2")</p>
+                </div>
+                <div class="rep-kpi">
+                    <p class="rep-kpi__rotulo">Margen promedio</p>
+                    <p class="rep-kpi__valor">@r.MargenPromedio.ToString("N1")%</p>
+                    <p class="rep-kpi__nota">Sobre ingreso neto sin IVA y sin recargo débito</p>
+                </div>
             </div>
-            <div class="card-erp-metric" id="reporte-devoluciones">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Devoluciones</p>
-                <p class="mt-1 text-2xl font-bold @(r.TotalDevoluciones > 0 ? "text-amber-400" : "text-slate-100")">@(r.TotalDevoluciones > 0 ? "-" : "")$@r.TotalDevoluciones.ToString("N2")</p>
-                <p class="text-xs text-slate-500 mt-1">@r.CantidadDevoluciones @(r.CantidadDevoluciones == 1 ? "devolución" : "devoluciones") del período</p>
-            </div>
-            <div class="card-erp-metric" id="reporte-ventas-netas">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Ventas netas</p>
-                <p class="mt-1 text-2xl font-bold text-slate-100">$@r.TotalVentasNetas.ToString("N2")</p>
-                <p class="text-xs text-slate-500 mt-1">Brutas menos devoluciones</p>
-            </div>
-            <div class="card-erp-metric" id="reporte-productos-vendidos">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Productos vendidos</p>
-                <p class="mt-1 text-2xl font-bold text-slate-100">@r.CantidadProductosVendidos.ToString("N0")</p>
-                <p class="text-xs text-slate-500 mt-1">Unidades en @r.CantidadVentas transacciones</p>
-            </div>
-            <div class="card-erp-metric card-erp-metric-success">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Ganancia neta</p>
-                <p class="mt-1 text-2xl font-bold text-emerald-400">$@r.TotalGanancia.ToString("N2")</p>
-                <p class="text-xs text-slate-500 mt-1">Sin IVA y neta de devoluciones. Costo: $@r.TotalCosto.ToString("N2")</p>
-            </div>
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Margen promedio</p>
-                <p class="mt-1 text-2xl font-bold text-slate-100">@r.MargenPromedio.ToString("N1")%</p>
-                <p class="text-xs text-slate-500 mt-1">Sobre ingreso neto sin IVA y sin recargo débito</p>
-            </div>
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Recargo débito</p>
-                <p class="mt-1 text-2xl font-bold text-amber-400">$@r.TotalRecargoDebito.ToString("N2")</p>
-                <p class="text-xs text-slate-500 mt-1">Separado del margen comercial</p>
+            <div class="rep-kpis">
+                <div class="rep-kpi" id="reporte-ventas-brutas">
+                    <p class="rep-kpi__rotulo">Ventas brutas</p>
+                    <p class="rep-kpi__valor">$@r.TotalVentas.ToString("N2")</p>
+                    <p class="rep-kpi__nota">@r.CantidadVentas transacciones, con IVA</p>
+                </div>
+                <div class="rep-kpi @(r.TotalDevoluciones > 0 ? "rep-kpi--alerta" : "")" id="reporte-devoluciones">
+                    <p class="rep-kpi__rotulo">Devoluciones</p>
+                    <p class="rep-kpi__valor">@(r.TotalDevoluciones > 0 ? "-" : "")$@r.TotalDevoluciones.ToString("N2")</p>
+                    <p class="rep-kpi__nota">@r.CantidadDevoluciones @(r.CantidadDevoluciones == 1 ? "devolución" : "devoluciones") del período</p>
+                </div>
+                <div class="rep-kpi" id="reporte-productos-vendidos">
+                    <p class="rep-kpi__rotulo">Productos vendidos</p>
+                    <p class="rep-kpi__valor">@r.CantidadProductosVendidos.ToString("N0")</p>
+                    <p class="rep-kpi__nota">Unidades en @r.CantidadVentas transacciones</p>
+                </div>
+                <div class="rep-kpi">
+                    <p class="rep-kpi__rotulo">Recargo débito</p>
+                    <p class="rep-kpi__valor">$@r.TotalRecargoDebito.ToString("N2")</p>
+                    <p class="rep-kpi__nota">Separado del margen comercial</p>
+                </div>
             </div>
         </div>
 
         @if (r.CantidadVentasSinCosto > 0 || r.TotalDevolucionesNetoSinCosto != 0)
         {
-            <p id="reporte-sin-costo" class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                <strong>Sin costo registrado:</strong>
-                @r.CantidadVentasSinCosto @(r.CantidadVentasSinCosto == 1 ? "venta tiene" : "ventas tienen") líneas sin costo.
-                Su ingreso neto ($@r.TotalIngresoNetoSinCosto.ToString("N2")@(r.TotalDevolucionesNetoSinCosto != 0 ? $", menos ${r.TotalDevolucionesNetoSinCosto.ToString("N2")} devueltos" : ""))
-                no se incluye en la ganancia ni en el margen: no se le estima un costo. Las ventas totales no cambian.
+            <p id="reporte-sin-costo" class="rep-aviso rep-aviso--alerta">
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                <span>
+                    <strong>Sin costo registrado:</strong>
+                    @r.CantidadVentasSinCosto @(r.CantidadVentasSinCosto == 1 ? "venta tiene" : "ventas tienen") líneas sin costo.
+                    Su ingreso neto ($@r.TotalIngresoNetoSinCosto.ToString("N2")@(r.TotalDevolucionesNetoSinCosto != 0 ? $", menos ${r.TotalDevolucionesNetoSinCosto.ToString("N2")} devueltos" : ""))
+                    no se incluye en la ganancia ni en el margen: no se le estima un costo. Las ventas totales no cambian.
+                </span>
             </p>
         }
 
-        <div class="flex flex-wrap gap-2 justify-end">
-            <a asp-action="ExportarVentasExcel"
-               asp-route-FechaDesde="@filtro.FechaDesde?.ToString("yyyy-MM-dd")"
-               asp-route-FechaHasta="@filtro.FechaHasta?.ToString("yyyy-MM-dd")"
-               asp-route-ClienteId="@filtro.ClienteId"
-               asp-route-ProductoId="@filtro.ProductoId"
-               asp-route-CategoriaId="@filtro.CategoriaId"
-               asp-route-TipoPago="@((int?)filtro.TipoPago)"
-               asp-route-VendedorId="@filtro.VendedorId"
-               class="inline-flex items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-900/20 px-4 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-900/40 transition-colors">
-                <span class="material-symbols-outlined text-base">download</span>
-                Exportar Excel
-            </a>
-            <a asp-action="ExportarVentasPdf"
-               asp-route-FechaDesde="@filtro.FechaDesde?.ToString("yyyy-MM-dd")"
-               asp-route-FechaHasta="@filtro.FechaHasta?.ToString("yyyy-MM-dd")"
-               asp-route-ClienteId="@filtro.ClienteId"
-               asp-route-ProductoId="@filtro.ProductoId"
-               asp-route-CategoriaId="@filtro.CategoriaId"
-               asp-route-TipoPago="@((int?)filtro.TipoPago)"
-               asp-route-VendedorId="@filtro.VendedorId"
-               class="inline-flex items-center gap-2 rounded-lg border border-red-800 bg-red-900/20 px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-900/40 transition-colors">
-                <span class="material-symbols-outlined text-base">picture_as_pdf</span>
-                Exportar PDF
-            </a>
-        </div>
-
         @if (r.VentasPorTipoPago.Any())
         {
-            <section class="card-erp-panel">
-                <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-                    <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-primary text-xl">payments</span>
-                        Por tipo de pago
-                    </h2>
+            <section class="card-erp-panel" aria-labelledby="rep-pagos-titulo">
+                <div class="rep-panel__cabecera">
+                    <h2 id="rep-pagos-titulo"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Por tipo de pago</h2>
                 </div>
-                <div class="px-6 py-4 flex flex-wrap gap-3">
-                    @foreach (var kv in r.VentasPorTipoPago)
-                    {
-                        <div class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 min-w-[9rem]">
-                            <p class="text-xs text-slate-400">@kv.Key</p>
-                            <p class="text-lg font-semibold text-slate-100">$@kv.Value.ToString("N2")</p>
-                        </div>
-                    }
+                <div class="rep-panel__cuerpo">
+                    <ul class="rep-barras">
+                        @foreach (var kv in r.VentasPorTipoPago.OrderByDescending(kv => kv.Value))
+                        {
+                            var ancho = r.TotalVentas > 0 ? (int)Math.Clamp(Math.Round(kv.Value * 100m / r.TotalVentas), 0m, 100m) : 0;
+                            <li>
+                                <span class="rep-barras__nombre">@NombrePago(kv.Key)</span>
+                                <span class="rep-barras__valor">$@kv.Value.ToString("N2")</span>
+                                <span class="rep-barras__pista" aria-hidden="true"><span class="progress-w-@ancho"></span></span>
+                            </li>
+                        }
+                    </ul>
                 </div>
             </section>
         }
 
         @if (r.Ventas.Any())
         {
-            <section class="card-erp-panel">
-                <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-                    <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-primary text-xl">receipt_long</span>
-                        Ventas del período
-                        <span class="ml-auto text-xs font-normal text-slate-400">@r.Ventas.Count registros</span>
-                    </h2>
+            <section data-oc-scroll class="card-erp-panel" aria-labelledby="rep-ventas-titulo">
+                <div class="rep-panel__cabecera">
+                    <h2 id="rep-ventas-titulo"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Ventas del período</h2>
+                    <p>@r.Ventas.Count registros</p>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="border-b border-slate-800 bg-slate-800/50">
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Nro.</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Fecha</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Cliente</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Vendedor</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Tipo pago</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">Recargo débito</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">Total</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">Ganancia</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">Margen</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-800">
-                            @foreach (var v in r.Ventas)
-                            {
-                                <tr class="hover:bg-slate-800/50 transition-colors" data-moneda-cotizacion="@(v.CotizacionAplicada?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
-                                    <td class="px-4 py-3 font-mono text-xs">
-                                        <a asp-controller="Venta" asp-action="Details" asp-route-id="@v.Id"
-                                           class="text-primary hover:underline">@v.NumeroVenta</a>
-                                    </td>
-                                    <td class="px-4 py-3 text-slate-400">@v.FechaVenta.ToString("dd/MM/yyyy")</td>
-                                    <td class="px-4 py-3 text-slate-100">@v.ClienteNombre</td>
-                                    <td class="px-4 py-3 text-slate-400">@v.VendedorNombre</td>
-                                    <td class="px-4 py-3 text-slate-400">@v.TipoPagoDescripcion</td>
-                                    <td class="px-4 py-3 text-right text-amber-400">$@v.RecargoDebitoAplicado.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right font-medium text-slate-100">$@v.Total.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right text-emerald-400">
-                                        @if (v.SinCostoRegistrado && v.IngresoNetoSinCosto == v.IngresoNeto)
-                                        {
-                                            <span class="text-amber-300">Sin costo registrado</span>
-                                        }
-                                        else
-                                        {
-                                            <text>$@v.Ganancia.ToString("N2")</text>
-                                            @if (v.SinCostoRegistrado)
-                                            {
-                                                <span class="block text-xs text-amber-300">Parcial: hay líneas sin costo</span>
-                                            }
-                                        }
-                                    </td>
-                                    <td class="px-4 py-3 text-right text-slate-400">@(v.SinCostoRegistrado && v.IngresoNetoSinCosto == v.IngresoNeto ? "—" : v.MargenPorcentaje.ToString("N1") + "%")</td>
+                <p data-oc-scroll-hint hidden class="px-5 pt-3 text-xs text-slate-400">Deslizá la tabla para ver todas las columnas.</p>
+                <div data-oc-scroll-shell>
+                    <div data-oc-scroll-fade="left" hidden></div>
+                    <div data-oc-scroll-fade="right" hidden></div>
+                    <div class="overflow-x-auto rep-scroll" tabindex="0" data-oc-scroll-region role="region" aria-labelledby="rep-ventas-titulo">
+                        <table data-erp-cards data-oc-scroll-table class="rep-tabla">
+                            <thead>
+                                <tr>
+                                    <th scope="col" data-card="title">Nro.</th>
+                                    <th scope="col" data-card="half">Fecha</th>
+                                    <th scope="col" data-card="half">Cliente</th>
+                                    <th scope="col" data-card="half">Vendedor</th>
+                                    <th scope="col" data-card="half">Tipo pago</th>
+                                    <th scope="col" data-card="half" class="rep-num">Recargo débito</th>
+                                    <th scope="col" data-card="half" class="rep-num">Total</th>
+                                    <th scope="col" data-card="half" class="rep-num">Ganancia</th>
+                                    <th scope="col" data-card="half" class="rep-num">Margen</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var v in r.Ventas)
+                                {
+                                    <tr data-moneda-cotizacion="@(v.CotizacionAplicada?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
+                                        <td class="font-mono text-xs whitespace-nowrap">
+                                            @if (puedeVerVenta)
+                                            {
+                                                <a asp-controller="Venta" asp-action="Details" asp-route-id="@v.Id">@v.NumeroVenta</a>
+                                            }
+                                            else
+                                            {
+                                                @v.NumeroVenta
+                                            }
+                                        </td>
+                                        <td class="rep-fecha rep-tenue">@v.FechaVenta.ToString("dd/MM/yyyy")</td>
+                                        <td class="rep-nombre">@v.ClienteNombre</td>
+                                        <td class="rep-tenue">@v.VendedorNombre</td>
+                                        <td class="rep-tenue">@v.TipoPago.GetDisplayName()</td>
+                                        <td class="rep-num @(v.RecargoDebitoAplicado != 0 ? "rep-ojo" : "rep-tenue")">$@v.RecargoDebitoAplicado.ToString("N2")</td>
+                                        <td class="rep-num rep-fuerte">$@v.Total.ToString("N2")</td>
+                                        <td class="rep-num @(v.Ganancia < 0 ? "rep-neg" : "rep-pos")">
+                                            @if (v.SinCostoRegistrado && v.IngresoNetoSinCosto == v.IngresoNeto)
+                                            {
+                                                <span class="rep-ojo">Sin costo registrado</span>
+                                            }
+                                            else
+                                            {
+                                                <text>$@v.Ganancia.ToString("N2")</text>
+                                                @if (v.SinCostoRegistrado)
+                                                {
+                                                    <span class="rep-sub rep-ojo">Parcial: hay líneas sin costo</span>
+                                                }
+                                            }
+                                        </td>
+                                        <td class="rep-num rep-tenue">@(v.SinCostoRegistrado && v.IngresoNetoSinCosto == v.IngresoNeto ? "—" : v.MargenPorcentaje.ToString("N1") + "%")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
-        }
-        else
-        {
-            <div class="rounded-xl border border-slate-800 bg-slate-800/50 px-6 py-10 text-center text-sm text-slate-400">
-                <span class="material-symbols-outlined text-3xl block mb-2">receipt_long</span>
-                No se encontraron ventas para los filtros seleccionados.
-            </div>
         }
 
         @if (r.ReferenciaUsd != null)
@@ -318,33 +340,30 @@
                 @if (r.ProductosMasVendidos.Any())
                 {
                     <section class="card-erp-panel">
-                        <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30 flex items-center justify-between gap-3">
-                            <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                                <span class="material-symbols-outlined text-primary text-xl">trending_up</span>
-                                Productos
-                            </h2>
-                            <div class="inline-flex rounded-lg border border-slate-700 p-0.5 text-xs" role="group" aria-label="Orden">
-                                <button type="button" data-rank-toggle="productos" data-rank-target="a" aria-pressed="true" class="rank-toggle-btn px-2.5 py-1 rounded-md">Más vendidos</button>
-                                <button type="button" data-rank-toggle="productos" data-rank-target="b" aria-pressed="false" class="rank-toggle-btn px-2.5 py-1 rounded-md">Menos vendidos</button>
+                        <div class="rep-panel__cabecera">
+                            <h2><span class="material-symbols-outlined" aria-hidden="true">trending_up</span>Productos</h2>
+                            <div class="rep-segmento" role="group" aria-label="Orden de productos">
+                                <button type="button" data-rank-toggle="productos" data-rank-target="a" aria-pressed="true">Más vendidos</button>
+                                <button type="button" data-rank-toggle="productos" data-rank-target="b" aria-pressed="false">Menos vendidos</button>
                             </div>
                         </div>
                         @foreach (var (clave, lista) in new[] { ("a", r.ProductosMasVendidos), ("b", r.ProductosMenosVendidos) })
                         {
-                            <div class="divide-y divide-slate-800" data-rank-list="productos" data-rank-key="@clave" hidden="@(clave == "b" ? "hidden" : null)">
+                            <ol class="rep-ranking" data-rank-list="productos" data-rank-key="@clave" hidden="@(clave == "b" ? "hidden" : null)">
                                 @foreach (var p in lista.Take(10))
                                 {
-                                    <div class="px-6 py-3 flex items-center gap-3">
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-sm font-medium text-slate-100 truncate">@p.ProductoNombre</p>
-                                            <p class="text-xs text-slate-400">@p.CategoriaNombre · @p.CantidadVendida uds.</p>
+                                    <li>
+                                        <div class="rep-ranking__texto">
+                                            <span class="text-sm font-medium text-slate-100" title="@p.ProductoNombre">@p.ProductoNombre</span>
+                                            <span class="rep-sub">@p.CategoriaNombre · @p.CantidadVendida uds.</span>
                                         </div>
-                                        <div class="text-right shrink-0">
+                                        <div class="rep-ranking__cifra">
                                             <p class="text-sm font-semibold text-slate-100">$@p.MontoTotal.ToString("N0")</p>
                                             <p class="text-xs text-emerald-400">@p.MargenPromedio.ToString("N1")%@(p.SinCostoRegistrado ? " · hay ventas sin costo" : "")</p>
                                         </div>
-                                    </div>
+                                    </li>
                                 }
-                            </div>
+                            </ol>
                         }
                     </section>
                 }
@@ -352,33 +371,30 @@
                 @if (r.ClientesTop.Any())
                 {
                     <section class="card-erp-panel">
-                        <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30 flex items-center justify-between gap-3">
-                            <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                                <span class="material-symbols-outlined text-primary text-xl">groups</span>
-                                Clientes
-                            </h2>
-                            <div class="inline-flex rounded-lg border border-slate-700 p-0.5 text-xs" role="group" aria-label="Orden">
-                                <button type="button" data-rank-toggle="clientes" data-rank-target="a" aria-pressed="true" class="rank-toggle-btn px-2.5 py-1 rounded-md">Por monto</button>
-                                <button type="button" data-rank-toggle="clientes" data-rank-target="b" aria-pressed="false" class="rank-toggle-btn px-2.5 py-1 rounded-md">Más frecuentes</button>
+                        <div class="rep-panel__cabecera">
+                            <h2><span class="material-symbols-outlined" aria-hidden="true">groups</span>Clientes</h2>
+                            <div class="rep-segmento" role="group" aria-label="Orden de clientes">
+                                <button type="button" data-rank-toggle="clientes" data-rank-target="a" aria-pressed="true">Por monto</button>
+                                <button type="button" data-rank-toggle="clientes" data-rank-target="b" aria-pressed="false">Más frecuentes</button>
                             </div>
                         </div>
                         @foreach (var (clave, lista) in new[] { ("a", r.ClientesTop), ("b", r.ClientesFrecuentes) })
                         {
-                            <div class="divide-y divide-slate-800" data-rank-list="clientes" data-rank-key="@clave" hidden="@(clave == "b" ? "hidden" : null)">
+                            <ol class="rep-ranking" data-rank-list="clientes" data-rank-key="@clave" hidden="@(clave == "b" ? "hidden" : null)">
                                 @foreach (var c in lista.Take(10))
                                 {
-                                    <div class="px-6 py-3 flex items-center gap-3">
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-sm font-medium text-slate-100 truncate">@c.ClienteNombre</p>
-                                            <p class="text-xs text-slate-400">@c.ClienteDocumento · @c.CantidadCompras compras</p>
+                                    <li>
+                                        <div class="rep-ranking__texto">
+                                            <span class="text-sm font-medium text-slate-100" title="@c.ClienteNombre">@c.ClienteNombre</span>
+                                            <span class="rep-sub">@c.ClienteDocumento · @c.CantidadCompras compras</span>
                                         </div>
-                                        <div class="text-right shrink-0">
+                                        <div class="rep-ranking__cifra">
                                             <p class="text-sm font-semibold text-slate-100">$@c.MontoTotal.ToString("N0")</p>
                                             <p class="text-xs text-slate-400">ticket: $@c.TicketPromedio.ToString("N0")</p>
                                         </div>
-                                    </div>
+                                    </li>
                                 }
-                            </div>
+                            </ol>
                         }
                     </section>
                 }
@@ -388,28 +404,16 @@
     }
     else
     {
-        <div class="rounded-xl border border-slate-800 bg-slate-800/50 px-6 py-12 text-center text-sm text-slate-400">
-            <span class="material-symbols-outlined text-4xl block mb-3">bar_chart</span>
-            Seleccioná los filtros y hacé clic en <strong>Generar reporte</strong> para ver los resultados.
-        </div>
+        <section class="card-erp-panel rep-vacio">
+            <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+            <p>Seleccioná los filtros y hacé clic en <strong>Generar reporte</strong> para ver los resultados.</p>
+            <p>Sin filtros adicionales se incluyen todos los clientes, productos y vendedores del período.</p>
+        </section>
     }
 
 </div>
 
-<style>
-    .rank-toggle-btn { color: rgb(148 163 184); }
-    .rank-toggle-btn[aria-pressed="true"] { background: rgb(51 65 85 / .7); color: rgb(241 245 249); }
-</style>
-<script>
-    document.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-rank-toggle]');
-        if (!btn) return;
-        var group = btn.dataset.rankToggle;
-        document.querySelectorAll('[data-rank-toggle="' + group + '"]').forEach(function (b) {
-            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-        });
-        document.querySelectorAll('[data-rank-list="' + group + '"]').forEach(function (l) {
-            l.hidden = l.dataset.rankKey !== btn.dataset.rankTarget;
-        });
-    });
-</script>
+@section Scripts {
+    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+    <script src="~/js/reportes-ui.js" asp-append-version="true"></script>
+}

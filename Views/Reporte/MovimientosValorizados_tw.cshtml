@@ -7,220 +7,238 @@
     var productos = ViewBag.Productos as SelectList ?? new SelectList(Enumerable.Empty<object>());
     var tipos = ViewBag.TiposMovimiento as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
     var fuentes = ViewBag.FuentesCosto as SelectList ?? new SelectList(Enumerable.Empty<object>());
+    var hayItems = Model != null && Model.Items.Any();
+    var generado = Context.Request.Method == "POST";
 
     string ImpactoColor(decimal value) => value switch
     {
-        > 0 => "text-emerald-400",
-        < 0 => "text-rose-400",
-        _ => "text-slate-400"
+        > 0 => "rep-pos",
+        < 0 => "rep-neg",
+        _ => "rep-tenue"
     };
 }
 
-<div class="max-w-7xl mx-auto space-y-6">
-    <div class="flex items-center gap-3">
-        <a asp-action="Index" class="text-slate-400 hover:text-slate-300 transition-colors">
-            <span class="material-symbols-outlined text-xl">arrow_back</span>
-        </a>
+@section Styles {
+    <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reportes-ui.css" asp-append-version="true" />
+}
+
+<div class="rep-page">
+
+    <nav class="rep-miga" aria-label="Ruta de navegación">
+        <a asp-action="Index">Reportes</a>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span aria-current="page">Movimientos valorizados</span>
+    </nav>
+
+    <div class="rep-cabecera">
         <div>
-            <h1 class="text-2xl font-bold text-slate-100">Movimientos valorizados</h1>
-            <p class="text-sm text-slate-400">Costos historicos de movimientos del periodo. No representa valor de inventario actual.</p>
+            <h1>Movimientos valorizados</h1>
+            <p>Costos históricos de movimientos del período. No representa valor de inventario actual.</p>
         </div>
+        @if (hayItems && User.TienePermiso("reportes", "export"))
+        {
+            <div class="rep-acciones">
+                <a asp-action="ExportarMovimientosValorizadosExcel"
+                   asp-route-FechaDesde="@f.FechaDesde?.ToString("yyyy-MM-dd")"
+                   asp-route-FechaHasta="@f.FechaHasta?.ToString("yyyy-MM-dd")"
+                   asp-route-ProductoId="@f.ProductoId"
+                   asp-route-Tipo="@f.Tipo"
+                   asp-route-FuenteCosto="@f.FuenteCosto"
+                   asp-route-Texto="@f.Texto"
+                   class="btn-erp-secondary btn-sm no-underline">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">download</span>
+                    Exportar Excel
+                </a>
+            </div>
+        }
     </div>
+
+    <partial name="_ReporteNav" model='"MovimientosValorizados"' />
 
     @if (TempData["Error"] != null)
     {
-        <div class="rounded-xl border border-red-800 bg-red-900/20 px-4 py-3 text-sm text-red-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">error</span>@TempData["Error"]
-        </div>
+        <p class="rep-aviso rep-aviso--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>@TempData["Error"]</p>
     }
     @if (TempData["Warning"] != null)
     {
-        <div class="rounded-xl border border-amber-800 bg-amber-900/20 px-4 py-3 text-sm text-amber-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">warning</span>@TempData["Warning"]
-        </div>
+        <p class="rep-aviso rep-aviso--alerta" role="alert"><span class="material-symbols-outlined" aria-hidden="true">warning</span>@TempData["Warning"]</p>
     }
 
-    <section class="card-erp-panel">
-        <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-            <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-xl">filter_list</span>
-                Filtros
-            </h2>
-        </div>
-        <div class="px-6 py-5">
-            <form asp-action="MovimientosValorizados" method="post">
-                @Html.AntiForgeryToken()
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                    <div class="space-y-1">
-                        <label for="f-FechaDesde" class="text-xs font-medium text-slate-400">Desde</label>
-                        <input id="f-FechaDesde" type="date" name="FechaDesde" value="@f.FechaDesde?.ToString("yyyy-MM-dd")"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-FechaHasta" class="text-xs font-medium text-slate-400">Hasta</label>
-                        <input id="f-FechaHasta" type="date" name="FechaHasta" value="@f.FechaHasta?.ToString("yyyy-MM-dd")"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-ProductoId" class="text-xs font-medium text-slate-400">Producto</label>
-                        <select id="f-ProductoId" name="ProductoId"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                            @foreach (var item in productos)
-                            {
-                                <option value="@item.Value" selected="@(f.ProductoId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-Tipo" class="text-xs font-medium text-slate-400">Tipo</label>
-                        <select id="f-Tipo" name="Tipo"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                            @foreach (var item in tipos)
-                            {
-                                <option value="@item.Value" selected="@(f.Tipo.HasValue && ((int)f.Tipo.Value).ToString() == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-FuenteCosto" class="text-xs font-medium text-slate-400">Fuente costo</label>
-                        <select id="f-FuenteCosto" name="FuenteCosto"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todas</option>
-                            @foreach (var item in fuentes)
-                            {
-                                <option value="@item.Value" selected="@(f.FuenteCosto == item.Value ? "selected" : null)">@item.Text</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-Texto" class="text-xs font-medium text-slate-400">Texto</label>
-                        <input id="f-Texto" type="search" name="Texto" value="@f.Texto" placeholder="Producto, referencia o motivo"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
+    <section class="filter-panel-erp" aria-label="Filtros del reporte">
+        <form asp-action="MovimientosValorizados" method="post" data-rep-filtros data-prevent-double-submit>
+            @Html.AntiForgeryToken()
+            <div class="rep-filtros__grid">
+                <div>
+                    <label for="f-FechaDesde" class="rep-campo">Desde</label>
+                    <input id="f-FechaDesde" type="date" name="FechaDesde" value="@f.FechaDesde?.ToString("yyyy-MM-dd")" class="input-erp input-erp-sm" />
                 </div>
-
-                <div class="mt-5 flex flex-wrap justify-end gap-2">
-                    <a asp-action="MovimientosValorizados"
-                       class="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800">
-                        <span class="material-symbols-outlined text-base">restart_alt</span>
-                        Limpiar
-                    </a>
-                    <button type="submit" class="btn-erp-primary">
-                        <span class="material-symbols-outlined text-base">search</span>
+                <div>
+                    <label for="f-FechaHasta" class="rep-campo">Hasta</label>
+                    <input id="f-FechaHasta" type="date" name="FechaHasta" value="@f.FechaHasta?.ToString("yyyy-MM-dd")" class="input-erp input-erp-sm" />
+                </div>
+                <div>
+                    <label for="f-ProductoId" class="rep-campo">Producto</label>
+                    <select id="f-ProductoId" name="ProductoId" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                        @foreach (var item in productos)
+                        {
+                            <option value="@item.Value" selected="@(f.ProductoId?.ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="f-Tipo" class="rep-campo">Tipo</label>
+                    <select id="f-Tipo" name="Tipo" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                        @foreach (var item in tipos)
+                        {
+                            <option value="@item.Value" selected="@(f.Tipo.HasValue && ((int)f.Tipo.Value).ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="f-FuenteCosto" class="rep-campo">Fuente costo</label>
+                    <select id="f-FuenteCosto" name="FuenteCosto" class="select-erp select-erp-sm">
+                        <option value="">Todas</option>
+                        @foreach (var item in fuentes)
+                        {
+                            var valor = item.Value ?? item.Text;
+                            <option value="@valor" selected="@(f.FuenteCosto == valor ? "selected" : null)">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="f-Texto" class="rep-campo">Texto</label>
+                    <input id="f-Texto" type="search" name="Texto" value="@f.Texto" placeholder="Producto, referencia o motivo" class="input-erp input-erp-sm" />
+                </div>
+            </div>
+            <p id="rep-error-rango" class="rep-error-campo" role="alert" data-rep-error-rango hidden></p>
+            <div class="rep-filtros__pie">
+                <div class="rep-atajos" role="group" aria-label="Período">
+                    <span class="rep-atajos__rotulo" aria-hidden="true">Período</span>
+                    <button type="button" data-rep-periodo="hoy" aria-pressed="false">Hoy</button>
+                    <button type="button" data-rep-periodo="mes" aria-pressed="false">Este mes</button>
+                    <button type="button" data-rep-periodo="mes-anterior" aria-pressed="false">Mes anterior</button>
+                    <button type="button" data-rep-periodo="anio" aria-pressed="false">Este año</button>
+                </div>
+                <div class="rep-filtros__botones">
+                    <a asp-action="MovimientosValorizados" class="btn-erp-ghost btn-sm no-underline">Limpiar</a>
+                    <button type="submit" class="btn-erp-primary btn-sm">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">search</span>
                         Generar reporte
                     </button>
                 </div>
-            </form>
-        </div>
+            </div>
+        </form>
     </section>
 
-    @if (Model != null && Model.Items.Any())
+    @if (hayItems)
     {
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Movimientos</p>
-                <p class="mt-1 text-2xl font-bold text-slate-100">@Model.CantidadMovimientos</p>
+        <div class="rep-contexto" data-rep-contexto>
+            <h2>Resultados</h2>
+            <p>Período: @(f.FechaDesde?.ToString("dd/MM/yyyy") ?? "desde el inicio") al @(f.FechaHasta?.ToString("dd/MM/yyyy") ?? "hoy")</p>
+        </div>
+
+        <div class="rep-kpis">
+            <div class="rep-kpi">
+                <p class="rep-kpi__rotulo">Movimientos</p>
+                <p class="rep-kpi__valor">@Model!.CantidadMovimientos</p>
             </div>
-            <div class="card-erp-metric card-erp-metric-success">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Entradas</p>
-                <p class="mt-1 text-2xl font-bold text-emerald-400">$@Model.EntradasValorizadas.ToString("N2")</p>
+            <div class="rep-kpi rep-kpi--positivo">
+                <p class="rep-kpi__rotulo">Entradas</p>
+                <p class="rep-kpi__valor">$@Model.EntradasValorizadas.ToString("N2")</p>
             </div>
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Salidas</p>
-                <p class="mt-1 text-2xl font-bold text-rose-400">$@Model.SalidasValorizadas.ToString("N2")</p>
+            <div class="rep-kpi rep-kpi--peligro">
+                <p class="rep-kpi__rotulo">Salidas</p>
+                <p class="rep-kpi__valor">$@Model.SalidasValorizadas.ToString("N2")</p>
             </div>
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Ajustes netos</p>
-                <p class="mt-1 text-2xl font-bold @ImpactoColor(Model.AjustesValorizadosNetos)">$@Model.AjustesValorizadosNetos.ToString("N2")</p>
+            <div class="rep-kpi">
+                <p class="rep-kpi__rotulo">Ajustes netos</p>
+                <p class="rep-kpi__valor @ImpactoColor(Model.AjustesValorizadosNetos)">$@Model.AjustesValorizadosNetos.ToString("N2")</p>
             </div>
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Neto valorizado</p>
-                <p class="mt-1 text-2xl font-bold @ImpactoColor(Model.NetoValorizado)">$@Model.NetoValorizado.ToString("N2")</p>
+            <div class="rep-kpi">
+                <p class="rep-kpi__rotulo">Neto valorizado</p>
+                <p class="rep-kpi__valor @ImpactoColor(Model.NetoValorizado)">$@Model.NetoValorizado.ToString("N2")</p>
             </div>
-            <div class="card-erp-metric card-erp-metric-warning">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Sin costo</p>
-                <p class="mt-1 text-2xl font-bold text-amber-400">@Model.MovimientosSinCostoInformado</p>
+            <div class="rep-kpi rep-kpi--alerta">
+                <p class="rep-kpi__rotulo">Sin costo</p>
+                <p class="rep-kpi__valor">@Model.MovimientosSinCostoInformado</p>
             </div>
         </div>
 
-        <div class="flex justify-end">
-            <a asp-action="ExportarMovimientosValorizadosExcel"
-               asp-route-FechaDesde="@f.FechaDesde?.ToString("yyyy-MM-dd")"
-               asp-route-FechaHasta="@f.FechaHasta?.ToString("yyyy-MM-dd")"
-               asp-route-ProductoId="@f.ProductoId"
-               asp-route-Tipo="@f.Tipo"
-               asp-route-FuenteCosto="@f.FuenteCosto"
-               asp-route-Texto="@f.Texto"
-               class="inline-flex items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-900/20 px-4 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-900/40 transition-colors">
-                <span class="material-symbols-outlined text-base">download</span>
-                Exportar Excel
-            </a>
-        </div>
-
-        <section class="card-erp-panel">
-            <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-                <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-xl">swap_vert</span>
-                    Detalle de movimientos
-                    <span class="ml-auto text-xs font-normal text-slate-400">@Model.Items.Count registros</span>
-                </h2>
+        <section class="card-erp-panel" data-oc-scroll aria-labelledby="rep-movimientos-titulo">
+            <div class="rep-panel__cabecera">
+                <h2 id="rep-movimientos-titulo"><span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>Detalle de movimientos</h2>
+                <p>@Model.Items.Count registros</p>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm" style="min-width: 72rem;">
-                    <thead>
-                        <tr class="border-b border-slate-800 bg-slate-800/50">
-                            <th class="px-4 py-3 text-left font-medium text-slate-400">Fecha</th>
-                            <th class="px-4 py-3 text-left font-medium text-slate-400">Tipo</th>
-                            <th class="px-4 py-3 text-left font-medium text-slate-400">Producto</th>
-                            <th class="px-4 py-3 text-right font-medium text-slate-400">Cantidad</th>
-                            <th class="px-4 py-3 text-right font-medium text-slate-400">Costo unit.</th>
-                            <th class="px-4 py-3 text-right font-medium text-slate-400">Costo total</th>
-                            <th class="px-4 py-3 text-right font-medium text-slate-400">Impacto</th>
-                            <th class="px-4 py-3 text-left font-medium text-slate-400">Fuente</th>
-                            <th class="px-4 py-3 text-left font-medium text-slate-400">Referencia / motivo</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800">
-                        @foreach (var item in Model.Items)
-                        {
-                            <tr class="hover:bg-slate-800/50 transition-colors">
-                                <td class="px-4 py-3 text-slate-400">@item.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td class="px-4 py-3 text-slate-100">@item.TipoDescripcion</td>
-                                <td class="px-4 py-3">
-                                    <p class="font-medium text-slate-100">@item.ProductoNombre</p>
-                                    <p class="font-mono text-xs text-slate-500">@item.ProductoCodigo</p>
-                                </td>
-                                <td class="px-4 py-3 text-right text-slate-300">@item.Cantidad.ToString("N2")</td>
-                                <td class="px-4 py-3 text-right text-slate-300">@(item.CostoUnitarioAlMomento > 0 ? "$" + item.CostoUnitarioAlMomento.ToString("N2") : "—")</td>
-                                <td class="px-4 py-3 text-right text-slate-100">@(item.CostoTotalAlMomento > 0 ? "$" + item.CostoTotalAlMomento.ToString("N2") : "—")</td>
-                                <td class="px-4 py-3 text-right font-semibold @ImpactoColor(item.ImpactoValorizado)">@(item.CostoTotalAlMomento > 0 ? "$" + item.ImpactoValorizado.ToString("N2") : "—")</td>
-                                <td class="px-4 py-3 text-slate-400">@item.FuenteCosto</td>
-                                <td class="px-4 py-3 text-slate-400">
-                                    <span>@(item.Referencia ?? "-")</span>
-                                    @if (!string.IsNullOrWhiteSpace(item.Motivo))
-                                    {
-                                        <span class="block text-xs text-slate-500">@item.Motivo</span>
-                                    }
-                                </td>
+            <p data-oc-scroll-hint hidden class="px-5 pt-3 text-xs text-slate-400">Deslizá la tabla para ver todas las columnas.</p>
+            <div data-oc-scroll-shell>
+                <div data-oc-scroll-fade="left" hidden></div>
+                <div data-oc-scroll-fade="right" hidden></div>
+                <div data-oc-scroll-region tabindex="0" role="region" aria-labelledby="rep-movimientos-titulo">
+                    <table data-erp-cards data-oc-scroll-table class="rep-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col" data-card="half">Fecha</th>
+                                <th scope="col" data-card="half">Tipo</th>
+                                <th scope="col" data-card="title">Producto</th>
+                                <th scope="col" data-card="third" class="rep-num">Cantidad</th>
+                                <th scope="col" data-card="third" class="rep-num">Costo unit.</th>
+                                <th scope="col" data-card="third" class="rep-num">Costo total</th>
+                                <th scope="col" data-card="half" class="rep-num">Impacto</th>
+                                <th scope="col" data-card="half">Fuente</th>
+                                <th scope="col">Referencia / motivo</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                <tr>
+                                    <td class="rep-tenue rep-fecha">@item.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@item.TipoDescripcion</td>
+                                    <td>
+                                        <span class="rep-fuerte">@item.ProductoNombre</span>
+                                        <span class="rep-sub font-mono">@item.ProductoCodigo</span>
+                                    </td>
+                                    <td class="rep-num">@item.Cantidad.ToString("N2")</td>
+                                    <td class="rep-num">@(item.CostoUnitarioAlMomento > 0 ? "$" + item.CostoUnitarioAlMomento.ToString("N2") : "—")</td>
+                                    <td class="rep-num">@(item.CostoTotalAlMomento > 0 ? "$" + item.CostoTotalAlMomento.ToString("N2") : "—")</td>
+                                    <td class="rep-num font-semibold @ImpactoColor(item.ImpactoValorizado)">@(item.CostoTotalAlMomento > 0 ? "$" + item.ImpactoValorizado.ToString("N2") : "—")</td>
+                                    <td class="rep-tenue">@item.FuenteCosto</td>
+                                    <td class="rep-tenue">
+                                        <span>@(item.Referencia ?? "-")</span>
+                                        @if (!string.IsNullOrWhiteSpace(item.Motivo))
+                                        {
+                                            <span class="rep-sub">@item.Motivo</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
+        </section>
+    }
+    else if (generado)
+    {
+        <section class="card-erp-panel rep-vacio" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>
+            <p><strong>No hay movimientos para los filtros seleccionados.</strong></p>
+            <p>Probá con un período más amplio o quitá alguno de los filtros.</p>
         </section>
     }
     else
     {
-        <div class="rounded-xl border border-slate-800 bg-slate-800/50 px-6 py-12 text-center text-sm text-slate-400">
-            <span class="material-symbols-outlined text-4xl block mb-3">swap_vert</span>
-            Selecciona los filtros y genera el reporte para ver movimientos valorizados.
-        </div>
+        <section class="card-erp-panel rep-vacio">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>
+            <p>Seleccioná los filtros y hacé clic en <strong>Generar reporte</strong> para ver movimientos valorizados.</p>
+        </section>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+    <script src="~/js/reportes-ui.js" asp-append-version="true"></script>
+}
