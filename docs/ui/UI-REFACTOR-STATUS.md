@@ -130,14 +130,14 @@ que la pantalla tenga defectos.
 | Crédito | `Credito` | 20 | Index cerrada; ConfigurarVenta con serie propia; Details, CuotasVencidas, Delete y pagos intervenidas (tanda modular 3), requiere ajuste; vistas USD sin cierre |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
 | Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles y NotasCredito listas (tanda modular 1), sin integrar |
-| Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); modales de Usuarios sin cierre propio |
+| Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); Detalle, baja y modales de Usuarios intervenidos (tanda modular 4), requiere ajuste |
 | Tickets | `Ticket` | 4 | Cerrado en módulo; queda táctil real NO VALIDADA |
-| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Reporte/Index revisada (REQUIERE AJUSTE: una variante de permiso); reportes internos y ValoracionStock sin cierre propio |
+| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Intervenidos (tanda modular 4), requiere ajuste; Reporte/Index mantiene una variante de permiso sin validar |
 | Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
 | Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2); `DiferenciasCambio` sin validar en la instancia real (compuerta de laboratorio), requiere ajuste |
-| Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; el resto sin cierre registrado |
+| Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; Cliente, Rentabilidad, Prefijos, Envíos y armados y Recálculo intervenidos (tanda modular 4), requiere ajuste; Contrato de crédito diferido |
 | Mercado Libre | `MercadoLibre1` | 19 | Intervenido (UI 2); validado contra simulador local, requiere ajuste: sin cuenta real |
 | Identity | `Areas/Identity` | 16 | Login y Lockout revisadas (REQUIERE AJUSTE); resto son páginas por defecto |
 | Imports raíz | `Views/_ViewImports`, `_ViewStart` | 2 | NO APLICA |
@@ -3001,9 +3001,49 @@ consola, CSP (Enforce) ni desborde de página; `css:check` y `git diff --check` 
 envío real de Rechazar crédito y anular punitorio; baja real de crédito; errores de servidor al pagar; `CuotasVencidas` vacía;
 botón «Presupuesto»; concurrencia en `Confirmacion`; lector de pantalla y táctil real.
 
-**Preexistente, fuera de la tanda (requiere decisión o backend).**
-- `GET /Venta/Delete/{id}` responde 200 sin `ventas.delete` (solo el POST lo exige).
-- `Credito/Delete` ofrece eliminar un crédito con cuotas pagadas; no se probó el rechazo del servidor.
-- `Cotizacion/Imprimir` no lista armados ni envío: Subtotal − Descuento no da el Total base.
-- El comprobante muestra dos líneas de recargo casi iguales y el valor `TarjetaCredito` sin traducir.
-- `CuotasVencidas` muestra «Pendiente» en cuotas que Details marca «Vencida» (puede deberse a los datos sintéticos).
+Los pendientes hallados en esta tanda se trataron en el cierre conjunto (abajo).
+
+## Cuarta tanda modular — UI 4: Configuración general, Reportes y Usuarios (2026-12-12)
+
+Modernizadas: Datos de cliente, Rentabilidad, Prefijos, Envíos y armados, Recálculo de puntajes; índice de Reportes,
+Ventas, Márgenes, Comisiones, Morosidad, IVA, Movimientos valorizados y Valoración de stock; Detalle, baja lógica y modales
+de alta, bloqueo y contraseña de Usuarios. Sin intervenir: listado de usuarios (Seguridad cerrada) y
+`ConfiguracionContratoCredito` (**diferida**: usa `Credito/_CreditoModuleStyles`). Estado: **REQUIERE AJUSTE**. Sin
+aceptación visual del propietario. Evaluación a ciegas (26 parejas): 24 a favor de lo nuevo, 2 empates.
+
+## Cierre conjunto de las tandas 3 y 4 (2026-12-12)
+
+Rama `task/int-t3-t4` sobre `32a4e458`, sin push ni PR. Sin cambios de backend, permisos, cálculos, migraciones, CSP ni
+dependencias.
+
+**Corregido.**
+- Modales de Usuarios: foco inicial, contención con Tab, Escape y retorno al disparador (`data-modal-foco`; los demás
+  modales de Seguridad no cambian).
+- `Cotizacion/Imprimir`: armados y envío, y Total igual al «Total a cobrar» (mismos conceptos que el PDF).
+- `CuotasVencidas`: misma regla de «Vencida» que `Details` para cuotas aún `Pendiente` en la base.
+- `Venta/Delete` sin `ventas.delete`: informa la falta de permiso y no ofrece confirmar. El GET no expone datos que
+  `Details` no muestre.
+- Comprobante: medio de pago legible («Tarjeta Crédito»).
+
+**Requiere decisión o backend (no modificado).**
+- El comprobante y `Venta/Details` formatean `VentaDetalle.Descuento` como importe cuando guarda un porcentaje: se vio
+  «$ 5,00» en una línea que descontó $ 70.000. Preexistente en `main`.
+- El comprobante muestra el recargo dos veces («del medio de pago incluido» y «por plan»), con diferencia de centavos por el
+  truncado a pesos (516.037,00 y 516.037,10).
+- `Usuarios/Delete` sobre un usuario ya inactivo sobrescribe fecha, autor y motivo (reproducido; la UI no ofrece el
+  enlace). La acción masiva sí lo omite.
+- `CreditoService.DeleteAsync` rechaza cuotas `Pagada` pero no `Parcial` en un crédito `Solicitado`. No se halló un flujo
+  vigente que produzca ese estado.
+- `Credito/Delete` ofrece eliminar créditos que el servidor rechaza (estado distinto de `Solicitado` o cuotas pagadas).
+- Recálculo: con la base sin escritura el resultado informa «completado … N fallidos» con tono de éxito.
+- Pendientes de la tanda 4: `ConfiguracionPago/_ConfiguracionPagoTabs` ocupa media pantalla en 390; reglas globales
+  `header` de `layout.css`; fechas de usuario sin convertir desde UTC; Prefijos y Envíos pierden lo escrito si el servidor
+  rechaza; Movimientos muestra nombres internos.
+
+**NO VALIDADO.** Operaciones y modo dolarizado (compuerta de laboratorio; solo se validó la referencia en US$ de
+`Reporte/Ventas`), impresora física, lector de pantalla, táctil real y botón «Presupuesto».
+
+**Validación integrada.** Harness JS 251/251; suite .NET 10120 superadas, 0 fallos, 316 omitidas (antes de las tres
+pruebas de contrato añadidas); concurrencia SQL Server 18/18; e2e 227 superadas y 4 omitidas esperadas; barrido en
+Chromium, Firefox y WebKit sin desborde ni errores y axe sin violaciones; cifras y exportaciones de siete reportes iguales
+a `main`; Codex `adversarial-review` del delta: aprobado.

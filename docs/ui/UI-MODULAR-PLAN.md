@@ -16,6 +16,9 @@ módulos siguen en requiere ajuste. Las filas 22 a 24 describen el estado previo
 Tercera tanda (Crédito, Venta secundaria y Cotización) en `task/t3-coord`: STATUS ("Tercera tanda modular"). Sus filas
 describen el estado previo.
 
+Cuarta tanda (Configuración general salvo Contrato, Reportes, Valoración y Usuarios): STATUS ("Cuarta tanda modular" y
+"Cierre conjunto"), integrada con la tercera en `task/int-t3-t4`.
+
 ## 1. Matriz
 
 Prioridad: P1 mueve dinero o stock con defecto visible; P2 deuda con usuarios reales; P3 cosmética o secundaria; "-" no tocar.

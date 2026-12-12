@@ -60,6 +60,9 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
 | Moneda visible | `moneda-visualizacion.css` + `.js` | Selector ARS/USD del header. | canónico |
 | Bordes de panel | `panel-borders.css` | Ajuste transversal, se carga al final. | local |
+| Foco de modales de Seguridad | `js/seguridad-module.js` (`bindModalFrame`) | Atributo `data-modal-foco` en la tarjeta: foco inicial, Tab contenido y retorno. Hoy solo los modales de Usuarios. | local |
+| Configuración general | `configuracion-general.{css,js}`, `ConfiguracionCliente/_EncabezadoConfiguracion` | Encabezado común y ayudas de esas pantallas. | local |
+| Reportes | `reportes-ui.{css,js}` (`rep-*`), `valoracion-stock.css`, `Reporte/_ReporteNav` | Navegación bajo `_ModuloTabs`, filtros e indicadores. | local |
 | Componentes de Inventario | `inventario-ui.css`, `inventario-pantallas.css` (`inv-*`) | Solo se cargan en controllers del módulo inventario. 38 vistas con `inv-`. | local (candidato a promover) |
 | Standalone | `standalone-tokens.css` | Páginas sin `_Layout` (login, imprimibles). | canónico |
 
