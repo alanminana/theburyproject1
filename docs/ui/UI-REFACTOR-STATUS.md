@@ -117,8 +117,8 @@ que la pantalla tenga defectos.
 | Módulo | Carpetas (`Views/`) | Archivos | Estado registrado |
 |---|---|---|---|
 | Global / Shared | `Shared` | 35 | Foundation cerrada |
-| Venta | `Venta` | 20 | Index, Create, Edit, Details cerradas. Sin cierre propio: Autorizar, Cancelar, ComprobanteFactura, Confirmacion, Delete, Facturar, Rechazar |
-| Cotización | `Cotizacion` | 6 | Simular (`_CotizadorForm`) cerrada. Sin cierre propio: Detalles, Imprimir, Listado |
+| Venta | `Venta` | 20 | Index, Create, Edit, Details cerradas. Autorizar, Cancelar, ComprobanteFactura, Confirmacion, Delete, Facturar y Rechazar intervenidas (tanda modular 3), requiere ajuste |
+| Cotización | `Cotizacion` | 6 | Simular (`_CotizadorForm`) cerrada. Detalles, Listado e Imprimir intervenidas (tanda modular 3), requiere ajuste |
 | Cliente | `Cliente` | 10 | Index, Details, drawer de alta cerradas; Create, Edit, Delete auditadas |
 | Catálogo e Inventario | `Catalogo`, `AlertaStock`, `MovimientoStock`, `Producto`, `CambiosPrecios` | 34 | Cerrado (modernización 2026-11-27/28) |
 | Listas de precio | `ListaPrecio` | 7 | Cerrado |
@@ -127,7 +127,7 @@ que la pantalla tenga defectos.
 | Cuentas por pagar | `CuentaPorPagar` | 14 | Index cerrada; secundarias intervenidas (tanda modular 1), requiere ajuste |
 | Caja | `Caja` | 20 | Cerrado; Cheques intervenida (UI 2) |
 | Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
-| Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
+| Crédito | `Credito` | 20 | Index cerrada; ConfigurarVenta con serie propia; Details, CuotasVencidas, Delete y pagos intervenidas (tanda modular 3), requiere ajuste; vistas USD sin cierre |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
 | Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles y NotasCredito listas (tanda modular 1), sin integrar |
 | Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); modales de Usuarios sin cierre propio |
@@ -2977,3 +2977,33 @@ Rama `task/ui2-final` = `origin/main` (5cb35e8f) + `task/ui2-coord` + política 
 **Compuerta de Diferencias de cambio** (`CriterioPendienteDolares.DiferenciaDeCambio`, C-13/VP-06): el criterio contable es del contador y está sin resolver; la superficie solo abre en el laboratorio (`EsLaboratorioFase4`: Development + `(localdb)\MSSQLLocalDB` + una base de la lista cerrada `TheBuryDolar_f4/f47/f48/f49/f5`). Todas esas bases existen y son ajenas, así que no se validó en una instalación: con la instalación sintética responde 404 (también al `contador`, que sí tiene `reportes.view`), como corresponde. Sigue validada solo con el doble de pruebas. No se tocó la compuerta.
 
 **Bloqueo que requiere decisión de seguridad (no es frontend)**: con CSP Enforce, «Conectar» es un POST que responde 302 a Mercado Libre y `form-action 'self'` (`Security/Csp.cs:50`) lo bloquea en Chromium y WebKit. Un `fetch` tampoco sirve (`connect-src 'self'`, redirección opaca). Opciones: permitir solo los hosts de autorización de Mercado Libre en `form-action`, o que el POST devuelva la URL y la navegación la haga un enlace. Hoy Enforce está en `Off`. Las fotos de Mercado Libre requieren `img-src` (o un proxy propio): igual decisión.
+
+## Tercera tanda modular — UI 3: Crédito, Venta y Cotización (2026-12-12)
+
+Rama `task/t3-coord` sobre `32a4e458`, sin push ni PR. Solo frontend y pruebas: sin backend, permisos, cálculos,
+migraciones, CSP ni dependencias. Estado de los tres módulos: **REQUIERE AJUSTE** (superficies NO VALIDADAS y
+defectos de backend, abajo). Sin aceptación visual del propietario.
+
+| Módulo | Cambios | Nielsen /40 (autoevaluación) |
+|---|---|---|
+| Crédito: `Details`, `CuotasVencidas`, `Delete`, `PagarCuota`, `AdelantarCuota` | Plan de cuotas a ancho completo con estado y acciones visibles, tarjetas en pantallas angostas; diálogos `<dialog>`; vista previa atrasada ya no habilita confirmar; sin barra superior con datos fijos; se quitó «Editar» de Details (solo redirigía a la misma pantalla) | 22 → 29 |
+| Venta: `Autorizar`, `Cancelar`, `Rechazar`, `Delete`, `Facturar`, `Confirmacion`, `ComprobanteFactura` | Estructura común, total destacado, productos visibles antes de decidir; Facturar pasa de panel superpuesto a página; cobro en columna lateral | 22 → 29 |
+| Cotización: `Detalles`, `Listado`, `Imprimir` | Paginación del listado; conversión sobre `<dialog>` sin reenvío; motivo de cancelación y aviso de vencida; total legible en la impresión | 20 → 28 |
+
+**Evaluación a ciegas.** 46 pares (Chromium, 1440/390) con A/B al azar; el evaluador no vio código ni informes: versión nueva
+preferida en 38, empate en 7, anterior en 1; promedio 27,3 → 31,9. Las capturas son previas a los últimos tres arreglos menores.
+
+**Validación.** Harness JS 225/225; suite .NET completa 10120 superadas, 0 fallos, 316 omitidas; e2e 1366x768 con base sembrada
+227 superadas y 4 omitidas esperadas; 405 visitas en Chromium, Firefox y WebKit a 1440/1280/1024/768/390 sin errores HTTP, de
+consola, CSP (Enforce) ni desborde de página; `css:check` y `git diff --check` correctos; Codex `review` sin hallazgos.
+
+**NO VALIDADO.** Dólares (`ReciboDolares`, parciales, autorización en US$); impresión en Firefox, WebKit e impresora física;
+envío real de Rechazar crédito y anular punitorio; baja real de crédito; errores de servidor al pagar; `CuotasVencidas` vacía;
+botón «Presupuesto»; concurrencia en `Confirmacion`; lector de pantalla y táctil real.
+
+**Preexistente, fuera de la tanda (requiere decisión o backend).**
+- `GET /Venta/Delete/{id}` responde 200 sin `ventas.delete` (solo el POST lo exige).
+- `Credito/Delete` ofrece eliminar un crédito con cuotas pagadas; no se probó el rechazo del servidor.
+- `Cotizacion/Imprimir` no lista armados ni envío: Subtotal − Descuento no da el Total base.
+- El comprobante muestra dos líneas de recargo casi iguales y el valor `TarjetaCredito` sin traducir.
+- `CuotasVencidas` muestra «Pendiente» en cuotas que Details marca «Vencida» (puede deberse a los datos sintéticos).

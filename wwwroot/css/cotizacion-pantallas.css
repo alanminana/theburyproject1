@@ -1,0 +1,565 @@
+/* Cotización — Detalles, Listado e Imprimir. El simulador usa cotizacion-simulador.css y no depende de este archivo. */
+
+/* ── Superficies ─────────────────────────────────────────────── */
+.cot-page .cot-card {
+    background: var(--erp-surface, var(--pal-neutral-900));
+    border: 1px solid var(--erp-border, color-mix(in srgb, var(--pal-white) 7%, transparent));
+    border-radius: 0.75rem;
+}
+
+.cot-page h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--pal-white);
+}
+
+/* ── Botones ─────────────────────────────────────────────────── */
+.cot-btn {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.5rem;
+    background: var(--pal-neutral-800);
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--pal-neutral-100);
+    cursor: pointer;
+}
+
+.cot-btn:hover:not(:disabled) { background: var(--pal-neutral-700); }
+.cot-btn .material-symbols-outlined { font-size: 1.125rem; }
+.cot-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.cot-btn--primary,
+.cot-btn--marca {
+    border-color: transparent;
+    background: var(--pal-accent);
+    color: var(--pal-neutral-950);
+}
+
+.cot-btn--primary:hover:not(:disabled),
+.cot-btn--marca:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--pal-accent) 85%, var(--pal-white));
+}
+
+.cot-btn--danger {
+    border-color: color-mix(in srgb, var(--pal-danger-400) 45%, transparent);
+    background: transparent;
+    color: var(--pal-danger-300);
+}
+
+.cot-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--pal-danger-500) 14%, transparent); }
+.cot-btn--fila { min-height: 2rem; padding: 0.25rem 0.875rem; }
+
+.cot-page :is(a, button, summary, input, select, [tabindex]):focus-visible,
+.cot-dialog :is(button, input, ul button):focus-visible {
+    outline: 2px solid var(--pal-accent);
+    outline-offset: 2px;
+}
+
+.cot-link {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--pal-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ── Detalle: cabecera ───────────────────────────────────────── */
+.cot-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem;
+}
+
+.cot-head__main { min-width: 0; flex: 1 1 22rem; }
+
+.cot-back {
+    display: inline-flex;
+    min-height: 1.75rem;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--pal-neutral-300);
+}
+
+.cot-back:hover { color: var(--pal-white); }
+.cot-back .material-symbols-outlined { font-size: 1rem; }
+
+.cot-head__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.875rem;
+    margin-top: 0.25rem;
+}
+
+.cot-head__title h1 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--pal-white);
+    overflow-wrap: anywhere;
+}
+
+.cot-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    margin-top: 0.875rem;
+}
+
+.cot-meta > div { min-width: 0; max-width: 100%; }
+
+.cot-meta dt,
+.cot-kpi__label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pal-neutral-400);
+}
+
+.cot-meta dd {
+    margin-top: 0.125rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--pal-neutral-100);
+    overflow-wrap: anywhere;
+}
+
+.cot-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* ── Detalle: próximo paso y estados ─────────────────────────── */
+.cot-next { border-left: 3px solid var(--pal-warning-400) !important; }
+
+.cot-next__main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.25rem;
+}
+
+.cot-next__main > div { min-width: 0; flex: 1 1 20rem; }
+.cot-next__main p { margin-top: 0.25rem; font-size: 0.8125rem; color: var(--pal-neutral-300); }
+
+/* Acción destructiva: plegada y separada de la principal. */
+.cot-cancel { padding: 0.25rem 1.25rem 0.5rem; }
+.cot-next__main + .cot-cancel { border-top: 1px solid var(--erp-border, var(--pal-neutral-800)); }
+
+.cot-cancel summary {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--pal-danger-300);
+    cursor: pointer;
+}
+
+.cot-cancel summary .material-symbols-outlined { font-size: 1.125rem; }
+
+.cot-cancel form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.25rem 0 0.75rem;
+}
+
+.cot-cancel__campo { min-width: 0; flex: 1 1 18rem; }
+
+.cot-cancel label,
+.cot-filtros__form label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--pal-neutral-300);
+}
+
+.cot-cancel input,
+.cot-filtros__form :is(input, select) {
+    width: 100%;
+    min-height: 2.5rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.5rem;
+    background: var(--pal-neutral-800);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--pal-white);
+    color-scheme: dark;
+}
+
+.cot-cancel input[aria-invalid="true"] { border-color: var(--pal-danger-400); }
+.cot-cancel .cot-btn { margin-top: 1.5rem; }
+
+.cot-estado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+}
+
+.cot-estado p { min-width: 0; flex: 1 1 14rem; font-size: 0.875rem; font-weight: 700; color: var(--pal-neutral-200); }
+.cot-estado > .material-symbols-outlined { color: var(--pal-neutral-400); }
+.cot-estado--ok p, .cot-estado--ok > .material-symbols-outlined { color: var(--pal-success-300); }
+.cot-estado__detalle { display: block; margin-top: 0.25rem; font-weight: 400; color: var(--pal-neutral-300); overflow-wrap: anywhere; }
+
+/* ── Detalle: importes y observaciones ───────────────────────── */
+.cot-kpi { padding: 0.875rem 1rem; }
+
+.cot-kpi__valor {
+    margin-top: 0.375rem;
+    font-size: 1.125rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--pal-white);
+}
+
+.cot-kpi__nota { margin-top: 0.25rem; font-size: 0.75rem; color: var(--pal-neutral-300); }
+
+.cot-page .cot-kpi--destacado {
+    border-color: color-mix(in srgb, var(--pal-success-500) 45%, transparent);
+    background: color-mix(in srgb, var(--pal-success-500) 10%, var(--erp-surface, var(--pal-neutral-900)));
+}
+
+.cot-kpi--destacado .cot-kpi__label { color: var(--pal-success-300); }
+.cot-kpi--destacado .cot-kpi__valor { font-size: 1.5rem; }
+
+@media (min-width: 768px) {
+    .cot-kpi--total { grid-column: span 2; }
+}
+
+.cot-obs { padding: 1rem 1.25rem; }
+.cot-obs p { margin-top: 0.375rem; max-width: 70ch; font-size: 0.875rem; color: var(--pal-neutral-200); overflow-wrap: anywhere; }
+
+/* ── Tablas ──────────────────────────────────────────────────── */
+.cot-page .cot-tabla { overflow: clip; }
+
+.cot-tabla__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--erp-border, var(--pal-neutral-800));
+    padding: 0.875rem 1rem;
+}
+
+.cot-tabla td { font-size: 0.875rem; color: var(--pal-neutral-200); }
+.cot-tabla .cot-fuerte { font-weight: 700; color: var(--pal-white); }
+.cot-tabla .cot-numero a { display: inline-block; min-height: 1.5rem; white-space: nowrap; color: inherit; }
+.cot-tabla .cot-numero a:hover { color: var(--pal-accent); text-decoration: underline; }
+.cot-tabla .cot-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.cot-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--pal-success-500) 18%, transparent);
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--pal-success-300);
+    white-space: nowrap;
+}
+
+.cot-chip .material-symbols-outlined { font-size: 0.875rem; }
+
+@media (min-width: 640px) {
+    .cot-tabla thead { background: color-mix(in srgb, var(--pal-neutral-800) 60%, transparent); }
+
+    .cot-tabla th {
+        padding: 0.625rem 0.75rem;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--pal-neutral-300);
+    }
+
+    .cot-tabla td { padding: 0.625rem 0.75rem; }
+    .cot-tabla :is(th, td):first-child { padding-left: 1rem; }
+    .cot-tabla :is(th, td):last-child { padding-right: 1rem; }
+    .cot-tabla .cot-num { text-align: right; }
+    .cot-tabla tbody tr { border-top: 1px solid var(--erp-border, var(--pal-neutral-800)); }
+    .cot-tabla tbody tr:hover { background: color-mix(in srgb, var(--pal-white) 4%, transparent); }
+    .cot-tabla tr.cot-fila--seleccionada { background: color-mix(in srgb, var(--pal-success-500) 10%, transparent); }
+    .cot-tabla tr.cot-fila--inactiva td, .cot-tabla tr.cot-fila--inactiva .cot-fuerte { color: var(--pal-neutral-400); font-weight: 400; }
+}
+
+@media (max-width: 639.98px) {
+    .cot-tabla [role="region"] { padding: 0.75rem; }
+    .cot-tabla tbody > tr.cot-fila--seleccionada { border-color: var(--pal-success-500); }
+}
+
+/* ── Listado ─────────────────────────────────────────────────── */
+.cot-filtros { padding: 1.25rem; }
+.cot-filtros__acciones { flex: none; }
+
+.cot-filtros__form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.cot-filtros__buscar, .cot-filtros__estado, .cot-filtros__form > .cot-btn { grid-column: 1 / -1; }
+
+@media (min-width: 1024px) {
+    .cot-filtros__form { grid-template-columns: minmax(0, 1fr) 11rem 10.5rem 10.5rem auto; }
+    .cot-filtros__buscar, .cot-filtros__estado, .cot-filtros__form > .cot-btn { grid-column: auto; }
+}
+
+.cot-vacio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 3rem 1rem;
+    text-align: center;
+    font-size: 0.875rem;
+    color: var(--pal-neutral-300);
+}
+
+.cot-vacio > .material-symbols-outlined { font-size: 2.5rem; color: var(--pal-neutral-500); }
+
+.cot-paginas {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    border-top: 1px solid var(--erp-border, var(--pal-neutral-800));
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    color: var(--pal-neutral-300);
+}
+
+.cot-paginas > :last-child { justify-self: end; }
+.cot-paginas > :first-child { justify-self: start; }
+
+/* ── Diálogo de conversión ───────────────────────────────────── */
+.cot-dialog {
+    width: min(56rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    margin: auto;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.75rem;
+    background: var(--pal-neutral-900);
+    padding: 0;
+    color: var(--pal-neutral-100);
+}
+
+.cot-dialog[open] { display: flex; flex-direction: column; }
+.cot-dialog:modal { overscroll-behavior: contain; }
+.cot-dialog::backdrop { background: color-mix(in srgb, var(--pal-black) 70%, transparent); overflow: hidden; overscroll-behavior: contain; }
+
+.cot-dialog__head,
+.cot-dialog__footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1.25rem;
+}
+
+.cot-dialog__head { border-bottom: 1px solid var(--pal-neutral-800); }
+.cot-dialog__head h2 { font-size: 1rem; font-weight: 800; color: var(--pal-white); }
+.cot-dialog__footer { justify-content: flex-end; border-top: 1px solid var(--pal-neutral-800); }
+.cot-dialog__footer.hidden { display: none; }
+.cot-dialog__body { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; }
+
+.cot-dialog__cerrar {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    color: var(--pal-neutral-300);
+}
+
+.cot-dialog__cerrar:hover:not(:disabled) { background: var(--pal-neutral-800); color: var(--pal-white); }
+.cot-dialog__cerrar:disabled { opacity: 0.4; }
+
+/* La comparación de precios se apila cuando el diálogo es angosto: ninguna columna queda fuera de vista. */
+.cot-preview { container-type: inline-size; }
+
+@container (max-width: 44rem) {
+    .cot-preview table, .cot-preview tbody, .cot-preview tr { display: block; }
+    .cot-preview thead { display: none; }
+    .cot-preview tr { padding: 0.5rem 0; }
+    .cot-preview td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.125rem 0; text-align: right; }
+    .cot-preview td::before { content: attr(data-label); font-size: 0.75rem; font-weight: 700; color: var(--pal-neutral-400); text-align: left; }
+    .cot-preview td:first-child { justify-content: flex-start; padding-bottom: 0.25rem; text-align: left; }
+    .cot-preview td:first-child::before { content: none; }
+}
+
+/* ══ Vista de impresión (Layout = null): documento claro, independiente del tema del ERP ══ */
+body.cot-print {
+    margin: 0;
+    background: #f3f4f6;
+    padding: 24px;
+    color: #111827;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.cot-print * { box-sizing: border-box; }
+
+.cot-print .actions {
+    width: min(960px, 100%);
+    margin: 0 auto 16px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.cot-print .button {
+    min-height: 40px;
+    border: 1px solid #111827;
+    border-radius: 6px;
+    background: #111827;
+    padding: 10px 14px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cot-print .button-secondary { background: #fff; color: #111827; }
+.cot-print .button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+.cot-print .page {
+    width: min(960px, 100%);
+    margin: 0 auto;
+    border: 1px solid #d1d5db;
+    background: #fff;
+    padding: 32px;
+}
+
+.cot-print .header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    border-bottom: 2px solid #111827;
+    padding-bottom: 20px;
+}
+
+.cot-print .brand { font-size: 24px; font-weight: 800; }
+.cot-print .muted { color: #4b5563; font-size: 12px; }
+.cot-print .quote-box { min-width: 220px; align-self: start; border: 2px solid #111827; text-align: center; }
+
+.cot-print .quote-type {
+    margin: 0;
+    border-bottom: 2px solid #111827;
+    padding: 8px;
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.cot-print .quote-meta { padding: 12px; font-size: 13px; line-height: 1.7; }
+
+.cot-print .badge {
+    display: inline-block;
+    margin-top: 8px;
+    border: 1px solid #b45309;
+    border-radius: 999px;
+    padding: 4px 10px;
+    color: #b45309;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.cot-print .badge-vencida { border-color: #b91c1c; color: #b91c1c; }
+.cot-print .badge-convertida { border-color: #047857; color: #047857; }
+.cot-print .badge-cancelada { border-color: #4b5563; color: #4b5563; }
+
+.cot-print .section-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+.cot-print .section { border: 1px solid #d1d5db; border-radius: 6px; padding: 14px 16px; }
+.cot-print .section h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: #374151; }
+.cot-print .field { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; margin: 6px 0; font-size: 13px; overflow-wrap: anywhere; }
+.cot-print .field span:first-child { color: #4b5563; font-weight: 700; }
+
+.cot-print table { width: 100%; margin-top: 24px; border-collapse: collapse; font-size: 13px; }
+
+.cot-print th {
+    border-bottom: 2px solid #111827;
+    background: #f3f4f6;
+    padding: 9px;
+    text-align: left;
+    text-transform: uppercase;
+    font-size: 11px;
+}
+
+.cot-print td { border-bottom: 1px solid #d1d5db; padding: 9px; vertical-align: top; }
+.cot-print .items .item-nombre { font-weight: 700; }
+.cot-print .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cot-print .ajuste { margin-top: 24px; }
+.cot-print .ajuste table { margin-top: 0; }
+
+.cot-print .totals { width: min(360px, 100%); margin: 24px 0 0 auto; border: 1px solid #111827; }
+
+.cot-print .total-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    border-bottom: 1px solid #d1d5db;
+    padding: 9px 12px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cot-print .total-row:last-child {
+    border-bottom: 0;
+    background: #111827;
+    color: #fff;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.cot-print .notes { margin-top: 24px; border-top: 1px solid #d1d5db; padding-top: 14px; color: #4b5563; font-size: 12px; overflow-wrap: anywhere; }
+.cot-print .texto-libre { white-space: pre-line; }
+.cot-print .disclaimer { margin-top: 24px; border: 1px dashed #d1d5db; padding: 12px 16px; color: #4b5563; font-size: 11px; text-align: center; }
+
+@media screen and (max-width: 720px) {
+    body.cot-print { padding: 12px; }
+    .cot-print .page { padding: 16px; }
+    .cot-print .header, .cot-print .section-grid { grid-template-columns: minmax(0, 1fr); }
+    .cot-print .quote-box { min-width: 0; }
+
+    .cot-print .items, .cot-print .items tbody, .cot-print .items tr { display: block; }
+    .cot-print .items thead { display: none; }
+    .cot-print .items tr { margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 10px; }
+    .cot-print .items td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; }
+    .cot-print .items td::before { content: attr(data-label); color: #4b5563; font-size: 12px; font-weight: 700; }
+    .cot-print .items .item-nombre::before { content: none; }
+    .cot-print .ajuste { padding: 12px; }
+    .cot-print .ajuste :is(th, td) { padding: 6px 3px; font-size: 11px; }
+}
+
+@media print {
+    body.cot-print { background: #fff; padding: 0; }
+    .cot-print .actions, .cot-print .solo-pantalla { display: none; }
+    .cot-print .page { width: 100%; border: 0; padding: 0; }
+    /* El total y las cabeceras usan fondo: sin esto el navegador lo omite y el texto blanco queda ilegible. */
+    .cot-print :is(th, .total-row:last-child) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .cot-print :is(tr, .section, .totals, .notes, .disclaimer, .header) { break-inside: avoid; }
+}

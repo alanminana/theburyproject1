@@ -44,6 +44,7 @@
         }
 
         .button {
+            min-height: 44px;
             border: 1px solid #111827;
             background: #111827;
             color: #ffffff;
@@ -57,6 +58,55 @@
         .button-secondary {
             background: #ffffff;
             color: #111827;
+        }
+
+        .button:hover {
+            background: #374151;
+        }
+
+        .button-secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .button:focus-visible,
+        .table-scroll:focus-visible {
+            outline: 3px solid #1d4ed8;
+            outline-offset: 2px;
+        }
+
+        .table-scroll {
+            margin-top: 24px;
+            overflow-x: auto;
+        }
+
+        .table-scroll > table {
+            margin-top: 0;
+        }
+
+        .resumen-caption {
+            caption-side: top;
+            text-align: left;
+            padding-bottom: 8px;
+        }
+
+        .desglose {
+            margin-top: 24px;
+            border: 1px solid #d1d5db;
+            padding: 16px;
+        }
+
+        .desglose h2 {
+            margin: 0 0 12px;
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+
+        .desglose .table-scroll {
+            margin-top: 0;
+        }
+
+        tbody tr {
+            break-inside: avoid;
         }
 
         /* Leyenda "comprobante interno": borde grueso + texto en negrita, sin depender del color
@@ -192,6 +242,7 @@
         .number {
             text-align: right;
             white-space: nowrap;
+            font-variant-numeric: tabular-nums;
         }
 
         .totals {
@@ -225,13 +276,18 @@
             color: #4b5563;
         }
 
-        @@media (max-width: 720px) {
+        /* Solo pantalla: el papel conserva encabezado y tabla en su composición completa. */
+        @@media screen and (max-width: 720px) {
             body {
                 padding: 12px;
             }
 
             .page {
-                padding: 20px;
+                padding: 16px;
+            }
+
+            .actions .button {
+                flex: 1;
             }
 
             .header,
@@ -239,17 +295,38 @@
                 grid-template-columns: 1fr;
             }
 
-            .invoice-box {
-                min-width: 0;
+            .header {
+                gap: 12px;
             }
 
-            /* Tablas anchas (8 columnas) scrollean dentro de su caja en pantallas
-               chicas, evitando overflow horizontal de la página. Print ignora
-               overflow y muestra la tabla completa. */
-            table {
-                display: block;
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
+            .invoice-box {
+                min-width: 0;
+                display: grid;
+                grid-template-columns: 64px 1fr;
+                align-items: center;
+                text-align: left;
+            }
+
+            .invoice-type {
+                align-self: stretch;
+                display: grid;
+                place-items: center;
+                border-bottom: 0;
+                border-right: 2px solid #111827;
+            }
+
+            .field {
+                grid-template-columns: 100px 1fr;
+            }
+
+            .section,
+            .desglose {
+                padding: 12px;
+            }
+
+            th,
+            td {
+                padding: 7px;
             }
         }
 
@@ -283,6 +360,10 @@
                 width: 100%;
                 border: 0;
                 padding: 0;
+            }
+
+            .table-scroll {
+                overflow: visible;
             }
         }
     </style>
@@ -352,6 +433,7 @@
             </div>
         </section>
 
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Detalle de productos">
         <table>
             <thead>
                 <tr>
@@ -387,9 +469,11 @@
                 }
             </tbody>
         </table>
+        </div>
 
         @if (Model.ResumenAlicuotas.Any())
         {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Resumen por alícuota">
             <table>
                 <thead>
                     <tr>
@@ -399,7 +483,7 @@
                         <th class="number">Total</th>
                     </tr>
                 </thead>
-                <caption class="muted" style="caption-side: top; text-align: left; padding-bottom: 8px;">
+                <caption class="muted resumen-caption">
                     El resumen por al&iacute;cuotas corresponde a productos, armados y env&iacute;o, m&aacute;s el recargo o descuento del medio de pago prorrateado por al&iacute;cuota cuando corresponde.
                 </caption>
                 <tbody>
@@ -414,13 +498,15 @@
                     }
                 </tbody>
             </table>
+            </div>
         }
 
         @if (Model.GruposPagoPorItem.Any())
         {
-            <section id="desglose-pago-por-item" style="margin-top:24px;border:1px solid #d1d5db;padding:16px;">
-                <h2 style="margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:0;">Desglose por forma de pago</h2>
-                <table style="margin-top:0;">
+            <section id="desglose-pago-por-item" class="desglose">
+                <h2>Desglose por forma de pago</h2>
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Desglose por forma de pago">
+                <table>
                     <thead>
                         <tr>
                             <th>Forma de pago</th>
@@ -447,6 +533,7 @@
                         }
                     </tbody>
                 </table>
+                </div>
             </section>
         }
 

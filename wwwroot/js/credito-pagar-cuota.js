@@ -110,7 +110,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (solicitudActual) solicitudActual.abort();
-        solicitudActual = new AbortController();
+        var propia = new AbortController();
+        solicitudActual = propia;
         estado.textContent = 'Calculando previsualización…';
 
         try {
@@ -119,9 +120,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 body: new FormData(form),
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                signal: solicitudActual.signal
+                signal: propia.signal
             });
             var payload = await response.json().catch(function () { return null; });
+            // Los datos cambiaron mientras se calculaba: esta respuesta ya no describe lo que se va a enviar.
+            if (propia.signal.aborted) return;
             if (!response.ok) {
                 invalidarPreview(mensajeError(payload,
                     response.status === 409
@@ -135,11 +138,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 invalidarPreview('No se pudo conectar para calcular la previsualización.');
             }
         } finally {
-            solicitudActual = null;
+            if (solicitudActual === propia) solicitudActual = null;
         }
     }
 
     function programarPreview() {
+        if (solicitudActual) solicitudActual.abort();
         invalidarPreview('Previsualización pendiente…');
         window.clearTimeout(temporizador);
         temporizador = window.setTimeout(solicitarPreview, 350);
@@ -168,14 +172,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 : 'Esperá una previsualización válida antes de confirmar.';
             return;
         }
-        // La validación de jQuery Validate (otro handler del mismo submit) puede cancelar el envío:
-        // se bloquea el botón recién cuando el envío realmente sigue adelante.
+        // Se bloquea en el acto; si otro handler del mismo submit (jQuery Validate) cancela el envío, se libera.
+        enviando = true;
+        confirmar.disabled = true;
+        confirmar.setAttribute('aria-disabled', 'true');
+        estado.textContent = 'Registrando pago…';
         window.setTimeout(function () {
-            if (event.defaultPrevented) return;
-            enviando = true;
-            confirmar.disabled = true;
-            confirmar.setAttribute('aria-disabled', 'true');
-            estado.textContent = 'Registrando pago…';
+            if (!event.defaultPrevented) return;
+            enviando = false;
+            confirmar.removeAttribute('aria-disabled');
+            estado.textContent = 'Revisá los datos marcados antes de confirmar.';
+            actualizarConfirmacion();
         }, 0);
     });
 
