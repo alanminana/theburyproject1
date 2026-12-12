@@ -3,8 +3,9 @@
     ViewData["MetaDescription"] = "Recalcula el scoring de comportamiento de todos los clientes activos, en lotes, con vista previa opcional.";
     var idsFallidos = TempData["RecalculoGlobalIdsFallidos"] as string;
     // El resultado de una operación masiva queda fijo junto a la acción (no es un aviso que se desvanece).
-    var resultado = TempData["Success"] as string;
-    ViewData["CfgSinExito"] = true;
+    var resultado = TempData["RecalculoGlobalMensaje"] as string;
+    var tono = TempData["RecalculoGlobalTono"] as string ?? "success";
+    var icono = tono switch { "error" => "error", "warning" => "warning", _ => "task_alt" };
 }
 
 @section Styles {
@@ -17,8 +18,8 @@
 <div class="cfg-page">
     @if (!string.IsNullOrWhiteSpace(resultado))
     {
-        <div class="alert-erp alert-erp-success cfg-resultado" role="status">
-            <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+        <div class="alert-erp alert-erp-@tono cfg-resultado" role="@(tono == "error" ? "alert" : "status")" data-recalculo-resultado="@tono">
+            <span class="material-symbols-outlined" aria-hidden="true">@icono</span>
             <span>@resultado</span>
         </div>
     }
