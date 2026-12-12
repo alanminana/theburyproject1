@@ -1,7 +1,6 @@
 // @ts-check
 /**
- * Usuarios (UI4): contratos entre los parciales de Views/Usuarios y el JS de Seguridad que los abre (cerrado, no se
- * edita): ids que el JS necesita, doble envío, validación previa sin POST y cancelación.
+ * Usuarios (UI4): contratos entre los parciales de Views/Usuarios y el JS de Seguridad que los abre: ids que el JS necesita, doble envío, validación previa sin POST y cancelación.
  * Sin app ni base: JS real sobre el markup de las vistas, con las expresiones Razor reemplazadas.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js usuarios-ui4
@@ -168,4 +167,72 @@ test('baja lógica: doble clic envía un solo POST y Cancelar no envía', async 
     await page.getByRole('button', { name: 'Confirmar baja lógica' }).dblclick();
     await expect(page.locator('#listo')).toBeVisible();
     expect(posts).toHaveLength(1);
+});
+
+// Foco de los modales (seguridad-module.js, tarjetas con data-modal-foco).
+for (const [nombre, parcial, abrir, tarjeta] of [
+    ['crear', CREAR, 'btn-open-create-user', '#createUserCard'],
+    ['bloquear', BLOQUEAR, 'btn-block-user', '#blockUserCard'],
+    ['contraseña', CLAVE, 'btn-change-pass', '#changePassCard'],
+]) {
+    test(`foco ${nombre}: empieza en el primer campo, Tab no sale del diálogo y Escape lo devuelve`, async ({ page }) => {
+        await montar(page, { parcial, abrir });
+        await expect(page.getByRole('dialog')).toBeVisible();
+        const campo = page.locator(`${tarjeta} :is(input:not([type=hidden]), select, textarea)`).first();
+        await expect(campo).toBeFocused();
+
+        const dentro = () => page.evaluate((sel) => !!document.activeElement?.closest(sel), tarjeta);
+        const total = await page.locator(`${tarjeta} :is(a[href], button, input:not([type=hidden]), select, textarea)`).count();
+        for (const tecla of ['Tab', 'Shift+Tab']) {
+            for (let i = 0; i <= total; i++) {
+                await page.keyboard.press(tecla);
+                expect(await dentro(), `${tecla} #${i}`).toBe(true);
+            }
+        }
+
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.locator(`.${abrir}`)).toBeFocused();
+    });
+}
+
+test('foco: cerrar con el botón devuelve el foco y Tab queda libre después', async ({ page }) => {
+    await montar(page, { parcial: BLOQUEAR, abrir: 'btn-block-user' });
+    await page.click('#cancelBlockUser');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.btn-block-user')).toBeFocused();
+    expect(await page.evaluate(() => {
+        const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(e);
+        return e.defaultPrevented;
+    })).toBe(false);
+});
+
+test('foco: un modal de Seguridad sin data-modal-foco conserva su comportamiento', async ({ page }) => {
+    await page.route(`${ORIGIN}/**`, async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.startsWith('/js/')) {
+            return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot' + url.pathname) });
+        }
+        return route.fulfill({
+            contentType: 'text/html',
+            body: '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><button id="abrir">Abrir</button>'
+                + '<div id="c"><div id="b"></div><div id="k"><input id="campo"><button id="x">Cerrar</button></div></div>'
+                + '<script src="/js/seguridad-module.js"></script>',
+        });
+    });
+    await page.goto(`${ORIGIN}/`);
+    await page.focus('#abrir');
+    const tabRetenido = await page.evaluate(() => {
+        const modulo = /** @type {any} */ (window).TheBury.SeguridadModule;
+        const state = modulo.createState();
+        modulo.bindEscapeToState(state);
+        const por = (id) => document.getElementById(id);
+        modulo.bindModalFrame(state, { container: por('c'), backdrop: por('b'), card: por('k'), closeButtons: [por('x')] });
+        const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(e);
+        return e.defaultPrevented;
+    });
+    expect(tabRetenido).toBe(false);
+    await expect(page.locator('#abrir')).toBeFocused();
 });

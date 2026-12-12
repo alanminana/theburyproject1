@@ -99,11 +99,50 @@
         });
     }
 
-    function bindModalFrame(state, { container, backdrop, card, closeButtons = [], onClosed }) {
+    const ENFOCABLES = 'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+    function enfocables(card) {
+        return Array.from(card.querySelectorAll(ENFOCABLES))
+            .filter(el => !el.disabled && el.getClientRects().length > 0);
+    }
+
+    // Solo para las tarjetas marcadas con data-modal-foco (modales de Usuarios): foco inicial, Tab contenido
+    // y retorno al disparador. Devuelve la función que lo deshace.
+    function manejarFoco(card, disparador) {
+        const enCampo = enfocables(card).find(el => el.matches('input:not([type="checkbox"]), select, textarea'));
+        (enCampo || enfocables(card)[0])?.focus();
+
+        const contener = event => {
+            if (event.key !== 'Tab') return;
+            // Un diálogo abierto encima (confirmador) maneja su propio foco.
+            if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
+            const items = enfocables(card);
+            if (!items.length) return;
+            const primero = items[0];
+            const ultimo = items[items.length - 1];
+            const fuera = !card.contains(document.activeElement);
+            if (event.shiftKey && (fuera || document.activeElement === primero)) {
+                event.preventDefault();
+                ultimo.focus();
+            } else if (!event.shiftKey && (fuera || document.activeElement === ultimo)) {
+                event.preventDefault();
+                primero.focus();
+            }
+        };
+        document.addEventListener('keydown', contener);
+
+        return {
+            soltar: () => document.removeEventListener('keydown', contener),
+            devolver: () => { if (disparador?.isConnected) disparador.focus(); }
+        };
+    }
+
+    function bindModalFrame(state, { container, backdrop, card, closeButtons = [], onClosed, disparador = document.activeElement }) {
         if (!container || !backdrop || !card) return null;
         if (typeof state.activeModalClose === 'function') state.activeModalClose();
 
         let closed = false;
+        let foco = null;
         const stopPropagation = event => event.stopPropagation();
         const handleClose = () => close();
 
@@ -117,6 +156,7 @@
             if (closed) return;
             closed = true;
             cleanup();
+            foco?.soltar();
             if (state.activeModalClose === close) state.activeModalClose = null;
             backdrop.classList.replace('opacity-100', 'opacity-0');
             card.classList.replace('scale-100', 'scale-95');
@@ -124,6 +164,7 @@
             setTimeout(() => {
                 setBodyScrollLock(false);
                 onClosed?.();
+                foco?.devolver();
             }, 300);
         }
 
@@ -132,6 +173,7 @@
         card.addEventListener('click', stopPropagation);
         state.activeModalClose = close;
         setBodyScrollLock(true);
+        if (card.hasAttribute('data-modal-foco')) foco = manejarFoco(card, disparador);
         requestAnimationFrame(() => {
             backdrop.classList.replace('opacity-0', 'opacity-100');
             card.classList.replace('scale-95', 'scale-100');
@@ -164,6 +206,9 @@
     }) {
         if (!container) return;
 
+        // Se toma antes del fetch: al llegar la respuesta el foco puede haber cambiado.
+        const disparador = document.activeElement;
+
         fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(response => {
                 if (!response.ok) throw new Error(response.status);
@@ -175,6 +220,7 @@
                     container,
                     backdrop: document.getElementById(backdropId),
                     card: document.getElementById(cardId),
+                    disparador,
                     closeButtons: [
                         document.getElementById(closeButtonId),
                         document.getElementById(cancelButtonId)

@@ -23,7 +23,7 @@
   "producto-editar-modal-dependientes.spec.js": 13,
   "reportes-ui4.spec.js": 6,
   "scroll-affordance-fade.spec.js": 4,
-  "usuarios-ui4.spec.js": 7,
+  "usuarios-ui4.spec.js": 12,
   "venta-t3.spec.js": 8,
   "xss-venta-buscador-clientes.spec.js": 5
 }
