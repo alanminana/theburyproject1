@@ -241,6 +241,9 @@ public class UsuariosController : Controller
 
     #region Ciclo de vida — Desactivar / Reactivar / Eliminar
 
+    private const string MensajeBajaYaRegistrada =
+        "El usuario ya estaba inactivo: se conserva la baja original (fecha, autor y motivo).";
+
     /// <summary>
     /// Desactiva rápidamente un usuario (soft delete)
     /// </summary>
@@ -325,6 +328,12 @@ public class UsuariosController : Controller
                 return NotFound();
             }
 
+            if (!user.Activo)
+            {
+                TempData["Warning"] = MensajeBajaYaRegistrada;
+                return RedirectToReturnUrlOrIndex(returnUrl);
+            }
+
             var roles = await _userManager.GetRolesAsync(user);
 
             var viewModel = new EliminarUsuarioViewModel
@@ -373,6 +382,14 @@ public class UsuariosController : Controller
             if (!guardiaUsuario.Permitido)
                 return await DenegarRedirectAsync("Eliminar usuario", user, guardiaUsuario.Motivo!, returnUrl);
 
+            // La baja original (fecha, autor, motivo y sesiones invalidadas) no se vuelve a escribir. Dos solicitudes
+            // simultáneas que la vean activa las separa el ConcurrencyStamp de Identity en UpdateAsync.
+            if (!user.Activo)
+            {
+                TempData["Warning"] = MensajeBajaYaRegistrada;
+                return RedirectToReturnUrlOrIndex(returnUrl);
+            }
+
             // Soft delete: marcar como inactivo en lugar de eliminar
             user.Activo = false;
             user.SecurityStamp = Guid.NewGuid().ToString(); // invalida cookies emitidas
@@ -394,6 +411,10 @@ public class UsuariosController : Controller
                 _logger.LogInformation("Usuario desactivado: {UserId} por usuario {User}. Motivo: {Motivo}",
                     id, _currentUser.GetUsername(), motivo ?? "No especificado");
                 TempData["Success"] = "Usuario desactivado exitosamente. El usuario no podrá iniciar sesión, pero se mantiene el historial de ventas y auditorías.";
+            }
+            else if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+            {
+                TempData["Warning"] = "Otra operación modificó el usuario al mismo tiempo: no se registró esta baja. Revisá su estado antes de reintentar.";
             }
             else
             {
