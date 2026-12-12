@@ -450,6 +450,13 @@ namespace TheBuryProject.Services
         {
             try
             {
+                // Misma serialización que los cobros (lock de la fila del crédito, tomado antes de leer cuotas y pagos):
+                // un pago simultáneo confirma antes y la baja lo ve, o espera y ya no encuentra la cuota.
+                await using var transaccion = _context.Database.CurrentTransaction == null
+                    ? await _context.Database.BeginTransactionAsync()
+                    : null;
+                await CreditoConcurrencia.BloquearAsync(_context, id);
+
                 var credito = await _context.Creditos
                     .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
                     .Include(c => c.Cliente)
@@ -460,17 +467,15 @@ namespace TheBuryProject.Services
                 if (credito == null)
                     return false;
 
-                // Solo se puede eliminar si está en estado Solicitado y no tiene cuotas pagadas
-                if (credito.Estado != EstadoCredito.Solicitado)
-                    throw new InvalidOperationException("Solo se pueden eliminar créditos en estado Solicitado");
-
-                if (credito.Cuotas.Any(c => c.Estado == EstadoCuota.Pagada))
-                    throw new InvalidOperationException("No se puede eliminar un crédito con cuotas pagadas");
+                if (await ResolverMotivoBajaNoPermitidaAsync(credito) is { } motivo)
+                    throw new InvalidOperationException(motivo);
 
                 credito.IsDeleted = true;
                 foreach (var cuota in credito.Cuotas)
                     cuota.IsDeleted = true;
                 await _context.SaveChangesAsync();
+                if (transaccion != null)
+                    await transaccion.CommitAsync();
                 return true;
             }
             catch (Exception ex)
@@ -478,6 +483,36 @@ namespace TheBuryProject.Services
                 _logger.LogError(ex, "Error al eliminar crédito: {Id}", id);
                 throw;
             }
+        }
+
+        public async Task<string?> ObtenerMotivoBajaNoPermitidaAsync(int id)
+        {
+            var credito = await _context.Creditos
+                .AsNoTracking()
+                .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
+                .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
+
+            return credito == null ? "Crédito no encontrado" : await ResolverMotivoBajaNoPermitidaAsync(credito);
+        }
+
+        /// <summary>
+        /// Única regla de la baja de un crédito (la usan el POST y la pantalla): estado Solicitado y ningún pago registrado,
+        /// ni en los importes de las cuotas ni en el ledger <see cref="PagoCuota"/>.
+        /// </summary>
+        private async Task<string?> ResolverMotivoBajaNoPermitidaAsync(Credito credito)
+        {
+            if (credito.Estado != EstadoCredito.Solicitado)
+                return "Solo se pueden eliminar créditos en estado Solicitado";
+
+            var tienePagos = credito.Cuotas.Any(c => c.Estado is EstadoCuota.Pagada or EstadoCuota.Parcial
+                    || c.MontoPagado > 0m || c.MontoPagadoUsd > 0m)
+                || await _context.PagosCuota
+                    .IgnoreQueryFilters()
+                    .AnyAsync(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado && p.Cuota.CreditoId == credito.Id);
+
+            return tienePagos
+                ? "No se puede eliminar un crédito con cuotas pagadas total o parcialmente o con pagos registrados"
+                : null;
         }
 
         #endregion

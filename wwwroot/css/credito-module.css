@@ -345,7 +345,7 @@ header.topbar input[type="checkbox"],
 
 .btn-success {
   background: var(--pal-success-600);
-  color: var(--pal-white);
+  color: var(--pal-on-accent);
 }
 
 .btn-success:hover:not(:disabled) {

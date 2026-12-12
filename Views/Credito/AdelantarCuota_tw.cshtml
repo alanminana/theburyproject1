@@ -16,10 +16,11 @@
 
 @section Styles {
     <partial name="_CreditoModuleStyles" />
+    <link rel="stylesheet" href="~/css/credito-pantallas.css" asp-append-version="true" />
 }
 
-<div data-credito-adelanto>
-    <div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:1080px">
+<div data-credito-adelanto class="cred-t3">
+    <div class="shell cred-shell cred-shell--pago">
         <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
             <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
             Volver al crédito
@@ -58,11 +59,11 @@
                 }
                 else
                 {
-                <dl class="kv" data-adelanto-resultado>
+                <dl class="kv cred-facts" data-adelanto-resultado>
                     <div class="kv-row"><dt>Capital cancelado</dt><dd class="num">@Dinero(resultado.AplicadoCapital)</dd></div>
                     <div class="kv-row"><dt>Punitorio aplicado cancelado</dt><dd class="num">@Dinero(resultado.AplicadoPunitorio)</dd></div>
                     <div class="kv-row"><dt>@resultado.EtiquetaAjusteMedioPago</dt><dd class="num">@Dinero(resultado.RecargoMedioPago)</dd></div>
-                    <div class="kv-row"><dt>Total efectivamente cobrado</dt><dd class="num">@Dinero(resultado.TotalCaja)</dd></div>
+                    <div class="kv-row cred-total"><dt>Total efectivamente cobrado</dt><dd class="num">@Dinero(resultado.TotalCaja)</dd></div>
                     <div class="kv-row"><dt>Estado final</dt><dd>@resultado.EstadoFinalTexto</dd></div>
                     <div class="kv-row"><dt>Fecha comercial</dt><dd>@resultado.FechaComercial.ToString("dd/MM/yyyy")</dd></div>
                     <div class="kv-row"><dt>Medio de pago</dt><dd>@resultado.MedioPago</dd></div>
@@ -72,13 +73,13 @@
             </section>
         }
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" style="margin-top:1.25rem">
-            <div class="lg:col-span-2 space-y-4">
+        <div class="cred-pago-grid">
+            <div class="min-w-0 space-y-4">
                 <section class="card card-pad" aria-labelledby="cuota-contexto-titulo">
                     <div class="sec-head">
                         <div class="sec-num" aria-hidden="true">1</div>
                         <div>
-                            <h2 id="cuota-contexto-titulo" class="sec-title">Contexto autoritativo</h2>
+                            <h2 id="cuota-contexto-titulo" class="sec-title">Datos de la cuota</h2>
                             <p class="sec-sub">El total se recalcula en el servidor al confirmar.</p>
                         </div>
                     </div>
@@ -89,7 +90,7 @@
                     }
                     else
                     {
-                    <dl class="kv">
+                    <dl class="kv cred-facts">
                         <div class="kv-row"><dt>Vencimiento</dt><dd>@contexto.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd>@contexto.FechaComercial.ToString("dd/MM/yyyy") (automática)</dd></div>
                         <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @contexto.DiasAtraso días de atraso</dd></div>
@@ -104,7 +105,7 @@
                             <div class="kv-row"><dt>Detalle del cálculo</dt><dd>@contexto.MotivoNoCalculoPunitorio</dd></div>
                         }
                         <div class="kv-row"><dt>Punitorio aplicado a cancelar</dt><dd class="num">@DineroOpcional(contexto.PunitorioAplicadoPendiente)</dd></div>
-                        <div class="kv-row"><dt>Total a cancelar</dt><dd class="num"><strong>@DineroOpcional(contexto.TotalCobrableActual)</strong></dd></div>
+                        <div class="kv-row cred-total"><dt>Total a cancelar</dt><dd class="num"><strong>@DineroOpcional(contexto.TotalCobrableActual)</strong></dd></div>
                     </dl>
 
                     @if (!contexto.HistorialCompleto || !contexto.PunitorioAplicadoPendiente.HasValue)
@@ -139,7 +140,7 @@
                             <div class="sec-num" aria-hidden="true">2</div>
                             <div>
                                 <h2 id="datos-adelanto-titulo" class="sec-title">Datos del pago</h2>
-                                <p class="sec-sub">El adelanto cancela el total mostrado a la derecha; elegí el medio de pago.</p>
+                                <p class="sec-sub">El adelanto cancela el total de la previsualización; elegí el medio de pago.</p>
                             </div>
                         </div>
 
@@ -174,22 +175,22 @@
             </div>
 
             <aside>
-                <section class="card card-pad" style="position:sticky;top:76px" aria-labelledby="preview-titulo">
+                <section class="card card-pad cred-resumen" aria-labelledby="preview-titulo">
                     <h2 id="preview-titulo" class="font-semibold text-white mb-3 flex items-center gap-2">
                         <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--pal-accent);font-size:20px">receipt</span>
                         Previsualización del adelanto
                     </h2>
                     <div data-adelanto-preview-status class="hint" role="status" aria-live="polite">
-                        @(preview is null ? "Calculando previsualización…" : "Previsualización calculada por el servidor.")
+                        @(resultado is not null ? "El adelanto ya quedó registrado. Para adelantar otra cuota, volvé a ingresar desde el crédito." : preview is null ? "Calculando previsualización…" : "Previsualización calculada por el servidor.")
                     </div>
-                    <dl class="kv mt-3" data-adelanto-preview>
+                    <dl class="kv mt-3 cred-preview" data-adelanto-preview>
                         <div class="kv-row"><dt>Capital a cancelar</dt><dd class="num" data-preview-field="aplicadoCapital">@(preview is null ? "—" : Dinero(preview.AplicadoCapital))</dd></div>
                         @if (contexto.Dolares is null)
                         {
                         <div class="kv-row"><dt>Punitorio aplicado a cancelar</dt><dd class="num" data-preview-field="aplicadoPunitorio">@(preview is null ? "—" : Dinero(preview.AplicadoPunitorio))</dd></div>
                         <div class="kv-row"><dt data-preview-field="etiquetaAjusteMedioPago">@(preview?.EtiquetaAjusteMedioPago ?? "Recargo por medio de pago")</dt><dd class="num" data-preview-field="recargoMedioPago">@(preview is null ? "—" : Dinero(preview.RecargoMedioPago))</dd></div>
                         }
-                        <div class="kv-row"><dt>Total efectivamente cobrado</dt><dd class="num" data-preview-field="totalCaja">@(preview is null ? "—" : Dinero(preview.TotalCaja))</dd></div>
+                        <div class="kv-row cred-total"><dt>Total efectivamente cobrado</dt><dd class="num" data-preview-field="totalCaja">@(preview is null ? "—" : Dinero(preview.TotalCaja))</dd></div>
                         <div class="kv-row"><dt>Estado final esperado</dt><dd data-preview-field="estadoEstimadoTexto">@(preview?.EstadoEstimadoTexto ?? "—")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd data-preview-field="fechaComercial">@(preview?.FechaComercial.ToString("dd/MM/yyyy") ?? "—")</dd></div>
                     </dl>

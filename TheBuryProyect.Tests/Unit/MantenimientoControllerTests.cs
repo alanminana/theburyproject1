@@ -99,6 +99,33 @@ public class MantenimientoControllerTests
         Assert.Equal(cts.Token, servicio.UltimoToken);
     }
 
+    // DEF-25: el tono sale de las cifras que devuelve el servicio.
+    [Theory]
+    [InlineData(3, 2, 1, 0, false, "success")]
+    [InlineData(0, 0, 0, 0, false, "success")]
+    [InlineData(3, 1, 1, 1, false, "warning")]
+    [InlineData(2, 2, 0, 0, true, "warning")]
+    [InlineData(3, 0, 0, 3, false, "error")]
+    [InlineData(1, 0, 0, 1, true, "error")]
+    public void DescribirResultado_DistingueExitoParcialYFalloTotal(
+        int examinados, int recalculados, int sinCambios, int fallidos, bool interrumpido, string tono)
+    {
+        var (tonoReal, mensaje) = MantenimientoController.DescribirResultado(new RecalculoGlobalScoringResultado
+        {
+            Examinados = examinados,
+            Recalculados = recalculados,
+            SinCambios = sinCambios,
+            Fallidos = fallidos,
+            Interrumpido = interrumpido
+        });
+
+        Assert.Equal(tono, tonoReal);
+        Assert.Contains($"{examinados} examinados", mensaje);
+        Assert.Contains($"{fallidos} fallidos", mensaje);
+        if (tono != "success")
+            Assert.DoesNotContain("completado", mensaje);
+    }
+
     private sealed class RecordingScoringService : IClienteScoringService
     {
         public RecalculoGlobalScoringOpciones? UltimasOpciones { get; private set; }

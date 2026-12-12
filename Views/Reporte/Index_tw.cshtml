@@ -39,21 +39,30 @@
     }
 }
 
-<div class="max-w-7xl mx-auto space-y-6">
+@section Styles {
+    <link rel="stylesheet" href="~/css/reportes-ui.css" asp-append-version="true" />
+}
+
+<div class="rep-page">
     @* El título visible ya lo muestra el header de la app; el h1 queda para lectores de pantalla. *@
     <h1 class="sr-only">Reportes</h1>
 
-    @* Grid auto-fill: tailwind.css está precompilado y su regla sm:grid-cols-2 posterior pisa a lg:grid-cols-3. *@
+    @* Comisiones e IVA con un rango inválido vuelven acá con el motivo. *@
+    @if (TempData["Error"] != null)
+    {
+        <p class="rep-aviso rep-aviso--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>@TempData["Error"]</p>
+    }
+
     @foreach (var grupo in grupos.Where(g => g.Reportes.Count > 0))
     {
         <section aria-label="Reportes: @grupo.Titulo">
             <h2 class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">@grupo.Titulo</h2>
-            <ul class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));" role="list">
+            <ul class="rep-hub" role="list">
                 @foreach (var r in grupo.Reportes)
                 {
-                    <li class="flex">
+                    <li>
                         <a asp-controller="@r.Controlador" asp-action="@r.Accion"
-                           class="card-erp group flex w-full items-start gap-4 hover:border-primary/50 transition-colors no-underline focus-visible:ring-2 focus-visible:ring-primary">
+                           class="card-erp group flex w-full items-start gap-4 hover:border-primary/50 transition-colors no-underline">
                             <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10" aria-hidden="true">
                                 <span class="material-symbols-outlined text-primary text-2xl">@r.Icono</span>
                             </span>

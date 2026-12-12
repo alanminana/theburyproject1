@@ -1,174 +1,189 @@
 @model TheBuryProject.ViewModels.ReporteMorosidadViewModel
 @{
     ViewData["Title"] = "Reporte de Morosidad";
+    var puedeVerCliente = User.TienePermiso("clientes", "view");
 }
 
-<div class="max-w-7xl mx-auto space-y-6">
+@section Styles {
+    <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reportes-ui.css" asp-append-version="true" />
+}
 
-    <div class="flex flex-wrap items-center gap-3">
-        <a asp-action="Index" class="text-slate-400 hover:text-slate-300 transition-colors">
-            <span class="material-symbols-outlined text-xl">arrow_back</span>
-        </a>
-        <div class="flex-1">
-            <h1 class="text-2xl font-bold text-slate-100">Reporte de Morosidad</h1>
-            <p class="text-sm text-slate-400">Estado de cuotas vencidas y créditos en mora.</p>
+<div class="rep-page">
+
+    <nav class="rep-miga" aria-label="Ruta de navegación">
+        <a asp-action="Index">Reportes</a>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span aria-current="page">Morosidad</span>
+    </nav>
+
+    <div class="rep-cabecera">
+        <div>
+            <h1>Reporte de Morosidad</h1>
+            <p>Estado de cuotas vencidas y créditos en mora.</p>
         </div>
-        <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-            <a asp-action="ExportarMorosidadExcel"
-               class="inline-flex items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-900/20 px-4 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-900/40 transition-colors">
-                <span class="material-symbols-outlined text-base">download</span>
-                Excel
-            </a>
-            <a asp-action="ExportarMorosidadPdf"
-               class="inline-flex items-center gap-2 rounded-lg border border-red-800 bg-red-900/20 px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-900/40 transition-colors">
-                <span class="material-symbols-outlined text-base">picture_as_pdf</span>
-                PDF
-            </a>
-        </div>
+        @if (User.TienePermiso("reportes", "export"))
+        {
+            <div class="rep-acciones">
+                <a asp-action="ExportarMorosidadExcel" class="btn-erp-secondary btn-sm no-underline">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">download</span>
+                    Excel
+                </a>
+                <a asp-action="ExportarMorosidadPdf" class="btn-erp-secondary btn-sm no-underline">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">picture_as_pdf</span>
+                    PDF
+                </a>
+            </div>
+        }
     </div>
+
+    <partial name="_ReporteNav" model='"Morosidad"' />
 
     @if (TempData["Error"] != null)
     {
-        <div class="rounded-xl border border-red-800 bg-red-900/20 px-4 py-3 text-sm text-red-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">error</span>@TempData["Error"]
-        </div>
+        <p class="rep-aviso rep-aviso--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>@TempData["Error"]</p>
     }
     @if (TempData["Warning"] != null)
     {
-        <div class="rounded-xl border border-amber-800 bg-amber-900/20 px-4 py-3 text-sm text-amber-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">warning</span>@TempData["Warning"]
-        </div>
+        <p class="rep-aviso rep-aviso--alerta" role="alert"><span class="material-symbols-outlined" aria-hidden="true">warning</span>@TempData["Warning"]</p>
     }
 
     @if (Model != null)
     {
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="card-erp-metric card-erp-metric-danger">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Deuda vencida total</p>
-                <p class="mt-1 text-2xl font-bold text-red-400">$@Model.TotalDeudaVencida.ToString("N2")</p>
-                <p class="text-xs text-slate-500 mt-1">@Model.CantidadCreditosVencidos créditos</p>
+        <div class="rep-kpis">
+            <div class="rep-kpi rep-kpi--peligro">
+                <p class="rep-kpi__rotulo">Deuda vencida total</p>
+                <p class="rep-kpi__valor">$@Model.TotalDeudaVencida.ToString("N2")</p>
+                <p class="rep-kpi__nota">@Model.CantidadCreditosVencidos créditos</p>
                 @if (Model.TotalDeudaVencidaUsd > 0m)
                 {
-                    <p class="text-xs text-slate-400 mt-1" data-kpi="deuda-vencida-usd">Incluye US$ @Model.TotalDeudaVencidaUsd.ToString("N2") en dólares, convertidos @Model.EtiquetaCotizacionEquivalente</p>
+                    <p class="rep-kpi__nota" data-kpi="deuda-vencida-usd">Incluye US$ @Model.TotalDeudaVencidaUsd.ToString("N2") en dólares, convertidos @Model.EtiquetaCotizacionEquivalente</p>
                 }
-                <p class="text-xs text-slate-400 mt-1" data-kpi="desglose-gracia">
+                <p class="rep-kpi__nota" data-kpi="desglose-gracia">
                     En mora: $@Model.TotalDeudaEnMora.ToString("N2") · En gracia (@Model.DiasGracia d): $@Model.TotalDeudaEnGracia.ToString("N2")
                 </p>
             </div>
-            <div class="card-erp-metric">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Deuda vigente</p>
-                <p class="mt-1 text-2xl font-bold text-slate-100">$@Model.TotalDeudaVigente.ToString("N2")</p>
+            <div class="rep-kpi">
+                <p class="rep-kpi__rotulo">Deuda vigente</p>
+                <p class="rep-kpi__valor">$@Model.TotalDeudaVigente.ToString("N2")</p>
             </div>
-            <div class="card-erp-metric card-erp-metric-warning">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Clientes morosos</p>
-                <p class="mt-1 text-2xl font-bold text-amber-400">@Model.CantidadClientesMorosos</p>
-                <p class="text-xs text-slate-500 mt-1">promedio $@Model.PromedioDeudaPorCliente.ToString("N2")</p>
-                <p class="text-xs text-slate-400 mt-1">@Model.CantidadClientesEnMora en mora (los de la bandeja de cobranza)</p>
+            <div class="rep-kpi rep-kpi--alerta">
+                <p class="rep-kpi__rotulo">Clientes morosos</p>
+                <p class="rep-kpi__valor">@Model.CantidadClientesMorosos</p>
+                <p class="rep-kpi__nota">promedio $@Model.PromedioDeudaPorCliente.ToString("N2")</p>
+                <p class="rep-kpi__nota">@Model.CantidadClientesEnMora en mora (los de la bandeja de cobranza)</p>
             </div>
-            <div class="card-erp-metric card-erp-metric-danger">
-                <p class="text-xs text-slate-400 uppercase tracking-wide">Deuda ≥90 días</p>
-                <p class="mt-1 text-2xl font-bold text-red-400">$@Model.DeudaMayor90Dias.ToString("N2")</p>
+            <div class="rep-kpi rep-kpi--peligro">
+                <p class="rep-kpi__rotulo">Deuda ≥90 días</p>
+                <p class="rep-kpi__valor">$@Model.DeudaMayor90Dias.ToString("N2")</p>
             </div>
         </div>
 
-        <section class="card-erp-panel">
-            <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-                <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-xl">schedule</span>
-                    Antigüedad de la deuda vencida
-                </h2>
+        // Los mismos tres tramos de siempre; la barra solo grafica su peso sobre la deuda vencida.
+        var tramos = new[]
+        {
+            (Nombre: "1 – 29 días", Importe: Model.TotalDeudaVencida - Model.DeudaMayor30Dias, Tono: "rep-barra--alerta"),
+            (Nombre: "30 – 89 días", Importe: Model.DeudaMayor30Dias - Model.DeudaMayor90Dias, Tono: "rep-barra--naranja"),
+            (Nombre: "90 días o más", Importe: Model.DeudaMayor90Dias, Tono: "rep-barra--peligro")
+        };
+        <section class="card-erp-panel" aria-labelledby="rep-antiguedad-titulo">
+            <div class="rep-panel__cabecera">
+                <h2 id="rep-antiguedad-titulo"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Antigüedad de la deuda vencida</h2>
             </div>
-            <div class="px-6 py-4 grid gap-3 sm:grid-cols-3">
-                <div class="rounded-xl border border-amber-800 bg-amber-900/20 px-4 py-3">
-                    <p class="text-xs text-amber-400 font-medium">1 – 29 días</p>
-                    <p class="text-xl font-bold text-amber-300 mt-1">
-                        $@((Model.TotalDeudaVencida - Model.DeudaMayor30Dias).ToString("N2"))
-                    </p>
-                </div>
-                <div class="rounded-xl border border-orange-800 bg-orange-900/20 px-4 py-3">
-                    <p class="text-xs text-orange-400 font-medium">30 – 89 días</p>
-                    <p class="text-xl font-bold text-orange-300 mt-1">
-                        $@((Model.DeudaMayor30Dias - Model.DeudaMayor90Dias).ToString("N2"))
-                    </p>
-                </div>
-                <div class="rounded-xl border border-red-800 bg-red-900/20 px-4 py-3">
-                    <p class="text-xs text-red-400 font-medium">90 días o más</p>
-                    <p class="text-xl font-bold text-red-300 mt-1">$@Model.DeudaMayor90Dias.ToString("N2")</p>
-                </div>
+            <div class="rep-panel__cuerpo">
+                <ul class="rep-barras">
+                    @foreach (var tramo in tramos)
+                    {
+                        var ancho = Model.TotalDeudaVencida > 0 ? (int)Math.Clamp(Math.Round(tramo.Importe * 100m / Model.TotalDeudaVencida), 0m, 100m) : 0;
+                        <li>
+                            <span class="rep-barras__nombre">@tramo.Nombre</span>
+                            <span class="rep-barras__valor">$@tramo.Importe.ToString("N2")</span>
+                            <span class="rep-barras__pista" aria-hidden="true"><span class="@tramo.Tono progress-w-@ancho"></span></span>
+                        </li>
+                    }
+                </ul>
             </div>
         </section>
 
         @if (Model.ClientesMorosos.Any())
         {
-            <section class="bg-slate-900/50 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-                <div class="px-6 py-4 border-b border-slate-800">
-                    <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-primary text-xl">person_off</span>
-                        Clientes en mora
-                        <span class="ml-auto text-xs font-normal text-slate-400">@Model.ClientesMorosos.Count registros</span>
-                    </h2>
+            <section class="card-erp-panel" data-oc-scroll aria-labelledby="rep-morosos-titulo">
+                <div class="rep-panel__cabecera">
+                    <h2 id="rep-morosos-titulo"><span class="material-symbols-outlined" aria-hidden="true">person_off</span>Clientes en mora</h2>
+                    <p>@Model.ClientesMorosos.Count registros</p>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="border-b border-slate-800 bg-slate-800/50">
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Cliente</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Documento</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">Teléfono</th>
-                                <th class="px-4 py-3 text-center font-medium text-slate-400">Créditos venc.</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">Deuda vencida</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">En mora</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">En gracia</th>
-                                <th class="px-4 py-3 text-right font-medium text-slate-400">Deuda vigente</th>
-                                <th class="px-4 py-3 text-center font-medium text-slate-400">Días atraso</th>
-                                <th class="px-4 py-3 text-center font-medium text-slate-400">Riesgo</th>
-                                <th class="px-4 py-3 text-left font-medium text-slate-400">1er venc.</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-800">
-                            @foreach (var c in Model.ClientesMorosos)
-                            {
-                                var riesgoClass = c.NivelRiesgo switch {
-                                    "Bajo"    => "bg-amber-900/40 text-amber-400",
-                                    "Medio"   => "bg-orange-900/40 text-orange-400",
-                                    "Alto"    => "bg-red-900/40 text-red-400",
-                                    _         => "bg-red-900/60 text-red-300"
-                                };
-                                <tr class="hover:bg-slate-800/50 transition-colors">
-                                    <td class="px-4 py-3">
-                                        <a asp-controller="Cliente" asp-action="Details" asp-route-id="@c.ClienteId"
-                                           class="font-medium text-primary hover:underline">@c.ClienteNombre</a>
-                                    </td>
-                                    <td class="px-4 py-3 text-slate-400">@c.ClienteDocumento</td>
-                                    <td class="px-4 py-3 text-slate-400">@(c.ClienteTelefono ?? "—")</td>
-                                    <td class="px-4 py-3 text-center text-slate-300">@c.CantidadCreditosVencidos</td>
-                                    <td class="px-4 py-3 text-right font-medium text-red-400">$@c.TotalDeudaVencida.ToString("N2")@if (c.TotalDeudaVencidaUsd > 0m) {<span class="block text-xs font-normal text-slate-400" data-deuda-usd>incl. US$ @c.TotalDeudaVencidaUsd.ToString("N2")</span>}</td>
-                                    <td class="px-4 py-3 text-right text-red-300">$@c.DeudaEnMora.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right text-amber-300">$@c.DeudaEnGracia.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-right text-slate-400">$@c.TotalDeudaVigente.ToString("N2")</td>
-                                    <td class="px-4 py-3 text-center text-slate-300">@c.DiasMaximoAtraso</td>
-                                    <td class="px-4 py-3 text-center">
-                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium @riesgoClass">
-                                            @c.NivelRiesgo
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3 text-slate-400">
-                                        @(c.FechaPrimerVencimiento.HasValue ? c.FechaPrimerVencimiento.Value.ToString("dd/MM/yyyy") : "—")
-                                    </td>
+                <p data-oc-scroll-hint hidden class="px-5 pt-3 text-xs text-slate-400">Deslizá la tabla para ver todas las columnas.</p>
+                <div data-oc-scroll-shell>
+                    <div data-oc-scroll-fade="left" hidden></div>
+                    <div data-oc-scroll-fade="right" hidden></div>
+                    <div data-oc-scroll-region tabindex="0" role="region" aria-labelledby="rep-morosos-titulo">
+                        <table data-erp-cards data-oc-scroll-table class="rep-tabla">
+                            <thead>
+                                <tr>
+                                    <th scope="col" data-card="title">Cliente</th>
+                                    <th scope="col" data-card="half">Documento</th>
+                                    <th scope="col" data-card="half">Teléfono</th>
+                                    <th scope="col" data-card="half" class="rep-centro">Créditos venc.</th>
+                                    <th scope="col" data-card="half" class="rep-num">Deuda vencida</th>
+                                    <th scope="col" data-card="half" class="rep-num">En mora</th>
+                                    <th scope="col" data-card="half" class="rep-num">En gracia</th>
+                                    <th scope="col" data-card="half" class="rep-num">Deuda vigente</th>
+                                    <th scope="col" data-card="half" class="rep-centro">Días atraso</th>
+                                    <th scope="col" data-card="half" class="rep-centro">Riesgo</th>
+                                    <th scope="col" data-card="half">1er venc.</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in Model.ClientesMorosos)
+                                {
+                                    var riesgoClass = c.NivelRiesgo switch {
+                                        "Bajo"    => "badge-erp-warning",
+                                        "Medio"   => "badge-erp-warning",
+                                        _         => "badge-erp-danger"
+                                    };
+                                    <tr>
+                                        <td class="rep-fuerte rep-nombre">
+                                            @if (puedeVerCliente)
+                                            {
+                                                <a asp-controller="Cliente" asp-action="Details" asp-route-id="@c.ClienteId">@c.ClienteNombre</a>
+                                            }
+                                            else
+                                            {
+                                                @c.ClienteNombre
+                                            }
+                                        </td>
+                                        <td class="rep-tenue">@c.ClienteDocumento</td>
+                                        <td class="rep-tenue whitespace-nowrap">@(c.ClienteTelefono ?? "—")</td>
+                                        <td class="rep-centro">@c.CantidadCreditosVencidos</td>
+                                        <td class="rep-num rep-neg rep-fuerte">$@c.TotalDeudaVencida.ToString("N2")@if (c.TotalDeudaVencidaUsd > 0m) {<span class="rep-sub" data-deuda-usd>incl. US$ @c.TotalDeudaVencidaUsd.ToString("N2")</span>}</td>
+                                        <td class="rep-num rep-neg">$@c.DeudaEnMora.ToString("N2")</td>
+                                        <td class="rep-num rep-ojo">$@c.DeudaEnGracia.ToString("N2")</td>
+                                        <td class="rep-num rep-tenue">$@c.TotalDeudaVigente.ToString("N2")</td>
+                                        <td class="rep-centro">@c.DiasMaximoAtraso</td>
+                                        <td class="rep-centro"><span class="badge-erp @riesgoClass">@c.NivelRiesgo</span></td>
+                                        <td class="rep-tenue rep-fecha">
+                                            @(c.FechaPrimerVencimiento.HasValue ? c.FechaPrimerVencimiento.Value.ToString("dd/MM/yyyy") : "—")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         }
         else
         {
-            <div class="rounded-xl border border-emerald-800 bg-emerald-900/20 px-6 py-10 text-center text-sm text-emerald-400">
-                <span class="material-symbols-outlined text-3xl block mb-2">check_circle</span>
-                No hay clientes en mora en este momento.
-            </div>
+            <section class="card-erp-panel rep-vacio rep-vacio--ok" role="status">
+                <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                <p><strong>No hay clientes en mora en este momento.</strong></p>
+            </section>
         }
     }
 
 </div>
+
+@section Scripts {
+    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+    <script src="~/js/reportes-ui.js" asp-append-version="true"></script>
+}

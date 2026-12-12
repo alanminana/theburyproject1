@@ -1,9 +1,12 @@
 {
   "com-xss-render.spec.js": 15,
   "compras-caja-envio-involuntario.spec.js": 7,
+  "configuracion-ui4.spec.js": 8,
   "confirm-modal-dialog.spec.js": 13,
   "confirmaciones-declarativas.spec.js": 18,
+  "cotizacion-t3.spec.js": 7,
   "credito-embebido-inicializacion.spec.js": 14,
+  "credito-t3.spec.js": 10,
   "cxp-envios.spec.js": 18,
   "devolucion-envios.spec.js": 10,
   "documento-cliente-modales.spec.js": 9,
@@ -18,6 +21,9 @@
   "ordencompra-ui2.spec.js": 5,
   "pestanas-teclado.spec.js": 6,
   "producto-editar-modal-dependientes.spec.js": 13,
+  "reportes-ui4.spec.js": 6,
   "scroll-affordance-fade.spec.js": 4,
+  "usuarios-ui4.spec.js": 12,
+  "venta-t3.spec.js": 8,
   "xss-venta-buscador-clientes.spec.js": 5
 }

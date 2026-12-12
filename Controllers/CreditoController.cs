@@ -1541,6 +1541,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
+                ViewData["MotivoBajaNoPermitida"] = await _creditoService.ObtenerMotivoBajaNoPermitidaAsync(id);
                 return View("Delete_tw", credito);
             }
             catch (Exception ex)

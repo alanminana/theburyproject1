@@ -241,13 +241,18 @@ namespace TheBuryProject.Helpers
                 ? detalle.PorcentajeIVA > 0m ? $"IVA {detalle.PorcentajeIVA:0.##}%" : "Sin IVA"
                 : detalle.AlicuotaIVANombre;
 
+            var descuentoLinea = DescuentoLineaPresentacion.Resolver(
+                detalle.PrecioUnitario, detalle.Cantidad, detalle.Descuento, detalle.Subtotal);
+
             return new FacturaComprobanteLineaViewModel
             {
                 ProductoCodigo = detalle.ProductoCodigo ?? string.Empty,
                 ProductoNombre = detalle.ProductoNombre ?? string.Empty,
                 Cantidad = detalle.Cantidad,
                 PrecioUnitario = detalle.PrecioUnitario,
-                Descuento = detalle.Descuento + detalle.DescuentoGeneralProrrateado,
+                Descuento = (descuentoLinea?.Importe ?? 0m) + detalle.DescuentoGeneralProrrateado,
+                DescuentoLinea = descuentoLinea,
+                DescuentoGeneral = detalle.DescuentoGeneralProrrateado,
                 PorcentajeIVA = detalle.PorcentajeIVA,
                 AlicuotaIVANombre = alicuotaNombre,
                 SubtotalNeto = subtotalNeto,

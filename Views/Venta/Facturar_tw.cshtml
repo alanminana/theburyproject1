@@ -11,210 +11,199 @@
     var recargoDebitoAplicado = venta?.RecargoDebitoAplicado ?? 0m;
 }
 
-<div class="venta-aux-page fixed inset-0 z-80 overflow-hidden bg-slate-950/80 backdrop-blur-sm" data-facturar-panel>
-    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,color-mix(in srgb, var(--pal-success-500) 12%, transparent),transparent_36%),radial-gradient(circle_at_bottom_right,color-mix(in srgb, var(--pal-accent) 10%, transparent),transparent_34%)]"></div>
+<div class="venta-aux-page vs-page" data-facturar-panel>
+    <header class="vs-header">
+        <a asp-action="Details" asp-route-id="@Model.VentaId" class="vs-back" aria-label="Volver al detalle de la venta">
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="vs-header__text">
+            <p class="vs-eyebrow vs-eyebrow--success">Emisión de comprobante</p>
+            <div class="vs-title-row">
+                <h1 class="vs-title">Emitir factura</h1>
+                <span class="vs-status">Lista para facturar</span>
+            </div>
+            <p class="vs-subtitle">@numeroVenta · @cliente</p>
+        </div>
+    </header>
 
-    <aside class="absolute right-0 top-0 flex h-full w-full max-w-3xl flex-col border-l border-slate-800 bg-slate-950 text-slate-100 shadow-2xl shadow-black/50">
-        <form asp-action="Facturar" method="post" class="flex min-h-0 flex-1 flex-col" data-facturar-form>
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="VentaId" />
-            <input type="hidden" asp-for="Subtotal" />
-            <input type="hidden" asp-for="IVA" />
-            <input type="hidden" asp-for="Total" />
+    @if (TempData["Error"] is string errorMsg)
+    {
+        <div class="vs-notice vs-notice--danger" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <p>@errorMsg</p>
+        </div>
+    }
 
-            <header class="shrink-0 border-b border-slate-800 bg-slate-950/95 px-6 py-5">
-                <div class="flex items-start justify-between gap-4">
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-400">Emisión de comprobante</p>
-                        <h1 class="mt-1 text-2xl font-black tracking-tight text-white">Emitir factura</h1>
-                        <p class="mt-1 text-sm text-slate-400">@numeroVenta · @cliente</p>
-                    </div>
-                    <a asp-action="Details" asp-route-id="@Model.VentaId"
-                       class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 transition-colors hover:border-slate-600 hover:text-white no-underline"
-                       aria-label="Cerrar panel">
-                        <span class="material-symbols-outlined text-[20px]">close</span>
-                    </a>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="vs-notice vs-notice--danger" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <div>
+                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                {
+                    <p>@error.ErrorMessage</p>
+                }
+            </div>
+        </div>
+    }
+
+    <form asp-action="Facturar" method="post" class="vs-layout" data-facturar-form aria-label="Emitir factura">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="VentaId" />
+        <input type="hidden" asp-for="Subtotal" />
+        <input type="hidden" asp-for="IVA" />
+        <input type="hidden" asp-for="Total" />
+
+        <div class="vs-main">
+            <section class="vs-card" aria-labelledby="facturar-importes-titulo">
+                <div class="vs-card__head">
+                    <h2 id="facturar-importes-titulo" class="vs-card__title">
+                        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                        Venta confirmada
+                    </h2>
+                    <p class="vs-card__hint">Revisá el comprobante antes de emitirlo. Al confirmar, la factura queda asociada a la venta.</p>
                 </div>
-            </header>
-
-            <div class="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-                @if (TempData["Error"] is string errorMsg)
-                {
-                    <div class="mb-4 flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm font-semibold text-rose-300">
-                        <span class="material-symbols-outlined mt-0.5 text-[20px]">error</span>
-                        <span>@errorMsg</span>
+                <div class="vs-hero">
+                    <div>
+                        <p class="vs-hero__label">Total a facturar</p>
+                        <p class="vs-hero__value vs-hero__value--success">@total.ToString("C2")</p>
                     </div>
-                }
-
-                @if (!ViewData.ModelState.IsValid)
-                {
-                    <div class="mb-4 flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4">
-                        <span class="material-symbols-outlined mt-0.5 text-rose-400">error</span>
-                        <div class="text-sm font-semibold text-rose-300">
-                            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-                            {
-                                <p>@error.ErrorMessage</p>
-                            }
+                    <dl class="vs-facts">
+                        <div>
+                            <dt>Subtotal</dt>
+                            <dd>@subtotal.ToString("C2")</dd>
                         </div>
-                    </div>
-                }
-
-                <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
-                    <div class="flex items-start gap-4">
-                        <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-                            <span class="material-symbols-outlined text-[28px]">receipt_long</span>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-300">Lista para facturar</p>
-                            <h2 class="mt-1 text-lg font-black text-white">Venta confirmada</h2>
-                            <p class="mt-2 text-sm leading-6 text-slate-400">
-                                Revisá el comprobante antes de emitirlo. Al confirmar, la factura queda asociada a la venta.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="mt-5 grid gap-3 sm:grid-cols-3">
-                        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Subtotal</p>
-                            <p class="mt-2 text-base font-bold text-slate-100">@subtotal.ToString("C2")</p>
-                        </div>
-                        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">IVA</p>
-                            <p class="mt-2 text-base font-bold text-slate-100">@iva.ToString("C2")</p>
+                        <div>
+                            <dt>IVA</dt>
+                            <dd>@iva.ToString("C2")</dd>
                         </div>
                         @if (recargoDebitoAplicado > 0)
                         {
-                            <div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4">
-                                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">Recargo d&eacute;bito</p>
-                                <p class="mt-2 text-base font-bold text-amber-300">@recargoDebitoAplicado.ToString("C2")</p>
+                            <div>
+                                <dt>Recargo d&eacute;bito</dt>
+                                <dd>@recargoDebitoAplicado.ToString("C2")</dd>
                             </div>
                         }
-                        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
-                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">Total a facturar</p>
-                            <p class="mt-2 text-xl font-black text-emerald-300">@total.ToString("C2")</p>
-                        </div>
-                    </div>
+                    </dl>
+                </div>
 
-                    @* VENTA-ENVIO-TOTAL-01: total comercial vs. comprobante. El envío se cobra pero no
-                       integra el comprobante (Venta.TotalFacturable = Venta.Total). *@
-                    @if (Model.TieneEnvioFueraDelComprobante)
-                    {
-                        <div id="facturar-resumen-comercial" class="mt-4 rounded-xl border border-sky-500/20 bg-sky-500/5 p-4">
-                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-sky-300">Resumen comercial</p>
-                            <dl class="mt-2 space-y-1 text-sm">
-                                <div class="flex justify-between gap-3"><dt class="text-slate-400">Productos (total del comprobante)</dt><dd class="font-semibold text-slate-100">@Model.Total.ToString("C2")</dd></div>
-                                <div class="flex justify-between gap-3"><dt class="text-slate-400">Envío</dt><dd class="font-semibold text-slate-100">@Model.ImporteEnvio.ToString("C2")</dd></div>
-                                <div class="flex justify-between gap-3 border-t border-sky-500/20 pt-1"><dt class="font-bold text-sky-200">Total a cobrar</dt><dd class="font-black text-sky-200">@Model.TotalACobrar.ToString("C2")</dd></div>
-                            </dl>
-                            <p class="mt-2 text-[11px] leading-relaxed text-slate-400">El envío se cobra aparte y no integra este comprobante.</p>
-                        </div>
-                    }
-                </section>
-
-                @if (Model.ResumenAlicuotas.Any())
+                @* VENTA-ENVIO-TOTAL-01: total comercial vs. comprobante. El envío se cobra pero no
+                   integra el comprobante (Venta.TotalFacturable = Venta.Total). *@
+                @if (Model.TieneEnvioFueraDelComprobante)
                 {
-                    <section class="mt-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
-                        <div class="mb-5 flex items-center gap-3 border-b border-slate-800 pb-4">
-                            <span class="material-symbols-outlined text-primary">percent</span>
-                            <div>
-                                <h2 class="text-base font-black text-white">Resumen por al&iacute;cuota</h2>
-                                <p class="text-xs text-slate-400">Base imponible e IVA tomados s&oacute;lo de productos.</p>
-                            </div>
-                        </div>
+                    <div id="facturar-resumen-comercial" class="vs-card__body">
+                        <h3 class="vs-section-label">Resumen comercial</h3>
+                        <dl class="vs-totals">
+                            <dt>Productos (total del comprobante)</dt><dd>@Model.Total.ToString("C2")</dd>
+                            <dt>Envío</dt><dd>@Model.ImporteEnvio.ToString("C2")</dd>
+                            <dt class="vs-totals__total">Total a cobrar</dt><dd class="vs-totals__total">@Model.TotalACobrar.ToString("C2")</dd>
+                        </dl>
+                        <p class="vs-card__hint">El envío se cobra aparte y no integra este comprobante.</p>
+                    </div>
+                }
+            </section>
 
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-sm">
+            @if (Model.ResumenAlicuotas.Any())
+            {
+                <section class="vs-card" aria-labelledby="facturar-alicuotas-titulo">
+                    <div class="vs-card__head">
+                        <h2 id="facturar-alicuotas-titulo" class="vs-card__title">
+                            <span class="material-symbols-outlined" aria-hidden="true">percent</span>
+                            Resumen por al&iacute;cuota
+                        </h2>
+                        <p class="vs-card__hint">Base imponible e IVA tomados s&oacute;lo de productos.</p>
+                    </div>
+                    <div class="vs-card__body">
+                        <div class="vs-table-wrap" tabindex="0" role="region" aria-label="Tabla de al&iacute;cuotas">
+                            <table class="vs-table">
                                 <thead>
-                                    <tr class="border-b border-slate-800 text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">
-                                        <th class="py-3 pr-4 text-left">Al&iacute;cuota</th>
-                                        <th class="px-4 py-3 text-right">Base imponible</th>
-                                        <th class="px-4 py-3 text-right">IVA</th>
-                                        <th class="py-3 pl-4 text-right">Total</th>
+                                    <tr>
+                                        <th scope="col">Al&iacute;cuota</th>
+                                        <th scope="col">Base imponible</th>
+                                        <th scope="col">IVA</th>
+                                        <th scope="col">Total</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-800">
+                                <tbody>
                                     @foreach (var item in Model.ResumenAlicuotas)
                                     {
                                         <tr>
-                                            <td class="py-3 pr-4">
-                                                <p class="font-bold text-white">@item.AlicuotaIVANombre</p>
-                                                <p class="text-[11px] text-slate-500">@item.PorcentajeIVA.ToString("0.##")%</p>
-                                            </td>
-                                            <td class="px-4 py-3 text-right font-semibold text-slate-200">@item.BaseImponible.ToString("C2")</td>
-                                            <td class="px-4 py-3 text-right font-semibold text-slate-200">@item.IVA.ToString("C2")</td>
-                                            <td class="py-3 pl-4 text-right font-black text-white">@item.Total.ToString("C2")</td>
+                                            <th scope="row">
+                                                @item.AlicuotaIVANombre
+                                                <small>@item.PorcentajeIVA.ToString("0.##")%</small>
+                                            </th>
+                                            <td>@item.BaseImponible.ToString("C2")</td>
+                                            <td>@item.IVA.ToString("C2")</td>
+                                            <td>@item.Total.ToString("C2")</td>
                                         </tr>
                                     }
                                 </tbody>
                             </table>
                         </div>
-                    </section>
-                }
-
-                <section class="mt-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
-                    <div class="mb-5 flex items-center gap-3 border-b border-slate-800 pb-4">
-                        <span class="material-symbols-outlined text-primary">edit_document</span>
-                        <div>
-                            <h2 class="text-base font-black text-white">Datos de facturación</h2>
-                            <p class="text-xs text-slate-400">Tipo, punto de venta y datos fiscales opcionales.</p>
-                        </div>
-                    </div>
-
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label asp-for="Tipo" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                                Tipo de comprobante <span class="text-rose-400">*</span>
-                            </label>
-                            <select asp-for="Tipo" asp-items="tiposFactura"
-                                    class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-semibold text-slate-100 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20">
-                            </select>
-                            <span asp-validation-for="Tipo" class="mt-1 block text-xs text-rose-400"></span>
-                        </div>
-
-                        <div>
-                            <label asp-for="PuntoVenta" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                                Punto de venta
-                            </label>
-                            <input asp-for="PuntoVenta" type="text" maxlength="5" inputmode="numeric"
-                                   class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-semibold text-slate-100 outline-none transition-colors placeholder:text-slate-600 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                                   placeholder="Ej: 0001" />
-                            <span asp-validation-for="PuntoVenta" class="mt-1 block text-xs text-rose-400"></span>
-                        </div>
-
-                        <div>
-                            <label asp-for="FechaEmision" class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                                Fecha de emisión <span class="text-rose-400">*</span>
-                            </label>
-                            <input asp-for="FechaEmision" type="date" data-fecha="hoy"
-                                   class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-semibold text-slate-100 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20" />
-                            <span asp-validation-for="FechaEmision" class="mt-1 block text-xs text-rose-400"></span>
-                        </div>
-
                     </div>
                 </section>
-            </div>
+            }
 
-            <footer class="shrink-0 border-t border-slate-800 bg-slate-950/95 px-6 py-5">
-                <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <a asp-action="Details" asp-route-id="@Model.VentaId"
-                       class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-5 py-3 text-sm font-bold text-slate-300 transition-colors hover:border-slate-600 hover:text-white sm:w-auto no-underline">
-                        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-                        Volver al detalle
-                    </a>
-                    <button type="submit"
-                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition-colors hover:bg-emerald-400 sm:w-auto"
-                            data-facturar-submit>
-                        <span class="material-symbols-outlined text-[20px]">receipt</span>
-                        Emitir factura
-                    </button>
+            <section class="vs-card" aria-labelledby="facturar-datos-titulo">
+                <div class="vs-card__head">
+                    <h2 id="facturar-datos-titulo" class="vs-card__title">
+                        <span class="material-symbols-outlined" aria-hidden="true">edit_document</span>
+                        Datos de facturación
+                    </h2>
+                    <p class="vs-card__hint">Tipo, punto de venta y datos fiscales opcionales.</p>
                 </div>
-            </footer>
-        </form>
-    </aside>
+                <div class="vs-card__body">
+                    <div class="vs-fields">
+                        <div>
+                            <label asp-for="Tipo" class="vs-label">
+                                Tipo de comprobante <span class="vs-required" aria-hidden="true">*</span>
+                            </label>
+                            <select asp-for="Tipo" asp-items="tiposFactura" class="venta-input" aria-describedby="facturar-tipo-error"></select>
+                            <span asp-validation-for="Tipo" id="facturar-tipo-error"></span>
+                        </div>
+
+                        <div>
+                            <label asp-for="PuntoVenta" class="vs-label">Punto de venta</label>
+                            <input asp-for="PuntoVenta" type="text" maxlength="5" inputmode="numeric" autocomplete="off"
+                                   class="venta-input" placeholder="Ej: 0001" aria-describedby="facturar-pv-error" />
+                            <span asp-validation-for="PuntoVenta" id="facturar-pv-error"></span>
+                        </div>
+
+                        <div>
+                            <label asp-for="FechaEmision" class="vs-label">
+                                Fecha de emisión <span class="vs-required" aria-hidden="true">*</span>
+                            </label>
+                            <input asp-for="FechaEmision" type="date" data-fecha="hoy" class="venta-input" aria-describedby="facturar-fecha-error" />
+                            <span asp-validation-for="FechaEmision" id="facturar-fecha-error"></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <aside class="vs-aside">
+            <div class="vs-card">
+                <div class="vs-card__head">
+                    <h2 class="vs-card__title">Emisión</h2>
+                </div>
+                <div class="vs-card__body">
+                    <p class="vs-card__hint">La factura queda asociada a la venta @numeroVenta.</p>
+                    <div class="vs-actions">
+                        <button type="submit" class="btn-erp-success" data-facturar-submit>
+                            <span class="material-symbols-outlined" aria-hidden="true">receipt</span>
+                            Emitir factura
+                        </button>
+                        <a asp-action="Details" asp-route-id="@Model.VentaId" class="btn-erp-ghost">Volver al detalle</a>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </form>
 </div>
 
 @section Styles {
     <partial name="_VentaModuleStyles" />
+    <link rel="stylesheet" href="~/css/venta-secundarias.css" asp-append-version="true" />
 }
 
 @section Scripts {

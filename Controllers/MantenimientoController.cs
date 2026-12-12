@@ -37,6 +37,27 @@ namespace TheBuryProject.Controllers
             return View("ScoringGlobal_tw");
         }
 
+        /// <summary>
+        /// Tono y texto del resultado según lo que informó el servicio: éxito (ningún fallo), parcial (warning) o
+        /// fallo total (error, ningún cliente procesado correctamente).
+        /// </summary>
+        [NonAction]
+        public static (string Tono, string Mensaje) DescribirResultado(RecalculoGlobalScoringResultado resultado)
+        {
+            var nombre = resultado.Preview ? "Vista previa" : "Recálculo global";
+            var cambios = resultado.Preview ? "cambiarían" : "recalculados";
+            var cifras = $"{resultado.Examinados} examinados, {resultado.Recalculados} {cambios}, {resultado.SinCambios} sin cambios, {resultado.Fallidos} fallidos.";
+            var interrumpido = resultado.Interrumpido ? " (Interrumpido antes de examinar a todos los elegibles.)" : "";
+
+            if (resultado.Fallidos > 0 && resultado.Recalculados + resultado.SinCambios == 0)
+                return ("error", $"{nombre} sin éxito: no se pudo procesar ningún cliente. {cifras}{interrumpido} Podés volver a intentarlo.");
+
+            if (resultado.Fallidos > 0 || resultado.Interrumpido)
+                return ("warning", $"{nombre} incomplet{(resultado.Preview ? "a" : "o")}: {cifras}{interrumpido}");
+
+            return ("success", $"{nombre} completad{(resultado.Preview ? "a" : "o")}: {cifras}");
+        }
+
         // POST: Mantenimiento/RecalcularScoringGlobal
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -57,12 +78,7 @@ namespace TheBuryProject.Controllers
 
                 var resultado = await _scoringService.RecalcularTodosAsync(opciones, cancellationToken);
 
-                TempData["Success"] = preview
-                    ? $"Vista previa: {resultado.Examinados} examinados, {resultado.Recalculados} cambiarían, {resultado.SinCambios} sin cambios, {resultado.Fallidos} fallidos."
-                    : $"Recálculo global completado: {resultado.Examinados} examinados, {resultado.Recalculados} recalculados, {resultado.SinCambios} sin cambios, {resultado.Fallidos} fallidos.";
-
-                if (resultado.Interrumpido)
-                    TempData["Success"] += " (Interrumpido antes de examinar a todos los elegibles.)";
+                (TempData["RecalculoGlobalTono"], TempData["RecalculoGlobalMensaje"]) = DescribirResultado(resultado);
 
                 TempData["RecalculoGlobalIdsFallidos"] = string.Join(", ", resultado.IdsFallidos);
 

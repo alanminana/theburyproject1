@@ -4,13 +4,14 @@
 @inject TheBuryProject.Services.Interfaces.IDocumentoService Documentos
 
 @{
-    ViewData["Title"] = $"Cotizacion {Model.Numero}";
+    ViewData["Title"] = $"Cotización {Model.Numero}";
     var cliente = Model.ClienteNombre ?? Model.NombreClienteLibre ?? "Cliente mostrador";
     var puedeConvertir = Model.Estado == EstadoCotizacion.Emitida && User.TienePermiso("cotizaciones", "convert");
     // H-20: cancelación manual de una cotización Emitida (el servicio valida el estado y exige el motivo).
     var puedeCancelar = Model.Estado == EstadoCotizacion.Emitida && User.TienePermiso("cotizaciones", "cancel");
     // DESCUENTO-PERMISO-01: sin ventas.discount no se muestra el descuento manual de la cotización.
     var puedeDescuentos = User.PuedeAplicarDescuentos();
+    var tieneServicios = Model.TieneEnvio || Model.ImporteArmados > 0;
 
     string QuoteBadgeClass(EstadoCotizacion e) => e switch
     {
@@ -35,292 +36,248 @@
         EstadoCotizacion.Vencida          => "schedule",
         _                                 => "fiber_manual_record"
     };
+
+    string MedioPagoNombre(CotizacionMedioPagoTipo? m) => m switch
+    {
+        CotizacionMedioPagoTipo.TarjetaCredito  => "Tarjeta de crédito",
+        CotizacionMedioPagoTipo.TarjetaDebito   => "Tarjeta de débito",
+        CotizacionMedioPagoTipo.MercadoPago     => "Mercado Pago",
+        CotizacionMedioPagoTipo.CreditoPersonal => "Crédito personal",
+        _ => m?.ToString() ?? ""
+    };
+
+    string EstadoOpcion(CotizacionOpcionPagoEstado e) => e switch
+    {
+        CotizacionOpcionPagoEstado.NoDisponible         => "No disponible",
+        CotizacionOpcionPagoEstado.RequiereCliente      => "Requiere cliente",
+        CotizacionOpcionPagoEstado.RequiereEvaluacion   => "Requiere evaluación",
+        CotizacionOpcionPagoEstado.BloqueadoPorProducto => "Bloqueado por producto",
+        CotizacionOpcionPagoEstado.PlanInactivo         => "Plan inactivo",
+        CotizacionOpcionPagoEstado.CuotaInactiva        => "Cuota inactiva",
+        CotizacionOpcionPagoEstado.AnticipoInvalido     => "Anticipo inválido",
+        _ => e.ToString()
+    };
 }
 
-<div class="mx-auto w-full max-w-7xl space-y-6">
-    <section class="rounded-lg border border-slate-800 bg-slate-900/60 p-5">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-                <div class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Cotizacion guardada</div>
-                <h1 class="text-2xl font-black tracking-tight text-white sm:text-3xl">@Model.Numero</h1>
-                <p class="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-slate-400">
-                    <span>@cliente</span>
-                    <span aria-hidden="true">·</span>
-                    <span>@Model.Fecha.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</span>
-                    <span aria-hidden="true">·</span>
-                    <span class="@QuoteBadgeClass(Model.Estado)">
-                        <span class="material-symbols-outlined">@QuoteBadgeIcon(Model.Estado)</span>
-                        @QuoteBadgeLabel(Model.Estado)
-                    </span>
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="@Url.Action("DescargarPdf", "Cotizacion", new { id = Model.Id })"
-                   class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700"
-                   title="Descargar cotización como PDF">
-                    <span class="material-symbols-outlined text-lg">picture_as_pdf</span>
-                    Descargar PDF
-                </a>
-                <a href="@Url.Action("Imprimir", "Cotizacion", new { id = Model.Id })"
-                   target="_blank"
-                   rel="noopener"
-                   class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700">
-                    <span class="material-symbols-outlined text-lg">print</span>
-                    Imprimir
-                </a>
-                @if (User.TienePermiso("documentos", "generate") && await Documentos.TieneReglaActivaAsync(TheBuryProject.Services.Documentos.EventosDocumentales.PresupuestoGenerado))
-                {
-                    <form method="post" asp-controller="Documento" asp-action="GenerarPresupuesto" target="_blank" class="inline">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="cotizacionId" value="@Model.Id" />
-                        <button type="submit" title="Emite el presupuesto como documento numerado e histórico"
-                                class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700">
-                            <span class="material-symbols-outlined text-base" aria-hidden="true">request_quote</span>
-                            Presupuesto
-                        </button>
-                    </form>
-                }
-                <a href="@Url.Action("Listado", "Cotizacion")" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-slate-200 hover:bg-slate-700">
-                    <span class="material-symbols-outlined text-lg">arrow_back</span>
-                    Volver
-                </a>
-            </div>
-        </div>
-    </section>
+@section Styles {
+    <link rel="stylesheet" href="~/css/cotizacion-pantallas.css" asp-append-version="true" />
+}
 
-    @* Presupuestos emitidos como documento (número propio, histórico, reimprimible). *@
-    @await Component.InvokeAsync("DocumentosOperacion", new { cotizacionId = Model.Id })
-
-    @if (puedeConvertir)
-    {
-        <section id="cotizacion-conversion-panel"
-                 data-cotizacion-conversion
-                 data-cotizacion-id="@Model.Id"
-                 data-preview-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/conversion/preview")"
-                 data-convertir-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/conversion/convertir")"
-                 data-clientes-url="@Url.Action("BuscarClientes", "Cotizacion")"
-                 @* Circuito vendedor / cajero: sin ventas.update (vendedor del seed) la venta convertida se abre en su detalle, no en Edit. *@
-                 data-venta-edit-url="@Url.Content(User.TienePermiso("ventas", "update") ? "~/Venta/Edit/" : "~/Venta/Details/")"
-                 class="rounded-lg border border-amber-500/20 bg-amber-500/10 p-5">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+<div class="cot-page mx-auto w-full max-w-7xl space-y-4">
+    <header class="cot-card cot-head">
+        <div class="cot-head__main">
+            <a href="@Url.Action("Listado", "Cotizacion")" class="cot-back">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                Volver
+            </a>
+            <div class="cot-head__title">
+                <h1>@Model.Numero</h1>
+                <span class="@QuoteBadgeClass(Model.Estado)">
+                    <span class="material-symbols-outlined" aria-hidden="true">@QuoteBadgeIcon(Model.Estado)</span>
+                    @QuoteBadgeLabel(Model.Estado)
+                </span>
+            </div>
+            <dl class="cot-meta">
                 <div>
-                    <p class="text-sm font-bold text-amber-300">Esta cotizacion esta emitida y puede convertirse en venta.</p>
-                    <p class="mt-1 text-xs text-slate-400">La conversion crea una venta editable. No confirma la venta ni descuenta stock.</p>
+                    <dt>Cliente</dt>
+                    <dd>@cliente</dd>
                 </div>
-                <button id="cotizacion-btn-convertir"
-                        type="button"
-                        class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-900 hover:bg-amber-400 disabled:opacity-50">
-                    <span class="material-symbols-outlined text-lg">autorenew</span>
-                    Convertir a Venta
-                </button>
-            </div>
-        </section>
-
-        <div id="cotizacion-conversion-modal"
-             class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="cotizacion-modal-titulo">
-            <div class="w-full max-w-2xl rounded-xl border border-slate-700 bg-slate-900 shadow-2xl">
-                <div class="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-                    <h2 id="cotizacion-modal-titulo" class="text-base font-black text-white">Convertir a Venta</h2>
-                    <button id="cotizacion-modal-cerrar" type="button" class="text-slate-400 hover:text-white">
-                        <span class="material-symbols-outlined">close</span>
+                @if (!string.IsNullOrWhiteSpace(Model.TelefonoClienteLibre))
+                {
+                    <div>
+                        <dt>Teléfono</dt>
+                        <dd>@Model.TelefonoClienteLibre</dd>
+                    </div>
+                }
+                <div>
+                    <dt>Fecha</dt>
+                    <dd>@Model.Fecha.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</dd>
+                </div>
+                @if (Model.FechaVencimiento.HasValue)
+                {
+                    <div>
+                        <dt>Vence</dt>
+                        <dd>@Model.FechaVencimiento.Value.ToString("dd/MM/yyyy")</dd>
+                    </div>
+                }
+            </dl>
+        </div>
+        <div class="cot-toolbar">
+            <a href="@Url.Action("DescargarPdf", "Cotizacion", new { id = Model.Id })" class="cot-btn" title="Descargar cotización como PDF">
+                <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                Descargar PDF
+            </a>
+            <a href="@Url.Action("Imprimir", "Cotizacion", new { id = Model.Id })" target="_blank" rel="noopener" class="cot-btn">
+                <span class="material-symbols-outlined" aria-hidden="true">print</span>
+                Imprimir
+            </a>
+            @if (User.TienePermiso("documentos", "generate") && await Documentos.TieneReglaActivaAsync(TheBuryProject.Services.Documentos.EventosDocumentales.PresupuestoGenerado))
+            {
+                <form method="post" asp-controller="Documento" asp-action="GenerarPresupuesto" target="_blank" class="contents">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="cotizacionId" value="@Model.Id" />
+                    <button type="submit" title="Emite el presupuesto como documento numerado e histórico" class="cot-btn">
+                        <span class="material-symbols-outlined" aria-hidden="true">request_quote</span>
+                        Presupuesto
                     </button>
-                </div>
+                </form>
+            }
+        </div>
+    </header>
 
-                <div id="cotizacion-conversion-loading" class="hidden px-6 py-8 text-center">
-                    <p class="text-sm text-slate-400">Calculando preview...</p>
-                </div>
-
-                <div id="cotizacion-conversion-contenido" class="hidden max-h-[60vh] overflow-y-auto px-6 py-5 space-y-4">
-                    <div id="cotizacion-conversion-errores" class="hidden rounded-lg border border-red-500/30 bg-red-500/10 p-4">
-                        <p class="mb-2 text-xs font-bold uppercase tracking-wider text-red-400">No se puede convertir</p>
-                        <ul id="cotizacion-conversion-errores-lista" class="list-disc list-inside space-y-1 text-sm text-red-300"></ul>
+    @* Próximo paso según el estado: convertir/cancelar (según permiso) o el motivo por el que ya no se puede. *@
+    @if (puedeConvertir || puedeCancelar)
+    {
+        <div class="cot-card cot-next">
+            @if (puedeConvertir)
+            {
+                <section id="cotizacion-conversion-panel"
+                         data-cotizacion-conversion
+                         data-cotizacion-id="@Model.Id"
+                         data-preview-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/conversion/preview")"
+                         data-convertir-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/conversion/convertir")"
+                         data-clientes-url="@Url.Action("BuscarClientes", "Cotizacion")"
+                         @* Circuito vendedor / cajero: sin ventas.update (vendedor del seed) la venta convertida se abre en su detalle, no en Edit. *@
+                         data-venta-edit-url="@Url.Content(User.TienePermiso("ventas", "update") ? "~/Venta/Edit/" : "~/Venta/Details/")"
+                         class="cot-next__main">
+                    <div>
+                        <h2>Esta cotización está emitida y puede convertirse en venta.</h2>
+                        <p>La conversión crea una venta editable. No confirma la venta ni descuenta stock.</p>
                     </div>
+                    <button id="cotizacion-btn-convertir" type="button" class="cot-btn cot-btn--primary" aria-haspopup="dialog">
+                        <span class="material-symbols-outlined" aria-hidden="true">autorenew</span>
+                        Convertir a Venta
+                    </button>
+                </section>
+            }
 
-                    <div id="cotizacion-conversion-advertencias" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
-                        <p class="mb-2 text-xs font-bold uppercase tracking-wider text-amber-400">Advertencias</p>
-                        <ul id="cotizacion-conversion-advertencias-lista" class="list-disc list-inside space-y-1 text-sm text-amber-300"></ul>
-                    </div>
-
-                    <div id="cotizacion-conversion-resumen" class="hidden space-y-4">
-                        <div class="rounded-lg border border-slate-800 bg-slate-800/40 px-4 py-3">
-                            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total cotizado</p>
-                            <p id="cotizacion-total-cotizado" class="mt-1 text-lg font-black text-white"></p>
-                        </div>
-
-                        <div id="cotizacion-detalles-preview-panel" class="hidden rounded-lg border border-slate-800 bg-slate-800/40 p-4 space-y-3">
-                        </div>
-
-                        <div id="cotizacion-cliente-override-panel" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
-                            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">Cliente requerido</p>
-                            <p class="text-xs text-slate-400">La cotizacion no tiene cliente asignado. Buscar y seleccionar uno para continuar.</p>
-                            <div class="relative">
-                                <input id="cotizacion-override-cliente-buscar"
-                                       type="text"
-                                       placeholder="Buscar cliente..."
-                                       autocomplete="off"
-                                       class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none" />
-                                <ul id="cotizacion-override-clientes-dropdown"
-                                    class="absolute z-10 mt-1 hidden w-full overflow-hidden rounded-lg border border-slate-700 bg-slate-800 shadow-xl"></ul>
+            @if (puedeCancelar)
+            {
+                <section id="cotizacion-cancelar-panel" data-cotizacion-id="@Model.Id"
+                         data-cancelar-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/cancelar")"
+                         class="cot-cancel">
+                    <details>
+                        <summary>
+                            <span class="material-symbols-outlined" aria-hidden="true">cancel</span>
+                            Cancelar esta cotización
+                        </summary>
+                        <form id="cotizacion-cancelar-form" method="post" novalidate>
+                            @Html.AntiForgeryToken()
+                            <div class="cot-cancel__campo">
+                                <label for="cotizacion-cancelar-motivo">Motivo de la cancelación (obligatorio)</label>
+                                <input id="cotizacion-cancelar-motivo" type="text" maxlength="300" required autocomplete="off"
+                                       aria-describedby="cotizacion-cancelar-error" />
+                                <p id="cotizacion-cancelar-error" class="hidden text-xs text-rose-400" role="alert"></p>
                             </div>
-                            <input id="cotizacion-override-cliente-id" type="hidden" value="" />
-                            <p id="cotizacion-override-cliente-nombre" class="hidden text-xs font-bold text-emerald-400"></p>
-                        </div>
-
-                        <div class="space-y-2">
-                            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Politica de precios</p>
-                            <label class="flex cursor-pointer items-center gap-3">
-                                <input id="cotizacion-precio-cotizado" type="radio" name="cotizacion-precio-politica" value="cotizado" checked class="accent-amber-500" />
-                                <span class="text-sm text-white">Usar precio cotizado (recomendado)</span>
-                            </label>
-                            <label class="flex cursor-pointer items-center gap-3">
-                                <input id="cotizacion-precio-actual" type="radio" name="cotizacion-precio-politica" value="actual" class="accent-amber-500" />
-                                <span class="text-sm text-slate-300">Usar precio actual de lista</span>
-                            </label>
-                        </div>
-
-                        <div id="cotizacion-confirmar-advertencias-panel" class="hidden">
-                            <label class="flex cursor-pointer items-start gap-3">
-                                <input id="cotizacion-check-advertencias" type="checkbox" class="mt-0.5 accent-amber-500" />
-                                <span class="text-sm text-amber-300">Entiendo las advertencias y quiero continuar con la conversion.</span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="cotizacion-conversion-error-general" class="hidden px-6 pb-4">
-                    <p id="cotizacion-conversion-error-general-texto" class="text-sm text-red-300"></p>
-                </div>
-
-                <div id="cotizacion-conversion-footer" class="hidden border-t border-slate-800 px-6 py-4 flex justify-end gap-3">
-                    <button id="cotizacion-modal-cancelar"
-                            type="button"
-                            class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 hover:bg-slate-700">
-                        Cancelar
-                    </button>
-                    <button id="cotizacion-btn-confirmar-conversion"
-                            type="button"
-                            disabled
-                            class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-900 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">
-                        <span class="material-symbols-outlined text-lg">check</span>
-                        Confirmar Conversion
-                    </button>
-                </div>
-            </div>
+                            <button id="cotizacion-cancelar-btn" type="submit" class="cot-btn cot-btn--danger">
+                                Cancelar cotización
+                            </button>
+                        </form>
+                    </details>
+                </section>
+            }
         </div>
     }
-    else if (Model.Estado == EstadoCotizacion.ConvertidaAVenta)
+
+    @if (Model.Estado == EstadoCotizacion.ConvertidaAVenta)
     {
-        <section class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-                <div class="flex items-center gap-3">
-                    <span class="material-symbols-outlined text-emerald-400">check_circle</span>
-                    <p class="text-sm font-bold text-emerald-300">Esta cotizacion ya fue convertida a venta.</p>
-                </div>
-                @if (Model.VentaConvertidaId.HasValue)
-                {
-                    <a href="@Url.Action(User.TienePermiso("ventas", "update") ? "Edit" : "Details", "Venta", new { id = Model.VentaConvertidaId.Value })"
-                       class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500">
-                        <span class="material-symbols-outlined text-base">open_in_new</span>
-                        Ver venta @(Model.NumeroVentaConvertida ?? Model.VentaConvertidaId.Value.ToString())
-                    </a>
-                }
-            </div>
+        <section class="cot-card cot-estado cot-estado--ok">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <p>Esta cotizacion ya fue convertida a venta.</p>
+            @if (Model.VentaConvertidaId.HasValue)
+            {
+                <a href="@Url.Action(User.TienePermiso("ventas", "update") ? "Edit" : "Details", "Venta", new { id = Model.VentaConvertidaId.Value })"
+                   class="cot-btn">
+                    <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                    Ver venta @(Model.NumeroVentaConvertida ?? Model.VentaConvertidaId.Value.ToString())
+                </a>
+            }
         </section>
     }
     else if (Model.Estado == EstadoCotizacion.Cancelada)
     {
-        <section class="rounded-lg border border-slate-700 bg-slate-800/40 p-4">
-            <div class="flex items-center gap-3">
-                <span class="material-symbols-outlined text-slate-500">cancel</span>
-                <p class="text-sm text-slate-400">Esta cotizacion esta cancelada y no puede convertirse.</p>
-            </div>
+        <section class="cot-card cot-estado">
+            <span class="material-symbols-outlined" aria-hidden="true">cancel</span>
+            <p>
+                Esta cotización está cancelada y no puede convertirse.
+                @if (!string.IsNullOrWhiteSpace(Model.MotivoCancelacion))
+                {
+                    <span class="cot-estado__detalle">Motivo: @Model.MotivoCancelacion</span>
+                }
+            </p>
         </section>
     }
-
-    @if (puedeCancelar)
+    else if (Model.Estado == EstadoCotizacion.Vencida)
     {
-        <section id="cotizacion-cancelar-panel" data-cotizacion-id="@Model.Id"
-                 data-cancelar-url="@Url.Content("~/api/cotizacion/" + Model.Id + "/cancelar")"
-                 class="rounded-lg border border-slate-700 bg-slate-800/40 p-4">
-            <form id="cotizacion-cancelar-form" method="post" class="flex flex-col gap-3 sm:flex-row sm:items-end">
-                @Html.AntiForgeryToken()
-                <div class="flex-1">
-                    <label for="cotizacion-cancelar-motivo" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cancelar esta cotización</label>
-                    <input id="cotizacion-cancelar-motivo" type="text" maxlength="300" required
-                           placeholder="Motivo de la cancelación (obligatorio)"
-                           class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
-                    <p id="cotizacion-cancelar-error" class="mt-1 hidden text-xs text-rose-400" role="alert"></p>
-                </div>
-                <button id="cotizacion-cancelar-btn" type="submit"
-                        class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-rose-500/40 px-4 py-2 text-sm font-bold text-rose-300 hover:bg-rose-500/10 disabled:opacity-50">
-                    <span class="material-symbols-outlined text-lg">cancel</span>
-                    Cancelar cotización
-                </button>
-            </form>
+        <section class="cot-card cot-estado">
+            <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+            <p>Esta cotización está vencida y ya no puede convertirse.</p>
+            <a href="@Url.Action("Index", "Cotizacion")" class="cot-btn">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Nueva cotización
+            </a>
         </section>
-        <script src="~/js/cotizacion-cancelar.js" asp-append-version="true"></script>
     }
 
-    <section class="grid grid-cols-1 gap-3 @(puedeDescuentos ? "md:grid-cols-4" : "md:grid-cols-3")">
-        <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Subtotal</p>
-            @* Sin ventas.discount el subtotal se muestra neto del descuento manual, para que el documento concilie
-               (Subtotal + servicios = Total base) sin exponer el desglose. *@
-            <p class="mt-2 text-lg font-black text-white">@((puedeDescuentos ? Model.Subtotal : Model.Subtotal - Model.DescuentoTotal).ToString("C"))</p>
+    <section aria-label="Resumen de importes" class="space-y-3">
+        <div class="grid grid-cols-1 gap-3 @(puedeDescuentos ? "md:grid-cols-4" : "md:grid-cols-3")">
+            <div class="cot-card cot-kpi">
+                <p class="cot-kpi__label">Subtotal</p>
+                @* Sin ventas.discount el subtotal se muestra neto del descuento manual, para que el documento concilie
+                   (Subtotal + servicios = Total base) sin exponer el desglose. *@
+                <p class="cot-kpi__valor">@((puedeDescuentos ? Model.Subtotal : Model.Subtotal - Model.DescuentoTotal).ToString("C"))</p>
+            </div>
+            @if (puedeDescuentos)
+            {
+                <div class="cot-card cot-kpi">
+                    <p class="cot-kpi__label">Descuento</p>
+                    <p class="cot-kpi__valor">@Model.DescuentoTotal.ToString("C")</p>
+                </div>
+            }
+            <div class="cot-card cot-kpi">
+                <p class="cot-kpi__label">Total base</p>
+                <p class="cot-kpi__valor">@Model.TotalBase.ToString("C")</p>
+            </div>
+            <div class="cot-card cot-kpi @(tieneServicios || !Model.TotalSeleccionado.HasValue ? "" : "cot-kpi--destacado")">
+                <p class="cot-kpi__label">Opción seleccionada</p>
+                <p class="cot-kpi__valor">@(Model.TotalSeleccionado?.ToString("C") ?? "-")</p>
+                <p class="cot-kpi__nota">@MedioPagoNombre(Model.MedioPagoSeleccionado) @Model.PlanSeleccionado</p>
+                @if (Model.Anticipo > 0)
+                {
+                    <p class="cot-kpi__nota">Anticipo: @Model.Anticipo.ToString("C")</p>
+                }
+            </div>
         </div>
-        @if (puedeDescuentos)
+
+        @* VENTA-SERVICIOS-01: armados y envío (precio global fijo) integran el total base y el recargo del
+           plan. Las cotizaciones anteriores (EnvioIncluidoEnTotal = false) mantienen el envío como cobro aparte. *@
+        @if (tieneServicios)
         {
-            <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Descuento</p>
-                <p class="mt-2 text-lg font-black text-white">@Model.DescuentoTotal.ToString("C")</p>
+            <div id="cotizacion-envio-totales" class="grid grid-cols-1 gap-3 md:grid-cols-4">
+                @if (Model.EnvioIncluidoEnTotal && Model.ImporteArmados > 0)
+                {
+                    <div class="cot-card cot-kpi">
+                        <p class="cot-kpi__label">Armados</p>
+                        <p id="cotizacion-armados-importe" class="cot-kpi__valor">@Model.ImporteArmados.ToString("C")</p>
+                    </div>
+                }
+                @if (Model.TieneEnvio)
+                {
+                    <div class="cot-card cot-kpi">
+                        <p class="cot-kpi__label">@(Model.TipoEnvio?.NombreVisible() ?? "Envío")</p>
+                        <p id="cotizacion-envio-importe" class="cot-kpi__valor">@Model.ImporteEnvio.ToString("C")</p>
+                    </div>
+                }
+                <div class="cot-card cot-kpi cot-kpi--destacado cot-kpi--total">
+                    <p class="cot-kpi__label">Total a cobrar</p>
+                    <p id="cotizacion-total-a-cobrar" class="cot-kpi__valor">@Model.TotalACobrar.ToString("C")</p>
+                    <p class="cot-kpi__nota">@(Model.EnvioIncluidoEnTotal
+                        ? "Incluye armados y envío"
+                        : (Model.TotalSeleccionado.HasValue ? "Opción seleccionada + envío" : "Total base + envío"))</p>
+                </div>
             </div>
         }
-        <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total base</p>
-            <p class="mt-2 text-lg font-black text-white">@Model.TotalBase.ToString("C")</p>
-        </div>
-        <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Opcion seleccionada</p>
-            <p class="mt-2 text-lg font-black text-white">@(Model.TotalSeleccionado?.ToString("C") ?? "-")</p>
-            <p class="mt-1 text-xs text-emerald-300">@Model.MedioPagoSeleccionado @Model.PlanSeleccionado</p>
-            @if (Model.Anticipo > 0)
-            {
-                <p class="mt-1 text-xs text-slate-400">Anticipo: @Model.Anticipo.ToString("C")</p>
-            }
-        </div>
     </section>
-
-    @* VENTA-SERVICIOS-01: armados y envío (precio global fijo) integran el total base y el recargo del
-       plan. Las cotizaciones anteriores (EnvioIncluidoEnTotal = false) mantienen el envío como cobro aparte. *@
-    @if (Model.TieneEnvio || Model.ImporteArmados > 0)
-    {
-        <section id="cotizacion-envio-totales" class="grid grid-cols-1 gap-3 md:grid-cols-4">
-            @if (Model.EnvioIncluidoEnTotal && Model.ImporteArmados > 0)
-            {
-                <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Armados</p>
-                    <p id="cotizacion-armados-importe" class="mt-2 text-lg font-black text-white">@Model.ImporteArmados.ToString("C")</p>
-                </div>
-            }
-            @if (Model.TieneEnvio)
-            {
-                <div class="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">@(Model.TipoEnvio?.NombreVisible() ?? "Envío")</p>
-                    <p id="cotizacion-envio-importe" class="mt-2 text-lg font-black text-white">@Model.ImporteEnvio.ToString("C")</p>
-                </div>
-            }
-            <div class="rounded-lg border border-sky-500/30 bg-sky-500/10 p-4">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Total a cobrar</p>
-                <p id="cotizacion-total-a-cobrar" class="mt-2 text-xl font-black text-white">@Model.TotalACobrar.ToString("C")</p>
-                <p class="mt-1 text-xs text-sky-200/80">@(Model.EnvioIncluidoEnTotal
-                    ? "Incluye armados y envío"
-                    : (Model.TotalSeleccionado.HasValue ? "Opción seleccionada + envío" : "Total base + envío"))</p>
-            </div>
-        </section>
-    }
 
     @* Fase 4.9: presupuesto pactado en dólares. Importes en US$ fijos (data-moneda-fija: la preferencia de visualización no los convierte). *@
     @if (Model.MonedaComercial == TheBuryProject.Models.Enums.CodigoMoneda.USD)
@@ -339,34 +296,26 @@
         </section>
     }
 
-    @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
-    {
-        <section class="rounded-lg border border-slate-800 bg-slate-900/60 p-5">
-            <h2 class="text-base font-bold text-white">Observaciones</h2>
-            <p class="mt-2 whitespace-pre-line text-sm text-slate-300">@Model.Observaciones</p>
-        </section>
-    }
-
-    <section class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60">
-        <div class="border-b border-slate-800 px-5 py-4">
-            <h2 class="text-base font-bold text-white">Productos cotizados</h2>
+    <section class="cot-card cot-tabla">
+        <div class="cot-tabla__head">
+            <h2 id="cot-productos-titulo">Productos cotizados</h2>
         </div>
-        <div class="overflow-x-auto">
-            <table data-erp-cards class="w-full min-w-[760px] text-left">
-                <thead class="bg-slate-800/60">
+        <div class="overflow-x-auto" role="region" aria-labelledby="cot-productos-titulo" tabindex="0">
+            <table data-erp-cards class="w-full text-left">
+                <thead>
                     <tr>
-                        <th data-card="title" class="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Producto</th>
-                        <th data-card="half" class="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Codigo</th>
-                        <th data-card="half" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Cantidad</th>
-                        <th data-card="half" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Precio snapshot</th>
-                        <th data-card="half" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Subtotal</th>
+                        <th scope="col" data-card="title">Producto</th>
+                        <th scope="col" data-card="half">Código</th>
+                        <th scope="col" data-card="half" class="cot-num">Cantidad</th>
+                        <th scope="col" data-card="half" class="cot-num">Precio snapshot</th>
+                        <th scope="col" data-card="half" class="cot-num">Subtotal</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800">
+                <tbody>
                     @foreach (var item in Model.Detalles)
                     {
                         <tr>
-                            <td class="px-4 py-3 text-sm font-bold text-white">
+                            <td class="cot-fuerte">
                                 @item.NombreProductoSnapshot
                                 @if (item.EntregaCajaCerrada)
                                 {
@@ -377,16 +326,16 @@
                                     <span class="mt-1 block text-xs font-normal text-amber-300">@item.TipoArmado.Value.NombreVisible() · @item.Cantidad × @item.ArmadoPrecioUnitario.ToString("C") = @item.ArmadoSubtotal.ToString("C")</span>
                                 }
                             </td>
-                            <td class="px-4 py-3 text-sm font-mono text-slate-400">@item.CodigoProductoSnapshot</td>
-                            <td class="px-4 py-3 text-right text-sm text-slate-300">@item.Cantidad</td>
-                            <td class="px-4 py-3 text-right text-sm text-slate-300">
+                            <td class="font-mono">@item.CodigoProductoSnapshot</td>
+                            <td class="cot-num">@item.Cantidad</td>
+                            <td class="cot-num">
                                 @item.PrecioUnitarioSnapshot.ToString("C")
                                 @if (item.PrecioUnitarioPactadoUsd is { } usdLinea)
                                 {
                                     <span class="block text-xs text-sky-300" data-moneda-fija>US$ @usdLinea.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</span>
                                 }
                             </td>
-                            <td class="px-4 py-3 text-right text-sm font-bold text-white">@item.Subtotal.ToString("C")</td>
+                            <td class="cot-num cot-fuerte">@item.Subtotal.ToString("C")</td>
                         </tr>
                     }
                 </tbody>
@@ -394,41 +343,157 @@
         </div>
     </section>
 
-    <section class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60">
-        <div class="border-b border-slate-800 px-5 py-4">
-            <h2 class="text-base font-bold text-white">Opciones simuladas</h2>
+    <section class="cot-card cot-tabla">
+        <div class="cot-tabla__head">
+            <h2 id="cot-opciones-titulo">Opciones simuladas</h2>
         </div>
-        <div class="overflow-x-auto">
-            <table data-erp-cards class="w-full min-w-[980px] text-left">
-                <thead class="bg-slate-800/60">
+        <div class="overflow-x-auto" role="region" aria-labelledby="cot-opciones-titulo" tabindex="0">
+            <table data-erp-cards class="w-full text-left">
+                <thead>
                     <tr>
-                        <th data-card="title" class="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Medio</th>
-                        <th data-card="half" class="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Plan</th>
-                        <th data-card="half" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Cuotas</th>
-                        <th data-card="half" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Total</th>
-                        <th data-card="half" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Valor cuota</th>
-                        <th data-card="half" class="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</th>
+                        <th scope="col" data-card="title">Medio</th>
+                        <th scope="col" data-card="half">Plan</th>
+                        <th scope="col" data-card="half" class="cot-num">Cuotas</th>
+                        <th scope="col" data-card="half" class="cot-num">Total</th>
+                        <th scope="col" data-card="half" class="cot-num">Valor cuota</th>
+                        <th scope="col" data-card="half">Estado</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800">
+                <tbody>
                     @foreach (var item in Model.OpcionesPago)
                     {
-                        <tr class="@(item.Seleccionado ? "bg-emerald-500/10" : "")">
-                            <td class="px-4 py-3 text-sm font-bold text-white">@item.NombreMedioPago</td>
-                            <td class="px-4 py-3 text-sm text-slate-300">@(item.Plan ?? "-")</td>
-                            <td class="px-4 py-3 text-right text-sm text-slate-300">@(item.CantidadCuotas?.ToString() ?? "-")</td>
-                            <td class="px-4 py-3 text-right text-sm font-bold text-white">@item.Total.ToString("C")</td>
-                            <td class="px-4 py-3 text-right text-sm text-slate-300">@(item.ValorCuota?.ToString("C") ?? "-")</td>
-                            <td class="px-4 py-3 text-sm text-slate-300">@item.Estado @(item.Seleccionado ? "(seleccionada)" : "")</td>
+                        <tr class="@(item.Seleccionado ? "cot-fila--seleccionada" : item.Estado != CotizacionOpcionPagoEstado.Disponible ? "cot-fila--inactiva" : "")">
+                            <td class="cot-fuerte">@item.NombreMedioPago</td>
+                            <td>@(item.Plan ?? "-")</td>
+                            <td class="cot-num">@(item.CantidadCuotas?.ToString() ?? "-")</td>
+                            <td class="cot-num cot-fuerte">@item.Total.ToString("C")</td>
+                            <td class="cot-num">@(item.ValorCuota?.ToString("C") ?? "-")</td>
+                            <td>
+                                @EstadoOpcion(item.Estado)
+                                @if (item.Seleccionado)
+                                {
+                                    <span class="cot-chip">
+                                        <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                                        Seleccionada
+                                    </span>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
     </section>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
+    {
+        <section class="cot-card cot-obs">
+            <h2>Observaciones</h2>
+            <p class="whitespace-pre-line">@Model.Observaciones</p>
+        </section>
+    }
+
+    @* Presupuestos emitidos como documento (número propio, histórico, reimprimible). *@
+    @await Component.InvokeAsync("DocumentosOperacion", new { cotizacionId = Model.Id })
 </div>
 
 @if (puedeConvertir)
 {
-    <script src="~/js/cotizacion-conversion.js" asp-append-version="true"></script>
+    <dialog id="cotizacion-conversion-modal" class="cot-dialog" aria-labelledby="cotizacion-modal-titulo">
+        <div class="cot-dialog__head">
+            <h2 id="cotizacion-modal-titulo">Convertir a Venta</h2>
+            <button id="cotizacion-modal-cerrar" type="button" class="cot-dialog__cerrar" aria-label="Cerrar">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
+
+        <div class="cot-dialog__body">
+            <div id="cotizacion-conversion-loading" class="hidden py-4 text-center" role="status">
+                <p class="text-sm text-slate-400">Calculando preview...</p>
+            </div>
+
+            <div id="cotizacion-conversion-contenido" class="hidden space-y-4">
+                <div id="cotizacion-conversion-errores" role="alert" tabindex="-1" class="hidden rounded-lg border border-red-500/30 bg-red-500/10 p-4">
+                    <p class="mb-2 text-xs font-bold uppercase tracking-wider text-red-400">No se puede convertir</p>
+                    <ul id="cotizacion-conversion-errores-lista" class="list-disc list-inside space-y-1 text-sm text-red-300"></ul>
+                </div>
+
+                <div id="cotizacion-conversion-advertencias" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+                    <p class="mb-2 text-xs font-bold uppercase tracking-wider text-amber-400">Advertencias</p>
+                    <ul id="cotizacion-conversion-advertencias-lista" class="list-disc list-inside space-y-1 text-sm text-amber-300"></ul>
+                </div>
+
+                <div id="cotizacion-conversion-resumen" class="hidden space-y-4">
+                    <div class="rounded-lg border border-slate-800 bg-slate-800/40 px-4 py-3">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total cotizado</p>
+                        <p id="cotizacion-total-cotizado" class="mt-1 text-lg font-black text-white"></p>
+                    </div>
+
+                    <div id="cotizacion-detalles-preview-panel" class="cot-preview hidden rounded-lg border border-slate-800 bg-slate-800/40 p-4 space-y-3">
+                    </div>
+
+                    <div id="cotizacion-cliente-override-panel" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+                        <p class="text-xs font-bold uppercase tracking-wider text-amber-400">Cliente requerido</p>
+                        <p class="text-xs text-slate-400">La cotización no tiene cliente asignado. Buscar y seleccionar uno para continuar.</p>
+                        <div>
+                            <label for="cotizacion-override-cliente-buscar" class="sr-only">Buscar cliente</label>
+                            <input id="cotizacion-override-cliente-buscar"
+                                   type="text"
+                                   placeholder="Buscar cliente..."
+                                   autocomplete="off"
+                                   class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none" />
+                            <ul id="cotizacion-override-clientes-dropdown"
+                                class="mt-1 hidden w-full overflow-hidden rounded-lg border border-slate-700 bg-slate-800 shadow-xl"></ul>
+                        </div>
+                        <input id="cotizacion-override-cliente-id" type="hidden" value="" />
+                        <p id="cotizacion-override-cliente-nombre" class="hidden text-xs font-bold text-emerald-400" role="status"></p>
+                    </div>
+
+                    <fieldset class="space-y-2">
+                        <legend class="text-xs font-bold uppercase tracking-wider text-slate-500">Política de precios</legend>
+                        <label class="flex cursor-pointer items-center gap-3">
+                            <input id="cotizacion-precio-cotizado" type="radio" name="cotizacion-precio-politica" value="cotizado" checked class="accent-amber-500" />
+                            <span class="text-sm text-white">Usar precio cotizado (recomendado)</span>
+                        </label>
+                        <label class="flex cursor-pointer items-center gap-3">
+                            <input id="cotizacion-precio-actual" type="radio" name="cotizacion-precio-politica" value="actual" class="accent-amber-500" />
+                            <span class="text-sm text-slate-300">Usar precio actual de lista</span>
+                        </label>
+                    </fieldset>
+
+                    <div id="cotizacion-confirmar-advertencias-panel" class="hidden">
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input id="cotizacion-check-advertencias" type="checkbox" class="mt-0.5 accent-amber-500" />
+                            <span class="text-sm text-amber-300">Entiendo las advertencias y quiero continuar con la conversión.</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="cotizacion-conversion-error-general" class="hidden" role="alert">
+                <p id="cotizacion-conversion-error-general-texto" class="text-sm text-red-300"></p>
+            </div>
+        </div>
+
+        <div id="cotizacion-conversion-footer" class="cot-dialog__footer hidden">
+            <button id="cotizacion-modal-cancelar" type="button" class="cot-btn">
+                Cancelar
+            </button>
+            <button id="cotizacion-btn-confirmar-conversion" type="button" disabled class="cot-btn cot-btn--primary">
+                <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                Confirmar conversión
+            </button>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    @if (puedeConvertir)
+    {
+        <script src="~/js/cotizacion-conversion.js" asp-append-version="true"></script>
+    }
+    @if (puedeCancelar)
+    {
+        <script src="~/js/cotizacion-cancelar.js" asp-append-version="true"></script>
+    }
 }
