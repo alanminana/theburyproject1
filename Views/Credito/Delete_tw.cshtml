@@ -26,31 +26,11 @@
     };
 }
 
-<header class="topbar">
-    <div class="shell topbar-inner">
-        <div class="brand">
-            <span class="brand-badge">
-                <span class="material-symbols-outlined" style="color:var(--pal-white);font-size:18px" aria-hidden="true">credit_score</span>
-            </span>
-            Creditos
-        </div>
-        <nav class="breadcrumb" style="margin-left:.5rem" aria-label="Migas de pan">
-            <span class="sep">/</span>
-            <a asp-controller="Credito" asp-action="Index">Creditos</a>
-            <span class="sep">/</span>
-            <span style="color:var(--pal-neutral-300)">Eliminar @creditoLabel</span>
-        </nav>
-        <div style="margin-left:auto" class="flex items-center gap-2">
-            <span class="hide-mobile text-xs muted-2 mono">Casa Central</span>
-            <div class="w-8 h-8 rounded-full bg-slate-700 grid place-items-center text-xs font-semibold text-slate-200" aria-hidden="true">LF</div>
-        </div>
-    </div>
-</header>
-
-<div class="shell" style="padding-top:1.5rem;padding-bottom:3rem;max-width:560px">
+<div class="cred-t3">
+<div class="shell cred-shell cred-shell--form">
     <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
         <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>
-        Volver a creditos
+        Volver al detalle
     </a>
 
     @if (TempData["Error"] is string errorMsg)
@@ -61,21 +41,21 @@
         </div>
     }
 
-    <div class="card card-pad" style="margin-top:1rem;border-color:color-mix(in srgb, var(--pal-danger-500) 30%, transparent)">
+    <section class="card card-pad cred-borrar" aria-labelledby="borrar-titulo">
         <div class="flex items-start gap-3">
             <div class="w-11 h-11 rounded-xl grid place-items-center shrink-0" style="background:color-mix(in srgb, var(--pal-danger-500) 12%, transparent);border:1px solid color-mix(in srgb, var(--pal-danger-500) 30%, transparent)">
                 <span class="material-symbols-outlined" style="color:var(--pal-danger-400);font-size:24px" aria-hidden="true">delete_forever</span>
             </div>
             <div class="flex-1">
-                <h1 class="text-lg font-semibold text-white">Eliminar credito <span class="mono">@creditoLabel</span></h1>
-                <p class="text-sm muted mt-1">Esta accion elimina el credito de forma permanente. No se puede deshacer.</p>
+                <h1 id="borrar-titulo" class="page-title">Eliminar crédito <span class="mono">@creditoLabel</span></h1>
+                <p class="text-sm muted mt-1">Esta acción elimina el crédito de forma permanente. No se puede deshacer.</p>
             </div>
         </div>
 
-        <div class="card-2" style="padding:1rem 1.1rem;border-radius:12px;margin-top:1.25rem">
-            <dl class="kv">
+        <div class="card-2 cred-borrar__datos">
+            <dl class="kv cred-facts">
                 <div class="kv-row"><dt>Id</dt><dd class="mono">@Model.Id</dd></div>
-                <div class="kv-row"><dt>N° de credito</dt><dd class="mono">@creditoLabel</dd></div>
+                <div class="kv-row"><dt>N° de crédito</dt><dd class="mono">@creditoLabel</dd></div>
                 <div class="kv-row"><dt>Cliente</dt><dd>@(Model.ClienteNombre ?? "-")</dd></div>
                 <div class="kv-row"><dt>Estado</dt><dd><span class="chip @estadoBg">@Model.Estado</span></dd></div>
                 <div class="kv-row"><dt>Monto solicitado</dt><dd class="num">@Model.MontoSolicitado.ToString("C2")</dd></div>
@@ -91,10 +71,10 @@
 
         <div class="alert alert-bad" style="margin-top:1rem">
             <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-            <div>Solo se pueden eliminar creditos sin cuotas pagadas. Si el credito tuviera pagos, usa <strong>Cancelar</strong> en lugar de eliminar.</div>
+            <div>Solo se pueden eliminar créditos sin cuotas pagadas. Si el crédito tuviera pagos, usá <strong>Cancelar crédito</strong> desde el detalle en lugar de eliminar.</div>
         </div>
 
-        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" style="margin-top:1.25rem">
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" style="margin-top:1.25rem" data-prevent-double-submit>
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="Id" />
             @if (returnUrl != null)
@@ -110,9 +90,11 @@
                 </button>
             </div>
         </form>
-    </div>
+    </section>
+</div>
 </div>
 
 @section Styles {
     <partial name="_CreditoModuleStyles" />
+    <link rel="stylesheet" href="~/css/credito-pantallas.css" asp-append-version="true" />
 }
