@@ -403,7 +403,7 @@
                 <h2>Venta</h2>
                 <div class="field"><span>Número</span><span>@Model.Venta.Numero</span></div>
                 <div class="field"><span>Fecha</span><span>@Model.Venta.FechaVenta.ToString("dd/MM/yyyy HH:mm")</span></div>
-                <div class="field"><span>Tipo de pago</span><span>@Model.Venta.TipoPago</span></div>
+                <div class="field"><span>Tipo de pago</span><span>@(Model.Venta.TipoPago == TipoPago.CreditoPersonal ? "Crédito Personal" : Model.Venta.TipoPago.GetDisplayName())</span></div>
                 @if (!string.IsNullOrWhiteSpace(Model.Totales.NombrePlanPagoSnapshot) || Model.Totales.CantidadCuotas.HasValue)
                 {
                     var planLabel = !string.IsNullOrWhiteSpace(Model.Totales.NombrePlanPagoSnapshot)

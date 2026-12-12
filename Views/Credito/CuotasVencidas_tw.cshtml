@@ -175,7 +175,9 @@
                                         <td class="v-cuota" data-label="Cuota">
                                             <div class="flex items-center gap-2">
                                                 <span class="cuota-n venc">@cuota.NumeroCuota</span>
-                                                <span class="chip @EstadoChip(cuota.Estado)">@cuota.EstadoTexto</span>
+                                                @* Misma regla que Credito/Details: la cuota vencida por fecha se muestra así aunque el estado aún no se haya sincronizado. *@
+                                                @{ var vencidaSinSincronizar = cuota.EstaVencida && cuota.Estado == EstadoCuota.Pendiente; }
+                                                <span class="chip @(vencidaSinSincronizar ? "chip-bad" : EstadoChip(cuota.Estado))">@(vencidaSinSincronizar ? "Vencida" : cuota.EstadoTexto)</span>
                                             </div>
                                         </td>
                                         <td class="v-venc" data-label="Vencimiento">@cuota.FechaVencimiento.ToString("dd/MM/yyyy")</td>

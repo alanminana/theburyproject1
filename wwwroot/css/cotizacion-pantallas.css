@@ -511,6 +511,7 @@ body.cot-print {
 
 .cot-print td { border-bottom: 1px solid #d1d5db; padding: 9px; vertical-align: top; }
 .cot-print .items .item-nombre { font-weight: 700; }
+.cot-print .items .item-servicio { display: block; margin-top: 2px; color: #4b5563; font-size: 12px; font-weight: 400; }
 .cot-print .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cot-print .ajuste { margin-top: 24px; }
 .cot-print .ajuste table { margin-top: 0; }

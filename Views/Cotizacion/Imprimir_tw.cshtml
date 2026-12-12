@@ -5,7 +5,6 @@
     Layout = null;
     var cliente = Model.ClienteNombre ?? Model.NombreClienteLibre ?? "Cliente mostrador";
     var titulo = $"Cotización {Model.Numero}";
-    var totalMostrar = Model.TotalSeleccionado ?? Model.TotalBase;
     // DESCUENTO-PERMISO-01: sin ventas.discount no se imprime el desglose de descuentos manuales.
     var puedeDescuentos = User.PuedeAplicarDescuentos();
     var tieneDescuento = puedeDescuentos && Model.Detalles.Any(d => d.DescuentoPorcentajeSnapshot.HasValue || d.DescuentoImporteSnapshot.HasValue);
@@ -122,7 +121,17 @@
                 @foreach (var item in Model.Detalles)
                 {
                     <tr>
-                        <td class="item-nombre">@item.NombreProductoSnapshot</td>
+                        <td class="item-nombre">
+                            @item.NombreProductoSnapshot
+                            @if (item.EntregaCajaCerrada)
+                            {
+                                <span class="item-servicio">Caja cerrada (sin armado)</span>
+                            }
+                            else if (item.TipoArmado.HasValue)
+                            {
+                                <span class="item-servicio">@item.TipoArmado.Value.NombreVisible() · @item.Cantidad × @item.ArmadoPrecioUnitario.ToString("C2") = @item.ArmadoSubtotal.ToString("C2")</span>
+                            }
+                        </td>
                         <td class="muted" data-label="Código">@item.CodigoProductoSnapshot</td>
                         <td class="number" data-label="Cantidad">@item.Cantidad</td>
                         <td class="number" data-label="Precio unit.">@item.PrecioUnitarioSnapshot.ToString("C2")</td>
@@ -204,12 +213,25 @@
             {
                 <div class="total-row"><span>Descuento total</span><strong>@Model.DescuentoTotal.ToString("C2")</strong></div>
             }
+            @* Mismos conceptos y orden que el PDF (CotizacionPdfService.RenderTotales): todos los importes vienen del modelo. *@
+            @if (Model.EnvioIncluidoEnTotal && Model.ImporteArmados > 0)
+            {
+                <div class="total-row" data-concepto="armados"><span>Armados</span><strong>@Model.ImporteArmados.ToString("C2")</strong></div>
+            }
+            @if (Model.EnvioIncluidoEnTotal && Model.TieneEnvio)
+            {
+                <div class="total-row" data-concepto="envio"><span>@(Model.TipoEnvio?.NombreVisible() ?? "Envío")</span><strong>@Model.ImporteEnvio.ToString("C2")</strong></div>
+            }
             <div class="total-row"><span>Total base</span><strong>@Model.TotalBase.ToString("C2")</strong></div>
             @if (Model.TotalSeleccionado.HasValue && Model.TotalSeleccionado != Model.TotalBase)
             {
                 <div class="total-row"><span>Total c/ plan</span><strong>@Model.TotalSeleccionado.Value.ToString("C2")</strong></div>
             }
-            <div class="total-row"><span>Total</span><strong>@totalMostrar.ToString("C2")</strong></div>
+            @if (!Model.EnvioIncluidoEnTotal && Model.TieneEnvio)
+            {
+                <div class="total-row" data-concepto="envio"><span>@(Model.TipoEnvio?.NombreVisible() ?? "Envío")</span><strong>@Model.ImporteEnvio.ToString("C2")</strong></div>
+            }
+            <div class="total-row"><span>Total</span><strong>@Model.TotalACobrar.ToString("C2")</strong></div>
         </section>
 
         @if (!string.IsNullOrWhiteSpace(Model.Observaciones))

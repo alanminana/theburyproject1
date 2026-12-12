@@ -118,6 +118,9 @@
                     <h2 id="vs-decision-titulo" class="vs-card__title">Antes de confirmar</h2>
                 </div>
                 <div class="vs-card__body">
+                    @* El POST exige ventas.delete; sin el permiso no se ofrece una confirmación que terminaría en acceso denegado. *@
+                    @if (User.TienePermiso("ventas", "delete"))
+                    {
                     <div class="vs-notice vs-notice--danger">
                         <span class="material-symbols-outlined" aria-hidden="true">warning</span>
                         <div>
@@ -142,6 +145,14 @@
                         <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-ghost">Volver al detalle</a>
                         </div>
                     </form>
+                    }
+                    else
+                    {
+                        <p role="status">No tenés permiso para eliminar ventas.</p>
+                        <div class="vs-actions">
+                            <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-ghost">Volver al detalle</a>
+                        </div>
+                    }
                 </div>
             </div>
         </aside>
