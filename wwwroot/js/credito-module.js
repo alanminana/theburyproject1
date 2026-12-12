@@ -49,96 +49,6 @@
         }
     }
 
-    function bindModalController(options) {
-        var modalSelector = options && options.modalSelector ? options.modalSelector : '[data-credito-modal]';
-        var modals = Array.from(document.querySelectorAll(modalSelector));
-
-        if (!modals.length) {
-            return {
-                open: function () { },
-                close: function () { }
-            };
-        }
-
-        function getModal(target) {
-            if (!target) return null;
-            return document.querySelector(modalSelector + '[data-credito-modal="' + target + '"]');
-        }
-
-        function open(target) {
-            var modal = getModal(target);
-            if (!modal) return;
-
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            modal.classList.add('open');
-            document.body.classList.add('overflow-hidden');
-
-            var autofocusField = modal.querySelector('textarea, input, button[type="submit"]');
-            if (autofocusField) {
-                window.requestAnimationFrame(function () {
-                    autofocusField.focus();
-                });
-            }
-
-            refreshScrollAffordance(modal);
-        }
-
-        function close(modal) {
-            if (!modal) return;
-
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            modal.classList.remove('open');
-
-            var stillOpen = modals.some(function (item) {
-                return !item.classList.contains('hidden') || item.classList.contains('open');
-            });
-
-            if (!stillOpen) {
-                document.body.classList.remove('overflow-hidden');
-            }
-        }
-
-        document.addEventListener('click', function (event) {
-            var openTrigger = event.target.closest('[data-credito-modal-action="open"]');
-            if (openTrigger) {
-                event.preventDefault();
-                open(openTrigger.getAttribute('data-credito-modal-target'));
-                return;
-            }
-
-            var closeTrigger = event.target.closest('[data-credito-modal-action="close"]');
-            if (closeTrigger) {
-                event.preventDefault();
-                close(closeTrigger.closest(modalSelector));
-            }
-        });
-
-        modals.forEach(function (modal) {
-            modal.addEventListener('click', function (event) {
-                if (event.target === modal) {
-                    close(modal);
-                }
-            });
-        });
-
-        document.addEventListener('keydown', function (event) {
-            if (event.key !== 'Escape') return;
-
-            modals.forEach(function (modal) {
-                if (!modal.classList.contains('hidden')) {
-                    close(modal);
-                }
-            });
-        });
-
-        return {
-            open: open,
-            close: close
-        };
-    }
-
     // Compartida entre credito-pagar-cuota.js y credito-adelanto.js: ambos formatean
     // la fecha comercial (ISO -> dd/mm/yyyy) devuelta por el preview del servidor.
     function formatearFechaIso(valor) {
@@ -175,7 +85,6 @@
     }
 
     TheBury.CreditoModule = {
-        bindModalController: bindModalController,
         formatearFechaIso: formatearFechaIso,
         initGaranteToggle: initGaranteToggle,
         initSharedUi: initSharedUi,
