@@ -89,7 +89,7 @@ main:has(.cfg-barra) { scroll-padding-bottom: 13rem; }
 .cfg-escala__medio, .cfg-punto--medio { fill: var(--pal-neutral-600); background: var(--pal-neutral-600); }
 .cfg-escala__alto, .cfg-punto--alto { fill: var(--pal-success-500); background: var(--pal-success-500); }
 .cfg-escala-ejes { display: flex; justify-content: space-between; margin-top: .25rem; color: var(--pal-neutral-400); font-size: .75rem; }
-.cfg-leyenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin: .9rem 0 0; padding: 0; list-style: none; }
+.cfg-leyenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin: .9rem 0 0; padding: 0; list-style: none; }
 .cfg-leyenda[hidden] { display: none; }
 .cfg-leyenda li { padding: .7rem .8rem; border: 1px solid var(--pal-neutral-800); border-radius: .625rem; background: var(--pal-neutral-900); color: var(--pal-neutral-400); font-size: .75rem; line-height: 1.45; }
 .cfg-leyenda strong { display: flex; align-items: center; gap: .4rem; margin-bottom: .2rem; color: var(--pal-neutral-100); font-size: .8125rem; }
