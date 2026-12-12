@@ -1,0 +1,25 @@
+@* Encabezado común de las pantallas de Configuración general. Recibe "ConfigPagoTab" y "CfgSubtitulo" en ViewData.
+   Con "CfgSinExito" la pantalla muestra su propio resultado. *@
+<header class="cfgpago-head">
+    <h1 class="cfgpago-title">Configuración</h1>
+    <p class="cfgpago-sub">@ViewData["CfgSubtitulo"]</p>
+    <div class="cfgpago-tabs-slot">
+        <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" />
+    </div>
+</header>
+
+@if (ViewData["CfgSinExito"] == null && TempData["Success"] != null)
+{
+    <div class="alert-erp alert-erp-success cfg-aviso" role="status">
+        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <span>@TempData["Success"]</span>
+    </div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert-erp alert-erp-error cfg-aviso" role="alert">
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>@TempData["Error"]</span>
+    </div>
+}

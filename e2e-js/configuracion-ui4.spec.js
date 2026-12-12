@@ -1,0 +1,198 @@
+// @ts-check
+/**
+ * Configuración general (Datos de cliente, Rentabilidad, Prefijos, Envíos y armados, Recálculo de puntajes):
+ * aviso de cambios sin guardar, validación junto al campo, un solo envío y confirmación del recálculo.
+ *
+ * Sin app ni base: corre configuracion-general.js, csp-actions.js, shared-ui.js y el confirmador reales bajo CSP estricta.
+ *
+ * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js configuracion-ui4
+ * Otros motores:  agregar --browser=firefox  o  --browser=webkit
+ */
+const { test, expect } = require('playwright/test');
+const fs = require('fs');
+const path = require('path');
+
+const ORIGIN = 'http://harness.test';
+const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').replace(/^﻿/, '');
+const sinComentarios = (razor) => razor.replace(/@\*[\s\S]*?\*@/g, '');
+const PARTIAL = sinComentarios(leer('Views/Shared/_ConfirmModal.cshtml'));
+const SCORING = sinComentarios(leer('Views/Mantenimiento/ScoringGlobal_tw.cshtml'));
+const PASOS = (SCORING.match(/<ol class="cfg-pasos"[\s\S]*?<\/ol>/) || [''])[0]
+    .replace(/asp-action="(\w+)"/g, 'action="/Mantenimiento/$1"')
+    .replace(/@Html\.AntiForgeryToken\(\)/g, '<input type="hidden" name="__RequestVerificationToken" value="t">');
+
+const BARRA = `<div class="cfg-barra" data-cfg-barra>
+  <p data-cfg-estado>Sin cambios pendientes</p>
+  <button type="reset" data-cfg-descartar hidden>Descartar</button>
+  <button type="submit">Guardar</button>
+</div>`;
+
+async function montar(page, cuerpo) {
+    const posts = [];
+    const errores = [];
+    page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+    page.on('pageerror', (e) => errores.push(e.message));
+    const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/configuracion-general.css"></head>
+<body><div class="cfg-page">${cuerpo}</div>${PARTIAL}<script src="/js/csp-actions.js"></script><script src="/js/shared-ui.js"></script><script src="/js/configuracion-general.js"></script></body></html>`;
+
+    await page.route(`${ORIGIN}/**`, async (route) => {
+        const req = route.request();
+        const url = new URL(req.url());
+        if (/\.(css|js)$/.test(url.pathname)) {
+            return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: leer(`wwwroot${url.pathname}`) });
+        }
+        if (url.pathname === '/') {
+            return route.fulfill({
+                contentType: 'text/html; charset=utf-8', body: html,
+                headers: { 'content-security-policy': "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src data:" },
+            });
+        }
+        posts.push({ ruta: url.pathname, datos: new URLSearchParams(req.postData() || '') });
+        // Respuesta demorada: el segundo gesto llega mientras el primero sigue en curso. 204 conserva el documento.
+        await new Promise((listo) => setTimeout(listo, 900));
+        return route.fulfill({ status: 204 });
+    });
+    await page.goto(`${ORIGIN}/`);
+    return { posts, errores };
+}
+
+const click = (page, selector) => page.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), selector);
+
+test('las vistas de configuración protegen el envío y marcan sus formularios', () => {
+    for (const vista of ['ConfiguracionCliente', 'ConfiguracionRentabilidad', 'PrefijosNumeracion', 'ServiciosVenta']) {
+        const texto = sinComentarios(leer(`Views/${vista}/Index_tw.cshtml`));
+        expect(texto, vista).toMatch(/data-cfg-form data-prevent-double-submit/);
+        expect(texto, vista).not.toMatch(/<style|\sstyle=|\son[a-z]+=/);
+    }
+    expect(PASOS.match(/<form /g)).toHaveLength(2);
+});
+
+test('el aviso de cambios sin guardar aparece, se descarta y protege la salida', async ({ page }) => {
+    const { errores } = await montar(page, `<form method="post" action="/guardar" data-cfg-form>
+      <label for="d">Días</label><input id="d" name="Dias" type="number" value="180">${BARRA}</form>`);
+    const estado = page.locator('[data-cfg-estado]');
+    const descartar = page.getByRole('button', { name: 'Descartar' });
+    await expect(estado).toHaveText('Sin cambios pendientes');
+    await expect(descartar).toBeHidden();
+
+    await page.locator('#d').fill('90');
+    await expect(estado).toHaveText('Hay cambios sin guardar');
+    const bloqueada = await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    expect(bloqueada).toBe(true);
+
+    await descartar.click();
+    await expect(page.locator('#d')).toHaveValue('180');
+    await expect(estado).toHaveText('Sin cambios pendientes');
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(false);
+    expect(errores).toEqual([]);
+});
+
+test('un formulario devuelto con errores se presenta como pendiente y la solo lectura no avisa', async ({ page }) => {
+    const { errores } = await montar(page, `<form method="post" action="/a" data-cfg-form data-cfg-rechazado="si"><input name="x" value="1">${BARRA}</form>
+      <form method="post" action="/b" data-cfg-form data-cfg-rechazado="no"><input name="y" value="1" readonly><div data-cfg-barra><a href="/">Cancelar</a></div></form>`);
+    await expect(page.locator('[data-cfg-estado]')).toHaveText('Hay cambios sin guardar');
+    await expect(page.getByRole('button', { name: 'Descartar' })).toBeHidden();
+    expect(errores).toEqual([]);
+});
+
+test('prefijos: el ejemplo sigue lo escrito y un formato inválido no se envía', async ({ page }) => {
+    const { posts, errores } = await montar(page, `<form method="post" action="/PrefijosNumeracion/Guardar" data-cfg-form data-prevent-double-submit>
+      <label for="p">Prefijo de Venta</label><output id="p-ejemplo" data-sufijo="-202610-000001">VTA-202610-000001</output>
+      <input id="p" name="Items[0].Prefijo" value="VTA" maxlength="5" pattern="\\s*[A-Za-z0-9]+(-[A-Za-z0-9]+)*\\s*" data-defecto="VTA"
+             data-cfg-prefijo data-cfg-validar data-msg-formato="Usá letras o números." aria-describedby="p-error">
+      <span class="cfg-error" id="p-error" role="alert"></span>${BARRA}</form>`);
+
+    await page.locator('#p').fill('ab-c');
+    await expect(page.locator('#p-ejemplo')).toHaveText('AB-C-202610-000001');
+    await page.locator('#p').fill('');
+    await expect(page.locator('#p-ejemplo')).toHaveText('VTA-202610-000001');
+
+    await page.locator('#p').fill('!!');
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#p-error')).toHaveText('Usá letras o números.');
+    await expect(page.locator('#p')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#p')).toBeFocused();
+    expect(posts).toHaveLength(0);
+
+    await page.locator('#p').fill('VQA');
+    await expect(page.locator('#p-error')).toBeEmpty();
+    await click(page, 'button[type="submit"]');
+    await click(page, 'button[type="submit"]');
+    await expect.poll(() => posts.length).toBe(1);
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].datos.get('Items[0].Prefijo')).toBe('VQA');
+    expect(errores).toEqual([]);
+});
+
+test('rentabilidad: la escala sigue los valores y un rango invertido oculta la leyenda', async ({ page }) => {
+    const { errores } = await montar(page, `<input data-cfg-bajo type="number" value="20"><input data-cfg-alto type="number" value="35">
+      <p data-cfg-escala-aviso hidden>Rango inválido</p>
+      <svg data-cfg-escala viewBox="0 0 100 8"><rect data-cfg-tramo="bajo"></rect><rect data-cfg-tramo="medio"></rect><rect data-cfg-tramo="alto"></rect></svg>
+      <ul data-cfg-leyenda><li>Menos de <span data-cfg-valor-bajo></span>, desde <span data-cfg-valor-alto></span></li></ul>`);
+    await expect(page.locator('[data-cfg-tramo="medio"]')).toHaveAttribute('width', '15');
+
+    await page.locator('[data-cfg-bajo]').fill('50');
+    await expect(page.locator('[data-cfg-escala-aviso]')).toBeVisible();
+    await expect(page.locator('[data-cfg-leyenda]')).toBeHidden();
+
+    await page.locator('[data-cfg-alto]').fill('60');
+    await expect(page.locator('[data-cfg-leyenda]')).toBeVisible();
+    await expect(page.locator('[data-cfg-tramo="alto"]')).toHaveAttribute('width', '40');
+    await expect(page.locator('[data-cfg-valor-bajo]')).toHaveText('50 %');
+    expect(errores).toEqual([]);
+});
+
+test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloquea las dos acciones', async ({ page }) => {
+    const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
+    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
+    const previa = page.getByRole('button', { name: /Vista previa/ });
+    const modal = page.locator('#confirmModal');
+
+    await ejecutar.click();
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(ejecutar).toBeEnabled();
+    await expect(previa).toBeEnabled();
+    expect(posts).toHaveLength(0);
+
+    await ejecutar.click();
+    await modal.getByRole('button', { name: 'Ejecutar' }).click();
+    await expect(ejecutar).toBeDisabled();
+    await expect(previa).toBeDisabled();
+    await expect(page.locator('[data-cfg-ocupado]')).toContainText('No cierres la página');
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].datos.get('preview')).toBe('false');
+    expect(errores).toEqual([]);
+});
+
+test('recálculo: un corte de red libera las dos acciones sin reenviar', async ({ page }) => {
+    const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
+    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
+    const previa = page.getByRole('button', { name: /Vista previa/ });
+
+    await ejecutar.click();
+    await page.locator('#confirmModal').getByRole('button', { name: 'Ejecutar' }).click();
+    await expect(previa).toBeDisabled();
+
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(ejecutar).toBeEnabled();
+    await expect(previa).toBeEnabled();
+    await expect(page.locator('[data-cfg-ocupado]')).toHaveText('');
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(errores).toEqual([]);
+});
+
+test('recálculo: la vista previa demorada se envía una sola vez', async ({ page }) => {
+    const { posts } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
+    const selector = 'input[name="preview"][value="true"] ~ button';
+    await click(page, selector);
+    await click(page, selector);
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].datos.get('preview')).toBe('true');
+});
