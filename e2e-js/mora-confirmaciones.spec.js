@@ -167,3 +167,22 @@ test('registrar un pago: un segundo envío antes de la respuesta no registra dos
     await asentar(page);
     expect(envios.length).toBe(1);
 });
+
+// Backlog residual (DEF-05): `.input-erp` fija 44px de alto y recortaba los textarea de la ficha.
+test('los textarea de la ficha respetan sus filas y no quedan recortados', async ({ page }) => {
+    const areas = VISTA.match(/<textarea\b[^>]*input-erp[^>]*><\/textarea>/g) || [];
+    expect(areas).toHaveLength(3);
+    await page.setContent(`<!doctype html><body>${areas.join('')}</body>`);
+    for (const hoja of ['tailwind.css', 'shared-components.css', 'mora-clientes.css']) {
+        await page.addStyleTag({ path: path.join(__dirname, '..', 'wwwroot', 'css', hoja) });
+    }
+    const medidas = await page.locator('textarea').evaluateAll((lista) => lista.map((t) => {
+        const area = /** @type {HTMLTextAreaElement} */ (t);
+        area.value = 'uno\ndos';
+        return { alto: area.getBoundingClientRect().height, sobrante: area.scrollHeight - area.clientHeight };
+    }));
+    for (const { alto, sobrante } of medidas) {
+        expect(alto).toBeGreaterThanOrEqual(70);
+        expect(sobrante).toBeLessThanOrEqual(0);
+    }
+});
