@@ -1,30 +1,22 @@
 @model TheBuryProject.ViewModels.UsuarioDetalleViewModel
+@inject TheBuryProject.Services.Interfaces.IRolService RolesService
 @{
     ViewData["Title"] = $"Usuario: {Model.UserName}";
     var returnUrl = ViewData["ReturnUrl"] as string;
     var isLocked = Model.LockoutEnabled && Model.LockoutEnd.HasValue && Model.LockoutEnd > DateTimeOffset.UtcNow;
+    // El bloqueo sin fecha se guarda como DateTimeOffset.MaxValue: mostrar "31/12/9999" no informa nada.
+    var bloqueoIndefinido = isLocked && Model.LockoutEnd!.Value.Year >= 9999;
     var statusLabel = !Model.Activo ? "Inactivo" : isLocked ? "Bloqueado" : !Model.EmailConfirmed ? "Sin confirmar" : "Activo";
-    var statusClasses = !Model.Activo
-        ? "bg-slate-500/10 text-slate-300"
+    var statusBadge = !Model.Activo
+        ? "badge-erp-neutral"
         : isLocked
-            ? "bg-rose-500/10 text-rose-400"
+            ? "badge-erp-danger"
             : !Model.EmailConfirmed
-                ? "bg-amber-500/10 text-amber-400"
-                : "bg-emerald-500/10 text-emerald-400";
-
-    var permisosAgrupados = Model.Permisos
-        .Select(permiso =>
-        {
-            var parts = permiso.Split('.', 2, StringSplitOptions.TrimEntries);
-            return new
-            {
-                Modulo = parts.Length > 0 ? parts[0] : permiso,
-                Accion = parts.Length > 1 ? parts[1] : permiso
-            };
-        })
-        .GroupBy(p => p.Modulo)
-        .OrderBy(g => g.Key)
-        .ToList();
+                ? "badge-erp-warning"
+                : "badge-erp-success";
+    var puedeEditar = User.TienePermiso("usuarios", "update");
+    var nombreCompleto = $"{Model.Nombre} {Model.Apellido}".Trim();
+    var iniciales = Model.UserName.Length > 1 ? Model.UserName[..2].ToUpperInvariant() : Model.UserName.ToUpperInvariant();
 
     string Humanize(string value)
     {
@@ -36,261 +28,280 @@
         var normalized = value.Replace("-", " ").Replace("_", " ").Trim();
         return char.ToUpperInvariant(normalized[0]) + normalized[1..];
     }
+
+    // Nombres de módulos y acciones del catálogo (los mismos que muestra la pantalla de permisos por rol);
+    // si un claim no está en el catálogo se muestra su clave.
+    var modulos = Model.Permisos.Count > 0
+        ? await RolesService.GetAllModulosAsync()
+        : new List<TheBuryProject.Models.Entities.ModuloSistema>();
+
+    var permisosAgrupados = Model.Permisos
+        .Select(permiso =>
+        {
+            var parts = permiso.Split('.', 2, StringSplitOptions.TrimEntries);
+            return new { Modulo = parts[0], Accion = parts.Length > 1 ? parts[1] : permiso };
+        })
+        .GroupBy(p => p.Modulo)
+        .Select(g =>
+        {
+            var modulo = modulos.FirstOrDefault(m => string.Equals(m.Clave, g.Key, StringComparison.OrdinalIgnoreCase));
+            return new
+            {
+                Nombre = modulo?.Nombre ?? Humanize(g.Key),
+                Acciones = g.Select(p => modulo?.Acciones
+                        .FirstOrDefault(a => string.Equals(a.Clave, p.Accion, StringComparison.OrdinalIgnoreCase))?.Nombre
+                        ?? Humanize(p.Accion))
+                    .OrderBy(n => n)
+                    .ToList()
+            };
+        })
+        .OrderBy(g => g.Nombre)
+        .ToList();
 }
 
-<div class="max-w-6xl mx-auto space-y-8">
-    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div class="flex items-start gap-3">
+<div class="max-w-6xl mx-auto space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3 min-w-0">
             @if (!string.IsNullOrWhiteSpace(returnUrl))
             {
-                <a href="@returnUrl"
-                   class="mt-1 p-2 rounded-lg hover:bg-slate-800 transition-colors no-underline text-inherit">
-                    <span class="material-symbols-outlined">arrow_back</span>
+                <a href="@returnUrl" class="btn-erp-icon shrink-0" aria-label="Volver">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
                 </a>
             }
             else
             {
-                <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="usuarios"
-                   class="mt-1 p-2 rounded-lg hover:bg-slate-800 transition-colors no-underline text-inherit">
-                    <span class="material-symbols-outlined">arrow_back</span>
+                <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="usuarios" class="btn-erp-icon shrink-0" aria-label="Volver">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
                 </a>
             }
-            <div class="space-y-2">
-                <div class="flex items-center gap-3">
-                    <h1 class="text-3xl font-black tracking-tight text-white">@Model.UserName</h1>
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold @statusClasses">
-                        @statusLabel
-                    </span>
+            <div class="hidden sm:flex size-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-slate-200" aria-hidden="true">@iniciales</div>
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h1 class="text-2xl font-black tracking-tight text-white break-all">@Model.UserName</h1>
+                    <span class="badge-erp @statusBadge">@statusLabel</span>
                 </div>
-                <p class="text-sm text-slate-400">
-                    Detalle del usuario, sus roles asignados y los permisos efectivos heredados por RBAC.
-                </p>
+                <p class="text-sm text-slate-400 break-all">@(nombreCompleto.Length > 0 ? nombreCompleto + " · " : "")@Model.Email</p>
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        @if (puedeEditar)
+        {
             <a asp-controller="Seguridad" asp-action="EditUsuario" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrl"
-               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors no-underline">
-                <span class="material-symbols-outlined text-sm">edit</span>
+               class="btn-erp-primary justify-center">
+                <span class="material-symbols-outlined icon-erp-sm" aria-hidden="true">edit</span>
                 Editar
             </a>
-        </div>
+        }
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Email</p>
-            <p class="text-base font-semibold text-white mt-2 break-all">@Model.Email</p>
-        </div>
-        <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Roles</p>
-            <p class="text-3xl font-black text-white mt-2">@Model.Roles.Count</p>
-        </div>
-        <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Permisos efectivos</p>
-            <p class="text-3xl font-black text-white mt-2">@Model.Permisos.Count</p>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <section class="xl:col-span-1 rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
-            <div>
-                <h2 class="text-lg font-bold text-white">Acceso y estado</h2>
-                <p class="text-sm text-slate-400 mt-1">Información base de la cuenta.</p>
-            </div>
-
-            <div class="space-y-4 text-sm">
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Usuario</p>
-                    <p class="font-semibold text-white mt-1">@Model.UserName</p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Nombre</p>
-                    <p class="font-semibold text-white mt-1">
-                        @if (!string.IsNullOrWhiteSpace(Model.Nombre) || !string.IsNullOrWhiteSpace(Model.Apellido))
-                        {
-                            @($"{Model.Nombre} {Model.Apellido}".Trim())
-                        }
-                        else
-                        {
-                            <span class="text-slate-500 italic">No informado</span>
-                        }
-                    </p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Teléfono</p>
-                    <p class="font-semibold text-white mt-1">
-                        @if (!string.IsNullOrWhiteSpace(Model.Telefono))
-                        {
-                            @Model.Telefono
-                        }
-                        else
-                        {
-                            <span class="text-slate-500 italic">No informado</span>
-                        }
-                    </p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Sucursal</p>
-                    <p class="font-semibold text-white mt-1">
-                        @if (!string.IsNullOrWhiteSpace(Model.Sucursal))
-                        {
-                            @Model.Sucursal
-                        }
-                        else
-                        {
-                            <span class="text-slate-500 italic">Sin sucursal</span>
-                        }
-                    </p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Email confirmado</p>
-                    @if (Model.EmailConfirmed)
-                    {
-                        <p class="font-semibold text-white mt-1">Sí</p>
-                    }
-                    else
-                    {
-                        <div class="flex items-center gap-3 mt-1">
-                            <p class="font-semibold text-amber-400">No</p>
-                            <form asp-controller="Usuarios" asp-action="ConfirmarEmail" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrl" method="post" class="inline">
-                                @Html.AntiForgeryToken()
-                                <button type="submit"
-                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-700 text-amber-400 hover:bg-amber-500/20 transition-colors border border-amber-300 border-amber-700">
-                                    <span class="material-symbols-outlined text-sm">mark_email_read</span>
-                                    Confirmar email
-                                </button>
-                            </form>
-                        </div>
-                    }
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bloqueo</p>
-                    <p class="font-semibold text-white mt-1">
-                        @(isLocked ? $"Bloqueado hasta {Model.LockoutEnd:dd/MM/yyyy HH:mm}" : "No bloqueado")
-                    </p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Creado</p>
-                    <p class="font-semibold text-white mt-1">@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</p>
-                </div>
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Último acceso</p>
-                    <p class="font-semibold text-white mt-1">
-                        @if (Model.UltimoAcceso.HasValue)
-                        {
-                            @Model.UltimoAcceso.Value.ToString("dd/MM/yyyy HH:mm")
-                        }
-                        else
-                        {
-                            <span class="text-slate-500 italic">Nunca</span>
-                        }
-                    </p>
-                </div>
-                @if (!Model.Activo)
-                {
-                    <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4 space-y-4">
+    @if (!Model.Activo)
+    {
+        <section class="rounded-xl border border-slate-700 bg-slate-800/50 p-4 sm:p-5" aria-labelledby="estadoCuentaTitulo">
+            <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-slate-300" aria-hidden="true">person_off</span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="estadoCuentaTitulo" class="text-sm font-bold text-white">Cuenta inactiva: no puede iniciar sesión</h2>
+                    <dl class="mt-3 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
                         <div>
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fecha de desactivaci&oacute;n</p>
-                            <p class="font-semibold text-white mt-1">
+                            <dt class="text-xs font-semibold text-slate-400">Fecha de desactivaci&oacute;n</dt>
+                            <dd class="font-semibold text-white">
                                 @if (Model.FechaDesactivacion.HasValue)
                                 {
                                     @Model.FechaDesactivacion.Value.ToString("dd/MM/yyyy HH:mm")
                                 }
                                 else
                                 {
-                                    <span class="text-slate-500 italic">No informado</span>
+                                    <span class="text-slate-400 italic">No informado</span>
                                 }
-                            </p>
+                            </dd>
                         </div>
                         <div>
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Desactivado por</p>
-                            <p class="font-semibold text-white mt-1">
+                            <dt class="text-xs font-semibold text-slate-400">Desactivado por</dt>
+                            <dd class="font-semibold text-white break-all">
                                 @if (!string.IsNullOrWhiteSpace(Model.DesactivadoPor))
                                 {
                                     @Model.DesactivadoPor
                                 }
                                 else
                                 {
-                                    <span class="text-slate-500 italic">No informado</span>
+                                    <span class="text-slate-400 italic">No informado</span>
                                 }
-                            </p>
+                            </dd>
                         </div>
                         <div>
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Motivo de desactivaci&oacute;n</p>
-                            <p class="font-semibold text-white mt-1">
+                            <dt class="text-xs font-semibold text-slate-400">Motivo de desactivaci&oacute;n</dt>
+                            <dd class="font-semibold text-white break-words">
                                 @if (!string.IsNullOrWhiteSpace(Model.MotivoDesactivacion))
                                 {
                                     @Model.MotivoDesactivacion
                                 }
                                 else
                                 {
-                                    <span class="text-slate-500 italic">Sin motivo registrado</span>
+                                    <span class="text-slate-400 italic">Sin motivo registrado</span>
                                 }
-                            </p>
+                            </dd>
                         </div>
-                    </div>
-                }
+                    </dl>
+                </div>
             </div>
         </section>
-
-        <section class="xl:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
-            <div>
-                <h2 class="text-lg font-bold text-white">Roles asignados</h2>
-                <p class="text-sm text-slate-400 mt-1">Los permisos se heredan solo desde estos roles.</p>
-            </div>
-
-            @if (Model.Roles.Any())
-            {
-                <div class="flex flex-wrap gap-2">
-                    @foreach (var rol in Model.Roles.OrderBy(r => r))
-                    {
-                        <span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary">
-                            @rol
-                        </span>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="rounded-xl border border-dashed border-slate-700 p-5 text-sm text-slate-400">
-                    El usuario no tiene roles asignados.
-                </div>
-            }
-        </section>
-    </div>
-
-    <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
-        <div>
-            <h2 class="text-lg font-bold text-white">Permisos efectivos</h2>
-            <p class="text-sm text-slate-400 mt-1">Resumen de claims efectivos calculados desde los roles del usuario.</p>
+    }
+    else if (isLocked)
+    {
+        <div class="alert-erp alert-erp-error">
+            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+            <p>
+                @(bloqueoIndefinido
+                    ? "Cuenta bloqueada sin fecha de fin: no puede iniciar sesión hasta que se desbloquee."
+                    : $"Cuenta bloqueada: no puede iniciar sesión hasta el {Model.LockoutEnd:dd/MM/yyyy HH:mm}.")
+            </p>
         </div>
+    }
 
-        @if (permisosAgrupados.Any())
-        {
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                @foreach (var modulo in permisosAgrupados)
+    @if (!Model.EmailConfirmed)
+    {
+        <div class="alert-erp alert-erp-warning flex-wrap">
+            <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+            <p class="flex-1 min-w-0">El email de esta cuenta todavía no está confirmado.</p>
+            @if (puedeEditar)
+            {
+                <form asp-controller="Usuarios" asp-action="ConfirmarEmail" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrl" method="post" data-prevent-double-submit>
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn-erp-warning btn-erp-sm">
+                        <span class="material-symbols-outlined icon-erp-sm" aria-hidden="true">mark_email_read</span>
+                        Confirmar email
+                    </button>
+                </form>
+            }
+        </div>
+    }
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
+        <section class="card-erp space-y-4" aria-labelledby="datosCuentaTitulo">
+            <h2 id="datosCuentaTitulo" class="text-base font-bold text-white">Datos de la cuenta</h2>
+            <dl class="grid grid-cols-2 gap-x-4 gap-y-4 text-sm lg:grid-cols-1">
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Nombre</dt>
+                    <dd class="font-semibold text-white break-words">
+                        @if (nombreCompleto.Length > 0)
+                        {
+                            @nombreCompleto
+                        }
+                        else
+                        {
+                            <span class="text-slate-400 italic">No informado</span>
+                        }
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Teléfono</dt>
+                    <dd class="font-semibold text-white">
+                        @if (!string.IsNullOrWhiteSpace(Model.Telefono))
+                        {
+                            @Model.Telefono
+                        }
+                        else
+                        {
+                            <span class="text-slate-400 italic">No informado</span>
+                        }
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Sucursal</dt>
+                    <dd class="font-semibold text-white">
+                        @if (!string.IsNullOrWhiteSpace(Model.Sucursal))
+                        {
+                            @Model.Sucursal
+                        }
+                        else
+                        {
+                            <span class="text-slate-400 italic">Sin sucursal</span>
+                        }
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Email confirmado</dt>
+                    <dd class="font-semibold text-white">@(Model.EmailConfirmed ? "Sí" : "No")</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Bloqueo</dt>
+                    <dd class="font-semibold text-white">
+                        @(!isLocked ? "No bloqueado" : bloqueoIndefinido ? "Sin fecha de fin" : $"Hasta {Model.LockoutEnd:dd/MM/yyyy HH:mm}")
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Creado</dt>
+                    <dd class="font-semibold text-white">@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold text-slate-400">Último acceso</dt>
+                    <dd class="font-semibold text-white">
+                        @if (Model.UltimoAcceso.HasValue)
+                        {
+                            @Model.UltimoAcceso.Value.ToString("dd/MM/yyyy HH:mm")
+                        }
+                        else
+                        {
+                            <span class="text-slate-400 italic">Nunca</span>
+                        }
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <div class="space-y-6 lg:col-span-2 min-w-0">
+            <section class="card-erp space-y-3" aria-labelledby="rolesTitulo">
+                <div>
+                    <h2 id="rolesTitulo" class="text-base font-bold text-white">Roles asignados (@Model.Roles.Count)</h2>
+                    <p class="text-sm text-slate-400">Los permisos se heredan solo desde estos roles.</p>
+                </div>
+
+                @if (Model.Roles.Any())
                 {
-                    <div class="rounded-xl border border-slate-800 p-5 bg-slate-800/30">
-                        <h3 class="text-sm font-bold text-white mb-3">@Humanize(modulo.Key)</h3>
-                        <div class="flex flex-wrap gap-2">
-                            @foreach (var permiso in modulo.OrderBy(p => p.Accion))
-                            {
-                                <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-slate-900 text-slate-300 border border-slate-700">
-                                    @Humanize(permiso.Accion)
-                                </span>
-                            }
-                        </div>
+                    <ul class="flex flex-wrap gap-2">
+                        @foreach (var rol in Model.Roles.OrderBy(r => r))
+                        {
+                            <li class="badge-erp badge-erp-primary">@rol</li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="rounded-xl border border-dashed border-slate-700 p-4 text-sm text-slate-300">El usuario no tiene roles asignados.</p>
+                }
+            </section>
+
+            <section class="card-erp space-y-3" aria-labelledby="permisosTitulo">
+                <div>
+                    <h2 id="permisosTitulo" class="text-base font-bold text-white">Permisos efectivos (@Model.Permisos.Count)</h2>
+                    <p class="text-sm text-slate-400">Resultado de sumar los permisos de los roles asignados.</p>
+                </div>
+
+                @if (permisosAgrupados.Any())
+                {
+                    <dl class="divide-y divide-slate-800 border-t border-slate-800">
+                        @foreach (var modulo in permisosAgrupados)
+                        {
+                            <div class="flex flex-col gap-2 py-3 md:flex-row md:gap-4">
+                                <dt class="text-sm font-semibold text-white md:w-48 md:shrink-0">@modulo.Nombre</dt>
+                                <dd class="flex flex-wrap gap-1.5">
+                                    @foreach (var accion in modulo.Acciones)
+                                    {
+                                        <span class="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-slate-300">@accion</span>
+                                    }
+                                </dd>
+                            </div>
+                        }
+                    </dl>
+                }
+                else
+                {
+                    <div class="rounded-xl border border-dashed border-slate-700 p-6 text-center">
+                        <p class="text-sm font-semibold text-slate-200">Sin permisos efectivos</p>
+                        <p class="text-xs text-slate-400 mt-1">Asigná uno o más roles para que el usuario herede permisos.</p>
                     </div>
                 }
-            </div>
-        }
-        else
-        {
-            <div class="rounded-xl border border-dashed border-slate-700 p-8 text-center">
-                <p class="text-sm font-semibold text-slate-300">Sin permisos efectivos</p>
-                <p class="text-xs text-slate-400 mt-2">Asigná uno o más roles para que el usuario herede permisos.</p>
-            </div>
-        }
-    </section>
+            </section>
+        </div>
+    </div>
 </div>
