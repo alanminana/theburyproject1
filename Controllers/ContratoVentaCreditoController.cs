@@ -11,6 +11,9 @@ namespace TheBuryProject.Controllers
     [PermisoRequerido(Modulo = "ventas", Accion = "view")]
     public class ContratoVentaCreditoController : Controller
     {
+        private const string ErrorInesperadoAlGenerar =
+            "No se pudo generar el contrato. Intentá nuevamente; si el problema continúa, avisá a soporte.";
+
         private readonly IContratoVentaCreditoService _contratoService;
         private readonly ICurrentUserService _currentUser;
         private readonly ILogger<ContratoVentaCreditoController> _logger;
@@ -155,11 +158,11 @@ namespace TheBuryProject.Controllers
                     return Json(new
                     {
                         success = false,
-                        message = "Error al generar el contrato: " + ex.Message
+                        message = ErrorInesperadoAlGenerar
                     });
                 }
 
-                TempData["Error"] = "Error al generar el contrato: " + ex.Message;
+                TempData["Error"] = ErrorInesperadoAlGenerar;
                 return RedirectToAction("Details", "Venta", new { id = ventaId });
             }
         }
