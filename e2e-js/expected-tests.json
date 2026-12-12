@@ -2,7 +2,7 @@
   "com-xss-render.spec.js": 15,
   "compras-caja-envio-involuntario.spec.js": 7,
   "confirm-modal-dialog.spec.js": 13,
-  "configuracion-ui4.spec.js": 7,
+  "configuracion-ui4.spec.js": 8,
   "confirmaciones-declarativas.spec.js": 18,
   "credito-embebido-inicializacion.spec.js": 14,
   "cxp-envios.spec.js": 18,

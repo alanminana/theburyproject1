@@ -169,6 +169,24 @@ test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloq
     expect(errores).toEqual([]);
 });
 
+test('recálculo: un corte de red libera las dos acciones sin reenviar', async ({ page }) => {
+    const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
+    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
+    const previa = page.getByRole('button', { name: /Vista previa/ });
+
+    await ejecutar.click();
+    await page.locator('#confirmModal').getByRole('button', { name: 'Ejecutar' }).click();
+    await expect(previa).toBeDisabled();
+
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(ejecutar).toBeEnabled();
+    await expect(previa).toBeEnabled();
+    await expect(page.locator('[data-cfg-ocupado]')).toHaveText('');
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(errores).toEqual([]);
+});
+
 test('recálculo: la vista previa demorada se envía una sola vez', async ({ page }) => {
     const { posts } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
     const selector = 'input[name="preview"][value="true"] ~ button';

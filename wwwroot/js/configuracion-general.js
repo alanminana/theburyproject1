@@ -179,6 +179,16 @@
     var acciones = document.querySelector('[data-cfg-recalculo]');
     if (acciones) {
         var ocupado = document.querySelector('[data-cfg-ocupado]');
+        // Misma recuperación que el guard compartido (shared-ui.js): si el envío se corta sin navegar, se rehabilita
+        // sin reenviar nada y la persona decide si reintenta (ejecutar vuelve a pedir confirmación).
+        var salvaguarda = 0;
+        function liberar() {
+            if (acciones.dataset.enviando !== '1') return;
+            window.clearTimeout(salvaguarda);
+            delete acciones.dataset.enviando;
+            ocupado.textContent = '';
+            $$('button[type="submit"]', acciones).forEach(function (b) { b.disabled = false; });
+        }
         document.addEventListener('submit', function (e) {
             if (!acciones.contains(e.target) || e.defaultPrevented) return; // confirmación pendiente
             if (acciones.dataset.enviando === '1') { e.preventDefault(); return; }
@@ -189,12 +199,10 @@
             window.setTimeout(function () {
                 $$('button[type="submit"]', acciones).forEach(function (b) { b.disabled = true; });
             }, 0);
+            salvaguarda = window.setTimeout(liberar, 20000);
         });
-        window.addEventListener('pageshow', function (e) {
-            if (!e.persisted) return;
-            delete acciones.dataset.enviando;
-            ocupado.textContent = '';
-            $$('button[type="submit"]', acciones).forEach(function (b) { b.disabled = false; });
-        });
+        window.addEventListener('offline', liberar);
+        window.addEventListener('online', liberar);
+        window.addEventListener('pageshow', function (e) { if (e.persisted) liberar(); });
     }
 })();

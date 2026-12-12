@@ -102,7 +102,8 @@
 .rep-panel__cabecera h2 .material-symbols-outlined { font-size: 1.25rem; color: var(--pal-accent); }
 .rep-panel__cabecera p { margin: 0; font-size: .75rem; color: var(--pal-neutral-400); }
 .rep-panel__cuerpo { padding: 1rem 1.25rem; }
-.rep-scroll { overflow: auto; max-height: min(70vh, 40rem); scrollbar-width: thin; }
+/* Sin alto máximo: la tabla fluye con la página y todas las filas quedan a la vista; solo desplaza en horizontal. */
+.rep-scroll { overflow-x: auto; scrollbar-width: thin; }
 .rep-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .875rem; }
 .rep-tabla th, .rep-tabla td { padding: .625rem .75rem; text-align: left; border-bottom: 1px solid var(--pal-neutral-800); vertical-align: top; }
 .rep-tabla th:first-child, .rep-tabla td:first-child { padding-left: 1.25rem; }
@@ -125,10 +126,8 @@
     .rep-tabla th, .rep-tabla td { padding-left: .375rem; padding-right: .375rem; }
     .rep-tabla .rep-nombre { min-width: 9rem; }
 }
-/* La región con afordancia oculta el desborde vertical; las tablas altas siguen necesitando su scroll. */
-.rep-scroll[data-oc-scroll-region] { overflow-y: auto; }
 @media (max-width: 639px) {
-    .rep-scroll { max-height: none; overflow: visible; }
+    .rep-scroll { overflow: visible; }
     .rep-panel__cabecera, .rep-panel__cuerpo { padding-inline: 1rem; }
     /* En teléfono cada fila es una tarjeta (erp-table-cards): sin bordes ni relleno de celda. */
     .rep-tabla[data-erp-cards] td { border-bottom: 0; }

@@ -187,7 +187,7 @@
                                             <span class="rep-sub">@p.MargenCategoria</span>
                                         </td>
                                         <td class="rep-num rep-tenue">@p.StockActual.ToString("N0")</td>
-                                        <td class="rep-num rep-pos">@(p.CostoRegistrado ? "$" + p.GananciaPotencial.ToString("N2") : "—")</td>
+                                        <td class="rep-num @(p.CostoRegistrado && p.GananciaPotencial < 0 ? "rep-neg" : "rep-pos")">@(p.CostoRegistrado ? "$" + p.GananciaPotencial.ToString("N2") : "—")</td>
                                     </tr>
                                 }
                             </tbody>
