@@ -105,11 +105,20 @@ const ProveedorProductPicker = (() => {
         let selectedIds = new Set();
 
         // ── Posicionamiento ──────────────────────────────────────────────────────
+        // Si debajo del buscador no entra la lista, se abre hacia arriba; en ambos casos su alto se limita
+        // al espacio visible para que ningún resultado quede fuera de la ventana.
         function positionDropdown() {
             const rect = searchInput.getBoundingClientRect();
-            dropdownEl.style.top   = (rect.bottom + 6) + 'px';
-            dropdownEl.style.left  = rect.left + 'px';
-            dropdownEl.style.width = rect.width + 'px';
+            const separacion = 6;
+            const margen = 8;
+            const debajo = window.innerHeight - rect.bottom - separacion - margen;
+            const encima = rect.top - separacion - margen;
+            const arriba = debajo < 256 && encima > debajo;
+            resultsList.style.maxHeight = Math.max(96, Math.min(256, arriba ? encima : debajo)) + 'px';
+            dropdownEl.style.top    = arriba ? 'auto' : (rect.bottom + separacion) + 'px';
+            dropdownEl.style.bottom = arriba ? (window.innerHeight - rect.top + separacion) + 'px' : 'auto';
+            dropdownEl.style.left   = rect.left + 'px';
+            dropdownEl.style.width  = rect.width + 'px';
         }
 
         // ── Dropdown open/close ──────────────────────────────────────────────────
