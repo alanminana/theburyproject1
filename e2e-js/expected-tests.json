@@ -2,6 +2,7 @@
   "com-xss-render.spec.js": 15,
   "compras-caja-envio-involuntario.spec.js": 7,
   "confirm-modal-dialog.spec.js": 13,
+  "configuracion-ui4.spec.js": 7,
   "confirmaciones-declarativas.spec.js": 18,
   "credito-embebido-inicializacion.spec.js": 14,
   "cxp-envios.spec.js": 18,
@@ -18,6 +19,8 @@
   "ordencompra-ui2.spec.js": 5,
   "pestanas-teclado.spec.js": 6,
   "producto-editar-modal-dependientes.spec.js": 13,
+  "reportes-ui4.spec.js": 6,
   "scroll-affordance-fade.spec.js": 4,
+  "usuarios-ui4.spec.js": 7,
   "xss-venta-buscador-clientes.spec.js": 5
 }
