@@ -13,6 +13,9 @@ Segunda tanda (Órdenes de compra, Mercado Libre, dólares y `Caja/Cheques`) int
 Resultado, evaluación independiente y pendientes: STATUS ("Segunda tanda modular"); cierre de validación hecho, los tres
 módulos siguen en requiere ajuste. Las filas 22 a 24 describen el estado previo.
 
+Tercera tanda (Crédito, Venta secundaria y Cotización) en `task/t3-coord`: STATUS ("Tercera tanda modular"). Sus filas
+describen el estado previo.
+
 ## 1. Matriz
 
 Prioridad: P1 mueve dinero o stock con defecto visible; P2 deuda con usuarios reales; P3 cosmética o secundaria; "-" no tocar.
