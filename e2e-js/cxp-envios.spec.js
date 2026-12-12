@@ -236,3 +236,25 @@ test('TheBury.formatCurrency produce la misma salida que el formateador que reem
     });
     expect(diferencias).toEqual([]);
 });
+
+// Backlog residual (DEF-06): a 390 px el saldo pendiente se salía de su tarjeta.
+for (const importe of ['$ 987.762.362,49', '-$ 9.999.999.999,99']) {
+    test(`Index: el saldo ${importe} no sale de su tarjeta a 390 px`, async ({ page }) => {
+        const raiz = require('path').join(__dirname, '..');
+        const vista = require('fs').readFileSync(require('path').join(raiz, 'Views/CuentaPorPagar/Index_tw.cshtml'), 'utf8');
+        const resumen = vista.match(/<dl class="mt-4 grid[\s\S]*?<\/dl>/)[0]
+            .replace('@CuentaPorPagarUiHelper.Moneda(l.SaldoDeuda)', importe)
+            .replace(/@\(filtroActivo[^)]*\)|@l\.Total/g, '3');
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.setContent(`<!doctype html><html class="dark"><body><main style="padding:16px"><section style="padding:16px">${resumen}</section></main></body></html>`);
+        for (const hoja of ['tailwind.css', 'shared-components.css']) {
+            await page.addStyleTag({ path: require('path').join(raiz, 'wwwroot', 'css', hoja) });
+        }
+        const sobresale = await page.locator('.card-erp-metric').nth(1).evaluate((tarjeta) => {
+            const rango = document.createRange();
+            rango.selectNodeContents(tarjeta.querySelectorAll('dd')[0]);
+            return rango.getBoundingClientRect().right - tarjeta.getBoundingClientRect().right;
+        });
+        expect(sobresale).toBeLessThanOrEqual(0);
+    });
+}
