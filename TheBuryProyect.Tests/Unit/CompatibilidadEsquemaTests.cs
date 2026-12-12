@@ -9,6 +9,13 @@ using Xunit;
 
 namespace TheBuryProject.Tests.Unit;
 
+/// <summary>
+/// Sin paralelismo: en .NET 10 <c>BackgroundService.StartAsync</c> encola todo <c>ExecuteAsync</c> en el pool de hilos, y detenerlo
+/// espera a que un worker tome ese trabajo aunque ya esté cancelado. Con el pool ocupado por otras pruebas, las esperas de estas
+/// pruebas vencían sin que hubiera un defecto (runner Windows).
+/// </summary>
+[CollectionDefinition(nameof(CompatibilidadEsquemaTests), DisableParallelization = true)]
+[Collection(nameof(CompatibilidadEsquemaTests))]
 public class CompatibilidadEsquemaTests : IDisposable
 {
     private const string Futura = "29990101000000_MigracionDeUnaVersionPosterior";
