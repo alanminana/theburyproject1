@@ -3068,4 +3068,3 @@ ERP (motor); el aviso CSP de estilo aparece solo al capturar la pantalla (herram
 - `TempData["Info"]`/`["Warning"]` de Usuarios (desactivar ya inactivo, reactivar ya activo) no se muestran en Seguridad.
 
 **NO VALIDADO.** Operaciones en dólares, impresora física, lector de pantalla, táctil real.
-
