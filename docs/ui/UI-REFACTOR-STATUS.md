@@ -3013,7 +3013,7 @@ aceptación visual del propietario. Evaluación a ciegas (26 parejas): 24 a favo
 
 ## Cierre conjunto de las tandas 3 y 4 (2026-12-12)
 
-Rama `task/int-t3-t4` sobre `32a4e458`, sin push ni PR. Sin cambios de backend, permisos, cálculos, migraciones, CSP ni
+Rama `task/int-t3-t4` sobre `32a4e458`, integrada por una única PR (tandas 3 y 4). Sin cambios de backend, permisos, cálculos, migraciones, CSP ni
 dependencias.
 
 **Corregido.**
@@ -3068,3 +3068,6 @@ ERP (motor); el aviso CSP de estilo aparece solo al capturar la pantalla (herram
 - `TempData["Info"]`/`["Warning"]` de Usuarios (desactivar ya inactivo, reactivar ya activo) no se muestran en Seguridad.
 
 **NO VALIDADO.** Operaciones en dólares, impresora física, lector de pantalla, táctil real.
+
+**CI.** Las bajas simultáneas (DEF-18/DEF-22) se ejecutan en `fin-dev-sqlserver.yml` con RCSI 0 y 1; el paso falla si
+alguna de las tres pruebas no figura como `Passed` en el TRX.
