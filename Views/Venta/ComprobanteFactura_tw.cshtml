@@ -460,7 +460,21 @@
                         </td>
                         <td class="number">@linea.Cantidad</td>
                         <td class="number">@linea.PrecioUnitario.ToString("C2")</td>
-                        <td class="number">@linea.Descuento.ToString("C2")</td>
+                        <td class="number">
+                            @if (linea.DescuentoLinea is { } descuentoLinea)
+                            {
+                                <span data-descuento-linea>@descuentoLinea.ToString()</span>
+                            }
+                            @if (linea.DescuentoGeneral > 0)
+                            {
+                                if (linea.DescuentoLinea is not null) { <br /> }
+                                <span data-descuento-general>General -@linea.DescuentoGeneral.ToString("C2")</span>
+                            }
+                            @if (linea.DescuentoLinea is null && linea.DescuentoGeneral <= 0)
+                            {
+                                <span>&mdash;</span>
+                            }
+                        </td>
                         <td>@linea.AlicuotaIVANombre</td>
                         <td class="number">@linea.SubtotalNeto.ToString("C2")</td>
                         <td class="number">@linea.IVA.ToString("C2")</td>

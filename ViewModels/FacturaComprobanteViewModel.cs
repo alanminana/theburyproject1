@@ -63,7 +63,11 @@ namespace TheBuryProject.ViewModels
         public string ProductoNombre { get; set; } = string.Empty;
         public int Cantidad { get; set; }
         public decimal PrecioUnitario { get; set; }
+        /// <summary>Importe total descontado en la línea: el de la propia línea más el prorrateo del descuento general.</summary>
         public decimal Descuento { get; set; }
+        /// <summary>Descuento propio de la línea (porcentaje e importe, o solo importe). Null si no hay.</summary>
+        public TheBuryProject.Helpers.DescuentoLineaPresentacion.Resultado? DescuentoLinea { get; set; }
+        public decimal DescuentoGeneral { get; set; }
         public decimal PorcentajeIVA { get; set; }
         public string AlicuotaIVANombre { get; set; } = string.Empty;
         public decimal SubtotalNeto { get; set; }
