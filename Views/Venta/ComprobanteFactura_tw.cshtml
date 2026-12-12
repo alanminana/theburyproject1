@@ -553,6 +553,12 @@
 
         <div class="cierre">
         <section class="totals">
+            @{
+                // El recargo/descuento del medio de pago se informa una sola vez: el importe que integra el Total. El monto
+                // guardado del plan puede diferir en los centavos que el total (truncado a pesos) no incluye.
+                var ajusteIncluido = Model.Totales.RecargoIncluidoNeto + Model.Totales.RecargoIncluidoIVA;
+                bool YaInformado(decimal monto) => Model.Totales.RecargoIncluido && Math.Abs(ajusteIncluido - monto) < 1m;
+            }
             <div class="total-row"><span>Subtotal neto</span><strong>@Model.Totales.SubtotalNeto.ToString("C2")</strong></div>
             <div class="total-row"><span>IVA</span><strong>@Model.Totales.IVA.ToString("C2")</strong></div>
             @if (Model.Totales.RecargoIncluido)
@@ -561,7 +567,7 @@
             }
             @if (Model.Totales.RecargoDebitoAplicado > 0)
             {
-                <div class="total-row"><span>Recargo d&eacute;bito@(Model.Totales.RecargoIncluido ? " (incluido en subtotal e IVA)" : "")</span><strong>@Model.Totales.RecargoDebitoAplicado.ToString("C2")</strong></div>
+                <div class="total-row"><span>Recargo d&eacute;bito@(Model.Totales.RecargoIncluido ? " (incluido en subtotal e IVA)" : "")</span><strong>@(YaInformado(Model.Totales.RecargoDebitoAplicado) ? "Incluido" : Model.Totales.RecargoDebitoAplicado.ToString("C2"))</strong></div>
             }
             @if (Model.Totales.MontoAjustePlanAplicado.HasValue)
             {
@@ -574,7 +580,14 @@
                 var nombrePlan = string.IsNullOrWhiteSpace(Model.Totales.NombrePlanPagoSnapshot)
                     ? ""
                     : $" - {Model.Totales.NombrePlanPagoSnapshot}";
-                <div class="total-row"><span>@etiqueta@sufijoPct@(Model.Totales.RecargoIncluido && montoAjuste != 0 ? " (incluido en subtotal e IVA)" : "")</span><strong>@montoAjuste.ToString("C2")</strong></div>
+                if (YaInformado(montoAjuste))
+                {
+                    <div class="total-row" data-ajuste-plan><span>@etiqueta</span><strong>@(pctAjuste.HasValue ? $"{(pctAjuste.Value > 0 ? "+" : "")}{pctAjuste.Value:0.##}%" : "Incluido")</strong></div>
+                }
+                else
+                {
+                    <div class="total-row" data-ajuste-plan><span>@etiqueta@sufijoPct@(Model.Totales.RecargoIncluido && montoAjuste != 0 ? " (incluido en subtotal e IVA)" : "")</span><strong>@montoAjuste.ToString("C2")</strong></div>
+                }
                 @if (!string.IsNullOrWhiteSpace(nombrePlan))
                 {
                     <div class="total-row"><span>Plan aplicado</span><strong>@Model.Totales.NombrePlanPagoSnapshot</strong></div>
