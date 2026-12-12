@@ -3025,20 +3025,11 @@ dependencias.
   `Details` no muestre.
 - Comprobante: medio de pago legible («Tarjeta Crédito»).
 
-**Requiere decisión o backend (no modificado).**
-- El comprobante y `Venta/Details` formatean `VentaDetalle.Descuento` como importe cuando guarda un porcentaje: se vio
-  «$ 5,00» en una línea que descontó $ 70.000. Preexistente en `main`.
-- El comprobante muestra el recargo dos veces («del medio de pago incluido» y «por plan»), con diferencia de centavos por el
-  truncado a pesos (516.037,00 y 516.037,10).
-- `Usuarios/Delete` sobre un usuario ya inactivo sobrescribe fecha, autor y motivo (reproducido; la UI no ofrece el
-  enlace). La acción masiva sí lo omite.
-- `CreditoService.DeleteAsync` rechaza cuotas `Pagada` pero no `Parcial` en un crédito `Solicitado`. No se halló un flujo
-  vigente que produzca ese estado.
-- `Credito/Delete` ofrece eliminar créditos que el servidor rechaza (estado distinto de `Solicitado` o cuotas pagadas).
-- Recálculo: con la base sin escritura el resultado informa «completado … N fallidos» con tono de éxito.
-- Pendientes de la tanda 4: `ConfiguracionPago/_ConfiguracionPagoTabs` ocupa media pantalla en 390; reglas globales
-  `header` de `layout.css`; fechas de usuario sin convertir desde UTC; Prefijos y Envíos pierden lo escrito si el servidor
-  rechaza; Movimientos muestra nombres internos.
+**Requiere decisión o backend.** Descuento de línea, recargo duplicado, baja repetida de usuario, baja de crédito con
+cuota parcial, acción de baja visible y tono del recálculo quedaron corregidos (ver «Correcciones finales»). Sigue
+pendiente lo de la tanda 4: `ConfiguracionPago/_ConfiguracionPagoTabs` ocupa media pantalla en 390; reglas globales
+`header` de `layout.css`; fechas de usuario sin convertir desde UTC; Prefijos y Envíos pierden lo escrito si el servidor
+rechaza; Movimientos muestra nombres internos.
 
 **NO VALIDADO.** Operaciones y modo dolarizado (compuerta de laboratorio; solo se validó la referencia en US$ de
 `Reporte/Ventas`), impresora física, lector de pantalla, táctil real y botón «Presupuesto».
@@ -3047,3 +3038,34 @@ dependencias.
 pruebas de contrato añadidas); concurrencia SQL Server 18/18; e2e 227 superadas y 4 omitidas esperadas; barrido en
 Chromium, Firefox y WebKit sin desborde ni errores y axe sin violaciones; cifras y exportaciones de siete reportes iguales
 a `main`; Codex `adversarial-review` del delta: aprobado.
+
+### Correcciones finales (2026-12-12)
+
+Backend autorizado solo para integridad de créditos y auditoría de usuarios. Sin cambios de cálculo, permisos,
+migraciones, CSP ni dependencias. Estado: **REQUIERE AJUSTE** (superficies no validadas y decisiones abajo).
+
+| Defecto | Resultado |
+|---|---|
+| DEF-24 descuento de línea | `Venta/Details` y comprobante muestran `5 % (-$ 70.000,00)`; filas legacy con importe fijo o ambiguas, solo el importe; descuento general prorrateado aparte |
+| DEF-20 recargo duplicado | En el comprobante, con el recargo incluido en el Total, la línea del plan muestra solo identificación y porcentaje |
+| DEF-22 baja repetida de usuario | GET y POST sobre un inactivo se rechazan con aviso; simultáneas: gana la primera (ConcurrencyStamp) |
+| DEF-18 baja de crédito | Rechaza cuotas pagadas total o parcialmente y pagos del ledger, bajo el lock de la fila del crédito |
+| DEF-18 acción visible | `Credito/Delete` usa la regla del servidor: muestra el motivo y no ofrece confirmar |
+| DEF-25 recálculo | Éxito, incompleto (warning) y sin éxito (error) según las cifras del servicio |
+
+**Validado** (base sintética, CSP Enforce; Chromium, Firefox, WebKit; 1280/390): casos corregidos, botón «Presupuesto»,
+rechazo del servidor al pagar y monto excesivo, paginación de Cotización conservando el filtro, contraste (axe) de
+reportes y de los estados de error, teclado en Detalle y Baja de usuario, comprobante en pantalla y PDF. Morosidad sin
+datos ya estaba acreditada (tanda 4). En WebKit sobre Windows, Tab omite los enlaces también en un HTML sin código del
+ERP (motor); el aviso CSP de estilo aparece solo al capturar la pantalla (herramienta).
+
+**Observado, fuera de alcance (sin modificar).**
+- `Venta/Details` repite el recargo («por forma de pago» y «por plan») y, al venir de lo persistido, difiere en centavos
+  del comprobante (recargo 516.037,10 contra 516.037,00; IVA 695.606,93 contra 695.606,26; subtotal 3.948.726,07 contra
+  neto 3.948.726,74). Unificarlo toca cálculo o presentación fiscal: requiere decisión.
+- `PagarCuota`: tras el rechazo por cuota modificada hay que recargar para reintentar (el mensaje lo pide); el campo
+  oculto conserva la versión anterior.
+- `TempData["Info"]`/`["Warning"]` de Usuarios (desactivar ya inactivo, reactivar ya activo) no se muestran en Seguridad.
+
+**NO VALIDADO.** Operaciones en dólares, impresora física, lector de pantalla, táctil real.
+
