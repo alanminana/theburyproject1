@@ -37,7 +37,8 @@
                 <input asp-for="Input.PhoneNumber" type="tel" autocomplete="tel"
                        aria-invalid="@(telefonoInvalido ? "true" : null)" aria-describedby="telefono-error" autofocus="@telefonoInvalido"
                        class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-primary" />
-                <span asp-validation-for="Input.PhoneNumber" id="telefono-error" class="block text-xs text-red-300 mt-1"></span>
+                @* min-h-5: sin alto reservado, al salir del campo se borra el error, «Guardar» sube y el clic se pierde. *@
+                <span asp-validation-for="Input.PhoneNumber" id="telefono-error" class="block min-h-5 text-xs text-red-300 mt-1"></span>
             </div>
 
             <div class="flex justify-end">
@@ -48,5 +49,6 @@
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
+    @* Ruta completa: con el nombre solo, Identity.UI resuelve antes su propio parcial, que carga un CDN y scripts en línea (los bloquea la CSP). *@
+    <partial name="~/Views/Shared/_ValidationScriptsPartial.cshtml" />
 }

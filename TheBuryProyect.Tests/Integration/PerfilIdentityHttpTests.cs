@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
@@ -67,6 +68,25 @@ public class PerfilIdentityHttpTests : IClassFixture<CustomWebApplicationFactory
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var telefono = await db.Users.Where(u => u.Id == TestAuthHandler.UserId).Select(u => u.PhoneNumber).SingleAsync();
         Assert.Equal("11 5555-0000", telefono);
+    }
+
+    /// <summary>
+    /// El paquete Identity.UI trae su propio _ValidationScriptsPartial, que fuera de Development carga un CDN y agrega scripts
+    /// en línea sin nonce: la CSP los bloquea. El perfil debe usar el del sistema, con los archivos locales.
+    /// </summary>
+    [Fact]
+    public async Task Perfil_ConCsp_SoloCargaScriptsLocales_YNingunoEnLineaSinNonce()
+    {
+        await _factory.SeedTestUserAsync();
+        using var conCsp = _factory.WithWebHostBuilder(b => b.UseSetting("Csp:Mode", "ReportOnly"));
+
+        var html = await conCsp.CreateClient().GetStringAsync("/Identity/Account/Manage");
+
+        var scripts = Regex.Matches(html, "<script\\b[^>]*>").Select(m => m.Value).ToList();
+        Assert.All(scripts.Where(s => s.Contains("src=")), s => Assert.Matches("src=\"/(?!/)", s));
+        Assert.All(scripts.Where(s => !s.Contains("src=")), s => Assert.Contains("nonce=\"", s));
+        Assert.Contains(scripts, s => s.Contains("/lib/jquery-validation/dist/jquery.validate.min.js"));
+        Assert.Contains(scripts, s => s.Contains("/js/jquery-validate-messages-es.js"));
     }
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string ruta, string telefono)
