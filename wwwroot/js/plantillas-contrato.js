@@ -8,9 +8,22 @@
 (function () {
   "use strict";
 
+  // WebKit, al enfocar, desplaza lo justo y deja el texto del error debajo del borde: se centra el campo.
+  function mostrarRechazo(el) {
+    if (!el) return;
+    el.focus();
+    el.scrollIntoView({ block: "center" });
+  }
+
   var module = document.querySelector(".pl-module");
   var form = document.getElementById("pl-form");
-  if (!module || !form) return; // sólo en CreateEdit
+  if (!module) return;
+  if (!form) {
+    // Configuración de contrato: si el servidor rechazó el guardado, el foco va al primer campo con error o, si es general, al aviso.
+    var rechazo = module.querySelector("form .input-validation-error") || module.querySelector("form .alert-erp-error");
+    mostrarRechazo(rechazo);
+    return; // el resto es sólo de CreateEdit
+  }
 
   module.classList.add("pl-has-js");
   var left = document.getElementById("pl-form-left");
@@ -208,7 +221,7 @@
   if (document.querySelector(".pl-section .input-validation-error, .pl-section .field-validation-error")) {
     revealErrorTab();
     var firstBad = document.querySelector(".pl-section .input-validation-error");
-    if (firstBad) firstBad.focus();
+    mostrarRechazo(firstBad);
   } else {
     showTab("general");
   }

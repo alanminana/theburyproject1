@@ -83,6 +83,32 @@ test.describe('Estilos de contratos (marcado y CSS reales)', () => {
     });
 });
 
+test.describe('Configuración de contrato: guardado rechazado por el servidor', () => {
+    const VISTA = 'Views/ConfiguracionContratoCredito/Index_tw.cshtml';
+    const AVISO = tramo(VISTA, '<div class="alert-erp alert-erp-error"', '<span');
+    const pagina = (invalido) => `<style>${CSS()}</style><div class="pl-module"><div style="height:1500px">encabezado</div><form>${AVISO}Revisá los datos</div>
+        <input id="Nombre"><div style="height:1500px"></div><input id="VigenteHasta" class="${invalido ? 'input-validation-error' : ''}"><span class="pl-val" id="VigenteHasta-error" style="display:block">La fecha</span><div style="height:1500px"></div><input id="TextoPagare" class="${invalido ? 'input-validation-error' : ''}"></form></div>`;
+
+    test('el foco va al primer campo con error y queda a la vista', async ({ page }) => {
+        await montar(page, pagina(true), 'plantillas-contrato.js');
+        await expect(page.locator('#VigenteHasta')).toBeFocused();
+        await expect(page.locator('#VigenteHasta')).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('#VigenteHasta-error')).toBeInViewport({ ratio: 1 });
+    });
+
+    test('si el error es general, el foco va al aviso', async ({ page }) => {
+        await montar(page, pagina(false), 'plantillas-contrato.js');
+        await expect(page.getByRole('alert')).toBeFocused();
+        await expect(page.getByRole('alert')).toBeInViewport();
+    });
+
+    test('la vista carga ese script y no muestra la fecha de alta que el envío no trae', () => {
+        const vista = leer(VISTA);
+        expect(vista).toContain('src="~/js/plantillas-contrato.js"');
+        expect(vista).toMatch(/Model\.CreatedAt == default \? "Cambios sin guardar" : \$"Creada \{Model\.CreatedAt/);
+    });
+});
+
 test.describe('Plantillas de contrato', () => {
     const PLANTILLA = `<div class="pl-module"><form id="pl-form" method="post" action="${ORIGEN}/guardar"><div id="pl-form-left">
         <button type="button" class="pl-tab" data-tab="general" id="pl-tab-general">General</button>

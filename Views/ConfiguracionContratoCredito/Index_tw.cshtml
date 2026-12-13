@@ -89,7 +89,7 @@
         </div>
         <div>
             <dt class="pl-label">Auditoría</dt>
-            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : $"Creada {Model.CreatedAt:dd/MM/yyyy}")</dd>
+            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt:dd/MM/yyyy}")</dd>
             <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value:dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
         </div>
     </dl>
@@ -119,7 +119,7 @@
 
         @if (!ViewData.ModelState.IsValid)
         {
-            <div class="alert-erp alert-erp-error" role="alert">
+            <div class="alert-erp alert-erp-error" role="alert" tabindex="-1">
                 <span class="material-symbols-outlined" aria-hidden="true">error</span>
                 <div>
                     Revisá los datos del formulario antes de guardar.
@@ -257,4 +257,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/plantillas-contrato.js" asp-append-version="true"></script>
 }
