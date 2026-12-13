@@ -32,7 +32,7 @@
         </div>
     </td>
 
-    <td class="px-4 py-3 text-sm text-slate-400" data-label="Fecha carga">@Model.FechaSubida.ToString("dd/MM/yyyy HH:mm")</td>
+    <td class="px-4 py-3 text-sm text-slate-400" data-label="Fecha carga">@Model.FechaSubida.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
     <td class="px-4 py-3 text-sm text-slate-400" data-label="Vencimiento">@(Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
 
     <td class="px-4 py-3" data-label="Estado">

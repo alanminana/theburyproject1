@@ -1232,6 +1232,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    }
 
    .cotz-app .cliente-separador span {
+      flex-shrink: 1;
       white-space: normal;
 
       text-align: center;

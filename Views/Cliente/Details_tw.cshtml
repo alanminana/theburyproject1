@@ -705,7 +705,7 @@ else
                                 <div class="doc-ic"><span class="material-symbols-outlined">description</span></div>
                                 <div class="flex-1 min-w-0">
                                     <div class="text-sm text-white">@doc.TipoDocumentoNombre</div>
-                                    <div class="text-xs muted-2">Cargado @doc.FechaSubida.ToString("dd/MM/yyyy")</div>
+                                    <div class="text-xs muted-2">Cargado @doc.FechaSubida.AHoraComercial().ToString("dd/MM/yyyy")</div>
                                 </div>
                                 <span class="chip @DocumentoChip(doc)"><span class="material-symbols-outlined">@DocumentoIcon(doc)</span>@doc.EstadoNombre</span>
                             </div>
@@ -1007,7 +1007,7 @@ else
                                 <div class="doc-ic"><span class="material-symbols-outlined">description</span></div>
                                 <div class="flex-1 min-w-0">
                                     <div class="text-sm text-white">@doc.TipoDocumentoNombre</div>
-                                    <div class="text-xs muted-2">Cargado @doc.FechaSubida.ToString("dd/MM/yyyy")</div>
+                                    <div class="text-xs muted-2">Cargado @doc.FechaSubida.AHoraComercial().ToString("dd/MM/yyyy")</div>
                                 </div>
                                 <span class="chip @DocumentoChip(doc)"><span class="material-symbols-outlined">@DocumentoIcon(doc)</span>@doc.EstadoNombre</span>
                                 <div class="flex items-center gap-1">
