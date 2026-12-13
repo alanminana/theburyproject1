@@ -89,7 +89,7 @@ public class BacklogResidualTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             servicio.UploadAsync(new DocumentoClienteViewModel { Observaciones = new string('a', 1001) }));
 
-        Assert.Equal("Las observaciones no puede superar los 1000 caracteres.", await MensajeAlSubir(error));
+        Assert.Equal("Las observaciones no pueden superar los 1000 caracteres.", await MensajeAlSubir(error));
     }
 
     [Fact]

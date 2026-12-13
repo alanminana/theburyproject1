@@ -11,7 +11,11 @@ namespace TheBuryProject.Validation
         {
             if (valor != null && valor.Trim().Length > maximo)
             {
-                throw new InvalidOperationException($"{campo} no puede superar los {maximo} caracteres.");
+                // El nombre del campo llega con su artículo («El motivo», «Las observaciones»): el verbo concuerda con él.
+                var verbo = campo.StartsWith("Las ", StringComparison.Ordinal) || campo.StartsWith("Los ", StringComparison.Ordinal)
+                    ? "pueden"
+                    : "puede";
+                throw new InvalidOperationException($"{campo} no {verbo} superar los {maximo} caracteres.");
             }
         }
     }

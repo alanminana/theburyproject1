@@ -130,6 +130,41 @@ public sealed class CreditoPagoCuotaIndividualHttpTests : IClassFixture<CustomWe
         Assert.Equal(1, snapshot.MovimientosCaja);
     }
 
+    // DEF-26: el rechazo por cuota modificada devuelve la pantalla con la versión vigente, sin reenviar nada.
+    [Fact]
+    public async Task Post_CuotaModificada_MuestraDatosVigentes_ConservaElFormulario_YSoloCobraSiSeConfirmaDeNuevo()
+    {
+        var escenario = await SeedAsync(20);
+        await _factory.SeedUserWithCreditoPayBothPermissionsAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoPayBothPermsUserId);
+        var html = await GetHtmlAsync(client, escenario.CuotaId);
+        Assert.Matches("data-pago-conflicto [^>]*hidden", html);
+
+        using var otro = Formulario(html, "900.00");
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync(PagoUrl(escenario.CuotaId), otro)).StatusCode);
+        await GetHtmlAsync(client, escenario.CuotaId); // la primera lectura muestra el resultado del pago anterior
+        var vigente = HiddenValue(await GetHtmlAsync(client, escenario.CuotaId), "Input.CuotaRowVersionBase64");
+
+        using var desactualizado = Formulario(html, "500.00");
+        var response = await client.PostAsync(PagoUrl(escenario.CuotaId), desactualizado);
+        var rechazo = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(vigente, HiddenValue(rechazo, "Input.CuotaRowVersionBase64"));
+        Assert.DoesNotMatch("data-pago-conflicto [^>]*hidden", rechazo);
+        Assert.DoesNotMatch("data-pago-conflicto-supera[^>]*hidden", rechazo);
+        Assert.Equal("500.00", HiddenValue(rechazo, "Input.MontoIngresado"));
+        Assert.Equal("HTTP-TEST", HiddenValue(rechazo, "Input.Comprobante"));
+        Assert.Contains("Prueba HTTP</textarea>", rechazo);
+        Assert.Matches("<button[^>]*data-pago-confirmar[^>]*disabled", rechazo.ReplaceLineEndings(" "));
+        Assert.DoesNotContain("Recargá e intentá nuevamente", WebUtility.HtmlDecode(rechazo));
+        Assert.Equal(1, (await SnapshotAsync(escenario.CuotaId)).Pagos);
+
+        using var confirmado = Formulario(rechazo, "100.00");
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync(PagoUrl(escenario.CuotaId), confirmado)).StatusCode);
+        Assert.Equal(2, (await SnapshotAsync(escenario.CuotaId)).Pagos);
+    }
+
     [Fact]
     public async Task CuotaInexistente_Devuelve404()
     {

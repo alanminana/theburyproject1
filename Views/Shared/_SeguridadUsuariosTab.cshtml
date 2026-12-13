@@ -35,6 +35,26 @@
             </div>
         </div>
     }
+    @if (TempData["Warning"] != null)
+    {
+        <div class="toast-msg alert-erp alert-erp-warning" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            <div>
+                <p class="font-bold leading-tight">Atención</p>
+                <p class="text-xs font-medium opacity-80">@TempData["Warning"]</p>
+            </div>
+        </div>
+    }
+    @if (TempData["Info"] != null)
+    {
+        <div class="toast-msg alert-erp alert-erp-info" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <div>
+                <p class="font-bold leading-tight">Información</p>
+                <p class="text-xs font-medium opacity-80">@TempData["Info"]</p>
+            </div>
+        </div>
+    }
 
     @if (canUpdate)
     {

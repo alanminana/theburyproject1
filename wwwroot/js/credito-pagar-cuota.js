@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var confirmar = root.querySelector('[data-pago-confirmar]');
     var estado = root.querySelector('[data-pago-preview-status]');
     var rowVersion = root.querySelector('[data-pago-rowversion]');
+    var conflicto = root.querySelector('[data-pago-conflicto]');
     if (!form || !monto || !medio || !confirmar || !estado) return;
 
     var endpoint = form.getAttribute('data-pago-preview-url');
@@ -103,6 +104,51 @@ document.addEventListener('DOMContentLoaded', function () {
         actualizarConfirmacion();
     }
 
+    function mostrarConflicto(admite) {
+        var total = pagarTotal ? pagarTotal.getAttribute('data-total-cobrable') : '';
+        var importe = monto.value.trim();
+        var parte = function (nombre) { return conflicto.querySelector('[data-pago-conflicto-' + nombre + ']'); };
+        parte('importe').textContent = '$ ' + importe;
+        parte('total').textContent = admite && total ? dinero.format(Number(total)) : 'No disponible';
+        parte('supera').hidden = !(admite && total && Number(importe.replace(',', '.')) > Number(total));
+        parte('admite').hidden = !admite;
+        parte('no-admite').hidden = admite;
+        conflicto.hidden = false;
+        conflicto.scrollIntoView({ block: 'nearest' });
+    }
+
+    // DEF-26: la vista previa rechazó la versión de la cuota. Se vuelven a leer sus datos (GET, sin reenviar nada) y se
+    // reemplaza solo lo informativo: lo que completó el operador queda como está.
+    async function actualizarCuota(signal) {
+        var seccion = root.querySelector('[data-pago-datos]');
+        if (!seccion || !rowVersion || !conflicto) return false;
+
+        var respuesta = await fetch(form.getAttribute('action'), { credentials: 'same-origin', signal: signal });
+        if (!respuesta.ok || respuesta.redirected) return false;
+        // Contenido de <template>: queda inerte, así los <style> de la pantalla no chocan con la CSP (DOMParser sí los evalúa).
+        var plantilla = document.createElement('template');
+        plantilla.innerHTML = await respuesta.text();
+        var documento = plantilla.content;
+        var seccionNueva = documento.querySelector('[data-pago-datos]');
+        var versionNueva = documento.querySelector('[data-pago-rowversion]');
+        // Misma versión: el rechazo es por otra causa y vale el mensaje del servidor.
+        if (signal.aborted || !seccionNueva || !versionNueva || !versionNueva.value || versionNueva.value === rowVersion.value) return false;
+
+        rowVersion.value = versionNueva.value;
+        var admite = seccionNueva.getAttribute('data-puede-confirmar') === 'true';
+        seccion.replaceWith(document.importNode(seccionNueva, true));
+        root.querySelectorAll('[data-preview-field]').forEach(function (campo) {
+            if (campo.getAttribute('data-preview-field') !== 'etiquetaAjusteMedioPago') campo.textContent = '—';
+        });
+        if (pagarTotal) {
+            var totalNuevo = documento.querySelector('[data-pago-total]');
+            pagarTotal.setAttribute('data-total-cobrable', totalNuevo ? totalNuevo.getAttribute('data-total-cobrable') : '');
+            pagarTotal.disabled = !totalNuevo || !admite;
+        }
+        mostrarConflicto(admite);
+        return true;
+    }
+
     async function solicitarPreview() {
         if (!endpoint || !monto.value.trim() || !medio.value) {
             invalidarPreview('Completá el importe y el medio de pago.');
@@ -126,6 +172,11 @@ document.addEventListener('DOMContentLoaded', function () {
             // Los datos cambiaron mientras se calculaba: esta respuesta ya no describe lo que se va a enviar.
             if (propia.signal.aborted) return;
             if (!response.ok) {
+                if (response.status === 409 && await actualizarCuota(propia.signal)) {
+                    invalidarPreview('Los datos de la cuota se actualizaron. Revisalos y volvé a previsualizar.');
+                    return;
+                }
+                if (propia.signal.aborted) return;
                 invalidarPreview(mensajeError(payload,
                     response.status === 409
                         ? 'La cuota cambió. Recargá la pantalla antes de continuar.'
@@ -186,7 +237,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 0);
     });
 
+    var revisar = root.querySelector('[data-pago-revisar]');
+    if (revisar) {
+        revisar.addEventListener('click', async function () {
+            await solicitarPreview();
+            // En pantallas angostas la previsualización queda debajo del formulario.
+            estado.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
     actualizarConfirmacion();
+
+    if (conflicto && !conflicto.hidden) conflicto.focus();
 
     var primerError = root.querySelector('.field-validation-error, .validation-summary-errors');
     if (primerError) primerError.focus({ preventScroll: false });

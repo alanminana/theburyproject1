@@ -86,9 +86,27 @@
 
         @if (resultado is null)
         {
+        var importeSupera = contexto.TotalCobrableActual is { } totalVigente && Model.Input.MontoIngresado > totalVigente;
+        @* DEF-26: se muestra al volver de un envío rechazado, o lo revela credito-pagar-cuota.js si la vista previa detecta el cambio. *@
+        <div class="alert alert-warn" style="margin-top:1.25rem" data-pago-conflicto role="alert" tabindex="-1" hidden="@(!Model.CuotaActualizada)">
+            <span class="material-symbols-outlined" aria-hidden="true">sync_problem</span>
+            <div class="min-w-0 space-y-2">
+                <p><strong>La cuota cambió desde que la consultaste. No registramos tu pago y no se va a reenviar solo.</strong></p>
+                <p>Ya mostramos sus datos vigentes y conservamos lo que completaste. Puede que el cambio sea otro pago ya registrado: revisalos antes de continuar.</p>
+                <div data-pago-conflicto-admite hidden="@(!contexto.PuedeConfirmar)">
+                    <p>
+                        Importe en el formulario: <strong class="num" data-pago-conflicto-importe>@Dinero(Model.Input.MontoIngresado)</strong>
+                        · Total cobrable actual: <strong class="num" data-pago-conflicto-total>@DineroOpcional(contexto.TotalCobrableActual)</strong>
+                    </p>
+                    <p data-pago-conflicto-supera hidden="@(!importeSupera)"><strong>El importe supera el total cobrable actual: corregilo antes de confirmar.</strong></p>
+                    <button type="button" class="btn btn-soft btn-sm" style="margin-top:.5rem" data-pago-revisar>Revisar con los datos actualizados</button>
+                </div>
+                <p data-pago-conflicto-no-admite hidden="@contexto.PuedeConfirmar"><strong>La cuota ya no admite cobros desde esta pantalla.</strong></p>
+            </div>
+        </div>
         <div class="cred-pago-grid">
             <div class="min-w-0 space-y-4">
-                <section class="card card-pad" aria-labelledby="cuota-contexto-titulo">
+                <section class="card card-pad" aria-labelledby="cuota-contexto-titulo" data-pago-datos data-puede-confirmar="@(contexto.PuedeConfirmar ? "true" : "false")">
                     <div class="sec-head">
                         <div class="sec-num" aria-hidden="true">1</div>
                         <div>

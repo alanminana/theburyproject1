@@ -10,6 +10,8 @@
   .cred-t3 .cred-resumen { position: sticky; top: 1rem; }
 }
 .cred-t3 .cred-shell--form { max-width: 36rem; }
+/* .alert es flex: sin esto el aviso de cuota modificada se vería aun con el atributo hidden. */
+.cred-t3 .alert[hidden] { display: none; }
 .cred-t3 :focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 .cred-t3 .cred-r { text-align: right; }
 .cred-t3 .cred-strong { font-weight: 600; color: var(--pal-white); }
