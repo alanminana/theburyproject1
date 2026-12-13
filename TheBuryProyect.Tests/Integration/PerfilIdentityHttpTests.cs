@@ -34,6 +34,8 @@ public class PerfilIdentityHttpTests : IClassFixture<CustomWebApplicationFactory
         Assert.Contains("name=\"Input.PhoneNumber\"", html);
         Assert.Contains("value=\"testuser\"", html);
         Assert.Contains("__RequestVerificationToken", html);
+        // El menú de usuario enlaza al perfil.
+        Assert.Matches("role=\"menuitem\"[^>]*href=\"/Identity/Account/Manage", html);
     }
 
     [Fact]
