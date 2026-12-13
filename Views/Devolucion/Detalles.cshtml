@@ -125,7 +125,7 @@
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert-erp alert-erp-error" role="alert">@TempData["Error"]</div>
+        <div id="devolucion-error" class="alert-erp alert-erp-error" role="alert">@TempData["Error"]</div>
     }
     @if (TempData["Info"] != null)
     {
@@ -296,7 +296,7 @@
                                 <input type="hidden" name="id" value="@dev.Id" />
                                 <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
                                 <div class="flex-1 min-w-[14rem]">
-                                    <label for="devolucion-rechazar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de rechazo</label>
+                                    <label for="devolucion-rechazar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de rechazo (obligatorio)</label>
                                     <input type="text" id="devolucion-rechazar-motivo" name="motivo" required maxlength="500" autocomplete="off"
                                            placeholder="Indicá el motivo..." class="input-erp" />
                                 </div>
@@ -316,7 +316,7 @@
                                 <input type="hidden" name="id" value="@dev.Id" />
                                 <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
                                 <div class="flex-1 min-w-[14rem]">
-                                    <label for="devolucion-cancelar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de cancelación</label>
+                                    <label for="devolucion-cancelar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de cancelación (obligatorio)</label>
                                     <input type="text" id="devolucion-cancelar-motivo" name="motivo" required maxlength="500" autocomplete="off"
                                            placeholder="Indicá el motivo..." class="input-erp" />
                                 </div>
@@ -565,14 +565,16 @@
                         }
                         else if (User.TienePermiso("notascredito", "linkfiscal"))
                         {
+                            @* El navegador conserva el fragmento de la acción al volver de un rechazo: devolucion-detalles.js reabre este plegable. *@
                             <details data-devolucion-ncf-desplegable>
                             <summary class="cursor-pointer py-2 text-xs font-semibold text-amber-300">Vincular comprobante fiscal externo</summary>
                             <p class="mb-2 text-[11px] leading-relaxed text-slate-400">Cargá los datos de la nota de crédito que emitiste en el sistema fiscal externo. El vínculo no se puede editar y no modifica importes ni el Reporte de IVA.</p>
-                            <form asp-action="VincularNcFiscal" method="post" class="grid grid-cols-2 gap-2" data-testid="nc-fiscal-form" data-prevent-double-submit>
+                            <form id="devolucion-ncf" asp-action="VincularNcFiscal" asp-fragment="devolucion-ncf" method="post" class="grid grid-cols-2 gap-2" data-testid="nc-fiscal-form" data-prevent-double-submit>
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@dev.Id" />
+                                <p class="col-span-2 text-[11px] text-slate-400">Los campos con <span class="text-rose-400">*</span> son obligatorios.</p>
                                 <div>
-                                    <label for="ncf-tipo" class="@ncfLabel">Tipo</label>
+                                    <label for="ncf-tipo" class="@ncfLabel">Tipo <span class="text-rose-400" aria-hidden="true">*</span></label>
                                     <select id="ncf-tipo" name="Tipo" required class="select-erp">
                                         <option value="NCA">NC A</option>
                                         <option value="NCB" selected>NC B</option>
@@ -582,21 +584,21 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label for="ncf-pv" class="@ncfLabel">Punto de venta</label>
+                                    <label for="ncf-pv" class="@ncfLabel">Punto de venta <span class="text-rose-400" aria-hidden="true">*</span></label>
                                     <input id="ncf-pv" name="PuntoVenta" required inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" placeholder="00003" class="input-erp" />
                                 </div>
-                                <div>
-                                    <label for="ncf-numero" class="@ncfLabel">Número</label>
+                                <div class="col-span-2">
+                                    <label for="ncf-numero" class="@ncfLabel">Número <span class="text-rose-400" aria-hidden="true">*</span></label>
                                     <input id="ncf-numero" name="Numero" required inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" placeholder="00012345" class="input-erp" />
                                 </div>
-                                <div>
-                                    <label for="ncf-fecha" class="@ncfLabel">Fecha de emisión</label>
+                                <div class="col-span-2">
+                                    <label for="ncf-fecha" class="@ncfLabel">Fecha de emisión <span class="text-rose-400" aria-hidden="true">*</span></label>
                                     <input id="ncf-fecha" name="Fecha" type="date" required max="@Reloj.HoyIso()" value="@Reloj.HoyIso()" class="input-erp" />
                                 </div>
                                 <div>
-                                    <label for="ncf-importe" class="@ncfLabel">Importe</label>
+                                    <label for="ncf-importe" class="@ncfLabel">Importe <span class="text-rose-400" aria-hidden="true">*</span></label>
                                     <input id="ncf-importe" name="Importe" type="number" step="0.01" min="0.01" max="@ncf.MontoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required class="input-erp" aria-describedby="ncf-importe-ayuda" />
-                                    <p id="ncf-importe-ayuda" class="mt-1 text-[11px] text-slate-400">Máximo @ncf.MontoTotal.ToString("C2")</p>
+                                    <p id="ncf-importe-ayuda" class="mt-1 text-[11px] text-slate-400">Máximo <span class="whitespace-nowrap">@ncf.MontoTotal.ToString("C2")</span></p>
                                 </div>
                                 <div>
                                     <label for="ncf-cae" class="@ncfLabel">CAE (opcional)</label>
@@ -653,12 +655,13 @@
                     <summary class="cursor-pointer py-2">
                         <h2 class="inline text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">Solicitar RMA</h2>
                     </summary>
-                    <form asp-action="CrearRMA" method="post" class="mt-2 space-y-3" data-prevent-double-submit>
+                    <form id="devolucion-rma" asp-action="CrearRMA" asp-fragment="devolucion-rma" method="post" class="mt-2 space-y-3" data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="devolucionId" value="@dev.Id" />
                         <input type="hidden" name="devolucionRowVersion" value="@rowVersionBase64" />
+                        <p class="text-[11px] text-slate-400">Los campos con <span class="text-rose-400">*</span> son obligatorios.</p>
                         <div>
-                            <label for="rma-proveedor" class="mb-1 block text-[11px] font-semibold text-slate-400">Proveedor</label>
+                            <label for="rma-proveedor" class="mb-1 block text-[11px] font-semibold text-slate-400">Proveedor <span class="text-rose-400" aria-hidden="true">*</span></label>
                             <select id="rma-proveedor" name="proveedorId" required class="select-erp">
                                 <option value="">Seleccioná un proveedor…</option>
                                 @foreach (var proveedor in proveedoresRma)
@@ -668,7 +671,7 @@
                             </select>
                         </div>
                         <div>
-                            <label for="rma-motivo" class="mb-1 block text-[11px] font-semibold text-slate-400">Motivo de la solicitud</label>
+                            <label for="rma-motivo" class="mb-1 block text-[11px] font-semibold text-slate-400">Motivo de la solicitud <span class="text-rose-400" aria-hidden="true">*</span></label>
                             <textarea id="rma-motivo" name="motivoSolicitud" rows="3" maxlength="1000" required class="filter-input-erp"
                                       placeholder="Describí la falla o el motivo del reclamo al proveedor"></textarea>
                         </div>
