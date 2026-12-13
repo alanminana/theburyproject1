@@ -377,8 +377,9 @@ if (builder.Environment.IsDevelopment())
 mvcBuilder.AddRazorOptions(options =>
     options.ViewLocationExpanders.Add(new TheBuryProject.Extensions.MercadoLibre1ViewLocationExpander()));
 
-// 7. Razor Pages (Identity UI)
-builder.Services.AddRazorPages();
+// 7. Razor Pages (Identity UI). SEC-04: del área Identity solo se sirven las páginas de la lista blanca; el resto responde 404.
+builder.Services.AddRazorPages(options => options.Conventions.AddAreaFolderApplicationModelConvention(
+    "Identity", "/", TheBuryProject.Areas.Identity.Pages.PaginasIdentityPermitidas.DeshabilitarLasDemas));
 
 // 7.1 Deny-by-default: cualquier controller/página nueva que se olvide de declarar
 // [Authorize]/[PermisoRequerido] queda exigiendo autenticación por defecto, en vez de
