@@ -32,19 +32,19 @@ jobs:
     timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup .NET (segun global.json)
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
 
       - name: Cache NuGet
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', '**/packages.lock.json') }}
@@ -149,7 +149,7 @@ jobs:
           docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" -f docker-compose.yml -f docker-compose.ci.yml             logs --no-color --tail=200 app || true
 
       # Solo PNG + manifiestos. Sin .env, cookies, storageState ni cadenas de conexion.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: pr75-mora-visual-evidence

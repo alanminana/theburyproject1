@@ -70,7 +70,7 @@ eso requiere agregarlo a los required checks (decision del propietario; no se mo
 ## .NET / SDK
 
 - `global.json` fija `10.0.405` con `rollForward: latestPatch`.
-- El workflow usa `actions/setup-dotnet@v4` con `global-json-file: global.json` (no una version
+- El workflow usa `actions/setup-dotnet@v6` con `global-json-file: global.json` (no una version
   generica como `'10.0.x'`): el SDK que se instala siempre es el que exige `global.json`, sin
   drift silencioso.
 - Un paso `dotnet --info` deja registrada la version efectiva en el log de cada corrida.
@@ -197,10 +197,10 @@ paquetes vulnerables.
 
   | Action | Version | Uso |
   |---|---|---|
-  | `actions/checkout` | `v4` | Checkout del repo |
-  | `actions/setup-dotnet` | `v4` | Instala el SDK segun `global.json` |
-  | `actions/cache` | `v4` | Cache de paquetes NuGet |
-  | `actions/upload-artifact` | `v4` | Sube TRX y reportes de seguridad |
+  | `actions/checkout` | `v7` | Checkout del repo |
+  | `actions/setup-dotnet` | `v6` | Instala el SDK segun `global.json` |
+  | `actions/cache` | `v6` | Cache de paquetes NuGet |
+  | `actions/upload-artifact` | `v7` | Sube TRX y reportes de seguridad |
   | `docker/setup-buildx-action` | `v4` | Builder de Docker Buildx |
   | `docker/build-push-action` | `v7` | Build de la imagen (sin push) |
   | `aquasecurity/trivy-action` | `0.36.0` | Scan de vulnerabilidades de la imagen |

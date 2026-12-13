@@ -29,11 +29,11 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # El SDK lo fija global.json (10.0.405, rollForward latestPatch): evita drift silencioso a otro SDK.
       - name: Setup .NET (segun global.json)
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -43,7 +43,7 @@ jobs:
       # Cache de paquetes NuGet. La clave depende de global.json y de todos los .csproj: cualquier
       # cambio de dependencias invalida la cache (nunca oculta un cambio de version de paquete).
       - name: Cache NuGet
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', '**/packages.lock.json') }}
@@ -120,7 +120,7 @@ jobs:
       # El gate real es el exit code de `dotnet test` (falla si Failed > 0). Este resumen es solo informativo.
       - name: Upload test results (TRX)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: TestResults/**/*.trx
@@ -184,7 +184,7 @@ jobs:
 
       - name: Upload security reports (dependencias .NET)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dotnet-dependency-audit
           path: security-reports/
@@ -197,9 +197,9 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
@@ -215,7 +215,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
 
@@ -277,7 +277,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # .env sintetico SOLO dentro del runner: nunca se commitea ni se sube como artifact.
       # Se genera desde .env.example (versionado, sin secretos) reemplazando CHANGE_ME por un
@@ -331,7 +331,7 @@ jobs:
     timeout-minutes: 25
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Politica de Tailscale (roles usuario/administrador, aislamiento, revocacion individual)
         run: |
@@ -368,7 +368,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -411,9 +411,9 @@ jobs:
     continue-on-error: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -438,7 +438,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Modelo de acceso de Windows 11 (reglas sinteticas; no toca el firewall)
         shell: powershell
@@ -457,7 +457,7 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install/Test-InstallErpCa.ps1
 
       # El arnes del lanzador evalua un proyecto con el MSBuild real (sqlcmd y `dotnet run` van simulados): necesita el SDK fijado.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
