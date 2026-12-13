@@ -23,6 +23,10 @@
   color-scheme: dark;
 }
 
+/* Aire al enfocar con el teclado: sin él, Firefox deja escondido el control del que ya asoma una línea y
+   WebKit muestra un solo renglón de los textos legales. */
+main:has(.pl-module) { scroll-padding-block: 5rem; }
+
 /* ---------- chips de estado ---------- */
 .pl-chip {
   display: inline-flex;

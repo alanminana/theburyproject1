@@ -231,3 +231,16 @@ for (const [pantalla, idForm] of [['plantilla', 'pl-form'], ['configuración de 
         await expect(page.locator('#motivo')).toBeInViewport({ ratio: 1 });
     });
 }
+
+test('al volver con el teclado, un control que apenas asoma se desplaza hasta quedar a la vista', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 640 });
+    await page.setContent(`<style>${CSS()} body{margin:0} main{height:500px;margin-top:64px;overflow-y:auto}</style>
+        <main><div class="pl-module"><div style="height:100px">ruta</div><button id="ruta" style="display:block;height:18px;padding:0">Crédito personal</button><div style="height:200px">título</div><button id="b">Todas las plantillas</button><div style="height:900px">formulario</div></div></main>`);
+    const main = page.locator('main'); const ruta = page.locator('#ruta');
+    // Del control anterior solo asoman 3 px por debajo del encabezado, como al recorrer la pantalla hacia atrás.
+    await page.evaluate(() => { document.getElementById('b').focus(); document.querySelector('main').scrollTop = 115; });
+    await page.keyboard.press('Shift+Tab');
+    await expect(ruta).toBeFocused();
+    const aire = async () => (await ruta.boundingBox()).y - (await main.boundingBox()).y;
+    await expect.poll(aire).toBeGreaterThanOrEqual(16);
+});
