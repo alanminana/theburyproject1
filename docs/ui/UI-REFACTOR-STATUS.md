@@ -3091,7 +3091,7 @@ DEF-09: vista previa y «Rechazar» de documentos.
 
 ## Última tanda de modernización (2026-12-13)
 
-Rama `task/ui-ultima-tanda` sobre `48c11b2f` (CI posterior al merge de #402 en verde), sin push ni PR. Sin cambios de
+Rama `task/ui-ultima-tanda` sobre `48c11b2f` (CI posterior al merge de #402 en verde), PR #403. Sin cambios de
 permisos, cálculos, reglas financieras, texto contractual, migraciones, dependencias ni CSP.
 
 | Código | Resultado |
@@ -3112,7 +3112,7 @@ propietario.
 
 ## Cierre técnico integral (2026-12-13)
 
-Misma rama, sobre `d3d4087b`, sin push ni PR. Sin cambios de permisos efectivos, cálculos, criterio fiscal, texto
+Misma rama, sobre `d3d4087b`, PR #403. Sin cambios de permisos efectivos, cálculos, criterio fiscal, texto
 contractual, migraciones, dependencias, workflows ni CSP. Evidencias: `D:\git\QA-AUDITORIA\cierre-integral-20261213`.
 
 | Código | Resultado |
@@ -3128,6 +3128,10 @@ contractual, migraciones, dependencias, workflows ni CSP. Evidencias: `D:\git\QA
 | Cotizador | El diálogo de crédito recibe el foco y cierra con Escape, salvo mientras genera |
 
 Viewports 320, 390, 768 y 1440 en Chromium, Firefox y WebKit (matrices en `C-frontend`).
+
+**Corrección tras el primer CI de la PR #403.** Mi perfil cargaba la validación desde un CDN, porque por nombre se resolvía el
+parcial de Identity.UI: la CSP la marcaba. Ahora usa `~/Views/Shared/_ValidationScriptsPartial.cshtml`. El mensaje del teléfono
+reserva su alto: al borrarse, «Guardar» subía y el primer clic se perdía. Recorrido CSP por 7 roles y 3 navegadores: 0 violaciones.
 
 **Estado: REQUIERE AJUSTE** por lo siguiente.
 
