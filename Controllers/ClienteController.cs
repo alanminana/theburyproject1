@@ -910,7 +910,7 @@ namespace TheBuryProject.Controllers
                     {
                         VentaId = v.Id,
                         Numero = v.Numero,
-                        Fecha = TheBuryProject.Services.FechaComercial.AComercial(v.FechaVenta),
+                        Fecha = v.FechaVenta, // VentaViewModel ya la trae en hora comercial (MappingProfile)
                         Total = v.Total,
                         Resumen = v.RazonesAutorizacion.Any()
                             ? string.Join("; ", v.RazonesAutorizacion.Select(r => r.Descripcion))
