@@ -1,96 +1,23 @@
 @page
 @model AccessDeniedModel
-@using System.Security.Claims
 @{
     ViewData["Title"] = "Acceso denegado";
     Layout = "~/Views/Shared/_Layout.cshtml";
-
-    var sessionId  = "SEC_" + (User.FindFirst(ClaimTypes.NameIdentifier)?.Value?.GetHashCode() & 0x7FFF ?? 0).ToString("X4") + "_TB";
-    var timestamp  = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss") + " UTC";
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/palette.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/standalone-tokens.css" asp-append-version="true" />
-    <style>
-        /* Reemplaza onmouseover/onmouseout inline (CSP): el box-shadow en línea del enlace se pisa con !important al pasar el mouse. */
-        a[data-hover-glow]:hover { box-shadow: 0 0 20px color-mix(in srgb, var(--pal-info-600) 40%, transparent) !important; }
-    </style>
-}
-
-<div class="relative flex items-center justify-center min-h-full -m-8"
-     style="background-color: var(--c-surface-lowest);">
-
-    <!-- Background glows -->
-    <div class="absolute inset-0 overflow-hidden pointer-events-none">
-        <div class="absolute -top-[20%] -right-[10%] w-[600px] h-[600px] rounded-full blur-[120px]"
-             style="background-color: color-mix(in srgb, var(--pal-info-200) 4%, transparent);"></div>
-        <div class="absolute -bottom-[20%] -left-[10%] w-[500px] h-[500px] rounded-full blur-[100px]"
-             style="background-color: color-mix(in srgb, var(--pal-neutral-600) 8%, transparent);"></div>
-    </div>
-
-    <!-- Error card -->
-    <div class="relative z-10 max-w-2xl w-full px-10 text-center py-16">
-
-        <!-- Security icon with glow -->
-        <div class="mb-8 inline-flex items-center justify-center w-32 h-32 rounded-full"
-             style="background-color: var(--c-surface-high);
-                    border: 1px solid color-mix(in srgb, var(--pal-info-200) 15%, transparent);
-                    box-shadow: 0 0 40px -10px color-mix(in srgb, var(--pal-info-600) 50%, transparent);">
-            <span class="material-symbols-outlined text-6xl"
-                  style="color: var(--c-primary-light); font-variation-settings: 'FILL' 1;">security</span>
-        </div>
-
-        <!-- Heading -->
-        <h1 class="text-5xl font-extrabold tracking-tight mb-6"
-            style="color: var(--c-on-surface); letter-spacing: -0.03em;">
-            403 — Acceso Denegado
-        </h1>
-
-        <p class="text-lg leading-relaxed mb-10 max-w-lg mx-auto"
-           style="color: var(--c-on-surface-var);">
-            No tenés los permisos necesarios para acceder a esta sección.
-            Si creés que esto es un error, contactá al administrador del sistema.
-        </p>
-
-        <!-- Actions -->
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-            <a href="@Url.Action("Index", "Dashboard", new { area = string.Empty })"
-               class="px-8 py-4 font-bold rounded-xl text-sm transition-all no-underline hover:brightness-110 active:scale-[0.98]"
-               style="background-color: var(--c-primary-container);
-                      color: var(--c-on-primary);
-                      box-shadow: 0 0 20px color-mix(in srgb, var(--pal-info-600) 0%, transparent);"
-               data-hover-glow>
-                Volver al Dashboard
-            </a>
-            <a href="#" data-action="history-back"
-               class="flex items-center gap-2 font-medium transition-colors no-underline group"
-               style="color: var(--c-primary-light);">
-                <span>Volver atrás</span>
-                <span class="material-symbols-outlined text-sm transition-transform group-hover:translate-x-1">arrow_forward</span>
-            </a>
-        </div>
-
-        <!-- Status info panel -->
-        <div class="mt-16 pt-8 grid grid-cols-2 gap-8"
-             style="border-top: 1px solid color-mix(in srgb, var(--pal-neutral-650) 15%, transparent);">
-            <div class="text-left">
-                <span class="block text-[10px] uppercase tracking-widest font-bold mb-1"
-                      style="color: var(--c-on-surface-var);">ID de Sesión</span>
-                <code class="text-xs font-mono" style="color: color-mix(in srgb, var(--pal-info-200) 60%, transparent);">@sessionId</code>
-            </div>
-            <div class="text-right">
-                <span class="block text-[10px] uppercase tracking-widest font-bold mb-1"
-                      style="color: var(--c-on-surface-var);">Timestamp</span>
-                <code class="text-xs font-mono" style="color: color-mix(in srgb, var(--pal-info-200) 60%, transparent);">@timestamp</code>
-            </div>
-        </div>
-    </div>
-
-    <!-- Decorative tape -->
-    <div aria-hidden="true" class="absolute bottom-10 left-10 flex items-center gap-4 select-none pointer-events-none"
-         style="opacity: 0.18;">
-        <span class="h-px w-20" style="background-color: var(--c-outline-var); display: block;"></span>
-        <span class="h-px w-20" style="background-color: var(--c-outline-var); display: block;"></span>
+<div class="max-w-3xl mx-auto py-8 px-4 text-center">
+    <span class="material-symbols-outlined text-6xl text-primary mb-4" aria-hidden="true">security</span>
+    <h1 class="text-5xl font-extrabold tracking-tight mb-6 text-white">403 — Acceso Denegado</h1>
+    <p class="text-slate-400 mb-6">
+        No tenés los permisos necesarios para acceder a esta sección.
+        Si creés que esto es un error, contactá al administrador del sistema.
+    </p>
+    <div class="flex gap-3 flex-wrap justify-center">
+        <a class="btn-erp-primary" href="@Url.Action("Index", "Dashboard", new { area = string.Empty })">
+            Volver al Dashboard
+        </a>
+        <button type="button" class="btn-erp-secondary" data-action="history-back">
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Volver atrás
+        </button>
     </div>
 </div>

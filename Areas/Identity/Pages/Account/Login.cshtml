@@ -15,6 +15,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
     <meta name="description" content="Iniciá sesión en TheBuryProject ERP." />
     <title>@(Model.MostrarTerminos ? "Términos y Condiciones" : "Iniciar sesión") — TheBuryProject</title>
     <link rel="stylesheet" href="~/css/local-fonts.css" asp-append-version="true" />
@@ -25,31 +26,27 @@
     <link rel="stylesheet" href="~/css/validation-motion.css" asp-append-version="true" />
 
 </head>
-<body style="background-color: var(--c-surface); color: var(--c-on-surface); font-family: 'Inter', sans-serif;"
-      class="min-h-screen flex flex-col items-center justify-center">
+<body class="id-page min-h-screen flex flex-col items-center justify-center">
 
     <!-- Main canvas -->
-    <main class="w-full max-w-[440px] px-6 py-12">
+    <main class="id-main w-full max-w-[440px] px-6 py-12">
 
         <!-- Brand -->
-        <div class="flex flex-col items-center mb-10">
-            <div class="w-16 h-16 mb-6 rounded-xl overflow-hidden flex items-center justify-center"
-                 style="background-color: var(--c-primary-container); box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--pal-info-600) 20%, transparent);">
-                <img src="~/ico/bury-logo-256.png" alt="TheBuryProject" class="w-full h-full object-contain p-1" />
+        <div class="id-brand flex flex-col items-center mb-10">
+            <div class="id-logo w-16 h-16 mb-6 rounded-xl overflow-hidden flex items-center justify-center">
+                <img src="~/ico/bury-logo-256.png" alt=""  class="w-full h-full object-contain p-1" />
             </div>
-            <h1 class="text-3xl font-black tracking-tight mb-2" style="color: var(--c-on-surface);">TheBuryProject</h1>
-            <p class="text-xs uppercase tracking-wider font-semibold" style="color: var(--c-on-surface-var);">
+            <h1 class="id-strong text-3xl font-black tracking-tight mb-2">TheBuryProject</h1>
+            <p class="id-muted text-xs uppercase tracking-wider font-semibold">
                 @(Model.MostrarTerminos ? "Términos y Condiciones de uso" : "Sistema de Gestión Empresarial")
             </p>
         </div>
 
         <!-- Auth card -->
-        <div class="p-8 rounded-xl relative overflow-hidden"
-             style="background-color: var(--c-surface-low); border: 1px solid color-mix(in srgb, var(--pal-neutral-650) 30%, transparent); box-shadow: 0 8px 24px -4px color-mix(in srgb, var(--pal-black) 30%, transparent);">
+        <div class="id-card p-8 rounded-xl relative overflow-hidden">
 
             <!-- Top accent line -->
-            <div class="absolute top-0 left-0 w-full h-[2px]"
-                 style="background: linear-gradient(to right, transparent, color-mix(in srgb, var(--pal-info-600) 40%, transparent), transparent);"></div>
+            <div class="id-accent-line absolute top-0 left-0 w-full h-[2px]" aria-hidden="true"></div>
 
             <!-- Error global -->
             @{
@@ -58,10 +55,9 @@
             }
             @if (hasGlobalError)
             {
-                <div class="flex items-center gap-2 mb-6 px-4 py-3 rounded-lg text-sm font-medium"
+                <div class="id-alert flex items-center gap-2 mb-6 px-4 py-3 rounded-lg text-sm font-medium"
                      id="login-error"
-                     role="alert"
-                     style="background-color: color-mix(in srgb, var(--pal-danger-300) 10%, transparent); border: 1px solid color-mix(in srgb, var(--pal-danger-300) 30%, transparent); color: var(--pal-danger-300);">
+                     role="alert">
                     <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">error</span>
                     <span>@ModelState[string.Empty]!.Errors.First().ErrorMessage</span>
                 </div>
@@ -70,39 +66,39 @@
             @if (Model.MostrarTerminos)
             {
                 <!-- Texto legal -->
-                <div class="rounded-lg mb-6 p-5 text-sm leading-relaxed overflow-y-auto"
-                     style="background-color: var(--c-surface-container); border: 1px solid var(--c-outline-var); max-height: 260px; color: var(--c-on-surface-var);"
+                <div class="id-terms rounded-lg mb-6 p-5 text-sm leading-relaxed overflow-y-auto"
                      tabindex="0"
+                     role="region"
                      aria-label="Texto de los Términos y Condiciones de uso">
-                    <h2 class="text-sm font-bold mb-2" style="color: var(--c-on-surface);">1. Objeto</h2>
+                    <h2 class="id-strong text-sm font-bold mb-2">1. Objeto</h2>
                     <p class="mb-4">
                         Este sistema (en adelante, "el Sistema") es una herramienta de gestión interna de TheBuryProject
                         destinada exclusivamente al personal autorizado, para el registro y administración de operaciones
                         comerciales, financieras y administrativas de la empresa.
                     </p>
 
-                    <h2 class="text-sm font-bold mb-2" style="color: var(--c-on-surface);">2. Uso autorizado</h2>
+                    <h2 class="id-strong text-sm font-bold mb-2">2. Uso autorizado</h2>
                     <p class="mb-4">
                         El acceso es personal e intransferible. El usuario se compromete a utilizar sus credenciales
                         exclusivamente para las tareas propias de su rol, a no compartirlas con terceros y a notificar
                         de inmediato cualquier uso indebido o sospecha de acceso no autorizado a su cuenta.
                     </p>
 
-                    <h2 class="text-sm font-bold mb-2" style="color: var(--c-on-surface);">3. Confidencialidad</h2>
+                    <h2 class="id-strong text-sm font-bold mb-2">3. Confidencialidad</h2>
                     <p class="mb-4">
                         La información a la que se accede a través del Sistema (datos de clientes, proveedores,
                         operaciones financieras y de crédito, entre otros) es confidencial. El usuario se compromete a
                         no divulgarla, copiarla ni utilizarla fuera del ámbito laboral para el que fue autorizado.
                     </p>
 
-                    <h2 class="text-sm font-bold mb-2" style="color: var(--c-on-surface);">4. Responsabilidad y trazabilidad</h2>
+                    <h2 class="id-strong text-sm font-bold mb-2">4. Responsabilidad y trazabilidad</h2>
                     <p class="mb-4">
                         Todas las acciones realizadas dentro del Sistema quedan registradas junto con el usuario
                         responsable, fecha, hora y demás datos técnicos de la sesión, a efectos de auditoría y
                         trazabilidad interna.
                     </p>
 
-                    <h2 class="text-sm font-bold mb-2" style="color: var(--c-on-surface);">5. Protección de datos personales</h2>
+                    <h2 class="id-strong text-sm font-bold mb-2">5. Protección de datos personales</h2>
                     <p class="mb-0">
                         Los datos personales tratados a través del Sistema se manejan conforme a la normativa vigente
                         en materia de protección de datos personales (Ley 25.326 y normas complementarias), utilizándose
@@ -116,13 +112,11 @@
                     <!-- Nombre completo -->
                     <div class="space-y-1.5">
                         <label asp-for="Input.NombreCompleto"
-                               class="block text-[13px] uppercase tracking-wider font-semibold"
-                               style="color: var(--c-on-surface);">
+                               class="id-strong block text-[13px] uppercase tracking-wider font-semibold">
                             Nombre completo (para confirmar la aceptación)
                         </label>
                         <div class="relative group">
-                            <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none"
-                                 style="color: var(--c-on-surface-var);">
+                            <div class="id-field-icon absolute inset-y-0 left-4 flex items-center pointer-events-none">
                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">badge</span>
                             </div>
                             <input asp-for="Input.NombreCompleto"
@@ -131,10 +125,9 @@
                                    aria-invalid="@(nombreInvalido ? "true" : null)"
                                    aria-describedby="@(nombreInvalido ? "err-nombre" : null)"
                                    placeholder="Nombre y apellido"
-                                   class="w-full rounded-lg py-3.5 pl-12 pr-4 text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-2"
-                                   style="background-color: var(--c-surface-container); color: var(--c-on-surface); border: 1px solid var(--c-outline-var); --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);" />
+                                   class="id-input w-full rounded-lg py-3.5 pl-12 pr-4 text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-2" />
                         </div>
-                        <span asp-validation-for="Input.NombreCompleto" id="err-nombre" class="block text-xs font-medium" style="color: var(--pal-danger-300);"></span>
+                        <span asp-validation-for="Input.NombreCompleto" id="err-nombre" class="id-error block text-xs font-medium"></span>
                     </div>
 
                     <!-- Checkbox aceptación -->
@@ -144,18 +137,16 @@
                                    type="checkbox"
                                    aria-invalid="@(terminosInvalido ? "true" : null)"
                                    aria-describedby="@(terminosInvalido ? "err-terminos" : null)"
-                                   class="mt-0.5 w-5 h-5 rounded cursor-pointer shrink-0"
-                                   style="background-color: var(--c-surface-container); border: 1.5px solid var(--c-outline-var);" />
-                            <span class="text-sm" style="color: var(--c-on-surface-var);">
+                                   class="id-check mt-0.5 w-5 h-5 rounded cursor-pointer shrink-0" />
+                            <span class="id-muted text-sm">
                                 Declaro que leí y acepto los Términos y Condiciones de uso descriptos arriba.
                             </span>
                         </label>
-                        <span asp-validation-for="Input.AceptaTerminos" id="err-terminos" class="block text-xs font-medium" style="color: var(--pal-danger-300);"></span>
+                        <span asp-validation-for="Input.AceptaTerminos" id="err-terminos" class="id-error block text-xs font-medium"></span>
                     </div>
 
                     <button type="submit"
-                            class="w-full py-4 px-6 rounded-lg font-bold text-sm transition-[background-color,box-shadow,transform] hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 mt-2"
-                            style="background-color: var(--c-primary-container); color: var(--c-on-primary); box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--pal-info-600) 30%, transparent); --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 60%, transparent);">
+                            class="id-submit w-full py-4 px-6 rounded-lg font-bold text-sm transition-[background-color,box-shadow,transform] hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 mt-2">
                         Aceptar y continuar
                     </button>
                 </form>
@@ -163,8 +154,7 @@
                 <form method="post" asp-page-handler="Desafiar" class="mt-3 text-center">
                     <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
                     <button type="submit"
-                            class="text-xs underline bg-transparent p-0 cursor-pointer"
-                            style="border: none; color: var(--c-on-surface-var);">
+                            class="id-link-button id-muted text-xs underline cursor-pointer">
                         desafiar a los dioses
                     </button>
                 </form>
@@ -177,13 +167,11 @@
                     <!-- Usuario -->
                     <div class="space-y-1.5">
                         <label asp-for="Input.UserName"
-                               class="block text-[13px] uppercase tracking-wider font-semibold"
-                               style="color: var(--c-on-surface);">
+                               class="id-strong block text-[13px] uppercase tracking-wider font-semibold">
                             Usuario
                         </label>
                         <div class="relative group">
-                            <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none"
-                                 style="color: var(--c-on-surface-var);" id="icon-username">
+                            <div class="id-field-icon absolute inset-y-0 left-4 flex items-center pointer-events-none" id="icon-username">
                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">person</span>
                             </div>
                             <input asp-for="Input.UserName"
@@ -194,42 +182,39 @@
                                    aria-invalid="@(userInvalido ? "true" : null)"
                                    aria-describedby="@(userInvalido ? "err-usuario" : null)"
                                    placeholder="usuario"
-                                   class="w-full rounded-lg py-3.5 pl-12 pr-4 text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-2"
-                                   style="background-color: var(--c-surface-container); color: var(--c-on-surface); border: 1px solid var(--c-outline-var); --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);" />
+                                   class="id-input w-full rounded-lg py-3.5 pl-12 pr-4 text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-2" />
                         </div>
-                        <span asp-validation-for="Input.UserName" id="err-usuario" class="block text-xs font-medium" style="color: var(--pal-danger-300);"></span>
+                        <span asp-validation-for="Input.UserName" id="err-usuario" class="id-error block text-xs font-medium"></span>
                     </div>
 
                     <!-- Password -->
                     <div class="space-y-1.5">
-                        <label asp-for="Input.Password"
-                               class="block text-[13px] uppercase tracking-wider font-semibold"
-                               style="color: var(--c-on-surface);">
+                        <label asp-for="Input.Password" for="input-password"
+                               class="id-strong block text-[13px] uppercase tracking-wider font-semibold">
                             Contraseña
                         </label>
                         <div class="relative group">
-                            <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none"
-                                 style="color: var(--c-on-surface-var);" id="icon-password">
+                            <div class="id-field-icon absolute inset-y-0 left-4 flex items-center pointer-events-none" id="icon-password">
                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">lock</span>
                             </div>
                             <input asp-for="Input.Password"
                                    type="password"
                                    id="input-password"
                                    autocomplete="current-password"
+                                   enterkeyhint="go"
                                    aria-invalid="@(passInvalido ? "true" : null)"
-                                   aria-describedby="@(passInvalido ? "err-password" : null)"
+                                   aria-describedby="@(passInvalido ? "err-password" : hasGlobalError ? "login-error" : null)"
                                    placeholder="contraseña"
-                                   class="w-full rounded-lg py-3.5 pl-12 pr-12 text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-2"
-                                   style="background-color: var(--c-surface-container); color: var(--c-on-surface); border: 1px solid var(--c-outline-var); --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);" />
+                                   class="id-input w-full rounded-lg py-3.5 pl-12 pr-12 text-sm transition-[border-color,box-shadow] focus:outline-none focus:ring-2" />
                             <button type="button"
                                     id="btn-toggle-pwd"
-                                    aria-label="Mostrar u ocultar contraseña"
-                                    class="absolute inset-y-0 right-4 flex items-center rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
-                                    style="color: var(--c-on-surface-var); background: transparent; border: none; --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);">
+                                    aria-label="Mostrar contraseña"
+                                    aria-controls="input-password"
+                                    class="absolute inset-y-0 right-4 flex items-center rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1">
                                 <span class="material-symbols-outlined text-lg" id="pwd-eye" aria-hidden="true">visibility</span>
                             </button>
                         </div>
-                        <span asp-validation-for="Input.Password" id="err-password" class="block text-xs font-medium" style="color: var(--pal-danger-300);"></span>
+                        <span asp-validation-for="Input.Password" id="err-password" class="id-error block text-xs font-medium"></span>
                     </div>
 
                     <!-- Remember me -->
@@ -239,20 +224,16 @@
                                 <input asp-for="Input.RememberMe"
                                        type="checkbox"
                                        id="remember-me"
-                                       class="peer appearance-none w-5 h-5 rounded cursor-pointer transition-[background-color,border-color,box-shadow] focus:outline-none focus:ring-2"
-                                       style="background-color: var(--c-surface-container); border: 1.5px solid var(--c-outline-var); --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);"
-                                       data-change-next-opacity />
-                                <span class="material-symbols-outlined absolute inset-0 flex items-center justify-center pointer-events-none text-sm"
-                                      style="color: var(--c-on-primary); opacity: 0;" id="check-icon" aria-hidden="true">check</span>
+                                       class="id-check peer appearance-none w-5 h-5 rounded cursor-pointer transition-[background-color,border-color,box-shadow] focus:outline-none focus:ring-2" />
+                                <span class="material-symbols-outlined absolute inset-0 flex items-center justify-center pointer-events-none text-sm" id="check-icon" aria-hidden="true">check</span>
                             </div>
-                            <span class="text-sm" style="color: var(--c-on-surface-var);">Mantener sesión iniciada</span>
+                            <span class="id-muted text-sm">Mantener sesión iniciada</span>
                         </label>
                     </div>
 
                     <!-- Submit -->
                     <button type="submit"
-                            class="w-full py-4 px-6 rounded-lg font-bold text-sm transition-[background-color,box-shadow,transform] hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 mt-2"
-                            style="background-color: var(--c-primary-container); color: var(--c-on-primary); box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--pal-info-600) 30%, transparent); --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 60%, transparent);">
+                            class="id-submit w-full py-4 px-6 rounded-lg font-bold text-sm transition-[background-color,box-shadow,transform] hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 mt-2">
                         Iniciar sesión
                     </button>
                 </form>
@@ -263,66 +244,27 @@
         @if (!Model.MostrarTerminos)
         {
             <div class="mt-8 text-center">
-                <p class="text-sm" style="color: var(--c-on-surface-var);">
+                <p class="id-muted text-sm">
                     ¿Olvidaste tu contraseña o no tenés acceso?
-                    <span class="block font-semibold" style="color: var(--c-on-surface);">Contactá al administrador.</span>
+                    <span class="id-strong block font-semibold">Contactá al administrador.</span>
                 </p>
             </div>
         }
     </main>
 
     <!-- Footer -->
-    <footer class="mt-auto py-6 w-full" style="border-top: 1px solid color-mix(in srgb, var(--pal-neutral-650) 20%, transparent);">
-        <div class="max-w-[1200px] mx-auto px-10 flex flex-col md:flex-row justify-between items-center gap-3"
-             style="color: color-mix(in srgb, var(--pal-neutral-350) 85%, transparent);">
+    <footer class="id-footer mt-auto py-6 w-full">
+        <div class="max-w-[1200px] mx-auto px-10 flex flex-col md:flex-row justify-between items-center gap-3">
             <div class="flex items-center gap-6">
                 <span class="text-[11px] uppercase tracking-widest font-semibold tabular-nums">Sistema v1.0</span>
-                <span class="w-1 h-1 rounded-full" style="background-color: color-mix(in srgb, var(--pal-neutral-650) 50%, transparent);"></span>
+                <span class="id-dot w-1 h-1 rounded-full" aria-hidden="true"></span>
                 <span class="text-[11px] uppercase tracking-widest font-semibold">Acceso Restringido</span>
             </div>
             <p class="text-[11px] uppercase tracking-widest font-semibold">© @DateTime.Now.Year TheBuryProject</p>
         </div>
     </footer>
 
-    <script src="~/js/csp-actions.js" asp-append-version="true"></script>
     <script src="~/js/validation-motion.js" asp-append-version="true"></script>
-    <script>
-        const btn = document.getElementById('btn-toggle-pwd');
-        const inp = document.getElementById('input-password');
-        const eye = document.getElementById('pwd-eye');
-        btn?.addEventListener('click', () => {
-            const hidden = inp.type === 'password';
-            inp.type = hidden ? 'text' : 'password';
-            eye.textContent = hidden ? 'visibility_off' : 'visibility';
-            btn.setAttribute('aria-label', hidden ? 'Ocultar contraseña' : 'Mostrar contraseña');
-        });
-
-        // Sync checkbox visual on load
-        const cb = document.getElementById('remember-me');
-        const ck = document.getElementById('check-icon');
-        if (cb && ck) ck.style.opacity = cb.checked ? '1' : '0';
-
-        // Foco inicial: primer campo inválido; tras credenciales incorrectas, la contraseña
-        // (el usuario se conserva). En carga limpia sólo con puntero fino, para no abrir el
-        // teclado en mobile.
-        {
-            const invalido = document.querySelector('[aria-invalid="true"]');
-            const errorGlobal = document.getElementById('login-error');
-            const nombre = document.getElementById('Input_NombreCompleto');
-            const usuario = document.getElementById('Input_UserName');
-            let destino = invalido || (errorGlobal ? inp : null);
-            if (!destino && window.matchMedia('(pointer: fine)').matches) destino = usuario || nombre;
-            destino?.focus();
-        }
-
-        // Highlight icon on input focus
-        document.querySelectorAll('input[type=text], input[type=password]').forEach(input => {
-            const wrapper = input.closest('.group');
-            const icon = wrapper?.querySelector('.material-symbols-outlined');
-            if (!icon) return;
-            input.addEventListener('focus', () => icon.style.color = 'var(--pal-info-600)');
-            input.addEventListener('blur',  () => icon.style.color = 'var(--c-on-surface-var)');
-        });
-    </script>
+    <script src="~/js/identity-login.js" asp-append-version="true"></script>
 </body>
 </html>
