@@ -5,7 +5,7 @@
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("CreditoPersonal", "ConfiguracionPago") ?? "/ConfiguracionPago/CreditoPersonal";
-    var puedeEditar = User.TienePermiso("configuraciones", "update");
+    var puedeEditar = User.TienePermiso("configuracion", "update");
     var variables = new[]
     {
         "{{Vendedor.Nombre}}",
@@ -42,200 +42,213 @@
 }
 
 @section Styles {
-    <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
+    <link rel="stylesheet" href="~/css/plantillas-contrato.css" asp-append-version="true" />
 }
 
-<div class="space-y-8">
-    <section class="card-erp-panel-padded">
-        <header class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
-            <div class="max-w-3xl space-y-4">
-                <nav aria-label="Breadcrumb" class="flex text-sm font-medium text-slate-400">
-                    <ol class="inline-flex flex-wrap items-center gap-y-1">
-                        <li><a asp-controller="Home" asp-action="Index" class="hover:text-primary no-underline">Inicio</a></li>
-                        <li><span class="mx-2 text-slate-400">/</span></li>
-                        <li><a asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" class="hover:text-primary no-underline">Crédito personal</a></li>
-                        <li><span class="mx-2 text-slate-400">/</span></li>
-                        <li class="text-slate-100">Contrato</li>
-                    </ol>
-                </nav>
-                <div class="space-y-3">
-                    <span class="badge-erp badge-erp-primary">
-                        <span class="material-symbols-outlined text-sm">contract</span>
-                        Plantilla contractual
-                    </span>
-                    <div class="space-y-2">
-                        <h1 class="text-3xl font-black tracking-tight text-white sm:text-4xl">Plantilla de contrato de venta</h1>
-                        <p class="max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
-                            Administrá la plantilla activa para ventas con Crédito Personal. Los contratos generados conservarán su propio snapshot.
-                        </p>
-                    </div>
-                </div>
-            </div>
+<div class="pl-module space-y-6">
 
-            <div class="flex w-full flex-col gap-3 sm:flex-row xl:w-auto xl:justify-end">
-                <a href="@volverHref" class="btn-erp-ghost w-full sm:w-auto sm:py-2.5 no-underline">
-                    <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-                    Volver
-                </a>
-            </div>
-        </header>
+    <nav aria-label="Breadcrumb" class="flex text-sm font-medium text-slate-400">
+        <ol class="inline-flex flex-wrap items-center gap-y-1">
+            <li><a asp-controller="Home" asp-action="Index" class="hover:text-primary no-underline">Inicio</a></li>
+            <li aria-hidden="true"><span class="mx-2 text-slate-400">/</span></li>
+            <li><a asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" class="hover:text-primary no-underline">Crédito personal</a></li>
+            <li aria-hidden="true"><span class="mx-2 text-slate-400">/</span></li>
+            <li class="text-slate-100" aria-current="page">Contrato</li>
+        </ol>
+    </nav>
 
-        <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div class="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-4">
-                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Estado</p>
-                <p class="mt-2 text-lg font-black @(Model.Activa ? "text-emerald-400" : "text-slate-300")">@(Model.Activa ? "Activa" : "Inactiva")</p>
-                <p class="mt-1 text-xs text-slate-400">plantilla seleccionada para emisión</p>
-            </div>
-            <div class="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-4">
-                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Vigencia</p>
-                <p class="mt-2 text-lg font-black text-white">@Model.VigenteDesde.ToString("dd/MM/yyyy")</p>
-                <p class="mt-1 text-xs text-slate-400">@(Model.VigenteHasta.HasValue ? $"hasta {Model.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de cierre")</p>
-            </div>
-            <div class="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-4">
-                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Auditoría</p>
-                <p class="mt-2 text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : $"Creada {Model.CreatedAt:dd/MM/yyyy}")</p>
-                <p class="mt-1 text-xs text-slate-400">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value:dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</p>
-            </div>
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+            <h1 class="text-xl font-bold text-white">Plantilla de contrato de venta</h1>
+            <p class="text-sm text-slate-400 mt-1">
+                Administrá la plantilla activa para ventas con Crédito Personal. Los contratos generados conservarán su propio snapshot.
+            </p>
         </div>
-    </section>
+        <div class="flex flex-col gap-3 sm:flex-row shrink-0">
+            <a asp-controller="PlantillaContratoCredito" asp-action="Index" class="btn-erp-secondary no-underline">
+                <span class="material-symbols-outlined text-sm" aria-hidden="true">list_alt</span>
+                Todas las plantillas
+            </a>
+            <a href="@volverHref" class="btn-erp-ghost no-underline">
+                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
+                Volver
+            </a>
+        </div>
+    </div>
 
+    @* Antes del resumen: se desvanece solo y debajo no llegaba a verse en un teléfono. *@
     @if (TempData["Success"] != null)
     {
-        <div class="toast-msg flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
-            <span class="material-symbols-outlined">check_circle</span>
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
             @TempData["Success"]
         </div>
     }
 
-    <form asp-action="Index" asp-controller="ConfiguracionContratoCredito" method="post" class="space-y-8">
+    <dl class="card-erp-panel-padded grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div>
+            <dt class="pl-label">Estado</dt>
+            <dd class="text-sm font-bold @(Model.Activa ? "text-emerald-400" : "text-slate-300")">@(Model.Activa ? "Activa" : "Inactiva")</dd>
+            <dd class="pl-hint">plantilla seleccionada para emisión</dd>
+        </div>
+        <div>
+            <dt class="pl-label">Vigencia</dt>
+            <dd class="text-sm font-bold text-white">@Model.VigenteDesde.ToString("dd/MM/yyyy")</dd>
+            <dd class="pl-hint">@(Model.VigenteHasta.HasValue ? $"hasta {Model.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de cierre")</dd>
+        </div>
+        <div>
+            <dt class="pl-label">Auditoría</dt>
+            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt.AHoraComercial():dd/MM/yyyy}")</dd>
+            <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
+        </div>
+    </dl>
+
+    @if (!puedeEditar)
+    {
+        <div class="alert-erp alert-erp-info">
+            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+            Vista de solo lectura: tu usuario no puede guardar cambios desde esta pantalla.
+        </div>
+    }
+
+    <form asp-action="Index" asp-controller="ConfiguracionContratoCredito" method="post" class="space-y-6" data-prevent-double-submit>
         @if (!string.IsNullOrWhiteSpace(returnUrl))
         {
             <input type="hidden" name="returnUrl" value="@returnUrl" />
         }
         <input type="hidden" asp-for="Id" />
 
-        <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400"></div>
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="alert-erp alert-erp-error" role="alert" tabindex="-1">
+                <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                <div>
+                    Revisá los datos del formulario antes de guardar.
+                    <div asp-validation-summary="ModelOnly"></div>
+                </div>
+            </div>
+        }
 
-        <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
-            <div class="space-y-8 lg:col-span-2">
-                <section class="card-erp-panel-padded">
-                    <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span class="material-symbols-outlined text-primary">storefront</span>
-                        <h2 class="text-xl font-bold text-white">Datos del vendedor</h2>
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div class="space-y-6 lg:col-span-2">
+                <section class="card-erp-panel-padded" aria-labelledby="cc-vendedor">
+                    <div class="pl-sec-head">
+                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">storefront</span></div>
+                        <h2 class="pl-sec-title" id="cc-vendedor">Datos del vendedor</h2>
                     </div>
-                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="Nombre" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="Nombre" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="Nombre" class="text-xs text-red-500"></span>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <label asp-for="Nombre" class="pl-label"></label>
+                            <input asp-for="Nombre" aria-required="true" aria-describedby="Nombre-error" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="Nombre" class="pl-val" id="Nombre-error"></span>
                         </div>
                         <div class="flex items-end">
-                            <label class="inline-flex h-12 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-semibold text-slate-300">
-                                <input asp-for="Activa" disabled="@(!puedeEditar)" class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
+                            <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-300">
+                                <input asp-for="Activa" disabled="@(!puedeEditar)" class="size-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary/50" />
                                 Plantilla activa
                             </label>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="NombreVendedor" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="NombreVendedor" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="NombreVendedor" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="NombreVendedor" class="pl-label"></label>
+                            <input asp-for="NombreVendedor" aria-required="true" aria-describedby="NombreVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="NombreVendedor" class="pl-val" id="NombreVendedor-error"></span>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="DomicilioVendedor" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="DomicilioVendedor" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="DomicilioVendedor" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="DomicilioVendedor" class="pl-label"></label>
+                            <input asp-for="DomicilioVendedor" aria-required="true" aria-describedby="DomicilioVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="DomicilioVendedor" class="pl-val" id="DomicilioVendedor-error"></span>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="DniVendedor" class="text-sm font-semibold text-slate-300"></label>
-                            <input data-rule="dni" asp-for="DniVendedor" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="DniVendedor" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="DniVendedor" class="pl-label"></label>
+                            <input data-rule="dni" asp-for="DniVendedor" aria-describedby="DniVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
+                            <span asp-validation-for="DniVendedor" class="pl-val" id="DniVendedor-error"></span>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="CuitVendedor" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="CuitVendedor" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="CuitVendedor" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="CuitVendedor" class="pl-label"></label>
+                            <input asp-for="CuitVendedor" aria-describedby="CuitVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
+                            <span asp-validation-for="CuitVendedor" class="pl-val" id="CuitVendedor-error"></span>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="CiudadFirma" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="CiudadFirma" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="CiudadFirma" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="CiudadFirma" class="pl-label"></label>
+                            <input asp-for="CiudadFirma" aria-required="true" aria-describedby="CiudadFirma-error" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="CiudadFirma" class="pl-val" id="CiudadFirma-error"></span>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="Jurisdiccion" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="Jurisdiccion" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="Jurisdiccion" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="Jurisdiccion" class="pl-label"></label>
+                            <input asp-for="Jurisdiccion" aria-required="true" aria-describedby="Jurisdiccion-error" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="Jurisdiccion" class="pl-val" id="Jurisdiccion-error"></span>
                         </div>
                     </div>
                 </section>
 
-                <section class="card-erp-panel-padded">
-                    <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span class="material-symbols-outlined text-primary">gavel</span>
-                        <h2 class="text-xl font-bold text-white">Condiciones y vigencia</h2>
+                <section class="card-erp-panel-padded" aria-labelledby="cc-condiciones">
+                    <div class="pl-sec-head">
+                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">gavel</span></div>
+                        <h2 class="pl-sec-title" id="cc-condiciones">Condiciones y vigencia</h2>
                     </div>
-                    <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-                        <div class="flex flex-col gap-1.5">
-                            <span class="text-sm font-semibold text-slate-300">Interés por mora</span>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <label asp-for="VigenteDesde" class="pl-label"></label>
+                            <input asp-for="VigenteDesde" aria-required="true" aria-describedby="VigenteDesde-error" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="VigenteDesde" class="pl-val" id="VigenteDesde-error"></span>
+                        </div>
+                        <div>
+                            <label asp-for="VigenteHasta" class="pl-label"></label>
+                            <input asp-for="VigenteHasta" aria-describedby="VigenteHasta-error" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="input-erp" />
+                            <span asp-validation-for="VigenteHasta" class="pl-val" id="VigenteHasta-error"></span>
+                        </div>
+                        <div class="md:col-span-2">
+                            <p class="pl-label">Interés por mora</p>
                             <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
-                            <p class="rounded-lg border-2 border-slate-700 bg-slate-800 px-4 py-3 text-sm text-slate-300">
-                                Lo define <a class="text-primary underline" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")">Configuración → Punitorios</a> (puede ser 0 %). En el texto usá <code>{{INTERES_MORA_TEXTO}}</code>.
+                            <p class="text-sm text-slate-300">
+                                Lo define <a class="pl-link" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")">Configuración → Punitorios</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
                             </p>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="VigenteDesde" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="VigenteDesde" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="VigenteDesde" class="text-xs text-red-500"></span>
-                        </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="VigenteHasta" class="text-sm font-semibold text-slate-300"></label>
-                            <input asp-for="VigenteHasta" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="h-12 rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                            <span asp-validation-for="VigenteHasta" class="text-xs text-red-500"></span>
-                        </div>
                     </div>
                 </section>
 
-                <section class="card-erp-panel-padded">
-                    <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span class="material-symbols-outlined text-primary">article</span>
-                        <h2 class="text-xl font-bold text-white">Textos legales</h2>
+                <section class="card-erp-panel-padded" aria-labelledby="cc-textos">
+                    <div class="pl-sec-head">
+                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">article</span></div>
+                        <h2 class="pl-sec-title" id="cc-textos">Textos legales</h2>
                     </div>
-                    <div class="space-y-6">
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="TextoContrato" class="text-sm font-semibold text-slate-300"></label>
-                            <textarea asp-for="TextoContrato" rows="18" readonly="@(!puedeEditar)" class="min-h-[28rem] rounded-lg border-2 border-slate-700 bg-slate-800 px-4 py-3 font-mono text-sm leading-relaxed text-white focus:border-primary focus:ring-0"></textarea>
-                            <span asp-validation-for="TextoContrato" class="text-xs text-red-500"></span>
+                    <div class="space-y-4">
+                        <div>
+                            <label asp-for="TextoContrato" class="pl-label"></label>
+                            <textarea asp-for="TextoContrato" aria-required="true" aria-describedby="TextoContrato-error" rows="18" readonly="@(!puedeEditar)" class="input-erp pl-editor"></textarea>
+                            <span asp-validation-for="TextoContrato" class="pl-val" id="TextoContrato-error"></span>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="TextoPagare" class="text-sm font-semibold text-slate-300"></label>
-                            <textarea asp-for="TextoPagare" rows="12" readonly="@(!puedeEditar)" class="min-h-[20rem] rounded-lg border-2 border-slate-700 bg-slate-800 px-4 py-3 font-mono text-sm leading-relaxed text-white focus:border-primary focus:ring-0"></textarea>
-                            <span asp-validation-for="TextoPagare" class="text-xs text-red-500"></span>
+                        <div>
+                            <label asp-for="TextoPagare" class="pl-label"></label>
+                            <textarea asp-for="TextoPagare" aria-required="true" aria-describedby="TextoPagare-error" rows="12" readonly="@(!puedeEditar)" class="input-erp pl-editor pl-editor-sm"></textarea>
+                            <span asp-validation-for="TextoPagare" class="pl-val" id="TextoPagare-error"></span>
                         </div>
                     </div>
                 </section>
             </div>
 
-            <aside class="space-y-8">
+            <aside aria-labelledby="cc-variables">
                 <section class="card-erp-panel-padded">
-                    <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span class="material-symbols-outlined text-primary">data_object</span>
-                        <h2 class="text-xl font-bold text-white">Variables</h2>
+                    <div class="pl-sec-head">
+                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">data_object</span></div>
+                        <h2 class="pl-sec-title" id="cc-variables">Variables</h2>
                     </div>
-                    <div class="space-y-2">
+                    <ul class="space-y-2">
                         @foreach (var variable in variables)
                         {
-                            <code class="block rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs font-semibold text-slate-300">@variable</code>
+                            <li><code class="pl-var-ref">@variable</code></li>
                         }
-                    </div>
+                    </ul>
                 </section>
             </aside>
         </div>
 
-        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <a href="@volverHref" class="btn-erp-ghost w-full sm:w-auto sm:py-2.5 no-underline">Cancelar</a>
+        <div class="pl-form-actions">
+            <a href="@volverHref" class="btn-erp-ghost no-underline">@(puedeEditar ? "Cancelar" : "Volver")</a>
             @if (puedeEditar)
             {
-                <button type="submit" class="btn-erp-primary w-full sm:w-auto sm:py-2.5">
-                    <span class="material-symbols-outlined text-[20px]">save</span>
+                <button type="submit" class="btn-erp-primary">
+                    <span class="material-symbols-outlined text-sm" aria-hidden="true">save</span>
                     Guardar plantilla
                 </button>
             }
@@ -245,4 +258,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/plantillas-contrato.js" asp-append-version="true"></script>
 }

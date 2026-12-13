@@ -736,6 +736,11 @@
         border-bottom: 0;
     }
 
+    /* El estado vacío es una sola celda sin rótulo: con las dos columnas quedaba corrido. */
+    .documento-responsive-table--cards .documento-empty-row td {
+        grid-template-columns: 1fr;
+    }
+
     .documento-responsive-table--cards td::before {
         content: attr(data-label);
         color: var(--doc-muted-2);

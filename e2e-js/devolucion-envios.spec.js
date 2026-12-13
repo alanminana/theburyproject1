@@ -169,3 +169,36 @@ test('Rechazar y Cancelar devolución abren un solo panel, anuncian su estado y 
     expect(posts).toHaveLength(0);
     expect(errores).toEqual([]);
 });
+
+// DEF-10: el servidor rechaza con una redirección a Detalles; la página vuelve con el plegable cerrado y el error arriba.
+for (const [accion, marca, primero] of [
+    ['VincularNcFiscal', 'data-devolucion-ncf-desplegable', '#ncf-tipo'],
+    ['CrearRMA', 'data-devolucion-rma-desplegable', '#rma-proveedor'],
+]) {
+    test(`${accion}: al volver de un rechazo reabre su plegable con el error al lado y enfoca el primer campo`, async ({ page }) => {
+        const plegables = ['VincularNcFiscal', 'CrearRMA'].map((a) =>
+            `<details ${a === accion ? marca : ''}><summary>${a}</summary>${form(a)}</details>`).join('');
+        const detalles = (error) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Detalles</title><link rel="icon" href="data:,"></head><body>
+            ${error ? '<div id="devolucion-error" class="alert-erp-error" role="alert">Rechazo de prueba</div>' : ''}<div style="height:1500px"></div>${plegables}
+            <script src="/js/devolucion-detalles.js"></script></body></html>`;
+        const fragmento = VISTA.match(new RegExp(`asp-action="${accion}" asp-fragment="([\\w-]+)"`))?.[1];
+        let rechazado = false;
+        await page.route(`${ORIGIN}/**`, (route) => {
+            const url = new URL(route.request().url());
+            if (url.pathname.endsWith('.js')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot${url.pathname}`) });
+            return route.fulfill({ contentType: 'text/html; charset=utf-8', body: detalles(rechazado) });
+        });
+        // Sin error no se abre nada, aunque la URL traiga el fragmento.
+        await page.goto(`${ORIGIN}/Devolucion/Detalles/1`);
+        await expect(page.locator('details[open]')).toHaveCount(0);
+
+        rechazado = true;
+        await page.goto(`${ORIGIN}/Devolucion/Detalles/1?r=1#${fragmento}`);
+        const plegable = page.locator(`[${marca}]`);
+        await expect(plegable).toHaveAttribute('open', '');
+        await expect(page.locator('details[open]')).toHaveCount(1);
+        await expect(plegable.getByRole('alert')).toBeInViewport();
+        await expect(page.locator(primero)).toBeFocused();
+        await expect(page.locator(primero)).toHaveAccessibleDescription('Rechazo de prueba');
+    });
+}

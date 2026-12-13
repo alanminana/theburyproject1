@@ -236,3 +236,48 @@ test('foco: un modal de Seguridad sin data-modal-foco conserva su comportamiento
     expect(tabRetenido).toBe(false);
     await expect(page.locator('#abrir')).toBeFocused();
 });
+
+// DEF-27: confirmar el email, bloquear o reactivar vuelven al detalle con el resultado, que ahí no se veía.
+test('el detalle de usuario muestra los mismos cuatro avisos que el listado', () => {
+    const avisos = (texto, patron) => Object.fromEntries([...texto.matchAll(patron)].map(([, clave, variante, rol]) => [clave, `${variante}/${rol}`]));
+    const listado = avisos(leer('Views/Shared/_SeguridadUsuariosTab.cshtml'),
+        /TempData\["(\w+)"\] != null\)[\s\S]*?toast-msg alert-erp alert-erp-(\w+)" role="(\w+)"/g);
+    const vista = leer('Views/Usuarios/Details_tw.cshtml');
+    const detalle = avisos(vista, /Clave: "(\w+)", Variante: "(\w+)".*?Rol: "(\w+)"/g);
+
+    expect(listado).toEqual({ Success: 'success/status', Error: 'error/alert', Warning: 'warning/alert', Info: 'info/status' });
+    expect(detalle).toEqual(listado);
+    expect(vista).toContain('TempData[aviso.Clave] is { } mensaje');
+    expect(vista).toContain('class="toast-msg alert-erp alert-erp-@aviso.Variante" role="@aviso.Rol"');
+});
+
+// Los filtros pasaban el evento como primer argumento de applyFilters (skipHide) y ninguna fila se ocultaba: «Seleccionar todos»
+// alcanzaba a usuarios fuera del filtro.
+test('filtrar usuarios oculta las demás filas y «Seleccionar todos» solo toma las visibles', async ({ page }) => {
+    const fila = (id, nombre, rol) => `<tr class="usuario-row" data-search="${nombre}" data-role-values="${rol}"><td><input type="checkbox" class="row-check" value="${id}">${nombre}</td></tr>`;
+    const pagina = `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,"><style>.hidden{display:none}</style></head><body>
+<input id="searchUsuarios" type="search"><select id="filterRol"><option value="">Todos</option><option>Cajero</option></select>
+<div id="bulkBar" class="hidden"><form id="bulkForm"><input type="hidden" id="bulkIds"></form></div><input type="checkbox" id="selectAll">
+<table><tbody id="usuariosTableBody">${fila('u1', 'ana', 'Gerente')}${fila('u2', 'beto', 'Cajero')}${fila('u3', 'carla', 'Gerente')}</tbody></table>
+<div id="emptyFilterState" class="hidden">Sin resultados</div>
+<script src="/js/seguridad-module.js"></script><script src="/js/seguridad-index.js"></script></body></html>`;
+    await page.route(`${ORIGIN}/**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+        return pathname.startsWith('/js/')
+            ? route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot' + pathname) })
+            : route.fulfill({ contentType: 'text/html', body: pagina });
+    });
+    await page.goto(`${ORIGIN}/`);
+    const visibles = page.locator('.usuario-row:visible');
+    await expect(visibles).toHaveCount(3);
+
+    await page.fill('#searchUsuarios', 'zzzz');
+    await expect(visibles).toHaveCount(0);
+    await expect(page.locator('#emptyFilterState')).toBeVisible();
+
+    await page.fill('#searchUsuarios', '');
+    await page.selectOption('#filterRol', 'Cajero');
+    await expect(visibles).toHaveText(['beto']);
+    await page.check('#selectAll');
+    await expect(page.locator('#bulkIds')).toHaveValue('u2');
+});

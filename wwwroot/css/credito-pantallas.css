@@ -10,6 +10,11 @@
   .cred-t3 .cred-resumen { position: sticky; top: 1rem; }
 }
 .cred-t3 .cred-shell--form { max-width: 36rem; }
+/* .alert es flex: sin esto el aviso de cuota modificada se vería aun con el atributo hidden. */
+.cred-t3 .alert[hidden] { display: none; }
+/* Aviso de cuota modificada en el teléfono: el botón baja de línea en vez de salirse y los importes no se parten. */
+.cred-t3 .alert .btn { white-space: normal; }
+.cred-t3 .alert .num { white-space: nowrap; }
 .cred-t3 :focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 .cred-t3 .cred-r { text-align: right; }
 .cred-t3 .cred-strong { font-weight: 600; color: var(--pal-white); }
@@ -144,7 +149,7 @@
 .cred-t3 .cred-preview .cred-total dd { text-align: left; font-size: 1.4rem; font-weight: 600; color: var(--pal-white); overflow-wrap: anywhere; }
 .cred-t3 .cred-preview dd.num { white-space: nowrap; }
 /* Mientras la vista previa no es válida, los importes anteriores se ven atenuados. */
-.cred-t3:has(form[data-preview-valid="false"]) .cred-preview { opacity: .55; }
+.cred-t3:has(form[data-preview-valid="false"]) .cred-preview { opacity: .75; }
 .cred-t3 .cred-borrar { margin-top: 1rem; border-color: color-mix(in srgb, var(--pal-danger-500) 30%, transparent); }
 .cred-t3 .cred-borrar__datos { margin-top: 1.25rem; padding: .75rem; }
 

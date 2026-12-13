@@ -109,10 +109,12 @@ async function abrirConTeclado(page, clave) {
 test('las vistas conservan los data-* que ejercita este arnés', () => {
     const pago = leer('Views/Credito/PagarCuota_tw.cshtml');
     const adelanto = leer('Views/Credito/AdelantarCuota_tw.cshtml');
-    for (const atributo of ['data-credito-pago-form', 'data-pago-preview-url', 'data-preview-valid', 'data-result-present', 'data-pago-monto', 'data-pago-medio', 'data-pago-confirmar', 'data-pago-preview-status']) {
+    for (const atributo of ['data-credito-pago-form', 'data-pago-preview-url', 'data-preview-valid', 'data-result-present', 'data-pago-monto', 'data-pago-medio', 'data-pago-confirmar', 'data-pago-preview-status',
+        'data-pago-rowversion', 'data-pago-datos', 'data-puede-confirmar', 'data-pago-conflicto', 'data-pago-conflicto-importe', 'data-pago-conflicto-total', 'data-pago-conflicto-supera', 'data-pago-conflicto-admite', 'data-pago-conflicto-no-admite', 'data-pago-revisar']) {
         expect(pago).toContain(atributo);
     }
-    for (const atributo of ['data-credito-adelanto-form', 'data-adelanto-preview-url', 'data-preview-valid', 'data-result-present', 'data-adelanto-medio', 'data-adelanto-confirmar', 'data-adelanto-preview-status']) {
+    for (const atributo of ['data-credito-adelanto-form', 'data-adelanto-preview-url', 'data-preview-valid', 'data-result-present', 'data-adelanto-medio', 'data-adelanto-confirmar', 'data-adelanto-preview-status',
+        'data-adelanto-rowversion', 'data-adelanto-datos', 'data-puede-confirmar', 'data-cuota-numero', 'data-total-cobrable', 'data-adelanto-cuota-numero', 'data-adelanto-conflicto', 'data-adelanto-conflicto-total', 'data-adelanto-conflicto-admite', 'data-adelanto-conflicto-no-admite', 'data-adelanto-revisar']) {
         expect(adelanto).toContain(atributo);
     }
     for (const clave of ['aprobar', 'rechazar', 'cancelar']) {
@@ -253,3 +255,181 @@ for (const [nombre, cuerpo, script, prefijo, ruta] of [
         expect(errores).toEqual([]);
     });
 }
+
+// DEF-26: la cuota cambió entre que se abrió la pantalla y la vista previa.
+const datosCuota = (total, puede = true) => `<section data-pago-datos data-puede-confirmar="${puede}"><p data-total-texto>Total ${total}</p></section>`;
+const COBRO_CUOTA = `
+<div data-credito-pago>
+  <div data-pago-conflicto role="alert" tabindex="-1" hidden>
+    <div data-pago-conflicto-admite><span data-pago-conflicto-importe></span> <span data-pago-conflicto-total></span>
+      <p data-pago-conflicto-supera hidden>El importe supera el total</p><button type="button" data-pago-revisar>Revisar</button></div>
+    <p data-pago-conflicto-no-admite hidden>La cuota ya no admite cobros</p>
+  </div>
+  ${datosCuota('1000')}
+  <form action="/Credito/PagarCuota/5" method="post" data-credito-pago-form data-pago-preview-url="/preview"
+        data-preview-valid="true" data-result-present="false" novalidate>
+    <input type="hidden" name="Input.CuotaRowVersionBase64" value="v1" data-pago-rowversion>
+    <input type="text" name="Input.MontoIngresado" data-pago-monto value="500" aria-label="Importe">
+    <select name="Input.MedioPago" data-pago-medio aria-label="Medio"><option value="Efectivo" selected>Efectivo</option><option value="Transferencia">Transferencia</option></select>
+    <textarea name="Input.Observaciones" aria-label="Observaciones">Nota del operador</textarea>
+    <button type="button" data-pago-total data-total-cobrable="1000.00">Pagar total</button>
+    <p data-pago-preview-status role="status"></p>
+    <dd data-preview-field="totalCaja">$ 500,00</dd>
+    <button type="submit" data-pago-confirmar>Confirmar pago</button>
+  </form>
+</div>`;
+
+/** Vista previa que rechaza con 409 mientras el formulario mande la versión vieja; el GET devuelve la pantalla vigente. */
+async function montarCambio(page, { version, total, puede = true }) {
+    const lecturas = [];
+    const registro = await montar(page, COBRO_CUOTA, ['credito-module.js', 'credito-pagar-cuota.js'], (req, route) => {
+        const vigente = (req.postData() || '').includes(`\r\n\r\n${version}\r\n`) && version !== 'v1';
+        return vigente
+            ? route.fulfill({ contentType: 'application/json', body: PREVIEW(500) })
+            : route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'Mensaje del servidor' }) });
+    });
+    await page.route(`${ORIGIN}/Credito/PagarCuota/5`, (route) => {
+        lecturas.push(route.request().method());
+        const boton = puede ? `<button data-pago-total data-total-cobrable="${total}">Pagar total</button>` : '';
+        return route.fulfill({
+            contentType: 'text/html; charset=utf-8',
+            body: `${datosCuota(total, puede)}<input type="hidden" value="${version}" data-pago-rowversion>${boton}`,
+        });
+    });
+    return { ...registro, lecturas };
+}
+
+test('cobro: si la cuota cambió, actualiza sus datos, conserva el formulario y no reenvía el pago', async ({ page }) => {
+    const { envios, errores, lecturas } = await montarCambio(page, { version: 'v2', total: '300.00' });
+    const confirmar = page.locator('[data-pago-confirmar]');
+    const aviso = page.locator('[data-pago-conflicto]');
+
+    await page.locator('[data-pago-medio]').selectOption('Transferencia');
+    await expect(aviso).toBeVisible();
+    await expect(page.locator('[data-pago-rowversion]')).toHaveValue('v2');
+    await expect(page.locator('[data-total-texto]')).toHaveText('Total 300.00');
+    await expect(page.locator('[data-pago-total]')).toHaveAttribute('data-total-cobrable', '300.00');
+    await expect(page.locator('[data-pago-monto]')).toHaveValue('500');
+    await expect(page.locator('[data-pago-medio]')).toHaveValue('Transferencia');
+    await expect(page.locator('[name="Input.Observaciones"]')).toHaveValue('Nota del operador');
+    await expect(page.locator('[data-pago-conflicto-importe]')).toHaveText('$ 500');
+    await expect(page.locator('[data-pago-conflicto-total]')).toContainText('300,00');
+    await expect(page.locator('[data-pago-conflicto-supera]')).toBeVisible();
+    await expect(page.locator('[data-preview-field="totalCaja"]')).toHaveText('—');
+    await expect(confirmar).toBeDisabled();
+    expect(lecturas).toEqual(['GET']);
+
+    // La confirmación vuelve recién después de una vista previa pedida por el operador, y sigue sin enviarse sola.
+    await page.locator('[data-pago-revisar]').click();
+    await expect(confirmar).toBeEnabled();
+    await asentar(page);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('cobro: al corregir el importe, el aviso de cuota modificada deja de pedir la corrección', async ({ page }) => {
+    await montarCambio(page, { version: 'v2', total: '300.00' });
+    await page.locator('[data-pago-medio]').selectOption('Transferencia');
+    await expect(page.locator('[data-pago-conflicto-supera]')).toBeVisible();
+
+    await page.locator('[data-pago-monto]').fill('200');
+    await expect(page.locator('[data-pago-confirmar]')).toBeEnabled();
+    await expect(page.locator('[data-pago-conflicto-importe]')).toHaveText('$ 200');
+    await expect(page.locator('[data-pago-conflicto-supera]')).toBeHidden();
+});
+
+test('cobro: si la cuota ya no admite cobros, lo dice y no permite confirmar', async ({ page }) => {
+    const { envios } = await montarCambio(page, { version: 'v2', total: '0.00', puede: false });
+
+    await page.locator('[data-pago-medio]').selectOption('Transferencia');
+    await expect(page.locator('[data-pago-conflicto-no-admite]')).toBeVisible();
+    await expect(page.locator('[data-pago-revisar]')).toBeHidden();
+    await expect(page.locator('[data-pago-total]')).toBeDisabled();
+    await expect(page.locator('[data-pago-confirmar]')).toBeDisabled();
+    expect(envios).toEqual([]);
+});
+
+test('cobro: un rechazo 409 sin cambio de versión mantiene el mensaje del servidor', async ({ page }) => {
+    const { lecturas } = await montarCambio(page, { version: 'v1', total: '1000.00' });
+
+    await page.locator('[data-pago-medio]').selectOption('Transferencia');
+    await expect(page.locator('[data-pago-preview-status]')).toHaveText('Mensaje del servidor');
+    await expect(page.locator('[data-pago-conflicto]')).toBeHidden();
+    await expect(page.locator('[data-preview-field="totalCaja"]')).toHaveText('$ 500,00');
+    expect(lecturas).toEqual(['GET']);
+});
+
+// DEF-26 en el adelanto: la cuota adelantable puede pasar a ser otra.
+const datosAdelanto = (numero, total, puede = true) =>
+    `<section data-adelanto-datos data-puede-confirmar="${puede}" data-cuota-numero="${numero}" data-total-cobrable="${total}"><p data-total-texto>Total ${total}</p></section>`;
+const avisoAdelanto = (visible) => `
+  <div data-adelanto-conflicto role="alert" tabindex="-1" ${visible ? '' : 'hidden'}>
+    <p>Cuota <span data-adelanto-cuota-numero>3</span></p>
+    <div data-adelanto-conflicto-admite><span data-adelanto-conflicto-total></span><button type="button" data-adelanto-revisar>Revisar</button></div>
+    <p data-adelanto-conflicto-no-admite hidden>No admite el adelanto</p>
+  </div>`;
+const adelantoCuota = (conflictoVisible) => `
+<div data-credito-adelanto>
+  <p>Cuota <span data-adelanto-cuota-numero>3</span></p>
+  ${avisoAdelanto(conflictoVisible)}
+  ${datosAdelanto(3, '1000.00')}
+  <form action="/Credito/AdelantarCuota/4" method="post" data-credito-adelanto-form data-adelanto-preview-url="/preview"
+        data-preview-valid="${conflictoVisible ? 'false' : 'true'}" data-result-present="false">
+    <input type="hidden" name="Input.CuotaRowVersionBase64" value="v1" data-adelanto-rowversion>
+    <select name="Input.MedioPago" data-adelanto-medio aria-label="Medio"><option value="Efectivo" selected>Efectivo</option><option value="Transferencia">Transferencia</option></select>
+    <textarea name="Input.Observaciones" aria-label="Observaciones">Nota del adelanto</textarea>
+    <p data-adelanto-preview-status role="status"></p>
+    <dd data-preview-field="totalCaja">$ 1.000,00</dd>
+    <button type="submit" data-adelanto-confirmar>Registrar adelanto</button>
+  </form>
+</div>`;
+
+test('adelanto: si la adelantable pasó a ser otra cuota, la nombra, conserva el formulario y no reenvía', async ({ page }) => {
+    const lecturas = [];
+    const { envios, errores } = await montar(page, adelantoCuota(false), ['credito-module.js', 'credito-adelanto.js'], (req, route) =>
+        (req.postData() || '').includes('\r\n\r\nv2\r\n')
+            ? route.fulfill({ contentType: 'application/json', body: PREVIEW(800) })
+            : route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'Mensaje del servidor' }) }));
+    await page.route(`${ORIGIN}/Credito/AdelantarCuota/4`, (route) => {
+        lecturas.push(route.request().method());
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `${datosAdelanto(2, '800.00')}<input type="hidden" value="v2" data-adelanto-rowversion>` });
+    });
+    const confirmar = page.locator('[data-adelanto-confirmar]');
+
+    await page.locator('[data-adelanto-medio]').selectOption('Transferencia');
+    await expect(page.locator('[data-adelanto-conflicto]')).toBeVisible();
+    await expect(page.locator('[data-adelanto-cuota-numero]')).toHaveText(['2', '2']);
+    await expect(page.locator('[data-adelanto-rowversion]')).toHaveValue('v2');
+    await expect(page.locator('[data-total-texto]')).toHaveText('Total 800.00');
+    await expect(page.locator('[data-adelanto-conflicto-total]')).toContainText('800,00');
+    await expect(page.locator('[data-adelanto-medio]')).toHaveValue('Transferencia');
+    await expect(page.locator('[name="Input.Observaciones"]')).toHaveValue('Nota del adelanto');
+    await expect(page.locator('[data-preview-field="totalCaja"]')).toHaveText('—');
+    await expect(confirmar).toBeDisabled();
+    expect(lecturas).toEqual(['GET']);
+
+    await page.locator('[data-adelanto-revisar]').click();
+    await expect(confirmar).toBeEnabled();
+    await asentar(page);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('adelanto: tras un envío rechazado no previsualiza ni habilita solo; lo pide el operador', async ({ page }) => {
+    const previas = [];
+    const { envios } = await montar(page, adelantoCuota(true), ['credito-module.js', 'credito-adelanto.js'], (_req, route) => {
+        previas.push(1);
+        return route.fulfill({ contentType: 'application/json', body: PREVIEW(800) });
+    });
+    const confirmar = page.locator('[data-adelanto-confirmar]');
+
+    await expect(page.locator('[data-adelanto-conflicto]')).toBeFocused();
+    await asentar(page);
+    expect(previas).toEqual([]);
+    await expect(confirmar).toBeDisabled();
+
+    await page.locator('[data-adelanto-revisar]').press('Enter');
+    await expect(confirmar).toBeEnabled();
+    expect(previas).toHaveLength(1);
+    expect(envios).toEqual([]);
+});

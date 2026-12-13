@@ -57,7 +57,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al guardar plantilla de contrato de crédito");
-                ModelState.AddModelError("", "Error al guardar la plantilla: " + ex.Message);
+                ModelState.AddModelError("", "No se pudo guardar la plantilla. Intentá nuevamente; si el problema continúa, avisá a soporte.");
                 return View("Index_tw", model);
             }
         }

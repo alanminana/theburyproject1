@@ -2145,7 +2145,9 @@
             try { if (ventana && !ventana.closed) { ventana.location.href = data.verUrl; ventana = null; } } catch { /* queda el link manual */ }
             abrirModalCreditoPersonal();
         } catch (error) {
-            creditoMostrarError(error.message || 'No se pudo continuar con el crédito.');
+            // Sin red, el mensaje es del navegador («Failed to fetch») y sin cuerpo JSON es «HTTP 500»: ninguno le sirve al operador.
+            const tecnico = !error.message || error instanceof TypeError || /^HTTP \d+$/.test(error.message);
+            creditoMostrarError(tecnico ? 'No se pudo continuar con el crédito. Revisá la conexión e intentá nuevamente.' : error.message);
         } finally {
             els2.generar.disabled = false;
             try { if (ventana && !ventana.closed) ventana.close(); } catch { /* nada */ }

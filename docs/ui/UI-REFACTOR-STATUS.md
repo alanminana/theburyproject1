@@ -139,7 +139,7 @@ que la pantalla tenga defectos.
 | Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2); `DiferenciasCambio` sin validar en la instancia real (compuerta de laboratorio), requiere ajuste |
 | Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; Cliente, Rentabilidad, Prefijos, Envíos y armados y Recálculo intervenidos (tanda modular 4), requiere ajuste; Contrato de crédito diferido |
 | Mercado Libre | `MercadoLibre1` | 19 | Intervenido (UI 2); validado contra simulador local, requiere ajuste: sin cuenta real |
-| Identity | `Areas/Identity` | 16 | Login y Lockout revisadas (REQUIERE AJUSTE); resto son páginas por defecto |
+| Identity | `Areas/Identity` | 16 | Login, Lockout, Acceso denegado y Mi perfil (REQUIERE AJUSTE); el resto responde 404 por lista blanca |
 | Imports raíz | `Views/_ViewImports`, `_ViewStart` | 2 | NO APLICA |
 
 ## Venta / Index — cerrado
@@ -3088,3 +3088,62 @@ criterio fiscal, migraciones ni dependencias.
 
 **Pendiente de decisión funcional (sin implementar).** DEF-03: listar anticipos en `Detalle` de CxP (requiere backend).
 DEF-09: vista previa y «Rechazar» de documentos.
+
+## Última tanda de modernización (2026-12-13)
+
+Rama `task/ui-ultima-tanda` sobre `48c11b2f` (CI posterior al merge de #402 en verde), PR #403. Sin cambios de
+permisos, cálculos, reglas financieras, texto contractual, migraciones, dependencias ni CSP.
+
+| Código | Resultado |
+|---|---|
+| I-12 / I-14 contratos de crédito | Plantillas (listado, alta, edición), Configuración de contrato y «Generar contrato» (ahora `<dialog>`). Enter en el buscador de variables ya no guarda la plantilla |
+| I-17 Identity y Home | Login, Lockout, Acceso denegado, Privacy y perfil propio (`Account/Manage/Index`, corrige el 500), con enlace «Mi perfil». Se eliminó `Views/Home/Index`, inalcanzable |
+| DEF-04 grillas | Inventario en tarjetas: la columna del precio es más ancha y el importe no se parte |
+| DEF-23 componentes globales | Los selectores `header` de `layout.css` valen solo para el encabezado de la aplicación (`:where(#erp-columna) > header`); pestañas de Configuración en una fila por debajo de 1024 px |
+| DEF-26 cuota modificada | `PagarCuota` y `AdelantarCuota` muestran datos y versión vigentes, conservan lo completado, avisan y nunca reenvían |
+| DEF-27 avisos de Usuarios | El listado muestra también `Warning` e `Info` |
+| DEF-08 concordancia | «Las observaciones no pueden superar…» |
+
+Las decisiones y superficies que quedaron pendientes en esta tanda se resolvieron o actualizaron en «Cierre técnico integral», abajo.
+
+**NO VALIDADO.** Guardado y activación reales de plantillas; listado de plantillas vacío; contrato en dólares; cuota en
+dólares; bloqueo hecho por un administrador; 2FA; lector de pantalla y dispositivo físico. Sin aceptación visual del
+propietario.
+
+## Cierre técnico integral (2026-12-13)
+
+Misma rama, sobre `d3d4087b`, PR #403. Sin cambios de permisos efectivos, cálculos, criterio fiscal, texto
+contractual, migraciones, dependencias, workflows ni CSP. Evidencias: `D:\git\QA-AUDITORIA\cierre-integral-20261213`.
+
+| Código | Resultado |
+|---|---|
+| SEC-04 Identity | Lista blanca: Login, Logout, Lockout, Acceso denegado y Mi perfil. El resto del área responde 404 a todo verbo |
+| I-12 / I-14 contratos | «Generar contrato» y la edición de plantillas se muestran a quien el servidor autoriza; los demás ven quién puede hacerlo (`ContratoVentaCredito/_QuienPuedeGenerar`). La «plantilla en uso» es la que toma el contrato cuando dos empatan |
+| Usuarios | Los filtros no ocultaban filas: «Seleccionar todos» y las acciones en lote alcanzaban cuentas ajenas al filtro. También al volver con Atrás |
+| Documentos | «Rechazar» desde la ficha del cliente no enviaba nada. Avisos a la vista en teléfono, error una sola vez y con foco, fechas en hora comercial |
+| DEF-04 / DEF-23 | Importes de ocho cifras enteros a 320 px; pestaña activa y enfocada siempre a la vista; título legible con «¿Cómo funciona?» (su texto aparece desde 1280 px) |
+| DEF-07 / DEF-10 | Escape cierra la lista de productos sin cerrar el alta; un rechazo reabre el plegable con el error al lado |
+| DEF-08 | Plantilla de contrato, archivo inválido y generación sin conexión: mensaje propio, sin detalle técnico |
+| DEF-26 / DEF-27 / I-18 | Aviso de cuota al día con el importe corregido; `Usuarios/Details` muestra los cuatro avisos; sin recuadro rojo vacío en Mora |
+| Cotizador | El diálogo de crédito recibe el foco y cierra con Escape, salvo mientras genera |
+
+Viewports 320, 390, 768 y 1440 en Chromium, Firefox y WebKit (matrices en `C-frontend`).
+
+**Corrección tras el primer CI de la PR #403.** Mi perfil cargaba la validación desde un CDN, porque por nombre se resolvía el
+parcial de Identity.UI: la CSP la marcaba. Ahora usa `~/Views/Shared/_ValidationScriptsPartial.cshtml`. El mensaje del teléfono
+reserva su alto: al borrarse, «Guardar» subía y el primer clic se perdía. Recorrido CSP por 7 roles y 3 navegadores: 0 violaciones.
+
+**Estado: REQUIERE AJUSTE** por lo siguiente.
+
+**Pendiente de decisión (sin implementar).**
+- Guardar el teléfono en Mi perfil renueva el sello de seguridad: cierra las otras sesiones y, en Firefox, a veces la propia.
+- Una cuenta con 2FA activo no puede ingresar: revisar la base real antes de desplegar.
+- DEF-03 (anticipos en el detalle de CxP) y DEF-09 (vista previa de documentos): propuestas entregadas.
+- Casillas casi invisibles en WebKit: `color-scheme: dark` global, requiere repasar todas las pantallas.
+
+**Defectos menores conocidos.** Pie de `ConfigurarVenta` fuera de la tarjeta a 1280 y 1440; contraste de la franja de
+totales pendiente del cotizador (3,89:1); foco de las tarjetas de Medios de pago; listado de documentos sin `h1`; tras
+rechazar un documento se vuelve a Resumen; un rechazo en Devolución pierde lo cargado.
+
+**NO VALIDADO.** Guardar Mi perfil en Firefox; lector de pantalla, Safari y dispositivos reales; contenido impreso del
+contrato; `/Reporte/DiferenciasCambio` (404 hasta definir el criterio). Sin aceptación visual del propietario.

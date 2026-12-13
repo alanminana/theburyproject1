@@ -49,7 +49,7 @@ namespace TheBuryProject.Helpers
                 return (false, $"Extensión no permitida. Permitidas: {string.Join(", ", VALID_EXTENSIONS)}");
 
             if (!ValidateMagicBytes(file, ext))
-                return (false, "El contenido del archivo no coincide con su extensión (magic bytes inválidos).");
+                return (false, "El contenido del archivo no coincide con su extensión.");
 
             return (true, "");
         }

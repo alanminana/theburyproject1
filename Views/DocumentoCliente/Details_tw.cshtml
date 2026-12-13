@@ -33,6 +33,21 @@
 }
 
 <div class="space-y-8">
+    @if (TempData["Success"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400" role="status">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500" role="alert">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
+            @TempData["Error"]
+        </div>
+    }
+
     <section class="card-erp-panel-padded">
         <header class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div class="max-w-3xl space-y-4">
@@ -94,21 +109,6 @@
         </header>
     </section>
 
-    @if (TempData["Success"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400" role="status">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500" role="alert">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
-            @TempData["Error"]
-        </div>
-    }
-
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             <section class="overflow-hidden rounded-xl border shadow-sm border-slate-800 bg-slate-900">
@@ -151,7 +151,7 @@
                     <dl class="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                         <div>
                             <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Fecha de Subida</dt>
-                            <dd class="text-sm font-medium text-white">@Model.FechaSubida.ToString("dd/MM/yyyy HH:mm")</dd>
+                            <dd class="text-sm font-medium text-white">@Model.FechaSubida.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</dd>
                         </div>
                         <div>
                             <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Fecha de Vencimiento</dt>
@@ -161,7 +161,7 @@
                         {
                             <div>
                                 <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Verificado el</dt>
-                                <dd class="text-sm font-medium text-white">@Model.FechaVerificacion.Value.ToString("dd/MM/yyyy HH:mm")</dd>
+                                <dd class="text-sm font-medium text-white">@Model.FechaVerificacion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</dd>
                             </div>
                             <div>
                                 <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Verificado Por</dt>

@@ -71,6 +71,35 @@ public class SeguridadUsuariosCamposValidacionHttpTests : IClassFixture<CustomWe
 
     private static string NuevoUsuario() => $"qa_user_{Interlocked.Increment(ref _counter)}";
 
+    // DEF-27: las respuestas que no son éxito ni error también se muestran en el listado de usuarios.
+    [Theory]
+    [InlineData("Desactivar", false, "El usuario ya estaba inactivo", "alert-erp-info")]
+    [InlineData("Reactivar", true, "El usuario ya está activo", "alert-erp-warning")]
+    public async Task Usuario_AccionSinEfecto_MuestraElAviso(string accion, bool activo, string mensaje, string variante)
+    {
+        var u = NuevoUsuario();
+        var form = FormUsuario(u);
+        await PostAsync("/Usuarios/Create", form);
+        var usuario = await UsuarioAsync(u);
+        Assert.NotNull(usuario);
+        if (!activo)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var existente = await users.FindByIdAsync(usuario!.Id);
+            existente!.Activo = false;
+            await users.UpdateAsync(existente);
+        }
+
+        var client = _factory.CreateAuthenticatedClient();
+        var campos = new Dictionary<string, string> { ["__RequestVerificationToken"] = await TokenAsync(client) };
+        var respuesta = await client.PostAsync($"/Usuarios/{accion}/{usuario!.Id}", new FormUrlEncodedContent(campos));
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync(respuesta.Headers.Location));
+
+        Assert.Matches($"class=\"toast-msg alert-erp {variante}\"[\\s\\S]{{0,400}}{Regex.Escape(mensaje)}", html);
+    }
+
     [Fact]
     public async Task Usuario_Valido_SeCrea()
     {

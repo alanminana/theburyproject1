@@ -17,7 +17,8 @@
         "/Ticket",
         "/Venta/Create",
         "/Cliente/Create",
-        "/Credito"
+        "/Credito",
+        "/Identity/Account/Manage"
       ]
     },
     "gerente": {
@@ -31,7 +32,8 @@
         "/Ticket",
         "/Venta/Create",
         "/Cliente/Create",
-        "/Credito"
+        "/Credito",
+        "/Identity/Account/Manage"
       ]
     },
     "vendedor": {
@@ -44,7 +46,8 @@
         "/Ticket",
         "/Venta/Create",
         "/Cliente/Create",
-        "/Credito"
+        "/Credito",
+        "/Identity/Account/Manage"
       ]
     },
     "cajero": {
@@ -55,21 +58,24 @@
         "/Documento",
         "/Caja",
         "/Ticket",
-        "/Credito"
+        "/Credito",
+        "/Identity/Account/Manage"
       ]
     },
     "repositor": {
       "menu": [
         "/",
         "/Catalogo",
-        "/Ticket"
+        "/Ticket",
+        "/Identity/Account/Manage"
       ]
     },
     "tecnico": {
       "menu": [
         "/",
         "/Catalogo",
-        "/Ticket"
+        "/Ticket",
+        "/Identity/Account/Manage"
       ]
     },
     "contador": {
@@ -80,7 +86,8 @@
         "/Proveedor",
         "/Reporte",
         "/Ticket",
-        "/Credito"
+        "/Credito",
+        "/Identity/Account/Manage"
       ]
     }
   }

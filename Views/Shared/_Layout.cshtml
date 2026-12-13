@@ -338,6 +338,10 @@
                                 </div>
                                 <div class="user-menu-sep" role="separator"></div>
                             }
+                            <a class="user-menu-item" role="menuitem" asp-area="Identity" asp-page="/Account/Manage/Index">
+                                <span class="material-symbols-outlined icon-erp" aria-hidden="true">person</span>
+                                <span>Mi perfil</span>
+                            </a>
                             <form method="post" asp-area="Identity" asp-page="/Account/Logout"
                                   asp-route-returnUrl="@Url.Action("Index", "Home", new { area = string.Empty })">
                                 <button type="submit" role="menuitem"

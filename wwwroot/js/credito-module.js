@@ -67,6 +67,23 @@
         return fallback;
     }
 
+    // DEF-26, compartidas entre cobro y adelanto. Relee la pantalla (GET, sin reenviar nada); el <template> deja el HTML
+    // inerte, así sus <style> no chocan con la CSP. Devuelve null si no se pudo o si hubo una redirección.
+    async function releerPantalla(url, signal) {
+        var respuesta = await fetch(url, { credentials: 'same-origin', signal: signal });
+        if (!respuesta.ok || respuesta.redirected) return null;
+        var plantilla = document.createElement('template');
+        plantilla.innerHTML = await respuesta.text();
+        return plantilla.content;
+    }
+
+    // Los importes previsualizados dejan de valer cuando cambió la cuota.
+    function limpiarPreview(root) {
+        root.querySelectorAll('[data-preview-field]').forEach(function (campo) {
+            if (campo.getAttribute('data-preview-field') !== 'etiquetaAjusteMedioPago') campo.textContent = '—';
+        });
+    }
+
     function initGaranteToggle() {
         var toggle = document.getElementById('requiere-garante-toggle');
         var garanteField = document.getElementById('garante-field');
@@ -89,8 +106,10 @@
         initGaranteToggle: initGaranteToggle,
         initSharedUi: initSharedUi,
         initScrollAffordance: initScrollAffordance,
+        limpiarPreview: limpiarPreview,
         mensajeError: mensajeError,
         parseJsonScript: parseJsonScript,
-        refreshScrollAffordance: refreshScrollAffordance
+        refreshScrollAffordance: refreshScrollAffordance,
+        releerPantalla: releerPantalla
     };
 })(window, document);

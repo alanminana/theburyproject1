@@ -45,19 +45,21 @@ const CUERPO = `
   </div>
 </dialog>`;
 
-async function montar(page) {
+async function montar(page, cuerpo = CUERPO, scripts = SCRIPTS) {
     const posts = [];
+    const datos = [];
     const errores = [];
     page.on('pageerror', (e) => errores.push(e.message));
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/documentocliente-module.css"></head>
-<body>${CUERPO}${PARTIAL}${SCRIPTS.map((s) => `<script src="/js/${s}"></script>`).join('')}</body></html>`;
+<body>${cuerpo}${PARTIAL}${scripts.map((s) => `<script src="/js/${s}"></script>`).join('')}</body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
         const { pathname } = new URL(req.url());
         if (req.method() === 'POST') {
             posts.push(pathname);
+            datos.push(Object.fromEntries(new URLSearchParams(req.postData() || '')));
             // 204 demorado: el documento no cambia y se puede insistir mientras "responde".
             await new Promise((resolve) => setTimeout(resolve, 600));
             return route.fulfill({ status: 204 });
@@ -73,7 +75,7 @@ async function montar(page) {
         });
     });
     await page.goto(`${ORIGIN}/`);
-    return { posts, errores };
+    return { posts, datos, errores };
 }
 
 const cliente = (page) => page.locator('#modal-cliente-1');
@@ -214,4 +216,92 @@ test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble enví
     expect(vistas[0]).toContain('<dialog id="modal-upload-documento"');
     // Si se llegó desde una venta, el listado ofrece volver a ella.
     expect(vistas[0]).toMatch(/asp-controller="Venta"\s+asp-action="Details"\s+asp-route-id="@returnToVentaId"[\s\S]{0,300}Volver a la venta/);
+});
+
+// Ficha del cliente: modal y formulario reales de Cliente/Details_tw con cliente-details.js.
+const FICHA = leer('Views/Cliente/Details_tw.cshtml');
+const MODAL_RECHAZO = /<div id="rejectDocModal"[\s\S]*?(?=<div id="uploadDocModal")/.exec(FICHA)?.[0] ?? '';
+const FORM_RECHAZO = (/<form [^>]*data-cliente-reject-form>[\s\S]*?<\/form>/.exec(FICHA)?.[0] ?? '').replace('@Html.AntiForgeryToken()', '');
+const filaRechazo = (id) => FORM_RECHAZO.replace(/asp-controller="DocumentoCliente".*? method=/, `action="/DocumentoCliente/Rechazar/${id}" aria-label="doc ${id}" method=`);
+const montarFicha = (page) => montar(page, `${filaRechazo(7)}${filaRechazo(8)}${MODAL_RECHAZO}`, ['csp-actions.js', 'shared-ui.js', 'cliente-details.js']);
+
+test('ficha del cliente: «Confirmar rechazo» envía una sola vez el documento elegido, con su motivo', async ({ page }) => {
+    expect(MODAL_RECHAZO).toContain('rejectDocModalConfirmBtn');
+    const { posts, datos, errores } = await montarFicha(page);
+    const rechazar = (id) => page.getByRole('form', { name: `doc ${id}` }).getByRole('button');
+    const modal = page.locator('#rejectDocModal');
+    const confirmar = page.locator('#rejectDocModalConfirmBtn');
+
+    // Abrir y cancelar con cada salida no envía, y no deja pendiente el documento equivocado.
+    for (const salir of [() => page.keyboard.press('Escape'), () => page.locator('#rejectDocModalCancelBtn').click()]) {
+        await rechazar(7).click();
+        await expect(page.locator('#rejectDocMotivo')).toBeFocused();
+        await page.locator('#rejectDocMotivo').fill('motivo descartado');
+        await salir();
+        await expect(modal).toBeHidden();
+    }
+
+    await rechazar(8).click();
+    await confirmar.click();
+    await expect(page.locator('#rejectDocMotivoError')).toBeVisible();
+    expect(posts).toEqual([]);
+    await page.locator('#rejectDocMotivo').fill('  Foto ilegible  ');
+    await confirmar.dblclick({ noWaitAfter: true });
+    await expect(modal).toBeHidden();
+    await page.waitForTimeout(800);
+    expect(posts).toEqual(['/DocumentoCliente/Rechazar/8']);
+    expect(datos).toEqual([{ motivo: 'Foto ilegible' }]);
+    expect(errores).toEqual([]);
+});
+
+// Subir documento (pantalla completa): marcado real de Upload_tw tal como lo devuelve el servidor tras rechazar el archivo.
+const SUBIR = leer('Views/DocumentoCliente/Upload_tw.cshtml').replace(/@\*[\s\S]*?\*@/g, '').replace(/\r\n/g, '\n');
+const MENSAJE = 'El contenido del archivo no coincide con su extensión';
+function campoArchivo() {
+    const inicio = SUBIR.indexOf('<label for="archivoInput"');
+    return SUBIR.slice(inicio, SUBIR.indexOf('<label asp-for="FechaVencimiento"', inicio)).replace(/\s*<\/div>\s*<div>\s*$/, '')
+        .replace('asp-for="Archivo"', 'name="Archivo"')
+        .replace('asp-validation-for="Archivo"', 'data-valmsg-for="Archivo"').replace(/(data-valmsg-for[^>]*class=")([^>]*>)/, `$1field-validation-error $2${MENSAJE}`)
+        .replace(/="@archivoInvalido"/, '').replace(/@\(archivoInvalido \? "([^"]*)" : null\)/g, '$1');
+}
+
+test('subir documento: el error del servidor se ve una sola vez, con foco, y el del navegador lo reemplaza', async ({ page }) => {
+    const { posts, errores } = await montar(page,
+        `<form id="uploadForm" data-documento-upload-form method="post" action="/DocumentoCliente/Upload">${campoArchivo()}<button>Subir</button></form>`,
+        ['csp-actions.js', 'shared-ui.js', 'documento-module.js', 'documento-upload.js']);
+    const archivo = page.locator('#archivoInput');
+    await expect(archivo).toBeFocused();
+    await expect(archivo).toHaveAccessibleDescription(MENSAJE);
+    await expect(archivo).toHaveAttribute('aria-invalid', 'true');
+    const avisos = () => page.locator('#uploadForm .field-validation-error').filter({ visible: true }).allInnerTexts();
+    expect(await avisos()).toEqual([MENSAJE]);
+    // El aviso va antes de la zona: al enfocarla en un teléfono, lo que sigue queda fuera de la vista.
+    expect(await page.evaluate(() => Boolean(document.getElementById('archivoInput-error')
+        .compareDocumentPosition(document.getElementById('dropZone')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+
+    await archivo.setInputFiles({ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') });
+    expect(await avisos()).toEqual(['Formato no permitido: usá PDF, JPG o PNG']);
+    await archivo.setInputFiles({ name: 'dni.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    expect(await avisos()).toEqual([]);
+    expect(posts).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('subir documento: el mensaje de TempData no se repite si el formulario ya lo muestra', () => {
+    // El controlador deja el mismo texto en TempData y en ModelState.
+    expect(SUBIR.match(/TempData\["Error"\]/g)).toHaveLength(1);
+    expect(SUBIR).toMatch(/avisoYaEnFormulario = ViewData\.ModelState\.Values\.SelectMany\(v => v\.Errors\)\.Any\(e => e\.ErrorMessage == avisoError\)/);
+    expect(SUBIR).toMatch(/@if \(!string\.IsNullOrEmpty\(avisoError\) && !avisoYaEnFormulario\)\s*\{\s*<div class="toast-msg/);
+    // El resumen del formulario no se cierra solo y recibe el foco al volver con un error general.
+    expect(SUBIR).toMatch(/asp-validation-summary="ModelOnly" role="alert" tabindex="-1" autofocus="@resumenInvalido"/);
+});
+
+test('listado y detalle: los avisos van antes del contenido, a la vista en un teléfono', () => {
+    // Se desvanecen a los 5 s (shared-ui.js): debajo de los filtros o del encabezado desaparecían sin que nadie los viera.
+    for (const [vista, contenido] of [['Index_tw', '<form id="filterForm"'], ['Details_tw', '<section class="card-erp-panel-padded">']]) {
+        const marcado = leer(`Views/DocumentoCliente/${vista}.cshtml`);
+        const avisos = [...marcado.matchAll(/class="toast-msg/g)].map((m) => m.index);
+        expect(avisos.length).toBeGreaterThanOrEqual(2);
+        expect(marcado.indexOf(contenido)).toBeGreaterThan(Math.max(...avisos));
+    }
 });

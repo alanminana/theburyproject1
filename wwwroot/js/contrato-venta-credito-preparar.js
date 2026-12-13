@@ -15,6 +15,26 @@
     const titleGenerado = document.querySelector('[data-contrato-title-generado]');
     const verLink = document.querySelector('[data-contrato-ver-link]');
 
+    const anuncio = document.querySelector('[data-contrato-anuncio]');
+    const cerrar = document.querySelector('[data-contrato-cerrar]');
+
+    // El panel tapa la pantalla: se abre como diálogo modal para que el fondo quede inerte, el foco no se
+    // escape y Escape haga lo mismo que la X. No se cierra mientras se está generando.
+    if (typeof panel.showModal === 'function') {
+        panel.removeAttribute('open');
+        panel.showModal();
+        const salir = () => cerrar?.click();
+        panel.addEventListener('cancel', (event) => {
+            event.preventDefault();
+            if (!btnGenerar?.disabled) salir();
+        });
+        // Un segundo Escape seguido cierra el diálogo aunque se cancele el primero: nunca dejar la página vacía.
+        panel.addEventListener('close', () => {
+            if (btnGenerar?.disabled) panel.showModal();
+            else salir();
+        });
+    }
+
     function show(el) { el?.classList.remove('hidden'); }
     function hide(el) { el?.classList.add('hidden'); }
 
@@ -42,6 +62,9 @@
         if (verUrl && verLink) {
             verLink.href = verUrl;
         }
+
+        if (anuncio) anuncio.textContent = 'Contrato generado';
+        verLink?.focus();
     }
 
     formGenerar?.addEventListener('submit', async function (event) {
@@ -50,10 +73,11 @@
         const originalHtml = btnGenerar ? btnGenerar.innerHTML : '';
         if (btnGenerar) {
             btnGenerar.disabled = true;
-            btnGenerar.innerHTML = '<span class="material-symbols-outlined animate-spin text-[20px]">progress_activity</span> Generando contrato...';
+            btnGenerar.innerHTML = '<span class="material-symbols-outlined animate-spin text-[20px]" aria-hidden="true">progress_activity</span> Generando contrato...';
         }
 
         setFeedback('');
+        formGenerar.setAttribute('aria-busy', 'true');
 
         try {
             const response = await fetch(formGenerar.action, {
@@ -63,7 +87,10 @@
                 credentials: 'same-origin'
             });
 
-            const data = await response.json();
+            // Sin permiso el servidor responde 403, a veces sin cuerpo: no es un problema de conexión.
+            const data = response.status === 403
+                ? await response.json().catch(() => ({ message: 'No tenés permiso para generar el contrato.' }))
+                : await response.json();
             if (!response.ok || !data.success) {
                 throw new Error(data.message || 'No se pudo generar el contrato.');
             }
@@ -77,7 +104,9 @@
             // Fallo de red o respuesta que no es JSON: el texto del navegador no le sirve al usuario.
             const esTecnico = error.name === 'TypeError' || error.name === 'SyntaxError'; // WebKit lanza un DOMException
             setFeedback((!esTecnico && error.message) || 'No se pudo generar el contrato. Verificá la conexión e intentá nuevamente.');
+            feedback?.focus();
         } finally {
+            formGenerar.removeAttribute('aria-busy');
             if (btnGenerar) {
                 btnGenerar.disabled = false;
                 btnGenerar.innerHTML = originalHtml;

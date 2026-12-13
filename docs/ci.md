@@ -392,3 +392,10 @@ No hice staging, commit ni push.
 
 - `scripts/qa/verificar-harness.js` exige, por spec, al menos las pruebas declaradas en `e2e-js/expected-tests.json`, sin specs sin registrar, omitidas, falladas ni flaky. Al agregar un spec se registra en ese archivo; ya no hay un total fijo en el workflow.
 - El job `frontend-css` de `ci.yml` ejecuta `npm run css:check`. No es un check obligatorio de `main`.
+
+## Hosts de prueba y límite de inotify en Linux (2026-12-13)
+
+El runner de Linux admite 128 instancias inotify por usuario. Cada host de prueba que renderiza una página abre una para `wwwroot`
+(`asp-append-version`) y ASP.NET no la libera al cerrarlo; `CustomWebApplicationFactory.CreateHost` lo hace al detenerse el host y
+`LiberacionHostDePruebaTests` lo fija. Toda factory derivada con `WithWebHostBuilder` se libera al terminar su prueba. Si el error
+reaparece, buscar hosts sin liberar: no subir el límite ni activar `DOTNET_USE_POLLING_FILE_WATCHER`.

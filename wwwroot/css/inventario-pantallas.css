@@ -190,6 +190,8 @@
 }
 
 .inv-table-wrap {
+    /* Contiene los textos .sr-only (posición absoluta): sin esto, al desplazarse la tabla se ensanchaba la página. */
+    position: relative;
     container-type: inline-size;
     overflow-x: auto;
     border-top: 1px solid var(--pal-neutral-800);
@@ -472,7 +474,8 @@
 
     .inv-table--productos tbody tr {
         display: grid;
-        grid-template-columns: 2.25rem repeat(3, minmax(0, 1fr));
+        /* Stock y comisión tienen ancho conocido; el resto es para el precio, que puede llevar varios importes. */
+        grid-template-columns: 2.25rem 6rem minmax(0, 1fr) 4.5rem;
         gap: .375rem .5rem;
         padding: .625rem .75rem;
     }
@@ -511,11 +514,33 @@
         color: var(--erp-fg-3);
     }
 
+    .inv-table--productos .inv-importe {
+        white-space: nowrap;
+    }
+
     .inv-table--productos .inv-sub {
         white-space: normal;
     }
 
+    /* Dos importes largos en la misma línea: si no entran, que el corte caiga entre ellos y no dentro de uno. */
+    .inv-table--productos .inv-sub[data-ref-usd] {
+        text-wrap: balance;
+    }
+
     .inv-table--productos tbody .inv-col-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Teléfono: los importes de ocho cifras (pesos y referencia en dólares) no entran al lado de stock y comisión;
+   el precio ocupa su propia fila. */
+@container (width < 32rem) {
+    .inv-table--productos tbody tr {
+        grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    }
+
+    .inv-table--productos td[data-label="Precio vigente"] {
+        grid-row: 3;
         grid-column: 1 / -1;
     }
 }
@@ -657,6 +682,11 @@
     overflow-wrap: anywhere;
 }
 
+/* En su propia línea: pegada al importe en pesos, la referencia en dólares obligaba a partir ese importe. */
+.inv-resumen dd .inv-sub {
+    display: block;
+}
+
 .inv-grid-2 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
@@ -774,9 +804,21 @@
         color: var(--erp-fg-3);
     }
 
+    /* En la tarjeta el dato secundario baja de línea: con puntos suspensivos se perdía parte del importe. */
+    .inv-table--apilable .inv-sub {
+        white-space: normal;
+    }
+
     .inv-table--apilable .inv-row-actions {
         justify-content: flex-start;
         flex-wrap: wrap;
+    }
+}
+
+/* Ventana de 320 px: con estos márgenes "Ref. US$ 12.345.678,90" entra en media tarjeta. */
+@container (width < 20rem) {
+    .inv-table--apilable tbody tr {
+        padding-inline: .75rem;
     }
 }
 

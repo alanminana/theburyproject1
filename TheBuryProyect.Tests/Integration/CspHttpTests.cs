@@ -1,19 +1,32 @@
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using TheBuryProject.Security;
 
 namespace TheBuryProject.Tests.Integration;
 
-/// <summary>D-05: la CSP es opt-in (Off por defecto); en ReportOnly emite cabecera con nonce y el login lo propaga a sus scripts.</summary>
+/// <summary>D-05: la CSP es opt-in (Off por defecto); en ReportOnly emite cabecera con nonce y las vistas lo propagan a sus scripts en línea.</summary>
 [Collection("HttpIntegration.4")]
-public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
+public sealed class CspHttpTests : IClassFixture<CustomWebApplicationFactory>, IDisposable
 {
     private readonly CustomWebApplicationFactory _factory;
     public CspHttpTests(CustomWebApplicationFactory factory) => _factory = factory;
 
+    // Cada prueba levanta su propio host: se libera al terminarla, no al final de la clase.
+    private readonly List<WebApplicationFactory<Program>> _derivadas = [];
+
+    private WebApplicationFactory<Program> Derivar(Action<IWebHostBuilder> configurar)
+    {
+        var derivada = _factory.WithWebHostBuilder(configurar);
+        _derivadas.Add(derivada);
+        return derivada;
+    }
+
+    public void Dispose() => _derivadas.ForEach(d => d.Dispose());
+
     private HttpClient Cliente(string? modo) =>
-        _factory.WithWebHostBuilder(b => { if (modo != null) b.UseSetting("Csp:Mode", modo); })
+        Derivar(b => { if (modo != null) b.UseSetting("Csp:Mode", modo); })
             .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
     [Fact]
@@ -27,7 +40,8 @@ public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task ReportOnly_EmiteCabeceraSinUnsafeInlineNiEval_YNonceEnScriptsInline()
     {
-        var r = await Cliente("ReportOnly").GetAsync("/Identity/Account/Login");
+        // Login ya no tiene scripts en línea; la propagación del nonce se prueba con el layout del sistema.
+        var r = await Cliente("ReportOnly").GetAsync("/Home/Privacy");
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.False(r.Headers.Contains("Content-Security-Policy"));
         var csp = r.Headers.GetValues("Content-Security-Policy-Report-Only").Single();
@@ -80,7 +94,7 @@ public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
     public void ModoInvalido_ImpideElArranque_NoDegradaEnSilencio(string valor)
     {
         // Sin validación, "5" caía en Report-Only y "" en Off sin avisar. Con ValidateOnStart el host no arranca.
-        var factory = _factory.WithWebHostBuilder(b => b.UseSetting("Csp:Mode", valor));
+        var factory = Derivar(b => b.UseSetting("Csp:Mode", valor));
         Assert.ThrowsAny<Exception>(() => factory.CreateClient());
     }
 
@@ -140,7 +154,7 @@ public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
     public async Task ReporteCsp_SeLoguea_YElRateLimitCorta_DespuesDelLimite()
     {
         var logs = new CapturaLogs();
-        var c = _factory.WithWebHostBuilder(b =>
+        var c = Derivar(b =>
         {
             b.UseSetting("Csp:Mode", "Enforce");
             b.ConfigureServices(sv => Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(sv, logs));
@@ -168,7 +182,7 @@ public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
         // D-05: los logs de la ventana de observacion se archivan 90 dias; un reporte de /Identity/Account/ResetPassword?code=...
         // o de una busqueda ?q=<DNI> no puede dejar el token ni el dato personal en el log.
         var logs = new CapturaLogs();
-        var c = _factory.WithWebHostBuilder(b =>
+        var c = Derivar(b =>
         {
             b.UseSetting("Csp:Mode", "ReportOnly");
             b.ConfigureServices(sv => Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(sv, logs));
@@ -192,7 +206,7 @@ public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
     public async Task ReporteCsp_NoLoguea_NonceDeLaPolitica_NiContenidoData_NiCredencialesEnUrl()
     {
         var logs = new CapturaLogs();
-        var c = _factory.WithWebHostBuilder(b =>
+        var c = Derivar(b =>
         {
             b.UseSetting("Csp:Mode", "ReportOnly");
             b.ConfigureServices(sv => Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(sv, logs));

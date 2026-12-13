@@ -30,7 +30,7 @@
             <div class="min-w-0">
                 <h1 class="page-title" style="font-size:1.4rem">Adelantar cuota</h1>
                 <p class="page-sub" style="margin-top:.3rem">
-                    Crédito <span class="mono">@contexto.NumeroCredito</span> · @contexto.ClienteNombre · Cuota @contexto.NumeroCuota
+                    Crédito <span class="mono">@contexto.NumeroCredito</span> · @contexto.ClienteNombre · Cuota <span data-adelanto-cuota-numero>@contexto.NumeroCuota</span>
                 </p>
             </div>
         </div>
@@ -38,7 +38,7 @@
         <div class="alert alert-info" style="margin-top:1.25rem">
             <span class="material-symbols-outlined" aria-hidden="true">info</span>
             <div>
-                Se adelanta la <strong>última cuota pendiente</strong> del plan (cuota @contexto.NumeroCuota).
+                Se adelanta la <strong>última cuota pendiente</strong> del plan (cuota <span data-adelanto-cuota-numero>@contexto.NumeroCuota</span>).
                 El adelanto cancela capital + punitorio aplicado pendiente y reduce el plazo del crédito.
             </div>
         </div>
@@ -73,9 +73,26 @@
             </section>
         }
 
+        @if (resultado is null)
+        {
+        @* DEF-26: se muestra al volver de un envío rechazado, o lo revela credito-adelanto.js si la vista previa detecta el cambio. *@
+        <div class="alert alert-warn" style="margin-top:1.25rem" data-adelanto-conflicto role="alert" tabindex="-1" hidden="@(!Model.CuotaActualizada)">
+            <span class="material-symbols-outlined" aria-hidden="true">sync_problem</span>
+            <div class="min-w-0 space-y-2">
+                <p><strong>La cuota cambió desde que la consultaste. No registramos tu adelanto y no se va a reenviar solo.</strong></p>
+                <p>Ahora se adelanta la <strong>cuota <span data-adelanto-cuota-numero>@contexto.NumeroCuota</span></strong>, que puede no ser la que veías. Ya mostramos sus datos vigentes y conservamos lo que completaste: revisalos antes de continuar.</p>
+                <div data-adelanto-conflicto-admite hidden="@(!contexto.PuedeConfirmar)">
+                    <p>Total a cancelar actual: <strong class="num" data-adelanto-conflicto-total>@DineroOpcional(contexto.TotalCobrableActual)</strong></p>
+                    <button type="button" class="btn btn-soft btn-sm" style="margin-top:.5rem" data-adelanto-revisar>Revisar con los datos actualizados</button>
+                </div>
+                <p data-adelanto-conflicto-no-admite hidden="@contexto.PuedeConfirmar"><strong>Esta cuota no admite el adelanto desde esta pantalla.</strong></p>
+            </div>
+        </div>
+        }
+
         <div class="cred-pago-grid">
             <div class="min-w-0 space-y-4">
-                <section class="card card-pad" aria-labelledby="cuota-contexto-titulo">
+                <section class="card card-pad" aria-labelledby="cuota-contexto-titulo" data-adelanto-datos data-puede-confirmar="@(contexto.PuedeConfirmar ? "true" : "false")" data-cuota-numero="@contexto.NumeroCuota" data-total-cobrable="@(contexto.TotalCobrableActual?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))">
                     <div class="sec-head">
                         <div class="sec-num" aria-hidden="true">1</div>
                         <div>
@@ -181,7 +198,7 @@
                         Previsualización del adelanto
                     </h2>
                     <div data-adelanto-preview-status class="hint" role="status" aria-live="polite">
-                        @(resultado is not null ? "El adelanto ya quedó registrado. Para adelantar otra cuota, volvé a ingresar desde el crédito." : preview is null ? "Calculando previsualización…" : "Previsualización calculada por el servidor.")
+                        @(resultado is not null ? "El adelanto ya quedó registrado. Para adelantar otra cuota, volvé a ingresar desde el crédito." : preview is null ? (Model.CuotaActualizada ? "Revisá los datos actualizados y volvé a previsualizar." : "Calculando previsualización…") : "Previsualización calculada por el servidor.")
                     </div>
                     <dl class="kv mt-3 cred-preview" data-adelanto-preview>
                         <div class="kv-row"><dt>Capital a cancelar</dt><dd class="num" data-preview-field="aplicadoCapital">@(preview is null ? "—" : Dinero(preview.AplicadoCapital))</dd></div>

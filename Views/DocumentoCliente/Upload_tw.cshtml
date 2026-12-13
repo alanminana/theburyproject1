@@ -12,6 +12,12 @@
     var documentoObjetivo = Model.ReemplazarExistente
         ? (Model.DocumentoAReemplazarNombre ?? "Documento existente")
         : "Nuevo documento";
+    // El controlador deja el mismo mensaje en TempData y en el formulario. Se muestra una sola vez, junto al campo o en el
+    // resumen, que no se cierran solos; leer TempData siempre evita que reaparezca en la pantalla siguiente.
+    var avisoError = TempData["Error"] as string;
+    var avisoYaEnFormulario = ViewData.ModelState.Values.SelectMany(v => v.Errors).Any(e => e.ErrorMessage == avisoError);
+    var archivoInvalido = ViewData.ModelState[nameof(Model.Archivo)]?.Errors.Count > 0;
+    var resumenInvalido = ViewData.ModelState[""]?.Errors.Count > 0;
 }
 
 @section Styles {
@@ -82,11 +88,11 @@
         </header>
     </section>
 
-    @if (TempData["Error"] != null)
+    @if (!string.IsNullOrEmpty(avisoError) && !avisoYaEnFormulario)
     {
         <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500" role="alert">
             <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
-            @TempData["Error"]
+            @avisoError
         </div>
     }
 
@@ -110,7 +116,7 @@
                     </div>
 
                     <div class="space-y-6 p-6">
-                        <div asp-validation-summary="ModelOnly" class="hidden-when-empty rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500"></div>
+                        <div asp-validation-summary="ModelOnly" role="alert" tabindex="-1" autofocus="@resumenInvalido" class="hidden-when-empty rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500"></div>
 
                         <div>
                             <label asp-for="ClienteId" class="mb-1.5 block text-sm font-bold"></label>
@@ -143,12 +149,18 @@
 
                         <div>
                             <label for="archivoInput" class="mb-1.5 block text-sm font-bold">Archivo</label>
+                            @* Antes de la zona: el foco cae en ella y en un teléfono lo que sigue queda fuera de la vista. Mismo id que usa
+                               documento-upload.js, para que el aviso del navegador reemplace al del servidor en vez de sumarse. *@
+                            <span asp-validation-for="Archivo" id="@(archivoInvalido ? "archivoInput-error" : null)" class="mb-1.5 text-xs text-red-500"></span>
                             <div id="dropZone"
                                  class="relative rounded-xl border-2 border-dashed border-slate-300 p-8 text-center transition-colors hover:border-primary/50 border-slate-600">
                                 <input asp-for="Archivo"
                                        type="file"
                                        id="archivoInput"
                                        accept=".pdf,.jpg,.jpeg,.png"
+                                       aria-invalid="@(archivoInvalido ? "true" : null)"
+                                       aria-describedby="@(archivoInvalido ? "archivoInput-error" : null)"
+                                       autofocus="@archivoInvalido"
                                        class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                                 <div id="dropZoneContent">
                                     <span class="material-symbols-outlined mb-2 text-4xl text-slate-400" aria-hidden="true">cloud_upload</span>
@@ -163,7 +175,6 @@
                                     <p id="fileSize" class="mt-1 text-xs text-slate-400"></p>
                                 </div>
                             </div>
-                            <span asp-validation-for="Archivo" class="mt-1 text-xs text-red-500"></span>
                         </div>
 
                         <div>

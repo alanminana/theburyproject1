@@ -62,6 +62,12 @@
     // el servidor (CotizacionApiController/CotizacionService) también lo exige.
     var puedeDescuentos = User.PuedeAplicarDescuentos();
 
+    // «Generar contrato» encadena guardar y convertir la cotización, configurar el crédito y emitir el contrato: se ofrece a
+    // quien el servidor autoriza en todos esos pasos.
+    var puedeGenerarContrato = User.TienePermiso("cotizaciones", "create") && User.TienePermiso("cotizaciones", "convert")
+        && User.TienePermiso("creditos", "view") && User.TienePermiso("creditos", "configure")
+        && User.TienePermiso("ventas", "view") && (User.TienePermiso("ventas", "update") || User.TienePermiso("ventas", "editdraft"));
+
     // VENTA-SERVICIOS-01: precios globales de envío (Ciudad/Rural) y armados N.º 1..6. Sólo los activos
     // se ofrecen; el importe real lo resuelve el servidor al simular y al guardar (nunca el navegador).
     var serviciosVenta = (await ServiciosVentaSvc.ListarAsync()).Where(s => s.Activo).ToList();
@@ -1009,12 +1015,12 @@
                                                                                             <div class="min-w-0">
                                                                                                 <h3 id="confirmar-credito-title" class="text-base font-semibold text-white">Confirmar venta a
                                                                                                     crédito</h3>
-                                                                                                    <p id="cotizacion-credito-subtitulo" class="text-sm text-slate-400 mt-0.5">Elegí la fecha de la
+                                                                                                    <p id="cotizacion-credito-subtitulo" class="text-sm text-slate-400 mt-0.5" hidden="@(!puedeGenerarContrato)">Elegí la fecha de la
                                                                                                         primera cuota y generá el contrato.</p>
                                                                                                     </div>
                                                                                                 </div>
                                                                                                 <dl id="cotizacion-credito-resumen" class="mt-4 space-y-1.5 text-sm"></dl>
-                                                                                                <div class="mt-4">
+                                                                                                <div class="mt-4" hidden="@(!puedeGenerarContrato)">
                                                                                                     <label for="cotizacion-credito-fecha"
                                                                                                            class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Primera fecha
                                                                                                         de vencimiento</label>
@@ -1030,12 +1036,27 @@
                                                                                                             imprimir contrato
                                                                                                         </a>
                                                                                                     </div>
-                                                                                                    <div class="mt-4 flex justify-end gap-2">
+                                                                                                    @if (!puedeGenerarContrato)
+                                                                                                    {
+                                                                                                        <p class="mt-3 text-sm text-slate-300" data-contrato-sin-permiso>
+                                                                                                            Tu usuario no puede configurar el crédito ni generar el contrato. Puede continuar esta cotización quien tenga permiso
+                                                                                                            para convertirla en venta y configurar créditos: un vendedor, un gerente o un administrador.
+                                                                                                        </p>
+                                                                                                    }
+                                                                                                    <div class="mt-4 flex flex-wrap justify-end gap-2">
                                                                                                         <button type="button" id="cotizacion-credito-cancelar" class="btn btn-ghost">Cancelar</button>
-                                                                                                        <button type="button" id="cotizacion-credito-generar" class="btn btn-primary">
-                                                                                                            <span class="material-symbols-outlined" style="font-size:18px">picture_as_pdf</span>
-                                                                                                            <span>Generar contrato</span>
-                                                                                                        </button>
+                                                                                                        @if (puedeGenerarContrato)
+                                                                                                        {
+                                                                                                            <button type="button" id="cotizacion-credito-generar" class="btn btn-primary">
+                                                                                                                <span class="material-symbols-outlined" style="font-size:18px">picture_as_pdf</span>
+                                                                                                                <span>Generar contrato</span>
+                                                                                                            </button>
+                                                                                                        }
+                                                                                                        else
+                                                                                                        {
+                                                                                                            @* cotizacion-simulador.js alterna la clase «hidden» de este id: queda el marcador, sin acción. *@
+                                                                                                            <span id="cotizacion-credito-generar" hidden></span>
+                                                                                                        }
                                                                                                         <a id="cotizacion-credito-ver-venta" class="btn btn-primary hidden no-underline" href="#">
                                                                                                             <span class="material-symbols-outlined" style="font-size:18px">receipt_long</span>
                                                                                                             <span>Ver la venta</span>

@@ -1,5 +1,9 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheBuryProject.Data;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Tests.Infrastructure;
 
@@ -82,5 +86,66 @@ public sealed class TerminosCondicionesBloqueoTotalHttpTests : IDisposable
         var resp = await cliente.SendAsync(req);
 
         Assert.DoesNotContain("terminos_pendientes", await resp.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>
+    /// SEC-04: el área Identity no es una excepción. Con términos pendientes el perfil no se modifica y las páginas
+    /// deshabilitadas no llegan a su 404 (responde antes el middleware), pero tampoco a ningún handler.
+    /// </summary>
+    [Fact]
+    public async Task SinAceptar_PerfilYPaginasDeIdentity_NoSeEjecutan_YTrasAceptarElPerfilSiSeGuarda()
+    {
+        await _factory.SeedTestUserAsync();
+        using var cliente = Cliente();
+        const string perfil = "/Identity/Account/Manage";
+        // El login está exento: es un token antiforgery válido para esta misma sesión, así que el rechazo es por los términos.
+        var token = await TokenAsync(cliente, "/Identity/Account/Login");
+        var antes = await CuentaAsync();
+
+        foreach (var ruta in new[] { perfil, perfil + "/Index", perfil + "/ChangePassword", perfil + "/DeletePersonalData", perfil + "/ResetAuthenticator" })
+        {
+            using var post = await PostAsync(cliente, ruta, token);
+            Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
+            Assert.Contains("terminos_pendientes", await post.Content.ReadAsStringAsync());
+
+            using var get = new HttpRequestMessage(HttpMethod.Get, ruta);
+            get.Headers.Accept.ParseAdd("text/html");
+            using var pagina = await cliente.SendAsync(get);
+            Assert.Equal(HttpStatusCode.Redirect, pagina.StatusCode);
+            Assert.StartsWith("/Identity/Account/Login", pagina.Headers.Location!.OriginalString);
+        }
+        Assert.Equal(antes, await CuentaAsync());
+
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ITerminosCondicionesService>()
+                .RegistrarAceptacionAsync(TestAuthHandler.UserId, "testuser", "Test");
+
+        // Control positivo: mismo pedido y mismo token, ya sin términos pendientes.
+        using var borrado = await PostAsync(cliente, perfil + "/DeletePersonalData", token);
+        Assert.Equal(HttpStatusCode.NotFound, borrado.StatusCode);
+        Assert.Equal(antes, await CuentaAsync());
+        using var guardado = await PostAsync(cliente, perfil, token);
+        Assert.Equal(HttpStatusCode.Redirect, guardado.StatusCode);
+        Assert.Contains("11 5555-0000", await CuentaAsync());
+    }
+
+    private static async Task<string> TokenAsync(HttpClient cliente, string ruta)
+    {
+        var html = await (await cliente.GetAsync(ruta)).Content.ReadAsStringAsync();
+        return WebUtility.HtmlDecode(Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+    }
+
+    private static Task<HttpResponseMessage> PostAsync(HttpClient cliente, string ruta, string token) =>
+        cliente.PostAsync(ruta, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.PhoneNumber"] = "11 5555-0000",
+            ["__RequestVerificationToken"] = token,
+        }));
+
+    private async Task<string> CuentaAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return JsonSerializer.Serialize(await db.Users.AsNoTracking().SingleAsync(u => u.Id == TestAuthHandler.UserId));
     }
 }

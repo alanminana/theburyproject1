@@ -9,6 +9,8 @@
     // (volver/cancelar/editar cliente): esas quedan en el wizard.
     var clienteConfig = Model.ClienteConfigPersonalizada;
     var perfilesActivos = Model.PerfilesActivos;
+    // Mismos permisos que ContratoVentaCredito/Generar; la edición de la venta ya la validó el GET de este fragmento.
+    var puedeGenerarContrato = User.TienePermiso("ventas", "view") && User.TienePermiso("creditos", "configure");
 }
 
 <div data-credito-config-embedded data-credito-config>
@@ -384,6 +386,13 @@
                         </button>
                     }
                 </div>
+            </div>
+        }
+        else if (!puedeGenerarContrato)
+        {
+            <div class="alert alert-info" style="margin-top:.75rem">
+                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                <partial name="~/Views/ContratoVentaCredito/_QuienPuedeGenerar.cshtml" />
             </div>
         }
         else
