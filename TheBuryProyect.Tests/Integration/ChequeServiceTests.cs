@@ -222,6 +222,56 @@ public class ChequeServiceTests : IDisposable
     }
 
     // -------------------------------------------------------------------------
+    // Transacción del guardado (el candado del proveedor se prueba en SQL Server: BajaProveedorYOrdenMlSqlServerTests)
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Guardar_DentroDeLaTransaccionDelLlamador_NoLaConfirma()
+    {
+        var proveedor = await SeedProveedorAsync();
+        var existente = await SeedChequeAsync(proveedor.Id);
+
+        await using (var ambiente = await _context.Database.BeginTransactionAsync())
+        {
+            await _service.CreateAsync(Datos(proveedor.Id, 1m));
+            var editado = Datos(proveedor.Id, 2m);
+            (editado.Id, editado.RowVersion) = (existente.Id, existente.RowVersion);
+            await _service.UpdateAsync(editado);
+
+            Assert.Same(ambiente, _context.Database.CurrentTransaction);
+            await ambiente.RollbackAsync();
+        }
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(1000m, (await _context.Cheques.SingleAsync()).Monto);
+    }
+
+    [Fact]
+    public async Task Guardar_ProveedorDadoDeBaja_SeRechaza_SinEscribirNiDejarTransaccionAbierta()
+    {
+        var proveedor = await SeedProveedorAsync();
+        var existente = await SeedChequeAsync((await SeedProveedorAsync()).Id);
+        proveedor.IsDeleted = true;
+        await _context.SaveChangesAsync();
+        var editado = Datos(proveedor.Id, 2m);
+        (editado.Id, editado.RowVersion) = (existente.Id, existente.RowVersion);
+
+        var alta = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Datos(proveedor.Id, 1m)));
+        var edicion = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UpdateAsync(editado));
+
+        Assert.Equal(("El proveedor especificado no existe", "El proveedor especificado no existe"), (alta.Message, edicion.Message));
+        Assert.Null(_context.Database.CurrentTransaction);
+        await _context.SaveChangesAsync();
+        Assert.Equal(1000m, (await _context.Cheques.AsNoTracking().SingleAsync()).Monto);
+    }
+
+    private static Cheque Datos(int proveedorId, decimal monto) => new()
+    {
+        Numero = "CHQ-" + Guid.NewGuid().ToString("N")[..6], Banco = "Banco Test", Monto = monto, ProveedorId = proveedorId,
+        FechaEmision = TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial
+    };
+
+    // -------------------------------------------------------------------------
     // DeleteAsync
     // -------------------------------------------------------------------------
 

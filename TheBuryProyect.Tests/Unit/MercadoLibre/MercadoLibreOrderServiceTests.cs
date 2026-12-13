@@ -536,6 +536,28 @@ public partial class MercadoLibreOrderServiceTests : IDisposable
         Assert.Contains("Stock insuficiente", orden.ErrorProcesamiento);
     }
 
+    [Fact]
+    public async Task CrearVenta_ReintentoDespuesDeUnError_CreaUnaSolaVentaYLimpiaElError()
+    {
+        var (_, _, productoId, itemId) = await SembrarBaseAsync(stockInicial: 1m);
+        var orderId = await SembrarOrdenAsync(itemId, 1006, cantidad: 5);
+
+        Assert.Equal(MercadoLibreOrderEstadoInterno.Error, (await _servicio.CrearVentaInternaAsync(orderId, "tester")).EstadoInterno);
+        // El fracaso real sigue registrado: nadie más resolvió la orden.
+        Assert.Equal(1, await _context.MercadoLibreSyncLogs.CountAsync(l => l.Operacion == "OrderToVenta" && !l.Exito));
+        await _context.Productos.Where(p => p.Id == productoId).ExecuteUpdateAsync(s => s.SetProperty(p => p.StockActual, 5m));
+        _context.ChangeTracker.Clear();
+
+        Assert.True((await _servicio.CrearVentaInternaAsync(orderId, "tester")).VentaCreada);
+        Assert.False((await _servicio.CrearVentaInternaAsync(orderId, "tester")).VentaCreada);
+
+        Assert.Equal(1, await _context.Ventas.CountAsync());
+        Assert.Equal(0m, (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == productoId)).StockActual);
+        var orden = await _context.MercadoLibreOrders.AsNoTracking().Include(o => o.Items).SingleAsync(o => o.Id == orderId);
+        Assert.Equal((MercadoLibreOrderEstadoInterno.VentaCreada, null, productoId),
+            (orden.EstadoInterno, orden.ErrorProcesamiento, orden.Items.Single().ProductoId!.Value));
+    }
+
     // -----------------------------------------------------------------------
     // Fase C — Importación idempotente
     // -----------------------------------------------------------------------
