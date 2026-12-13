@@ -42,4 +42,7 @@ public sealed class AdelantarCuotaPageViewModel
     public required AdelantoCuotaInputModel Input { get; init; }
     public PagoCuotaPreviewViewModel? Preview { get; init; }
     public PagoCuotaResultadoViewModel? Resultado { get; init; }
+
+    /// <summary>El envío se rechazó porque la cuota cambió; la pantalla ya muestra la cuota adelantable vigente.</summary>
+    public bool CuotaActualizada { get; set; }
 }

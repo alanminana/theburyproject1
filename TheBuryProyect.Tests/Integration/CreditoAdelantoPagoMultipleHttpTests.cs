@@ -278,6 +278,62 @@ public sealed class CreditoAdelantoPagoMultipleHttpTests : IClassFixture<CustomW
         Assert.Equal(before, await SnapshotAsync(escenario.CuotaId));
     }
 
+    // DEF-26: si la adelantable pasó a ser otra cuota, la pantalla la nombra con su versión vigente y no reenvía nada.
+    [Fact]
+    public async Task Adelanto_CuotaModificada_MuestraLaVigente_ConservaElFormulario_YSoloCobraSiSeConfirmaDeNuevo()
+    {
+        var escenario = await SeedAdelantoAsync(20);
+        var ultimaId = escenario.CuotaId + 1;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            context.Cuotas.Add(new Cuota
+            {
+                Id = ultimaId,
+                CreditoId = escenario.CreditoId,
+                NumeroCuota = 2,
+                MontoCapital = 500m,
+                MontoTotal = 500m,
+                FechaVencimiento = DateTime.UtcNow.AddDays(60),
+                Estado = EstadoCuota.Pendiente
+            });
+            await context.SaveChangesAsync();
+        }
+        await _factory.SeedUserWithCreditoPayBothPermissionsAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoPayBothPermsUserId);
+        var html = await GetHtmlAsync(client, AdelantoUrl(escenario.CreditoId));
+        Assert.Matches("data-adelanto-conflicto [^>]*hidden", html);
+        Assert.Contains("data-cuota-numero=\"2\"", html);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            var ultima = await context.Cuotas.SingleAsync(c => c.Id == ultimaId);
+            ultima.Estado = EstadoCuota.Pagada;
+            ultima.MontoPagado = ultima.MontoTotal;
+            await context.SaveChangesAsync();
+        }
+
+        using var desactualizado = FormularioAdelanto(html);
+        var response = await client.PostAsync(AdelantoUrl(escenario.CreditoId), desactualizado);
+        var rechazo = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.DoesNotMatch("data-adelanto-conflicto [^>]*hidden", rechazo);
+        Assert.Contains("data-cuota-numero=\"1\"", rechazo);
+        Assert.Contains("<span data-adelanto-cuota-numero>1</span></strong>", rechazo);
+        Assert.NotEqual(HiddenValue(html, "Input.CuotaRowVersionBase64"), HiddenValue(rechazo, "Input.CuotaRowVersionBase64"));
+        Assert.Equal("HTTP-TEST-ADEL", HiddenValue(rechazo, "Input.Comprobante"));
+        Assert.Contains("Prueba HTTP adelanto</textarea>", rechazo);
+        Assert.Matches("<button[^>]*data-adelanto-confirmar[^>]*disabled", rechazo.ReplaceLineEndings(" "));
+        Assert.DoesNotContain("Recargá e intentá nuevamente", WebUtility.HtmlDecode(rechazo));
+        Assert.Equal(0, (await SnapshotAsync(escenario.CuotaId)).Pagos);
+
+        using var confirmado = FormularioAdelanto(rechazo);
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync(AdelantoUrl(escenario.CreditoId), confirmado)).StatusCode);
+        Assert.Equal(1, (await SnapshotAsync(escenario.CuotaId)).Pagos);
+    }
+
     // =========================================================================
     // Infraestructura
     // =========================================================================
