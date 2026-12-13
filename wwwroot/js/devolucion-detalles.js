@@ -16,7 +16,9 @@
     if (plegable) {
         var primero = formulario.querySelector('select, textarea, input:not([type="hidden"])');
         plegable.open = true;
-        formulario.before(aviso);
+        // Adentro del formulario: es el destino del fragmento, y Firefox y WebKit vuelven a desplazarse a él después de load.
+        aviso.classList.add('col-span-2');
+        formulario.prepend(aviso);
         primero.setAttribute('aria-describedby', aviso.id);
         // Recién con la carga terminada: antes, el navegador va al fragmento de la URL y le quita el foco al campo.
         window.addEventListener('load', function () {
