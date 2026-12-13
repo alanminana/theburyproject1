@@ -1139,8 +1139,12 @@
                     // mientras la autorización esté pendiente, sin duplicar la regla del backend.
                     var hayAccionConfigurarCredito = puedePrepararVentas && Model.PuedeConfigurarCredito && puedeVerCreditos && puedeConfigurarCreditos && !Model.PuedeAutorizar
                         && puedeEditarEstaVenta;
-                    var hayAccionGenerarContrato = puedeOperarVentas && Model.CreditoConfigurado && contratoVentaCredito == null
-                        && puedeConfigurarCreditos && puedeEditarEstaVenta;
+                    // «Generar contrato» se ofrece a quien ContratoVentaCredito/Generar autoriza: creditos.configure y edición de esta
+                    // venta. No depende de la caja (el servidor no la exige; mismo criterio que «Ver contrato»).
+                    var contratoPendiente = Model.CreditoConfigurado && contratoVentaCredito == null;
+                    var hayAccionGenerarContrato = contratoPendiente && puedeConfigurarCreditos && puedeEditarEstaVenta;
+                    // Sin la acción, la venta en borrador queda esperando el contrato: se informa quién puede generarlo.
+                    var avisarContratoPendiente = contratoPendiente && !hayAccionGenerarContrato && Model.PuedeEditar;
                     // VENTA-DETAILS-DUPLICACION-02 (H12): "Ver contrato" es de solo lectura
                     // (ContratoVentaCreditoController.Ver sirve el PDF ya generado, sin
                     // ninguna verificación de caja) — igual que hayAccionImprimirFactura, que
@@ -1196,6 +1200,21 @@
                         <h2 class="text-white text-xl font-bold">Acciones</h2>
                     </div>
                     <div class="flex flex-col gap-3">
+                        @if (avisarContratoPendiente)
+                        {
+                            <div class="alert-erp alert-erp-info" data-contrato-pendiente>
+                                <span class="material-symbols-outlined" aria-hidden="true">contract</span>
+                                <div>
+                                    <p>Contrato pendiente</p>
+                                    <p class="mt-1 text-xs"><partial name="~/Views/ContratoVentaCredito/_QuienPuedeGenerar.cshtml" /></p>
+                                </div>
+                            </div>
+                        }
+                        @if (hayAccionGenerarContrato && !puedePrepararVentas)
+                        {
+                            @* «Generar contrato» no necesita caja; el resto de las acciones sí: se conserva el aviso. *@
+                            <p class="text-sm text-slate-400">Las demás acciones están bloqueadas: @(turnoVencido != null ? "cierre su turno de caja anterior y abra uno nuevo" : "abra una caja") para operar esta venta.</p>
+                        }
                         @if (!hayAccionesDisponibles)
                         {
                             @if (!puedeOperarVentas)
