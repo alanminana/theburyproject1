@@ -121,6 +121,12 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         var host = base.CreateHost(builder);
 
+        // El host libera su ContentRootFileProvider, pero no el de wwwroot, que asp-append-version deja vigilando archivos. Vale
+        // también para las factories derivadas con WithWebHostBuilder: crean su host por acá.
+        var entorno = host.Services.GetRequiredService<IWebHostEnvironment>();
+        host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopped
+            .Register(() => (entorno.WebRootFileProvider as IDisposable)?.Dispose());
+
         // Crear esquema SQLite al iniciar el host.
         // EnsureCreated() aplica el modelo EF sin migrations — adecuado para tests.
         using var scope = host.Services.CreateScope();
