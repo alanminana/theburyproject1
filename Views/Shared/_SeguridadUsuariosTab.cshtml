@@ -280,7 +280,7 @@
                                             @if (mostrarUltimoAcceso)
                                             {
                                                 <p class="seg-inline-secondary text-xs text-slate-500">
-                                                    Último acceso: @(user.UltimoAcceso.HasValue ? user.UltimoAcceso.Value.ToString("dd/MM/yy HH:mm") : "sin registro")
+                                                    Último acceso: @(user.UltimoAcceso.HasValue ? user.UltimoAcceso.Value.AHoraComercial().ToString("dd/MM/yy HH:mm") : "sin registro")
                                                 </p>
                                             }
                                         </div>
@@ -345,8 +345,8 @@
                                     <td class="seg-col-secondary px-4 py-3">
                                         @if (user.UltimoAcceso.HasValue)
                                         {
-                                            <span class="whitespace-nowrap text-sm text-slate-400" title="@user.UltimoAcceso.Value.ToString("dd/MM/yyyy HH:mm")">
-                                                @user.UltimoAcceso.Value.ToString("dd/MM/yy HH:mm")
+                                            <span class="whitespace-nowrap text-sm text-slate-400" title="@user.UltimoAcceso.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")">
+                                                @user.UltimoAcceso.Value.AHoraComercial().ToString("dd/MM/yy HH:mm")
                                             </span>
                                         }
                                         else

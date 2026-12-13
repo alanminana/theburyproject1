@@ -139,7 +139,7 @@
                     </p>
                     <p class="mt-2 text-xs text-slate-500">
                         Última ejecución:
-                        @(kpis.UltimaEjecucion.HasValue ? kpis.UltimaEjecucion.Value.ToString("dd/MM/yyyy HH:mm") : "sin ejecuciones registradas")
+                        @(kpis.UltimaEjecucion.HasValue ? kpis.UltimaEjecucion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm") : "sin ejecuciones registradas")
                     </p>
                 </div>
             </div>
@@ -191,7 +191,7 @@
                                         }
                                     </td>
                                     <td class="px-4 py-3"><span class="badge-erp @ClasePrioridad(a.Prioridad)">@a.Prioridad</span></td>
-                                    <td class="px-4 py-3 text-slate-300">@a.FechaAlerta.ToString("dd/MM/yyyy")</td>
+                                    <td class="px-4 py-3 text-slate-300">@a.FechaAlerta.AHoraComercial().ToString("dd/MM/yyyy")</td>
                                     <td class="px-4 py-3 text-right tabular-nums text-slate-300">@a.CuotasVencidas</td>
                                     <td class="px-4 py-3 text-right font-semibold tabular-nums text-slate-100">@a.MontoVencido.ToString("C2")</td>
                                     <td class="px-4 py-3 text-slate-400">@a.Mensaje</td>
@@ -240,7 +240,7 @@
                             @foreach (var l in logs.Take(5))
                             {
                                 <tr>
-                                    <td class="px-4 py-3 text-slate-100">@l.FechaEjecucion.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="px-4 py-3 text-slate-100">@l.FechaEjecucion.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
                                     <td class="px-4 py-3">
                                         <span class="badge-erp @(l.Exitoso ? "badge-erp-success" : "badge-erp-danger")">@(l.Exitoso ? "Exitoso" : "Con errores")</span>
                                     </td>

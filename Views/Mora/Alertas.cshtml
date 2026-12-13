@@ -230,7 +230,7 @@
                                         <span class="badge-erp whitespace-nowrap @ClasePrioridad(a.Prioridad)">@NombrePrioridad(a.Prioridad)</span>
                                         <span class="mt-1 block whitespace-nowrap text-xs text-slate-400">@NombreTipo(a.Tipo)</span>
                                     </td>
-                                    <td class="px-3 py-3 whitespace-nowrap text-slate-300">@a.FechaAlerta.ToString("dd/MM/yyyy")</td>
+                                    <td class="px-3 py-3 whitespace-nowrap text-slate-300">@a.FechaAlerta.AHoraComercial().ToString("dd/MM/yyyy")</td>
                                     <td class="px-3 py-3 text-right">
                                         <span class="block whitespace-nowrap font-semibold tabular-nums text-slate-100">@a.MontoVencido.ToString("C2")</span>
                                         <span class="block whitespace-nowrap text-xs tabular-nums text-slate-400">@a.CuotasVencidas @(a.CuotasVencidas == 1 ? "cuota vencida" : "cuotas vencidas")</span>
@@ -241,7 +241,7 @@
                                             <span class="badge-erp badge-erp-success whitespace-nowrap">Resuelta</span>
                                             @if (a.FechaResolucion.HasValue)
                                             {
-                                                <span class="mt-1 block text-xs text-slate-500">@a.FechaResolucion.Value.ToString("dd/MM/yyyy")</span>
+                                                <span class="mt-1 block text-xs text-slate-500">@a.FechaResolucion.Value.AHoraComercial().ToString("dd/MM/yyyy")</span>
                                             }
                                         }
                                         else

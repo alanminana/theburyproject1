@@ -104,7 +104,7 @@
                 <span class="text-slate-700" aria-hidden="true">/</span>
                 <div class="min-w-0">
                     <h1 class="text-base font-black leading-tight text-white lg:text-lg">@dev.NumeroDevolucion</h1>
-                    <p class="text-xs font-medium text-slate-400">@(dev.Cliente?.ToDisplayName()) · @dev.FechaDevolucion.ToString("dd/MM/yyyy")</p>
+                    <p class="text-xs font-medium text-slate-400">@(dev.Cliente?.ToDisplayName()) · @dev.FechaDevolucion.AHoraComercial().ToString("dd/MM/yyyy")</p>
                 </div>
             </nav>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -369,7 +369,7 @@
                     </div>
                     <div class="flex justify-between gap-2">
                         <dt class="text-[11px] font-semibold text-slate-500">Fecha</dt>
-                        <dd class="text-[11px] font-bold text-slate-200">@dev.FechaDevolucion.ToString("dd/MM/yyyy")</dd>
+                        <dd class="text-[11px] font-bold text-slate-200">@dev.FechaDevolucion.AHoraComercial().ToString("dd/MM/yyyy")</dd>
                     </div>
                     <div class="flex justify-between gap-2">
                         <dt class="text-[11px] font-semibold text-slate-500">Cliente</dt>
@@ -410,7 +410,7 @@
                     {
                         <div class="flex justify-between gap-2">
                             <dt class="text-[11px] font-semibold text-slate-500">Fecha aprobación</dt>
-                            <dd class="text-[11px] font-bold text-slate-200">@dev.FechaAprobacion.Value.ToString("dd/MM/yyyy")</dd>
+                            <dd class="text-[11px] font-bold text-slate-200">@dev.FechaAprobacion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd>
                         </div>
                     }
                 </dl>

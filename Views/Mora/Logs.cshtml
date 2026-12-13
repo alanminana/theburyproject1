@@ -97,7 +97,7 @@
                             @foreach (var l in logs)
                             {
                                 <tr>
-                                    <td class="px-3 py-3 whitespace-nowrap text-slate-100">@l.FechaEjecucion.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="px-3 py-3 whitespace-nowrap text-slate-100">@l.FechaEjecucion.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
                                     <td class="px-3 py-3">
                                         <span class="badge-erp whitespace-nowrap @(l.Exitoso ? "badge-erp-success" : "badge-erp-danger")">@(l.Exitoso ? "Exitoso" : "Con errores")</span>
                                         @if (MensajeAporta(l))

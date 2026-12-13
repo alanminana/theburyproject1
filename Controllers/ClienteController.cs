@@ -789,7 +789,7 @@ namespace TheBuryProject.Controllers
                     situacion = detalle.Situacion,
                     descripcion = tieneCuil ? detalle.Descripcion : "CUIL/CUIT no cargado",
                     periodo = usandoUltimoExito ? cliente.SituacionCrediticiaPeriodoUltimoExito : cliente.SituacionCrediticiaPeriodo,
-                    ultimaConsulta = cliente.SituacionCrediticiaUltimaConsultaUtc?.ToString("dd/MM/yyyy HH:mm"),
+                    ultimaConsulta = cliente.SituacionCrediticiaUltimaConsultaUtc?.AHoraComercial().ToString("dd/MM/yyyy HH:mm"),
                     mensaje = detalle.Mensaje
                 });
             }

@@ -957,7 +957,7 @@
                                                 Tipo @factura.Tipo · @factura.FechaEmision.ToString("dd/MM/yyyy")
                                                 @if (factura.Anulada)
                                                 {
-                                                    <span class="text-red-500 font-bold"> · ANULADA @(factura.FechaAnulacion?.ToString("dd/MM/yyyy"))</span>
+                                                    <span class="text-red-500 font-bold"> · ANULADA @(factura.FechaAnulacion?.AHoraComercial().ToString("dd/MM/yyyy"))</span>
                                                 }
                                             </p>
                                         </div>
@@ -1410,7 +1410,7 @@
                             <div class="venta-timeline__dot rounded-full bg-primary border-2 border-slate-900 z-10"></div>
                             <div>
                                 <p class="text-xs font-bold text-white">Venta creada</p>
-                                <p class="text-[11px] text-slate-400">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                                <p class="text-[11px] text-slate-400">@Model.CreatedAt.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</p>
                             </div>
                         </div>
 

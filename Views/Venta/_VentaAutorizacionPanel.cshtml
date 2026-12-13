@@ -20,7 +20,7 @@
             <p class="text-sm font-bold text-white">@Model.EstadoAutorizacionDisplay</p>
             @if (!string.IsNullOrEmpty(Model.UsuarioAutoriza))
             {
-                <p class="text-[11px] text-slate-400">@Model.UsuarioAutoriza · @Model.FechaAutorizacion?.ToString("dd/MM/yyyy HH:mm")</p>
+                <p class="text-[11px] text-slate-400">@Model.UsuarioAutoriza · @Model.FechaAutorizacion?.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</p>
             }
             @if (Model.TieneExcepcionDocumentalRegistrada)
             {
@@ -32,7 +32,7 @@
                     <p class="text-[11px] text-slate-300 mt-1">@Model.MotivoExcepcionDocumental</p>
                     @if (!string.IsNullOrEmpty(Model.UsuarioExcepcionDocumental))
                     {
-                        <p class="text-[10px] text-slate-500 mt-1">@Model.UsuarioExcepcionDocumental@(Model.FechaExcepcionDocumental.HasValue ? $" · {Model.FechaExcepcionDocumental.Value:dd/MM/yyyy HH:mm}" : "")</p>
+                        <p class="text-[10px] text-slate-500 mt-1">@Model.UsuarioExcepcionDocumental@(Model.FechaExcepcionDocumental.HasValue ? $" · {Model.FechaExcepcionDocumental.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : "")</p>
                     }
                 </div>
             }
