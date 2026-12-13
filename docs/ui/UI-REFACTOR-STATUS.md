@@ -1575,10 +1575,11 @@ Defectos confirmados sin corregir:
 - CxP `Detalle` no lista anticipos aplicados y ofrece «Anular comprobante» que el servidor rechaza.
 - `tailwind-input.css` redeclara `sm:grid-cols-2` y anula `lg:grid-cols-3/5` y `xl:grid-cols-3..6` (queda en 2
   columnas): `Reporte/*`, `DiferenciasCambio`, diálogos de Producto, `Venta/Confirmacion` y `Venta/Details`.
-- `.input-erp` recorta `textarea`; `Cuentas por pagar/Index` recorta 21px el saldo a 390.
+- `.input-erp` recorta `textarea`; `Cuentas por pagar/Index` recorta 21px el saldo a 390. (Corregido en el backlog
+  residual: DEF-05 en la ficha de Mora y DEF-06.)
 
 Observaciones de usabilidad abiertas (evaluadores, sin tratar): CxP `Pagar` no traslada lo imputado al monto; Documentos
-sin vista previa en `Details` y «Rechazar» solo allí; Devolución con formularios opcionales siempre abiertos.
+sin vista previa en `Details` y «Rechazar» solo allí; Devolución con formularios opcionales siempre abiertos. (Devolución: corregido, DEF-10.)
 
 ## Backlog transversal
 
@@ -3071,3 +3072,19 @@ ERP (motor); el aviso CSP de estilo aparece solo al capturar la pantalla (herram
 
 **CI.** Las bajas simultáneas (DEF-18/DEF-22) se ejecutan en `fin-dev-sqlserver.yml` con RCSI 0 y 1; el paso falla si
 alguna de las tres pruebas no figura como `Passed` en el TRX.
+
+## Backlog residual (2026-12-13)
+
+Rama `task/backlog-residual` sobre `cae15e36`, sin push ni PR. Sin cambios de permisos, cálculos, reglas financieras,
+criterio fiscal, migraciones ni dependencias.
+
+| Defecto | Resultado |
+|---|---|
+| DEF-05 textarea de Mora | La ficha respeta `rows`; el ajuste vive en `mora-clientes.css` (otras pantallas no cambian) |
+| DEF-06 saldo de CxP | A 390 las métricas pasan a una columna y el saldo no sale de su tarjeta |
+| DEF-07 productos en alta de Proveedor | La lista se abre hacia arriba si no entra debajo y limita su alto a la ventana |
+| DEF-08 errores técnicos | Documentos y «Generar contrato» muestran un mensaje propio; los redactados para el usuario se conservan |
+| DEF-10 formularios de Devolución | RMA y vínculo fiscal externo quedan en `<details>`; RMA abre solo si el detalle lo requiere |
+
+**Pendiente de decisión funcional (sin implementar).** DEF-03: listar anticipos en `Detalle` de CxP (requiere backend).
+DEF-09: vista previa y «Rechazar» de documentos.
