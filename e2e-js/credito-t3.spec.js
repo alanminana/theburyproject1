@@ -113,7 +113,8 @@ test('las vistas conservan los data-* que ejercita este arnés', () => {
         'data-pago-rowversion', 'data-pago-datos', 'data-puede-confirmar', 'data-pago-conflicto', 'data-pago-conflicto-importe', 'data-pago-conflicto-total', 'data-pago-conflicto-supera', 'data-pago-conflicto-admite', 'data-pago-conflicto-no-admite', 'data-pago-revisar']) {
         expect(pago).toContain(atributo);
     }
-    for (const atributo of ['data-credito-adelanto-form', 'data-adelanto-preview-url', 'data-preview-valid', 'data-result-present', 'data-adelanto-medio', 'data-adelanto-confirmar', 'data-adelanto-preview-status']) {
+    for (const atributo of ['data-credito-adelanto-form', 'data-adelanto-preview-url', 'data-preview-valid', 'data-result-present', 'data-adelanto-medio', 'data-adelanto-confirmar', 'data-adelanto-preview-status',
+        'data-adelanto-rowversion', 'data-adelanto-datos', 'data-puede-confirmar', 'data-cuota-numero', 'data-total-cobrable', 'data-adelanto-cuota-numero', 'data-adelanto-conflicto', 'data-adelanto-conflicto-total', 'data-adelanto-conflicto-admite', 'data-adelanto-conflicto-no-admite', 'data-adelanto-revisar']) {
         expect(adelanto).toContain(atributo);
     }
     for (const clave of ['aprobar', 'rechazar', 'cancelar']) {
@@ -345,4 +346,79 @@ test('cobro: un rechazo 409 sin cambio de versión mantiene el mensaje del servi
     await expect(page.locator('[data-pago-conflicto]')).toBeHidden();
     await expect(page.locator('[data-preview-field="totalCaja"]')).toHaveText('$ 500,00');
     expect(lecturas).toEqual(['GET']);
+});
+
+// DEF-26 en el adelanto: la cuota adelantable puede pasar a ser otra.
+const datosAdelanto = (numero, total, puede = true) =>
+    `<section data-adelanto-datos data-puede-confirmar="${puede}" data-cuota-numero="${numero}" data-total-cobrable="${total}"><p data-total-texto>Total ${total}</p></section>`;
+const avisoAdelanto = (visible) => `
+  <div data-adelanto-conflicto role="alert" tabindex="-1" ${visible ? '' : 'hidden'}>
+    <p>Cuota <span data-adelanto-cuota-numero>3</span></p>
+    <div data-adelanto-conflicto-admite><span data-adelanto-conflicto-total></span><button type="button" data-adelanto-revisar>Revisar</button></div>
+    <p data-adelanto-conflicto-no-admite hidden>No admite el adelanto</p>
+  </div>`;
+const adelantoCuota = (conflictoVisible) => `
+<div data-credito-adelanto>
+  <p>Cuota <span data-adelanto-cuota-numero>3</span></p>
+  ${avisoAdelanto(conflictoVisible)}
+  ${datosAdelanto(3, '1000.00')}
+  <form action="/Credito/AdelantarCuota/4" method="post" data-credito-adelanto-form data-adelanto-preview-url="/preview"
+        data-preview-valid="${conflictoVisible ? 'false' : 'true'}" data-result-present="false">
+    <input type="hidden" name="Input.CuotaRowVersionBase64" value="v1" data-adelanto-rowversion>
+    <select name="Input.MedioPago" data-adelanto-medio aria-label="Medio"><option value="Efectivo" selected>Efectivo</option><option value="Transferencia">Transferencia</option></select>
+    <textarea name="Input.Observaciones" aria-label="Observaciones">Nota del adelanto</textarea>
+    <p data-adelanto-preview-status role="status"></p>
+    <dd data-preview-field="totalCaja">$ 1.000,00</dd>
+    <button type="submit" data-adelanto-confirmar>Registrar adelanto</button>
+  </form>
+</div>`;
+
+test('adelanto: si la adelantable pasó a ser otra cuota, la nombra, conserva el formulario y no reenvía', async ({ page }) => {
+    const lecturas = [];
+    const { envios, errores } = await montar(page, adelantoCuota(false), ['credito-module.js', 'credito-adelanto.js'], (req, route) =>
+        (req.postData() || '').includes('\r\n\r\nv2\r\n')
+            ? route.fulfill({ contentType: 'application/json', body: PREVIEW(800) })
+            : route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'Mensaje del servidor' }) }));
+    await page.route(`${ORIGIN}/Credito/AdelantarCuota/4`, (route) => {
+        lecturas.push(route.request().method());
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `${datosAdelanto(2, '800.00')}<input type="hidden" value="v2" data-adelanto-rowversion>` });
+    });
+    const confirmar = page.locator('[data-adelanto-confirmar]');
+
+    await page.locator('[data-adelanto-medio]').selectOption('Transferencia');
+    await expect(page.locator('[data-adelanto-conflicto]')).toBeVisible();
+    await expect(page.locator('[data-adelanto-cuota-numero]')).toHaveText(['2', '2']);
+    await expect(page.locator('[data-adelanto-rowversion]')).toHaveValue('v2');
+    await expect(page.locator('[data-total-texto]')).toHaveText('Total 800.00');
+    await expect(page.locator('[data-adelanto-conflicto-total]')).toContainText('800,00');
+    await expect(page.locator('[data-adelanto-medio]')).toHaveValue('Transferencia');
+    await expect(page.locator('[name="Input.Observaciones"]')).toHaveValue('Nota del adelanto');
+    await expect(page.locator('[data-preview-field="totalCaja"]')).toHaveText('—');
+    await expect(confirmar).toBeDisabled();
+    expect(lecturas).toEqual(['GET']);
+
+    await page.locator('[data-adelanto-revisar]').click();
+    await expect(confirmar).toBeEnabled();
+    await asentar(page);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('adelanto: tras un envío rechazado no previsualiza ni habilita solo; lo pide el operador', async ({ page }) => {
+    const previas = [];
+    const { envios } = await montar(page, adelantoCuota(true), ['credito-module.js', 'credito-adelanto.js'], (_req, route) => {
+        previas.push(1);
+        return route.fulfill({ contentType: 'application/json', body: PREVIEW(800) });
+    });
+    const confirmar = page.locator('[data-adelanto-confirmar]');
+
+    await expect(page.locator('[data-adelanto-conflicto]')).toBeFocused();
+    await asentar(page);
+    expect(previas).toEqual([]);
+    await expect(confirmar).toBeDisabled();
+
+    await page.locator('[data-adelanto-revisar]').press('Enter');
+    await expect(confirmar).toBeEnabled();
+    expect(previas).toHaveLength(1);
+    expect(envios).toEqual([]);
 });

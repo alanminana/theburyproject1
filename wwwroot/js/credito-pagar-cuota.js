@@ -123,12 +123,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var seccion = root.querySelector('[data-pago-datos]');
         if (!seccion || !rowVersion || !conflicto) return false;
 
-        var respuesta = await fetch(form.getAttribute('action'), { credentials: 'same-origin', signal: signal });
-        if (!respuesta.ok || respuesta.redirected) return false;
-        // Contenido de <template>: queda inerte, así los <style> de la pantalla no chocan con la CSP (DOMParser sí los evalúa).
-        var plantilla = document.createElement('template');
-        plantilla.innerHTML = await respuesta.text();
-        var documento = plantilla.content;
+        var documento = await creditoModule.releerPantalla(form.getAttribute('action'), signal);
+        if (!documento) return false;
         var seccionNueva = documento.querySelector('[data-pago-datos]');
         var versionNueva = documento.querySelector('[data-pago-rowversion]');
         // Misma versión: el rechazo es por otra causa y vale el mensaje del servidor.
@@ -137,9 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
         rowVersion.value = versionNueva.value;
         var admite = seccionNueva.getAttribute('data-puede-confirmar') === 'true';
         seccion.replaceWith(document.importNode(seccionNueva, true));
-        root.querySelectorAll('[data-preview-field]').forEach(function (campo) {
-            if (campo.getAttribute('data-preview-field') !== 'etiquetaAjusteMedioPago') campo.textContent = '—';
-        });
+        creditoModule.limpiarPreview(root);
         if (pagarTotal) {
             var totalNuevo = documento.querySelector('[data-pago-total]');
             pagarTotal.setAttribute('data-total-cobrable', totalNuevo ? totalNuevo.getAttribute('data-total-cobrable') : '');

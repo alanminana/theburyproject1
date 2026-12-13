@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var confirmar = root.querySelector('[data-adelanto-confirmar]');
     var estado = root.querySelector('[data-adelanto-preview-status]');
     var rowVersion = root.querySelector('[data-adelanto-rowversion]');
+    var conflicto = root.querySelector('[data-adelanto-conflicto]');
     if (!form || !medio || !confirmar || !estado) return;
 
     var endpoint = form.getAttribute('data-adelanto-preview-url');
@@ -98,6 +99,34 @@ document.addEventListener('DOMContentLoaded', function () {
         actualizarConfirmacion();
     }
 
+    // DEF-26: la vista previa rechazó la versión de la cuota. Se vuelven a leer sus datos (GET, sin reenviar nada). La
+    // cuota adelantable puede haber pasado a ser otra, así que también se actualiza su número.
+    async function actualizarCuota(signal) {
+        var seccion = root.querySelector('[data-adelanto-datos]');
+        if (!seccion || !rowVersion || !conflicto) return false;
+
+        var documento = await creditoModule.releerPantalla(form.getAttribute('action'), signal);
+        if (!documento) return false;
+        var seccionNueva = documento.querySelector('[data-adelanto-datos]');
+        var versionNueva = documento.querySelector('[data-adelanto-rowversion]');
+        // Misma versión: el rechazo es por otra causa y vale el mensaje del servidor.
+        if (signal.aborted || !seccionNueva || !versionNueva || !versionNueva.value || versionNueva.value === rowVersion.value) return false;
+
+        rowVersion.value = versionNueva.value;
+        var admite = seccionNueva.getAttribute('data-puede-confirmar') === 'true';
+        var numero = seccionNueva.getAttribute('data-cuota-numero');
+        var total = seccionNueva.getAttribute('data-total-cobrable');
+        seccion.replaceWith(document.importNode(seccionNueva, true));
+        creditoModule.limpiarPreview(root);
+        root.querySelectorAll('[data-adelanto-cuota-numero]').forEach(function (elemento) { elemento.textContent = numero; });
+        conflicto.querySelector('[data-adelanto-conflicto-total]').textContent = total ? dinero.format(Number(total)) : 'No disponible';
+        conflicto.querySelector('[data-adelanto-conflicto-admite]').hidden = !admite;
+        conflicto.querySelector('[data-adelanto-conflicto-no-admite]').hidden = admite;
+        conflicto.hidden = false;
+        conflicto.scrollIntoView({ block: 'nearest' });
+        return true;
+    }
+
     async function solicitarPreview() {
         if (!endpoint || !medio.value) {
             invalidarPreview('Seleccioná un medio de pago.');
@@ -122,6 +151,11 @@ document.addEventListener('DOMContentLoaded', function () {
             var payload = await response.json().catch(function () { return null; });
             if (propia.signal.aborted) return;
             if (!response.ok) {
+                if (response.status === 409 && await actualizarCuota(propia.signal)) {
+                    invalidarPreview('Los datos de la cuota se actualizaron. Revisalos y volvé a previsualizar.');
+                    return;
+                }
+                if (propia.signal.aborted) return;
                 invalidarPreview(mensajeError(payload,
                     response.status === 409
                         ? 'La cuota cambió. Recargá la pantalla antes de continuar.'
@@ -167,9 +201,21 @@ document.addEventListener('DOMContentLoaded', function () {
     // El resultado ya viene calculado por el servidor en el GET inicial (mismo patrón que
     // credito-pagar-cuota.js): sólo se refetch al cambiar el medio de pago. Si no hay resultado
     // previo ni preview server-side, se pide una automáticamente al cargar la pantalla.
-    if (!resultadoPresente && !previewValida) {
+    // Tras un rechazo por cuota modificada no se previsualiza sola: la pide el operador una vez que revisó los datos.
+    var conflictoPendiente = conflicto && !conflicto.hidden;
+    if (!resultadoPresente && !previewValida && !conflictoPendiente) {
         solicitarPreview();
     }
+
+    var revisar = root.querySelector('[data-adelanto-revisar]');
+    if (revisar) {
+        revisar.addEventListener('click', async function () {
+            await solicitarPreview();
+            // En pantallas angostas la previsualización queda debajo del formulario.
+            estado.scrollIntoView({ block: 'nearest' });
+        });
+    }
+    if (conflictoPendiente) conflicto.focus();
 
     var primerError = root.querySelector('.field-validation-error, .validation-summary-errors');
     if (primerError) primerError.focus({ preventScroll: false });
