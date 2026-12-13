@@ -253,3 +253,45 @@ test('ficha del cliente: «Confirmar rechazo» envía una sola vez el documento 
     expect(datos).toEqual([{ motivo: 'Foto ilegible' }]);
     expect(errores).toEqual([]);
 });
+
+// Subir documento (pantalla completa): marcado real de Upload_tw tal como lo devuelve el servidor tras rechazar el archivo.
+const SUBIR = leer('Views/DocumentoCliente/Upload_tw.cshtml').replace(/@\*[\s\S]*?\*@/g, '').replace(/\r\n/g, '\n');
+const MENSAJE = 'El contenido del archivo no coincide con su extensión';
+function campoArchivo() {
+    const inicio = SUBIR.indexOf('<label for="archivoInput"');
+    return SUBIR.slice(inicio, SUBIR.indexOf('<label asp-for="FechaVencimiento"', inicio)).replace(/\s*<\/div>\s*<div>\s*$/, '')
+        .replace('asp-for="Archivo"', 'name="Archivo"')
+        .replace('asp-validation-for="Archivo"', 'data-valmsg-for="Archivo"').replace(/(data-valmsg-for[^>]*class=")([^>]*>)/, `$1field-validation-error $2${MENSAJE}`)
+        .replace(/="@archivoInvalido"/, '').replace(/@\(archivoInvalido \? "([^"]*)" : null\)/g, '$1');
+}
+
+test('subir documento: el error del servidor se ve una sola vez, con foco, y el del navegador lo reemplaza', async ({ page }) => {
+    const { posts, errores } = await montar(page,
+        `<form id="uploadForm" data-documento-upload-form method="post" action="/DocumentoCliente/Upload">${campoArchivo()}<button>Subir</button></form>`,
+        ['csp-actions.js', 'shared-ui.js', 'documento-module.js', 'documento-upload.js']);
+    const archivo = page.locator('#archivoInput');
+    await expect(archivo).toBeFocused();
+    await expect(archivo).toHaveAccessibleDescription(MENSAJE);
+    await expect(archivo).toHaveAttribute('aria-invalid', 'true');
+    const avisos = () => page.locator('#uploadForm .field-validation-error').filter({ visible: true }).allInnerTexts();
+    expect(await avisos()).toEqual([MENSAJE]);
+    // El aviso va antes de la zona: al enfocarla en un teléfono, lo que sigue queda fuera de la vista.
+    expect(await page.evaluate(() => Boolean(document.getElementById('archivoInput-error')
+        .compareDocumentPosition(document.getElementById('dropZone')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+
+    await archivo.setInputFiles({ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') });
+    expect(await avisos()).toEqual(['Formato no permitido: usá PDF, JPG o PNG']);
+    await archivo.setInputFiles({ name: 'dni.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    expect(await avisos()).toEqual([]);
+    expect(posts).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('subir documento: el mensaje de TempData no se repite si el formulario ya lo muestra', () => {
+    // El controlador deja el mismo texto en TempData y en ModelState.
+    expect(SUBIR.match(/TempData\["Error"\]/g)).toHaveLength(1);
+    expect(SUBIR).toMatch(/avisoYaEnFormulario = ViewData\.ModelState\.Values\.SelectMany\(v => v\.Errors\)\.Any\(e => e\.ErrorMessage == avisoError\)/);
+    expect(SUBIR).toMatch(/@if \(!string\.IsNullOrEmpty\(avisoError\) && !avisoYaEnFormulario\)\s*\{\s*<div class="toast-msg/);
+    // El resumen del formulario no se cierra solo y recibe el foco al volver con un error general.
+    expect(SUBIR).toMatch(/asp-validation-summary="ModelOnly" role="alert" tabindex="-1" autofocus="@resumenInvalido"/);
+});
