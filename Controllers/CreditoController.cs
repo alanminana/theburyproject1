@@ -1715,11 +1715,25 @@ namespace TheBuryProject.Controllers
 
             ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             Response.StatusCode = statusCode;
+
+            // DEF-26: la cuota cambió desde que se consultó. Solo se refresca la versión que muestra la pantalla para que el
+            // operador pueda revisar y volver a confirmar; el control de concurrencia no cambia y el pago nunca se reenvía.
+            var cuotaActualizada = statusCode == StatusCodes.Status409Conflict &&
+                !string.Equals(contexto.CuotaRowVersionBase64, input.CuotaRowVersionBase64, StringComparison.Ordinal);
+            if (cuotaActualizada)
+            {
+                input.CuotaRowVersionBase64 = contexto.CuotaRowVersionBase64;
+                ModelState.Remove("Input.CuotaRowVersionBase64");
+                // El aviso de la pantalla reemplaza al «Recargá e intentá nuevamente», que ya no corresponde.
+                ModelState.Remove(string.Empty);
+            }
+
             var page = await ConstruirPaginaPagoCuotaAsync(
                 contexto,
                 input,
                 resultado: null,
                 incluirPreview: statusCode == StatusCodes.Status400BadRequest && ModelState.IsValid);
+            page.CuotaActualizada = cuotaActualizada;
             return View("PagarCuota_tw", page);
         }
 

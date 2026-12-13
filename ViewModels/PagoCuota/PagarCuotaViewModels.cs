@@ -174,6 +174,9 @@ public sealed class PagarCuotaPageViewModel
     public required PagarCuotaInputModel Input { get; init; }
     public PagoCuotaPreviewViewModel? Preview { get; init; }
     public PagoCuotaResultadoViewModel? Resultado { get; init; }
+
+    /// <summary>El envío se rechazó porque la cuota cambió; la pantalla ya muestra sus datos vigentes.</summary>
+    public bool CuotaActualizada { get; set; }
 }
 
 public sealed class PagoCuotaContextoViewModel
