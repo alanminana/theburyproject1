@@ -3,7 +3,9 @@
 @{
     ViewData["Title"] = "Solicitud de Crédito Personal";
     var returnUrl = ViewData["ReturnUrl"] as string;
-    var puedeConfigurarCreditoPersonal = User.TienePermiso("configuraciones", "view");
+    var puedeConfigurarCreditoPersonal = User.TienePermiso("configuracion", "view");
+    // Mismos permisos que ContratoVentaCredito/Generar; la edición de la venta ya la validó el GET de esta pantalla.
+    var puedeGenerarContrato = User.TienePermiso("ventas", "view") && User.TienePermiso("creditos", "configure");
 
     var clienteConfig = Model.ClienteConfigPersonalizada;
     var perfilesActivos = Model.PerfilesActivos;
@@ -18,7 +20,7 @@
     var tituloResumenContrato = Model.ContratoGenerado
         ? "Contrato generado"
         : Model.PuedeGenerarContrato
-            ? "Contrato pendiente generable"
+            ? (puedeGenerarContrato ? "Contrato pendiente generable" : "Contrato pendiente")
             : "Contrato pendiente";
 }
 
@@ -414,6 +416,13 @@
                                         </button>
                                     }
                                 </div>
+                            </div>
+                        }
+                        else if (Model.PuedeGenerarContrato && !puedeGenerarContrato)
+                        {
+                            <div class="alert alert-info" style="margin-top:.75rem">
+                                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                                <partial name="~/Views/ContratoVentaCredito/_QuienPuedeGenerar.cshtml" />
                             </div>
                         }
                         else if (Model.PuedeGenerarContrato)

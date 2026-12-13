@@ -39,3 +39,7 @@
 }
 
 .mora-table { min-width: 38rem; }
+
+/* Sin errores, el resumen de validación trae una lista con un ítem oculto: no está vacío y dejaba un recuadro rojo
+   en blanco arriba del formulario de configuración. */
+.mora-resumen-errores.validation-summary-valid { display: none; }

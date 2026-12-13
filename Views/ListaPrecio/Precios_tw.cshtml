@@ -101,7 +101,7 @@
                                     }
                                     else
                                     {
-                                        <p class="inv-sub">Sin precio fijado (precio base @ListaPrecioUiHelper.Moneda(p.PrecioBase))</p>
+                                        <p class="inv-sub">Sin precio fijado (precio base <span class="whitespace-nowrap">@ListaPrecioUiHelper.Moneda(p.PrecioBase)</span>)</p>
                                         @if (p.PrecioBaseUsd.HasValue)
                                         {
                                             <p class="inv-sub" data-ref-usd>Ref. del precio base @TheBuryProject.Helpers.FormatoUsd.Texto(p.PrecioBaseUsd.Value)</p>

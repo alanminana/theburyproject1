@@ -442,11 +442,12 @@
         openInjectedModal({ url: `/Usuarios/Bloquear?${params.toString()}`, container: $('blockUserContainer'), backdropId: 'blockUserBackdrop', cardId: 'blockUserCard', closeButtonId: 'closeBlockUser', cancelButtonId: 'cancelBlockUser', onOpen: bindBlockUserModal });
     }
 
-    searchInput?.addEventListener('input', applyFilters);
-    filterRol?.addEventListener('change', applyFilters);
-    filterSucursal?.addEventListener('change', applyFilters);
-    filterEstado?.addEventListener('change', applyFilters);
-    orderBy?.addEventListener('change', applyFilters);
+    // Sin parámetros: si recibe el evento, applyFilters lo toma como skipHide y no oculta ninguna fila.
+    searchInput?.addEventListener('input', () => applyFilters());
+    filterRol?.addEventListener('change', () => applyFilters());
+    filterSucursal?.addEventListener('change', () => applyFilters());
+    filterEstado?.addEventListener('change', () => applyFilters());
+    orderBy?.addEventListener('change', () => applyFilters());
     toggleOrderDir?.addEventListener('click', () => {
         orderDirection = orderDirection === 'asc' ? 'desc' : 'asc';
         if (orderDirIcon) orderDirIcon.textContent = orderDirection === 'asc' ? 'arrow_upward' : 'arrow_downward';

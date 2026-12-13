@@ -5,7 +5,7 @@
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("CreditoPersonal", "ConfiguracionPago") ?? "/ConfiguracionPago/CreditoPersonal";
-    var puedeEditar = User.TienePermiso("configuraciones", "update");
+    var puedeEditar = User.TienePermiso("configuracion", "update");
     var variables = new[]
     {
         "{{Vendedor.Nombre}}",

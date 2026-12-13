@@ -15,6 +15,9 @@
     .cfgpago-tab:hover { color: #fff; background: color-mix(in srgb, var(--pal-neutral-800) 60%, transparent); }
     .cfgpago-tab[aria-current="page"] { color: var(--pal-accent); background: color-mix(in srgb, var(--pal-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pal-accent) 35%, transparent); }
     .cfgpago-tab:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+    /* Ancho reservado: hasta que llega la fuente de iconos, su nombre en texto ensanchaba la fila y modulo-tabs.js dejaba
+       la pestaña activa fuera de la vista. */
+    .cfgpago-tab .material-symbols-outlined { flex: none; width: 1em; overflow: hidden; }
     /* Hasta notebook chica las pestañas son una sola fila desplazable: envueltas ocupaban media pantalla en el teléfono.
        modulo-tabs.js deja visible la activa y marca qué lado tiene más (data-oculto). */
     @@media (max-width: 1023.98px) {

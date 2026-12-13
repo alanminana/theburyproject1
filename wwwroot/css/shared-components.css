@@ -831,6 +831,11 @@ select:not(.filter-select-erp):not(.caja-select):not(.credito-select):not(.credi
     color-scheme: dark;
 }
 
+/* Icono nativo del calendario y del reloj: sin esto Chromium lo dibuja oscuro sobre el fondo oscuro. */
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) {
+    color-scheme: dark;
+}
+
 /* ══════════════════════════════════════════════════════════════
    INPUT/SELECT CANÓNICO — UI-5B
    .input-erp  → inputs de formularios, modales y búsquedas

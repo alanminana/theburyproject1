@@ -327,6 +327,17 @@ test('cobro: si la cuota cambió, actualiza sus datos, conserva el formulario y 
     expect(errores).toEqual([]);
 });
 
+test('cobro: al corregir el importe, el aviso de cuota modificada deja de pedir la corrección', async ({ page }) => {
+    await montarCambio(page, { version: 'v2', total: '300.00' });
+    await page.locator('[data-pago-medio]').selectOption('Transferencia');
+    await expect(page.locator('[data-pago-conflicto-supera]')).toBeVisible();
+
+    await page.locator('[data-pago-monto]').fill('200');
+    await expect(page.locator('[data-pago-confirmar]')).toBeEnabled();
+    await expect(page.locator('[data-pago-conflicto-importe]')).toHaveText('$ 200');
+    await expect(page.locator('[data-pago-conflicto-supera]')).toBeHidden();
+});
+
 test('cobro: si la cuota ya no admite cobros, lo dice y no permite confirmar', async ({ page }) => {
     const { envios } = await montarCambio(page, { version: 'v2', total: '0.00', puede: false });
 

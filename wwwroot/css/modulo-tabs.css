@@ -63,7 +63,11 @@
     font-size: .8125rem;
 }
 
+/* Ancho reservado: hasta que llega la fuente de iconos, su nombre en texto ensanchaba la fila. */
 .modulo-tab .material-symbols-outlined {
+    flex: none;
+    width: 1em;
+    overflow: hidden;
     font-size: 1rem;
     color: var(--pal-neutral-500);
 }
@@ -118,7 +122,8 @@
     }
 }
 
-/* Botón «¿Cómo funciona?» del encabezado: el texto se muestra desde tablet (tailwind.css está precompilado). */
+/* Botón «¿Cómo funciona?» del encabezado: el texto se muestra recién cuando no le quita el lugar al título
+   (tailwind.css está precompilado). Sin texto, el nombre accesible lo da aria-label. */
 .btn-ayuda__texto {
     display: none;
     font-size: .875rem;
@@ -126,7 +131,7 @@
     white-space: nowrap;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1280px) {
     .btn-ayuda__texto { display: inline; }
 }
 
