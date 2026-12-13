@@ -1,0 +1,33 @@
+@model Uri
+@{
+    ViewData["Title"] = "Continuar a Mercado Libre";
+}
+
+@* Paso intermedio de la conexión OAuth: Model es la URL de autorización (lleva el state). Se sale del ERP con un enlace común,
+   no con una redirección del formulario, que la CSP (form-action 'self') bloquea. *@
+<!-- ============ CONTINUAR A MERCADO LIBRE ============ -->
+<div class="crumb">
+    <a asp-action="Index"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"></path></svg>Conexión</a>
+    <span class="sep">/</span><span class="cur">Continuar a Mercado Libre</span>
+</div>
+<div class="phead">
+    <div>
+        <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"></path>
+            <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path>
+        </svg></span>Continuar a Mercado Libre</h1>
+        <div class="sub">Falta un paso: autorizar el acceso en el sitio de Mercado Libre</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="empty">
+        <span class="eic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"></path>
+        </svg></span>
+        <b>Vas a salir del sistema hacia @Model.Host</b>
+        <p>Ingresá ahí con la cuenta de vendedor y aceptá el permiso. Al terminar, Mercado Libre te trae de vuelta a esta sección.</p>
+        <a class="btn primary" href="@Model.AbsoluteUri" style="margin-top:6px">Continuar a Mercado Libre</a>
+        <p class="hint">El enlace vence a los pocos minutos. Si ya pasó un rato, volvé a <a asp-action="Index" style="color:var(--blue);text-decoration:underline">Conexión</a> y empezá de nuevo.</p>
+    </div>
+</div>
