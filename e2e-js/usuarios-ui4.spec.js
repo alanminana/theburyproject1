@@ -236,3 +236,17 @@ test('foco: un modal de Seguridad sin data-modal-foco conserva su comportamiento
     expect(tabRetenido).toBe(false);
     await expect(page.locator('#abrir')).toBeFocused();
 });
+
+// DEF-27: confirmar el email, bloquear o reactivar vuelven al detalle con el resultado, que ahí no se veía.
+test('el detalle de usuario muestra los mismos cuatro avisos que el listado', () => {
+    const avisos = (texto, patron) => Object.fromEntries([...texto.matchAll(patron)].map(([, clave, variante, rol]) => [clave, `${variante}/${rol}`]));
+    const listado = avisos(leer('Views/Shared/_SeguridadUsuariosTab.cshtml'),
+        /TempData\["(\w+)"\] != null\)[\s\S]*?toast-msg alert-erp alert-erp-(\w+)" role="(\w+)"/g);
+    const vista = leer('Views/Usuarios/Details_tw.cshtml');
+    const detalle = avisos(vista, /Clave: "(\w+)", Variante: "(\w+)".*?Rol: "(\w+)"/g);
+
+    expect(listado).toEqual({ Success: 'success/status', Error: 'error/alert', Warning: 'warning/alert', Info: 'info/status' });
+    expect(detalle).toEqual(listado);
+    expect(vista).toContain('TempData[aviso.Clave] is { } mensaje');
+    expect(vista).toContain('class="toast-msg alert-erp alert-erp-@aviso.Variante" role="@aviso.Rol"');
+});

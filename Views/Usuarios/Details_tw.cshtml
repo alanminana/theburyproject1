@@ -57,9 +57,33 @@
         })
         .OrderBy(g => g.Nombre)
         .ToList();
+
+    // Confirmar email, bloquear, desbloquear y las demás acciones vuelven acá con el resultado: los mismos avisos que el
+    // listado (_SeguridadUsuariosTab).
+    var avisos = new[]
+    {
+        (Clave: "Success", Variante: "success", Icono: "check_circle", Titulo: "Operación exitosa", Rol: "status"),
+        (Clave: "Error", Variante: "error", Icono: "error", Titulo: "Error", Rol: "alert"),
+        (Clave: "Warning", Variante: "warning", Icono: "warning", Titulo: "Atención", Rol: "alert"),
+        (Clave: "Info", Variante: "info", Icono: "info", Titulo: "Información", Rol: "status"),
+    };
 }
 
 <div class="max-w-6xl mx-auto space-y-6">
+    @foreach (var aviso in avisos)
+    {
+        if (TempData[aviso.Clave] is { } mensaje)
+        {
+            <div class="toast-msg alert-erp alert-erp-@aviso.Variante" role="@aviso.Rol">
+                <span class="material-symbols-outlined" aria-hidden="true">@aviso.Icono</span>
+                <div>
+                    <p class="font-bold leading-tight">@aviso.Titulo</p>
+                    <p class="text-xs font-medium opacity-80">@mensaje</p>
+                </div>
+            </div>
+        }
+    }
+
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-start gap-3 min-w-0">
             @if (!string.IsNullOrWhiteSpace(returnUrl))
