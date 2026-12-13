@@ -76,6 +76,15 @@
         </div>
     </div>
 
+    @* Antes del resumen: se desvanece solo y debajo no llegaba a verse en un teléfono. *@
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+
     <dl class="card-erp-panel-padded grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
             <dt class="pl-label">Estado</dt>
@@ -89,18 +98,10 @@
         </div>
         <div>
             <dt class="pl-label">Auditoría</dt>
-            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : $"Creada {Model.CreatedAt:dd/MM/yyyy}")</dd>
-            <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value:dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
+            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt.AHoraComercial():dd/MM/yyyy}")</dd>
+            <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
         </div>
     </dl>
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert-erp alert-erp-success toast-msg" role="status">
-            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
 
     @if (!puedeEditar)
     {
@@ -119,7 +120,7 @@
 
         @if (!ViewData.ModelState.IsValid)
         {
-            <div class="alert-erp alert-erp-error" role="alert">
+            <div class="alert-erp alert-erp-error" role="alert" tabindex="-1">
                 <span class="material-symbols-outlined" aria-hidden="true">error</span>
                 <div>
                     Revisá los datos del formulario antes de guardar.
@@ -257,4 +258,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/plantillas-contrato.js" asp-append-version="true"></script>
 }

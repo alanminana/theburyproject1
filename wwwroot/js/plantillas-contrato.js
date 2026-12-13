@@ -8,9 +8,32 @@
 (function () {
   "use strict";
 
+  // WebKit, al enfocar, desplaza lo justo y deja el texto del error debajo del borde: se centra el campo.
+  function mostrarRechazo(el) {
+    if (!el) return;
+    el.focus();
+    el.scrollIntoView({ block: "center" });
+  }
+  // Rechazo en el navegador: jquery-validate enfoca el campo, pero puede quedar tapado por el encabezado fijo.
+  function alRechazarEnvio(f, antes) {
+    f.addEventListener("submit", function (e) {
+      setTimeout(function () {
+        if (antes) antes();
+        if (e.defaultPrevented) mostrarRechazo(f.querySelector(".input-validation-error"));
+      }, 0);
+    });
+  }
+
   var module = document.querySelector(".pl-module");
   var form = document.getElementById("pl-form");
-  if (!module || !form) return; // sólo en CreateEdit
+  if (!module) return;
+  if (!form) {
+    // Configuración de contrato: si el servidor rechazó el guardado, el foco va al primer campo con error o, si es general, al aviso.
+    var rechazo = module.querySelector("form .input-validation-error") || module.querySelector("form .alert-erp-error");
+    mostrarRechazo(rechazo);
+    module.querySelectorAll("form").forEach(function (f) { alRechazarEnvio(f); });
+    return; // el resto es sólo de CreateEdit
+  }
 
   module.classList.add("pl-has-js");
   var left = document.getElementById("pl-form-left");
@@ -200,7 +223,7 @@
     if (sec) showTab(sec.getAttribute("data-tab"));
   }
   // tras submit (validación cliente) revelar la sección con el primer error
-  form.addEventListener("submit", function () { setTimeout(revealErrorTab, 0); });
+  alRechazarEnvio(form, revealErrorTab);
 
   /* ---------- init ---------- */
   Object.keys(editors).forEach(updateCount);
@@ -208,7 +231,7 @@
   if (document.querySelector(".pl-section .input-validation-error, .pl-section .field-validation-error")) {
     revealErrorTab();
     var firstBad = document.querySelector(".pl-section .input-validation-error");
-    if (firstBad) firstBad.focus();
+    mostrarRechazo(firstBad);
   } else {
     showTab("general");
   }

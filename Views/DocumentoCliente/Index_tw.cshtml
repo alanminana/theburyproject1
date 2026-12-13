@@ -49,6 +49,37 @@
         </a>
     }
 
+    @* Antes de los filtros: debajo quedaban fuera de la pantalla en un teléfono. *@
+    @if (TempData["Success"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400"
+             role="status"
+             aria-live="polite">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+
+    @if (TempData["Warning"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm font-semibold text-amber-400"
+             role="status"
+             aria-live="polite">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">warning</span>
+            @TempData["Warning"]
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500"
+             role="alert"
+             aria-live="assertive">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
+            @TempData["Error"]
+        </div>
+    }
+
     <form id="filterForm"
           data-documento-filter-form
           method="get"
@@ -176,36 +207,6 @@
             </div>
         </div>
     </form>
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400"
-             role="status"
-             aria-live="polite">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
-
-    @if (TempData["Warning"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm font-semibold text-amber-400"
-             role="status"
-             aria-live="polite">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">warning</span>
-            @TempData["Warning"]
-        </div>
-    }
-
-    @if (TempData["Error"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500"
-             role="alert"
-             aria-live="assertive">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
-            @TempData["Error"]
-        </div>
-    }
 
     @if (ViewBag.DocumentacionPendiente != null)
     {

@@ -13,10 +13,12 @@
 
     // Foco inicial: primer campo inválido; tras credenciales incorrectas, la contraseña (el usuario se
     // conserva). En carga limpia sólo con puntero fino, para no abrir el teclado en mobile.
-    let destino = document.querySelector('[aria-invalid="true"]')
-        || (document.getElementById('login-error') ? clave : null);
+    const invalido = document.querySelector('[aria-invalid="true"]');
+    let destino = invalido || (document.getElementById('login-error') ? clave : null);
     if (!destino && window.matchMedia('(pointer: fine)').matches) {
         destino = document.getElementById('Input_UserName') || document.getElementById('Input_NombreCompleto');
     }
     destino?.focus();
+    // focus() desplaza lo mínimo: en un teléfono el campo quedaba en el borde y su mensaje, afuera.
+    invalido?.scrollIntoView({ block: 'center' });
 })();

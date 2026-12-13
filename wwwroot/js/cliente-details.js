@@ -488,8 +488,10 @@
                 if (!pendingRejectForm) return;
                 var hiddenInput = pendingRejectForm.querySelector('.motivo-hidden');
                 if (hiddenInput) hiddenInput.value = motivo;
+                // closeRejectModal() olvida el formulario pendiente: se guarda antes de cerrar.
+                var formulario = pendingRejectForm;
                 closeRejectModal();
-                pendingRejectForm.submit();
+                formulario.submit();
             });
         }
 

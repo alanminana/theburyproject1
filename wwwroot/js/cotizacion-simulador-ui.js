@@ -16,8 +16,20 @@
     window.stepQty = stepQty; window.stepRow = stepRow;
 
     // ---- Modals ----
-    function openModal(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
-    function closeModal(id) { const el = document.getElementById(id); if (!el) return; el.classList.add('hidden'); document.body.style.overflow = ''; }
+    const MODAL_CREDITO = 'modal-confirmar-credito';
+    let creditoAbiertoDesde = null;
+    function openModal(id) {
+        const el = document.getElementById(id); if (!el) return;
+        if (id === MODAL_CREDITO && el.classList.contains('hidden')) creditoAbiertoDesde = document.activeElement;
+        el.classList.remove('hidden'); document.body.style.overflow = 'hidden';
+        // También al reabrirse con el contrato ya generado: el botón que tenía el foco se oculta.
+        if (id === MODAL_CREDITO) [...el.querySelectorAll('input, a[href], button')].find(c => !c.disabled && c.offsetParent)?.focus();
+    }
+    function closeModal(id) {
+        const el = document.getElementById(id); if (!el) return;
+        el.classList.add('hidden'); document.body.style.overflow = '';
+        if (id === MODAL_CREDITO) { creditoAbiertoDesde?.focus(); creditoAbiertoDesde = null; }
+    }
     window.openModal = openModal; window.closeModal = closeModal;
     // COTIZACION-MIVENTA-02 (§31 del pedido — Escape): modal-envio y modal-confirmar-venta
     // (COTIZACION-MIVENTA-01) y modal-facturar-config (esta iteración) no estaban en esta
@@ -25,12 +37,16 @@
     // checkbox" que ya usan cancelarModalEnvio/cancelarModalFacturar: Escape en esos dos
     // dispara el mismo botón "Cancelar" (no un simple ocultar) para no dejar el checkbox
     // tildado con un modal cerrado sin datos guardados.
-    const CANCELAR_POR_ID = { 'modal-envio': 'cotizacion-envio-cancelar', 'modal-facturar-config': 'cotizacion-facturar-cancelar' };
+    const CANCELAR_POR_ID = { 'modal-envio': 'cotizacion-envio-cancelar', 'modal-facturar-config': 'cotizacion-facturar-cancelar', [MODAL_CREDITO]: 'cotizacion-credito-cancelar' };
+    // Crédito: no se abandona mientras se genera el contrato o se confirma la venta (cotizacion-simulador.js deshabilita
+    // el botón), y un Escape en «Completar datos del cliente» (<dialog> encima) cierra sólo ese diálogo.
+    const creditoRetieneEscape = () => !!document.querySelector('#cotizacion-credito-generar:disabled, #cotizacion-credito-confirmar:disabled, dialog:modal');
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        ['modal-plan', 'modal-quitar-producto', 'modal-envio', 'modal-facturar-config', 'modal-confirmar-venta'].forEach(id => {
+        ['modal-plan', 'modal-quitar-producto', 'modal-envio', 'modal-facturar-config', 'modal-confirmar-venta', MODAL_CREDITO].forEach(id => {
             const el = document.getElementById(id);
             if (!el || el.classList.contains('hidden')) return;
+            if (id === MODAL_CREDITO && creditoRetieneEscape()) return;
             const cancelarId = CANCELAR_POR_ID[id];
             const cancelarBtn = cancelarId && document.getElementById(cancelarId);
             if (cancelarBtn) cancelarBtn.click();
