@@ -19,7 +19,8 @@
         return "fuera";
     }
 
-    var enUso = Model.FirstOrDefault(EsVigente);
+    // Mismo desempate que ContratoVentaCreditoService.ObtenerPlantillaActivaAsync: puede haber más de una activa y vigente.
+    var enUso = Model.Where(EsVigente).OrderByDescending(p => p.VigenteDesde).ThenByDescending(p => p.Id).FirstOrDefault();
 }
 
 @section Styles {

@@ -1,3 +1,4 @@
+@inject TheBuryProject.Services.IVentaEdicionAutorizacion VentaEdicion
 @{
     var ventaId = (int)ViewBag.VentaId;
     var contratoGenerado = (bool)ViewBag.ContratoGenerado;
@@ -5,9 +6,12 @@
     var clienteIdFaltante = ViewBag.ClienteId as int?;
     // Fase 4.6 (C-12): crédito en dólares en el laboratorio. No hay contrato ni pagaré aprobados: se ofrece la vista previa de PRUEBA y confirmar sin contrato.
     var creditoDolaresLab = ViewBag.CreditoDolaresLaboratorioId as int?;
-    var puedeGenerar = !contratoGenerado && datosFaltantes.Count == 0;
+    // Misma autorización que ContratoVentaCredito/Generar: creditos.configure y edición de esta venta.
+    var puedeGenerar = User.TienePermiso("creditos", "configure")
+        && await VentaEdicion.MotivoParaNoEditarCreditoDeVentaAsync(ventaId) is null;
     var muestraFaltantes = !contratoGenerado && datosFaltantes.Count > 0 && creditoDolaresLab == null;
-    ViewData["Title"] = contratoGenerado ? "Contrato generado" : "Generar contrato";
+    var tituloPendiente = puedeGenerar ? "Generar contrato" : "Contrato pendiente";
+    ViewData["Title"] = contratoGenerado ? "Contrato generado" : tituloPendiente;
 }
 
 @section Styles {
@@ -27,7 +31,7 @@
                 <div class="min-w-0" id="contrato-dialog-titulos">
                     <p class="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Contrato de venta</p>
                     <h1 class="mt-1 text-2xl font-black tracking-tight @(contratoGenerado ? "hidden" : "")"
-                        data-contrato-title-pendiente>Generar contrato</h1>
+                        data-contrato-title-pendiente>@tituloPendiente</h1>
                     <h1 class="mt-1 text-2xl font-black tracking-tight text-emerald-300 @(contratoGenerado ? "" : "hidden")"
                         data-contrato-title-generado>Contrato generado</h1>
                     <p class="mt-1 text-sm text-slate-400">Venta #@ventaId · Crédito Personal</p>
@@ -78,7 +82,7 @@
                                     }
                                 </ul>
                                 <div class="mt-4 flex flex-wrap gap-2">
-                                @if (clienteIdFaltante.HasValue && datosFaltantes.Any(f => f.Contains("cliente",
+                                @if (clienteIdFaltante.HasValue && User.TienePermiso("clientes", "update") && datosFaltantes.Any(f => f.Contains("cliente",
                             StringComparison.OrdinalIgnoreCase)))
                                 {
                                     <a asp-controller="Cliente" asp-action="Edit" asp-route-id="@clienteIdFaltante"
@@ -143,8 +147,15 @@
                     <div class="min-w-0">
                             <h2 class="mt-1 text-lg font-black text-white">Requisito obligatorio antes de continuar</h2>
                             <p class="mt-2 text-sm leading-6 text-amber-100/75">
-                                Generá el contrato de venta y dejalo listo para imprimir. La operación no se puede confirmar
-                                hasta completar este requisito contractual.
+                                @if (puedeGenerar)
+                                {
+                                    <text>Generá el contrato de venta y dejalo listo para imprimir.</text>
+                                }
+                                else
+                                {
+                                    <partial name="_QuienPuedeGenerar" />
+                                }
+                                La operación no se puede confirmar hasta completar este requisito contractual.
                             </p>
                         </div>
                     </div>
@@ -209,17 +220,20 @@
                             Volver a la venta
                         </a>
 
-                        <form asp-controller="ContratoVentaCredito" asp-action="Generar" method="post"
-                              class="w-full sm:w-auto @((contratoGenerado || muestraFaltantes || creditoDolaresLab != null) ? "hidden" : "")"
-                              data-contrato-generar-form>
-                            <input type="hidden" name="ventaId" value="@ventaId" />
-                            <button type="submit"
-                                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-400 sm:w-auto"
-                                    data-contrato-generar-btn>
-                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_as_pdf</span>
-                                Generar e imprimir contrato
-                            </button>
-                        </form>
+                        @if (puedeGenerar)
+                        {
+                            <form asp-controller="ContratoVentaCredito" asp-action="Generar" method="post"
+                                  class="w-full sm:w-auto @((contratoGenerado || muestraFaltantes || creditoDolaresLab != null) ? "hidden" : "")"
+                                  data-contrato-generar-form>
+                                <input type="hidden" name="ventaId" value="@ventaId" />
+                                <button type="submit"
+                                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-400 sm:w-auto"
+                                        data-contrato-generar-btn>
+                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_as_pdf</span>
+                                    Generar e imprimir contrato
+                                </button>
+                            </form>
+                        }
 
                         @* Fase 4.9: este botón usa Venta/Confirmar (exige ventas.confirm y ventas.create); quien solo prepara (vendedor) deja el contrato listo y el cajero confirma desde la venta. *@
                         @if (User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create"))
