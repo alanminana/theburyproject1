@@ -3,6 +3,9 @@
     ViewData["Title"] = "Configuración de mora";
     var returnUrl = ViewData["ReturnUrl"] as string;
 }
+@section Styles {
+    <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
+}
 
 <div class="space-y-8">
     <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "mora" } }' />
@@ -57,7 +60,7 @@
             <input type="hidden" name="returnUrl" value="@returnUrl" />
         }
 
-        <div asp-validation-summary="All" class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400 empty:hidden"></div>
+        <div asp-validation-summary="All" class="mora-resumen-errores rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert"></div>
 
         <!-- ============ Automatización ============ -->
         <section class="card-erp-panel-padded">
