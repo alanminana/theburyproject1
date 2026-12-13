@@ -336,7 +336,13 @@ const ProveedorProductPicker = (() => {
         }
 
         searchInput.addEventListener('keydown', e => {
-            if (e.key === 'Escape') { closeDropdown(); searchInput.value = ''; return; }
+            if (e.key === 'Escape') {
+                // Con la lista abierta, ESC cierra la lista y no llega al drawer (que se cerraría con ella).
+                if (!dropdownEl.hidden) e.stopPropagation();
+                closeDropdown();
+                searchInput.value = '';
+                return;
+            }
             if (dropdownEl.hidden) return;
             if (e.key === 'ArrowDown') { e.preventDefault(); setActive(activeIndex + 1); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(activeIndex - 1); }

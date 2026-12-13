@@ -85,3 +85,34 @@ for (const [caso, arriba] of [['pegado al borde inferior abre hacia arriba', tru
         expect(arriba ? caja.y < input.y : caja.y > input.y).toBe(true);
     });
 }
+
+test('Proveedor: con la lista de productos abierta, el primer Escape cierra la lista y no llega al drawer', async ({ page }) => {
+    await page.setContent(`<!doctype html><body>
+        <script type="application/json" id="productos-picker-data">${json([{ id: 1, codigo: 'P1', nombre: 'Producto 1' }])}</script>
+        <div class="proveedor-product-picker"><div><input class="picker-search-input"><div class="picker-dropdown" hidden></div></div>
+        <div class="picker-chips-container"></div><div class="picker-hidden-inputs"></div></div></body>`);
+    await page.addScriptTag({ path: JS('shared-ui.js') });
+    await page.addScriptTag({ path: JS('proveedor-product-picker.js') });
+    await page.evaluate(() => {
+        // @ts-ignore
+        window.ProveedorProductPicker.init();
+        // El drawer (proveedor-modal-base.js) escucha Escape en document.
+        // @ts-ignore
+        window.escapesAlDrawer = 0;
+        // @ts-ignore
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.escapesAlDrawer += 1; });
+    });
+    const buscador = page.locator('.picker-search-input');
+    await buscador.fill('Producto');
+    await expect(page.getByRole('listbox')).toBeVisible();
+
+    await buscador.press('Escape');
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(buscador).toBeFocused();
+    // @ts-ignore
+    expect(await page.evaluate(() => window.escapesAlDrawer)).toBe(0);
+
+    await buscador.press('Escape');
+    // @ts-ignore
+    expect(await page.evaluate(() => window.escapesAlDrawer)).toBe(1);
+});
