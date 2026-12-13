@@ -37,11 +37,19 @@
     if (raw) SAMPLE = JSON.parse(raw.textContent);
   } catch (e) { SAMPLE = {}; }
 
-  /* ---------- tabs de sección ---------- */
+  /* ---------- tabs de sección ----------
+     Los roles de panel se agregan acá: sin JS las secciones son contenido normal. */
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".pl-tab"));
   var sections = Array.prototype.slice.call(document.querySelectorAll(".pl-section"));
 
+  sections.forEach(function (s) {
+    s.setAttribute("role", "tabpanel");
+    s.setAttribute("aria-labelledby", "pl-tab-" + s.getAttribute("data-tab"));
+  });
+
+  var sectionTab = "general";
   function showTab(name) {
+    sectionTab = name;
     tabs.forEach(function (t) { t.setAttribute("aria-selected", String(t.getAttribute("data-tab") === name)); });
     sections.forEach(function (s) { s.classList.toggle("is-active", s.getAttribute("data-tab") === name); });
     if (name === "contrato") setPreviewTab("contrato");
@@ -56,7 +64,7 @@
   var pTabs = Array.prototype.slice.call(document.querySelectorAll(".pl-paper-tab"));
   function setPreviewTab(name) {
     previewTab = name;
-    pTabs.forEach(function (t) { t.setAttribute("aria-selected", String(t.getAttribute("data-ptab") === name)); });
+    pTabs.forEach(function (t) { t.setAttribute("aria-pressed", String(t.getAttribute("data-ptab") === name)); });
     renderPreview();
   }
   pTabs.forEach(function (t) {
@@ -74,17 +82,21 @@
 
   /* ---------- insertar token en cursor ---------- */
   function insertToken(token, targetName) {
-    var ta = targetName ? editors[targetName] : activeEditor;
-    if (!ta) ta = editors.TextoContrato;
+    // Si hay un editor a la vista, la variable va ahí; si no, al último usado, y se abre su pestaña
+    // para que el usuario vea dónde quedó.
+    var visible = { contrato: "TextoContrato", pagare: "TextoPagare" }[sectionTab];
+    var nm = targetName || visible || activeName;
+    var ta = editors[nm] || activeEditor || editors.TextoContrato;
     if (!ta) return;
+    var tabName = ta === editors.TextoPagare ? "pagare" : "contrato";
+    if (tabName !== sectionTab) showTab(tabName);
     var start = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
     var end = typeof ta.selectionEnd === "number" ? ta.selectionEnd : ta.value.length;
     ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
     var pos = start + token.length;
     ta.focus();
     try { ta.setSelectionRange(pos, pos); } catch (e) { /* noop */ }
-    var nm = targetName || activeName;
-    updateCount(nm);
+    updateCount(ta.getAttribute("data-editor"));
     renderPreview();
   }
 
@@ -110,7 +122,12 @@
   /* ---------- buscar variables ---------- */
   var search = document.getElementById("pl-var-search");
   var varCount = document.getElementById("pl-var-count");
+  var varEmpty = document.getElementById("pl-var-empty");
   if (search) {
+    // El buscador está dentro del formulario: Enter no debe guardar la plantilla.
+    search.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") e.preventDefault();
+    });
     search.addEventListener("input", function () {
       var q = (search.value || "").trim().toLowerCase();
       var shown = 0;
@@ -126,6 +143,7 @@
         group.style.display = gShown ? "" : "none";
       });
       if (varCount) varCount.textContent = shown;
+      if (varEmpty) varEmpty.hidden = shown > 0;
     });
   }
 
@@ -189,6 +207,8 @@
   // si el server re-renderizó con errores, mostrar esa sección
   if (document.querySelector(".pl-section .input-validation-error, .pl-section .field-validation-error")) {
     revealErrorTab();
+    var firstBad = document.querySelector(".pl-section .input-validation-error");
+    if (firstBad) firstBad.focus();
   } else {
     showTab("general");
   }
