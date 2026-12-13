@@ -7,7 +7,7 @@
     var filtroActivo = Model.FiltroActivo;
     var puedeGestionarEstado = Model.PuedeCambiarEstado || Model.PuedeResolver;
     var puedeSeleccionar = puedeGestionarEstado || Model.PuedeEliminar;
-    var desdeReciente = DateTime.Today.AddDays(-7);
+    var desdeReciente = Reloj.InicioDiaComercial.AddDays(-7);
 
     // Mantiene el resto de los filtros al cambiar de pestaña; siempre vuelve a la página 1.
     string TabUrl(EstadoTicket? estadoTab, DateTime? desde) => Url.Action("Index", new

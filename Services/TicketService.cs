@@ -54,15 +54,16 @@ public class TicketService : ITicketService
         if (!string.IsNullOrWhiteSpace(filtro.ModuloOrigen))
             query = query.Where(t => t.ModuloOrigen == filtro.ModuloOrigen);
 
+        // Desde/hasta son días comerciales elegidos por la persona; CreatedAt es un instante UTC.
         if (filtro.FechaDesde.HasValue)
         {
-            var fechaDesde = filtro.FechaDesde.Value.Date;
+            var fechaDesde = FechaComercial.InicioDiaUtc(filtro.FechaDesde.Value);
             query = query.Where(t => t.CreatedAt >= fechaDesde);
         }
 
         if (filtro.FechaHasta.HasValue)
         {
-            var fechaHastaExclusiva = filtro.FechaHasta.Value.Date.AddDays(1);
+            var fechaHastaExclusiva = FechaComercial.InicioDiaUtc(filtro.FechaHasta.Value.AddDays(1));
             query = query.Where(t => t.CreatedAt < fechaHastaExclusiva);
         }
 
@@ -107,7 +108,8 @@ public class TicketService : ITicketService
 
     public async Task<TicketMetricasViewModel> ObtenerMetricasAsync()
     {
-        var fechaRecienteDesde = DateTime.UtcNow.AddDays(-7);
+        // Mismo límite que el enlace «últimos 7 días» del listado: el número y la lista tienen que coincidir.
+        var fechaRecienteDesde = FechaComercial.InicioDiaUtc(RelojComercial.Sistema.InicioDiaComercial.AddDays(-7));
 
         var conteos = await _context.Tickets
             .AsNoTracking()
