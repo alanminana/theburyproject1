@@ -189,7 +189,7 @@
                             <div class="pl-fact-v pl-mono">@(p.UpdatedBy ?? p.CreatedBy ?? "—")</div>
                             @if (p.UpdatedAt.HasValue)
                             {
-                                <div class="text-xs text-slate-500 mt-0.5">@p.UpdatedAt.Value.ToString("dd/MM/yyyy")</div>
+                                <div class="text-xs text-slate-500 mt-0.5">@p.UpdatedAt.Value.AHoraComercial().ToString("dd/MM/yyyy")</div>
                             }
                         </div>
                     </div>

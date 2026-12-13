@@ -89,8 +89,8 @@
         </div>
         <div>
             <dt class="pl-label">Auditoría</dt>
-            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt:dd/MM/yyyy}")</dd>
-            <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value:dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
+            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt.AHoraComercial():dd/MM/yyyy}")</dd>
+            <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
         </div>
     </dl>
 

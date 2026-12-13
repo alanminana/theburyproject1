@@ -195,3 +195,12 @@ test.describe('Generar contrato', () => {
         await expect(page.locator('[data-contrato-generar-btn]')).toBeEnabled();
     });
 });
+
+test('las marcas de auditoría se muestran en hora comercial, no en UTC', () => {
+    // CreatedAt y UpdatedAt se guardan en UTC: sin convertir, la edición figuraba 3 horas adelantada y de noche con otro día.
+    for (const vista of ['ConfiguracionContratoCredito/Index_tw', 'PlantillaContratoCredito/Index']) {
+        const usos = leer(`Views/${vista}.cshtml`).match(/\b(?:CreatedAt|UpdatedAt\.Value)\S*dd\/MM/g);
+        expect(usos.length, vista).toBeGreaterThan(0);
+        for (const uso of usos) expect(uso, vista).toContain('.AHoraComercial()');
+    }
+});
