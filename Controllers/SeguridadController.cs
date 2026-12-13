@@ -238,6 +238,8 @@ public class SeguridadController : Controller
                     SucursalId = model.SucursalId,
                     SucursalNombre = sucursalNombre,
                     Activo = model.Activo,
+                    // Misma política que Desactivar, Delete, Reactivar y la acción masiva de UsuariosController.
+                    PuedeCambiarActivo = _currentUser.HasPermission("usuarios", "delete"),
                     RolesDeseados = model.RolesSeleccionados,
                     RowVersion = model.RowVersion!,
                     EditadoPor = _currentUser.GetUsername()
@@ -257,6 +259,17 @@ public class SeguridadController : Controller
             {
                 await _guardia.RegistrarDenegacionAsync("Editar usuario", $"Usuario \"{model.UserName}\"", invariante.Motivo!);
                 ModelState.AddModelError(string.Empty, invariante.Motivo!);
+                Response.StatusCode = StatusCodes.Status403Forbidden;
+                return View("EditUsuario_tw", model);
+            }
+
+            if (result.CambioDeActivoDenegado)
+            {
+                await _guardia.RegistrarDenegacionAsync("Editar usuario", $"Usuario \"{model.UserName}\"", result.Errors[0]);
+                ModelState.AddModelError(string.Empty, result.Errors[0]);
+                // Lo guardado es lo contrario de lo pedido: la pantalla vuelve a mostrar el estado real de la cuenta.
+                ModelState.Remove(nameof(model.Activo));
+                model.Activo = !model.Activo;
                 Response.StatusCode = StatusCodes.Status403Forbidden;
                 return View("EditUsuario_tw", model);
             }
@@ -617,6 +630,7 @@ public class SeguridadController : Controller
                 }
             }
 
+            var activoAnterior = (await _rolService.GetRoleMetadataAsync(id))?.Activo ?? true;
             var roleName = await _rolService.ToggleRoleActivoAsync(id, activo);
             if (roleName == null)
             {
@@ -627,6 +641,14 @@ public class SeguridadController : Controller
             var actionLabel = activo ? "activado" : "desactivado";
             _logger.LogInformation("Rol {RoleId} {ActionLabel} desde Seguridad por {Admin}", id, actionLabel, _currentUser.GetUsername());
             TempData["Success"] = $"Rol '{roleName}' {actionLabel} correctamente.";
+            if (activoAnterior != activo)
+            {
+                await _seguridadAuditoria.RegistrarEventoAsync(
+                    "Seguridad",
+                    activo ? "Activar" : "Desactivar",
+                    $"Rol \"{roleName}\"",
+                    $"Rol {actionLabel} desde Seguridad.");
+            }
         }
         catch (Exception ex)
         {
@@ -659,10 +681,17 @@ public class SeguridadController : Controller
 
         try
         {
+            // Después de borrar ya no hay de dónde leer el nombre para la auditoría.
+            var nombreRol = (await _rolService.GetRoleByIdAsync(id))?.Name ?? id;
             var result = await _rolService.DeleteRoleAsync(id);
             if (result.Succeeded)
             {
                 TempData["Success"] = "Rol eliminado correctamente.";
+                await _seguridadAuditoria.RegistrarEventoAsync(
+                    "Seguridad",
+                    "Eliminar",
+                    $"Rol \"{nombreRol}\"",
+                    "Rol eliminado junto con sus permisos.");
             }
             else
             {

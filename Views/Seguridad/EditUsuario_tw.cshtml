@@ -7,6 +7,8 @@
         : Url.Action("Index", "Seguridad", new { tab = "usuarios" });
     var fullName = string.Join(" ", new[] { Model.Nombre, Model.Apellido }.Where(value => !string.IsNullOrWhiteSpace(value)));
     var displayName = !string.IsNullOrWhiteSpace(fullName) ? fullName : Model.UserName;
+    // Activar o desactivar exige el mismo permiso que las acciones del listado; el servidor lo vuelve a comprobar al guardar.
+    var puedeCambiarActivo = User.TienePermiso("usuarios", "delete");
 }
 
 @section Styles {
@@ -189,14 +191,30 @@
                     </div>
 
                     <div class="flex items-end">
-                        <label class="flex items-start gap-3 rounded-xl border border-slate-800 px-4 py-4 bg-slate-800/30 cursor-pointer w-full">
-                            <input asp-for="Activo"
-                                   class="mt-0.5 size-4 rounded border-slate-600 text-primary focus:ring-primary/50" />
-                            <div>
-                                <span class="text-sm font-semibold text-white">Usuario activo</span>
-                                <p class="text-xs text-slate-400 mt-1">Si se desmarca, la cuenta queda inactiva sin tocar la contraseña.</p>
-                            </div>
-                        </label>
+                        @if (puedeCambiarActivo)
+                        {
+                            <label class="flex items-start gap-3 rounded-xl border border-slate-800 px-4 py-4 bg-slate-800/30 cursor-pointer w-full">
+                                <input asp-for="Activo"
+                                       class="mt-0.5 size-4 rounded border-slate-600 text-primary focus:ring-primary/50" />
+                                <div>
+                                    <span class="text-sm font-semibold text-white">Usuario activo</span>
+                                    <p class="text-xs text-slate-400 mt-1">Si se desmarca, la cuenta queda inactiva sin tocar la contraseña.</p>
+                                </div>
+                            </label>
+                        }
+                        else
+                        {
+                            @* Una casilla deshabilitada no se envía: el estado vigente viaja en el oculto para que guardar el resto no lo cambie. *@
+                            <input type="hidden" name="Activo" value="@(Model.Activo ? "true" : "false")" />
+                            <label class="flex items-start gap-3 rounded-xl border border-slate-800 px-4 py-4 bg-slate-800/30 cursor-not-allowed w-full">
+                                <input type="checkbox" id="Activo" disabled checked="@Model.Activo" aria-describedby="activoSoloLectura"
+                                       class="mt-0.5 size-4 rounded border-slate-600 text-primary cursor-not-allowed" />
+                                <div>
+                                    <span class="text-sm font-semibold text-white">Usuario activo</span>
+                                    <p id="activoSoloLectura" class="text-xs text-slate-400 mt-1">No tenés permiso para activar o desactivar usuarios.</p>
+                                </div>
+                            </label>
+                        }
                     </div>
                 </div>
             </div>
