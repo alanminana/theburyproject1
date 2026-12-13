@@ -167,9 +167,12 @@ else
                 </table>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-4 py-3">
-                <p class="text-sm text-slate-300" role="status" aria-live="polite" data-cxp-resumen>
-                    Imputado: <strong data-cxp-total>$ 0,00</strong> · <span data-cxp-diferencia>Ingresá el monto del pago.</span>
-                </p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <p class="text-sm text-slate-300" role="status" aria-live="polite" data-cxp-resumen>
+                        Imputado: <strong data-cxp-total>$ 0,00</strong> · <span data-cxp-diferencia>Ingresá el monto del pago.</span>
+                    </p>
+                    <button type="button" class="btn-erp-secondary btn-sm" data-cxp-usar-total disabled>Usar el total imputado como monto</button>
+                </div>
                 <div class="flex gap-2">
                     <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline">Cancelar</a>
                     <button type="submit" class="btn-erp-primary btn-sm" data-cxp-submit>
