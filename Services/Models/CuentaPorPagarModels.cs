@@ -112,6 +112,17 @@ namespace TheBuryProject.Services.Models
         public string? MotivoAnulacion { get; set; }
     }
 
+    /// <summary>Parte de un anticipo aplicada a un comprobante, vista desde el comprobante (DEF-03).</summary>
+    public class AnticipoAplicadoItem
+    {
+        public int AnticipoId { get; set; }
+        public DateTime FechaAnticipo { get; set; }
+        public MedioPagoProveedor Medio { get; set; }
+        public decimal Monto { get; set; }
+        /// <summary>La aplicación o su anticipo están anulados: no descuenta saldo ni impide anular el comprobante.</summary>
+        public bool Anulada { get; set; }
+    }
+
     public class ComprobanteProveedorDetalle
     {
         public ComprobanteProveedorItem Cabecera { get; set; } = new();
@@ -126,6 +137,8 @@ namespace TheBuryProject.Services.Models
         public DateTime? FechaAnulacion { get; set; }
         public string? MotivoAnulacion { get; set; }
         public List<ImputacionPagoItem> Pagos { get; set; } = new();
+        /// <summary>Anticipos aplicados a este comprobante, incluidas las aplicaciones anuladas.</summary>
+        public List<AnticipoAplicadoItem> Anticipos { get; set; } = new();
         /// <summary>Notas de crédito aplicadas a este comprobante (si es deuda) o aplicaciones de esta NC (si es NC).</summary>
         public List<ImputacionNotaCreditoItem> NotasCredito { get; set; } = new();
     }

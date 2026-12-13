@@ -504,7 +504,7 @@ public class CuentaPorPagarServiceTests : IDisposable
 
         var conPago = await _service.AnularComprobanteAsync(f, "carga errónea", "t");
         Assert.False(conPago.Ok);
-        Assert.Contains("pagos o notas de crédito aplicados", conPago.Error);
+        Assert.Contains("pagos, anticipos o notas de crédito aplicados", conPago.Error);
 
         Assert.True((await _service.AnularPagoAsync(pagoId, "error", "t")).Ok);
         Assert.False((await _service.AnularComprobanteAsync(f, "", "t")).Ok);
@@ -813,6 +813,53 @@ public class CuentaPorPagarServiceTests : IDisposable
         Assert.Null(await _service.ObtenerComprobanteAsync(777777));
         Assert.Single(await _service.ObtenerPendientesAsync(prov.Id));
         Assert.Single(await _service.ObtenerNotasCreditoConSaldoAsync(prov.Id));
+    }
+
+    [Fact]
+    public async Task Detalle_MuestraLosAnticiposAplicados_YSoloLosVigentesExplicanElSaldoEImpidenAnular()
+    {
+        var prov = await SeedProveedorAsync();
+        var f = await NuevoComprobanteAsync(prov.Id, "F-1", 1210m);
+        var otra = await NuevoComprobanteAsync(prov.Id, "F-2", 500m);
+        var nc = await NuevoComprobanteAsync(prov.Id, "NC-1", 300m, TipoComprobanteProveedor.NotaCredito);
+
+        async Task<int> AplicarAnticipoNuevoAsync(decimal monto, int dia, params (int Id, decimal Monto)[] a)
+        {
+            var anticipo = await _service.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+            {
+                ProveedorId = prov.Id, Fecha = new DateTime(2026, 11, dia), Monto = monto, OrigenFondosId = 1, Medio = MedioPagoProveedor.Efectivo
+            }, "t");
+            Assert.True(anticipo.Ok, anticipo.Error);
+            var r = await _service.AplicarAnticipoAsync(anticipo.Id!.Value,
+                a.Select(i => new ImputacionRequest { ComprobanteId = i.Id, Monto = i.Monto }).ToList(), null, "t");
+            Assert.True(r.Ok, r.Error);
+            return anticipo.Id.Value;
+        }
+
+        var descartado = await AplicarAnticipoNuevoAsync(400m, 9, (f, 400m));
+        var aplicacionDescartada = (await _service.ObtenerAnticipoAsync(descartado))!.Aplicaciones.Single().Id;
+        Assert.True((await _service.AnularAplicacionAnticipoAsync(aplicacionDescartada, "mal aplicado", "t")).Ok);
+        Assert.True((await _service.AnularAnticipoAsync(descartado, "carga duplicada", "t")).Ok);
+        var vigente = await AplicarAnticipoNuevoAsync(600m, 5, (f, 500m), (otra, 100m));
+        Assert.True((await _service.RegistrarPagoAsync(Pago(prov.Id, 200m, (f, 200m)), "t")).Ok);
+        Assert.True((await _service.ImputarNotaCreditoAsync(nc, new[] { new ImputacionRequest { ComprobanteId = f, Monto = 100m } }, null, "t")).Ok);
+
+        var detalle = (await _service.ObtenerComprobanteAsync(f))!;
+
+        Assert.Equal(new[] { (vigente, 500m, false), (descartado, 400m, true) },
+            detalle.Anticipos.Select(a => (a.AnticipoId, a.Monto, a.Anulada)));
+        Assert.Equal((new DateTime(2026, 11, 5), MedioPagoProveedor.Efectivo), (detalle.Anticipos[0].FechaAnticipo, detalle.Anticipos[0].Medio));
+        // Lo vigente que se lista explica exactamente el saldo.
+        Assert.Equal(detalle.Cabecera.ImporteTotal - detalle.Cabecera.SaldoPendiente,
+            detalle.Pagos.Where(p => !p.PagoAnulado).Sum(p => p.Monto)
+            + detalle.Anticipos.Where(a => !a.Anulada).Sum(a => a.Monto)
+            + detalle.NotasCredito.Where(n => !n.Anulada).Sum(n => n.Monto));
+        Assert.Empty((await _service.ObtenerComprobanteAsync(nc))!.Anticipos);
+
+        // Solo con un anticipo vigente: el rechazo lo nombra.
+        var soloAnticipo = await _service.AnularComprobanteAsync(otra, "carga errónea", "t");
+        Assert.False(soloAnticipo.Ok);
+        Assert.Contains("anticipos", soloAnticipo.Error);
     }
 
     // ── AC-03-8: no regresión de Caja, stock, costo e IVA ───────────────

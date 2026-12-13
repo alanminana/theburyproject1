@@ -250,6 +250,56 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
     }
 
     [Fact]
+    public async Task Detalle_ListaElAnticipoAplicado_YSoloOfreceAnularCuandoYaNoHayVigentes()
+    {
+        var (prov, _) = await SembrarProveedorConOrdenAsync();
+        var factura = await SembrarComprobanteAsync(prov, "ANT-DET", 1210m);
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+        using var anulador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpAnuladorUserId);
+        using var soloLectura = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpSoloLecturaUserId);
+        async Task<string> DetalleAsync(HttpClient client) =>
+            WebUtility.HtmlDecode(await (await client.GetAsync($"/CuentaPorPagar/Detalle/{factura}")).Content.ReadAsStringAsync());
+
+        var sinAnticipos = await DetalleAsync(anulador);
+        Assert.Contains("Sin anticipos aplicados.", sinAnticipos);
+        Assert.Contains($"/CuentaPorPagar/Anular/{factura}", sinAnticipos);
+
+        var alta = await PostFormAsync(operador, "/CuentaPorPagar/Anticipar", ("ProveedorId", prov.ToString()), ("ClaveIdempotencia", "ant-det-" + prov),
+            ("Fecha", "2026-11-03"), ("Monto", "1210"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia"));
+        Assert.Equal(HttpStatusCode.Redirect, alta.StatusCode);
+        int anticipoId;
+        await using (var ctx = await NuevoContextoAsync())
+            anticipoId = await ctx.AnticiposProveedor.Where(a => a.ProveedorId == prov).Select(a => a.Id).SingleAsync();
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(operador, $"/CuentaPorPagar/AplicarAnticipo/{anticipoId}", ("claveIdempotencia", "apl-det-" + prov),
+            ("imputaciones[0].ComprobanteId", factura.ToString()), ("imputaciones[0].Monto", "1210"))).StatusCode);
+
+        // Vigente: cancela la factura, se ve a quien solo consulta y no se ofrece una anulación que el servidor rechaza.
+        foreach (var client in new[] { soloLectura, anulador })
+        {
+            var html = await DetalleAsync(client);
+            Assert.Contains("Anticipos aplicados", html);
+            Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
+            Assert.DoesNotContain($"/CuentaPorPagar/Anular/{factura}", html);
+        }
+        Assert.Contains("tiene pagos, anticipos o notas de crédito aplicados", await DetalleAsync(anulador));
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{factura}", ("motivo", "forzado"))).StatusCode);
+        Assert.Equal(EstadoComprobanteProveedor.Pagado, (await LeerComprobanteAsync(factura)).Estado);
+
+        // Anulada la aplicación: queda como historia, no bloquea y la factura se puede anular.
+        int aplicacionId;
+        await using (var ctx = await NuevoContextoAsync())
+            aplicacionId = await ctx.AnticipoAplicaciones.Where(a => a.AnticipoProveedorId == anticipoId).Select(a => a.Id).SingleAsync();
+        await PostFormAsync(anulador, $"/CuentaPorPagar/AnularAplicacionAnticipo/{aplicacionId}", ("anticipoId", anticipoId.ToString()), ("motivo", "mal aplicado"));
+        var liberada = await DetalleAsync(anulador);
+        Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", liberada);
+        Assert.Matches(@"badge-erp-neutral"">Anulado<", liberada);
+        Assert.Contains($"/CuentaPorPagar/Anular/{factura}", liberada);
+        Assert.DoesNotContain($"/CuentaPorPagar/Anular/{factura}", await DetalleAsync(soloLectura));
+        await PostFormAsync(anulador, $"/CuentaPorPagar/Anular/{factura}", ("motivo", "carga errónea"));
+        Assert.Equal(EstadoComprobanteProveedor.Anulado, (await LeerComprobanteAsync(factura)).Estado);
+    }
+
+    [Fact]
     public async Task Anticipo_SoloLecturaNoRegistraNiAplicaNiAnula_YElPagoExigeOrigen()
     {
         var (prov, _) = await SembrarProveedorConOrdenAsync();
