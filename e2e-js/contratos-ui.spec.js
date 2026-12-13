@@ -211,3 +211,23 @@ test('configuración de contrato: el aviso de guardado va antes del resumen, a l
     expect(vista.match(/toast-msg/g)).toHaveLength(1);
     expect(vista.indexOf('toast-msg')).toBeLessThan(vista.indexOf('<dl '));
 });
+
+for (const [pantalla, idForm] of [['plantilla', 'pl-form'], ['configuración de contrato', 'cc-form']]) {
+    test(`${pantalla}: si el navegador rechaza el envío, el encabezado fijo no tapa el campo con error`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 640 });
+        await montar(page, `<header style="position:sticky;top:0;height:64px;background:#000">encabezado</header><div class="pl-module"><div style="height:300px">título</div>
+            <form id="${idForm}"><div id="pl-form-left"><section class="pl-section" data-tab="general"><input id="Nombre" style="height:40px"><p id="motivo">El nombre es requerido</p></section></div>
+            <div style="height:500px">otros campos</div><button type="submit">Guardar</button><div style="height:600px">vista previa</div></form></div>`, 'plantillas-contrato.js');
+        // Lo que hace jquery-validate al rechazar: marca el campo, corta el envío y lo enfoca.
+        await page.evaluate((id) => document.getElementById(id).addEventListener('submit', (e) => {
+            e.preventDefault(); const n = document.getElementById('Nombre'); n.classList.add('input-validation-error'); n.focus();
+        }), idForm);
+        // El campo queda a medias debajo del encabezado, como al tocar «Guardar» al pie del formulario.
+        await page.evaluate(() => scrollTo(0, document.getElementById('Nombre').getBoundingClientRect().top - 40));
+        await page.evaluate((id) => document.getElementById(id).requestSubmit(), idForm);
+
+        await expect(page.locator('#Nombre')).toBeFocused();
+        await expect.poll(() => page.locator('#Nombre').evaluate((e) => e.getBoundingClientRect().top)).toBeGreaterThanOrEqual(64);
+        await expect(page.locator('#motivo')).toBeInViewport({ ratio: 1 });
+    });
+}
