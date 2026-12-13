@@ -63,7 +63,11 @@
     font-size: .8125rem;
 }
 
+/* Ancho reservado: hasta que llega la fuente de iconos, su nombre en texto ensanchaba la fila. */
 .modulo-tab .material-symbols-outlined {
+    flex: none;
+    width: 1em;
+    overflow: hidden;
     font-size: 1rem;
     color: var(--pal-neutral-500);
 }

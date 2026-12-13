@@ -106,3 +106,20 @@ test('Inventario: el texto para lectores de una tabla que se desplaza no ensanch
     const main = await page.locator('#main').evaluate((e) => e.scrollWidth - e.clientWidth);
     expect(main).toBe(0);
 });
+
+test('la pestaña de módulo que recibe el foco del teclado se ve entera', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    const enlaces = ['Resumen', 'Movimientos', 'Cuentas por pagar', 'Conciliación', 'Configuración'].map((t) => `<a class="modulo-tab" data-modulo-tab href="#">${t}</a>`).join('');
+    await page.setContent(`<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>${leer('wwwroot/css/tailwind.css')}${leer('wwwroot/css/modulo-tabs.css')}</style></head><body style="margin:0;font-family:Arial,sans-serif">
+        <nav data-modulo-tabs style="display:flex;overflow-x:auto;white-space:nowrap">${enlaces}</nav><script>${leer('wwwroot/js/modulo-tabs.js')}</script></body></html>`);
+    for (let i = 0; i < 5; i++) {
+        await page.keyboard.press('Tab');
+        const cortado = await page.evaluate(() => {
+            const pestaña = document.activeElement.getBoundingClientRect();
+            const barra = document.querySelector('[data-modulo-tabs]').getBoundingClientRect();
+            return Math.round(Math.max(0, barra.left - pestaña.left, pestaña.right - barra.right));
+        });
+        expect(cortado, `pestaña ${i + 1}`).toBe(0);
+    }
+});

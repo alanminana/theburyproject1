@@ -58,6 +58,10 @@
         marcarOverflow(barra);
         barra.addEventListener('scroll', function () { marcarOverflow(barra); }, { passive: true });
         window.addEventListener('resize', function () { marcarOverflow(barra); });
+        // Con el teclado, la pestaña enfocada se ve entera aunque estuviera cortada por el borde.
+        barra.addEventListener('focusin', function (e) {
+            if (e.target.matches(':focus-visible')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
     });
 
     // Menú «Más»: se cierra al hacer clic afuera o con Escape.

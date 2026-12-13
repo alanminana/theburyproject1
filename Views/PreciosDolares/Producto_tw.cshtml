@@ -31,7 +31,7 @@
         <p class="moneda-subtitulo">
             @if (Model.Referencia.Dolarizado)
             {
-                <text>Los pesos se calculan con la cotización aplicada: <strong>@Ars(Model.Referencia.Compra!.Value)</strong>.</text>
+                <text>Los pesos se calculan con la cotización aplicada: <strong class="whitespace-nowrap">@Ars(Model.Referencia.Compra!.Value)</strong>.</text>
             }
             else
             {
@@ -89,7 +89,7 @@
                 {
                     <form asp-action="GuardarPrecioLista" method="post" class="moneda-editor" aria-labelledby="lista-@fila.Id" data-moneda-envio-unico>
                         <h3 id="lista-@fila.Id" class="text-sm font-semibold text-slate-100">@fila.Lista.Nombre</h3>
-                        <p class="moneda-ayuda">Hoy: @Ars(fila.Precio) · costo @Ars(fila.Costo)</p>
+                        <p class="moneda-ayuda">Hoy: <span class="whitespace-nowrap">@Ars(fila.Precio)</span> · costo <span class="whitespace-nowrap">@Ars(fila.Costo)</span></p>
                         <input type="hidden" name="Id" value="@fila.Id" />
                         <input type="hidden" name="ProductoId" value="@producto.Id" />
                         <input type="hidden" name="RowVersion" value="@Version(fila.RowVersion)" />
