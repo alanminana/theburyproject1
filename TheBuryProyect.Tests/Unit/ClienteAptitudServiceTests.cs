@@ -72,6 +72,22 @@ public class ClienteAptitudServiceTests
         return new ClienteAptitudService(ctx, NullLogger<ClienteAptitudService>.Instance, creditoDisponible, garanteService, reloj);
     }
 
+    [Fact]
+    public async Task GetConfiguracion_SinNinguna_LaCreaConFechaDeActualizacion()
+    {
+        var (ctx, conn) = CreateContext();
+        await using (ctx) using (conn)
+        {
+            var antes = DateTime.UtcNow;
+            await BuildService(ctx).GetConfiguracionAsync();
+
+            // En SQL Server la columna es NOT NULL: sin este valor la primera lectura con la tabla vacía falla al insertar.
+            var creada = await ctx.Set<ConfiguracionCredito>().AsNoTracking().SingleAsync();
+            Assert.NotNull(creada.UpdatedAt);
+            Assert.InRange(creada.UpdatedAt.Value, antes, DateTime.UtcNow);
+        }
+    }
+
     // -----------------------------------------------------------------------
     // A. Campos de AptitudDetalleItem — verificados vía resultado observable
     // -----------------------------------------------------------------------
