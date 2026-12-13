@@ -40,6 +40,19 @@ Todas siguen cerradas fuera del laboratorio hasta que una PR cambie `Resuelto = 
 | C-13 / VP-05 factura de ventas en dólares | contador | **Ventas pactadas en dólares** (vista previa, pacto, confirmar y facturar) | `VentaService` |
 | C-13 / VP-06 diferencia de cambio | contador | Reporte, CSV y vinculación de comprobantes de diferencias de cambio | `DiferenciasCambioController`, `Reporte/Index_tw` |
 
+### 3.1 Antes de resolver C-12 en código
+
+Mientras C-12 esté pendiente, el contrato en dólares no se emite y por eso el código no lo exige. Si solo se cambiara el indicador, se podrían
+otorgar créditos en dólares **sin contrato ni pagaré** y devolver la venta con la deuda viva. Antes hay que:
+
+1. Emitir el contrato y el pagaré en dólares (`ContratoVentaCreditoService`, `DocumentoService`, `DocumentoContextoBuilder`).
+2. Volver a exigirlo al confirmar y al facturar (`VentaService`: `ConfirmarVentaCreditoAsync` y `ValidarContratoCreditoPersonalGeneradoAsync`; `VentaController.Confirmar`).
+3. Hacer que la devolución vea los créditos en dólares vigentes (`DevolucionService.ValidarCreditoNoVigenteAsync`).
+
+`GuardaAperturaCreditosDolaresTests` falla si el indicador cambia con alguno de esos puntos sin resolver.
+
+### 3.2 Bloqueos por código aparte
+
 Ya bloqueadas por código aparte, que A10 no toca:
 
 - Devoluciones y notas de crédito de ventas en dólares (VP-07): `DevolucionService`.
@@ -89,7 +102,7 @@ Revisión independiente con Codex (solo lectura) sobre el diff completo; hallazg
 | Quién | Qué | Efecto en el código cuando se resuelva |
 |---|---|---|
 | **Propietario** | Autorizar la activación en cada instalación (el acto en sí); confirmar fuente, vigencia (96 h), variación máxima (15 %) y vuelto máximo (US$ 100); quién tiene los permisos `moneda.*` y `creditos.otorgardolarizado`; fecha y ventana de activación | Ninguno: es un acto de configuración auditado |
-| **Asesor legal** | C-00 viabilidad legal de comercializar en dólares; C-12 cláusulas de contrato y pagaré; forma de la aceptación del cliente; tasa y cláusula del punitorio en dólares (C-07); cancelación anticipada y derechos del consumidor (C-06); acuerdos y refinanciaciones (C-09) | C-12 resuelto → `ContratosYPagares.Resuelto = true` y las plantillas definitivas |
+| **Asesor legal** | C-00 viabilidad legal de comercializar en dólares; C-12 cláusulas de contrato y pagaré; forma de la aceptación del cliente; tasa y cláusula del punitorio en dólares (C-07); cancelación anticipada y derechos del consumidor (C-06); acuerdos y refinanciaciones (C-09) | C-12 resuelto → **no alcanza con `ContratosYPagares.Resuelto = true`**: antes hay que desarrollar lo que indica §3.1 y cargar las plantillas definitivas |
 | **Contador** | C-13 / VP-06 tratamiento fiscal y contable de la diferencia de cambio (notas, IVA, asientos); VP-05 cotización y mención fiscal de la factura de una venta en dólares; VP-07 devoluciones y notas de crédito en dólares; pagos mixtos, cuenta corriente y cheques en dólares | VP-05 → `FacturacionDeVentasEnDolares`; C-13 → `DiferenciaDeCambio`; VP-07 y medios de pago requieren además código nuevo (hoy bloqueados por código) |
 
 ## 9. Límites y bloqueos reales

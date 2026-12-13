@@ -2,7 +2,9 @@
 
 Base: `origin/main` 688c5eac. Fuente de las decisiones: registradas por el propietario en Notion P-02 el 2026-11-20 (siete criterios). Este documento verifica cada una **contra el código real y pruebas ejecutadas**; no asume que estuvieran implementadas. Complementa `docs/p02-cierre-desarrollo.md` y `docs/p02-respuestas-contador-20261119.md`.
 
-Restricciones respetadas: V1 y el versionado fiscal intactos; sin migraciones ni activación en ninguna base real; **el neteo de IVA por NC fiscal sigue DESACTIVADO** (el Reporte de IVA no lee ningún dato de NC); todo con SQLite en memoria de las pruebas.
+Restricciones respetadas: V1 y el versionado fiscal intactos; sin migraciones ni activación en ninguna base real; al 2026-11-20 el neteo de IVA por NC fiscal seguía desactivado; todo con SQLite en memoria de las pruebas.
+
+**Actualización 2026-11-25:** el Reporte de IVA ya resta, de forma informativa, el IVA de las NC fiscales externas válidas, en el mes de esa NC ([iva-neteo-nc-fiscal.md](iva-neteo-nc-fiscal.md)). Sigue pendiente la confirmación del contador.
 
 ## Veredicto por criterio
 
@@ -27,7 +29,7 @@ Restricciones respetadas: V1 y el versionado fiscal intactos; sin migraciones ni
 2. **Un solo instante** (`DevolucionService.AprobarDevolucionAsync`): `FechaAprobacion` y `NotaCredito.FechaEmision` toman el mismo `UtcNow` (antes eran dos lecturas separadas por `GenerarNumeroNotaCreditoAsync`; hallazgo *medio* de Codex, confirmado): la devolución no puede quedar en un mes distinto al de su NC (`Aprobar_TipoNotaCredito_C13_…`). Las NC ya emitidas no se tocan.
 3. Pruebas: venta V2 → octubre (no septiembre); venta V1 → septiembre (conserva); sin aprobación → fecha de alta; Dashboard.
 
-**No se activa el neteo del IVA por NC fiscal**: el Reporte de IVA sigue sin leer NC.
+En esa fecha no se activó el neteo del IVA por NC fiscal; se activó el 2026-11-25 (ver la actualización del comienzo).
 
 **Qué no cubre.** Una devolución con reintegro (no NC) usa igualmente la fecha de aprobación como momento de la decisión. La fecha del comprobante fiscal **externo** (`NotaCredito.FiscalExternaFecha`) es otra cosa: solo se usará para el IVA cuando el propietario autorice el neteo (P3). Mientras V2 no esté vigente (hoy rige V1 en toda base), el comportamiento observable no cambia; C13 rige desde la activación de V2 junto con C1/C2/C5.
 
