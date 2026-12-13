@@ -1,0 +1,52 @@
+@page
+@model TheBuryProject.Areas.Identity.Pages.Account.Manage.IndexModel
+@{
+    ViewData["Title"] = "Mi perfil";
+    // Explícito: el _ViewStart de Identity.UI para Manage apunta a su propio layout.
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var telefonoInvalido = ViewData.ModelState.TryGetValue("Input.PhoneNumber", out var entrada) && entrada.Errors.Count > 0;
+    var esError = Model.StatusMessage?.StartsWith("Error", StringComparison.Ordinal) == true;
+}
+
+<div class="max-w-3xl mx-auto py-8 px-4">
+    <h1 class="text-xl font-bold text-white mb-1">Mi perfil</h1>
+    <p class="text-slate-400 mb-6">Tus datos de acceso al sistema.</p>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <p class="rounded-lg border border-slate-700 bg-slate-800 p-4 mb-4 text-sm @(esError ? "text-red-300" : "text-emerald-400")"
+           role="@(esError ? "alert" : "status")">@Model.StatusMessage</p>
+    }
+
+    <div class="card-erp">
+        <form id="profile-form" method="post" class="flex flex-col gap-4">
+            <div asp-validation-summary="ModelOnly" class="text-sm text-red-300" role="alert"></div>
+
+            <div>
+                <label for="Username" class="block text-sm font-semibold text-slate-300 mb-1">Usuario</label>
+                <input id="Username" value="@Model.Username" readonly autocomplete="username"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-400"
+                       aria-describedby="usuario-ayuda" />
+                <p id="usuario-ayuda" class="text-xs text-slate-400 mt-1">
+                    El usuario no se puede cambiar. Para cambiar la contraseña, contactá al administrador.
+                </p>
+            </div>
+
+            <div>
+                <label asp-for="Input.PhoneNumber" class="block text-sm font-semibold text-slate-300 mb-1"></label>
+                <input asp-for="Input.PhoneNumber" type="tel" autocomplete="tel"
+                       aria-invalid="@(telefonoInvalido ? "true" : null)" aria-describedby="telefono-error"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-primary" />
+                <span asp-validation-for="Input.PhoneNumber" id="telefono-error" class="block text-xs text-red-300 mt-1"></span>
+            </div>
+
+            <div class="flex justify-end">
+                <button id="update-profile-button" type="submit" class="btn-erp-primary">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

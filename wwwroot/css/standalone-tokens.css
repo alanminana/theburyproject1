@@ -211,3 +211,113 @@ input:-webkit-autofill:focus {
     align-items: center;
     justify-content: center;
 }
+
+/* ─────────────────────────────────────────────
+   Shell de Login y Lockout (sin estilos en línea)
+───────────────────────────────────────────── */
+
+.id-page {
+    background-color: var(--c-surface);
+    color: var(--c-on-surface);
+    font-family: 'Inter', sans-serif;
+    color-scheme: dark;
+}
+
+.id-strong { color: var(--c-on-surface); }
+.id-muted { color: var(--c-on-surface-var); }
+
+.id-logo {
+    background-color: var(--c-primary-container);
+    box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--pal-info-600) 20%, transparent);
+}
+
+.id-card {
+    background-color: var(--c-surface-low);
+    border: 1px solid color-mix(in srgb, var(--pal-neutral-650) 30%, transparent);
+    box-shadow: 0 8px 24px -4px color-mix(in srgb, var(--pal-black) 30%, transparent);
+}
+
+.id-accent-line {
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--pal-info-600) 40%, transparent), transparent);
+}
+
+.id-input {
+    background-color: var(--c-surface-container);
+    color: var(--c-on-surface);
+    border: 1px solid var(--c-outline-var);
+    --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);
+}
+
+.id-field-icon { color: var(--c-on-surface-var); }
+.group:focus-within > .id-field-icon { color: var(--pal-info-600); }
+
+.id-check {
+    background-color: var(--c-surface-container);
+    border: 1.5px solid var(--c-outline-var);
+    --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent);
+}
+
+#check-icon { color: var(--c-on-primary); opacity: 0; }
+#remember-me:checked + #check-icon { opacity: 1; }
+
+#btn-toggle-pwd { --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 50%, transparent); }
+
+.id-error { color: var(--pal-danger-300); }
+
+.id-alert {
+    background-color: color-mix(in srgb, var(--pal-danger-300) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--pal-danger-300) 30%, transparent);
+    color: var(--pal-danger-300);
+}
+
+.id-terms {
+    background-color: var(--c-surface-container);
+    border: 1px solid var(--c-outline-var);
+    color: var(--c-on-surface-var);
+    max-height: 260px;
+}
+
+.id-submit {
+    background-color: var(--c-primary-container);
+    color: var(--c-on-primary);
+    box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--pal-info-600) 30%, transparent);
+    --tw-ring-color: color-mix(in srgb, var(--pal-info-600) 60%, transparent);
+}
+
+.id-link-button {
+    background: transparent;
+    border: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+}
+
+.id-lock-badge {
+    background-color: color-mix(in srgb, var(--pal-danger-300) 12%, transparent);
+    color: var(--pal-danger-300);
+}
+
+.id-lock-badge .material-symbols-outlined {
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+}
+
+.id-footer {
+    border-top: 1px solid color-mix(in srgb, var(--pal-neutral-650) 20%, transparent);
+    color: color-mix(in srgb, var(--pal-neutral-350) 85%, transparent);
+}
+
+.id-dot { background-color: color-mix(in srgb, var(--pal-neutral-650) 50%, transparent); }
+
+/* Foco visible también cuando el navegador descarta las sombras (modo de alto contraste). */
+@media (forced-colors: active) {
+    .id-page :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+
+/* Pantallas bajas (p. ej. 1280x720): menos aire vertical para que el pie no quede bajo el pliegue. */
+@media (min-width: 768px) and (max-height: 820px) {
+    .id-main { padding-block: 1.5rem; }
+    .id-brand { margin-bottom: 1.25rem; }
+    .id-brand .id-logo { margin-bottom: 0.75rem; }
+    .id-footer { padding-block: 0.75rem; }
+}

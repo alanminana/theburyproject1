@@ -5,7 +5,7 @@ using TheBuryProject.Security;
 
 namespace TheBuryProject.Tests.Integration;
 
-/// <summary>D-05: la CSP es opt-in (Off por defecto); en ReportOnly emite cabecera con nonce y el login lo propaga a sus scripts.</summary>
+/// <summary>D-05: la CSP es opt-in (Off por defecto); en ReportOnly emite cabecera con nonce y las vistas lo propagan a sus scripts en línea.</summary>
 [Collection("HttpIntegration.4")]
 public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
 {
@@ -27,7 +27,8 @@ public class CspHttpTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task ReportOnly_EmiteCabeceraSinUnsafeInlineNiEval_YNonceEnScriptsInline()
     {
-        var r = await Cliente("ReportOnly").GetAsync("/Identity/Account/Login");
+        // Login ya no tiene scripts en línea; la propagación del nonce se prueba con el layout del sistema.
+        var r = await Cliente("ReportOnly").GetAsync("/Home/Privacy");
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.False(r.Headers.Contains("Content-Security-Policy"));
         var csp = r.Headers.GetValues("Content-Security-Policy-Report-Only").Single();
