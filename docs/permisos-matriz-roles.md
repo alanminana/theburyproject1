@@ -13,6 +13,8 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 ## 2. Roles de sistema (permisos sembrados)
 
+Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo agrega: una base anterior puede conservar permisos que acá ya no figuran (por ejemplo `ventas.invoice` en Vendedor). `clientes.edit` y `clientes.update` valen lo mismo (`PermissionAliasHelper`). La sección 5 sigue siendo la de `81ca0839`: le faltan las acciones agregadas después y `Venta/Confirmar` hoy exige `ventas.confirm`.
+
 | Módulo | SuperAdmin | Administrador | Gerente | Vendedor | Cajero | Repositor | Tecnico | Contador |
 |---|---|---|---|---|---|---|---|---|
 | `acciones` (4) | todo | todo | - | - | - | - | - | - |
@@ -20,11 +22,12 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 | `caja` (8) | todo | todo | - | - | close, history, movements, open, view | - | - | - |
 | `categorias` (4) | todo | todo | - | view | - | - | - | - |
 | `cheques` (6) | todo | todo | - | - | - | - | - | - |
-| `clientes` (10) | todo | todo | todo | create, update, uploaddocs, view, viewdocs | view | - | - | view |
+| `clientes` (10) | todo | todo | configurecredit, consultbcra, create, export, managecreditlimits, update, uploaddocs, view, viewdocs | create, update, uploaddocs, view, viewdocs | view | - | - | view |
 | `cobranzas` (6) | todo | todo | todo | - | payinstallment, view, viewalerts, viewarrears | - | - | view, viewalerts, viewarrears |
 | `configuracion` (6) | todo | view, viewpunitorio | - | - | - | - | - | - |
 | `cotizaciones` (5) | todo | todo | todo | convert, create, update, view | - | - | - | - |
-| `creditos` (8) | todo | todo | todo | configure, view, viewinstallments | view | - | - | view, viewinstallments |
+| `creditos` (9) | todo | approve, configure, create, delete, reschedule, simulate, view, viewinstallments | approve, configure, create, delete, reschedule, simulate, view, viewinstallments | configure, view, viewinstallments | view | - | - | view, viewinstallments |
+| `cuentasporpagar` (4) | todo | todo | - | - | - | - | - | view |
 | `dashboard` (1) | todo | todo | todo | todo | todo | todo | todo | todo |
 | `devoluciones` (5) | todo | todo | todo | - | - | view | todo | - |
 | `documentos` (8) | todo | todo | cancel, generate, managerules, managetemplates, reprint, sign, view | generate, reprint, sign, view | reprint, view | - | - | - |
@@ -33,9 +36,10 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 | `marcas` (4) | todo | todo | - | view | - | - | - | - |
 | `mercadolibre` (6) | todo | todo | - | - | - | - | - | - |
 | `modulos` (4) | todo | todo | - | - | - | - | - | - |
+| `moneda` (5) | todo | updaterate, view | - | - | - | - | - | - |
 | `mora` (3) | todo | todo | manage, view | - | view | - | - | view |
 | `movimientos` (2) | todo | todo | todo | - | - | todo | - | - |
-| `notascredito` (3) | todo | todo | todo | - | - | - | view | - |
+| `notascredito` (4) | todo | todo | apply, cancel, view | - | - | - | view | - |
 | `notificaciones` (3) | todo | todo | todo | todo | todo | todo | todo | todo |
 | `ordenescompra` (5) | todo | todo | todo | - | - | - | - | view |
 | `precios` (9) | todo | todo | apply, approve, history, revert, simulate, view | - | - | - | - | - |
@@ -45,11 +49,13 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 | `rmas` (3) | todo | todo | todo | - | - | - | todo | - |
 | `roles` (5) | todo | assignpermissions, create, update, view | - | - | - | - | - | - |
 | `stock` (5) | todo | todo | todo | view | - | todo | view, viewkardex | - |
+| `tesoreria` (2) | todo | todo | - | - | - | - | - | view |
 | `tickets` (6) | todo | todo | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view |
 | `usuarios` (6) | todo | assignroles, create, resetpassword, update, view | - | - | - | - | - | - |
-| `ventas` (11) | todo | todo | authorize, cancel, create, delete, export, invoice, reject, requestexception, update, view | create, invoice, requestexception, view | view | - | - | view |
+| `valoracionstock` (1) | todo | todo | - | - | - | - | - | todo |
+| `ventas` (13) | todo | todo | authorize, cancel, confirm, create, delete, editdraft, export, invoice, reject, requestexception, update, view | create, editdraft, requestexception, view | confirm, invoice, view | - | - | view |
 
-Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.update, configuracion.managepunitorio, configuracion.retroactivepunitorio, configuracion.recalcularscoringglobal`. Gerente no recibe `ventas.discount`, `mora.config`, `precios.create/update/delete`. `ventas.discount` solo SuperAdmin hasta que se asigne a mano (decisión previa).
+Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.update, configuracion.managepunitorio, configuracion.retroactivepunitorio, configuracion.recalcularscoringglobal, moneda.configure/activate/revalue, creditos.otorgardolarizado`. Gerente, en los módulos que recibe en bloque, no recibe `ventas.discount`, `mora.config`, `precios.create/update/delete`, `clientes.delete`, `notascredito.linkfiscal`, `creditos.otorgardolarizado`. Resolver y eliminar tickets: solo SuperAdmin y Administrador. `ventas.discount` solo SuperAdmin hasta que se asigne a mano (decisión previa).
 
 ## 3. Acciones sin permiso granular (por diseño)
 
@@ -73,14 +79,13 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 - `caja`: history
 - `cheques`: cancel, create, delete, deposit, update, view
 - `clientes`: export
-- `cobranzas`: view, viewalerts
+- `cobranzas`: viewalerts
 - `cotizaciones`: update
 - `creditos`: create, reschedule, simulate, viewinstallments
 - `evaluacioncredito`: approve, evaluate, reject, view
 - `garantias`: create, update, view
 - `modulos`: create, delete, update
 - `notascredito`: cancel
-- `precios`: create, delete, history, update
 - `productos`: export
 - `reportes`: arrears, margins, sales
 - `rmas`: updatestatus, view

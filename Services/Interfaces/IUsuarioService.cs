@@ -133,6 +133,12 @@ public sealed record UsuarioUpdateRequest
     public int? SucursalId { get; init; }
     public string? SucursalNombre { get; init; }
     public bool Activo { get; init; }
+
+    /// <summary>
+    /// Si quien edita puede activar o desactivar cuentas (<c>usuarios.delete</c>). Sin esto, un <see cref="Activo"/> distinto del guardado
+    /// rechaza la edición completa. Por defecto no puede.
+    /// </summary>
+    public bool PuedeCambiarActivo { get; init; }
     public required List<string> RolesDeseados { get; init; }
     public required byte[] RowVersion { get; init; }
     public string? EditadoPor { get; init; }
@@ -145,10 +151,14 @@ public sealed class UsuarioUpdateResult
 {
     public bool Ok { get; init; }
     public bool ConcurrencyConflict { get; init; }
+
+    /// <summary>La edición pedía activar o desactivar la cuenta sin el permiso necesario: no se guardó nada.</summary>
+    public bool CambioDeActivoDenegado { get; init; }
     public List<string> Errors { get; init; } = [];
 
     public static UsuarioUpdateResult Success() => new() { Ok = true };
     public static UsuarioUpdateResult Conflict() => new() { ConcurrencyConflict = true, Errors = ["El usuario fue modificado por otro usuario. Recargá los datos antes de guardar nuevamente."] };
+    public static UsuarioUpdateResult ActivoDenegado() => new() { CambioDeActivoDenegado = true, Errors = ["No tenés permiso para activar o desactivar usuarios. No se guardó ningún cambio."] };
     public static UsuarioUpdateResult Failed(params string[] errors) => new() { Errors = [.. errors] };
     public static UsuarioUpdateResult Failed(IEnumerable<string> errors) => new() { Errors = [.. errors] };
 }

@@ -75,6 +75,17 @@ public class TicketResolverPermisoHttpTests(CustomWebApplicationFactory factory)
         Assert.Equal((EstadoTicket.EnCurso, null), await FotoAsync());
     }
 
+    [Fact]
+    public async Task Api_Estado_AResuelto_SinResolve_NoResuelveElTicket()
+    {
+        using var vendedor = factory.CreateClientWithUserId(_vendedor);
+
+        var respuesta = await vendedor.PatchAsJsonAsync($"/api/tickets/{_ticketId}/estado", new { nuevoEstado = (int)EstadoTicket.Resuelto });
+
+        Assert.Equal((EstadoTicket.EnCurso, null), await FotoAsync());
+        Assert.False(respuesta.IsSuccessStatusCode, $"Respondió {(int)respuesta.StatusCode}.");
+    }
+
     private async Task CambiarEstadoMasivoAsync(HttpClient client, EstadoTicket estado, string? descripcion)
     {
         var login = await (await client.GetAsync("/Identity/Account/Login")).Content.ReadAsStringAsync();

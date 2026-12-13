@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
 using TheBuryProject.Models.Constants;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.Requests;
@@ -90,6 +91,10 @@ public class TicketApiController : ControllerBase
     public async Task<IActionResult> CambiarEstado(int id, [FromBody] UpdateTicketStatusRequest request)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        // Resolver exige tickets.resolve y la resolución escrita: tiene su propia acción (RegistrarResolucion).
+        if (request.NuevoEstado == EstadoTicket.Resuelto)
+            return Conflict(new { error = "Para resolver el ticket, registrá la resolución." });
 
         try
         {

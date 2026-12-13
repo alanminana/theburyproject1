@@ -110,10 +110,18 @@ public class UsuarioService : IUsuarioService
         if (user == null)
             return UsuarioUpdateResult.Failed("Usuario no encontrado.");
 
+        // FindByIdAsync devuelve la instancia que el contexto ya tenía rastreada (las validaciones previas la cargan antes del lock de la
+        // guardia): se relee para decidir contra lo que está guardado ahora.
+        await _context.Entry(user).ReloadAsync();
+
         // Concurrencia optimista: la versión con la que se abrió la edición debe seguir vigente.
         // (Se compara de forma explícita: Identity no garantiza detectar un RowVersion viejo.)
         if (request.RowVersion is null || !user.RowVersion.AsSpan().SequenceEqual(request.RowVersion))
             return UsuarioUpdateResult.Conflict();
+
+        // Activar o desactivar exige el mismo permiso que las acciones dedicadas. Va antes de mapear: si se rechaza, no queda nada por guardar.
+        if (user.Activo != request.Activo && !request.PuedeCambiarActivo)
+            return UsuarioUpdateResult.ActivoDenegado();
 
         // Mapear campos
         var wasActive = user.Activo;
