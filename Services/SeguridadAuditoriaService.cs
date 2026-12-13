@@ -100,16 +100,17 @@ public class SeguridadAuditoriaService : ISeguridadAuditoriaService
         if (!string.IsNullOrWhiteSpace(accion))
             query = query.Where(r => r.Accion == accion);
 
+        // Desde/hasta son días comerciales elegidos por la persona; FechaEvento es un instante UTC.
         if (desde.HasValue)
         {
-            var desdeDate = desde.Value.ToDateTime(TimeOnly.MinValue);
-            query = query.Where(r => r.FechaEvento >= desdeDate);
+            var desdeUtc = FechaComercial.InicioDiaUtc(desde.Value.ToDateTime(TimeOnly.MinValue));
+            query = query.Where(r => r.FechaEvento >= desdeUtc);
         }
 
-        if (hasta.HasValue)
+        if (hasta.HasValue && hasta.Value < DateOnly.MaxValue)
         {
-            var hastaDate = hasta.Value.ToDateTime(TimeOnly.MaxValue);
-            query = query.Where(r => r.FechaEvento <= hastaDate);
+            var hastaExclusivoUtc = FechaComercial.InicioDiaUtc(hasta.Value.AddDays(1).ToDateTime(TimeOnly.MinValue));
+            query = query.Where(r => r.FechaEvento < hastaExclusivoUtc);
         }
 
         var totalRegistros = await query.CountAsync();

@@ -4,8 +4,8 @@
     // "Editar" es una operación rutinaria, no una advertencia: va neutro (el ámbar queda reservado a advertencias).
     Func<string, string> badgeClasses = accion => accion.ToLowerInvariant() switch
     {
-        "crear" => "bg-emerald-900/30 text-emerald-400",
-        "eliminar" => "bg-rose-900/30 text-rose-400",
+        "crear" or "activar" or "reactivar" or "confirmar email" => "bg-emerald-900/30 text-emerald-400",
+        "eliminar" or "desactivar" => "bg-rose-900/30 text-rose-400",
         "bloquear" => "bg-rose-900/30 text-rose-400",
         "desbloquear" => "bg-emerald-900/30 text-emerald-400",
         "reset password" => "bg-orange-900/30 text-orange-400",
@@ -138,8 +138,8 @@
                         {
                             <tr class="hover:bg-slate-800/30 transition-colors">
                                 <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                    <div class="font-medium text-white">@registro.FechaHora.ToString("dd MMM yyyy")</div>
-                                    <div class="text-xs text-slate-400">@registro.FechaHora.ToString("HH:mm:ss")</div>
+                                    <div class="font-medium text-white">@registro.FechaHora.AHoraComercial().ToString("dd MMM yyyy")</div>
+                                    <div class="text-xs text-slate-400">@registro.FechaHora.AHoraComercial().ToString("HH:mm:ss")</div>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="flex items-center gap-3">
