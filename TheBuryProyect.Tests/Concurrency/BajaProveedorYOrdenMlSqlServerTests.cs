@@ -38,7 +38,7 @@ public sealed class BajaProveedorYOrdenMlSqlHostFixture : ConcSqlHostFixture
             if (plan is null || plan.Fired || !plan.Trigger(BajaProveedorYOrdenMlSqlServerTests.Commit))
                 return result;
             plan.Fired = true;
-            plan.Spid = (transaction.Connection as SqlConnection)?.ServerProcessId ?? 0;
+            await plan.AnotarSesionAsync(transaction.Connection, transaction);
             plan.Reached.TrySetResult();
             await plan.Release.Task.WaitAsync(TimeSpan.FromSeconds(90), cancellationToken);
             return result;
