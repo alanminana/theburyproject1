@@ -70,7 +70,7 @@
                 <div class="kv-row"><dt>Monto solicitado</dt><dd class="num">@Model.MontoSolicitado.ToString("C2")</dd></div>
                 <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">@Model.SaldoPendiente.ToString("C2")</dd></div>
                 <div class="kv-row"><dt>Cuotas generadas</dt><dd>@cuotasGeneradas / @Model.CantidadCuotas</dd></div>
-                <div class="kv-row"><dt>Fecha solicitud</dt><dd>@Model.FechaSolicitud.ToString("dd/MM/yyyy")</dd></div>
+                <div class="kv-row"><dt>Fecha solicitud</dt><dd>@Model.FechaSolicitud.AHoraComercial().ToString("dd/MM/yyyy")</dd></div>
                 @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
                 {
                     <div class="kv-row"><dt>Observaciones</dt><dd>@Model.Observaciones</dd></div>

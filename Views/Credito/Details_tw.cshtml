@@ -138,7 +138,7 @@
                     Cliente
                     <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="text-slate-300 hover:text-white underline decoration-slate-500 underline-offset-2">@cliente.NombreCompleto</a>
                     · DNI <span class="mono">@cliente.NumeroDocumento</span>
-                    · Solicitado @cr.FechaSolicitud.ToString("dd/MM/yyyy")
+                    · Solicitado @cr.FechaSolicitud.AHoraComercial().ToString("dd/MM/yyyy")
                 </p>
             </div>
             <div data-credito-header-actions class="head-actions cred-actions">

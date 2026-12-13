@@ -789,7 +789,7 @@ namespace TheBuryProject.Controllers
                     situacion = detalle.Situacion,
                     descripcion = tieneCuil ? detalle.Descripcion : "CUIL/CUIT no cargado",
                     periodo = usandoUltimoExito ? cliente.SituacionCrediticiaPeriodoUltimoExito : cliente.SituacionCrediticiaPeriodo,
-                    ultimaConsulta = cliente.SituacionCrediticiaUltimaConsultaUtc?.ToString("dd/MM/yyyy HH:mm"),
+                    ultimaConsulta = cliente.SituacionCrediticiaUltimaConsultaUtc?.AHoraComercial().ToString("dd/MM/yyyy HH:mm"),
                     mensaje = detalle.Mensaje
                 });
             }
@@ -910,7 +910,7 @@ namespace TheBuryProject.Controllers
                     {
                         VentaId = v.Id,
                         Numero = v.Numero,
-                        Fecha = TheBuryProject.Services.FechaComercial.AComercial(v.FechaVenta),
+                        Fecha = v.FechaVenta, // VentaViewModel ya la trae en hora comercial (MappingProfile)
                         Total = v.Total,
                         Resumen = v.RazonesAutorizacion.Any()
                             ? string.Join("; ", v.RazonesAutorizacion.Select(r => r.Descripcion))

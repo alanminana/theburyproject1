@@ -270,7 +270,7 @@
                                         <p class="mt-1 truncate text-xs text-slate-500">@resumen</p>
                                         <div class="tk-summary-meta">
                                             <span class="tk-tipo-inline @tipoBadge">@t.TipoNombre</span>
-                                            <span class="text-[11px] text-slate-400">@(t.CreatedBy ?? "—") · @t.CreatedAt.ToString("dd/MM/yy HH:mm")</span>
+                                            <span class="text-[11px] text-slate-400">@(t.CreatedBy ?? "—") · @t.CreatedAt.AHoraComercial().ToString("dd/MM/yy HH:mm")</span>
                                             @if (!string.IsNullOrEmpty(t.ModuloOrigen))
                                             {
                                                 <span class="inline-flex items-center rounded-md border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[11px] font-semibold text-slate-300">@t.ModuloOrigen</span>

@@ -67,7 +67,7 @@
             {
                 <span>Creado el </span>
             }
-            <time datetime="@Model.CreatedAt.ToString("s")">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</time>
+            <time datetime="@(Model.CreatedAt.ToString("s"))Z">@Model.CreatedAt.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</time>
             @if (!string.IsNullOrEmpty(Model.ModuloOrigen))
             {
                 <span> · desde <strong class="font-semibold text-slate-300">@Model.ModuloOrigen</strong></span>
@@ -169,7 +169,7 @@
                             {
                                 <span class="flex items-center gap-1">
                                     <span class="material-symbols-outlined text-[13px]">event_available</span>
-                                    @Model.FechaResolucion.Value.ToString("dd/MM/yyyy HH:mm")
+                                    @Model.FechaResolucion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")
                                 </span>
                             }
                         </div>
@@ -276,13 +276,13 @@
                         </div>
                         <div class="flex items-center justify-between px-5 py-3">
                             <dt class="text-xs font-semibold uppercase text-slate-500">Creado</dt>
-                            <dd class="text-slate-200">@Model.CreatedAt.ToString("dd/MM/yy HH:mm")</dd>
+                            <dd class="text-slate-200">@Model.CreatedAt.AHoraComercial().ToString("dd/MM/yy HH:mm")</dd>
                         </div>
                         @if (Model.UpdatedAt.HasValue)
                         {
                             <div class="flex items-center justify-between px-5 py-3">
                                 <dt class="text-xs font-semibold uppercase text-slate-500">Actualizado</dt>
-                                <dd class="text-slate-200">@Model.UpdatedAt.Value.ToString("dd/MM/yy HH:mm")</dd>
+                                <dd class="text-slate-200">@Model.UpdatedAt.Value.AHoraComercial().ToString("dd/MM/yy HH:mm")</dd>
                             </div>
                         }
                         @if (!string.IsNullOrEmpty(Model.ModuloOrigen))

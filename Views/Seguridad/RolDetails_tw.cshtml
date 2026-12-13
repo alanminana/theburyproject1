@@ -167,7 +167,7 @@
                                 @if (mostrarUltimoAcceso)
                                 {
                                     <td class="px-6 py-4 text-sm text-slate-400">
-                                        @(usuario.UltimoAcceso?.ToString("dd/MM/yyyy HH:mm") ?? "Sin registro")
+                                        @(usuario.UltimoAcceso?.AHoraComercial().ToString("dd/MM/yyyy HH:mm") ?? "Sin registro")
                                     </td>
                                 }
                                 <td class="px-6 py-4 text-right">

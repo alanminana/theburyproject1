@@ -305,7 +305,7 @@
         }
         html += '<div class="flex flex-wrap gap-3 text-xs text-slate-600">';
         if (ticket.createdBy) html += '<span>Por: <span class="text-slate-400">' + esc(ticket.createdBy) + '</span></span>';
-        if (ticket.createdAt) html += '<span>' + new Date(ticket.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false }) + '</span>';
+        if (ticket.createdAt) html += '<span>' + fechaHora(ticket.createdAt) + '</span>';
         html += '</div>';
         html += '</div>';
 
@@ -328,7 +328,7 @@
             html += '<p class="text-sm text-emerald-300 leading-relaxed">' + esc(ticket.resolucion).replace(/\n/g, '<br>') + '</p>';
             if (ticket.resueltoPor) {
                 html += '<p class="text-xs text-slate-500">Por: ' + esc(ticket.resueltoPor);
-                if (ticket.fechaResolucion) html += ' · ' + new Date(ticket.fechaResolucion).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false });
+                if (ticket.fechaResolucion) html += ' · ' + fechaHora(ticket.fechaResolucion);
                 html += '</p>';
             }
             html += '</div></div>';
@@ -556,9 +556,21 @@
             .replace(/"/g, '&quot;');
     }
 
+    // La API devuelve el instante UTC sin «Z» (EF lo lee sin zona): sin esto el navegador lo tomaba como hora local.
+    function instante(iso) {
+        return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : iso + 'Z');
+    }
+
+    // Hora comercial argentina, la misma de las vistas del servidor, sea cual sea la zona del navegador.
+    var ZONA_COMERCIAL = 'America/Argentina/Buenos_Aires';
+
+    function fechaHora(iso) {
+        return instante(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false, timeZone: ZONA_COMERCIAL });
+    }
+
     function relDate(dateStr) {
         if (!dateStr) return '';
-        var d    = new Date(dateStr);
+        var d    = instante(dateStr);
         var mins = Math.floor((Date.now() - d.getTime()) / 60000);
         if (mins < 2)  return 'ahora';
         if (mins < 60) return mins + 'm';
@@ -566,7 +578,7 @@
         if (hrs < 24)  return hrs + 'h';
         var days = Math.floor(hrs / 24);
         if (days < 30) return days + 'd';
-        return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+        return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: ZONA_COMERCIAL });
     }
 
     function toast(msg, type) {

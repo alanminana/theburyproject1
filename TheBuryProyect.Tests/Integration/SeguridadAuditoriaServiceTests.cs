@@ -232,8 +232,37 @@ public class SeguridadAuditoriaServiceTests : IDisposable
         await SeedEventoAsync(fecha: ayer);    // debe incluirse
         await SeedEventoAsync(fecha: manana);  // debe quedar excluido
 
-        var hasta = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hasta = RelojComercial.Sistema.HoyComercial; // el filtro es por día comercial
         var resultado = await _service.ConsultarEventosAsync(hasta: hasta);
+
+        Assert.Single(resultado.Registros);
+    }
+
+    // DEF-02: el día elegido es el comercial argentino (de 03:00 UTC a 03:00 UTC del día siguiente).
+    [Fact]
+    public async Task ConsultarEventos_FiltroPorDia_CubreElDiaComercialCompletoYNadaMas()
+    {
+        await SeedEventoAsync(entidad: "dia-09-2359", fecha: new DateTime(2026, 11, 10, 2, 59, 59, DateTimeKind.Utc));
+        await SeedEventoAsync(entidad: "dia-10-0000", fecha: new DateTime(2026, 11, 10, 3, 0, 0, DateTimeKind.Utc));
+        await SeedEventoAsync(entidad: "dia-10-2359", fecha: new DateTime(2026, 11, 11, 2, 59, 59, 999, DateTimeKind.Utc));
+        await SeedEventoAsync(entidad: "dia-11-0000", fecha: new DateTime(2026, 11, 11, 3, 0, 0, DateTimeKind.Utc));
+        var dia = new DateOnly(2026, 11, 10);
+
+        var delDia = await _service.ConsultarEventosAsync(desde: dia, hasta: dia);
+        var desde = await _service.ConsultarEventosAsync(desde: dia);
+        var hasta = await _service.ConsultarEventosAsync(hasta: dia);
+
+        Assert.Equal(["dia-10-0000", "dia-10-2359"], delDia.Registros.Select(r => r.Entidad).Order());
+        Assert.Equal(["dia-10-0000", "dia-10-2359", "dia-11-0000"], desde.Registros.Select(r => r.Entidad).Order());
+        Assert.Equal(["dia-09-2359", "dia-10-0000", "dia-10-2359"], hasta.Registros.Select(r => r.Entidad).Order());
+    }
+
+    [Fact]
+    public async Task ConsultarEventos_FechasExtremas_NoDesbordan()
+    {
+        await SeedEventoAsync(fecha: new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc));
+
+        var resultado = await _service.ConsultarEventosAsync(desde: DateOnly.MinValue, hasta: DateOnly.MaxValue);
 
         Assert.Single(resultado.Registros);
     }

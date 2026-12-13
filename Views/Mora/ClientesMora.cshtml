@@ -372,7 +372,7 @@
                                     <td class="px-3 py-3 text-right whitespace-nowrap font-semibold tabular-nums text-slate-100">@c.MontoVencido.ToString("C2")@if (c.MontoVencidoUsd > 0m) {<span class="block text-xs font-normal text-slate-400" data-monto-usd>incl. US$ @c.MontoVencidoUsd.ToString("N2")</span>}</td>
                                     <td class="px-3 py-3 text-xs text-slate-400">
                                         <span class="block whitespace-nowrap">
-                                            Último contacto: @(c.UltimoContacto.HasValue ? c.UltimoContacto.Value.ToString("dd/MM/yyyy") : "sin contactos")
+                                            Último contacto: @(c.UltimoContacto.HasValue ? c.UltimoContacto.Value.AHoraComercial().ToString("dd/MM/yyyy") : "sin contactos")
                                         </span>
                                         @if (c.TienePromesaActiva && c.FechaPromesa.HasValue)
                                         {

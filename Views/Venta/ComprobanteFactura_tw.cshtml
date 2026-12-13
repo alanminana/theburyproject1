@@ -609,7 +609,7 @@
             <section class="notes">
                 @if (Model.Factura.Anulada)
                 {
-                    <p><strong>Anulada:</strong> @Model.Factura.FechaAnulacion?.ToString("dd/MM/yyyy HH:mm") @Model.Factura.MotivoAnulacion</p>
+                    <p><strong>Anulada:</strong> @Model.Factura.FechaAnulacion?.AHoraComercial().ToString("dd/MM/yyyy HH:mm") @Model.Factura.MotivoAnulacion</p>
                 }
                 @if (!string.IsNullOrWhiteSpace(Model.Venta.Observaciones))
                 {

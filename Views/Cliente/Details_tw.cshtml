@@ -562,7 +562,7 @@ else
                             }
                         </div>
                         <div class="text-xs muted-2" style="margin-top:.2rem">
-                            Puntaje @garante.PuntajeCliente/5 &bull; @garante.CantidadGarantiasActivas garantía(s) activa(s) &bull; Alta @garante.FechaAlta.ToString("dd/MM/yyyy")
+                            Puntaje @garante.PuntajeCliente/5 &bull; @garante.CantidadGarantiasActivas garantía(s) activa(s) &bull; Alta @garante.FechaAlta.AHoraComercial().ToString("dd/MM/yyyy")
                         </div>
                         @if (!garante.EsValido && garante.MotivosInvalidez.Any())
                         {
@@ -855,7 +855,7 @@ else
                         </div>
                         <div style="background:color-mix(in srgb, var(--pal-white) 3%, transparent);border:1px solid color-mix(in srgb, var(--pal-white) 7%, transparent);border-radius:.6rem;padding:.7rem .8rem">
                             <div class="text-xs muted-2 flex items-center gap-1"><span class="material-symbols-outlined" style="font-size:14px">shopping_cart</span>Última venta</div>
-                            <div class="font-semibold text-white mt-1">@(c.UltimaVentaFecha?.ToString("dd/MM/yyyy") ?? "Sin ventas")</div>
+                            <div class="font-semibold text-white mt-1">@(c.UltimaVentaFecha?.AHoraComercial().ToString("dd/MM/yyyy") ?? "Sin ventas")</div>
                         </div>
                         <div style="background:color-mix(in srgb, var(--pal-white) 3%, transparent);border:1px solid color-mix(in srgb, var(--pal-white) 7%, transparent);border-radius:.6rem;padding:.7rem .8rem">
                             <div class="text-xs muted-2 flex items-center gap-1"><span class="material-symbols-outlined" style="font-size:14px">receipt_long</span>Compras</div>
@@ -964,7 +964,7 @@ else
                                         <td><span class="chip chip-info">@EstadoCreditoLabel(credito.Estado)</span></td>
                                         <td>@credito.MontoAprobado.ToString("C0")</td>
                                         <td>@credito.SaldoPendiente.ToString("C0")</td>
-                                        <td>@credito.FechaSolicitud.ToString("dd/MM/yyyy")</td>
+                                        <td>@credito.FechaSolicitud.AHoraComercial().ToString("dd/MM/yyyy")</td>
                                         <td>
                                             <div class="row-actions">
                                                 @if (puedeVerCreditos)
