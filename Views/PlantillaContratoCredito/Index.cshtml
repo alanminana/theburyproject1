@@ -31,21 +31,21 @@
     <nav aria-label="Breadcrumb" class="flex text-sm font-medium text-slate-400">
         <ol class="inline-flex flex-wrap items-center gap-y-1">
             <li><a asp-controller="Home" asp-action="Index" class="hover:text-primary no-underline">Inicio</a></li>
-            <li><span class="mx-2 text-slate-400">/</span></li>
-            <li class="text-slate-100">Plantillas de contrato</li>
+            <li aria-hidden="true"><span class="mx-2 text-slate-400">/</span></li>
+            <li class="text-slate-100" aria-current="page">Plantillas de contrato</li>
         </ol>
     </nav>
 
     @if (TempData["Success"] is string ok)
     {
-        <div class="pl-alert pl-alert-ok" role="status">
+        <div class="alert-erp alert-erp-success" role="status">
             <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
             <div>@ok</div>
         </div>
     }
     @if (TempData["Error"] is string err)
     {
-        <div class="pl-alert pl-alert-bad" role="alert">
+        <div class="alert-erp alert-erp-error" role="alert">
             <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <div>@err</div>
         </div>
@@ -81,12 +81,12 @@
                     <div class="pl-banner-meta">
                         Vigente desde @enUso.VigenteDesde.ToString("dd/MM/yyyy")
                         · @(enUso.VigenteHasta.HasValue ? $"hasta {enUso.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de fin (indefinida)")
-                        · mora @enUso.InteresMoraDiarioPorcentaje.ToString("0.####")% diario
+                        · mora según Configuración → Punitorios
                     </div>
                 </div>
                 @if (puedeEditar)
                 {
-                    <a asp-action="Edit" asp-route-id="@enUso.Id" class="btn-erp-secondary btn-sm no-underline pl-banner-action">
+                    <a asp-action="Edit" asp-route-id="@enUso.Id" class="btn-erp-secondary btn-sm no-underline pl-banner-action" aria-label="Editar plantilla en uso">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
                         Editar
                     </a>
@@ -153,15 +153,15 @@
                         @if (puedeEditar)
                         {
                             <div class="pl-card-actions">
-                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn-erp-secondary btn-sm no-underline" title="Editar plantilla">
+                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn-erp-secondary btn-sm no-underline" aria-label="Editar plantilla @p.Nombre">
                                     <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
                                     Editar
                                 </a>
-                                <form asp-action="ToggleActiva" asp-route-id="@p.Id" method="post" class="contents">
+                                <form asp-action="ToggleActiva" asp-route-id="@p.Id" method="post" class="contents" data-prevent-double-submit>
                                     @Html.AntiForgeryToken()
                                     <button type="submit"
                                             class="@(p.Activa ? "btn-erp-ghost" : "btn-erp-warning") btn-sm"
-                                            title="@(p.Activa ? "Desactivar plantilla" : "Activar plantilla")"
+                                            aria-label="@(p.Activa ? "Desactivar" : "Activar") plantilla @p.Nombre"
                                             data-confirm="@(p.Activa ? "¿Desactivar esta plantilla?" : "¿Activar esta plantilla?")" data-confirm-tone="primary">
                                         <span class="material-symbols-outlined text-sm" aria-hidden="true">@(p.Activa ? "toggle_off" : "toggle_on")</span>
                                         @(p.Activa ? "Desactivar" : "Activar")
@@ -181,7 +181,7 @@
                         </div>
                         <div>
                             <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">percent</span>Interés mora</div>
-                            <div class="pl-fact-v pl-mono">@p.InteresMoraDiarioPorcentaje.ToString("0.####")% <span class="text-slate-500">diario</span></div>
+                            <div class="pl-fact-v">Según Punitorios vigentes</div>
                         </div>
                         <div>
                             <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">history</span>Última edición</div>
