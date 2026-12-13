@@ -82,8 +82,13 @@ namespace TheBuryProject.Services
 
             await CalcularTotalesAsync(ordenCompra);
             ValidarDescuentoNoSuperaSubtotal(ordenCompra);
+
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            await BloquearProveedorVigenteAsync(ordenCompra.ProveedorId);
+
             _context.OrdenesCompra.Add(ordenCompra);
             await _context.SaveChangesAsync();
+            if (transaccion != null) await transaccion.CommitAsync();
 
             _logger.LogInformation("Orden de compra {Numero} creada exitosamente", ordenCompra.Numero);
 
@@ -179,6 +184,19 @@ namespace TheBuryProject.Services
             }
         }
 
+        /// <summary>
+        /// La baja del proveedor se decide bajo este mismo lock (<see cref="ProveedorService.DeleteAsync"/>): sin él, la orden podía quedar sobre un
+        /// proveedor dado de baja. Alcanza con el proveedor que la orden va a tener: al que deja solo se le quita una referencia. Se toma
+        /// después de las demás lecturas porque la edición del proveedor escribe sus productos asociados antes que su fila: leerlos con el lock
+        /// tomado era un interbloqueo.
+        /// </summary>
+        private async Task BloquearProveedorVigenteAsync(int proveedorId)
+        {
+            await ProveedorConcurrencia.BloquearAsync(_context, proveedorId);
+            if (!await _context.Proveedores.AnyAsync(p => p.Id == proveedorId && !p.IsDeleted))
+                throw new InvalidOperationException("El proveedor especificado no existe");
+        }
+
         public async Task<OrdenCompra> UpdateAsync(OrdenCompra ordenCompra)
         {
             if (ordenCompra.RowVersion == null || ordenCompra.RowVersion.Length == 0)
@@ -211,6 +229,9 @@ namespace TheBuryProject.Services
             ValidarImportes(ordenCompra);
             await CalcularTotalesAsync(ordenCompra);
             ValidarDescuentoNoSuperaSubtotal(ordenCompra);
+
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            await BloquearProveedorVigenteAsync(ordenCompra.ProveedorId);
 
             ordenExistente.Numero = ordenCompra.Numero;
             ordenExistente.ProveedorId = ordenCompra.ProveedorId;
@@ -263,6 +284,7 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException(
                     "La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
             }
+            if (transaccion != null) await transaccion.CommitAsync();
             _logger.LogInformation("Orden de compra {Numero} actualizada exitosamente", ordenCompra.Numero);
             return ordenExistente;
         }
