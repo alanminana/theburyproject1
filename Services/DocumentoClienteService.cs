@@ -247,6 +247,7 @@ namespace TheBuryProject.Services
                 documento.Estado = EstadoDocumento.Verificado;
                 documento.FechaVerificacion = DateTime.UtcNow;
                 documento.VerificadoPor = verificadoPor;
+                documento.MotivoRechazo = null; // el de un rechazo anterior ya no describe su estado
                 if (!string.IsNullOrEmpty(observaciones))
                     documento.Observaciones = observaciones;
 
@@ -329,9 +330,11 @@ namespace TheBuryProject.Services
                 if (documento == null)
                     throw new InvalidOperationException("Documento no encontrado");
 
-                var rutaCompleta = ResolverRutaArchivo(documento.RutaArchivo);
+                // La ruta la genera el servidor; aun así, un valor manipulado en la base no puede leer fuera de wwwroot.
+                var (rutaValida, rutaCompleta, _) = DocumentoValidationHelper.NormalizePath(
+                    _environment.WebRootPath, ResolverRutaArchivo(documento.RutaArchivo));
 
-                if (!File.Exists(rutaCompleta))
+                if (!rutaValida || !File.Exists(rutaCompleta))
                     throw new InvalidOperationException("Archivo no encontrado en el servidor");
 
                 return await File.ReadAllBytesAsync(rutaCompleta);

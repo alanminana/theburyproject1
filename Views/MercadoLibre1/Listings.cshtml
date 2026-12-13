@@ -3,9 +3,8 @@
     ViewData["Title"] = "Publicaciones Mercado Libre";
     var filtro = ViewBag.Filtro as string;
     var productosJson = ViewBag.ProductosPickerJson as string ?? "[]";
-    var vinculadas = Model.Count(l => l.Vinculada);
-    var sinVincular = Model.Count - vinculadas;
-    var conVariaciones = Model.Count(l => l.TieneVariaciones);
+    // Sobre el total importado: Model trae solo lo filtrado.
+    var resumen = (MercadoLibreListingsResumenViewModel)ViewBag.Resumen;
     var canSync = User.TienePermiso("mercadolibre", "sync");
     var canLink = User.TienePermiso("mercadolibre", "link");
     string FChip(string f) => filtro == f || (string.IsNullOrEmpty(filtro) && f == "") ? "fchip on" : "fchip";
@@ -15,7 +14,7 @@
 <div class="phead">
     <div>
         <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 4v16"></path></svg></span>Publicaciones</h1>
-        <div class="sub">@Model.Count importadas · @vinculadas vinculadas · @sinVincular sin vincular</div>
+        <div class="sub">@resumen.Total importadas · @resumen.Vinculadas vinculadas · @resumen.SinVincular sin vincular</div>
     </div>
     @if (canSync)
     {
@@ -36,10 +35,10 @@
 }
 
     <div class="filters">
-        <a asp-action="Listings" class="@FChip("")" aria-current="@(FChip("") == "fchip on" ? "page" : null)">Todas <span class="cnt">@Model.Count</span></a>
-        <a asp-action="Listings" asp-route-filtro="vinculadas" class="@FChip("vinculadas")" aria-current="@(FChip("vinculadas") == "fchip on" ? "page" : null)">Vinculadas <span class="cnt">@vinculadas</span></a>
-        <a asp-action="Listings" asp-route-filtro="sin-vincular" class="@FChip("sin-vincular")" aria-current="@(FChip("sin-vincular") == "fchip on" ? "page" : null)">Sin vincular <span class="cnt">@sinVincular</span></a>
-        <a asp-action="Listings" asp-route-filtro="con-variaciones" class="@FChip("con-variaciones")" aria-current="@(FChip("con-variaciones") == "fchip on" ? "page" : null)">Con variaciones <span class="cnt">@conVariaciones</span></a>
+        <a asp-action="Listings" class="@FChip("")" aria-current="@(FChip("") == "fchip on" ? "page" : null)">Todas <span class="cnt">@resumen.Total</span></a>
+        <a asp-action="Listings" asp-route-filtro="vinculadas" class="@FChip("vinculadas")" aria-current="@(FChip("vinculadas") == "fchip on" ? "page" : null)">Vinculadas <span class="cnt">@resumen.Vinculadas</span></a>
+        <a asp-action="Listings" asp-route-filtro="sin-vincular" class="@FChip("sin-vincular")" aria-current="@(FChip("sin-vincular") == "fchip on" ? "page" : null)">Sin vincular <span class="cnt">@resumen.SinVincular</span></a>
+        <a asp-action="Listings" asp-route-filtro="con-variaciones" class="@FChip("con-variaciones")" aria-current="@(FChip("con-variaciones") == "fchip on" ? "page" : null)">Con variaciones <span class="cnt">@resumen.ConVariaciones</span></a>
         <a asp-action="Listings" asp-route-filtro="con-error" class="fchip bad-f@(filtro == "con-error" ? " on" : "")"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4M12 16h.01"></path></svg>Con error</a>
         @if (canSync)
         {
@@ -58,8 +57,16 @@
         <div class="card">
             <div class="empty">
                 <span class="eic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 4v16"></path></svg></span>
-                <b>No hay publicaciones importadas</b>
-                <p>Usá "Importar publicaciones" desde la pantalla de conexión para traer las publicaciones existentes del vendedor.</p>
+                @if (resumen.Total == 0)
+                {
+                    <b>No hay publicaciones importadas</b>
+                    <p>Usá "Importar publicaciones" desde la pantalla de conexión para traer las publicaciones existentes del vendedor.</p>
+                }
+                else
+                {
+                    <b>Ninguna publicación coincide con este filtro</b>
+                    <a asp-action="Listings" class="btn" style="margin-top:6px">Ver todas las publicaciones</a>
+                }
             </div>
         </div>
     }

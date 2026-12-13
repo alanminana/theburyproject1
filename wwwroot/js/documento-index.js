@@ -21,6 +21,28 @@ document.addEventListener('DOMContentLoaded', function () {
         dialogo.showModal();
     }
 
+    // Rechazar desde la fila. El destino (documento y regreso) lo arma el servidor en cada botón; el motivo no pasa de un
+    // documento a otro.
+    function abrirRechazo(boton) {
+        var dialogo = document.getElementById('modal-rechazar-documento');
+        if (!dialogo || dialogo.open) return;
+        var form = dialogo.querySelector('form');
+        form.reset();
+        validarMotivo(form.elements.motivo);
+        form.action = boton.getAttribute('data-documento-rechazar');
+        dialogo.querySelector('[data-documento-rechazar-destino]').textContent = boton.getAttribute('data-documento-rechazar-nombre');
+        dialogo.showModal();
+    }
+
+    // "required" acepta espacios; el servidor no.
+    function validarMotivo(campo) {
+        campo.setCustomValidity(campo.value && !campo.value.trim() ? 'Escribí el motivo del rechazo.' : '');
+    }
+
+    document.addEventListener('input', function (e) {
+        if (e.target instanceof Element && e.target.matches('#modal-rechazar-documento [name="motivo"]')) validarMotivo(e.target);
+    });
+
     // Esc: en WebKit un <select> enfocado puede quedarse con la tecla y el <dialog> no recibe "cancel" (con o sin
     // apilado; se reproduce con la carga, que abre con el foco en Cliente). Se cierra el diálogo que tiene el foco;
     // el confirmador global (solo botones, no le pasa) corta la propagación antes y conserva su propio manejo.
@@ -49,6 +71,12 @@ document.addEventListener('DOMContentLoaded', function () {
         var cerrar = e.target.closest('[data-documento-cerrar]');
         if (cerrar) {
             cerrar.closest('dialog').close();
+            return;
+        }
+
+        var rechazar = e.target.closest('[data-documento-rechazar]');
+        if (rechazar) {
+            abrirRechazo(rechazar);
             return;
         }
 

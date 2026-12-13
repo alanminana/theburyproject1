@@ -171,7 +171,7 @@ namespace TheBuryProject.Services
                 var aplicado = await CalcularAplicadoAsync(new[] { comprobanteId });
                 if (aplicado.GetValueOrDefault(comprobanteId) > 0m)
                     return ResultadoCxp.Falla(
-                        "No se puede anular un comprobante con pagos o notas de crédito aplicados. Anulá primero esas imputaciones.");
+                        "No se puede anular un comprobante con pagos, anticipos o notas de crédito aplicados. Anulá primero esas imputaciones.");
 
                 Auditar("AnularComprobante", $"Comprobante:{comprobanteId}", $"{comprobante.Tipo} {comprobante.NumeroComprobante} anulado por {usuario}: {motivoLimpio}");
                 comprobante.Estado = EstadoComprobanteProveedor.Anulado;
@@ -571,6 +571,16 @@ namespace TheBuryProject.Services
                     PagoId = i.PagoProveedorId, ComprobanteId = i.ComprobanteProveedorId,
                     ComprobanteNumero = i.Comprobante.NumeroComprobante, FechaPago = i.Pago.Fecha,
                     Medio = i.Pago.Medio, Monto = i.Monto, PagoAnulado = i.Pago.Anulado
+                }).ToListAsync();
+
+            // Anulada con el mismo criterio que CalcularAplicadoAsync: cuenta solo lo vigente de anticipos vigentes.
+            detalle.Anticipos = await _context.AnticipoAplicaciones.AsNoTracking()
+                .Where(a => a.ComprobanteProveedorId == comprobanteId)
+                .OrderBy(a => a.Anticipo.Fecha).ThenBy(a => a.Id)
+                .Select(a => new AnticipoAplicadoItem
+                {
+                    AnticipoId = a.AnticipoProveedorId, FechaAnticipo = a.Anticipo.Fecha, Medio = a.Anticipo.Medio,
+                    Monto = a.Monto, Anulada = a.Anulada || a.Anticipo.Anulado
                 }).ToListAsync();
 
             detalle.NotasCredito = await _context.ImputacionesNotaCredito.AsNoTracking()

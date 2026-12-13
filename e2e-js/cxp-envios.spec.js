@@ -225,6 +225,57 @@ test('«Saldo» en el pago, sin disponible declarado, completa siempre el saldo 
     await expect(page.locator('[data-cxp-aviso]')).toHaveCount(0);
 });
 
+// DEF-11: resumen y botón reales de Pagar_tw (desde el resumen hasta el cierre del grupo).
+const RESUMEN_PAGO = /<p\b[^>]*data-cxp-resumen>[\s\S]*?<\/p>\s*<button\b[^>]*data-cxp-usar-total[^>]*>[^<]*<\/button>/.exec(vista('Pagar_tw'))?.[0] ?? '';
+const conMonto = (monto) => `<form data-cxp-imputacion><input type="number" step="0.01" min="0.01" id="monto" value="${monto}" data-cxp-monto-pago>
+<input type="number" step="0.01" id="f0" data-cxp-imputar><input type="number" step="0.01" id="f1" data-cxp-imputar>${RESUMEN_PAGO}</form>`;
+
+test('«Usar el total imputado como monto» copia el total solo al tocarlo, sin enviar ni perder el foco', async ({ page }) => {
+    expect(RESUMEN_PAGO).not.toBe('');
+    const { envios, errores } = await montar(page, conMonto(''));
+    const monto = page.locator('#monto');
+    const boton = page.getByRole('button', { name: 'Usar el total imputado como monto' });
+
+    // Sin nada imputado no hay total que copiar.
+    await expect(boton).toBeDisabled();
+    await page.locator('#f0').fill('0.1');
+    await page.locator('#f1').fill('0.2');
+    await expect(monto).toHaveValue(''); // no actúa solo
+    await boton.focus();
+    await page.keyboard.press('Enter');
+    await expect(monto).toHaveValue('0.30'); // centavos exactos
+    await expect(monto).toHaveJSProperty('validity.valid', true);
+    await expect(boton).toBeFocused();
+    await expect(page.getByRole('status')).toHaveCount(1);
+    await expect(page.getByRole('status')).toContainText('Coincide con el monto del pago.');
+
+    await page.locator('#f0').fill('');
+    await page.locator('#f1').fill('0');
+    await expect(boton).toBeDisabled();
+    await expect(monto).toHaveValue('0.30');
+    await asentar(page);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('«Usar el total imputado como monto» respeta un monto distinto hasta que se lo pide', async ({ page }) => {
+    const { envios } = await montar(page, conMonto('500'));
+    const monto = page.locator('#monto');
+    await page.locator('#f0').fill('1210');
+    await page.locator('#f1').fill('35.5');
+    await expect(monto).toHaveValue('500');
+    await expect(page.getByRole('status')).toContainText('de más.');
+    await page.getByRole('button', { name: 'Usar el total imputado como monto' }).click();
+    await expect(monto).toHaveValue('1245.50');
+    await expect(page.getByRole('status')).toContainText('Coincide con el monto del pago.');
+    // Cambiar una imputación después no vuelve a tocar el monto.
+    await page.locator('#f1').fill('');
+    await expect(monto).toHaveValue('1245.50');
+    await expect(page.getByRole('status')).toContainText('Faltan');
+    await asentar(page);
+    expect(envios).toEqual([]);
+});
+
 test('TheBury.formatCurrency produce la misma salida que el formateador que reemplaza', async ({ page }) => {
     await montar(page, '', ['shared-ui.js']);
     const diferencias = await page.evaluate(() => {

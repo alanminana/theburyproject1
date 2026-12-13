@@ -237,6 +237,19 @@ public class DocumentoClienteServiceTests : IDisposable
         Assert.Equal("OK", actualizado.Observaciones);
     }
 
+    [Fact]
+    public async Task Verificar_UnDocumentoRechazado_BorraElMotivoDelRechazoAnterior()
+    {
+        var cliente = await SeedClienteAsync();
+        var doc = await SeedDocumentoAsync(cliente.Id);
+        await _service.RechazarAsync(doc.Id, motivo: "Foto borrosa", rechazadoPor: "revisor02");
+
+        await _service.VerificarAsync(doc.Id, verificadoPor: "auditor01");
+
+        var actualizado = await _context.DocumentosCliente.AsNoTracking().SingleAsync(d => d.Id == doc.Id);
+        Assert.Equal((EstadoDocumento.Verificado, (string?)null), (actualizado.Estado, actualizado.MotivoRechazo));
+    }
+
     // -------------------------------------------------------------------------
     // RechazarAsync
     // -------------------------------------------------------------------------
