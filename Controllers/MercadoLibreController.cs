@@ -203,6 +203,7 @@ namespace TheBuryProject.Controllers
             var (_, _, productos) = await _catalogLookupService.GetCategoriasMarcasYProductosAsync();
 
             ViewBag.Filtro = filtro;
+            ViewBag.Resumen = await _listingService.GetResumenListingsAsync();
             ViewBag.ProductosPickerJson = System.Text.Json.JsonSerializer.Serialize(
                 productos.OrderBy(p => p.Nombre).Select(p => new
                 {

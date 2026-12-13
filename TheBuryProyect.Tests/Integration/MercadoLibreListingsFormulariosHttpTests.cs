@@ -186,6 +186,33 @@ public class MercadoLibreListingsFormulariosHttpTests : IClassFixture<CustomWebA
     }
 
     [Fact]
+    public async Task Listings_LosContadoresNoDependenDelFiltroElegido()
+    {
+        await SembrarAsync();
+        int total, vinculadas;
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            total = await ctx.MercadoLibreListings.CountAsync();
+            vinculadas = await ctx.MercadoLibreListings.CountAsync(l => l.ProductoId != null);
+        }
+        Assert.InRange(vinculadas, 1, total - 1); // si no, el caso no distingue lista filtrada de total
+        var client = _factory.CreateAuthenticatedClient();
+
+        foreach (var filtro in new[] { "", "?filtro=vinculadas", "?filtro=sin-vincular", "?filtro=con-variaciones", "?filtro=con-error" })
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync("/MercadoLibre/Listings" + filtro));
+            Assert.Contains($"{total} importadas · {vinculadas} vinculadas · {total - vinculadas} sin vincular", html);
+            Assert.Contains($"Todas <span class=\"cnt\">{total}</span>", html);
+            Assert.Contains($"Vinculadas <span class=\"cnt\">{vinculadas}</span>", html);
+            Assert.Contains($"Sin vincular <span class=\"cnt\">{total - vinculadas}</span>", html);
+            // Un filtro sin resultados no puede decir que no hay publicaciones importadas.
+            Assert.DoesNotContain("No hay publicaciones importadas", html);
+        }
+        Assert.Contains("Ninguna publicación coincide con este filtro",
+            WebUtility.HtmlDecode(await client.GetStringAsync("/MercadoLibre/Listings?filtro=con-error")));
+    }
+
+    [Fact]
     public async Task Listings_EnvioDeLosFormulariosRenderizados_VinculaYDesvincula()
     {
         var datos = await SembrarAsync();
