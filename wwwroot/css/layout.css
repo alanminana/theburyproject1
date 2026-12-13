@@ -527,7 +527,7 @@ body.app-layout {
         gap: 0.25rem;
     }
 
-    .header-actions > .header-divider {
+    .header-actions .header-divider {
         display: none;
     }
 
@@ -559,6 +559,10 @@ body.app-layout {
 
 @media (max-width: 380px) {
     .header-title { font-size: 0.875rem; }
+
+    /* Con «¿Cómo funciona?» hay un botón más y el título quedaba en una letra por línea: se compactan las acciones. */
+    .header-actions:has(> [data-ayuda-encabezado]:not([hidden])) { gap: 0.125rem; }
+    .header-actions:has(> [data-ayuda-encabezado]:not([hidden])) button { padding: 0.3rem; }
 }
 
 /* Notificaciones del header (campana + desplegable). CSS plano: tailwind.css es precompilado y [hidden] debe ganar a display. */
