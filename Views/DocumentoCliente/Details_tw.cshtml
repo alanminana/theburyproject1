@@ -33,6 +33,21 @@
 }
 
 <div class="space-y-8">
+    @if (TempData["Success"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400" role="status">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500" role="alert">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
+            @TempData["Error"]
+        </div>
+    }
+
     <section class="card-erp-panel-padded">
         <header class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div class="max-w-3xl space-y-4">
@@ -93,21 +108,6 @@
             </div>
         </header>
     </section>
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-400" role="status">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="toast-msg flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-semibold text-red-500" role="alert">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>
-            @TempData["Error"]
-        </div>
-    }
 
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">

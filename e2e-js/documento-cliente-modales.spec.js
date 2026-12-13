@@ -295,3 +295,13 @@ test('subir documento: el mensaje de TempData no se repite si el formulario ya l
     // El resumen del formulario no se cierra solo y recibe el foco al volver con un error general.
     expect(SUBIR).toMatch(/asp-validation-summary="ModelOnly" role="alert" tabindex="-1" autofocus="@resumenInvalido"/);
 });
+
+test('listado y detalle: los avisos van antes del contenido, a la vista en un teléfono', () => {
+    // Se desvanecen a los 5 s (shared-ui.js): debajo de los filtros o del encabezado desaparecían sin que nadie los viera.
+    for (const [vista, contenido] of [['Index_tw', '<form id="filterForm"'], ['Details_tw', '<section class="card-erp-panel-padded">']]) {
+        const marcado = leer(`Views/DocumentoCliente/${vista}.cshtml`);
+        const avisos = [...marcado.matchAll(/class="toast-msg/g)].map((m) => m.index);
+        expect(avisos.length).toBeGreaterThanOrEqual(2);
+        expect(marcado.indexOf(contenido)).toBeGreaterThan(Math.max(...avisos));
+    }
+});
