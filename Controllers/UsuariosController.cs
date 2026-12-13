@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -750,11 +751,13 @@ public class UsuariosController : Controller
     {
         if (model.BloqueadoHasta.HasValue)
         {
-            // El input datetime-local llega sin zona: es hora local del servidor (así se aplica abajo).
+            // El input datetime-local llega sin zona: es la hora comercial argentina que eligió la persona (así se aplica abajo),
+            // no la del servidor (el contenedor corre en UTC y el bloqueo terminaba tres horas antes).
             var hasta = model.BloqueadoHasta.Value;
-            if (hasta <= DateTime.Now)
+            var ahora = RelojComercial.Sistema.AhoraComercial;
+            if (hasta <= ahora)
                 ModelState.AddModelError(nameof(model.BloqueadoHasta), "La fecha de bloqueo debe ser posterior a la fecha actual.");
-            else if (hasta > DateTime.Now.AddYears(10))
+            else if (hasta > ahora.AddYears(10))
                 ModelState.AddModelError(nameof(model.BloqueadoHasta), "La fecha de bloqueo no puede superar los 10 años. Para un bloqueo sin fecha dejá el campo vacío.");
         }
 
@@ -775,7 +778,7 @@ public class UsuariosController : Controller
                 return Json(new { success = false, errors = new[] { "No se puede bloquear un usuario inactivo." } });
 
             var lockoutEnd = model.BloqueadoHasta.HasValue
-                ? new DateTimeOffset(DateTime.SpecifyKind(model.BloqueadoHasta.Value, DateTimeKind.Local))
+                ? new DateTimeOffset(FechaComercial.AUtc(model.BloqueadoHasta.Value))
                 : DateTimeOffset.MaxValue;
 
             var bloqueado = false;

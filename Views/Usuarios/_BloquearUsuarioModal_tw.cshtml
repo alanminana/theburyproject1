@@ -53,8 +53,8 @@
                         Bloqueado hasta <span class="font-normal text-slate-400">(opcional)</span>
                     </label>
                     <input asp-for="BloqueadoHasta" type="datetime-local" data-fecha="futura"
-                           min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
-                           max="@DateTime.Now.AddYears(10).ToString("yyyy-MM-ddTHH:mm")"
+                           min="@Reloj.AhoraIsoLocal()"
+                           max="@Reloj.AhoraComercial.AddYears(10).ToString("yyyy-MM-ddTHH:mm")"
                            aria-describedby="blockHastaHelp"
                            class="input-erp w-full" />
                     <p id="blockHastaHelp" class="text-xs text-slate-400">

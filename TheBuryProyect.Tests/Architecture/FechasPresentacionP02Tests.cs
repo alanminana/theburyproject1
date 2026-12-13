@@ -64,6 +64,18 @@ public class FechasPresentacionP02Tests
             + string.Join(", ", infractores));
     }
 
+    /// <summary>
+    /// DEF-02: el fin del bloqueo lo elige una persona en hora argentina. Con la hora local del servidor (UTC en el contenedor)
+    /// terminaba tres horas antes. El formulario lo cubre <c>VistasFechaComercialContractTests</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("DateTime.Now")]
+    [InlineData("DateTime.Today")]
+    [InlineData("DateTimeOffset.Now")]
+    [InlineData("DateTimeKind.Local")]
+    public void BloqueoDeUsuarios_NoUsaLaHoraLocalDelServidor(string horaLocal) =>
+        Assert.DoesNotContain(horaLocal, File.ReadAllText(Path.Combine(FindRepoRoot(), "Controllers", "UsuariosController.cs")));
+
     private static string FindRepoRoot()
     {
         var current = new DirectoryInfo(AppContext.BaseDirectory);
