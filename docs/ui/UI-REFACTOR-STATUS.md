@@ -3088,3 +3088,33 @@ criterio fiscal, migraciones ni dependencias.
 
 **Pendiente de decisión funcional (sin implementar).** DEF-03: listar anticipos en `Detalle` de CxP (requiere backend).
 DEF-09: vista previa y «Rechazar» de documentos.
+
+## Última tanda de modernización (2026-12-13)
+
+Rama `task/ui-ultima-tanda` sobre `48c11b2f` (CI posterior al merge de #402 en verde), sin push ni PR. Sin cambios de
+permisos, cálculos, reglas financieras, texto contractual, migraciones, dependencias ni CSP.
+
+| Código | Resultado |
+|---|---|
+| I-12 / I-14 contratos de crédito | Plantillas (listado, alta, edición), Configuración de contrato y «Generar contrato» (ahora `<dialog>`). Enter en el buscador de variables ya no guarda la plantilla |
+| I-17 Identity y Home | Login, Lockout, Acceso denegado, Privacy y perfil propio (`Account/Manage/Index`, corrige el 500), con enlace «Mi perfil». Se eliminó `Views/Home/Index`, inalcanzable |
+| DEF-04 grillas | Inventario en tarjetas: la columna del precio es más ancha y el importe no se parte |
+| DEF-23 componentes globales | Los selectores `header` de `layout.css` valen solo para el encabezado de la aplicación (`:where(#erp-columna) > header`); pestañas de Configuración en una fila por debajo de 1024 px |
+| DEF-26 cuota modificada | `PagarCuota` y `AdelantarCuota` muestran datos y versión vigentes, conservan lo completado, avisan y nunca reenvían |
+| DEF-27 avisos de Usuarios | El listado muestra también `Warning` e `Info` |
+| DEF-08 concordancia | «Las observaciones no pueden superar…» |
+
+**Estado: REQUIERE AJUSTE** por las superficies no validadas y las decisiones siguientes.
+
+**Pendiente de decisión (sin implementar).**
+- **Seguridad, preexistente:** las páginas `Manage` por defecto de Identity que dan 500 en GET **ejecutan sus POST**
+  (email, contraseña, 2FA, borrar datos personales). Propuesta: `[PaginaIdentityDeshabilitada]`, como `Register`.
+  `LoginWith2fa` y `LoginWithRecoveryCode` dan 500 a anónimos; `ExternalLogins` responde sin estilos.
+- Configuración de contrato pide el módulo `configuraciones` (no existe; el backend usa `configuracion`): solo
+  SuperAdmin ve «Guardar».
+- «Generar contrato» se muestra a quien no puede generarlo; el interés por mora histórico de la plantilla no tiene efecto.
+- `Usuarios/Details` no muestra `TempData`; el error al subir un documento se ve dos veces (preexistente).
+
+**NO VALIDADO.** Guardado y activación reales de plantillas; listado de plantillas vacío; contrato en dólares; cuota en
+dólares; bloqueo hecho por un administrador; 2FA; lector de pantalla y dispositivo físico. Sin aceptación visual del
+propietario.
