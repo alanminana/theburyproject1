@@ -91,7 +91,15 @@ namespace TheBuryProject.Services
 
         public async Task<DocumentoClienteViewModel> UploadAsync(DocumentoClienteViewModel viewModel)
         {
-            LongitudTexto.Validar(viewModel.Observaciones, 1000, "Las observaciones");
+            try
+            {
+                LongitudTexto.Validar(viewModel.Observaciones, 1000, "Las observaciones");
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw ErrorParaUsuario(ex.Message);
+            }
+
             if (viewModel.FechaVencimiento.HasValue
                 && (viewModel.FechaVencimiento.Value.Date < new DateTime(1900, 1, 1) || viewModel.FechaVencimiento.Value.Date > new DateTime(2100, 12, 31)))
             {

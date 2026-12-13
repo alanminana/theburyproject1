@@ -82,6 +82,17 @@ public class BacklogResidualTests
     }
 
     [Fact]
+    public async Task Upload_ObservacionesDemasiadoLargas_InformaElLimite()
+    {
+        // La validación es lo primero que hace el servicio: no llega a usar ninguna dependencia.
+        var servicio = new DocumentoClienteService(null!, null!, NullLogger<DocumentoClienteService>.Instance, null!);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            servicio.UploadAsync(new DocumentoClienteViewModel { Observaciones = new string('a', 1001) }));
+
+        Assert.Equal("Las observaciones no puede superar los 1000 caracteres.", await MensajeAlSubir(error));
+    }
+
+    [Fact]
     public async Task AccionesPorLote_ErrorInesperado_NoExponenElDetalleTecnico()
     {
         var controller = Controller(new InvalidOperationException(Tecnico));
