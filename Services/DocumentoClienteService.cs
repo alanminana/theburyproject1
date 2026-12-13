@@ -22,6 +22,17 @@ namespace TheBuryProject.Services
         private readonly IRelojComercial _reloj;
         private const string UPLOAD_FOLDER = "uploads/documentos-clientes";
 
+        /// <summary>Marca en <see cref="Exception.Data"/> de los mensajes redactados para mostrarse al usuario.</summary>
+        public const string MensajeParaUsuario = "MensajeParaUsuario";
+
+        // Conserva el tipo InvalidOperationException: solo agrega la marca que lee el controller.
+        private static InvalidOperationException ErrorParaUsuario(string mensaje, Exception? causa = null)
+        {
+            var error = new InvalidOperationException(mensaje, causa);
+            error.Data[MensajeParaUsuario] = true;
+            return error;
+        }
+
         public DocumentoClienteService(
             AppDbContext context,
             IMapper mapper,
@@ -80,11 +91,19 @@ namespace TheBuryProject.Services
 
         public async Task<DocumentoClienteViewModel> UploadAsync(DocumentoClienteViewModel viewModel)
         {
-            LongitudTexto.Validar(viewModel.Observaciones, 1000, "Las observaciones");
+            try
+            {
+                LongitudTexto.Validar(viewModel.Observaciones, 1000, "Las observaciones");
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw ErrorParaUsuario(ex.Message);
+            }
+
             if (viewModel.FechaVencimiento.HasValue
                 && (viewModel.FechaVencimiento.Value.Date < new DateTime(1900, 1, 1) || viewModel.FechaVencimiento.Value.Date > new DateTime(2100, 12, 31)))
             {
-                throw new InvalidOperationException("La fecha de vencimiento del documento no es válida.");
+                throw ErrorParaUsuario("La fecha de vencimiento del documento no es válida.");
             }
 
             try
@@ -105,7 +124,7 @@ namespace TheBuryProject.Services
                             d.ClienteId == viewModel.ClienteId);
 
                     if (documentoAnterior == null)
-                        throw new InvalidOperationException("El documento a reemplazar no existe o pertenece a otro cliente");
+                        throw ErrorParaUsuario("El documento a reemplazar no existe o pertenece a otro cliente");
                 }
 
                 var uploadPath = Path.Combine(_environment.WebRootPath, UPLOAD_FOLDER);
@@ -349,7 +368,7 @@ namespace TheBuryProject.Services
                 {
                     _logger.LogError(ex, "No se pudo escribir el archivo {Ruta}", rutaCompleta);
                     // El mensaje original incluye la ruta del servidor y el controlador lo muestra al usuario.
-                    throw new InvalidOperationException("No se pudo guardar el archivo en el servidor. Intente nuevamente.", ex);
+                    throw ErrorParaUsuario("No se pudo guardar el archivo en el servidor. Intente nuevamente.", ex);
                 }
 
                 throw;

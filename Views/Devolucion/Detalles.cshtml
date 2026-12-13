@@ -565,6 +565,8 @@
                         }
                         else if (User.TienePermiso("notascredito", "linkfiscal"))
                         {
+                            <details data-devolucion-ncf-desplegable>
+                            <summary class="cursor-pointer py-2 text-xs font-semibold text-amber-300">Vincular comprobante fiscal externo</summary>
                             <p class="mb-2 text-[11px] leading-relaxed text-slate-400">Cargá los datos de la nota de crédito que emitiste en el sistema fiscal externo. El vínculo no se puede editar y no modifica importes ni el Reporte de IVA.</p>
                             <form asp-action="VincularNcFiscal" method="post" class="grid grid-cols-2 gap-2" data-testid="nc-fiscal-form" data-prevent-double-submit>
                                 @Html.AntiForgeryToken()
@@ -606,6 +608,7 @@
                                     </button>
                                 </div>
                             </form>
+                            </details>
                         }
                         else
                         {
@@ -646,11 +649,11 @@
             else if (ViewBag.ProveedoresRma is List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> proveedoresRma)
             {
                 <section class="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 shadow-sm" data-devolucion-rma-form>
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                        <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">Solicitar RMA</h2>
-                        <span class="material-symbols-outlined text-base text-sky-400" aria-hidden="true">sync_alt</span>
-                    </div>
-                    <form asp-action="CrearRMA" method="post" class="space-y-3" data-prevent-double-submit>
+                    <details data-devolucion-rma-desplegable open="@dev.RequiereRMA">
+                    <summary class="cursor-pointer py-2">
+                        <h2 class="inline text-[11px] font-bold uppercase tracking-[0.16em] text-sky-400">Solicitar RMA</h2>
+                    </summary>
+                    <form asp-action="CrearRMA" method="post" class="mt-2 space-y-3" data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="devolucionId" value="@dev.Id" />
                         <input type="hidden" name="devolucionRowVersion" value="@rowVersionBase64" />
@@ -671,6 +674,7 @@
                         </div>
                         <button type="submit" class="btn-erp-secondary w-full">Crear RMA</button>
                     </form>
+                    </details>
                 </section>
             }
 

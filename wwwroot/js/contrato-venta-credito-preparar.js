@@ -74,7 +74,9 @@
                 window.open(data.verUrl, '_blank', 'noopener');
             }
         } catch (error) {
-            setFeedback(error.message || 'No se pudo generar el contrato.');
+            // Fallo de red o respuesta que no es JSON: el texto del navegador no le sirve al usuario.
+            const esTecnico = error.name === 'TypeError' || error.name === 'SyntaxError'; // WebKit lanza un DOMException
+            setFeedback((!esTecnico && error.message) || 'No se pudo generar el contrato. Verificá la conexión e intentá nuevamente.');
         } finally {
             if (btnGenerar) {
                 btnGenerar.disabled = false;

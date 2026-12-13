@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using TheBuryProject.Filters;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 using TheBuryProject.Helpers;
@@ -123,7 +124,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al listar documentos");
-                TempData["Error"] = $"Error al cargar los documentos: {ex.Message}";
+                TempData["Error"] = "No se pudieron cargar los documentos. Intentá nuevamente; si el problema continúa, avisá a soporte.";
 
                 var emptyModel = new DocumentoClienteFilterViewModel();
                 await CargarViewBags(null);
@@ -346,7 +347,11 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogError(ex, "Error al subir documento");
 
-                TempData["Error"] = "Error al subir documento: " + ex.Message;
+                // Solo se muestran los mensajes que el servicio redactó para el usuario; el resto queda en el registro.
+                var mensaje = ex.Data.Contains(DocumentoClienteService.MensajeParaUsuario)
+                    ? ex.Message
+                    : "No se pudo subir el documento. Intentá nuevamente; si el problema continúa, avisá a soporte.";
+                TempData["Error"] = mensaje;
 
                 // Si viene del inline upload, redirigir al tab documentos
                 if (returnToDetails)
@@ -356,7 +361,7 @@ namespace TheBuryProject.Controllers
                         new { clienteId = viewModel.ClienteId, returnToVentaId = viewModel.ReturnToVentaId });
                 }
 
-                ModelState.AddModelError("", "Error al subir documento: " + ex.Message);
+                ModelState.AddModelError("", mensaje);
                 ViewBag.ClienteBloqueado = viewModel.ReturnToVentaId.HasValue;
                 await CargarViewBags(viewModel.ClienteId, viewModel.ReturnToVentaId.HasValue);
                 return View("Upload_tw", viewModel);
@@ -632,7 +637,7 @@ namespace TheBuryProject.Controllers
                 return StatusCode(500, new BatchDocumentosResponse 
                 { 
                     Success = false, 
-                    Message = "Error al verificar documentos: " + ex.Message 
+                    Message = "No se pudieron verificar los documentos. Actualizá la página para ver su estado e intentá nuevamente."
                 });
             }
         }
@@ -708,7 +713,7 @@ namespace TheBuryProject.Controllers
                 return StatusCode(500, new BatchDocumentosResponse 
                 { 
                     Success = false, 
-                    Message = "Error al rechazar documentos: " + ex.Message 
+                    Message = "No se pudieron rechazar los documentos. Actualizá la página para ver su estado e intentá nuevamente."
                 });
             }
         }

@@ -194,3 +194,11 @@
 .mc-gestion[open] { background: color-mix(in srgb, var(--pal-neutral-925) 60%, transparent); }
 .mc-form { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0 0.75rem; }
 .mc-form label { font-size: 0.8125rem; font-weight: 600; color: var(--pal-neutral-300); margin-top: 0.35rem; }
+
+/* .input-erp fija 44px de alto (pensado para inputs); en los textarea recortaba el texto e ignoraba `rows`. */
+textarea.input-erp {
+    height: auto;
+    min-height: 4.5rem;
+    resize: vertical;
+    line-height: 1.5;
+}

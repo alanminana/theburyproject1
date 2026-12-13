@@ -56,3 +56,32 @@ test('Proveedor: el chip conserva el nombre completo en su etiqueta accesible', 
     await expect(page.locator('.picker-chip-remove')).toHaveAttribute('aria-label', `Quitar ${NOMBRE}`);
     await expect(page.locator('.picker-chips-container b, .picker-chips-container [data-x]')).toHaveCount(0);
 });
+
+// Backlog residual (DEF-07): la lista del buscador se abría por debajo del borde de la ventana.
+for (const [caso, arriba] of [['pegado al borde inferior abre hacia arriba', true], ['con lugar debajo abre hacia abajo', false]]) {
+    test(`Proveedor: el buscador de productos ${caso} y no sale de la ventana`, async ({ page }) => {
+        await page.setViewportSize({ width: 800, height: 500 });
+        const productos = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, codigo: `P${i}`, nombre: `Producto ${i}` }));
+        await page.setContent(`<!doctype html><body style="margin:0">
+            <script type="application/json" id="productos-picker-data">${json(productos)}</script>
+            <div class="proveedor-product-picker" style="position:fixed;left:0;width:400px;${arriba ? 'bottom:10px' : 'top:10px'}">
+              <div><input class="picker-search-input" style="height:44px"><div class="picker-dropdown" hidden></div></div>
+              <div class="picker-chips-container"></div><div class="picker-hidden-inputs"></div></div></body>`);
+        await page.addStyleTag({ path: path.join(__dirname, '..', 'wwwroot', 'css', 'tailwind.css') });
+        await page.addScriptTag({ path: JS('shared-ui.js') });
+        await page.addScriptTag({ path: JS('proveedor-product-picker.js') });
+        await page.evaluate(() => {
+            // @ts-ignore
+            window.ProveedorProductPicker.init();
+        });
+        await page.locator('.picker-search-input').fill('Producto');
+
+        const lista = page.getByRole('listbox');
+        await expect(lista).toBeVisible();
+        const caja = await lista.boundingBox();
+        const input = await page.locator('.picker-search-input').boundingBox();
+        expect(caja.y).toBeGreaterThanOrEqual(0);
+        expect(caja.y + caja.height).toBeLessThanOrEqual(500);
+        expect(arriba ? caja.y < input.y : caja.y > input.y).toBe(true);
+    });
+}
