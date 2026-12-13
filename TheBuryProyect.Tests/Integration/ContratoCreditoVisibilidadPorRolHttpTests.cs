@@ -9,6 +9,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -195,6 +196,41 @@ public class ContratoCreditoVisibilidadPorRolHttpTests : IClassFixture<CustomWeb
         var puedeAbrir = (await client.GetAsync("/ConfiguracionPago/CreditoPersonal")).StatusCode == HttpStatusCode.OK;
 
         Assert.Equal(puedeAbrir, (await HtmlAsync(pantalla)).Contains("Global y perfiles", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ListadoDePlantillas_ConDosActivasDeIgualVigencia_AnunciaLaQueUsaElContrato()
+    {
+        var venta = await SeedVentaAsync(await CrearUsuarioAsync(Roles.Vendedor), completa: true);
+        var (primera, segunda) = await ConContextoAsync(async context =>
+        {
+            PlantillaContratoCredito Nueva(string nombre) => new()
+            {
+                Nombre = nombre, Activa = true, NombreVendedor = "Vendedor prueba", DomicilioVendedor = "Calle 1", CiudadFirma = "Ciudad",
+                Jurisdiccion = "Jurisdicción", TextoContrato = "contrato {{COMPRADOR_NOMBRE}}", TextoPagare = "pagaré {{PRECIO_TOTAL}}",
+                VigenteDesde = DateTime.UtcNow.Date.AddDays(-1)
+            };
+            var a = Nueva("Empate primera");
+            context.PlantillasContratoCredito.Add(a);
+            await context.SaveChangesAsync();
+            var b = Nueva("Empate segunda");
+            context.PlantillasContratoCredito.Add(b);
+            await context.SaveChangesAsync();
+            // El listado ordena solo por vigencia: ante el empate el orden lo decide el motor. Sin estos índices SQLite devuelve primero
+            // la de menor Id, como se observó en SQL Server.
+            await context.Database.ExecuteSqlRawAsync(
+                "DROP INDEX IF EXISTS IX_PlantillasContratoCredito_Activa; DROP INDEX IF EXISTS IX_PlantillasContratoCredito_VigenteDesde");
+            return (a, b);
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var contrato = await scope.ServiceProvider.GetRequiredService<IContratoVentaCreditoService>().GenerarAsync(venta.VentaId, "prueba");
+        using var client = _factory.CreateClientWithUserId(await CrearUsuarioAsync(EditaConfiguracion));
+        var html = await HtmlAsync(await client.GetAsync("/PlantillaContratoCredito"));
+
+        var enUso = contrato.PlantillaContratoCreditoId == segunda.Id ? segunda : primera;
+        Assert.Contains($"«{enUso.Nombre}» es la plantilla en uso", html);
+        await ConContextoAsync(context => context.Database.ExecuteSqlRawAsync("DELETE FROM ContratosVentaCredito"));
     }
 
     [Fact]
