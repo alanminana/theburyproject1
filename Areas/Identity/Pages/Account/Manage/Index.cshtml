@@ -25,7 +25,7 @@
             <div>
                 <label for="Username" class="block text-sm font-semibold text-slate-300 mb-1">Usuario</label>
                 <input id="Username" value="@Model.Username" readonly autocomplete="username"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-400"
+                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-400 focus:ring-2 focus:ring-primary"
                        aria-describedby="usuario-ayuda" />
                 <p id="usuario-ayuda" class="text-xs text-slate-400 mt-1">
                     El usuario no se puede cambiar. Para cambiar la contraseña, contactá al administrador.
@@ -35,7 +35,7 @@
             <div>
                 <label asp-for="Input.PhoneNumber" class="block text-sm font-semibold text-slate-300 mb-1"></label>
                 <input asp-for="Input.PhoneNumber" type="tel" autocomplete="tel"
-                       aria-invalid="@(telefonoInvalido ? "true" : null)" aria-describedby="telefono-error"
+                       aria-invalid="@(telefonoInvalido ? "true" : null)" aria-describedby="telefono-error" autofocus="@telefonoInvalido"
                        class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-primary" />
                 <span asp-validation-for="Input.PhoneNumber" id="telefono-error" class="block text-xs text-red-300 mt-1"></span>
             </div>
