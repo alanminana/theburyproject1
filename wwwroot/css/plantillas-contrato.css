@@ -19,6 +19,8 @@
   --pl-bad: var(--pal-danger-500);
   --pl-info: var(--pal-accent);
   color: var(--pl-text);
+  /* Calendario, flechas y anillo de foco nativos acordes al tema: en claro quedaban negros sobre el fondo. */
+  color-scheme: dark;
 }
 
 /* ---------- chips de estado ---------- */
@@ -97,6 +99,8 @@
   margin-top: 0.3rem; font-size: var(--erp-fs-min, 0.75rem); color: var(--pl-muted);
 }
 .pl-card-sub .material-symbols-outlined { font-size: 14px; color: var(--pl-muted-2); }
+/* el ícono no se separa de su dato al partir la línea */
+.pl-card-dato { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
 .pl-dotsep { color: var(--pal-neutral-700); }
 
 .pl-card-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
@@ -123,7 +127,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 1rem;
   padding: 3rem 1.5rem; text-align: center;
 }
-.pl-empty .material-symbols-outlined { font-size: 3rem; color: var(--pl-muted-2); }
+.pl-empty > .material-symbols-outlined { font-size: 3rem; color: var(--pl-muted-2); }
 
 /* ============================================================
    CreateEdit — layout 2 columnas
@@ -400,6 +404,7 @@
   margin-left: auto; align-items: center; gap: 0.35rem; padding-right: 0.4rem; min-height: 24px;
   font-size: var(--erp-fs-min, 0.75rem); color: var(--pl-muted); cursor: pointer;
 }
+.pl-prev-fill input { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
 .pl-paper-scroll:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: -2px; }
 .pl-module .input-erp.input-validation-error { border-color: var(--pal-danger-400); }
 .pl-module .input-erp[readonly] { background: var(--pl-card); border-style: dashed; cursor: default; }
@@ -429,4 +434,5 @@
   width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden; color: inherit;
 }
 .ct-dialog:modal { overscroll-behavior: contain; }
+.ct-scroll:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: -2px; }
 .ct-dialog::backdrop { background: transparent; overflow: hidden; overscroll-behavior: contain; }

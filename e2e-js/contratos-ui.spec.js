@@ -4,10 +4,21 @@
  * Sin app ni base: carga el JS real sobre una página mínima con los mismos ids y data-*; el servidor se
  * simula con page.route. No reemplaza el QA visual de las vistas.
  */
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('playwright/test');
 
 const JS_DIR = process.env.JS_DIR || path.join(__dirname, '..', 'wwwroot/js');
+const leer = (ruta) => fs.readFileSync(path.join(__dirname, '..', ruta), 'utf8').replace(/\r\n/g, '\n');
+const CSS = () => ['wwwroot/css/palette.css', 'wwwroot/css/plantillas-contrato.css'].map(leer).join('\n');
+/** Tramo real de una vista, de `desde` (incluido) a `hasta` (excluido), sin los comentarios de Razor. */
+function tramo(ruta, desde, hasta) {
+    const vista = leer(ruta).replace(/@\*[\s\S]*?\*@/g, '');
+    const i = vista.indexOf(desde);
+    const f = vista.indexOf(hasta, i);
+    if (i < 0 || f < 0) throw new Error(`${ruta}: no se encontró «${i < 0 ? desde : hasta}»`);
+    return vista.slice(i, f);
+}
 const ORIGEN = 'http://contratos.test';
 
 async function montar(page, cuerpo, script) {
@@ -18,6 +29,59 @@ async function montar(page, cuerpo, script) {
     await page.goto(`${ORIGEN}/pantalla`);
     await page.addScriptTag({ path: path.join(JS_DIR, script) });
 }
+
+test.describe('Estilos de contratos (marcado y CSS reales)', () => {
+    const INDICE = 'Views/PlantillaContratoCredito/Index.cshtml';
+    const conEstilos = (cuerpo) => `<style>${CSS()}</style><div class="pl-module">${cuerpo}</div>`;
+
+    test('los controles nativos siguen el tema oscuro: calendario y foco de su botón visibles', async ({ page }) => {
+        await page.setContent(conEstilos(tramo('Views/PlantillaContratoCredito/CreateEdit.cshtml', '<input asp-for="VigenteDesde"', '\n')));
+        expect(await page.locator('input[type=date]').evaluate((e) => getComputedStyle(e).colorScheme)).toBe('dark');
+    });
+
+    test('«Datos de ejemplo» deja 24 px libres para tocarlo junto a las pestañas', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.setContent(conEstilos('<style>.size-3\\.5{width:14px;height:14px}*{box-sizing:border-box}input{margin:0}.pl-prev-fill{display:inline-flex}</style>'
+            + tramo('Views/PlantillaContratoCredito/CreateEdit.cshtml', '<div class="pl-paper-tabs">', '<div class="pl-paper-scroll"')));
+        // WCAG 2.5.8: un círculo de 24 px centrado en la casilla no toca el control vecino.
+        const libre = await page.evaluate(() => {
+            const casilla = document.getElementById('pl-prev-fill').getBoundingClientRect();
+            const vecino = document.querySelector('[data-ptab="pagare"]').getBoundingClientRect();
+            return casilla.left + casilla.width / 2 - vecino.right;
+        });
+        expect(libre).toBeGreaterThanOrEqual(12);
+    });
+
+    test('estado vacío: el «+» del botón tiene el color y el tamaño del botón, no los del dibujo', async ({ page }) => {
+        const vacio = tramo(INDICE, '<div class="pl-empty">', '\n            </div>\n').replace(/@if \(puedeEditar\)\s*\{|^\s*\}\s*$/gm, '');
+        await page.setContent(conEstilos(`<style>.btn-erp-primary{color:rgb(1, 2, 3)}.text-sm{font-size:14px}</style>${vacio}`));
+        const icono = page.locator('.btn-erp-primary .material-symbols-outlined');
+        await expect(icono).toHaveCSS('color', 'rgb(1, 2, 3)');
+        await expect(icono).toHaveCSS('font-size', '14px');
+        await expect(page.locator('.pl-empty > .material-symbols-outlined')).toHaveCSS('font-size', '48px');
+    });
+
+    test('quien solo consulta no recibe la orden de crear o activar una plantilla', () => {
+        // Sin los tramos que dependen de puedeEditar, no tiene que quedar ningún imperativo.
+        const paraTodos = leer(INDICE).replace(/@\(puedeEditar \? "[^"]*" : "([^"]*)"\)/g, '$1');
+        expect(paraTodos).not.toMatch(/Creá |Activá /);
+        expect(paraTodos.match(/quien tenga permiso para modificar la configuración/g)).toHaveLength(2);
+    });
+
+    test('la zona que se desplaza en «Generar contrato» se alcanza y se ve con el teclado', async ({ page }) => {
+        const abre = tramo('Views/ContratoVentaCredito/Preparar.cshtml', '<div class="ct-scroll', '\n');
+        await page.setContent(`<style>${CSS()}.ct-scroll{height:200px;overflow-y:auto}</style>
+            <dialog class="ct-dialog"><p id="contrato-dialog-titulos">Generar contrato</p><button type="button">Cerrar</button>${abre}<p style="height:900px">texto</p></div></dialog>`);
+        await page.evaluate(() => document.querySelector('dialog').showModal());
+        const zona = page.getByRole('region', { name: 'Generar contrato' });
+        await expect(zona).toHaveAttribute('tabindex', '0'); // Chromium y Firefox enfocan solos una zona con scroll; Safari no.
+        await page.keyboard.press('Tab');
+        await expect(zona).toBeFocused();
+        await expect(zona).toHaveCSS('outline-style', 'solid');
+        await page.keyboard.press('End');
+        await expect.poll(() => zona.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    });
+});
 
 test.describe('Plantillas de contrato', () => {
     const PLANTILLA = `<div class="pl-module"><form id="pl-form" method="post" action="${ORIGEN}/guardar"><div id="pl-form-left">

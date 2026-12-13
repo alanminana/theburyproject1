@@ -73,7 +73,7 @@
         const originalHtml = btnGenerar ? btnGenerar.innerHTML : '';
         if (btnGenerar) {
             btnGenerar.disabled = true;
-            btnGenerar.innerHTML = '<span class="material-symbols-outlined animate-spin text-[20px]">progress_activity</span> Generando contrato...';
+            btnGenerar.innerHTML = '<span class="material-symbols-outlined animate-spin text-[20px]" aria-hidden="true">progress_activity</span> Generando contrato...';
         }
 
         setFeedback('');

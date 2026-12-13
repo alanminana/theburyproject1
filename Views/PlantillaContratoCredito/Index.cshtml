@@ -102,7 +102,7 @@
                     <div class="pl-banner-title">No hay ninguna plantilla activa y vigente</div>
                     <div class="pl-banner-sub">
                         Sin una plantilla vigente no es posible generar contratos de venta con crédito personal.
-                        Activá o creá una.
+                        @(puedeEditar ? "Activá o creá una." : "Puede activar o crear una quien tenga permiso para modificar la configuración.")
                     </div>
                 </div>
                 @if (puedeEditar)
@@ -146,9 +146,9 @@
                                 }
                             </h2>
                             <div class="pl-card-sub">
-                                <span class="material-symbols-outlined" aria-hidden="true">storefront</span>@p.NombreVendedor
+                                <span class="pl-card-dato"><span class="material-symbols-outlined" aria-hidden="true">storefront</span>@p.NombreVendedor</span>
                                 <span class="pl-dotsep" aria-hidden="true">·</span>
-                                <span class="material-symbols-outlined" aria-hidden="true">location_on</span>@p.CiudadFirma
+                                <span class="pl-card-dato"><span class="material-symbols-outlined" aria-hidden="true">location_on</span>@p.CiudadFirma</span>
                             </div>
                         </div>
                         @if (puedeEditar)
@@ -206,7 +206,7 @@
                     <p class="text-slate-300 font-semibold">Todavía no hay plantillas configuradas</p>
                     <p class="text-sm text-slate-500 mt-1">
                         Sin una plantilla activa no es posible generar contratos de venta con crédito personal.
-                        Creá la primera para habilitar la operación.
+                        @(puedeEditar ? "Creá la primera para habilitar la operación." : "Puede crear la primera quien tenga permiso para modificar la configuración.")
                     </p>
                 </div>
                 @if (puedeEditar)
