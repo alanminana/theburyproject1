@@ -69,3 +69,22 @@ test('una cuenta marcada que el filtro oculta queda fuera de la acción en lote'
     await expect.poll(() => envios).toHaveLength(1);
     expect(envios[0]).toMatchObject({ accion: 'desactivar', ids: 'u2' });
 });
+
+// Al volver con Atrás el navegador repone los controles después del script y empareja las casillas por posición: con las filas ya
+// ordenadas, la marca caía en otra cuenta y la lista se veía completa con el filtro puesto.
+test('al volver con Atrás el filtro se respeta y ninguna cuenta queda marcada', async ({ page }) => {
+    await abrir(page);
+    const visibles = page.locator('.usuario-row:visible');
+    await page.selectOption('#filterRol', 'Gerente');
+    await expect(visibles).toHaveText(['ana', 'carla']);
+    await page.check('.row-check[value=u3]');
+
+    await page.goto(`${ORIGIN}/otra`);
+    await page.goBack();
+
+    const rol = await page.locator('#filterRol').inputValue();
+    await expect(visibles).toHaveText(rol ? ['ana', 'carla'] : ['ana', 'beto', 'carla']);
+    await expect(page.locator('.row-check:checked')).toHaveCount(0);
+    await expect(page.locator('#bulkIds')).toHaveValue('');
+    await expect(page.locator('#bulkBar')).toBeHidden();
+});

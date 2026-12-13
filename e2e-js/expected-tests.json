@@ -13,6 +13,7 @@
   "devolucion-envios.spec.js": 12,
   "documento-cliente-modales.spec.js": 9,
   "dolares-ui2.spec.js": 17,
+  "encabezado-titulo-ayuda.spec.js": 3,
   "escape-atributos.spec.js": 6,
   "glob03b-cliente.spec.js": 8,
   "glob03b-cotizacion-ml.spec.js": 6,
@@ -25,6 +26,7 @@
   "producto-editar-modal-dependientes.spec.js": 13,
   "reportes-ui4.spec.js": 6,
   "scroll-affordance-fade.spec.js": 4,
+  "usuarios-lote-filtrado.spec.js": 2,
   "usuarios-ui4.spec.js": 14,
   "venta-t3.spec.js": 8,
   "xss-venta-buscador-clientes.spec.js": 5

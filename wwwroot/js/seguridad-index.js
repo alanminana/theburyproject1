@@ -537,6 +537,13 @@
     });
 
     applyFilters(true); // skipHide=true en init para evitar el CLS por hide masivo + re-append
+    // Al volver con Atrás el navegador repone los filtros y las casillas después de este script, y las casillas por posición: con las
+    // filas ya ordenadas marcaría otra cuenta. Se respeta el filtro y se descarta la selección.
+    window.addEventListener('pageshow', () => {
+        if (!document.querySelector('.row-check:checked') && ![searchInput, filterRol, filterSucursal, filterEstado].some(el => el?.value)) return;
+        rows.forEach(row => { const checkbox = row.querySelector('.row-check'); if (checkbox) checkbox.checked = false; });
+        applyFilters();
+    });
     initUsersScrollAffordance();
     refreshUsersScrollAffordance();
 })();
