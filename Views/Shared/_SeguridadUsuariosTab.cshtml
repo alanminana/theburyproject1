@@ -18,7 +18,7 @@
     @if (TempData["Success"] != null)
     {
         <div class="toast-msg alert-erp alert-erp-success" role="status">
-            <span class="material-symbols-outlined">check_circle</span>
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
             <div>
                 <p class="font-bold leading-tight">Operación exitosa</p>
                 <p class="text-xs font-medium opacity-80">@TempData["Success"]</p>
@@ -28,7 +28,7 @@
     @if (TempData["Error"] != null)
     {
         <div class="toast-msg alert-erp alert-erp-error" role="alert">
-            <span class="material-symbols-outlined">error</span>
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <div>
                 <p class="font-bold leading-tight">Error</p>
                 <p class="text-xs font-medium opacity-80">@TempData["Error"]</p>

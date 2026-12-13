@@ -186,3 +186,23 @@ test('los textarea de la ficha respetan sus filas y no quedan recortados', async
         expect(sobrante).toBeLessThanOrEqual(0);
     }
 });
+
+// I-18: sin errores, el resumen de validación dejaba un recuadro rojo vacío arriba de Configuración de mora.
+test('Configuración de mora: el resumen de validación solo se ve cuando hay errores', async ({ page }) => {
+    const vista = leer('Views/Mora/ConfiguracionExpandida.cshtml');
+    const hoja = vista.match(/~\/(css\/mora-[\w-]+\.css)/)?.[1];
+    const clases = vista.match(/<div asp-validation-summary="All" class="([^"]+)"/)?.[1];
+    expect(hoja, 'la vista carga el CSS del módulo').toBeTruthy();
+    await page.setContent(`<!doctype html><html lang="es"><head><style>${leer('wwwroot/css/tailwind.css')}${leer(`wwwroot/${hoja}`)}</style></head><body>
+        <form action="/nada" method="post"><div class="${clases} validation-summary-valid" data-valmsg-summary="true" role="alert"><ul><li style="display:none"></li></ul></div>
+        <label>Días <input name="DiasGracia" type="text" data-val="true" data-val-required="Ingresá los días de gracia"></label><button type="submit">Guardar</button></form></body></html>`);
+    for (const js of ['jquery/dist/jquery.min.js', 'jquery-validation/dist/jquery.validate.min.js', 'jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js']) {
+        await page.addScriptTag({ path: path.join(__dirname, '..', 'wwwroot', 'lib', js) });
+    }
+    const resumen = page.locator('[data-valmsg-summary]');
+    await expect(resumen).toBeHidden();
+
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(resumen).toBeVisible();
+    await expect(resumen).toHaveText('Ingresá los días de gracia');
+});

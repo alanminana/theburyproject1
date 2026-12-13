@@ -98,21 +98,32 @@ document.addEventListener('DOMContentLoaded', function () {
             rowVersion.value = payload.cuotaRowVersionBase64;
         }
 
+        if (conflicto && !conflicto.hidden) describirImporteEnConflicto();
+
         previewValida = true;
         form.setAttribute('data-preview-valid', 'true');
         estado.textContent = 'Previsualización calculada por el servidor.';
         actualizarConfirmacion();
     }
 
-    function mostrarConflicto(admite) {
+    function parteConflicto(nombre) {
+        return conflicto.querySelector('[data-pago-conflicto-' + nombre + ']');
+    }
+
+    // El aviso sigue al importe del formulario: cuando el operador lo corrige, deja de pedir la corrección.
+    function describirImporteEnConflicto() {
         var total = pagarTotal ? pagarTotal.getAttribute('data-total-cobrable') : '';
         var importe = monto.value.trim();
-        var parte = function (nombre) { return conflicto.querySelector('[data-pago-conflicto-' + nombre + ']'); };
-        parte('importe').textContent = '$ ' + importe;
-        parte('total').textContent = admite && total ? dinero.format(Number(total)) : 'No disponible';
-        parte('supera').hidden = !(admite && total && Number(importe.replace(',', '.')) > Number(total));
-        parte('admite').hidden = !admite;
-        parte('no-admite').hidden = admite;
+        parteConflicto('importe').textContent = '$ ' + importe;
+        parteConflicto('supera').hidden = !(total && Number(importe.replace(',', '.')) > Number(total));
+    }
+
+    function mostrarConflicto(admite) {
+        var total = pagarTotal ? pagarTotal.getAttribute('data-total-cobrable') : '';
+        describirImporteEnConflicto();
+        parteConflicto('total').textContent = admite && total ? dinero.format(Number(total)) : 'No disponible';
+        parteConflicto('admite').hidden = !admite;
+        parteConflicto('no-admite').hidden = admite;
         conflicto.hidden = false;
         conflicto.scrollIntoView({ block: 'nearest' });
     }
