@@ -4,6 +4,7 @@
   "configuracion-ui4.spec.js": 8,
   "confirm-modal-dialog.spec.js": 13,
   "confirmaciones-declarativas.spec.js": 18,
+  "contratos-ui.spec.js": 5,
   "cotizacion-t3.spec.js": 7,
   "credito-embebido-inicializacion.spec.js": 14,
   "credito-t3.spec.js": 10,
