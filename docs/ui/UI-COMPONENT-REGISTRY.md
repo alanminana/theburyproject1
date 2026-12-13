@@ -100,7 +100,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | Texto en español de códigos de Mercado Libre | `Views/MercadoLibre1/_MlTexto.cshtml` | `(tipo, valor)`: estados, enums y operaciones; un valor desconocido se muestra tal cual. | local |
 | Selector de producto de Mercado Libre | `mercadolibre-producto-picker.js` | Buscar y elegir el producto a vincular, en `Listings`, `Listing` y creación. | local |
 | Zona de arrastre y validación de archivo | `documento-module.js` (`DocumentoCliente`) | Compartida entre la página y el diálogo de carga. | local |
-| Documentos | `documentos-abrir.js` (+ `_DocumentosAbrir`), `documentos-preview.js`, `documentos-firma.js` | Abrir, previsualizar y firmar. | local |
+| Documentos | `documentos-abrir.js` (+ `_DocumentosAbrir`), `documentos-preview.js`, `documentos-firma.js` | Abrir, previsualizar y firmar. El visor de `documentos-preview.js` también se usa en `DocumentoCliente/Details`, con `documento-cliente-preview.js` para pedir el archivo y mostrar imágenes. | local |
 
 ## 5. Razor compartido
 

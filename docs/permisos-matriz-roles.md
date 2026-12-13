@@ -4,7 +4,7 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 ## 1. Resultado de la verificación
 
-- 517 acciones MVC inventariadas. Ninguna acción de negocio queda sin `[PermisoRequerido]`/`[Authorize(Roles)]` salvo las de la sección 3 (por diseño).
+- 610 acciones inventariadas (sección 5 regenerada el 2026-12-13 sobre `task/estabilizacion-integral`; la primera versión tenía 517). Ninguna acción de negocio queda sin `[PermisoRequerido]`/`[Authorize(Roles)]` salvo las de la sección 3 (por diseño).
 - Verificación HTTP: para cada rol (Administrador, Gerente, Vendedor, Cajero, Repositor, Tecnico, Contador, un rol sin permisos y un rol con solo `*.view*`) se enviaron TODAS las acciones que sus permisos sembrados no cubren: todas responden 403/AccessDenied (`AutorizacionMatrizPorRolHttpTests`).
 - Contrato: toda acción mutante (POST/PUT/PATCH/DELETE) exige un permiso que no sea de lectura, salvo la lista de la sección 3 (`AccionesMutantesTodosLosControllersContractTests`).
 - Defecto corregido: `AlertaStock/{Resolver,Ignorar,MarcarEnProceso,GenerarAlertas}` solo exigían `stock.viewalerts` (permiso de lectura). Ahora exigen además `stock.adjust` y los botones se ocultan sin él. Ningún rol de sistema pierde acceso (solo Administrador, Gerente y Repositor tenían `viewalerts`, y los tres tienen `stock.adjust`). Roles personalizados con `viewalerts` sin `adjust` pasan a solo lectura: **decisión pendiente** si negocio prefiere un permiso propio (`stock.managealerts`) en vez de reutilizar `adjust`.
@@ -123,6 +123,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | AcreditarMovimiento | POST | C:caja.view & M:caja.edit | Authorize() |
 | Cerrar | GET* | C:caja.view & M:caja.close | Authorize() |
 | Cerrar | POST | C:caja.view & M:caja.close | Authorize() |
+| Cheques | GET* | C:caja.view | Authorize() |
 | Create | GET* | C:caja.view & M:caja.create | Authorize() |
 | Create | POST | C:caja.view & M:caja.create | Authorize() |
 | CreatePartial | GET* | C:caja.view & M:caja.create | Authorize() |
@@ -138,6 +139,21 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | RegistrarMovimiento | POST | C:caja.view & M:caja.movements | Authorize() |
 | UltimoEfectivoCierre | GET | C:caja.view | Authorize() |
 
+### CajaDolaresController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| AnularTraslado | POST | C:caja.view & M:caja.movements | Authorize() |
+| Declarar | POST | C:caja.view & M:caja.movements | Authorize() |
+| Descartar | POST | C:caja.view & M:caja.movements | Authorize() |
+| Recibir | GET | C:caja.view & M:caja.movements | Authorize() |
+| Recibir | POST | C:caja.view & M:caja.movements | Authorize() |
+| RecibirTraslado | POST | C:caja.view & M:caja.movements | Authorize() |
+| RegistrarMovimiento | GET | C:caja.view & M:caja.movements | Authorize() |
+| RegistrarMovimiento | POST | C:caja.view & M:caja.movements | Authorize() |
+| Trasladar | GET | C:caja.view & M:caja.movements | Authorize() |
+| Trasladar | POST | C:caja.view & M:caja.movements | Authorize() |
+
 ### CambiosPreciosController
 
 | Acción | HTTP | Permisos | Auth |
@@ -148,6 +164,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Aprobar | POST | C:precios.view & M:precios.approve | Authorize() |
 | Autorizar | GET | C:precios.view & M:precios.approve | Authorize() |
 | Cancelar | POST | C:precios.view & M:precios.approve | Authorize() |
+| ExportarHistorial | GET | C:precios.view & M:precios.history | Authorize() |
 | GetBatchParaRevertirApi | GET | C:precios.view & M:precios.revert | Authorize() |
 | Historial | GET | C:precios.view | Authorize() |
 | HistorialApi | GET | C:precios.view & M:precios.view | Authorize() |
@@ -225,6 +242,16 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Guardar | POST | M:clientes.edit | Authorize() |
 | Obtener | GET | M:clientes.view | Authorize() |
 
+### ClienteReferenciaController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Baja | POST | C:clientes.view & M:clientes.edit | Authorize() |
+| Crear | POST | C:clientes.view & M:clientes.edit | Authorize() |
+| Editar | POST | C:clientes.view & M:clientes.edit | Authorize() |
+| Lista | GET | C:clientes.view | Authorize() |
+| Verificar | POST | C:clientes.view & M:clientes.edit | Authorize() |
+
 ### ConfiguracionClienteController
 
 | Acción | HTTP | Permisos | Auth |
@@ -238,6 +265,18 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 |---|---|---|---|
 | Index | GET | C:configuracion.view | Authorize() |
 | Index | POST | C:configuracion.view & M:configuracion.update | Authorize() |
+
+### ConfiguracionMonedaController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Actualizar | POST | C:moneda.view & M:moneda.updaterate | Authorize() |
+| CargarManual | POST | C:moneda.view & M:moneda.updaterate | Authorize() |
+| ConfirmarRechazada | POST | C:moneda.view & M:moneda.updaterate | Authorize() |
+| FinalizarManual | POST | C:moneda.view & M:moneda.updaterate | Authorize() |
+| GuardarConfiguracion | POST | C:moneda.view & M:moneda.configure | Authorize() |
+| GuardarVueltoDolares | POST | C:moneda.view & M:moneda.configure | Authorize() |
+| Index | GET | C:moneda.view | Authorize() |
 
 ### ConfiguracionMoraController
 
@@ -286,6 +325,19 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Preparar | GET | C:ventas.view | Authorize() |
 | Ver | GET | C:ventas.view | Authorize() |
 
+### ConversionMonedaController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Activar | POST | C:moneda.view & M:moneda.activate | Authorize() |
+| AplicarCotizacion | POST | C:moneda.view & M:moneda.revalue | Authorize() |
+| Detalle | GET | C:moneda.view | Authorize() |
+| GuardarRevaluacion | POST | C:moneda.view & M:moneda.configure | Authorize() |
+| Recuperar | GET | C:moneda.view & M:moneda.activate | Authorize() |
+| Recuperar | POST | C:moneda.view & M:moneda.activate | Authorize() |
+| Revertir | POST | C:moneda.view & M:moneda.activate | Authorize() |
+| VistaPrevia | GET | C:moneda.view | Authorize() |
+
 ### CotizacionApiController
 
 | Acción | HTTP | Permisos | Auth |
@@ -332,6 +384,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | DeleteConfirmed | POST | C:creditos.view & M:creditos.delete | Authorize() |
 | Details | GET* | C:creditos.view | Authorize() |
 | DetallePunitorioCuota | GET | C:creditos.view | Authorize() |
+| DocumentoPruebaDolares | GET | C:creditos.view & M:documentos.view | Authorize() |
 | Edit | GET | C:creditos.view | Authorize() |
 | Edit | POST | C:creditos.view | Authorize() |
 | Index | GET* | C:creditos.view | Authorize() |
@@ -342,9 +395,47 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | PrevisualizarAdelanto | POST | C:creditos.view & M:cobranzas.payinstallment | Authorize() |
 | PrevisualizarPagoCuota | POST | C:creditos.view & M:cobranzas.payinstallment | Authorize() |
 | Rechazar | POST | C:creditos.view & M:creditos.approve | Authorize() |
+| ReciboDolares | GET | C:creditos.view & M:cobranzas.view | Authorize() |
 | RegistrarPagoMultiple | POST | C:creditos.view & M:cobranzas.payinstallment | Authorize() |
 | Simular | GET | C:creditos.view | Authorize() |
 | SimularPlanVenta | GET | C:creditos.view | Authorize() |
+
+### CreditosDolaresController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| AutorizarInstalacion | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
+| Condiciones | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
+| Global | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
+| Index | GET | C:creditos.configure | Authorize() |
+| Plan | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
+| RevocarInstalacion | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
+
+### CuentaPorPagarController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Anticipar | GET | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| Anticipar | POST | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| Anticipo | GET | C:cuentasporpagar.view | Authorize() |
+| Antiguedad | GET | C:cuentasporpagar.view | Authorize() |
+| Anular | POST | C:cuentasporpagar.view & M:cuentasporpagar.cancel | Authorize() |
+| AnularAnticipo | POST | C:cuentasporpagar.view & M:cuentasporpagar.cancel | Authorize() |
+| AnularAplicacionAnticipo | POST | C:cuentasporpagar.view & M:cuentasporpagar.cancel | Authorize() |
+| AnularImputacionNotaCredito | POST | C:cuentasporpagar.view & M:cuentasporpagar.cancel | Authorize() |
+| AnularPago | POST | C:cuentasporpagar.view & M:cuentasporpagar.cancel | Authorize() |
+| AplicarAnticipo | GET | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| AplicarAnticipo | POST | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| Crear | GET | C:cuentasporpagar.view & M:cuentasporpagar.createinvoice | Authorize() |
+| Crear | POST | C:cuentasporpagar.view & M:cuentasporpagar.createinvoice | Authorize() |
+| Detalle | GET | C:cuentasporpagar.view | Authorize() |
+| EstadoCuenta | GET | C:cuentasporpagar.view | Authorize() |
+| ImputarNotaCredito | GET | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| ImputarNotaCredito | POST | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| Index | GET | C:cuentasporpagar.view | Authorize() |
+| Pagar | GET | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| Pagar | POST | C:cuentasporpagar.view & M:cuentasporpagar.pay | Authorize() |
+| Pago | GET | C:cuentasporpagar.view | Authorize() |
 
 ### DashboardController
 
@@ -368,8 +459,9 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Index | GET* | C:devoluciones.view | Authorize() |
 | NotasCredito | GET* | C:devoluciones.view & M:notascredito.view | Authorize() |
 | QuickCreate | POST | C:devoluciones.view & M:devoluciones.create | Authorize() |
-| Rechazar | POST | C:devoluciones.view & M:devoluciones.reject | Authorize() |
 | RMAs | GET* | C:devoluciones.view | Authorize() |
+| Rechazar | POST | C:devoluciones.view & M:devoluciones.reject | Authorize() |
+| VincularNcFiscal | POST | C:devoluciones.view & M:notascredito.linkfiscal | Authorize() |
 
 ### DiagnosticoController
 
@@ -385,6 +477,15 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | ResetPassword | GET | - | Authorize(SuperAdmin) |
 | ResetPassword | POST | - | Authorize(SuperAdmin) |
 | TestLogin | POST | - | Authorize(SuperAdmin) |
+
+### DiferenciasCambioController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Csv | GET | C:reportes.view & M:reportes.export | Authorize() |
+| Index | GET | C:reportes.view | Authorize() |
+| Quitar | POST | C:reportes.view & M:creditos.configure | Authorize() |
+| Vincular | POST | C:reportes.view & M:creditos.configure | Authorize() |
 
 ### DocumentoClienteController
 
@@ -403,6 +504,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Verificar | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
 | VerificarBatch | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
 | VerificarTodos | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
+| VistaPrevia | GET | C:clientes.viewdocs | Authorize() |
 
 ### DocumentoController
 
@@ -429,22 +531,22 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Index | GET | - | Authorize() |
 | PaqueteEdit | GET | M:documentos.managerules | Authorize() |
 | PaqueteEdit | POST | M:documentos.managerules | Authorize() |
-| Paquetes | GET | M:documentos.managerules | Authorize() |
 | PaqueteVistaPreviaPdf | GET | M:documentos.managetemplates | Authorize() |
+| Paquetes | GET | M:documentos.managerules | Authorize() |
 | PlantillaActivar | POST | M:documentos.managetemplates | Authorize() |
 | PlantillaEdit | GET | M:documentos.managetemplates | Authorize() |
 | PlantillaEdit | POST | M:documentos.managetemplates | Authorize() |
 | PlantillaPreview | POST | M:documentos.managetemplates | Authorize() |
 | PlantillaPreviewPdf | POST | M:documentos.managetemplates | Authorize() |
 | PlantillaRestaurar | POST | M:documentos.managetemplates | Authorize() |
-| Plantillas | GET | M:documentos.managetemplates | Authorize() |
 | PlantillaVistaPreviaPdf | GET | M:documentos.managetemplates | Authorize() |
+| Plantillas | GET | M:documentos.managetemplates | Authorize() |
 | ReglaActivar | POST | M:documentos.managerules | Authorize() |
 | ReglaEdit | GET | M:documentos.managerules | Authorize() |
 | ReglaEdit | POST | M:documentos.managerules | Authorize() |
 | ReglaEliminar | POST | M:documentos.managerules | Authorize() |
-| Reglas | GET | M:documentos.managerules | Authorize() |
 | ReglaVistaPreviaPdf | GET | M:documentos.managerules | Authorize() |
+| Reglas | GET | M:documentos.managerules | Authorize() |
 | TipoEdit | GET | M:documentos.managetypes | Authorize() |
 | TipoEdit | POST | M:documentos.managetypes | Authorize() |
 | Tipos | GET | M:documentos.managetypes | Authorize() |
@@ -458,6 +560,21 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Estado | GET* | - |  |
 | Index | GET* | - |  |
 | Privacy | GET* | - |  |
+
+### ListaPrecioController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Baja | POST | C:precios.view & M:precios.delete | Authorize() |
+| Crear | GET | C:precios.view & M:precios.create | Authorize() |
+| Crear | POST | C:precios.view & M:precios.create | Authorize() |
+| Editar | GET | C:precios.view & M:precios.update | Authorize() |
+| Editar | POST | C:precios.view & M:precios.update | Authorize() |
+| FijarPrecio | GET | C:precios.view & M:precios.apply | Authorize() |
+| FijarPrecio | POST | C:precios.view & M:precios.apply | Authorize() |
+| Index | GET | C:precios.view | Authorize() |
+| Precios | GET | C:precios.view | Authorize() |
+| Simular | GET | C:precios.view | Authorize() |
 
 ### MantenimientoController
 
@@ -485,16 +602,16 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | AumentoCancelar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | AumentoNuevo | GET* | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | AumentoRevertir | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
-| Aumentos | GET* | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | AumentoSimular | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
+| Aumentos | GET* | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | Borrador | GET* | C:mercadolibre.view | Authorize() |
 | BorradorActualizar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | BorradorCrear | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | BorradorDescartar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
-| Borradores | GET* | C:mercadolibre.view | Authorize() |
 | BorradorPublicar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | BorradorSubirImagen | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | BorradorValidar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
+| Borradores | GET* | C:mercadolibre.view | Authorize() |
 | CategoriaAtributos | GET | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | CategoriaHijos | GET | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | CategoriaResolver | GET | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
@@ -517,20 +634,18 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | ListingEditarDescripcion | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | ListingEditarImagenes | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | ListingOrigenStock | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
-| Listings | GET* | C:mercadolibre.view | Authorize() |
 | ListingSubirImagen | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | ListingVariacionVinculo | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
+| Listings | GET* | C:mercadolibre.view | Authorize() |
 | MensajeResponder | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
-| Mensajes | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | MensajeSimular | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
+| Mensajes | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OAuthCallback | GET | C:mercadolibre.view | Authorize() |
 | Orden | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenActualizarEnvio | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenAsignarUnidades | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenCrearVenta | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenDevolucion | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
-| Ordenes | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
-| OrdenesImportarRecientes | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenGenerarOperativaSimulada | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenGenerarSimulada | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenIgnorar | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
@@ -538,10 +653,12 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | OrdenResolverClaim | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenSimularClaim | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenSimularEnvio | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
+| Ordenes | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
+| OrdenesImportarRecientes | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | Pregunta | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | PreguntaResponder | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
-| Preguntas | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | PreguntaSimular | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
+| Preguntas | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | ProbarConexion | POST | C:mercadolibre.view | Authorize() |
 | SyncAplicar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | SyncPreview | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
@@ -552,6 +669,12 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
 | Recibir | POST | - |  |
+
+### MonedaVisualizacionController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Cambiar | POST | - | Authorize() |
 
 ### MoraController
 
@@ -645,6 +768,16 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Index | GET* | C:configuracion.view | Authorize() |
 | ToggleActiva | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 
+### PreciosDolaresController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| GuardarPrecioLista | POST | C:precios.view & M:precios.apply | Authorize() |
+| GuardarProducto | POST | C:precios.view & M:precios.apply | Authorize() |
+| GuardarServicio | POST | C:precios.view & M:configuracion.update | Authorize() |
+| Index | GET | C:precios.view | Authorize() |
+| Producto | GET | C:precios.view | Authorize() |
+
 ### PrefijosNumeracionController
 
 | Acción | HTTP | Permisos | Auth |
@@ -685,9 +818,9 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | MarcarUnidadFaltante | POST | C:productos.view & M:productos.edit | Authorize() |
 | PreviewRecargoCreditoPersonal | GET | C:productos.view | Authorize() |
 | ReintegrarUnidadAStock | POST | C:productos.view & M:productos.edit | Authorize() |
+| UnidadHistorial | GET | C:productos.view | Authorize() |
 | Unidades | GET | C:productos.view | Authorize() |
 | UnidadesGlobal | GET | C:productos.view | Authorize() |
-| UnidadHistorial | GET | C:productos.view | Authorize() |
 
 ### ProveedorController
 
@@ -753,6 +886,16 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Guardar | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | Index | GET | C:configuracion.view | Authorize() |
 
+### TesoreriaController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Crear | GET | C:tesoreria.view & M:tesoreria.configure | Authorize() |
+| Editar | GET | C:tesoreria.view & M:tesoreria.configure | Authorize() |
+| Eliminar | POST | C:tesoreria.view & M:tesoreria.configure | Authorize() |
+| Guardar | POST | C:tesoreria.view & M:tesoreria.configure | Authorize() |
+| Index | GET | C:tesoreria.view | Authorize() |
+
 ### TicketApiController
 
 | Acción | HTTP | Permisos | Auth |
@@ -798,6 +941,14 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Details | GET | C:usuarios.view | Authorize() |
 | Reactivar | POST | C:usuarios.view & M:usuarios.delete | Authorize() |
 
+### ValoracionStockController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Exportar | GET | C:valoracionstock.view | Authorize() |
+| Index | GET | C:valoracionstock.view | Authorize() |
+| Simular | GET | C:valoracionstock.view | Authorize() |
+
 ### VentaApiController
 
 | Acción | HTTP | Permisos | Auth |
@@ -809,6 +960,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | ConfiguracionPagosGlobal | GET | C:ventas.view | Authorize() |
 | EstadoActualizacionDatosCliente | GET | C:ventas.view | Authorize() |
 | GetTarjetasActivas | GET | C:ventas.view | Authorize() |
+| NotasCreditoCliente | GET | C:ventas.view | Authorize() |
 | PrevalidarCredito | GET | C:ventas.view | Authorize() |
 
 ### VentaController
@@ -822,9 +974,11 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Cancelar | GET* | C:ventas.view & M:ventas.cancel | Authorize() |
 | CancelarConfirmed | POST | C:ventas.view & M:ventas.cancel | Authorize() |
 | ComprobanteFactura | GET | C:ventas.view | Authorize() |
-| Confirmar | POST | C:ventas.view & M:ventas.create | Authorize() |
-| Create | POST | C:ventas.view & M:ventas.create | Authorize() |
+| Confirmacion | GET | C:ventas.view & M:ventas.confirm | Authorize() |
+| Confirmacion | POST | C:ventas.view & M:ventas.confirm | Authorize() |
+| Confirmar | POST | C:ventas.view & M:ventas.confirm & M:ventas.create | Authorize() |
 | Create | GET | C:ventas.view & M:ventas.create | Authorize() |
+| Create | POST | C:ventas.view & M:ventas.create | Authorize() |
 | CreateAjax | POST | C:ventas.view & M:ventas.create | Authorize() |
 | Delete | GET* | C:ventas.view | Authorize() |
 | DeleteConfirmed | POST | C:ventas.view & M:ventas.delete | Authorize() |
@@ -838,3 +992,9 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | PrepararVenta | POST | C:ventas.view & M:ventas.update | Authorize() |
 | Rechazar | GET* | C:ventas.view & M:ventas.reject | Authorize() |
 | RechazarConfirmed | POST | C:ventas.view & M:ventas.reject | Authorize() |
+
+### VentaCostoServiciosController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Guardar | POST | M:ventas.update | Authorize() |
