@@ -66,7 +66,9 @@ V2 cambia importes cobrados (redondeo comercial C1/C2; descuento de efectivo sol
 
 Con la gracia real (`docs/punitorios-gracia-real-c10.md`) la instalación nueva debe cargar, por la pantalla de Configuración de punitorios (permiso `configuracion.managepunitorio`, nunca sembrada por código ni por script), una versión vigente con `DiasGracia = 12` y la tasa/período que defina el propietario, y `ConfiguracionMora.DiasGracia` para la bandeja de mora. Sin esa versión el punitorio queda «sin configuración» y no se calcula nada: no hay valor por defecto.
 
-## 4. Neteo del IVA por NC fiscal externa — diseño preparado, **sin activar** (P3 + período)
+## 4. Neteo del IVA por NC fiscal externa — diseño preparado (P3 + período)
+
+**Actualización 2026-11-25:** el Reporte de IVA ya resta, de forma informativa, el IVA de las NC fiscales externas válidas, en el mes de esa NC ([iva-neteo-nc-fiscal.md](iva-neteo-nc-fiscal.md)). Sigue pendiente la confirmación del contador.
 
 Hoy el Reporte de IVA no netea devoluciones y su nota lo advierte. Diseño para cuando el contador defina el período (pregunta 3 de la consulta) y el propietario autorice:
 

@@ -236,7 +236,8 @@ se edita desde la interfaz.
 El resumen por alícuota del modal de factura y los totales de cabecera salen del mismo criterio fiscal vigente (`CriterioFiscal` V1:
 `TruncarAPesos` = `Math.Floor`). El total de la venta se trunca a pesos enteros; el resumen reparte ese total entero entre las alícuotas y la
 cabecera suma los netos e IVA calculados por línea con centavos, de modo que puede aparecer una diferencia de centavos entre ambos. No es un
-defecto de la dolarización (ocurre igual en pesos) ni se introdujo ningún criterio nuevo. Cambiar el redondeo o el reparto es una decisión
+defecto de la dolarización (ocurre igual en pesos) ni se introdujo ningún criterio nuevo. **Excepción:** el resumen no incluye el recargo del
+medio de pago; en una venta con recargo la diferencia es el recargo completo, no centavos. Cambiar el redondeo o el reparto es una decisión
 fiscal: queda pendiente con el contador, junto con la cotización de facturación de las ventas financiadas.
 
 ## Garantías técnicas

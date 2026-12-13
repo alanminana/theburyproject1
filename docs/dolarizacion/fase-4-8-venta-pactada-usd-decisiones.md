@@ -1,6 +1,7 @@
 # Venta pactada en USD con factura en pesos: decisiones necesarias
 
-Fecha: 2026-12-04 · Rama `task/dolarizacion-fase48-20261203` · **Nada de esto está implementado.** Es la lista de decisiones que hacen
+Fecha: 2026-12-04 · Rama `task/dolarizacion-fase48-20261203` · **Nada de esto estaba implementado a esa fecha**; se
+implementó después en la fase 4.9 ([fase-4-9-venta-comercial-usd.md](fase-4-9-venta-comercial-usd.md)) y sigue cerrado por VP-05. Es la lista de decisiones que hacen
 falta antes de construirlo, con alternativas y una recomendación por punto. Amplía el punto 5 de «Cierre de la fase» de
 [fase-4-8-multimoneda.md](fase-4-8-multimoneda.md).
 
