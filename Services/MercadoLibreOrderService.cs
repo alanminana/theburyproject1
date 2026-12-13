@@ -431,15 +431,8 @@ namespace TheBuryProject.Services
                 ?? throw new InvalidOperationException($"Orden {orderId} no encontrada.");
 
             // Idempotencia: una orden genera a lo sumo UNA venta.
-            if (orden.VentaId is not null)
-            {
-                return new MercadoLibreOrderProcessResult(
-                    false, orden.VentaId, null, orden.EstadoInterno,
-                    "La orden ya tiene una venta interna asociada.");
-            }
-
-            if (orden.EstadoInterno == MercadoLibreOrderEstadoInterno.Ignorada)
-                return new MercadoLibreOrderProcessResult(false, null, null, orden.EstadoInterno, "Orden marcada como ignorada.");
+            if (ResultadoSiYaResuelta(orden.VentaId, orden.EstadoInterno) is { } yaResuelta)
+                return yaResuelta;
 
             if (EsOrdenSimuladaQa(orden.RawJson))
             {
@@ -510,15 +503,8 @@ namespace TheBuryProject.Services
 
             if (problemasUnidades.Count > 0)
             {
-                orden.EstadoInterno = MercadoLibreOrderEstadoInterno.PendienteAsignarUnidad;
-                orden.ErrorProcesamiento = Truncar(string.Join(" | ", problemasUnidades), 1000);
-                orden.FechaProcesadoUtc = DateTime.UtcNow;
-
-                await _context.SaveChangesAsync(ct);
-
-                return new MercadoLibreOrderProcessResult(
-                    false, null, null, MercadoLibreOrderEstadoInterno.PendienteAsignarUnidad,
-                    string.Join(" | ", problemasUnidades));
+                return await MarcarPendienteAsync(orden, string.Join(" | ", problemasUnidades), ct,
+                    MercadoLibreOrderEstadoInterno.PendienteAsignarUnidad);
             }
 
             await using var transaction = await _context.Database.BeginTransactionAsync(ct);
@@ -601,15 +587,11 @@ namespace TheBuryProject.Services
                         // cada una), misma regla que la venta manual del ERP.
                         foreach (var unidadId in unidades)
                             unidadesPorDetalle.Add((CrearDetalle(1), unidadId));
-
-                        item.UnidadesAsignadas = string.Join(",", unidades);
                     }
                     else
                     {
                         CrearDetalle(item.Cantidad);
                     }
-
-                    item.ProductoId = producto.Id;
                 }
 
                 venta.Subtotal = subtotalNeto;
@@ -668,6 +650,17 @@ namespace TheBuryProject.Services
                 });
 
                 await _context.SaveChangesAsync(ct);
+
+                // Los ítems se escriben después que su orden: toda lectura bloquea primero la orden y después sus ítems, y al revés
+                // se interbloqueaba con el segundo «Crear venta» y con quien abriera la orden.
+                foreach (var item in orden.Items)
+                {
+                    item.ProductoId = vinculos[item.ItemId];
+                    if (planUnidades.TryGetValue(item.Id, out var unidades) && unidades.Count > 0)
+                        item.UnidadesAsignadas = string.Join(",", unidades);
+                }
+
+                await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
                 _logger.LogInformation(
@@ -687,12 +680,19 @@ namespace TheBuryProject.Services
 
                 var mensaje = Truncar(ex.Message, 950) ?? "Error desconocido";
 
-                await _context.MercadoLibreOrders
-                    .Where(o => o.Id == orderId)
+                // La orden pudo resolverla otro proceso mientras este fallaba: en ese caso no hay error que registrar ni estado que pisar.
+                var marcadas = await _context.MercadoLibreOrders
+                    .Where(o => o.Id == orderId && o.VentaId == null && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Ignorada)
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(o => o.EstadoInterno, MercadoLibreOrderEstadoInterno.Error)
                         .SetProperty(o => o.ErrorProcesamiento, mensaje)
                         .SetProperty(o => o.FechaProcesadoUtc, DateTime.UtcNow), ct);
+
+                if (marcadas == 0 && await ResultadoDeOtroProcesoAsync(orderId, ct) is { } resuelta)
+                {
+                    _logger.LogInformation(ex, "La orden ML interna {OrderId} ya había sido resuelta por otro proceso", orderId);
+                    return resuelta;
+                }
 
                 _context.MercadoLibreSyncLogs.Add(new MercadoLibreSyncLog
                 {
@@ -711,16 +711,39 @@ namespace TheBuryProject.Services
         }
 
         private async Task<MercadoLibreOrderProcessResult> MarcarPendienteAsync(
-            MercadoLibreOrder orden, string motivo, CancellationToken ct)
+            MercadoLibreOrder orden, string motivo, CancellationToken ct,
+            MercadoLibreOrderEstadoInterno estado = MercadoLibreOrderEstadoInterno.PendienteVinculacion)
         {
-            orden.EstadoInterno = MercadoLibreOrderEstadoInterno.PendienteVinculacion;
+            orden.EstadoInterno = estado;
             orden.ErrorProcesamiento = Truncar(motivo, 1000);
             orden.FechaProcesadoUtc = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync(ct);
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return await ResultadoDeOtroProcesoAsync(orden.Id, ct)
+                    ?? throw new InvalidOperationException("La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+            }
 
-            return new MercadoLibreOrderProcessResult(
-                false, null, null, MercadoLibreOrderEstadoInterno.PendienteVinculacion, motivo);
+            return new MercadoLibreOrderProcessResult(false, null, null, estado, motivo);
+        }
+
+        /// <summary>Respuesta para una orden que ya no admite otra venta; null si todavía se puede procesar.</summary>
+        private static MercadoLibreOrderProcessResult? ResultadoSiYaResuelta(int? ventaId, MercadoLibreOrderEstadoInterno estado) =>
+            ventaId is not null ? new(false, ventaId, null, estado, "La orden ya tiene una venta interna asociada.")
+            : estado == MercadoLibreOrderEstadoInterno.Ignorada ? new(false, null, null, estado, "Orden marcada como ignorada.")
+            : null;
+
+        /// <summary>Relee la orden confirmada: quien perdió la carrera responde lo mismo que si hubiera llegado después.</summary>
+        private async Task<MercadoLibreOrderProcessResult?> ResultadoDeOtroProcesoAsync(int orderId, CancellationToken ct)
+        {
+            _context.ChangeTracker.Clear();
+            var actual = await _context.MercadoLibreOrders.Where(o => o.Id == orderId)
+                .Select(o => new { o.VentaId, o.EstadoInterno }).FirstOrDefaultAsync(ct);
+            return actual is null ? null : ResultadoSiYaResuelta(actual.VentaId, actual.EstadoInterno);
         }
 
         // ------------------------------------------------------------------
