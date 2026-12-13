@@ -204,3 +204,10 @@ test('las marcas de auditoría se muestran en hora comercial, no en UTC', () => 
         for (const uso of usos) expect(uso, vista).toContain('.AHoraComercial()');
     }
 });
+
+test('configuración de contrato: el aviso de guardado va antes del resumen, a la vista en un teléfono', () => {
+    // Es un toast que se desvanece a los 5 s: debajo del resumen, a 320 px, el guardado no daba ninguna señal.
+    const vista = leer('Views/ConfiguracionContratoCredito/Index_tw.cshtml');
+    expect(vista.match(/toast-msg/g)).toHaveLength(1);
+    expect(vista.indexOf('toast-msg')).toBeLessThan(vista.indexOf('<dl '));
+});

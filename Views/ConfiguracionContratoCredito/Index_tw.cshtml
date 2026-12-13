@@ -76,6 +76,15 @@
         </div>
     </div>
 
+    @* Antes del resumen: se desvanece solo y debajo no llegaba a verse en un teléfono. *@
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+
     <dl class="card-erp-panel-padded grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
             <dt class="pl-label">Estado</dt>
@@ -93,14 +102,6 @@
             <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
         </div>
     </dl>
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert-erp alert-erp-success toast-msg" role="status">
-            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
 
     @if (!puedeEditar)
     {
