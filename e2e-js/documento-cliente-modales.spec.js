@@ -218,6 +218,53 @@ test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble enví
     expect(vistas[0]).toMatch(/asp-controller="Venta"\s+asp-action="Details"\s+asp-route-id="@returnToVentaId"[\s\S]{0,300}Volver a la venta/);
 });
 
+// Rechazar desde la fila: botón de _DocumentoFila y diálogo de Index_tw, los dos reales.
+const BOTON_RECHAZAR = /<button\b(?:(?!<button\b)[\s\S])*?data-documento-rechazar=[\s\S]*?<\/button>/.exec(leer('Views/DocumentoCliente/_DocumentoFila.cshtml'))?.[0] ?? '';
+const DIALOGO_RECHAZO = (/<dialog id="modal-rechazar-documento"[\s\S]*?<\/dialog>/.exec(leer('Views/DocumentoCliente/Index_tw.cshtml'))?.[0] ?? '')
+    .replace('asp-action="Rechazar"', 'action="/DocumentoCliente/Rechazar"');
+const botonRechazar = (id, nombre) => BOTON_RECHAZAR
+    .replace(/@Url\.Action\("Rechazar", new \{[^}]*\}\)/, `/DocumentoCliente/Rechazar/${id}?returnUrl=%2F`)
+    .replace('"@Model.TipoDocumentoNombre (@Model.NombreArchivo)"', `"${nombre}"`).replace('@Model.TipoDocumentoNombre"', `${nombre}"`);
+
+test('rechazar desde la fila: motivo obligatorio, una sola vez y sobre el documento elegido', async ({ page }) => {
+    expect(BOTON_RECHAZAR).not.toBe('');
+    expect(DIALOGO_RECHAZO).not.toBe('');
+    const { posts, datos, errores } = await montar(page, CUERPO.replace('autofocus>Cerrar</button>',
+        `autofocus>Cerrar</button>${botonRechazar(7, 'DNI (dni.pdf)')}${botonRechazar(8, 'Recibo <b>(r.jpg)')}`) + DIALOGO_RECHAZO);
+    const rechazo = page.getByRole('dialog', { name: 'Rechazar documento' });
+    const motivo = rechazo.getByLabel('Motivo del rechazo');
+    const enviar = rechazo.getByRole('button', { name: 'Rechazar', exact: true });
+    await ver(page).press('Enter');
+    const fila = (nombre) => cliente(page).getByRole('button', { name: `Rechazar ${nombre}` });
+
+    // Cada salida cierra solo el rechazo, devuelve el foco y no deja el motivo para el próximo documento.
+    for (const salir of [() => page.keyboard.press('Escape'), () => rechazo.getByRole('button', { name: 'Cancelar' }).press('Enter'),
+        () => rechazo.getByRole('button', { name: 'Cerrar' }).press('Enter')]) {
+        await fila('DNI').press('Enter');
+        await expect(motivo).toBeFocused();
+        await expect(motivo).toHaveValue('');
+        await motivo.fill('motivo descartado');
+        await salir();
+        await expect(rechazo).toBeHidden();
+        await expect(cliente(page)).toBeVisible();
+        await expect(fila('DNI')).toBeFocused();
+    }
+
+    await fila('Recibo').press('Enter');
+    await expect(rechazo).toContainText('Se va a rechazar: Recibo <b>(r.jpg)');
+    await enviar.click();
+    await motivo.fill('   '); // "required" lo acepta
+    await enviar.click();
+    await expect(motivo).toHaveJSProperty('validity.valid', false);
+    expect(posts).toEqual([]);
+    await motivo.fill('Foto ilegible');
+    await enviar.dblclick({ noWaitAfter: true });
+    await page.waitForTimeout(800);
+    expect(posts).toEqual(['/DocumentoCliente/Rechazar/8']);
+    expect(datos).toEqual([{ motivo: 'Foto ilegible' }]);
+    expect(errores).toEqual([]);
+});
+
 // Ficha del cliente: modal y formulario reales de Cliente/Details_tw con cliente-details.js.
 const FICHA = leer('Views/Cliente/Details_tw.cshtml');
 const MODAL_RECHAZO = /<div id="rejectDocModal"[\s\S]*?(?=<div id="uploadDocModal")/.exec(FICHA)?.[0] ?? '';

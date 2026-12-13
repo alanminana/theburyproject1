@@ -11,6 +11,11 @@
     var vencimientoTexto = Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin vencimiento";
     var tieneNotas = !string.IsNullOrWhiteSpace(Model.Observaciones) || !string.IsNullOrWhiteSpace(Model.MotivoRechazo);
     var deleteLabel = $"el documento {Model.TipoDocumentoNombre} de {(Model.ClienteNombre ?? "cliente")}";
+    // Solo para ofrecer el botón: el servidor vuelve a decidir con la extensión y la firma del archivo.
+    var tipoVista = DocumentoValidationHelper.TipoVisualizable(Model.RutaArchivo);
+    var tieneVistaPrevia = tipoVista != null;
+    var vistaEsImagen = tipoVista?.StartsWith("image/") == true;
+    var tituloVista = $"{Model.TipoDocumentoNombre} de {Model.ClienteNombre ?? "cliente"}";
 
     var estadoBadgeClasses = Model.Estado switch
     {
@@ -30,6 +35,11 @@
 
 @section Styles {
     <partial name="_DocumentoClienteModuleStyles" />
+    @if (tieneVistaPrevia)
+    {
+        @* Estilos del visor compartido con la configuración documental (.doc-modal). *@
+        <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    }
 }
 
 <div class="space-y-8">
@@ -91,6 +101,16 @@
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
                     Volver
                 </a>
+                @if (tieneVistaPrevia)
+                {
+                <button type="button" class="documento-details-hero-action btn-erp-secondary"
+                        aria-haspopup="dialog"
+                        data-documento-vista-previa="@Url.Action("VistaPrevia", new { id = Model.Id })"
+                        data-documento-vista-previa-titulo="@tituloVista">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+                    Ver documento
+                </button>
+                }
                 <a asp-action="Descargar" asp-route-id="@Model.Id"
                    class="documento-details-hero-action btn-erp-secondary no-underline">
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
@@ -137,6 +157,10 @@
                             <dd class="text-sm font-medium text-white">@Model.TipoDocumentoNombre</dd>
                         </div>
                     </dl>
+                    @if (!tieneVistaPrevia)
+                    {
+                        <p class="mt-4 text-sm text-slate-400">Este formato no tiene vista previa: descargá el archivo para verlo.</p>
+                    }
                 </div>
             </section>
 
@@ -268,7 +292,44 @@
     </div>
 </div>
 
+@if (tieneVistaPrevia)
+{
+    @* Contrato de documentos-preview.js (ids y data-doc-modal-*): el mismo visor de la configuración documental. *@
+    <dialog id="doc-preview-modal" class="doc-modal" aria-labelledby="doc-preview-modal-title">
+        <div class="doc-modal-head">
+            <h2 id="doc-preview-modal-title" data-doc-modal-title>Vista previa</h2>
+            <div class="doc-actions">
+                <a asp-action="Descargar" asp-route-id="@Model.Id" class="doc-btn">
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>Descargar
+                </a>
+                <a href="#" target="_blank" rel="noopener" class="doc-btn" data-doc-modal-open hidden>
+                    <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>Abrir en pestaña
+                </a>
+                <button type="button" class="doc-btn" data-doc-modal-close autofocus>
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>Cerrar
+                </button>
+            </div>
+        </div>
+        @if (vistaEsImagen)
+        {
+            @* En <img> y no en el iframe del visor: ahí Chromium y WebKit la muestran a tamaño natural, recortada. *@
+            <img alt="@tituloVista" class="min-h-0 w-full flex-1 object-contain" data-documento-vista-imagen hidden />
+        }
+        else
+        {
+            <p class="doc-hint doc-hint-flush doc-mb-sm">Si el documento no se ve acá, usá «Descargar»: algunos navegadores y teléfonos no muestran PDF dentro de la página.</p>
+        }
+        <p class="doc-muted" data-doc-modal-status role="status"></p>
+        <iframe title="Vista previa del documento" class="doc-modal-frame" hidden></iframe>
+    </dialog>
+}
+
 @section Scripts {
     <script src="~/js/documento-module.js" asp-append-version="true"></script>
     <script src="~/js/documento-details.js" asp-append-version="true"></script>
+    @if (tieneVistaPrevia)
+    {
+        <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
+        <script src="~/js/documento-cliente-preview.js" asp-append-version="true"></script>
+    }
 }
