@@ -55,11 +55,13 @@
 
 @section Styles {
     <partial name="_CreditoModuleStyles" />
+    <link rel="stylesheet" href="~/css/credito-pantallas.css" asp-append-version="true" />
 }
 
-<div class="shell" style="padding-top:1.5rem;padding-bottom:3rem">
+<div class="cred-t3">
+<div class="shell cred-shell">
     <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>
+        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>
         Volver a créditos
     </a>
 
@@ -70,8 +72,8 @@
         </div>
         <div class="head-actions">
             <button type="button" class="btn btn-soft" data-action="print">
-                <span class="material-symbols-outlined">download</span>
-                Exportar
+                <span class="material-symbols-outlined" aria-hidden="true">print</span>
+                Imprimir o guardar PDF
             </button>
         </div>
     </div>
@@ -79,19 +81,19 @@
     @if (TempData["Error"] is string errorMsg)
     {
         <div class="alert alert-bad" role="alert" style="margin-top:1rem">
-            <span class="material-symbols-outlined">error</span>
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <span>@errorMsg</span>
         </div>
     }
 
-    <div class="grid-kpi grid-kpi--3" style="margin-top:1.25rem">
+    <div class="grid-kpi grid-kpi--3 cred-kpis">
         <div class="kpi kpi--bad">
-            <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">event_busy</span>Cuotas vencidas</div>
+            <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">event_busy</span>Cuotas vencidas</div>
             <div class="kpi-value">@total</div>
             <div class="kpi-foot">en @creditosAfectados crédito@(creditosAfectados == 1 ? "" : "s") · @clientesAfectados cliente@(clientesAfectados == 1 ? "" : "s")</div>
         </div>
         <div class="kpi kpi--bad">
-            <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">payments</span>Monto pendiente</div>
+            <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">payments</span>Monto pendiente</div>
             <div class="kpi-value">@montoPendienteTotal.ToString("C0")</div>
             <div class="kpi-foot">capital + punitorios (cuotas en pesos)</div>
             @if (cuotasEnDolares.Count > 0)
@@ -100,7 +102,7 @@
             }
         </div>
         <div class="kpi kpi--warn">
-            <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">priority_high</span>Críticas (+10 días)</div>
+            <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">priority_high</span>Críticas (+10 días)</div>
             <div class="kpi-value">@criticas</div>
             <div class="kpi-foot">requieren gestión inmediata</div>
         </div>
@@ -109,35 +111,35 @@
     @if (!cuotas.Any())
     {
         <section class="card empty" style="margin-top:1.5rem">
-            <div class="empty-ic"><span class="material-symbols-outlined">check_circle</span></div>
+            <div class="empty-ic"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span></div>
             <h3>Sin cuotas vencidas</h3>
             <p>La cartera no presenta cuotas con vencimiento superado al día de hoy.</p>
         </section>
     }
     else
     {
-        <section class="card" style="margin-top:1.5rem;overflow:hidden">
-            <div data-oc-scroll style="--oc-scroll-min-width: 62rem;">
+        <section class="card cred-plan cred-plan--vencidas" aria-label="Detalle de cuotas vencidas">
+            <div data-oc-scroll style="--oc-scroll-min-width:52rem">
                 <p data-oc-scroll-hint hidden class="scroll-hint" style="padding:.85rem 1rem 0">
-                    <span class="material-symbols-outlined" style="font-size:15px">swipe</span>
+                    <span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">swipe</span>
                     Deslizá para ver el detalle completo de mora y acciones.
                 </p>
                 <div data-oc-scroll-shell>
                     <div data-oc-scroll-fade="left" hidden></div>
                     <div data-oc-scroll-fade="right" hidden></div>
                     <div data-oc-scroll-region tabindex="0" role="region" aria-label="Tabla de cuotas vencidas" class="tbl-wrap">
-                        <table data-oc-scroll-table class="tbl">
+                        <table data-oc-scroll-table class="tbl cred-vencidas">
                             <thead>
                                 <tr>
-                                    <th>Atraso</th>
-                                    <th>Cliente</th>
-                                    <th>Crédito</th>
-                                    <th>Cuota</th>
-                                    <th>Vencimiento</th>
-                                    <th style="text-align:right">Monto</th>
-                                    <th style="text-align:right">Mora</th>
-                                    <th style="text-align:right">Total</th>
-                                    <th style="text-align:right">Acción</th>
+                                    <th scope="col">Atraso</th>
+                                    <th scope="col">Cliente</th>
+                                    <th scope="col">Crédito</th>
+                                    <th scope="col">Cuota</th>
+                                    <th scope="col">Vencimiento</th>
+                                    <th scope="col" class="cred-r">Monto</th>
+                                    <th scope="col" class="cred-r">Mora</th>
+                                    <th scope="col" class="cred-r">Total</th>
+                                    <th scope="col" class="cred-r">Acción</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -153,50 +155,52 @@
                                         : cuota.ClienteNombre;
 
                                     <tr style="@(esCritica ? "background:color-mix(in srgb, var(--pal-danger-500) 5%, transparent)" : null)">
-                                        <td>
+                                        <td class="v-atraso">
                                             <span class="dias-badge @(esCritica ? "bad" : "warn")">
                                                 @cuota.DiasAtraso
                                                 <span class="u">días</span>
                                             </span>
                                         </td>
-                                        <td>
+                                        <td class="v-cliente">
                                             <div class="flex items-center gap-2.5">
                                                 <div class="avatar avatar-sm @(esCritica ? "avatar--slate" : "")">@Iniciales(clienteNombre)</div>
                                                 <div class="font-medium text-white">@clienteNombre</div>
                                             </div>
                                         </td>
-                                        <td>
-                                            <a asp-action="Details" asp-route-id="@cuota.CreditoId" class="mono text-sm text-slate-300 hover:text-white" style="text-decoration:none">
+                                        <td class="v-credito" data-label="Crédito">
+                                            <a asp-action="Details" asp-route-id="@cuota.CreditoId" class="mono text-sm cred-link">
                                                 @creditoNumero
                                             </a>
                                         </td>
-                                        <td>
+                                        <td class="v-cuota" data-label="Cuota">
                                             <div class="flex items-center gap-2">
                                                 <span class="cuota-n venc">@cuota.NumeroCuota</span>
-                                                <span class="chip @EstadoChip(cuota.Estado)">@cuota.EstadoTexto</span>
+                                                @* Misma regla que Credito/Details: la cuota vencida por fecha se muestra así aunque el estado aún no se haya sincronizado. *@
+                                                @{ var vencidaSinSincronizar = cuota.EstaVencida && cuota.Estado == EstadoCuota.Pendiente; }
+                                                <span class="chip @(vencidaSinSincronizar ? "chip-bad" : EstadoChip(cuota.Estado))">@(vencidaSinSincronizar ? "Vencida" : cuota.EstadoTexto)</span>
                                             </div>
                                         </td>
-                                        <td>@cuota.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                        <td class="v-venc" data-label="Vencimiento">@cuota.FechaVencimiento.ToString("dd/MM/yyyy")</td>
                                         @if (cuota.EsEnDolares)
                                         {
-                                            <td class="num" style="text-align:right">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))</td>
-                                            <td class="num" style="text-align:right">—</td>
-                                            <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))<span class="block text-xs muted-2" title="@cuota.EtiquetaEquivalente">≈ @(cuota.SaldoEquivalentePesos?.ToString("C0") ?? "s/cotización")@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cuota.OrigenEquivalente) ? "" : " (no actual)")</span></td>
+                                            <td class="num cred-r v-monto" data-label="Monto">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))</td>
+                                            <td class="num cred-r v-mora" data-label="Mora">—</td>
+                                            <td class="num cred-r cred-strong v-total" data-label="Total">US$ @((cuota.SaldoPendienteUsd ?? 0m).ToString("N2"))<span class="block text-xs muted-2" title="@cuota.EtiquetaEquivalente">≈ @(cuota.SaldoEquivalentePesos?.ToString("C0") ?? "s/cotización")@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cuota.OrigenEquivalente) ? "" : " (no actual)")</span></td>
                                         }
                                         else
                                         {
-                                        <td class="num" style="text-align:right">@montoBase.ToString("C0")</td>
-                                        <td class="num" style="text-align:right;color:var(--pal-warning-400)">@(cuota.MontoPunitorio > 0 ? cuota.MontoPunitorio.ToString("C0") : "—")</td>
-                                        <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">@cuota.SaldoPendiente.ToString("C0")</td>
+                                        <td class="num cred-r v-monto" data-label="Monto">@montoBase.ToString("C0")</td>
+                                        <td class="num cred-r cred-warn v-mora" data-label="Mora">@(cuota.MontoPunitorio > 0 ? cuota.MontoPunitorio.ToString("C0") : "—")</td>
+                                        <td class="num cred-r cred-strong v-total" data-label="Total">@cuota.SaldoPendiente.ToString("C0")</td>
                                         }
-                                        <td style="text-align:right">
+                                        <td class="cred-r v-acc">
                                             @if (puedePagarCuota)
                                             {
                                                 <a asp-action="PagarCuota"
                                                    asp-route-id="@cuota.Id"
                                                    asp-route-returnUrl="@returnUrl"
                                                    class="btn @(esCritica ? "btn-danger" : "btn-soft") btn-sm">
-                                                    Cobrar
+                                                    Cobrar<span class="sr-only"> cuota @cuota.NumeroCuota de @creditoNumero</span>
                                                 </a>
                                             }
                                         </td>
@@ -205,11 +209,11 @@
                             </tbody>
                             <tfoot>
                                 <tr style="background:color-mix(in srgb, var(--pal-neutral-925) 50%, transparent)">
-                                    <td colspan="5" style="padding:.75rem 1rem;font-weight:600;color:var(--muted)">Total en mora (@total cuota@(total == 1 ? "" : "s"))</td>
-                                    <td class="num" style="text-align:right;padding:.75rem 1rem;color:var(--pal-white)">@montoBaseTotal.ToString("C0")</td>
-                                    <td class="num" style="text-align:right;color:var(--pal-warning-400)">@punitoriosTotal.ToString("C0")</td>
-                                    <td class="num" style="text-align:right;font-weight:700;color:var(--pal-danger-400)">@montoPendienteTotal.ToString("C0")</td>
-                                    <td></td>
+                                    <td colspan="5" class="t-label">Total en mora (@total cuota@(total == 1 ? "" : "s"))</td>
+                                    <td class="num cred-r cred-strong" data-label="Monto">@montoBaseTotal.ToString("C0")</td>
+                                    <td class="num cred-r cred-warn" data-label="Mora">@punitoriosTotal.ToString("C0")</td>
+                                    <td class="num cred-r cred-bad" data-label="Total">@montoPendienteTotal.ToString("C0")</td>
+                                    <td class="t-fill"></td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -219,8 +223,8 @@
         </section>
     }
 </div>
+</div>
 
 @section Scripts {
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
-    <script src="~/js/shared-ui.js" asp-append-version="true"></script>
 }

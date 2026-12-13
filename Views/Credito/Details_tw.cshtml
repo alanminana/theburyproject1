@@ -37,6 +37,9 @@
     var enDolares = cr.EsEnDolares;
     // 4.6: espacio no separable para que «US$» y el importe no se partan en dos líneas (indicadores a 390 px).
     string Usd(decimal? v, string formato = "N2") => "US$ " + (v ?? 0m).ToString(formato);
+    // Distribución del plan por estado (solo conteos de presentación; los importes no cambian).
+    var cuotasCanceladas = cuotas.Count(c => c.Estado == EstadoCuota.Cancelada);
+    var cuotasPorVencer = totalCuotas - cuotasPagadas - cuotasVencidas.Count - cuotasCanceladas;
     var cliente = Model.Cliente;
     var fuenteRestriccionCuotas = cr.FuenteRestriccionCuotasSnap;
     var esRestriccionProducto = string.Equals(fuenteRestriccionCuotas, "Producto", StringComparison.OrdinalIgnoreCase);
@@ -104,12 +107,13 @@
 
 @section Styles {
     <partial name="_CreditoModuleStyles" />
+    <link rel="stylesheet" href="~/css/credito-pantallas.css" asp-append-version="true" />
 }
 
-<div data-credito-details data-moneda-fija="@(enDolares ? "true" : "false")">
-    <div class="shell" style="padding-top:1.5rem;padding-bottom:3rem">
+<div data-credito-details data-moneda-fija="@(enDolares ? "true" : "false")" class="cred-t3">
+    <div class="shell cred-shell">
         <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>
+            <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>
             Volver a créditos
         </a>
 
@@ -117,10 +121,10 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <h1 class="page-title" style="font-size:1.4rem">Crédito <span class="mono">@creditoNumero</span></h1>
-                    <span class="chip @estadoChipClass"><span class="material-symbols-outlined">@estadoIcon</span>@cr.Estado</span>
+                    <span class="chip @estadoChipClass"><span class="material-symbols-outlined" aria-hidden="true">@estadoIcon</span>@cr.Estado</span>
                     @if (cuotasVencidas.Any())
                     {
-                        <span class="chip chip-bad"><span class="material-symbols-outlined">error</span>@cuotasVencidas.Count cuota@(cuotasVencidas.Count == 1 ? "" : "s") vencida@(cuotasVencidas.Count == 1 ? "" : "s")</span>
+                        <span class="chip chip-bad"><span class="material-symbols-outlined" aria-hidden="true">error</span>@cuotasVencidas.Count cuota@(cuotasVencidas.Count == 1 ? "" : "s") vencida@(cuotasVencidas.Count == 1 ? "" : "s")</span>
                     }
                 </div>
                 @if (enDolares)
@@ -137,46 +141,45 @@
                     · Solicitado @cr.FechaSolicitud.ToString("dd/MM/yyyy")
                 </p>
             </div>
-            <div data-credito-header-actions class="head-actions">
-                <button type="button" class="btn btn-ghost" data-action="print"><span class="material-symbols-outlined">print</span>Imprimir</button>
-                <a asp-action="Edit" asp-route-id="@cr.Id" class="btn btn-soft"><span class="material-symbols-outlined">edit</span>Editar</a>
+            <div data-credito-header-actions class="head-actions cred-actions">
+                <button type="button" class="btn btn-ghost" data-action="print"><span class="material-symbols-outlined" aria-hidden="true">print</span>Imprimir</button>
                 @if (puedeAprobarCredito && cr.Estado == EstadoCredito.Solicitado)
                 {
-                    <button type="button" id="btn-aprobar" class="btn btn-success" data-credito-modal-action="open" data-credito-modal-target="aprobar"><span class="material-symbols-outlined">check_circle</span>Aprobar</button>
-                    <button type="button" id="btn-rechazar" class="btn btn-danger" data-credito-modal-action="open" data-credito-modal-target="rechazar"><span class="material-symbols-outlined">block</span>Rechazar</button>
+                    <button type="button" id="btn-aprobar" class="btn btn-success" data-credito-dialog-open="aprobar" aria-haspopup="dialog"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Aprobar</button>
+                    <button type="button" id="btn-rechazar" class="btn btn-danger" data-credito-dialog-open="rechazar" aria-haspopup="dialog"><span class="material-symbols-outlined" aria-hidden="true">block</span>Rechazar</button>
                 }
                 @if (puedePagarCuota)
                 {
-                    <a asp-action="AdelantarCuota" asp-route-id="@cr.Id" class="btn btn-soft"><span class="material-symbols-outlined">fast_forward</span>Adelantar</a>
+                    <a asp-action="AdelantarCuota" asp-route-id="@cr.Id" class="btn btn-soft"><span class="material-symbols-outlined" aria-hidden="true">fast_forward</span>Adelantar</a>
                 }
                 @if (puedePagarCuota && primeraCuotaCobrable is not null)
                 {
-                    <a asp-action="PagarCuota" asp-route-id="@primeraCuotaCobrable.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn btn-primary"><span class="material-symbols-outlined">payments</span>Pagar cuota</a>
+                    <a asp-action="PagarCuota" asp-route-id="@primeraCuotaCobrable.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn btn-primary cred-actions__main"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Pagar cuota</a>
                 }
             </div>
         </div>
 
         @if (TempData["Success"] != null)
         {
-            <div class="alert alert-ok" style="margin-top:1rem" role="status"><span class="material-symbols-outlined">check_circle</span><span>@TempData["Success"]</span></div>
+            <div class="alert alert-ok" style="margin-top:1rem" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>@TempData["Success"]</span></div>
         }
         @if (TempData["Error"] != null)
         {
-            <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined">error</span><span>@TempData["Error"]</span></div>
+            <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@TempData["Error"]</span></div>
         }
         @if (TempData["Warning"] != null)
         {
-            <div class="alert alert-warn" style="margin-top:1rem" role="status"><span class="material-symbols-outlined">warning</span><span>@TempData["Warning"]</span></div>
+            <div class="alert alert-warn" style="margin-top:1rem" role="status"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>@TempData["Warning"]</span></div>
         }
 
-        <div class="grid-kpi" style="margin-top:1.5rem">
+        <div class="grid-kpi cred-kpis">
             <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">request_quote</span>Monto otorgado</div>
+                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">request_quote</span>Monto otorgado</div>
                 <div class="kpi-value">@(enDolares ? Usd(cr.MontoFinanciadoUsd, "N2") : "$ " + montoOtorgado.ToString("N0"))</div>
                 <div class="kpi-foot">capital@(enDolares ? " en dólares" : "") · @cr.CantidadCuotas cuota@(cr.CantidadCuotas == 1 ? "" : "s")</div>
             </div>
             <div class="kpi kpi--accent">
-                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">account_balance_wallet</span>Saldo pendiente</div>
+                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">account_balance_wallet</span>Saldo pendiente</div>
                 <div class="kpi-value">@(enDolares ? Usd(cr.SaldoPendienteUsd, "N2") : "$ " + cr.SaldoPendiente.ToString("N0"))</div>
                 @if (enDolares && cr.SaldoEquivalentePesos.HasValue)
                 {
@@ -186,12 +189,12 @@
                 <div class="kpi-foot">@progresoPago% pagado</div>
             </div>
             <div class="kpi">
-                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">checklist</span>Cuotas</div>
+                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">checklist</span>Cuotas</div>
                 <div class="kpi-value">@cuotasPagadas<span class="text-base muted-2 font-normal"> / @totalCuotas</span></div>
                 <div class="kpi-foot">@cuotasPendientes pendiente@(cuotasPendientes == 1 ? "" : "s") · @cuotasVencidas.Count vencida@(cuotasVencidas.Count == 1 ? "" : "s")</div>
             </div>
             <div class="kpi @(cuotasVencidas.Any() ? "kpi--bad" : "kpi--ok")">
-                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">event_busy</span>En mora</div>
+                <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">event_busy</span>En mora</div>
                 <div class="kpi-value">@cuotasVencidas.Count</div>
                 <div class="kpi-foot">@(primeraMora != null ? $"cuota {primeraMora.NumeroCuota} · {primeraMora.DiasAtraso} días de atraso" : "sin cuotas vencidas")</div>
             </div>
@@ -199,8 +202,8 @@
 
         @if (cuotasVencidas.Any())
         {
-            <div class="apt-card is-no" style="margin-top:1.25rem">
-                <div class="apt-ic"><span class="material-symbols-outlined">running_with_errors</span></div>
+            <div class="apt-card is-no cred-mora">
+                <div class="apt-ic"><span class="material-symbols-outlined" aria-hidden="true">running_with_errors</span></div>
                 <div class="flex-1 min-w-0">
                     <div class="font-semibold text-white">@cuotasVencidas.Count cuota@(cuotasVencidas.Count == 1 ? "" : "s") en mora</div>
                     <p class="text-sm muted mt-0.5">
@@ -210,425 +213,433 @@
                 </div>
                 @if (puedePagarCuota && primeraMora is not null)
                 {
-                    <a asp-action="PagarCuota" asp-route-id="@primeraMora.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn btn-danger btn-sm shrink-0"><span class="material-symbols-outlined">payments</span>Pagar cuota vencida</a>
+                    <a asp-action="PagarCuota" asp-route-id="@primeraMora.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn btn-danger btn-sm shrink-0"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Pagar cuota vencida</a>
                 }
             </div>
         }
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" style="margin-top:1.25rem">
-            <div class="lg:col-span-2 space-y-4">
-                <section class="card" style="overflow:hidden">
-                    <div class="card-pad" style="padding-bottom:.75rem">
-                        <div class="flex items-center justify-between gap-3">
-                            <h2 class="font-semibold text-white flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">calendar_month</span>Plan de cuotas</h2>
-                            <div class="scroll-hint hide-mobile"><span class="material-symbols-outlined" style="font-size:15px">swipe</span>Deslizá</div>
+        <section class="card cred-plan" aria-labelledby="cred-plan-titulo">
+            <div class="card-pad cred-plan__head">
+                <h2 id="cred-plan-titulo" class="cred-h2"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Plan de cuotas</h2>
+                @if (cuotas.Any())
+                {
+                    <ul class="cred-dist" data-credito-distribucion>
+                        <li class="is-ok">@cuotasPagadas pagada@(cuotasPagadas == 1 ? "" : "s")</li>
+                        <li class="is-bad">@cuotasVencidas.Count vencida@(cuotasVencidas.Count == 1 ? "" : "s")</li>
+                        <li class="is-pend">@cuotasPorVencer por vencer</li>
+                        @if (cuotasCanceladas > 0)
+                        {
+                            <li class="is-off">@cuotasCanceladas cancelada@(cuotasCanceladas == 1 ? "" : "s")</li>
+                        }
+                    </ul>
+                    <div class="cred-strip" aria-hidden="true">
+                        @foreach (var cuota in cuotas.OrderBy(c => c.NumeroCuota))
+                        {
+                            <span class="@(cuota.Estado == EstadoCuota.Pagada ? "is-ok" : cuota.EstaVencida ? "is-bad" : cuota.Estado == EstadoCuota.Cancelada ? "is-off" : "is-pend")"></span>
+                        }
+                    </div>
+                }
+            </div>
+            @if (cuotas.Any())
+            {
+                <div data-oc-scroll style="--oc-scroll-min-width:52rem">
+                    <p data-oc-scroll-hint hidden class="text-xs muted-2" style="padding:0 1.25rem .75rem">Deslizá la tabla para ver capital, punitorio y acciones de pago.</p>
+                    <div data-oc-scroll-shell>
+                        <div data-oc-scroll-fade="left" hidden></div>
+                        <div data-oc-scroll-fade="right" hidden></div>
+                        <div data-oc-scroll-region tabindex="0" role="region" aria-label="Plan de cuotas del crédito" class="tbl-wrap">
+                            <table data-oc-scroll-table class="tbl cred-cuotas">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Cuota</th>
+                                        <th scope="col">Vencimiento</th>
+                                        <th scope="col" class="cred-r">Capital</th>
+                                        <th scope="col" class="cred-r">Interés</th>
+                                        <th scope="col" class="cred-r">Total</th>
+                                        <th scope="col">Punitorios</th>
+                                        <th scope="col" class="cred-r">Pagado</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col" class="cred-r">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var cuota in cuotas.OrderBy(c => c.NumeroCuota))
+                                    {
+                                        var estaVencida = cuota.EstaVencida;
+                                        var cuotaNumeroClass = cuota.Estado == EstadoCuota.Pagada ? "ok" : estaVencida ? "venc" : "";
+                                        <tr class="@(estaVencida ? "is-venc" : "")">
+                                            <td class="c-num"><span class="cred-card-label">Cuota</span> <span class="cuota-n @cuotaNumeroClass">@cuota.NumeroCuota</span></td>
+                                            <td class="c-venc" data-label="Vencimiento">
+                                                @cuota.FechaVencimiento.ToString("dd/MM/yyyy")
+                                                @if (estaVencida)
+                                                {
+                                                    <span class="chip chip-bad" style="margin-left:.3rem">+@cuota.DiasAtraso d</span>
+                                                }
+                                            </td>
+                                            @if (cuota.EsEnDolares)
+                                            {
+                                                <td class="num cred-r c-cap" data-label="Capital">@Usd(cuota.MontoCapitalUsd)</td>
+                                                <td class="num cred-r c-int" data-label="Interés">@Usd(cuota.MontoInteresUsd)</td>
+                                                <td class="num cred-r cred-strong c-tot" data-label="Total">@Usd(cuota.MontoTotalUsd)@if (cuota.SaldoEquivalentePesos.HasValue && cuota.Estado != EstadoCuota.Pagada) {<span class="block text-xs muted-2">saldo ≈ $ @cuota.SaldoEquivalentePesos.Value.ToString("N2")</span>}</td>
+                                            }
+                                            else
+                                            {
+                                            <td class="num cred-r c-cap" data-label="Capital">$ @cuota.MontoCapital.ToString("N2")</td>
+                                            <td class="num cred-r c-int" data-label="Interés">$ @cuota.MontoInteres.ToString("N2")</td>
+                                            <td class="num cred-r cred-strong c-tot" data-label="Total">$ @cuota.MontoTotal.ToString("N2")</td>
+                                            }
+                                            <td class="c-pun">
+                                                <button type="button"
+                                                        class="btn btn-ghost btn-sm punitorio-toggle"
+                                                        data-punitorio-toggle
+                                                        data-punitorio-url="@Url.Action("DetallePunitorioCuota", "Credito", new { creditoId = cr.Id, cuotaId = cuota.Id })"
+                                                        aria-expanded="false"
+                                                        aria-controls="punitorio-panel-@cuota.Id"
+                                                        aria-label="Consultar punitorios de la cuota @cuota.NumeroCuota">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                                                    <span>Consultar</span>
+                                                    <span class="material-symbols-outlined punitorio-toggle__chevron" data-punitorio-chevron aria-hidden="true">expand_more</span>
+                                                </button>
+                                            </td>
+                                            <td class="num cred-r c-pag @(cuota.MontoPagado > 0 ? "cred-pagado" : "dash")" data-label="Pagado">
+                                                @(cuota.MontoPagado > 0 ? $"$ {cuota.MontoPagado:N2}" : "—")
+                                                @if (cuota.EsEnDolares && (cuota.MontoPagadoUsd ?? 0m) > 0m)
+                                                {
+                                                    <span class="block text-xs muted-2">cancela @Usd(cuota.MontoPagadoUsd)</span>
+                                                }
+                                                @if (cuota.FechaPago.HasValue)
+                                                {
+                                                    <span class="block text-xs muted-2">@cuota.FechaPago.Value.ToString("dd/MM/yyyy")</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(cuota.MedioPago))
+                                                {
+                                                    <span class="block text-xs muted-2">@cuota.MedioPago</span>
+                                                }
+                                                @if (cuota.RecargoMedioPago != 0)
+                                                {
+                                                    <span class="block text-xs" style="color:var(--pal-warning-400);font-weight:400">@(cuota.RecargoMedioPago > 0 ? "+ recargo" : "− desc.") $ @Math.Abs(cuota.RecargoMedioPago).ToString("N2")</span>
+                                                }
+                                            </td>
+                                            <td class="c-est"><span class="chip @CuotaChip(cuota.Estado, estaVencida)">@(estaVencida && cuota.Estado == EstadoCuota.Pendiente ? "Vencida" : cuota.EstadoTexto)</span></td>
+                                            <td class="cred-r c-acc">
+                                                @if (puedePagarCuota && (cuota.Estado == EstadoCuota.Pendiente || cuota.Estado == EstadoCuota.Vencida || cuota.Estado == EstadoCuota.Parcial))
+                                                {
+                                                    <a asp-action="PagarCuota" asp-route-id="@cuota.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn @(estaVencida ? "btn-danger" : "btn-soft") btn-sm">Pagar<span class="sr-only"> cuota @cuota.NumeroCuota</span></a>
+                                                }
+                                                else if (cuota.Estado == EstadoCuota.Pagada && !string.IsNullOrEmpty(cuota.ComprobantePago))
+                                                {
+                                                    <span class="text-xs muted-2" title="@cuota.ComprobantePago">Comprobante</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
                         </div>
                     </div>
-                    @if (cuotas.Any())
+                </div>
+                <p class="cred-nota">Abrí el detalle de cada cuota para consultar el cálculo al día, el importe aplicado pendiente y su historial.</p>
+                <div class="punitorio-panels">
+                    @foreach (var cuota in cuotas.OrderBy(c => c.NumeroCuota))
                     {
-                        <div data-oc-scroll style="--oc-scroll-min-width:74rem">
-                            <p data-oc-scroll-hint hidden class="text-xs muted-2" style="padding:0 1.25rem .75rem">Deslizá la tabla para ver capital, punitorio y acciones de pago.</p>
-                            <div data-oc-scroll-shell>
-                                <div data-oc-scroll-fade="left" hidden></div>
-                                <div data-oc-scroll-fade="right" hidden></div>
-                                <div data-oc-scroll-region tabindex="0" role="region" aria-label="Plan de cuotas del crédito" class="tbl-wrap">
-                                    <table data-oc-scroll-table class="tbl">
-                                        <thead>
-                                            <tr>
-                                                <th>Cuota</th>
-                                                <th>Vencimiento</th>
-                                                <th style="text-align:right">Capital</th>
-                                                <th style="text-align:right">Interés</th>
-                                                <th style="text-align:right">Total</th>
-                                                <th>Punitorios</th>
-                                                <th style="text-align:right">Pagado</th>
-                                                <th>Estado</th>
-                                                <th style="text-align:right">Acción</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach (var cuota in cuotas.OrderBy(c => c.NumeroCuota))
-                                            {
-                                                var estaVencida = cuota.EstaVencida;
-                                                var cuotaNumeroClass = cuota.Estado == EstadoCuota.Pagada ? "ok" : estaVencida ? "venc" : "";
-                                                <tr class="@(estaVencida ? "is-venc" : "")">
-                                                    <td><span class="cuota-n @cuotaNumeroClass">@cuota.NumeroCuota</span></td>
-                                                    <td>
-                                                        @cuota.FechaVencimiento.ToString("dd/MM/yyyy")
-                                                        @if (estaVencida)
-                                                        {
-                                                            <span class="chip chip-bad" style="margin-left:.3rem">+@cuota.DiasAtraso d</span>
-                                                        }
-                                                    </td>
-                                                    @if (cuota.EsEnDolares)
-                                                    {
-                                                        <td class="num" style="text-align:right">@Usd(cuota.MontoCapitalUsd)</td>
-                                                        <td class="num" style="text-align:right">@Usd(cuota.MontoInteresUsd)</td>
-                                                        <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">@Usd(cuota.MontoTotalUsd)@if (cuota.SaldoEquivalentePesos.HasValue && cuota.Estado != EstadoCuota.Pagada) {<span class="block text-xs muted-2">saldo ≈ $ @cuota.SaldoEquivalentePesos.Value.ToString("N2")</span>}</td>
-                                                    }
-                                                    else
-                                                    {
-                                                    <td class="num" style="text-align:right">$ @cuota.MontoCapital.ToString("N2")</td>
-                                                    <td class="num" style="text-align:right">$ @cuota.MontoInteres.ToString("N2")</td>
-                                                    <td class="num" style="text-align:right;font-weight:600;color:var(--pal-white)">$ @cuota.MontoTotal.ToString("N2")</td>
-                                                    }
-                                                    <td>
-                                                        <button type="button"
-                                                                class="btn btn-ghost btn-sm punitorio-toggle"
-                                                                data-punitorio-toggle
-                                                                data-punitorio-url="@Url.Action("DetallePunitorioCuota", "Credito", new { creditoId = cr.Id, cuotaId = cuota.Id })"
-                                                                aria-expanded="false"
-                                                                aria-controls="punitorio-panel-@cuota.Id"
-                                                                aria-label="Consultar punitorios de la cuota @cuota.NumeroCuota">
-                                                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                                                            <span>Consultar</span>
-                                                            <span class="material-symbols-outlined punitorio-toggle__chevron" data-punitorio-chevron aria-hidden="true">expand_more</span>
-                                                        </button>
-                                                    </td>
-                                                    <td class="num @(cuota.MontoPagado > 0 ? "" : "dash")" style="text-align:right;@(cuota.MontoPagado > 0 ? "color:var(--pal-success-400)" : "")">
-                                                        @(cuota.MontoPagado > 0 ? $"$ {cuota.MontoPagado:N2}" : "—")
-                                                        @if (cuota.EsEnDolares && (cuota.MontoPagadoUsd ?? 0m) > 0m)
-                                                        {
-                                                            <span class="block text-xs muted-2">cancela @Usd(cuota.MontoPagadoUsd)</span>
-                                                        }
-                                                        @if (cuota.FechaPago.HasValue)
-                                                        {
-                                                            <span class="block text-xs muted-2">@cuota.FechaPago.Value.ToString("dd/MM/yyyy")</span>
-                                                        }
-                                                        @if (!string.IsNullOrWhiteSpace(cuota.MedioPago))
-                                                        {
-                                                            <span class="block text-xs muted-2">@cuota.MedioPago</span>
-                                                        }
-                                                        @if (cuota.RecargoMedioPago != 0)
-                                                        {
-                                                            <span class="block text-xs" style="color:var(--pal-warning-400);font-weight:400">@(cuota.RecargoMedioPago > 0 ? "+ recargo" : "− desc.") $ @Math.Abs(cuota.RecargoMedioPago).ToString("N2")</span>
-                                                        }
-                                                    </td>
-                                                    <td><span class="chip @CuotaChip(cuota.Estado, estaVencida)">@(estaVencida && cuota.Estado == EstadoCuota.Pendiente ? "Vencida" : cuota.EstadoTexto)</span></td>
-                                                    <td style="text-align:right">
-                                                        @if (puedePagarCuota && (cuota.Estado == EstadoCuota.Pendiente || cuota.Estado == EstadoCuota.Vencida || cuota.Estado == EstadoCuota.Parcial))
-                                                        {
-                                                            <a asp-action="PagarCuota" asp-route-id="@cuota.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn @(estaVencida ? "btn-danger" : "btn-soft") btn-sm">Pagar</a>
-                                                        }
-                                                        else if (cuota.Estado == EstadoCuota.Pagada && !string.IsNullOrEmpty(cuota.ComprobantePago))
-                                                        {
-                                                            <span class="text-xs muted-2" title="@cuota.ComprobantePago">Comprobante</span>
-                                                        }
-                                                    </td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                        <tfoot>
-                                            <tr style="background:color-mix(in srgb, var(--pal-neutral-925) 50%, transparent)">
-                                                <td colspan="9" style="padding:.7rem 1rem;color:var(--muted)">
-                                                    Abrí el detalle de cada cuota para consultar el cálculo al día, el importe aplicado pendiente y su historial.
-                                                </td>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                            </div>
+                        <div id="punitorio-panel-@cuota.Id"
+                             data-punitorio-panel
+                             aria-live="polite"
+                             aria-busy="false"
+                             tabindex="-1"
+                             hidden>
+                            <p class="punitorio-loading">El detalle se cargará al abrir este panel.</p>
                         </div>
-                        <div class="punitorio-panels">
-                            @foreach (var cuota in cuotas.OrderBy(c => c.NumeroCuota))
-                            {
-                                <div id="punitorio-panel-@cuota.Id"
-                                     data-punitorio-panel
-                                     aria-live="polite"
-                                     aria-busy="false"
-                                     tabindex="-1"
-                                     hidden>
-                                    <p class="punitorio-loading">El detalle se cargará al abrir este panel.</p>
-                                </div>
-                            }
-                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty">
+                    <div class="empty-ic"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></div>
+                    <h3>Sin cuotas generadas aún</h3>
+                    <p>El plan de cuotas aparecerá cuando el crédito esté activo o generado.</p>
+                </div>
+            }
+        </section>
+
+        <aside class="cred-info" aria-label="Información del crédito">
+            <div class="card card-pad">
+                <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px" aria-hidden="true">savings</span>Resumen financiero</h2>
+                <div class="result-card" style="padding:.85rem 1rem">
+                    <div class="result-label">@(enDolares ? "Total a cobrar en dólares (capital + interés)" : "Total a cobrar (capital + interés)")</div>
+                    <div class="result-value" style="font-size:1.5rem">@(enDolares ? Usd(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)) : "$ " + cr.TotalAPagar.ToString("N2"))</div>
+                </div>
+                <dl class="kv mt-3">
+                    @if (enDolares)
+                    {
+                        <div class="kv-row"><dt>Moneda</dt><dd><span class="chip chip-info">Dólares (referenciado)</span></dd></div>
+                        <div class="kv-row"><dt>Capital financiado</dt><dd class="num">@Usd(cr.MontoFinanciadoUsd)</dd></div>
+                        <div class="kv-row"><dt>Cotización de origen</dt><dd class="num">$ @cr.TipoCambioOrigen?.ToString("N4")</dd></div>
+                        <div class="kv-row"><dt>Financiado en pesos al origen</dt><dd class="num">$ @cr.MontoAprobado.ToString("N2")</dd></div>
                     }
                     else
                     {
-                        <div class="empty">
-                            <div class="empty-ic"><span class="material-symbols-outlined">receipt_long</span></div>
-                            <h3>Sin cuotas generadas aún</h3>
-                            <p>El plan de cuotas aparecerá cuando el crédito esté activo o generado.</p>
-                        </div>
+                    <div class="kv-row"><dt>Monto solicitado</dt><dd class="num">$ @cr.MontoSolicitado.ToString("N2")</dd></div>
+                    <div class="kv-row"><dt>Monto aprobado</dt><dd class="num">$ @cr.MontoAprobado.ToString("N2")</dd></div>
                     }
-                </section>
+                    <div class="kv-row"><dt>Tasa mensual</dt><dd>@cr.TasaInteres.ToString("N2")%</dd></div>
+                    <div class="kv-row">
+                        <dt>CFTEA</dt>
+                        @if (enDolares)
+                        {
+                            @* 4.6: el CFTEA se calcula sobre importes en pesos; en un crédito en dólares compararía equivalentes redondeados y daría un valor engañoso. *@
+                            <dd class="muted-2">No aplica a créditos en dólares</dd>
+                        }
+                        else if (cr.CfteaPresentacion.HasValue)
+                        {
+                            <dd>@cr.CfteaPresentacion.Value.ToString("N2")%</dd>
+                        }
+                        else
+                        {
+                            <dd class="muted-2">No calculado</dd>
+                        }
+                    </div>
+                    @if (enDolares)
+                    {
+                        <div class="kv-row"><dt>Monto por cuota</dt><dd class="num">@Usd(cuotas.OrderBy(c => c.NumeroCuota).FirstOrDefault()?.MontoTotalUsd)</dd></div>
+                        <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">@Usd(cr.SaldoPendienteUsd)</dd></div>
+                        @if (cr.SaldoEquivalentePesos.HasValue)
+                        {
+                            <div class="kv-row"><dt>@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cr.OrigenEquivalente) ? "Equivalente en pesos hoy" : "Equivalente en pesos (no actual)")</dt><dd class="num">$ @cr.SaldoEquivalentePesos.Value.ToString("N2") <span class="text-xs muted-2" data-etiqueta-cotizacion>@cr.EtiquetaEquivalente</span></dd></div>
+                        }
+                    }
+                    else
+                    {
+                    <div class="kv-row"><dt>Monto por cuota</dt><dd class="num">$ @cr.MontoCuota.ToString("N2")</dd></div>
+                    <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">$ @cr.SaldoPendiente.ToString("N2")</dd></div>
+                    }
+                </dl>
             </div>
 
-            <aside class="space-y-4">
+            <div class="card card-pad">
+                <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px" aria-hidden="true">person</span>Cliente</h2>
+                <div class="flex items-center gap-3">
+                    <div class="avatar avatar-lg">@Iniciales(cliente.NombreCompleto)</div>
+                    <div class="min-w-0">
+                        <div class="font-medium text-white">@cliente.NombreCompleto</div>
+                        <div class="text-xs muted-2 mono">DNI @cliente.NumeroDocumento</div>
+                        <span class="chip chip-ok" style="margin-top:.4rem"><span class="material-symbols-outlined" aria-hidden="true">verified</span>Cliente</span>
+                    </div>
+                </div>
+                <dl class="kv mt-3">
+                    @if (!string.IsNullOrEmpty(cliente.Telefono))
+                    {
+                        <div class="kv-row"><dt>Teléfono</dt><dd>@cliente.Telefono</dd></div>
+                    }
+                    @if (!string.IsNullOrEmpty(cliente.Email))
+                    {
+                        <div class="kv-row"><dt>Email</dt><dd>@cliente.Email</dd></div>
+                    }
+                    @if (cliente.Sueldo.HasValue)
+                    {
+                        <div class="kv-row"><dt>Ingreso declarado</dt><dd class="num">$ @cliente.Sueldo.Value.ToString("N2")</dd></div>
+                    }
+                    <div class="kv-row"><dt>Riesgo</dt><dd>@cliente.PuntajeRiesgo.ToString("N0") pts</dd></div>
+                    @if (Model.CupoGlobalDisponible.HasValue && !Model.CupoGlobalConError)
+                    {
+                        <div class="kv-row"><dt>Crédito disponible</dt><dd class="num">$ @Model.CupoGlobalDisponible.Value.ToString("N2")</dd></div>
+                    }
+                </dl>
+                <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="btn btn-ghost btn-sm btn-block" style="margin-top:.9rem">Ver legajo del cliente<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+            </div>
+
+            @if (cr.FuenteRestriccionCuotasSnap != null || cr.CuotasMaximasPermitidas.HasValue || cr.MaxCuotasBaseSnap.HasValue)
+            {
+                <div class="card card-pad" data-credito-restriccion-cuotas>
+                    <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px" aria-hidden="true">rule</span>Restricción de cuotas</h2>
+                    <div class="doc-row">
+                        <div class="doc-ic"><span class="material-symbols-outlined" aria-hidden="true">@(esRestriccionProducto ? "inventory_2" : "settings")</span></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm text-white">@restriccionCuotasLabel</div>
+                            <div class="text-xs muted-2">
+                                Fuente snapshot:
+                                @if (esRestriccionProducto)
+                                {
+                                    <span>"Producto"</span>
+                                }
+                                else if (esRestriccionGlobal)
+                                {
+                                    <span>"Global"</span>
+                                }
+                                else
+                                {
+                                    <span>@(fuenteRestriccionCuotas ?? "Sin fuente")</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <dl class="kv mt-3">
+                        @if (cr.MaxCuotasBaseSnap.HasValue)
+                        {
+                            <div class="kv-row"><dt>Máx. cuotas base</dt><dd>@cr.MaxCuotasBaseSnap.Value</dd></div>
+                        }
+                        @if (cr.CuotasMaximasPermitidas.HasValue)
+                        {
+                            <div class="kv-row"><dt>Máx. cuotas efectivo</dt><dd>@cr.CuotasMaximasPermitidas.Value</dd></div>
+                        }
+                        @if (cr.ProductoIdRestrictivoSnap.HasValue)
+                        {
+                            <div class="kv-row"><dt>ProductoIdRestrictivoSnap</dt><dd class="mono">snapshot #@cr.ProductoIdRestrictivoSnap.Value</dd></div>
+                        }
+                    </dl>
+                </div>
+            }
+
+            @if (contratoVentaCredito != null)
+            {
                 <div class="card card-pad">
-                    <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px">person</span>Cliente</h3>
+                    <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px" aria-hidden="true">receipt_long</span>Venta asociada</h2>
+                    <div class="doc-row">
+                        <div class="doc-ic"><span class="material-symbols-outlined" aria-hidden="true">contract</span></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm text-white">Contrato @contratoVentaCredito.NumeroContrato</div>
+                            <div class="text-xs muted-2">Pagaré @contratoVentaCredito.NumeroPagare · @contratoVentaCredito.FechaGeneracionUtc.AHoraComercial().ToString("dd/MM/yyyy")</div>
+                        </div>
+                        @if (!await DescuentoVisibilidad.DebeDenegarVentaAsync(contratoVentaCredito.VentaId))
+                        {
+                            <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@contratoVentaCredito.VentaId" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" aria-label="Ver contrato"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></a>
+                        }
+                    </div>
+                    <dl class="kv mt-3">
+                        <div class="kv-row"><dt>Estado documento</dt><dd>@contratoVentaCredito.EstadoDocumento</dd></div>
+                        <div class="kv-row"><dt>Usuario</dt><dd>@contratoVentaCredito.UsuarioGeneracion</dd></div>
+                    </dl>
+                </div>
+            }
+
+            @await Component.InvokeAsync("DocumentosOperacion", new { creditoId = Model.Credito.Id })
+
+            @if (Model.Garante != null)
+            {
+                <div class="card card-pad">
+                    <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px" aria-hidden="true">shield_person</span>Garante</h2>
                     <div class="flex items-center gap-3">
-                        <div class="avatar avatar-lg">@Iniciales(cliente.NombreCompleto)</div>
+                        <div class="avatar avatar--slate">@Iniciales(Model.Garante.NombreCompleto)</div>
                         <div class="min-w-0">
-                            <div class="font-medium text-white">@cliente.NombreCompleto</div>
-                            <div class="text-xs muted-2 mono">DNI @cliente.NumeroDocumento</div>
-                            <span class="chip chip-ok" style="margin-top:.4rem"><span class="material-symbols-outlined">verified</span>Cliente</span>
+                            <a asp-controller="Cliente" asp-action="Details" asp-route-id="@Model.Garante.Id" class="font-medium text-white" style="text-decoration:none">@Model.Garante.NombreCompleto</a>
+                            <div class="text-xs muted-2 mono">DNI @Model.Garante.NumeroDocumento</div>
                         </div>
                     </div>
-                    <dl class="kv mt-3">
-                        @if (!string.IsNullOrEmpty(cliente.Telefono))
-                        {
-                            <div class="kv-row"><dt>Teléfono</dt><dd>@cliente.Telefono</dd></div>
-                        }
-                        @if (!string.IsNullOrEmpty(cliente.Email))
-                        {
-                            <div class="kv-row"><dt>Email</dt><dd>@cliente.Email</dd></div>
-                        }
-                        @if (cliente.Sueldo.HasValue)
-                        {
-                            <div class="kv-row"><dt>Ingreso declarado</dt><dd class="num">$ @cliente.Sueldo.Value.ToString("N2")</dd></div>
-                        }
-                        <div class="kv-row"><dt>Riesgo</dt><dd>@cliente.PuntajeRiesgo.ToString("N0") pts</dd></div>
-                        @if (Model.CupoGlobalDisponible.HasValue && !Model.CupoGlobalConError)
-                        {
-                            <div class="kv-row"><dt>Crédito disponible</dt><dd class="num">$ @Model.CupoGlobalDisponible.Value.ToString("N2")</dd></div>
-                        }
-                    </dl>
-                    <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="btn btn-ghost btn-sm btn-block" style="margin-top:.9rem">Ver legajo del cliente<span class="material-symbols-outlined">chevron_right</span></a>
                 </div>
+            }
 
+            @if (Model.CupoGlobalConError || Model.CupoGlobalDisponible.HasValue)
+            {
                 <div class="card card-pad">
-                    <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">savings</span>Resumen financiero</h3>
-                    <div class="result-card" style="padding:.85rem 1rem">
-                        <div class="result-label">@(enDolares ? "Total a cobrar en dólares (capital + interés)" : "Total a cobrar (capital + interés)")</div>
-                        <div class="result-value" style="font-size:1.5rem">@(enDolares ? Usd(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)) : "$ " + cr.TotalAPagar.ToString("N2"))</div>
-                    </div>
-                    <dl class="kv mt-3">
-                        @if (enDolares)
-                        {
-                            <div class="kv-row"><dt>Moneda</dt><dd><span class="chip chip-info">Dólares (referenciado)</span></dd></div>
-                            <div class="kv-row"><dt>Capital financiado</dt><dd class="num">@Usd(cr.MontoFinanciadoUsd)</dd></div>
-                            <div class="kv-row"><dt>Cotización de origen</dt><dd class="num">$ @cr.TipoCambioOrigen?.ToString("N4")</dd></div>
-                            <div class="kv-row"><dt>Financiado en pesos al origen</dt><dd class="num">$ @cr.MontoAprobado.ToString("N2")</dd></div>
-                        }
-                        else
-                        {
-                        <div class="kv-row"><dt>Monto solicitado</dt><dd class="num">$ @cr.MontoSolicitado.ToString("N2")</dd></div>
-                        <div class="kv-row"><dt>Monto aprobado</dt><dd class="num">$ @cr.MontoAprobado.ToString("N2")</dd></div>
-                        }
-                        <div class="kv-row"><dt>Tasa mensual</dt><dd>@cr.TasaInteres.ToString("N2")%</dd></div>
-                        <div class="kv-row">
-                            <dt>CFTEA</dt>
-                            @if (enDolares)
-                            {
-                                @* 4.6: el CFTEA se calcula sobre importes en pesos; en un crédito en dólares compararía equivalentes redondeados y daría un valor engañoso. *@
-                                <dd class="muted-2">No aplica a créditos en dólares</dd>
-                            }
-                            else if (cr.CfteaPresentacion.HasValue)
-                            {
-                                <dd>@cr.CfteaPresentacion.Value.ToString("N2")%</dd>
-                            }
-                            else
-                            {
-                                <dd class="muted-2">No calculado</dd>
-                            }
+                    <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px" aria-hidden="true">account_balance_wallet</span>Cupo global</h2>
+                    @if (Model.CupoGlobalConError)
+                    {
+                        <div class="alert alert-warn"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>@(Model.CupoGlobalMensajeError ?? "No se pudo calcular el cupo")</span></div>
+                    }
+                    else
+                    {
+                        <div class="result-card is-ok">
+                            <div class="result-label">Disponible</div>
+                            <div class="result-value" style="font-size:1.5rem">$ @Model.CupoGlobalDisponible!.Value.ToString("N2")</div>
                         </div>
-                        @if (enDolares)
+                        @if (!string.IsNullOrEmpty(Model.CupoGlobalOrigenLimite))
                         {
-                            <div class="kv-row"><dt>Monto por cuota</dt><dd class="num">@Usd(cuotas.OrderBy(c => c.NumeroCuota).FirstOrDefault()?.MontoTotalUsd)</dd></div>
-                            <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">@Usd(cr.SaldoPendienteUsd)</dd></div>
-                            @if (cr.SaldoEquivalentePesos.HasValue)
-                            {
-                                <div class="kv-row"><dt>@(TheBuryProject.Services.Moneda.ReferenciaCotizacion.EsActual(cr.OrigenEquivalente) ? "Equivalente en pesos hoy" : "Equivalente en pesos (no actual)")</dt><dd class="num">$ @cr.SaldoEquivalentePesos.Value.ToString("N2") <span class="text-xs muted-2" data-etiqueta-cotizacion>@cr.EtiquetaEquivalente</span></dd></div>
-                            }
+                            <p class="hint">Origen: @Model.CupoGlobalOrigenLimite</p>
                         }
-                        else
-                        {
-                        <div class="kv-row"><dt>Monto por cuota</dt><dd class="num">$ @cr.MontoCuota.ToString("N2")</dd></div>
-                        <div class="kv-row"><dt>Saldo pendiente</dt><dd class="num">$ @cr.SaldoPendiente.ToString("N2")</dd></div>
-                        }
-                    </dl>
+                    }
                 </div>
+            }
 
-                @if (cr.FuenteRestriccionCuotasSnap != null || cr.CuotasMaximasPermitidas.HasValue || cr.MaxCuotasBaseSnap.HasValue)
-                {
-                    <div class="card card-pad" data-credito-restriccion-cuotas>
-                        <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">rule</span>Restricción de cuotas</h3>
-                        <div class="doc-row">
-                            <div class="doc-ic"><span class="material-symbols-outlined">@(esRestriccionProducto ? "inventory_2" : "settings")</span></div>
-                            <div class="flex-1 min-w-0">
-                                <div class="text-sm text-white">@restriccionCuotasLabel</div>
-                                <div class="text-xs muted-2">
-                                    Fuente snapshot:
-                                    @if (esRestriccionProducto)
-                                    {
-                                        <span>"Producto"</span>
-                                    }
-                                    else if (esRestriccionGlobal)
-                                    {
-                                        <span>"Global"</span>
-                                    }
-                                    else
-                                    {
-                                        <span>@(fuenteRestriccionCuotas ?? "Sin fuente")</span>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                        <dl class="kv mt-3">
-                            @if (cr.MaxCuotasBaseSnap.HasValue)
-                            {
-                                <div class="kv-row"><dt>Máx. cuotas base</dt><dd>@cr.MaxCuotasBaseSnap.Value</dd></div>
-                            }
-                            @if (cr.CuotasMaximasPermitidas.HasValue)
-                            {
-                                <div class="kv-row"><dt>Máx. cuotas efectivo</dt><dd>@cr.CuotasMaximasPermitidas.Value</dd></div>
-                            }
-                            @if (cr.ProductoIdRestrictivoSnap.HasValue)
-                            {
-                                <div class="kv-row"><dt>ProductoIdRestrictivoSnap</dt><dd class="mono">snapshot #@cr.ProductoIdRestrictivoSnap.Value</dd></div>
-                            }
-                        </dl>
-                    </div>
-                }
-
-                @if (contratoVentaCredito != null)
-                {
-                    <div class="card card-pad">
-                        <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px">receipt_long</span>Venta asociada</h3>
-                        <div class="doc-row">
-                            <div class="doc-ic"><span class="material-symbols-outlined">contract</span></div>
-                            <div class="flex-1 min-w-0">
-                                <div class="text-sm text-white">Contrato @contratoVentaCredito.NumeroContrato</div>
-                                <div class="text-xs muted-2">Pagaré @contratoVentaCredito.NumeroPagare · @contratoVentaCredito.FechaGeneracionUtc.AHoraComercial().ToString("dd/MM/yyyy")</div>
-                            </div>
-                            @if (!await DescuentoVisibilidad.DebeDenegarVentaAsync(contratoVentaCredito.VentaId))
-                            {
-                                <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@contratoVentaCredito.VentaId" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" aria-label="Ver contrato"><span class="material-symbols-outlined">open_in_new</span></a>
-                            }
-                        </div>
-                        <dl class="kv mt-3">
-                            <div class="kv-row"><dt>Estado documento</dt><dd>@contratoVentaCredito.EstadoDocumento</dd></div>
-                            <div class="kv-row"><dt>Usuario</dt><dd>@contratoVentaCredito.UsuarioGeneracion</dd></div>
-                        </dl>
-                    </div>
-                }
-
-                @await Component.InvokeAsync("DocumentosOperacion", new { creditoId = Model.Credito.Id })
-
-                @if (Model.Garante != null)
-                {
-                    <div class="card card-pad">
-                        <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px">shield_person</span>Garante</h3>
-                        <div class="flex items-center gap-3">
-                            <div class="avatar avatar--slate">@Iniciales(Model.Garante.NombreCompleto)</div>
-                            <div class="min-w-0">
-                                <a asp-controller="Cliente" asp-action="Details" asp-route-id="@Model.Garante.Id" class="font-medium text-white" style="text-decoration:none">@Model.Garante.NombreCompleto</a>
-                                <div class="text-xs muted-2 mono">DNI @Model.Garante.NumeroDocumento</div>
-                            </div>
-                        </div>
-                    </div>
-                }
-
-                @if (Model.CupoGlobalConError || Model.CupoGlobalDisponible.HasValue)
-                {
-                    <div class="card card-pad">
-                        <h3 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">account_balance_wallet</span>Cupo global</h3>
-                        @if (Model.CupoGlobalConError)
-                        {
-                            <div class="alert alert-warn"><span class="material-symbols-outlined">warning</span><span>@(Model.CupoGlobalMensajeError ?? "No se pudo calcular el cupo")</span></div>
-                        }
-                        else
-                        {
-                            <div class="result-card is-ok">
-                                <div class="result-label">Disponible</div>
-                                <div class="result-value" style="font-size:1.5rem">$ @Model.CupoGlobalDisponible!.Value.ToString("N2")</div>
-                            </div>
-                            @if (!string.IsNullOrEmpty(Model.CupoGlobalOrigenLimite))
-                            {
-                                <p class="hint">Origen: @Model.CupoGlobalOrigenLimite</p>
-                            }
-                        }
-                    </div>
-                }
-
-                @if (puedeCancelar)
-                {
-                    <div class="card card-pad" style="border-color:color-mix(in srgb, var(--pal-danger-500) 25%, transparent)">
-                        <h3 class="font-semibold text-white mb-1">Zona sensible</h3>
-                        <p class="text-sm muted mb-3">Cancelar el crédito anula las cuotas pendientes y vencidas (no se puede si hay cuotas con pago parcial). Esta acción queda registrada en el historial.</p>
-                        <button type="button" id="btn-cancelar" class="btn btn-ghost btn-sm btn-block" style="color:var(--pal-danger-400);border-color:color-mix(in srgb, var(--pal-danger-500) 30%, transparent)" data-credito-modal-action="open" data-credito-modal-target="cancelar"><span class="material-symbols-outlined">cancel</span>Cancelar crédito</button>
-                    </div>
-                }
-            </aside>
-        </div>
+            @if (puedeCancelar)
+            {
+                <div class="card card-pad cred-sensible">
+                    <h2 class="font-semibold text-white mb-1">Zona sensible</h2>
+                    <p class="text-sm muted mb-3">Cancelar el crédito anula las cuotas pendientes y vencidas (no se puede si hay cuotas con pago parcial). Esta acción queda registrada en el historial.</p>
+                    <button type="button" id="btn-cancelar" class="btn btn-ghost btn-sm btn-block" style="color:var(--pal-danger-400);border-color:color-mix(in srgb, var(--pal-danger-500) 30%, transparent)" data-credito-dialog-open="cancelar" aria-haspopup="dialog"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Cancelar crédito</button>
+                </div>
+            }
+        </aside>
     </div>
-</div>
 
-<div id="modal-aprobar" class="overlay hidden" data-credito-modal="aprobar" role="dialog" aria-modal="true" aria-labelledby="modal-aprobar-title">
-    <div class="modal">
-        <div class="modal-card card card-pad" style="max-width:460px">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg grid place-items-center shrink-0" style="background:color-mix(in srgb, var(--pal-success-500) 12%, transparent);border:1px solid color-mix(in srgb, var(--pal-success-500) 30%, transparent)"><span class="material-symbols-outlined" style="color:var(--pal-success-400)">check_circle</span></div>
-                <div class="flex-1"><h3 id="modal-aprobar-title" class="font-semibold text-white">Aprobar crédito</h3><p class="text-sm muted mt-0.5">Se generará el plan de cuotas y el crédito pasará a estado activo.</p></div>
-                <button type="button" class="btn btn-ghost btn-sm" data-credito-modal-action="close" aria-label="Cerrar"><span class="material-symbols-outlined">close</span></button>
+<dialog id="modal-aprobar" class="cred-dlg" data-credito-dialog="aprobar" aria-labelledby="modal-aprobar-title" aria-describedby="modal-aprobar-desc">
+    <div class="cred-dlg__body">
+        <div class="cred-dlg__head">
+            <span class="cred-dlg__icon is-ok" aria-hidden="true"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span></span>
+            <div class="min-w-0 flex-1">
+                <h2 id="modal-aprobar-title" class="font-semibold text-white">Aprobar crédito</h2>
+                <p id="modal-aprobar-desc" class="text-sm muted mt-0.5">Se generará el plan de cuotas y el crédito pasará a estado activo.</p>
             </div>
-            <form asp-action="Aprobar" method="post" style="margin-top:1rem">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@cr.Id" />
-                @if (!string.IsNullOrEmpty(returnUrl))
-                {
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                }
-                <div class="flex justify-end gap-2 mt-4 pt-4" style="border-top:1px solid var(--line)">
-                    <button type="button" class="btn btn-ghost" data-credito-modal-action="close">Cancelar</button>
-                    <button type="submit" class="btn btn-success"><span class="material-symbols-outlined">check</span>Aprobar</button>
-                </div>
-            </form>
+            <button type="button" class="btn btn-ghost btn-sm" data-credito-dialog-close aria-label="Cerrar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
         </div>
-    </div>
-</div>
-
-<div id="modal-rechazar" class="overlay hidden" data-credito-modal="rechazar" role="dialog" aria-modal="true" aria-labelledby="modal-rechazar-title">
-    <div class="modal">
-        <div class="modal-card card card-pad" style="max-width:460px">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg grid place-items-center shrink-0" style="background:color-mix(in srgb, var(--pal-danger-500) 12%, transparent);border:1px solid color-mix(in srgb, var(--pal-danger-500) 30%, transparent)"><span class="material-symbols-outlined" style="color:var(--pal-danger-400)">block</span></div>
-                <div class="flex-1"><h3 id="modal-rechazar-title" class="font-semibold text-white">Rechazar crédito</h3><p class="text-sm muted mt-0.5">El crédito quedará marcado como rechazado. Indicá el motivo.</p></div>
-                <button type="button" class="btn btn-ghost btn-sm" data-credito-modal-action="close" aria-label="Cerrar"><span class="material-symbols-outlined">close</span></button>
+        <form asp-action="Aprobar" method="post" data-prevent-double-submit>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@cr.Id" />
+            @if (!string.IsNullOrEmpty(returnUrl))
+            {
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+            }
+            <div class="cred-dlg__actions">
+                <button type="button" class="btn btn-ghost" data-credito-dialog-close autofocus>Cancelar</button>
+                <button type="submit" class="btn btn-success"><span class="material-symbols-outlined" aria-hidden="true">check</span>Aprobar</button>
             </div>
-            <form asp-action="Rechazar" method="post" style="margin-top:1rem">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@cr.Id" />
-                @if (!string.IsNullOrEmpty(returnUrl))
-                {
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                }
-                <label class="label" for="credito-rechazar-motivo">Motivo del rechazo <span class="req">*</span></label>
-                <textarea class="field" id="credito-rechazar-motivo" name="motivo" placeholder="Ej. relación cuota/ingreso excedida..." required></textarea>
-                <div class="flex justify-end gap-2 mt-4 pt-4" style="border-top:1px solid var(--line)">
-                    <button type="button" class="btn btn-ghost" data-credito-modal-action="close">Cancelar</button>
-                    <button type="submit" class="btn btn-danger"><span class="material-symbols-outlined">block</span>Rechazar</button>
-                </div>
-            </form>
-        </div>
+        </form>
     </div>
-</div>
+</dialog>
 
-<div id="modal-cancelar" class="overlay hidden" data-credito-modal="cancelar" role="dialog" aria-modal="true" aria-labelledby="modal-cancelar-title">
-    <div class="modal">
-        <div class="modal-card card card-pad" style="max-width:460px">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-lg grid place-items-center shrink-0" style="background:color-mix(in srgb, var(--pal-danger-500) 12%, transparent);border:1px solid color-mix(in srgb, var(--pal-danger-500) 30%, transparent)"><span class="material-symbols-outlined" style="color:var(--pal-danger-400)">cancel</span></div>
-                <div class="flex-1"><h3 id="modal-cancelar-title" class="font-semibold text-white">Cancelar crédito @creditoNumero</h3><p class="text-sm muted mt-0.5">Se anularán las cuotas pendientes. El historial se conserva.</p></div>
-                <button type="button" class="btn btn-ghost btn-sm" data-credito-modal-action="close" aria-label="Cerrar"><span class="material-symbols-outlined">close</span></button>
+<dialog id="modal-rechazar" class="cred-dlg" data-credito-dialog="rechazar" aria-labelledby="modal-rechazar-title" aria-describedby="modal-rechazar-desc">
+    <div class="cred-dlg__body">
+        <div class="cred-dlg__head">
+            <span class="cred-dlg__icon is-bad" aria-hidden="true"><span class="material-symbols-outlined" aria-hidden="true">block</span></span>
+            <div class="min-w-0 flex-1">
+                <h2 id="modal-rechazar-title" class="font-semibold text-white">Rechazar crédito</h2>
+                <p id="modal-rechazar-desc" class="text-sm muted mt-0.5">El crédito quedará marcado como rechazado. Indicá el motivo.</p>
             </div>
-            <form asp-action="Cancelar" method="post" style="margin-top:1rem">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@cr.Id" />
-                @if (!string.IsNullOrEmpty(returnUrl))
-                {
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                }
-                <label class="label" for="credito-cancelar-motivo">Motivo de cancelación <span class="req">*</span></label>
-                <textarea class="field" id="credito-cancelar-motivo" name="motivo" placeholder="Ej. acuerdo de refinanciación..." required></textarea>
-                <div class="flex justify-end gap-2 mt-4 pt-4" style="border-top:1px solid var(--line)">
-                    <button type="button" class="btn btn-ghost" data-credito-modal-action="close">Volver</button>
-                    <button type="submit" class="btn btn-danger"><span class="material-symbols-outlined">cancel</span>Confirmar cancelación</button>
-                </div>
-            </form>
+            <button type="button" class="btn btn-ghost btn-sm" data-credito-dialog-close aria-label="Cerrar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
         </div>
+        <form asp-action="Rechazar" method="post" data-prevent-double-submit>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@cr.Id" />
+            @if (!string.IsNullOrEmpty(returnUrl))
+            {
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+            }
+            <label class="label" for="credito-rechazar-motivo">Motivo del rechazo <span class="req">*</span></label>
+            <textarea class="field" id="credito-rechazar-motivo" name="motivo" rows="3" placeholder="Ej. relación cuota/ingreso excedida..." required autofocus></textarea>
+            <div class="cred-dlg__actions">
+                <button type="button" class="btn btn-ghost" data-credito-dialog-close>Cancelar</button>
+                <button type="submit" class="btn btn-danger"><span class="material-symbols-outlined" aria-hidden="true">block</span>Rechazar</button>
+            </div>
+        </form>
     </div>
+</dialog>
+
+<dialog id="modal-cancelar" class="cred-dlg" data-credito-dialog="cancelar" aria-labelledby="modal-cancelar-title" aria-describedby="modal-cancelar-desc">
+    <div class="cred-dlg__body">
+        <div class="cred-dlg__head">
+            <span class="cred-dlg__icon is-bad" aria-hidden="true"><span class="material-symbols-outlined" aria-hidden="true">cancel</span></span>
+            <div class="min-w-0 flex-1">
+                <h2 id="modal-cancelar-title" class="font-semibold text-white">Cancelar crédito @creditoNumero</h2>
+                <p id="modal-cancelar-desc" class="text-sm muted mt-0.5">Se anularán las cuotas pendientes. El historial se conserva.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-credito-dialog-close aria-label="Cerrar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+        </div>
+        <form asp-action="Cancelar" method="post" data-prevent-double-submit>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@cr.Id" />
+            @if (!string.IsNullOrEmpty(returnUrl))
+            {
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+            }
+            <label class="label" for="credito-cancelar-motivo">Motivo de cancelación <span class="req">*</span></label>
+            <textarea class="field" id="credito-cancelar-motivo" name="motivo" rows="3" placeholder="Ej. acuerdo de refinanciación..." required autofocus></textarea>
+            <div class="cred-dlg__actions">
+                <button type="button" class="btn btn-ghost" data-credito-dialog-close>Volver</button>
+                <button type="submit" class="btn btn-danger"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Confirmar cancelación</button>
+            </div>
+        </form>
+    </div>
+</dialog>
 </div>
 
 @section Scripts {

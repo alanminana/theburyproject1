@@ -48,6 +48,12 @@
     let previewData = null;
     let clienteSearchTimer = null;
     let clienteSearchController = null;
+    let previewSecuencia = 0;
+    let convirtiendo = false;
+
+    const btnAbrir = document.getElementById('cotizacion-btn-convertir');
+    const btnCerrar = document.getElementById('cotizacion-modal-cerrar');
+    const btnCancelar = document.getElementById('cotizacion-modal-cancelar');
 
     const show = (window.TheBury && window.TheBury.show)
         ? window.TheBury.show
@@ -66,21 +72,32 @@
         icon.className = 'material-symbols-outlined text-lg';
         icon.textContent = 'check';
         btnConfirmar.appendChild(icon);
-        btnConfirmar.appendChild(document.createTextNode(' Confirmar Conversion'));
+        btnConfirmar.appendChild(document.createTextNode(' Confirmar conversión'));
         btnConfirmar.disabled = true;
     }
 
+    // <dialog> nativo: el navegador atrapa el foco, deja inerte el resto y cierra con Esc.
     function abrirModal() {
-        show(modal);
-        modal.classList.add('flex');
-        document.body.style.overflow = 'hidden';
+        if (!modal.open) modal.showModal();
     }
 
     function cerrarModal() {
-        hide(modal);
-        modal.classList.remove('flex');
-        document.body.style.overflow = '';
+        // Con una conversión en vuelo no se cierra: reabrir permitiría enviarla dos veces.
+        if (convirtiendo || !modal.open) return;
+        modal.close();
+    }
+
+    function alCerrar() {
+        previewSecuencia++;
         resetModal();
+        btnAbrir.focus(); // WebKit no enfoca el botón al hacer clic, así que no lo restaura solo.
+    }
+
+    function bloquearCierre(valor) {
+        convirtiendo = valor;
+        btnCerrar.disabled = valor;
+        btnCancelar.disabled = valor;
+        modal.toggleAttribute('aria-busy', valor);
     }
 
     function resetModal() {
@@ -116,6 +133,8 @@
     }
 
     async function cargarPreview() {
+        if (modal.open) return;
+        const secuencia = ++previewSecuencia;
         abrirModal();
         show(loading);
         hide(contenido);
@@ -133,12 +152,15 @@
             }
 
             const data = await resp.json();
+            if (secuencia !== previewSecuencia) return; // el diálogo se cerró mientras se calculaba
             previewData = data;
             renderPreview(data);
         } catch (_) {
+            if (secuencia !== previewSecuencia) return;
             hide(loading);
+            show(footer);
             show(errorGeneralPanel);
-            errorGeneralTexto.textContent = 'No se pudo obtener el preview de conversion. Intente nuevamente.';
+            errorGeneralTexto.textContent = 'No se pudo obtener el preview de conversión. Intente nuevamente.';
         }
     }
 
@@ -246,6 +268,9 @@
             tdEstado.textContent = estados.length > 0 ? estados.join(', ') : '—';
             tr.appendChild(tdEstado);
 
+            // Etiqueta por celda para la vista apilada en diálogos angostos.
+            Array.from(tr.cells).forEach(function (td, i) { td.dataset.label = headerRow.cells[i].textContent; });
+
             tbody.appendChild(tr);
         });
         table.appendChild(tbody);
@@ -300,8 +325,9 @@
     let cotizacionPactoReconfirmada = null;
 
     async function confirmarConversion() {
-        if (btnConfirmar.disabled) return;
+        if (btnConfirmar.disabled || convirtiendo) return;
 
+        bloquearCierre(true);
         btnConfirmar.disabled = true;
         clearChildren(btnConfirmar);
         btnConfirmar.textContent = 'Convirtiendo...';
@@ -346,11 +372,13 @@
 
             appendItems(erroresLista, errores);
             show(erroresPanel);
+            erroresPanel.focus();
         } catch (_) {
             show(errorGeneralPanel);
             errorGeneralTexto.textContent = 'Error al conectar con el servidor. Intente nuevamente.';
         } finally {
             if (!redirigiendo) {
+                bloquearCierre(false);
                 resetBotonConfirmar();
                 actualizarBotonConfirmar();
             }
@@ -394,9 +422,12 @@
         }
         items.forEach(function (c) {
             const li = document.createElement('li');
-            li.className = 'cursor-pointer px-3 py-2 text-sm text-white hover:bg-slate-700';
-            li.textContent = c.display || (c.nombre + ' ' + (c.apellido || '')).trim();
-            li.addEventListener('click', function () { seleccionarCliente(c); });
+            const opcion = document.createElement('button');
+            opcion.type = 'button';
+            opcion.className = 'w-full px-3 py-2 text-left text-sm text-white hover:bg-slate-700';
+            opcion.textContent = c.display || (c.nombre + ' ' + (c.apellido || '')).trim();
+            opcion.addEventListener('click', function () { seleccionarCliente(c); });
+            li.appendChild(opcion);
             clienteDropdown.appendChild(li);
         });
         show(clienteDropdown);
@@ -409,6 +440,7 @@
         clienteNombreEl.textContent = 'Cliente seleccionado: ' + nombre;
         show(clienteNombreEl);
         hide(clienteDropdown);
+        clienteBuscarInput.focus();
         actualizarBotonConfirmar();
     }
 
@@ -418,15 +450,33 @@
         }
     });
 
-    document.getElementById('cotizacion-btn-convertir').addEventListener('click', cargarPreview);
-    document.getElementById('cotizacion-modal-cerrar').addEventListener('click', cerrarModal);
-    document.getElementById('cotizacion-modal-cancelar').addEventListener('click', cerrarModal);
+    btnAbrir.addEventListener('click', cargarPreview);
+    btnCerrar.addEventListener('click', cerrarModal);
+    btnCancelar.addEventListener('click', cerrarModal);
+    modal.addEventListener('close', alCerrar);
+    modal.addEventListener('cancel', function (e) { if (convirtiendo) e.preventDefault(); });
     btnConfirmar.addEventListener('click', confirmarConversion);
     checkAdvertencias.addEventListener('change', actualizarBotonConfirmar);
     precioCotizadoRadio.addEventListener('change', actualizarBotonConfirmar);
     precioActualRadio.addEventListener('change', actualizarBotonConfirmar);
 
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) cerrarModal();
+    // Esc: primero cierra la lista de clientes; durante la conversión no cierra nada (Chromium ignora
+    // preventDefault en «cancel» ante un segundo Esc, por eso también se frena la tecla).
+    modal.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (!clienteDropdown.classList.contains('hidden')) {
+            e.preventDefault();
+            hide(clienteDropdown);
+            clienteBuscarInput.focus();
+        } else if (convirtiendo) {
+            e.preventDefault();
+        }
+    });
+
+    // Volver con «atrás» (bfcache) después de convertir no debe dejar el diálogo bloqueado.
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        bloquearCierre(false);
+        cerrarModal();
     });
 })();

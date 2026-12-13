@@ -1,7 +1,21 @@
 @model TheBuryProject.ViewModels.CrearUsuarioViewModel
+@inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityOptions> IdentityOptions
 @{
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
     var sucursales = ViewBag.Sucursales as List<SucursalOptionViewModel> ?? new List<SucursalOptionViewModel>();
+
+    // La ayuda y la validación nativa salen de la política de Identity configurada (la autoridad sigue siendo el
+    // servidor). Identity cuenta mayúsculas, minúsculas y números solo en ASCII.
+    var politica = IdentityOptions.Value.Password;
+    var requisitos = new List<string>();
+    var patron = "";
+    if (politica.RequireUppercase) { requisitos.Add("una mayúscula"); patron += "(?=.*[A-Z])"; }
+    if (politica.RequireLowercase) { requisitos.Add("una minúscula"); patron += "(?=.*[a-z])"; }
+    if (politica.RequireDigit) { requisitos.Add("un número"); patron += "(?=.*[0-9])"; }
+    if (politica.RequireNonAlphanumeric) { requisitos.Add("un símbolo"); patron += "(?=.*[^A-Za-z0-9])"; }
+    patron += $".{{{politica.RequiredLength},100}}";
+    var ayudaClave = $"Mínimo {politica.RequiredLength} caracteres"
+        + (requisitos.Count > 0 ? ", con " + string.Join(", ", requisitos) + " (sin tildes ni ñ)." : ".");
 }
 
 <!-- Backdrop -->
@@ -11,170 +25,152 @@
 
 <!-- Modal Panel -->
 <div id="createUserPanel"
-     class="fixed inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
-    <div class="bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] pointer-events-auto scale-95 opacity-0 transition-all duration-300"
-         id="createUserCard">
+     class="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 pointer-events-none">
+    <div class="bg-slate-900 w-full max-w-3xl rounded-2xl border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] pointer-events-auto scale-95 opacity-0 transition-all duration-300"
+         id="createUserCard" data-modal-foco role="dialog" aria-modal="true" aria-labelledby="createUserTitle" aria-describedby="createUserDescription">
 
         <!-- Header -->
-        <div class="px-6 py-5 border-b border-slate-800 flex justify-between items-start shrink-0">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-800 flex justify-between items-start gap-3 shrink-0">
             <div>
-                <h3 class="text-2xl font-bold text-slate-100">Nuevo Usuario</h3>
-                <p class="text-sm text-slate-400 mt-1">Complete los datos para registrar un nuevo usuario en el sistema.</p>
+                <h2 id="createUserTitle" class="text-xl font-bold text-slate-100">Nuevo Usuario</h2>
+                <p id="createUserDescription" class="text-sm text-slate-400">Los campos con <span class="text-rose-400">*</span> son obligatorios.</p>
             </div>
-            <button type="button" id="closeCreateUser"
-                    class="text-slate-400 hover:text-slate-200 transition-colors">
-                <span class="material-symbols-outlined">close</span>
+            <button type="button" id="closeCreateUser" class="btn-erp-icon" aria-label="Cerrar">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
         </div>
 
         <!-- Body -->
         <form id="formCreateUser" asp-controller="Usuarios" asp-action="Create" method="post"
-              class="flex flex-col flex-1 overflow-hidden">
+              class="flex flex-col flex-1 overflow-hidden" autocomplete="off">
             @Html.AntiForgeryToken()
 
-            <div class="flex-1 overflow-y-auto p-6 space-y-8">
+            <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
 
                 <!-- Error container -->
-                <div id="createUserErrors" class="hidden bg-red-900/20 border border-red-900/50 rounded-lg p-4 flex gap-3">
-                    <span class="material-symbols-outlined text-red-500 shrink-0">error</span>
+                <div id="createUserErrors" role="alert" class="hidden bg-red-900/20 border border-red-900/50 rounded-lg p-4 flex gap-3">
+                    <span class="material-symbols-outlined text-red-400 shrink-0" aria-hidden="true">error</span>
                     <div class="text-sm">
-                        <p class="font-semibold text-red-400">Existen errores en el formulario</p>
-                        <div id="createUserErrorList" class="text-red-400/80 space-y-0.5"></div>
+                        <p class="font-semibold text-red-300">No se pudo crear el usuario</p>
+                        <div id="createUserErrorList" class="text-red-300 space-y-0.5"></div>
                     </div>
                 </div>
 
                 <!-- Sección: Datos de Acceso -->
-                <section>
-                    <div class="flex items-center gap-2 mb-4">
-                        <span class="material-symbols-outlined text-primary text-xl">lock</span>
-                        <h4 class="text-sm font-bold uppercase tracking-wider text-slate-400">Datos de Acceso</h4>
-                    </div>
+                <fieldset class="space-y-3">
+                    <legend class="text-sm font-bold text-white mb-3">Datos de acceso</legend>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="flex flex-col gap-1.5">
                             <label asp-for="UserName" class="text-sm font-medium">
-                                Username <span class="text-red-500">*</span>
+                                Usuario <span class="text-rose-400" aria-hidden="true">*</span>
                             </label>
                             <input asp-for="UserName" type="text" placeholder="Ej: jdoe" required
-                                   class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
+                                   autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="50"
+                                   aria-describedby="createUserNameHelp" class="input-erp w-full" />
+                            <p id="createUserNameHelp" class="text-xs text-slate-400">3 a 50: letras sin tildes, números y . _ - @@ + (sin espacios).</p>
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <label asp-for="Email" class="text-sm font-medium">
-                                Email <span class="text-red-500">*</span>
+                                Email <span class="text-rose-400" aria-hidden="true">*</span>
                             </label>
-                            <input asp-for="Email" type="email" placeholder="usuario@thebury.com" required
-                                   class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
+                            <input asp-for="Email" type="email" placeholder="usuario@ejemplo.com" required
+                                   autocomplete="off" maxlength="256" class="input-erp w-full" />
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <label asp-for="Password" class="text-sm font-medium">
-                                Contraseña <span class="text-red-500">*</span>
+                                Contraseña <span class="text-rose-400" aria-hidden="true">*</span>
                             </label>
-                            <input asp-for="Password" type="password" placeholder="••••••••" required
-                                   class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
+                            <input asp-for="Password" type="password" required autocomplete="new-password"
+                                   maxlength="100" pattern="@patron" title="@ayudaClave"
+                                   aria-describedby="createPasswordHelp" class="input-erp w-full" />
+                            <p id="createPasswordHelp" class="text-xs text-slate-400">@ayudaClave</p>
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <label asp-for="ConfirmPassword" class="text-sm font-medium">
-                                Confirmar contraseña <span class="text-red-500">*</span>
+                                Confirmar contraseña <span class="text-rose-400" aria-hidden="true">*</span>
                             </label>
-                            <input asp-for="ConfirmPassword" type="password" placeholder="••••••••" required
-                                   class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
+                            <input asp-for="ConfirmPassword" type="password" required autocomplete="new-password"
+                                   maxlength="100" class="input-erp w-full" />
                         </div>
                     </div>
-                </section>
+                </fieldset>
 
                 <!-- Sección: Datos Personales -->
-                <section>
-                    <div class="flex items-center gap-2 mb-4">
-                        <span class="material-symbols-outlined text-primary text-xl">person</span>
-                        <h4 class="text-sm font-bold uppercase tracking-wider text-slate-400">Datos Personales</h4>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <fieldset class="border-t border-slate-800 pt-4">
+                    <legend class="text-sm font-bold text-white pr-3">Datos personales (opcionales)</legend>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
                         <div class="flex flex-col gap-1.5">
                             <label asp-for="Nombre" class="text-sm font-medium">Nombre</label>
-                            <input data-rule="nombre" asp-for="Nombre" type="text" placeholder="Juan"
-                                   class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
+                            <input data-rule="nombre" asp-for="Nombre" type="text" autocomplete="off" class="input-erp w-full" />
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <label asp-for="Apellido" class="text-sm font-medium">Apellido</label>
-                            <input data-rule="nombre" asp-for="Apellido" type="text" placeholder="Pérez"
-                                   class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
+                            <input data-rule="nombre" asp-for="Apellido" type="text" autocomplete="off" class="input-erp w-full" />
                         </div>
-                        <div class="flex flex-col gap-1.5 md:col-span-2">
+                        <div class="flex flex-col gap-1.5">
                             <label asp-for="Telefono" class="text-sm font-medium">Teléfono</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-lg">call</span>
-                                <input data-rule="telefono" asp-for="Telefono" type="tel" placeholder="+54 11 0000-0000"
-                                       class="w-full pl-10 bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11" />
-                            </div>
+                            <input data-rule="telefono" asp-for="Telefono" type="tel" placeholder="+54 11 0000-0000" autocomplete="off" class="input-erp w-full" />
                         </div>
                     </div>
-                </section>
+                </fieldset>
 
                 <!-- Sección: Asignación -->
-                <section>
-                    <div class="flex items-center gap-2 mb-4">
-                        <span class="material-symbols-outlined text-primary text-xl">settings_account_box</span>
-                        <h4 class="text-sm font-bold uppercase tracking-wider text-slate-400">Asignación</h4>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="flex flex-col gap-2 md:col-span-2">
-                            <div class="flex items-center justify-between gap-3">
-                                <label asp-for="RolesSeleccionados" class="text-sm font-medium">
-                                    Roles <span class="text-red-500">*</span>
-                                </label>
-                                <span class="text-xs text-slate-400">Puede seleccionar más de uno</span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-800/30 p-3">
+                <fieldset class="border-t border-slate-800 pt-4">
+                    <legend class="text-sm font-bold text-white pr-3">Acceso y permisos</legend>
+                    <div class="grid grid-cols-1 gap-4 mt-2">
+                        <fieldset aria-describedby="createRolesHelp">
+                            <legend class="text-sm font-medium">
+                                Roles <span class="text-rose-400" aria-hidden="true">*</span>
+                            </legend>
+                            <p id="createRolesHelp" class="text-xs text-slate-400 mb-2">Elegí al menos uno. El usuario hereda los permisos de cada rol marcado.</p>
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
                                 @foreach (var r in roles)
                                 {
                                     var isChecked = Model.RolesSeleccionados.Contains(r, StringComparer.OrdinalIgnoreCase);
-                                    <label class="flex items-start gap-3 rounded-lg border border-slate-700 bg-slate-900/50 px-3 py-3 cursor-pointer hover:border-primary/40 transition-colors">
+                                    <label class="flex items-center gap-2 min-h-11 rounded-lg border border-slate-700 bg-slate-800/40 px-3 py-2 cursor-pointer hover:border-slate-500 has-[:checked]:border-primary has-[:checked]:bg-primary/10 transition-colors">
                                         <input type="checkbox"
                                                name="RolesSeleccionados"
                                                value="@r"
                                                @(isChecked ? "checked" : null)
-                                               class="mt-0.5 size-4 rounded border-slate-600 text-primary focus:ring-primary/50" />
-                                        <div class="min-w-0">
-                                            <span class="text-sm font-semibold text-slate-100">@r</span>
-                                            <p class="text-xs text-slate-400 mt-1">El usuario heredará los permisos definidos por este rol.</p>
-                                        </div>
+                                               class="size-4 shrink-0 rounded border-slate-600 text-primary focus:ring-primary/50" />
+                                        <span class="min-w-0 break-words text-sm font-semibold text-slate-100">@r</span>
                                     </label>
                                 }
                             </div>
-                        </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label asp-for="SucursalId" class="text-sm font-medium">Sucursal</label>
-                            <select asp-for="SucursalId"
-                                    class="bg-slate-800/50 border-slate-700 rounded-lg focus:ring-primary focus:border-primary transition-all h-11 px-3">
-                                <option value="">Sin asignar</option>
-                                @foreach (var s in sucursales)
-                                {
-                                    <option value="@s.Id">@s.Nombre</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="md:col-span-2 pt-2">
-                            <input asp-for="EmailConfirmed" type="hidden" />
-                            <label class="flex items-center gap-3 cursor-pointer group">
-                                <div class="relative inline-flex items-center">
-                                    <input asp-for="Activo" type="checkbox" checked class="sr-only peer" />
-                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                                </div>
-                                <span class="text-sm font-medium text-slate-300 group-hover:text-primary transition-colors">Usuario activo</span>
-                            </label>
+                        </fieldset>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:items-end">
+                            <div class="flex flex-col gap-1.5">
+                                <label asp-for="SucursalId" class="text-sm font-medium">Sucursal</label>
+                                <select asp-for="SucursalId" class="select-erp w-full">
+                                    <option value="">Sin asignar</option>
+                                    @foreach (var s in sucursales)
+                                    {
+                                        <option value="@s.Id">@s.Nombre</option>
+                                    }
+                                </select>
+                            </div>
+                            <div>
+                                <input asp-for="EmailConfirmed" type="hidden" />
+                                <label class="flex items-center gap-3 min-h-11 cursor-pointer">
+                                    <input asp-for="Activo" class="size-4 shrink-0 rounded border-slate-600 text-primary focus:ring-primary/50" />
+                                    <span>
+                                        <span class="block text-sm font-medium text-slate-200">Usuario activo</span>
+                                        <span class="block text-xs text-slate-400">Sin marcar, la cuenta se crea inactiva.</span>
+                                    </span>
+                                </label>
+                            </div>
                         </div>
                     </div>
-                </section>
+                </fieldset>
             </div>
 
             <!-- Footer -->
-            <div class="px-6 py-5 border-t border-slate-800 flex flex-col sm:flex-row justify-end gap-3 bg-slate-900/50 shrink-0">
-                <button type="button" id="cancelCreateUser"
-                        class="px-6 py-2.5 rounded-lg border border-slate-700 text-slate-300 font-semibold hover:bg-slate-800 transition-colors">
+            <div class="px-4 sm:px-6 py-3 border-t border-slate-800 flex flex-col-reverse sm:flex-row justify-end gap-2 bg-slate-900 shrink-0">
+                <button type="button" id="cancelCreateUser" class="btn-erp-ghost justify-center">
                     Cancelar
                 </button>
-                <button type="submit" id="submitCreateUser"
-                        class="px-6 py-2.5 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-[20px]">save</span>
+                <button type="submit" id="submitCreateUser" class="btn-erp-primary justify-center">
+                    <span class="material-symbols-outlined icon-erp-sm" aria-hidden="true">save</span>
                     Guardar Usuario
                 </button>
             </div>

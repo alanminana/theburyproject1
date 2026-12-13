@@ -842,6 +842,74 @@ public class CreditoServiceConsultasTests : IDisposable
             () => _service.DeleteAsync(credito.Id));
     }
 
+    // DEF-18: pagos parciales y ledger bloquean la baja sin escribir nada; un pago anulado no la bloquea.
+    private async Task<Credito> SeedSolicitadoAsync(EstadoCuota estado, decimal montoPagado)
+    {
+        var cliente = await SeedClienteAsync();
+        var credito = new Credito
+        {
+            Numero = Guid.NewGuid().ToString("N")[..10],
+            ClienteId = cliente.Id,
+            Estado = EstadoCredito.Solicitado,
+            MontoSolicitado = 5_000m,
+            TasaInteres = 3m,
+            CantidadCuotas = 1,
+            FechaSolicitud = DateTime.UtcNow
+        };
+        credito.Cuotas.Add(new Cuota
+        {
+            NumeroCuota = 1,
+            MontoCapital = 5_000m,
+            MontoTotal = 5_000m,
+            MontoPagado = montoPagado,
+            Estado = estado,
+            FechaVencimiento = DateTime.UtcNow.AddMonths(1)
+        });
+        _context.Creditos.Add(credito);
+        await _context.SaveChangesAsync();
+        return credito;
+    }
+
+    [Theory]
+    [InlineData(EstadoCuota.Parcial, 100)]
+    [InlineData(EstadoCuota.Parcial, 0)]
+    [InlineData(EstadoCuota.Vencida, 100)]
+    public async Task Delete_ConPagoParcial_SeRechazaSinModificar(EstadoCuota estado, decimal montoPagado)
+    {
+        var credito = await SeedSolicitadoAsync(estado, montoPagado);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(credito.Id));
+        Assert.NotNull(await _service.ObtenerMotivoBajaNoPermitidaAsync(credito.Id));
+
+        _context.ChangeTracker.Clear();
+        var despues = await _context.Creditos.IgnoreQueryFilters().Include(c => c.Cuotas).FirstAsync(c => c.Id == credito.Id);
+        Assert.False(despues.IsDeleted);
+        Assert.All(despues.Cuotas, c => Assert.False(c.IsDeleted));
+    }
+
+    [Theory]
+    [InlineData(EstadoPagoCuota.Aplicado, false)]
+    [InlineData(EstadoPagoCuota.Anulado, true)]
+    public async Task Delete_SegunLedgerDePagos(EstadoPagoCuota estadoPago, bool permitida)
+    {
+        var credito = await SeedSolicitadoAsync(EstadoCuota.Pendiente, 0m);
+        _context.PagosCuota.Add(new PagoCuota
+        {
+            CuotaId = credito.Cuotas.Single().Id,
+            FechaPagoComercial = DateOnly.FromDateTime(DateTime.UtcNow),
+            ImporteTotal = 100m,
+            Estado = estadoPago
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        Assert.Equal(permitida, await _service.ObtenerMotivoBajaNoPermitidaAsync(credito.Id) is null);
+        if (permitida)
+            Assert.True(await _service.DeleteAsync(credito.Id));
+        else
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(credito.Id));
+    }
+
     // =========================================================================
     // CreateAsync
     // =========================================================================

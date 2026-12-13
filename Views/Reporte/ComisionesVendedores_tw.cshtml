@@ -3,185 +3,154 @@
 @{
     ViewData["Title"] = "Comisiones por vendedor";
     var f = Model.Filtros;
+    var puedeVerVenta = User.TienePermiso("ventas", "view");
 
     string EstadoBadge(EstadoVenta estado) => estado switch
     {
-        EstadoVenta.Confirmada => "border-emerald-700 bg-emerald-900/25 text-emerald-300",
-        EstadoVenta.Facturada => "border-blue-700 bg-blue-900/25 text-blue-300",
-        EstadoVenta.Entregada => "border-cyan-700 bg-cyan-900/25 text-cyan-300",
-        EstadoVenta.Cancelada => "border-red-700 bg-red-900/25 text-red-300",
-        EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion => "border-amber-700 bg-amber-900/25 text-amber-300",
-        _ => "border-slate-700 bg-slate-800 text-slate-300"
-    };
-
-    string TipoPagoBadge(TipoPago tipoPago) => tipoPago switch
-    {
-        TipoPago.Efectivo => "border-emerald-700 bg-emerald-900/25 text-emerald-300",
-        TipoPago.CreditoPersonal => "border-violet-700 bg-violet-900/25 text-violet-300",
-        TipoPago.TarjetaCredito or TipoPago.TarjetaDebito or TipoPago.Tarjeta => "border-blue-700 bg-blue-900/25 text-blue-300",
-        TipoPago.Transferencia or TipoPago.MercadoPago => "border-cyan-700 bg-cyan-900/25 text-cyan-300",
-        _ => "border-slate-700 bg-slate-800 text-slate-300"
+        EstadoVenta.Confirmada => "badge-erp-success",
+        EstadoVenta.Facturada => "badge-erp-info",
+        EstadoVenta.Entregada => "badge-erp-info",
+        EstadoVenta.Cancelada => "badge-erp-danger",
+        EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion => "badge-erp-warning",
+        _ => "badge-erp-neutral"
     };
 }
 
-<div class="max-w-7xl mx-auto space-y-6">
-    <nav aria-label="Ruta de navegación" class="flex items-center gap-2 text-xs text-slate-500">
-        <a asp-action="Index" class="hover:text-slate-300">Reportes</a>
-        <span class="material-symbols-outlined text-sm">chevron_right</span>
-        <span class="text-slate-300">Comisiones</span>
+@section Styles {
+    <link rel="stylesheet" href="~/css/reportes-ui.css" asp-append-version="true" />
+}
+
+<div class="rep-page">
+    <nav class="rep-miga" aria-label="Ruta de navegación">
+        <a asp-action="Index">Reportes</a>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span aria-current="page">Comisiones</span>
     </nav>
 
-    <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div class="space-y-3">
-            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
-                <span class="material-symbols-outlined text-sm">payments</span>
-                Reporte operativo
-            </span>
-            <div>
-                <h1 class="text-2xl font-bold text-slate-100">Comisiones por vendedor</h1>
-                <p class="mt-1 max-w-3xl text-sm text-slate-400">
-                    Resumen agrupado por vendedor. Hacé clic en una fila para ver el detalle de ventas.
-                </p>
-            </div>
-        </div>
-        <a asp-action="Index" class="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-slate-200">
-            <span class="material-symbols-outlined text-base">arrow_back</span>
-            Volver a reportes
-        </a>
-    </header>
-
-    @if (TempData["Error"] != null)
-    {
-        <div class="rounded-xl border border-red-800 bg-red-900/20 px-4 py-3 text-sm text-red-400">
-            <span class="material-symbols-outlined text-base align-middle mr-1">error</span>@TempData["Error"]
-        </div>
-    }
-
-    <section class="card-erp-panel">
-        <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-            <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-xl">filter_list</span>
-                Filtros
-            </h2>
-        </div>
-        <div class="px-6 py-5">
-            <form asp-action="ComisionesVendedores" method="get">
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    @if (ViewBag.PuedeVerTodasComisiones != false)
-                    {
-                    <div class="space-y-1">
-                        <label for="f-VendedorUserId" class="text-xs font-medium text-slate-400">Vendedor</label>
-                        <select id="f-VendedorUserId" asp-for="Filtros.VendedorUserId" name="VendedorUserId" asp-items="Model.Vendedores"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                        </select>
-                    </div>
-                    }
-
-                    <div class="space-y-1">
-                        <label for="f-FechaDesde" class="text-xs font-medium text-slate-400">Desde</label>
-                        <input id="f-FechaDesde" type="date" name="FechaDesde" value="@f.FechaDesde?.ToString("yyyy-MM-dd")"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-FechaHasta" class="text-xs font-medium text-slate-400">Hasta</label>
-                        <input id="f-FechaHasta" type="date" name="FechaHasta" value="@f.FechaHasta?.ToString("yyyy-MM-dd")"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-TipoPago" class="text-xs font-medium text-slate-400">Tipo de pago</label>
-                        <select id="f-TipoPago" asp-for="Filtros.TipoPago" name="TipoPago" asp-items="Model.TiposPago"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-EstadoVenta" class="text-xs font-medium text-slate-400">Estado venta</label>
-                        <select id="f-EstadoVenta" asp-for="Filtros.EstadoVenta" name="EstadoVenta" asp-items="Model.EstadosVenta"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Confirmadas, facturadas y entregadas</option>
-                        </select>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="f-ProductoId" class="text-xs font-medium text-slate-400">Producto</label>
-                        <select id="f-ProductoId" asp-for="Filtros.ProductoId" name="ProductoId" asp-items="Model.Productos"
-                                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50">
-                            <option value="">Todos</option>
-                        </select>
-                    </div>
-
-                    <div class="space-y-1 xl:col-span-2">
-                        <label for="f-ClienteTexto" class="text-xs font-medium text-slate-400">Buscar</label>
-                        <input id="f-ClienteTexto" type="search" name="ClienteTexto" value="@f.ClienteTexto"
-                               placeholder="Cliente, DNI, venta o producto"
-                               class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50" />
-                    </div>
-
-                    <div class="flex items-end gap-2">
-                        <button type="submit" class="btn-erp-primary w-full">
-                            <span class="material-symbols-outlined text-base">search</span>
-                            Filtrar
-                        </button>
-                        <a asp-action="ComisionesVendedores"
-                           class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-700 px-3 text-slate-300 hover:bg-slate-800"
-                           title="Limpiar filtros">
-                            <span class="material-symbols-outlined text-base">restart_alt</span>
-                        </a>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </section>
-
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div class="card-erp-metric">
-            <p class="text-xs text-slate-400 uppercase tracking-wide">Total vendido</p>
-            <p class="mt-1 text-2xl font-bold text-slate-100">$@Model.TotalVendido.ToString("N2")</p>
-        </div>
-        <div class="card-erp-metric card-erp-metric-success">
-            <p class="text-xs text-slate-400 uppercase tracking-wide">Total comisión</p>
-            <p class="mt-1 text-2xl font-bold text-emerald-400">$@Model.TotalComision.ToString("N2")</p>
-        </div>
-        <div class="card-erp-metric">
-            <p class="text-xs text-slate-400 uppercase tracking-wide">Ventas</p>
-            <p class="mt-1 text-2xl font-bold text-slate-100">@Model.CantidadVentas</p>
-        </div>
-        <div class="card-erp-metric">
-            <p class="text-xs text-slate-400 uppercase tracking-wide">Productos vendidos</p>
-            <p class="mt-1 text-2xl font-bold text-slate-100">@Model.CantidadProductosVendidos</p>
-        </div>
-        <div class="card-erp-metric">
-            <p class="text-xs text-slate-400 uppercase tracking-wide">Comisión prom.</p>
-            <p class="mt-1 text-2xl font-bold text-slate-100">@Model.PromedioComisionPorcentaje.ToString("N2")%</p>
+    <div class="rep-cabecera">
+        <div>
+            <h1>Comisiones por vendedor</h1>
+            <p>Resumen agrupado por vendedor. Abrí una fila para ver el detalle de sus ventas.</p>
         </div>
     </div>
 
-    <section class="card-erp-panel">
-        <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-            <h2 class="font-semibold text-slate-100 flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-xl">group</span>
-                Resumen por vendedor
-                <span class="ml-auto text-xs font-normal text-slate-400">@Model.ResumenPorVendedor.Count vendedor(es)</span>
-            </h2>
+    <partial name="_ReporteNav" model='"ComisionesVendedores"' />
+
+    @if (TempData["Error"] != null)
+    {
+        <p class="rep-aviso rep-aviso--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>@TempData["Error"]</p>
+    }
+
+    <section class="filter-panel-erp" aria-label="Filtros del reporte">
+        <form asp-action="ComisionesVendedores" method="get" data-rep-filtros>
+            <div class="rep-filtros__grid">
+                @if (ViewBag.PuedeVerTodasComisiones != false)
+                {
+                    <div>
+                        <label for="f-VendedorUserId" class="rep-campo">Vendedor</label>
+                        <select id="f-VendedorUserId" asp-for="Filtros.VendedorUserId" name="VendedorUserId" asp-items="Model.Vendedores" class="select-erp select-erp-sm">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                }
+                <div>
+                    <label for="f-FechaDesde" class="rep-campo">Desde</label>
+                    <input id="f-FechaDesde" type="date" name="FechaDesde" value="@f.FechaDesde?.ToString("yyyy-MM-dd")" class="input-erp input-erp-sm" />
+                </div>
+                <div>
+                    <label for="f-FechaHasta" class="rep-campo">Hasta</label>
+                    <input id="f-FechaHasta" type="date" name="FechaHasta" value="@f.FechaHasta?.ToString("yyyy-MM-dd")" class="input-erp input-erp-sm" />
+                </div>
+                <div>
+                    <label for="f-TipoPago" class="rep-campo">Tipo de pago</label>
+                    <select id="f-TipoPago" asp-for="Filtros.TipoPago" name="TipoPago" asp-items="Model.TiposPago" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                    </select>
+                </div>
+                <div class="rep-filtros__ancho">
+                    <label for="f-EstadoVenta" class="rep-campo">Estado venta</label>
+                    <select id="f-EstadoVenta" asp-for="Filtros.EstadoVenta" name="EstadoVenta" asp-items="Model.EstadosVenta" class="select-erp select-erp-sm">
+                        <option value="">Confirmadas, facturadas y entregadas</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="f-ProductoId" class="rep-campo">Producto</label>
+                    <select id="f-ProductoId" asp-for="Filtros.ProductoId" name="ProductoId" asp-items="Model.Productos" class="select-erp select-erp-sm">
+                        <option value="">Todos</option>
+                    </select>
+                </div>
+                <div class="rep-filtros__ancho">
+                    <label for="f-ClienteTexto" class="rep-campo">Buscar</label>
+                    <input id="f-ClienteTexto" type="search" name="ClienteTexto" value="@f.ClienteTexto" placeholder="Cliente, DNI, venta o producto" class="input-erp input-erp-sm" />
+                </div>
+            </div>
+            <p id="rep-error-rango" class="rep-error-campo" role="alert" data-rep-error-rango hidden></p>
+            <div class="rep-filtros__pie">
+                <div class="rep-atajos" role="group" aria-label="Período">
+                    <span class="rep-atajos__rotulo" aria-hidden="true">Período</span>
+                    <button type="button" data-rep-periodo="hoy" aria-pressed="false">Hoy</button>
+                    <button type="button" data-rep-periodo="mes" aria-pressed="false">Este mes</button>
+                    <button type="button" data-rep-periodo="mes-anterior" aria-pressed="false">Mes anterior</button>
+                    <button type="button" data-rep-periodo="anio" aria-pressed="false">Este año</button>
+                </div>
+                <div class="rep-filtros__botones">
+                    <a asp-action="ComisionesVendedores" class="btn-erp-ghost btn-sm no-underline">Limpiar</a>
+                    <button type="submit" class="btn-erp-primary btn-sm">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">search</span>
+                        Filtrar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <div class="rep-contexto" data-rep-contexto>
+        <h2>Resultados</h2>
+        <p>Período: @(f.FechaDesde?.ToString("dd/MM/yyyy") ?? "desde el inicio") al @(f.FechaHasta?.ToString("dd/MM/yyyy") ?? "hoy")</p>
+    </div>
+
+    <div class="rep-kpis">
+        <div class="rep-kpi">
+            <p class="rep-kpi__rotulo">Total vendido</p>
+            <p class="rep-kpi__valor">$@Model.TotalVendido.ToString("N2")</p>
+        </div>
+        <div class="rep-kpi rep-kpi--positivo">
+            <p class="rep-kpi__rotulo">Total comisión</p>
+            <p class="rep-kpi__valor">$@Model.TotalComision.ToString("N2")</p>
+        </div>
+        <div class="rep-kpi">
+            <p class="rep-kpi__rotulo">Ventas</p>
+            <p class="rep-kpi__valor">@Model.CantidadVentas</p>
+        </div>
+        <div class="rep-kpi">
+            <p class="rep-kpi__rotulo">Productos vendidos</p>
+            <p class="rep-kpi__valor">@Model.CantidadProductosVendidos</p>
+        </div>
+        <div class="rep-kpi">
+            <p class="rep-kpi__rotulo">Comisión prom.</p>
+            <p class="rep-kpi__valor">@Model.PromedioComisionPorcentaje.ToString("N2")%</p>
+        </div>
+    </div>
+
+    <section class="card-erp-panel" aria-labelledby="rep-comisiones-titulo">
+        <div class="rep-panel__cabecera">
+            <h2 id="rep-comisiones-titulo"><span class="material-symbols-outlined" aria-hidden="true">group</span>Resumen por vendedor</h2>
+            <p>@Model.ResumenPorVendedor.Count vendedor(es)</p>
         </div>
 
         @if (Model.ResumenPorVendedor.Any())
         {
-            <div class="overflow-x-auto" tabindex="0">
-                <table class="w-full text-left border-collapse">
+            <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="rep-comisiones-titulo">
+                <table data-erp-cards class="rep-tabla">
                     <thead>
-                        <tr class="border-b border-slate-800 bg-slate-800/50">
-                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400 w-8"><span class="sr-only">Detalle</span></th>
-                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Vendedor</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Ventas</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Productos</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Total vendido</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Comisión %</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Total comisión</th>
+                        <tr>
+                            <th scope="col" data-card="actions"><span class="sr-only">Detalle</span></th>
+                            <th scope="col" data-card="title">Vendedor</th>
+                            <th scope="col" data-card="half" class="rep-num">Ventas</th>
+                            <th scope="col" data-card="half" class="rep-num">Productos</th>
+                            <th scope="col" data-card="half" class="rep-num">Total vendido</th>
+                            <th scope="col" data-card="half" class="rep-num">Comisión %</th>
+                            <th scope="col" data-card="half" class="rep-num">Total comisión</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -189,80 +158,78 @@
                         {
                             var v = Model.ResumenPorVendedor[i];
                             var detailId = $"vendor-detail-{i}";
-                            <tr class="border-b border-slate-800 hover:bg-slate-800/60 cursor-pointer transition-colors select-none"
-                                data-action="call" data-fn="toggleVendorDetail" data-args='["@detailId","$el"]'>
-                                <td class="px-4 py-3 text-center">
-                                    <span class="material-symbols-outlined text-slate-400 text-base align-middle" data-toggle-icon="@detailId">expand_more</span>
+                            var peso = Model.TotalComision > 0 ? (int)Math.Clamp(Math.Round(v.TotalComision * 100m / Model.TotalComision), 0m, 100m) : 0;
+                            <tr class="rep-fila-vendedor" data-action="call" data-fn="toggleVendorDetail" data-args='["@detailId","$el"]'>
+                                <td>
+                                    <button type="button" class="rep-desplegar" aria-expanded="false" aria-controls="@detailId" aria-label="Ver ventas de @v.VendedorNombre">
+                                        <span class="material-symbols-outlined" aria-hidden="true" data-toggle-icon="@detailId">expand_more</span>
+                                    </button>
                                 </td>
-                                <td class="px-4 py-3">
-                                    <span class="text-sm font-medium text-slate-100">@v.VendedorNombre</span>
+                                <td class="rep-fuerte">@v.VendedorNombre</td>
+                                <td class="rep-num">@v.CantidadVentas</td>
+                                <td class="rep-num">@v.CantidadProductosVendidos</td>
+                                <td class="rep-num rep-fuerte">$@v.TotalVendido.ToString("N2")</td>
+                                <td class="rep-num rep-tenue">@v.PromedioComisionPorcentaje.ToString("N2")%</td>
+                                <td class="rep-num rep-fuerte rep-pos">
+                                    $@v.TotalComision.ToString("N2")
+                                    <span class="rep-barras__pista rep-peso" aria-hidden="true"><span class="progress-w-@peso"></span></span>
                                 </td>
-                                <td class="px-4 py-3 text-right text-sm text-slate-300">@v.CantidadVentas</td>
-                                <td class="px-4 py-3 text-right text-sm text-slate-300">@v.CantidadProductosVendidos</td>
-                                <td class="px-4 py-3 text-right text-sm font-medium text-slate-100">$@v.TotalVendido.ToString("N2")</td>
-                                <td class="px-4 py-3 text-right text-sm text-slate-300">@v.PromedioComisionPorcentaje.ToString("N2")%</td>
-                                <td class="px-4 py-3 text-right text-sm font-semibold text-emerald-400">$@v.TotalComision.ToString("N2")</td>
                             </tr>
-                            <tr id="@detailId" hidden class="bg-slate-900/60">
-                                <td colspan="7" class="p-0">
-                                    <div class="border-t border-slate-800 px-6 py-4">
-                                        <p class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-2">
-                                            <span class="material-symbols-outlined text-sm">receipt_long</span>
-                                            Detalle de ventas — @v.VendedorNombre
-                                            <span class="font-normal">(@v.Items.Count registros)</span>
-                                        </p>
-                                        <div class="overflow-x-auto rounded-lg border border-slate-800" tabindex="0">
-                                            <table class="w-full text-left border-collapse text-sm" style="min-width: 72rem;">
+                            <tr id="@detailId" hidden class="rep-detalle">
+                                <td colspan="7">
+                                    <p class="rep-detalle__titulo">Detalle de ventas — @v.VendedorNombre (@v.Items.Count registros)</p>
+                                    <p class="rep-detalle__pista">Deslizá la tabla para ver todas las columnas.</p>
+                                    <div class="rep-detalle__cuerpo">
+                                        <div class="overflow-x-auto rep-detalle__scroll" tabindex="0" role="region" aria-label="Ventas de @v.VendedorNombre">
+                                            <table data-erp-cards class="rep-tabla rep-tabla--detalle">
                                                 <thead>
-                                                    <tr class="border-b border-slate-800 bg-slate-800/70">
-                                                        <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Fecha</th>
-                                                        <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">N° venta</th>
-                                                        <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Cliente</th>
-                                                        <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Producto</th>
-                                                        <th class="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Cant.</th>
-                                                        <th class="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Precio unit.</th>
-                                                        <th class="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Final ítem</th>
-                                                        <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Pago</th>
-                                                        <th class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Estado</th>
-                                                        <th class="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Comisión %</th>
-                                                        <th class="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Comisión $</th>
+                                                    <tr>
+                                                        <th scope="col" data-card="half">Fecha</th>
+                                                        <th scope="col" data-card="half">N° venta</th>
+                                                        <th scope="col" data-card="half">Cliente</th>
+                                                        <th scope="col" data-card="title">Producto</th>
+                                                        <th scope="col" data-card="third" class="rep-num">Cant.</th>
+                                                        <th scope="col" data-card="half" class="rep-num">Precio unit.</th>
+                                                        <th scope="col" data-card="half" class="rep-num">Final ítem</th>
+                                                        <th scope="col" data-card="half">Pago</th>
+                                                        <th scope="col" data-card="half">Estado</th>
+                                                        <th scope="col" data-card="half" class="rep-num">Comisión %</th>
+                                                        <th scope="col" data-card="half" class="rep-num">Comisión $</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody class="divide-y divide-slate-800">
+                                                <tbody>
                                                     @foreach (var item in v.Items)
                                                     {
-                                                        <tr class="hover:bg-slate-800/40 transition-colors">
-                                                            <td class="px-3 py-2 text-slate-400">@item.FechaVenta.ToString("dd/MM/yyyy")</td>
-                                                            <td class="px-3 py-2 font-mono text-xs">
-                                                                <a asp-controller="Venta" asp-action="Details" asp-route-id="@item.VentaId"
-                                                                   class="text-primary hover:underline" data-action="stop">@item.NumeroVenta</a>
+                                                        <tr>
+                                                            <td class="rep-tenue rep-fecha">@item.FechaVenta.ToString("dd/MM/yyyy")</td>
+                                                            <td class="font-mono text-xs whitespace-nowrap">
+                                                                @if (puedeVerVenta)
+                                                                {
+                                                                    <a asp-controller="Venta" asp-action="Details" asp-route-id="@item.VentaId" data-action="stop">@item.NumeroVenta</a>
+                                                                }
+                                                                else
+                                                                {
+                                                                    @item.NumeroVenta
+                                                                }
                                                             </td>
-                                                            <td class="px-3 py-2 text-slate-300">@item.ClienteNombre</td>
-                                                            <td class="px-3 py-2 text-slate-100">@item.ProductoNombre</td>
-                                                            <td class="px-3 py-2 text-right text-slate-300">@item.Cantidad</td>
-                                                            <td class="px-3 py-2 text-right text-slate-300">$@item.PrecioUnitario.ToString("N2")</td>
-                                                            <td class="px-3 py-2 text-right font-medium text-slate-100">$@item.PrecioFinalItem.ToString("N2")</td>
-                                                            <td class="px-3 py-2">
-                                                                <span class="inline-flex rounded-full border px-2 py-0.5 text-xs font-medium @TipoPagoBadge(item.TipoPago)">
-                                                                    @item.TipoPagoDescripcion
-                                                                </span>
-                                                            </td>
-                                                            <td class="px-3 py-2">
-                                                                <span class="inline-flex rounded-full border px-2 py-0.5 text-xs font-medium @EstadoBadge(item.EstadoVenta)">
-                                                                    @item.EstadoVentaDescripcion
-                                                                </span>
-                                                            </td>
-                                                            <td class="px-3 py-2 text-right text-slate-300">@item.ComisionPorcentajeAplicada.ToString("N2")%</td>
-                                                            <td class="px-3 py-2 text-right font-semibold text-emerald-400">$@item.ComisionMonto.ToString("N2")</td>
+                                                            <td>@item.ClienteNombre</td>
+                                                            <td class="rep-fuerte">@item.ProductoNombre</td>
+                                                            <td class="rep-num">@item.Cantidad</td>
+                                                            <td class="rep-num">$@item.PrecioUnitario.ToString("N2")</td>
+                                                            <td class="rep-num rep-fuerte">$@item.PrecioFinalItem.ToString("N2")</td>
+                                                            <td class="rep-tenue">@item.TipoPagoDescripcion</td>
+                                                            <td><span class="badge-erp @EstadoBadge(item.EstadoVenta)">@item.EstadoVentaDescripcion</span></td>
+                                                            <td class="rep-num rep-tenue">@item.ComisionPorcentajeAplicada.ToString("N2")%</td>
+                                                            <td class="rep-num rep-fuerte rep-pos">$@item.ComisionMonto.ToString("N2")</td>
                                                         </tr>
                                                     }
                                                 </tbody>
                                                 <tfoot>
-                                                    <tr class="border-t border-slate-700 bg-slate-800/70">
-                                                        <td colspan="6" class="px-3 py-2 text-right text-xs font-semibold text-slate-300">Subtotales</td>
-                                                        <td class="px-3 py-2 text-right text-xs font-semibold text-slate-100">$@v.TotalVendido.ToString("N2")</td>
+                                                    <tr>
+                                                        <td colspan="6" class="rep-num">Subtotales</td>
+                                                        <td class="rep-num">$@v.TotalVendido.ToString("N2")</td>
                                                         <td colspan="3"></td>
-                                                        <td class="px-3 py-2 text-right text-xs font-semibold text-emerald-400">$@v.TotalComision.ToString("N2")</td>
+                                                        <td class="rep-num rep-pos">$@v.TotalComision.ToString("N2")</td>
                                                     </tr>
                                                 </tfoot>
                                             </table>
@@ -273,11 +240,11 @@
                         }
                     </tbody>
                     <tfoot>
-                        <tr class="border-t border-slate-700 bg-slate-800/70">
-                            <td colspan="4" class="px-4 py-3 text-right text-sm font-semibold text-slate-300">Totales</td>
-                            <td class="px-4 py-3 text-right text-sm font-semibold text-slate-100">$@Model.TotalVendido.ToString("N2")</td>
+                        <tr>
+                            <td colspan="4" class="rep-num">Totales</td>
+                            <td class="rep-num">$@Model.TotalVendido.ToString("N2")</td>
                             <td></td>
-                            <td class="px-4 py-3 text-right text-sm font-semibold text-emerald-400">$@Model.TotalComision.ToString("N2")</td>
+                            <td class="rep-num rep-pos">$@Model.TotalComision.ToString("N2")</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -285,27 +252,15 @@
         }
         else
         {
-            <div class="px-6 py-12 text-center text-sm text-slate-400">
-                <span class="material-symbols-outlined mb-3 block text-4xl">payments</span>
-                No se encontraron comisiones para los filtros seleccionados.
+            <div class="rep-vacio" role="status">
+                <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                <p><strong>No se encontraron comisiones para los filtros seleccionados.</strong></p>
+                <p>Probá con un período más amplio o quitá alguno de los filtros.</p>
             </div>
         }
     </section>
 </div>
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
-}
-
 @section Scripts {
-    <script>
-        function toggleVendorDetail(detailId, row) {
-            const detail = document.getElementById(detailId);
-            const icon = document.querySelector(`[data-toggle-icon="${detailId}"]`);
-            const isHidden = detail.hidden;
-            detail.hidden = !isHidden;
-            icon.textContent = isHidden ? 'expand_less' : 'expand_more';
-            row.classList.toggle('bg-slate-800/40', isHidden);
-        }
-    </script>
+    <script src="~/js/reportes-ui.js" asp-append-version="true"></script>
 }

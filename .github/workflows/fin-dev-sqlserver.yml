@@ -300,6 +300,31 @@ jobs:
           done
           exit $RC
 
+      # DEF-18 / DEF-22: baja de credito contra pago de cuota (ambos ordenes) y dos bajas simultaneas del mismo usuario.
+      # Un omitido no es un aprobado: cada escenario debe figurar con outcome="Passed".
+      - name: DEF-18 / DEF-22 - bajas simultaneas (credito vs pago, doble baja de usuario)
+        env:
+          QA_RELEASE_TURNO: '1'
+          QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
+        run: |
+          set -euo pipefail
+          export QA_FIN_CONC_SQL="Server=127.0.0.1,${MSSQL_HOST_PORT_CI};Database=qa_fin_conc;User Id=sa;Password=${SA_PW};TrustServerCertificate=True;MultipleActiveResultSets=true"
+          dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build \
+            --filter "FullyQualifiedName~BajasSimultaneasSqlServerTests" \
+            --logger "trx;LogFileName=bajas-simultaneas-sql-rcsi${{ matrix.rcsi }}.trx" \
+            --logger "console;verbosity=detailed" \
+            --results-directory ./TestResults
+          TRX=./TestResults/bajas-simultaneas-sql-rcsi${{ matrix.rcsi }}.trx
+          RC=0
+          for R in PagoEnVuelo_LaBajaEsperaYSeRechaza BajaEnVuelo_ElPagoEsperaYNoCobra DosBajasSimultaneasDeUsuario_SoloRegistraLaPrimera; do
+            LINE=$(grep -o "<UnitTestResult [^>]*testName=\"[^\"]*BajasSimultaneasSqlServerTests\.$R\"[^>]*>" "$TRX" | head -n1 || true)
+            if [ -z "$LINE" ]; then OUT="NO ENCONTRADO"; else OUT=$(echo "$LINE" | grep -o 'outcome="[^"]*"' | head -n1 | cut -d'"' -f2); fi
+            echo "$R -> $OUT"
+            echo "- DEF-18/22 (RCSI=${{ matrix.rcsi }}) $R -> $OUT" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$OUT" != "Passed" ]; then RC=1; fi
+          done
+          exit $RC
+
       # Un omitido no es un aprobado: cada escenario requerido debe figurar con outcome="Passed".
       - name: Verificar que se ejecutaron (no omitidos)
         if: always()

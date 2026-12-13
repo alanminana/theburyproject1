@@ -541,9 +541,9 @@
                                                 @if (hayDescuentosEnDetalle)
                                                 {
                                                     <td class="px-4 py-4 text-right">
-                                                        @if (item.Descuento > 0)
+                                                        @if (DescuentoLineaPresentacion.Resolver(item.PrecioUnitario, item.Cantidad, item.Descuento, item.Subtotal) is { } descuentoLinea)
                                                         {
-                                                            <span class="text-red-500">-@item.Descuento.ToString("C2")</span>
+                                                            <span class="text-red-500 whitespace-nowrap" data-descuento-linea>@descuentoLinea.ToString()</span>
                                                         }
                                                         else
                                                         {

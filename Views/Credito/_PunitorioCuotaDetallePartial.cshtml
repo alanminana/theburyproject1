@@ -129,9 +129,9 @@
                     @Html.AntiForgeryToken()
                     <input asp-for="Acciones.Aplicar.CuotaRowVersionBase64" type="hidden" />
 
-                    <div class="punitorio-confirmation" aria-label="Confirmacion de aplicacion">
+                    <div class="punitorio-confirmation" aria-label="Confirmación de aplicación">
                         <div>
-                            <span>Punitorio calculado al dia</span>
+                            <span>Punitorio calculado al día</span>
                             <strong>@simbolo @Model.Resumen.PunitorioCalculadoHoy!.Value.ToString("N2")</strong>
                         </div>
                         <div>
@@ -145,14 +145,14 @@
                     </div>
 
                     <div class="punitorio-operation__field">
-                        <label asp-for="Acciones.Aplicar.Motivo">Motivo de la aplicacion</label>
+                        <label asp-for="Acciones.Aplicar.Motivo">Motivo de la aplicación</label>
                         <textarea asp-for="Acciones.Aplicar.Motivo"
                                   rows="3"
                                   required
                                   autocomplete="off"
                                   aria-describedby="punitorio-aplicar-hint-@Model.CuotaId punitorio-aplicar-error-@Model.CuotaId"></textarea>
                         <span id="punitorio-aplicar-hint-@Model.CuotaId" class="field-hint">
-                            Explica por que corresponde aplicar el punitorio.
+                            Explicá por qué corresponde aplicar el punitorio.
                         </span>
                         <span asp-validation-for="Acciones.Aplicar.Motivo"
                               id="punitorio-aplicar-error-@Model.CuotaId"
@@ -163,7 +163,7 @@
                     <div class="punitorio-operation__actions">
                         <button type="submit" class="btn btn-primary" data-punitorio-submit>
                             <span class="material-symbols-outlined" aria-hidden="true">gavel</span>
-                            Confirmar aplicacion
+                            Confirmar aplicación
                         </button>
                     </div>
                 </form>
@@ -189,11 +189,11 @@
             <div class="punitorio-operation__heading">
                 <div>
                     <h4 id="punitorio-anular-title-@Model.CuotaId">Anular aplicacion</h4>
-                    <p>La fila historica se conserva. Solo cambia su estado y se registra este motivo.</p>
+                    <p>La fila histórica se conserva. Solo cambia su estado y se registra este motivo.</p>
                 </div>
             </div>
 
-            <div class="punitorio-confirmation punitorio-confirmation--anular" aria-label="Datos de la aplicacion a anular">
+            <div class="punitorio-confirmation punitorio-confirmation--anular" aria-label="Datos de la aplicación a anular">
                 <div>
                     <span>Importe aplicado</span>
                     <strong>@simbolo @anulacion.ImporteAplicado.ToString("N2")</strong>
@@ -235,14 +235,14 @@
                     <input asp-for="Acciones.Anulacion.Form.PunitorioAplicadoRowVersionBase64" type="hidden" />
 
                     <div class="punitorio-operation__field">
-                        <label asp-for="Acciones.Anulacion.Form.Motivo">Motivo de la anulacion</label>
+                        <label asp-for="Acciones.Anulacion.Form.Motivo">Motivo de la anulación</label>
                         <textarea asp-for="Acciones.Anulacion.Form.Motivo"
                                   rows="3"
                                   required
                                   autocomplete="off"
                                   aria-describedby="punitorio-anular-hint-@Model.CuotaId punitorio-anular-error-@Model.CuotaId"></textarea>
                         <span id="punitorio-anular-hint-@Model.CuotaId" class="field-hint">
-                            Explica por que debe anularse esta aplicacion.
+                            Explicá por qué debe anularse esta aplicación.
                         </span>
                         <span asp-validation-for="Acciones.Anulacion.Form.Motivo"
                               id="punitorio-anular-error-@Model.CuotaId"
@@ -253,7 +253,7 @@
                     <div class="punitorio-operation__actions">
                         <button type="submit" class="btn btn-danger" data-punitorio-submit>
                             <span class="material-symbols-outlined" aria-hidden="true">undo</span>
-                            Confirmar anulacion
+                            Confirmar anulación
                         </button>
                     </div>
                 </form>

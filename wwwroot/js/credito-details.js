@@ -1,4 +1,4 @@
-/* credito-details.js — Modales, toasts y detalle read-only de punitorios */
+/* credito-details.js — Diálogos, toasts y detalle read-only de punitorios */
 
 (function () {
     'use strict';
@@ -8,12 +8,33 @@
         if (creditoModule && typeof creditoModule.initSharedUi === 'function') {
             creditoModule.initSharedUi();
         }
-        if (creditoModule && typeof creditoModule.bindModalController === 'function') {
-            creditoModule.bindModalController();
-        }
         if (creditoModule && typeof creditoModule.initScrollAffordance === 'function') {
             creditoModule.initScrollAffordance(document);
         }
+    }
+
+    // <dialog> nativo (mismo patrón que _ConfirmModal): el navegador atrapa el foco, cierra con Esc y devuelve
+    // el foco a quien lo abrió. Solo se agrega abrir, cerrar y el click en el fondo.
+    function initDialogs() {
+        document.addEventListener('click', function (event) {
+            var opener = event.target.closest('[data-credito-dialog-open]');
+            if (opener) {
+                var target = document.querySelector('dialog[data-credito-dialog="' + opener.getAttribute('data-credito-dialog-open') + '"]');
+                if (target && !target.open) target.showModal();
+                return;
+            }
+
+            var closer = event.target.closest('[data-credito-dialog-close]');
+            if (closer) {
+                closer.closest('dialog').close();
+                return;
+            }
+
+            // El segundo click de un doble click sobre el botón que abrió no puede cerrarlo.
+            if (event.detail <= 1 && event.target.matches('dialog[data-credito-dialog]')) {
+                event.target.close();
+            }
+        });
     }
 
     function findToggle(container, panel) {
@@ -86,6 +107,8 @@
         }
 
         panel.dataset.loading = 'true';
+        // Deshabilitar el botón le quita el foco: recordarlo para devolverlo (teclado).
+        var teniaFoco = document.activeElement === toggle;
         toggle.disabled = true;
         showLoading(panel);
 
@@ -117,6 +140,9 @@
             panel.dataset.loading = 'false';
             panel.setAttribute('aria-busy', 'false');
             toggle.disabled = false;
+            if (teniaFoco && (!document.activeElement || document.activeElement === document.body)) {
+                toggle.focus({ preventScroll: true });
+            }
         }
         return loaded;
     }
@@ -304,7 +330,11 @@
                 var expanded = toggle.getAttribute('aria-expanded') === 'true';
                 setExpanded(toggle, panel, !expanded);
                 if (!expanded) {
-                    loadPanel(toggle, panel, false);
+                    // El panel está debajo de la tabla: traerlo a la vista sin mover el foco del botón.
+                    panel.scrollIntoView({ block: 'nearest' });
+                    loadPanel(toggle, panel, false).then(function () {
+                        if (!panel.hidden) panel.scrollIntoView({ block: 'nearest' });
+                    });
                 }
                 return;
             }
@@ -337,6 +367,7 @@
 
     function init() {
         initSharedUi();
+        initDialogs();
         initPunitorioPanels();
     }
 

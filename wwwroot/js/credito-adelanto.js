@@ -105,7 +105,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (solicitudActual) solicitudActual.abort();
-        solicitudActual = new AbortController();
+        var propia = new AbortController();
+        solicitudActual = propia;
+        // La vista previa del medio anterior deja de servir mientras se calcula la nueva.
+        invalidarPreview('Calculando previsualización…');
         estado.textContent = 'Calculando previsualización…';
 
         try {
@@ -114,9 +117,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 body: new FormData(form),
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                signal: solicitudActual.signal
+                signal: propia.signal
             });
             var payload = await response.json().catch(function () { return null; });
+            if (propia.signal.aborted) return;
             if (!response.ok) {
                 invalidarPreview(mensajeError(payload,
                     response.status === 409
@@ -130,7 +134,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 invalidarPreview('No se pudo conectar para calcular la previsualización.');
             }
         } finally {
-            solicitudActual = null;
+            if (solicitudActual === propia) solicitudActual = null;
         }
     }
 
@@ -144,10 +148,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 : 'Esperá una previsualización válida antes de confirmar.';
             return;
         }
+        // Se bloquea en el acto; si otro handler del mismo submit (jQuery Validate) cancela el envío, se libera.
         enviando = true;
         confirmar.disabled = true;
         confirmar.setAttribute('aria-disabled', 'true');
         estado.textContent = 'Registrando adelanto…';
+        window.setTimeout(function () {
+            if (!event.defaultPrevented) return;
+            enviando = false;
+            confirmar.removeAttribute('aria-disabled');
+            estado.textContent = 'Revisá los datos marcados antes de confirmar.';
+            actualizarConfirmacion();
+        }, 0);
     });
 
     actualizarConfirmacion();

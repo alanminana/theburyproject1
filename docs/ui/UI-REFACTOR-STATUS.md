@@ -117,8 +117,8 @@ que la pantalla tenga defectos.
 | Módulo | Carpetas (`Views/`) | Archivos | Estado registrado |
 |---|---|---|---|
 | Global / Shared | `Shared` | 35 | Foundation cerrada |
-| Venta | `Venta` | 20 | Index, Create, Edit, Details cerradas. Sin cierre propio: Autorizar, Cancelar, ComprobanteFactura, Confirmacion, Delete, Facturar, Rechazar |
-| Cotización | `Cotizacion` | 6 | Simular (`_CotizadorForm`) cerrada. Sin cierre propio: Detalles, Imprimir, Listado |
+| Venta | `Venta` | 20 | Index, Create, Edit, Details cerradas. Autorizar, Cancelar, ComprobanteFactura, Confirmacion, Delete, Facturar y Rechazar intervenidas (tanda modular 3), requiere ajuste |
+| Cotización | `Cotizacion` | 6 | Simular (`_CotizadorForm`) cerrada. Detalles, Listado e Imprimir intervenidas (tanda modular 3), requiere ajuste |
 | Cliente | `Cliente` | 10 | Index, Details, drawer de alta cerradas; Create, Edit, Delete auditadas |
 | Catálogo e Inventario | `Catalogo`, `AlertaStock`, `MovimientoStock`, `Producto`, `CambiosPrecios` | 34 | Cerrado (modernización 2026-11-27/28) |
 | Listas de precio | `ListaPrecio` | 7 | Cerrado |
@@ -127,17 +127,17 @@ que la pantalla tenga defectos.
 | Cuentas por pagar | `CuentaPorPagar` | 14 | Index cerrada; secundarias intervenidas (tanda modular 1), requiere ajuste |
 | Caja | `Caja` | 20 | Cerrado; Cheques intervenida (UI 2) |
 | Tesorería | `Tesoreria` | 3 | Index cerrada; Form sin cierre propio |
-| Crédito | `Credito` | 20 | Index cerrada; Details/ConfigurarVenta con series propias; resto y vistas USD sin cierre registrado |
+| Crédito | `Credito` | 20 | Index cerrada; ConfigurarVenta con serie propia; Details, CuotasVencidas, Delete y pagos intervenidas (tanda modular 3), requiere ajuste; vistas USD sin cierre |
 | Mora | `Mora` | 6 | Index y Alertas cerradas; ClientesMora, ConfiguracionExpandida, FichaCliente, Logs sin cierre |
 | Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles y NotasCredito listas (tanda modular 1), sin integrar |
-| Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); modales de Usuarios sin cierre propio |
+| Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); Detalle, baja y modales de Usuarios intervenidos (tanda modular 4), requiere ajuste |
 | Tickets | `Ticket` | 4 | Cerrado en módulo; queda táctil real NO VALIDADA |
-| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Reporte/Index revisada (REQUIERE AJUSTE: una variante de permiso); reportes internos y ValoracionStock sin cierre propio |
+| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Intervenidos (tanda modular 4), requiere ajuste; Reporte/Index mantiene una variante de permiso sin validar |
 | Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
 | Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2); `DiferenciasCambio` sin validar en la instancia real (compuerta de laboratorio), requiere ajuste |
-| Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; el resto sin cierre registrado |
+| Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; Cliente, Rentabilidad, Prefijos, Envíos y armados y Recálculo intervenidos (tanda modular 4), requiere ajuste; Contrato de crédito diferido |
 | Mercado Libre | `MercadoLibre1` | 19 | Intervenido (UI 2); validado contra simulador local, requiere ajuste: sin cuenta real |
 | Identity | `Areas/Identity` | 16 | Login y Lockout revisadas (REQUIERE AJUSTE); resto son páginas por defecto |
 | Imports raíz | `Views/_ViewImports`, `_ViewStart` | 2 | NO APLICA |
@@ -2977,3 +2977,97 @@ Rama `task/ui2-final` = `origin/main` (5cb35e8f) + `task/ui2-coord` + política 
 **Compuerta de Diferencias de cambio** (`CriterioPendienteDolares.DiferenciaDeCambio`, C-13/VP-06): el criterio contable es del contador y está sin resolver; la superficie solo abre en el laboratorio (`EsLaboratorioFase4`: Development + `(localdb)\MSSQLLocalDB` + una base de la lista cerrada `TheBuryDolar_f4/f47/f48/f49/f5`). Todas esas bases existen y son ajenas, así que no se validó en una instalación: con la instalación sintética responde 404 (también al `contador`, que sí tiene `reportes.view`), como corresponde. Sigue validada solo con el doble de pruebas. No se tocó la compuerta.
 
 **Bloqueo que requiere decisión de seguridad (no es frontend)**: con CSP Enforce, «Conectar» es un POST que responde 302 a Mercado Libre y `form-action 'self'` (`Security/Csp.cs:50`) lo bloquea en Chromium y WebKit. Un `fetch` tampoco sirve (`connect-src 'self'`, redirección opaca). Opciones: permitir solo los hosts de autorización de Mercado Libre en `form-action`, o que el POST devuelva la URL y la navegación la haga un enlace. Hoy Enforce está en `Off`. Las fotos de Mercado Libre requieren `img-src` (o un proxy propio): igual decisión.
+
+## Tercera tanda modular — UI 3: Crédito, Venta y Cotización (2026-12-12)
+
+Rama `task/t3-coord` sobre `32a4e458`, sin push ni PR. Solo frontend y pruebas: sin backend, permisos, cálculos,
+migraciones, CSP ni dependencias. Estado de los tres módulos: **REQUIERE AJUSTE** (superficies NO VALIDADAS y
+defectos de backend, abajo). Sin aceptación visual del propietario.
+
+| Módulo | Cambios | Nielsen /40 (autoevaluación) |
+|---|---|---|
+| Crédito: `Details`, `CuotasVencidas`, `Delete`, `PagarCuota`, `AdelantarCuota` | Plan de cuotas a ancho completo con estado y acciones visibles, tarjetas en pantallas angostas; diálogos `<dialog>`; vista previa atrasada ya no habilita confirmar; sin barra superior con datos fijos; se quitó «Editar» de Details (solo redirigía a la misma pantalla) | 22 → 29 |
+| Venta: `Autorizar`, `Cancelar`, `Rechazar`, `Delete`, `Facturar`, `Confirmacion`, `ComprobanteFactura` | Estructura común, total destacado, productos visibles antes de decidir; Facturar pasa de panel superpuesto a página; cobro en columna lateral | 22 → 29 |
+| Cotización: `Detalles`, `Listado`, `Imprimir` | Paginación del listado; conversión sobre `<dialog>` sin reenvío; motivo de cancelación y aviso de vencida; total legible en la impresión | 20 → 28 |
+
+**Evaluación a ciegas.** 46 pares (Chromium, 1440/390) con A/B al azar; el evaluador no vio código ni informes: versión nueva
+preferida en 38, empate en 7, anterior en 1; promedio 27,3 → 31,9. Las capturas son previas a los últimos tres arreglos menores.
+
+**Validación.** Harness JS 225/225; suite .NET completa 10120 superadas, 0 fallos, 316 omitidas; e2e 1366x768 con base sembrada
+227 superadas y 4 omitidas esperadas; 405 visitas en Chromium, Firefox y WebKit a 1440/1280/1024/768/390 sin errores HTTP, de
+consola, CSP (Enforce) ni desborde de página; `css:check` y `git diff --check` correctos; Codex `review` sin hallazgos.
+
+**NO VALIDADO.** Dólares (`ReciboDolares`, parciales, autorización en US$); impresión en Firefox, WebKit e impresora física;
+envío real de Rechazar crédito y anular punitorio; baja real de crédito; errores de servidor al pagar; `CuotasVencidas` vacía;
+botón «Presupuesto»; concurrencia en `Confirmacion`; lector de pantalla y táctil real.
+
+Los pendientes hallados en esta tanda se trataron en el cierre conjunto (abajo).
+
+## Cuarta tanda modular — UI 4: Configuración general, Reportes y Usuarios (2026-12-12)
+
+Modernizadas: Datos de cliente, Rentabilidad, Prefijos, Envíos y armados, Recálculo de puntajes; índice de Reportes,
+Ventas, Márgenes, Comisiones, Morosidad, IVA, Movimientos valorizados y Valoración de stock; Detalle, baja lógica y modales
+de alta, bloqueo y contraseña de Usuarios. Sin intervenir: listado de usuarios (Seguridad cerrada) y
+`ConfiguracionContratoCredito` (**diferida**: usa `Credito/_CreditoModuleStyles`). Estado: **REQUIERE AJUSTE**. Sin
+aceptación visual del propietario. Evaluación a ciegas (26 parejas): 24 a favor de lo nuevo, 2 empates.
+
+## Cierre conjunto de las tandas 3 y 4 (2026-12-12)
+
+Rama `task/int-t3-t4` sobre `32a4e458`, integrada por una única PR (tandas 3 y 4). Sin cambios de backend, permisos, cálculos, migraciones, CSP ni
+dependencias.
+
+**Corregido.**
+- Modales de Usuarios: foco inicial, contención con Tab, Escape y retorno al disparador (`data-modal-foco`; los demás
+  modales de Seguridad no cambian).
+- `Cotizacion/Imprimir`: armados y envío, y Total igual al «Total a cobrar» (mismos conceptos que el PDF).
+- `CuotasVencidas`: misma regla de «Vencida» que `Details` para cuotas aún `Pendiente` en la base.
+- `Venta/Delete` sin `ventas.delete`: informa la falta de permiso y no ofrece confirmar. El GET no expone datos que
+  `Details` no muestre.
+- Comprobante: medio de pago legible («Tarjeta Crédito»).
+
+**Requiere decisión o backend.** Descuento de línea, recargo duplicado, baja repetida de usuario, baja de crédito con
+cuota parcial, acción de baja visible y tono del recálculo quedaron corregidos (ver «Correcciones finales»). Sigue
+pendiente lo de la tanda 4: `ConfiguracionPago/_ConfiguracionPagoTabs` ocupa media pantalla en 390; reglas globales
+`header` de `layout.css`; fechas de usuario sin convertir desde UTC; Prefijos y Envíos pierden lo escrito si el servidor
+rechaza; Movimientos muestra nombres internos.
+
+**NO VALIDADO.** Operaciones y modo dolarizado (compuerta de laboratorio; solo se validó la referencia en US$ de
+`Reporte/Ventas`), impresora física, lector de pantalla, táctil real y botón «Presupuesto».
+
+**Validación integrada.** Harness JS 251/251; suite .NET 10120 superadas, 0 fallos, 316 omitidas (antes de las tres
+pruebas de contrato añadidas); concurrencia SQL Server 18/18; e2e 227 superadas y 4 omitidas esperadas; barrido en
+Chromium, Firefox y WebKit sin desborde ni errores y axe sin violaciones; cifras y exportaciones de siete reportes iguales
+a `main`; Codex `adversarial-review` del delta: aprobado.
+
+### Correcciones finales (2026-12-12)
+
+Backend autorizado solo para integridad de créditos y auditoría de usuarios. Sin cambios de cálculo, permisos,
+migraciones, CSP ni dependencias. Estado: **REQUIERE AJUSTE** (superficies no validadas y decisiones abajo).
+
+| Defecto | Resultado |
+|---|---|
+| DEF-24 descuento de línea | `Venta/Details` y comprobante muestran `5 % (-$ 70.000,00)`; filas legacy con importe fijo o ambiguas, solo el importe; descuento general prorrateado aparte |
+| DEF-20 recargo duplicado | En el comprobante, con el recargo incluido en el Total, la línea del plan muestra solo identificación y porcentaje |
+| DEF-22 baja repetida de usuario | GET y POST sobre un inactivo se rechazan con aviso; simultáneas: gana la primera (ConcurrencyStamp) |
+| DEF-18 baja de crédito | Rechaza cuotas pagadas total o parcialmente y pagos del ledger, bajo el lock de la fila del crédito |
+| DEF-18 acción visible | `Credito/Delete` usa la regla del servidor: muestra el motivo y no ofrece confirmar |
+| DEF-25 recálculo | Éxito, incompleto (warning) y sin éxito (error) según las cifras del servicio |
+
+**Validado** (base sintética, CSP Enforce; Chromium, Firefox, WebKit; 1280/390): casos corregidos, botón «Presupuesto»,
+rechazo del servidor al pagar y monto excesivo, paginación de Cotización conservando el filtro, contraste (axe) de
+reportes y de los estados de error, teclado en Detalle y Baja de usuario, comprobante en pantalla y PDF. Morosidad sin
+datos ya estaba acreditada (tanda 4). En WebKit sobre Windows, Tab omite los enlaces también en un HTML sin código del
+ERP (motor); el aviso CSP de estilo aparece solo al capturar la pantalla (herramienta).
+
+**Observado, fuera de alcance (sin modificar).**
+- `Venta/Details` repite el recargo («por forma de pago» y «por plan») y, al venir de lo persistido, difiere en centavos
+  del comprobante (recargo 516.037,10 contra 516.037,00; IVA 695.606,93 contra 695.606,26; subtotal 3.948.726,07 contra
+  neto 3.948.726,74). Unificarlo toca cálculo o presentación fiscal: requiere decisión.
+- `PagarCuota`: tras el rechazo por cuota modificada hay que recargar para reintentar (el mensaje lo pide); el campo
+  oculto conserva la versión anterior.
+- `TempData["Info"]`/`["Warning"]` de Usuarios (desactivar ya inactivo, reactivar ya activo) no se muestran en Seguridad.
+
+**NO VALIDADO.** Operaciones en dólares, impresora física, lector de pantalla, táctil real.
+
+**CI.** Las bajas simultáneas (DEF-18/DEF-22) se ejecutan en `fin-dev-sqlserver.yml` con RCSI 0 y 1; el paso falla si
+alguna de las tres pruebas no figura como `Passed` en el TRX.
