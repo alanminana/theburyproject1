@@ -472,7 +472,8 @@
 
     .inv-table--productos tbody tr {
         display: grid;
-        grid-template-columns: 2.25rem repeat(3, minmax(0, 1fr));
+        /* El importe necesita más ancho que stock y comisión: en tres columnas iguales "$ 1.250.000,00" se partía. */
+        grid-template-columns: 2.25rem minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, .8fr);
         gap: .375rem .5rem;
         padding: .625rem .75rem;
     }
@@ -509,6 +510,10 @@
         display: block;
         font-size: .75rem;
         color: var(--erp-fg-3);
+    }
+
+    .inv-table--productos .inv-importe {
+        white-space: nowrap;
     }
 
     .inv-table--productos .inv-sub {

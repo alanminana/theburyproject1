@@ -366,18 +366,20 @@ body.app-layout {
    Header
 ───────────────────────────────────────────── */
 
-header {
+/* Solo el encabezado de la aplicación: los <header> de página, tarjeta, drawer y diálogo definen su propio diseño.
+   :where() mantiene la especificidad original. */
+:where(#erp-columna) > header {
     min-height: var(--layout-header-height);
 }
 
-header button {
+:where(#erp-columna) > header button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
 }
 
 /* Evita que el grupo derecho del header se rompa feo */
-header>div:last-child {
+:where(#erp-columna) > header > div:last-child {
     min-width: 0;
     flex-shrink: 0;
 }
@@ -389,8 +391,8 @@ header>div:last-child {
 #sidebar nav a:focus-visible,
 #sidebar button:focus-visible,
 #sidebar a:focus-visible,
-header button:focus-visible,
-header a:focus-visible {
+:where(#erp-columna) > header button:focus-visible,
+:where(#erp-columna) > header a:focus-visible {
     outline: 2px solid var(--layout-focus);
     outline-offset: 2px;
     border-radius: 0.5rem;
@@ -399,8 +401,8 @@ header a:focus-visible {
 #sidebar nav a:focus:not(:focus-visible),
 #sidebar button:focus:not(:focus-visible),
 #sidebar a:focus:not(:focus-visible),
-header button:focus:not(:focus-visible),
-header a:focus:not(:focus-visible) {
+:where(#erp-columna) > header button:focus:not(:focus-visible),
+:where(#erp-columna) > header a:focus:not(:focus-visible) {
     outline: none;
 }
 
