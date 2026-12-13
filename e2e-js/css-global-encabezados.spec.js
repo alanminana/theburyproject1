@@ -55,3 +55,54 @@ test('las pestañas de Configuración ocupan una sola fila en móvil', async ({ 
     expect(medidas.alto).toBeLessThan(72);
     expect(medidas.desplaza).toBe(true);
 });
+
+test('las pestañas miden lo mismo antes y después de que llegue la fuente de iconos', async ({ page }) => {
+    // Sin la fuente, el nombre del icono se ve como texto: si ensancha la fila, modulo-tabs.js centra la pestaña equivocada.
+    await page.locator('.cfgpago-tab').evaluateAll((tabs) => tabs.forEach((t) =>
+        t.insertAdjacentHTML('afterbegin', '<span class="material-symbols-outlined" aria-hidden="true">running_with_errors</span>')));
+    const iconos = await page.locator('.cfgpago-tab .material-symbols-outlined').evaluateAll((es) =>
+        es.map((e) => Math.round(e.getBoundingClientRect().width - parseFloat(getComputedStyle(e).fontSize))));
+    expect(iconos).toEqual(Array(12).fill(0));
+});
+
+const FILA_PRODUCTO = `<tr><td class="inv-col-check"><input type="checkbox" class="inv-check" aria-label="Seleccionar"></td>
+<th scope="row" class="inv-cell-producto"><div class="inv-producto"><button type="button" class="inv-icon-btn inv-star" aria-label="Destacar"></button>
+<div class="inv-producto__texto"><p class="inv-producto__nombre"><a href="#">Producto de prueba</a></p><p class="inv-producto__meta">COD-1 · Marca · Categoría</p></div></div></th>
+<td data-label="Stock"><span class="inv-pill">12345 disponibles</span></td>
+<td data-label="Precio vigente" class="inv-col-num"><p class="inv-importe">$ 12.345.678,90</p><p class="inv-sub" data-ref-usd>Ref. US$ 12.345.678,90</p>
+<p class="inv-sub">Lista mayorista · base $ 12.345.678,90 · 100,0%</p></td>
+<td data-label="Comisión" class="inv-col-num"><button type="button" class="inv-quiet-btn">100,00%</button></td>
+<td class="inv-col-actions"><div class="inv-row-actions"><button type="button" class="inv-icon-btn" aria-label="Editar"><span class="sr-only">Editar</span></button></div></td></tr>`;
+
+for (const ancho of [320, 390]) {
+    test(`Inventario a ${ancho} px: los importes de ocho cifras entran enteros en la tarjeta`, async ({ page }) => {
+        await page.setViewportSize({ width: ancho, height: 800 });
+        await page.setContent(`<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>${leer('wwwroot/css/tailwind.css')}${leer('wwwroot/css/inventario-pantallas.css')}</style></head>
+            <body style="margin:0;font-family:Arial,sans-serif"><main style="padding:16px"><div class="inv-table-wrap"><table class="inv-table inv-table--productos"><thead><tr><th>Producto</th></tr></thead>
+            <tbody>${FILA_PRODUCTO}</tbody></table></div></main></body></html>`);
+
+        const medidas = await page.locator('.inv-importe, [data-ref-usd], .inv-quiet-btn').evaluateAll((es) => es.map((e) => {
+            const texto = document.createRange();
+            texto.selectNodeContents(e);
+            const celda = /** @type {Element} */ (e.closest('td')).getBoundingClientRect();
+            return { lineas: texto.getClientRects().length, sale: Math.max(0, Math.round(texto.getBoundingClientRect().right - celda.right)) };
+        }));
+        expect(medidas).toEqual(Array(3).fill({ lineas: 1, sale: 0 }));
+
+        const precio = await page.locator('[data-label="Precio vigente"]').boundingBox();
+        const comision = await page.locator('[data-label="Comisión"]').boundingBox();
+        const seTocan = precio.x < comision.x + comision.width && comision.x < precio.x + precio.width
+            && precio.y < comision.y + comision.height && comision.y < precio.y + precio.height;
+        expect(seTocan).toBe(false);
+    });
+}
+
+test('Inventario: el texto para lectores de una tabla que se desplaza no ensancha la página', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.setContent(`<!doctype html><html lang="es"><head><style>${leer('wwwroot/css/tailwind.css')}${leer('wwwroot/css/inventario-pantallas.css')}</style></head>
+        <body style="margin:0"><div id="main" style="overflow:auto;position:relative"><div class="inv-table-wrap"><table class="inv-table" style="min-width:1400px"><tbody><tr>
+        <td>Producto</td><td style="text-align:right">$ 1,00<span class="sr-only">Detalle para lectores</span></td></tr></tbody></table></div></div></body></html>`);
+    const main = await page.locator('#main').evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(main).toBe(0);
+});
