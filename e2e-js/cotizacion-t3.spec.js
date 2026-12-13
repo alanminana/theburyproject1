@@ -179,3 +179,72 @@ test('cancelar cotización: motivo vacío marcado; con respuesta demorada un sol
     await expect(boton).toBeEnabled();
     expect(contar('/api/cancelar')).toBe(1);
 });
+
+// Cotizador: modal «Confirmar venta a crédito» (marcado real de _CotizadorForm) con cotizacion-simulador-ui.js.
+const COTIZADOR = leer('Views/Cotizacion/_CotizadorForm.cshtml');
+const MODAL_CREDITO = (/<div id="modal-confirmar-credito"[\s\S]*?(?=<!-- =+ MODAL: QUITAR PRODUCTO)/.exec(COTIZADOR)?.[0] ?? '')
+    .replace(/@\*[\s\S]*?\*@/g, '').replace(/\s*else\s*\{[\s\S]*?<\/span>\s*\}/, '')
+    .replace(/@if \(!puedeGenerarContrato\)\s*\{[\s\S]*?<\/p>\s*\}/, '').replace(/@if \(puedeGenerarContrato\)\s*\{([\s\S]*?<\/button>)\s*\}/, '$1')
+    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*"/, '');
+
+async function montarCredito(page) {
+    const errores = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    await page.route(`${ORIGIN}/**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === '/ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/cotizacion-simulador-ui.js') });
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><style>.hidden{display:none}</style></head><body>
+<div data-cotizacion-simulador><button type="button" id="cotizacion-continuar">Confirmar Mi Venta</button></div>${MODAL_CREDITO}
+<dialog id="encima"><button type="button">Cancelar datos</button></dialog><script src="/ui.js"></script></body></html>` });
+    });
+    await page.goto(`${ORIGIN}/cotizador`);
+    // Como cotizacion-simulador.js: «Continuar» abre y «Cancelar» cierra.
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        document.getElementById('cotizacion-continuar')?.addEventListener('click', () => w.openModal('modal-confirmar-credito'));
+        document.getElementById('cotizacion-credito-cancelar')?.addEventListener('click', () => w.closeModal('modal-confirmar-credito'));
+    });
+    await page.locator('#cotizacion-continuar').press('Enter');
+    return { errores, modal: page.locator('#modal-confirmar-credito') };
+}
+
+test('crédito del cotizador: recibe el foco, Escape lo cierra y el foco vuelve al disparador', async ({ page }) => {
+    expect(MODAL_CREDITO).not.toContain('@');
+    const { errores, modal } = await montarCredito(page);
+    await expect(modal).toBeVisible();
+    await expect(page.locator('#cotizacion-credito-fecha')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(page.locator('#cotizacion-continuar')).toBeFocused();
+    expect(errores).toEqual([]);
+});
+
+test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o hay un diálogo encima', async ({ page }) => {
+    const { modal } = await montarCredito(page);
+    // El bloqueo se apoya en que el cotizador deshabilita estos botones mientras trabaja.
+    const simulador = leer('wwwroot/js/cotizacion-simulador.js');
+    expect(simulador).toContain('els2.generar.disabled = true;');
+    expect(simulador).toContain('creditoEls().confirmar.disabled = true;');
+    for (const id of ['cotizacion-credito-generar', 'cotizacion-credito-confirmar']) {
+        const ocupar = (si) => page.evaluate(([i, d]) => { /** @type {HTMLButtonElement} */ (document.getElementById(String(i))).disabled = !!d; }, [id, si]);
+        await ocupar(true);
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeVisible();
+        await ocupar(false);
+    }
+    await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('encima')).showModal());
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#encima')).toBeHidden();
+    await expect(modal).toBeVisible();
+
+    // Con el contrato generado se vuelve a abrir: la fecha queda fija y el foco pasa al contrato.
+    await page.evaluate(() => {
+        /** @type {HTMLInputElement} */ (document.getElementById('cotizacion-credito-fecha')).disabled = true;
+        document.getElementById('cotizacion-credito-contrato-wrap')?.classList.remove('hidden');
+        /** @type {any} */ (window).openModal('modal-confirmar-credito');
+    });
+    await expect(page.locator('#cotizacion-credito-ver-contrato')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(page.locator('#cotizacion-continuar')).toBeFocused();
+});
