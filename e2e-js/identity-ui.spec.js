@@ -98,3 +98,17 @@ test('mi perfil: con el teléfono rechazado el foco vuelve al campo; sin error n
     await expect(page.locator('#Input_PhoneNumber')).toBeVisible();
     await expect(page.locator('#Input_PhoneNumber')).not.toBeFocused();
 });
+
+test('términos rechazados: a 320 px el campo inválido y su mensaje quedan a la vista', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const cuerpo = render(textoLegal() + formularios()[0], ['nombreInvalido', 'terminosInvalido'])
+        .replace(/(id="err-nombre"[^>]*>)/, '$1Debés escribir tu nombre completo (mínimo 3 caracteres) para confirmar la aceptación.');
+    // El relleno reproduce la altura de la cabecera con el logo, que deja el campo en el borde inferior.
+    await abrir(page, `<div style="height:280px"></div>${cuerpo}<div style="height:200px"></div>`, CSS_IDENTITY);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.addScriptTag({ content: leer('wwwroot/js/identity-login.js') });
+
+    await expect(page.locator('#Input_NombreCompleto')).toBeFocused();
+    await expect(page.locator('#Input_NombreCompleto')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#err-nombre')).toBeInViewport({ ratio: 1 });
+});
