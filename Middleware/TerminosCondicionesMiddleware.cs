@@ -13,7 +13,7 @@ namespace TheBuryProject.Middleware
     /// Navegación HTML (GET con Accept: text/html): redirige al login, que muestra la aceptación.
     /// SEG-BAJA: con <see cref="ClaveBloqueoTotal"/> activo (por defecto) además bloquea con 403 cualquier otro
     /// request autenticado (POST/PUT/DELETE y APIs/JSON) hasta aceptar. Quedan exentos login/logout/lockout/acceso
-    /// denegado (necesarios para aceptar o salir) y /health; los estáticos se sirven antes en el pipeline.
+    /// denegado (necesarios para aceptar o salir), /health y los informes de la CSP; los estáticos se sirven antes en el pipeline.
     /// </summary>
     public class TerminosCondicionesMiddleware
     {
@@ -23,7 +23,9 @@ namespace TheBuryProject.Middleware
         private static readonly string[] RutasExentas =
         {
             "/Identity/Account/Login", "/Identity/Account/Logout", "/Identity/Account/Lockout",
-            "/Identity/Account/AccessDenied", "/Identity/Account/ExternalLogin", "/health"
+            "/Identity/Account/AccessDenied", "/Identity/Account/ExternalLogin", "/health",
+            // Informes de la CSP: los manda el navegador solo, también desde la pantalla de Términos, y el punto es anónimo.
+            TheBuryProject.Security.CspPolicy.RutaReporte
         };
 
         private readonly RequestDelegate _next;
