@@ -2803,6 +2803,22 @@ select.field {
   }
 }
 
+/* ConfigurarVenta: desde 1024 px el resumen es una columna angosta al costado; en fila, el pie se salía de la tarjeta. */
+@media(min-width:1024px) {
+  [data-credito-config-footer-actions] {
+    flex-direction: column;
+  }
+
+  [data-credito-config-footer-actions]>* {
+    width: 100%;
+  }
+
+  /* A 1024 px el rótulo de «Generar contrato de venta» no entra en un renglón. */
+  [data-credito-config] .btn-block {
+    white-space: normal;
+  }
+}
+
 @media(min-width:1280px) {
   [data-credito-header-actions] {
     width: auto;

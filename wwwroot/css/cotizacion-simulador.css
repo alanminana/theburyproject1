@@ -1858,8 +1858,9 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 /* Antes de la primera simulación (o tras invalidarse) los valores quedan en "—" y la
-   franja se neutraliza. Alterna vía renderResultado()/invalidarSimulacion(). */
-.cotz-app .totales-bar.is-pendiente .seg {
+   franja se neutraliza. Alterna vía renderResultado()/invalidarSimulacion(). Sólo se atenúa
+   el valor: sobre la etiqueta, la opacidad bajaba el contraste a 3,89:1. */
+.cotz-app .totales-bar.is-pendiente .seg-value {
    opacity: .8;
 }
 

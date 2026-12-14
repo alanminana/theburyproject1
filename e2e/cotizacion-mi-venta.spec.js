@@ -107,6 +107,8 @@ test.describe('Cotización — "Mi Venta" v2: preflight real + modal de facturac
         // falta, pero simular primero es el orden natural del flujo real).
         await page.evaluate(() => document.getElementById('cotizacion-simular').click());
         await expect(page.locator('#cotizacion-resultados')).toBeVisible({ timeout: 10_000 });
+        // La tabla sigue mostrando el cálculo anterior mientras llega el nuevo: sin esperarlo, «Facturar» se rechaza.
+        await expect(page.locator('#cotizacion-resultados')).not.toHaveAttribute('aria-busy', 'true', { timeout: 10_000 });
 
         if (puedeFacturar === 'true') {
             // §10/§11/§12 del pedido: activar el checkbox abre el MISMO modal que ya usa

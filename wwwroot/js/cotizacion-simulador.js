@@ -1978,6 +1978,7 @@
             contratoLink: $('#cotizacion-credito-ver-contrato'),
             generar: $('#cotizacion-credito-generar'),
             confirmar: $('#cotizacion-credito-confirmar'),
+            cancelar: $('#cotizacion-credito-cancelar'),
             subtitulo: $('#cotizacion-credito-subtitulo')
         };
     }
@@ -2119,6 +2120,7 @@
         let ventana = null;
         try { ventana = window.open('about:blank', '_blank'); if (ventana) ventana.opener = null; } catch { ventana = null; }
         els2.generar.disabled = true;
+        if (els2.cancelar) els2.cancelar.disabled = true;
         creditoMostrarError('');
         let completarDatosCliente = false;
         let clienteIdFaltante = null;
@@ -2150,6 +2152,7 @@
             creditoMostrarError(tecnico ? 'No se pudo continuar con el crédito. Revisá la conexión e intentá nuevamente.' : error.message);
         } finally {
             els2.generar.disabled = false;
+            if (els2.cancelar) els2.cancelar.disabled = false;
             try { if (ventana && !ventana.closed) ventana.close(); } catch { /* nada */ }
 
             // Faltan datos del cliente: modal editable (cliente-datos-contractuales.js) y, si se guardaron,

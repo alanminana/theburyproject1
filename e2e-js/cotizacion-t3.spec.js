@@ -224,6 +224,7 @@ test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o ha
     // El bloqueo se apoya en que el cotizador deshabilita estos botones mientras trabaja.
     const simulador = leer('wwwroot/js/cotizacion-simulador.js');
     expect(simulador).toContain('els2.generar.disabled = true;');
+    expect(simulador).toContain('els2.cancelar.disabled = true;');
     expect(simulador).toContain('creditoEls().confirmar.disabled = true;');
     for (const id of ['cotizacion-credito-generar', 'cotizacion-credito-confirmar']) {
         const ocupar = (si) => page.evaluate(([i, d]) => { /** @type {HTMLButtonElement} */ (document.getElementById(String(i))).disabled = !!d; }, [id, si]);
@@ -246,5 +247,61 @@ test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o ha
     await expect(page.locator('#cotizacion-credito-ver-contrato')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
+    await expect(page.locator('#cotizacion-continuar')).toBeFocused();
+});
+
+// Los demás diálogos del cotizador comparten openModal/closeModal: se prueban con el de quitar producto (marcado real).
+const MODAL_QUITAR = /<div id="modal-quitar-producto"[\s\S]*?(?=\n\s*<\/div>\s*$)/.exec(COTIZADOR)?.[0] ?? '';
+
+test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al disparador o a lo que sigue', async ({ page }) => {
+    expect(MODAL_QUITAR).toContain('cotizacion-quitar-confirm');
+    expect(MODAL_QUITAR).not.toContain('@');
+    await page.route(`${ORIGIN}/**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === '/ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/cotizacion-simulador-ui.js') });
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><style>.hidden{display:none}</style></head><body>
+<div data-cotizacion-simulador><input id="cotizacion-producto-buscar"><button type="button" data-cotizacion-eliminar-index="0">Quitar A</button>
+<button type="button" data-cotizacion-eliminar-index="1">Quitar B</button><button type="button" id="cotizacion-continuar">Confirmar Mi Venta</button></div>${MODAL_QUITAR}
+<div id="modal-confirmar-venta" class="hidden" role="dialog"><button type="button" id="cotizacion-confirmar-cancelar">Cancelar</button></div><a href="#fuera">Después</a><script src="/ui.js"></script></body></html>` });
+    });
+    await page.goto(`${ORIGIN}/cotizador`);
+    // Como cotizacion-simulador.js: «Quitar» abre, confirmar saca la fila y cierra.
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        document.querySelectorAll('[data-cotizacion-eliminar-index]').forEach((b) => b.addEventListener('click', () => { w.__fila = b; w.openModal('modal-quitar-producto'); }));
+        document.getElementById('cotizacion-quitar-confirm')?.addEventListener('click', () => { w.__fila.remove(); w.closeModal('modal-quitar-producto'); });
+    });
+    const modal = page.locator('#modal-quitar-producto');
+    const cancelar = modal.getByRole('button', { name: 'Cancelar' });
+    const confirmarQuitar = page.locator('#cotizacion-quitar-confirm');
+    const quitar = (n) => page.getByRole('button', { name: `Quitar ${n}` });
+
+    await quitar('A').press('Enter');
+    await expect(cancelar).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(confirmarQuitar).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cancelar).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(quitar('A')).toBeFocused();
+
+    // Con un clic en el texto el foco queda fuera de los botones: Tab entra al diálogo, no a la página de atrás.
+    await quitar('A').press('Enter');
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+    await page.keyboard.press('Tab');
+    await expect(cancelar).toBeFocused();
+
+    // El botón que abrió se va con su producto: sigue el del próximo y, sin productos, el buscador.
+    await confirmarQuitar.press('Enter');
+    await expect(quitar('B')).toBeFocused();
+    await quitar('B').press('Enter');
+    await confirmarQuitar.press('Enter');
+    await expect(page.locator('#cotizacion-producto-buscar')).toBeFocused();
+
+    // «Confirmar Mi Venta» se deshabilita durante la consulta previa: al abrir el diálogo ya no tiene el foco, pero ahí vuelve.
+    await page.evaluate(() => { /** @type {HTMLElement} */ (document.activeElement).blur(); /** @type {any} */ (window).openModal('modal-confirmar-venta'); });
+    await expect(page.locator('#cotizacion-confirmar-cancelar')).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(page.locator('#cotizacion-continuar')).toBeFocused();
 });

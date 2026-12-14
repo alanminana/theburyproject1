@@ -17,19 +17,48 @@
 
     // ---- Modals ----
     const MODAL_CREDITO = 'modal-confirmar-credito';
-    let creditoAbiertoDesde = null;
+    const MODALES = ['modal-plan', 'modal-quitar-producto', 'modal-envio', 'modal-facturar-config', 'modal-confirmar-venta', MODAL_CREDITO];
+    const abiertoDesde = {};
+    // A dónde vuelve el foco si el disparador no puede recibirlo: «Quitar» se va con su producto (sigue el próximo o, sin
+    // productos, el buscador), el detalle del plan se abre con un clic en la fila (sigue el botón de la opción elegida) y
+    // «Confirmar Mi Venta» se deshabilita mientras consulta al servidor, así que al abrir el diálogo ya perdió el foco.
+    const SIN_DISPARADOR = {
+        'modal-quitar-producto': ['[data-cotizacion-eliminar-index]', '#cotizacion-producto-buscar'],
+        'modal-plan': ['[data-cotizacion-elegir][aria-pressed="true"]'],
+        'modal-confirmar-venta': ['#cotizacion-continuar']
+    };
+    const abierto = id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden') ? el : null; };
+    // Controles alcanzables con Tab. De un grupo de radios sólo cuenta el elegido, que es donde para el navegador.
+    const enfocables = el => [...el.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+        .filter(c => !c.disabled && c.tabIndex >= 0 && c.offsetParent && (c.type !== 'radio' || c.checked));
     function openModal(id) {
         const el = document.getElementById(id); if (!el) return;
-        if (id === MODAL_CREDITO && el.classList.contains('hidden')) creditoAbiertoDesde = document.activeElement;
+        if (!abierto(id)) abiertoDesde[id] = document.activeElement;
         el.classList.remove('hidden'); document.body.style.overflow = 'hidden';
-        // También al reabrirse con el contrato ya generado: el botón que tenía el foco se oculta.
-        if (id === MODAL_CREDITO) [...el.querySelectorAll('input, a[href], button')].find(c => !c.disabled && c.offsetParent)?.focus();
+        // También al reabrirse el de crédito con el contrato ya generado: el botón que tenía el foco se oculta.
+        enfocables(el)[0]?.focus();
     }
     function closeModal(id) {
         const el = document.getElementById(id); if (!el) return;
         el.classList.add('hidden'); document.body.style.overflow = '';
-        if (id === MODAL_CREDITO) { creditoAbiertoDesde?.focus(); creditoAbiertoDesde = null; }
+        if (!(id in abiertoDesde)) return;
+        const desde = abiertoDesde[id]; delete abiertoDesde[id];
+        // tabIndex < 0: el <body> o el contenedor principal, no un control.
+        const destino = desde?.isConnected && desde.tabIndex >= 0 ? desde
+            : (SIN_DISPARADOR[id] || []).map(q => document.querySelector(q)).find(Boolean);
+        destino?.focus();
     }
+    // Tab no sale del modal abierto. Un <dialog> nativo encima («Completar datos del cliente») ya contiene el foco.
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Tab' || document.querySelector('dialog:modal')) return;
+        const modal = MODALES.map(abierto).find(Boolean);
+        const lista = modal ? enfocables(modal) : [];
+        if (!lista.length) return;
+        const borde = e.shiftKey ? lista[0] : lista[lista.length - 1];
+        if (modal.contains(document.activeElement) && document.activeElement !== borde) return;
+        e.preventDefault();
+        (e.shiftKey ? lista[lista.length - 1] : lista[0]).focus();
+    });
     window.openModal = openModal; window.closeModal = closeModal;
     // COTIZACION-MIVENTA-02 (§31 del pedido — Escape): modal-envio y modal-confirmar-venta
     // (COTIZACION-MIVENTA-01) y modal-facturar-config (esta iteración) no estaban en esta
@@ -43,9 +72,8 @@
     const creditoRetieneEscape = () => !!document.querySelector('#cotizacion-credito-generar:disabled, #cotizacion-credito-confirmar:disabled, dialog:modal');
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        ['modal-plan', 'modal-quitar-producto', 'modal-envio', 'modal-facturar-config', 'modal-confirmar-venta', MODAL_CREDITO].forEach(id => {
-            const el = document.getElementById(id);
-            if (!el || el.classList.contains('hidden')) return;
+        MODALES.forEach(id => {
+            if (!abierto(id)) return;
             if (id === MODAL_CREDITO && creditoRetieneEscape()) return;
             const cancelarId = CANCELAR_POR_ID[id];
             const cancelarBtn = cancelarId && document.getElementById(cancelarId);
