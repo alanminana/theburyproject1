@@ -108,6 +108,9 @@
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
     var puedeConsultarBcra = User.TienePermiso("clientes", "consultbcra");
     var puedeAdministrarLimites = User.TienePermiso("clientes", "managecreditlimits");
+    // El servidor exige clientes.viewdocs para listar, descargar y subir: sin él no se ofrece nada de eso (los conteos del resumen quedan, son
+    // parte de la aptitud).
+    var puedeVerDocs = User.TienePermiso("clientes", "viewdocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
 
     var aptitudResumen = esApto ? "Puede operar a crédito"
@@ -396,10 +399,13 @@ else
                     aria-controls="panel-credito" data-cliente-tab="credito">
                 <span class="material-symbols-outlined">credit_score</span>Crédito
             </button>
+            @if (puedeVerDocs)
+            {
             <button type="button" id="tab-documentacion" class="tab-btn" role="tab" aria-selected="false" tabindex="-1"
                     aria-controls="panel-documentacion" data-cliente-tab="documentacion">
                 <span class="material-symbols-outlined">folder_shared</span>Documentación
             </button>
+            }
             <button type="button" id="tab-datos" class="tab-btn" role="tab" aria-selected="false" tabindex="-1"
                     aria-controls="panel-datos" data-cliente-tab="datos">
                 <span class="material-symbols-outlined">badge</span>Datos
@@ -556,7 +562,7 @@ else
                             }
                         </div>
                         <div class="text-xs muted-2" style="margin-top:.2rem">
-                            Puntaje @garante.PuntajeCliente/5 &bull; @garante.CantidadGarantiasActivas garantía(s) activa(s) &bull; Alta @garante.FechaAlta.ToString("dd/MM/yyyy")
+                            Puntaje @garante.PuntajeCliente/5 &bull; @garante.CantidadGarantiasActivas garantía(s) activa(s) &bull; Alta @garante.FechaAlta.AHoraComercial().ToString("dd/MM/yyyy")
                         </div>
                         @if (!garante.EsValido && garante.MotivosInvalidez.Any())
                         {
@@ -680,6 +686,8 @@ else
                 }
             </div>
 
+            @if (puedeVerDocs)
+            {
             <div class="card card-pad">
                 <div class="flex items-center justify-between gap-2 mb-3">
                     <h3 class="font-semibold text-white flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px">folder_shared</span>Documentación</h3>
@@ -721,6 +729,7 @@ else
                 }
                 <a asp-controller="DocumentoCliente" asp-action="Index" asp-route-clienteId="@c.Id" class="btn btn-ghost btn-sm btn-block" style="margin-top:.9rem">Ver toda la documentación<span class="material-symbols-outlined">chevron_right</span></a>
             </div>
+            }
 
             </div>
             </div>
@@ -846,7 +855,7 @@ else
                         </div>
                         <div style="background:color-mix(in srgb, var(--pal-white) 3%, transparent);border:1px solid color-mix(in srgb, var(--pal-white) 7%, transparent);border-radius:.6rem;padding:.7rem .8rem">
                             <div class="text-xs muted-2 flex items-center gap-1"><span class="material-symbols-outlined" style="font-size:14px">shopping_cart</span>Última venta</div>
-                            <div class="font-semibold text-white mt-1">@(c.UltimaVentaFecha?.ToString("dd/MM/yyyy") ?? "Sin ventas")</div>
+                            <div class="font-semibold text-white mt-1">@(c.UltimaVentaFecha?.AHoraComercial().ToString("dd/MM/yyyy") ?? "Sin ventas")</div>
                         </div>
                         <div style="background:color-mix(in srgb, var(--pal-white) 3%, transparent);border:1px solid color-mix(in srgb, var(--pal-white) 7%, transparent);border-radius:.6rem;padding:.7rem .8rem">
                             <div class="text-xs muted-2 flex items-center gap-1"><span class="material-symbols-outlined" style="font-size:14px">receipt_long</span>Compras</div>
@@ -955,7 +964,7 @@ else
                                         <td><span class="chip chip-info">@EstadoCreditoLabel(credito.Estado)</span></td>
                                         <td>@credito.MontoAprobado.ToString("C0")</td>
                                         <td>@credito.SaldoPendiente.ToString("C0")</td>
-                                        <td>@credito.FechaSolicitud.ToString("dd/MM/yyyy")</td>
+                                        <td>@credito.FechaSolicitud.AHoraComercial().ToString("dd/MM/yyyy")</td>
                                         <td>
                                             <div class="row-actions">
                                                 @if (puedeVerCreditos)
@@ -981,6 +990,8 @@ else
         </div>
     </div>
 
+    @if (puedeVerDocs)
+    {
     <div id="panel-documentacion" class="tab-panel" data-cliente-tab-panel="documentacion" role="tabpanel" aria-labelledby="tab-documentacion" hidden style="margin-top:1.25rem">
         <div class="space-y-4">
             <div class="card card-pad">
@@ -1064,6 +1075,7 @@ else
             </div>
         </div>
     </div>
+    }
 
     @if (puedeEditarCliente)
     {
@@ -1354,6 +1366,8 @@ else
     </div>
 </div>
 
+@if (puedeVerDocs)
+{
 <div id="rejectDocModal"
      class="overlay hidden"
      aria-labelledby="rejectDocModalTitle" aria-modal="true" role="dialog">
@@ -1449,6 +1463,7 @@ else
         </div>
     </div>
 </div>
+}
 
 @section Scripts {
     <partial name="_ActualizarDatosClienteModal" />

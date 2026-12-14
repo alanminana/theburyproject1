@@ -22,6 +22,11 @@ namespace TheBuryProject.Services.Interfaces
         Task<List<MercadoLibreListingViewModel>> GetListingsAsync(string? filtroVinculo = null, CancellationToken ct = default);
 
         /// <summary>
+        /// Cantidades sobre todas las publicaciones importadas (encabezado y filtros de la grilla).
+        /// </summary>
+        Task<MercadoLibreListingsResumenViewModel> GetResumenListingsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Vincula explícitamente una publicación con un producto interno.
         /// No modifica el producto.
         /// </summary>

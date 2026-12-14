@@ -35,7 +35,7 @@ Verificadas contra el código y pruebas ejecutadas en `docs/p02-contraste-decisi
 | C4/C7/C8 | licitud y tratamiento de descuentos y recargos por medio de pago |
 | C9/C10/C11 | documentación fiscal de cuotas, intereses y punitorios |
 | C12 | crédito fiscal de compras |
-| C13 | período fiscal de las NC fiscales (por eso el **neteo del IVA por NC fiscal sigue DESACTIVADO**) |
+| C13 | período fiscal de las NC fiscales (al redactar este documento, por eso, el neteo del IVA por NC fiscal estaba desactivado; **activo e informativo desde el 2026-11-25**, ver [iva-neteo-nc-fiscal.md](iva-neteo-nc-fiscal.md)) |
 | C6 | posibles excepciones de alícuota de servicios |
 
 ## 3. Pendiente de Producción (condiciones operativas)
@@ -47,4 +47,6 @@ Verificadas contra el código y pruebas ejecutadas en `docs/p02-contraste-decisi
 
 ## 4. Condiciones globales para declarar P-02 FINALIZADA
 
-Todos los puntos de §2 resueltos por el contador/propietario y de §3 ejecutados y verificados. Hasta entonces: neteo de IVA por NC fiscal desactivado, V2 sin fecha configurada (V1), operación real del ERP sin iniciar.
+Todos los puntos de §2 resueltos por el contador/propietario y de §3 ejecutados y verificados. Hasta entonces: V2 sin fecha configurada (V1), operación real del ERP sin iniciar.
+
+**Actualización 2026-11-25:** el Reporte de IVA ya resta, de forma informativa, el IVA de las NC fiscales externas válidas, en el mes de esa NC ([iva-neteo-nc-fiscal.md](iva-neteo-nc-fiscal.md)). Sigue pendiente la confirmación del contador.

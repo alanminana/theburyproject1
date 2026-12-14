@@ -23,7 +23,7 @@ internal static class NotaCreditoCanje
         if (nc.Estado != EstadoNotaCredito.Vigente && nc.Estado != EstadoNotaCredito.UtilizadaParcialmente)
             return $"La nota de crédito {nc.NumeroNotaCredito} no admite usos en estado {nc.Estado}.";
         if (nc.FechaVencimiento.HasValue && nc.FechaVencimiento.Value < ahoraUtc)
-            return $"La nota de crédito {nc.NumeroNotaCredito} venció el {nc.FechaVencimiento.Value:dd/MM/yyyy}.";
+            return $"La nota de crédito {nc.NumeroNotaCredito} venció el {FechaComercial.AComercial(nc.FechaVencimiento.Value):dd/MM/yyyy}.";
         if (monto <= 0m) return "El importe a cobrar de la venta debe ser mayor a cero.";
         var disponible = nc.MontoTotal - nc.MontoUtilizado;
         if (disponible < monto)

@@ -28,6 +28,18 @@ namespace TheBuryProject.ViewModels
     }
 
     /// <summary>
+    /// Cantidades de la grilla de publicaciones sobre el total importado, sin depender del filtro elegido.
+    /// </summary>
+    public class MercadoLibreListingsResumenViewModel
+    {
+        public int Total { get; set; }
+        public int Vinculadas { get; set; }
+        public int ConVariaciones { get; set; }
+
+        public int SinVincular => Total - Vinculadas;
+    }
+
+    /// <summary>
     /// Fila de la grilla de publicaciones.
     /// </summary>
     public class MercadoLibreListingViewModel

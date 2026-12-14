@@ -367,6 +367,35 @@ public class MercadoLibreListingServiceTests
         Assert.Equal(2, (await servicio.GetListingsAsync("sin-vincular")).Count);
     }
 
+    [Fact]
+    public async Task GetResumenListings_CuentaTodasLasPublicaciones_YSinNingunaDaCero()
+    {
+        var (servicio, api, factory) = BuildServicio();
+        var vacio = await servicio.GetResumenListingsAsync();
+        Assert.Equal((0, 0, 0, 0), (vacio.Total, vacio.Vinculadas, vacio.SinVincular, vacio.ConVariaciones));
+
+        api.PaginasScan = new List<List<string>> { new() { "MLA100", "MLA200", "MLA300" } };
+        api.Items = new List<MeliItemDto>
+        {
+            Item("MLA100", "Vinculada", 100m, 1),
+            Item("MLA200", "Sin vincular", 200m, 2),
+            Item("MLA300", "Sin vincular", 300m, 3)
+        };
+        await servicio.ImportarPublicacionesAsync(CuentaId(factory));
+        var productoId = await CrearProductoAsync(factory, "HEL-002");
+        var listings = await servicio.GetListingsAsync();
+        await servicio.VincularProductoAsync(listings.Single(l => l.ItemId == "MLA100").Id, productoId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            (await ctx.MercadoLibreListings.SingleAsync(l => l.ItemId == "MLA300")).TieneVariaciones = true;
+            await ctx.SaveChangesAsync();
+        }
+
+        var resumen = await servicio.GetResumenListingsAsync();
+
+        Assert.Equal((3, 1, 2, 1), (resumen.Total, resumen.Vinculadas, resumen.SinVincular, resumen.ConVariaciones));
+    }
+
     // -----------------------------------------------------------------------
     // Checkpoint 2 — Crear producto interno desde publicación
     // -----------------------------------------------------------------------

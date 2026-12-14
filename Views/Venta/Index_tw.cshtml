@@ -45,8 +45,8 @@
                           ?? new List<TheBuryProject.Models.Entities.VentaEnvio>();
     var enviosMes = ViewBag.EnviosMes is DateTime mesViewBag
         ? mesViewBag
-        : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-    var mesEnCurso = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        : new DateTime(Reloj.HoyComercial.Year, Reloj.HoyComercial.Month, 1);
+    var mesEnCurso = new DateTime(Reloj.HoyComercial.Year, Reloj.HoyComercial.Month, 1);
     var esMesEnCurso = enviosMes == mesEnCurso;
     var esMesAnterior = enviosMes == mesEnCurso.AddMonths(-1);
     var nombreMes = enviosMes.ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-AR"));

@@ -48,24 +48,15 @@ namespace TheBuryProject.Services
             if (await NumeroExisteAsync(cheque.Numero))
                 throw new InvalidOperationException($"Ya existe un cheque con el número {cheque.Numero}");
 
-            var proveedor = await _context.Proveedores.FirstOrDefaultAsync(p => p.Id == cheque.ProveedorId && !p.IsDeleted);
-            if (proveedor == null)
-                throw new InvalidOperationException("El proveedor especificado no existe");
-
-            if (cheque.OrdenCompraId.HasValue)
-            {
-                var orden = await _context.OrdenesCompra.FirstOrDefaultAsync(o => o.Id == cheque.OrdenCompraId.Value && !o.IsDeleted);
-                if (orden == null)
-                    throw new InvalidOperationException("La orden de compra especificada no existe");
-                if (orden.ProveedorId != cheque.ProveedorId)
-                    throw new InvalidOperationException("La orden de compra no pertenece al proveedor seleccionado");
-            }
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            await BloquearYValidarProveedorYOrdenAsync(cheque);
 
             if (cheque.FechaVencimiento.HasValue && cheque.FechaVencimiento.Value < cheque.FechaEmision)
                 throw new InvalidOperationException("La fecha de vencimiento no puede ser anterior a la fecha de emisión");
 
             _context.Cheques.Add(cheque);
             await _context.SaveChangesAsync();
+            if (transaccion != null) await transaccion.CommitAsync();
 
             _logger.LogInformation("Cheque {Numero} creado exitosamente", cheque.Numero);
             return cheque;
@@ -90,19 +81,8 @@ namespace TheBuryProject.Services
             if (cheque.FechaVencimiento.HasValue && cheque.FechaVencimiento.Value < cheque.FechaEmision)
                 throw new InvalidOperationException("La fecha de vencimiento no puede ser anterior a la fecha de emisión");
 
-            // Validar proveedor y orden como en Create
-            var proveedor = await _context.Proveedores.FirstOrDefaultAsync(p => p.Id == cheque.ProveedorId && !p.IsDeleted);
-            if (proveedor == null)
-                throw new InvalidOperationException("El proveedor especificado no existe");
-
-            if (cheque.OrdenCompraId.HasValue)
-            {
-                var orden = await _context.OrdenesCompra.FirstOrDefaultAsync(o => o.Id == cheque.OrdenCompraId.Value && !o.IsDeleted);
-                if (orden == null)
-                    throw new InvalidOperationException("La orden de compra especificada no existe");
-                if (orden.ProveedorId != cheque.ProveedorId)
-                    throw new InvalidOperationException("La orden de compra no pertenece al proveedor seleccionado");
-            }
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            await BloquearYValidarProveedorYOrdenAsync(cheque);
 
             _context.Entry(chequeExistente).Property(c => c.RowVersion).OriginalValue = cheque.RowVersion;
 
@@ -126,9 +106,34 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException(
                     "El cheque fue modificado por otro usuario. Recargá la página y volvé a intentar.");
             }
+            if (transaccion != null) await transaccion.CommitAsync();
 
             _logger.LogInformation("Cheque {Numero} actualizado exitosamente", cheque.Numero);
             return chequeExistente;
+        }
+
+        /// <summary>
+        /// La baja del proveedor se decide bajo este mismo lock (<see cref="ProveedorService.DeleteAsync"/>): sin él, el cheque podía quedar sobre un
+        /// proveedor dado de baja. Alcanza con el proveedor que el cheque va a tener: al que deja solo se le quita una referencia. Lo que se valida se
+        /// lee acá, con el lock tomado y sin seguimiento: el cheque ya cargado trae su orden y EF devolvería esos valores viejos.
+        /// </summary>
+        private async Task BloquearYValidarProveedorYOrdenAsync(Cheque cheque)
+        {
+            await ProveedorConcurrencia.BloquearAsync(_context, cheque.ProveedorId);
+
+            if (!await _context.Proveedores.AnyAsync(p => p.Id == cheque.ProveedorId && !p.IsDeleted))
+                throw new InvalidOperationException("El proveedor especificado no existe");
+
+            if (cheque.OrdenCompraId.HasValue)
+            {
+                var proveedorDeLaOrden = await _context.OrdenesCompra
+                    .Where(o => o.Id == cheque.OrdenCompraId.Value && !o.IsDeleted)
+                    .Select(o => (int?)o.ProveedorId).FirstOrDefaultAsync();
+                if (proveedorDeLaOrden == null)
+                    throw new InvalidOperationException("La orden de compra especificada no existe");
+                if (proveedorDeLaOrden != cheque.ProveedorId)
+                    throw new InvalidOperationException("La orden de compra no pertenece al proveedor seleccionado");
+            }
         }
 
         public async Task<bool> DeleteAsync(int id)

@@ -7,6 +7,7 @@
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js
  */
 const { defineConfig, devices } = require('playwright/test');
+const sinInternet = require('./playwright.sin-internet.js');
 
 module.exports = defineConfig({
     testDir: './e2e-js',
@@ -14,5 +15,5 @@ module.exports = defineConfig({
     retries: 0,
     reporter: [['list']],
     outputDir: 'qa-evidence/e2e-js/test-results',
-    use: { ...devices['Desktop Chrome'], actionTimeout: 5_000 },
+    use: { ...sinInternet, ...devices['Desktop Chrome'], actionTimeout: 5_000 },
 });

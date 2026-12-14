@@ -69,6 +69,13 @@
                         <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Verificar</span>
                     </button>
                 </form>
+                <button type="button" class="documento-index-row-action row-action row-action--danger"
+                        title="Rechazar documento" aria-label="Rechazar @Model.TipoDocumentoNombre" aria-haspopup="dialog"
+                        data-documento-rechazar="@Url.Action("Rechazar", new { id = Model.Id, returnUrl = returnUrlFila })"
+                        data-documento-rechazar-nombre="@Model.TipoDocumentoNombre (@Model.NombreArchivo)">
+                    <span class="material-symbols-outlined text-lg" aria-hidden="true">block</span>
+                    <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Rechazar</span>
+                </button>
             }
 
             @if (puedeSubirDocs)

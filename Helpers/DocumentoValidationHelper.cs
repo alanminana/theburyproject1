@@ -36,6 +36,66 @@ namespace TheBuryProject.Helpers
                 ? null
                 : (contentType.Length <= maximo ? contentType : contentType[..maximo]);
 
+        /// <summary>
+        /// Tipo con el que se puede mostrar un archivo dentro del navegador según su extensión, o null si ese formato no se
+        /// muestra. Lista cerrada de formatos que no ejecutan código en el origen del sitio.
+        /// </summary>
+        public static string? TipoVisualizable(string? nombreArchivo) =>
+            Path.GetExtension(nombreArchivo ?? string.Empty).ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                _ => null
+            };
+
+        /// <summary>
+        /// Tipo con el que se entrega una vista previa: lo decide el servidor por extensión y además por la firma del
+        /// contenido. Null si no corresponde mostrarlo. El tipo MIME guardado no interviene: lo declaró quien subió el archivo.
+        /// </summary>
+        public static string? TipoParaVistaPrevia(string? nombreArchivo, byte[] contenido)
+        {
+            var tipo = TipoVisualizable(nombreArchivo);
+            if (tipo is null)
+                return null;
+
+            using var stream = new MemoryStream(contenido, writable: false);
+            return ContenidoCoincideConExtension(stream, Path.GetExtension(nombreArchivo!)) ? tipo : null;
+        }
+
+        private static readonly HashSet<string> TIPOS_DESCARGA = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "application/pdf", "image/jpeg", "image/png", "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        };
+
+        /// <summary>
+        /// Tipo MIME para descargar: el guardado solo si es uno de los admitidos; vacío, inválido o activo (HTML, SVG, XML,
+        /// scripts) se entrega como binario genérico.
+        /// </summary>
+        public static string TipoParaDescarga(string? tipoGuardado)
+        {
+            var tipo = (tipoGuardado ?? string.Empty).Split(';')[0].Trim();
+            return TIPOS_DESCARGA.TryGetValue(tipo, out var admitido) ? admitido : "application/octet-stream";
+        }
+
+        /// <summary>
+        /// Nombre para el encabezado Content-Disposition: sin caracteres de control ni de formato (CR/LF, inversión de
+        /// texto), comillas ni separadores de ruta.
+        /// </summary>
+        public static string NombreParaEncabezado(string? nombreArchivo)
+        {
+            var limpio = new string((nombreArchivo ?? string.Empty)
+                .Where(c => c is not ('"' or '/' or '\\')
+                            && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Control
+                                or System.Globalization.UnicodeCategory.Format
+                                or System.Globalization.UnicodeCategory.LineSeparator
+                                or System.Globalization.UnicodeCategory.ParagraphSeparator
+                                or System.Globalization.UnicodeCategory.Surrogate))
+                .ToArray()).Trim();
+            return limpio.Length == 0 ? "documento" : limpio;
+        }
+
         public static (bool IsValid, string ErrorMessage) ValidateFile(IFormFile file)
         {
             if (file == null || file.Length == 0)

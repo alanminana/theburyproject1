@@ -2477,7 +2477,7 @@ namespace TheBuryProject.Services
 
                 // Clientes sin gestión (sin contacto en los últimos N días)
                 var diasMaxSinGestion = config.DiasMaximosSinGestion > 0 ? config.DiasMaximosSinGestion : 7;
-                var fechaLimiteGestion = hoy.AddDays((double)(-diasMaxSinGestion));
+                var fechaLimiteGestion = FechaComercial.InicioDiaUtc(hoy.AddDays((double)-diasMaxSinGestion));
                 var clientesConGestionReciente = await _context.HistorialContactos
                     .Where(h => h.FechaContacto >= fechaLimiteGestion && !h.IsDeleted && clienteIdsEnMora.Contains(h.ClienteId))
                     .Select(h => h.ClienteId)
@@ -2505,10 +2505,14 @@ namespace TheBuryProject.Services
                     a.MontoTotalAcuerdo - (a.Cuotas?.Where(c => !c.IsDeleted).Sum(c => c.MontoPagado) ?? 0) - a.MontoEntregaPagada);
 
                 // Contactos hoy y semana
+                // FechaContacto es un instante UTC: se cuenta por día comercial (un contacto de las 22:00 es de hoy, no de mañana).
+                var inicioHoyUtc = FechaComercial.InicioDiaUtc(hoy);
+                var finHoyUtc = FechaComercial.InicioDiaUtc(hoy.AddDays(1));
+                var inicioSemanaUtc = FechaComercial.InicioDiaUtc(inicioSemana);
                 var contactosHoy = await _context.HistorialContactos
-                    .CountAsync(h => h.FechaContacto.Date == hoy && !h.IsDeleted);
+                    .CountAsync(h => h.FechaContacto >= inicioHoyUtc && h.FechaContacto < finHoyUtc && !h.IsDeleted);
                 var contactosSemana = await _context.HistorialContactos
-                    .CountAsync(h => h.FechaContacto >= inicioSemana && !h.IsDeleted);
+                    .CountAsync(h => h.FechaContacto >= inicioSemanaUtc && !h.IsDeleted);
 
                 // Cobros hoy (cuotas pagadas hoy)
                 // Fase 4.4: los cobros son los pesos efectivamente cobrados (Cuota.MontoPagado), también en créditos en dólares: no se revalúan.

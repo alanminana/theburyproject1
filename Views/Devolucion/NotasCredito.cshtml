@@ -92,8 +92,8 @@
                                     </a>
                                 </td>
                                 <td class="px-2.5 py-3 text-xs text-slate-300 whitespace-nowrap">
-                                    <span class="block">@nc.FechaEmision.ToString("dd/MM/yyyy")</span>
-                                    <span class="block text-slate-400">Vence @(nc.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</span>
+                                    <span class="block">@nc.FechaEmision.AHoraComercial().ToString("dd/MM/yyyy")</span>
+                                    <span class="block text-slate-400">Vence @(nc.FechaVencimiento?.AHoraComercial().ToString("dd/MM/yyyy") ?? "—")</span>
                                 </td>
                                 <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-200">@nc.MontoTotal.ToString("C2")</td>
                                 <td class="px-2.5 py-3 text-right text-sm font-black tabular-nums whitespace-nowrap text-emerald-300">@nc.MontoDisponible.ToString("C2")</td>
@@ -145,10 +145,10 @@
                                     </a>
                                 </td>
                                 <td class="px-2.5 py-3 text-xs text-slate-400 whitespace-nowrap">
-                                    <span class="block">@nc.FechaEmision.ToString("dd/MM/yyyy")</span>
+                                    <span class="block">@nc.FechaEmision.AHoraComercial().ToString("dd/MM/yyyy")</span>
                                     @if (Vencida(nc))
                                     {
-                                        <span class="block">Venció @nc.FechaVencimiento!.Value.ToString("dd/MM/yyyy")</span>
+                                        <span class="block">Venció @nc.FechaVencimiento!.Value.AHoraComercial().ToString("dd/MM/yyyy")</span>
                                     }
                                 </td>
                                 <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoTotal.ToString("C2")</td>

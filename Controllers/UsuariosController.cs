@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -291,6 +292,11 @@ public class UsuariosController : Controller
                 _logger.LogInformation("Usuario desactivado rápidamente: {UserId} por usuario {User}",
                     id, _currentUser.GetUsername());
                 TempData["Success"] = $"Usuario '{user.UserName}' desactivado exitosamente.";
+                await _seguridadAuditoria.RegistrarEventoAsync(
+                    "Seguridad",
+                    "Desactivar",
+                    $"Usuario \"{user.UserName}\"",
+                    "Desactivación rápida desde la grilla de usuarios.");
             }
             else
             {
@@ -411,6 +417,11 @@ public class UsuariosController : Controller
                 _logger.LogInformation("Usuario desactivado: {UserId} por usuario {User}. Motivo: {Motivo}",
                     id, _currentUser.GetUsername(), motivo ?? "No especificado");
                 TempData["Success"] = "Usuario desactivado exitosamente. El usuario no podrá iniciar sesión, pero se mantiene el historial de ventas y auditorías.";
+                await _seguridadAuditoria.RegistrarEventoAsync(
+                    "Seguridad",
+                    "Desactivar",
+                    $"Usuario \"{user.UserName}\"",
+                    $"Baja desde el formulario de desactivación. Motivo: {motivo ?? "no especificado"}");
             }
             else if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
             {
@@ -457,6 +468,9 @@ public class UsuariosController : Controller
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
 
+            // La reactivación borra la baja (fecha, autor y motivo): se conserva en el evento de auditoría.
+            var bajaAnterior = DescribirBaja(user);
+
             // Reactivar usuario
             user.Activo = true;
             user.FechaDesactivacion = null;
@@ -477,6 +491,11 @@ public class UsuariosController : Controller
                 _logger.LogInformation("Usuario reactivado: {UserId} por usuario {User}",
                     id, _currentUser.GetUsername());
                 TempData["Success"] = "Usuario reactivado exitosamente";
+                await _seguridadAuditoria.RegistrarEventoAsync(
+                    "Seguridad",
+                    "Reactivar",
+                    $"Usuario \"{user.UserName}\"",
+                    $"Reactivación de usuario. Baja anterior: {bajaAnterior}");
             }
             else
             {
@@ -674,6 +693,11 @@ public class UsuariosController : Controller
                 _logger.LogInformation("Email confirmado para usuario {UserId} por {Admin}",
                     id, _currentUser.GetUsername());
                 TempData["Success"] = $"Email confirmado exitosamente para {user.Email}. Ahora puede iniciar sesión.";
+                await _seguridadAuditoria.RegistrarEventoAsync(
+                    "Seguridad",
+                    "Confirmar email",
+                    $"Usuario \"{user.UserName}\"",
+                    "Confirmación manual del email desde el detalle del usuario.");
             }
             else
             {
@@ -727,11 +751,13 @@ public class UsuariosController : Controller
     {
         if (model.BloqueadoHasta.HasValue)
         {
-            // El input datetime-local llega sin zona: es hora local del servidor (así se aplica abajo).
+            // El input datetime-local llega sin zona: es la hora comercial argentina que eligió la persona (así se aplica abajo),
+            // no la del servidor (el contenedor corre en UTC y el bloqueo terminaba tres horas antes).
             var hasta = model.BloqueadoHasta.Value;
-            if (hasta <= DateTime.Now)
+            var ahora = RelojComercial.Sistema.AhoraComercial;
+            if (hasta <= ahora)
                 ModelState.AddModelError(nameof(model.BloqueadoHasta), "La fecha de bloqueo debe ser posterior a la fecha actual.");
-            else if (hasta > DateTime.Now.AddYears(10))
+            else if (hasta > ahora.AddYears(10))
                 ModelState.AddModelError(nameof(model.BloqueadoHasta), "La fecha de bloqueo no puede superar los 10 años. Para un bloqueo sin fecha dejá el campo vacío.");
         }
 
@@ -752,7 +778,7 @@ public class UsuariosController : Controller
                 return Json(new { success = false, errors = new[] { "No se puede bloquear un usuario inactivo." } });
 
             var lockoutEnd = model.BloqueadoHasta.HasValue
-                ? new DateTimeOffset(DateTime.SpecifyKind(model.BloqueadoHasta.Value, DateTimeKind.Local))
+                ? new DateTimeOffset(FechaComercial.AUtc(model.BloqueadoHasta.Value))
                 : DateTimeOffset.MaxValue;
 
             var bloqueado = false;
@@ -1112,6 +1138,20 @@ public class UsuariosController : Controller
     #endregion
 
     #region Métodos auxiliares
+
+    /// <summary>Fecha (hora comercial), autor y motivo de la baja vigente, para dejarlos en la auditoría antes de que se borren.</summary>
+    private static string DescribirBaja(ApplicationUser user)
+    {
+        var fecha = user.FechaDesactivacion.HasValue
+            ? user.FechaDesactivacion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")
+            : "sin fecha";
+        var autor = string.IsNullOrWhiteSpace(user.DesactivadoPor) ? "sin autor" : user.DesactivadoPor;
+        var motivo = string.IsNullOrWhiteSpace(user.MotivoDesactivacion) ? "no especificado" : user.MotivoDesactivacion;
+        // La columna no tiene tope y el detalle del evento admite 1000 caracteres: un motivo viejo más largo haría fallar (en silencio) el registro.
+        if (motivo.Length > 500)
+            motivo = motivo[..500] + "…";
+        return $"{fecha}, por {autor}. Motivo: {motivo}";
+    }
 
     private async Task<IActionResult> DenegarRedirectAsync(string operacion, ApplicationUser user, string motivo, string? returnUrl)
     {

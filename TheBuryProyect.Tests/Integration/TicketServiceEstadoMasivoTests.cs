@@ -60,6 +60,31 @@ public class TicketServiceEstadoMasivoTests : IDisposable
         return ticket;
     }
 
+    /// <summary>DEF-02: desde/hasta son días comerciales y «últimos 7 días» cuenta lo mismo que lista su enlace.</summary>
+    [Fact]
+    public async Task Listar_FiltroFechasYRecientes_UsanElDiaComercial()
+    {
+        async Task<int> Crear(DateTime comercial)
+        {
+            var id = (await SeedAsync(EstadoTicket.Pendiente)).Id;
+            var utc = FechaComercial.AUtc(comercial);
+            await _context.Tickets.Where(t => t.Id == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.CreatedAt, utc));
+            return id;
+        }
+        var dia = RelojComercial.Sistema.InicioDiaComercial.AddDays(-7);
+        var vispera = await Crear(dia.AddMinutes(-90));
+        var primero = await Crear(dia);
+        var deNoche = await Crear(dia.AddHours(22.5));
+        await Crear(dia.AddDays(1));
+
+        var delDia = await _service.ListarAsync(new() { FechaDesde = dia, FechaHasta = dia });
+        var desde = await _service.ListarAsync(new() { FechaDesde = dia });
+
+        Assert.Equal([primero, deNoche], delDia.Items.Select(t => t.Id).Order());
+        Assert.DoesNotContain(desde.Items, t => t.Id == vispera);
+        Assert.Equal(desde.Items.Count(), (await _service.ObtenerMetricasAsync()).Recientes);
+    }
+
     [Fact]
     public async Task CambiarEstadoMasivo_ConTransicionInvalida_NombraElTicketYNoModificaNinguno()
     {

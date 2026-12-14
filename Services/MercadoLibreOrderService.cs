@@ -431,15 +431,8 @@ namespace TheBuryProject.Services
                 ?? throw new InvalidOperationException($"Orden {orderId} no encontrada.");
 
             // Idempotencia: una orden genera a lo sumo UNA venta.
-            if (orden.VentaId is not null)
-            {
-                return new MercadoLibreOrderProcessResult(
-                    false, orden.VentaId, null, orden.EstadoInterno,
-                    "La orden ya tiene una venta interna asociada.");
-            }
-
-            if (orden.EstadoInterno == MercadoLibreOrderEstadoInterno.Ignorada)
-                return new MercadoLibreOrderProcessResult(false, null, null, orden.EstadoInterno, "Orden marcada como ignorada.");
+            if (ResultadoSiYaResuelta(orden.VentaId, orden.EstadoInterno) is { } yaResuelta)
+                return yaResuelta;
 
             if (EsOrdenSimuladaQa(orden.RawJson))
             {
@@ -510,15 +503,8 @@ namespace TheBuryProject.Services
 
             if (problemasUnidades.Count > 0)
             {
-                orden.EstadoInterno = MercadoLibreOrderEstadoInterno.PendienteAsignarUnidad;
-                orden.ErrorProcesamiento = Truncar(string.Join(" | ", problemasUnidades), 1000);
-                orden.FechaProcesadoUtc = DateTime.UtcNow;
-
-                await _context.SaveChangesAsync(ct);
-
-                return new MercadoLibreOrderProcessResult(
-                    false, null, null, MercadoLibreOrderEstadoInterno.PendienteAsignarUnidad,
-                    string.Join(" | ", problemasUnidades));
+                return await MarcarPendienteAsync(orden, string.Join(" | ", problemasUnidades), ct,
+                    MercadoLibreOrderEstadoInterno.PendienteAsignarUnidad);
             }
 
             await using var transaction = await _context.Database.BeginTransactionAsync(ct);
@@ -601,15 +587,11 @@ namespace TheBuryProject.Services
                         // cada una), misma regla que la venta manual del ERP.
                         foreach (var unidadId in unidades)
                             unidadesPorDetalle.Add((CrearDetalle(1), unidadId));
-
-                        item.UnidadesAsignadas = string.Join(",", unidades);
                     }
                     else
                     {
                         CrearDetalle(item.Cantidad);
                     }
-
-                    item.ProductoId = producto.Id;
                 }
 
                 venta.Subtotal = subtotalNeto;
@@ -668,6 +650,17 @@ namespace TheBuryProject.Services
                 });
 
                 await _context.SaveChangesAsync(ct);
+
+                // Los ítems se escriben después que su orden: toda lectura bloquea primero la orden y después sus ítems, y al revés
+                // se interbloqueaba con el segundo «Crear venta» y con quien abriera la orden.
+                foreach (var item in orden.Items)
+                {
+                    item.ProductoId = vinculos[item.ItemId];
+                    if (planUnidades.TryGetValue(item.Id, out var unidades) && unidades.Count > 0)
+                        item.UnidadesAsignadas = string.Join(",", unidades);
+                }
+
+                await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
                 _logger.LogInformation(
@@ -687,12 +680,19 @@ namespace TheBuryProject.Services
 
                 var mensaje = Truncar(ex.Message, 950) ?? "Error desconocido";
 
-                await _context.MercadoLibreOrders
-                    .Where(o => o.Id == orderId)
+                // La orden pudo resolverla otro proceso mientras este fallaba: en ese caso no hay error que registrar ni estado que pisar.
+                var marcadas = await _context.MercadoLibreOrders
+                    .Where(o => o.Id == orderId && o.VentaId == null && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Ignorada)
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(o => o.EstadoInterno, MercadoLibreOrderEstadoInterno.Error)
                         .SetProperty(o => o.ErrorProcesamiento, mensaje)
                         .SetProperty(o => o.FechaProcesadoUtc, DateTime.UtcNow), ct);
+
+                if (marcadas == 0 && await ResultadoDeOtroProcesoAsync(orderId, ct) is { } resuelta)
+                {
+                    _logger.LogInformation(ex, "La orden ML interna {OrderId} ya había sido resuelta por otro proceso", orderId);
+                    return resuelta;
+                }
 
                 _context.MercadoLibreSyncLogs.Add(new MercadoLibreSyncLog
                 {
@@ -711,16 +711,39 @@ namespace TheBuryProject.Services
         }
 
         private async Task<MercadoLibreOrderProcessResult> MarcarPendienteAsync(
-            MercadoLibreOrder orden, string motivo, CancellationToken ct)
+            MercadoLibreOrder orden, string motivo, CancellationToken ct,
+            MercadoLibreOrderEstadoInterno estado = MercadoLibreOrderEstadoInterno.PendienteVinculacion)
         {
-            orden.EstadoInterno = MercadoLibreOrderEstadoInterno.PendienteVinculacion;
+            orden.EstadoInterno = estado;
             orden.ErrorProcesamiento = Truncar(motivo, 1000);
             orden.FechaProcesadoUtc = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync(ct);
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return await ResultadoDeOtroProcesoAsync(orden.Id, ct)
+                    ?? throw new InvalidOperationException("La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+            }
 
-            return new MercadoLibreOrderProcessResult(
-                false, null, null, MercadoLibreOrderEstadoInterno.PendienteVinculacion, motivo);
+            return new MercadoLibreOrderProcessResult(false, null, null, estado, motivo);
+        }
+
+        /// <summary>Respuesta para una orden que ya no admite otra venta; null si todavía se puede procesar.</summary>
+        private static MercadoLibreOrderProcessResult? ResultadoSiYaResuelta(int? ventaId, MercadoLibreOrderEstadoInterno estado) =>
+            ventaId is not null ? new(false, ventaId, null, estado, "La orden ya tiene una venta interna asociada.")
+            : estado == MercadoLibreOrderEstadoInterno.Ignorada ? new(false, null, null, estado, "Orden marcada como ignorada.")
+            : null;
+
+        /// <summary>Relee la orden confirmada: quien perdió la carrera responde lo mismo que si hubiera llegado después.</summary>
+        private async Task<MercadoLibreOrderProcessResult?> ResultadoDeOtroProcesoAsync(int orderId, CancellationToken ct)
+        {
+            _context.ChangeTracker.Clear();
+            var actual = await _context.MercadoLibreOrders.Where(o => o.Id == orderId)
+                .Select(o => new { o.VentaId, o.EstadoInterno }).FirstOrDefaultAsync(ct);
+            return actual is null ? null : ResultadoSiYaResuelta(actual.VentaId, actual.EstadoInterno);
         }
 
         // ------------------------------------------------------------------
@@ -974,11 +997,11 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException(
                     "La liquidacion de una orden operativa simulada local requiere ModoSimulacion=true.");
 
-            if (orden.VentaId is null || orden.EstadoInterno != MercadoLibreOrderEstadoInterno.VentaCreada)
-                throw new InvalidOperationException("Solo se liquidan órdenes con venta interna creada.");
-
             if (orden.MovimientoCajaId is not null)
                 throw new InvalidOperationException("La orden ya tiene una liquidación registrada.");
+
+            if (orden.VentaId is null || orden.EstadoInterno != MercadoLibreOrderEstadoInterno.VentaCreada)
+                throw new InvalidOperationException("Solo se liquidan órdenes con venta interna creada.");
 
             var apertura = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(usuario)
                 ?? throw new InvalidOperationException(
@@ -993,6 +1016,8 @@ namespace TheBuryProject.Services
             if (esSimuladaOperativa)
                 observaciones += " Liquidacion de orden operativa simulada local; no se llamo a Mercado Libre.";
 
+            // El ingreso y la orden liquidada se confirman juntos: sueltos, dos liquidaciones simultáneas dejaban dos ingresos.
+            await using var transaccion = await _context.Database.BeginTransactionAsync(ct);
             var movimiento = await _cajaService.RegistrarMovimientoAsync(new MovimientoCajaViewModel
             {
                 AperturaCajaId = apertura.Id,
@@ -1031,7 +1056,8 @@ namespace TheBuryProject.Services
                 CreatedBy = usuario
             });
 
-            await _context.SaveChangesAsync(ct);
+            await GuardarOrdenAsync(ct);
+            await transaccion.CommitAsync(ct);
         }
 
         // ------------------------------------------------------------------
@@ -1054,12 +1080,15 @@ namespace TheBuryProject.Services
             if (orden.DevolucionEstado == MercadoLibreDevolucionEstado.StockReingresado)
                 throw new InvalidOperationException("El stock de esta devolución ya fue reingresado.");
 
+            await using var transaccion = await _context.Database.BeginTransactionAsync(ct);
             if (decision == MercadoLibreDevolucionEstado.StockReingresado)
             {
                 if (orden.Venta is null)
                     throw new InvalidOperationException("No hay venta interna: no corresponde reingresar stock.");
 
-                var referencia = $"Devolución ML {orden.MeliOrderId} (venta {orden.Venta.Numero})";
+                await AsegurarStockSinReingresarAsync(orden, orden.Venta, ct);
+
+                var referencia = ReferenciaDevolucion(orden, orden.Venta);
 
                 var entradas = orden.Venta.Detalles
                     .Where(d => !d.IsDeleted)
@@ -1072,6 +1101,7 @@ namespace TheBuryProject.Services
                         d.ProductoId, d.Cantidad, referencia, d.CostoUnitarioAlMomento, "VentaDetalleSnapshot"))
                     .ToList();
 
+                // El reingreso y la orden resuelta se confirman juntos: sueltos, dos decisiones simultáneas devolvían el stock dos veces.
                 await _movimientoStockService.RegistrarEntradasAsync(
                     entradas, $"Devolución Mercado Libre — orden {orden.MeliOrderId}", usuario, costos: costos);
             }
@@ -1089,7 +1119,49 @@ namespace TheBuryProject.Services
                 CreatedBy = usuario
             });
 
-            await _context.SaveChangesAsync(ct);
+            await GuardarOrdenAsync(ct);
+            await transaccion.CommitAsync(ct);
+        }
+
+        private static string ReferenciaDevolucion(MercadoLibreOrder orden, Venta venta) => $"Devolución ML {orden.MeliOrderId} (venta {venta.Numero})";
+
+        /// <summary>
+        /// El stock de una orden vuelve una sola vez, por la devolución, por un reclamo o por el módulo de Ventas. Mira lo que lo devolvió y no solo el
+        /// estado de la orden, que un reclamo posterior pisa. Se llama dentro de la transacción del reingreso: el lock de la venta, el mismo que toman
+        /// su cancelación y sus devoluciones, hace que dos reingresos simultáneos se esperen y el segundo vea al primero.
+        /// </summary>
+        private async Task AsegurarStockSinReingresarAsync(MercadoLibreOrder orden, Venta venta, CancellationToken ct)
+        {
+            var estadoVenta = await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, venta.Id, ct);
+
+            var referencia = ReferenciaDevolucion(orden, venta);
+            var productos = venta.Detalles.Select(d => d.ProductoId).Distinct().ToList();
+            if (orden.DevolucionEstado == MercadoLibreDevolucionEstado.StockReingresado
+                || await _context.MercadoLibreClaims.AnyAsync(c => c.MercadoLibreOrderId == orden.Id
+                    && c.Estado == MercadoLibreClaimEstado.Resuelto && c.AccionStock == MercadoLibreClaimAccionStock.ReingresarStock, ct)
+                || await _context.MovimientosStock.AnyAsync(m => productos.Contains(m.ProductoId)
+                    && m.Tipo == TipoMovimiento.Entrada && m.Referencia == referencia, ct))
+                throw new InvalidOperationException("El stock de esta devolución ya fue reingresado.");
+
+            if (estadoVenta == EstadoVenta.Cancelada)
+                throw new InvalidOperationException("La venta de esta orden está cancelada: su stock ya fue reingresado.");
+
+            if (await _context.Devoluciones.AnyAsync(d => d.VentaId == venta.Id
+                    && d.Estado != EstadoDevolucion.Rechazada && d.Estado != EstadoDevolucion.Cancelada, ct))
+                throw new InvalidOperationException(
+                    "La venta de esta orden ya tiene una devolución registrada en Devoluciones: el stock se reingresa desde ahí.");
+        }
+
+        private async Task GuardarOrdenAsync(CancellationToken ct)
+        {
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new InvalidOperationException("La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+            }
         }
 
         public async Task<MercadoLibreOrderSimulationResult> SimularClaimAsync(
@@ -1210,6 +1282,8 @@ namespace TheBuryProject.Services
                 if (accionStock == MercadoLibreClaimAccionStock.ReingresarStock)
                 {
                     var venta = claim.Order.Venta!;
+                    await AsegurarStockSinReingresarAsync(claim.Order, venta, ct);
+
                     var referencia = $"Claim ML {claim.MercadoLibreClaimId ?? claim.Id.ToString()} (orden {claim.Order.MeliOrderId})";
 
                     var entradas = venta.Detalles
@@ -1278,7 +1352,7 @@ namespace TheBuryProject.Services
                     CreatedBy = usuario
                 });
 
-                await _context.SaveChangesAsync(ct);
+                await GuardarOrdenAsync(ct);
                 await transaction.CommitAsync(ct);
             }
             catch

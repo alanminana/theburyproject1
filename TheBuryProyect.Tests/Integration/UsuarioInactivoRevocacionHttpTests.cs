@@ -477,6 +477,7 @@ public class UsuarioInactivoRevocacionHttpTests : IClassFixture<CookieAuthWebApp
             SucursalId = u.SucursalId,
             SucursalNombre = u.Sucursal,
             Activo = activo,
+            PuedeCambiarActivo = true,
             RolesDeseados = [],
             RowVersion = u.RowVersion,
             EditadoPor = "admin-test",

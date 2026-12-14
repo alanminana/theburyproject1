@@ -1,8 +1,8 @@
 /* cuenta-por-pagar-imputacion.js — ayuda visual de los formularios de imputación (D-03).
    Solo muestra cuánto se imputó frente al monto del pago (o al saldo de la nota de crédito) y completa el saldo de una
    fila. En nota de crédito y anticipo ([data-cxp-limite]) «Saldo» completa como máximo lo disponible menos lo imputado
-   en las otras filas; el pago no tiene tope. NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las
-   valida y aplica el servidor.
+   en las otras filas; el pago no tiene tope. [data-cxp-usar-total] copia el total imputado al monto del pago, solo al
+   tocarlo. NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
    El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js). */
 (function () {
     'use strict';
@@ -17,6 +17,7 @@
     function iniciar(form) {
         var campos = Array.prototype.slice.call(form.querySelectorAll('[data-cxp-imputar]'));
         var montoPago = form.querySelector('[data-cxp-monto-pago]');
+        var usarTotal = montoPago && form.querySelector('[data-cxp-usar-total]');
         var limite = form.querySelector('[data-cxp-limite]');
         var total = form.querySelector('[data-cxp-total]');
         var detalle = form.querySelector('[data-cxp-diferencia]');
@@ -62,9 +63,14 @@
             detalle.classList.toggle('text-amber-300', tono === 'exceso');
         }
 
+        function sumaImputada() {
+            return campos.reduce(function (acc, c) { return acc + centavos(numero(c.value)); }, 0);
+        }
+
         function actualizar() {
-            var suma = campos.reduce(function (acc, c) { return acc + centavos(numero(c.value)); }, 0);
+            var suma = sumaImputada();
             total.textContent = TheBury.formatCurrency(suma / 100);
+            if (usarTotal) usarTotal.disabled = suma <= 0;
 
             if (montoPago) {
                 var objetivo = centavos(numero(montoPago.value));
@@ -109,6 +115,13 @@
             campo.value = importe === centavos(numero(saldo)) ? saldo : (importe / 100).toFixed(2);
             actualizar();
             campo.focus();
+        });
+        // El foco queda en el botón: el resultado lo anuncia el resumen, que ya es la región viva.
+        if (usarTotal) usarTotal.addEventListener('click', function () {
+            var suma = sumaImputada();
+            if (suma <= 0) return;
+            montoPago.value = (suma / 100).toFixed(2);
+            actualizar();
         });
         actualizar();
     }

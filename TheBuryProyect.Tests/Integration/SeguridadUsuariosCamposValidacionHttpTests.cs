@@ -216,7 +216,7 @@ public class SeguridadUsuariosCamposValidacionHttpTests : IClassFixture<CustomWe
     public async Task Bloquear_FechaInvalida_NoBloquea(int dias, int anios)
     {
         var user = await CrearUsuarioParaBloqueoAsync();
-        var hasta = DateTime.Now.AddDays(dias).AddYears(anios);
+        var hasta = TheBuryProject.Services.RelojComercial.Sistema.AhoraComercial.AddDays(dias).AddYears(anios);
         await PostAsync("/Usuarios/Bloquear", new()
         {
             ["UserId"] = user.Id,
@@ -231,14 +231,14 @@ public class SeguridadUsuariosCamposValidacionHttpTests : IClassFixture<CustomWe
     [Fact]
     public async Task Bloquear_DentroDeLasProximasHoras_SeAplica()
     {
-        // Regresión: el valor local se comparaba contra UTC y se rechazaba un bloqueo válido de las próximas horas.
+        // Regresión: el valor en hora comercial se comparaba contra UTC y se rechazaba un bloqueo válido de las próximas horas.
         var user = await CrearUsuarioParaBloqueoAsync();
         await PostAsync("/Usuarios/Bloquear", new()
         {
             ["UserId"] = user.Id,
             ["UserName"] = user.UserName!,
             ["MotivoBloqueo"] = "prueba",
-            ["BloqueadoHasta"] = DateTime.Now.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm"),
+            ["BloqueadoHasta"] = TheBuryProject.Services.RelojComercial.Sistema.AhoraComercial.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm"),
         });
         var luego = await UsuarioAsync(user.UserName!);
         Assert.True(luego!.LockoutEnd > DateTimeOffset.UtcNow);

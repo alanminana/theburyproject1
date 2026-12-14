@@ -2,6 +2,7 @@
 // Ejecutar (desde la raíz del worktree):
 //   NODE_PATH=<repo>/node_modules SEG_STACK_READY=1 node <repo>/node_modules/@playwright/test/cli.js test -c e2e-tx/seguridad/playwright.seguridad.config.js
 const { defineConfig } = require('@playwright/test');
+const sinInternet = require('../../playwright.sin-internet.js');
 const path = require('path');
 
 // RUN_ID estable para toda la ejecución: Playwright reinicia el worker tras un fallo y re-evalúa los módulos.
@@ -31,6 +32,7 @@ module.exports = defineConfig({
     ['json', { outputFile: path.join(out, 'results.json') }],
   ],
   use: {
+    ...sinInternet,
     baseURL: BASE_URL,
     channel: process.env.SEG_PW_CHANNEL || 'chrome',
     headless: true,

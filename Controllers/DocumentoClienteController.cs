@@ -9,6 +9,7 @@ using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
+using Microsoft.Net.Http.Headers;
 using System.Text.Json;
 
 namespace TheBuryProject.Controllers
@@ -497,7 +498,10 @@ namespace TheBuryProject.Controllers
                 }
 
                 var bytes = await _documentoService.DescargarArchivoAsync(id);
-                return File(bytes, documento.TipoMIME ?? "application/octet-stream", documento.NombreArchivo);
+                // Con nombre de archivo, File siempre responde "attachment". Datos personales: no quedan en cachés.
+                Response.Headers.CacheControl = "private, no-store";
+                return File(bytes, DocumentoValidationHelper.TipoParaDescarga(documento.TipoMIME),
+                    DocumentoValidationHelper.NombreParaEncabezado(documento.NombreArchivo));
             }
             catch (Exception ex)
             {
@@ -506,6 +510,48 @@ namespace TheBuryProject.Controllers
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
         }
+
+        // GET: DocumentoCliente/VistaPrevia/5
+        // Muestra el archivo dentro del navegador. El tipo lo decide el servidor por extensión y firma del archivo: nunca el
+        // TipoMIME guardado, que lo declaró quien lo subió (con "text/html" sería código ejecutándose en este origen).
+        [HttpGet]
+        public async Task<IActionResult> VistaPrevia(int id)
+        {
+            Response.Headers.CacheControl = "private, no-store";
+            Response.Headers.XContentTypeOptions = "nosniff";
+
+            var documento = await _documentoService.GetByIdAsync(id);
+            if (documento == null)
+                return MensajeVistaPrevia(StatusCodes.Status404NotFound, "El documento no existe o fue eliminado.");
+
+            if (DocumentoValidationHelper.TipoVisualizable(documento.RutaArchivo) == null)
+                return MensajeVistaPrevia(StatusCodes.Status415UnsupportedMediaType,
+                    "Este formato no tiene vista previa. Descargá el archivo para verlo.");
+
+            byte[] bytes;
+            try
+            {
+                bytes = await _documentoService.DescargarArchivoAsync(id);
+            }
+            catch (InvalidOperationException)
+            {
+                // El servicio ya lo registró: falta el archivo o su ruta no es válida.
+                return MensajeVistaPrevia(StatusCodes.Status404NotFound, "El archivo no está disponible en el servidor.");
+            }
+
+            var tipo = DocumentoValidationHelper.TipoParaVistaPrevia(documento.RutaArchivo, bytes);
+            if (tipo == null)
+                return MensajeVistaPrevia(StatusCodes.Status415UnsupportedMediaType,
+                    "El contenido del archivo no coincide con su formato: no se puede mostrar.");
+
+            var disposicion = new ContentDispositionHeaderValue("inline");
+            disposicion.SetHttpFileName(DocumentoValidationHelper.NombreParaEncabezado(documento.NombreArchivo));
+            Response.Headers.ContentDisposition = disposicion.ToString();
+            return File(bytes, tipo);
+        }
+
+        private ContentResult MensajeVistaPrevia(int estado, string mensaje) =>
+            new() { StatusCode = estado, Content = mensaje, ContentType = "text/plain; charset=utf-8" };
 
         // POST: DocumentoCliente/Delete/5
         [HttpPost]

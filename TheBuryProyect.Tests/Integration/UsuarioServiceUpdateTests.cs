@@ -223,7 +223,7 @@ public class UsuarioServiceUpdateTests : IDisposable
     {
         var user = await SeedUser("carlos", "carlos@test.com", activo: true);
 
-        var request = BuildRequest(user) with { Activo = false };
+        var request = BuildRequest(user) with { Activo = false, PuedeCambiarActivo = true };
 
         var result = await _service.UpdateUsuarioAsync(request);
 
@@ -249,7 +249,7 @@ public class UsuarioServiceUpdateTests : IDisposable
         await _userManager.UpdateAsync(user);
         await _context.Entry(user).ReloadAsync();
 
-        var request = BuildRequest(user) with { Activo = true };
+        var request = BuildRequest(user) with { Activo = true, PuedeCambiarActivo = true };
 
         var result = await _service.UpdateUsuarioAsync(request);
 
@@ -260,6 +260,38 @@ public class UsuarioServiceUpdateTests : IDisposable
         Assert.Null(updated.FechaDesactivacion);
         Assert.Null(updated.DesactivadoPor);
         Assert.Null(updated.MotivoDesactivacion);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateUsuario_SinPermisoDeActivo_RechazaSinGuardarNada(bool activo)
+    {
+        var user = await SeedUser("sinpermiso", "sinpermiso@test.com", activo: activo);
+
+        var result = await _service.UpdateUsuarioAsync(BuildRequest(user) with { Activo = !activo, Nombre = "Cambiado" });
+
+        Assert.True(result.CambioDeActivoDenegado);
+        Assert.False(result.Ok);
+        await _context.SaveChangesAsync(); // nada quedó pendiente en el contexto
+        var guardado = await _context.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+        Assert.Equal(activo, guardado.Activo);
+        Assert.NotEqual("Cambiado", guardado.Nombre);
+    }
+
+    /// <summary>Otra operación desactivó la cuenta después de que el contexto la cargó: la decisión usa lo guardado, no la copia rastreada.</summary>
+    [Fact]
+    public async Task UpdateUsuario_SinPermisoDeActivo_DecideContraElValorGuardado()
+    {
+        var user = await SeedUser("releido", "releido@test.com", activo: true);
+        var request = BuildRequest(user);
+        await _context.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Activo, false));
+        Assert.True((await _userManager.FindByIdAsync(user.Id))!.Activo);
+
+        var result = await _service.UpdateUsuarioAsync(request);
+
+        Assert.True(result.CambioDeActivoDenegado);
+        Assert.False((await _context.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id)).Activo);
     }
 
     // -------------------------------------------------------------------------

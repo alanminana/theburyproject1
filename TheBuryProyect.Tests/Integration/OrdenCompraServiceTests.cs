@@ -734,6 +734,56 @@ public partial class OrdenCompraServiceTests : IDisposable
     }
 
     // =========================================================================
+    // Transacción del guardado (el candado del proveedor se prueba en SQL Server: BajaProveedorYOrdenMlSqlServerTests)
+    // =========================================================================
+
+    [Fact]
+    public async Task Guardar_DentroDeLaTransaccionDelLlamador_NoLaConfirma()
+    {
+        var proveedor = await SeedProveedorAsync();
+        var producto = await SeedProductoAsync();
+        var existente = await SeedOrdenAsync(proveedor.Id, producto.Id);
+        var numero = existente.Numero;
+
+        await using (var ambiente = await _context.Database.BeginTransactionAsync())
+        {
+            await _service.CreateAsync(DatosDeOrden(proveedor.Id, producto.Id));
+            await _service.UpdateAsync(DatosDeOrden(proveedor.Id, producto.Id, existente));
+
+            Assert.Same(ambiente, _context.Database.CurrentTransaction);
+            await ambiente.RollbackAsync();
+        }
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(numero, (await _context.OrdenesCompra.SingleAsync()).Numero);
+    }
+
+    [Fact]
+    public async Task Guardar_ProveedorDadoDeBaja_SeRechaza_SinEscribirNiDejarTransaccionAbierta()
+    {
+        var proveedor = await SeedProveedorAsync();
+        var producto = await SeedProductoAsync();
+        var existente = await SeedOrdenAsync((await SeedProveedorAsync()).Id, producto.Id);
+        proveedor.IsDeleted = true;
+        await _context.SaveChangesAsync();
+
+        var alta = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(DatosDeOrden(proveedor.Id, producto.Id)));
+        var edicion = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.UpdateAsync(DatosDeOrden(proveedor.Id, producto.Id, existente)));
+
+        Assert.Equal(("El proveedor especificado no existe", "El proveedor especificado no existe"), (alta.Message, edicion.Message));
+        Assert.Null(_context.Database.CurrentTransaction);
+        await _context.SaveChangesAsync();
+        Assert.Equal(existente.Numero, (await _context.OrdenesCompra.AsNoTracking().SingleAsync()).Numero);
+    }
+
+    private static OrdenCompra DatosDeOrden(int proveedorId, int productoId, OrdenCompra? existente = null) => new()
+    {
+        Id = existente?.Id ?? 0, RowVersion = existente?.RowVersion!, Numero = "OC-" + Guid.NewGuid().ToString("N")[..8], ProveedorId = proveedorId,
+        Estado = EstadoOrdenCompra.Borrador, FechaEmision = DateTime.UtcNow, Detalles = [new() { ProductoId = productoId, Cantidad = 1, PrecioUnitario = 10m }]
+    };
+
+    // =========================================================================
     // GetByProveedorIdAsync
     // =========================================================================
 

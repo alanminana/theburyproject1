@@ -3635,6 +3635,31 @@ public class MoraServiceTests : IDisposable
         Assert.Equal(0m, kpis.DiasPromedioAtraso);
     }
 
+    /// <summary>DEF-02: el contacto se guarda en UTC. Uno de las 22:30 de hoy no contaba como «hoy» y uno de las 22:30 de ayer sí.</summary>
+    [Fact]
+    public async Task GetDashboardKPIs_ContactosHoy_CuentaPorDiaComercial()
+    {
+        var cliente = await SeedClienteAsync();
+        var credito = await SeedCreditoAsync(cliente.Id);
+        var alerta = new AlertaCobranza { ClienteId = cliente.Id, CreditoId = credito.Id, Mensaje = "prueba", FechaAlerta = DateTime.UtcNow };
+        _context.Set<AlertaCobranza>().Add(alerta);
+        await _context.SaveChangesAsync();
+        var hoy = _reloj.InicioDiaComercial;
+        foreach (var instante in new[] { hoy.AddHours(22.5), hoy.AddHours(23), hoy, hoy.AddMinutes(-90) })
+            _context.Set<HistorialContacto>().Add(new HistorialContacto
+            {
+                AlertaCobranzaId = alerta.Id,
+                ClienteId = cliente.Id,
+                GestorId = "g",
+                FechaContacto = FechaComercial.AUtc(instante)
+            });
+        await _context.SaveChangesAsync();
+
+        var kpis = await _service.GetDashboardKPIsAsync();
+
+        Assert.Equal(3, kpis.ContactosHoy); // contando por día UTC daba 2
+    }
+
     [Fact]
     public async Task GetDashboardKPIs_TrasProcesarMora_CoincideConBandejaYDiasAtrasoReal()
     {

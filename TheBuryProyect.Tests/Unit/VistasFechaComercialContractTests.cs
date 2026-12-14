@@ -19,12 +19,6 @@ public class VistasFechaComercialContractTests
     {
         ["Views/Devolucion/Index.cshtml"] =
             "Badge de vigencia de garantía: debe coincidir con DevolucionService (filtro/contadores por día UTC).",
-        ["Views/Ticket/Index_tw.cshtml"] =
-            "Enlace 'recientes (7 días)': el servidor filtra tickets por fecha del proceso y las métricas con UtcNow-7d.",
-        ["Views/Usuarios/_BloquearUsuarioModal_tw.cshtml"] =
-            "min del bloqueo: UsuariosController.Bloquear interpreta el datetime-local como hora local del servidor.",
-        ["Views/Venta/Index_tw.cshtml"] =
-            "Mes en curso de la pestaña Logística: debe coincidir con VentaController.Index (TheBuryProject.Services.RelojComercial.Sistema.InicioDiaComercial del servidor).",
         // Comparan un instante (DateTimeOffset.UtcNow) contra LockoutEnd, que es un instante UTC: correcto.
         ["Views/Shared/_SeguridadUsuariosTab.cshtml"] = "Compara instantes UTC (LockoutEnd vs UtcNow).",
         ["Views/Usuarios/Details_tw.cshtml"] = "Compara instantes UTC (LockoutEnd vs UtcNow).",

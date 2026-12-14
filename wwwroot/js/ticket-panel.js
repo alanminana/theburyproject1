@@ -43,8 +43,8 @@
     var transicionesCfg = {
         0: [{ label: 'Marcar en curso',   value: 1, cls: 'bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20' },
             { label: 'Cancelar',  value: 3, cls: 'bg-slate-700 text-slate-300 hover:bg-slate-600' }],
-        1: [{ label: 'Marcar resuelto',  value: 2, cls: 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20' },
-            { label: 'Cancelar',  value: 3, cls: 'bg-slate-700 text-slate-300 hover:bg-slate-600' }],
+        // «Resuelto» no está acá: exige permiso de resolver y una resolución escrita (formulario de más abajo).
+        1: [{ label: 'Cancelar',  value: 3, cls: 'bg-slate-700 text-slate-300 hover:bg-slate-600' }],
         2: [{ label: 'Reabrir',   value: 1, cls: 'bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20' }],
         3: [{ label: 'Reabrir', value: 0, cls: 'bg-amber-500/10 border border-amber-500/20 text-amber-400 hover:bg-amber-500/20' }]
     };
@@ -305,7 +305,7 @@
         }
         html += '<div class="flex flex-wrap gap-3 text-xs text-slate-600">';
         if (ticket.createdBy) html += '<span>Por: <span class="text-slate-400">' + esc(ticket.createdBy) + '</span></span>';
-        if (ticket.createdAt) html += '<span>' + new Date(ticket.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false }) + '</span>';
+        if (ticket.createdAt) html += '<span>' + fechaHora(ticket.createdAt) + '</span>';
         html += '</div>';
         html += '</div>';
 
@@ -323,19 +323,21 @@
         // ─ Resolución
         if (ticket.resolucion) {
             html += '<div class="space-y-2">';
-            html += '<p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Resolución</p>';
+            html += '<p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">' + (estado === 2 ? 'Resolución' : 'Resolución anterior') + '</p>';
             html += '<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 space-y-1">';
             html += '<p class="text-sm text-emerald-300 leading-relaxed">' + esc(ticket.resolucion).replace(/\n/g, '<br>') + '</p>';
             if (ticket.resueltoPor) {
                 html += '<p class="text-xs text-slate-500">Por: ' + esc(ticket.resueltoPor);
-                if (ticket.fechaResolucion) html += ' · ' + new Date(ticket.fechaResolucion).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false });
+                if (ticket.fechaResolucion) html += ' · ' + fechaHora(ticket.fechaResolucion);
                 html += '</p>';
             }
             html += '</div></div>';
-        } else if (state.canResolve && estado === 1) {
+        }
+        // Un ticket reabierto conserva su resolución anterior: igual hay que poder registrar la nueva.
+        if (state.canResolve && estado === 1) {
             html += '<div class="space-y-2">';
             html += '<p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Registrar resolución</p>';
-            html += '<textarea id="tp-resolucion-txt" class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 resize-none focus:border-primary focus:outline-none transition-colors" rows="3" placeholder="Cómo se resolvió el problema..."></textarea>';
+            html += '<textarea id="tp-resolucion-txt" aria-label="Resolución" class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 resize-none focus:border-primary focus:outline-none transition-colors" rows="3" placeholder="Cómo se resolvió el problema..."></textarea>';
             html += '<button type="button" data-tp-do="resolver" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-3 py-1.5 text-xs font-bold hover:bg-emerald-500/20 transition-colors"><span class="material-symbols-outlined text-sm">check_circle</span>Confirmar resolución</button>';
             html += '</div>';
         }
@@ -425,7 +427,9 @@
         if (resolverBtn) {
             resolverBtn.addEventListener('click', function () {
                 var txt = document.getElementById('tp-resolucion-txt');
-                if (txt && txt.value.trim()) apiResolver(id, txt.value.trim());
+                if (!txt) return;
+                txt.setCustomValidity(txt.value.trim() ? '' : 'Escribí cómo se resolvió el problema.');
+                if (txt.reportValidity()) apiResolver(id, txt.value.trim());
             });
         }
 
@@ -552,9 +556,21 @@
             .replace(/"/g, '&quot;');
     }
 
+    // La API devuelve el instante UTC sin «Z» (EF lo lee sin zona): sin esto el navegador lo tomaba como hora local.
+    function instante(iso) {
+        return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : iso + 'Z');
+    }
+
+    // Hora comercial argentina, la misma de las vistas del servidor, sea cual sea la zona del navegador.
+    var ZONA_COMERCIAL = 'America/Argentina/Buenos_Aires';
+
+    function fechaHora(iso) {
+        return instante(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false, timeZone: ZONA_COMERCIAL });
+    }
+
     function relDate(dateStr) {
         if (!dateStr) return '';
-        var d    = new Date(dateStr);
+        var d    = instante(dateStr);
         var mins = Math.floor((Date.now() - d.getTime()) / 60000);
         if (mins < 2)  return 'ahora';
         if (mins < 60) return mins + 'm';
@@ -562,7 +578,7 @@
         if (hrs < 24)  return hrs + 'h';
         var days = Math.floor(hrs / 24);
         if (days < 30) return days + 'd';
-        return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+        return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: ZONA_COMERCIAL });
     }
 
     function toast(msg, type) {

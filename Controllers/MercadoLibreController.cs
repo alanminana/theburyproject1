@@ -113,16 +113,18 @@ namespace TheBuryProject.Controllers
             return View(viewModel);
         }
 
-        // POST: /MercadoLibre/Conectar — redirige al consentimiento de Mercado Libre
+        // POST: /MercadoLibre/Conectar — prepara la autorización y muestra el enlace para continuar en Mercado Libre.
+        // No responde con un 302: la CSP (form-action 'self') bloquea que el envío de un formulario termine en otro sitio, y
+        // un enlace no está alcanzado por esa directiva. La URL lleva el state: no se registra ni queda en cachés.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "mercadolibre", Accion = "connect")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Conectar()
         {
             try
             {
-                var url = _authService.BuildAuthorizationUrl();
-                return Redirect(url);
+                return View(new Uri(_authService.BuildAuthorizationUrl(), UriKind.Absolute));
             }
             catch (InvalidOperationException ex)
             {
@@ -203,6 +205,7 @@ namespace TheBuryProject.Controllers
             var (_, _, productos) = await _catalogLookupService.GetCategoriasMarcasYProductosAsync();
 
             ViewBag.Filtro = filtro;
+            ViewBag.Resumen = await _listingService.GetResumenListingsAsync();
             ViewBag.ProductosPickerJson = System.Text.Json.JsonSerializer.Serialize(
                 productos.OrderBy(p => p.Nombre).Select(p => new
                 {

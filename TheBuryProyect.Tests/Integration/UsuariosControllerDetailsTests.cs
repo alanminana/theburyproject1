@@ -100,7 +100,7 @@ public class UsuariosControllerDetailsTests : IClassFixture<CustomWebApplication
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Inactivo", html);
         Assert.Contains("Fecha de desactivaci", html);
-        Assert.Contains("29/04/2026 14:30", html);
+        Assert.Contains("29/04/2026 11:30", html); // se guarda en UTC (14:30) y se muestra en hora argentina
         Assert.Contains("Desactivado por", html);
         Assert.Contains("admin.test", html);
         Assert.Contains("Motivo de desactivaci", html);

@@ -892,8 +892,8 @@ namespace TheBuryProject.Services
 
             if (config == null)
             {
-                // Crear configuración por defecto
-                config = new ConfiguracionCredito();
+                // Configuración por defecto. La columna UpdatedAt no admite NULL y el contexto solo la sella al modificar.
+                config = new ConfiguracionCredito { UpdatedAt = DateTime.UtcNow };
                 _context.Set<ConfiguracionCredito>().Add(config);
                 await _context.SaveChangesAsync();
                 _logger.LogInformation("Configuración de crédito creada con valores por defecto");

@@ -143,6 +143,23 @@ namespace TheBuryProject.Services
             }
         }
 
+        public async Task<MercadoLibreListingsResumenViewModel> GetResumenListingsAsync(CancellationToken ct = default)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync(ct);
+
+            // Mismos criterios que los filtros "vinculadas" y "con-variaciones" de GetListingsAsync.
+            return await context.MercadoLibreListings
+                .AsNoTracking()
+                .GroupBy(_ => 1)
+                .Select(g => new MercadoLibreListingsResumenViewModel
+                {
+                    Total = g.Count(),
+                    Vinculadas = g.Count(l => l.ProductoId != null),
+                    ConVariaciones = g.Count(l => l.TieneVariaciones)
+                })
+                .FirstOrDefaultAsync(ct) ?? new MercadoLibreListingsResumenViewModel();
+        }
+
         public async Task<List<MercadoLibreListingViewModel>> GetListingsAsync(string? filtroVinculo = null, CancellationToken ct = default)
         {
             await using var context = await _contextFactory.CreateDbContextAsync(ct);

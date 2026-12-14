@@ -126,7 +126,7 @@
             <dt>Fecha de Recepción</dt>
             @if (Model.FechaRecepcion.HasValue)
             {
-                <dd class="text-emerald-400">@Model.FechaRecepcion.Value.ToString("dd/MM/yyyy")</dd>
+                <dd class="text-emerald-400">@Model.FechaRecepcion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd>
             }
             else
             {

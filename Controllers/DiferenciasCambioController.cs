@@ -74,7 +74,7 @@ namespace TheBuryProject.Controllers
                     monto = leido;
                 }
                 await diferencias.VincularComprobanteAsync(
-                    new VinculacionComprobante(pagoCuotaId, tipo, numero ?? string.Empty, fecha ?? DateOnly.FromDateTime(DateTime.Today), monto, observaciones),
+                    new VinculacionComprobante(pagoCuotaId, tipo, numero ?? string.Empty, fecha ?? TheBuryProject.Services.RelojComercial.Sistema.HoyComercial, monto, observaciones),
                     cancellationToken);
                 TempData["Success"] = "Comprobante vinculado. Es un registro manual: el ERP no lo emite ni define su tratamiento fiscal.";
             }

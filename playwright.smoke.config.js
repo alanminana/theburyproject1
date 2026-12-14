@@ -9,6 +9,7 @@
  *   npx.cmd playwright test -c playwright.smoke.config.js
  */
 const { defineConfig, devices } = require('playwright/test');
+const sinInternet = require('./playwright.sin-internet.js');
 
 module.exports = defineConfig({
     testDir: './e2e-smoke',
@@ -22,6 +23,7 @@ module.exports = defineConfig({
     ],
     outputDir: 'qa-evidence/smoke-readonly/test-results',
     use: {
+        ...sinInternet,
         baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:18787',
         storageState: 'e2e/.auth/user.json',
         locale: 'es-AR',

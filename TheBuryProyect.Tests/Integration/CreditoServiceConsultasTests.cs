@@ -647,6 +647,33 @@ public class CreditoServiceConsultasTests : IDisposable
         Assert.Contains(pendientes, c => c.Id == pendiente.Id);
     }
 
+    /// <summary>DEF-02: desde/hasta son días comerciales completos. «Hasta» el 10/12 excluía todo lo de ese día, y de noche el filtro iba un día corrido.</summary>
+    [Fact]
+    public async Task GetAll_FiltroFechas_UsaDiasComercialesCompletos()
+    {
+        var cliente = await SeedClienteAsync();
+        async Task<int> Crear(DateTime solicitudUtc)
+        {
+            var credito = await SeedCreditoAsync(cliente.Id);
+            credito.FechaSolicitud = solicitudUtc;
+            await _context.SaveChangesAsync();
+            return credito.Id;
+        }
+        var vispera = await Crear(new DateTime(2026, 12, 10, 2, 59, 0)); // 9/12 23:59 en Argentina
+        var primero = await Crear(new DateTime(2026, 12, 10, 3, 0, 0));  // 10/12 00:00
+        var deNoche = await Crear(new DateTime(2026, 12, 11, 1, 30, 0)); // 10/12 22:30
+        var siguiente = await Crear(new DateTime(2026, 12, 11, 3, 0, 0)); // 11/12 00:00
+
+        var dia = new DateTime(2026, 12, 10);
+        var resultado = (await _service.GetAllAsync(new CreditoFilterViewModel { FechaDesde = dia, FechaHasta = dia })).Select(c => c.Id).ToList();
+
+        Assert.Equal([primero, deNoche], resultado.Order());
+        Assert.DoesNotContain(vispera, resultado);
+        Assert.DoesNotContain(siguiente, resultado);
+        // Un «hasta» en el límite del calendario no debe desbordar.
+        Assert.Equal(4, (await _service.GetAllAsync(new CreditoFilterViewModel { FechaHasta = DateTime.MaxValue })).Count());
+    }
+
     [Fact]
     public async Task GetAll_FiltroEstado_RetornaSoloEseEstado()
     {

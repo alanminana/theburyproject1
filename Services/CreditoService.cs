@@ -179,11 +179,19 @@ namespace TheBuryProject.Services
                     if (filter.Estado.HasValue)
                         query = query.Where(c => c.Estado == filter.Estado.Value);
 
+                    // Desde/hasta son días comerciales completos elegidos por la persona; FechaSolicitud es un instante UTC. Comparar contra la
+                    // medianoche de «hasta» dejaba afuera los créditos de ese mismo día.
                     if (filter.FechaDesde.HasValue)
-                        query = query.Where(c => c.FechaSolicitud >= filter.FechaDesde.Value);
+                    {
+                        var desdeUtc = FechaComercial.InicioDiaUtc(filter.FechaDesde.Value);
+                        query = query.Where(c => c.FechaSolicitud >= desdeUtc);
+                    }
 
-                    if (filter.FechaHasta.HasValue)
-                        query = query.Where(c => c.FechaSolicitud <= filter.FechaHasta.Value);
+                    if (filter.FechaHasta.HasValue && filter.FechaHasta.Value.Date < DateTime.MaxValue.Date)
+                    {
+                        var hastaExclusivoUtc = FechaComercial.InicioDiaUtc(filter.FechaHasta.Value.AddDays(1));
+                        query = query.Where(c => c.FechaSolicitud < hastaExclusivoUtc);
+                    }
 
                     if (filter.MontoMinimo.HasValue)
                         query = query.Where(c => c.MontoAprobado >= filter.MontoMinimo.Value);

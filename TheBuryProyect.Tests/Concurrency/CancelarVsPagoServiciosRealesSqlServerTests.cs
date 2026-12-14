@@ -55,6 +55,17 @@ internal sealed class GatePlan
     public ConcurrentQueue<string> Trace { get; } = new();
     public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Sesión real de la operación detenida. No se usa SqlConnection.ServerProcessId: con MARS y carga devuelve 0 a veces, y «bloqueado
+    /// por la sesión 0» es cualquier pedido libre.
+    /// </summary>
+    public async Task AnotarSesionAsync(DbConnection? conexion, DbTransaction? transaccion)
+    {
+        if (conexion is not SqlConnection sql) return;
+        await using var c = new SqlCommand("SELECT CAST(@@SPID AS int)", sql, (SqlTransaction?)transaccion);
+        Spid = (int)(await c.ExecuteScalarAsync())!;
+    }
 }
 
 internal sealed class ConcGateInterceptor : DbCommandInterceptor
@@ -88,7 +99,7 @@ internal sealed class ConcGateInterceptor : DbCommandInterceptor
         if (plan.Fired || !plan.Trigger(sql)) return;
 
         plan.Fired = true;
-        plan.Spid = (command.Connection as SqlConnection)?.ServerProcessId ?? 0;
+        await plan.AnotarSesionAsync(command.Connection, command.Transaction);
         plan.Trace.Enqueue("  >>> COMPUERTA: operación detenida ANTES de ejecutar el comando anterior <<<");
         plan.Reached.TrySetResult();
         if (plan.FallarAlDisparar)
