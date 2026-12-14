@@ -106,6 +106,7 @@ namespace TheBuryProject.Services.Documentos
             await using var tx = await _context.Database.BeginTransactionAsync();
             try
             {
+                await _context.ReservarPlantillasDeContratoAsync();
                 var empresa = await _context.EmpresasConfiguracion.OrderBy(e => e.Id).FirstOrDefaultAsync();
                 var esNueva = empresa == null;
                 if (empresa == null)

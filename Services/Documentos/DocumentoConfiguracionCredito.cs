@@ -57,6 +57,7 @@ namespace TheBuryProject.Services.Documentos
         {
             var resultado = new Resultado();
             await using var tx = context.Database.CurrentTransaction == null ? await context.Database.BeginTransactionAsync() : null;
+            await context.ReservarPlantillasDeContratoAsync();
 
             await ConfigurarEmpresaAsync(context, empresaInicial ?? EmpresaInicial.Referencia, resultado);
 

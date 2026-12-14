@@ -1,5 +1,8 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services.Documentos;
 
 namespace TheBuryProject.Services
 {
@@ -28,5 +31,25 @@ namespace TheBuryProject.Services
                    .ThenByDescending(p => p.VigenteDesde)
                    .ThenByDescending(p => p.Id)
                    .FirstOrDefaultAsync();
+
+        /// <summary>
+        /// Serializa todo lo que escribe las plantillas de contrato o copia una al impreso, con un lock de aplicación (<c>sp_getapplock</c>,
+        /// dueño = transacción). Va con la transacción abierta y ANTES de leer la plantilla: sin él, quien ya leyó la plantilla en uso podía
+        /// volver a publicar su texto viejo encima de un guardado confirmado en el medio. Otros proveedores (SQLite de tests): un único
+        /// escritor ya serializa, no-op.
+        /// </summary>
+        public static async Task ReservarPlantillasDeContratoAsync(this AppDbContext context)
+        {
+            if (!context.Database.IsSqlServer())
+                return;
+
+            var resultado = new SqlParameter("@rc", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+            await context.Database.ExecuteSqlRawAsync(
+                "EXEC @rc = sp_getapplock @Resource = 'contrato:plantillas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 20000",
+                resultado);
+
+            if (resultado.Value is int rc && rc < 0)
+                throw new DocumentoException(DocumentoErrores.Operacion, "Otra persona está guardando las plantillas de contrato. Volvé a intentar.");
+        }
     }
 }

@@ -73,6 +73,7 @@ namespace TheBuryProject.Services
 
             try
             {
+                await _context.ReservarPlantillasDeContratoAsync();
                 var enUsoAntes = (await ObtenerEnUsoAsync())?.Id;
                 PlantillaContratoCredito plantilla;
 
@@ -122,6 +123,7 @@ namespace TheBuryProject.Services
         public async Task<PlantillaContratoCreditoViewModel?> CambiarActivaAsync(int id)
         {
             await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.ReservarPlantillasDeContratoAsync();
 
             var plantilla = await _context.PlantillasContratoCredito.FirstOrDefaultAsync(p => p.Id == id);
             if (plantilla == null)
@@ -140,6 +142,7 @@ namespace TheBuryProject.Services
         public async Task<string?> AplicarAlImpresoAsync()
         {
             await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.ReservarPlantillasDeContratoAsync();
 
             var enUso = await ObtenerEnUsoAsync();
             if (enUso == null || await CompararConElImpresoAsync(enUso) != ImpresoPlantillaContrato.Difiere)
