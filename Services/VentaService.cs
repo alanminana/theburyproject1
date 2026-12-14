@@ -544,6 +544,11 @@ namespace TheBuryProject.Services
                     await _context.SaveChangesAsync();
                     return;
                 }
+                catch (DbUpdateException ex) when (EsUnidadEnOtraVenta(ex))
+                {
+                    // No es un choque de número: con otro número volvería a fallar y cada intento gasta uno.
+                    throw await RechazoUnidadEnOtraVentaAsync(venta, ex);
+                }
                 catch (DbUpdateException ex) when (!EsViolacionIndiceIdempotenciaVenta(ex) && EsErrorNumeroVentaDuplicado(ex) && intento < maxIntentos)
                 {
                     var numeroAnterior = venta.Numero;
@@ -561,6 +566,39 @@ namespace TheBuryProject.Services
 
             throw new InvalidOperationException(
                 "No se pudo generar un número de venta único tras varios reintentos. Intentá nuevamente.");
+        }
+
+        internal const string IndiceUnidadVendida = "UX_VentaDetalles_ProductoUnidadId";
+
+        /// <summary>
+        /// True solo si el índice único que impide la misma unidad física en dos ventas rechazó el guardado
+        /// (SQL Server: nombre del índice; SQLite: columna VentaDetalles.ProductoUnidadId).
+        /// </summary>
+        private static bool EsUnidadEnOtraVenta(DbUpdateException ex)
+        {
+            var mensaje = ex.InnerException?.Message ?? ex.Message;
+            return mensaje.Contains(IndiceUnidadVendida, StringComparison.OrdinalIgnoreCase)
+                || mensaje.Contains("VentaDetalles.ProductoUnidadId", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private async Task<InvalidOperationException> RechazoUnidadEnOtraVentaAsync(Venta venta, DbUpdateException ex)
+        {
+            _logger.LogWarning(ex, "Venta {VentaId}: una unidad física elegida ya está en otra venta", venta.Id);
+
+            var unidadIds = venta.Detalles
+                .Where(d => !d.IsDeleted && d.ProductoUnidadId.HasValue)
+                .Select(d => d.ProductoUnidadId!.Value)
+                .ToList();
+            var codigos = await _context.VentaDetalles
+                .AsNoTracking()
+                .Where(d => !d.IsDeleted && d.VentaId != venta.Id
+                         && d.ProductoUnidadId.HasValue && unidadIds.Contains(d.ProductoUnidadId.Value))
+                .Select(d => d.ProductoUnidad!.CodigoInternoUnidad)
+                .ToListAsync();
+
+            return new InvalidOperationException(codigos.Count == 1
+                ? $"La unidad '{codigos[0]}' ya está en otra venta. Quitá la línea y elegí otra unidad."
+                : "Una unidad elegida ya está en otra línea o en otra venta. Quitá la línea y elegí otra unidad.");
         }
 
         private async Task CapturarSnapshotLimiteCreditoAsync(Venta venta)
@@ -1104,6 +1142,10 @@ namespace TheBuryProject.Services
                 _logger.LogWarning("UpdateAsync venta {Id} concurrency conflict", id);
                 throw new InvalidOperationException(
                     "La venta fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+            }
+            catch (DbUpdateException ex) when (EsUnidadEnOtraVenta(ex))
+            {
+                throw await RechazoUnidadEnOtraVentaAsync(venta, ex);
             }
             finally
             {
@@ -2964,6 +3006,14 @@ namespace TheBuryProject.Services
                     factura.MotivoAnulacion);
 
                 return factura.VentaId;
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                // Otra operación guardó primero la factura o su venta: esta no anula nada y la primera queda como estaba.
+                _logger.LogWarning(ex, "Conflicto al anular la factura {FacturaId}", facturaId);
+                await transaction.RollbackAsync();
+                throw new InvalidOperationException(
+                    "La factura o su venta cambiaron mientras la anulabas. Recargá la venta y revisá si ya está anulada.");
             }
             catch
             {

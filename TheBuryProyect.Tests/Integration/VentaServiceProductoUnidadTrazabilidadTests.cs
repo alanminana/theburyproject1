@@ -1517,4 +1517,25 @@ public class VentaServiceProductoUnidadTrazabilidadTests : IDisposable
         var unidadAActualizada = await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidadA.Id);
         Assert.Equal(EstadoUnidad.EnStock, unidadAActualizada.Estado);
     }
+
+    // 22. UpdateAsync con una unidad que ya está en otra venta: dice cuál es, no el error de la base
+    [Fact]
+    public async Task UpdateAsync_UnidadYaEnOtraVenta_DiceCualEs()
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var ocupada = await SeedUnidadEnStockAsync(producto, "SN-UPD-OCUPADA");
+        await SeedVentaConDetalle(producto, cliente, productoUnidadId: ocupada.Id);
+        var propia = await SeedUnidadEnStockAsync(producto, "SN-UPD-PROPIA");
+        var venta = await SeedVentaConDetalle(producto, cliente, productoUnidadId: propia.Id);
+        var ventaDb = await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == venta.Id);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UpdateAsync(venta.Id, BuildVentaVM(ventaDb,
+        [
+            new() { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 500m, Subtotal = 500m, ProductoUnidadId = ocupada.Id }
+        ])));
+
+        Assert.Equal($"La unidad '{ocupada.CodigoInternoUnidad}' ya está en otra venta. Quitá la línea y elegí otra unidad.", ex.Message);
+        Assert.Equal(propia.Id, await _context.VentaDetalles.AsNoTracking()
+            .Where(d => d.VentaId == venta.Id && !d.IsDeleted).Select(d => d.ProductoUnidadId).SingleAsync());
+    }
 }
