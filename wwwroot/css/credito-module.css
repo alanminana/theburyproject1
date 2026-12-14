@@ -2450,6 +2450,7 @@ select.field {
 
 .pay-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: .6rem;
   align-items: end;
 }
