@@ -57,13 +57,18 @@ main:has(.pl-module) { scroll-padding-block: 5rem; }
   background: var(--pl-card);
 }
 .pl-banner.is-ok  { border-color: color-mix(in srgb, var(--pal-success-500) 35%, transparent); background: color-mix(in srgb, var(--pal-success-500) 7%, transparent); }
+.pl-banner.is-info { border-color: color-mix(in srgb, var(--pal-accent) 32%, transparent); background: color-mix(in srgb, var(--pal-accent) 7%, transparent); }
+.pl-banner.is-warn { border-color: color-mix(in srgb, var(--pal-warning-500) 35%, transparent); background: color-mix(in srgb, var(--pal-warning-500) 7%, transparent); }
 .pl-banner.is-bad { border-color: transparent;  background: color-mix(in srgb, var(--pal-danger-500) 7%, transparent); }
 .pl-banner-ic {
   width: 38px; height: 38px; border-radius: 10px;
   display: grid; place-items: center; flex-shrink: 0;
 }
 .pl-banner.is-ok  .pl-banner-ic { background: color-mix(in srgb, var(--pal-success-500) 16%, transparent); color: var(--pal-success-300); }
+.pl-banner.is-info .pl-banner-ic { background: color-mix(in srgb, var(--pal-accent) 16%, transparent); color: var(--pal-accent); }
+.pl-banner.is-warn .pl-banner-ic { background: color-mix(in srgb, var(--pal-warning-500) 16%, transparent); color: var(--pal-warning-300); }
 .pl-banner.is-bad .pl-banner-ic { background: color-mix(in srgb, var(--pal-danger-500) 16%, transparent);  color: var(--pal-danger-300); }
+.pl-banner-link  { color: var(--pal-white); text-decoration: underline; text-underline-offset: 2px; }
 .pl-banner-title { font-weight: 600; color: var(--pal-white); font-size: 0.95rem; }
 .pl-banner-sub   { color: var(--pl-muted); font-size: 0.82rem; margin-top: 0.15rem; }
 .pl-banner-meta  { color: var(--pl-muted-2); font-size: var(--erp-fs-min, 0.75rem); margin-top: 0.4rem; }

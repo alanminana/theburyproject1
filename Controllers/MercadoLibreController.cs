@@ -171,9 +171,11 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: /MercadoLibre/ProbarConexion
+        // POST: /MercadoLibre/ProbarConexion — no es una consulta: registra el resultado y, si el token venció, lo renueva
+        // (Mercado Libre rota el refresh token en cada uso). Por eso exige lo mismo que conectar y desconectar.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "mercadolibre", Accion = "connect")]
         public async Task<IActionResult> ProbarConexion(int id)
         {
             var (ok, mensaje) = await _accountService.ProbarConexionAsync(id);

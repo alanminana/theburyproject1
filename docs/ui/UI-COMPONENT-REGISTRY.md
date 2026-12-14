@@ -87,7 +87,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. | canónico |
 | `data-fecha` (`hoy`, `hoy-libre`) | `fecha-defaults.js` | Defaults de fecha. 17 vistas. | canónico |
 | Token de cotización | `token-monetario.js` + VC `TokenMonetario` | Contrato del modo dolarizado; no quitar. | canónico |
-| Fixes jQuery Validate | `jquery-validate-{number-es-ar,step-fix,messages-es}.js` + `_ValidationScriptsPartial` | Formularios con validación cliente: usar el parcial. | canónico |
+| Fixes jQuery Validate | `jquery-validate-{defaults,number-es-ar,step-fix,messages-es}.js` + `_ValidationScriptsPartial` | Formularios con validación cliente: usar el parcial. Los mensajes van como texto (`escapeHtml`) y los campos de afuera del formulario (`form="…"`) los valida el servidor. | canónico |
 
 ### Opcionales (se incluyen por vista)
 

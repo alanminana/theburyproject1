@@ -1,26 +1,21 @@
-@model IEnumerable<TheBuryProject.ViewModels.PlantillaContratoCreditoViewModel>
+@using TheBuryProject.ViewModels
+@model PlantillaContratoListadoViewModel
 @{
     ViewData["Title"] = "Plantillas de contrato";
     var hoy = Reloj.HoyComercial();
     var puedeEditar = User.TienePermiso("configuracion", "update");
 
-    // Regla de vigencia REAL (idéntica al canónico): no se modifica.
-    bool EsVigente(TheBuryProject.ViewModels.PlantillaContratoCreditoViewModel p) =>
-        p.Activa && p.VigenteDesde.Date <= hoy &&
-        (!p.VigenteHasta.HasValue || p.VigenteHasta.Value.Date >= hoy);
+    // La plantilla en uso la resuelve el servicio (PlantillaContratoEnUso): es la misma que elige la generación del contrato.
+    var enUso = Model.Plantillas.FirstOrDefault(p => p.Id == Model.EnUsoId);
 
-    // Estado visual derivado (display only, misma data):
-    //   vigente | programada | fuera | inactiva
-    string EstadoKey(TheBuryProject.ViewModels.PlantillaContratoCreditoViewModel p)
+    // Estado visual de cada tarjeta: enuso | sinuso | programada | fuera | inactiva
+    string EstadoKey(PlantillaContratoCreditoViewModel p)
     {
         if (!p.Activa) return "inactiva";
-        if (EsVigente(p)) return "vigente";
+        if (p.Id == Model.EnUsoId) return "enuso";
         if (p.VigenteDesde.Date > hoy) return "programada";
-        return "fuera";
+        return p.VigenteHasta?.Date < hoy ? "fuera" : "sinuso";
     }
-
-    // Mismo desempate que ContratoVentaCreditoService.ObtenerPlantillaActivaAsync: puede haber más de una activa y vigente.
-    var enUso = Model.Where(EsVigente).OrderByDescending(p => p.VigenteDesde).ThenByDescending(p => p.Id).FirstOrDefault();
 }
 
 @section Styles {
@@ -57,7 +52,7 @@
             <h1 class="text-xl font-bold text-white">Plantillas de contrato de crédito personal</h1>
             <p class="text-sm text-slate-400 mt-1">
                 Modelos de contrato y pagaré que se aplican al generar una venta con crédito personal.
-                La plantilla activa y vigente es la que se usa hoy.
+                Si hay varias activas y vigentes, se usa la de vigencia más reciente.
             </p>
         </div>
         @if (puedeEditar)
@@ -69,23 +64,65 @@
         }
     </div>
 
-    @if (Model.Any())
+    @if (Model.Plantillas.Count > 0)
     {
         @* ---------- Banner: plantilla en uso ---------- *@
         @if (enUso != null)
         {
-            <div class="pl-banner is-ok">
-                <div class="pl-banner-ic"><span class="material-symbols-outlined" aria-hidden="true">verified</span></div>
+            var (tono, icono) = Model.Impreso switch
+            {
+                ImpresoPlantillaContrato.Difiere => ("is-warn", "warning"),
+                ImpresoPlantillaContrato.OtraPlantilla => ("is-info", "info"),
+                _ => ("is-ok", "verified")
+            };
+            <div class="pl-banner @tono">
+                <div class="pl-banner-ic"><span class="material-symbols-outlined" aria-hidden="true">@icono</span></div>
                 <div class="flex-1 min-w-0">
                     <div class="pl-banner-title">«@enUso.Nombre» es la plantilla en uso</div>
-                    <div class="pl-banner-sub">Todo contrato de venta con crédito personal generado hoy usa este modelo.</div>
+                    @switch (Model.Impreso)
+                    {
+                        case ImpresoPlantillaContrato.Difiere:
+                            <div class="pl-banner-sub">
+                                El contrato impreso todavía tiene otro texto u otros datos de la empresa.
+                                @(puedeEditar ? "Aplicá esta plantilla para que los contratos nuevos salgan con ella." : "Puede aplicarla quien tenga permiso para modificar la configuración.")
+                            </div>
+                            break;
+                        case ImpresoPlantillaContrato.OtraPlantilla:
+                            <div class="pl-banner-sub">
+                                El texto del contrato impreso se administra en
+                                @if (User.TienePermiso("documentos", "managetemplates"))
+                                {
+                                    <a asp-controller="DocumentosConfig" asp-action="Plantillas" class="pl-banner-link">Documentos › Plantillas</a>
+                                }
+                                else
+                                {
+                                    <span>Documentos › Plantillas</span>
+                                }
+                                y editar esta plantilla no lo cambia.
+                            </div>
+                            break;
+                        default:
+                            <div class="pl-banner-sub">Todo contrato de venta con crédito personal generado hoy usa este modelo.</div>
+                            break;
+                    }
                     <div class="pl-banner-meta">
                         Vigente desde @enUso.VigenteDesde.ToString("dd/MM/yyyy")
                         · @(enUso.VigenteHasta.HasValue ? $"hasta {enUso.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de fin (indefinida)")
                         · mora según Configuración → Punitorios
                     </div>
                 </div>
-                @if (puedeEditar)
+                @if (puedeEditar && Model.Impreso == ImpresoPlantillaContrato.Difiere)
+                {
+                    <form asp-action="AplicarAlImpreso" method="post" class="contents" data-prevent-double-submit>
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn-erp-warning btn-sm pl-banner-action"
+                                data-confirm="¿Aplicar «@enUso.Nombre» al contrato impreso? Los contratos ya emitidos no cambian." data-confirm-tone="primary">
+                            <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
+                            Aplicar al impreso
+                        </button>
+                    </form>
+                }
+                else if (puedeEditar)
                 {
                     <a asp-action="Edit" asp-route-id="@enUso.Id" class="btn-erp-secondary btn-sm no-underline pl-banner-action" aria-label="Editar plantilla en uso">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
@@ -117,10 +154,10 @@
 
         @* ---------- Listado de cards ---------- *@
         <div class="space-y-3">
-            @foreach (var p in Model)
+            @foreach (var p in Model.Plantillas)
             {
                 var key = EstadoKey(p);
-                var isCurrent = enUso != null && p.Id == enUso.Id;
+                var isCurrent = key == "enuso";
                 <div class="pl-card @(isCurrent ? "is-current" : "") @(p.Activa ? "" : "is-off")">
                     <div class="pl-card-head">
                         <div class="pl-card-mark">
@@ -131,8 +168,11 @@
                                 @p.Nombre
                                 @switch (key)
                                 {
-                                    case "vigente":
-                                        <span class="pl-chip pl-chip-ok"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Vigente</span>
+                                    case "enuso":
+                                        <span class="pl-chip pl-chip-ok"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>En uso</span>
+                                        break;
+                                    case "sinuso":
+                                        <span class="pl-chip pl-chip-neutral"><span class="material-symbols-outlined" aria-hidden="true">pause_circle</span>Activa, sin uso</span>
                                         break;
                                     case "programada":
                                         <span class="pl-chip pl-chip-info"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Programada</span>

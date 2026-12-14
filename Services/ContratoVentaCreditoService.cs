@@ -374,15 +374,9 @@ namespace TheBuryProject.Services
         {
             // Vigencia por día comercial (Argentina), no por el día UTC: a partir de las 21:00 el día UTC
             // ya cambió y activaría/vencería la plantilla un día antes.
-            var hoy = _reloj.InicioDiaComercial;
-
             return await _context.PlantillasContratoCredito
                 .AsNoTracking()
-                .Where(p => p.Activa &&
-                            p.VigenteDesde.Date <= hoy &&
-                            (!p.VigenteHasta.HasValue || p.VigenteHasta.Value.Date >= hoy))
-                .OrderByDescending(p => p.VigenteDesde)
-                .ThenByDescending(p => p.Id)
+                .EnUsoAl(_reloj.InicioDiaComercial)
                 .FirstOrDefaultAsync();
         }
 

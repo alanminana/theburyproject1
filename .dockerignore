@@ -27,7 +27,6 @@ test-results
 qa-evidence
 .playwright-mcp
 playwright.config.*
-unlighthouse.config.mjs
 
 # Tests (el proyecto principal los excluye del build)
 TheBuryProyect.Tests

@@ -5708,6 +5708,7 @@
     "verbo": "POST",
     "ruta": "/MercadoLibre/ProbarConexion",
     "permisos": [
+      "mercadolibre.connect",
       "mercadolibre.view"
     ],
     "rolesRequeridos": [],
@@ -6628,6 +6629,21 @@
         "fuente": "Auto"
       }
     ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "PlantillaContratoCredito.AplicarAlImpreso:POST",
+    "controller": "PlantillaContratoCredito",
+    "accion": "AplicarAlImpreso",
+    "verbo": "POST",
+    "ruta": "/PlantillaContratoCredito/AplicarAlImpreso",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [],
     "excluidaPorDiseno": false
   },
   {

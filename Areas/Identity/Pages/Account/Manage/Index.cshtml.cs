@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Validation;
 
 namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
 {
@@ -13,13 +14,8 @@ namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
     public class IndexModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly SignInManager<ApplicationUser> _signInManager;
 
-        public IndexModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
-        {
-            _userManager = userManager;
-            _signInManager = signInManager;
-        }
+        public IndexModel(UserManager<ApplicationUser> userManager) => _userManager = userManager;
 
         public string? Username { get; set; }
 
@@ -31,7 +27,9 @@ namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
 
         public class InputModel
         {
+            // Misma regla que la edición de usuarios: es el mismo dato.
             [Phone(ErrorMessage = "Ingresá un número de teléfono válido.")]
+            [TelefonoArgentino]
             [Display(Name = "Teléfono")]
             public string? PhoneNumber { get; set; }
         }
@@ -63,9 +61,18 @@ namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
                 return Page();
             }
 
-            if (Input.PhoneNumber != await _userManager.GetPhoneNumberAsync(user))
+            // Sin SetPhoneNumberAsync: renueva el SecurityStamp y, como se valida en cada pedido, cerraba las demás sesiones del
+            // usuario. El teléfono es un dato de contacto (no interviene en el ingreso). Se guarda en los dos campos, igual que
+            // UsuarioService.UpdateUsuarioAsync: Seguridad lee Telefono.
+            var telefono = string.IsNullOrWhiteSpace(Input.PhoneNumber) ? null : Input.PhoneNumber.Trim();
+            if (telefono != user.PhoneNumber || telefono != user.Telefono)
             {
-                var resultado = await _userManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
+                if (telefono != user.PhoneNumber)
+                    user.PhoneNumberConfirmed = false;
+                user.PhoneNumber = telefono;
+                user.Telefono = telefono;
+
+                var resultado = await _userManager.UpdateAsync(user);
                 if (!resultado.Succeeded)
                 {
                     StatusMessage = "Error: no se pudo actualizar el teléfono.";
@@ -73,7 +80,6 @@ namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
                 }
             }
 
-            await _signInManager.RefreshSignInAsync(user);
             StatusMessage = "Tu perfil se actualizó.";
             return RedirectToPage();
         }

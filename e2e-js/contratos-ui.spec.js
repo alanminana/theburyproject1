@@ -64,8 +64,8 @@ test.describe('Estilos de contratos (marcado y CSS reales)', () => {
     test('quien solo consulta no recibe la orden de crear o activar una plantilla', () => {
         // Sin los tramos que dependen de puedeEditar, no tiene que quedar ningún imperativo.
         const paraTodos = leer(INDICE).replace(/@\(puedeEditar \? "[^"]*" : "([^"]*)"\)/g, '$1');
-        expect(paraTodos).not.toMatch(/Creá |Activá /);
-        expect(paraTodos.match(/quien tenga permiso para modificar la configuración/g)).toHaveLength(2);
+        expect(paraTodos).not.toMatch(/Creá |Activá |Aplicá /);
+        expect(paraTodos.match(/quien tenga permiso para modificar la configuración/g)).toHaveLength(3);
     });
 
     test('la zona que se desplaza en «Generar contrato» se alcanza y se ve con el teclado', async ({ page }) => {

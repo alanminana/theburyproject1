@@ -18,7 +18,6 @@ public class AccionesMutantesTodosLosControllersContractTests
     {
         ["CotizacionApiController.Simular"] = "cálculo de simulación, no persiste",
         ["VentaApiController.CalcularTotalesVenta"] = "cálculo puro de totales, no persiste",
-        ["MercadoLibreController.ProbarConexion"] = "sonda de una cuenta ya vinculada",
         ["ReporteController.Ventas"] = "POST de filtros de un reporte de lectura (el GET exige el mismo permiso)",
         ["CreditoController.Create"] = "alta manual retirada: solo redirige",
         ["CreditoController.Edit"] = "edición manual retirada: solo redirige",

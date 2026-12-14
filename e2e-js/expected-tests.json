@@ -33,6 +33,7 @@
   "ticket-panel-fechas.spec.js": 3,
   "usuarios-lote-filtrado.spec.js": 2,
   "usuarios-ui4.spec.js": 14,
+  "validacion-cliente.spec.js": 3,
   "venta-t3.spec.js": 8,
   "xss-venta-buscador-clientes.spec.js": 5
 }

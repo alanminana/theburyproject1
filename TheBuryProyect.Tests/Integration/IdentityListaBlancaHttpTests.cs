@@ -373,10 +373,10 @@ public class IdentityListaBlancaHttpTests : IClassFixture<IdentityListaBlancaFac
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
         Assert.Equal(["POST /Account/Manage/Index -> OnPostAsync"], _factory.Testigo.Ejecutados); // control positivo del testigo
         var despues = await UsuarioAsync(usuario.Id);
-        Assert.Equal("11 5555-0000", despues.PhoneNumber);
-        // Todo lo demás, igual (los sellos los rota Identity al guardar el teléfono).
-        (despues.PhoneNumber, despues.SecurityStamp, despues.ConcurrencyStamp, despues.RowVersion) =
-            (antes.PhoneNumber, antes.SecurityStamp, antes.ConcurrencyStamp, antes.RowVersion);
+        Assert.Equal(("11 5555-0000", "11 5555-0000"), (despues.PhoneNumber, despues.Telefono));
+        // Todo lo demás, igual: también el SecurityStamp, porque guardar el teléfono no cierra sesiones. Solo cambian los sellos de concurrencia.
+        (despues.PhoneNumber, despues.Telefono, despues.ConcurrencyStamp, despues.RowVersion) =
+            (antes.PhoneNumber, antes.Telefono, antes.ConcurrencyStamp, antes.RowVersion);
         Assert.Equal(JsonSerializer.Serialize(antes), JsonSerializer.Serialize(despues));
         Assert.Equal(JsonSerializer.Serialize(ajenoAntes), JsonSerializer.Serialize(await UsuarioAsync(ajeno.Id)));
         Assert.Equal(["Vendedor"], await RolesAsync(usuario.Id));

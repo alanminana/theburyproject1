@@ -43,8 +43,7 @@ namespace TheBuryProject.Services.Documentos
         {
             var legada = await context.PlantillasContratoCredito
                 .AsNoTracking()
-                .OrderByDescending(p => p.Activa).ThenByDescending(p => p.VigenteDesde).ThenByDescending(p => p.Id)
-                .FirstOrDefaultAsync();
+                .EnUsoOMasRecienteAsync(RelojComercial.Sistema.InicioDiaComercial);
 
             var tipoPresupuesto = Tipo("PRESUPUESTO", "Presupuesto", "PRE", CategoriaDocumento.Comercial, multiples: false, firma: false);
             var tipoContrato = Tipo("CONTRATO", "Contrato de venta", "CVC", CategoriaDocumento.Legal, multiples: false, firma: true);
@@ -132,8 +131,7 @@ namespace TheBuryProject.Services.Documentos
                 return;
 
             var legada = await context.PlantillasContratoCredito.AsNoTracking()
-                .OrderByDescending(p => p.Activa).ThenByDescending(p => p.VigenteDesde).ThenByDescending(p => p.Id)
-                .FirstOrDefaultAsync();
+                .EnUsoOMasRecienteAsync(RelojComercial.Sistema.InicioDiaComercial);
             if (legada == null)
                 return;
 
@@ -233,6 +231,12 @@ namespace TheBuryProject.Services.Documentos
             await SincronizarAsync(context, CodPagareEstandar, legada.TextoPagare);
         }
 
+        /// <summary>
+        /// Forma en que se guarda y se compara el texto de una plantilla: el navegador envía los saltos como CRLF y, sin esto, guardar sin
+        /// cambios parecería una edición. El interior del texto no se toca.
+        /// </summary>
+        public static string NormalizarTexto(string? texto) => (texto ?? string.Empty).Replace("\r\n", "\n").Trim();
+
         private static async Task SincronizarAsync(AppDbContext context, string codigo, string texto)
         {
             var plantilla = await context.PlantillasDocumento.FirstOrDefaultAsync(p => p.Codigo == codigo);
@@ -241,8 +245,8 @@ namespace TheBuryProject.Services.Documentos
 
             var vigente = await context.PlantillasDocumentoVersion.AsNoTracking()
                 .FirstOrDefaultAsync(v => v.PlantillaDocumentoId == plantilla.Id && v.Numero == plantilla.VersionActual);
-            var nuevoTexto = texto.Replace("\r\n", "\n").Trim();
-            if (vigente != null && vigente.Contenido.Replace("\r\n", "\n").Trim() == nuevoTexto)
+            var nuevoTexto = NormalizarTexto(texto);
+            if (vigente != null && NormalizarTexto(vigente.Contenido) == nuevoTexto)
                 return;
 
             // El texto legado puede referenciar variables que el catálogo no conoce: se guarda igual

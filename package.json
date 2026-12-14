@@ -1,13 +1,10 @@
 {
-  "dependencies": {
-    "playwright": "^1.59.1"
-  },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
     "@tailwindcss/cli": "4.2.2",
     "@types/node": "^26.1.1",
-    "tailwindcss": "4.2.2",
-    "unlighthouse": "^0.17.8"
+    "playwright": "^1.59.1",
+    "tailwindcss": "4.2.2"
   },
   "scripts": {
     "css:build": "tailwindcss -i wwwroot/css/tailwind-input.css -o wwwroot/css/tailwind.css",

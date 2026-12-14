@@ -174,6 +174,28 @@ public class DocumentoContratoLegadoIntegracionTests : DocumentoTestBase
     }
 
     [Fact]
+    public async Task ProgramarUnaPlantilla_NoCambiaElContratoQueSeGeneraHoy()
+    {
+        await SembrarConfiguracionInicialAsync();
+        var enUso = await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync();
+        var plantillas = new PlantillaContratoCreditoService(Context, NullLogger<PlantillaContratoCreditoService>.Instance);
+        await plantillas.GuardarEnListadoAsync(new()
+        {
+            Nombre = "Del mes que viene", Activa = true, NombreVendedor = "Empresa futura", DomicilioVendedor = "Otra calle", CiudadFirma = "Otra ciudad",
+            Jurisdiccion = "Otra", TextoContrato = "TEXTO FUTURO", TextoPagare = "TEXTO FUTURO", VigenteDesde = DateTime.UtcNow.Date.AddDays(30)
+        });
+
+        var venta = await SembrarVentaAsync();
+        var contrato = await CrearServicioLegado().GenerarAsync(venta.Id, "tester");
+
+        Assert.Equal(enUso.Id, contrato.PlantillaContratoCreditoId);
+        var documentos = await Context.DocumentosGenerados.Where(d => d.VentaId == venta.Id).ToListAsync();
+        Assert.Equal(2, documentos.Count);
+        Assert.All(documentos, d => Assert.DoesNotContain("TEXTO FUTURO", d.ContenidoRenderizado));
+        Assert.All(documentos, d => Assert.DoesNotContain("Empresa futura", d.DatosSnapshotJson));
+    }
+
+    [Fact]
     public async Task EditarLaPlantillaLegada_RegistraUnaVersionNuevaEnLaPlantillaEstandar()
     {
         await SembrarConfiguracionInicialAsync();
