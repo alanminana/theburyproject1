@@ -1195,12 +1195,15 @@ namespace TheBuryProject.Services
                 _validator.ValidarEstadoParaEliminacion(venta);
 
                 // Las líneas se dan de baja con la venta: UX_VentaDetalles_ProductoUnidadId solo cuenta las vigentes y, si quedaran, su
-                // unidad física no podría venderse nunca más. Sin confirmar, la unidad sigue EnStock: no hay stock que reponer.
+                // unidad física no podría venderse nunca más. Sin confirmar no se descontó stock: no hay nada que reponer.
                 venta.IsDeleted = true;
                 foreach (var detalle in venta.Detalles)
                     detalle.IsDeleted = true;
-
                 await _context.SaveChangesAsync();
+
+                // La venta convertida desde una cotización ya tiene su unidad Vendida. Va después de las líneas: al revés podría interbloquearse
+                // con quien choca con la unidad y lee su código (RechazoUnidadEnOtraVentaAsync).
+                await RevertirUnidadesVentaAsync(venta, "Venta eliminada sin confirmar", "EliminacionVenta");
                 await transaction.CommitAsync();
             }
             catch (Exception ex) when (ex is DbUpdateConcurrencyException || CreditoService.EsConflictoTransitorioDeBase(ex))
@@ -4556,13 +4559,13 @@ namespace TheBuryProject.Services
             }
         }
 
-        private async Task RevertirUnidadesVentaAsync(Venta venta, string motivo)
+        private async Task RevertirUnidadesVentaAsync(Venta venta, string motivo, string origen = "CancelacionVenta")
         {
             if (_productoUnidadService == null)
                 return;
 
             var detalleIds = venta.Detalles
-                .Where(d => !d.IsDeleted)
+                .Where(d => venta.IsDeleted || !d.IsDeleted)
                 .Select(d => d.Id)
                 .ToList();
 
@@ -4584,7 +4587,7 @@ namespace TheBuryProject.Services
                     unidad.Id,
                     motivo,
                     usuario,
-                    $"CancelacionVenta:{venta.Id}");
+                    $"{origen}:{venta.Id}");
             }
         }
 

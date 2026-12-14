@@ -1565,6 +1565,26 @@ public class VentaServiceProductoUnidadTrazabilidadTests : IDisposable
         Assert.Equal((EstadoUnidad.Vendida, nueva.Id), (vendida.Estado, await _context.VentaDetalles.Where(d => d.Id == vendida.VentaDetalleId).Select(d => d.VentaId).SingleAsync()));
     }
 
+    // 23b. La conversión de una cotización marca la unidad Vendida aunque la venta quede sin confirmar: eliminarla la devuelve a stock.
+    [Fact]
+    public async Task Delete_VentaConUnidadYaMarcadaVendida_LaDevuelveAStock()
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var unidad = await SeedUnidadEnStockAsync(producto, "SN-DEL-CONV");
+        var convertida = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id, estado: EstadoVenta.Cotizacion);
+        var detalleId = await _context.VentaDetalles.Where(d => d.VentaId == convertida.Id).Select(d => d.Id).SingleAsync();
+        await _unidadService.MarcarVendidaAsync(unidad.Id, detalleId, cliente.Id);
+
+        Assert.True(await _service.DeleteAsync(convertida.Id));
+
+        var libre = await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidad.Id);
+        Assert.Equal((EstadoUnidad.EnStock, null, null, null), (libre.Estado, libre.VentaDetalleId, libre.ClienteId, libre.FechaVenta));
+        Assert.Equal(5, (await _context.Productos.AsNoTracking().FirstAsync(p => p.Id == producto.Id)).StockActual);
+
+        var nueva = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id);
+        Assert.True(await _service.ConfirmarVentaAsync(nueva.Id));
+    }
+
     // 24. Una venta confirmada o cancelada no se elimina, y el intento no toca su unidad.
     [Fact]
     public async Task Delete_VentaConfirmadaOCancelada_SeRechaza_YNoTocaLaUnidad()

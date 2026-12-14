@@ -238,6 +238,28 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
         Assert.Equal((EstadoVenta.Cotizacion, true, 0, EstadoUnidad.EnStock, 10m), await FotoUnidadAsync(ventaId, productoId, unidadId));
     }
 
+    [SqlServerConcFact(DisplayName = "[CRES-08] eliminar una venta convertida desde una cotización devuelve su unidad a stock y se puede vender")]
+    public async Task EliminarVentaConvertida_DevuelveLaUnidadAStock()
+    {
+        var (productoId, unidadId) = await SembrarUnidadAsync();
+        var cotizacionId = await SembrarCotizacionAsync(DateTime.UtcNow.AddDays(5), (productoId, unidadId));
+        Assert.Equal(Ok, await EjecutarAsync(s => ConvertirAsync(s, cotizacionId), null));
+        var ventaId = await ConContextoAsync(c => c.Ventas.Where(v => v.CotizacionOrigenId == cotizacionId).Select(v => v.Id).SingleAsync());
+        // La conversión marca la unidad aunque la venta quede sin confirmar; el stock todavía no se descontó.
+        Assert.Equal((EstadoVenta.Cotizacion, false, 1, EstadoUnidad.Vendida, 10m), await FotoUnidadAsync(ventaId, productoId, unidadId));
+
+        Assert.Equal(Ok, await EjecutarAsync(s => EliminarAsync(s, ventaId), null));
+
+        Assert.Equal((EstadoVenta.Cotizacion, true, 0, EstadoUnidad.EnStock, 10m), await FotoUnidadAsync(ventaId, productoId, unidadId));
+        var libre = await ConContextoAsync(c => c.ProductoUnidades.AsNoTracking().SingleAsync(u => u.Id == unidadId));
+        Assert.Equal(((int?)null, (int?)null, (DateTime?)null), (libre.VentaDetalleId, libre.ClienteId, libre.FechaVenta));
+        var movimiento = await ConContextoAsync(c => c.ProductoUnidadMovimientos.Where(m => m.ProductoUnidadId == unidadId).OrderByDescending(m => m.Id).FirstAsync());
+        Assert.Equal((EstadoUnidad.Vendida, EstadoUnidad.EnStock, $"EliminacionVenta:{ventaId}"), (movimiento.EstadoAnterior, movimiento.EstadoNuevo, movimiento.OrigenReferencia));
+
+        var otroCliente = await SembrarClienteAsync();
+        Assert.Equal(Ok, await EjecutarAsync(s => VenderUnidadAsync(s, otroCliente, productoId, unidadId), null));
+    }
+
     // ------------------------------------------------------------------ carrera
 
     private GatePlan? _planA, _planB;
@@ -412,9 +434,9 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
         return (ventaId, await ConContextoAsync(c => c.Facturas.Where(f => f.VentaId == ventaId).Select(f => f.Id).SingleAsync()));
     }
 
-    private async Task<int> SembrarCotizacionAsync(DateTime vencimiento)
+    private async Task<int> SembrarCotizacionAsync(DateTime vencimiento, (int ProductoId, int UnidadId)? unidad = null)
     {
-        var (clienteId, productoId) = (await SembrarClienteAsync(), await SembrarProductoAsync());
+        var (clienteId, productoId) = (await SembrarClienteAsync(), unidad?.ProductoId ?? await SembrarProductoAsync());
         return await ConContextoAsync(async c =>
         {
             var cotizacion = new Cotizacion
@@ -425,7 +447,7 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
                 {
                     new CotizacionDetalle
                     {
-                        ProductoId = productoId, CodigoProductoSnapshot = "RES", NombreProductoSnapshot = "RES",
+                        ProductoId = productoId, ProductoUnidadId = unidad?.UnidadId, CodigoProductoSnapshot = "RES", NombreProductoSnapshot = "RES",
                         Cantidad = 1, PrecioUnitarioSnapshot = Precio, Subtotal = Precio
                     }
                 }
