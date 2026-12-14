@@ -1027,6 +1027,29 @@ public partial class MercadoLibreOrderServiceTests : IDisposable
         }
     }
 
+    /// <summary>Abren siempre su propia transacción: dentro de una ajena se rechazan antes de escribir, porque al fallar dejarían en ella el ingreso o el stock.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LiquidacionYDevolucion_DentroDeOtraTransaccion_NoDejanEfectosParciales(bool liquidacion)
+    {
+        var (_, _, _, itemId) = await SembrarBaseAsync(stockInicial: 10m);
+        var orderId = await SembrarOrdenAsync(itemId, 4030, cantidad: 2);
+        await _servicio.CrearVentaInternaAsync(orderId, "tester");
+        await AbrirCajaParaUsuarioAsync("tester");
+
+        await using (var ajena = await _context.Database.BeginTransactionAsync())
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => liquidacion
+                ? _servicio.RegistrarLiquidacionAsync(orderId, 900m, "tester")
+                : _servicio.DecidirDevolucionAsync(orderId, MercadoLibreDevolucionEstado.StockReingresado, null, "tester"));
+            await ajena.CommitAsync();
+        }
+
+        Assert.Equal(0, await _context.MovimientosCaja.CountAsync());
+        Assert.Equal(0, await _context.MovimientosStock.CountAsync(m => m.Tipo == TipoMovimiento.Entrada));
+    }
+
     /// <summary>Si la venta ya se canceló (devuelve su stock) o tiene una devolución viva en el módulo Devoluciones, Mercado Libre no vuelve a sumar.</summary>
     [Theory]
     [InlineData(true, null, false)]

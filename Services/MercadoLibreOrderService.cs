@@ -1017,7 +1017,7 @@ namespace TheBuryProject.Services
                 observaciones += " Liquidacion de orden operativa simulada local; no se llamo a Mercado Libre.";
 
             // El ingreso y la orden liquidada se confirman juntos: sueltos, dos liquidaciones simultáneas dejaban dos ingresos.
-            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync(ct) : null;
+            await using var transaccion = await _context.Database.BeginTransactionAsync(ct);
             var movimiento = await _cajaService.RegistrarMovimientoAsync(new MovimientoCajaViewModel
             {
                 AperturaCajaId = apertura.Id,
@@ -1057,7 +1057,7 @@ namespace TheBuryProject.Services
             });
 
             await GuardarOrdenAsync(ct);
-            if (transaccion != null) await transaccion.CommitAsync(ct);
+            await transaccion.CommitAsync(ct);
         }
 
         // ------------------------------------------------------------------
@@ -1080,7 +1080,7 @@ namespace TheBuryProject.Services
             if (orden.DevolucionEstado == MercadoLibreDevolucionEstado.StockReingresado)
                 throw new InvalidOperationException("El stock de esta devolución ya fue reingresado.");
 
-            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync(ct) : null;
+            await using var transaccion = await _context.Database.BeginTransactionAsync(ct);
             if (decision == MercadoLibreDevolucionEstado.StockReingresado)
             {
                 if (orden.Venta is null)
@@ -1120,7 +1120,7 @@ namespace TheBuryProject.Services
             });
 
             await GuardarOrdenAsync(ct);
-            if (transaccion != null) await transaccion.CommitAsync(ct);
+            await transaccion.CommitAsync(ct);
         }
 
         private static string ReferenciaDevolucion(MercadoLibreOrder orden, Venta venta) => $"Devolución ML {orden.MeliOrderId} (venta {venta.Numero})";
