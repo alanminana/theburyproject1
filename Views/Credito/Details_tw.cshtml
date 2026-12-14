@@ -44,6 +44,10 @@
     var fuenteRestriccionCuotas = cr.FuenteRestriccionCuotasSnap;
     var esRestriccionProducto = string.Equals(fuenteRestriccionCuotas, "Producto", StringComparison.OrdinalIgnoreCase);
     var esRestriccionGlobal = string.Equals(fuenteRestriccionCuotas, "Global", StringComparison.OrdinalIgnoreCase);
+    // El producto que fijó el límite es uno de los de la venta del crédito: ya viene con su nombre.
+    var productoRestrictivo = cr.ProductoIdRestrictivoSnap is { } idRestrictivo
+        ? cr.ProductosAsociados.FirstOrDefault(p => p.ProductoId == idRestrictivo)?.ProductoNombre ?? $"Producto n.º {idRestrictivo}"
+        : null;
     var restriccionCuotasLabel = esRestriccionProducto ? "Restringido por producto" : "Sin restricción por producto";
 
     string estadoChipClass;
@@ -458,18 +462,18 @@
                         <div class="flex-1 min-w-0">
                             <div class="text-sm text-white">@restriccionCuotasLabel</div>
                             <div class="text-xs muted-2">
-                                Fuente snapshot:
+                                Límite tomado de:
                                 @if (esRestriccionProducto)
                                 {
-                                    <span>"Producto"</span>
+                                    <span>el producto vendido</span>
                                 }
                                 else if (esRestriccionGlobal)
                                 {
-                                    <span>"Global"</span>
+                                    <span>la configuración general</span>
                                 }
                                 else
                                 {
-                                    <span>@(fuenteRestriccionCuotas ?? "Sin fuente")</span>
+                                    <span>@(fuenteRestriccionCuotas ?? "sin informar")</span>
                                 }
                             </div>
                         </div>
@@ -483,9 +487,9 @@
                         {
                             <div class="kv-row"><dt>Máx. cuotas efectivo</dt><dd>@cr.CuotasMaximasPermitidas.Value</dd></div>
                         }
-                        @if (cr.ProductoIdRestrictivoSnap.HasValue)
+                        @if (productoRestrictivo != null)
                         {
-                            <div class="kv-row"><dt>ProductoIdRestrictivoSnap</dt><dd class="mono">snapshot #@cr.ProductoIdRestrictivoSnap.Value</dd></div>
+                            <div class="kv-row"><dt>Producto que fijó el límite</dt><dd>@productoRestrictivo</dd></div>
                         }
                     </dl>
                 </div>

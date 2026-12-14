@@ -140,7 +140,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                     col.Item().PaddingTop(6).Row(r =>
                     {
                         r.ConstantItem(70).Text("Medio").FontSize(9).FontColor(ColorGrisOscuro).Bold();
-                        r.RelativeItem().Text(MedioPagoTexto(cotizacion.MedioPagoSeleccionado.Value)).FontSize(9);
+                        r.RelativeItem().Text(CotizacionPagoUi.Nombre(cotizacion.MedioPagoSeleccionado.Value)).FontSize(9);
                     });
                     if (!string.IsNullOrWhiteSpace(cotizacion.PlanSeleccionado))
                     {
@@ -180,6 +180,10 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
         var tieneDescuento = incluirDescuentos && cotizacion.Detalles.Any(d =>
             d.DescuentoPorcentajeSnapshot.HasValue || d.DescuentoImporteSnapshot.HasValue);
 
+        var anchoPrecio = AnchoImporte(70, 12, cotizacion.Detalles.Select(d => d.PrecioUnitarioSnapshot));
+        var anchoDescuento = AnchoImporte(65, 12, cotizacion.Detalles.Select(d => d.DescuentoImporteSnapshot ?? 0m));
+        var anchoSubtotal = AnchoImporte(70, 12, cotizacion.Detalles.Select(d => d.Subtotal));
+
         container.Table(table =>
         {
             table.ColumnsDefinition(cols =>
@@ -187,9 +191,9 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 cols.RelativeColumn(3);
                 cols.RelativeColumn(1.5f);
                 cols.ConstantColumn(55);
-                cols.ConstantColumn(70);
-                if (tieneDescuento) cols.ConstantColumn(65);
-                cols.ConstantColumn(70);
+                cols.ConstantColumn(anchoPrecio);
+                if (tieneDescuento) cols.ConstantColumn(anchoDescuento);
+                cols.ConstantColumn(anchoSubtotal);
             });
 
             table.Header(header =>
@@ -230,7 +234,12 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 void TdRight(IContainer c, string texto) =>
                     c.Border(1).BorderColor(ColorGrisBorde).Padding(6).AlignRight().Text(texto).FontSize(9);
 
-                table.Cell().Element(c => Td(c, item.NombreProductoSnapshot));
+                table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(6).Column(producto =>
+                {
+                    producto.Item().Text(item.NombreProductoSnapshot).FontSize(9);
+                    if (ArmadoTexto(item) is { } armado)
+                        producto.Item().PaddingTop(2).Text(armado).FontSize(8).FontColor(ColorGrisOscuro);
+                });
                 table.Cell().Element(c => Td(c, item.CodigoProductoSnapshot));
                 table.Cell().Element(c => TdRight(c, item.Cantidad.ToString("G29")));
                 table.Cell().Element(c => TdRight(c, item.PrecioUnitarioSnapshot.ToString("C2", CulturaMonetaria)));
@@ -253,11 +262,32 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
         });
     }
 
+    /// <summary>
+    /// El armado de la línea, con los mismos datos que en «Imprimir»: su importe ya está en «Armados» y en el total. La cuenta va en su
+    /// propio renglón para que el importe no se parta.
+    /// </summary>
+    internal static string? ArmadoTexto(CotizacionDetalleResultado item) =>
+        item.EntregaCajaCerrada ? "Caja cerrada (sin armado)"
+        : item.TipoArmado is { } tipo
+            ? $"{tipo.NombreVisible()}\n{item.Cantidad:G29} × {item.ArmadoPrecioUnitario.ToString("C2", CulturaMonetaria)} = {item.ArmadoSubtotal.ToString("C2", CulturaMonetaria)}"
+            : null;
+
+    /// <summary>
+    /// Ancho en puntos de una columna de importes a 9 pt: el de siempre, o el que pida el importe más largo, para que no se parta en dos
+    /// renglones (en Arial una cifra mide 0,556 del cuerpo, y el punto, la coma y el espacio, 0,278). El 1,06 es margen por si el equipo
+    /// no tiene Arial.
+    /// </summary>
+    internal static float AnchoImporte(float minimo, float relleno, IEnumerable<decimal> importes) =>
+        importes.Select(i => i.ToString("C2", CulturaMonetaria).Sum(c => c is '.' or ',' || char.IsWhiteSpace(c) ? 0.278f : 0.556f) * 9 * 1.06f + relleno)
+            .Append(minimo)
+            .Max();
+
     private static void RenderAjustePago(ColumnDescriptor col, CotizacionResultado cotizacion)
     {
         var seleccionada = cotizacion.OpcionesPago.FirstOrDefault(o => o.Seleccionado);
         if (seleccionada is null) return;
-        if (seleccionada.RecargoPorcentaje == 0 && seleccionada.DescuentoPorcentaje == 0 && seleccionada.InteresPorcentaje == 0)
+        var interes = CotizacionPagoUi.InteresAparte(seleccionada);
+        if (seleccionada.RecargoPorcentaje == 0 && seleccionada.DescuentoPorcentaje == 0 && interes == 0)
             return;
 
         col.Item().Border(1).BorderColor(ColorGrisBorde).Padding(12).Column(inner =>
@@ -270,8 +300,8 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                     cols.RelativeColumn(3);
                     if (seleccionada.RecargoPorcentaje != 0) cols.ConstantColumn(70);
                     if (seleccionada.DescuentoPorcentaje != 0) cols.ConstantColumn(70);
-                    if (seleccionada.InteresPorcentaje != 0) cols.ConstantColumn(70);
-                    cols.ConstantColumn(80);
+                    if (interes != 0) cols.ConstantColumn(70);
+                    cols.ConstantColumn(AnchoImporte(80, 10, [seleccionada.Total]));
                 });
 
                 table.Header(header =>
@@ -284,7 +314,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                     if (seleccionada.DescuentoPorcentaje != 0)
                         header.Cell().Background(ColorGrisFondo).Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
                             .Text("DESCUENTO").FontSize(8).Bold();
-                    if (seleccionada.InteresPorcentaje != 0)
+                    if (interes != 0)
                         header.Cell().Background(ColorGrisFondo).Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
                             .Text("INTERÉS").FontSize(8).Bold();
                     header.Cell().Background(ColorGrisFondo).Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
@@ -292,8 +322,8 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 });
 
                 var descripcion = string.IsNullOrWhiteSpace(seleccionada.Plan)
-                    ? MedioPagoTexto(seleccionada.MedioPago)
-                    : $"{MedioPagoTexto(seleccionada.MedioPago)} / {seleccionada.Plan}";
+                    ? CotizacionPagoUi.Nombre(seleccionada.MedioPago, seleccionada.NombreMedioPago)
+                    : $"{CotizacionPagoUi.Nombre(seleccionada.MedioPago, seleccionada.NombreMedioPago)} / {seleccionada.Plan}";
 
                 table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(5).Text(descripcion).FontSize(9);
                 if (seleccionada.RecargoPorcentaje != 0)
@@ -302,9 +332,9 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 if (seleccionada.DescuentoPorcentaje != 0)
                     table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
                         .Text($"{seleccionada.DescuentoPorcentaje:0.##}%").FontSize(9);
-                if (seleccionada.InteresPorcentaje != 0)
+                if (interes != 0)
                     table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
-                        .Text($"{seleccionada.InteresPorcentaje:0.##}%").FontSize(9);
+                        .Text($"{interes:0.##}%").FontSize(9);
                 table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
                     .Text(seleccionada.Total.ToString("C2", CulturaMonetaria)).FontSize(9);
             });
@@ -408,16 +438,5 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
         EstadoCotizacion.ConvertidaAVenta => ColorVerde,
         EstadoCotizacion.Cancelada => ColorGrisMedio,
         _ => ColorNegro
-    };
-
-    private static string MedioPagoTexto(CotizacionMedioPagoTipo tipo) => tipo switch
-    {
-        CotizacionMedioPagoTipo.Efectivo => "Efectivo",
-        CotizacionMedioPagoTipo.Transferencia => "Transferencia",
-        CotizacionMedioPagoTipo.TarjetaCredito => "Tarjeta de crédito",
-        CotizacionMedioPagoTipo.TarjetaDebito => "Tarjeta de débito",
-        CotizacionMedioPagoTipo.MercadoPago => "Mercado Pago",
-        CotizacionMedioPagoTipo.CreditoPersonal => "Crédito personal",
-        _ => tipo.ToString()
     };
 }

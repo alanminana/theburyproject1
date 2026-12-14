@@ -42,7 +42,9 @@ public class CreditoDetailsUiContractTests
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Credito", "Details_tw.cshtml"));
 
         Assert.Contains("ProductoIdRestrictivoSnap", view);
-        Assert.Contains("snapshot", view);
+        Assert.Contains("Producto que fijó el límite", view);
+        Assert.DoesNotContain("<dt>ProductoIdRestrictivoSnap</dt>", view);
+        Assert.DoesNotContain("snapshot", view);
     }
 
     [Fact]

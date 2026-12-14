@@ -1140,7 +1140,7 @@ namespace TheBuryProject.Services
                         TipoPago = d.Venta.TipoPago,
                         TipoPagoDescripcion = d.Venta.TipoPago.GetDisplayName(),
                         EstadoVenta = d.Venta.Estado,
-                        EstadoVentaDescripcion = d.Venta.Estado.ToString(),
+                        EstadoVentaDescripcion = d.Venta.Estado.GetDisplayName(),
                         ComisionPorcentajeAplicada = d.ComisionPorcentajeAplicada,
                         ComisionMonto = d.ComisionMonto
                     })

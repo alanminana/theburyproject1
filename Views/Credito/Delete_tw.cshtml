@@ -12,6 +12,12 @@
     var cuotasGeneradas = Model.Cuotas?.Count ?? 0;
     // La regla la resuelve el servidor (la misma que aplica el POST).
     var motivoBloqueo = ViewData["MotivoBajaNoPermitida"] as string;
+    // Esta pantalla se abre con creditos.view; la baja exige creditos.delete (el mismo permiso que pide el POST).
+    var sinPermiso = !User.TienePermiso("creditos", "delete");
+    if (motivoBloqueo is null && sinPermiso)
+    {
+        motivoBloqueo = "No tenés permiso para eliminar créditos";
+    }
 
     string estadoBg = Model.Estado switch
     {
@@ -56,7 +62,7 @@
                 }
                 else
                 {
-                    <p class="text-sm muted mt-1">Este crédito no puede eliminarse.</p>
+                    <p class="text-sm muted mt-1">@(sinPermiso ? "Tu usuario no puede realizar esta baja." : "Este crédito no puede eliminarse.")</p>
                 }
             </div>
         </div>

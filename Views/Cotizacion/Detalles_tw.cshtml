@@ -37,14 +37,7 @@
         _                                 => "fiber_manual_record"
     };
 
-    string MedioPagoNombre(CotizacionMedioPagoTipo? m) => m switch
-    {
-        CotizacionMedioPagoTipo.TarjetaCredito  => "Tarjeta de crédito",
-        CotizacionMedioPagoTipo.TarjetaDebito   => "Tarjeta de débito",
-        CotizacionMedioPagoTipo.MercadoPago     => "Mercado Pago",
-        CotizacionMedioPagoTipo.CreditoPersonal => "Crédito personal",
-        _ => m?.ToString() ?? ""
-    };
+    string MedioPagoNombre(CotizacionMedioPagoTipo? m) => m is { } medio ? CotizacionPagoUi.Nombre(medio) : "";
 
     string EstadoOpcion(CotizacionOpcionPagoEstado e) => e switch
     {
@@ -199,7 +192,7 @@
     {
         <section class="cot-card cot-estado cot-estado--ok">
             <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            <p>Esta cotizacion ya fue convertida a venta.</p>
+            <p>Esta cotización ya fue convertida a venta.</p>
             @if (Model.VentaConvertidaId.HasValue)
             {
                 <a href="@Url.Action(User.TienePermiso("ventas", "update") ? "Edit" : "Details", "Venta", new { id = Model.VentaConvertidaId.Value })"
@@ -323,7 +316,7 @@
                         <th scope="col" data-card="title">Producto</th>
                         <th scope="col" data-card="half">Código</th>
                         <th scope="col" data-card="half" class="cot-num">Cantidad</th>
-                        <th scope="col" data-card="half" class="cot-num">Precio snapshot</th>
+                        <th scope="col" data-card="half" class="cot-num">Precio unitario</th>
                         <th scope="col" data-card="half" class="cot-num">Subtotal</th>
                     </tr>
                 </thead>
@@ -379,7 +372,7 @@
                     @foreach (var item in Model.OpcionesPago)
                     {
                         <tr class="@(item.Seleccionado ? "cot-fila--seleccionada" : item.Estado != CotizacionOpcionPagoEstado.Disponible ? "cot-fila--inactiva" : "")">
-                            <td class="cot-fuerte">@item.NombreMedioPago</td>
+                            <td class="cot-fuerte">@CotizacionPagoUi.Nombre(item.MedioPago, item.NombreMedioPago)</td>
                             <td>@(item.Plan ?? "-")</td>
                             <td class="cot-num">@(item.CantidadCuotas?.ToString() ?? "-")</td>
                             <td class="cot-num cot-fuerte">@item.Total.ToString("C")</td>
@@ -425,7 +418,7 @@
 
         <div class="cot-dialog__body">
             <div id="cotizacion-conversion-loading" class="hidden py-4 text-center" role="status">
-                <p class="text-sm text-slate-400">Calculando preview...</p>
+                <p class="text-sm text-slate-400">Calculando la vista previa…</p>
             </div>
 
             <div id="cotizacion-conversion-contenido" class="hidden space-y-4">
