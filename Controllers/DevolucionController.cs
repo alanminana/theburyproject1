@@ -678,14 +678,15 @@ public class DevolucionController : Controller
 
     /// <summary>
     /// El rechazo vuelve por redirección: lo escrito viaja con el aviso para que el formulario no quede vacío.
-    /// Lleva el nombre de la acción porque «motivo» lo usan Rechazar y Cancelar.
+    /// Lleva el nombre de la acción porque «motivo» lo usan Rechazar y Cancelar, y la devolución y el usuario porque TempData es de todo
+    /// el navegador: otra pestaña, u otra persona que ingrese después, no tiene que encontrar estos datos en su formulario.
     /// </summary>
     private sealed class ConservaLoEscritoAttribute(params string[] campos) : ActionFilterAttribute
     {
         public override void OnActionExecuted(ActionExecutedContext context)
         {
             var tempData = ((Controller)context.Controller).TempData;
-            if (tempData.Peek("Error") is null)
+            if (tempData.Peek("Error") is null || (context.Result as RedirectToActionResult)?.RouteValues?["id"] is not { } devolucionId)
                 return;
 
             var form = context.HttpContext.Request.Form;
@@ -695,9 +696,15 @@ public class DevolucionController : Controller
                 return;
 
             escrito["accion"] = context.ActionDescriptor.RouteValues["action"]!;
+            escrito["para"] = ParaQuien(devolucionId, context.HttpContext.User);
             tempData["Escrito"] = escrito;
         }
     }
+
+    /// <summary>Destinatario de lo escrito: la devolución y el usuario que la estaba cargando.</summary>
+    [NonAction]
+    public static string ParaQuien(object devolucionId, System.Security.Claims.ClaimsPrincipal usuario) =>
+        $"{devolucionId}|{usuario.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value}";
 
     private string ObtenerPrimerErrorModelState()
     {

@@ -7,6 +7,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Tests.Concurrency;
+using TheBuryProject.Tests.Infrastructure;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -205,5 +206,39 @@ public sealed class P07DevolucionContextoYCulturaHttpTests : IClassFixture<Custo
         Assert.All(esperados, e => Assert.Contains(e.Replace("#", proveedorId.ToString()), html));
         var recargada = WebUtility.HtmlDecode(await client.GetStringAsync(url));
         Assert.DoesNotContain(esperados[^1], recargada);
+    }
+
+    [Theory(DisplayName = "REGRESION: lo escrito en una devolución rechazada no aparece en otra devolución ni ante otro usuario del mismo navegador")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Rechazo_NoPasaLoEscritoAOtraDevolucionNiAOtroUsuario(bool otroUsuario)
+    {
+        var ventaId = await SembrarVentaAsync();
+        var rechazada = await CrearDevolucionAsync(ventaId, 1);
+        var otra = otroUsuario ? rechazada : await CrearDevolucionAsync(await SembrarVentaAsync(), 1);
+        await _factory.SeedTestUserAsync();
+        using var client = _factory.CreateAuthenticatedClient();
+        var token = Regex.Match(await client.GetStringAsync($"/Devolucion/Detalles/{rechazada.Id}"), "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        var datos = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token), ["id"] = rechazada.Id.ToString(), ["motivo"] = "Solo de la primera"
+        };
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync("/Devolucion/Rechazar", new FormUrlEncodedContent(datos))).StatusCode);
+
+        // Antes de que el navegador siga la redirección, otra pestaña (u otra persona que ingresó ahí) abre una devolución.
+        if (otroUsuario)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var usuario = new ApplicationUser { UserName = "otra-persona", NormalizedUserName = "OTRA-PERSONA", Activo = true, RowVersion = new byte[8] };
+            ctx.Users.Add(usuario);
+            ctx.UserRoles.Add(new() { UserId = usuario.Id, RoleId = ctx.Roles.Single(r => r.Name == "SuperAdmin").Id });
+            await ctx.SaveChangesAsync();
+            client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, usuario.Id);
+        }
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Devolucion/Detalles/{otra.Id}"));
+
+        Assert.Contains("id=\"rechazar-panel\" class=\"hidden", html);
+        Assert.DoesNotContain("Solo de la primera", html);
     }
 }

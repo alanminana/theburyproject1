@@ -8,8 +8,9 @@
     var dev = Model.Devolucion;
     var indexUrl = Url.Action("Index", "Devolucion");
 
-    // Lo que se había escrito en el formulario que el servidor rechazó (ConservaLoEscrito en el controlador).
+    // Lo que esta persona había escrito en el formulario de ESTA devolución que el servidor rechazó (ConservaLoEscrito en el controlador).
     var escrito = TempData["Escrito"] as IDictionary<string, string>;
+    if (escrito?["para"] != TheBuryProject.Controllers.DevolucionController.ParaQuien(dev.Id, User)) { escrito = null; }
     bool Rechazado(string accion) => escrito?["accion"] == accion;
     string? Escrito(string accion, string campo, string? inicial = null) => Rechazado(accion) ? escrito![campo] : inicial;
 
