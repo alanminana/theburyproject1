@@ -3213,6 +3213,9 @@ validación dirigida. Evidencias: `D:\git\QA-AUDITORIA\importes-auditoria-202612
 | H-7 PDF de cotización | Las columnas de importes se ensanchan desde el millón: ya no se parten. Probado hasta $ 1.999.999.998,00 |
 | H-8 cotización impresa y PDF | El recargo del plan figura una sola vez, el armado se detalla bajo su producto y los medios de pago llevan tilde. Ningún importe cambia |
 
+Cotizador, por la revisión independiente: un importe sin aclarar tampoco se guarda desde «Facturar al confirmar» ni si quedó detrás de «%»
+o en «Condiciones» cerrado; el aviso entra en la tarjeta de 320 a 1920 px; sin flechas en el descuento, donde un clic cargaba 0,01.
+
 Detalle e impresión de cotización, detalle y baja de crédito y Comisiones, a 1440 y 390: sin desborde ni violaciones de axe.
 
 **Validado sin cambios:** `CuotasVencidas` vacía; rechazo de crédito, anulación de punitorio y baja de crédito con envío real; contratos;
@@ -3223,7 +3226,8 @@ usuarios con filtro; cuenta bloqueada por un administrador; permisos documentale
 no puede ingresar y ve «Usuario o contraseña incorrectos». Cierre formal de `/ui-module seguridad`: falta `impeccable polish`.
 
 **Defectos menores conocidos.** `{{cantidad}}` se imprime como importe en los documentos; `Credito/Delete` no tiene enlace;
-en el celular, el detalle abierto de Comisiones lista los encabezados de la tabla antes de las tarjetas; la auditoría anota «intentos fallidos» también cuando bloqueó un administrador; en Chromium 149, de Ventas al detalle la página tarda en
+en el celular, el detalle abierto de Comisiones lista los encabezados de la tabla antes de las tarjetas; en
+escritorio, el descuento en pesos del Cotizador muestra unas cuatro cifras; la auditoría anota «intentos fallidos» también cuando bloqueó un administrador; en Chromium 149, de Ventas al detalle la página tarda en
 dibujarse (en Chrome 158 y Edge 159 no ocurre).
 
 **NO VALIDADO.** Safari real, pantalla táctil, lector de pantalla, impresora física y cuenta real de Mercado Libre. El aviso de dólares

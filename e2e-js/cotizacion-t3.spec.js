@@ -253,16 +253,21 @@ test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o ha
 // I-13 en el carrito: el simulador real con sus productos. Las líneas se redibujan desde el estado, que guarda un número.
 async function montarCarrito(page) {
     const errores = [];
+    const guardadas = [];
     page.on('pageerror', (e) => errores.push(e.message));
     await page.route(`${ORIGIN}/**`, (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname.endsWith('.js')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot${pathname}`) });
+        if (pathname.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${pathname}`) });
         if (pathname === '/Cotizacion/BuscarProductos') return route.fulfill({ json: [1, 2].map((id) => ({ id, nombre: `Producto ${id}`, codigo: `P${id}`, precioVenta: 90000, stockActual: 5 })) });
+        if (pathname === '/api/cotizacion/simular') return route.fulfill({ json: { exitoso: true, subtotal: 180000, totalBase: 179998.5, productos: [], opcionesPago: [] } });
+        if (pathname === '/api/cotizacion/guardar') guardadas.push(route.request().postDataJSON());
         if (pathname !== '/cotizador') return route.fulfill({ json: {} });
-        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,"><style>.hidden{display:none}</style></head><body>
-<div data-cotizacion-simulador data-puede-descuentos="true"><input id="cotizacion-servicios-json" type="hidden" value='[{"tipo":11,"nombre":"Armado N.º 1","precio":8500,"envio":false}]'>
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/css/cotizacion-simulador.css"><style>.hidden{display:none!important}</style></head><body>
+<div class="cotz-app" data-cotizacion-simulador data-puede-descuentos="true" data-puede-facturar="true"><label><input type="checkbox" id="cotizacion-facturar"> Facturar al confirmar</label>
+<details><summary>Condiciones</summary><input data-rule="monto" id="cotizacion-anticipo" aria-label="Anticipo" type="number" min="0" step="0.01" value="0"></details><input id="cotizacion-servicios-json" type="hidden" value='[{"tipo":11,"nombre":"Armado N.º 1","precio":8500,"envio":false}]'>
 <input id="cotizacion-producto-buscar"><div id="cotizacion-productos-dropdown" class="hidden"></div>
-<div id="cotizacion-productos-tbody"></div><button type="button" id="cotizacion-quitar-confirm">Quitar</button><button type="button" id="probar" data-exige-montos="[data-cotizacion-simulador]">Guardar</button></div>
+<div id="cotizacion-productos-tbody"></div><button type="button" id="cotizacion-quitar-confirm">Quitar</button><button type="button" id="cotizacion-guardar" data-exige-montos="[data-cotizacion-simulador]" disabled>Guardar cotización</button><button type="button" id="probar" data-exige-montos="[data-cotizacion-simulador]">Guardar</button></div>
 <script src="/js/input-rules.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>` });
     });
     await page.goto(`${ORIGIN}/cotizador`);
@@ -281,7 +286,7 @@ async function montarCarrito(page) {
     await fila('Producto 1').getByRole('button', { name: 'Descuento en pesos' }).click();
     await importe.click();
     await page.keyboard.type('1.500');
-    return { errores, agregar, fila, importe, guardar: () => page.locator('#probar').click(), guardados: () => page.evaluate(() => /** @type {any} */ (window).guardados) };
+    return { errores, guardadas, agregar, fila, importe, guardar: () => page.locator('#probar').click(), guardados: () => page.evaluate(() => /** @type {any} */ (window).guardados) };
 }
 
 test('cotizador: un descuento ambiguo sigue frenando el guardado después de redibujar el carrito', async ({ page }) => {
@@ -296,6 +301,10 @@ test('cotizador: un descuento ambiguo sigue frenando el guardado después de red
     // Cada acción redibuja las líneas: otro producto, la cantidad, el armado y quitar una fila.
     await agregar(2);
     await sigueAmbiguo();
+    for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await aviso.evaluate((a) => a.getBoundingClientRect().right <= /** @type {HTMLElement} */ (a.closest('.cart-row')).getBoundingClientRect().right), `aviso dentro de la tarjeta a ${width}`).toBe(true);
+    }
     await fila('Producto 1').getByLabel('Cantidad').fill('3');
     await sigueAmbiguo();
     await fila('Producto 1').locator('[data-cotizacion-armado-index]').selectOption('11');
@@ -332,6 +341,36 @@ test('cotizador: el descuento ambiguo sigue a su producto y no queda escondido d
     await expect(page.getByRole('alert')).toHaveCount(0);
     await guardar();
     expect(await guardados()).toBe(1);
+    expect(errores).toEqual([]);
+});
+
+test('cotizador: «Facturar al confirmar» guarda por su cuenta y también se frena con un importe ambiguo', async ({ page }) => {
+    const { errores, guardadas, fila, importe } = await montarCarrito(page);
+    const facturar = page.getByRole('checkbox', { name: 'Facturar al confirmar' });
+    await expect(page.locator('#cotizacion-guardar')).toBeEnabled(); // la simulación automática terminó
+    await facturar.click();
+    await expect(fila('Producto 1').getByRole('alert')).toContainText('"1.500" es ambiguo');
+    await expect(facturar).not.toBeChecked();
+
+    // El anticipo está en un plegable que nace cerrado: se abre para mostrar el motivo.
+    await importe.fill('1500');
+    const anticipo = page.getByLabel('Anticipo');
+    await page.getByText('Condiciones').click();
+    await anticipo.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('9.500');
+    await page.getByText('Condiciones').click();
+    await expect(page.locator('#cotizacion-guardar')).toBeEnabled();
+    await facturar.click();
+    await expect(page.getByRole('alert')).toContainText('"9.500" es ambiguo');
+    await expect(anticipo).toBeFocused();
+    expect(guardadas).toEqual([]);
+
+    await anticipo.fill('9500');
+    await expect(page.locator('#cotizacion-guardar')).toBeEnabled();
+    await page.locator('#cotizacion-guardar').click();
+    await expect.poll(() => guardadas.length).toBe(1);
+    expect(guardadas[0].simulacion).toMatchObject({ anticipo: 9500, productos: [{ descuentoImporte: 1500 }] });
     expect(errores).toEqual([]);
 });
 

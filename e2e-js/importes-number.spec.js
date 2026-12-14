@@ -165,6 +165,15 @@ test('reemplazar "0.00" por otro importe no arrastra los separadores anteriores'
     expect(Number(envios[0].Monto)).toBe(0.5);
 });
 
+test('lo tecleado después de un "0.01" no se lee como miles', async ({ page }) => {
+    // Un clic en las flechas del campo deja 0,01; "1.500" escrito a continuación llegó a leerse como 11500.
+    const envios = await abrir(page);
+    await teclear(page, '#monto', '0.011.500');
+    await page.click('#enviar');
+    await expect(page.locator('[role=alert]')).toContainText('Escribí el importe sin separador de miles');
+    expect(envios).toEqual([]);
+});
+
 test('pegar desde una planilla conserva el importe', async ({ page }) => {
     await abrir(page);
     const pegar = async (texto) => {

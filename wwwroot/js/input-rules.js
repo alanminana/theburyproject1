@@ -121,8 +121,8 @@
     // incompleto se deja a la vista, se avisa al salir del campo y no se envía. Nunca se recorta en silencio.
     var GECKO = !!(window.CSS && CSS.supports && CSS.supports('-moz-appearance', 'none'));
     var AMBIGUO = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
-    var MILES = /^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/;
-    var MILES_Y_DECIMALES = /^(\d{1,3}([.,])\d{3}(?:\2\d{3})*)(?!\2)[.,](\d*)$/;
+    var MILES = /^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/;
+    var MILES_Y_DECIMALES = /^([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*)(?!\2)[.,](\d*)$/;
     var avisos = 0;
 
     function esMontoNumber(el) {
@@ -284,8 +284,14 @@
         return sinCorregir(el) && visible(el);
     }
 
-    // El importe sin corregir puede haber quedado oculto, él o la pestaña que lo contiene: se lo abre para mostrar el aviso.
+    // Dentro de un plegable cerrado el navegador puede informar medidas aunque no se vea.
+    function pendienteALaVista(el) {
+        return visible(el) && !el.closest('details:not([open])');
+    }
+
+    // El importe sin corregir puede haber quedado oculto, él o lo que lo contiene (pestaña, plegable): se abre para mostrar el aviso.
     function traerALaVista(el) {
+        for (var plegable; (plegable = el.closest('details:not([open])'));) plegable.open = true;
         for (var zona = el; zona && !visible(zona); zona = zona.parentElement) {
             var boton = zona.id && document.querySelector('button[aria-controls="' + zona.id + '"], button[data-target="' + zona.id + '"]');
             if (boton) boton.click();
@@ -354,15 +360,24 @@
         el.removeAttribute('aria-invalid');
     }
 
-    function frenar(e, campos) {
+    // ¿Queda algún importe sin corregir? Los avisa y lleva el foco al primero.
+    function reclamar(campos) {
         var sinVer = Array.prototype.filter.call(campos, sinCorregir);
-        if (sinVer.length && !sinVer.some(visible)) traerALaVista(sinVer[0]);
-        var malos = sinVer.filter(pendiente);
-        if (!malos.length) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        if (sinVer.length && !sinVer.some(pendienteALaVista)) traerALaVista(sinVer[0]);
+        var malos = sinVer.filter(visible);
+        if (!malos.length) return false;
         malos.forEach(avisar);
         malos[0].focus();
+        return true;
+    }
+
+    // Para las pantallas que guardan por JS desde más de un control: se llama justo antes de enviar.
+    window.reclamarMontosSinCorregir = function (zona) { return reclamar(zona.querySelectorAll('input')); };
+
+    function frenar(e, campos) {
+        if (!reclamar(campos)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
     }
 
     // En window y en captura: antes que las confirmaciones, el anti doble envío y los envíos por fetch de cada pantalla.

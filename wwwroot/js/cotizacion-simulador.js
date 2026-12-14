@@ -1547,6 +1547,8 @@
             showFeedback('Primero simulá una cotización válida.', 'warning');
             return null;
         }
+        // Todos los caminos que guardan pasan por acá, también «Facturar al confirmar»: con un importe sin aclarar no se guarda.
+        if (window.reclamarMontosSinCorregir?.(root)) return null;
 
         setBusy(true);
         let data;
