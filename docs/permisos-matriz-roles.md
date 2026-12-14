@@ -760,6 +760,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
+| AplicarAlImpreso | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | Create | GET | C:configuracion.view & M:configuracion.update | Authorize() |
 | Create | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | Edit | GET | C:configuracion.view & M:configuracion.update | Authorize() |

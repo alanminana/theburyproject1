@@ -224,7 +224,7 @@ namespace TheBuryProject.Services.Documentos
         public async Task<PlantillaDocumento> GuardarPlantillaAsync(PlantillaDocumentoInput input)
         {
             var codigo = (input.Codigo ?? string.Empty).Trim().ToUpperInvariant();
-            var contenido = (input.Contenido ?? string.Empty).Replace("\r\n", "\n").Trim();
+            var contenido = DocumentoSeeder.NormalizarTexto(input.Contenido);
             var requeridas = NormalizarLista(input.VariablesRequeridas);
             var firmantes = NormalizarLista(input.FirmantesRequeridos, minusculas: true);
 
@@ -287,7 +287,7 @@ namespace TheBuryProject.Services.Documentos
                         .FirstOrDefaultAsync(v => v.PlantillaDocumentoId == plantilla.Id && v.Numero == plantilla.VersionActual);
 
                 var cambioContenido = versionActual == null
-                    || NormalizarSaltos(versionActual.Contenido) != contenido
+                    || DocumentoSeeder.NormalizarTexto(versionActual.Contenido) != contenido
                     || (versionActual.VariablesRequeridas ?? string.Empty) != requeridas;
 
                 await _context.SaveChangesAsync();
@@ -395,8 +395,6 @@ namespace TheBuryProject.Services.Documentos
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             return string.Join(",", items);
         }
-
-        private static string NormalizarSaltos(string s) => s.Replace("\r\n", "\n").Trim();
 
         // ------------------------------------------------------------------ Reglas
 

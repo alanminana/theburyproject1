@@ -6632,6 +6632,21 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "PlantillaContratoCredito.AplicarAlImpreso:POST",
+    "controller": "PlantillaContratoCredito",
+    "accion": "AplicarAlImpreso",
+    "verbo": "POST",
+    "ruta": "/PlantillaContratoCredito/AplicarAlImpreso",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "PlantillaContratoCredito.Create:POST",
     "controller": "PlantillaContratoCredito",
     "accion": "Create",

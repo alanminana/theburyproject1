@@ -87,11 +87,9 @@ namespace TheBuryProject.Services.Documentos
                 return empresa;
             }
 
-            var hoy = _reloj.InicioDiaComercial;
             var plantilla = await _context.PlantillasContratoCredito
                 .AsNoTracking()
-                .Where(p => p.Activa && p.VigenteDesde.Date <= hoy && (!p.VigenteHasta.HasValue || p.VigenteHasta.Value.Date >= hoy))
-                .OrderByDescending(p => p.VigenteDesde).ThenByDescending(p => p.Id)
+                .EnUsoAl(_reloj.InicioDiaComercial)
                 .FirstOrDefaultAsync();
 
             AplicarEmpresa(ctx, plantilla);

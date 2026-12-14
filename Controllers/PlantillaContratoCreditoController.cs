@@ -1,11 +1,7 @@
-using TheBuryProject.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using TheBuryProject.Data;
 using TheBuryProject.Filters;
-using TheBuryProject.Models.Entities;
-using TheBuryProject.Services.Documentos;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -15,46 +11,14 @@ namespace TheBuryProject.Controllers
     [PermisoRequerido(Modulo = "configuracion", Accion = "view")]
     public class PlantillaContratoCreditoController : Controller
     {
-        private readonly AppDbContext _context;
-        private readonly ICurrentUserService _currentUser;
+        private readonly IPlantillaContratoCreditoService _plantillas;
 
-        public PlantillaContratoCreditoController(AppDbContext context, ICurrentUserService currentUser)
+        public PlantillaContratoCreditoController(IPlantillaContratoCreditoService plantillas)
         {
-            _context = context;
-            _currentUser = currentUser;
+            _plantillas = plantillas;
         }
 
-        public async Task<IActionResult> Index()
-        {
-            var plantillas = await _context.PlantillasContratoCredito
-                .AsNoTracking()
-                .OrderByDescending(p => p.Activa)
-                .ThenByDescending(p => p.VigenteDesde)
-                .Select(p => new PlantillaContratoCreditoViewModel
-                {
-                    Id            = p.Id,
-                    Nombre        = p.Nombre,
-                    Activa        = p.Activa,
-                    NombreVendedor        = p.NombreVendedor,
-                    DomicilioVendedor     = p.DomicilioVendedor,
-                    DniVendedor           = p.DniVendedor,
-                    CuitVendedor          = p.CuitVendedor,
-                    CiudadFirma           = p.CiudadFirma,
-                    Jurisdiccion          = p.Jurisdiccion,
-                    InteresMoraDiarioPorcentaje = p.InteresMoraDiarioPorcentaje,
-                    VigenteDesde  = p.VigenteDesde,
-                    VigenteHasta  = p.VigenteHasta,
-                    CreatedAt     = p.CreatedAt,
-                    UpdatedAt     = p.UpdatedAt,
-                    CreatedBy     = p.CreatedBy,
-                    UpdatedBy     = p.UpdatedBy,
-                    TextoContrato = p.TextoContrato,
-                    TextoPagare   = p.TextoPagare
-                })
-                .ToListAsync();
-
-            return View(plantillas);
-        }
+        public async Task<IActionResult> Index() => View(await _plantillas.ObtenerListadoAsync());
 
         [HttpGet]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
@@ -75,30 +39,10 @@ namespace TheBuryProject.Controllers
             if (!ModelState.IsValid)
                 return View("CreateEdit", model);
 
-            var plantilla = new PlantillaContratoCredito
-            {
-                Nombre                    = model.Nombre.Trim(),
-                Activa                    = model.Activa,
-                NombreVendedor            = model.NombreVendedor.Trim(),
-                DomicilioVendedor         = model.DomicilioVendedor.Trim(),
-                DniVendedor               = model.DniVendedor?.Trim(),
-                CuitVendedor              = model.CuitVendedor?.Trim(),
-                CiudadFirma               = model.CiudadFirma.Trim(),
-                Jurisdiccion              = model.Jurisdiccion.Trim(),
-                InteresMoraDiarioPorcentaje = model.InteresMoraDiarioPorcentaje,
-                TextoContrato             = model.TextoContrato.Trim(),
-                TextoPagare               = model.TextoPagare.Trim(),
-                VigenteDesde              = model.VigenteDesde.Date,
-                VigenteHasta              = model.VigenteHasta?.Date,
-                CreatedBy                 = _currentUser.GetUsername()
-            };
+            model.Id = 0; // Siempre un alta: un Id enviado no puede convertirla en la edición de otra plantilla.
+            var creada = await _plantillas.GuardarEnListadoAsync(model);
 
-            _context.PlantillasContratoCredito.Add(plantilla);
-            await DocumentoSeeder.SincronizarPlantillasLegadasAsync(_context, plantilla);
-            await DocumentoSeeder.SincronizarEmpresaDesdeLegadaAsync(_context, plantilla);
-            await _context.SaveChangesAsync();
-
-            TempData["Success"] = $"Plantilla \"{plantilla.Nombre}\" creada exitosamente.";
+            TempData["Success"] = $"Plantilla \"{creada.Nombre}\" creada exitosamente.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -106,34 +50,8 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
         public async Task<IActionResult> Edit(int id)
         {
-            var plantilla = await _context.PlantillasContratoCredito.FindAsync(id);
-            if (plantilla == null)
-            {
-                TempData["Error"] = "Plantilla no encontrada.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            return View("CreateEdit", new PlantillaContratoCreditoViewModel
-            {
-                Id                          = plantilla.Id,
-                Nombre                      = plantilla.Nombre,
-                Activa                      = plantilla.Activa,
-                NombreVendedor              = plantilla.NombreVendedor,
-                DomicilioVendedor           = plantilla.DomicilioVendedor,
-                DniVendedor                 = plantilla.DniVendedor,
-                CuitVendedor                = plantilla.CuitVendedor,
-                CiudadFirma                 = plantilla.CiudadFirma,
-                Jurisdiccion                = plantilla.Jurisdiccion,
-                InteresMoraDiarioPorcentaje = plantilla.InteresMoraDiarioPorcentaje,
-                TextoContrato               = plantilla.TextoContrato,
-                TextoPagare                 = plantilla.TextoPagare,
-                VigenteDesde                = plantilla.VigenteDesde,
-                VigenteHasta                = plantilla.VigenteHasta,
-                CreatedAt                   = plantilla.CreatedAt,
-                UpdatedAt                   = plantilla.UpdatedAt,
-                CreatedBy                   = plantilla.CreatedBy,
-                UpdatedBy                   = plantilla.UpdatedBy
-            });
+            var plantilla = await _plantillas.ObtenerAsync(id);
+            return plantilla == null ? NoEncontrada() : View("CreateEdit", plantilla);
         }
 
         [HttpPost]
@@ -147,33 +65,12 @@ namespace TheBuryProject.Controllers
             if (!ModelState.IsValid)
                 return View("CreateEdit", model);
 
-            var plantilla = await _context.PlantillasContratoCredito.FindAsync(id);
-            if (plantilla == null)
-            {
-                TempData["Error"] = "Plantilla no encontrada.";
-                return RedirectToAction(nameof(Index));
-            }
+            if (await _plantillas.ObtenerAsync(id) == null)
+                return NoEncontrada();
 
-            plantilla.Nombre                      = model.Nombre.Trim();
-            plantilla.Activa                      = model.Activa;
-            plantilla.NombreVendedor              = model.NombreVendedor.Trim();
-            plantilla.DomicilioVendedor           = model.DomicilioVendedor.Trim();
-            plantilla.DniVendedor                 = model.DniVendedor?.Trim();
-            plantilla.CuitVendedor                = model.CuitVendedor?.Trim();
-            plantilla.CiudadFirma                 = model.CiudadFirma.Trim();
-            plantilla.Jurisdiccion                = model.Jurisdiccion.Trim();
-            plantilla.InteresMoraDiarioPorcentaje = model.InteresMoraDiarioPorcentaje;
-            plantilla.TextoContrato               = model.TextoContrato.Trim();
-            plantilla.TextoPagare                 = model.TextoPagare.Trim();
-            plantilla.VigenteDesde                = model.VigenteDesde.Date;
-            plantilla.VigenteHasta                = model.VigenteHasta?.Date;
-            plantilla.UpdatedBy                   = _currentUser.GetUsername();
+            var guardada = await _plantillas.GuardarEnListadoAsync(model);
 
-            await DocumentoSeeder.SincronizarPlantillasLegadasAsync(_context, plantilla);
-            await DocumentoSeeder.SincronizarEmpresaDesdeLegadaAsync(_context, plantilla);
-            await _context.SaveChangesAsync();
-
-            TempData["Success"] = $"Plantilla \"{plantilla.Nombre}\" actualizada.";
+            TempData["Success"] = $"Plantilla \"{guardada.Nombre}\" actualizada.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -182,22 +79,36 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
         public async Task<IActionResult> ToggleActiva(int id)
         {
-            var plantilla = await _context.PlantillasContratoCredito.FindAsync(id);
+            var plantilla = await _plantillas.CambiarActivaAsync(id);
             if (plantilla == null)
-            {
-                TempData["Error"] = "Plantilla no encontrada.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            plantilla.Activa    = !plantilla.Activa;
-            plantilla.UpdatedBy = _currentUser.GetUsername();
-
-            await _context.SaveChangesAsync();
+                return NoEncontrada();
 
             TempData["Success"] = plantilla.Activa
                 ? $"Plantilla \"{plantilla.Nombre}\" activada."
                 : $"Plantilla \"{plantilla.Nombre}\" desactivada.";
 
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Lleva al contrato impreso el texto y los datos de la plantilla en uso cuando difieren (una programada que llegó a su fecha, o un
+        // texto cambiado directamente en Documentos).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
+        public async Task<IActionResult> AplicarAlImpreso()
+        {
+            var aplicada = await _plantillas.AplicarAlImpresoAsync();
+            if (aplicada == null)
+                TempData["Error"] = "No había cambios para aplicar al contrato impreso.";
+            else
+                TempData["Success"] = $"Los contratos nuevos se imprimen con la plantilla \"{aplicada}\".";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        private RedirectToActionResult NoEncontrada()
+        {
+            TempData["Error"] = "Plantilla no encontrada.";
             return RedirectToAction(nameof(Index));
         }
     }
