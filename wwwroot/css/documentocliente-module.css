@@ -108,18 +108,14 @@
     min-height: 2.5rem;
 }
 
-/* Checkboxes: tamaño fijo. El color de acento va solo en las marcadas: con accent-color, WebKit dibuja en negro la
-   casilla sin marcar y sobre este fondo no se ve. */
+/* Checkboxes: tamaño fijo, accent-color para dark theme */
 .documento-page .filter-panel-erp input[type="checkbox"] {
     width: 1.125rem;
     height: 1.125rem;
     min-height: 0;
     flex-shrink: 0;
-    cursor: pointer;
-}
-
-.documento-page .filter-panel-erp input[type="checkbox"]:checked {
     accent-color: var(--doc-primary);
+    cursor: pointer;
 }
 
 /* ─────────────────────────────────────────────────────────────

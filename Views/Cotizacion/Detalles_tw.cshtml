@@ -64,6 +64,22 @@
 }
 
 <div class="cot-page mx-auto w-full max-w-7xl space-y-4">
+    @* Las acciones del panel Documentos (generar, firmar, regenerar) vuelven a esta ficha con su resultado en TempData. *@
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@TempData["Success"]</span>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert-erp alert-erp-error toast-msg" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@TempData["Error"]</span>
+        </div>
+    }
+
     <header class="cot-card cot-head">
         <div class="cot-head__main">
             <a href="@Url.Action("Listado", "Cotizacion")" class="cot-back">

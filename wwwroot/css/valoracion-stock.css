@@ -21,9 +21,7 @@
 .vsg-filtros-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 1rem; }
 .vsg-filtros-acciones .rep-filtros__botones { margin-left: auto; }
 .vsg-check { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; font-size: .875rem; color: var(--pal-neutral-200); }
-.vsg-check input { width: 1.125rem; height: 1.125rem; }
-/* Solo marcada: con accent-color, WebKit dibuja en negro la casilla sin marcar y no se ve. */
-.vsg-check input:checked { accent-color: var(--pal-accent); }
+.vsg-check input { width: 1.125rem; height: 1.125rem; accent-color: var(--pal-accent); }
 @media (max-width: 767px) {
     .vsg-check, .vsg-export { min-height: 2.75rem; }
     .vsg-check input { width: 1.25rem; height: 1.25rem; }

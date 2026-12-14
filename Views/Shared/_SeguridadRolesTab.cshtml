@@ -134,7 +134,7 @@
                                         <a asp-controller="Seguridad" asp-action="RolDetails" asp-route-id="@rol.Id" asp-route-returnUrl="@currentUrl"
                                            class="row-action row-action--primary"
                                            title="Ver detalle">
-                                            <span class="material-symbols-outlined">visibility</span>
+                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
                                             <span class="row-action__label">Ver</span>
                                         </a>
                                         @if (canUpdate)
@@ -142,7 +142,7 @@
                                             <button type="button" data-seguridad-role-id="@rol.Id" data-seguridad-return-url="@currentUrl"
                                                     class="btn-edit-role row-action"
                                                     title="Editar">
-                                                <span class="material-symbols-outlined">edit</span>
+                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                                 <span class="row-action__label">Editar</span>
                                             </button>
                                         }
@@ -151,7 +151,7 @@
                                             <button type="button" data-seguridad-role-id="@rol.Id" data-seguridad-return-url="@currentUrl"
                                                     class="btn-duplicate-role row-action row-action--warning"
                                                     title="Duplicar">
-                                                <span class="material-symbols-outlined">content_copy</span>
+                                                <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
                                                 <span class="row-action__label">Duplicar</span>
                                             </button>
                                         }
@@ -171,7 +171,7 @@
                                                 <button type="submit"
                                                         class="row-action"
                                                         title="@(rol.Activo ? "Desactivar" : "Activar")">
-                                                    <span class="material-symbols-outlined">@(rol.Activo ? "toggle_off" : "toggle_on")</span>
+                                                    <span class="material-symbols-outlined" aria-hidden="true">@(rol.Activo ? "toggle_off" : "toggle_on")</span>
                                                     <span class="row-action__label">@(rol.Activo ? "Desactivar" : "Activar")</span>
                                                 </button>
                                             </form>
@@ -179,7 +179,7 @@
                                         <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="permisos-rol" asp-route-roleId="@rol.Id"
                                            class="row-action row-action--primary"
                                            title="Configurar permisos">
-                                            <span class="material-symbols-outlined">admin_panel_settings</span>
+                                            <span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>
                                             <span class="row-action__label">Permisos</span>
                                         </a>
                                         @if (canDelete)
@@ -195,7 +195,7 @@
                                                 <button type="submit"
                                                         class="row-action row-action--danger @(rol.CantidadUsuarios > 0 ? "row-action--disabled" : string.Empty)"
                                                         title="@(rol.CantidadUsuarios > 0 ? "El rol tiene usuarios asignados" : "Eliminar")">
-                                                    <span class="material-symbols-outlined">delete</span>
+                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                     <span class="row-action__label">Eliminar</span>
                                                 </button>
                                             </form>

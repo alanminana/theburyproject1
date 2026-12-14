@@ -20,6 +20,16 @@
         if (navigator.webdriver) transicion.skipTransition();
     });
 
+    // Al salir hacia una pantalla que no declara la transición, el navegador la aborta con un error de consola (Chrome, Edge) o
+    // deja la página nueva sin dibujar (Chromium 149): se omite desde la página que se va.
+    window.addEventListener('pageswap', (evento) => {
+        const transicion = evento.viewTransition;
+        if (!transicion) return;
+        ['ready', 'finished', 'updateCallbackDone'].forEach((nombre) => transicion[nombre]?.catch?.(() => {}));
+        const destino = evento.activation?.entry?.url;
+        if (!destino || !/^\/Venta(\/Index|\/Details\/\d+)?\/?$/i.test(new URL(destino).pathname)) transicion.skipTransition();
+    });
+
     if (window.VentaModule.initSharedUi) {
         return;
     }

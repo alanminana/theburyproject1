@@ -248,12 +248,8 @@
 .inv-check {
     width: 1.1rem;
     height: 1.1rem;
-    cursor: pointer;
-}
-
-/* Solo marcada o parcial: con accent-color, WebKit dibuja en negro la casilla sin marcar y no se ve. */
-.inv-check:is(:checked, :indeterminate) {
     accent-color: var(--pal-accent);
+    cursor: pointer;
 }
 
 .inv-table .inv-col-num {
