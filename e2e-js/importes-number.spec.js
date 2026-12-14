@@ -191,18 +191,38 @@ test('pegar desde una planilla conserva el importe', async ({ page }) => {
     await expect(aviso(page)).toContainText('"9.500" es ambiguo');
 });
 
-test.describe('navegador en inglés', () => {
-    test.use({ locale: 'en-US' });
-    for (const [texto, importe] of [['9500,50', 9500.5], ['9.500,50', 9500.5]]) {
-        test(`la coma decimal de "${texto}" no se pierde`, async ({ page }) => {
-            const envios = await abrir(page);
-            await teclear(page, '#monto', texto);
-            await enviar(page);
-            await expect.poll(() => envios.length).toBe(1);
-            expect(Number(envios[0].Monto)).toBe(importe);
+// Chromium toma los separadores del idioma del navegador, no del "locale" de Playwright, y en inglés descarta la coma: se
+// abre uno por idioma para no depender del equipo donde corre la prueba.
+for (const idioma of ['es-AR', 'en-US']) {
+    test.describe(`navegador en ${idioma}`, () => {
+        let navegador, page, envios;
+        test.beforeEach(async ({ playwright, browserName }) => {
+            navegador = await playwright[browserName].launch(browserName === 'chromium'
+                ? { args: [`--lang=${idioma}`], env: { ...process.env, LANGUAGE: idioma } } : {});
+            page = await navegador.newPage({ locale: idioma });
+            envios = await abrir(page);
         });
-    }
-});
+        test.afterEach(() => navegador.close());
+
+        for (const [texto, importe] of [
+            ['9500,50', 9500.5], ['9,5', 9.5], [',5', 0.5], ['9.500,50', 9500.5], ['9,500.50', 9500.5], ['1,500,000', 1500000],
+        ]) {
+            test(`"${texto}" se envía como ${importe}`, async () => {
+                await teclear(page, '#monto', texto);
+                await enviar(page);
+                await expect.poll(() => envios.length).toBe(1);
+                expect(Number(envios[0].Monto)).toBe(importe);
+            });
+        }
+
+        test('"9,500" no se envía y el aviso repite lo tecleado', async () => {
+            await teclear(page, '#monto', '9,500');
+            await enviar(page);
+            await expect(aviso(page)).toContainText('"9,500" es ambiguo');
+            expect(envios).toHaveLength(0);
+        });
+    });
+}
 
 test('las pantallas que escuchan "change" reciben el importe convertido', async ({ page }) => {
     await abrir(page);

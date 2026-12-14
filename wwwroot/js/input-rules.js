@@ -172,10 +172,11 @@
     // cursor). Si ninguna coincide vale lo que informa el navegador.
     function reconstruir(antes, e, valor, decimales) {
         var i, candidato;
-        if (e.inputType === 'insertText' && /^[\d.,]$/.test(e.data || '')) {
-            if (valor === '' && /[.,]/.test(e.data)) return antes + e.data;
+        var dato = reponiendoComa ? ',' : e.data;
+        if (e.inputType === 'insertText' && /^[\d.,]$/.test(dato || '')) {
+            if (valor === '' && /[.,]/.test(dato)) return antes + dato;
             for (i = antes.length; i >= 0; i--) {
-                candidato = antes.slice(0, i) + e.data + antes.slice(i);
+                candidato = antes.slice(0, i) + dato + antes.slice(i);
                 if (coincide(candidato, valor, decimales)) return candidato;
             }
         } else if (/^deleteContent(Back|For)ward$/.test(e.inputType || '') && (antes.match(/[.,]/g) || []).length < 2) {
@@ -240,23 +241,43 @@
         escribirMonto(el, /\d/.test(tecla) || tecla === miles[1] ? texto + tecla : soloDigitos(texto) + tecla);
     }
 
+    // Chromium en inglés descarta la coma sin decirlo: hay "beforeinput" pero no "input" y "9500,50" quedaría en 950050.
+    // Antes de la tecla siguiente se escribe en el mismo lugar un punto, que sí acepta; como texto tecleado sigue siendo coma.
+    var comaSinEntrar = null;
+    var reponiendoComa = false;
+    function reponerComa() {
+        var el = comaSinEntrar;
+        comaSinEntrar = null;
+        if (!el || document.activeElement !== el) return;
+        reponiendoComa = true;
+        document.execCommand('insertText', false, '.');
+        reponiendoComa = false;
+    }
+
     // Hacen falta los dos: los teclados de Android no informan la tecla en keydown y WebKit avisa con data vacío que
     // descarta un separador (Safari en inglés descarta toda coma: "9500,50" quedaría en 950050).
     var ultimaTecla = '';
     document.addEventListener('keydown', function (e) {
+        reponerComa();
         ultimaTecla = e.key;
         if (!e.ctrlKey && !e.metaKey && !e.altKey) teclaMonto(e, e.key);
     }, true);
     document.addEventListener('beforeinput', function (e) {
         var el = e.target;
-        if (e.inputType !== 'insertText') return;
-        if (e.data === '' && /^[.,]$/.test(ultimaTecla) && esMontoNumber(el) && /^\d+$/.test(textoDe(el))) {
+        if (e.inputType !== 'insertText' || reponiendoComa) return;
+        reponerComa();
+        if (e.data === '' && /^[.,]$/.test(ultimaTecla) && esMontoNumber(el) && /^\d*$/.test(textoDe(el))) {
             e.preventDefault();
             escribirMonto(el, el.value + ultimaTecla);
             return;
         }
         teclaMonto(e, e.data);
+        if (e.data === ',' && !e.defaultPrevented && esMontoNumber(el) && !el.readOnly) {
+            comaSinEntrar = el;
+            window.setTimeout(reponerComa, 0);
+        }
     }, true);
+    document.addEventListener('input', function () { comaSinEntrar = null; }, true);
 
     // Pegado desde una planilla o un comprobante ("$ 9.500,50"): el navegador perdería los separadores.
     document.addEventListener('paste', function (e) {

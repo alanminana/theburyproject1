@@ -3204,7 +3204,7 @@ validación dirigida. Evidencias: `D:\git\QA-AUDITORIA\importes-auditoria-202612
 
 | Código | Resultado |
 |---|---|
-| I-13 importes | Un importe que admite dos lecturas («1.500») se avisa junto al campo y no se envía hasta corregirlo, también en diálogos, filas agregadas y líneas del Cotizador que se redibujan. El servidor rechaza lo mismo, incluidos los dólares billete al cobrar una cuota |
+| I-13 importes | Un importe que admite dos lecturas («1.500») se avisa junto al campo y no se envía hasta corregirlo, también en diálogos, filas agregadas y líneas del Cotizador que se redibujan. El servidor rechaza lo mismo, incluidos los dólares billete al cobrar una cuota. Con el navegador en inglés la coma decimal ya no se pierde («9500,50» llegaba como 950050) |
 | I-16 auditoría de usuarios en lote | El historial nombra a cada cuenta alcanzada y el cambio de rol, y dice cuántas no se modificaron |
 | H-2 configuración | Verificado: un rechazo conserva lo escrito (ya corregido en esta rama) |
 | H-3 Comisiones | «Pendiente de requisitos», «Pendiente de financiación» y «Cotización» en el filtro y en la tabla. El valor del filtro no cambia |

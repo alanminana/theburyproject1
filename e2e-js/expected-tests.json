@@ -20,7 +20,7 @@
   "glob03b-cotizacion-ml.spec.js": 6,
   "glob03b-handlers.spec.js": 8,
   "identity-ui.spec.js": 6,
-  "importes-number.spec.js": 33,
+  "importes-number.spec.js": 45,
   "mercadolibre-ui2.spec.js": 7,
   "mora-confirmaciones.spec.js": 10,
   "ordencompra-doble-envio.spec.js": 6,
