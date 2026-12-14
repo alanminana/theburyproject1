@@ -201,7 +201,9 @@
     if (typeof signalR === 'undefined') return;
     var connection = new signalR.HubConnectionBuilder()
         .withUrl('/hubs/notificaciones')
-        .withAutomaticReconnect()
+        // Los plazos de siempre sin el reintento inmediato: Firefox corta el WebSocket al empezar a navegar y ese reintento salía
+        // con la cookie anterior mientras «Guardar» de Mi perfil la renovaba; el servidor lo rechazaba y la sesión se perdía.
+        .withAutomaticReconnect([2000, 10000, 30000])
         // Sin log propio del cliente: ante una navegación que aborta la negociación escribía console.error aunque el fallo ya se
         // captura abajo (rompía los E2E que exigen consola limpia).
         .configureLogging(signalR.LogLevel.None)
