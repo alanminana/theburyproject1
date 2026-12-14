@@ -330,6 +330,14 @@
     overflow-wrap: anywhere;
 }
 
+/* Detalle largo: se abre para leerlo completo (qué usuarios alcanzó una acción en lote) sin depender del mouse. */
+.seg-detail-more > summary { list-style: none; cursor: pointer; border-radius: .25rem; }
+.seg-detail-more > summary::-webkit-details-marker { display: none; }
+.seg-detail-more > summary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.seg-detail-more > summary::after { content: "Ver completo"; font-size: .75rem; font-weight: 600; text-decoration: underline; }
+.seg-detail-more[open] > summary::after { content: "Ver menos"; }
+.seg-detail-more[open] .seg-detail { display: block; }
+
 .seg-table thead th {
     white-space: nowrap;
 }

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using TheBuryProject.Controllers;
 using TheBuryProject.Data;
 using TheBuryProject.Data.Seeds;
 using TheBuryProject.Models.Constants;
@@ -312,7 +313,99 @@ public class BulkActionAtomicidadHttpTests : IClassFixture<FaultyUserManagerFact
         Assert.Equal(antes, await SnapshotAsync());
     }
 
+    // ───────────────────────── I-16: a quién, qué rol, quién y con qué resultado ─────────────────────────
+
+    [Fact]
+    public async Task AsignarRol_AuditaUsuariosRolActorYResultado()
+    {
+        await PostBulkAsync(_superId, [_ids[1]], "asignarRol");
+
+        await PostBulkAsync(_superId, _ids, "asignarRol");
+
+        var evento = await UltimoEventoAsync("Acción masiva");
+        Assert.Equal(_superId, evento.UsuarioId);
+        Assert.Equal("2 usuario(s)", evento.Entidad);
+        Assert.Equal(
+            $"Acción masiva 'asignarRol' con el rol '{Roles.Cajero}' aplicada a 2 de 3 usuario(s) seleccionados. " +
+            $"Aplicado a: {_nombres[0]}, {_nombres[2]}. Sin cambios (ya estaban así): {_nombres[1]}.",
+            evento.Detalle);
+    }
+
+    [Fact]
+    public async Task AsignarRol_Revertido_AuditaElRolYLosSeleccionados()
+    {
+        FaultyUserManager.Faults[_nombres[2]] = FaultyUserManager.AddRole;
+
+        await PostBulkAsync(_superId, _ids, "asignarRol");
+
+        var evento = await UltimoEventoAsync("Revertido");
+        Assert.StartsWith($"Acción masiva 'asignarRol' con el rol '{Roles.Cajero}' revertida sin cambios:", evento.Detalle);
+        Assert.EndsWith($"Seleccionados: {string.Join(", ", _nombres)}.", evento.Detalle);
+    }
+
+    [Fact]
+    public async Task AsignarRol_Denegado_AuditaElRolPedido()
+    {
+        await PostBulkAsync(_adminId, [_ids[0], _superObjetivoId], "asignarRol");
+
+        var evento = await UltimoEventoAsync("Denegado");
+        Assert.Equal(_adminId, evento.UsuarioId);
+        Assert.StartsWith($"Acción masiva 'asignarRol' con el rol '{Roles.Cajero}': ", evento.Detalle);
+        Assert.Matches($@"Seleccionados: .*\b{Regex.Escape(_nombres[0])}\b", evento.Detalle!);
+    }
+
+    [Fact]
+    public async Task SiElEventoNoSePuedeGuardar_TampocoQuedaElRol()
+    {
+        var antes = await SnapshotAsync();
+        await EjecutarSqlAsync("CREATE TRIGGER sin_auditoria BEFORE INSERT ON SeguridadEventosAuditoria " +
+            "WHEN NEW.Accion = 'Acción masiva' BEGIN SELECT RAISE(ABORT, 'auditoría no disponible'); END");
+        try
+        {
+            await PostBulkAsync(_superId, _ids, "asignarRol");
+        }
+        finally
+        {
+            await EjecutarSqlAsync("DROP TRIGGER sin_auditoria");
+        }
+
+        Assert.Equal(antes, await SnapshotAsync());
+        var evento = await UltimoEventoAsync("Revertido");
+        Assert.Contains("no se aplicó ningún cambio", evento.Detalle);
+        Assert.EndsWith($"Seleccionados: {string.Join(", ", _nombres)}.", evento.Detalle);
+    }
+
+    [Fact]
+    public void DetallesAccionMasiva_ConMuchosUsuarios_NoPierdeNingunoNiSuperaElMaximoDeLaColumna()
+    {
+        var aplicados = Enumerable.Range(0, 150).Select(i => $"usuario.numero.{i:000}").ToList();
+        var sinCambios = new List<string> { new('z', 256), "ultimo" };
+
+        var partes = UsuariosController.DetallesAccionMasiva(new string('e', 900), ("Aplicado a", aplicados), ("Sin cambios", sinCambios));
+
+        Assert.True(partes.Count > 1);
+        Assert.All(partes, p => Assert.InRange(p.Length, 1, 1000));
+        Assert.EndsWith($"(parte {partes.Count} de {partes.Count})", partes[^1]);
+        var todo = string.Join("\n", partes);
+        Assert.All(aplicados.Concat(sinCambios), u => Assert.Single(Regex.Matches(todo, $@"\b{Regex.Escape(u)}\b")));
+        Assert.DoesNotContain("..", todo);
+    }
+
     // ───────────────────────── helpers ─────────────────────────
+
+    private async Task<SeguridadEventoAuditoria> UltimoEventoAsync(string accion)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await context.SeguridadEventosAuditoria.AsNoTracking()
+            .Where(e => e.Modulo == "Seguridad" && e.Accion == accion).OrderByDescending(e => e.Id).FirstAsync();
+    }
+
+    private async Task EjecutarSqlAsync(string sql)
+    {
+        using var scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlRawAsync(sql);
+    }
 
     private async Task<HttpResponseMessage> PostBulkAsync(string actorId, IEnumerable<string> ids, string accion)
     {
