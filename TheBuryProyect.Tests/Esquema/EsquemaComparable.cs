@@ -72,7 +72,7 @@ internal sealed class EsquemaComparable
                 esquema.Agregar(pk ? "PK" : "UNIQUE", nombre, u.Name, false,
                     ("columnas", Columnas(u.Columns.Select(c => (c.Name, false)))),
                     ("clase", u["SqlServer:Clustered"] as bool? ?? pk ? "CLUSTERED" : "NONCLUSTERED"),
-                    ("estado", "habilitado"));
+                    ("estado", "habilitado"), ("IGNORE_DUP_KEY", "no"));
             }
 
             foreach (var i in tabla.Indexes)
@@ -161,7 +161,8 @@ internal sealed class EsquemaComparable
                 var claves = columnas.Where(c => !Si(c, "incluida")).Select(c => (Texto(c, "nombre"), Si(c, "descendente")));
                 if (Si(i, "esPk") || Si(i, "esUnique"))
                     esquema.Agregar(Si(i, "esPk") ? "PK" : "UNIQUE", nombre, Texto(i, "nombre"), Si(i, "nombreAutomatico"),
-                        ("columnas", Columnas(claves)), ("clase", Texto(i, "clase")), ("estado", Si(i, "deshabilitado") ? "deshabilitado" : "habilitado"));
+                        ("columnas", Columnas(claves)), ("clase", Texto(i, "clase")), ("estado", Si(i, "deshabilitado") ? "deshabilitado" : "habilitado"),
+                        ("IGNORE_DUP_KEY", Si(i, "ignoraDuplicados") ? "sí" : "no"));
                 else
                     esquema.Agregar("INDICE", nombre, Texto(i, "nombre"), false, PropiedadesIndice(claves,
                         columnas.Where(c => Si(c, "incluida")).Select(c => Texto(c, "nombre")), Si(i, "unico"), TextoONulo(i, "filtro"),

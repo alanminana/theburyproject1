@@ -165,6 +165,7 @@ public class EsquemaSqlServerTests(BaseEsquemaFixture fixture, ITestOutputHelper
         ("CHECK deshabilitado", "ALTER TABLE PuntajeCreditoLimites NOCHECK CONSTRAINT CK_PuntajeCreditoLimites_Puntaje;", "CHECK", "PuntajeCreditoLimites.CK_PuntajeCreditoLimites_Puntaje", "estado", "deshabilitada"),
         ("CHECK no confiable", "ALTER TABLE PuntajeCreditoLimites NOCHECK CONSTRAINT CK_PuntajeCreditoLimites_Puntaje; ALTER TABLE PuntajeCreditoLimites WITH NOCHECK CHECK CONSTRAINT CK_PuntajeCreditoLimites_Puntaje;", "CHECK", "PuntajeCreditoLimites.CK_PuntajeCreditoLimites_Puntaje", "estado", "no confiable (WITH NOCHECK)"),
         ("PK no agrupada", "ALTER TABLE LogsMora DROP CONSTRAINT PK_LogsMora; ALTER TABLE LogsMora ADD CONSTRAINT PK_LogsMora PRIMARY KEY NONCLUSTERED (Id);", "PK", "LogsMora.PK_LogsMora", "clase", "NONCLUSTERED"),
+        ("PK que descarta duplicados", "ALTER TABLE LogsMora DROP CONSTRAINT PK_LogsMora; ALTER TABLE LogsMora ADD CONSTRAINT PK_LogsMora PRIMARY KEY CLUSTERED (Id) WITH (IGNORE_DUP_KEY = ON);", "PK", "LogsMora.PK_LogsMora", "IGNORE_DUP_KEY", "sí"),
         ("PK quitada", "ALTER TABLE LogsMora DROP CONSTRAINT PK_LogsMora;", "PK", "LogsMora.PK_LogsMora", "objeto", "no existe"),
         ("PK con otro nombre", "EXEC sp_rename N'PK_LogsMora', N'PK_QaOtra', N'OBJECT';", "PK", "LogsMora.PK_LogsMora", "nombre", "PK_QaOtra"),
         ("UNIQUE de más", "ALTER TABLE Garantes ADD CONSTRAINT UQ_QaExtra UNIQUE (Id, Apellido);", "UNIQUE", "Garantes.UQ_QaExtra", "objeto", "*"),
