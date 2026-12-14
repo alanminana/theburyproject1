@@ -520,6 +520,10 @@
         return p.tipoArmado ? String(p.tipoArmado) : '';
     }
 
+    function costoArmado(armado, cantidad) {
+        return armado.precio > 0 ? `${cantidad} × ${formatCurrency(armado.precio)} = ${formatCurrency(armado.precio * cantidad)}` : 'Sin costo';
+    }
+
     function renderArmadoLinea(p, index) {
         if (armadosDisponibles.length === 0) return '';
         const valor = valorArmadoSeleccionado(p);
@@ -528,9 +532,7 @@
             `<option value="${a.tipo}"${valor === String(a.tipo) ? ' selected' : ''}>${esc(a.nombre.replace('Armado ', '').replace(' — Domiciliario', ' dom.'))}${a.precio > 0 ? ' · ' + esc(precioCorto(a.precio)) : ''}</option>`
         ).join('');
         const elegido = armadosDisponibles.find(a => String(a.tipo) === valor);
-        const costo = elegido
-            ? `<span class="cart-row__armado-costo">${elegido.precio > 0 ? `${p.cantidad} × ${esc(formatCurrency(elegido.precio))} = ${esc(formatCurrency(elegido.precio * p.cantidad))}` : 'Sin costo'}</span>`
-            : '';
+        const costo = elegido ? `<span class="cart-row__armado-costo">${esc(costoArmado(elegido, p.cantidad))}</span>` : '';
         return `
                 <div class="cart-row__armado">
                     <label class="cart-row__label" for="cotizacion-armado-${index}">Armado</label>
@@ -2698,6 +2700,27 @@
         updateHeaderCounts();
     }
 
+    // Cantidad tecleada: se aplica sin volver a dibujar la fila (no se pierde el foco ni lo escrito). Mientras no es una
+    // cantidad entera no se muestra ni se calcula ningún importe: sería el de otra cantidad que la que se ve.
+    function aplicarCantidad(campo) {
+        const producto = state.productos[Number(campo.dataset.cotizacionCantidadIndex)];
+        const cantidad = Number(campo.value);
+        const entera = Number.isInteger(cantidad) && cantidad > 0;
+        if (entera) producto.cantidad = cantidad;
+        invalidarSimulacion();
+        updateHeaderCounts();
+
+        const fila = campo.closest('.cart-row');
+        fila.querySelector('[data-cotizacion-precio-index]').innerHTML = precioLineaHtml(producto);
+        const costo = fila.querySelector('.cart-row__armado-costo');
+        const armado = costo && armadosDisponibles.find(a => String(a.tipo) === valorArmadoSeleccionado(producto));
+        if (armado) costo.textContent = costoArmado(armado, producto.cantidad);
+        if (!entera) {
+            clearTimeout(autoSimularTimer);
+            [fila.querySelector('.cart-row__subtotal .total-display'), armado && costo, els.sideTotal].forEach(el => { if (el) el.textContent = '—'; });
+        }
+    }
+
     function renderMonedaPresupuesto(moneda) {
         const destino = document.querySelector('[data-cotizacion-moneda-resumen]');
         if (!destino) return;
@@ -3728,16 +3751,37 @@
             els.productosTbody?.querySelector(`[data-cotizacion-unidad-index="${index}"]`)?.focus();
         });
 
+        // carrito: al salir de la cantidad, lo que no es entero se rechaza con aviso y vuelve la anterior (igual que en Ventas).
+        els.productosTbody?.addEventListener('focusin', event => {
+            const campo = event.target.closest('[data-cotizacion-cantidad-index]');
+            if (campo) campo.cantidadAnterior = state.productos[Number(campo.dataset.cotizacionCantidadIndex)].cantidad;
+        });
+        els.productosTbody?.addEventListener('change', event => {
+            const campo = event.target.closest('[data-cotizacion-cantidad-index]');
+            if (!campo) return;
+            const producto = state.productos[Number(campo.dataset.cotizacionCantidadIndex)];
+            const rechazada = Number(campo.value) !== producto.cantidad; // lo entero ya se aplicó al escribirlo
+            if (rechazada) producto.cantidad = campo.cantidadAnterior;
+            campo.value = String(producto.cantidad);
+            campo.cantidadAnterior = producto.cantidad;
+            if (!rechazada) return;
+            aplicarCantidad(campo);
+            const aviso = document.createElement('span');
+            aviso.id = `cotizacion-cantidad-error-${campo.dataset.cotizacionCantidadIndex}`;
+            aviso.className = 'block text-rose-500 text-xs';
+            aviso.setAttribute('role', 'alert');
+            aviso.textContent = 'Ingresá una cantidad entera mayor que cero.';
+            campo.closest('.cart-row__main').after(aviso);
+            campo.setAttribute('aria-describedby', aviso.id);
+        });
+
         // carrito: cantidad / descuentos por producto
         els.productosTbody?.addEventListener('input', event => {
             const cantInput = event.target.closest('[data-cotizacion-cantidad-index]');
             if (cantInput) {
-                const index = Number(cantInput.dataset.cotizacionCantidadIndex);
-                const qty = parsePositiveInt(cantInput.value) || 1;
-                state.productos[index].cantidad = qty;
-                cantInput.value = String(qty);
-                invalidarSimulacion();
-                renderProductos();
+                aplicarCantidad(cantInput);
+                document.getElementById(cantInput.getAttribute('aria-describedby'))?.remove();
+                cantInput.removeAttribute('aria-describedby');
                 return;
             }
 
