@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Tests.E2ESeeding;
@@ -19,8 +18,12 @@ public class ComparadorEsquemaTests
         return EsquemaComparable.DesdeModelo(context);
     });
 
-    internal static string Archivo(string nombre, [CallerFilePath] string ruta = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ruta)!, "..", "..", "scripts", "qa", "esquema", nombre));
+    internal static string Archivo(string nombre)
+    {
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz != null && !File.Exists(Path.Combine(raiz.FullName, "TheBuryProyect.csproj"))) raiz = raiz.Parent;
+        return Path.Combine(raiz?.FullName ?? throw new DirectoryNotFoundException("No se encontró la raíz del repositorio."), "scripts", "qa", "esquema", nombre);
+    }
 
     [Theory]
     // Lo que escribe el modelo (izquierda) y lo que devuelve sys.* para la misma expresión (derecha).
