@@ -12,6 +12,7 @@ name: FIN SQL Server (concurrencia devolucion/cancelacion/anticipos/cierre de ca
 #   - todos los datos los crean los propios tests.
 # Un test omitido NO cuenta como aprobado: el paso "Verificar que se ejecutaron" falla si alguno de los
 # escenarios requeridos no figura como Passed en el TRX.
+# El ultimo bloque suma las carreras que ningun workflow ejecutaba: acuerdos, facturacion, canje, stock, proveedores, cheques y Mercado Libre.
 
 on:
   push:
@@ -33,7 +34,7 @@ env:
 jobs:
   sqlserver-concurrencia:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -323,6 +324,61 @@ jobs:
             echo "- DEF-18/22 (RCSI=${{ matrix.rcsi }}) $R -> $OUT" >> "$GITHUB_STEP_SUMMARY"
             if [ "$OUT" != "Passed" ]; then RC=1; fi
           done
+          exit $RC
+
+      # Clases de concurrencia que ningun workflow ejecutaba: en ci.yml se omiten (falta QA_FIN_CONC_SQL) y no figuraban en ningun filtro.
+      # Un omitido no es un aprobado: cada caso debe figurar con outcome="Passed" y el total debe ser exactamente el esperado.
+      - name: Acuerdos de pago, confirmar y facturar, edicion vs confirmacion, NC de canje, R-15 y carreras de stock, cotizacion, proveedor y Mercado Libre
+        env:
+          QA_RELEASE_TURNO: '1'
+          QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
+        run: |
+          set -euo pipefail
+          export QA_FIN_CONC_SQL="Server=127.0.0.1,${MSSQL_HOST_PORT_CI};Database=qa_fin_conc;User Id=sa;Password=${SA_PW};TrustServerCertificate=True;MultipleActiveResultSets=true"
+          dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build \
+            --filter "FullyQualifiedName~AcuerdoPagoConcurrenciaSqlServerTests|FullyQualifiedName~ConfirmarYFacturarSqlServerTests|FullyQualifiedName~VentaEdicionVsConfirmacionSqlServerTests|FullyQualifiedName~NotaCreditoCanjeSqlServerTests|FullyQualifiedName~FinResidualSqlServerTests.R15_|FullyQualifiedName~UltimaUnidadYConversionSqlServerTests|FullyQualifiedName~BajaProveedorYOrdenMlSqlServerTests" \
+            --logger "trx;LogFileName=acuerdos-ventas-sql-rcsi${{ matrix.rcsi }}.trx" \
+            --logger "console;verbosity=detailed" \
+            --results-directory ./TestResults
+          TRX=./TestResults/acuerdos-ventas-sql-rcsi${{ matrix.rcsi }}.trx
+          RC=0
+          A='AcuerdoPagoConcurrenciaSqlServerTests\.'
+          CASOS=(
+            '\[CYF-01\]' '\[CYF-02\]' '\[CYF-03\]'
+            '\[EC-01\]' '\[EC-02\]' '\[EC-03\]'
+            '\[NC-C1\]' '\[NC-C2\]' '\[NC-C3\]' '\[NC-C4\]' '\[NC-C5\]'
+            '\[R-15\]'
+            '\[CAR-01\]' '\[CAR-02\]' '\[CAR-03\]'
+            '\[CAR-04\]' '\[CAR-05\]' '\[CAR-06\]' '\[CAR-07\]' '\[CAR-08\]'
+            '\[CAR-09\]' '\[CAR-10\]' '\[CAR-11\]' '\[CAR-12\]' '\[CAR-13\]'
+            '\[CAR-14\]' '\[CAR-15\]' '\[CAR-16\]' '\[CAR-17\]' '\[CAR-18\]'
+            '\[CAR-19\]' '\[CAR-20\]' '\[CAR-21\]' '\[CAR-22\]' '\[CAR-23\]'
+            '\[CAR-24\]' '\[CAR-25\]' '\[CAR-26\]' '\[CAR-27\]' '\[CAR-28\]'
+            '\[CAR-29\]' '\[CAR-30\]' '\[CAR-31\]' '\[CAR-32\]' '\[CAR-33\]'
+            '\[CAR-34\]' '\[CAR-35\]' '\[CAR-36\]' '\[CAR-37\]' '\[CAR-38\]'
+            '\[CAR-39\]' '\[CAR-40\]' '\[CAR-41\]' '\[CAR-42\]' '\[CAR-43\]'
+            "${A}Migracion_CreaLaTablaDeCuotasCubiertas_YLaAlertaEsOpcional"
+            "${A}ActivarVsAplicarPunitorio_NuncaQuedaUnAcuerdoActivoConLaDeudaDesfasada"
+            "${A}ActivarVsCobroDirecto_NuncaSeCobraPorFueraDeUnAcuerdoRecienActivado"
+            "${A}ConUnAcuerdoActivo_NingunaOperacionParalelaModificaLaDeudaCongelada"
+            "${A}DosPagosSimultaneosDelMismoPasoDelAcuerdo_CobranUnaSolaVez"
+            "${A}IncumplimientoVsPagos_ElAcuerdoQuedaIncumplidoYNoSeCobraNada"
+            "${A}VerificacionVsPagoDentroDeGracia_CobraUnaVezYNoIncumple"
+            "${A}DosActivacionesSimultaneas_CongelanLaDeudaUnaSolaVez"
+            "${A}DosCreacionesSimultaneasParaElMismoCredito_CreanUnSoloAcuerdoVigente"
+          )
+          for R in "${CASOS[@]}"; do
+            LINE=$(grep -o "<UnitTestResult [^>]*testName=\"[^\"]*$R[^\"]*\"[^>]*>" "$TRX" | head -n1 || true)
+            if [ -z "$LINE" ]; then OUT="NO ENCONTRADO"; else OUT=$(echo "$LINE" | grep -o 'outcome="[^"]*"' | head -n1 | cut -d'"' -f2); fi
+            N=$(echo "$R" | tr -d '\\[]')
+            echo "$N -> $OUT"
+            echo "- RCSI=${{ matrix.rcsi }} $N -> $OUT" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$OUT" != "Passed" ]; then RC=1; fi
+          done
+          TOTAL=$(grep -o '<UnitTestResult ' "$TRX" | wc -l)
+          PASSED=$(grep -o '<UnitTestResult [^>]*outcome="Passed"' "$TRX" | wc -l || true)
+          echo "Total=$TOTAL Passed=$PASSED (esperado ${#CASOS[@]}/${#CASOS[@]})"
+          if [ "$TOTAL" != "${#CASOS[@]}" ] || [ "$PASSED" != "${#CASOS[@]}" ]; then RC=1; fi
           exit $RC
 
       # Un omitido no es un aprobado: cada escenario requerido debe figurar con outcome="Passed".
