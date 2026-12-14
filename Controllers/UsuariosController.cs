@@ -949,8 +949,34 @@ public class UsuariosController : Controller
         var userIds = ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var count = 0;
         var errores = new List<string>();
+        var aplicados = new List<string>();
+        var sinCambios = new List<string>();
+        var seleccionados = new List<string>();
+        // Lo que se audita en cualquier resultado: la acción y con qué rol o sucursal.
+        var operacion = accion switch
+        {
+            "asignarRol" => $"Acción masiva 'asignarRol' con el rol '{rol}'",
+            "cambiarSucursal" => $"Acción masiva 'cambiarSucursal' a la sucursal '{sucursalDestino!.Nombre}'",
+            _ => $"Acción masiva '{accion}'"
+        };
+
+        static string Nombre(ApplicationUser user) => user.UserName ?? user.Id;
+
+        async Task AuditarDenegacionAsync(string motivo)
+        {
+            var prefijo = $"{operacion}: "; // lo vuelve a poner la guardia
+            foreach (var parte in DetallesAccionMasiva(prefijo + motivo, ("Seleccionados", seleccionados)))
+                await _guardia.RegistrarDenegacionAsync(operacion, $"{seleccionados.Count} usuario(s)", parte[prefijo.Length..]);
+        }
+
+        async Task AuditarReversionAsync(string resultado)
+        {
+            var partes = DetallesAccionMasiva($"{operacion} {resultado}", ("Seleccionados", seleccionados));
+            foreach (var parte in partes.SkipLast(1))
+                _seguridadAuditoria.AgregarEvento("Seguridad", "Revertido", $"{userIds.Length} usuario(s)", parte);
+            await _seguridadAuditoria.RegistrarEventoAsync("Seguridad", "Revertido", $"{userIds.Length} usuario(s)", partes[^1]);
+        }
 
         try
         {
@@ -963,12 +989,14 @@ public class UsuariosController : Controller
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
 
+            seleccionados.AddRange(usuarios.Select(Nombre));
+
             // Todo o nada: si el actor no puede administrar a alguno de los seleccionados (p. ej. un
             // SuperAdmin), no se aplica la acción a ninguno.
             var guardiaUsuarios = await _guardia.ValidarGestionUsuariosAsync(usuarios.Select(u => u.Id));
             if (!guardiaUsuarios.Permitido)
             {
-                await _guardia.RegistrarDenegacionAsync($"Acción masiva '{accion}'", $"{usuarios.Count} usuario(s)", guardiaUsuarios.Motivo!);
+                await AuditarDenegacionAsync(guardiaUsuarios.Motivo!);
                 TempData["Error"] = guardiaUsuarios.Motivo;
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
@@ -994,6 +1022,7 @@ public class UsuariosController : Controller
                         case "activar":
                             if (user.Activo)
                             {
+                                sinCambios.Add(Nombre(user));
                                 continue;
                             }
 
@@ -1004,12 +1033,13 @@ public class UsuariosController : Controller
 
                             if (Falla(user, await _userManager.UpdateAsync(user)))
                                 return false;
-                            count++;
+                            aplicados.Add(Nombre(user));
                             break;
 
                         case "desactivar":
                             if (!user.Activo)
                             {
+                                sinCambios.Add(Nombre(user));
                                 continue;
                             }
 
@@ -1021,19 +1051,20 @@ public class UsuariosController : Controller
 
                             if (Falla(user, await _userManager.UpdateAsync(user)))
                                 return false;
-                            count++;
+                            aplicados.Add(Nombre(user));
                             break;
 
                         case "bloquear":
                             if (user.LockoutEnabled && user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.UtcNow)
                             {
+                                sinCambios.Add(Nombre(user));
                                 continue;
                             }
 
                             if (Falla(user, await _userManager.SetLockoutEnabledAsync(user, true)) ||
                                 Falla(user, await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue)))
                                 return false;
-                            count++;
+                            aplicados.Add(Nombre(user));
                             break;
 
                         case "asignarRol":
@@ -1041,13 +1072,18 @@ public class UsuariosController : Controller
                             {
                                 if (Falla(user, await _userManager.AddToRoleAsync(user, rol)))
                                     return false;
-                                count++;
+                                aplicados.Add(Nombre(user));
+                            }
+                            else
+                            {
+                                sinCambios.Add(Nombre(user));
                             }
                             break;
 
                         case "cambiarSucursal":
                             if (sucursalDestino != null && user.SucursalId == sucursalDestino.Id)
                             {
+                                sinCambios.Add(Nombre(user));
                                 continue;
                             }
 
@@ -1055,7 +1091,7 @@ public class UsuariosController : Controller
                             user.Sucursal = sucursalDestino?.Nombre;
                             if (Falla(user, await _userManager.UpdateAsync(user)))
                                 return false;
-                            count++;
+                            aplicados.Add(Nombre(user));
                             break;
 
                         default:
@@ -1064,12 +1100,23 @@ public class UsuariosController : Controller
                     }
                 }
 
+                // La guardia lo guarda en la misma transacción que el cambio: si el evento falla, tampoco queda el cambio.
+                if (aplicados.Count > 0)
+                {
+                    foreach (var detalle in DetallesAccionMasiva(
+                        $"{operacion} aplicada a {aplicados.Count} de {userIds.Length} usuario(s) seleccionados.",
+                        ("Aplicado a", aplicados), ("Sin cambios (ya estaban así)", sinCambios)))
+                    {
+                        _seguridadAuditoria.AgregarEvento("Seguridad", "Acción masiva", $"{aplicados.Count} usuario(s)", detalle);
+                    }
+                }
+
                 return true;
             }, usuarios.Select(u => u.Id));
 
             if (!invariante.Permitido)
             {
-                await _guardia.RegistrarDenegacionAsync($"Acción masiva '{accion}'", $"{usuarios.Count} usuario(s)", invariante.Motivo!);
+                await AuditarDenegacionAsync(invariante.Motivo!);
                 TempData["Error"] = invariante.Motivo;
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
@@ -1082,9 +1129,7 @@ public class UsuariosController : Controller
                     : $"{errores.Count} error(es), primero: {errores[0]}";
                 _logger.LogWarning("Acción masiva '{Accion}' revertida por {Admin}: {Detalle}",
                     accion, _currentUser.GetUsername(), detalle);
-                await _seguridadAuditoria.RegistrarEventoAsync(
-                    "Seguridad", "Revertido", $"{userIds.Length} usuario(s)",
-                    $"Acción masiva '{accion}' revertida sin cambios: {detalle}");
+                await AuditarReversionAsync($"revertida sin cambios: {detalle}");
                 TempData["Error"] = $"No se aplicó ningún cambio. {detalle}";
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
@@ -1100,14 +1145,11 @@ public class UsuariosController : Controller
             };
 
             _logger.LogInformation("Acción masiva '{Accion}' ejecutada sobre {Count} usuarios por {Admin}",
-                accion, count, _currentUser.GetUsername());
+                accion, aplicados.Count, _currentUser.GetUsername());
 
-            if (count > 0)
+            if (aplicados.Count > 0)
             {
-                await _seguridadAuditoria.RegistrarEventoAsync(
-                    "Seguridad", "Acción masiva", $"{count} usuario(s)",
-                    $"Acción masiva '{accion}' aplicada a {count} de {userIds.Length} usuario(s) seleccionados.");
-                TempData["Success"] = $"{count} usuario(s) {accionLabel} correctamente.";
+                TempData["Success"] = $"{aplicados.Count} usuario(s) {accionLabel} correctamente.";
             }
             else
             {
@@ -1120,9 +1162,7 @@ public class UsuariosController : Controller
             // La guardia ya revirtió y descartó el tracker: queda constancia de que no se persistió nada.
             try
             {
-                await _seguridadAuditoria.RegistrarEventoAsync(
-                    "Seguridad", "Revertido", $"{userIds.Length} usuario(s)",
-                    $"Acción masiva '{accion}' abortada por un error inesperado; no se aplicó ningún cambio.");
+                await AuditarReversionAsync("abortada por un error inesperado; no se aplicó ningún cambio.");
             }
             catch (Exception auditEx)
             {
@@ -1151,6 +1191,43 @@ public class UsuariosController : Controller
         if (motivo.Length > 500)
             motivo = motivo[..500] + "…";
         return $"{fecha}, por {autor}. Motivo: {motivo}";
+    }
+
+    /// <summary>
+    /// Detalle de auditoría de una acción masiva con el nombre de cada usuario. El detalle de un evento admite 1000 caracteres y
+    /// uno más largo no se guarda: si los nombres no entran, siguen en otro evento numerado de la misma acción.
+    /// </summary>
+    internal static List<string> DetallesAccionMasiva(string encabezado, params (string Titulo, List<string> Usuarios)[] grupos)
+    {
+        const int maximo = 970; // 1000 menos la numeración de las partes
+        if (encabezado.Length > 600)
+            encabezado = encabezado[..600] + "…";
+
+        var partes = new List<string>();
+        var actual = encabezado;
+        foreach (var (titulo, usuarios) in grupos.Where(g => g.Usuarios.Count > 0))
+        {
+            var separador = $" {titulo}: ";
+            foreach (var usuario in usuarios)
+            {
+                if (actual.Length + separador.Length + usuario.Length + 1 > maximo)
+                {
+                    partes.Add(actual.EndsWith('.') ? actual : actual + ".");
+                    actual = encabezado;
+                    separador = $" {titulo}: ";
+                }
+
+                actual += separador + usuario;
+                separador = ", ";
+            }
+
+            actual += ".";
+        }
+
+        partes.Add(actual);
+        return partes.Count == 1
+            ? partes
+            : partes.Select((parte, i) => $"{parte} (parte {i + 1} de {partes.Count})").ToList();
     }
 
     private async Task<IActionResult> DenegarRedirectAsync(string operacion, ApplicationUser user, string motivo, string? returnUrl)

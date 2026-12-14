@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
+using TheBuryProject.Helpers;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 
@@ -72,11 +73,13 @@ namespace TheBuryProject.Controllers
         }
 
         /// <summary>Vacío = sin costo real (vuelve al estándar). Acepta solo punto decimal (input numérico del formulario).</summary>
-        private static decimal? Parsear(string texto, string campo)
+        internal static decimal? Parsear(string texto, string campo)
         {
             texto = texto.Trim();
             if (texto.Length == 0)
                 return null;
+            if (DecimalParsingHelper.EsMontoAmbiguo(texto))
+                throw new InvalidOperationException($"El {campo} \"{texto}\" es ambiguo: escribilo sin separador de miles y con hasta dos decimales.");
             if (!decimal.TryParse(texto, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var valor))
                 throw new InvalidOperationException($"El {campo} no es un importe válido.");
             return valor;

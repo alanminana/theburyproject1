@@ -157,7 +157,14 @@
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">@registro.Modulo</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">@registro.Entidad</td>
                                 <td class="seg-col-detail px-6 py-4 text-sm text-slate-400">
-                                    <span class="seg-detail" title="@registro.Detalle">@registro.Detalle</span>
+                                    @if (registro.Detalle?.Length > 80)
+                                    {
+                                        <details class="seg-detail-more"><summary><span class="seg-detail">@registro.Detalle</span></summary></details>
+                                    }
+                                    else
+                                    {
+                                        <span class="seg-detail" title="@registro.Detalle">@registro.Detalle</span>
+                                    }
                                 </td>
                             </tr>
                         }

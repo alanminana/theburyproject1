@@ -16,6 +16,7 @@ public class TrasladoDolaresViewModel
     [Required(ErrorMessage = "Ingresá los dólares a trasladar")]
     [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "El importe debe estar entre US$ 0,01 y US$ 1.000.000")]
     [Display(Name = "Dólares a trasladar (US$)")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal? MontoUsd { get; set; }
 
     [Required(ErrorMessage = "Indicá el motivo del traslado")]

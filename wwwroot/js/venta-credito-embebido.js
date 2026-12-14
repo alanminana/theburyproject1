@@ -306,6 +306,8 @@
 
     function wireBotonesEmbebidos() {
         const btnConfirmar = contenedor.querySelector('[data-credito-embebido-confirmar]');
+        // Guarda por fetch, sin submit: input-rules.js frena el click si hay un importe ambiguo (anticipo, gastos, dólares).
+        btnConfirmar?.setAttribute('data-exige-montos', '#credito-embebido-contenedor');
         const feedback = contenedor.querySelector('#credito-embebido-confirmar-feedback');
         // VENTA-CREDITO-ARQUITECTURA-VISUAL-02 (§9): sólo existe en el markup cuando el
         // servidor ya confirma Model.CreditoEstaConfigurado (ver _ConfigurarVentaEmbebida.cshtml)

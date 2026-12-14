@@ -26,6 +26,7 @@ namespace TheBuryProject.ViewModels
         [Required(ErrorMessage = "Los gastos administrativos son requeridos")]
         [Range(0, 999999.99, ErrorMessage = "Los gastos deben estar entre $0 y $999,999.99")]
         [Display(Name = "Gastos Administrativos ($)")]
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal GastosAdministrativos { get; set; } = 0m;
 
         [Required(ErrorMessage = "El mínimo de cuotas es requerido")]

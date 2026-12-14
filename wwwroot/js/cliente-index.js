@@ -104,7 +104,7 @@
                     }
 
                     if (errDiv && Array.isArray(data.errores) && data.errores.length > 0) {
-                        errDiv.innerHTML = data.errores.join('<br>');
+                        errDiv.innerText = data.errores.join('\n');
                         errDiv.classList.remove('hidden');
                     }
                 })

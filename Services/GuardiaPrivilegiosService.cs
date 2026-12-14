@@ -349,6 +349,9 @@ public class GuardiaPrivilegiosService : IGuardiaPrivilegiosService
                 return GuardiaResultado.Ok;
             }
 
+            // Lo que la operación dejó agregado sin guardar (su evento de auditoría) se confirma junto con el cambio.
+            await _context.SaveChangesAsync();
+
             string? violacion = null;
             if (habiaSuperAdmin && !await ExisteSuperAdminActivoAsync())
                 violacion = MensajeUltimoSuperAdmin;

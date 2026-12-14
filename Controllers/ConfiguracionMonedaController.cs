@@ -41,7 +41,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "configure")]
-        public async Task<IActionResult> GuardarVueltoDolares(decimal? vueltoMaximoUsd, string? motivo, CancellationToken cancellationToken)
+        public async Task<IActionResult> GuardarVueltoDolares([TheBuryProject.Validation.MontoSinAmbiguedad] decimal? vueltoMaximoUsd, string? motivo, CancellationToken cancellationToken)
         {
             if (_vueltoDolares is null || _cajaDolares?.MotivoNoDisponible() is not null)
                 return Volver(ResultadoOperacionDolar.Falla("La caja en dólares no está disponible en esta instalación."));

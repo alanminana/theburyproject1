@@ -202,7 +202,7 @@ namespace TheBuryProject.Controllers
 
         [HttpPost]
         [PermisoRequerido(Modulo = "precios", Accion = "apply")]
-        public async Task<IActionResult> FijarPrecio(int listaId, int productoId, decimal? precio, string? notas)
+        public async Task<IActionResult> FijarPrecio(int listaId, int productoId, [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? precio, string? notas)
         {
             var vm = await ArmarFijarPrecioAsync(listaId, productoId);
             if (vm is null)
@@ -213,7 +213,8 @@ namespace TheBuryProject.Controllers
 
             if (!precio.HasValue || precio.Value <= 0)
             {
-                ViewBag.Error = "Ingresá un precio mayor a cero.";
+                ViewBag.Error = ModelState[nameof(precio)]?.Errors.FirstOrDefault()?.ErrorMessage
+                    ?? "Ingresá un precio mayor a cero.";
                 return View("FijarPrecio_tw", vm);
             }
 
