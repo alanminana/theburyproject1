@@ -3174,3 +3174,19 @@ desde Devoluciones la devolución de una orden cuyo stock ya volvió desde Merca
 
 **NO VALIDADO.** PDF en Safari real; OAuth con una cuenta real; lector de pantalla y dispositivos físicos. Sin
 aceptación visual del propietario.
+
+## Seguridad, contratos e Identity (2026-12-14)
+
+Rama `task/cierre-seguridad-contratos-identity`. Sin migraciones, textos contractuales ni cambios de roles.
+
+| Código | Resultado |
+|---|---|
+| I-12 / I-14 plantillas de contrato | El cartel dice si el contrato impreso coincide con la plantilla en uso, si difiere (botón «Aplicar al impreso», `configuracion.update`) o si el texto se administra en Documentos › Plantillas. Rótulos «En uso» y «Activa, sin uso» |
+| DEF-12 Mercado Libre | «Probar conexión» solo se muestra con `mercadolibre.connect`; el error ya no expone el detalle técnico |
+| I-17 Mi perfil | Guardar el teléfono no cierra las otras sesiones. Misma regla de teléfono que la edición de usuarios |
+| T2-06 validación en el navegador | `jquery-validation` 1.22.1. Pantallas sin cambios: 26 formularios comparados con la versión anterior |
+
+Plantillas revisada a 1440, 1024 y 390 en los tres estados, con rol que edita y rol que solo consulta, teclado y confirmación.
+Perfil: 25 guardados seguidos en Firefox y Chromium con dos sesiones abiertas, sin perder ninguna.
+
+**NO VALIDADO.** Guardado con las plantillas definitivas e impresión en papel. Sin aceptación visual del propietario.
