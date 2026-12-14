@@ -3135,9 +3135,10 @@ reserva su alto: al borrarse, «Guardar» subía y el primer clic se perdía. Re
 **Estado: REQUIERE AJUSTE** por lo siguiente.
 
 **Pendiente de decisión (sin implementar).**
-- Guardar el teléfono en Mi perfil renueva el sello de seguridad y cierra las otras sesiones. La propia ya no se pierde en Firefox.
 - Una cuenta con 2FA activo no puede ingresar: revisar la base real antes de desplegar.
 - DEF-03 (anticipos en el detalle de CxP) y DEF-09 (vista previa de documentos): propuestas entregadas.
+
+**Resuelto después (I-17, 2026-12-14).** Guardar el teléfono en Mi perfil ya no cierra las otras sesiones.
 
 **Defectos menores conocidos.** Un rechazo en Devolución pierde lo cargado. Los demás se corrigieron el 2026-12-14.
 
