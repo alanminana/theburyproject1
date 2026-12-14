@@ -978,6 +978,99 @@ public partial class MercadoLibreOrderServiceTests : IDisposable
             orderId, MercadoLibreDevolucionEstado.StockReingresado, null, "tester"));
     }
 
+    /// <summary>El stock de una orden vuelve una sola vez aunque un reclamo posterior haya pisado el estado «stock reingresado».</summary>
+    [Theory]
+    [InlineData(false, false)] // volvió por la devolución; se intenta por un reclamo nuevo
+    [InlineData(false, true)]  // volvió por la devolución; un reclamo reabre la orden y se intenta otra vez por la devolución
+    [InlineData(true, false)]  // volvió por un reclamo; se intenta por otro reclamo
+    [InlineData(true, true)]   // volvió por un reclamo; otro reclamo reabre la orden y se intenta por la devolución
+    public async Task Devolucion_StockYaReingresado_NoVuelveASumarPorNingunCamino(bool primeroPorReclamo, bool despuesPorDevolucion)
+    {
+        var (_, _, productoId, itemId) = await SembrarBaseAsync(stockInicial: 10m);
+        var orderId = await SembrarOrdenAsync(itemId, 4010, cantidad: 2);
+        await _servicio.CrearVentaInternaAsync(orderId, "tester");
+
+        if (primeroPorReclamo)
+            await ResolverReclamoNuevoAsync(MercadoLibreClaimAccionStock.ReingresarStock);
+        else
+            await _servicio.DecidirDevolucionAsync(orderId, MercadoLibreDevolucionEstado.StockReingresado, null, "tester");
+        Assert.Equal(10m, await StockAsync());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            if (!despuesPorDevolucion)
+            {
+                await ResolverReclamoNuevoAsync(MercadoLibreClaimAccionStock.ReingresarStock);
+                return;
+            }
+            await _servicio.SimularClaimAsync(orderId, MercadoLibreClaimTipo.Devolucion, "otro", "tester");
+            await _servicio.DecidirDevolucionAsync(orderId, MercadoLibreDevolucionEstado.StockReingresado, null, "tester");
+        });
+
+        Assert.Equal("El stock de esta devolución ya fue reingresado.", ex.Message);
+        Assert.Equal(10m, await StockAsync());
+        Assert.Equal(1, await _context.MovimientosStock.CountAsync(m => m.Tipo == TipoMovimiento.Entrada));
+
+        // El reclamo que quedó abierto se puede cerrar sin mover stock.
+        var pendiente = await _context.MercadoLibreClaims.SingleAsync(c => c.Estado == MercadoLibreClaimEstado.PendienteRevision);
+        await _servicio.ResolverClaimAsync(
+            pendiente.Id, MercadoLibreClaimAccionStock.NoReingresar, MercadoLibreClaimAccionEconomica.SinImpacto, null, null, "tester");
+        Assert.Equal(10m, await StockAsync());
+
+        async Task<decimal> StockAsync() => (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == productoId)).StockActual;
+
+        async Task ResolverReclamoNuevoAsync(MercadoLibreClaimAccionStock accion)
+        {
+            Assert.True((await _servicio.SimularClaimAsync(orderId, MercadoLibreClaimTipo.Devolucion, "QA", "tester")).Ok);
+            var reclamo = await _context.MercadoLibreClaims.SingleAsync(c => c.Estado == MercadoLibreClaimEstado.PendienteRevision);
+            await _servicio.ResolverClaimAsync(reclamo.Id, accion, MercadoLibreClaimAccionEconomica.SinImpacto, null, null, "tester");
+        }
+    }
+
+    /// <summary>Si la venta ya se canceló (devuelve su stock) o tiene una devolución viva en el módulo Devoluciones, Mercado Libre no vuelve a sumar.</summary>
+    [Theory]
+    [InlineData(true, null, false)]
+    [InlineData(true, null, true)]
+    [InlineData(false, EstadoDevolucion.Pendiente, false)]
+    [InlineData(false, EstadoDevolucion.Completada, true)]
+    [InlineData(false, EstadoDevolucion.Rechazada, false)] // no movió stock: el reingreso sigue habilitado
+    public async Task Devolucion_VentaCanceladaOYaDevuelta_NoVuelveASumar(bool cancelada, EstadoDevolucion? devolucion, bool porReclamo)
+    {
+        var (_, _, productoId, itemId) = await SembrarBaseAsync(stockInicial: 10m);
+        var orderId = await SembrarOrdenAsync(itemId, 4020, cantidad: 2);
+        await _servicio.CrearVentaInternaAsync(orderId, "tester");
+        await _servicio.SimularClaimAsync(orderId, MercadoLibreClaimTipo.Devolucion, "QA", "tester");
+        var reclamoId = await _context.MercadoLibreClaims.Select(c => c.Id).SingleAsync();
+        var venta = await _context.Ventas.SingleAsync();
+        if (cancelada)
+            venta.Estado = EstadoVenta.Cancelada;
+        if (devolucion is { } estado)
+            _context.Devoluciones.Add(new Devolucion
+            {
+                VentaId = venta.Id, ClienteId = venta.ClienteId!.Value, NumeroDevolucion = "DEV-QA", Estado = estado, Descripcion = "QA", FechaDevolucion = DateTime.UtcNow
+            });
+        await _context.SaveChangesAsync();
+
+        Task Reingresar() => porReclamo
+            ? _servicio.ResolverClaimAsync(reclamoId, MercadoLibreClaimAccionStock.ReingresarStock, MercadoLibreClaimAccionEconomica.SinImpacto, null, null, "tester")
+            : _servicio.DecidirDevolucionAsync(orderId, MercadoLibreDevolucionEstado.StockReingresado, null, "tester");
+
+        var entradas = 0;
+        if (devolucion == EstadoDevolucion.Rechazada)
+        {
+            await Reingresar();
+            entradas = 1;
+        }
+        else
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(Reingresar);
+            Assert.StartsWith(cancelada ? "La venta de esta orden está cancelada" : "La venta de esta orden ya tiene una devolución registrada", ex.Message);
+        }
+
+        Assert.Equal(8m + entradas * 2m, (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == productoId)).StockActual);
+        Assert.Equal(entradas, await _context.MovimientosStock.CountAsync(m => m.Tipo == TipoMovimiento.Entrada));
+    }
+
     [Fact]
     public async Task Devolucion_DecisionNoReingresa_NoTocaStock()
     {

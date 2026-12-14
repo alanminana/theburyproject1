@@ -997,11 +997,11 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException(
                     "La liquidacion de una orden operativa simulada local requiere ModoSimulacion=true.");
 
-            if (orden.VentaId is null || orden.EstadoInterno != MercadoLibreOrderEstadoInterno.VentaCreada)
-                throw new InvalidOperationException("Solo se liquidan órdenes con venta interna creada.");
-
             if (orden.MovimientoCajaId is not null)
                 throw new InvalidOperationException("La orden ya tiene una liquidación registrada.");
+
+            if (orden.VentaId is null || orden.EstadoInterno != MercadoLibreOrderEstadoInterno.VentaCreada)
+                throw new InvalidOperationException("Solo se liquidan órdenes con venta interna creada.");
 
             var apertura = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(usuario)
                 ?? throw new InvalidOperationException(
@@ -1016,6 +1016,8 @@ namespace TheBuryProject.Services
             if (esSimuladaOperativa)
                 observaciones += " Liquidacion de orden operativa simulada local; no se llamo a Mercado Libre.";
 
+            // El ingreso y la orden liquidada se confirman juntos: sueltos, dos liquidaciones simultáneas dejaban dos ingresos.
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync(ct) : null;
             var movimiento = await _cajaService.RegistrarMovimientoAsync(new MovimientoCajaViewModel
             {
                 AperturaCajaId = apertura.Id,
@@ -1054,7 +1056,8 @@ namespace TheBuryProject.Services
                 CreatedBy = usuario
             });
 
-            await _context.SaveChangesAsync(ct);
+            await GuardarOrdenAsync(ct);
+            if (transaccion != null) await transaccion.CommitAsync(ct);
         }
 
         // ------------------------------------------------------------------
@@ -1077,12 +1080,15 @@ namespace TheBuryProject.Services
             if (orden.DevolucionEstado == MercadoLibreDevolucionEstado.StockReingresado)
                 throw new InvalidOperationException("El stock de esta devolución ya fue reingresado.");
 
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync(ct) : null;
             if (decision == MercadoLibreDevolucionEstado.StockReingresado)
             {
                 if (orden.Venta is null)
                     throw new InvalidOperationException("No hay venta interna: no corresponde reingresar stock.");
 
-                var referencia = $"Devolución ML {orden.MeliOrderId} (venta {orden.Venta.Numero})";
+                await AsegurarStockSinReingresarAsync(orden, orden.Venta, ct);
+
+                var referencia = ReferenciaDevolucion(orden, orden.Venta);
 
                 var entradas = orden.Venta.Detalles
                     .Where(d => !d.IsDeleted)
@@ -1095,6 +1101,7 @@ namespace TheBuryProject.Services
                         d.ProductoId, d.Cantidad, referencia, d.CostoUnitarioAlMomento, "VentaDetalleSnapshot"))
                     .ToList();
 
+                // El reingreso y la orden resuelta se confirman juntos: sueltos, dos decisiones simultáneas devolvían el stock dos veces.
                 await _movimientoStockService.RegistrarEntradasAsync(
                     entradas, $"Devolución Mercado Libre — orden {orden.MeliOrderId}", usuario, costos: costos);
             }
@@ -1112,7 +1119,49 @@ namespace TheBuryProject.Services
                 CreatedBy = usuario
             });
 
-            await _context.SaveChangesAsync(ct);
+            await GuardarOrdenAsync(ct);
+            if (transaccion != null) await transaccion.CommitAsync(ct);
+        }
+
+        private static string ReferenciaDevolucion(MercadoLibreOrder orden, Venta venta) => $"Devolución ML {orden.MeliOrderId} (venta {venta.Numero})";
+
+        /// <summary>
+        /// El stock de una orden vuelve una sola vez, por la devolución, por un reclamo o por el módulo de Ventas. Mira lo que lo devolvió y no solo el
+        /// estado de la orden, que un reclamo posterior pisa. Se llama dentro de la transacción del reingreso: el lock de la venta, el mismo que toman
+        /// su cancelación y sus devoluciones, hace que dos reingresos simultáneos se esperen y el segundo vea al primero.
+        /// </summary>
+        private async Task AsegurarStockSinReingresarAsync(MercadoLibreOrder orden, Venta venta, CancellationToken ct)
+        {
+            var estadoVenta = await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, venta.Id, ct);
+
+            var referencia = ReferenciaDevolucion(orden, venta);
+            var productos = venta.Detalles.Select(d => d.ProductoId).Distinct().ToList();
+            if (orden.DevolucionEstado == MercadoLibreDevolucionEstado.StockReingresado
+                || await _context.MercadoLibreClaims.AnyAsync(c => c.MercadoLibreOrderId == orden.Id
+                    && c.Estado == MercadoLibreClaimEstado.Resuelto && c.AccionStock == MercadoLibreClaimAccionStock.ReingresarStock, ct)
+                || await _context.MovimientosStock.AnyAsync(m => productos.Contains(m.ProductoId)
+                    && m.Tipo == TipoMovimiento.Entrada && m.Referencia == referencia, ct))
+                throw new InvalidOperationException("El stock de esta devolución ya fue reingresado.");
+
+            if (estadoVenta == EstadoVenta.Cancelada)
+                throw new InvalidOperationException("La venta de esta orden está cancelada: su stock ya fue reingresado.");
+
+            if (await _context.Devoluciones.AnyAsync(d => d.VentaId == venta.Id
+                    && d.Estado != EstadoDevolucion.Rechazada && d.Estado != EstadoDevolucion.Cancelada, ct))
+                throw new InvalidOperationException(
+                    "La venta de esta orden ya tiene una devolución registrada en Devoluciones: el stock se reingresa desde ahí.");
+        }
+
+        private async Task GuardarOrdenAsync(CancellationToken ct)
+        {
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new InvalidOperationException("La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+            }
         }
 
         public async Task<MercadoLibreOrderSimulationResult> SimularClaimAsync(
@@ -1233,6 +1282,8 @@ namespace TheBuryProject.Services
                 if (accionStock == MercadoLibreClaimAccionStock.ReingresarStock)
                 {
                     var venta = claim.Order.Venta!;
+                    await AsegurarStockSinReingresarAsync(claim.Order, venta, ct);
+
                     var referencia = $"Claim ML {claim.MercadoLibreClaimId ?? claim.Id.ToString()} (orden {claim.Order.MeliOrderId})";
 
                     var entradas = venta.Detalles
@@ -1301,7 +1352,7 @@ namespace TheBuryProject.Services
                     CreatedBy = usuario
                 });
 
-                await _context.SaveChangesAsync(ct);
+                await GuardarOrdenAsync(ct);
                 await transaction.CommitAsync(ct);
             }
             catch
