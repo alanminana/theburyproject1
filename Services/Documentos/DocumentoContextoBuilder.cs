@@ -124,7 +124,7 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("empresa.jurisdiccion", empresa.Jurisdiccion);
             ctx.Set("empresa.nombreComercial", string.IsNullOrWhiteSpace(empresa.NombreComercial) ? empresa.Nombre : empresa.NombreComercial);
             ctx.Set("empresa.titular", empresa.Nombre);
-            ctx.Set("empresa.titularDni", empresa.Dni);
+            ctx.Set("empresa.titularDni", NumeroDocumentoTexto("DNI", empresa.Dni)); // se guarda sin puntos y se imprime como el del comprador
             ctx.Set("empresa.direccionCompleta", string.IsNullOrWhiteSpace(empresa.DomicilioCompleto) ? empresa.Domicilio : empresa.DomicilioCompleto);
             ctx.Set("empresa.localidad", empresa.Ciudad);
             // Datos de empresa que no son variables de plantilla pero que el contexto necesita más adelante.
@@ -143,7 +143,7 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("empresa.jurisdiccion", p?.Jurisdiccion);
             ctx.Set("empresa.nombreComercial", p?.NombreVendedor);
             ctx.Set("empresa.titular", p?.NombreVendedor);
-            ctx.Set("empresa.titularDni", p?.DniVendedor);
+            ctx.Set("empresa.titularDni", NumeroDocumentoTexto("DNI", p?.DniVendedor));
             ctx.Set("empresa.direccionCompleta", p?.DomicilioVendedor);
             ctx.Set("empresa.localidad", p?.CiudadFirma);
         }

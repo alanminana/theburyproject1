@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Documentos;
 using TheBuryProject.Services.Interfaces;
 
@@ -189,7 +191,7 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
         var empresa = await Context.EmpresasConfiguracion.SingleAsync();
 
         Assert.Equal("Javier Martinez", empresa.Nombre);
-        Assert.Equal("37.898.524", empresa.Dni);
+        Assert.Equal("37898524", empresa.Dni);           // se guarda sin puntos; el contrato lo imprime con puntos
         Assert.Equal("20-37898524-3", empresa.Cuit);
         Assert.Equal("ELECTRONICA MARTINEZ", empresa.NombreComercial);
         Assert.Equal("Av. San Martín 443", empresa.Domicilio);
@@ -203,6 +205,28 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
         await Context.SaveChangesAsync();
         await DocumentoConfiguracionCredito.ConfigurarAsync(Context, NullLogger.Instance);
         Assert.Equal("Otro Titular", (await Context.EmpresasConfiguracion.SingleAsync()).Nombre);
+    }
+
+    [Theory]
+    [InlineData(null, "37898524")]            // se completa con el de referencia
+    [InlineData("12.345.678", "12345678")]    // ya cargado con puntos por una corrida anterior
+    [InlineData("12345678", "12345678")]
+    [InlineData("LE 123", "LE 123")]          // no es un DNI: no se toca
+    public async Task ElDni_QuedaSoloConDigitos_YLaPlantillaDeContratoSePuedeVolverAGuardar(string? cargado, string esperado)
+    {
+        Context.EmpresasConfiguracion.Add(new EmpresaConfiguracion
+        {
+            Nombre = "Titular", Dni = cargado, Domicilio = "Calle 1", Ciudad = "Monte", Jurisdiccion = "La Plata"
+        });
+        await ConfigurarAsync();
+
+        Context.ChangeTracker.Clear();
+        Assert.Equal(esperado, (await Context.EmpresasConfiguracion.SingleAsync()).Dni);
+        var editor = await new PlantillaContratoCreditoService(Context, NullLogger<PlantillaContratoCreditoService>.Instance).ObtenerParaEdicionAsync();
+        Assert.Equal(esperado, editor.DniVendedor);
+        var errores = new List<ValidationResult>();
+        Validator.TryValidateObject(editor, new ValidationContext(editor), errores, validateAllProperties: true);
+        Assert.Equal(esperado == "LE 123", errores.Any(e => e.MemberNames.Contains(nameof(editor.DniVendedor))));
     }
 
     // ------------------------------------------------------------------ CASO A: entrega + 2 cuotas

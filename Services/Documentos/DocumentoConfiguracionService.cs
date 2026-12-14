@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Validation;
 
 namespace TheBuryProject.Services.Documentos
 {
@@ -84,7 +85,7 @@ namespace TheBuryProject.Services.Documentos
             // Se guarda solo con dígitos: se copia a la plantilla de contrato, cuyo DNI exige 7 u 8 dígitos numéricos
             // (con "37.898.524" la plantilla no se podía volver a editar).
             if (dni != null)
-                dni = new string(dni.Where(char.IsDigit).ToArray());
+                dni = ValidationHelpers.OnlyDigits(dni);
 
             Largo(nombre, 200, "El nombre o razón social");
             Largo(domicilio, 300, "El domicilio");
