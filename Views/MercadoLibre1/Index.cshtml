@@ -95,6 +95,8 @@
                                                                                                        style="color:var(--green)">Activo</span></div>
                                 </div>
                                 <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+                                    @if (canConnect)
+                                    {
                                     <form asp-action="ProbarConexion" method="post" data-prevent-double-submit>
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@cuenta.Id" />
@@ -104,6 +106,7 @@
                                             <path d="M3 4v5h5"></path>
                                         </svg>Probar conexión</button>
                                     </form>
+                                    }
                                     @if (canSync)
                                     {
                                     <form asp-controller="MercadoLibre" asp-action="ImportarListings" method="post" data-prevent-double-submit>

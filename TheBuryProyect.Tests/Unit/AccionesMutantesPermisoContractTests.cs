@@ -33,7 +33,6 @@ public class AccionesMutantesPermisoContractTests
     private static readonly Dictionary<string, string> SoloViewPorDiseno = new()
     {
         ["VentaApiController.CalcularTotalesVenta"] = "cálculo puro de totales, no persiste nada",
-        ["MercadoLibreController.ProbarConexion"] = "sonda de conexión de una cuenta ya vinculada; no crea ni elimina vínculos",
     };
 
     private static bool EsMutante(MethodInfo m) =>

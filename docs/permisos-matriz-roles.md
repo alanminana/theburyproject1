@@ -68,7 +68,6 @@ Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.up
 | Ticket.CambiarEstado | exige `tickets.changestatus` o `tickets.resolve` dentro del handler según el estado destino |
 | CotizacionApi.Simular, VentaApi.CalcularTotalesVenta, Reporte.Ventas (POST) | solo `*.view`: cálculo/lectura, no persisten |
 | Credito.Create/Edit (POST) | retirados: solo redirigen |
-| MercadoLibre.ProbarConexion | sonda de cuenta ya vinculada |
 
 ## 4. Permisos del catálogo sin ningún uso en servidor ni en vistas
 
@@ -659,7 +658,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | PreguntaResponder | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | PreguntaSimular | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | Preguntas | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
-| ProbarConexion | POST | C:mercadolibre.view | Authorize() |
+| ProbarConexion | POST | C:mercadolibre.view & M:mercadolibre.connect | Authorize() |
 | SyncAplicar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | SyncPreview | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | Vincular | POST | C:mercadolibre.view & M:mercadolibre.link | Authorize() |

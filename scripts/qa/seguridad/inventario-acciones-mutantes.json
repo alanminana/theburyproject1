@@ -5708,6 +5708,7 @@
     "verbo": "POST",
     "ruta": "/MercadoLibre/ProbarConexion",
     "permisos": [
+      "mercadolibre.connect",
       "mercadolibre.view"
     ],
     "rolesRequeridos": [],

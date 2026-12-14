@@ -49,6 +49,7 @@ namespace TheBuryProject.Services
             var sw = Stopwatch.StartNew();
             bool ok;
             string mensaje;
+            string detalle;
 
             try
             {
@@ -57,11 +58,14 @@ namespace TheBuryProject.Services
 
                 ok = true;
                 mensaje = $"Conexión OK como {usuario.Nickname} (user_id {usuario.Id}, site {usuario.SiteId}).";
+                detalle = mensaje;
             }
             catch (Exception ex)
             {
                 ok = false;
-                mensaje = $"Fallo de conexión: {ex.Message}";
+                // El motivo técnico queda en el registro de sincronización; a la pantalla va un texto fijo.
+                mensaje = "No se pudo conectar con Mercado Libre. Probá de nuevo en unos minutos; si sigue fallando, volvé a conectar la cuenta.";
+                detalle = $"Fallo de conexión: {ex.Message}";
                 _logger.LogWarning(ex, "Prueba de conexión a Mercado Libre falló para cuenta {AccountId}", accountId);
             }
 
@@ -81,7 +85,7 @@ namespace TheBuryProject.Services
                 AccountId = accountId,
                 Operacion = "TestConnection",
                 Exito = ok,
-                Detalle = mensaje,
+                Detalle = detalle,
                 DuracionMs = sw.ElapsedMilliseconds
             });
 
