@@ -2812,6 +2812,11 @@ select.field {
   [data-credito-config-footer-actions]>* {
     width: 100%;
   }
+
+  /* A 1024 px el rótulo de «Generar contrato de venta» no entra en un renglón. */
+  [data-credito-config] .btn-block {
+    white-space: normal;
+  }
 }
 
 @media(min-width:1280px) {
