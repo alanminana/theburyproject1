@@ -23,7 +23,7 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ITerminosCondicionesService _terminosCondicionesService;
         private readonly ILogger<LoginModel> _logger;
-        private readonly ISeguridadAuditoriaService? _auditoria;
+        private readonly ISeguridadAuditoriaService _auditoria;
 
         /// <summary>SEG-BAJA: un evento de login fallido/bloqueo por usuario+IP cada esta ventana (acota el volumen de la tabla).</summary>
         internal static readonly TimeSpan VentanaAuditoriaAcceso = TimeSpan.FromMinutes(5);
@@ -33,7 +33,7 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
             UserManager<ApplicationUser> userManager,
             ITerminosCondicionesService terminosCondicionesService,
             ILogger<LoginModel> logger,
-            ISeguridadAuditoriaService? auditoria = null)
+            ISeguridadAuditoriaService auditoria = null)
         {
             _auditoria = auditoria;
             _signInManager = signInManager;

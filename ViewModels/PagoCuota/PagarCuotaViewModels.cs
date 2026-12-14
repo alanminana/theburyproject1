@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
-using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.ViewModels.PagoCuota;

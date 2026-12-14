@@ -2482,10 +2482,10 @@ namespace TheBuryProject.Services
 
             if (_context.Database.IsSqlServer())
             {
-#pragma warning disable EF1002 // identificador generado localmente (hex), no parametrizable
+#pragma warning disable EF1002, EF1003 // identificador generado localmente (hex), no parametrizable
                 await _context.Database.ExecuteSqlRawAsync("SAVE TRANSACTION " + nombre);
                 return async () => await _context.Database.ExecuteSqlRawAsync("ROLLBACK TRANSACTION " + nombre);
-#pragma warning restore EF1002
+#pragma warning restore EF1002, EF1003
             }
 
             return null;
