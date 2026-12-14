@@ -4,6 +4,8 @@
     var puedeEditar = User.TienePermiso("configuracion", "update");
     // Mismo tope que valida el servidor al guardar.
     var maximo = TheBuryProject.Validation.MontoArgentinoAttribute.Maximo;
+    // Motivo por el que el servidor rechazó ese importe (null si no lo rechazó).
+    string? Rechazo(string campo) => ViewData.ModelState[campo]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
 @section Styles {
@@ -26,7 +28,7 @@
 
     <div class="cfg-layout">
         <form asp-controller="ServiciosVenta" asp-action="Guardar" method="post" id="servicios-venta-form" class="cfg-main"
-              data-cfg-form data-prevent-double-submit>
+              data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData["CfgRechazado"] is true ? "si" : "no")">
             @Html.AntiForgeryToken()
 
             <section class="cfg-card" aria-labelledby="sv-envios-title">
@@ -42,7 +44,7 @@
                         <input type="hidden" asp-for="Envios[i].Tipo" />
                         <div class="cfg-sv__nombre">
                             @item.Nombre
-                            @if (item.Precio == 0m)
+                            @if (item.Precio == 0m && Rechazo($"Envios[{i}].Precio") == null)
                             {
                                 <span class="badge-erp badge-erp-warning">Sin precio cargado</span>
                             }
@@ -54,10 +56,10 @@
                             <div class="cfg-afijo cfg-afijo--pre">
                                 <span aria-hidden="true">$</span>
                                 <input asp-for="Envios[i].Precio" id="envio-precio-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.PrecioUsd.HasValue ? $"envio-precio-ref-{i} " : "")envio-precio-@i-error" data-cfg-validar
+                                       aria-describedby="@(item.PrecioUsd.HasValue ? $"envio-precio-ref-{i} " : "")envio-precio-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Envios[{i}].Precio") != null ? "true" : null)"
                                        data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
                             </div>
-                            <span class="cfg-error" id="envio-precio-@i-error" role="alert"></span>
+                            <span class="cfg-error" id="envio-precio-@i-error" role="alert">@Rechazo($"Envios[{i}].Precio")</span>
                             @if (item.PrecioUsd.HasValue)
                             {
                                 <p class="cfg-sv__ref" id="envio-precio-ref-@i" data-ref-usd>Precio: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.PrecioUsd!.Value)</p>
@@ -69,10 +71,10 @@
                             <div class="cfg-afijo cfg-afijo--pre">
                                 <span aria-hidden="true">$</span>
                                 <input asp-for="Envios[i].Costo" id="envio-costo-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.CostoUsd.HasValue ? $"envio-costo-ref-{i} " : "")envio-costo-@i-error" data-cfg-validar
+                                       aria-describedby="@(item.CostoUsd.HasValue ? $"envio-costo-ref-{i} " : "")envio-costo-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Envios[{i}].Costo") != null ? "true" : null)"
                                        data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
                             </div>
-                            <span class="cfg-error" id="envio-costo-@i-error" role="alert"></span>
+                            <span class="cfg-error" id="envio-costo-@i-error" role="alert">@Rechazo($"Envios[{i}].Costo")</span>
                             @if (item.CostoUsd.HasValue)
                             {
                                 <p class="cfg-sv__ref" id="envio-costo-ref-@i" data-ref-usd>Costo: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.CostoUsd!.Value)</p>
@@ -96,7 +98,7 @@
                         <input type="hidden" asp-for="Armados[i].Tipo" />
                         <div class="cfg-sv__nombre">
                             @item.Nombre
-                            @if (item.Precio == 0m)
+                            @if (item.Precio == 0m && Rechazo($"Armados[{i}].Precio") == null)
                             {
                                 <span class="badge-erp badge-erp-warning">Sin precio cargado</span>
                             }
@@ -108,10 +110,10 @@
                             <div class="cfg-afijo cfg-afijo--pre">
                                 <span aria-hidden="true">$</span>
                                 <input asp-for="Armados[i].Precio" id="armado-precio-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.PrecioUsd.HasValue ? $"armado-precio-ref-{i} " : "")armado-precio-@i-error" data-cfg-validar
+                                       aria-describedby="@(item.PrecioUsd.HasValue ? $"armado-precio-ref-{i} " : "")armado-precio-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Armados[{i}].Precio") != null ? "true" : null)"
                                        data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
                             </div>
-                            <span class="cfg-error" id="armado-precio-@i-error" role="alert"></span>
+                            <span class="cfg-error" id="armado-precio-@i-error" role="alert">@Rechazo($"Armados[{i}].Precio")</span>
                             @if (item.PrecioUsd.HasValue)
                             {
                                 <p class="cfg-sv__ref" id="armado-precio-ref-@i" data-ref-usd>Precio: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.PrecioUsd!.Value)</p>
@@ -123,10 +125,10 @@
                             <div class="cfg-afijo cfg-afijo--pre">
                                 <span aria-hidden="true">$</span>
                                 <input asp-for="Armados[i].Costo" id="armado-costo-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.CostoUsd.HasValue ? $"armado-costo-ref-{i} " : "")armado-costo-@i-error" data-cfg-validar
+                                       aria-describedby="@(item.CostoUsd.HasValue ? $"armado-costo-ref-{i} " : "")armado-costo-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Armados[{i}].Costo") != null ? "true" : null)"
                                        data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
                             </div>
-                            <span class="cfg-error" id="armado-costo-@i-error" role="alert"></span>
+                            <span class="cfg-error" id="armado-costo-@i-error" role="alert">@Rechazo($"Armados[{i}].Costo")</span>
                             @if (item.CostoUsd.HasValue)
                             {
                                 <p class="cfg-sv__ref" id="armado-costo-ref-@i" data-ref-usd>Costo: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.CostoUsd!.Value)</p>

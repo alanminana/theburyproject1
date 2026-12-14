@@ -46,9 +46,27 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "No se pudieron guardar los prefijos de numeración");
                 TempData["Error"] = ex.Message;
+                return await DevolverRechazadoAsync(modelo);
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // Nada se guardó: la pantalla vuelve con lo que la persona escribió, para corregir solo lo que está mal.
+        private async Task<IActionResult> DevolverRechazadoAsync(PrefijosNumeracionAdminViewModel enviado)
+        {
+            var modelo = await ConstruirModeloAsync();
+            var items = enviado.Items ?? new();
+
+            // Los índices del formulario son los de la pantalla; si no coinciden (pedido armado a mano) no hay dónde mostrarlo.
+            if (!items.Select(i => i.Tipo).SequenceEqual(modelo.Items.Select(i => i.Tipo)))
+                return RedirectToAction(nameof(Index));
+
+            for (var i = 0; i < items.Count; i++)
+                modelo.Items[i].Prefijo = items[i].Prefijo ?? string.Empty;
+
+            ViewData["CfgRechazado"] = true;
+            return View("Index_tw", modelo);
         }
 
         private async Task<PrefijosNumeracionAdminViewModel> ConstruirModeloAsync()
@@ -63,6 +81,7 @@ namespace TheBuryProject.Controllers
                     Prefijo = p.Prefijo,
                     PrefijoPorDefecto = p.PrefijoPorDefecto,
                     Ejemplo = p.Tipo.Ejemplo(p.Prefijo),
+                    SufijoEjemplo = p.Tipo.Ejemplo(string.Empty),
                     LongitudMaxima = p.Tipo.LongitudMaxima()
                 });
             }

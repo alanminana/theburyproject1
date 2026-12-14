@@ -50,6 +50,8 @@
 .ml-img-preview { display: flex; flex-wrap: wrap; gap: 10px; }
 .ml-img-thumb { position: relative; width: 84px; height: 84px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: block; background: var(--panel-2); }
 .ml-img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ml-img-thumb img[hidden] { display: none; }
+.ml-img-thumb.no-preview { display: grid; place-items: center; }
 .ml-img-remove { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 6px; border: 0; background: color-mix(in srgb, var(--pal-black) 55%, transparent); color: var(--pal-white); cursor: pointer; line-height: 1; }
 .ml-img-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--amber); }
 /* Scopeado a .ml-canvas: con !important global pisaba el patrón responsive

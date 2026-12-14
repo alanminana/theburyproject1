@@ -1649,8 +1649,8 @@ namespace TheBuryProject.Services
                     worksheet.Cell(row, 6).Value = item.CostoUnitarioAlMomento;
                     worksheet.Cell(row, 7).Value = item.CostoTotalAlMomento;
                     worksheet.Cell(row, 8).Value = item.ImpactoValorizado;
-                    worksheet.Cell(row, 9).Value = item.FuenteCosto;
-                    worksheet.Cell(row, 10).Value = item.Referencia ?? string.Empty;
+                    worksheet.Cell(row, 9).Value = Helpers.FuenteCostoUi.Legible(item.FuenteCosto);
+                    worksheet.Cell(row, 10).Value = Helpers.ReferenciaStockUi.Legible(item.Referencia) ?? string.Empty;
                     worksheet.Cell(row, 11).Value = item.Motivo ?? string.Empty;
                     worksheet.Cell(row, 12).Value = item.CreatedBy ?? string.Empty;
                     row++;
