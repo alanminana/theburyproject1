@@ -3264,7 +3264,7 @@ Evidencias: `D:\git\QA-AUDITORIA\integridad-datos-20261214`.
 | Ganancia en pesos (Producto) | «-3,5» conserva la coma y el signo con el navegador en inglés; WebKit guardaba -35. «-9.500,50» se entiende en los tres motores |
 | Venta en dólares billete (laboratorio) | El servidor rechaza «1.500» por ambiguo y no confirma. Con Pesos elegido no bloquea |
 | Venta | Si otra venta tomó la misma unidad, o alguien ya anuló la factura, se dice el motivo en vez de un error técnico |
-| Venta, eliminar | Una venta sin confirmar libera su unidad con serie. Si cambió mientras se eliminaba, se avisa y no se toca nada |
+| Venta, eliminar | Una venta sin confirmar libera su unidad con serie, también la convertida desde una cotización. Si cambió mientras se eliminaba, se avisa y no se toca nada |
 | Devolución | Rechazar, Cancelar, Crear RMA y Vincular comprobante conservan lo escrito si el servidor rechaza |
 | Usuarios | «Inactivo» trae las cuentas inactivas y conserva los demás filtros |
 | Comisiones | En teléfono, el detalle no repite los encabezados |
@@ -3277,6 +3277,7 @@ Dashboard, notificaciones, Categorías y Marcas con roles restringidos; nota de 
 unidades globales y páginas de Movimientos; orden con varios productos; venta y devolución de una unidad con serie. Chromium a 1440, 1024, 768 y 390.
 
 **Defectos conocidos.** «Actividad reciente» del Dashboard atrasa tres horas las ventas. Una unidad que quedó ocupada por una venta eliminada antes de este cambio no se libera sola.
+Una cotización con unidad con serie elegida se convierte en venta pero no se puede confirmar («no está disponible (estado: Vendida)»); cancelar esa venta deja la unidad ocupada.
 
 **NO VALIDADO.** Safari físico, táctil, lector de pantalla, impresora, cuenta real de Mercado Libre, pantallas en dólares y error de carga del listado de Proveedores.
 Sin aceptación visual del propietario.
