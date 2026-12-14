@@ -273,6 +273,9 @@
             ((el._irMal && el.value === el._irPrev) || el.validity.badInput);
     }
 
+    // Para las pantallas que redibujan sus campos: el que está sin corregir se conserva (ver el carrito del Cotizador).
+    window.montoSinCorregir = sinCorregir;
+
     function visible(el) {
         return el.getClientRects().length > 0;
     }
@@ -281,9 +284,9 @@
         return sinCorregir(el) && visible(el);
     }
 
-    // El importe sin corregir puede haber quedado en otra pestaña del formulario: se la abre para mostrar el aviso.
+    // El importe sin corregir puede haber quedado oculto, él o la pestaña que lo contiene: se lo abre para mostrar el aviso.
     function traerALaVista(el) {
-        for (var zona = el.parentElement; zona && !visible(zona); zona = zona.parentElement) {
+        for (var zona = el; zona && !visible(zona); zona = zona.parentElement) {
             var boton = zona.id && document.querySelector('button[aria-controls="' + zona.id + '"], button[data-target="' + zona.id + '"]');
             if (boton) boton.click();
         }

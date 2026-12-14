@@ -444,6 +444,11 @@
     function renderProductos() {
         updateHeaderCounts();
         if (!els.productosTbody) return;
+        // Un importe todavía sin aclarar («1.500») conserva su campo: del estado saldría 1,5, sin el aviso que frena el guardado.
+        const sinAclarar = new Map();
+        els.productosTbody.querySelectorAll('[data-cotizacion-desc-importe-index]').forEach(input => {
+            if (window.montoSinCorregir?.(input)) sinAclarar.set(input.productoDeLaLinea, input);
+        });
         els.productosTbody.replaceChildren();
 
         if (state.productos.length === 0) {
@@ -483,10 +488,10 @@
                         <div class="dto-control">
                             <div class="dto-toggle" role="group" aria-label="Tipo de descuento">
                                 <button type="button" data-cotizacion-dto-modo="pct" data-index="${index}" aria-pressed="${modo === 'pct'}" class="${tienePct ? 'has-value' : ''}" aria-label="Descuento en porcentaje">%</button>
-                                <button type="button" data-cotizacion-dto-modo="importe" data-index="${index}" aria-pressed="${modo === 'importe'}" class="${tieneImporte ? 'has-value' : ''}" aria-label="Descuento en pesos">$</button>
+                                <button type="button" data-cotizacion-dto-modo="importe" data-index="${index}" aria-controls="cotizacion-desc-importe-${index}" aria-pressed="${modo === 'importe'}" class="${tieneImporte ? 'has-value' : ''}" aria-label="Descuento en pesos">$</button>
                             </div>
                             <input type="number" value="${producto.descuentoPorcentaje ?? ''}" min="0" max="100" step="0.01" placeholder="0" data-cotizacion-desc-pct-index="${index}" aria-label="Descuento porcentaje producto" class="mini${modo === 'pct' ? '' : ' hidden'}">
-                            <input type="number" value="${producto.descuentoImporte ?? ''}" min="0" step="0.01" placeholder="0" data-cotizacion-desc-importe-index="${index}" aria-label="Descuento importe producto" class="mini${modo === 'importe' ? '' : ' hidden'}">
+                            <input type="number" value="${producto.descuentoImporte ?? ''}" min="0" step="0.01" placeholder="0" id="cotizacion-desc-importe-${index}" data-cotizacion-desc-importe-index="${index}" aria-label="Descuento importe producto" class="mini${modo === 'importe' ? '' : ' hidden'}">
                         </div>
                     </div>`}
                     <div class="cart-row__precio" data-cotizacion-precio-index="${index}">${precioLineaHtml(producto)}</div>
@@ -495,6 +500,16 @@
                     </button>
                 </div>${renderArmadoLinea(producto, index)}${renderUnidadLinea(producto, index)}`;
             els.productosTbody.appendChild(article);
+
+            const campo = article.querySelector('[data-cotizacion-desc-importe-index]');
+            if (!campo) return;
+            campo.productoDeLaLinea = producto;
+            const previo = sinAclarar.get(producto);
+            if (!previo) return;
+            previo.id = campo.id;
+            previo.dataset.cotizacionDescImporteIndex = String(index);
+            previo.classList.toggle('hidden', modo !== 'importe');
+            campo.replaceWith(previo, ...(previo._irAviso ? [previo._irAviso] : []));
         });
     }
 
