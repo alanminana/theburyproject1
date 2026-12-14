@@ -299,7 +299,9 @@
         if (!esMontoNumber(el)) {
             if (!/^[^.,]*,[^.,]*$/.test(texto)) return;
             e.preventDefault();
-            document.execCommand('insertText', false, texto.trim().replace(',', '.'));
+            // Firefox ya entiende la coma: con el punto "1,500" quedaría escrito 1.500 y no 1.5.
+            texto = texto.trim();
+            document.execCommand('insertText', false, GECKO ? texto : texto.replace(',', '.'));
             return;
         }
         texto = texto.replace(/\s|ARS|USD|U\$S|US\$|\$/gi, '');
