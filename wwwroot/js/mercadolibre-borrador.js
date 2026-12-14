@@ -54,23 +54,32 @@
     var urlSubir = contenedor ? contenedor.getAttribute('data-url-subir') : null;
     var borradorId = contenedor ? contenedor.getAttribute('data-borrador-id') : null;
     var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+    var pendiente;
     function parseUrls() { return (input.value || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
     function setUrls(urls) { input.value = urls.join('\n'); render(); }
     function addUrl(u) { var urls = parseUrls(); if (urls.indexOf(u) === -1) { urls.push(u); setUrls(urls); } }
     function removeUrl(u) { setUrls(parseUrls().filter(function (x) { return x !== u; })); }
     function esValida(u) { return /^https?:\/\//i.test(u); }
+    function miniatura(u) {
+        var wrap = document.createElement('div'); wrap.className = 'ml-img-thumb'; wrap.title = u;
+        var img = document.createElement('img'); img.src = u; img.alt = 'Imagen'; img.loading = 'lazy';
+        var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ml-img-remove'; btn.setAttribute('aria-label', 'Quitar imagen'); btn.textContent = '×';
+        btn.addEventListener('click', function () { removeUrl(u); });
+        wrap.appendChild(img); wrap.appendChild(btn);
+        return wrap;
+    }
     function render() {
+        clearTimeout(pendiente);
         var urls = parseUrls();
         if (preview) {
-            preview.innerHTML = '';
-            urls.forEach(function (u) {
-                if (!esValida(u)) return;
-                var wrap = document.createElement('div'); wrap.className = 'ml-img-thumb'; wrap.title = u;
-                var img = document.createElement('img'); img.src = u; img.alt = 'Imagen'; img.loading = 'lazy';
-                var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ml-img-remove'; btn.setAttribute('aria-label', 'Quitar imagen'); btn.textContent = '×';
-                btn.addEventListener('click', function () { removeUrl(u); });
-                wrap.appendChild(img); wrap.appendChild(btn); preview.appendChild(wrap);
+            // Una <img> nueva es un pedido nuevo: se conservan las miniaturas de las URL que siguen y solo se crean las que faltan.
+            var previas = Array.from(preview.children);
+            var siguen = urls.filter(esValida).map(function (u) {
+                var k = previas.findIndex(function (m) { return m.title === u; });
+                return k === -1 ? miniatura(u) : previas.splice(k, 1)[0];
             });
+            previas.forEach(function (m) { m.remove(); });
+            siguen.forEach(function (m, i) { if (preview.children[i] !== m) preview.insertBefore(m, preview.children[i] || null); });
             preview.hidden = preview.children.length === 0;
         }
         var invalidas = urls.filter(function (u) { return !esValida(u); });
@@ -104,7 +113,9 @@
         else if (status) { status.textContent = ok + ' imagen(es) agregada(s).'; }
     }
     if (fileInput) fileInput.addEventListener('change', function () { onFiles(this.files); });
-    input.addEventListener('input', render);
+    // Se espera una pausa: cada tecla de una URL a medio escribir sería un pedido a una dirección distinta. Al salir del campo, en el acto.
+    input.addEventListener('input', function () { clearTimeout(pendiente); pendiente = setTimeout(render, 400); });
+    input.addEventListener('change', render);
     if (listingType) listingType.addEventListener('change', render);
     render();
 })();
