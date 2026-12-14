@@ -519,6 +519,12 @@
         submitBulkAction(action, { sucursalId: selectedSucursalId });
     });
 
+    // Safari no enfoca un botón al hacer clic: sin esto el diálogo no sabe quién lo abrió y, al cerrarse, pierde el foco.
+    document.addEventListener('click', event => {
+        event.target.closest('.btn-open-create-user, #btnNuevoUsuario, .btn-change-pass, .btn-block-user, [data-seguridad-bulk-modal]')
+            ?.focus({ preventScroll: true });
+    }, true);
+
     document.addEventListener('click', event => {
         const createButton = event.target.closest('.btn-open-create-user, #btnNuevoUsuario');
         if (createButton) {

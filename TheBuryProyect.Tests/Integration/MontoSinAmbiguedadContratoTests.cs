@@ -7,6 +7,8 @@ using TheBuryProject.Controllers;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Models;
 using TheBuryProject.Validation;
 using TheBuryProject.ViewModels;
 
@@ -22,9 +24,30 @@ public class MontoSinAmbiguedadContratoTests
     public static IEnumerable<object[]> PropiedadesDeDinero() => new[]
     {
         new object[] { typeof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel), nameof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel.MontoIngresado) },
+        new object[] { typeof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel), nameof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel.DolaresBilleteUsd) },
         new object[] { typeof(ServicioVentaPrecioItemViewModel), nameof(ServicioVentaPrecioItemViewModel.Precio) },
         new object[] { typeof(ConfiguracionCreditoVentaViewModel), nameof(ConfiguracionCreditoVentaViewModel.GastosAdministrativos) },
         new object[] { typeof(OrdenCompraViewModel), nameof(OrdenCompraViewModel.Descuento) },
+        // I-13: importes que llegan de <input type="number"> y no tenían el marcador.
+        new object[] { typeof(ComprobanteProveedorRequest), nameof(ComprobanteProveedorRequest.ImporteNeto) },
+        new object[] { typeof(ComprobanteProveedorRequest), nameof(ComprobanteProveedorRequest.ImporteIva) },
+        new object[] { typeof(ComprobanteProveedorRequest), nameof(ComprobanteProveedorRequest.ImporteTotal) },
+        new object[] { typeof(ImputacionRequest), nameof(ImputacionRequest.Monto) },
+        new object[] { typeof(PagoProveedorRequest), nameof(PagoProveedorRequest.Monto) },
+        new object[] { typeof(AnticipoProveedorRequest), nameof(AnticipoProveedorRequest.Monto) },
+        new object[] { typeof(NotaCreditoFiscalExternaRequest), nameof(NotaCreditoFiscalExternaRequest.Importe) },
+        new object[] { typeof(AbrirCajaViewModel), nameof(AbrirCajaViewModel.MontoInicialUsd) },
+        new object[] { typeof(CerrarCajaViewModel), nameof(CerrarCajaViewModel.DolaresContados) },
+        new object[] { typeof(RecepcionDolaresViewModel), nameof(RecepcionDolaresViewModel.MontoUsd) },
+        new object[] { typeof(MovimientoCajaDolaresViewModel), nameof(MovimientoCajaDolaresViewModel.MontoUsd) },
+        new object[] { typeof(TrasladoDolaresViewModel), nameof(TrasladoDolaresViewModel.MontoUsd) },
+        new object[] { typeof(CargaManualDolarViewModel), nameof(CargaManualDolarViewModel.Compra) },
+        new object[] { typeof(CargaManualDolarViewModel), nameof(CargaManualDolarViewModel.Venta) },
+        new object[] { typeof(ConfiguracionCreditoVentaViewModel), nameof(ConfiguracionCreditoVentaViewModel.AnticipoBilleteUsd) },
+        new object[] { typeof(MercadoLibreConfiguracionViewModel), nameof(MercadoLibreConfiguracionViewModel.CostoEnvioEstimado) },
+        new object[] { typeof(DefaultsGlobalesViewModel), nameof(DefaultsGlobalesViewModel.GastosAdministrativos) },
+        new object[] { typeof(PerfilCreditoViewModel), nameof(PerfilCreditoViewModel.GastosAdministrativos) },
+        new object[] { typeof(SimularCambioMasivoViewModel), nameof(SimularCambioMasivoViewModel.ValorCambio) },
     };
 
     [Theory]
@@ -36,6 +59,33 @@ public class MontoSinAmbiguedadContratoTests
         Assert.True(p.IsDefined(typeof(MontoSinAmbiguedadAttribute), inherit: true),
             $"{tipo.Name}.{propiedad} es un importe y debe declarar [MontoSinAmbiguedad].");
     }
+
+    [Theory]
+    [InlineData(typeof(ListaPrecioController), "FijarPrecio", "precio")]
+    [InlineData(typeof(MercadoLibreController), "ListingEditar", "precio")]
+    [InlineData(typeof(MercadoLibreController), "OrdenLiquidar", "netoReal")]
+    [InlineData(typeof(ConfiguracionMonedaController), "GuardarVueltoDolares", "vueltoMaximoUsd")]
+    [InlineData(typeof(ConfiguracionPagoController), "CreditoPersonal", "nuevoPerfilGastosAdministrativos")]
+    public void ParametrosDeAccionConImportes_DeclaranElMarcador(Type controlador, string accion, string parametro)
+    {
+        var p = controlador.GetMethods().Where(m => m.Name == accion).SelectMany(m => m.GetParameters()).Single(x => x.Name == parametro);
+
+        Assert.True(p.IsDefined(typeof(MontoSinAmbiguedadAttribute), inherit: true));
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("1500.50", "1500.50")]
+    [InlineData("0.500", "0.500")]
+    public void CostoRealDeServicios_AceptaElImporteClaro(string texto, string? esperado)
+        => Assert.Equal(esperado is null ? null : decimal.Parse(esperado, System.Globalization.CultureInfo.InvariantCulture),
+            VentaCostoServiciosController.Parsear(texto, "costo"));
+
+    [Theory]
+    [InlineData("1.500")]
+    [InlineData("1,500")]
+    public void CostoRealDeServicios_RechazaElAmbiguo(string texto)
+        => Assert.Contains("es ambiguo", Assert.Throws<InvalidOperationException>(() => VentaCostoServiciosController.Parsear(texto, "costo")).Message);
 
     [Theory]
     [InlineData("totalVenta")]

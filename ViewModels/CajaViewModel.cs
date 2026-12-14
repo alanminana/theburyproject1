@@ -95,6 +95,7 @@ public class AbrirCajaViewModel
     /// </summary>
     [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "El fondo en dólares debe estar entre 0 y 1.000.000")]
     [Display(Name = "Fondo inicial en dólares (US$)")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal MontoInicialUsd { get; set; }
 
     [StringLength(500)]
@@ -221,6 +222,7 @@ public class CerrarCajaViewModel
     // Fase 4.8: arqueo de DÓLARES BILLETE, independiente del de pesos. Obligatorio si la apertura tuvo dólares.
     [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Los dólares contados deben estar entre 0 y 1.000.000")]
     [Display(Name = "Dólares contados (US$)")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal? DolaresContados { get; set; }
 
     [StringLength(1000)]

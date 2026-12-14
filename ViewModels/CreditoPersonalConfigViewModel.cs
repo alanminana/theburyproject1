@@ -107,6 +107,7 @@ public class DefaultsGlobalesViewModel
     /// </summary>
     [Range(0, 100, ErrorMessage = "El recargo debe estar entre 0 y 100.")]
     public decimal TasaMensual { get; set; }
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal GastosAdministrativos { get; set; }
     public int MinCuotas { get; set; }
     public int MaxCuotas { get; set; }

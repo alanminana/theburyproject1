@@ -668,8 +668,19 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    cuál se ve, así ningún descuento ya cargado se pierde al alternar. */
 .cotz-app .dto-control {
    display: flex;
+   flex-wrap: wrap;
    align-items: center;
    gap: 6px;
+}
+
+/* Aviso de importe ambiguo (input-rules.js): debajo del campo y sin salirse de la tarjeta. */
+.cotz-app .cart-row__field:has(> .dto-control > [role="alert"]) {
+   flex: 0 1 15rem;
+   min-width: 0;
+}
+
+.cotz-app .dto-control > [role="alert"] {
+   flex: 0 0 100%;
 }
 
 .cotz-app .dto-toggle {
@@ -801,13 +812,17 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    font-size: 12.5px !important;
 }
 
-.cotz-app .qty-step input[type="number"] {
+/* En el descuento las flechas del navegador ocupaban la mitad del campo: un clic para escribir cargaba 0,01. */
+.cotz-app .qty-step input[type="number"],
+.cotz-app input.mini[type="number"] {
    -moz-appearance: textfield;
    appearance: textfield;
 }
 
 .cotz-app .qty-step input::-webkit-outer-spin-button,
-.cotz-app .qty-step input::-webkit-inner-spin-button {
+.cotz-app .qty-step input::-webkit-inner-spin-button,
+.cotz-app input.mini::-webkit-outer-spin-button,
+.cotz-app input.mini::-webkit-inner-spin-button {
    -webkit-appearance: none;
    margin: 0;
 }
@@ -1572,12 +1587,12 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 .cotz-app .btn-amber {
-   background: var(--pal-warning-700);
+   background: var(--pal-warning-800);
    color: var(--pal-white);
 }
 
 .cotz-app .btn-amber:hover:not(:disabled) {
-   background: var(--pal-warning-800);
+   background: var(--pal-warning-900);
 }
 
 .cotz-app .btn-sm {
@@ -1858,8 +1873,9 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 /* Antes de la primera simulación (o tras invalidarse) los valores quedan en "—" y la
-   franja se neutraliza. Alterna vía renderResultado()/invalidarSimulacion(). */
-.cotz-app .totales-bar.is-pendiente .seg {
+   franja se neutraliza. Alterna vía renderResultado()/invalidarSimulacion(). Sólo se atenúa
+   el valor: sobre la etiqueta, la opacidad bajaba el contraste a 3,89:1. */
+.cotz-app .totales-bar.is-pendiente .seg-value {
    opacity: .8;
 }
 

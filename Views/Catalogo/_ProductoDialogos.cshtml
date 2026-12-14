@@ -36,11 +36,11 @@
             <!-- Solapas -->
             <div class="inv-tablist inv-tablist--panel prod-tabs-scroll" role="tablist" aria-label="Secciones del producto">
                 <div role="presentation" class="flex flex-nowrap min-w-max">
-                    <button type="button" role="tab" data-prod-create-tab="datos" aria-selected="true" class="inv-tab prod-create-tab">Datos</button>
-                    <button type="button" role="tab" data-prod-create-tab="precios" aria-selected="false" class="inv-tab prod-create-tab">Precios</button>
-                    <button type="button" role="tab" data-prod-create-tab="credito" aria-selected="false" class="inv-tab prod-create-tab">Crédito personal</button>
-                    <button type="button" role="tab" data-prod-create-tab="caracteristicas" aria-selected="false" class="inv-tab prod-create-tab">Características</button>
-                    <button type="button" role="tab" data-prod-create-tab="stock" aria-selected="false" class="inv-tab prod-create-tab">Stock</button>
+                    <button type="button" role="tab" data-prod-create-tab="datos" aria-controls="prod-create-panel-datos" aria-selected="true" class="inv-tab prod-create-tab">Datos</button>
+                    <button type="button" role="tab" data-prod-create-tab="precios" aria-controls="prod-create-panel-precios" aria-selected="false" class="inv-tab prod-create-tab">Precios</button>
+                    <button type="button" role="tab" data-prod-create-tab="credito" aria-controls="prod-create-panel-credito" aria-selected="false" class="inv-tab prod-create-tab">Crédito personal</button>
+                    <button type="button" role="tab" data-prod-create-tab="caracteristicas" aria-controls="prod-create-panel-caracteristicas" aria-selected="false" class="inv-tab prod-create-tab">Características</button>
+                    <button type="button" role="tab" data-prod-create-tab="stock" aria-controls="prod-create-panel-stock" aria-selected="false" class="inv-tab prod-create-tab">Stock</button>
                 </div>
             </div>
 
@@ -48,7 +48,7 @@
             <div class="flex-1 overflow-y-auto p-6">
 
                 <!-- Panel: Datos -->
-                <div data-prod-create-panel="datos" role="tabpanel">
+                <div data-prod-create-panel="datos" id="prod-create-panel-datos" role="tabpanel">
                 <!-- Section 1: Información Básica -->
                 <section>
                     <div class="inv-seccion">
@@ -128,7 +128,7 @@
                 </div>
 
                 <!-- Panel: Precios -->
-                <div data-prod-create-panel="precios" role="tabpanel" class="hidden">
+                <div data-prod-create-panel="precios" id="prod-create-panel-precios" role="tabpanel" class="hidden">
                 <!-- Section 2: Precios -->
                 <section>
                     <div class="inv-seccion">
@@ -262,7 +262,7 @@
                                     <label for="modal-montoGanancia" class="inv-campo__etiqueta">Ganancia en pesos</label>
                                     <div class="relative">
                                         <span class="absolute left-3 top-2 text-slate-500">$</span>
-                                        <input data-rule="none" id="modal-montoGanancia" type="number" step="0.01" value="0"
+                                        <input data-rule="monto-libre" id="modal-montoGanancia" type="number" step="0.01" value="0"
                                                class="inv-control inv-control--prefijo" />
                                     </div>
                                 </div>
@@ -331,7 +331,7 @@
                 </div>
 
                 <!-- Panel: Crédito personal -->
-                <div data-prod-create-panel="credito" role="tabpanel" class="hidden">
+                <div data-prod-create-panel="credito" id="prod-create-panel-credito" role="tabpanel" class="hidden">
                 <!-- Section 3: Crédito personal -->
                 <section data-producto-credito-personal>
                     <div class="inv-seccion">
@@ -386,7 +386,7 @@
                 </div>
 
                 <!-- Panel: Características -->
-                <div data-prod-create-panel="caracteristicas" role="tabpanel" class="hidden">
+                <div data-prod-create-panel="caracteristicas" id="prod-create-panel-caracteristicas" role="tabpanel" class="hidden">
                 <!-- Section 4: Características -->
                 <section>
                     <div class="inv-seccion">
@@ -449,7 +449,7 @@
                 </div>
 
                 <!-- Panel: Stock -->
-                <div data-prod-create-panel="stock" role="tabpanel" class="hidden">
+                <div data-prod-create-panel="stock" id="prod-create-panel-stock" role="tabpanel" class="hidden">
                 <!-- Section 5: Stock & Configuración -->
                 <section>
                     <div class="inv-seccion">
@@ -531,18 +531,18 @@
             <!-- Solapas -->
             <div class="inv-tablist inv-tablist--panel prod-tabs-scroll" role="tablist" aria-label="Secciones del producto">
                 <div role="presentation" class="flex flex-nowrap min-w-max">
-                    <button type="button" role="tab" data-prod-edit-tab="datos" aria-selected="true" class="inv-tab prod-edit-tab">Datos</button>
-                    <button type="button" role="tab" data-prod-edit-tab="precios" aria-selected="false" class="inv-tab prod-edit-tab">Precios</button>
-                    <button type="button" role="tab" data-prod-edit-tab="credito" aria-selected="false" class="inv-tab prod-edit-tab">Crédito personal</button>
-                    <button type="button" role="tab" data-prod-edit-tab="caracteristicas" aria-selected="false" class="inv-tab prod-edit-tab">Características</button>
-                    <button type="button" role="tab" data-prod-edit-tab="stock" aria-selected="false" class="inv-tab prod-edit-tab">Stock</button>
+                    <button type="button" role="tab" data-prod-edit-tab="datos" aria-controls="prod-edit-panel-datos" aria-selected="true" class="inv-tab prod-edit-tab">Datos</button>
+                    <button type="button" role="tab" data-prod-edit-tab="precios" aria-controls="prod-edit-panel-precios" aria-selected="false" class="inv-tab prod-edit-tab">Precios</button>
+                    <button type="button" role="tab" data-prod-edit-tab="credito" aria-controls="prod-edit-panel-credito" aria-selected="false" class="inv-tab prod-edit-tab">Crédito personal</button>
+                    <button type="button" role="tab" data-prod-edit-tab="caracteristicas" aria-controls="prod-edit-panel-caracteristicas" aria-selected="false" class="inv-tab prod-edit-tab">Características</button>
+                    <button type="button" role="tab" data-prod-edit-tab="stock" aria-controls="prod-edit-panel-stock" aria-selected="false" class="inv-tab prod-edit-tab">Stock</button>
                 </div>
             </div>
 
             <div class="flex-1 overflow-y-auto p-6">
 
                 <!-- Panel: Datos -->
-                <div data-prod-edit-panel="datos" role="tabpanel">
+                <div data-prod-edit-panel="datos" id="prod-edit-panel-datos" role="tabpanel">
                 <!-- Información Básica -->
                 <section>
                     <div class="inv-seccion">
@@ -594,7 +594,7 @@
                 </div>
 
                 <!-- Panel: Precios -->
-                <div data-prod-edit-panel="precios" role="tabpanel" class="hidden">
+                <div data-prod-edit-panel="precios" id="prod-edit-panel-precios" role="tabpanel" class="hidden">
                 <!-- Precios -->
                 <section>
                     <div class="inv-seccion">
@@ -736,7 +736,7 @@
                                     <label for="prod-edit-montoGanancia" class="inv-campo__etiqueta">Ganancia en pesos</label>
                                     <div class="relative">
                                         <span class="absolute left-3 top-2 text-slate-500">$</span>
-                                        <input data-rule="none" id="prod-edit-montoGanancia" type="number" step="0.01" value="0"
+                                        <input data-rule="monto-libre" id="prod-edit-montoGanancia" type="number" step="0.01" value="0"
                                                class="inv-control inv-control--prefijo" />
                                     </div>
                                 </div>
@@ -806,7 +806,7 @@
                 </div>
 
                 <!-- Panel: Crédito personal -->
-                <div data-prod-edit-panel="credito" role="tabpanel" class="hidden">
+                <div data-prod-edit-panel="credito" id="prod-edit-panel-credito" role="tabpanel" class="hidden">
                 <section>
                     <div class="inv-seccion">
                         <h3 class="inv-panel__titulo">Crédito personal</h3>
@@ -860,7 +860,7 @@
                 </div>
 
                 <!-- Panel: Características -->
-                <div data-prod-edit-panel="caracteristicas" role="tabpanel" class="hidden">
+                <div data-prod-edit-panel="caracteristicas" id="prod-edit-panel-caracteristicas" role="tabpanel" class="hidden">
                 <!-- Características -->
                 <section>
                     <div class="flex items-center justify-between mb-4">
@@ -900,7 +900,7 @@
                 </div>
 
                 <!-- Panel: Stock -->
-                <div data-prod-edit-panel="stock" role="tabpanel" class="hidden">
+                <div data-prod-edit-panel="stock" id="prod-edit-panel-stock" role="tabpanel" class="hidden">
                 <!-- Stock & Estado -->
                 <section>
                     <div class="inv-seccion">

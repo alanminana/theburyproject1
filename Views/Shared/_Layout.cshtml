@@ -242,13 +242,17 @@
                     }
 
                     <!-- Notas rápidas (checklist personal, disponible en todas las pantallas) -->
-                    <button id="btn-open-notas" type="button"
-                            class="p-2 text-slate-400 hover:text-white transition-colors" title="Notas rápidas"
-                            aria-label="Notas rápidas" aria-haspopup="dialog" aria-expanded="false" aria-controls="notas-panel">
-                        <span class="material-symbols-outlined icon-erp-lg" aria-hidden="true">checklist</span>
-                        <span data-notas-badge hidden
-                              class="bg-primary"></span>
-                    </button>
+                    @* Sin sesión no hay notas: sin este botón, notas-rapidas.js no arranca ni pide /api/notas-rapidas (401). *@
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <button id="btn-open-notas" type="button"
+                                class="p-2 text-slate-400 hover:text-white transition-colors" title="Notas rápidas"
+                                aria-label="Notas rápidas" aria-haspopup="dialog" aria-expanded="false" aria-controls="notas-panel">
+                            <span class="material-symbols-outlined icon-erp-lg" aria-hidden="true">checklist</span>
+                            <span data-notas-badge hidden
+                                  class="bg-primary"></span>
+                        </button>
+                    }
 
                     <!-- Ticket panel -->
                     @if (canViewTickets)

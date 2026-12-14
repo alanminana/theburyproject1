@@ -426,17 +426,10 @@ namespace TheBuryProject.Controllers
                 "Nombre");
 
             ViewBag.TiposMovimiento = EnumHelper.GetSelectList<TipoMovimiento>();
-            ViewBag.FuentesCosto = new SelectList(new[]
-            {
-                "VentaDetalleSnapshot",
-                "CostoParcialRegistrado",
-                "SinCostoRegistrado",
-                "OrdenCompraDetalle",
-                "ProductoActual",
-                "AjusteManual",
-                "Legacy",
-                "NoInformado"
-            });
+            ViewBag.FuentesCosto = new SelectList(
+                FuenteCostoUi.Todas.Select(f => new SelectListItem(FuenteCostoUi.Legible(f), f)),
+                "Value",
+                "Text");
         }
 
         #endregion

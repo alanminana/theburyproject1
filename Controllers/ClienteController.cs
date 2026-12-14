@@ -549,6 +549,10 @@ namespace TheBuryProject.Controllers
         {
             try
             {
+                // Un límite ambiguo ("500.000") lo rechaza el binder y llega en 0: sin este control se guardaba un límite de $0.
+                if (!ModelState.IsValid)
+                    return Json(new { ok = false, errores = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct() });
+
                 var items = (model.Items ?? new List<ClienteCreditoLimiteItemViewModel>())
                     .Select(i => (i.Puntaje, i.LimiteMonto, i.Activo))
                     .ToList()

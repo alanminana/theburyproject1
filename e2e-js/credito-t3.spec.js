@@ -256,6 +256,18 @@ for (const [nombre, cuerpo, script, prefijo, ruta] of [
     });
 }
 
+test('cobro y adelanto: si el servidor rechaza el envío, el foco va al mensaje y la pantalla lo muestra', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    for (const [cuerpo, script, vista] of [[COBRO, 'credito-pagar-cuota.js', 'PagarCuota'], [ADELANTO, 'credito-adelanto.js', 'AdelantarCuota']]) {
+        // El resumen real de la vista, como lo escribe el servidor cuando hay errores.
+        const resumen = leer(`Views/Credito/${vista}_tw.cshtml`).match(/<div asp-validation-summary="ModelOnly"[^>]*>/)?.[0] ?? '';
+        const conError = resumen.replace('asp-validation-summary="ModelOnly"', 'data-resumen').replace('class="', 'class="validation-summary-errors ');
+        await montar(page, `<div style="height:1200px">Datos de la cuota</div>${cuerpo.replace(/(<form[^>]*>)/, `$1${conError}Debe existir una caja abierta</div>`)}`, ['credito-module.js', script]);
+        await expect(page.locator('[data-resumen]')).toBeFocused();
+        await expect(page.locator('[data-resumen]')).toBeInViewport();
+    }
+});
+
 // DEF-26: la cuota cambió entre que se abrió la pantalla y la vista previa.
 const datosCuota = (total, puede = true) => `<section data-pago-datos data-puede-confirmar="${puede}"><p data-total-texto>Total ${total}</p></section>`;
 const COBRO_CUOTA = `

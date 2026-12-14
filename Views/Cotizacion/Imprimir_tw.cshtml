@@ -8,14 +8,7 @@
     // DESCUENTO-PERMISO-01: sin ventas.discount no se imprime el desglose de descuentos manuales.
     var puedeDescuentos = User.PuedeAplicarDescuentos();
     var tieneDescuento = puedeDescuentos && Model.Detalles.Any(d => d.DescuentoPorcentajeSnapshot.HasValue || d.DescuentoImporteSnapshot.HasValue);
-    var medioPago = Model.MedioPagoSeleccionado switch
-    {
-        CotizacionMedioPagoTipo.TarjetaCredito  => "Tarjeta de crédito",
-        CotizacionMedioPagoTipo.TarjetaDebito   => "Tarjeta de débito",
-        CotizacionMedioPagoTipo.MercadoPago     => "Mercado Pago",
-        CotizacionMedioPagoTipo.CreditoPersonal => "Crédito personal",
-        _ => Model.MedioPagoSeleccionado?.ToString()
-    };
+    var medioPago = Model.MedioPagoSeleccionado is { } medio ? CotizacionPagoUi.Nombre(medio) : null;
 }
 <!doctype html>
 <html lang="es">
@@ -98,7 +91,7 @@
                 }
                 else
                 {
-                    <p class="muted">Sin opcion de pago seleccionada.</p>
+                    <p class="muted">Sin opción de pago seleccionada.</p>
                 }
             </div>
         </section>
@@ -161,7 +154,8 @@
         @if (Model.OpcionesPago.Any(o => o.Seleccionado))
         {
             var seleccionada = Model.OpcionesPago.First(o => o.Seleccionado);
-            if (seleccionada.RecargoPorcentaje != 0 || seleccionada.DescuentoPorcentaje != 0 || seleccionada.InteresPorcentaje != 0)
+            var interes = CotizacionPagoUi.InteresAparte(seleccionada);
+            if (seleccionada.RecargoPorcentaje != 0 || seleccionada.DescuentoPorcentaje != 0 || interes != 0)
             {
                 <section class="section ajuste">
                     <h2>Ajuste por plan de pago</h2>
@@ -177,7 +171,7 @@
                                 {
                                     <th class="number">Descuento</th>
                                 }
-                                @if (seleccionada.InteresPorcentaje != 0)
+                                @if (interes != 0)
                                 {
                                     <th class="number">Interés</th>
                                 }
@@ -186,7 +180,7 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td>@seleccionada.NombreMedioPago @seleccionada.Plan</td>
+                                <td>@CotizacionPagoUi.Nombre(seleccionada.MedioPago, seleccionada.NombreMedioPago) @seleccionada.Plan</td>
                                 @if (seleccionada.RecargoPorcentaje != 0)
                                 {
                                     <td class="number">@seleccionada.RecargoPorcentaje.ToString("0.##")%</td>
@@ -195,9 +189,9 @@
                                 {
                                     <td class="number">@seleccionada.DescuentoPorcentaje.ToString("0.##")%</td>
                                 }
-                                @if (seleccionada.InteresPorcentaje != 0)
+                                @if (interes != 0)
                                 {
-                                    <td class="number">@seleccionada.InteresPorcentaje.ToString("0.##")%</td>
+                                    <td class="number">@interes.ToString("0.##")%</td>
                                 }
                                 <td class="number">@seleccionada.Total.ToString("C2")</td>
                             </tr>

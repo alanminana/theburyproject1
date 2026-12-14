@@ -64,7 +64,7 @@
                     {
                         <div class="moneda-campo">
                             <label for="campo-@campo.Nombre">@campo.Etiqueta</label>
-                            <input id="campo-@campo.Nombre" name="@campo.Nombre" type="number" min="0" step="0.00000001" required
+                            <input id="campo-@campo.Nombre" data-rule="monto" name="@campo.Nombre" type="number" min="0" step="0.00000001" required
                                    inputmode="decimal" value="@Valor(campo.Usd)" class="moneda-input"
                                    readonly="@campo.SoloLectura" aria-describedby="ayuda-@campo.Nombre" />
                             <span id="ayuda-@campo.Nombre" class="moneda-ayuda">Hoy en pesos: @Ars(campo.Pesos)</span>

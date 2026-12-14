@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Portabilidad estatica (LF, shebang, modo ejecutable, compose)
         run: bash scripts/install/test-host-portability.sh
@@ -43,7 +43,7 @@ jobs:
 
       - name: Perfil del host y registros (sin secretos)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: host-independence
           path: |

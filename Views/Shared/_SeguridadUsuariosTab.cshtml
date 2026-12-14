@@ -361,7 +361,7 @@
                                         <a asp-controller="Usuarios" asp-action="Details" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl"
                                            class="row-action row-action--primary"
                                            title="Ver detalle">
-                                            <span class="material-symbols-outlined">visibility</span>
+                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
                                             <span class="row-action__label">Ver</span>
                                         </a>
                                         @if (canUpdate)
@@ -369,7 +369,7 @@
                                             <a asp-controller="Seguridad" asp-action="EditUsuario" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl"
                                                class="row-action"
                                                title="Editar">
-                                                <span class="material-symbols-outlined">edit</span>
+                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                                 <span class="row-action__label">Editar</span>
                                             </a>
                                         }
@@ -384,7 +384,7 @@
                                                     <button type="submit"
                                                             class="row-action"
                                                             title="Desactivar">
-                                                        <span class="material-symbols-outlined">person_off</span>
+                                                        <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
                                                         <span class="row-action__label">Desactivar</span>
                                                     </button>
                                                 </form>
@@ -398,7 +398,7 @@
                                                     <button type="submit"
                                                             class="row-action"
                                                             title="Reactivar">
-                                                        <span class="material-symbols-outlined">person_check</span>
+                                                        <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
                                                         <span class="row-action__label">Reactivar</span>
                                                     </button>
                                                 </form>
@@ -415,7 +415,7 @@
                                                     <button type="submit"
                                                             class="row-action"
                                                             title="Desbloquear">
-                                                        <span class="material-symbols-outlined">lock_open</span>
+                                                        <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
                                                         <span class="row-action__label">Desbloquear</span>
                                                     </button>
                                                 </form>
@@ -425,7 +425,7 @@
                                                 <button type="button" data-seguridad-user-id="@user.Id" data-seguridad-return-url="@currentUrl"
                                                         class="btn-block-user row-action row-action--danger"
                                                         title="Bloquear">
-                                                    <span class="material-symbols-outlined">lock</span>
+                                                    <span class="material-symbols-outlined" aria-hidden="true">lock</span>
                                                     <span class="row-action__label">Bloquear</span>
                                                 </button>
                                             }
@@ -435,7 +435,7 @@
                                             <button type="button" data-seguridad-user-id="@user.Id"
                                                     class="btn-change-pass row-action row-action--warning"
                                                     title="Resetear contraseña">
-                                                <span class="material-symbols-outlined">lock_reset</span>
+                                                <span class="material-symbols-outlined" aria-hidden="true">lock_reset</span>
                                                 <span class="row-action__label">Contraseña</span>
                                             </button>
                                         }
@@ -444,7 +444,7 @@
                                             <a asp-controller="Usuarios" asp-action="Delete" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl"
                                                class="seg-actions__danger row-action row-action--danger"
                                                title="Eliminar">
-                                                <span class="material-symbols-outlined">delete</span>
+                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                 <span class="row-action__label">Eliminar</span>
                                             </a>
                                         }

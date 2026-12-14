@@ -21,6 +21,7 @@ public class RecepcionDolaresViewModel
     [Required(ErrorMessage = "Ingresá los dólares recibidos")]
     [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "El importe debe estar entre US$ 0,01 y US$ 1.000.000")]
     [Display(Name = "Dólares recibidos (US$)")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal? MontoUsd { get; set; }
 
     public Guid IdempotencyKey { get; set; }

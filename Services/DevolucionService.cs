@@ -22,6 +22,7 @@ public class DevolucionService : IDevolucionService
     private readonly IMovimientoStockService _movimientoStockService;
     private readonly ICurrentUserService _currentUserService;
     private readonly ICajaService? _cajaService;
+    private readonly ISeguridadAuditoriaService? _auditoria;
     private readonly ILogger<DevolucionService> _logger;
 
     public DevolucionService(
@@ -29,13 +30,15 @@ public class DevolucionService : IDevolucionService
         IMovimientoStockService movimientoStockService,
         ICurrentUserService currentUserService,
         ILogger<DevolucionService> logger,
-        ICajaService? cajaService = null)
+        ICajaService? cajaService = null,
+        ISeguridadAuditoriaService? auditoria = null)
     {
         _context = context;
         _movimientoStockService = movimientoStockService;
         _currentUserService = currentUserService;
         _logger = logger;
         _cajaService = cajaService;
+        _auditoria = auditoria;
     }
 
     #region Devoluciones
@@ -308,21 +311,8 @@ public class DevolucionService : IDevolucionService
                 devolucion.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero);
             if (politica.FueraDePolitica)
             {
-                var nota = $"[Política comercial] {politica.Aviso} Registrada igualmente ({politica.HorasDesdeVenta:0.#} h desde la venta).";
-                var observaciones = string.IsNullOrWhiteSpace(devolucion.ObservacionesInternas)
-                    ? nota
-                    : devolucion.ObservacionesInternas + Environment.NewLine + nota;
-                // ObservacionesInternas admite 500 caracteres: la constancia va al final y el texto del operador se recorta primero.
-                if (observaciones.Length > 500)
-                {
-                    var texto = (devolucion.ObservacionesInternas ?? string.Empty).Trim();
-                    var maximo = Math.Max(0, 500 - nota.Length - Environment.NewLine.Length);
-                    observaciones = (texto.Length > maximo ? texto[..maximo] : texto) + Environment.NewLine + nota;
-                    if (observaciones.Length > 500)
-                        observaciones = nota[..500];
-                }
-
-                devolucion.ObservacionesInternas = observaciones;
+                AgregarConstancia(devolucion,
+                    $"[Política comercial] {politica.Aviso} Registrada igualmente ({politica.HorasDesdeVenta:0.#} h desde la venta).");
                 _logger.LogWarning(
                     "Devolución fuera de la política comercial - Venta {VentaId} - {Aviso} - {Horas:0.#} h",
                     venta.Id, politica.Aviso, politica.HorasDesdeVenta);
@@ -351,6 +341,24 @@ public class DevolucionService : IDevolucionService
                 await transaction.RollbackAsync();
             throw;
         }
+    }
+
+    /// <summary>Deja una constancia en las observaciones internas, que admiten 500 caracteres: va al final y el texto anterior se recorta primero.</summary>
+    private static void AgregarConstancia(Devolucion devolucion, string nota)
+    {
+        var observaciones = string.IsNullOrWhiteSpace(devolucion.ObservacionesInternas)
+            ? nota
+            : devolucion.ObservacionesInternas + Environment.NewLine + nota;
+        if (observaciones.Length > 500)
+        {
+            var texto = (devolucion.ObservacionesInternas ?? string.Empty).Trim();
+            var maximo = Math.Max(0, 500 - nota.Length - Environment.NewLine.Length);
+            observaciones = (texto.Length > maximo ? texto[..maximo] : texto) + Environment.NewLine + nota;
+            if (observaciones.Length > 500)
+                observaciones = nota[..500];
+        }
+
+        devolucion.ObservacionesInternas = observaciones;
     }
 
     /// <summary>
@@ -680,6 +688,11 @@ public class DevolucionService : IDevolucionService
                     "Esta venta no se cobró por caja: no admite reembolso en efectivo. Rechazá o cancelá esta devolución y resolvela con nota de crédito.");
             }
 
+            // P13 bis: si Mercado Libre ya reingresó el stock de la venta, la devolución se completa sin volver a sumarlo. El resto queda igual.
+            var stockDevueltoPorMercadoLibre = await MercadoLibreStockDevuelto.ExisteAsync(_context, devolucion.Venta);
+            if (stockDevueltoPorMercadoLibre)
+                DejarConstanciaDeStockYaDevuelto(devolucion, usuario);
+
             // Marcar como completada primero (misma transacción) para evitar doble procesamiento
             devolucion.Estado = EstadoDevolucion.Completada;
             devolucion.UpdatedAt = DateTime.UtcNow;
@@ -707,7 +720,7 @@ public class DevolucionService : IDevolucionService
                 .Select(d => CostoDeReingreso(lineasVenta, d, referencia))
                 .ToList();
 
-            if (reintegros.Count > 0)
+            if (reintegros.Count > 0 && !stockDevueltoPorMercadoLibre)
             {
                 await _movimientoStockService.RegistrarEntradasAsync(
                     reintegros,
@@ -716,7 +729,7 @@ public class DevolucionService : IDevolucionService
                     costos: costosReintegros);
             }
 
-            if (cuarentenas.Count > 0)
+            if (cuarentenas.Count > 0 && !stockDevueltoPorMercadoLibre)
             {
                 await _movimientoStockService.RegistrarEntradasAsync(
                     cuarentenas,
@@ -726,6 +739,7 @@ public class DevolucionService : IDevolucionService
             }
 
             // Actualizar estado de unidades físicas según AccionRecomendada
+            var lineasDeLaVenta = lineasVenta.SelectMany(g => g).Select(d => d.Id).ToHashSet();
             var detallesDevuelta = devolucion.Detalles
                 .Where(d => d.ProductoUnidadId.HasValue &&
                             (d.AccionRecomendada == AccionProducto.ReintegrarStock ||
@@ -742,14 +756,14 @@ public class DevolucionService : IDevolucionService
                     detallesDevuelta, devolucion,
                     EstadoUnidad.Devuelta,
                     $"Devolución completada: {devolucion.NumeroDevolucion}",
-                    usuario);
+                    usuario, lineasDeLaVenta, stockDevueltoPorMercadoLibre);
 
             if (detallesReparacion.Count > 0)
                 await ActualizarEstadoUnidadDevolucionAsync(
                     detallesReparacion, devolucion,
                     EstadoUnidad.EnReparacion,
                     $"Reparación iniciada por devolución: {devolucion.NumeroDevolucion}",
-                    usuario);
+                    usuario, lineasDeLaVenta, stockDevueltoPorMercadoLibre);
 
             var detallesDescarte = devolucion.Detalles
                 .Where(d => d.ProductoUnidadId.HasValue &&
@@ -761,7 +775,7 @@ public class DevolucionService : IDevolucionService
                     detallesDescarte, devolucion,
                     EstadoUnidad.Baja,
                     $"Unidad dada de baja por devolución descartada: {devolucion.NumeroDevolucion}",
-                    usuario);
+                    usuario, lineasDeLaVenta, stockDevueltoPorMercadoLibre);
 
             var detallesDevolverProveedor = devolucion.Detalles
                 .Where(d => d.ProductoUnidadId.HasValue &&
@@ -773,7 +787,7 @@ public class DevolucionService : IDevolucionService
                     detallesDevolverProveedor, devolucion,
                     EstadoUnidad.Devuelta,
                     $"Unidad devuelta para gestión con proveedor: {devolucion.NumeroDevolucion}",
-                    usuario);
+                    usuario, lineasDeLaVenta, stockDevueltoPorMercadoLibre);
 
             // H-04: el reembolso en efectivo siempre sale de la caja abierta, también en devoluciones creadas antes de esta regla
             // con la marca apagada (las ventas no cobradas por caja ya se rechazaron más arriba).
@@ -798,8 +812,8 @@ public class DevolucionService : IDevolucionService
                 await transaction.CommitAsync();
 
             _logger.LogInformation(
-                "Devolución completada - Numero {Numero} - StockReintegrado {Reintegros} - Cuarentenas {Cuarentenas}",
-                devolucion.NumeroDevolucion, reintegros.Count, cuarentenas.Count);
+                "Devolución completada - Numero {Numero} - StockReintegrado {Reintegros} - Cuarentenas {Cuarentenas} - YaReingresadoPorMercadoLibre {YaReingresado}",
+                devolucion.NumeroDevolucion, reintegros.Count, cuarentenas.Count, stockDevueltoPorMercadoLibre);
 
             return devolucion;
         }
@@ -969,7 +983,9 @@ public class DevolucionService : IDevolucionService
         Devolucion devolucion,
         EstadoUnidad estadoDestino,
         string motivo,
-        string usuario)
+        string usuario,
+        IReadOnlySet<int> lineasDeLaVenta,
+        bool stockDevueltoPorMercadoLibre)
     {
         var unidadIds = detalles.Select(d => d.ProductoUnidadId!.Value).ToList();
         var unidades = await _context.ProductoUnidades
@@ -980,6 +996,17 @@ public class DevolucionService : IDevolucionService
         {
             var unidad = unidades.FirstOrDefault(u => u.Id == detalle.ProductoUnidadId!.Value);
             if (unidad == null) continue;
+
+            // Un reclamo de Mercado Libre ya la dejó disponible. Si después se vendió, es de otra venta y no se toca.
+            var yaDisponible = stockDevueltoPorMercadoLibre && unidad.Estado == EstadoUnidad.EnStock && detalle.AccionRecomendada == AccionProducto.ReintegrarStock;
+            var deOtraVenta = unidad.VentaDetalleId.HasValue && !lineasDeLaVenta.Contains(unidad.VentaDetalleId.Value);
+            if (yaDisponible || deOtraVenta)
+            {
+                _logger.LogWarning(
+                    "Devolución {Numero}: la unidad {UnidadId} no cambia de estado ({Estado}, línea de venta {VentaDetalleId})",
+                    devolucion.NumeroDevolucion, unidad.Id, unidad.Estado, unidad.VentaDetalleId);
+                continue;
+            }
 
             var estadoAnterior = unidad.Estado;
             unidad.Estado = estadoDestino;
@@ -1002,6 +1029,24 @@ public class DevolucionService : IDevolucionService
         _logger.LogInformation(
             "Unidades físicas marcadas como {Estado} - Devolucion {Numero} - Unidades {Cantidad}",
             estadoDestino, devolucion.NumeroDevolucion, detalles.Count);
+    }
+
+    /// <summary>
+    /// Completar sin sumar stock tiene que poder explicarse: queda en las observaciones de la devolución y en la auditoría, en el mismo guardado.
+    /// Mercado Libre reingresó la venta entera, así que lo que no vuelve a la venta (reparación, descarte, proveedor) sigue contado: se avisa.
+    /// </summary>
+    private void DejarConstanciaDeStockYaDevuelto(Devolucion devolucion, string usuario)
+    {
+        var siguenContadas = devolucion.Detalles
+            .Where(d => d.AccionRecomendada is not (AccionProducto.ReintegrarStock or AccionProducto.Cuarentena))
+            .Sum(d => d.Cantidad);
+        AgregarConstancia(devolucion,
+            "[Stock] Mercado Libre ya había reingresado el stock de esta venta: no se sumó otra vez." +
+            (siguenContadas > 0 ? $" Unidades en reparación, descarte o proveedor que siguen contadas en el stock: {siguenContadas}." : ""));
+
+        _auditoria?.AgregarEvento("Devoluciones", "CompletarDevolucion", $"Devolucion:{devolucion.Id}",
+            $"Numero={devolucion.NumeroDevolucion}; Venta={devolucion.Venta.Numero}; Usuario={usuario}; " +
+            $"Stock=ya reingresado por Mercado Libre, no se suma otra vez; SiguenContadas={siguenContadas}");
     }
 
     private async Task<ILookup<int, VentaDetalle>> ObtenerLineasVentaPorProductoAsync(int ventaId) =>

@@ -421,6 +421,9 @@ public class ListaPrecioHttpTests : IClassFixture<CustomWebApplicationFactory>, 
         var vacio = await PostFormAsync(client, url, ("precio", ""));
         Assert.Contains("Ingresá un precio mayor a cero", WebUtility.HtmlDecode(await vacio.Content.ReadAsStringAsync()));
 
+        var ambiguo = await PostFormAsync(client, url, ("precio", "9.500"));
+        Assert.Contains("es ambiguo", WebUtility.HtmlDecode(await ambiguo.Content.ReadAsStringAsync()));
+
         await using (var ctx = await NuevoContextoAsync())
             Assert.False(await ctx.ProductosPrecios.AnyAsync(p => p.ProductoId == prod.Id));
         Assert.Equal(0, await ContarEventosAsync("fijar-precio", $"producto={prod.Id} "));

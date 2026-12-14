@@ -48,7 +48,7 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = string.IsNullOrWhiteSpace(errorDePrecio)
                     ? "Revisá los importes: no se guardó ningún precio ni costo."
                     : errorDePrecio;
-                return RedirectToAction(nameof(Index));
+                return await DevolverRechazadoAsync(modelo);
             }
 
             var items = (modelo.Envios ?? new()).Concat(modelo.Armados ?? new()).ToList();
@@ -56,7 +56,7 @@ namespace TheBuryProject.Controllers
             if (items.Any(i => i.Precio < 0m || i.Costo < 0m))
             {
                 TempData["Error"] = "Los precios y costos no pueden ser negativos.";
-                return RedirectToAction(nameof(Index));
+                return await DevolverRechazadoAsync(modelo);
             }
 
             try
@@ -69,9 +69,34 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "No se pudieron guardar los precios de servicios de venta");
                 TempData["Error"] = ex.Message;
+                return await DevolverRechazadoAsync(modelo);
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // Nada se guardó: la pantalla vuelve con lo que la persona escribió (los importes que el binder no pudo leer salen
+        // de ModelState, tal cual), para corregir solo el campo que está mal.
+        private async Task<IActionResult> DevolverRechazadoAsync(ServiciosVentaAdminViewModel enviado)
+        {
+            var modelo = await ConstruirModeloAsync();
+
+            // Los índices del formulario son los de la pantalla; si no coinciden (pedido armado a mano) no hay dónde mostrarlo.
+            if (!Copiar(enviado.Envios, modelo.Envios) || !Copiar(enviado.Armados, modelo.Armados))
+                return RedirectToAction(nameof(Index));
+
+            ViewData["CfgRechazado"] = true;
+            return View("Index_tw", modelo);
+
+            static bool Copiar(List<ServicioVentaPrecioItemViewModel>? de, List<ServicioVentaPrecioItemViewModel> a)
+            {
+                if (de == null || !de.Select(i => i.Tipo).SequenceEqual(a.Select(i => i.Tipo)))
+                    return false;
+
+                for (var i = 0; i < a.Count; i++)
+                    (a[i].Precio, a[i].Costo, a[i].Activo) = (de[i].Precio, de[i].Costo, de[i].Activo);
+                return true;
+            }
         }
 
         private async Task<ServiciosVentaAdminViewModel> ConstruirModeloAsync()

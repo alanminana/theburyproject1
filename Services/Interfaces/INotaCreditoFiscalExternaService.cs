@@ -8,6 +8,7 @@ namespace TheBuryProject.Services.Interfaces
         public string Tipo { get; set; } = string.Empty;
         public string Numero { get; set; } = string.Empty;
         public DateTime Fecha { get; set; }
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal Importe { get; set; }
         public string? Cae { get; set; }
     }

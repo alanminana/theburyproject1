@@ -24,20 +24,20 @@ jobs:
     timeout-minutes: 90
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # El SDK lo fija global.json (mismo criterio que ci.yml): evita drift silencioso a otro SDK.
       - name: Setup .NET (segun global.json)
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
 
       - name: Cache NuGet
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/*.csproj', '**/packages.lock.json') }}
@@ -372,7 +372,7 @@ jobs:
           docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" -f docker-compose.yml -f docker-compose.ci.yml \
             logs --no-color app > qa-evidence/e2e/docker-logs/app.log 2>&1 || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
@@ -388,7 +388,7 @@ jobs:
 
       # Evidencia visual del wizard (PR #73): capturas reales de e2e/pr73-visual-evidence.spec.js con datos
       # sinteticos del seed efimero + manifest-*.json. Solo artefacto: no se suben PNG al repositorio.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: pr73-visual-evidence

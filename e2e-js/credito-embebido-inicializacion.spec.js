@@ -31,7 +31,7 @@ const path = require('path');
 
 const ORIGIN = 'http://harness.test';
 const JS_DIR = process.env.CREDITO_JS_DIR || path.join(__dirname, '..', 'wwwroot', 'js');
-const SCRIPTS = ['venta-module.js', 'venta-page-wizard.js', 'configurar-venta-credito.js', 'venta-credito-embebido.js'];
+const SCRIPTS = ['input-rules.js', 'venta-module.js', 'venta-page-wizard.js', 'configurar-venta-credito.js', 'venta-credito-embebido.js'];
 
 const SIM = (over = {}) => ({
     cuotaEstimada: 1000, tasaAplicada: 5, interesTotal: 100, totalVenta: 10000, anticipo: 0, montoFinanciado: 10000,
@@ -275,6 +275,30 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
         expect(calls.filter(c => c.path === '/Credito/ConfigurarVenta' && c.method === 'GET')).toHaveLength(1); // sin recarga
         expect(await eventos()).not.toContain(true);
         expect(await tabDeshabilitada(page, 'revision')).toBe(true);
+    });
+
+    test('"Confirmar crédito" no sale con un anticipo ambiguo: avisa y deja corregir', async ({ page }) => {
+        const conImportes = fragmento({ configurado: false }).replace('<input id="txt-anticipo" name="Anticipo" value="0">', '<input id="txt-anticipo" name="Anticipo" type="number" step="0.01" value="0">');
+        const { calls } = await montar(page, { configurado: false, servidor: { fragmentos: [conImportes] } });
+        const posts = () => calls.filter(c => c.path === '/Credito/ConfigurarVenta' && c.method === 'POST');
+        await irA(page, 'credito');
+        await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
+
+        await page.locator('#txt-anticipo').press('ControlOrMeta+a');
+        await page.keyboard.type('1.500');
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
+        await page.click('#btn-confirmar-credito');
+        await expect(page.getByRole('alert').filter({ hasText: '"1.500" es ambiguo' })).toBeVisible();
+        await expect(page.locator('#txt-anticipo')).toBeFocused();
+        expect(posts()).toHaveLength(0);
+
+        await page.locator('#txt-anticipo').press('ControlOrMeta+a');
+        await page.keyboard.type('1.500,50');
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
+        await page.click('#btn-confirmar-credito');
+        await expect.poll(() => posts().length).toBe(1);
     });
 
     test('"Confirmar crédito" aceptado por el servidor: el fragmento recargado decide y habilita Revisión', async ({ page }) => {
