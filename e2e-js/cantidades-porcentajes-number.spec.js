@@ -4,7 +4,8 @@
  *
  * Con el navegador en inglés, Chromium y WebKit descartan la coma sin avisar: "9,5" se guardaba como 95 y "-3,5" como
  * -35. Tiene que valer lo mismo que en español: 9.5 en un decimal y, en un entero, 9.5 para que se rechace (nunca 95
- * ni 9). No lleva el aviso de ambigüedad de los importes (importes-number.spec.js).
+ * ni 9). No lleva el aviso de ambigüedad de los importes (importes-number.spec.js), salvo el ajuste de stock: ahí el
+ * servidor rechaza "1,500" y la pantalla tiene que decir lo mismo en los tres motores.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js cantidades-porcentajes-number
  *            (--browser=firefox | --browser=webkit para los otros motores)
@@ -16,6 +17,18 @@ const { proxy } = require('../playwright.sin-internet.js');
 
 const ORIGIN = 'http://harness.test';
 const leerJs = (nombre) => fs.readFileSync(path.join(__dirname, '..', 'wwwroot/js', nombre), 'utf8');
+
+// El campo tal como lo escribe cada pantalla: si una pierde su regla, la prueba lo nota.
+const leerCampo = (vista, marca) => {
+    const campo = (fs.readFileSync(path.join(__dirname, '..', 'Views', vista), 'utf8').match(/<input[^>]*>/g) || []).find((c) => c.includes(marca));
+    if (!campo) throw new Error(`No se encontró ${marca} en ${vista}`);
+    return campo.replace('asp-for="Cantidad"', 'name="Cantidad"');
+};
+const AJUSTES_DE_STOCK = /** @type {[string, string][]} */ ([
+    ['MovimientoStock/Create_tw.cshtml', 'asp-for="Cantidad"'],
+    ['MovimientoStock/_AjusteStockModal.cshtml', 'id="ajuste-stock-cantidad"'],
+    ['Producto/FichaInventario.cshtml', 'id="fi-stock-cantidad"'],
+]);
 
 const CAMPOS = `
 <form id="f" method="post" action="/guardar" novalidate>
@@ -149,6 +162,32 @@ for (const idioma of ['es-AR', 'en-US']) {
             expect(eventos).not.toContain(95);
             await teclear(page, '[data-cotizacion-desc-pct-index]', '9,5');
             expect(await valor(page, '[data-cotizacion-desc-pct-index]')).toBe(9.5);
+        });
+
+        test('ajuste de stock: una cantidad ambigua no se envía y el resto vale lo tecleado', async () => {
+            for (const [vista, marca] of AJUSTES_DE_STOCK) {
+                await page.unrouteAll();
+                const envios = await abrir(page, `<form method="post" action="/guardar">${leerCampo(vista, marca)}<button id="enviar">Guardar</button></form>`);
+                for (const [texto, aviso] of [
+                    ['1,500', '"1,500" es ambiguo: escribí 1500 si son miles, o 1,50 si son decimales.'],
+                    ['1.500', '"1.500" es ambiguo: escribí 1500 si son miles, o 1,50 si son decimales.'],
+                    ['1.500.00', '"1.500.00" no se entiende como cantidad. Escribí la cantidad sin separador de miles'],
+                ]) {
+                    await teclear(page, '[name=Cantidad]', texto);
+                    await page.click('#enviar');
+                    await expect(page.getByRole('alert'), `${vista} ${texto}`).toContainText(aviso);
+                    expect(envios, `${vista} ${texto}`).toHaveLength(0);
+                }
+                for (const [texto, esperado] of /** @type {[string, number][]} */ ([
+                    ['9,5', 9.5], ['0,25', 0.25], ['1,50', 1.5], ['1500', 1500], ['1.500,50', 1500.5], ['1.500.000', 1500000], ['0,250', 0.25],
+                ])) {
+                    envios.length = 0;
+                    await teclear(page, '[name=Cantidad]', texto);
+                    await page.click('#enviar');
+                    await expect.poll(() => envios.length, `${vista} ${texto}`).toBe(1);
+                    expect(Number(envios[0].Cantidad), `${vista} ${texto}`).toBe(esperado);
+                }
+            }
         });
 
         test('Venta: «Agregar producto» rechaza 9,5 unidades y agrega la cantidad corregida', async () => {
