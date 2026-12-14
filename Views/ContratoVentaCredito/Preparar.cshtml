@@ -10,6 +10,8 @@
     var puedeGenerar = User.TienePermiso("creditos", "configure")
         && await VentaEdicion.MotivoParaNoEditarCreditoDeVentaAsync(ventaId) is null;
     var muestraFaltantes = !contratoGenerado && datosFaltantes.Count > 0 && creditoDolaresLab == null;
+    // Venta cancelada o ya confirmada: su estado, para decir que no hay nada que confirmar.
+    var estadoSinConfirmacion = ViewBag.EstadoSinConfirmacion as string;
     var tituloPendiente = puedeGenerar ? "Generar contrato" : "Contrato pendiente";
     ViewData["Title"] = contratoGenerado ? "Contrato generado" : tituloPendiente;
 }
@@ -130,7 +132,7 @@
                             </span>
                             <div>
                                 <p class="text-sm font-bold text-white">Confirmar operación</p>
-                                <p class="text-xs text-slate-500">Disponible con contrato</p>
+                                <p class="text-xs text-slate-500">@(estadoSinConfirmacion is null ? "Disponible con contrato" : "No corresponde")</p>
                             </div>
                         </div>
                     </div>
@@ -198,8 +200,10 @@
                         <div class="min-w-0">
                                 <h2 class="mt-1 text-lg font-black text-emerald-100">Documentación lista</h2>
                                 <p class="mt-2 text-sm leading-6 text-emerald-100/75">
-                                    El contrato y el pagaré fueron generados. Revisá o imprimí el PDF antes de confirmar la
-                                    operación.
+                                    El contrato y el pagaré fueron generados.
+                                    @(estadoSinConfirmacion is null
+                                        ? "Revisá o imprimí el PDF antes de confirmar la operación."
+                                        : $"La venta está en estado {estadoSinConfirmacion}: no hay nada que confirmar.")
                                 </p>
                                 <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@ventaId"
                                    target="_blank" rel="noopener"
@@ -237,7 +241,7 @@
                         }
 
                         @* Fase 4.9: este botón usa Venta/Confirmar (exige ventas.confirm y ventas.create); quien solo prepara (vendedor) deja el contrato listo y el cajero confirma desde la venta. *@
-                        @if (User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create"))
+                        @if (estadoSinConfirmacion is null && User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create"))
                         {
                             <form asp-controller="Venta" asp-action="Confirmar" method="post"
                                   class="w-full sm:w-auto @(contratoGenerado || creditoDolaresLab != null ? "" : "hidden")" data-contrato-confirmar-form data-prevent-double-submit>

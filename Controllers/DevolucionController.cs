@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
@@ -423,6 +424,7 @@ public class DevolucionController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [PermisoRequerido(Modulo = "devoluciones", Accion = "reject")]
+    [ConservaLoEscrito("motivo")]
     public async Task<IActionResult> Rechazar(int id, string motivo, byte[]? rowVersion)
     {
         if (string.IsNullOrWhiteSpace(motivo))
@@ -464,6 +466,7 @@ public class DevolucionController : Controller
     // El catálogo de devoluciones no define acción "cancel"; se gatea con "reject"
     // porque ambas terminan la devolución sin efectos de stock/caja.
     [PermisoRequerido(Modulo = "devoluciones", Accion = "reject")]
+    [ConservaLoEscrito("motivo")]
     public async Task<IActionResult> Cancelar(int id, string motivo, byte[]? rowVersion)
     {
         if (string.IsNullOrWhiteSpace(motivo))
@@ -549,6 +552,7 @@ public class DevolucionController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [PermisoRequerido(Modulo = "rmas", Accion = "create")]
+    [ConservaLoEscrito("proveedorId", "motivoSolicitud")]
     public async Task<IActionResult> CrearRMA(int devolucionId, int proveedorId, string motivoSolicitud, byte[]? devolucionRowVersion)
     {
         if (string.IsNullOrWhiteSpace(motivoSolicitud) || motivoSolicitud.Trim().Length > 1000)
@@ -630,6 +634,7 @@ public class DevolucionController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [PermisoRequerido(Modulo = "notascredito", Accion = "linkfiscal")]
+    [ConservaLoEscrito("Tipo", "PuntoVenta", "Numero", "Fecha", "Importe", "Cae")]
     public async Task<IActionResult> VincularNcFiscal(int id, NotaCreditoFiscalExternaRequest request)
     {
         if (_ncFiscalExterna == null)
@@ -670,6 +675,29 @@ public class DevolucionController : Controller
     #endregion
 
     #region Métodos Privados
+
+    /// <summary>
+    /// El rechazo vuelve por redirección: lo escrito viaja con el aviso para que el formulario no quede vacío.
+    /// Lleva el nombre de la acción porque «motivo» lo usan Rechazar y Cancelar.
+    /// </summary>
+    private sealed class ConservaLoEscritoAttribute(params string[] campos) : ActionFilterAttribute
+    {
+        public override void OnActionExecuted(ActionExecutedContext context)
+        {
+            var tempData = ((Controller)context.Controller).TempData;
+            if (tempData.Peek("Error") is null)
+                return;
+
+            var form = context.HttpContext.Request.Form;
+            var escrito = campos.ToDictionary(campo => campo, campo => form[campo].ToString());
+            // Los formularios no dejan escribir más que esto: un envío directo más largo no se arrastra.
+            if (escrito.Values.Sum(valor => valor.Length) > 2000)
+                return;
+
+            escrito["accion"] = context.ActionDescriptor.RouteValues["action"]!;
+            tempData["Escrito"] = escrito;
+        }
+    }
 
     private string ObtenerPrimerErrorModelState()
     {

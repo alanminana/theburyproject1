@@ -784,6 +784,8 @@ namespace TheBuryProject.Controllers
 
                 LimpiarModelStateSegunTipoPago(viewModel.TipoPago, viewModel);
                 LimpiarModelStateSegunEnvio(viewModel);
+                // Si se eligieron dólares y el importe no sirve, el error queda en ModelState: se rechaza acá, antes de UpdateAsync.
+                MotivoMontoUsdInvalido(cobroDolares);
 
                 if (!ModelState.IsValid || !ValidarDetalles(viewModel))
                 {
@@ -1342,8 +1344,30 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Confirmacion), new { id });
             }
 
+            if (MotivoMontoUsdInvalido(cobroDolares) is { } motivoMontoUsd)
+            {
+                TempData["Error"] = motivoMontoUsd;
+                return RedirectToAction(nameof(Confirmacion), new { id });
+            }
+
             esperada.HuellaVenta = huella;
             return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+        }
+
+        /// <summary>
+        /// Error de lectura de los dólares billete (p. ej. «1.500», que puede ser 1,5 o 1500), o null si se puede seguir. El campo viaja aunque se
+        /// cobre en pesos (el panel queda oculto): si no se eligieron dólares no se usa, y su error se descarta para no bloquear la venta.
+        /// </summary>
+        private string? MotivoMontoUsdInvalido(CobroDolaresFormulario? cobroDolares)
+        {
+            const string campo = CobroDolaresFormulario.Prefijo + "." + nameof(CobroDolaresFormulario.MontoUsd);
+            if (cobroDolares?.EligioDolares != true)
+            {
+                ModelState.Remove(campo);
+                return null;
+            }
+
+            return ModelState.TryGetValue(campo, out var entrada) ? entrada.Errors.FirstOrDefault()?.ErrorMessage : null;
         }
 
         private static readonly EstadoVenta[] EstadosConfirmables =

@@ -233,6 +233,33 @@ public class ContratoCreditoVisibilidadPorRolHttpTests : IClassFixture<CustomWeb
         await ConContextoAsync(context => context.Database.ExecuteSqlRawAsync("DELETE FROM ContratosVentaCredito"));
     }
 
+    [Theory]
+    [InlineData(EstadoVenta.Presupuesto, true)]
+    [InlineData(EstadoVenta.PendienteFinanciacion, true)]
+    [InlineData(EstadoVenta.Cancelada, false)]
+    [InlineData(EstadoVenta.Confirmada, false)]
+    [InlineData(EstadoVenta.Facturada, false)]
+    [InlineData(EstadoVenta.Entregada, false)]
+    public async Task ConContrato_PrepararOfreceConfirmar_SoloSiLaVentaTodaviaSePuedeConfirmar(EstadoVenta estado, bool ofrece)
+    {
+        var userId = await CrearUsuarioAsync(Roles.Gerente);
+        var venta = await SeedVentaAsync(userId, completa: true);
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IContratoVentaCreditoService>().GenerarAsync(venta.VentaId, "prueba");
+        // El archivo solo tiene que existir: se usa uno de la aplicación para no escribir un PDF.
+        await ConContextoAsync(c => c.ContratosVentaCredito.Where(x => x.VentaId == venta.VentaId).ExecuteUpdateAsync(x => x
+            .SetProperty(p => p.EstadoDocumento, EstadoDocumento.Verificado).SetProperty(p => p.RutaArchivo, "appsettings.json")));
+        await ConContextoAsync(c => c.Ventas.Where(v => v.Id == venta.VentaId).ExecuteUpdateAsync(v => v.SetProperty(p => p.Estado, estado)));
+        using var client = _factory.CreateClientWithUserId(userId);
+
+        var html = await HtmlAsync(await client.GetAsync($"/ContratoVentaCredito/Preparar?ventaId={venta.VentaId}"));
+
+        Assert.Contains("Ver / imprimir contrato", html);
+        Assert.Equal(ofrece, html.Contains("data-contrato-confirmar-form", StringComparison.Ordinal));
+        Assert.Equal(!ofrece, html.Contains("no hay nada que confirmar", StringComparison.Ordinal));
+        await ConContextoAsync(c => c.Database.ExecuteSqlRawAsync("DELETE FROM ContratosVentaCredito"));
+    }
+
     [Fact]
     public async Task LasVistas_SoloConsultanPermisosDelCatalogo()
     {

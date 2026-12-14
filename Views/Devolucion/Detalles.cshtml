@@ -8,6 +8,11 @@
     var dev = Model.Devolucion;
     var indexUrl = Url.Action("Index", "Devolucion");
 
+    // Lo que se había escrito en el formulario que el servidor rechazó (ConservaLoEscrito en el controlador).
+    var escrito = TempData["Escrito"] as IDictionary<string, string>;
+    bool Rechazado(string accion) => escrito?["accion"] == accion;
+    string? Escrito(string accion, string campo, string? inicial = null) => Rechazado(accion) ? escrito![campo] : inicial;
+
     string DevState(EstadoDevolucion e) => e switch
     {
         EstadoDevolucion.Pendiente  => "badge-erp-warning",
@@ -269,7 +274,7 @@
                         {
                             <button type="button"
                                     data-action="toggle-hide" data-toggle="rechazar-panel" data-hide="cancelar-panel"
-                                    aria-controls="rechazar-panel" aria-expanded="false"
+                                    aria-controls="rechazar-panel" aria-expanded="@(Rechazado("Rechazar") ? "true" : "false")"
                                     class="btn-erp-danger">
                                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">cancel</span>
                                 Rechazar
@@ -280,7 +285,7 @@
                         {
                             <button type="button"
                                     data-action="toggle-hide" data-toggle="cancelar-panel" data-hide="rechazar-panel"
-                                    aria-controls="cancelar-panel" aria-expanded="false"
+                                    aria-controls="cancelar-panel" aria-expanded="@(Rechazado("Cancelar") ? "true" : "false")"
                                     class="btn-erp-secondary">
                                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">block</span>
                                 Cancelar devolución
@@ -290,14 +295,14 @@
 
                     @if (canRechazar)
                     {
-                        <div id="rechazar-panel" class="hidden border-t border-slate-800 px-4 py-3 sm:px-5">
+                        <div id="rechazar-panel" class="@(Rechazado("Rechazar") ? "" : "hidden") border-t border-slate-800 px-4 py-3 sm:px-5">
                             <form asp-action="Rechazar" method="post" class="flex flex-wrap items-end gap-2" data-prevent-double-submit>
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@dev.Id" />
                                 <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
                                 <div class="flex-1 min-w-[14rem]">
                                     <label for="devolucion-rechazar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de rechazo (obligatorio)</label>
-                                    <input type="text" id="devolucion-rechazar-motivo" name="motivo" required maxlength="500" autocomplete="off"
+                                    <input type="text" id="devolucion-rechazar-motivo" name="motivo" value="@Escrito("Rechazar", "motivo")" required maxlength="500" autocomplete="off"
                                            placeholder="Indicá el motivo..." class="input-erp" />
                                 </div>
                                 <button type="submit" class="btn-erp-danger">
@@ -309,7 +314,7 @@
 
                     @if (canCancelar)
                     {
-                        <div id="cancelar-panel" class="hidden border-t border-slate-800 px-4 py-3 sm:px-5">
+                        <div id="cancelar-panel" class="@(Rechazado("Cancelar") ? "" : "hidden") border-t border-slate-800 px-4 py-3 sm:px-5">
                             <p class="mb-2 text-xs text-slate-400">Cancelar anula una devolución cargada por error. No afecta stock ni caja.</p>
                             <form asp-action="Cancelar" method="post" class="flex flex-wrap items-end gap-2" data-prevent-double-submit>
                                 @Html.AntiForgeryToken()
@@ -317,7 +322,7 @@
                                 <input type="hidden" name="rowVersion" value="@rowVersionBase64" />
                                 <div class="flex-1 min-w-[14rem]">
                                     <label for="devolucion-cancelar-motivo" class="mb-1 block text-xs font-semibold text-slate-400">Motivo de cancelación (obligatorio)</label>
-                                    <input type="text" id="devolucion-cancelar-motivo" name="motivo" required maxlength="500" autocomplete="off"
+                                    <input type="text" id="devolucion-cancelar-motivo" name="motivo" value="@Escrito("Cancelar", "motivo")" required maxlength="500" autocomplete="off"
                                            placeholder="Indicá el motivo..." class="input-erp" />
                                 </div>
                                 <button type="submit" class="btn-erp-secondary">
@@ -576,33 +581,32 @@
                                 <div>
                                     <label for="ncf-tipo" class="@ncfLabel">Tipo <span class="text-rose-400" aria-hidden="true">*</span></label>
                                     <select id="ncf-tipo" name="Tipo" required class="select-erp">
-                                        <option value="NCA">NC A</option>
-                                        <option value="NCB" selected>NC B</option>
-                                        <option value="NCC">NC C</option>
-                                        <option value="NCM">NC M</option>
-                                        <option value="NCE">NC E</option>
+                                        @foreach (var letra in "ABCME")
+                                        {
+                                            <option value="NC@(letra)" selected="@($"NC{letra}" == Escrito("VincularNcFiscal", "Tipo", "NCB"))">NC @letra</option>
+                                        }
                                     </select>
                                 </div>
                                 <div>
                                     <label for="ncf-pv" class="@ncfLabel">Punto de venta <span class="text-rose-400" aria-hidden="true">*</span></label>
-                                    <input id="ncf-pv" name="PuntoVenta" required inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" placeholder="00003" class="input-erp" />
+                                    <input id="ncf-pv" name="PuntoVenta" value="@Escrito("VincularNcFiscal", "PuntoVenta")" required inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" placeholder="00003" class="input-erp" />
                                 </div>
                                 <div class="col-span-2">
                                     <label for="ncf-numero" class="@ncfLabel">Número <span class="text-rose-400" aria-hidden="true">*</span></label>
-                                    <input id="ncf-numero" name="Numero" required inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" placeholder="00012345" class="input-erp" />
+                                    <input id="ncf-numero" name="Numero" value="@Escrito("VincularNcFiscal", "Numero")" required inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" placeholder="00012345" class="input-erp" />
                                 </div>
                                 <div class="col-span-2">
                                     <label for="ncf-fecha" class="@ncfLabel">Fecha de emisión <span class="text-rose-400" aria-hidden="true">*</span></label>
-                                    <input id="ncf-fecha" name="Fecha" type="date" required max="@Reloj.HoyIso()" value="@Reloj.HoyIso()" class="input-erp" />
+                                    <input id="ncf-fecha" name="Fecha" type="date" required max="@Reloj.HoyIso()" value="@Escrito("VincularNcFiscal", "Fecha", Reloj.HoyIso())" class="input-erp" />
                                 </div>
                                 <div>
                                     <label for="ncf-importe" class="@ncfLabel">Importe <span class="text-rose-400" aria-hidden="true">*</span></label>
-                                    <input id="ncf-importe" name="Importe" type="number" step="0.01" min="0.01" max="@ncf.MontoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required class="input-erp" aria-describedby="ncf-importe-ayuda" />
+                                    <input id="ncf-importe" name="Importe" type="number" value="@Escrito("VincularNcFiscal", "Importe")" step="0.01" min="0.01" max="@ncf.MontoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required class="input-erp" aria-describedby="ncf-importe-ayuda" />
                                     <p id="ncf-importe-ayuda" class="mt-1 text-[11px] text-slate-400">Máximo <span class="whitespace-nowrap">@ncf.MontoTotal.ToString("C2")</span></p>
                                 </div>
                                 <div>
                                     <label for="ncf-cae" class="@ncfLabel">CAE (opcional)</label>
-                                    <input id="ncf-cae" name="Cae" inputmode="numeric" maxlength="14" pattern="[0-9]{14}" placeholder="14 dígitos" class="input-erp" />
+                                    <input id="ncf-cae" name="Cae" value="@Escrito("VincularNcFiscal", "Cae")" inputmode="numeric" maxlength="14" pattern="[0-9]{14}" placeholder="14 dígitos" class="input-erp" />
                                 </div>
                                 <div class="col-span-2">
                                     <button type="submit" class="btn-erp-warning w-full">
@@ -666,14 +670,14 @@
                                 <option value="">Seleccioná un proveedor…</option>
                                 @foreach (var proveedor in proveedoresRma)
                                 {
-                                    <option value="@proveedor.Value">@proveedor.Text</option>
+                                    <option value="@proveedor.Value" selected="@(proveedor.Value == Escrito("CrearRMA", "proveedorId"))">@proveedor.Text</option>
                                 }
                             </select>
                         </div>
                         <div>
                             <label for="rma-motivo" class="mb-1 block text-[11px] font-semibold text-slate-400">Motivo de la solicitud <span class="text-rose-400" aria-hidden="true">*</span></label>
                             <textarea id="rma-motivo" name="motivoSolicitud" rows="3" maxlength="1000" required class="filter-input-erp"
-                                      placeholder="Describí la falla o el motivo del reclamo al proveedor"></textarea>
+                                      placeholder="Describí la falla o el motivo del reclamo al proveedor">@Escrito("CrearRMA", "motivoSolicitud")</textarea>
                         </div>
                         <button type="submit" class="btn-erp-secondary w-full">Crear RMA</button>
                     </form>
