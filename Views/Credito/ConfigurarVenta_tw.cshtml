@@ -16,7 +16,7 @@
             : Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
 
     var ventaTexto = Model.VentaId.HasValue ? $"Venta #{Model.VentaId.Value}" : "Venta sin asociar";
-    var numeroCreditoTexto = string.IsNullOrWhiteSpace(Model.NumeroCredito) ? "Credito pendiente" : Model.NumeroCredito;
+    var numeroCreditoTexto = string.IsNullOrWhiteSpace(Model.NumeroCredito) ? "Crédito pendiente" : Model.NumeroCredito;
     var tituloResumenContrato = Model.ContratoGenerado
         ? "Contrato generado"
         : Model.PuedeGenerarContrato
@@ -335,7 +335,7 @@
                            recargo ni total: cada fila pinta tal cual cuotas[i] de la respuesta. *@
                         <div class="mt-3" data-plan-cuotas-detalle>
                             <div class="sec-sub" style="margin-bottom:.35rem">Detalle por cuota<span data-plan-cuotas-moneda></span></div>
-                            <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px">
+                            <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px" tabindex="0" role="region" aria-label="Detalle por cuota">
                                 <table class="tbl" id="plan-cuotas-tabla">
                                     <thead>
                                         <tr>
