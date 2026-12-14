@@ -475,11 +475,20 @@
             return;
         }
 
-        const cantidad = parseInt(inpCantidad?.value || '0', 10) || 0;
+        const cantidad = Number(inpCantidad?.value || '0');
         const precio = parseFloat(inpPrecio?.value || '0') || 0;
 
         if (cantidad <= 0) {
             showFeedback('La cantidad debe ser mayor a 0.', {
+                variant: 'error',
+                title: 'Cantidad inválida'
+            });
+            inpCantidad?.focus();
+            return;
+        }
+
+        if (!Number.isInteger(cantidad)) {
+            showFeedback('Ingresá una cantidad entera mayor que cero.', {
                 variant: 'error',
                 title: 'Cantidad inválida'
             });
