@@ -3164,12 +3164,12 @@ asignación de roles, migraciones, dependencias ni CSP. Evidencias: `D:\git\QA-A
 | DEF-12 / DEF-14 Mercado Libre | Contadores sobre el total importado. «Conectar» muestra una página propia con el enlace y ya no lo bloquea la CSP |
 | P10 Mercado Libre | Liquidar y reingresar stock dos veces la misma orden muestra un mensaje y no repite la operación. Pantallas sin cambios |
 | P13 Cancelar venta | Si el stock ya volvió desde Mercado Libre, la venta se cancela sin sumarlo otra vez. El aviso dice que el stock y las unidades están disponibles |
+| P13 bis Devoluciones | Si el stock ya volvió desde Mercado Libre, la devolución se completa sin sumarlo. Queda escrito en «Observaciones internas», con las unidades para reparar, descartar o devolver al proveedor que siguen contadas |
 | DEF-02 fechas | Mora, Seguridad, Tickets, Usuarios, Venta, Devolución y Crédito en hora comercial, con sus filtros. El fin de un bloqueo se elige en hora argentina |
 
 Navegador a 1440 y 390 con CSP Enforce; la vista previa y «Conectar», en Chromium, Firefox y WebKit.
 
-**Pendiente de decisión.** Fotos de Mercado Libre (`img-src`): el host real no se puede confirmar desde el código. Completar
-desde Devoluciones la devolución de una orden cuyo stock ya volvió desde Mercado Libre lo suma otra vez.
+**Pendiente de decisión.** Fotos de Mercado Libre (`img-src`): el host real no se puede confirmar desde el código.
 `Reporte/DiferenciasCambio` sigue en 404 fuera del laboratorio por la compuerta C-13/VP-06, a la espera del contador.
 
 **NO VALIDADO.** PDF en Safari real; OAuth con una cuenta real; lector de pantalla y dispositivos físicos. Sin
