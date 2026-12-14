@@ -36,7 +36,8 @@
         if (!abierto(id)) abiertoDesde[id] = document.activeElement;
         el.classList.remove('hidden'); document.body.style.overflow = 'hidden';
         // También al reabrirse el de crédito con el contrato ya generado: el botón que tenía el foco se oculta.
-        enfocables(el)[0]?.focus();
+        // La tabla de alícuotas se recorre con Tab, pero el foco entra por un control.
+        enfocables(el).find(c => !c.matches('[role="region"]'))?.focus();
     }
     function closeModal(id) {
         const el = document.getElementById(id); if (!el) return;

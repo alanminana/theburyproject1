@@ -251,6 +251,7 @@ test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o ha
 });
 
 // Los demás diálogos del cotizador comparten openModal/closeModal: se prueban con el de quitar producto (marcado real).
+const REGION_ALICUOTAS = /<div class="overflow-x-auto"[^>]*>/.exec(leer('Views/Shared/_FacturaCamposEmision.cshtml'))?.[0] ?? '';
 const MODAL_QUITAR = /<div id="modal-quitar-producto"[\s\S]*?(?=\n\s*<\/div>\s*$)/.exec(COTIZADOR)?.[0] ?? '';
 
 test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al disparador o a lo que sigue', async ({ page }) => {
@@ -259,10 +260,11 @@ test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al 
     await page.route(`${ORIGIN}/**`, (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/cotizacion-simulador-ui.js') });
-        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><style>.hidden{display:none}</style></head><body>
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>
 <div data-cotizacion-simulador><input id="cotizacion-producto-buscar"><button type="button" data-cotizacion-eliminar-index="0">Quitar A</button>
 <button type="button" data-cotizacion-eliminar-index="1">Quitar B</button><button type="button" id="cotizacion-continuar">Confirmar Mi Venta</button></div>${MODAL_QUITAR}
-<div id="modal-confirmar-venta" class="hidden" role="dialog"><button type="button" id="cotizacion-confirmar-cancelar">Cancelar</button></div><a href="#fuera">Después</a><script src="/ui.js"></script></body></html>` });
+<div id="modal-confirmar-venta" class="hidden" role="dialog"><button type="button" id="cotizacion-confirmar-cancelar">Cancelar</button></div>
+<div id="modal-facturar-config" class="hidden" role="dialog">${REGION_ALICUOTAS}IVA</div><select id="tipo-factura"><option>B</option></select><button type="button" id="cotizacion-facturar-guardar">Guardar configuración</button></div><a href="#fuera">Después</a><script src="/ui.js"></script></body></html>` });
     });
     await page.goto(`${ORIGIN}/cotizador`);
     // Como cotizacion-simulador.js: «Quitar» abre, confirmar saca la fila y cierra.
@@ -304,4 +306,15 @@ test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al 
     await expect(page.locator('#cotizacion-confirmar-cancelar')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('#cotizacion-continuar')).toBeFocused();
+
+    const alicuotas = page.getByRole('region', { name: 'Resumen por alícuota' });
+    // «Facturar al confirmar»: la tabla de alícuotas está antes que los campos y se alcanza con Tab, pero no recibe el foco al abrir.
+    await page.evaluate(() => /** @type {any} */ (window).openModal('modal-facturar-config'));
+    await expect(page.locator('#tipo-factura')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(alicuotas).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#cotizacion-facturar-guardar')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(alicuotas).toBeFocused();
 });
