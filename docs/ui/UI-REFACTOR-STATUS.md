@@ -3140,7 +3140,7 @@ reserva su alto: al borrarse, «Guardar» subía y el primer clic se perdía. Re
 
 **Resuelto después (I-17, 2026-12-14).** Guardar el teléfono en Mi perfil ya no cierra las otras sesiones.
 
-**Defectos menores conocidos.** Un rechazo en Devolución pierde lo cargado. Los demás se corrigieron el 2026-12-14.
+**Defectos menores conocidos.** Se corrigieron el 2026-12-14.
 
 **NO VALIDADO.** Lector de pantalla, Safari y dispositivos reales; contenido impreso del
 contrato; `/Reporte/DiferenciasCambio` (404 hasta definir el criterio). Sin aceptación visual del propietario.
@@ -3250,3 +3250,33 @@ Plantillas revisada a 1440, 1024 y 390 en los tres estados, con rol que edita y 
 Perfil: 25 guardados seguidos en Firefox y Chromium con dos sesiones abiertas, sin perder ninguna.
 
 **NO VALIDADO.** Guardado con las plantillas definitivas e impresión en papel. Sin aceptación visual del propietario.
+
+## Integridad de datos y QA residual (2026-12-14)
+
+Rama `task/integridad-datos-qa-residual`. Sin migraciones, permisos efectivos, CSP, cálculos, criterio fiscal ni activación de dólares.
+Evidencias: `D:\git\QA-AUDITORIA\integridad-datos-20261214`.
+
+| Pantalla | Cambio |
+|---|---|
+| Cantidades y porcentajes (`type="number"`) | «9,5» vale 9,5 también con el navegador en inglés; antes se guardaba 95. Campo, envío y base iguales en Chromium, Firefox y WebKit |
+| Cotizador, alta de producto en Venta y en Orden de compra | Una cantidad con decimales se rechaza con aviso; antes se cortaba a 9. En el Cotizador ya no se pierde el foco al teclear |
+| Ajuste de stock (alta, diálogo y ficha de inventario) | «1,500» se rechaza por ambiguo en los tres motores, con aviso antes de enviar; Firefox lo guardaba como 1,50 |
+| Ganancia en pesos (Producto) | «-3,5» conserva la coma y el signo con el navegador en inglés; WebKit guardaba -35. «-9.500,50» se entiende en los tres motores |
+| Venta en dólares billete (laboratorio) | El servidor rechaza «1.500» por ambiguo y no confirma. Con Pesos elegido no bloquea |
+| Venta | Si otra venta tomó la misma unidad, o alguien ya anuló la factura, se dice el motivo en vez de un error técnico |
+| Venta, eliminar | Una venta sin confirmar libera su unidad con serie. Si cambió mientras se eliminaba, se avisa y no se toca nada |
+| Devolución | Rechazar, Cancelar, Crear RMA y Vincular comprobante conservan lo escrito si el servidor rechaza |
+| Usuarios | «Inactivo» trae las cuentas inactivas y conserva los demás filtros |
+| Comisiones | En teléfono, el detalle no repite los encabezados |
+| `ContratoVentaCredito/Preparar` | No ofrece confirmar una venta cancelada, confirmada, facturada o entregada |
+| Mercado Libre, conexión | La completa quien la pidió, una sola vez; las fallas se explican y no dejan cuentas a medias |
+| Mercado Libre, borrador | Escribir una URL no vuelve a pedir las fotos |
+
+**Validado ahora (estaba como NO VALIDADO).** Cotizador con caja cerrada a 768 y 1024; detalle de Venta con envío aparte, descuento y recargo por plan;
+Dashboard, notificaciones, Categorías y Marcas con roles restringidos; nota de crédito anulada en Cuentas por pagar; bajas bloqueadas y conflicto en Proveedores;
+unidades globales y páginas de Movimientos; orden con varios productos; venta y devolución de una unidad con serie. Chromium a 1440, 1024, 768 y 390.
+
+**Defectos conocidos.** «Actividad reciente» del Dashboard atrasa tres horas las ventas. Una unidad que quedó ocupada por una venta eliminada antes de este cambio no se libera sola.
+
+**NO VALIDADO.** Safari físico, táctil, lector de pantalla, impresora, cuenta real de Mercado Libre, pantallas en dólares y error de carga del listado de Proveedores.
+Sin aceptación visual del propietario.

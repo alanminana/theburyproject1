@@ -65,6 +65,8 @@ el botón de conexión muestra el motivo. No se puede iniciar OAuth sin las tres
   `https://<dominio-productivo>/MercadoLibre/OAuthCallback`.
 - Si se cambia el host, actualizar **ambos lados** (ML Developers y la variable de
   entorno) o el callback fallará por `redirect_uri` mismatch.
+- La conexión la completa el mismo usuario que apretó «Conectar», en el mismo navegador y una sola vez: abrir el ERP
+  con la misma dirección registrada en Mercado Libre.
 
 ---
 
