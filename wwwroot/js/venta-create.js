@@ -1156,7 +1156,7 @@
         const nombre = txtProductoSeleccionado.value.replace(`${codigo} - `, '');
         const precioUnitario = parseFloat(hdnProductoPrecio.value) || 0;
         const stock = parseInt(hdnProductoStock.value) || 0;
-        const cantidad = parseInt(txtCantidad.value) || 0;
+        const cantidad = Number(txtCantidad.value);
         const descuentoPct = puedeDescuentos ? (parseFloat(txtDescuentoItem?.value) || 0) : 0;
         const requiereNumeroSerie = parseBool(hdnProductoRequiereNumeroSerie?.value);
         const origenEsUnidad = esOrigenUnidadFisica();
@@ -1167,7 +1167,16 @@
             ? selectProductoUnidad?.selectedOptions?.[0]?.dataset?.label || selectProductoUnidad?.selectedOptions?.[0]?.textContent?.trim() || ''
             : '';
 
-        if (!productoId || cantidad <= 0) return;
+        if (!productoId) return;
+        if (!Number.isInteger(cantidad) || cantidad < 1) {
+            if (stockError) {
+                stockError.setAttribute('role', 'alert');
+                stockError.textContent = 'Ingresá una cantidad entera mayor que cero.';
+                show(stockError);
+            }
+            txtCantidad.focus();
+            return;
+        }
 
         // Validar origen seleccionado para productos flexibles con unidades físicas
         if (!requiereNumeroSerie && productoActualUnidadesEnStock > 0 && panelOrigenStock && !panelOrigenStock.classList.contains('hidden')) {

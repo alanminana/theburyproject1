@@ -11,6 +11,7 @@
 const { test, expect } = require('playwright/test');
 const fs = require('fs');
 const path = require('path');
+const { proxy } = require('../playwright.sin-internet.js');
 
 const ORIGIN = 'http://harness.test';
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').replace(/\r\n/g, '\n');
@@ -254,12 +255,14 @@ test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o ha
 async function montarCarrito(page) {
     const errores = [];
     const guardadas = [];
+    const simuladas = [];
     page.on('pageerror', (e) => errores.push(e.message));
     await page.route(`${ORIGIN}/**`, (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname.endsWith('.js')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot${pathname}`) });
         if (pathname.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${pathname}`) });
         if (pathname === '/Cotizacion/BuscarProductos') return route.fulfill({ json: [1, 2].map((id) => ({ id, nombre: `Producto ${id}`, codigo: `P${id}`, precioVenta: 90000, stockActual: 5 })) });
+        if (pathname === '/api/cotizacion/simular') simuladas.push(route.request().postDataJSON().productos[0].cantidad);
         if (pathname === '/api/cotizacion/simular') return route.fulfill({ json: { exitoso: true, subtotal: 180000, totalBase: 179998.5, productos: [], opcionesPago: [] } });
         if (pathname === '/api/cotizacion/guardar') guardadas.push(route.request().postDataJSON());
         if (pathname !== '/cotizador') return route.fulfill({ json: {} });
@@ -286,7 +289,7 @@ async function montarCarrito(page) {
     await fila('Producto 1').getByRole('button', { name: 'Descuento en pesos' }).click();
     await importe.click();
     await page.keyboard.type('1.500');
-    return { errores, guardadas, agregar, fila, importe, guardar: () => page.locator('#probar').click(), guardados: () => page.evaluate(() => /** @type {any} */ (window).guardados) };
+    return { errores, guardadas, simuladas, agregar, fila, importe, guardar: () => page.locator('#probar').click(), guardados: () => page.evaluate(() => /** @type {any} */ (window).guardados) };
 }
 
 test('cotizador: un descuento ambiguo sigue frenando el guardado después de redibujar el carrito', async ({ page }) => {
@@ -373,6 +376,82 @@ test('cotizador: «Facturar al confirmar» guarda por su cuenta y también se fr
     expect(guardadas[0].simulacion).toMatchObject({ anticipo: 9500, productos: [{ descuentoImporte: 1500 }] });
     expect(errores).toEqual([]);
 });
+
+// La cantidad de la línea se redibujaba con cada tecla: se perdía el foco y "12" quedaba en 1; "9,5", en 9 sin aviso.
+async function montarCantidad(page) {
+    const carrito = await montarCarrito(page);
+    await carrito.importe.fill('');
+    const fila = carrito.fila('Producto 1');
+    const cantidad = fila.getByLabel('Cantidad');
+    const teclear = async (texto) => {
+        await cantidad.click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.type(texto);
+    };
+    // Lo pendiente de simular se resuelve antes: de acá en adelante sólo cuentan las cantidades tecleadas.
+    await expect.poll(() => carrito.simuladas.length).toBeGreaterThan(0);
+    await expect(page.locator('#cotizacion-guardar')).toBeEnabled();
+    carrito.simuladas.length = 0;
+    return { ...carrito, fila, cantidad, teclear, subtotal: fila.locator('.cart-row__subtotal .total-display') };
+}
+
+test('cotizador: una cantidad de varias cifras se teclea entera y actualiza la línea sin perder el foco', async ({ page }) => {
+    const { errores, simuladas, fila, cantidad, teclear, subtotal } = await montarCantidad(page);
+    await fila.locator('[data-cotizacion-armado-index]').selectOption('11');
+    await teclear('12');
+    await expect(cantidad).toHaveValue('12');
+    await expect(cantidad).toBeFocused();
+    await expect(subtotal).toContainText('1.080.000,00');
+    await expect(fila.locator('.cart-row__armado-costo')).toContainText(/^12 × .*102\.000,00$/);
+    await expect.poll(() => simuladas.at(-1)).toBe(12);
+
+    // Salir del campo sin cambios no invalida lo ya simulado.
+    await expect(page.locator('#cotizacion-guardar')).toBeEnabled();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#cotizacion-guardar')).toBeEnabled();
+    expect(errores).toEqual([]);
+});
+
+// Un navegador por idioma: Chromium toma los separadores de ahí y no del "locale" de Playwright.
+for (const idioma of ['es-AR', 'en-US']) {
+    test.describe(`cotizador con el navegador en ${idioma}`, () => {
+        let navegador, page;
+        test.beforeEach(async ({ playwright, browserName }) => {
+            navegador = await playwright[browserName].launch(browserName === 'chromium'
+                ? { proxy, args: [`--lang=${idioma}`], env: { ...process.env, LANGUAGE: idioma } } : { proxy });
+            page = await navegador.newPage({ locale: idioma });
+        });
+        test.afterEach(() => navegador.close());
+
+        test('"9,5" unidades se rechaza al salir y vuelve la cantidad anterior', async () => {
+            const { errores, simuladas, fila, cantidad, teclear, subtotal } = await montarCantidad(page);
+            await teclear('2');
+            await page.keyboard.press('Tab');
+            await expect.poll(() => simuladas.at(-1)).toBe(2);
+            simuladas.length = 0;
+
+            // Mientras no es un entero no se reescribe el campo ni queda a la vista un importe de otra cantidad.
+            await teclear('9,5');
+            expect(Number(await cantidad.inputValue())).toBe(9.5);
+            await expect(cantidad).toBeFocused();
+            await expect(subtotal).toHaveText('—');
+            await expect(page.locator('#cotizacion-guardar')).toBeDisabled();
+
+            await page.keyboard.press('Tab');
+            await expect(fila.getByRole('alert')).toHaveText('Ingresá una cantidad entera mayor que cero.');
+            await expect(cantidad).toHaveValue('2');
+            await expect(cantidad).toHaveAccessibleDescription('Ingresá una cantidad entera mayor que cero.');
+            await expect(subtotal).toContainText('180.000,00');
+            await expect(fila.getByRole('button', { name: 'Sumar' })).toBeFocused();
+            await expect.poll(() => simuladas).toEqual([2]);
+
+            await teclear('3');
+            await expect(fila.getByRole('alert')).toHaveCount(0);
+            await expect(subtotal).toContainText('270.000,00');
+            expect(errores).toEqual([]);
+        });
+    });
+}
 
 // Los demás diálogos del cotizador comparten openModal/closeModal: se prueban con el de quitar producto (marcado real).
 const REGION_ALICUOTAS = /<div class="overflow-x-auto"[^>]*>/.exec(leer('Views/Shared/_FacturaCamposEmision.cshtml'))?.[0] ?? '';

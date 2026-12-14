@@ -112,6 +112,20 @@ test('resumen: cuenta líneas y unidades, y los importes enviados no cambian de 
     await expect(page.locator('#lbl-productos')).toHaveText('1 · 3 unidades');
 });
 
+test('alta: 9.5 unidades no se agregan como 9', async ({ page }) => {
+    await montarAlta(page);
+    await page.locator('#inp-buscar-producto').fill('Cable A');
+    await page.locator('#inp-buscar-producto').press('Enter');
+    const cantidad = page.locator('#inp-cantidad');
+    await cantidad.fill('9.5');
+    await page.locator('#btn-agregar').click();
+    await expect(cantidad).toBeFocused();
+    await expect(page.locator('#lbl-productos')).toHaveText('Sin productos');
+    await cantidad.fill('9');
+    await page.locator('#btn-agregar').click();
+    await expect(page.locator('#lbl-productos')).toHaveText('1 · 9 unidades');
+});
+
 test('listado: cancelar la confirmación de envío no envía ni bloquea el botón', async ({ page }) => {
     const parcial = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
     const vista = leer('Views/OrdenCompra/Index_tw.cshtml');
