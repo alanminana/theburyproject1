@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Validation;
@@ -146,10 +147,9 @@ namespace TheBuryProject.Services.Documentos
 
             if (Vacio(empresa.Nombre)) empresa.Nombre = datos.Titular;
             if (Vacio(empresa.Dni)) empresa.Dni = datos.TitularDni;
-            // Solo dígitos, igual que «Datos de la empresa» (también uno ya cargado con puntos): se copia a la plantilla de contrato, que con
-            // puntos no se puede volver a guardar.
-            var dni = ValidationHelpers.OnlyDigits(empresa.Dni ?? string.Empty);
-            if (ValidationHelpers.EsDniValido(dni)) empresa.Dni = dni;
+            // Sin puntos, igual que «Datos de la empresa» (también uno ya cargado con puntos): se copia a la plantilla de contrato, que con
+            // puntos no se puede volver a guardar. Lo que no es un DNI (p. ej. una LE) queda como se cargó.
+            if (VentaContactoLibre.NormalizarDni(empresa.Dni) is { } dni && ValidationHelpers.EsDniValido(dni)) empresa.Dni = dni;
             if (Vacio(empresa.Cuit)) empresa.Cuit = datos.Cuit;
             if (Vacio(empresa.Domicilio)) empresa.Domicilio = datos.Domicilio;
             if (Vacio(empresa.Ciudad)) empresa.Ciudad = datos.Localidad;

@@ -211,7 +211,8 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
     [InlineData(null, "37898524")]            // se completa con el de referencia
     [InlineData("12.345.678", "12345678")]    // ya cargado con puntos por una corrida anterior
     [InlineData("12345678", "12345678")]
-    [InlineData("LE 123", "LE 123")]          // no es un DNI: no se toca
+    [InlineData("LE 12.345.678", "LE 12.345.678")]    // no es un DNI: no se toca
+    [InlineData("AB12345678", "AB12345678")]
     public async Task ElDni_QuedaSoloConDigitos_YLaPlantillaDeContratoSePuedeVolverAGuardar(string? cargado, string esperado)
     {
         Context.EmpresasConfiguracion.Add(new EmpresaConfiguracion
@@ -226,7 +227,7 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
         Assert.Equal(esperado, editor.DniVendedor);
         var errores = new List<ValidationResult>();
         Validator.TryValidateObject(editor, new ValidationContext(editor), errores, validateAllProperties: true);
-        Assert.Equal(esperado == "LE 123", errores.Any(e => e.MemberNames.Contains(nameof(editor.DniVendedor))));
+        Assert.Equal(!esperado.All(char.IsDigit), errores.Any(e => e.MemberNames.Contains(nameof(editor.DniVendedor))));
     }
 
     // ------------------------------------------------------------------ CASO A: entrega + 2 cuotas
