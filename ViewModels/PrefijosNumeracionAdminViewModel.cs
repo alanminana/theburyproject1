@@ -19,6 +19,9 @@ namespace TheBuryProject.ViewModels
 
         public string Ejemplo { get; set; } = string.Empty;
 
+        /// <summary>Lo que sigue al prefijo en el ejemplo: con eso la pantalla lo rearma mientras se escribe.</summary>
+        public string SufijoEjemplo { get; set; } = string.Empty;
+
         public int LongitudMaxima { get; set; }
     }
 }

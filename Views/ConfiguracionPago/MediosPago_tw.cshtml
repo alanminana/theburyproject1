@@ -226,8 +226,13 @@
             border-color: color-mix(in srgb, var(--pal-accent) 50%, transparent);
             background: color-mix(in srgb, var(--pal-neutral-800) 88%, transparent);
             color: var(--pay-text);
-            outline: none;
             transform: translateY(-1px);
+        }
+
+        /* El foco de teclado no puede verse igual que el paso del mouse. Hacia adentro: la lista recorta lo que sobresale. */
+        .method-card:focus-visible {
+            outline: 2px solid var(--pal-accent);
+            outline-offset: -2px;
         }
 
         .method-card.is-selected {
