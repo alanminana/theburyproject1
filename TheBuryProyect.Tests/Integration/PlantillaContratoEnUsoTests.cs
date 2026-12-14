@@ -193,6 +193,7 @@ public class PlantillaContratoEnUsoTests : DocumentoTestBase
 [Collection("HttpIntegration")]
 public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private const string RevisarDatos = "Revisá los datos del formulario antes de guardar.";
     private const string Aplicar = "action=\"/PlantillaContratoCredito/AplicarAlImpreso\"";
     private readonly CustomWebApplicationFactory _factory;
 
@@ -281,7 +282,11 @@ public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicat
             var html = WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
             Assert.Contains(Ocupada.Aviso, html);
             Assert.Contains("contrato sin guardar", html);
+            Assert.DoesNotContain(RevisarDatos, html); // los datos están bien: alcanza con el motivo
         }
+
+        var conDatoMal = await PostAsync(edita, $"Edit/{id}", ("Id", $"{id}"), ("Nombre", ""));
+        Assert.Contains(RevisarDatos, WebUtility.HtmlDecode(await conDatoMal.Content.ReadAsStringAsync()));
 
         foreach (var accion in new[] { $"ToggleActiva/{id}", "AplicarAlImpreso" })
         {

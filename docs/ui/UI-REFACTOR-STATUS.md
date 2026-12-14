@@ -3181,7 +3181,7 @@ Rama `task/cierre-seguridad-contratos-identity`. Sin migraciones, textos contrac
 
 | Código | Resultado |
 |---|---|
-| I-12 / I-14 plantillas de contrato | El cartel dice si el contrato impreso coincide con la plantilla en uso, si difiere (botón «Aplicar al impreso», `configuracion.update`) o si el texto se administra en Documentos › Plantillas. Rótulos «En uso» y «Activa, sin uso» |
+| I-12 / I-14 plantillas de contrato | El cartel dice si el contrato impreso coincide con la plantilla en uso, si difiere (botón «Aplicar al impreso», `configuracion.update`) o si el texto se administra en Documentos › Plantillas. Rótulos «En uso» y «Activa, sin uso». Si otra persona está guardando, el formulario conserva lo escrito y dice solo ese motivo |
 | DEF-12 Mercado Libre | «Probar conexión» solo se muestra con `mercadolibre.connect`; el error ya no expone el detalle técnico |
 | I-17 Mi perfil | Guardar el teléfono no cierra las otras sesiones. Misma regla de teléfono que la edición de usuarios |
 | T2-06 validación en el navegador | `jquery-validation` 1.22.1. Pantallas sin cambios: 26 formularios comparados con la versión anterior |

@@ -83,7 +83,11 @@
         <div class="alert-erp alert-erp-error" role="alert">
             <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <div class="flex-1">
-                <div class="font-medium">Revisá los datos del formulario antes de guardar.</div>
+                @* Con todos los campos bien (p. ej. otra persona está guardando) alcanza con el motivo. *@
+                @if (ViewData.ModelState.Any(e => e.Key.Length > 0 && e.Value!.Errors.Count > 0))
+                {
+                    <div class="font-medium">Revisá los datos del formulario antes de guardar.</div>
+                }
                 <div asp-validation-summary="ModelOnly"></div>
             </div>
         </div>
