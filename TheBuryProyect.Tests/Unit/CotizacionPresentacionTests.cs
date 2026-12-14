@@ -35,6 +35,8 @@ public class CotizacionPresentacionTests
         Assert.InRange(millon, 75f, 85f);
         Assert.InRange(cienMillones, millon + 1f, 100f);
         Assert.Equal(70f, CotizacionPdfService.AnchoImporte(70, 12, []));
+        Assert.InRange(CotizacionPdfService.AnchoImporte(70, 12, [999_999_999_999.99m]), 100f, 109.9f);
+        Assert.Equal(110f, CotizacionPdfService.AnchoImporte(70, 12, [9_999_999_999_999_999.99m]));
     }
 
     [Fact]
@@ -55,7 +57,8 @@ public class CotizacionPresentacionTests
     [InlineData(1_000)]
     [InlineData(1_500_000)]
     [InlineData(999_999_999)]
-    public void Pdf_ConImportesGrandesYArmado_SeGenera(int precio)
+    [InlineData(4_999_999_999_999_999)] // el máximo de la base: antes que no caber, se parte en renglones
+    public void Pdf_ConImportesGrandesYArmado_SeGenera(long precio)
     {
         var pdf = new CotizacionPdfService().Generar(CotizacionGrande(precio), incluirDescuentos: true);
 
@@ -79,7 +82,7 @@ public class CotizacionPresentacionTests
                 DescuentoPorcentajeSnapshot = 0m, Subtotal = precio * 2, TipoArmado = TipoServicioVentaExtensions.Todos.First(t => !t.EsEnvio()),
                 ArmadoPrecioUnitario = 15_000m, ArmadoSubtotal = 30_000m
             },
-            new CotizacionDetalleResultado { CodigoProductoSnapshot = "B-1", NombreProductoSnapshot = "Percha", Cantidad = 1m, PrecioUnitarioSnapshot = 500m, Subtotal = 500m, EntregaCajaCerrada = true }
+            new CotizacionDetalleResultado { CodigoProductoSnapshot = "B-1", NombreProductoSnapshot = "Percha", Cantidad = 1m, PrecioUnitarioSnapshot = 500m, DescuentoImporteSnapshot = precio, Subtotal = 500m, EntregaCajaCerrada = true }
         ],
         OpcionesPago =
         [

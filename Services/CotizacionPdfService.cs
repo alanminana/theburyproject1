@@ -275,12 +275,12 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
     /// <summary>
     /// Ancho en puntos de una columna de importes a 9 pt: el de siempre, o el que pida el importe más largo, para que no se parta en dos
     /// renglones (en Arial una cifra mide 0,556 del cuerpo, y el punto, la coma y el espacio, 0,278). El 1,06 es margen por si el equipo
-    /// no tiene Arial.
+    /// no tiene Arial. Con el tope entra cualquier importe de hasta doce cifras y siempre queda lugar para el producto y el código.
     /// </summary>
     internal static float AnchoImporte(float minimo, float relleno, IEnumerable<decimal> importes) =>
         importes.Select(i => i.ToString("C2", CulturaMonetaria).Sum(c => c is '.' or ',' || char.IsWhiteSpace(c) ? 0.278f : 0.556f) * 9 * 1.06f + relleno)
             .Append(minimo)
-            .Max();
+            .Max() is var ancho && ancho > 110 ? 110 : ancho;
 
     private static void RenderAjustePago(ColumnDescriptor col, CotizacionResultado cotizacion)
     {
