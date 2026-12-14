@@ -3150,7 +3150,7 @@ contrato; `/Reporte/DiferenciasCambio` (404 hasta definir el criterio). Sin acep
 
 ## Estabilización integral (2026-12-13)
 
-Rama `task/estabilizacion-integral`, sin push ni PR. Sin cambios de cálculos, criterio fiscal, texto contractual,
+Rama `task/estabilizacion-integral`. Sin cambios de cálculos, criterio fiscal, texto contractual,
 asignación de roles, migraciones, dependencias ni CSP. Evidencias: `D:\git\QA-AUDITORIA\estabilizacion-20261213`.
 
 | Código | Resultado |
@@ -3162,11 +3162,14 @@ asignación de roles, migraciones, dependencias ni CSP. Evidencias: `D:\git\QA-A
 | DEF-09 documentos | Vista previa con el tipo decidido por el servidor; «Rechazar» también en la fila del listado |
 | DEF-11 pago a proveedores | Botón «Usar el total imputado como monto» |
 | DEF-12 / DEF-14 Mercado Libre | Contadores sobre el total importado. «Conectar» muestra una página propia con el enlace y ya no lo bloquea la CSP |
+| P10 Mercado Libre | Liquidar y reingresar stock dos veces la misma orden muestra un mensaje y no repite la operación. Pantallas sin cambios |
 | DEF-02 fechas | Mora, Seguridad, Tickets, Usuarios, Venta, Devolución y Crédito en hora comercial, con sus filtros. El fin de un bloqueo se elige en hora argentina |
 
 Navegador a 1440 y 390 con CSP Enforce; la vista previa y «Conectar», en Chromium, Firefox y WebKit.
 
-**Pendiente de decisión.** Fotos de Mercado Libre (`img-src`): el host real no se puede confirmar desde el código.
+**Pendiente de decisión.** Fotos de Mercado Libre (`img-src`): el host real no se puede confirmar desde el código. Cancelar
+desde Ventas, o devolver desde Devoluciones, una orden cuyo stock ya volvió desde Mercado Libre lo suma otra vez.
+`Reporte/DiferenciasCambio` sigue en 404 fuera del laboratorio por la compuerta C-13/VP-06, a la espera del contador.
 
 **NO VALIDADO.** PDF en Safari real; OAuth con una cuenta real; lector de pantalla y dispositivos físicos. Sin
 aceptación visual del propietario.

@@ -18,7 +18,8 @@ internal static class SinSalidaAInternet
     internal static void Bloquear() => HttpClient.DefaultProxy = new WebProxy(PuertoCerrado) { BypassProxyOnLocal = true };
 }
 
-public class SinSalidaAInternetTests
+[Collection("HttpIntegration.4")]
+public class SinSalidaAInternetTests(CustomWebApplicationFactory app) : IClassFixture<CustomWebApplicationFactory>
 {
     [Theory]
     [InlineData("https://api.mercadolibre.com/")]
@@ -34,7 +35,6 @@ public class SinSalidaAInternetTests
     public async Task ElClienteRealDeMercadoLibre_NoLlegaAMercadoLibre()
     {
         Assert.Equal(SinSalidaAInternet.PuertoCerrado, HttpClient.DefaultProxy.GetProxy(new Uri("https://api.mercadolibre.com/")));
-        using var app = new CustomWebApplicationFactory();
         using var scope = app.Services.CreateScope();
 
         var error = await Record.ExceptionAsync(() =>
