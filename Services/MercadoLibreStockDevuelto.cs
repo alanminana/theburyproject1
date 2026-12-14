@@ -6,8 +6,9 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Services
 {
     /// <summary>
-    /// El stock de una venta de Mercado Libre vuelve una sola vez. Regla única para los dos módulos que lo suman: Mercado Libre, que rechaza un segundo
-    /// reingreso, y la cancelación de la venta, que sigue adelante sin volver a sumarlo.
+    /// El stock de una venta de Mercado Libre vuelve una sola vez. Regla única para los tres módulos que lo suman: Mercado Libre, que rechaza un segundo
+    /// reingreso, y la cancelación de la venta y Devoluciones, que siguen adelante sin volver a sumarlo. Mercado Libre reingresa siempre la venta entera:
+    /// si ya lo hizo, no queda ninguna unidad por sumar, tampoco en una devolución parcial.
     /// </summary>
     internal static class MercadoLibreStockDevuelto
     {
@@ -29,7 +30,7 @@ namespace TheBuryProject.Services
 
             var ids = ordenes.Select(o => o.Id).ToList();
             var referencias = ordenes.Select(o => (string?)Referencia(o.MeliOrderId, venta.Numero)).ToList();
-            var productos = venta.Detalles.Select(d => d.ProductoId).Distinct().ToList();
+            var productos = context.VentaDetalles.Where(d => d.VentaId == venta.Id).Select(d => d.ProductoId);
 
             return ordenes.Any(o => o.DevolucionEstado == MercadoLibreDevolucionEstado.StockReingresado)
                 || await context.MercadoLibreClaims.AnyAsync(c => ids.Contains(c.MercadoLibreOrderId)
