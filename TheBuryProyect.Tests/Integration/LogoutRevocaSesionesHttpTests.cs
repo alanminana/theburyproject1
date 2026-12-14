@@ -133,6 +133,42 @@ public class LogoutRevocaSesionesHttpTests : IClassFixture<CookieAuthWebApplicat
     }
 
     [Fact]
+    public async Task GuardarElTelefonoDelPerfil_NoCierraNingunaSesion_YElLogoutSigueRevocandoTodas()
+    {
+        // I-17: el perfil renovaba el SecurityStamp y dejaba fuera a los otros dispositivos del usuario (y, con un pedido en vuelo, al propio).
+        const string perfil = "/Identity/Account/Manage";
+        var user = await SeedAsync("telefono");
+        var navegador = NewBrowser();
+        var otro = NewBrowser();
+        var cookieInicial = ValorDeCookieDeSesion(await LoginAsync(navegador, user.UserName!));
+        await LoginAsync(otro, user.UserName!);
+        var stamp = await StampAsync(user.Id);
+
+        var guardado = await navegador.PostAsync(perfil, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.PhoneNumber"] = " 11 5555-0000 ",
+            ["__RequestVerificationToken"] = ExtraerToken(await navegador.GetStringAsync(perfil)),
+        }));
+
+        Assert.Equal(HttpStatusCode.Redirect, guardado.StatusCode);
+        Assert.Contains("11 5555-0000", await navegador.GetStringAsync(perfil));
+        Assert.Equal(stamp, await StampAsync(user.Id));
+        foreach (var sesion in new[] { navegador, otro, NewCopia(cookieInicial) })
+            Assert.Equal(HttpStatusCode.Forbidden, (await GetAjaxAsync(sesion, RutaProtegida)).StatusCode);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            // Seguridad muestra y edita Telefono; el perfil, PhoneNumber: es el mismo dato.
+            var guardadoEnBase = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+            Assert.Equal(("11 5555-0000", "11 5555-0000"), (guardadoEnBase.PhoneNumber, guardadoEnBase.Telefono));
+        }
+
+        await LogoutAsync(navegador);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await GetAjaxAsync(otro, RutaProtegida)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await GetAjaxAsync(NewCopia(cookieInicial), RutaProtegida)).StatusCode);
+    }
+
+    [Fact]
     public async Task UsuarioLegadoConEmailInvalido_ElLogoutIgualRevocaLasSesiones()
     {
         // La rotación no pasa por UserManager.UpdateAsync: los validadores de Identity (email único/válido) no pueden dejar sesiones vivas.
