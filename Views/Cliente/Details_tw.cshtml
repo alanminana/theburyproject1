@@ -103,6 +103,8 @@
     var iniciales = $"{(string.IsNullOrWhiteSpace(c.Apellido) ? "?" : c.Apellido.Trim()[0])}{(string.IsNullOrWhiteSpace(c.Nombre) ? "?" : c.Nombre.Trim()[0])}".ToUpperInvariant();
     var progressClass = ProgressWidthClass(Convert.ToDouble(porcentajeLibre));
     var returnToDetails = Url.Action("Details", "Cliente", new { id = c.Id });
+    // Al verificar o rechazar un documento se vuelve a la pestaña donde se estaba, no a Resumen.
+    var returnToDocumentacion = returnToDetails + "#documentacion";
     var puedeEditarCliente = User.TienePermiso("clientes", "edit");
     var puedeEliminarCliente = User.PuedeEliminarClientes();
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
@@ -1025,11 +1027,11 @@ else
                                     <a asp-controller="DocumentoCliente" asp-action="Descargar" asp-route-id="@doc.Id" class="btn btn-ghost btn-sm" title="Ver documento"><span class="material-symbols-outlined">download</span></a>
                                     @if (esPendiente && puedeEditarCliente)
                                     {
-                                        <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDetails" method="post">
+                                        <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-ghost btn-sm" title="Aprobar documento"><span class="material-symbols-outlined">task_alt</span></button>
                                         </form>
-                                        <form asp-controller="DocumentoCliente" asp-action="Rechazar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDetails" method="post" data-cliente-reject-form>
+                                        <form asp-controller="DocumentoCliente" asp-action="Rechazar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post" data-cliente-reject-form>
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="motivo" class="motivo-hidden" />
                                             <button type="submit" class="btn btn-ghost btn-sm" title="Rechazar documento"><span class="material-symbols-outlined">block</span></button>
