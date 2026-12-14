@@ -193,6 +193,13 @@ for (const [nombre, parcial, abrir, tarjeta] of [
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.locator(`.${abrir}`)).toBeFocused();
+
+        // Safari no enfoca el botón al hacer clic (element.click() tampoco): el foco tiene que volver igual.
+        await page.locator(`.${abrir}`).evaluate((boton) => { boton.blur(); boton.click(); });
+        await expect(campo).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.locator(`.${abrir}`)).toBeFocused();
     });
 }
 
