@@ -28,6 +28,7 @@
   "producto-editar-modal-dependientes.spec.js": 13,
   "reportes-ui4.spec.js": 6,
   "scroll-affordance-fade.spec.js": 4,
+  "sin-internet.spec.js": 2,
   "ticket-panel-fechas.spec.js": 3,
   "usuarios-lote-filtrado.spec.js": 2,
   "usuarios-ui4.spec.js": 14,

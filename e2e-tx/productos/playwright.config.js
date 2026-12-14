@@ -6,6 +6,7 @@
  * lib/env.js aborta si la URL no es la autorizada o si la DB no es BuryQA_PRD.
  */
 const { defineConfig } = require('playwright/test');
+const sinInternet = require('../../playwright.sin-internet.js');
 
 module.exports = defineConfig({
     testDir: __dirname,
@@ -21,6 +22,7 @@ module.exports = defineConfig({
     ],
     outputDir: require('path').join(__dirname, 'test-results'),
     use: {
+        ...sinInternet,
         baseURL: 'http://127.0.0.1:18092',
         channel: 'chrome',
         headless: true,

@@ -11,6 +11,7 @@
  *   3. Browsers instalados: npx playwright install chromium
  */
 const { defineConfig, devices } = require('playwright/test');
+const sinInternet = require('./playwright.sin-internet.js');
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:5187';
 const AUTH_FILE = 'e2e/.auth/user.json';
@@ -32,6 +33,7 @@ module.exports = defineConfig({
     outputDir: 'qa-evidence/e2e/test-results',
 
     use: {
+        ...sinInternet,
         baseURL: BASE_URL,
         screenshot: 'only-on-failure',
         trace: 'retain-on-failure',

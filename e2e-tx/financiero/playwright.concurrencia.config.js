@@ -1,5 +1,6 @@
 // @ts-check
 const { defineConfig } = require('playwright/test');
+const sinInternet = require('../../playwright.sin-internet.js');
 const path = require('path');
 
 module.exports = defineConfig({
@@ -11,5 +12,5 @@ module.exports = defineConfig({
     timeout: 180_000,
     reporter: [['list'], ['json', { outputFile: path.join(__dirname, 'evidencia', 'playwright-concurrencia-results.json') }]],
     outputDir: path.join(__dirname, 'evidencia', 'test-results-concurrencia'),
-    use: { baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:18093', locale: 'es-AR', trace: 'on', screenshot: 'on' },
+    use: { ...sinInternet, baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:18093', locale: 'es-AR', trace: 'on', screenshot: 'on' },
 });

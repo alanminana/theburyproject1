@@ -6,6 +6,7 @@
  *   npx.cmd playwright test -c playwright.mora-index.config.js
  */
 const { defineConfig, devices } = require('playwright/test');
+const sinInternet = require('./playwright.sin-internet.js');
 
 module.exports = defineConfig({
     testDir: './e2e-smoke',
@@ -16,6 +17,7 @@ module.exports = defineConfig({
     reporter: [['list']],
     outputDir: 'qa-evidence/mora-index/test-results',
     use: {
+        ...sinInternet,
         baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:5199',
         locale: 'es-AR',
         actionTimeout: 10_000,
