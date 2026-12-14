@@ -8,6 +8,8 @@
 // sin tope ni restricción de signo: límites de crédito, ganancia en pesos. Listeners delegados: funciona en modales y parciales AJAX.
 // Un monto ambiguo o a medio escribir no se envía: se frena el submit del formulario y el click de los botones con
 // data-exige-montos="<selector del campo o de la zona>" (pantallas que leen el valor por JS sin enviar un formulario).
+// Todo type="number" (cantidades, porcentajes, enteros) conserva además la coma decimal que el navegador en inglés
+// descarta: "9,5" es 9.5 en cualquier idioma, sin aviso de ambigüedad ni topes. data-rule="none" también los excluye.
 (function () {
     'use strict';
 
@@ -127,6 +129,11 @@
 
     function esMontoNumber(el) {
         return !!el && el.type === 'number' && /^monto/.test(ruleOf(el) || '');
+    }
+
+    // Cantidades, porcentajes y enteros también pierden la coma decimal con el navegador en inglés.
+    function admiteComa(el) {
+        return !!el && el.type === 'number' && !el.readOnly && el.getAttribute('data-rule') !== 'none';
     }
 
     function soloDigitos(texto) {
@@ -272,18 +279,30 @@
             return;
         }
         teclaMonto(e, e.data);
-        if (e.data === ',' && !e.defaultPrevented && esMontoNumber(el) && !el.readOnly) {
+        // Fuera de los importes la coma que WebKit descarta (data vacío) se repone igual que la de Chromium.
+        var descartada = e.data === '' && ultimaTecla === ',' && !esMontoNumber(el);
+        if ((e.data === ',' || descartada) && !e.defaultPrevented && admiteComa(el)) {
             comaSinEntrar = el;
             window.setTimeout(reponerComa, 0);
         }
     }, true);
-    document.addEventListener('input', function () { comaSinEntrar = null; }, true);
+    // Con data vacío la coma no entró: WebKit, o Chromium cuando la tecla reemplazó lo seleccionado.
+    document.addEventListener('input', function (e) {
+        if (e.data !== '' || esMontoNumber(e.target)) comaSinEntrar = null;
+    }, true);
 
     // Pegado desde una planilla o un comprobante ("$ 9.500,50"): el navegador perdería los separadores.
     document.addEventListener('paste', function (e) {
         var el = e.target;
-        if (!esMontoNumber(el) || el.readOnly || !e.clipboardData) return;
-        var texto = e.clipboardData.getData('text').replace(/\s|ARS|USD|U\$S|US\$|\$/gi, '');
+        if (!admiteComa(el) || !e.clipboardData) return;
+        var texto = e.clipboardData.getData('text');
+        if (!esMontoNumber(el)) {
+            if (!/^[^.,]*,[^.,]*$/.test(texto)) return;
+            e.preventDefault();
+            document.execCommand('insertText', false, texto.trim().replace(',', '.'));
+            return;
+        }
+        texto = texto.replace(/\s|ARS|USD|U\$S|US\$|\$/gi, '');
         if (!/^\d[\d.,]*$/.test(texto) || !/[.,]/.test(texto)) return;
         e.preventDefault();
         escribirMonto(el, texto);
