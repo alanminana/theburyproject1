@@ -29,5 +29,7 @@
                    class="field mono" style="max-width:12rem" disabled aria-describedby="cobro-billete-calculo" data-cobro-billete-usd />
             <p id="cobro-billete-calculo" class="hint" aria-live="polite" data-cobro-billete-calculo></p>
         </div>
+        @* Fuera del bloque de dólares: después de un rechazo la pantalla vuelve en pesos y ese bloque queda oculto. *@
+        @Html.ValidationMessage("Input.DolaresBilleteUsd", null, new { @class = "err-text" })
     </fieldset>
 }

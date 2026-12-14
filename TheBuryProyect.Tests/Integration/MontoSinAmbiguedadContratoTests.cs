@@ -24,6 +24,7 @@ public class MontoSinAmbiguedadContratoTests
     public static IEnumerable<object[]> PropiedadesDeDinero() => new[]
     {
         new object[] { typeof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel), nameof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel.MontoIngresado) },
+        new object[] { typeof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel), nameof(TheBuryProject.ViewModels.PagoCuota.PagarCuotaInputModel.DolaresBilleteUsd) },
         new object[] { typeof(ServicioVentaPrecioItemViewModel), nameof(ServicioVentaPrecioItemViewModel.Precio) },
         new object[] { typeof(ConfiguracionCreditoVentaViewModel), nameof(ConfiguracionCreditoVentaViewModel.GastosAdministrativos) },
         new object[] { typeof(OrdenCompraViewModel), nameof(OrdenCompraViewModel.Descuento) },
