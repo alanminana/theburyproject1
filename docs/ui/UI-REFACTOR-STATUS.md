@@ -3199,6 +3199,22 @@ criterio fiscal, migraciones ni CSP. Evidencias: `D:\git\QA-AUDITORIA\cierre-int
 | Ventas | Salir hacia otra pantalla no deja una transición abortada |
 | Casillas y radios en WebKit | Una regla en `shared-components.css`: de 1,1–1,2 a 17:1 sin marcar |
 
+**Consolidación (rama `integracion/cierre-integridad-importes`).** Incorpora `task/importes-y-auditoria-lote` y completa lo hallado en la
+validación dirigida. Evidencias: `D:\git\QA-AUDITORIA\importes-auditoria-20261214` y `D:\git\QA-AUDITORIA\consolidacion-20261214`.
+
+| Código | Resultado |
+|---|---|
+| I-13 importes | Un importe que admite dos lecturas («1.500») se avisa junto al campo y no se envía hasta corregirlo, también en diálogos y filas agregadas. El servidor rechaza lo mismo, incluidos los dólares billete al cobrar una cuota |
+| I-16 auditoría de usuarios en lote | El historial nombra a cada cuenta alcanzada y el cambio de rol, y dice cuántas no se modificaron |
+| H-2 configuración | Verificado: un rechazo conserva lo escrito (ya corregido en esta rama) |
+| H-3 Comisiones | «Pendiente de requisitos», «Pendiente de financiación» y «Cotización» en el filtro y en la tabla. El valor del filtro no cambia |
+| H-5 detalle del crédito | «Producto que fijó el límite» con el nombre del producto, en lugar del nombre interno del campo |
+| H-6 baja de crédito | Sin `creditos.delete` se informa el motivo y no se ofrece confirmar. El servidor ya la negaba; los permisos no cambian |
+| H-7 PDF de cotización | Las columnas de importes se ensanchan desde el millón: ya no se parten. Probado hasta $ 1.999.999.998,00 |
+| H-8 cotización impresa y PDF | El recargo del plan figura una sola vez, el armado se detalla bajo su producto y los medios de pago llevan tilde. Ningún importe cambia |
+
+Detalle e impresión de cotización, detalle y baja de crédito y Comisiones, a 1440 y 390: sin desborde ni violaciones de axe.
+
 **Validado sin cambios:** `CuotasVencidas` vacía; rechazo de crédito, anulación de punitorio y baja de crédito con envío real; contratos;
 selector de producto de Proveedor en WebKit; anular una factura con anticipo vigente; «Presupuesto»; rechazos al pagar; lote de
 usuarios con filtro; cuenta bloqueada por un administrador; permisos documentales de Vendedor y Contador; vacíos de los reportes.
@@ -3207,8 +3223,9 @@ usuarios con filtro; cuenta bloqueada por un administrador; permisos documentale
 no puede ingresar y ve «Usuario o contraseña incorrectos». Cierre formal de `/ui-module seguridad`: falta `impeccable polish`.
 
 **Defectos menores conocidos.** `{{cantidad}}` se imprime como importe en los documentos; `Credito/Delete` no tiene enlace;
-la auditoría anota «intentos fallidos» también cuando bloqueó un administrador; en Chromium 149, de Ventas al detalle la página tarda en
+en el celular, el detalle abierto de Comisiones lista los encabezados de la tabla antes de las tarjetas; la auditoría anota «intentos fallidos» también cuando bloqueó un administrador; en Chromium 149, de Ventas al detalle la página tarda en
 dibujarse (en Chrome 158 y Edge 159 no ocurre).
 
-**NO VALIDADO.** Safari real, pantalla táctil, lector de pantalla, impresora física y cuenta real de Mercado Libre. Sin aceptación visual
-del propietario.
+**NO VALIDADO.** Safari real, pantalla táctil, lector de pantalla, impresora física y cuenta real de Mercado Libre. El aviso de dólares
+billete ambiguos en la pantalla de cobro (la moneda está desactivada; el rechazo se probó en el servidor). Sin aceptación visual del
+propietario.
