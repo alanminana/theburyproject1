@@ -620,7 +620,7 @@
                                                                 <ul id="cotizacion-bloqueos-lista" class="cotz-bloqueos__lista"></ul>
                                                             </div>
                                                             <div id="cotizacion-acciones-pre" class="seleccion-acciones">
-                                                                <button id="cotizacion-guardar" type="button" class="btn btn-soft" disabled>
+                                                                <button id="cotizacion-guardar" type="button" data-exige-montos="[data-cotizacion-simulador]" class="btn btn-soft" disabled>
                                                                     <span class="material-symbols-outlined" style="font-size:16px">save</span> Guardar cotización
                                                                 </button>
                                                                 @* El botón "Continuar con wizard" se retiró: el crédito personal se confirma en el modal de
@@ -631,7 +631,7 @@
                        termina SIEMPRE en Venta/Details. Si el preflight dice que no puede
                        terminar, se queda en esta pantalla mostrando #cotizacion-bloqueos —
                        nunca crea la Venta a ciegas ni redirige sola al wizard. *@
-                                                                <button id="cotizacion-continuar" type="button" class="btn btn-primary" disabled>
+                                                                <button id="cotizacion-continuar" type="button" data-exige-montos="[data-cotizacion-simulador]" class="btn btn-primary" disabled>
                                                                     <span class="material-symbols-outlined" style="font-size:16px">check</span>
                                                                     <span data-continuar-label>Confirmar Mi Venta</span>
                                                                 </button>
@@ -643,7 +643,7 @@
                                                                 <button id="cotizacion-nueva" type="button" class="link-sub">
                                                                     <span class="material-symbols-outlined" style="font-size:14px">add</span> Nueva
                                                                 </button>
-                                                                <button id="cotizacion-pasar-venta" type="button" class="btn btn-primary">
+                                                                <button id="cotizacion-pasar-venta" type="button" data-exige-montos="[data-cotizacion-simulador]" class="btn btn-primary">
                                                                     <span class="material-symbols-outlined" style="font-size:18px">point_of_sale</span> Pasar a
                                                                     venta
                                                                 </button>

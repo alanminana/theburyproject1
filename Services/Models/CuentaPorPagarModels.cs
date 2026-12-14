@@ -17,8 +17,11 @@ namespace TheBuryProject.Services.Models
         public string? NumeroComprobante { get; set; }
         public DateTime? FechaEmision { get; set; }
         public DateTime? FechaVencimiento { get; set; }
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal ImporteNeto { get; set; }
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal ImporteIva { get; set; }
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal ImporteTotal { get; set; }
         public string? Observaciones { get; set; }
     }
@@ -27,6 +30,7 @@ namespace TheBuryProject.Services.Models
     public class ImputacionRequest
     {
         public int ComprobanteId { get; set; }
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal? Monto { get; set; }
     }
 
@@ -35,6 +39,7 @@ namespace TheBuryProject.Services.Models
         public int ProveedorId { get; set; }
         public DateTime? Fecha { get; set; }
         public MedioPagoProveedor Medio { get; set; } = MedioPagoProveedor.Transferencia;
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal Monto { get; set; }
         public string? Referencia { get; set; }
         public int? ChequeId { get; set; }
@@ -289,6 +294,7 @@ namespace TheBuryProject.Services.Models
     {
         public int ProveedorId { get; set; }
         public DateTime? Fecha { get; set; }
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal Monto { get; set; }
         public int? OrigenFondosId { get; set; }
         public MedioPagoProveedor Medio { get; set; } = MedioPagoProveedor.Transferencia;

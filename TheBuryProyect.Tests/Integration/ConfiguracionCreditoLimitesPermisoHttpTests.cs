@@ -147,6 +147,34 @@ public class ConfiguracionCreditoLimitesPermisoHttpTests : IClassFixture<CustomW
         return await client.PostAsync("/ConfiguracionPago/CreditoPersonal", new FormUrlEncodedContent(campos));
     }
 
+    // I-13: el modal de límites de Clientes guardaba $0 cuando el importe se rechazaba por ambiguo.
+    [Theory]
+    [InlineData("500.000", 300_000)]
+    [InlineData("500,000", 300_000)]
+    [InlineData("500000", 500_000)]
+    [InlineData("1.500.000", 1_500_000)]
+    public async Task LimitesDesdeClientes_ElAmbiguoNoSeGuarda_YElClaroQuedaExacto(string limite, int esperado)
+    {
+        await SembrarCuposAsync(300_000m);
+        var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var login = await (await client.GetAsync("/Identity/Account/Login")).Content.ReadAsStringAsync();
+        var campos = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(Regex.Match(login, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value)
+        };
+        for (var p = 0; p <= 5; p++)
+        {
+            campos[$"Items[{p}].Puntaje"] = p.ToString();
+            campos[$"Items[{p}].LimiteMonto"] = limite;
+            campos[$"Items[{p}].Activo"] = "true";
+        }
+
+        var json = await (await client.PostAsync("/Cliente/LimitesPorPuntajeGuardar", new FormUrlEncodedContent(campos))).Content.ReadAsStringAsync();
+
+        Assert.Contains(esperado == 300_000 ? "es ambiguo" : "\"ok\":true", json);
+        Assert.All(await LeerCuposAsync(), c => Assert.Equal(esperado, c));
+    }
+
     private static async Task CrearRolAsync(AppDbContext context, string nombre, params string[] claims)
     {
         var roleId = Guid.NewGuid().ToString();

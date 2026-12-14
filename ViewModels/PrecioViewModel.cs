@@ -113,6 +113,7 @@ public class SimularCambioMasivoViewModel
 
     [Required]
     [Display(Name = "Valor del Cambio")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal ValorCambio { get; set; }
 
     [Required]

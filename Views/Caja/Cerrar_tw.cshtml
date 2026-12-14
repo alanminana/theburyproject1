@@ -121,7 +121,7 @@
                                 <label asp-for="DolaresContados" class="label">Dólares contados <span class="req">*</span></label>
                                 <div class="field-money field-money--usd">
                                     <span class="cur">US$</span>
-                                    <input asp-for="DolaresContados" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" class="field" required />
+                                    <input data-rule="monto" asp-for="DolaresContados" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" class="field" required />
                                 </div>
                                 <span asp-validation-for="DolaresContados" class="text-rose-500 text-xs"></span>
                             </div>

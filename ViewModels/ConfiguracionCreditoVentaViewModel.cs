@@ -132,6 +132,7 @@ namespace TheBuryProject.ViewModels
         /// <summary>Dólares billete con los que el cliente paga el anticipo. Vacío: el anticipo se paga en pesos (<see cref="Anticipo"/>).</summary>
         [Display(Name = "Anticipo en dólares billete")]
         [Range(0, 1000000, ErrorMessage = "El valor debe ser mayor o igual a 0")]
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal? AnticipoBilleteUsd { get; set; }
 
         /// <summary>Cotización del pacto con la que se mostraron los importes; el servidor exige que siga siendo la de la venta.</summary>

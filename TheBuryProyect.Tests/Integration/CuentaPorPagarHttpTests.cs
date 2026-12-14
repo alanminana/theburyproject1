@@ -111,6 +111,35 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
         return resp.Headers.Location!.OriginalString;
     }
 
+    // I-13: los importes de Cuentas por pagar llegan de <input type="number">. "9.500" se guardaba como 9,50.
+    [Theory]
+    [InlineData("9.500", null)]
+    [InlineData("9,500", null)]
+    [InlineData("9500", 9500.0)]
+    [InlineData("9.500,50", 9500.5)]
+    [InlineData("1.500.000", 1500000.0)]
+    public async Task Crear_ImporteAmbiguo_NoRegistraElComprobante_YElClaroSeGuardaExacto(string importe, double? esperado)
+    {
+        var (proveedorId, _) = await SembrarProveedorConOrdenAsync();
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+
+        var resp = await PostFormAsync(operador, "/CuentaPorPagar/Crear",
+            ("ProveedorId", proveedorId.ToString()), ("Tipo", ((int)TipoComprobanteProveedor.Factura).ToString()),
+            ("NumeroComprobante", "A-1-" + proveedorId), ("FechaEmision", DateTime.Today.ToString("yyyy-MM-dd")),
+            ("ImporteNeto", importe), ("ImporteIva", "0"), ("ImporteTotal", importe));
+
+        await using var ctx = await NuevoContextoAsync();
+        var guardados = await ctx.ComprobantesProveedor.AsNoTracking().Where(c => c.ProveedorId == proveedorId).Select(c => c.ImporteTotal).ToListAsync();
+        if (esperado is null)
+        {
+            Assert.Empty(guardados);
+            Assert.Contains("es ambiguo", WebUtility.HtmlDecode(await resp.Content.ReadAsStringAsync()));
+        }
+        else
+        {
+            Assert.Equal((decimal)esperado.Value, Assert.Single(guardados));
+        }
+    }
 
     // ── D-03 Tesorería administrativa: permisos, catálogo de orígenes y anticipos ──
 

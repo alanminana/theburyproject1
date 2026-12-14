@@ -26,10 +26,12 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Dólar oficial comprador")]
         [Required(ErrorMessage = "Ingresá el valor comprador")]
         [Range(1, 10_000_000, ErrorMessage = "El valor comprador debe estar entre 1 y 10.000.000")]
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal? Compra { get; set; }
 
         [Display(Name = "Dólar oficial vendedor (opcional)")]
         [Range(1, 10_000_000, ErrorMessage = "El valor vendedor debe estar entre 1 y 10.000.000")]
+        [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal? Venta { get; set; }
 
         [Required]
