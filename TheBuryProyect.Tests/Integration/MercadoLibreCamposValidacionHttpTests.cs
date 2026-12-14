@@ -229,6 +229,29 @@ public class MercadoLibreCamposValidacionHttpTests : IClassFixture<CustomWebAppl
         Assert.Equal(valido, error == null);
     }
 
+    // I-13: rechazado por ambiguo, el precio llega vacío y vacío significa "sin cambio": hay que cortar y decirlo.
+    [Theory]
+    [InlineData("/MercadoLibre/ListingEditar", "precio")]
+    [InlineData("/MercadoLibre/OrdenLiquidar", "netoReal")]
+    public async Task ImporteAmbiguo_AvisaYNoHaceNada(string ruta, string campo)
+    {
+        var (cuenta, listing) = await SembrarCuentaYListingAsync();
+        var id = campo == "precio" ? listing.Id : (await SembrarOrdenAsync(cuenta.Id)).Id;
+
+        var client = _factory.CreateAuthenticatedClient();
+
+        var resp = await client.PostAsync(ruta, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await TokenAsync(client), ["id"] = id.ToString(), [campo] = "9.500"
+        }));
+
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        var pantalla = WebUtility.HtmlDecode(await (await client.GetAsync(resp.Headers.Location)).Content.ReadAsStringAsync());
+        Assert.Contains("es ambiguo", pantalla);
+        await using var ctx = await NuevoContextoAsync();
+        Assert.False(await ctx.MovimientosCaja.AnyAsync(m => m.Monto == 9.5m || m.Monto == 9500m));
+    }
+
     [Fact]
     public void EdicionListing_SkuMasLargoQue100_Falla()
         => Assert.NotNull(MercadoLibreController.ValidarEdicionListing(null, null, null, new string('s', 101)));

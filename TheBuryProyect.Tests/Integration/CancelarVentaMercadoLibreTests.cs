@@ -11,10 +11,10 @@ namespace TheBuryProject.Tests.Integration;
 /// <summary>
 /// P13: si Mercado Libre ya reingresó el stock de una orden, su venta se cancela sin volver a sumarlo. Todo lo demás de la cancelación queda igual:
 /// condiciones, reversión de caja, anulación de la factura y unidades físicas. Servicios reales por DI; las carreras están en
-/// Concurrency/BajaProveedorYOrdenMlSqlServerTests.DineroYStockMl.cs.
+/// Concurrency/BajaProveedorYOrdenMlSqlServerTests.DineroYStockMl.cs. La misma garantía al completar una devolución está en el archivo .Devoluciones.cs.
 /// </summary>
 [Collection("HttpIntegration.2")]
-public sealed class CancelarVentaMercadoLibreTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
+public sealed partial class CancelarVentaMercadoLibreTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
     private const string Usuario = "Sistema"; // sin HttpContext, el usuario actual
     private const string Marca = "Stock=ya reingresado por Mercado Libre";

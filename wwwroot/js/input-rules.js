@@ -4,7 +4,10 @@
 // nombre acepta data-max-words (default 3) y data-max-word (letras por palabra, default 10);
 // documento filtra como DNI solo si el select data-tipo="#Selector" vale DNI.
 // Los montos tambien se detectan por nombre de campo (precio, costo, monto, sueldo, anticipo, importe,
-// gastos); data-rule="none" los excluye. Listeners delegados: funciona en modales y parciales AJAX.
+// gastos); data-rule="none" los excluye. data-rule="monto-libre" (number) interpreta los separadores igual que monto, pero
+// sin tope ni restricción de signo: límites de crédito, ganancia en pesos. Listeners delegados: funciona en modales y parciales AJAX.
+// Un monto ambiguo o a medio escribir no se envía: se frena el submit del formulario y el click de los botones con
+// data-exige-montos="<selector del campo o de la zona>" (pantallas que leen el valor por JS sin enviar un formulario).
 (function () {
     'use strict';
 
@@ -23,7 +26,7 @@
         if (explicit) return explicit === 'none' ? null : explicit;
         var type = (el.type || 'text').toLowerCase();
         if (type !== 'text' && type !== 'number' && type !== 'tel') return null;
-        var name = (el.name || el.id || '') + '';
+        var name = (el.name || el.id || Object.keys(el.dataset).join(' ')) + '';
         if (name && MONTO_NAME.test(name) && !NO_MONTO_NAME.test(name) && el.getAttribute('data-money') !== 'off') {
             return 'monto';
         }
@@ -111,15 +114,313 @@
         return v;
     }
 
-    function sanitizeMontoNumber(el) {
-        var raw = el.value;
-        if (raw === '') return;
-        var n = parseFloat(raw);
-        var dec = raw.indexOf('.') !== -1 ? raw.split('.')[1].length : 0;
-        if (n > MONTO_MAX || n < 0 || dec > 2) {
-            el.value = el._irPrev != null ? el._irPrev : '';
+    // ── Montos en <input type="number"> ──
+    // El navegador entrega un número, no lo tecleado: en "1.500.000" Chromium y WebKit ignoran el segundo punto (queda
+    // 1.5) y en Firefox "9,500" llega como 9.5. Por eso se lleva aparte el texto tecleado (_irTexto) y se lee con el mismo
+    // contrato que el servidor (DecimalParsingHelper): lo inequívoco se convierte ("9.500,50" es 9500.50) y lo ambiguo o
+    // incompleto se deja a la vista, se avisa al salir del campo y no se envía. Nunca se recorta en silencio.
+    var GECKO = !!(window.CSS && CSS.supports && CSS.supports('-moz-appearance', 'none'));
+    var AMBIGUO = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
+    var MILES = /^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/;
+    var MILES_Y_DECIMALES = /^([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*)(?!\2)[.,](\d*)$/;
+    var avisos = 0;
+
+    function esMontoNumber(el) {
+        return !!el && el.type === 'number' && /^monto/.test(ruleOf(el) || '');
+    }
+
+    function soloDigitos(texto) {
+        return texto.replace(/\D/g, '');
+    }
+
+    // Dos decimales, salvo que el campo declare un step más fino (precios en dólares).
+    function decimalesDe(el) {
+        var fraccion = (el.getAttribute('step') || '').split('.')[1];
+        return Math.max(2, fraccion ? fraccion.length : 0);
+    }
+
+    // valor: lo que va en el.value; mal: no se puede guardar como está escrito.
+    function leerMonto(texto, decimales) {
+        var separadores = (texto.match(/[.,]/g) || []).length;
+        if (!separadores) return { valor: texto, mal: false };
+        if (separadores === 1) {
+            var partes = texto.split(/[.,]/);
+            var exceso = partes[1].slice(decimales);
+            return {
+                valor: partes[1] ? partes[0] + '.' + partes[1] : partes[0],
+                mal: AMBIGUO.test(texto) || (exceso !== '' && (Number(partes[0]) > 0 || Number(exceso) > 0))
+            };
+        }
+        var conDecimales = MILES_Y_DECIMALES.exec(texto);
+        if (conDecimales) {
+            return {
+                valor: soloDigitos(conDecimales[1]) + (conDecimales[3] ? '.' + conDecimales[3] : ''),
+                mal: conDecimales[3].length > decimales
+            };
+        }
+        return { valor: soloDigitos(texto), mal: !MILES.test(texto) };
+    }
+
+    // ¿El texto reconstruido es lo que el navegador dice tener? Firefox normaliza la coma decimal ("9,500" es 9.5).
+    function coincide(texto, valor, decimales) {
+        var leido = leerMonto(texto, decimales).valor;
+        return leido === valor ||
+            (GECKO && texto.indexOf(',') !== -1 && Number(valor) !== 0 && Number(leido) === Number(valor));
+    }
+
+    // Aplica la tecla al texto anterior buscando la posición que da el valor del navegador (en number no se puede leer el
+    // cursor). Si ninguna coincide vale lo que informa el navegador.
+    function reconstruir(antes, e, valor, decimales) {
+        var i, candidato;
+        var dato = reponiendoComa ? ',' : e.data;
+        if (e.inputType === 'insertText' && /^[\d.,]$/.test(dato || '')) {
+            if (valor === '' && /[.,]/.test(dato)) return antes + dato;
+            for (i = antes.length; i >= 0; i--) {
+                candidato = antes.slice(0, i) + dato + antes.slice(i);
+                if (coincide(candidato, valor, decimales)) return candidato;
+            }
+        } else if (/^deleteContent(Back|For)ward$/.test(e.inputType || '') && (antes.match(/[.,]/g) || []).length < 2) {
+            for (i = antes.length - 1; i >= 0; i--) {
+                candidato = antes.slice(0, i) + antes.slice(i + 1);
+                if (coincide(candidato, valor, decimales)) return candidato;
+            }
+        }
+        return valor;
+    }
+
+    function textoDe(el) {
+        return el._irTexto != null && el.value === el._irPrev ? el._irTexto : el.value;
+    }
+
+    // El navegador no dispara "change" por un valor puesto desde acá: se recuerda para dispararlo al salir del campo.
+    function ponerValor(el, valor) {
+        if (el.value === valor) return;
+        el.value = valor;
+        el._irCambio = true;
+    }
+
+    function escribirMonto(el, texto) {
+        ponerValor(el, leerMonto(texto, decimalesDe(el)).valor);
+        el._irEscrito = texto;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function onInputMontoNumber(el, e) {
+        var decimales = decimalesDe(el);
+        var previo = el._irPrev != null ? el._irPrev : '';
+        var propio = el._irEscrito;
+        var antes = el._irDecimal || el._irTexto == null ? previo : el._irTexto;
+        var texto = propio != null ? propio : (e.isTrusted ? reconstruir(antes, e, el.value, decimales) : el.value);
+        el._irEscrito = null;
+
+        var n = parseFloat(el.value);
+        var partes = texto.split(/[.,]/);
+        var sobran = e.isTrusted && /^insert/.test(e.inputType || '') && partes.length === 2 &&
+            partes[1].length > Math.max(3, decimales);
+        if (sobran || (ruleOf(el) === 'monto' && (n > MONTO_MAX || n < 0))) {
+            ponerValor(el, previo);
+            texto = propio != null ? previo : antes;
+        }
+        el._irTexto = texto;
+        // "9.500," deja 9500 a la vista: el próximo dígito ya es decimal.
+        el._irDecimal = propio != null && /[.,]$/.test(texto) && !leerMonto(texto, decimales).mal;
+        // Un valor puesto por un programa es un número, no un texto con separadores: no puede ser ambiguo.
+        el._irMal = (e.isTrusted || propio != null) && leerMonto(texto, decimales).mal;
+        if (!el._irMal) quitarAviso(el);
+        else if (el._irAviso) avisar(el);
+    }
+
+    // Un segundo separador confirma que el primero era de miles; después de "9.500," el dígito que sigue es decimal.
+    function teclaMonto(e, tecla) {
+        var el = e.target;
+        if (!/^[\d.,]$/.test(tecla || '') || !esMontoNumber(el) || el.readOnly) return;
+        var texto = textoDe(el);
+        var miles = MILES.exec(texto);
+        if (/\d/.test(tecla) ? !(el._irDecimal && el.value === el._irPrev) : !miles) return;
+        e.preventDefault();
+        escribirMonto(el, /\d/.test(tecla) || tecla === miles[1] ? texto + tecla : soloDigitos(texto) + tecla);
+    }
+
+    // Chromium en inglés descarta la coma sin decirlo: hay "beforeinput" pero no "input" y "9500,50" quedaría en 950050.
+    // Antes de la tecla siguiente se escribe en el mismo lugar un punto, que sí acepta; como texto tecleado sigue siendo coma.
+    var comaSinEntrar = null;
+    var reponiendoComa = false;
+    function reponerComa() {
+        var el = comaSinEntrar;
+        comaSinEntrar = null;
+        if (!el || document.activeElement !== el) return;
+        reponiendoComa = true;
+        document.execCommand('insertText', false, '.');
+        reponiendoComa = false;
+    }
+
+    // Hacen falta los dos: los teclados de Android no informan la tecla en keydown y WebKit avisa con data vacío que
+    // descarta un separador (Safari en inglés descarta toda coma: "9500,50" quedaría en 950050).
+    var ultimaTecla = '';
+    document.addEventListener('keydown', function (e) {
+        reponerComa();
+        ultimaTecla = e.key;
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) teclaMonto(e, e.key);
+    }, true);
+    document.addEventListener('beforeinput', function (e) {
+        var el = e.target;
+        if (e.inputType !== 'insertText' || reponiendoComa) return;
+        reponerComa();
+        if (e.data === '' && /^[.,]$/.test(ultimaTecla) && esMontoNumber(el) && /^\d*$/.test(textoDe(el))) {
+            e.preventDefault();
+            escribirMonto(el, el.value + ultimaTecla);
+            return;
+        }
+        teclaMonto(e, e.data);
+        if (e.data === ',' && !e.defaultPrevented && esMontoNumber(el) && !el.readOnly) {
+            comaSinEntrar = el;
+            window.setTimeout(reponerComa, 0);
+        }
+    }, true);
+    document.addEventListener('input', function () { comaSinEntrar = null; }, true);
+
+    // Pegado desde una planilla o un comprobante ("$ 9.500,50"): el navegador perdería los separadores.
+    document.addEventListener('paste', function (e) {
+        var el = e.target;
+        if (!esMontoNumber(el) || el.readOnly || !e.clipboardData) return;
+        var texto = e.clipboardData.getData('text').replace(/\s|ARS|USD|U\$S|US\$|\$/gi, '');
+        if (!/^\d[\d.,]*$/.test(texto) || !/[.,]/.test(texto)) return;
+        e.preventDefault();
+        escribirMonto(el, texto);
+    }, true);
+
+    function sinCorregir(el) {
+        return esMontoNumber(el) && !el.disabled && !el.readOnly &&
+            ((el._irMal && el.value === el._irPrev) || el.validity.badInput);
+    }
+
+    // Para las pantallas que redibujan sus campos: el que está sin corregir se conserva (ver el carrito del Cotizador).
+    window.montoSinCorregir = sinCorregir;
+
+    function visible(el) {
+        return el.getClientRects().length > 0;
+    }
+
+    function pendiente(el) {
+        return sinCorregir(el) && visible(el);
+    }
+
+    // Dentro de un plegable cerrado el navegador puede informar medidas aunque no se vea.
+    function pendienteALaVista(el) {
+        return visible(el) && !el.closest('details:not([open])');
+    }
+
+    // El importe sin corregir puede haber quedado oculto, él o lo que lo contiene (pestaña, plegable): se abre para mostrar el aviso.
+    function traerALaVista(el) {
+        for (var plegable; (plegable = el.closest('details:not([open])'));) plegable.open = true;
+        for (var zona = el; zona && !visible(zona); zona = zona.parentElement) {
+            var boton = zona.id && document.querySelector('button[aria-controls="' + zona.id + '"], button[data-target="' + zona.id + '"]');
+            if (boton) boton.click();
         }
     }
+
+    function mensajeMonto(el) {
+        var texto = el._irMal ? el._irTexto : '';
+        if (AMBIGUO.test(texto)) {
+            var partes = texto.split(/[.,]/);
+            var decimal = decimalesDe(el) > 2 ? partes[1] + '0' : partes[1].slice(0, 2);
+            return '"' + texto + '" es ambiguo: escribí ' + partes.join('') + ' si son miles, o ' + partes[0] + ',' + decimal + ' si son decimales.';
+        }
+        return (texto ? '"' + texto + '" no se entiende como importe. ' : '') +
+            'Escribí el importe sin separador de miles, por ejemplo 1500 o 1500,50.';
+    }
+
+    function describir(el, id, agregar) {
+        var ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== id; });
+        if (agregar) ids.push(id);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+    }
+
+    function avisar(el) {
+        var aviso = el._irAviso;
+        if (!aviso) {
+            aviso = el._irAviso = document.createElement('span');
+            aviso.id = 'monto-aviso-' + (++avisos);
+            aviso.className = 'block text-rose-500 text-xs';
+            aviso.setAttribute('role', 'alert');
+            // Debajo del campo: se sale de los envoltorios que sólo le agregan el símbolo ($, US$).
+            var caja = el;
+            while (caja.parentElement && caja.parentElement.matches('.relative, .field-money, .cfg-afijo, .suffix, .flex:not(.flex-col):not(label)') &&
+                caja.parentElement.querySelectorAll('input:not([type="hidden"]), select, textarea').length === 1) caja = caja.parentElement;
+            caja.insertAdjacentElement('afterend', aviso);
+        }
+        var mensaje = mensajeMonto(el);
+        if (aviso.textContent !== mensaje) aviso.textContent = mensaje;
+        // border-red-500 además de aria-invalid: jQuery Validate reescribe aria-invalid con sus propias reglas.
+        el.classList.add('border-red-500');
+        el.setAttribute('aria-invalid', 'true');
+        describir(el, aviso.id, true);
+    }
+
+    // Si el campo pierde el foco porque se está pulsando un botón, el aviso espera a que termine el clic: al aparecer
+    // correría el botón y el clic se perdería.
+    var pulsando = false;
+    document.addEventListener('mousedown', function () { pulsando = true; }, true);
+    document.addEventListener('mouseup', function () { pulsando = false; }, true);
+
+    function avisarAlSalir(el) {
+        if (!pendiente(el)) return;
+        if (!pulsando) { avisar(el); return; }
+        document.addEventListener('mouseup', function () {
+            window.setTimeout(function () { if (pendiente(el)) avisar(el); }, 0);
+        }, { capture: true, once: true });
+    }
+
+    function quitarAviso(el) {
+        if (!el._irAviso) return;
+        describir(el, el._irAviso.id, false);
+        el._irAviso.remove();
+        el._irAviso = null;
+        el.classList.remove('border-red-500');
+        el.removeAttribute('aria-invalid');
+    }
+
+    // ¿Queda algún importe sin corregir? Los avisa y lleva el foco al primero.
+    function reclamar(campos) {
+        var sinVer = Array.prototype.filter.call(campos, sinCorregir);
+        if (sinVer.length && !sinVer.some(pendienteALaVista)) traerALaVista(sinVer[0]);
+        var malos = sinVer.filter(visible);
+        if (!malos.length) return false;
+        malos.forEach(avisar);
+        malos[0].focus();
+        return true;
+    }
+
+    // Para las pantallas que guardan por JS desde más de un control: se llama justo antes de enviar.
+    window.reclamarMontosSinCorregir = function (zona) { return reclamar(zona.querySelectorAll('input')); };
+
+    function frenar(e, campos) {
+        if (!reclamar(campos)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+
+    // En window y en captura: antes que las confirmaciones, el anti doble envío y los envíos por fetch de cada pantalla.
+    window.addEventListener('submit', function (e) {
+        if (!(e.submitter && e.submitter.formNoValidate)) frenar(e, e.target.elements);
+    }, true);
+    window.addEventListener('click', function (e) {
+        var boton = e.target.closest && e.target.closest('[data-exige-montos], button, input');
+        if (!boton) return;
+        // El botón de envío también se mira acá: si la validación del navegador corta antes, no hay submit y, con el campo
+        // en otra pestaña, no se ve por qué.
+        if (boton.type === 'submit' && boton.form && !boton.formNoValidate) { frenar(e, boton.form.elements); return; }
+        var zona = boton.hasAttribute('data-exige-montos') && document.querySelector(boton.getAttribute('data-exige-montos'));
+        if (zona) frenar(e, zona.matches('input') ? [zona] : zona.querySelectorAll('input'));
+    }, true);
+
+    document.addEventListener('reset', function (e) {
+        Array.prototype.forEach.call(e.target.elements, function (el) {
+            el._irMal = false;
+            quitarAviso(el);
+        });
+    }, true);
 
     function esTipoDni(el) {
         var sel = el.getAttribute('data-tipo');
@@ -155,9 +456,9 @@
             if (esTipoDni(el)) apply(el, sanitizeDni(el.value));
         } else if (rule === 'telefono') {
             apply(el, sanitizeTelefono(el.value));
-        } else if (rule === 'monto') {
+        } else if (/^monto/.test(rule)) {
             if (el.type === 'number') {
-                sanitizeMontoNumber(el);
+                onInputMontoNumber(el, e);
             } else {
                 apply(el, sanitizeMontoTexto(el.value, el._irPrev));
             }
@@ -182,7 +483,8 @@
         } else if (rule === 'monto') {
             el.setAttribute('inputmode', 'decimal');
             if (el.type === 'number') {
-                el.setAttribute('max', String(MONTO_MAX));
+                // Un tope menor declarado por la pantalla (el saldo, por ejemplo) se respeta.
+                if (!(parseFloat(el.getAttribute('max')) <= MONTO_MAX)) el.setAttribute('max', String(MONTO_MAX));
                 if (el.getAttribute('min') == null) el.setAttribute('min', '0');
             }
         }
@@ -196,10 +498,19 @@
         if (ruleOf(el) === 'monto' && el.type === 'number' && /^[-+eE]$/.test(e.key)) e.preventDefault();
     }, true);
 
-    // Al salir del campo se quitan espacios sobrantes en los nombres.
+    document.addEventListener('change', function (e) {
+        if (e.isTrusted) e.target._irCambio = false;
+    }, true);
+
+    // Al salir del campo se avisa el monto que no se puede guardar y se quitan espacios sobrantes en los nombres.
     document.addEventListener('focusout', function (e) {
         var el = e.target;
         var r = ruleOf(el);
+        avisarAlSalir(el);
+        if (el._irCambio) {
+            el._irCambio = false;
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         if ((r === 'nombre' || r === 'lugar') && el.value !== el.value.trim()) {
             el.value = el.value.trim();
             el.dispatchEvent(new Event('change', { bubbles: true }));

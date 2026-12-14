@@ -44,7 +44,7 @@
                 </div>
                 <div class="inv-campo">
                     <label asp-for="ValorCambio" class="inv-campo__etiqueta">Valor</label>
-                    <input asp-for="ValorCambio" type="number" step="0.01" min="0" inputmode="decimal" class="inv-control" />
+                    <input data-rule="monto-libre" asp-for="ValorCambio" type="number" step="0.01" min="0" inputmode="decimal" class="inv-control" />
                     <span asp-validation-for="ValorCambio" class="inv-campo__error"></span>
                 </div>
             </div>

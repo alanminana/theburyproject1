@@ -508,7 +508,7 @@ public class DevolucionController : Controller
             }
 
             await _devolucionService.CompletarDevolucionAsync(id, rowVersion);
-            TempData["Success"] = "Devolución completada. Stock actualizado según las acciones definidas.";
+            TempData["Success"] = "Devolución completada.";
         }
         catch (Exception ex)
         {

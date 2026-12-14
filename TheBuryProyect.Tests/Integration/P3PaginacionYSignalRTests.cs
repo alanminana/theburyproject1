@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace TheBuryProject.Tests.Integration;
@@ -31,6 +32,20 @@ public class P3PaginacionYSignalRTests : IClassFixture<CustomWebApplicationFacto
         var js = File.ReadAllText(ArchivoRepo("wwwroot", "js", "notificaciones.js"));
 
         Assert.Contains(".configureLogging(signalR.LogLevel.None)", js);
+    }
+
+    /// <summary>
+    /// Sin argumentos, withAutomaticReconnect reintenta a los 0 ms. En Firefox ese reintento salía en medio de «Guardar» de Mi perfil
+    /// con la cookie que se estaba renovando y la sesión se perdía (4 de 25 guardados).
+    /// </summary>
+    [Fact]
+    public void ClienteSignalR_NoReconectaDeInmediato()
+    {
+        var js = File.ReadAllText(ArchivoRepo("wwwroot", "js", "notificaciones.js"));
+
+        var plazos = Regex.Match(js, @"\.withAutomaticReconnect\(\[(\d+)[\d,\s]*\]\)");
+        Assert.True(plazos.Success, "withAutomaticReconnect tiene que declarar sus plazos.");
+        Assert.True(int.Parse(plazos.Groups[1].Value) >= 1000);
     }
 
     private static string ArchivoRepo(params string[] partes)

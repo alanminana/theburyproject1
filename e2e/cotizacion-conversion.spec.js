@@ -194,7 +194,7 @@ test.describe('Cotización conversión — COTIZ-QA-3', () => {
 
         // 5. Panel emerald "ya fue convertida" debe estar visible
         await expect(
-            page.locator('text=Esta cotizacion ya fue convertida a venta')
+            page.locator('text=Esta cotización ya fue convertida a venta')
         ).toBeVisible({ timeout: 5_000 });
 
         // 6. El botón "Convertir a Venta" NO debe estar presente (ya convertida)

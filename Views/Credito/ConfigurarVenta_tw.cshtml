@@ -16,7 +16,7 @@
             : Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
 
     var ventaTexto = Model.VentaId.HasValue ? $"Venta #{Model.VentaId.Value}" : "Venta sin asociar";
-    var numeroCreditoTexto = string.IsNullOrWhiteSpace(Model.NumeroCredito) ? "Credito pendiente" : Model.NumeroCredito;
+    var numeroCreditoTexto = string.IsNullOrWhiteSpace(Model.NumeroCredito) ? "Crédito pendiente" : Model.NumeroCredito;
     var tituloResumenContrato = Model.ContratoGenerado
         ? "Contrato generado"
         : Model.PuedeGenerarContrato
@@ -39,7 +39,7 @@
 
     <div class="page-head" style="margin-top:.95rem">
         <div class="min-w-0">
-            <h1 class="page-title" style="font-size:1.4rem">Configurar credito personal</h1>
+            <h1 class="page-title" style="font-size:1.4rem">Configurar crédito personal</h1>
             <p class="page-sub" style="margin-top:.3rem">
                 @ventaTexto
                 <span class="sep">.</span>
@@ -140,8 +140,8 @@
                         <div class="alert alert-warn" style="margin-bottom:1rem" data-credito-restriccion-cuotas-producto>
                             <span class="material-symbols-outlined">info</span>
                             <span>
-                                Maximo de cuotas reducido por condiciones del producto. El rango base permitia hasta
-                                <strong>@Model.MaxCuotasBase cuotas</strong>, pero la configuracion de un producto limita el credito personal a
+                                Máximo de cuotas reducido por condiciones del producto. El rango base permitía hasta
+                                <strong>@Model.MaxCuotasBase cuotas</strong>, pero la configuración de un producto limita el crédito personal a
                                 <strong>@Model.MaxCuotasCreditoProducto!.Value cuotas</strong>.
                                 @if (!string.IsNullOrWhiteSpace(Model.ProductoRestrictivoNombre))
                                 {
@@ -161,7 +161,7 @@
                             <span>@Model.ClienteConfigPersonalizada.MotivoSinPlanes</span>
                         </div>
                     }
-                    <label asp-for="CantidadCuotas" class="label">Cantidad de cuotas</label>
+                    <label asp-for="CantidadCuotas" for="txt-cuotas" class="label">Cantidad de cuotas</label>
                     <input asp-for="CantidadCuotas"
                            type="number"
                            min="@Model.CuotasMinPermitidas"
@@ -183,7 +183,7 @@
                     <div class="sec-head">
                         <div class="sec-num">2</div>
                         <div>
-                            <div class="sec-title">Valores del credito</div>
+                            <div class="sec-title">Valores del crédito</div>
                             <div class="sec-sub">El backend valida los importes finales; esta pantalla solo previsualiza.</div>
                         </div>
                     </div>
@@ -191,21 +191,21 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="label">Cliente</label>
-                            <input class="field" readonly value="@Model.ClienteNombre" />
+                            <input class="field" readonly aria-label="Cliente" value="@Model.ClienteNombre" />
                         </div>
                         <div>
-                            <label class="label">Numero de credito</label>
-                            <input class="field mono" readonly value="@numeroCreditoTexto" />
+                            <label class="label">Número de crédito</label>
+                            <input class="field mono" readonly aria-label="Número de crédito" value="@numeroCreditoTexto" />
                         </div>
                         <div>
-                            <label class="label">Precio final de venta</label>
+                            <label for="txt-monto-venta-display" class="label">Precio final de venta</label>
                             <div class="field-money">
                                 <span class="cur">$</span>
                                 <input class="field" readonly value="@Model.Monto.ToString("N2")" id="txt-monto-venta-display" />
                             </div>
                         </div>
                         <div>
-                            <label asp-for="Anticipo" class="label">Anticipo</label>
+                            <label asp-for="Anticipo" for="txt-anticipo" class="label">Anticipo</label>
                             <div class="field-money">
                                 <span class="cur">$</span>
                                 <input asp-for="Anticipo" type="number" step="0.01" min="0" class="field" id="txt-anticipo" />
@@ -214,7 +214,7 @@
                         </div>
                         <div>
                             <div class="flex items-center justify-between">
-                                <label class="label">Porcentaje de recargo total del plan</label>
+                                <label for="txt-tasa" class="label">Porcentaje de recargo total del plan</label>
                                 <span id="badge-tasa-fuente" class="chip chip-info hidden"></span>
                             </div>
                             @* ML6: read-only. Sale únicamente del plan de cuotas resuelto por el
@@ -224,7 +224,7 @@
                             <p class="hint" style="margin-top:.35rem">El porcentaje se agrega una sola vez sobre el saldo restante después del anticipo. No es una tasa mensual ni interés compuesto. Lo define el plan de cuotas elegido, no es editable.</p>
                         </div>
                         <div>
-                            <label asp-for="GastosAdministrativos" class="label">Gastos administrativos</label>
+                            <label asp-for="GastosAdministrativos" for="txt-gastos" class="label">Gastos administrativos</label>
                             <div class="field-money">
                                 <span class="cur">$</span>
                                 <input asp-for="GastosAdministrativos" type="number" step="0.01" min="0" class="field" id="txt-gastos" />
@@ -233,7 +233,7 @@
                             <p class="hint" style="margin-top:.35rem" data-gastos-hint>Concepto informativo aparte: no se distribuye en las cuotas ni forma parte del saldo a financiar.</p>
                         </div>
                         <div>
-                            <label asp-for="FechaPrimeraCuota" class="label">Primera fecha de vencimiento</label>
+                            <label asp-for="FechaPrimeraCuota" for="txt-fecha-primera-cuota" class="label">Primera fecha de vencimiento</label>
                             <input asp-for="FechaPrimeraCuota" type="date" data-fecha="hoy" class="field" id="txt-fecha-primera-cuota" min="@Reloj.HoyIso()" />
                             <span asp-validation-for="FechaPrimeraCuota" class="err-text"></span>
                         </div>
@@ -278,7 +278,7 @@
                             </label>
 
                             <div id="primera-cuota-medio-container" data-primera-cuota-medio-container class="hidden">
-                                <label asp-for="MedioPagoPrimeraCuota" class="label">Medio de pago</label>
+                                <label asp-for="MedioPagoPrimeraCuota" for="select-medio-primera-cuota" class="label">Medio de pago</label>
                                 <select asp-for="MedioPagoPrimeraCuota" class="field"
                                         id="select-medio-primera-cuota" data-primera-cuota-medio>
                                     <option value="Efectivo">Efectivo</option>
@@ -335,7 +335,7 @@
                            recargo ni total: cada fila pinta tal cual cuotas[i] de la respuesta. *@
                         <div class="mt-3" data-plan-cuotas-detalle>
                             <div class="sec-sub" style="margin-bottom:.35rem">Detalle por cuota<span data-plan-cuotas-moneda></span></div>
-                            <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px">
+                            <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px" tabindex="0" role="region" aria-label="Detalle por cuota">
                                 <table class="tbl" id="plan-cuotas-tabla">
                                     <thead>
                                         <tr>
@@ -354,7 +354,7 @@
                     </div>
 
                     <section class="card-2" style="margin-top:1rem;padding:1rem" aria-labelledby="semaforo-title">
-                        <div class="sec-title" id="semaforo-title">Evaluacion preliminar</div>
+                        <div class="sec-title" id="semaforo-title">Evaluación preliminar</div>
                         <div id="semaforo-panel" class="hidden" style="margin-top:.8rem">
                             <div id="semaforo-badge" class="flex items-center justify-between p-3 rounded-lg">
                                 <div class="flex items-center gap-3">
@@ -449,7 +449,7 @@
                         {
                             <div class="alert alert-warn" style="margin-top:.75rem">
                                 <span class="material-symbols-outlined">contract</span>
-                                <span>Guarda primero la configuracion de cuotas para habilitar el contrato.</span>
+                                <span>Guarda primero la configuración de cuotas para habilitar el contrato.</span>
                             </div>
                         }
                     </section>
@@ -473,7 +473,7 @@
                         {
                             <a asp-action="Details" asp-controller="Credito" asp-route-id="@Model.CreditoId" class="btn btn-success btn-block">
                                 <span class="material-symbols-outlined">receipt_long</span>
-                                Ver credito
+                                Ver crédito
                             </a>
                         }
                         else
@@ -483,7 +483,7 @@
                                     id="btn-confirmar-credito"
                                     disabled="@Model.SinPlanesCompatibles">
                                 <span class="material-symbols-outlined">check_circle</span>
-                                Confirmar credito
+                                Confirmar crédito
                             </button>
                         }
                         <button type="button"

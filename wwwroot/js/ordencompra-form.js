@@ -729,7 +729,7 @@
         input?.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
-            agregarProducto();
+            btnAgregar?.click();
         });
     });
 

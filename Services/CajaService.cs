@@ -1673,7 +1673,7 @@ namespace TheBuryProject.Services
                 // SEG-BAJA: el evento se confirma en la misma transacción/SaveChanges que el cierre. Sin PII ni importes
                 // de clientes: solo caja, usuario y resultado del arqueo.
                 _auditoria?.AgregarEvento("Caja", "CerrarCaja", $"AperturaCaja:{model.AperturaCajaId}",
-                    $"Caja={apertura.Caja?.Codigo}; Esperado={montoEsperado:0.00}; Real={montoReal:0.00}; Diferencia={diferencia:0.00}; Usuario={usuario}"
+                    $"Caja={apertura.Caja.Codigo}; Esperado={montoEsperado:0.00}; Real={montoReal:0.00}; Diferencia={diferencia:0.00}; Usuario={usuario}"
                     + (dolares.TieneDolares ? $"; EsperadoUsd={dolares.Esperado:0.00}; ContadoUsd={model.DolaresContados:0.00}; DiferenciaUsd={diferenciaDolares:0.00}" : ""));
 
                 // Marcar apertura como cerrada

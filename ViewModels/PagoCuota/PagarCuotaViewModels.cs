@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
-using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.ViewModels.PagoCuota;
@@ -57,6 +56,7 @@ public sealed class PagarCuotaInputModel : IValidatableObject
     /// <summary>Fase 4.8: «Dólares billete» como moneda de cobro (solo cuotas de créditos en dólares, en efectivo). Null = cobro en pesos.</summary>
     [Display(Name = "Dólares billete (US$)")]
     [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Los dólares deben estar entre US$ 0,01 y US$ 1.000.000.")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal? DolaresBilleteUsd { get; set; }
 
     /// <summary>

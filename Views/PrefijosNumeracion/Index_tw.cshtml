@@ -38,7 +38,7 @@
 
     <div class="cfg-layout">
         <form asp-controller="PrefijosNumeracion" asp-action="Guardar" method="post" id="prefijos-form" class="cfg-main"
-              data-cfg-form data-prevent-double-submit>
+              data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData["CfgRechazado"] is true ? "si" : "no")">
             @Html.AntiForgeryToken()
 
             <div class="cfg-grupos">
@@ -60,7 +60,7 @@
                                     <div>
                                         <label for="prefijo-@i"><span class="sr-only">Prefijo de </span>@item.Nombre</label>
                                         <span class="cfg-prefijo__meta" id="prefijo-@i-meta">
-                                            Ej.: <output id="prefijo-@i-ejemplo" for="prefijo-@i" data-sufijo="@item.Ejemplo.Substring(item.Prefijo.Length)">@item.Ejemplo</output>
+                                            Ej.: <output id="prefijo-@i-ejemplo" for="prefijo-@i" data-sufijo="@item.SufijoEjemplo">@item.Ejemplo</output>
                                             <br />Original: @item.PrefijoPorDefecto · máximo @item.LongitudMaxima
                                         </span>
                                     </div>

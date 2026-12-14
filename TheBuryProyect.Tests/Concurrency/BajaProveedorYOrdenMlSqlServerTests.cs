@@ -40,6 +40,8 @@ public sealed class BajaProveedorYOrdenMlSqlHostFixture : ConcSqlHostFixture
             plan.Fired = true;
             await plan.AnotarSesionAsync(transaction.Connection, transaction);
             plan.Reached.TrySetResult();
+            if (plan.FallarAlDisparar)
+                throw new InvalidOperationException("Falla inyectada por el harness en la compuerta " + plan.Nombre);
             await plan.Release.Task.WaitAsync(TimeSpan.FromSeconds(90), cancellationToken);
             return result;
         }

@@ -1161,3 +1161,8 @@ input[data-submit-locked] {
     opacity: .6;
     cursor: progress;
 }
+
+/* WebKit dibuja en negro la casilla sin marcar cuando tiene accent-color: sobre fondo oscuro no se ve. Chromium y Firefox no cambian. */
+input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
+    accent-color: auto !important;
+}

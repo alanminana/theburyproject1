@@ -137,6 +137,24 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
             Assert.Contains(marca, html);
     }
 
+    // Al verificar o rechazar desde la pestaña Documentación de la ficha se volvía a Resumen.
+    [Theory]
+    [InlineData("Verificar")]
+    [InlineData("Rechazar")]
+    public async Task FichaDelCliente_TrasResolverUnDocumento_VuelveALaPestanaDocumentacion(string accion)
+    {
+        var clienteId = await CrearClienteAsync();
+        using var client = await ClienteHttpAsync(Roles.Vendedor);
+        var token = await TokenAsync(client);
+        await SubirAsync(client, token, clienteId, TipoDocumentoCliente.DNI);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Cliente/Details/{clienteId}"));
+        var destino = Regex.Match(html, $"action=\"(/DocumentoCliente/{accion}/[^\"]+)\"").Groups[1].Value;
+        var respuesta = await PostAsync(client, token, destino, ("motivo", "Ilegible"));
+
+        Assert.Equal($"/Cliente/Details/{clienteId}#documentacion", respuesta.Headers.Location?.ToString());
+    }
+
     /// <summary>403, o la redirección a acceso denegado.</summary>
     private static bool Denegado(HttpResponseMessage respuesta) =>
         respuesta.StatusCode == HttpStatusCode.Forbidden

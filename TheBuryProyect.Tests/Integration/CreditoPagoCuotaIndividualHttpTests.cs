@@ -287,6 +287,35 @@ public sealed class CreditoPagoCuotaIndividualHttpTests : IClassFixture<CustomWe
         Assert.Equal(before, await SnapshotAsync(escenario.CuotaId));
     }
 
+    // I-13: «1.500» dólares billete puede ser 1,50 o 1500. Antes se leía como 1,50; ahora no se previsualiza ni se cobra.
+    [Theory]
+    [InlineData(15, "1.500", true)]
+    [InlineData(16, "1,500", true)]
+    [InlineData(17, "1500.50", false)]
+    [InlineData(18, "1.500,50", false)]
+    public async Task Post_DolaresBillete_SoloElImporteAmbiguoSeRechazaPorEsaCausa(int escenarioId, string dolares, bool ambiguo)
+    {
+        var escenario = await SeedAsync(escenarioId);
+        await _factory.SeedUserWithCreditoPayBothPermissionsAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoPayBothPermsUserId);
+        var html = await GetHtmlAsync(client, escenario.CuotaId);
+        var before = await SnapshotAsync(escenario.CuotaId);
+        var extra = new Dictionary<string, string> { ["Input.MonedaCobro"] = "USD", ["Input.DolaresBilleteUsd"] = dolares };
+
+        using var preview = Formulario(html, "100.00", extra: extra);
+        var respuestaPreview = await client.PostAsync($"{PagoUrl(escenario.CuotaId)}/Preview", preview);
+        using var errores = System.Text.Json.JsonDocument.Parse(await respuestaPreview.Content.ReadAsStringAsync());
+        using var request = Formulario(html, "100.00", extra: extra);
+        var respuesta = await client.PostAsync(PagoUrl(escenario.CuotaId), request);
+
+        // La cuota de la prueba es en pesos: el importe claro se previsualiza y recién al cobrar lo rechaza el servicio, por otro motivo.
+        Assert.Equal(ambiguo ? HttpStatusCode.BadRequest : HttpStatusCode.OK, respuestaPreview.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        Assert.Equal(ambiguo, errores.RootElement.TryGetProperty("errors", out var porCampo)
+            && porCampo.TryGetProperty("Input.DolaresBilleteUsd", out var motivos) && motivos[0].GetString()!.Contains("es ambiguo"));
+        Assert.Equal(before, await SnapshotAsync(escenario.CuotaId));
+    }
+
     [Fact]
     public async Task Preview_MonedaDeCobroEnPesosSinDolares_SigueFuncionando()
     {

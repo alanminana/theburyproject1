@@ -532,7 +532,7 @@ namespace TheBuryProject.Controllers
             string? nuevoPerfilNombre,
             string? nuevoPerfilDescripcion,
             decimal? nuevoPerfilTasaMensual,
-            decimal? nuevoPerfilGastosAdministrativos,
+            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? nuevoPerfilGastosAdministrativos,
             int? nuevoPerfilMinCuotas,
             int? nuevoPerfilMaxCuotas,
             bool nuevoPerfilActivo = true,

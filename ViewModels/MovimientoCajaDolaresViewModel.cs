@@ -18,6 +18,7 @@ public class MovimientoCajaDolaresViewModel
     [Required(ErrorMessage = "Ingresá el importe en dólares")]
     [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "El importe debe estar entre US$ 0,01 y US$ 1.000.000")]
     [Display(Name = "Importe (US$)")]
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal MontoUsd { get; set; }
 
     [Required(ErrorMessage = "La descripción es obligatoria")]

@@ -89,20 +89,24 @@
 // política las permite.
 (function () {
   'use strict';
+  var MINIATURAS = '.imgslot.filled img, .ml-img-thumb img';
   function sinVistaPrevia(img) {
-    var slot = img.closest('.imgslot');
+    var slot = img.closest('.imgslot, .ml-img-thumb');
     if (!slot || slot.classList.contains('no-preview')) return;
     slot.classList.add('no-preview');
-    slot.setAttribute('title', 'No se pudo cargar la imagen');
+    if (!slot.title) slot.title = 'No se pudo cargar la imagen';
     img.hidden = true;
     var msg = document.createElement('span');
     msg.className = 'imgslot-msg';
     msg.textContent = 'Sin vista previa';
     slot.appendChild(msg);
   }
-  document.querySelectorAll('.imgslot.filled img').forEach(function (img) {
-    // La carga pudo fallar antes de enganchar el listener (el evento ya pasó): se revisa el estado actual.
+  // "error" no burbujea: se escucha en captura. Así alcanza también a las miniaturas que el borrador arma al escribir las URL.
+  document.addEventListener('error', function (e) {
+    if (e.target instanceof HTMLImageElement && e.target.matches(MINIATURAS)) sinVistaPrevia(e.target);
+  }, true);
+  // La carga pudo fallar antes de enganchar el listener (el evento ya pasó): se revisa el estado actual.
+  document.querySelectorAll(MINIATURAS).forEach(function (img) {
     if (img.complete && img.naturalWidth === 0) sinVistaPrevia(img);
-    else img.addEventListener('error', function () { sinVistaPrevia(img); }, { once: true });
   });
 })();

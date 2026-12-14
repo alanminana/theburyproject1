@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
@@ -68,6 +69,21 @@ public sealed class TerminosCondicionesBloqueoTotalHttpTests : IDisposable
             var cuerpo = await resp.Content.ReadAsStringAsync();
             Assert.DoesNotContain("terminos_pendientes", cuerpo);
         }
+    }
+
+    // El navegador manda solo los informes de la CSP, con la cookie de la sesión: en la pantalla de Términos se perdían con 403.
+    [Fact]
+    public async Task SinAceptar_InformeDeLaCsp_SeRecibe()
+    {
+        await _factory.SeedTestUserAsync();
+        // Con la CSP apagada (el valor de la suite) el punto responde 404 por diseño.
+        using var conCsp = _factory.WithWebHostBuilder(b => b.UseSetting("Csp:Mode", "Enforce"));
+        using var cliente = conCsp.CreateClient();
+        using var informe = new StringContent("{\"csp-report\":{\"violated-directive\":\"img-src\"}}", System.Text.Encoding.UTF8, "application/csp-report");
+
+        var resp = await cliente.PostAsync("/csp-report", informe);
+
+        Assert.Equal(HttpStatusCode.NoContent, resp.StatusCode);
     }
 
     [Fact]

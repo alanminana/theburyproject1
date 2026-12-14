@@ -711,7 +711,7 @@
                     dotClass: 'bg-red-500',
                     badgeClass: BADGE_NEUTRO,
                     labelClass: 'text-red-700 dark:text-red-400',
-                    tagClass: 'text-red-600 dark:text-red-500',
+                    tagClass: 'text-red-700 dark:text-red-400',
                     label: 'Riesgo alto',
                     tag: 'No bloquea'
                 }

@@ -532,7 +532,7 @@ Lugar de pago: {{VENDEDOR_DOMICILIO}}"
             var entorno = services.GetService<IWebHostEnvironment>();
             if (!PermiteUsuariosDePrueba(entorno))
             {
-                logger.LogWarning("Se ignoró la creación de usuarios de prueba: solo se permite en Development (entorno actual: {Entorno}).", entorno.EnvironmentName);
+                logger.LogWarning("Se ignoró la creación de usuarios de prueba: solo se permite en Development (entorno actual: {Entorno}).", entorno?.EnvironmentName);
                 return;
             }
 
