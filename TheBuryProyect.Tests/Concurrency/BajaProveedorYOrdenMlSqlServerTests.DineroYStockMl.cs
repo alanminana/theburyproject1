@@ -88,6 +88,73 @@ public partial class BajaProveedorYOrdenMlSqlServerTests
     [SqlServerConcFact(DisplayName = "[CAR-37] se cancela la venta de una orden mientras se reingresa su stock por un reclamo: el stock vuelve una sola vez")]
     public Task CancelacionDeVentaYReclamoSimultaneos() => CancelacionYReingresoAsync(porDevolucion: false);
 
+    [SqlServerConcFact(DisplayName = "[CAR-38] se reingresa el stock por la devolución mientras se cancela la venta: la venta se cancela y el stock vuelve una sola vez")]
+    public Task DevolucionYCancelacionDeVentaSimultaneas() => ReingresoYCancelacionAsync(porDevolucion: true);
+
+    [SqlServerConcFact(DisplayName = "[CAR-39] se reingresa el stock por un reclamo mientras se cancela la venta: la venta se cancela y el stock vuelve una sola vez")]
+    public Task ReclamoYCancelacionDeVentaSimultaneos() => ReingresoYCancelacionAsync(porDevolucion: false);
+
+    [SqlServerConcFact(DisplayName = "[CAR-40] dos cancelaciones simultáneas de una venta cuyo stock ya volvió desde Mercado Libre: se cancela una vez y el stock no cambia")]
+    public async Task DosCancelacionesConElStockYaReingresado()
+    {
+        var (ordenId, productoId) = await SembrarOrdenMlVendidaAsync();
+        var ventaId = await VentaDeAsync(ordenId);
+        Assert.Equal("OK", await EjecutarAsync(s => DevolverAsync(s, ordenId)));
+
+        var r = await EnCarreraAsync(Commit, s => CancelarAsync(s, ventaId), s => CancelarAsync(s, ventaId));
+
+        Assert.Equal("OK", r.Primera);
+        Assert.Contains("cancelada", r.Segunda);
+        Assert.DoesNotContain("ERROR TÉCNICO", r.Segunda);
+        await AsegurarCanceladaSinSumarAsync(ordenId, productoId, ventaId);
+    }
+
+    [SqlServerConcFact(DisplayName = "[CAR-41] la cancelación falla con el stock ya reingresado desde Mercado Libre: no queda nada, y el reintento cancela sin sumar")]
+    public async Task CancelacionInterrumpidaConElStockYaReingresado()
+    {
+        var (ordenId, productoId) = await SembrarOrdenMlVendidaAsync();
+        var ventaId = await VentaDeAsync(ordenId);
+        Assert.Equal("OK", await EjecutarAsync(s => DevolverAsync(s, ordenId)));
+
+        Assert.Contains("Falla inyectada", await EjecutarAsync(s => CancelarAsync(s, ventaId),
+            new GatePlan("cancelación interrumpida", sql => sql.Contains("[MotivoCancelacion] =", StringComparison.Ordinal)) { FallarAlDisparar = true }));
+        Assert.Equal(EstadoVenta.Confirmada, await EstadoDeVentaAsync(ventaId));
+        await AsegurarUnReingresoAsync(ordenId, productoId);
+
+        Assert.Equal("OK", await EjecutarAsync(s => CancelarAsync(s, ventaId)));
+        await AsegurarCanceladaSinSumarAsync(ordenId, productoId, ventaId);
+    }
+
+    [SqlServerConcFact(DisplayName = "[CAR-42] se cancela la venta de una orden mientras se registra su liquidación: se esperan, sin interbloqueo")]
+    public async Task LiquidacionYCancelacionDeVentaSimultaneas()
+    {
+        var (ordenId, productoId) = await SembrarOrdenMlVendidaAsync();
+        var ventaId = await VentaDeAsync(ordenId);
+
+        // La liquidación se detiene con el ingreso ya escrito y la orden sin tocar: ahí retiene la caja y todavía le falta la venta.
+        var r = await EnCarreraAsync(EscrituraDeOrdenMl, s => LiquidarAsync(s, ordenId), s => CancelarAsync(s, ventaId));
+
+        Assert.Equal(("OK", "OK"), (r.Primera, r.Segunda));
+        await AsegurarUnaLiquidacionAsync(ordenId);
+        Assert.Equal(EstadoVenta.Cancelada, await EstadoDeVentaAsync(ventaId));
+        Assert.Equal((MercadoLibreDevolucionEstado.Ninguna, 10m, 1, 0), await FotoDevolucionAsync(ordenId, productoId));
+    }
+
+    [SqlServerConcFact(DisplayName = "[CAR-43] se registra la liquidación de una orden mientras se cancela su venta: se esperan, sin interbloqueo")]
+    public async Task CancelacionDeVentaYLiquidacionSimultaneas()
+    {
+        var (ordenId, productoId) = await SembrarOrdenMlVendidaAsync();
+        var ventaId = await VentaDeAsync(ordenId);
+
+        // La cancelación se detiene con la venta bloqueada y antes de mirar la caja.
+        var r = await EnCarreraAsync("INSERT INTO [MovimientosStock]", s => CancelarAsync(s, ventaId), s => LiquidarAsync(s, ordenId));
+
+        Assert.Equal(("OK", "OK"), (r.Primera, r.Segunda));
+        await AsegurarUnaLiquidacionAsync(ordenId);
+        Assert.Equal(EstadoVenta.Cancelada, await EstadoDeVentaAsync(ventaId));
+        Assert.Equal((MercadoLibreDevolucionEstado.Ninguna, 10m, 1, 0), await FotoDevolucionAsync(ordenId, productoId));
+    }
+
     // ------------------------------------------------------------------ escenarios
 
     private async Task LiquidacionSimultaneaAsync(string compuerta)
@@ -146,16 +213,28 @@ public partial class BajaProveedorYOrdenMlSqlServerTests
     {
         var (ordenId, productoId) = await SembrarOrdenMlVendidaAsync();
         var reclamo = await SembrarReclamoAsync(ordenId);
-        using var scope = fx.Services.CreateScope();
-        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var ventaId = (await ctx.MercadoLibreOrders.Where(o => o.Id == ordenId).Select(o => o.VentaId).SingleAsync())!.Value;
+        var ventaId = await VentaDeAsync(ordenId);
 
         var r = await EnCarreraAsync(Commit,
-            async s => await s.GetRequiredService<IVentaService>().CancelarVentaAsync(ventaId, "QA: cancelación simultánea") ? "OK" : "no encontrada",
+            s => CancelarAsync(s, ventaId),
             porDevolucion ? s => DevolverAsync(s, ordenId) : s => ResolverAsync(s, reclamo));
 
         Assert.Equal(("OK", VentaCancelada), (r.Primera, r.Segunda));
         Assert.Equal((MercadoLibreDevolucionEstado.PendienteRevision, 10m, 1, 1), await FotoDevolucionAsync(ordenId, productoId));
+    }
+
+    private async Task ReingresoYCancelacionAsync(bool porDevolucion)
+    {
+        var (ordenId, productoId) = await SembrarOrdenMlVendidaAsync();
+        var reclamo = await SembrarReclamoAsync(ordenId);
+        var ventaId = await VentaDeAsync(ordenId);
+
+        var r = await EnCarreraAsync(Commit,
+            porDevolucion ? s => DevolverAsync(s, ordenId) : s => ResolverAsync(s, reclamo),
+            s => CancelarAsync(s, ventaId));
+
+        Assert.Equal(("OK", "OK", true), r);
+        await AsegurarCanceladaSinSumarAsync(ordenId, productoId, ventaId);
     }
 
     private async Task ReingresoInterrumpidoAsync(bool porDevolucion)
@@ -194,6 +273,9 @@ public partial class BajaProveedorYOrdenMlSqlServerTests
         return "OK";
     }
 
+    private static async Task<string> CancelarAsync(IServiceProvider s, int ventaId) =>
+        await s.GetRequiredService<IVentaService>().CancelarVentaAsync(ventaId, "QA: cancelación") ? "OK" : "no encontrada";
+
     private static async Task<string> ResolverAsync(IServiceProvider s, int reclamoId)
     {
         await s.GetRequiredService<IMercadoLibreOrderService>().ResolverClaimAsync(
@@ -226,6 +308,26 @@ public partial class BajaProveedorYOrdenMlSqlServerTests
         ctx.Add(reclamo);
         await ctx.SaveChangesAsync();
         return reclamo.Id;
+    }
+
+    private async Task<int> VentaDeAsync(int ordenId)
+    {
+        using var scope = fx.Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<AppDbContext>().MercadoLibreOrders
+            .Where(o => o.Id == ordenId).Select(o => o.VentaId).SingleAsync())!.Value;
+    }
+
+    private async Task<EstadoVenta> EstadoDeVentaAsync(int ventaId)
+    {
+        using var scope = fx.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Ventas.Where(v => v.Id == ventaId).Select(v => v.Estado).SingleAsync();
+    }
+
+    /// <summary>La venta quedó cancelada y la única entrada de stock sigue siendo la de Mercado Libre.</summary>
+    private async Task AsegurarCanceladaSinSumarAsync(int ordenId, int productoId, int ventaId)
+    {
+        Assert.Equal(EstadoVenta.Cancelada, await EstadoDeVentaAsync(ventaId));
+        await AsegurarUnReingresoAsync(ordenId, productoId);
     }
 
     private async Task AsegurarUnaLiquidacionAsync(int ordenId)

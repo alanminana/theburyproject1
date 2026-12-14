@@ -1817,7 +1817,7 @@ namespace TheBuryProject.Controllers
                 var resultado = await _ventaService.CancelarVentaAsync(id, motivo);
                 if (resultado)
                 {
-                    TempData["Success"] = "Venta cancelada. El stock fue revertido y las unidades físicas asociadas volvieron a disponible.";
+                    TempData["Success"] = "Venta cancelada. El stock y las unidades físicas asociadas están disponibles.";
                 }
                 else
                 {

@@ -2149,10 +2149,14 @@ namespace TheBuryProject.Services
                 await AsegurarSinPagosAplicadosParaCancelarAsync(venta);
 
                 var estadoOriginal = venta.Estado;
+                var stockDevueltoPorMercadoLibre = false;
 
                 if (venta.Estado == EstadoVenta.Confirmada || venta.Estado == EstadoVenta.Facturada)
                 {
-                    await DevolverStock(venta, motivo);
+                    // P13: si Mercado Libre ya reingresó el stock de la orden, la venta se cancela sin volver a sumarlo.
+                    stockDevueltoPorMercadoLibre = await MercadoLibreStockDevuelto.ExisteAsync(_context, venta);
+                    if (!stockDevueltoPorMercadoLibre)
+                        await DevolverStock(venta, motivo);
                     await RevertirUnidadesVentaAsync(venta, motivo);
                 }
 
@@ -2195,7 +2199,9 @@ namespace TheBuryProject.Services
 
                 // SEG-BAJA: el evento viaja en el mismo SaveChanges/transacción que la cancelación.
                 _auditoria?.AgregarEvento("Ventas", "CancelarVenta", $"Venta:{venta.Id}",
-                    $"Numero={venta.Numero}; EstadoPrevio={estadoOriginal}; Usuario={_currentUserService.GetUsername()}; Motivo={Recortar(motivo, 500)}");
+                    $"Numero={venta.Numero}; EstadoPrevio={estadoOriginal}; Usuario={_currentUserService.GetUsername()}; " +
+                    (stockDevueltoPorMercadoLibre ? "Stock=ya reingresado por Mercado Libre, no se suma otra vez; " : "") +
+                    $"Motivo={Recortar(motivo, 500)}");
 
                 // Defensa en profundidad: se repite la guardia inmediatamente antes de persistir (consulta
                 // sin tracking: ve la base, no el change tracker). Con el lock del crédito no debería
