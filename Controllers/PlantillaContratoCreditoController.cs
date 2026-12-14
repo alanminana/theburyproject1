@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
 using TheBuryProject.Services;
+using TheBuryProject.Services.Documentos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -40,10 +41,7 @@ namespace TheBuryProject.Controllers
                 return View("CreateEdit", model);
 
             model.Id = 0; // Siempre un alta: un Id enviado no puede convertirla en la edición de otra plantilla.
-            var creada = await _plantillas.GuardarEnListadoAsync(model);
-
-            TempData["Success"] = $"Plantilla \"{creada.Nombre}\" creada exitosamente.";
-            return RedirectToAction(nameof(Index));
+            return await GuardarAsync(model, "creada exitosamente");
         }
 
         [HttpGet]
@@ -68,10 +66,7 @@ namespace TheBuryProject.Controllers
             if (await _plantillas.ObtenerAsync(id) == null)
                 return NoEncontrada();
 
-            var guardada = await _plantillas.GuardarEnListadoAsync(model);
-
-            TempData["Success"] = $"Plantilla \"{guardada.Nombre}\" actualizada.";
-            return RedirectToAction(nameof(Index));
+            return await GuardarAsync(model, "actualizada");
         }
 
         [HttpPost]
@@ -79,13 +74,20 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
         public async Task<IActionResult> ToggleActiva(int id)
         {
-            var plantilla = await _plantillas.CambiarActivaAsync(id);
-            if (plantilla == null)
-                return NoEncontrada();
+            try
+            {
+                var plantilla = await _plantillas.CambiarActivaAsync(id);
+                if (plantilla == null)
+                    return NoEncontrada();
 
-            TempData["Success"] = plantilla.Activa
-                ? $"Plantilla \"{plantilla.Nombre}\" activada."
-                : $"Plantilla \"{plantilla.Nombre}\" desactivada.";
+                TempData["Success"] = plantilla.Activa
+                    ? $"Plantilla \"{plantilla.Nombre}\" activada."
+                    : $"Plantilla \"{plantilla.Nombre}\" desactivada.";
+            }
+            catch (DocumentoException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
 
             return RedirectToAction(nameof(Index));
         }
@@ -97,13 +99,36 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
         public async Task<IActionResult> AplicarAlImpreso()
         {
-            var aplicada = await _plantillas.AplicarAlImpresoAsync();
-            if (aplicada == null)
-                TempData["Error"] = "No había cambios para aplicar al contrato impreso.";
-            else
-                TempData["Success"] = $"Los contratos nuevos se imprimen con la plantilla \"{aplicada}\".";
+            try
+            {
+                var aplicada = await _plantillas.AplicarAlImpresoAsync();
+                if (aplicada == null)
+                    TempData["Error"] = "No había cambios para aplicar al contrato impreso.";
+                else
+                    TempData["Success"] = $"Los contratos nuevos se imprimen con la plantilla \"{aplicada}\".";
+            }
+            catch (DocumentoException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // Si otra persona está guardando las plantillas y la espera se agota, vuelve al formulario con lo escrito y el motivo.
+        private async Task<IActionResult> GuardarAsync(PlantillaContratoCreditoViewModel model, string resultado)
+        {
+            try
+            {
+                var guardada = await _plantillas.GuardarEnListadoAsync(model);
+                TempData["Success"] = $"Plantilla \"{guardada.Nombre}\" {resultado}.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (DocumentoException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                return View("CreateEdit", model);
+            }
         }
 
         private RedirectToActionResult NoEncontrada()

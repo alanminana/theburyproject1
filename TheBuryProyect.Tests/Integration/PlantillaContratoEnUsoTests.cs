@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -9,7 +11,9 @@ using TheBuryProject.Data.Seeds;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Documentos;
+using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Tests.Helpers;
+using TheBuryProject.Tests.Infrastructure;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
@@ -257,6 +261,45 @@ public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicat
             Assert.Contains("Plantilla no encontrada.", await HtmlAsync(edita));
         }
         Assert.Equal(cantidad + 1, await ConContextoAsync(c => c.PlantillasContratoCredito.CountAsync()));
+    }
+
+    [Fact]
+    public async Task SiOtraPersonaEstaGuardando_AvisaSinPerderLoEscrito()
+    {
+        await SembrarAsync();
+        var id = await ConContextoAsync(c => c.PlantillasContratoCredito.MinAsync(p => p.Id));
+        using var ocupada = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddScoped<IPlantillaContratoCreditoService, Ocupada>()));
+        using var edita = ocupada.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        edita.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, await UsuarioAsync("configuracion.view", "configuracion.update"));
+
+        foreach (var (accion, conId) in new[] { ("Create", 0), ($"Edit/{id}", id) })
+        {
+            var respuesta = await PostAsync(edita, accion,
+                ("Id", $"{conId}"), ("Nombre", "Lo que escribí"), ("Activa", "true"), ("NombreVendedor", "V"), ("DomicilioVendedor", "D"), ("CiudadFirma", "C"),
+                ("Jurisdiccion", "J"), ("TextoContrato", "contrato sin guardar"), ("TextoPagare", "pagaré"), ("VigenteDesde", "2026-01-01"), ("InteresMoraDiarioPorcentaje", "0"));
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            var html = WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
+            Assert.Contains(Ocupada.Aviso, html);
+            Assert.Contains("contrato sin guardar", html);
+        }
+
+        foreach (var accion in new[] { $"ToggleActiva/{id}", "AplicarAlImpreso" })
+        {
+            Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(edita, accion)).StatusCode);
+            Assert.Contains(Ocupada.Aviso, await HtmlAsync(edita));
+        }
+    }
+
+    /// <summary>Lee como el servicio real y, al escribir, encuentra las plantillas reservadas por otra persona hasta agotar la espera.</summary>
+    private sealed class Ocupada(AppDbContext context)
+        : PlantillaContratoCreditoService(context, NullLogger<PlantillaContratoCreditoService>.Instance), IPlantillaContratoCreditoService
+    {
+        public const string Aviso = "Otra persona está guardando";
+        private static DocumentoException Error() => new(DocumentoErrores.Operacion, Aviso);
+
+        Task<PlantillaContratoCreditoViewModel> IPlantillaContratoCreditoService.GuardarEnListadoAsync(PlantillaContratoCreditoViewModel model) => throw Error();
+        Task<PlantillaContratoCreditoViewModel?> IPlantillaContratoCreditoService.CambiarActivaAsync(int id) => throw Error();
+        Task<string?> IPlantillaContratoCreditoService.AplicarAlImpresoAsync() => throw Error();
     }
 
     private async Task SembrarAsync()
