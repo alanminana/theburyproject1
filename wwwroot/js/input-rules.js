@@ -5,7 +5,8 @@
 // documento filtra como DNI solo si el select data-tipo="#Selector" vale DNI.
 // Los montos tambien se detectan por nombre de campo (precio, costo, monto, sueldo, anticipo, importe,
 // gastos); data-rule="none" los excluye. data-rule="monto-libre" (number) interpreta los separadores igual que monto, pero
-// sin tope ni restricción de signo: límites de crédito, ganancia en pesos. Listeners delegados: funciona en modales y parciales AJAX.
+// sin tope ni restricción de signo: límites de crédito, ganancia en pesos y la cantidad de un ajuste de stock (el servidor
+// también la rechaza si es ambigua). Listeners delegados: funciona en modales y parciales AJAX.
 // Un monto ambiguo o a medio escribir no se envía: se frena el submit del formulario y el click de los botones con
 // data-exige-montos="<selector del campo o de la zona>" (pantallas que leen el valor por JS sin enviar un formulario).
 // Todo type="number" (cantidades, porcentajes, enteros) conserva además la coma decimal que el navegador en inglés
@@ -123,8 +124,8 @@
     // incompleto se deja a la vista, se avisa al salir del campo y no se envía. Nunca se recorta en silencio.
     var GECKO = !!(window.CSS && CSS.supports && CSS.supports('-moz-appearance', 'none'));
     var AMBIGUO = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
-    var MILES = /^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/;
-    var MILES_Y_DECIMALES = /^([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*)(?!\2)[.,](\d*)$/;
+    var MILES = /^-?[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/;
+    var MILES_Y_DECIMALES = /^(-?[1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*)(?!\2)[.,](\d*)$/;
     var avisos = 0;
 
     function esMontoNumber(el) {
@@ -136,8 +137,9 @@
         return !!el && el.type === 'number' && !el.readOnly && el.getAttribute('data-rule') !== 'none';
     }
 
+    // Conserva el signo: sin él, "-9.500,50" dejaría de ser negativo.
     function soloDigitos(texto) {
-        return texto.replace(/\D/g, '');
+        return texto.replace(/(?!^-)\D/g, '');
     }
 
     // Dos decimales, salvo que el campo declare un step más fino (precios en dólares).
@@ -248,8 +250,9 @@
         escribirMonto(el, /\d/.test(tecla) || tecla === miles[1] ? texto + tecla : soloDigitos(texto) + tecla);
     }
 
-    // Chromium en inglés descarta la coma sin decirlo: hay "beforeinput" pero no "input" y "9500,50" quedaría en 950050.
-    // Antes de la tecla siguiente se escribe en el mismo lugar un punto, que sí acepta; como texto tecleado sigue siendo coma.
+    // Con el navegador en inglés Chromium y WebKit descartan la coma sin decirlo: "9500,50" quedaría en 950050 y "-3,5" en
+    // -35. Antes de la tecla siguiente se escribe en el mismo lugar un punto, que sí aceptan; como texto tecleado sigue siendo
+    // coma. Lo inserta el navegador donde está el cursor: sirve con signo, en el medio y sobre lo seleccionado.
     var comaSinEntrar = null;
     var reponiendoComa = false;
     function reponerComa() {
@@ -262,7 +265,7 @@
     }
 
     // Hacen falta los dos: los teclados de Android no informan la tecla en keydown y WebKit avisa con data vacío que
-    // descarta un separador (Safari en inglés descarta toda coma: "9500,50" quedaría en 950050).
+    // descarta un separador.
     var ultimaTecla = '';
     document.addEventListener('keydown', function (e) {
         reponerComa();
@@ -273,14 +276,8 @@
         var el = e.target;
         if (e.inputType !== 'insertText' || reponiendoComa) return;
         reponerComa();
-        if (e.data === '' && /^[.,]$/.test(ultimaTecla) && esMontoNumber(el) && /^\d*$/.test(textoDe(el))) {
-            e.preventDefault();
-            escribirMonto(el, el.value + ultimaTecla);
-            return;
-        }
         teclaMonto(e, e.data);
-        // Fuera de los importes la coma que WebKit descarta (data vacío) se repone igual que la de Chromium.
-        var descartada = e.data === '' && ultimaTecla === ',' && !esMontoNumber(el);
+        var descartada = e.data === '' && ultimaTecla === ',';
         if ((e.data === ',' || descartada) && !e.defaultPrevented && admiteComa(el)) {
             comaSinEntrar = el;
             window.setTimeout(reponerComa, 0);
@@ -288,7 +285,7 @@
     }, true);
     // Con data vacío la coma no entró: WebKit, o Chromium cuando la tecla reemplazó lo seleccionado.
     document.addEventListener('input', function (e) {
-        if (e.data !== '' || esMontoNumber(e.target)) comaSinEntrar = null;
+        if (e.data !== '') comaSinEntrar = null;
     }, true);
 
     // Pegado desde una planilla o un comprobante ("$ 9.500,50"): el navegador perdería los separadores.
@@ -305,7 +302,7 @@
             return;
         }
         texto = texto.replace(/\s|ARS|USD|U\$S|US\$|\$/gi, '');
-        if (!/^\d[\d.,]*$/.test(texto) || !/[.,]/.test(texto)) return;
+        if (!/^-?\d[\d.,]*$/.test(texto) || !/[.,]/.test(texto)) return;
         e.preventDefault();
         escribirMonto(el, texto);
     }, true);
@@ -347,8 +344,9 @@
             var decimal = decimalesDe(el) > 2 ? partes[1] + '0' : partes[1].slice(0, 2);
             return '"' + texto + '" es ambiguo: escribí ' + partes.join('') + ' si son miles, o ' + partes[0] + ',' + decimal + ' si son decimales.';
         }
-        return (texto ? '"' + texto + '" no se entiende como importe. ' : '') +
-            'Escribí el importe sin separador de miles, por ejemplo 1500 o 1500,50.';
+        var esCantidad = /cantidad/i.test(el.name);
+        return (texto ? '"' + texto + '" no se entiende como ' + (esCantidad ? 'cantidad' : 'importe') + '. ' : '') +
+            'Escribí ' + (esCantidad ? 'la cantidad' : 'el importe') + ' sin separador de miles, por ejemplo 1500 o 1500,50.';
     }
 
     function describir(el, id, agregar) {
