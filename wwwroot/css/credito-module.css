@@ -353,12 +353,12 @@ header.topbar input[type="checkbox"],
 }
 
 .btn-amber {
-  background: var(--pal-warning-600);
+  background: var(--pal-warning-800);
   color: var(--pal-white);
 }
 
 .btn-amber:hover:not(:disabled) {
-  background: var(--pal-warning-700);
+  background: var(--pal-warning-900);
 }
 
 .btn-danger {
@@ -2450,6 +2450,7 @@ select.field {
 
 .pay-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: .6rem;
   align-items: end;
 }

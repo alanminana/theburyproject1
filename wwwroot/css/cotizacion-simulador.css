@@ -1572,12 +1572,12 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 .cotz-app .btn-amber {
-   background: var(--pal-warning-700);
+   background: var(--pal-warning-800);
    color: var(--pal-white);
 }
 
 .cotz-app .btn-amber:hover:not(:disabled) {
-   background: var(--pal-warning-800);
+   background: var(--pal-warning-900);
 }
 
 .cotz-app .btn-sm {
