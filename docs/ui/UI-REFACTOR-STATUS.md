@@ -2999,8 +2999,7 @@ preferida en 38, empate en 7, anterior en 1; promedio 27,3 → 31,9. Las captura
 consola, CSP (Enforce) ni desborde de página; `css:check` y `git diff --check` correctos; Codex `review` sin hallazgos.
 
 **NO VALIDADO.** Dólares (`ReciboDolares`, parciales, autorización en US$); impresión en Firefox, WebKit e impresora física;
-envío real de Rechazar crédito y anular punitorio; baja real de crédito; errores de servidor al pagar; `CuotasVencidas` vacía;
-botón «Presupuesto»; concurrencia en `Confirmacion`; lector de pantalla y táctil real.
+lector de pantalla y táctil real. Lo demás que figuraba acá se validó en «Cierre de integridad y QA residual» (2026-12-14).
 
 Los pendientes hallados en esta tanda se trataron en el cierre conjunto (abajo).
 
@@ -3136,16 +3135,13 @@ reserva su alto: al borrarse, «Guardar» subía y el primer clic se perdía. Re
 **Estado: REQUIERE AJUSTE** por lo siguiente.
 
 **Pendiente de decisión (sin implementar).**
-- Guardar el teléfono en Mi perfil renueva el sello de seguridad: cierra las otras sesiones y, en Firefox, a veces la propia.
+- Guardar el teléfono en Mi perfil renueva el sello de seguridad y cierra las otras sesiones. La propia ya no se pierde en Firefox.
 - Una cuenta con 2FA activo no puede ingresar: revisar la base real antes de desplegar.
 - DEF-03 (anticipos en el detalle de CxP) y DEF-09 (vista previa de documentos): propuestas entregadas.
-- Casillas casi invisibles en WebKit: `color-scheme: dark` global, requiere repasar todas las pantallas.
 
-**Defectos menores conocidos.** Pie de `ConfigurarVenta` fuera de la tarjeta a 1280 y 1440; contraste de la franja de
-totales pendiente del cotizador (3,89:1); foco de las tarjetas de Medios de pago; listado de documentos sin `h1`; tras
-rechazar un documento se vuelve a Resumen; un rechazo en Devolución pierde lo cargado.
+**Defectos menores conocidos.** Un rechazo en Devolución pierde lo cargado. Los demás se corrigieron el 2026-12-14.
 
-**NO VALIDADO.** Guardar Mi perfil en Firefox; lector de pantalla, Safari y dispositivos reales; contenido impreso del
+**NO VALIDADO.** Lector de pantalla, Safari y dispositivos reales; contenido impreso del
 contrato; `/Reporte/DiferenciasCambio` (404 hasta definir el criterio). Sin aceptación visual del propietario.
 
 ## Estabilización integral (2026-12-13)
@@ -3174,3 +3170,45 @@ Navegador a 1440 y 390 con CSP Enforce; la vista previa y «Conectar», en Chrom
 
 **NO VALIDADO.** PDF en Safari real; OAuth con una cuenta real; lector de pantalla y dispositivos físicos. Sin
 aceptación visual del propietario.
+
+## Cierre de integridad y QA residual (2026-12-14)
+
+Rama `task/cierre-integridad-qa`. Solo lo que seguía sin validar o con defecto confirmado. Sin cambios de permisos, cálculos,
+criterio fiscal, migraciones ni CSP. Evidencias: `D:\git\QA-AUDITORIA\cierre-integridad-20261214`.
+
+**Corregido**
+
+| Pantalla | Cambio |
+|---|---|
+| Cotizador | Los seis diálogos reciben el foco, retienen Tab y lo devuelven al cerrar. Etiquetas de la franja pendiente: 3,89 → 5,43:1 |
+| `Credito/ConfigurarVenta` | El pie entra en su tarjeta desde 1024 px; campos con etiqueta; tildes; detalle por cuota con teclado |
+| Pagar y adelantar cuota | En el celular, el rechazo del servidor queda a la vista y con el foco |
+| Cartera de créditos | «Registrar pago» entra en su tarjeta a 390 y 360 px |
+| Botón ámbar («Quitar», «Generar contrato») | De 2,88–4,00 a 5,70:1 |
+| Resumen por alícuota | Se recorre con teclado en los diálogos que lo incluyen |
+| Prefijos, Envíos y armados | Si el servidor rechaza, se conserva lo escrito |
+| Medios de pago | Foco visible en las tarjetas |
+| Movimientos valorizados | Nombres legibles en pantalla, filtro y Excel |
+| Documentos del cliente | Al resolver uno se vuelve a Documentación; título de página en el listado |
+| Cotización, panel Documentos | Los avisos se ven en la misma ficha |
+| Seguridad | Los iconos de las filas no se leen; en WebKit el foco vuelve al botón que abrió el diálogo |
+| Mi perfil | En Firefox ya no se pierde la sesión al guardar |
+| Error | El identificador entra en la tarjeta a 390 px |
+| Páginas sin sesión | Ya no piden las notas rápidas (401) |
+| Mercado Libre, borrador editable | «Sin vista previa» cuando la imagen no carga |
+| Ventas | Salir hacia otra pantalla no deja una transición abortada |
+| Casillas y radios en WebKit | Una regla en `shared-components.css`: de 1,1–1,2 a 17:1 sin marcar |
+
+**Validado sin cambios:** `CuotasVencidas` vacía; rechazo de crédito, anulación de punitorio y baja de crédito con envío real; contratos;
+selector de producto de Proveedor en WebKit; anular una factura con anticipo vigente; «Presupuesto»; rechazos al pagar; lote de
+usuarios con filtro; cuenta bloqueada por un administrador; permisos documentales de Vendedor y Contador; vacíos de los reportes.
+
+**Pendiente de decisión.** El Excel de Movimientos valorizados no exige `reportes.stock`, que sí pide la pantalla. Una cuenta con 2FA
+no puede ingresar y ve «Usuario o contraseña incorrectos». Cierre formal de `/ui-module seguridad`: falta `impeccable polish`.
+
+**Defectos menores conocidos.** `{{cantidad}}` se imprime como importe en los documentos; `Credito/Delete` no tiene enlace;
+la auditoría anota «intentos fallidos» también cuando bloqueó un administrador; en Chromium 149, de Ventas al detalle la página tarda en
+dibujarse (en Chrome 158 y Edge 159 no ocurre).
+
+**NO VALIDADO.** Safari real, pantalla táctil, lector de pantalla, impresora física y cuenta real de Mercado Libre. Sin aceptación visual
+del propietario.
