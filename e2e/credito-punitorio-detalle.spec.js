@@ -372,7 +372,7 @@ test.describe('Crédito Details — operaciones PUN-ML9-C', () => {
             const { panel } = await openQuotaPanel(page, cuotaId);
             await expect(panel.locator('[data-punitorio-operation-form]')).toHaveCount(0);
             await expect(panel.getByRole('heading', { name: 'Aplicar punitorio' })).toHaveCount(0);
-            await expect(panel.getByRole('heading', { name: 'Anular aplicacion' })).toHaveCount(0);
+            await expect(panel.getByRole('heading', { name: 'Anular aplicación' })).toHaveCount(0);
 
             const token = await page.locator('input[name="__RequestVerificationToken"]').first().inputValue();
             const response = await page.request.post(
