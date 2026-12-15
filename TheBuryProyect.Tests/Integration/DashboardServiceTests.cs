@@ -513,4 +513,68 @@ public class DashboardServiceTests : IDisposable
         Assert.Single(ventas);
         Assert.Contains(concretada.Numero, ventas[0].Detalle);
     }
+
+    // B1: FechaVenta es el instante UTC de la venta. Pasarla a hora comercial antes de compararla con el reloj UTC la atrasaba
+    // tres horas («Hace 3 h» para una venta recién hecha) y la ordenaba detrás de clientes y alertas más viejos.
+    [Fact]
+    public async Task GetDashboard_ActividadReciente_VentaRecienHechaEsLaMasNuevaYNoAtrasaTresHoras()
+    {
+        var ahora = DateTime.UtcNow;
+        var cliente = await SeedClienteCreadoAsync(ahora.AddMinutes(-30));
+        var producto = await SeedProductoAsync();
+        _context.AlertasStock.Add(new AlertaStock
+        {
+            ProductoId = producto.Id, Tipo = TipoAlertaStock.StockBajo, Prioridad = PrioridadAlerta.Media, Estado = EstadoAlerta.Pendiente,
+            Mensaje = "Stock bajo", StockActual = 1m, StockMinimo = 5m, FechaAlerta = ahora.AddHours(-2)
+        });
+        var venta = new Venta
+        {
+            Numero = "V-RECIEN", ClienteId = cliente.Id, Estado = EstadoVenta.Confirmada, TipoPago = TipoPago.Efectivo,
+            FechaVenta = ahora.AddSeconds(-90), Subtotal = 100m, Total = 100m
+        };
+        _context.Ventas.Add(venta);
+        await _context.SaveChangesAsync();
+
+        var r = await _service.GetDashboardDataAsync();
+
+        Assert.Equal(
+            new[] { ("venta", "Hace 1 min"), ("cliente", "Hace 30 min"), ("stock", "Hace 2 h") },
+            r.ActividadReciente.Select(a => (a.Tipo, a.TiempoRelativo)).ToArray());
+        Assert.Equal(venta.FechaVenta, r.ActividadReciente[0].Fecha); // instante UTC, como se guarda
+    }
+
+    [Fact]
+    public async Task GetDashboard_ActividadReciente_VentaDeHaceMasDeUnMesMuestraSuDiaComercial()
+    {
+        // 04:30 UTC es la 01:30 del mismo día en Argentina. Convertida dos veces (a hora comercial y otra vez al mostrarla) caía en el
+        // día anterior.
+        var instante = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(-45).AddHours(4).AddMinutes(30), DateTimeKind.Utc);
+        var cliente = await SeedClienteCreadoAsync(instante.AddDays(-1));
+        _context.Ventas.Add(new Venta
+        {
+            Numero = "V-VIEJA", ClienteId = cliente.Id, Estado = EstadoVenta.Confirmada, TipoPago = TipoPago.Efectivo,
+            FechaVenta = instante, Subtotal = 100m, Total = 100m
+        });
+        await _context.SaveChangesAsync();
+
+        var r = await _service.GetDashboardDataAsync();
+
+        var esperado = TheBuryProject.Services.FechaComercial.AComercial(instante)
+            .ToString("dd MMM", System.Globalization.CultureInfo.GetCultureInfo("es-AR"));
+        Assert.Equal(esperado, Assert.Single(r.ActividadReciente, a => a.Tipo == "venta").TiempoRelativo);
+    }
+
+    /// <summary>Alta de cliente con un instante de creación dado (al modificarla después, la auditoría no deja cambiar CreatedAt).</summary>
+    private async Task<Cliente> SeedClienteCreadoAsync(DateTime creadoUtc)
+    {
+        var doc = Guid.NewGuid().ToString("N")[..8];
+        var cliente = new Cliente
+        {
+            Nombre = "Test", Apellido = "Cliente", TipoDocumento = "DNI", NumeroDocumento = doc,
+            Email = $"{doc}@test.com", Activo = true, CreatedAt = creadoUtc
+        };
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        return cliente;
+    }
 }
