@@ -24,6 +24,7 @@
   "identity-ui.spec.js": 6,
   "importes-number.spec.js": 49,
   "mercadolibre-borrador.spec.js": 3,
+  "mercadolibre-imagenes.spec.js": 4,
   "mercadolibre-ui2.spec.js": 7,
   "mora-confirmaciones.spec.js": 10,
   "ordencompra-doble-envio.spec.js": 6,

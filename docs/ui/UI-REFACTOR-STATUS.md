@@ -2970,7 +2970,7 @@ Rama `task/ui2-final` = `origin/main` (5cb35e8f) + `task/ui2-coord` + política 
 
 **Corregido en esta pasada**
 - `shared-ui.js`: el guard `data-prevent-double-submit` se libera también con `offline`/`online` (WebKit no navega ni dispara `pageshow` si la red corta el envío). Solo rehabilita el botón: no reenvía nada, así que con resultado desconocido decide la persona. Pruebas en Chromium, Firefox y WebKit (la de corte falla con el JS anterior).
-- Mercado Libre: las miniaturas bloqueadas por `img-src` o caídas muestran «Sin vista previa» en lugar de imagen rota. La CSP no se tocó.
+- Mercado Libre: las miniaturas bloqueadas por `img-src` o caídas muestran «Sin vista previa» en lugar de imagen rota. La CSP admite en `img-src` solo `https://http2.mlstatic.com` (B2, 2026-12-15); los demás hosts siguen mostrando «Sin vista previa».
 - Órdenes de compra `Details`: «Cambiar estado» y «Recepcionar» se ofrecían a quien solo tenía `ordenescompra.view` (el POST ya devolvía 403). Ahora exigen `update` / `receive`, igual que el controller; prueba HTTP nueva. Con `view` solo se muestra el aviso de falta de permiso.
 
 **Validado** (servidor sintético en base `_sint` nueva, Development, CSP Enforce; Chromium, Firefox, WebKit; 1440/1024/390; sin desbordes, errores de consola ni violaciones CSP): `cajero` y `contador` reales del seed (Caja, Cheques, accesos denegados a CreditosDolares, OrdenCompra y DiferenciasCambio); roles sintéticos de Mercado Libre solo-ver y vincula/ordena (páginas permitidas, 403 en el resto, formularios visibles según permiso); `OrdenCompra/Details` a 390 y 1024.
