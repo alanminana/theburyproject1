@@ -1,36 +1,68 @@
 # Aceptación del propietario (C1 a C6)
 
-Matriz para que el propietario acepte el ERP antes de la puesta en producción. **No se ejecutó con dispositivos, impresoras, cuentas reales ni lector de pantalla**: eso lo hace el propietario. Lo automatizable ya corre en CI o en la pila sintética (`scripts/qa/ui-stack/run-ui-stack.sh`).
-
-Dónde probar: la instancia de previsualización ([previsualizacion.md](previsualizacion.md)), con base sintética y usuarios de prueba. Nunca con la base real.
+Lista para que el propietario acepte el ERP antes de la puesta en producción. **Ninguna fila se probó con dispositivos, impresoras, cuentas reales ni lector de pantalla**: eso lo hace el propietario. Lo automatizable ya corre en CI o en la pila sintética (`scripts/qa/ui-stack/run-ui-stack.sh`).
 
 Cómo registrar: en cada fila, «Resultado» = **OK**, **Falla** (con captura y pasos) o **No aplica**. Una fila sin resultado queda **pendiente**: no se acepta por similitud con otra.
 
-## C1. Recorrido visual por módulo
+## C0. Acceso y dos etapas de aceptación
 
-Viewports: escritorio 1440×900 y 1366×768; tableta 1024×768; celular 390×844. Ya automatizado en la pila sintética para estas pantallas (sin desborde, sin errores de consola, axe): `cierre-pantallas.js` y el rastreo global de `ronda.sh`. Lo que falta es el juicio del propietario: que la pantalla sirva para el trabajo diario.
+Dónde probar: la instancia de previsualización ([previsualizacion.md](previsualizacion.md)), con base sintética y usuarios de prueba. Nunca con la base real.
 
-| Módulo | Recorrido | Resultado esperado | Resultado |
+1. Abrir `http://preview.localhost:5288` en el equipo donde corre (escucha solo en ese equipo).
+2. Entrar con `administrador` / `Admin123!`. Para probar permisos por rol: `gerente` / `Gerente123!`, `vendedor` / `Vendedor123!`, `cajero` / `Cajero123!`, `contador` / `Contador123!`.
+3. La previsualización ya trae datos de todos los módulos; la tabla «Aceptación preliminar en curso» de [previsualizacion.md](previsualizacion.md) dice qué hay y dónde.
+4. Si la instancia no responde: `scripts\previsualizacion-erp.ps1 -Accion Estado` y, si está detenida, iniciarla con el criterio fiscal V2 (mismo documento, paso 2).
+
+| Etapa | Sobre qué versión | Qué se acepta | Cuándo |
 |---|---|---|---|
-| Dashboard | Abrir con ventas, clientes y alertas del día | Indicadores coherentes; «Hace…» correcto (B1) | |
-| Ventas | Crear venta de contado, con tarjeta y con crédito personal; confirmar, facturar y entregar | Totales, recargos y cuotas iguales en formulario, detalle y comprobante; una cantidad de cuotas no entera (9,5) se marca inválida con aviso y no se simula (A5) | |
-| Cotizador | Simular, guardar, convertir en venta; con producto con número de serie (A1) | La conversión no bloquea la confirmación; la unidad queda vendida al confirmar | |
-| Devoluciones | Devolver un producto de una venta facturada | Stock, nota de crédito y caja coherentes | |
-| Clientes | Alta, edición, referencias, documentación (subir, verificar, rechazar) | Botones según el rol (A6) | |
-| Créditos y cobranza | Cobrar una cuota, pago múltiple, punitorios | Recibo con el desglose correcto | |
-| Cajas | Abrir, mover, cerrar, arqueo | Diferencias informadas, sin importes truncados | |
-| Documentos | Emitir, reimprimir, firmar, cancelar, regenerar | Historial y estados correctos | |
-| Inventario | Productos, categorías, marcas, movimientos, alertas | Stock y alertas coherentes | |
-| Precios | Listas, cambios por lote con simulación | La simulación coincide con lo aplicado | |
-| Proveedores y compras | Orden de compra, recepción parcial (A3), cuentas por pagar, tesorería | Una cantidad no entera se rechaza con aviso | |
-| Reportes | Valoración de stock, reportes de ventas | Totales coherentes con los módulos | |
-| Mercado Libre | Borrador con fotos; subir una imagen de más de 5 MB (B3) | Fotos visibles; la imagen de más no se sube y el aviso dice cuánto pesa y que el máximo es 5 MB | |
-| Seguridad y configuración | Usuarios, roles, permisos, configuración de pago, mora, documentos | Cambios guardados; acceso por rol | |
-| Tickets de soporte | Crear un ticket desde el botón flotante, adjuntar un archivo, cambiar su estado | El botón no tapa acciones de la pantalla (B3) | |
+| **Preliminar** | Candidato local `8386d5fb`, en la previsualización | C1 (flujos y recorrido), C3 (lector de pantalla) y C4 (impresión) | Ahora, mientras se publica y verifica la PR |
+| **Definitiva** | El commit de `main` que incluya el candidato, con los workflows en verde | Lo mismo, más C2 (dispositivos físicos, en la previsualización) y C6 (licencias); C5 (Mercado Libre), sobre el servidor | Después de fusionar y antes de la puesta en producción; C5, después del despliegue |
+
+**Cuándo se reutiliza la preliminar.** Con el commit fusionado (`<main>`), correr `git diff --quiet 8386d5fb <main>`. Si termina en 0 (mismo contenido), los resultados de la preliminar valen para la definitiva: se vuelve a Preparar la previsualización con `-Ref <main>` solo para confirmar que arranca. Si hay diferencias, `git diff --stat 8386d5fb <main>` dice qué cambió y se repiten las filas de los módulos tocados.
+
+## C1. Recorrido funcional y visual
+
+### C1-a. Flujos comerciales de punta a punta (prioridad 1)
+
+Probar primero. Cada flujo atraviesa varios módulos y es como se trabaja todos los días.
+
+| # | Flujo | Pasos | Resultado esperado | Resultado |
+|---|---|---|---|---|
+| F-1 | Venta de contado facturada y devuelta | Nueva venta con dos productos de distinta alícuota (heladera 21 %, notebook 10,5 %), efectivo, facturar al confirmar → comprobante → devolver un producto → aprobar la devolución | Total con descuento por efectivo solo sobre productos; comprobante con IVA por alícuota; la devolución aprobada genera la nota de crédito y devuelve el stock; caja coherente | |
+| F-2 | Venta con tarjeta en cuotas | Nueva venta, tarjeta real configurada, 3 cuotas, confirmar y facturar | Se confirma; recargo del plan igual en formulario, detalle y comprobante. **Defecto pendiente O-1**: con la tarjeta sintética no se confirma | |
+| F-3 | Venta con crédito personal | Nueva venta, crédito personal en 6 cuotas, confirmar → contrato y pagaré → cobrar la primera cuota por transferencia | Contrato y pagaré con los datos del cliente; recibo con capital, interés y recargo separados | |
+| F-4 | Cotización convertida con número de serie | Cotizar la heladera, guardar, convertir y confirmar eligiendo una unidad | La unidad queda vendida al confirmar, no antes (A1) | |
+| F-5 | Compra y pago a proveedor | Orden de compra → confirmar → recepción parcial → cuenta por pagar → pago | Stock y deuda coherentes; una cantidad no entera se rechaza (A3) | |
+| F-6 | Turno de caja | Abrir turno, cobrar, registrar un egreso, cerrar con arqueo y diferencia | Diferencia informada; el cierre aparece en el historial (ya hay uno: `/Caja/DetallesCierre/1`) | |
+| F-7 | Documentación y aptitud de crédito | Subir DNI y recibo de un cliente, verificar uno, rechazar otro, volver a cotizar a crédito | La aptitud del cliente cambia según los documentos verificados | |
+
+### C1-b. Recorrido por módulo
+
+Viewports: escritorio 1440×900 y 1366×768; tableta 1024×768; celular 390×844 (en el navegador del equipo, con la emulación de dispositivo). Ya automatizado en la pila sintética para estas pantallas (sin desborde, sin errores de consola, axe): `cierre-pantallas.js` y el rastreo global de `ronda.sh`. Lo que falta es el juicio del propietario: que la pantalla sirva para el trabajo diario.
+
+Prioridad: **1** = se usa todos los días; **2** = semanal o de gestión; **3** = configuración o uso ocasional.
+
+| Prioridad | Módulo | Recorrido | Resultado esperado | Resultado |
+|---|---|---|---|---|
+| 1 | Ventas | Crear venta de contado, con tarjeta y con crédito personal; confirmar, facturar y entregar | Totales, recargos y cuotas iguales en formulario, detalle y comprobante; una cantidad de cuotas no entera (9,5) se marca inválida con aviso y no se simula (A5) | |
+| 1 | Cotizador | Simular, guardar, convertir en venta; con producto con número de serie (A1) | La conversión no bloquea la confirmación; la unidad queda vendida al confirmar | |
+| 1 | Cajas | Abrir, mover, cerrar, arqueo | Diferencias informadas, sin importes truncados | |
+| 1 | Créditos y cobranza | Cobrar una cuota, pago múltiple, punitorios | Recibo con el desglose correcto | |
+| 1 | Clientes | Alta, edición, referencias, documentación (subir, verificar, rechazar) | Botones según el rol (A6) | |
+| 1 | Dashboard | Abrir con ventas, clientes y alertas del día | Indicadores coherentes; «Hace…» correcto (B1) | |
+| 2 | Devoluciones | Devolver un producto de una venta facturada | Stock, nota de crédito y caja coherentes | |
+| 2 | Inventario | Productos, categorías, marcas, movimientos, alertas, unidades con número de serie | Stock y alertas coherentes | |
+| 2 | Documentos | Emitir, reimprimir, firmar, cancelar, regenerar | Historial y estados correctos | |
+| 2 | Proveedores y compras | Orden de compra, recepción parcial (A3), cuentas por pagar, tesorería | Una cantidad no entera se rechaza con aviso | |
+| 2 | Reportes | Valoración de stock, reportes de ventas, Reporte de IVA | Totales coherentes con los módulos | |
+| 2 | Tickets de soporte | Crear un ticket desde el botón flotante, adjuntar un archivo, cambiar su estado | El botón no tapa acciones de la pantalla (B3) | |
+| 3 | Precios | Listas, cambios por lote con simulación | La simulación coincide con lo aplicado | |
+| 3 | Seguridad y configuración | Usuarios, roles, permisos, configuración de pago, mora, documentos | Cambios guardados; acceso por rol | |
+| 3 | Mercado Libre | Borrador con fotos; subir una imagen de más de 5 MB (B3) | Fotos visibles; la imagen de más no se sube y el aviso dice cuánto pesa y que el máximo es 5 MB | |
 
 ## C2. Dispositivos físicos
 
-La emulación de Playwright (WebKit, `hasTouch`) no reemplaza un dispositivo real. Probar en:
+La emulación del navegador no reemplaza un dispositivo real. **Decisión del propietario (2026-12-15): se prueba antes de la puesta en producción**, sobre la previsualización. Cómo conectar cada dispositivo y los casos D-1 a D-10: [dispositivos-fisicos.md](dispositivos-fisicos.md).
 
 | Dispositivo | Navegador | Qué verificar | Resultado |
 |---|---|---|---|
@@ -45,9 +77,9 @@ Arrastrar y soltar (solo hay tres usos): subir documentos en `Cliente/Details` (
 
 ## C3. Accesibilidad
 
-Automático (ya existe, corre en la pila sintética con Chromium, Firefox y WebKit): `scripts/qa/ui-stack/a11y-global.js` (teclado, trampas de foco, diálogos, errores, reflow al 200 % y 400 %, móviles, movimiento reducido, colores forzados) y el rastreo axe de `ronda.sh`. Antes de aceptar, correr la ronda completa sobre la versión candidata y adjuntar el informe.
+Automático (ya existe, corre en la pila sintética con Chromium, Firefox y WebKit): `scripts/qa/ui-stack/a11y-global.js` (teclado, trampas de foco, diálogos, errores, reflow al 200 % y 400 %, móviles, movimiento reducido, colores forzados) y el rastreo axe de `ronda.sh`. Antes de la aceptación definitiva, correr la ronda completa sobre el commit fusionado y adjuntar el informe; es una prueba pesada: no correrla mientras otra intervención compila o prueba.
 
-Guion con lector de pantalla (NVDA en Windows; VoiceOver en iPhone o Mac):
+Guion con lector de pantalla (NVDA en Windows, sobre la previsualización; VoiceOver en iPhone o Mac, conectados como indica [dispositivos-fisicos.md](dispositivos-fisicos.md)):
 
 | Paso | Esperado | Resultado |
 |---|---|---|
@@ -60,21 +92,22 @@ Guion con lector de pantalla (NVDA en Windows; VoiceOver en iPhone o Mac):
 
 ## C4. Impresión
 
-Automático: `scripts/qa/ui-stack/impresion-render.js` (A4 en pantalla de impresión, sin controles impresos, PDF válido). Falta comparar con papel real en la impresora del local.
+Automático: `scripts/qa/ui-stack/impresion-render.js` (A4 en pantalla de impresión, sin controles impresos, PDF válido). Falta comparar con papel real en la impresora del local, desde la previsualización.
 
 | Documento | Cómo emitirlo | Verificar en papel | Resultado |
 |---|---|---|---|
-| Contrato de venta a crédito | Venta con crédito personal confirmada → Documentos | Márgenes, cláusulas completas, firmas en la misma hoja, sin cortes | |
+| Contrato de venta a crédito | Venta con crédito personal confirmada (flujo F-3) → Documentos | Márgenes, cláusulas completas, firmas en la misma hoja, sin cortes | |
 | Pagaré | Igual que el contrato | Importe en números y letras, datos del deudor | |
-| Recibo de cobro de cuota | Créditos → cobrar | Desglose de capital, interés y punitorios | |
-| Comprobante de venta / factura | Venta facturada → comprobante | Datos fiscales, IVA según la condición del cliente | |
+| Recibo de cobro de cuota | Créditos → cobrar (ya hay uno en `/Credito/PagarCuota/6`) | Desglose de capital, interés, punitorio y recargo | |
+| Comprobante de venta / factura | Venta facturada → comprobante (flujo F-1) | Datos fiscales, IVA según la condición del cliente, leyenda de comprobante interno | |
 | Presupuesto (Cotizador) | Cotización → imprimir y descargar PDF | Igual en pantalla, PDF y papel | |
+| Cierre de caja | `/Caja/DetallesCierre/1` → imprimir | Arqueo y diferencia legibles | |
 
 Comparar el PDF descargado con la hoja impresa: mismo contenido y saltos de página.
 
 ## C5. Mercado Libre con cuenta real
 
-**No se conecta una cuenta real sin autorización del propietario.** Procedimiento: [mercadolibre-produccion.md](../mercadolibre-produccion.md). Lista mínima de aceptación, una vez autorizado:
+**No se conecta una cuenta real sin autorización del propietario.** Se hace sobre el servidor, después del despliegue. Procedimiento: [mercadolibre-produccion.md](../mercadolibre-produccion.md). Lista mínima, una vez autorizado:
 
 | Paso | Esperado | Resultado |
 |---|---|---|
@@ -84,16 +117,16 @@ Comparar el PDF descargado con la hoja impresa: mismo contenido y saltos de pág
 | Recibir una notificación (webhook) de una venta o pregunta de prueba | Registrada una sola vez | |
 | Desconectar | El ERP deja de usar el token | |
 
+Una devolución de Mercado Libre con una unidad que no se puede vender se descuenta a mano (decisión P14-A): procedimiento en [criterios-operativos.md](criterios-operativos.md).
+
 ## C6. Licencias de terceros
 
-No se compra ninguna licencia ni se guarda ninguna clave en el repositorio.
+Procedimiento completo, condiciones y casillas anuales: [licencias.md](licencias.md). No se compra ninguna licencia ni se guarda ninguna clave en el repositorio.
 
-| Biblioteca | Versión | Licencia elegida | Condición de elegibilidad (verificar en el sitio del fabricante al decidir) | Acción del propietario | Estado |
-|---|---|---|---|---|---|
-| AutoMapper | 16.3.0 | Community (decisión 2026-10-03, confirmada 2026-12-13) | Facturación anual bruta por debajo del tope que fija Lucky Penny Software en su FAQ | Registrarse, obtener la clave (12 meses) y cargar `AUTOMAPPER_LICENSE_KEY` en el `.env` del servidor ([despliegue-produccion.md](../despliegue-produccion.md) §9). Sin clave solo hay avisos en el log | Pendiente del propietario |
-| QuestPDF | 2026.2.4 | Community (fijada en el código: `LicenseType.Community` en cuatro servicios de PDF) | Uso gratuito para empresas con facturación anual bruta inferior a USD 1 millón, según la licencia publicada por QuestPDF | Confirmar que la empresa cumple el tope; si no, contratar la licencia profesional y cambiar el tipo en el código | Pendiente del propietario |
-
-Ninguna de las dos requiere conexión a internet ni limita funciones.
+| Biblioteca | Licencia | Condición | Acción del propietario | Estado |
+|---|---|---|---|---|
+| AutoMapper 16.3.0 | Community, con clave anual gratuita | Facturación anual bruta menor a USD 5 millones. Elegibilidad confirmada (máximo estimado USD 200.000) | Registrarse, obtener la clave y cargarla en el servidor en la ventana de despliegue (paso PR-11 de [preparacion-produccion.md](preparacion-produccion.md)) | Pendiente del propietario |
+| QuestPDF 2026.2.4 | Community, fijada en el código | Facturación anual bruta menor a USD 1 millón. Elegibilidad confirmada (máximo estimado USD 200.000) | Ninguna; repetir la confirmación cada año | Cumple |
 
 ## Decisiones y defectos conocidos que quedan abiertos
 
@@ -114,12 +147,15 @@ Resueltos en el cierre residual (2026-12-15):
 - **Fechas con la computadora en otra zona horaria (B7 R8).** «Hoy» y el fin de un bloqueo usan la hora argentina aunque el navegador esté en UTC o en otro país. Se validó en Chromium, Firefox y WebKit, también con la aplicación en UTC y con el ingreso justo al vencer un bloqueo.
 - **Mercado Libre: la sesión del ERP vence mientras se autoriza (B7 R6).** Se probó con el simulador en los tres motores. El ERP vuelve a la pantalla de ingreso sin vincular nada ni mostrar secretos. Si después ingresa la misma persona, la cuenta se vincula a su usuario.
 
-No se corrigieron. Ninguno pone en riesgo datos ni dinero. Los cuatro marcados como decididos se implementan en la [última tanda](ultima-tanda.md); el resto necesita una ficha aparte.
+No se corrigieron en esos cierres. Ninguno pone en riesgo datos ni dinero. O-1 puede impedir vender con tarjeta en cuotas. Los decididos (R-D1 a R-D4, P9-A, P11-A) y O-1 entran en la [última tanda](ultima-tanda.md); el resto necesita una ficha aparte.
 
-Impacto: **media**, confunde a quien opera, sin dañar datos; **baja**, texto, detalle visual o caso poco probable.
+Impacto: **alta**, puede impedir una operación habitual; **media**, confunde a quien opera o devuelve un error técnico, sin dañar datos; **baja**, texto, detalle visual o caso poco probable.
 
 | Tema | Impacto | Qué pasa hoy | Propuesta |
 |---|---|---|---|
+| **O-1. Defecto pendiente.** Venta con tarjeta «con interés» sin tasa y con planes | Alta | Con la tarjeta sintética, la venta con tarjeta en cuotas no se puede confirmar ni desde Nueva venta ni desde Editar. Ver la ficha más abajo | Entra en la [última tanda](ultima-tanda.md) |
+| **P9-A. Corrección pendiente de implementación y verificación.** Recargo en el detalle de la venta | Baja | En ventas con recargo que nacen de una cotización, el detalle muestra el recargo nominal con centavos (medido el 2026-12-13 en V2: $516.037,13 contra $516.037,00 del comprobante, con el mismo total) y, si hay envío o armado, lo repite en dos renglones. No cambia lo cobrado | Decidido A (2026-12-15): mostrar el recargo que integra el total, una sola vez. Entra en la [última tanda](ultima-tanda.md). No hay arreglo preparado. Antes de programarlo, verificar que siga pasando en el commit que se acepte |
+| **P11-A. Corrección pendiente de implementación y verificación.** Cambio de proveedor de una orden de compra con factura o cheque | Media | Se puede cambiar el proveedor y la factura o el cheque del proveedor A quedan sobre una orden del proveedor B | Decidido A (2026-12-15): rechazar el cambio mientras haya factura o cheque sin anular. Entra en la [última tanda](ultima-tanda.md). Hay un arreglo probado **solo para cheques**, sin aplicar (`D:\git\QA-AUDITORIA\estabilizacion-20261213\B-concurrencia\demostraciones\propuesta-obs3-proveedor-de-orden-con-cheques.patch`); falta sumar las facturas y adaptar las pruebas CAR-13 y CAR-17. Hasta entonces, instrucción al personal: no cambiar el proveedor de esas órdenes |
 | Límite de crédito por puntaje con la validación de cupo desactivada | Media, decidido | Con «Validar límite de crédito» desactivado, la aptitud no mira el cupo, pero la venta igual exige un límite configurado para el puntaje del cliente. El Cotizador ya lo muestra como «No apto» con ese motivo | **Decidido (2026-12-15):** con la validación desactivada se opera sin límite configurado, con los demás controles crediticios. Se implementa en la [última tanda](ultima-tanda.md) (R-D1) |
 | Vendedor sin permiso para cancelar cotizaciones | Baja, decidido | Si el vendedor cambia algo entre dos intentos de pasar a venta, la cotización anterior queda «Emitida» porque no puede cancelarla. Queda una por cada cambio; antes quedaba una por cada intento | **Decidido (2026-12-15):** no se le da `cotizaciones.cancel`; los reintentos se resuelven sin ampliar privilegios. [Última tanda](ultima-tanda.md) (R-D2) |
 | Mercado Libre: vincular sin permiso para conectar | Baja, decidido | Si una persona pierde el permiso para conectar mientras autoriza en Mercado Libre pero conserva el permiso para ver, igual termina la vinculación, porque la vuelta solo exige ver. Es la misma decisión que quedó abierta en la revisión de integridad de Mercado Libre | **Decidido (2026-12-15):** la vuelta de la autorización revalida el permiso para conectar. [Última tanda](ultima-tanda.md) (R-D3) |
@@ -127,3 +163,15 @@ Impacto: **media**, confunde a quien opera, sin dañar datos; **baja**, texto, d
 | Contraseña incorrecta durante un bloqueo | Baja, decidido | Muestra «Acceso bloqueado temporalmente», lo que confirma que la cuenta existe. Es el comportamiento estándar de ASP.NET Identity | **Decidido (2026-12-15):** mensaje genérico ante credenciales incorrectas, sin revelar la cuenta; se mantienen el bloqueo y la auditoría. [Última tanda](ultima-tanda.md) (R-D4) |
 | Dos fechas que el navegador propone en UTC | Baja, sin reproducir | La fecha de emisión que propone el modal de factura del Cotizador y la primera cuota sugerida al configurar un crédito se calculan en UTC, así que desde las 21:00 proponen el día siguiente. El servidor fija la fecha de emisión real con la hora comercial, y la primera cuota se puede editar | Usar la hora comercial (`TheBury.ahoraComercial()`) en esos dos valores |
 | Año del pie de la pantalla de ingreso | Baja | Se calcula con la zona del servidor: con el servidor en UTC, el 31/12 entre las 21:00 y las 24:00 muestra el año siguiente | Usar la hora comercial |
+
+### Ficha del defecto O-1 (pendiente, sin corregir)
+
+| Campo | Detalle |
+|---|---|
+| Estado | **Pendiente.** Registrado el 2026-12-15 en la aceptación preliminar sobre `8386d5fb`. No se corrige en esta intervención |
+| Impacto | Alto: impide confirmar una venta con tarjeta de crédito en cuotas cuando la tarjeta está configurada «con interés», sin tasa mensual, y el recargo sale de sus planes. No daña datos: la venta queda sin confirmar, sin cobro ni factura |
+| Reproducción | Previsualización, tarjeta «E2E Tarjeta Planes» (tipo de cuota «con interés», tasa vacía, planes de 1, 3 y 6 cuotas con +5 %, +12 % y +20 %). 1) Nueva venta, heladera con unidad, cliente Isabel Roldan, elegir «3 cuotas», tildar «Facturar al confirmar», «Confirmar Mi Venta»: aparece «Venta creada — no se pudo confirmar: el medio de pago requiere datos de tarjeta» (venta `VTA-202612-000004`). 2) Editar esa venta, Pago: tarjeta, 3 cuotas, número de autorización, Revisión (muestra recargo $114.000 y total $1.064.000), «Confirmar venta»: aparece «No se pudo guardar la operación: La tarjeta con interés no tiene tasa configurada» |
+| Causa | `VentaService.CalcularCuotasTarjetaAsync` lanza esa excepción si la tarjeta es «con interés» y no tiene tasa, aunque la venta tenga un plan global elegido. Lo llama `AplicarSnapshotDatosTarjetaAsync`, tanto desde la conversión de la cotización (`CotizacionConversionService`, que registra «No se pudieron guardar los datos de tarjeta» y deja la venta sin confirmar) como desde Editar. La configuración de medios de pago permite guardar una tarjeta «con interés» sin tasa |
+| Alcance probado | Solo con la tarjeta sintética del dataset E2E. No se probó con «sin interés» ni con una tasa cargada |
+| Corrección posible (requiere ficha y autorización) | Que el cálculo de cuotas use el plan global cuando lo hay y exija la tasa solo sin plan; o que la configuración no permita guardar «con interés» sin tasa. Cualquiera de las dos cambia código y necesita pruebas |
+| Qué hacer antes de producción | Configurar las tarjetas reales y hacer el flujo F-2 en la previsualización. Si falla, la corrección pasa a ser requisito del despliegue |
