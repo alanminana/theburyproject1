@@ -6,25 +6,29 @@ Estado de partida (verificado el 2026-12-12 en solo lectura): la instalación `t
 
 ## D1. Decisiones fiscales
 
-Cuestionario definitivo, con prioridades y qué funcionalidad depende de cada respuesta: [cuestionario-contador.md](cuestionario-contador.md). Fuente histórica: [iva-decisiones-contador.md](../iva-decisiones-contador.md) y [p02-respuestas-contador-20261119.md](../p02-respuestas-contador-20261119.md).
+Las decisiones operativas están cerradas: los 12 criterios aprobados por el propietario el 2026-12-15 y las decisiones que se mantienen ([criterios-operativos.md](criterios-operativos.md)). Lo que falta son validaciones profesionales. Cuestionario, con prioridades y qué funcionalidad depende de cada respuesta: [cuestionario-contador.md](cuestionario-contador.md). Fuente histórica: [iva-decisiones-contador.md](../iva-decisiones-contador.md) y [p02-respuestas-contador-20261119.md](../p02-respuestas-contador-20261119.md).
 
 | Preguntas | Necesarias antes de | Qué hace el ERP mientras tanto |
 |---|---|---|
-| F1 a F5 (recargo, resumen por alícuota, redondeo, leyenda, envío y armado) | El piloto | Criterios provisionales vigentes; el importe cobrado no depende de ellas |
-| F6 y F7 (factura de la cuota, IVA de punitorios) | El primer crédito personal | Cuotas y punitorios sin comprobante fiscal; tasa de mora 0 % |
-| F8 a F11 (costo con IVA, mes de la devolución, valuación) | Usar los reportes de ganancia e IVA como dato contable | Reportes informativos |
-| D1 a D3 (dólar) | Activar el dólar | Dolarización desactivada |
+| F1, F2 y F4 (alícuota del recargo, pantalla para facturar, impreso interno) | El piloto | Criterios vigentes; el importe cobrado no depende de ellas |
+| F6 (comprobante del interés y del recargo de la cuota) | El primer crédito personal | Cuotas sin comprobante fiscal propio |
+| F7 (IVA de punitorios) | Cargar una tasa de punitorios mayor a 0 % | Punitorios al 0 % (criterio 9) |
+| F10 y F11 (reconocimiento de devoluciones, valuación) | Usar los reportes de ventas y stock como dato contable | Reportes informativos |
+| D1 y D2 (dólar) | Activar el dólar | Dolarización desactivada |
+
+Cerradas por los criterios, sin respuesta del contador: F3 (criterio 1), F5 (criterio 5), F8 (criterio 4), F9 (mes de emisión) y D3 (criterio 8).
 
 Cada respuesta que cambie un cálculo es un cambio de código aparte, con pruebas y autorización; no se activan criterios nuevos por configuración.
 
 ## D2. Consultas legales
 
-Cuestionario definitivo: [cuestionario-abogado.md](cuestionario-abogado.md).
+Igual que en D1, las decisiones están cerradas y faltan las validaciones legales: [cuestionario-abogado.md](cuestionario-abogado.md).
 
 | Preguntas | Necesarias antes de | Qué hace el ERP mientras tanto |
 |---|---|---|
 | L1 (precios por medio de pago) y L4 (arrepentimiento) | El piloto | Aplica los porcentajes configurados; la política de devoluciones avisa y no bloquea |
-| L2, L3 y L5 (contrato y pagaré en pesos, cambio de tasa, cancelación anticipada) | El primer crédito personal | Textos cargados sin revisión legal; tasa de mora 0 % |
+| L2 y L5 (contrato y pagaré en pesos, adelanto de cuotas sin descuento) | El primer crédito personal | Textos cargados sin revisión legal; tasa de mora 0 % |
+| L3 y la parte de mora de L2 | Cargar o cambiar una tasa de mora mayor a 0 % | Tasa 0 % (criterio 9) |
 | L6 a L8 (dólar) | Activar el dólar | Créditos y ventas pactadas en dólares cerrados por código |
 
 Licencias de AutoMapper y QuestPDF: [licencias.md](licencias.md).
@@ -96,12 +100,12 @@ En orden. Cada paso dice quién lo autoriza. «Solo lectura» no cambia nada, pe
 | Paso | Acción | Verificación | Autoriza |
 |---|---|---|---|
 | PR-01 | Aceptación definitiva sobre el commit de `main` que incluye el candidato, con los workflows en verde ([aceptacion-propietario.md](aceptacion-propietario.md), C0 y C1 a C4) | Filas registradas; O-1 resuelta con las tarjetas reales | Propietario |
-| PR-02 | Respuestas del contador F1 a F5 y del abogado L1 y L4. Si alguna cambia un cálculo, decidir si se programa antes de desplegar o después | Tablas de registro de los cuestionarios completas | Propietario |
+| PR-02 | Validaciones del contador F1, F2 y F4 y del abogado L1 y L4 ([criterios-operativos.md](criterios-operativos.md)). Si alguna objeta un criterio o cambia un cálculo, el propietario decide si se programa antes de desplegar o después | Tablas de registro de los cuestionarios completas | Propietario |
 | PR-03 | Equipo enchufado y con energía estable; respaldo diario y copia a la PC al día ([fase-6](../dolarizacion/fase-6-procedimiento-produccion.md) §14, «Antes» 1 y 2) | Último respaldo y última copia con fecha del día | Propietario |
 | PR-04 | Solo lectura: imagen instalada, 145 migraciones y runtime ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §3); `SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()` | Coincide con el estado de partida. RCSI = 0 deja el caso A2 (aceptación, defectos abiertos): activarlo es una decisión aparte | Propietario |
 | PR-05 | Construir en el servidor la imagen del commit aceptado, etiquetarla con el SHA, escanearla ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §8) y conservar la anterior para `rollback.sh` | Etiqueta con el SHA; imagen anterior presente | Propietario |
 | PR-06 | Ensayo sobre una copia del último respaldo, en un proyecto de Compose aparte (nunca sobre la base real): B-1 145 → 164, `migrate` repetido sin pendientes, preflight SQL, comparador de esquema ([scripts/qa/esquema/README.md](../../scripts/qa/esquema/README.md)), diagnósticos de documentos y unidades e invariantes financieros | B-1 con salida 0; comparador con **0 NUEVAS**; diagnósticos sin inconsistencias; informe guardado | Propietario |
-| PR-07 | Cuentas, en la base real y en solo lectura: `scripts/sql/consulta-cuentas-2fa.sql` y `scripts/sql/p07-verificar-cuentas.sql` con `@Cierre = 1` | 2FA: cero filas (con filas, el propietario decide cuenta por cuenta; no se modifica ninguna automáticamente). p07: sin cuentas sintéticas activas y al menos 2 SuperAdmin operativos | Propietario |
+| PR-07 | Cuentas y configuración inicial, en la base real y en solo lectura: `scripts/sql/consulta-cuentas-2fa.sql`, `scripts/sql/p07-verificar-cuentas.sql` con `@Cierre = 1` y `scripts/sql/p07-verificar-credito-cerrado.sql` (control 7, punitorios); en pantalla, Mora → Configuración | 2FA: cero filas (con filas, el propietario decide cuenta por cuenta; no se modifica ninguna automáticamente). p07: sin cuentas sintéticas activas y al menos 2 SuperAdmin operativos. Criterio 9: punitorio vigente 0 % / 30 días / gracia 12, activo, y gracia de mora 12. Si no coincide, se carga por pantalla antes del piloto: la instalación no lo siembra | Propietario |
 | PR-08 | SuperAdmin de recuperación: si PR-07 muestra un solo SuperAdmin, crear el segundo desde Seguridad (cuenta personal del propietario o de quien él designe), guardar la contraseña fuera del equipo y volver a correr p07 | p07 en verde. Recuperación automática: `migrate` reactiva solo la cuenta de `Admin:UserName` y solo si no queda ningún SuperAdmin utilizable ([seguridad-roles-y-superadmin.md](../seguridad-roles-y-superadmin.md), «Recuperación») | Propietario |
 | PR-09 | Circuito de venta: quiénes son Vendedor, Cajero y Gerente; padrón de cada caja con Cajero y Vendedor. Vendedor deja de facturar (respondida A el 2026-12-13): `scripts/ops/permisos-circuito-venta.sh preflight` | Preflight en verde; lista de personas por rol | Propietario |
 | PR-10 | Fijar fecha y hora de la ventana: 60 minutos fuera del horario de ventas, equipo enchufado, operador presente; hora límite: a los 40 minutos sin PR-15 en verde, volver atrás | Fecha anotada | Propietario |
@@ -134,17 +138,17 @@ Punto de no retorno: **ninguno** mientras la dolarización no se active.
 
 ## D7. Bloqueos de la dolarización
 
-La activación requiere una autorización independiente, posterior al piloto en pesos. Fuente: [dolarizacion/decisiones-pendientes.md](../dolarizacion/decisiones-pendientes.md) y [activacion-comercial-pendientes-tecnicos.md](../dolarizacion/activacion-comercial-pendientes-tecnicos.md).
+La activación requiere una autorización independiente, posterior al piloto en pesos. Fuente: [dolarizacion/decisiones-pendientes.md](../dolarizacion/decisiones-pendientes.md) y [activacion-comercial-pendientes-tecnicos.md](../dolarizacion/activacion-comercial-pendientes-tecnicos.md). Los criterios del propietario no destraban por sí solos los bloqueos del código: `CriteriosPendientesDolares` (en `Services/Moneda/InstalacionDolares.cs`) exige la definición del contador para C-13/VP-05 y C-13/VP-06 y la del abogado para C-12, y se marca resuelta solo con una PR.
 
 | Bloqueo | Tipo | Estado |
 |---|---|---|
 | C-00 viabilidad legal | Legal (L6) | Abierto |
-| C-12 contrato y pagaré en dólares | Legal (L7) y código | Abierto: hoy un crédito en dólares se confirmaría sin ellos; una prueba impide habilitarlo así |
-| C-13 y VP-06 diferencia de cambio | Fiscal (D1) | Abierto |
-| VP-05 cotización de la factura | Fiscal (D2) | Abierto |
-| Mora en dólares | Legal (L8) | Abierto; base decidida (equivalente en pesos) |
-| Pagos mixtos (decisión 4) | Código | Falta programar (un solo medio por venta) |
-| Devolución en la moneda pagada (decisión 5) | Código, después de D3 | Falta programar; `DevolucionService` rechaza devolver ventas en dólares |
+| C-12 contrato y pagaré en dólares | Legal (L7) y código | Estructura decidida (criterio 10). Faltan la validación legal y programarlo: hoy un crédito en dólares se confirmaría sin ellos; una prueba impide habilitarlo así |
+| C-13 y VP-06 diferencia de cambio | Fiscal (D1) | Registro por separado decidido (criterio 6); falta el tratamiento fiscal |
+| VP-05 factura y nota de crédito fiscales | Fiscal (D2) | Comprobante interno decidido (criterios 7 y 8); falta la cotización y la leyenda fiscales |
+| Mora en dólares | Legal (L8) | Abierto; base decidida (equivalente en pesos) y tasa 0 % (criterio 9) |
+| Pagos mixtos (decisión mantenida) | Código | Falta programar (un solo medio por venta) |
+| Devolución en la moneda pagada (criterio 8) | Código | Criterio completo, ya no depende del contador. Falta programar; `DevolucionService` rechaza devolver ventas en dólares |
 | Devolución con crédito en dólares sin saldar (P8) | Código | Arreglo probado y sin aplicar; no ocurre mientras esos créditos estén cerrados |
 | Compuerta «solo laboratorio» | Código | Activa: fuera del laboratorio se rechaza |
 | Sincronización de precios con Mercado Libre | Código | Bloqueada |
@@ -153,10 +157,10 @@ La activación requiere una autorización independiente, posterior al piloto en 
 
 | Punto | Qué es | Estado |
 |---|---|---|
-| P7 | ¿El Gerente puede resolver tickets? | Decisión del propietario abierta; si no se contesta, sigue como hoy (no puede) |
-| P9 | Mostrar en el detalle de la venta el recargo que integra el total | Decisión del propietario abierta; solo cambia centavos en pantalla |
-| P11 | Una orden de compra con factura o cheque puede cambiar de proveedor | Decisión del propietario abierta. Arreglo probado para cheques; para facturas falta |
-| P14 | Unidad devuelta por Mercado Libre y marcada para reparar o descartar sigue contada en el stock | Decisión del propietario abierta; hoy se corrige con un ajuste de stock |
+| P7 | ¿El Gerente puede resolver tickets? | Espera la confirmación definitiva del propietario; mientras tanto sigue como hoy (no puede) |
+| P9 | Mostrar en el detalle de la venta el recargo que integra el total | Espera la confirmación definitiva del propietario; solo cambia centavos en pantalla |
+| P11 | Una orden de compra con factura o cheque puede cambiar de proveedor | Espera la confirmación definitiva del propietario. Arreglo probado para cheques; para facturas falta |
+| P14 | Unidad devuelta por Mercado Libre y marcada para reparar o descartar sigue contada en el stock | Espera la confirmación definitiva del propietario; hoy se corrige con un ajuste de stock |
 | P13 bis | Stock que vuelve dos veces (Mercado Libre y Devoluciones) | Contestada; la cancelación está corregida |
 | T2-06 | Actualizaciones de dependencias (`jquery-validation`, paquetes, acciones de GitHub) | Requieren autorización |
 | T2-07 | Deriva física del esquema (índices y claves en la base que el modelo no tiene) | Riesgo bajo; el comparador de PR-06 la mide |

@@ -88,6 +88,8 @@ Tercera corrida, el 2026-12-15 sobre el candidato `8386d5fb` (un commit local, s
 
 ## Datos para probar compras y crédito
 
+Punitorios y mora: la base trae los del juego de datos de prueba (punitorio 10 % cada 20 días con 5 días de gracia, y gracia de mora de 3 días), no los aprobados (criterio 9: 0 % / 30 días / gracia 12, y gracia de mora 12; [criterios-operativos.md](criterios-operativos.md)). Sirven para ver el desglose del punitorio en el recibo, no sus importes. Para ver el comportamiento aprobado se cargan por pantalla (Configuración de pagos → Punitorios; Mora → Configuración), solo en esta base sintética.
+
 El dataset no trae proveedores, órdenes de compra ni planes de crédito personal. Para probar esas pantallas:
 
 - Proveedor y orden de compra: se cargan desde la aplicación (Proveedores > Nuevo proveedor; Órdenes de compra > Nueva, y «Actualizar Estado» a Confirmada para recepcionar). La base de la aceptación preliminar ya tiene uno de cada uno.

@@ -14,8 +14,10 @@ Trabajo hecho mientras otra intervención publica y verifica el consolidado `838
 | 1. Aceptación | O-1 venta con tarjeta en cuotas | **Defecto pendiente, sin corregir**: con una tarjeta «con interés» sin tasa y con planes, la venta en cuotas no se confirma. Ficha con reproducción, causa y alcance | [aceptacion-propietario.md](aceptacion-propietario.md), «Ficha del defecto O-1» |
 | 1. Aceptación | Dispositivos físicos (C2) | **Preparado**: se prueban antes de producción, sobre la previsualización. Android por cable (`adb reverse`, sin abrir la red) o red local por unas horas, con autorización en el momento; casos D-1 a D-10 | [dispositivos-fisicos.md](dispositivos-fisicos.md) |
 | 2. Licencias | AutoMapper y QuestPDF | **Elegibilidad Community confirmada** por el propietario (facturación anual máxima estimada USD 200.000). Falta registrar la cuenta de AutoMapper y cargar la clave en la ventana (PR-11) | [licencias.md](licencias.md) |
-| 3. Fiscal y legal | Cuestionario del contador | **Redactado**: 11 preguntas para operar en pesos (F1 a F11) y 3 para el dólar (D1 a D3). **Falta contrastarlo con los 12 criterios operativos aprobados por el propietario**, que no están registrados en el repositorio ni en las evidencias | [cuestionario-contador.md](cuestionario-contador.md) |
-| 3. Fiscal y legal | Cuestionario del abogado | **Redactado**: 5 para operar en pesos (L1 a L5) y 3 para el dólar (L6 a L8). Falta el mismo contraste con los 12 criterios | [cuestionario-abogado.md](cuestionario-abogado.md) |
+| 3. Fiscal y legal | Criterios operativos | **Registrados**: los 12 criterios aprobados por el propietario el 2026-12-15 y las 10 decisiones que se mantienen, con lo que hace hoy el sistema y la validación profesional que queda en cada uno. No se vuelven a preguntar | [criterios-operativos.md](criterios-operativos.md) |
+| 3. Fiscal y legal | Cuestionario del contador | **Actualizado**: solo validaciones profesionales. Quedan 7 para operar en pesos (F1, F2, F4, F6, F7, F10, F11) y 2 para el dólar (D1, D2). F3, F5, F8, F9 y D3 quedaron cerradas por los criterios | [cuestionario-contador.md](cuestionario-contador.md) |
+| 3. Fiscal y legal | Cuestionario del abogado | **Actualizado**: solo validaciones legales, 5 en pesos (L1 a L5) y 3 en dólares (L6 a L8). L1, L5 y L7 validan decisiones ya tomadas (criterio 2, sin descuento por adelanto, criterio 10) | [cuestionario-abogado.md](cuestionario-abogado.md) |
+| 3. Fiscal y legal | Punitorios en la instalación real (criterio 9) | **Agregado a PR-07**: la instalación no siembra 0 % / 30 días / gracia 12 ni la gracia de mora 12; se verifican en solo lectura y, si faltan, se cargan por pantalla antes del piloto | [preparacion-produccion.md](preparacion-produccion.md), PR-07 |
 | 4. Operación | Diagnóstico de documentos históricos | Procedimiento existente; corrido hoy sobre la previsualización (no se repitió). Sobre la base real: PR-06 y PR-20 | [documentos-cliente-diagnostico.md](../documentos-cliente-diagnostico.md) |
 | 4. Operación | Diagnóstico de unidades con número de serie | **Verificado** sobre la previsualización: 13 controles en 0. Base real: PR-06 y PR-20 | `scripts/sql/diagnostico-unidades-serie.sql` |
 | 4. Operación | Comparación del esquema físico | **Verificado** sobre la previsualización: 0 nuevas, 0 resueltas, 163 conocidas. Base real: sobre la copia migrada del ensayo (PR-06) | [README del comparador](../../scripts/qa/esquema/README.md) |
@@ -34,10 +36,10 @@ Trabajo hecho mientras otra intervención publica y verifica el consolidado `838
 |---|---|---|
 | El consolidado no está fusionado | La aceptación definitiva y todo PR-xx | La otra intervención (CI en verde y fusión autorizada) |
 | Aceptación sin ejecutar | PR-01 | El propietario |
-| F1 a F5, L1 y L4 sin responder | Operar el piloto con criterios validados (PR-02) | Contador y abogado |
-| F6, F7, L2, L3 y L5 sin responder | Dar el primer crédito personal con textos y criterios validados | Contador y abogado |
+| F1, F2, F4, L1 y L4 sin responder | Operar el piloto con criterios validados (PR-02) | Contador y abogado |
+| F6, L2 y L5 sin responder | Dar el primer crédito personal con textos y criterios validados | Contador y abogado |
+| F7 y L3 sin responder | Cargar una tasa de punitorios mayor a 0 % (hoy no se carga: criterio 9) | Contador y abogado |
 | O-1 (defecto pendiente) | Vender con tarjeta en cuotas con tarjetas «con interés» sin tasa | Prueba F-2 con las tarjetas reales; si falla, la corrección es requisito del despliegue |
-| Texto de los 12 criterios operativos | Cerrar los cuestionarios sin repetir preguntas ya respondidas | El propietario |
 | Clave de AutoMapper | Quitar el aviso de licencia del log (la aplicación funciona igual) | El propietario |
 | Equipo y energía del servidor | Abrir la ventana (PR-03) | El propietario |
 
@@ -49,7 +51,7 @@ Ninguna se pidió ni se usó en este trabajo.
 2. Dispositivos físicos: si se usa la red local (camino B de [dispositivos-fisicos.md](dispositivos-fisicos.md)), autorizar en el momento el reenvío del puerto 5288 y la regla temporal del firewall de esta PC.
 3. Conectar una cuenta real de Mercado Libre (C5), después del despliegue.
 4. Cada paso de la lista de producción que toca el servidor o la base real: PR-05 a PR-22.
-5. Decisiones comerciales abiertas, sin urgencia: P7, P9, P11 y P14 ([preparacion-produccion.md](preparacion-produccion.md), «Fuera del alcance»), salvo que estén entre los 12 criterios aprobados.
+5. P7, P9, P11 y P14: esperan la confirmación definitiva del propietario ([preparacion-produccion.md](preparacion-produccion.md), «Fuera del alcance»). No están entre los 12 criterios.
 6. Activar RCSI si PR-04 muestra que está apagado.
 
 ## Coordinación con la otra intervención

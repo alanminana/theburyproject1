@@ -1,6 +1,6 @@
 # Licencias de terceros (C6)
 
-Condiciones leídas en los sitios de los fabricantes el 2026-12-15. Dato del propietario, confirmado el 2026-12-15: **la facturación anual máxima estimada es de USD 200.000**, y la elegibilidad para la licencia Community de AutoMapper y de QuestPDF queda confirmada.
+Condiciones leídas en los sitios de los fabricantes el 2026-12-15. Criterios 11 y 12 aprobados por el propietario el 2026-12-15 ([criterios-operativos.md](criterios-operativos.md)): AutoMapper Community y QuestPDF Community. **Facturación anual máxima estimada: USD 200.000. Elegibilidad declarada por el propietario.**
 
 No se compra nada, no se crea ninguna cuenta en nombre del propietario y ninguna clave entra al repositorio, a un chat, a un ticket ni a un documento.
 
