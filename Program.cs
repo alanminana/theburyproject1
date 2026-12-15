@@ -134,6 +134,8 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 })
 .AddRoles<IdentityRole>()
 .AddSignInManager<TheBuryProject.Services.ActiveUserSignInManager>()
+// Errores de Identity en español: Usuarios, Seguridad y la auditoría muestran su descripción (antes en inglés).
+.AddErrorDescriber<TheBuryProject.Services.IdentityErrorDescriberEs>()
 .AddEntityFrameworkStores<AppDbContext>();
 
 // Revocación inmediata: un usuario con Activo=false pierde la sesión en el siguiente request.
