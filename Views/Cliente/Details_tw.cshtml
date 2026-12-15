@@ -114,6 +114,11 @@
     // parte de la aptitud).
     var puedeVerDocs = User.TienePermiso("clientes", "viewdocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
+    // Reemplazar da de baja el documento anterior: exige subir y eliminar.
+    var puedeReemplazarDocs = puedeSubirDocs && User.TienePermiso("clientes", "deletedocs");
+    // DEF-01: aprobar y rechazar un documento tienen su propio permiso (antes colgaban de clientes.edit).
+    var puedeVerificarDocs = User.TienePermiso("clientes", "verifydocs");
+    var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
 
     var aptitudResumen = esApto ? "Puede operar a crédito"
         : esRequiereAut ? "Requiere autorización para operar"
@@ -1025,19 +1030,22 @@ else
                                 <span class="chip @DocumentoChip(doc)"><span class="material-symbols-outlined">@DocumentoIcon(doc)</span>@doc.EstadoNombre</span>
                                 <div class="flex items-center gap-1">
                                     <a asp-controller="DocumentoCliente" asp-action="Descargar" asp-route-id="@doc.Id" class="btn btn-ghost btn-sm" title="Ver documento"><span class="material-symbols-outlined">download</span></a>
-                                    @if (esPendiente && puedeEditarCliente)
+                                    @if (esPendiente && puedeVerificarDocs)
                                     {
                                         <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-ghost btn-sm" title="Aprobar documento"><span class="material-symbols-outlined">task_alt</span></button>
                                         </form>
+                                    }
+                                    @if (esPendiente && puedeRechazarDocs)
+                                    {
                                         <form asp-controller="DocumentoCliente" asp-action="Rechazar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post" data-cliente-reject-form>
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="motivo" class="motivo-hidden" />
                                             <button type="submit" class="btn btn-ghost btn-sm" title="Rechazar documento"><span class="material-symbols-outlined">block</span></button>
                                         </form>
                                     }
-                                    @if (!esVerificado && puedeSubirDocs)
+                                    @if (!esVerificado && puedeReemplazarDocs)
                                     {
                                         <button type="button" data-cliente-upload-open data-tipo-documento-value="@((int)doc.TipoDocumento)" data-tipo-documento-label="@doc.TipoDocumentoNombre" data-replace-id="@doc.Id" class="btn btn-ghost btn-sm" title="Reemplazar archivo">
                                             <span class="material-symbols-outlined">upload</span>

@@ -3962,7 +3962,7 @@
     "verbo": "POST",
     "ruta": "/DocumentoCliente/Delete",
     "permisos": [
-      "clientes.edit",
+      "clientes.deletedocs",
       "clientes.viewdocs"
     ],
     "rolesRequeridos": [],
@@ -3988,7 +3988,7 @@
     "verbo": "POST",
     "ruta": "/DocumentoCliente/Rechazar",
     "permisos": [
-      "clientes.edit",
+      "clientes.rejectdocs",
       "clientes.viewdocs"
     ],
     "rolesRequeridos": [],
@@ -4019,7 +4019,7 @@
     "verbo": "POST",
     "ruta": "/DocumentoCliente/RechazarBatch",
     "permisos": [
-      "clientes.edit",
+      "clientes.rejectdocs",
       "clientes.viewdocs"
     ],
     "rolesRequeridos": [],
@@ -4071,7 +4071,7 @@
     "verbo": "POST",
     "ruta": "/DocumentoCliente/Verificar",
     "permisos": [
-      "clientes.edit",
+      "clientes.verifydocs",
       "clientes.viewdocs"
     ],
     "rolesRequeridos": [],
@@ -4102,7 +4102,7 @@
     "verbo": "POST",
     "ruta": "/DocumentoCliente/VerificarBatch",
     "permisos": [
-      "clientes.edit",
+      "clientes.verifydocs",
       "clientes.viewdocs"
     ],
     "rolesRequeridos": [],
@@ -4123,7 +4123,7 @@
     "verbo": "POST",
     "ruta": "/DocumentoCliente/VerificarTodos",
     "permisos": [
-      "clientes.edit",
+      "clientes.verifydocs",
       "clientes.viewdocs"
     ],
     "rolesRequeridos": [],

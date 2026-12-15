@@ -24,6 +24,9 @@ namespace TheBuryProject.ViewComponents
         public bool PuedeCancelar { get; init; }
         public bool PuedeGenerar { get; init; }
 
+        /// <summary>DEF-01: regenerar un documento Firmado exige además documentos.regeneratesigned (el motor lo vuelve a controlar).</summary>
+        public bool PuedeRegenerarFirmado { get; init; }
+
         /// <summary>Documentos que el usuario no puede abrir (contienen descuentos y falta ventas.discount): sin Ver/Imprimir.</summary>
         public IReadOnlySet<int> Restringidos { get; init; } = new HashSet<int>();
 
@@ -95,6 +98,7 @@ namespace TheBuryProject.ViewComponents
                 PuedeFirmar = UserClaimsPrincipal.TienePermiso("documentos", "sign"),
                 PuedeCancelar = UserClaimsPrincipal.TienePermiso("documentos", "cancel"),
                 PuedeGenerar = hayOrigen && UserClaimsPrincipal.TienePermiso("documentos", "generate"),
+                PuedeRegenerarFirmado = UserClaimsPrincipal.TienePermiso("documentos", "regeneratesigned"),
                 OfrecerPresupuesto = ofrecerPresupuesto && ventaId != null && !await _descuentoVisibilidad.DebeDenegarVentaAsync(ventaId.Value),
                 ReturnUrl = $"{request.Path}{request.QueryString}"
             };

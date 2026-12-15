@@ -366,6 +366,7 @@ public class DocumentoPermisosTests
         vendedor = vendedor[..vendedor.IndexOf("var cajeroRole", StringComparison.Ordinal)];
         Assert.DoesNotContain("managetemplates", vendedor);
         Assert.DoesNotContain("managerules", vendedor);
+        // DEF-01: «Regenerar firmados» no va en la lista por rol: lo otorga la equivalencia con documentos.generate.
         Assert.Contains("{ \"documentos\", new[] { \"view\", \"generate\", \"reprint\", \"sign\" } }", vendedor);
     }
 

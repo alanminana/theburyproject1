@@ -33,6 +33,13 @@ namespace TheBuryProject.Controllers
                 : RedirectToAction(nameof(Index), indexRouteValues);
         }
 
+        /// <summary>
+        /// Reemplazar es subir el nuevo y dar de baja el anterior: exige los dos permisos (configurables por rol, sin nombres de rol fijos).
+        /// Las vistas usan la misma regla para ofrecer el botón.
+        /// </summary>
+        private bool PuedeReemplazarDocumentos() =>
+            User.TienePermiso("clientes", "uploaddocs") && User.TienePermiso("clientes", "deletedocs");
+
         private bool WantsJsonResponse()
         {
             return string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
@@ -141,6 +148,10 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "clientes", Accion = "uploaddocs")]
         public async Task<IActionResult> Upload(int? clienteId, int? returnToVentaId, int? replaceId, string? returnUrl = null)
         {
+            // Reemplazar da de baja el documento anterior, como Eliminar: exige también clientes.deletedocs.
+            if (replaceId.HasValue && !PuedeReemplazarDocumentos())
+                return Forbid();
+
             var viewModel = new DocumentoClienteViewModel();
             var bloquearCliente = false;
 
@@ -201,6 +212,10 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "clientes", Accion = "uploaddocs")]
         public async Task<IActionResult> Upload(DocumentoClienteViewModel viewModel, bool returnToDetails = false, string? returnUrl = null)
         {
+            // Mismo criterio que el servicio para decidir que es un reemplazo: sin clientes.deletedocs no se guarda nada (ni el archivo nuevo).
+            if (viewModel.ReemplazarExistente && viewModel.DocumentoAReemplazarId.HasValue && !PuedeReemplazarDocumentos())
+                return Forbid();
+
             try
             {
                 if (viewModel.ReturnToVentaId.HasValue)
@@ -400,7 +415,7 @@ namespace TheBuryProject.Controllers
         // POST: DocumentoCliente/Verificar/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        [PermisoRequerido(Modulo = "clientes", Accion = "verifydocs")]
         public async Task<IActionResult> Verificar(int id, string? observaciones, string? returnUrl = null)
         {
             try
@@ -428,7 +443,7 @@ namespace TheBuryProject.Controllers
         // POST: DocumentoCliente/Rechazar/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        [PermisoRequerido(Modulo = "clientes", Accion = "rejectdocs")]
         public async Task<IActionResult> Rechazar(int id, string motivo, string? returnUrl = null)
         {
             try
@@ -462,7 +477,7 @@ namespace TheBuryProject.Controllers
         // POST: DocumentoCliente/VerificarTodos
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        [PermisoRequerido(Modulo = "clientes", Accion = "verifydocs")]
         public async Task<IActionResult> VerificarTodos(int clienteId, string? observaciones, string? returnUrl = null)
         {
             try
@@ -556,7 +571,7 @@ namespace TheBuryProject.Controllers
         // POST: DocumentoCliente/Delete/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        [PermisoRequerido(Modulo = "clientes", Accion = "deletedocs")]
         public async Task<IActionResult> Delete(int id, string? returnUrl = null)
         {
             try
@@ -626,7 +641,7 @@ namespace TheBuryProject.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        [PermisoRequerido(Modulo = "clientes", Accion = "verifydocs")]
         public async Task<IActionResult> VerificarBatch([FromBody] BatchDocumentosRequest request)
         {
             try
@@ -693,7 +708,7 @@ namespace TheBuryProject.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        [PermisoRequerido(Modulo = "clientes", Accion = "rejectdocs")]
         public async Task<IActionResult> RechazarBatch([FromBody] BatchDocumentosRequest request)
         {
             try
