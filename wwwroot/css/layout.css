@@ -473,6 +473,20 @@ body.app-layout {
     }
 }
 
+/* Se aparta mientras tapa un botón o enlace del contenido, o el elemento con foco (floating-ticket-action.js): una barra
+   de acciones al pie cruza su franja al desplazarse. visibility también lo saca del orden de tabulación mientras está oculto. */
+.floating-ticket-action.is-apartado {
+    visibility: hidden;
+}
+
+/* Con el flotante a la vista, el foco por teclado y scrollIntoView dejan libre la franja que ocupa (WCAG 2.4.11): mismo
+   alto que el pie de <main> (padding-bottom: 6rem). */
+@media (width > 1400px) {
+    body:has(.floating-ticket-action) #main-content {
+        scroll-padding-bottom: 6rem;
+    }
+}
+
 /* Menú de usuario del header */
 [data-user-menu] > #user-menu-panel {
     position: absolute;

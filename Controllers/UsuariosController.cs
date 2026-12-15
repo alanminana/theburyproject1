@@ -699,6 +699,10 @@ public class UsuariosController : Controller
                     $"Usuario \"{user.UserName}\"",
                     "Confirmación manual del email desde el detalle del usuario.");
             }
+            else if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+            {
+                TempData["Error"] = "Otra operación modificó el usuario al mismo tiempo: no se confirmó el email. Revisá su estado antes de reintentar.";
+            }
             else
             {
                 TempData["Error"] = "Error al confirmar el email: " + string.Join(", ", result.Errors.Select(e => e.Description));
