@@ -363,6 +363,7 @@ jobs:
             '\[DIAG-UNI-01\]' '\[DIAG-DOC-01\]'
             '\[VENC-01\]' '\[VENC-02\]' '\[VENC-03\]'
             '\[USC-01\]' '\[USC-02\]' '\[USC-03\]'
+            '\[MLIGN-01\]'
             "${A}Migracion_CreaLaTablaDeCuotasCubiertas_YLaAlertaEsOpcional"
             "${A}ActivarVsAplicarPunitorio_NuncaQuedaUnAcuerdoActivoConLaDeudaDesfasada"
             "${A}ActivarVsCobroDirecto_NuncaSeCobraPorFueraDeUnAcuerdoRecienActivado"

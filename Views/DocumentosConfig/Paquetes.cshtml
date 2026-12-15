@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = "Paquetes de documentos";
     ViewData["DocTab"] = "paquetes";
+    // El PDF del paquete exige documentos.managetemplates (PaqueteVistaPreviaPdf): sin ese permiso no se ofrece la vista previa.
+    var puedeVerPdfPaquete = User.TienePermiso("documentos", "managetemplates");
 }
 
 @section Styles {
@@ -42,7 +44,7 @@
                             <td>@if (p.Activo) { <span class="doc-chip doc-chip-ok">Activo</span> } else { <span class="doc-chip doc-chip-off">Inactivo</span> }</td>
                             <td>
                                 <div class="doc-actions">
-                                    @if (p.Items.Count > 0)
+                                    @if (p.Items.Count > 0 && puedeVerPdfPaquete)
                                     {
                                         <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = p.Id })" data-doc-preview-title="Paquete: @p.Nombre">
                                             <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Vista previa

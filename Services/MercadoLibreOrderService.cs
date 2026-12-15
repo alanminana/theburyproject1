@@ -1367,7 +1367,8 @@ namespace TheBuryProject.Services
             orden.EstadoInterno = MercadoLibreOrderEstadoInterno.Ignorada;
             orden.UpdatedBy = usuario;
 
-            await _context.SaveChangesAsync(ct);
+            // Si otro la modificó desde que se leyó (por ejemplo, creó su venta), el mismo mensaje que los demás caminos, no un error técnico.
+            await GuardarOrdenAsync(ct);
         }
 
         public async Task ActualizarEnvioAsync(int orderId, CancellationToken ct = default)
