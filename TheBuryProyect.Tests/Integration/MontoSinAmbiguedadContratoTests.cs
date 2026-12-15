@@ -41,6 +41,7 @@ public class MontoSinAmbiguedadContratoTests
         new object[] { typeof(RecepcionDolaresViewModel), nameof(RecepcionDolaresViewModel.MontoUsd) },
         new object[] { typeof(MovimientoCajaDolaresViewModel), nameof(MovimientoCajaDolaresViewModel.MontoUsd) },
         new object[] { typeof(TrasladoDolaresViewModel), nameof(TrasladoDolaresViewModel.MontoUsd) },
+        new object[] { typeof(CobroDolaresFormulario), nameof(CobroDolaresFormulario.MontoUsd) },
         new object[] { typeof(CargaManualDolarViewModel), nameof(CargaManualDolarViewModel.Compra) },
         new object[] { typeof(CargaManualDolarViewModel), nameof(CargaManualDolarViewModel.Venta) },
         new object[] { typeof(ConfiguracionCreditoVentaViewModel), nameof(ConfiguracionCreditoVentaViewModel.AnticipoBilleteUsd) },

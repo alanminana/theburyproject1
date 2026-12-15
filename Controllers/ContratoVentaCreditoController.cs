@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
+using TheBuryProject.Helpers;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Documentos;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
@@ -62,6 +64,10 @@ namespace TheBuryProject.Controllers
             else
             {
                 ViewBag.DatosFaltantes = new List<string>();
+                // El contrato sigue ahí aunque la venta ya se haya cancelado o confirmado: se puede ver, pero no hay nada que confirmar.
+                var estado = (await _contratoService.ObtenerContratoPorVentaAsync(ventaId))?.Venta?.Estado;
+                if (estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada or EstadoVenta.Cancelada)
+                    ViewBag.EstadoSinConfirmacion = estado.Value.GetDisplayName();
             }
 
             return View();

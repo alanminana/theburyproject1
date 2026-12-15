@@ -151,6 +151,7 @@
                 </select>
 
                 <select id="filterEstado" aria-label="Filtrar por estado"
+                        data-url-inactivos="@(Model.MostrarInactivos ? null : Url.Action("Index", "Seguridad", new { tab = "usuarios", mostrarInactivos = true }))"
                         class="bg-slate-800 border-none rounded-lg text-sm px-4 py-2 focus:ring-primary text-white">
                     <option value="">Cualquier estado</option>
                     <option value="activo">Activo</option>

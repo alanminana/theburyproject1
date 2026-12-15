@@ -14,6 +14,7 @@ public sealed class CobroDolaresFormulario
 
     public string? Moneda { get; set; }
 
+    [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal? MontoUsd { get; set; }
 
     /// <summary>Cotización que vio el cajero: si cambió al confirmar, se rechaza y no se confirma nada.</summary>

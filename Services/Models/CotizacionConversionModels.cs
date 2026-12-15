@@ -98,6 +98,7 @@ public sealed class CotizacionConversionRequest
     public bool Facturar { get; init; } = false;
 
     /// <summary>Fase 4.8: moneda de cobro elegida antes de confirmar (pesos o dólares billete). Solo aplica con ConfirmarVenta.</summary>
+    [JsonConverter(typeof(TheBuryProject.Helpers.CobroDolaresJsonConverter))]
     public TheBuryProject.ViewModels.CobroDolaresFormulario? CobroDolares { get; init; }
     // El <select> del Cotizador manda "A"/"B"/"C" (mismos valores que el <select
     // id="modal-tipo-factura"> de Venta/Create) — el resto del wire de este DTO no tiene

@@ -13,6 +13,7 @@
     const filterRol = $('filterRol');
     const filterSucursal = $('filterSucursal');
     const filterEstado = $('filterEstado');
+    const filtros = [searchInput, filterRol, filterSucursal, filterEstado];
     const orderBy = $('orderBy');
     const toggleOrderDir = $('toggleOrderDir');
     const orderDirIcon = $('orderDirIcon');
@@ -446,7 +447,16 @@
     searchInput?.addEventListener('input', () => applyFilters());
     filterRol?.addEventListener('change', () => applyFilters());
     filterSucursal?.addEventListener('change', () => applyFilters());
-    filterEstado?.addEventListener('change', () => applyFilters());
+    filterEstado?.addEventListener('change', () => {
+        // El listado llega sin las cuentas inactivas: filtrarlas sin pedirlas daba «Sin resultados». Los filtros viajan en la dirección.
+        if (filterEstado.value === 'inactivo' && filterEstado.dataset.urlInactivos) {
+            const url = new URL(filterEstado.dataset.urlInactivos, window.location.href);
+            filtros.filter(el => el?.value).forEach(el => url.searchParams.set(el.id, el.value));
+            window.location.replace(url);
+            return;
+        }
+        applyFilters();
+    });
     orderBy?.addEventListener('change', () => applyFilters());
     toggleOrderDir?.addEventListener('click', () => {
         orderDirection = orderDirection === 'asc' ? 'desc' : 'asc';
@@ -542,11 +552,18 @@
         }
     });
 
+    const pedidos = new URLSearchParams(window.location.search);
+    filtros.filter(el => el && pedidos.has(el.id)).forEach(el => { el.value = pedidos.get(el.id); });
+    if (pedidos.has('filterEstado') && filterEstado) {
+        // En teléfono los filtros empiezan plegados: se abren para que el foco siga donde estaba.
+        if (!filterEstado.offsetParent) document.querySelector('[data-seg-filters-toggle="usuariosFilters"]')?.click();
+        filterEstado.focus();
+    }
     applyFilters(true); // skipHide=true en init para evitar el CLS por hide masivo + re-append
     // Al volver con Atrás el navegador repone los filtros y las casillas después de este script, y las casillas por posición: con las
     // filas ya ordenadas marcaría otra cuenta. Se respeta el filtro y se descarta la selección.
     window.addEventListener('pageshow', () => {
-        if (!document.querySelector('.row-check:checked') && ![searchInput, filterRol, filterSucursal, filterEstado].some(el => el?.value)) return;
+        if (!document.querySelector('.row-check:checked') && !filtros.some(el => el?.value)) return;
         rows.forEach(row => { const checkbox = row.querySelector('.row-check'); if (checkbox) checkbox.checked = false; });
         applyFilters();
     });

@@ -1517,4 +1517,93 @@ public class VentaServiceProductoUnidadTrazabilidadTests : IDisposable
         var unidadAActualizada = await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidadA.Id);
         Assert.Equal(EstadoUnidad.EnStock, unidadAActualizada.Estado);
     }
+
+    // 22. UpdateAsync con una unidad que ya está en otra venta: dice cuál es, no el error de la base
+    [Fact]
+    public async Task UpdateAsync_UnidadYaEnOtraVenta_DiceCualEs()
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var ocupada = await SeedUnidadEnStockAsync(producto, "SN-UPD-OCUPADA");
+        await SeedVentaConDetalle(producto, cliente, productoUnidadId: ocupada.Id);
+        var propia = await SeedUnidadEnStockAsync(producto, "SN-UPD-PROPIA");
+        var venta = await SeedVentaConDetalle(producto, cliente, productoUnidadId: propia.Id);
+        var ventaDb = await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == venta.Id);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UpdateAsync(venta.Id, BuildVentaVM(ventaDb,
+        [
+            new() { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 500m, Subtotal = 500m, ProductoUnidadId = ocupada.Id }
+        ])));
+
+        Assert.Equal($"La unidad '{ocupada.CodigoInternoUnidad}' ya está en otra venta. Quitá la línea y elegí otra unidad.", ex.Message);
+        Assert.Equal(propia.Id, await _context.VentaDetalles.AsNoTracking()
+            .Where(d => d.VentaId == venta.Id && !d.IsDeleted).Select(d => d.ProductoUnidadId).SingleAsync());
+    }
+
+    // 23. Eliminar una venta sin confirmar suelta su unidad: antes quedaba ocupada para siempre y ninguna venta podía volver a llevarla.
+    [Theory]
+    [InlineData(EstadoVenta.Cotizacion)]
+    [InlineData(EstadoVenta.Presupuesto)]
+    public async Task Delete_VentaSinConfirmar_LiberaLaUnidad_YSePuedeVender(EstadoVenta estado)
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var unidad = await SeedUnidadEnStockAsync(producto, "SN-DEL-" + estado);
+        var movimientosDeUnidad = await _context.ProductoUnidadMovimientos.CountAsync(m => m.ProductoUnidadId == unidad.Id);
+        var eliminada = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id, estado: estado);
+
+        Assert.True(await _service.DeleteAsync(eliminada.Id));
+
+        Assert.True((await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == eliminada.Id)).IsDeleted);
+        Assert.False(await _context.VentaDetalles.AnyAsync(d => d.ProductoUnidadId == unidad.Id && !d.IsDeleted));
+        // Nunca se había vendido: ni la unidad ni el stock tienen nada que revertir.
+        Assert.Equal(EstadoUnidad.EnStock, (await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidad.Id)).Estado);
+        Assert.Equal(movimientosDeUnidad, await _context.ProductoUnidadMovimientos.CountAsync(m => m.ProductoUnidadId == unidad.Id));
+        Assert.Equal(5, (await _context.Productos.AsNoTracking().FirstAsync(p => p.Id == producto.Id)).StockActual);
+
+        var nueva = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id);
+        Assert.True(await _service.ConfirmarVentaAsync(nueva.Id));
+        var vendida = await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidad.Id);
+        Assert.Equal((EstadoUnidad.Vendida, nueva.Id), (vendida.Estado, await _context.VentaDetalles.Where(d => d.Id == vendida.VentaDetalleId).Select(d => d.VentaId).SingleAsync()));
+    }
+
+    // 23b. La conversión de una cotización marca la unidad Vendida aunque la venta quede sin confirmar: eliminarla la devuelve a stock.
+    [Fact]
+    public async Task Delete_VentaConUnidadYaMarcadaVendida_LaDevuelveAStock()
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var unidad = await SeedUnidadEnStockAsync(producto, "SN-DEL-CONV");
+        var convertida = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id, estado: EstadoVenta.Cotizacion);
+        var detalleId = await _context.VentaDetalles.Where(d => d.VentaId == convertida.Id).Select(d => d.Id).SingleAsync();
+        await _unidadService.MarcarVendidaAsync(unidad.Id, detalleId, cliente.Id);
+
+        Assert.True(await _service.DeleteAsync(convertida.Id));
+
+        var libre = await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidad.Id);
+        Assert.Equal((EstadoUnidad.EnStock, null, null, null), (libre.Estado, libre.VentaDetalleId, libre.ClienteId, libre.FechaVenta));
+        Assert.Equal(5, (await _context.Productos.AsNoTracking().FirstAsync(p => p.Id == producto.Id)).StockActual);
+
+        var nueva = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id);
+        Assert.True(await _service.ConfirmarVentaAsync(nueva.Id));
+    }
+
+    // 24. Una venta confirmada o cancelada no se elimina, y el intento no toca su unidad.
+    [Fact]
+    public async Task Delete_VentaConfirmadaOCancelada_SeRechaza_YNoTocaLaUnidad()
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var unidad = await SeedUnidadEnStockAsync(producto, "SN-DEL-CONF");
+        var venta = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id);
+        await _service.ConfirmarVentaAsync(venta.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(venta.Id));
+
+        var vendida = await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidad.Id);
+        var detalle = await _context.VentaDetalles.AsNoTracking().SingleAsync(d => d.VentaId == venta.Id);
+        Assert.Equal((EstadoUnidad.Vendida, (int?)detalle.Id, (int?)unidad.Id), (vendida.Estado, vendida.VentaDetalleId, detalle.ProductoUnidadId));
+        Assert.False((await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == venta.Id)).IsDeleted);
+
+        await _service.CancelarVentaAsync(venta.Id, "Test cancelación");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(venta.Id));
+        Assert.False((await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == venta.Id)).IsDeleted);
+        Assert.Equal(EstadoUnidad.EnStock, (await _context.ProductoUnidades.AsNoTracking().FirstAsync(u => u.Id == unidad.Id)).Estado);
+    }
 }

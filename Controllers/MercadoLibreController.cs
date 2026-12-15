@@ -1,6 +1,10 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
@@ -39,6 +43,7 @@ namespace TheBuryProject.Controllers
         private readonly IFileStorageService _fileStorage;
         private readonly IMapper _mapper;
         private readonly IHostEnvironment _hostEnvironment;
+        private readonly IDataProtectionProvider _dataProtection;
         private readonly ILogger<MercadoLibreController> _logger;
 
         /// <summary>Extensiones de imagen aceptadas para borradores ML (subconjunto validado con magic bytes).</summary>
@@ -66,6 +71,7 @@ namespace TheBuryProject.Controllers
             IFileStorageService fileStorage,
             IMapper mapper,
             IHostEnvironment hostEnvironment,
+            IDataProtectionProvider dataProtection,
             ILogger<MercadoLibreController> logger)
         {
             _authService = authService;
@@ -88,6 +94,7 @@ namespace TheBuryProject.Controllers
             _fileStorage = fileStorage;
             _mapper = mapper;
             _hostEnvironment = hostEnvironment;
+            _dataProtection = dataProtection;
             _logger = logger;
         }
 
@@ -124,7 +131,10 @@ namespace TheBuryProject.Controllers
         {
             try
             {
-                return View(new Uri(_authService.BuildAuthorizationUrl(), UriKind.Absolute));
+                var destino = new Uri(_authService.BuildAuthorizationUrl(), UriKind.Absolute);
+                Response.Cookies.Append(CookieOAuth, ProtectorOAuth().Protect(QueryHelpers.ParseQuery(destino.Query)["state"].ToString()),
+                    new CookieOptions { HttpOnly = true, Secure = Request.IsHttps, SameSite = SameSiteMode.Lax, IsEssential = true });
+                return View(destino);
             }
             catch (InvalidOperationException ex)
             {
@@ -133,28 +143,57 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        private const string CookieOAuth = "ml-oauth";
+
+        private IDataProtector ProtectorOAuth() =>
+            _dataProtection.CreateProtector("TheBuryProject.MercadoLibre.OAuthVuelta", User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty);
+
+        // El state firmado no dice quién lo pidió: sin esto, el enlace de otra persona conectaría su cuenta en esta sesión. La cookie
+        // solo la descifra quien apretó «Conectar», y se borra al volver: cada autorización sirve una vez.
+        private bool EsLaAutorizacionQuePidioEsteUsuario(string? state)
+        {
+            var cookie = Request.Cookies[CookieOAuth];
+            if (string.IsNullOrEmpty(cookie))
+                return false;
+
+            Response.Cookies.Delete(CookieOAuth);
+            try
+            {
+                return ProtectorOAuth().Unprotect(cookie) == state;
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
+        }
+
         // GET: /MercadoLibre/OAuthCallback?code=...&state=...
         // Debe coincidir con la Redirect URI registrada en Mercado Libre Developers.
         [HttpGet]
-        public async Task<IActionResult> OAuthCallback(string? code, string? state, string? error, string? error_description)
+        public async Task<IActionResult> OAuthCallback(string? code, string? state, string? error)
         {
+            var autorizacionPropia = EsLaAutorizacionQuePidioEsteUsuario(state);
+
             if (!string.IsNullOrEmpty(error))
             {
                 _logger.LogWarning("Callback OAuth de Mercado Libre devolvió error: {Error}", error);
-                TempData["Error"] = $"Mercado Libre rechazó la autorización: {error_description ?? error}";
+                // El detalle llega en la dirección y lo puede escribir cualquiera: a la pantalla va un texto fijo.
+                TempData["Error"] = error == "access_denied"
+                    ? "No se autorizó el acceso en Mercado Libre. La cuenta no quedó conectada."
+                    : "Mercado Libre rechazó la autorización. Volvé a conectar la cuenta desde acá.";
                 return RedirectToAction(nameof(Index));
             }
 
             if (string.IsNullOrWhiteSpace(code))
             {
-                TempData["Error"] = "El callback de Mercado Libre no incluyó el parámetro code.";
+                TempData["Error"] = "Mercado Libre no envió la autorización. Volvé a conectar la cuenta desde acá.";
                 return RedirectToAction(nameof(Index));
             }
 
-            if (!_authService.ValidarState(state))
+            if (!autorizacionPropia || !_authService.ValidarState(state))
             {
-                _logger.LogWarning("Callback OAuth de Mercado Libre con state inválido o expirado");
-                TempData["Error"] = "El state del callback es inválido o expiró. Reintentar la conexión desde el ERP.";
+                _logger.LogWarning("Callback OAuth de Mercado Libre con state inválido, expirado, ya usado o de otro usuario");
+                TempData["Error"] = "La autorización de Mercado Libre venció o no corresponde a esta sesión. Volvé a conectar la cuenta desde acá.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -163,9 +202,11 @@ namespace TheBuryProject.Controllers
                 var cuenta = await _authService.HandleOAuthCallbackAsync(code);
                 TempData["Success"] = $"Cuenta {cuenta.Nickname} conectada correctamente.";
             }
-            catch (MercadoLibreApiException ex)
+            catch (Exception ex) when (ex is MercadoLibreApiException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
             {
-                TempData["Error"] = $"No se pudo completar la conexión: {ex.Message}";
+                // Corte, demora o respuesta ilegible: el motivo técnico queda en el registro.
+                _logger.LogWarning(ex, "Mercado Libre no respondió o respondió algo inesperado al completar la conexión");
+                TempData["Error"] = "No se pudo completar la conexión: Mercado Libre no respondió como se esperaba. Probá de nuevo en unos minutos.";
             }
 
             return RedirectToAction(nameof(Index));

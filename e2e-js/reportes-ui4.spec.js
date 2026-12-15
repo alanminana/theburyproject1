@@ -158,3 +158,16 @@ test('los rankings alternan la lista visible', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Menos vendidos' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Más vendidos' })).toHaveAttribute('aria-pressed', 'false');
 });
+
+// La regla que apila las filas alcanzaba también al encabezado de la tabla de detalle y lo mostraba entero arriba de las tarjetas.
+test('en teléfono el detalle del vendedor no repite los encabezados de la tabla', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.setContent(`<table data-erp-cards class="rep-tabla"><thead><tr><th>Vendedor</th></tr></thead><tbody>
+<tr><th scope="row">Ana</th></tr>
+<tr><td><table data-erp-cards class="rep-tabla rep-tabla--detalle"><thead><tr><th>N° venta</th><th>Total</th></tr></thead>
+<tbody><tr><td data-label="N° venta">V-1</td><td data-label="Total">$ 10</td></tr></tbody></table></td></tr></tbody></table>`);
+    for (const css of ['erp-table-cards.css', 'reportes-ui.css']) await page.addStyleTag({ path: path.join(raiz, 'wwwroot/css', css) });
+
+    await expect(page.getByText('V-1')).toBeVisible();
+    await expect(page.locator('thead th:visible')).toHaveCount(0);
+});

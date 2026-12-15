@@ -84,7 +84,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `<div role="tablist" data-tabs-teclado>` | `shared-ui.js` | Flechas, Inicio y Fin; tabindex itinerante que sigue a `aria-selected`. Activa con `click()`: la pantalla conserva su lógica. Solo tablists presentes al cargar la página. Créditos, Conciliación de caja y Plantillas de contrato. | canónico |
 | `data-action`, `data-toggle`, `data-hide`, `data-fn`… | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). | canónico |
 | CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen. No añadirlo a mano. | canónico |
-| `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. | canónico |
+| `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. Además repone la coma decimal en todo `type="number"` editable, salvo `data-rule="none"`. | canónico |
 | `data-fecha` (`hoy`, `hoy-libre`) | `fecha-defaults.js` | Defaults de fecha. 17 vistas. | canónico |
 | Token de cotización | `token-monetario.js` + VC `TokenMonetario` | Contrato del modo dolarizado; no quitar. | canónico |
 | Fixes jQuery Validate | `jquery-validate-{defaults,number-es-ar,step-fix,messages-es}.js` + `_ValidationScriptsPartial` | Formularios con validación cliente: usar el parcial. Los mensajes van como texto (`escapeHtml`) y los campos de afuera del formulario (`form="…"`) los valida el servidor. | canónico |
