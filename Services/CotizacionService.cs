@@ -391,49 +391,112 @@ public sealed class CotizacionService : ICotizacionService
         }
     }
 
+    private const string MotivoPendientePorCambio =
+        "Cambió mientras se vencía (por ejemplo, se convirtió en venta o se canceló). No se venció; la próxima corrida la vuelve a evaluar.";
+
+    private const string MotivoPendientePorError =
+        "No se pudo vencer por un error interno. La próxima corrida la vuelve a evaluar.";
+
+    /// <summary>
+    /// A7 (decisión del propietario, 2026-12-15): cada cotización vence por separado, en su propia unidad de trabajo. La que cambió
+    /// entre la lectura y su guardado (se convirtió, se canceló o la venció otra corrida) se saltea y queda pendiente, con su motivo,
+    /// para la corrida siguiente; un error inesperado en una tampoco deshace las ya vencidas. La cancelación se respeta: lo ya
+    /// vencido queda vencido.
+    /// </summary>
     public async Task<CotizacionVencimientoResultado> VencerEmitidasAsync(
         DateTime fechaReferenciaUtc,
         string usuario,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        List<Cotizacion> candidatas;
         try
         {
-            var candidatas = await _context.Cotizaciones
+            // Se leen con su versión de fila. Esa versión protege a cada una al guardarla: si otra operación la cambió después de esta
+            // lectura, el UPDATE no encuentra la fila y no se vence (nunca queda convertida, o cancelada, y vencida a la vez).
+            candidatas = await _context.Cotizaciones
                 .Where(c => !c.IsDeleted
                     && c.Estado == EstadoCotizacion.Emitida
                     && c.FechaVencimiento.HasValue
                     && c.FechaVencimiento.Value < fechaReferenciaUtc)
+                .OrderBy(c => c.Id)
                 .ToListAsync(cancellationToken);
-
-            var ids = new List<int>(candidatas.Count);
-            foreach (var cotizacion in candidatas)
-            {
-                cotizacion.Estado = EstadoCotizacion.Vencida;
-                ids.Add(cotizacion.Id);
-            }
-
-            await _context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-
-            _logger.LogInformation(
-                "VencerEmitidasAsync ejecutado por {Usuario}: {CantidadEvaluadas} evaluadas, {CantidadVencidas} vencidas.",
-                usuario, candidatas.Count, ids.Count);
-
-            return new CotizacionVencimientoResultado
-            {
-                Exitoso = true,
-                CantidadEvaluadas = candidatas.Count,
-                CantidadVencidas = ids.Count,
-                CotizacionesVencidasIds = ids
-            };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await transaction.RollbackAsync(cancellationToken);
-            _logger.LogError(ex, "Error en VencerEmitidasAsync");
+            _logger.LogError(ex, "Error en VencerEmitidasAsync al buscar las cotizaciones a vencer");
             return CotizacionVencimientoResultado.Fallido(["Ocurrió un error interno al vencer cotizaciones."]);
         }
+
+        var vencidas = new List<int>(candidatas.Count);
+        var pendientes = new List<CotizacionVencimientoPendiente>();
+        foreach (var cotizacion in candidatas)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            cotizacion.Estado = EstadoCotizacion.Vencida;
+            try
+            {
+                // Solo esta cotización tiene cambios: SaveChanges la guarda en su propia transacción.
+                await _context.SaveChangesAsync(cancellationToken);
+                vencidas.Add(cotizacion.Id);
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException || EsConflictoTransitorioDeBase(ex))
+            {
+                // Se suelta para que el guardado de la siguiente no la vuelva a intentar.
+                _context.Entry(cotizacion).State = EntityState.Detached;
+                pendientes.Add(Pendiente(cotizacion, MotivoPendientePorCambio));
+                _logger.LogWarning(
+                    "Cotización {Id} ({Numero}) no vencida: cambió mientras se vencía. Queda para la próxima corrida.",
+                    cotizacion.Id, cotizacion.Numero);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _context.Entry(cotizacion).State = EntityState.Detached;
+                pendientes.Add(Pendiente(cotizacion, MotivoPendientePorError));
+                _logger.LogError(ex, "Error al vencer la cotización {Id} ({Numero}). Queda para la próxima corrida.", cotizacion.Id, cotizacion.Numero);
+            }
+        }
+
+        _logger.LogInformation(
+            "VencerEmitidasAsync ejecutado por {Usuario}: {CantidadEvaluadas} evaluadas, {CantidadVencidas} vencidas, {CantidadPendientes} pendientes.",
+            usuario, candidatas.Count, vencidas.Count, pendientes.Count);
+
+        return new CotizacionVencimientoResultado
+        {
+            Exitoso = pendientes.Count == 0,
+            CantidadEvaluadas = candidatas.Count,
+            CantidadVencidas = vencidas.Count,
+            CotizacionesVencidasIds = vencidas,
+            CantidadPendientes = pendientes.Count,
+            Pendientes = pendientes,
+            Errores = pendientes.Count == 0
+                ? []
+                : [$"Se vencieron {vencidas.Count} de {candidatas.Count} cotizaciones; "
+                   + (pendientes.Count == 1 ? "quedó 1 pendiente" : $"quedaron {pendientes.Count} pendientes")
+                   + " para la próxima corrida."]
+        };
+    }
+
+    private static CotizacionVencimientoPendiente Pendiente(Cotizacion cotizacion, string motivo) =>
+        new() { CotizacionId = cotizacion.Id, Numero = cotizacion.Numero, Motivo = motivo };
+
+    /// <summary>
+    /// Interbloqueo (1205), conflicto bajo instantáneas (3960) o falla transitoria del motor: «reintentá», no error interno. Mismo
+    /// criterio que <c>CreditoService.EsConflictoTransitorioDeBase</c> y su copia en <c>PunitorioService</c> (privados). EF lo
+    /// envuelve en una <see cref="InvalidOperationException"/>, por eso se recorre la cadena interna.
+    /// </summary>
+    private static bool EsConflictoTransitorioDeBase(Exception excepcion)
+    {
+        for (Exception? actual = excepcion; actual != null; actual = actual.InnerException)
+        {
+            if (actual is Microsoft.Data.SqlClient.SqlException sql
+                && sql.Errors.Cast<Microsoft.Data.SqlClient.SqlError>().Any(e => e.Number is 1205 or 3960))
+                return true;
+
+            if (actual is System.Data.Common.DbException { IsTransient: true })
+                return true;
+        }
+
+        return false;
     }
 
     private static string? ValidarEstadoCancelable(Cotizacion cotizacion) =>
