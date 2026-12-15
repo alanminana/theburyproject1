@@ -246,9 +246,13 @@ Resumen no cronológico de lo que quedó implementado:
   generar contrato → confirmar) sobre `Credito/ConfigurarVenta`, `ContratoVentaCredito/Generar` y
   `Venta/Confirmar`, sin pasar por el wizard. La conversión devuelve `creditoId` y crea el crédito
   pendiente con excepción autorizada. Verificado en vivo 1440 (flujo completo hasta venta
-  confirmada) y 390 (sin overflow); 70/70 `CotizacionConversionServiceTests`. No validado:
-  Venta/Confirmar con caja cerrada desde el modal, autorización pendiente sin excepción (sólo
-  mensaje + link al wizard), 768/1024.
+  confirmada) y 390 (sin overflow); 70/70 `CotizacionConversionServiceTests`. Autorización
+  pendiente sin excepción validada en vivo 1440/390 (2026-12-15, cierre residual): mensaje +
+  link «Abrir en el wizard» a esa venta; «Generar» otra vez ya no crea otra venta. Cierre
+  residual 2026-12-15: Crédito personal «No apto» con el motivo de la validación de venta (dato
+  `venta` de `/api/cotizacion/aptitud-credito`); los reintentos de pasar a venta reutilizan la
+  cotización o cancelan la reemplazada con motivo. No validado: Venta/Confirmar con caja cerrada
+  desde el modal, 768/1024.
 - `/ui-module ventas`, recorrido completo del módulo (2026-09-24; 360 cargas = 12 pantallas
   × 10 ventas × 5 viewports, 0 errores HTTP/consola/overflow; gates de estado por
   redirección verificados). Correcciones: (1) Facturar: `z-80` no existe en el Tailwind
