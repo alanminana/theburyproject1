@@ -2,6 +2,8 @@
 /**
  * Cotizador — cierre residual (2026-12-15).
  *
+ * Punto 2: Crédito personal no se ofrece «Disponible» cuando la validación de venta que corre la conversión lo rechaza
+ *          (dato `venta` de /api/cotizacion/aptitud-credito), aunque la aptitud del cliente diga «Apto».
  * Punto 3: un intento fallido de pasar a venta no deja otra cotización guardada: el reintento sin cambios reutiliza la
  *          del intento anterior; si algo cambió, la anterior se cancela con motivo.
  * R1:      con la venta ya creada y pendiente de autorización, «Generar» otra vez no crea una segunda venta.
@@ -56,6 +58,7 @@ function aptitud(venta, extra = {}) {
         ...extra,
     };
 }
+const VENTA_SIN_LIMITE = { noViable: true, requiereAutorizacion: false, motivos: [MOTIVO_SIN_LIMITE] };
 const VENTA_DISPONIBLE = { noViable: false, requiereAutorizacion: false, motivos: [] };
 
 /**
@@ -261,5 +264,45 @@ test('R1: venta creada pendiente de autorización → se indica el wizard y «Ge
     expect(h.guardadas).toHaveLength(1);
     expect(h.convertidas).toEqual([101]);
     await expect(wizard).toHaveAttribute('href', '/Venta/Edit/501');
+    expect(h.errores).toEqual([]);
+});
+
+// ---------------------------------------------------------------- punto 2
+
+test('punto 2: cliente «Apto» cuya venta se rechaza por falta de límite → Crédito personal No apto, con el motivo del servidor', async ({ page }) => {
+    const h = await montarCotizador(page, { aptitud: aptitud(VENTA_SIN_LIMITE) });
+
+    await expect(filaCredito(page)).toContainText('No apto');
+    await expect(filaCredito(page)).not.toContainText('Disponible');
+    await expect(filaCredito(page)).toContainText(MOTIVO_SIN_LIMITE);
+    await expect(planesCredito(page)).toHaveCount(2);
+    for (const fila of await planesCredito(page).all()) {
+        await expect(fila).toContainText('No disponible');
+        await expect(fila.locator('[data-cotizacion-elegir]')).toHaveCount(0);
+    }
+    const tarjeta = page.locator('#cotizacion-aptitud-credito');
+    await expect(tarjeta).toContainText('No apto');
+    await expect(tarjeta).toContainText(MOTIVO_SIN_LIMITE);
+    await expect(tarjeta).not.toContainText('Cupo: sin validar');
+
+    // El detalle del plan tampoco ofrece elegirlo y da el mismo motivo.
+    await planesCredito(page).first().locator('td').first().click();
+    await expect(page.locator('#plan-elegibilidad')).toContainText('No apto para crédito');
+    await expect(page.locator('#plan-elegibilidad')).toContainText(MOTIVO_SIN_LIMITE);
+    await expect(page.locator('[data-cotizacion-elegir-drawer]')).toBeDisabled();
+
+    // Los demás medios siguen disponibles.
+    await expect(page.locator('#cotizacion-continuar')).toBeEnabled();
+    await capturar(page, 'p2-harness-sin-limite');
+    expect(h.errores).toEqual([]);
+});
+
+test('punto 2: con límite (venta viable) Crédito personal sigue Disponible y elegible', async ({ page }) => {
+    const h = await montarCotizador(page, { aptitud: aptitud(VENTA_DISPONIBLE) });
+
+    await expect(filaCredito(page)).toContainText('Disponible');
+    await expect(planesCredito(page).getByRole('button', { name: 'Elegir' })).toHaveCount(2);
+    await expect(page.locator('#cotizacion-aptitud-credito')).toContainText('Apto');
+    await expect(page.locator('#cotizacion-aptitud-credito')).not.toContainText('No apto');
     expect(h.errores).toEqual([]);
 });

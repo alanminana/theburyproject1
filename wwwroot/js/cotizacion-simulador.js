@@ -2380,10 +2380,29 @@
         return `<p class="aptitud-card__resumen" data-cotizacion-referencias>Referencias verificadas: ${esc(String(r.verificadas))} de ${esc(String(r.requeridas))} requeridas. La venta va a requerir la autorización de un segundo usuario.${enlace}</p>`;
     }
 
-    function aptitudTone(data) {
+    // Aptitud del cliente tal como la devuelve IClienteAptitudService (sin la validación de venta).
+    function aptitudToneCliente(data) {
         if (!data) return null;
         if (data.estado === 'RequiereAutorizacion') return 'requiere-autorizacion';
         return data.apto === true ? 'apto' : 'no-apto';
+    }
+
+    // Cierre residual (punto 2): `data.venta` es la validación de venta que la conversión vuelve a correr
+    // (IValidacionVentaService, la misma que Venta/Create). Si rechaza o pide autorización, el crédito no se muestra
+    // disponible aunque el cliente salga «Apto» (p. ej. con la validación de cupo desactivada y un puntaje sin límite
+    // configurado, la conversión igual lo rechaza). Sólo puede restringir: nunca afloja la aptitud del cliente.
+    function aptitudTone(data) {
+        const tone = aptitudToneCliente(data);
+        if (!tone || !data.venta) return tone;
+        if (data.venta.noViable === true) return 'no-apto';
+        if (data.venta.requiereAutorizacion === true && tone === 'apto') return 'requiere-autorizacion';
+        return tone;
+    }
+
+    // Motivos (texto del servidor) de la validación de venta cuando es ella, y no la aptitud del cliente, la que restringe.
+    function motivosVenta(data) {
+        if (!data?.venta || aptitudTone(data) === aptitudToneCliente(data)) return [];
+        return Array.isArray(data.venta.motivos) ? data.venta.motivos.filter(Boolean) : [];
     }
 
     // Nota inline de aptitud para cuando Crédito personal SÍ trae planes (el cálculo
@@ -2406,6 +2425,9 @@
         // la pill de al lado decía "No apto": la misma fila repetía el veredicto dos
         // veces y no aportaba el número que permite decidir qué hacer.
         const clsTone = tone === 'requiere-autorizacion' ? 'rmedio-aptitud--requiere-autorizacion' : 'rmedio-aptitud--no-apto';
+        // La restricción viene de la validación de venta (no del cupo): el dato que explica el estado es su motivo.
+        const motivoVenta = state.aptitud.excedeCupo === true ? null : motivosVenta(state.aptitud)[0];
+        if (motivoVenta) return `<span class="rmedio-aptitud ${clsTone}">${esc(motivoVenta)}</span>`;
         const excede = state.aptitud.excedeCupo === true ? ' · supera el cupo' : '';
         return `<span class="rmedio-aptitud ${clsTone}">Cupo ${cupoTexto(state.aptitud)} · solicitado ${formatCurrency(state.aptitud.montoSolicitado)}${excede}</span>`;
     }
@@ -2459,7 +2481,8 @@
             ? `<ul>${motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`
             : '';
 
-        if (tone === 'apto' && data.excedeCupo === true) {
+        const toneCliente = aptitudToneCliente(data);
+        if (toneCliente === 'apto' && data.excedeCupo === true) {
             // H11: «Apto» describe al cliente, no a este monto: si supera el cupo disponible se dice claramente
             // (la confirmación de la venta rechaza una financiación que exceda el límite).
             els.aptitudCredito.innerHTML = `
@@ -2474,6 +2497,30 @@
                             <dt>Faltante</dt><dd>${formatCurrency(data.faltante)}</dd>
                         </dl>
                         <p class="aptitud-card__resumen">No se puede financiar este monto: reducí el monto, elegí otro medio de pago o ampliá el límite del cliente.</p>
+                    </details>
+                </div>`;
+            return;
+        }
+
+        if (tone !== toneCliente) {
+            // Cierre residual (punto 2): la aptitud del cliente no lo impide, pero la validación de venta que corre la
+            // conversión sí (ver aptitudTone): se muestra ese estado con el motivo tal como lo da el servidor.
+            const noApto = tone === 'no-apto';
+            const lista = motivosVenta(data);
+            els.aptitudCredito.innerHTML = `
+                <div class="aptitud-card ${noApto ? 'aptitud-card--no-apto' : 'aptitud-card--requiere-autorizacion'}">
+                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">${noApto ? 'cancel' : 'gpp_maybe'}</span> ${noApto ? 'No apto' : 'Requiere autorización'}</span></div>
+                    ${lista.length ? `<p class="aptitud-card__resumen">${esc(lista[0])}</p>` : ''}
+                    <details class="aptitud-card__detalle">
+                        <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
+                        <p class="aptitud-card__resumen">${noApto
+                            ? 'Con Crédito personal la venta no se puede crear: elegí otro medio de pago o resolvé la situación crediticia del cliente.'
+                            : 'Podés continuar: la venta va a pedir autorización de un supervisor.'}</p>
+                        <dl>
+                            <dt>Cupo disponible</dt><dd>${cupoTexto(data)}</dd>
+                            <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
+                        </dl>
+                        ${lista.length ? `<ul>${lista.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
                     </details>
                 </div>`;
             return;
@@ -3382,6 +3429,8 @@
                 const cardCls = tone === 'apto' ? 'aptitud-card--apto' : (tone === 'requiere-autorizacion' ? 'aptitud-card--requiere-autorizacion' : 'aptitud-card--no-apto');
                 const icon = tone === 'apto' ? 'check_circle' : (tone === 'requiere-autorizacion' ? 'gpp_maybe' : 'cancel');
                 const titulo = tone === 'apto' ? 'Apto para crédito' : (tone === 'requiere-autorizacion' ? 'Requiere autorización' : 'No apto para crédito');
+                // Motivos de la aptitud más, si es ella la que restringe, los de la validación de venta (cierre residual, punto 2).
+                const motivosDrawer = [...(Array.isArray(state.aptitud.motivos) ? state.aptitud.motivos : []), ...motivosVenta(state.aptitud)];
                 els.planElegibilidad.innerHTML = `
                     <div class="aptitud-card ${cardCls}">
                         <div class="aptitud-card__head">
@@ -3389,9 +3438,9 @@
                             ${esc(titulo)}
                         </div>
                         ${tone === 'requiere-autorizacion' ? `<p class="aptitud-card__resumen">Podés continuar: la venta va a pedir autorización de un supervisor.</p>` : ''}
-                        ${tone === 'no-apto' ? `<dl><dt>Faltante</dt><dd>${formatCurrency(state.aptitud.faltante)}</dd></dl>` : ''}
-                        ${Array.isArray(state.aptitud.motivos) && state.aptitud.motivos.length
-                            ? `<ul>${state.aptitud.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+                        ${tone === 'no-apto' && state.aptitud.cupoEvaluado !== false ? `<dl><dt>Faltante</dt><dd>${formatCurrency(state.aptitud.faltante)}</dd></dl>` : ''}
+                        ${motivosDrawer.length
+                            ? `<ul>${motivosDrawer.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
                     </div>`;
                 show(els.planElegibilidad);
 
