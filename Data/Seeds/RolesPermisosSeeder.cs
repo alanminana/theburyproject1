@@ -93,7 +93,11 @@ public static class RolesPermisosSeeder
                 ("Exportar", "export", 7),
                 ("Administrar límites de crédito por puntaje", "managecreditlimits", 8),
                 ("Configurar crédito del cliente", "configurecredit", 9),
-                ("Consultar BCRA", "consultbcra", 10)
+                ("Consultar BCRA", "consultbcra", 10),
+                // DEF-01: verificar, rechazar y eliminar documentos del cliente dejan de colgar de «Editar»; cada uno tiene su permiso.
+                ("Verificar documentos", "verifydocs", 11),
+                ("Rechazar documentos", "rejectdocs", 12),
+                ("Eliminar documentos", "deletedocs", 13)
             }),
             ("Evaluación Crédito", "evaluacioncredito", "Clientes", "bi-clipboard-check", 11, new List<(string, string, int)>
             {
@@ -345,7 +349,9 @@ public static class RolesPermisosSeeder
                 ("Cancelar", "cancel", 5),
                 ("Administrar plantillas", "managetemplates", 6),
                 ("Administrar reglas", "managerules", 7),
-                ("Administrar tipos", "managetypes", 8)
+                ("Administrar tipos", "managetypes", 8),
+                // DEF-01: regenerar un documento ya firmado (lo reemplaza) exige este permiso además de «Generar».
+                ("Regenerar firmados", "regeneratesigned", 9)
             }),
             ("Configuración", "configuracion", "Configuración", "bi-gear", 92, new List<(string, string, int)>
             {
@@ -569,9 +575,11 @@ public static class RolesPermisosSeeder
                 });
 
             // Documentos: gestiona plantillas y reglas, pero no los tipos documentales (alta/baja de clases de documento).
+            // DEF-01: «Regenerar firmados» va a quien ya regeneraba (generate). Los permisos nuevos de documentos de cliente
+            // (verifydocs/rejectdocs/deletedocs) le llegan con el grant en bloque de «clientes», igual que «update».
             await AsignarPermisosEspecificosAsync(context, gerenteRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "documentos", new[] { "view", "generate", "reprint", "sign", "cancel", "managetemplates", "managerules" } }
+                { "documentos", new[] { "view", "generate", "reprint", "sign", "cancel", "managetemplates", "managerules", "regeneratesigned" } }
             });
         }
 
@@ -585,8 +593,10 @@ public static class RolesPermisosSeeder
                 { "ventas", new[] { "view", "create", "requestexception", VentaConstants.PermisoEditarBorrador.Accion } },
                 { "creditos", new[] { "view", "viewinstallments", "configure" } },
                 { "cotizaciones", new[] { "view", "create", "update", "convert" } },
-                { "clientes", new[] { "view", "create", "update", "viewdocs", "uploaddocs" } },
-                { "documentos", new[] { "view", "generate", "reprint", "sign" } },
+                // DEF-01: verificar, rechazar y eliminar documentos antes colgaban de «update»; se le dan los tres para que no pierda acceso.
+                { "clientes", new[] { "view", "create", "update", "viewdocs", "uploaddocs", "verifydocs", "rejectdocs", "deletedocs" } },
+                // DEF-01: «Regenerar firmados» va a quien ya regeneraba (documentos.generate), así nadie pierde acceso el día del cambio.
+                { "documentos", new[] { "view", "generate", "reprint", "sign", "regeneratesigned" } },
                 { "productos", new[] { "view" } },
                 { "categorias", new[] { "view" } },
                 { "marcas", new[] { "view" } },

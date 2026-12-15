@@ -366,7 +366,8 @@ public class DocumentoPermisosTests
         vendedor = vendedor[..vendedor.IndexOf("var cajeroRole", StringComparison.Ordinal)];
         Assert.DoesNotContain("managetemplates", vendedor);
         Assert.DoesNotContain("managerules", vendedor);
-        Assert.Contains("{ \"documentos\", new[] { \"view\", \"generate\", \"reprint\", \"sign\" } }", vendedor);
+        // DEF-01: «Regenerar firmados» va a quien ya regeneraba (documentos.generate), así nadie pierde acceso el día del cambio.
+        Assert.Contains("{ \"documentos\", new[] { \"view\", \"generate\", \"reprint\", \"sign\", \"regeneratesigned\" } }", vendedor);
     }
 
     private static string FindRepoRoot()
