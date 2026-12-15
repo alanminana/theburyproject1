@@ -318,7 +318,7 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
             null!,                    // IVentaValidator — sólo lo usa PreflightConversionAsync, ver BuildServiceParaPreflight
             null!,                    // ICajaService — idem
             null!,                    // IContratoVentaCreditoService — idem
-            null!,                    // IProductoUnidadService — ningún detalle de estos tests tiene ProductoUnidadId
+            null!,                    // IProductoUnidadService — la conversión no lo usa: la unidad la marca la confirmación
             NullLogger<CotizacionConversionService>.Instance);
     }
 
@@ -340,7 +340,7 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
             null!,
             null!,
             null!,                    // IContratoVentaCreditoService — no involucrado en este camino (Efectivo, sin crédito personal)
-            null!,                    // IProductoUnidadService — ningún detalle de estos tests tiene ProductoUnidadId
+            null!,                    // IProductoUnidadService — la conversión no lo usa: la unidad la marca la confirmación
             NullLogger<CotizacionConversionService>.Instance);
     }
 
@@ -363,7 +363,7 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
             new VentaValidator(),
             new StubCajaServiceConversion(aperturaActiva),
             new StubContratoVentaCreditoServiceConversion(validacionContratoCliente),
-            null!,                    // IProductoUnidadService — ningún detalle de estos tests tiene ProductoUnidadId
+            null!,                    // IProductoUnidadService — la conversión no lo usa: la unidad la marca la confirmación
             NullLogger<CotizacionConversionService>.Instance);
     }
 
@@ -795,24 +795,29 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
         Assert.Equal(stockAntes, _producto.StockActual);
     }
 
+    // A1 (cierre integral final 2026-12-15): con una unidad física elegida en la cotización, la conversión la pasa a la línea de la venta y la
+    // deja EnStock, sin movimientos; la marca Vendida la confirmación, igual que en la venta directa. Antes este caso no llevaba unidad y no
+    // ejercía la regla (la conversión sí marcaba la unidad cuando la había): ahora la cotización elige una.
     [Fact]
     public async Task Convertir_NoMarcaProductoUnidad()
     {
+        var unidad = new ProductoUnidad { ProductoId = _producto.Id, CodigoInternoUnidad = "U-CV-NOMARCA", Estado = EstadoUnidad.EnStock };
+        _context.ProductoUnidades.Add(unidad);
+        await _context.SaveChangesAsync();
         var cotizacion = CotizacionEmitida(conCliente: true);
+        var detalle = cotizacion.Detalles.Single();
+        (detalle.ProductoUnidadId, detalle.Cantidad, detalle.Subtotal) = (unidad.Id, 1m, detalle.PrecioUnitarioSnapshot);
+        (cotizacion.Subtotal, cotizacion.TotalBase) = (detalle.Subtotal, detalle.Subtotal);
         _context.Cotizaciones.Add(cotizacion);
         await _context.SaveChangesAsync();
 
-        var unidadesMarcadas = await _context.ProductoUnidades
-            .Where(u => u.Estado == EstadoUnidad.Vendida)
-            .CountAsync();
+        var resultado = await _service.ConvertirAVentaAsync(cotizacion.Id, RequestDefault(), "carlos");
 
-        await _service.ConvertirAVentaAsync(cotizacion.Id, RequestDefault(), "carlos");
-
-        var unidadesMarcadasDespues = await _context.ProductoUnidades
-            .Where(u => u.Estado == EstadoUnidad.Vendida)
-            .CountAsync();
-
-        Assert.Equal(unidadesMarcadas, unidadesMarcadasDespues);
+        Assert.True(resultado.Exitoso, string.Join(" | ", resultado.Errores));
+        Assert.Equal(unidad.Id, await _context.VentaDetalles.Where(d => d.VentaId == resultado.VentaId).Select(d => d.ProductoUnidadId).SingleAsync());
+        var despues = await _context.ProductoUnidades.AsNoTracking().SingleAsync(u => u.Id == unidad.Id);
+        Assert.Equal((EstadoUnidad.EnStock, (int?)null, (int?)null), (despues.Estado, despues.VentaDetalleId, despues.ClienteId));
+        Assert.False(await _context.ProductoUnidadMovimientos.AnyAsync(m => m.ProductoUnidadId == unidad.Id));
     }
 
     [Fact]
