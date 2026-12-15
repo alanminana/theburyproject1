@@ -169,7 +169,10 @@ namespace TheBuryProject.Controllers
 
         // GET: /MercadoLibre/OAuthCallback?code=...&state=...
         // Debe coincidir con la Redirect URI registrada en Mercado Libre Developers.
+        // R-D3 (decisión del propietario, 2026-12-15): la vuelta exige el mismo permiso que «Conectar». Quien lo perdió mientras
+        // autorizaba en Mercado Libre no vincula la cuenta: recibe «acceso denegado» y no se llama a Mercado Libre.
         [HttpGet]
+        [PermisoRequerido(Modulo = "mercadolibre", Accion = "connect")]
         public async Task<IActionResult> OAuthCallback(string? code, string? state, string? error)
         {
             var autorizacionPropia = EsLaAutorizacionQuePidioEsteUsuario(state);

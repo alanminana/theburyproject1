@@ -1232,6 +1232,27 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             PreciosAprobarAplicarUserId, "test-precios-apr-apl-role-id", "TestPreciosAprAplRole", 9990,
             "precios.view", "precios.approve", "precios.apply", "productos.view");
 
+    /// <summary>R-D3: Mercado Libre «ver» y «conectar», sin SuperAdmin. El test le retira «conectar» con <see cref="FijarPermisoMercadoLibreConectarAsync"/>.</summary>
+    public const string MercadoLibreConectarUserId = "test-ml-conectar-id";
+
+    public Task SeedUserWithMercadoLibreConectarAsync() =>
+        SeedPermissionUserAsync(
+            MercadoLibreConectarUserId, "test-ml-conectar-role-id", "TestMlConectarRole", 9270,
+            "mercadolibre.view", "mercadolibre.connect");
+
+    /// <summary>Da o retira «mercadolibre.connect» al rol de <see cref="MercadoLibreConectarUserId"/> (siembra el usuario si falta).</summary>
+    public async Task FijarPermisoMercadoLibreConectarAsync(bool conPermiso)
+    {
+        await SeedUserWithMercadoLibreConectarAsync();
+        using var scope = Services.CreateScope();
+        var contextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
+        await using var context = await contextFactory.CreateDbContextAsync();
+        var permiso = await context.RolPermisos.SingleAsync(rp =>
+            rp.RoleId == "test-ml-conectar-role-id" && rp.ClaimValue == "mercadolibre.connect");
+        permiso.IsDeleted = !conPermiso;
+        await context.SaveChangesAsync();
+    }
+
     public const string ValoracionStockLectorUserId = "test-valoracion-stock-lector-id";
     public const string ValoracionStockSinPermisoUserId = "test-valoracion-stock-sin-permiso-id";
 

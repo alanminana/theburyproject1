@@ -122,6 +122,46 @@ public class MercadoLibreOAuthVueltaHttpTests(CustomWebApplicationFactory factor
         Assert.Equal(0, await CuentasAsync());
     }
 
+    // R-D3 (decisión del propietario, 2026-12-15): la vuelta revalida el permiso para conectar. Antes solo exigía «ver», así que
+    // quien perdía «conectar» mientras autorizaba en Mercado Libre igual terminaba vinculando la cuenta.
+    [Fact]
+    public async Task QuienPerdioElPermisoDeConectarMientrasAutorizaba_NoVinculaLaCuenta()
+    {
+        await factory.FijarPermisoMercadoLibreConectarAsync(conPermiso: true);
+        using var app = App();
+        using var navegador = Navegador(app);
+        navegador.DefaultRequestHeaders.Add(TheBuryProject.Tests.Infrastructure.TestAuthHandler.UserIdHeader, CustomWebApplicationFactory.MercadoLibreConectarUserId);
+        var (state, _) = await ConectarAsync(navegador);
+        Assert.False(string.IsNullOrEmpty(state));
+
+        await factory.FijarPermisoMercadoLibreConectarAsync(conPermiso: false);
+        try
+        {
+            var r = await navegador.GetAsync("/MercadoLibre/OAuthCallback?" + Autorizada(state));
+
+            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            Assert.Empty(_ml.Pedidos);
+            Assert.Equal(0, await CuentasAsync());
+        }
+        finally
+        {
+            await factory.FijarPermisoMercadoLibreConectarAsync(conPermiso: true);
+        }
+    }
+
+    [Fact]
+    public async Task QuienTienePermisoDeConectar_SinSerSuperAdmin_CompletaLaVuelta()
+    {
+        await factory.FijarPermisoMercadoLibreConectarAsync(conPermiso: true);
+        using var app = App();
+        using var navegador = Navegador(app);
+        navegador.DefaultRequestHeaders.Add(TheBuryProject.Tests.Infrastructure.TestAuthHandler.UserIdHeader, CustomWebApplicationFactory.MercadoLibreConectarUserId);
+        var (state, _) = await ConectarAsync(navegador);
+
+        Assert.Contains("Cuenta VENDEDOR_SINTETICO conectada correctamente.", await VolverAsync(navegador, Autorizada(state)));
+        Assert.Equal(1, await CuentasAsync());
+    }
+
     [Theory]
     [InlineData("html")]
     [InlineData("corte")]
