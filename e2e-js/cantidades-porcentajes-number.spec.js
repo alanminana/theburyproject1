@@ -154,6 +154,72 @@ for (const idioma of ['es-AR', 'en-US']) {
             }
         });
 
+        // B7 R4: pegar o arrastrar «1.500,50» dejaba 1.5005 en Chromium y en WebKit en inglés, vacío en Firefox y 1500.5 en
+        // WebKit en español. Vale 1500.5 en todos (mismo contrato que el servidor: con los dos separadores, el último es el
+        // decimal) y un formato que no se entiende se rechaza a la vista, sin tocar lo que había.
+        // WebKit usa el portapapeles del sistema, compartido con otros procesos: se confirma que quedó el texto antes de pegarlo.
+        const copiar = async (texto) => {
+            await expect.poll(async () => {
+                await page.fill('#planilla', texto);
+                await page.locator('#planilla').press('ControlOrMeta+a');
+                await page.keyboard.press('ControlOrMeta+c');
+                await page.fill('#planilla', '');
+                await page.locator('#planilla').press('ControlOrMeta+v');
+                return page.inputValue('#planilla');
+            }, `copiar "${texto}"`).toBe(texto);
+        };
+        const pegar = async (id, texto, previo = '') => {
+            await copiar(texto);
+            await page.fill(id, previo);
+            await page.locator(id).press('ControlOrMeta+a');
+            await page.keyboard.press('ControlOrMeta+v');
+        };
+
+        test('pegar "1.500,50" en una cantidad vale 1500,50 en todos los motores; un formato inválido se rechaza', async () => {
+            const envios = await abrir(page);
+            for (const [texto, esperado] of /** @type {[string, number][]} */ ([
+                ['1.500,50', 1500.5], [' 1.500,50 ', 1500.5], ['1,500.50', 1500.5], ['1.500.000', 1500000], ['1.500.000,25', 1500000.25],
+                ['1.500,125', 1500.125], ['-1.500,5', -1500.5],
+            ])) {
+                await pegar('#cantidad', texto);
+                expect(await valor(page, '#cantidad'), texto).toBe(esperado);
+            }
+            await expect(page.getByRole('alert')).toHaveCount(0);
+            // Se envía lo pegado, con su precisión: el paso del campo (0,01) lo valida el navegador o el servidor.
+            await pegar('#cantidad', '1.500,50');
+            envios.length = 0;
+            await page.click('#enviar');
+            await expect.poll(() => envios.length).toBe(1);
+            expect(Number(envios[0].Cantidad)).toBe(1500.5);
+            // En un entero queda 1500.5 y se rechaza por el paso: nunca 1.5005 ni 150050.
+            await pegar('#cuotas', '1.500,50');
+            expect(await valor(page, '#cuotas')).toBe(1500.5);
+            expect(await page.locator('#cuotas').evaluate((/** @type {HTMLInputElement} */ e) => e.validity.stepMismatch)).toBe(true);
+
+            for (const texto of ['1.50.0,5', '1,5,0', '15.00,50', '1.500,50 kg']) {
+                await pegar('#cantidad', texto, '7');
+                expect(await valor(page, '#cantidad'), texto).toBe(7);
+                await expect(page.getByRole('alert'), texto).toHaveText(`"${texto}" no se entiende como cantidad. Escribí la cantidad sin separador de miles, por ejemplo 1500 o 1500,50.`);
+                await expect(page.locator('#cantidad')).toHaveAttribute('aria-invalid', 'true');
+            }
+            await teclear(page, '#cantidad', '12');
+            await expect(page.getByRole('alert')).toHaveCount(0);
+            await expect(page.locator('#cantidad')).not.toHaveAttribute('aria-invalid', 'true');
+            expect(await valor(page, '#cantidad')).toBe(12);
+        });
+
+        test('arrastrar "1.500,50" a una cantidad vale lo mismo que pegarlo', async () => {
+            await abrir(page, `${CAMPOS}<p id="fuente" draggable="true">1.500,50</p><p id="fuente-mala" draggable="true">1.50.0,5</p>
+<script>document.querySelectorAll('[draggable]').forEach(function (p) { p.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', p.textContent); }); });</script>`);
+            await page.fill('#cantidad', '');
+            await page.dragAndDrop('#fuente', '#cantidad');
+            await expect.poll(() => valor(page, '#cantidad')).toBe(1500.5);
+            await page.fill('#cantidad', '7');
+            await page.dragAndDrop('#fuente-mala', '#cantidad');
+            await expect(page.getByRole('alert')).toHaveText('"1.50.0,5" no se entiende como cantidad. Escribí la cantidad sin separador de miles, por ejemplo 1500 o 1500,50.');
+            expect(await valor(page, '#cantidad')).toBe(7);
+        });
+
         test('la pantalla recibe los "input" con el valor bueno, también en campos creados por JS', async () => {
             await abrir(page);
             await teclear(page, '#cantidad', '9,5');

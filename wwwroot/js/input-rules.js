@@ -11,6 +11,8 @@
 // data-exige-montos="<selector del campo o de la zona>" (pantallas que leen el valor por JS sin enviar un formulario).
 // Todo type="number" (cantidades, porcentajes, enteros) conserva además la coma decimal que el navegador en inglés
 // descarta: "9,5" es 9.5 en cualquier idioma, sin aviso de ambigüedad ni topes. data-rule="none" también los excluye.
+// Pegado o arrastrado con miles y decimales ("1.500,50", "1.500.000") vale lo mismo que en el servidor; si no se entiende
+// ("1.50.0,5") el campo queda como estaba y se avisa.
 (function () {
     'use strict';
 
@@ -170,6 +172,23 @@
         return { valor: soloDigitos(texto), mal: !MILES.test(texto) };
     }
 
+    // Cantidad pegada o arrastrada con dos o más separadores: con los dos, el último es el decimal ("1.500,50" y "1,500.50"
+    // son 1500.50); uno solo repetido en grupos de tres es de miles ("1.500.000"). Sin tope de decimales: la precisión la
+    // valida el paso del campo o el servidor. null: no se entiende.
+    function leerCantidad(texto) {
+        var conDecimales = MILES_Y_DECIMALES.exec(texto);
+        if (conDecimales) return soloDigitos(conDecimales[1]) + (conDecimales[3] ? '.' + conDecimales[3] : '');
+        return MILES.test(texto) ? soloDigitos(texto) : null;
+    }
+
+    // El campo queda como estaba: se avisa hasta que se escriba otra cosa.
+    function rechazarCantidad(el, texto) {
+        el._irMal = true;
+        el._irTexto = texto;
+        el._irRechazado = true;
+        avisar(el);
+    }
+
     // ¿El texto reconstruido es lo que el navegador dice tener? Firefox normaliza la coma decimal ("9,500" es 9.5).
     function coincide(texto, valor, decimales) {
         var leido = leerMonto(texto, decimales).valor;
@@ -286,6 +305,13 @@
     // Con data vacío la coma no entró: WebKit, o Chromium cuando la tecla reemplazó lo seleccionado.
     document.addEventListener('input', function (e) {
         if (e.data !== '') comaSinEntrar = null;
+        var el = e.target;
+        if (el && el._irRechazado) {
+            el._irRechazado = false;
+            el._irMal = false;
+            el._irTexto = null;
+            quitarAviso(el);
+        }
     }, true);
 
     // Pegado desde una planilla o un comprobante ("$ 9.500,50"): el navegador perdería los separadores.
@@ -294,17 +320,45 @@
         if (!admiteComa(el) || !e.clipboardData) return;
         var texto = e.clipboardData.getData('text');
         if (!esMontoNumber(el)) {
-            if (!/^[^.,]*,[^.,]*$/.test(texto)) return;
-            e.preventDefault();
-            // Firefox ya entiende la coma: con el punto "1,500" quedaría escrito 1.500 y no 1.5.
+            if (/^[^.,]*,[^.,]*$/.test(texto)) {
+                e.preventDefault();
+                // Firefox ya entiende la coma: con el punto "1,500" quedaría escrito 1.500 y no 1.5.
+                texto = texto.trim();
+                document.execCommand('insertText', false, GECKO ? texto : texto.replace(',', '.'));
+                return;
+            }
+            // "1.500,50": Chromium y WebKit en inglés dejarían 1.5005 y Firefox lo vaciaría.
             texto = texto.trim();
-            document.execCommand('insertText', false, GECKO ? texto : texto.replace(',', '.'));
+            if ((texto.match(/[.,]/g) || []).length < 2) return;
+            e.preventDefault();
+            var cantidad = leerCantidad(texto);
+            if (cantidad == null) rechazarCantidad(el, texto);
+            else document.execCommand('insertText', false, cantidad);
             return;
         }
         texto = texto.replace(/\s|ARS|USD|U\$S|US\$|\$/gi, '');
         if (!/^-?\d[\d.,]*$/.test(texto) || !/[.,]/.test(texto)) return;
         e.preventDefault();
         escribirMonto(el, texto);
+    }, true);
+
+    // Texto arrastrado a una cantidad: el navegador lo trata como el pegado ("1.500,50" quedaría 1.5005). Reemplaza el valor.
+    // Un importe no pasa por acá: lo arrastrado se lee y se avisa como lo tecleado.
+    document.addEventListener('drop', function (e) {
+        var el = e.target;
+        if (!admiteComa(el) || esMontoNumber(el) || !e.dataTransfer) return;
+        var texto = (e.dataTransfer.getData('text') || '').trim();
+        var separadores = (texto.match(/[.,]/g) || []).length;
+        if (!separadores || (separadores === 1 && texto.indexOf(',') === -1)) return;
+        e.preventDefault();
+        el.focus();
+        var cantidad = separadores === 1 ? (/^-?\d*,\d*$/.test(texto) ? texto.replace(',', '.') : null) : leerCantidad(texto);
+        if (cantidad == null) {
+            rechazarCantidad(el, texto);
+            return;
+        }
+        ponerValor(el, cantidad);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
     }, true);
 
     function sinCorregir(el) {
@@ -344,9 +398,9 @@
             var decimal = decimalesDe(el) > 2 ? partes[1] + '0' : partes[1].slice(0, 2);
             return '"' + texto + '" es ambiguo: escribí ' + partes.join('') + ' si son miles, o ' + partes[0] + ',' + decimal + ' si son decimales.';
         }
-        var esCantidad = /cantidad/i.test(el.name);
-        return (texto ? '"' + texto + '" no se entiende como ' + (esCantidad ? 'cantidad' : 'importe') + '. ' : '') +
-            'Escribí ' + (esCantidad ? 'la cantidad' : 'el importe') + ' sin separador de miles, por ejemplo 1500 o 1500,50.';
+        var que = /cantidad/i.test(el.name) ? 'cantidad' : esMontoNumber(el) ? 'importe' : 'número';
+        return (texto ? '"' + texto + '" no se entiende como ' + que + '. ' : '') +
+            'Escribí ' + (que === 'cantidad' ? 'la ' : 'el ') + que + ' sin separador de miles, por ejemplo 1500 o 1500,50.';
     }
 
     function describir(el, id, agregar) {
