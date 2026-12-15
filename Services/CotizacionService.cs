@@ -86,7 +86,9 @@ public sealed class CotizacionService : ICotizacionService
         // Fase 4.9 (Codex N2, F3): un presupuesto en USD se calcula y se guarda con la cotización que estaba vigente AL GUARDAR. El bloqueo de
         // cargas manuales (que también toma la publicación automática) se pide antes de resolver la cotización y dura hasta el commit, igual que
         // al convertir o al configurar el crédito: ninguna cotización nueva se publica entre la simulación y el guardado.
+        // R-D2: el reemplazo de la cotización del intento anterior va en la misma transacción que la nueva.
         await using var transaccionPacto = request.Simulacion.MonedaComercial == CodigoMoneda.USD
+                                           || (request.ReemplazaCotizacionId.HasValue && _context.Database.CurrentTransaction is null)
             ? await _context.Database.BeginTransactionAsync(cancellationToken)
             : null;
         if (transaccionPacto is not null)
@@ -208,6 +210,9 @@ public sealed class CotizacionService : ICotizacionService
             }
         }
 
+        if (request.ReemplazaCotizacionId is int reemplazadaId && reemplazadaId != cotizacion.Id)
+            await MarcarReemplazadaAsync(reemplazadaId, cotizacion, cancellationToken);
+
         if (transaccionPacto is not null)
             await transaccionPacto.CommitAsync(cancellationToken);
 
@@ -217,6 +222,34 @@ public sealed class CotizacionService : ICotizacionService
             cotizacion.CreatedBy);
 
         return (await ObtenerAsync(cotizacion.Id, cancellationToken))!;
+    }
+
+    /// <summary>
+    /// R-D2 (decisión del propietario, 2026-12-15): la cotización del intento anterior de pasar a venta queda cancelada como
+    /// reemplazada por la nueva, sin pedir <c>cotizaciones.cancel</c> y sin dar ese permiso: solo la que sigue emitida y guardó
+    /// el mismo usuario. La condición va en el propio UPDATE, así que una que se convirtió en venta o se canceló mientras tanto
+    /// no se toca. No se borra ni se reescribe: conserva su contenido y el motivo nombra a la nueva.
+    /// </summary>
+    private async Task MarcarReemplazadaAsync(int reemplazadaId, Cotizacion nueva, CancellationToken cancellationToken)
+    {
+        var usuario = nueva.CreatedBy;
+        var motivo = $"Reemplazada por {nueva.Numero} en un nuevo intento de pasarla a venta";
+        var ahora = DateTime.UtcNow;
+
+        var marcadas = await _context.Cotizaciones
+            .Where(c => c.Id == reemplazadaId && !c.IsDeleted && c.Estado == EstadoCotizacion.Emitida && c.CreatedBy == usuario)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Estado, EstadoCotizacion.Cancelada)
+                .SetProperty(c => c.MotivoCancelacion, motivo)
+                .SetProperty(c => c.UpdatedAt, ahora)
+                .SetProperty(c => c.UpdatedBy, usuario), cancellationToken);
+
+        if (marcadas == 1)
+            _logger.LogInformation("Cotizacion {Id} reemplazada por {Numero} ({Usuario}).", reemplazadaId, nueva.Numero, usuario);
+        else
+            _logger.LogInformation(
+                "Cotizacion {Id} no se marcó como reemplazada por {Numero}: no está emitida o la guardó otro usuario.",
+                reemplazadaId, nueva.Numero);
     }
 
     /// <summary>
