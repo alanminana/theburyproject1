@@ -24,7 +24,7 @@
     - asignaciones que otorga (Rol, PermisoOtorgado);
     - asignaciones omitidas porque el rol ya tenia el permiso nuevo quitado (Rol, PermisoOmitido, Motivo);
     - roles con un permiso nuevo vigente SIN su equivalente, para revisar en Seguridad (Rol, PermisoSinEquivalente). Aparecen,
-      por ejemplo, si el sembrador ya corrio (servicio migrate) sobre un rol al que el propietario le habia quitado clientes.update;
+      por ejemplo, si a un rol se le dio a mano un permiso nuevo y despues se le quito el equivalente;
     - el resumen (AccionesCreadas, AsignacionesInsertadas, AsignacionesOmitidas, ParaRevisar, DryRun).
 
   Uso (sqlcmd; -v es obligatorio para evitar correrlo sin querer):

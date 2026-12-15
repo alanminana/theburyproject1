@@ -575,11 +575,10 @@ public static class RolesPermisosSeeder
                 });
 
             // Documentos: gestiona plantillas y reglas, pero no los tipos documentales (alta/baja de clases de documento).
-            // DEF-01: «Regenerar firmados» va a quien ya regeneraba (generate). Los permisos nuevos de documentos de cliente
-            // (verifydocs/rejectdocs/deletedocs) le llegan con el grant en bloque de «clientes», igual que «update».
+            // DEF-01: «Regenerar firmados» y los permisos de documentos de cliente se otorgan por equivalencia (ver PermisosPorEquivalencia).
             await AsignarPermisosEspecificosAsync(context, gerenteRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "documentos", new[] { "view", "generate", "reprint", "sign", "cancel", "managetemplates", "managerules", "regeneratesigned" } }
+                { "documentos", new[] { "view", "generate", "reprint", "sign", "cancel", "managetemplates", "managerules" } }
             });
         }
 
@@ -593,10 +592,10 @@ public static class RolesPermisosSeeder
                 { "ventas", new[] { "view", "create", "requestexception", VentaConstants.PermisoEditarBorrador.Accion } },
                 { "creditos", new[] { "view", "viewinstallments", "configure" } },
                 { "cotizaciones", new[] { "view", "create", "update", "convert" } },
-                // DEF-01: verificar, rechazar y eliminar documentos antes colgaban de «update»; se le dan los tres para que no pierda acceso.
-                { "clientes", new[] { "view", "create", "update", "viewdocs", "uploaddocs", "verifydocs", "rejectdocs", "deletedocs" } },
-                // DEF-01: «Regenerar firmados» va a quien ya regeneraba (documentos.generate), así nadie pierde acceso el día del cambio.
-                { "documentos", new[] { "view", "generate", "reprint", "sign", "regeneratesigned" } },
+                // DEF-01: verificar, rechazar y eliminar documentos (antes colgaban de «update») y «Regenerar firmados» (antes de
+                // «generate») le llegan por equivalencia (ver PermisosPorEquivalencia), así no pierde acceso el día del cambio.
+                { "clientes", new[] { "view", "create", "update", "viewdocs", "uploaddocs" } },
+                { "documentos", new[] { "view", "generate", "reprint", "sign" } },
                 { "productos", new[] { "view" } },
                 { "categorias", new[] { "view" } },
                 { "marcas", new[] { "view" } },
@@ -687,6 +686,68 @@ public static class RolesPermisosSeeder
         }
 
         await context.SaveChangesAsync();
+
+        await OtorgarPermisosPorEquivalenciaAsync(context, modulos);
+    }
+
+    /// <summary>
+    /// DEF-01: acciones que separan una capacidad que antes daba otro permiso. No se asignan por nombre de rol sino por
+    /// EQUIVALENCIA, con la misma regla que <c>scripts/sql/def01-permisos-documentales.sql</c>: las recibe cualquier rol (del
+    /// sistema o creado desde Seguridad) que tenga VIGENTE el permiso con el que hacía la acción y ninguna fila del permiso nuevo
+    /// (si se la quitaron desde Seguridad, se respeta). Así nadie gana ni pierde acceso aunque los roles se hayan ajustado: un
+    /// Vendedor al que le quitaron «clientes.update» no recibe «clientes.verifydocs».
+    /// </summary>
+    private static readonly (string Permiso, string[] Equivalentes)[] PermisosPorEquivalencia =
+    {
+        ("clientes.verifydocs", new[] { "clientes.update", "clientes.edit" }),
+        ("clientes.rejectdocs", new[] { "clientes.update", "clientes.edit" }),
+        ("clientes.deletedocs", new[] { "clientes.update", "clientes.edit" }),
+        ("documentos.regeneratesigned", new[] { "documentos.generate" })
+    };
+
+    private static bool SeOtorgaPorEquivalencia(string claimValue) =>
+        PermisosPorEquivalencia.Any(p => string.Equals(p.Permiso, claimValue, StringComparison.Ordinal));
+
+    private static async Task OtorgarPermisosPorEquivalenciaAsync(AppDbContext context, List<ModuloSistema> modulos)
+    {
+        var todas = await context.RolPermisos.IgnoreQueryFilters().ToListAsync();
+        var rolesExistentes = (await context.Roles.AsNoTracking().Select(r => r.Id).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (permiso, equivalentes) in PermisosPorEquivalencia)
+        {
+            var partes = permiso.Split('.');
+            var modulo = modulos.FirstOrDefault(m => Canon(m.Clave) == partes[0]);
+            var accion = modulo?.Acciones.FirstOrDefault(a => Canon(a.Clave) == partes[1] && !a.IsDeleted && a.Activa);
+            if (modulo == null || accion == null)
+                continue;
+
+            var candidatos = todas
+                .Where(rp => !rp.IsDeleted && equivalentes.Contains(Canon(rp.ClaimValue ?? string.Empty)) && rolesExistentes.Contains(rp.RoleId))
+                .Select(rp => rp.RoleId)
+                .Distinct(StringComparer.Ordinal)
+                .ToList(); // se materializa: el bucle agrega a «todas»
+
+            foreach (var roleId in candidatos)
+            {
+                var yaTieneFila = todas.Any(rp => rp.RoleId == roleId
+                    && (rp.AccionId == accion.Id || Canon(rp.ClaimValue ?? string.Empty) == permiso));
+                if (yaTieneFila)
+                    continue;
+
+                var nuevo = new RolPermiso
+                {
+                    RoleId = roleId,
+                    ModuloId = modulo.Id,
+                    AccionId = accion.Id,
+                    ClaimValue = permiso,
+                    IsDeleted = false
+                };
+                context.RolPermisos.Add(nuevo);
+                todas.Add(nuevo);
+            }
+        }
+
+        await context.SaveChangesAsync();
     }
 
     private static async Task<Dictionary<(int ModuloId, int AccionId), RolPermiso>> LoadPermisosRoleAsync(AppDbContext context, string roleId)
@@ -708,6 +769,10 @@ public static class RolesPermisosSeeder
     {
         var key = (modulo.Id, accion.Id);
         var claimValue = ClaimValue(modulo.Clave, accion.Clave);
+
+        // DEF-01: estas acciones nunca se crean por nombre de rol (tampoco en los grants en bloque); ver PermisosPorEquivalencia.
+        if (SeOtorgaPorEquivalencia(claimValue))
+            return;
 
         if (!existingByKey.TryGetValue(key, out var permiso))
         {

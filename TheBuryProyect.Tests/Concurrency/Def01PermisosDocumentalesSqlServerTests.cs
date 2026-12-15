@@ -15,7 +15,7 @@ namespace TheBuryProject.Tests.Concurrency;
 // migraciones) y el sembrador actual, en un catálogo descartable propio ("<catálogo>_def01"). Se reconstruye la base ANTERIOR al cambio
 // (sin las 4 acciones ni sus asignaciones), con roles propios y un permiso quitado por el propietario, y se comprueba: el ensayo
 // (DryRun=1) no deja cambios; la aplicación otorga exactamente por equivalencia; la segunda corrida no inserta nada; un permiso nuevo
-// quitado después no se revive; y si el sembrador da a un rol del sistema un permiso nuevo sin su equivalente, el script lo informa.
+// quitado después no se revive; y el sembrador, corrido después, otorga por la misma equivalencia (nada para revisar).
 //
 // Mismo gate que los demás harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL con catálogo "qa_fin_conc*". Con DEF01_CONSERVAR_CATALOGO=1
 // el catálogo no se borra al terminar (para repetir el ensayo a mano con sqlcmd en el mismo contenedor descartable).
@@ -258,9 +258,9 @@ public class Def01PermisosDocumentalesSqlServerTests
                 Assert.DoesNotContain("clientes.deletedocs", await NuevosVigentesAsync(cn, "Gerente"));
             }
 
-            // 7) Despliegue con el servicio migrate: el sembrador corre después del script. No duplica asignaciones ni revive lo quitado, pero
-            //    da al Vendedor los permisos de documentos de cliente aunque ya no tenga clientes.update (limitación documentada): el script
-            //    lo informa para que el propietario lo revise en Seguridad.
+            // 7) Despliegue con el servicio migrate: el sembrador corre después del script. No duplica asignaciones, no revive lo quitado y
+            //    otorga por la misma equivalencia que el script: el Vendedor, sin clientes.update, no recibe los permisos de documentos de
+            //    cliente (revisión de Codex del candidato 2). El script no encuentra nada para revisar.
             await using (var ctx = new AppDbContext(options))
                 await SembrarAsync(ctx);
             await using (var cn = new SqlConnection(cs))
@@ -269,10 +269,13 @@ public class Def01PermisosDocumentalesSqlServerTests
                 Assert.Equal(0, await EscalarAsync<int>(cn,
                     "SELECT COUNT(*) FROM (SELECT RoleId, AccionId FROM RolPermisos GROUP BY RoleId, AccionId HAVING COUNT(*) > 1) d"));
                 Assert.DoesNotContain("clientes.deletedocs", await NuevosVigentesAsync(cn, "Gerente"));
+                var vendedor = await NuevosVigentesAsync(cn, "Vendedor");
+                foreach (var n in DeCliente)
+                    Assert.DoesNotContain(n, vendedor);
             }
             var revision = await EjecutarScriptAsync(cs, dryRun: true);
             Assert.Equal(0, revision.AsignacionesInsertadas);
-            Assert.Equal(DeCliente.Select(n => ("Vendedor", n)).ToList(), revision.ParaRevisar);
+            Assert.Empty(revision.ParaRevisar);
         }
         finally
         {

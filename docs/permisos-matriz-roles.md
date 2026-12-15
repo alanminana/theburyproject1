@@ -1013,5 +1013,5 @@ Las bases reales arrancan con `Database:InitializeOnStartup=false`: el sembrador
 
 Notas:
 
-- Si el despliegue usa el servicio `migrate` (Docker), el sembrador corre ahí y ya crea las acciones y las asigna a los roles del sistema por su lista (SuperAdmin, Administrador, Gerente, Vendedor), aunque el propietario le haya quitado antes `clientes.update` o `documentos.generate` a ese rol; a los roles creados desde Seguridad no les da nada. El script igual es necesario (roles propios) y en su salida «sin equivalente» muestra esos casos para revisarlos. El sembrador no revive lo quitado: solo crea una asignación la primera vez que aparece para el rol.
+- Si el despliegue usa el servicio `migrate` (Docker), el sembrador corre ahí, crea las acciones y las otorga con la misma regla de equivalencia que el script, a cualquier rol (del sistema o propio) con el equivalente vigente: un rol al que el propietario le quitó `clientes.update` o `documentos.generate` no recibe la acción nueva. Correr el script después no cambia nada (resumen en cero). El sembrador no revive lo quitado.
 - Ensayo de referencia (SQL Server descartable, base reconstruida al estado anterior con roles propios): `Def01PermisosDocumentalesSqlServerTests` y la salida de `sqlcmd` guardada en `QA-AUDITORIA/cierre-final-20261215/permisos-doc/`.
