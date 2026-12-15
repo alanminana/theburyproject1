@@ -60,7 +60,8 @@ async function montar(page) {
     const errores = [];
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
     page.on('pageerror', (e) => errores.push(e.message));
-    const scripts = ['csp-actions.js', 'shared-ui.js', 'ordencompra-details.js'];
+    // Mismo orden que _Layout: input-rules.js también corre en la página real (sin él, «9,5» depende del Chromium de cada sistema).
+    const scripts = ['csp-actions.js', 'shared-ui.js', 'input-rules.js', 'ordencompra-details.js'];
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/shared-components.css"></head><body class="bg-slate-950 text-slate-100">
 ${RECEPCION}${PARTIAL}${scripts.map((s) => `<script src="/${s}"></script>`).join('')}</body></html>`;
