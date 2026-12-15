@@ -19,6 +19,12 @@ namespace TheBuryProject.ViewModels
         public int PageNumber { get; set; } = 1;
         public int PageSize { get; set; } = 25;
 
+        /// <summary>
+        /// La consulta del listado falló: la vista muestra un error persistente con «Reintentar», no el estado vacío
+        /// («Todavía no cargaste proveedores»), que haría creer que no hay datos.
+        /// </summary>
+        public bool ErrorCarga { get; set; }
+
         // Asociaciones para el modal de creación
         public List<SelectListItem> CategoriasDisponibles { get; set; } = new();
         public List<SelectListItem> MarcasDisponibles { get; set; } = new();
