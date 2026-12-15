@@ -412,8 +412,14 @@
                 const bloqueadoHasta = bloqueadoHastaInput?.value || '';
                 if (!motivo) errors.push('El motivo de bloqueo es requerido.');
                 if (bloqueadoHasta) {
-                    const bloqueoDate = new Date(bloqueadoHasta);
-                    if (Number.isNaN(bloqueoDate.getTime()) || bloqueoDate.getTime() <= Date.now()) {
+                    // El servidor toma la hora elegida como hora comercial argentina: se compara con esa hora, no con la del navegador
+                    // (con la PC en UTC u otro país, un bloqueo de pocos minutos se rechazaba como pasado). Sin el helper, como antes.
+                    const ahora = window.TheBury?.ahoraComercial?.();
+                    const formatoValido = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(bloqueadoHasta);
+                    const pasado = ahora
+                        ? (bloqueadoHasta + ':00').slice(0, 19) <= ahora.iso
+                        : new Date(bloqueadoHasta).getTime() <= Date.now();
+                    if (!formatoValido || pasado) {
                         errors.push('La fecha de bloqueo debe ser posterior a la fecha actual.');
                     }
                 }

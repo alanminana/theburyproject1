@@ -86,21 +86,26 @@
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div class="min-w-0">
                 <h2 class="text-base font-bold text-white">Listado de proveedores</h2>
-                <p class="text-sm text-slate-400" aria-live="polite">
-                    @total @(total == 1 ? "proveedor" : "proveedores")
-                    @if (total > 0)
-                    {
-                        <span>· @activos @(activos == 1 ? "activo" : "activos")</span>
-                    }
-                    @if (filtroProvActivo)
-                    {
-                        <span>· con filtros aplicados</span>
-                    }
-                </p>
+                @* Si la carga falló no hay conteo real: «0 proveedores» haría creer que no hay datos. *@
+                @if (!Model.ErrorCarga)
+                {
+                    <p class="text-sm text-slate-400" aria-live="polite">
+                        @total @(total == 1 ? "proveedor" : "proveedores")
+                        @if (total > 0)
+                        {
+                            <span>· @activos @(activos == 1 ? "activo" : "activos")</span>
+                        }
+                        @if (filtroProvActivo)
+                        {
+                            <span>· con filtros aplicados</span>
+                        }
+                    </p>
+                }
             </div>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
-                @* Sin proveedores cargados el estado vacío ya ofrece la acción: un solo CTA primario por pantalla. *@
-                @if (puedeCrear && (proveedores.Any() || filtroProvActivo))
+                @* Sin proveedores cargados el estado vacío ya ofrece la acción: un solo CTA primario por pantalla.
+                   Con la carga fallida no se ofrece el alta: el error no es un listado vacío. *@
+                @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo))
                 {
                     <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create"
                             class="btn-erp-primary btn-sm prov-touch sm:w-auto">
@@ -157,7 +162,23 @@
         </noscript>
     </form>
 
-    @if (proveedores.Any())
+    @if (Model.ErrorCarga)
+    {
+        @* Error de carga persistente (no es un toast que se oculta) y distinto del listado vacío: sin el alta como CTA.
+           «Reintentar» vuelve a pedir la misma página con los mismos filtros. *@
+        <div class="flex flex-col items-center justify-center py-16 px-6 text-center" role="alert" data-proveedor-error-carga>
+            <div class="w-14 h-14 bg-slate-800 rounded-full flex items-center justify-center mb-4">
+                <span class="material-symbols-outlined text-red-400 text-3xl" aria-hidden="true">cloud_off</span>
+            </div>
+            <h3 class="text-lg font-bold text-white">No pudimos cargar los proveedores</h3>
+            <p class="text-slate-400 max-w-sm mt-1">Ocurrió un error al consultar el listado. Probá de nuevo en unos segundos; si sigue fallando, avisá a quien administra el sistema.</p>
+            <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber)" class="btn-erp-secondary btn-sm no-underline mt-5">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+                Reintentar
+            </a>
+        </div>
+    }
+    else if (proveedores.Any())
     {
         <p data-oc-scroll-hint hidden class="px-5 pt-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 lg:hidden">
             Deslizá la tabla para ver contacto y acciones completas.

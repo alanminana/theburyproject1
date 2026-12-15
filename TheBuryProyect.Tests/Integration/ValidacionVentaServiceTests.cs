@@ -861,6 +861,30 @@ public class ValidacionVentaServiceTests : IDisposable
         Assert.Equal(1, _fakeBcra.CallCount);
         Assert.Equal(0, _fakeBcra.ForzarCallCount);
     }
+
+    [Theory]
+    [InlineData(500)]
+    [InlineData(2000)]
+    public async Task EvaluarSinActualizar_NoRefrescaBcra_YDaElMismoResultadoQueLaValidacion(int monto)
+    {
+        // Vista previa del Cotizador (GET con cotizaciones.view): mismas reglas, sin consultar ni guardar BCRA/Veraz.
+        var cliente = await SeedClienteAsync();
+        _stubAptitud.ResultadoAptitud = AptitudApto(cupoDisponible: 1000m);
+        _stubAptitud.CupoDisponible = 1000m;
+
+        var previa = await _service.EvaluarVentaCreditoPersonalSinActualizarAsync(cliente.Id, monto);
+        Assert.Equal(0, _fakeBcra.CallCount);
+        Assert.Equal(0, _fakeBcra.ForzarCallCount);
+
+        var validacion = await _service.ValidarVentaCreditoPersonalAsync(cliente.Id, monto);
+        Assert.Equal(1, _fakeBcra.CallCount);
+        Assert.Equal(validacion.NoViable, previa.NoViable);
+        Assert.Equal(validacion.RequiereAutorizacion, previa.RequiereAutorizacion);
+        Assert.Equal(validacion.PuedeProceeder, previa.PuedeProceeder);
+        Assert.Equal(
+            validacion.RequisitosPendientes.Select(r => r.Descripcion),
+            previa.RequisitosPendientes.Select(r => r.Descripcion));
+    }
 }
 
 // ---------------------------------------------------------------------------

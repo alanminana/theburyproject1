@@ -80,8 +80,17 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener listado de proveedores");
-                TempData["Error"] = "Error al cargar los proveedores. Intentá nuevamente.";
-                return View("Index_tw", new ProveedorFilterViewModel());
+                // Estado de error propio de la vista (persistente, con «Reintentar» sobre los mismos filtros): un aviso que
+                // se oculta solo dejaba debajo el estado vacío y parecía que no había proveedores.
+                return View("Index_tw", new ProveedorFilterViewModel
+                {
+                    ErrorCarga = true,
+                    SearchTerm = searchTerm,
+                    SoloActivos = soloActivos,
+                    OrderBy = orderBy,
+                    OrderDirection = orderDirection,
+                    PageNumber = Math.Max(1, pageNumber)
+                });
             }
         }
 

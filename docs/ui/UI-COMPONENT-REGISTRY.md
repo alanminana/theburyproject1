@@ -26,6 +26,7 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Tokens ERP | `css/theme-ml.css` (`--erp-*`) | Superficies, bordes, texto y primario. Se definen **solo** ahí; el archivo no redefine componentes. | canónico |
 | Utilidades Tailwind v4 | `css/tailwind-input.css` → `css/tailwind.css` (generado, versionado) | `npm run css:build` / `css:check` (`AGENTS.md` → "CSS compilado"). Hay 73 clases usadas en código que se excluyen a propósito (pendientes de revisión visual, lista en la fuente): no tienen efecto. | canónico |
 | Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link. Estructura: `#erp-app-shell` > `aside#sidebar` + `#erp-columna` > `header` + `main#main-content` (único contenedor con scroll, `data-moneda-raiz`; el header queda fuera). | canónico |
+| Botón flotante de reporte | `css/layout.css` (`.floating-ticket-action`, `.is-apartado`, `scroll-padding-bottom` de `#main-content` a más de 1400 px), `js/floating-ticket-action.js` | Solo visible a más de 1400 px. Se aparta (visibility) mientras tapa un botón o enlace del contenido (al menos ¼ de su ancho, fuera de tablas) o el elemento con foco; el foco por teclado deja libre su franja (WCAG 2.4.11). Prueba: `e2e-js/boton-flotante-reporte.spec.js`. Candidato a integrarse en `js/layout.js`. | canónico |
 | Fuentes | `css/local-fonts.css`, `wwwroot/fonts` | Inter, Hanken Grotesk, JetBrains Mono y Material Symbols, todas locales. No enlazar Google Fonts en vistas: la CSP no lo permite. | canónico |
 | Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-shell*`, `erp-table`, alto del shell y ajustes táctiles) | El andamiaje sin consumidores (`erp-page-header`, `erp-filter-*`, `erp-kpi-*`, `erp-modal-*`, `erp-empty-state`, `erp-mobile-card`) se retiró en GLOB-02B. | canónico |
 
@@ -85,7 +86,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `data-action`, `data-toggle`, `data-hide`, `data-fn`… | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). | canónico |
 | CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen. No añadirlo a mano. | canónico |
 | `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. Además repone la coma decimal en todo `type="number"` editable, salvo `data-rule="none"`. | canónico |
-| `data-fecha` (`hoy`, `hoy-libre`) | `fecha-defaults.js` | Defaults de fecha. 17 vistas. | canónico |
+| `data-fecha` (`hoy`, `hoy-libre`) | `fecha-defaults.js` | Defaults de fecha en día/hora comercial argentina (no la del navegador); expone `TheBury.ahoraComercial()` para validar contra la hora del servidor. 17 vistas. | canónico |
 | Token de cotización | `token-monetario.js` + VC `TokenMonetario` | Contrato del modo dolarizado; no quitar. | canónico |
 | Fixes jQuery Validate | `jquery-validate-{defaults,number-es-ar,step-fix,messages-es}.js` + `_ValidationScriptsPartial` | Formularios con validación cliente: usar el parcial. Los mensajes van como texto (`escapeHtml`) y los campos de afuera del formulario (`form="…"`) los valida el servidor. | canónico |
 

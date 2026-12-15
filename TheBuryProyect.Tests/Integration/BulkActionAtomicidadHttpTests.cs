@@ -248,6 +248,11 @@ public class BulkActionAtomicidadHttpTests : IClassFixture<FaultyUserManagerFact
         Assert.Equal(revertidosAntes + 1, await EventosAuditoriaAsync("Revertido"));
         foreach (var id in _ids)
             Assert.True((await EstadoAsync(id)).Activo);
+
+        // B7 R5: el motivo que se informa y se audita está en español (antes «Optimistic concurrency failure, object has been modified.»).
+        var evento = await UltimoEventoAsync("Revertido");
+        Assert.DoesNotContain("Optimistic", evento.Detalle);
+        Assert.Contains("otra operación modificó el mismo registro al mismo tiempo", evento.Detalle);
     }
 
     // ───────────────────────── 9. rechazo total por autorización ─────────────────────────

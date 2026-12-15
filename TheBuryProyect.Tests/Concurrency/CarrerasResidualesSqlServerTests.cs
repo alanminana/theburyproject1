@@ -129,6 +129,16 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
     /// <summary>Eliminar bloquea la venta antes de leerla: se detiene ahí, con la otra operación ya leída y validada.</summary>
     private static readonly Func<string, bool> Bloquea = Escribe("FROM [Ventas] WITH (UPDLOCK");
 
+    /// <summary>
+    /// Confirmar (dos pasos) se detiene al pedir el lock de la venta, antes de leerla y de tocar el stock (cierre residual 2026-12-15). Sin ese
+    /// lock (código anterior) no lo pide y se detiene en su primer guardado.
+    /// </summary>
+    private static readonly Func<string, bool> ConfirmarTomaLaVenta = Escribe("FROM [Ventas] WITH (UPDLOCK", "UPDATE [Ventas]");
+
+    /// <summary>Cancelar toma el lock de la venta con un UPDATE (ExecuteUpdate) antes de leerla.</summary>
+    private static bool CancelarTomaLaVenta(string sql) =>
+        sql.Contains("UPDATE [v]", StringComparison.Ordinal) && sql.Contains("FROM [Ventas] AS [v]", StringComparison.Ordinal);
+
     [SqlServerConcFact(DisplayName = "[CRES-04] eliminar una venta mientras se confirma: un solo desenlace, con la unidad, el stock y la caja de acuerdo")]
     public async Task EliminarMientrasSeConfirma_UnSoloDesenlace()
     {
@@ -137,7 +147,7 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
             var (ventaId, productoId, unidadId) = await SembrarVentaConUnidadAsync();
 
             var (eliminar, confirmar) = await EnCarreraAsync(orden, Bloquea, s => EliminarAsync(s, ventaId),
-                Escribe("UPDATE [Ventas]"), async s => await s.GetRequiredService<IVentaService>().ConfirmarVentaAsync(ventaId) ? Ok : "no encontrada");
+                ConfirmarTomaLaVenta, s => ConfirmarAsync(s, ventaId));
 
             Assert.Single(new[] { eliminar, confirmar }, r => r == Ok);
             var confirmada = confirmar == Ok;
@@ -263,6 +273,49 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
         Assert.Equal(Ok, await EjecutarAsync(s => VenderUnidadAsync(s, otroCliente, productoId, unidadId), null));
     }
 
+    /// <summary>
+    /// Cierre residual 2026-12-15 (A2): confirmar en dos pasos leía la venta sin lock, descontaba el stock y recién al guardar tocaba la venta;
+    /// cancelar toma la venta y después los productos. Sin RCSI, a la vez se interbloqueaban (la víctima veía «Transaction … was deadlocked»), y
+    /// con la venta ya cancelada confirmar fallaba por concurrencia optimista (texto técnico en inglés). Ahora confirmar toma la venta antes de
+    /// leerla (orden Cliente -> Venta, el de «Confirmar y facturar», eliminar y cancelar): se serializan, la que pierde recibe un mensaje de
+    /// negocio, y estado, stock y caja quedan de acuerdo. «A la vez» se repite porque el interbloqueo dependía del instante.
+    /// </summary>
+    [SqlServerConcFact(DisplayName = "[CRES-09] confirmar y cancelar a la vez una venta directa: sin interbloqueo ni error técnico; la que pierde recibe un mensaje de negocio y estado, stock y caja quedan de acuerdo")]
+    public async Task ConfirmarYCancelarALaVez_SinErrorTecnico()
+    {
+        foreach (var orden in Enum.GetValues<Orden>())
+        for (var ronda = 0; ronda < (orden == Orden.ALaVez ? 3 : 1); ronda++)
+        {
+            var (clienteId, productoId) = (await SembrarClienteAsync(), await SembrarProductoAsync());
+            var ventaId = await EjecutarConIdAsync(async s => (await s.GetRequiredService<IVentaService>().CreateAsync(new VentaViewModel
+            {
+                ClienteId = clienteId, FechaVenta = DateTime.UtcNow, TipoPago = TipoPago.Efectivo, IdempotencyKey = Guid.NewGuid(),
+                Detalles = [new() { ProductoId = productoId, Cantidad = 1, PrecioUnitario = Precio, Subtotal = Precio }]
+            })).Id);
+
+            var (cancelar, confirmar) = await EnCarreraAsync(orden, CancelarTomaLaVenta, s => CancelarAsync(s, ventaId),
+                ConfirmarTomaLaVenta, s => ConfirmarAsync(s, ventaId));
+
+            Assert.DoesNotContain("ERROR TÉCNICO", cancelar + confirmar);
+            Assert.True(cancelar == Ok || confirmar == Ok, "Ninguna de las dos terminó.");
+            if (orden == Orden.PrimeroA)
+                Assert.Equal(Ok, cancelar); // y confirmar lee la venta cancelada bajo el lock y la rechaza
+            if (orden == Orden.PrimeroB)
+                Assert.Equal((Ok, Ok), (cancelar, confirmar)); // se cancela la venta ya confirmada
+
+            var (canceloOk, confirmoOk) = (cancelar == Ok, confirmar == Ok);
+            var (estado, stock, salidas, caja) = await ConContextoAsync(async c => (
+                await c.Ventas.Where(v => v.Id == ventaId).Select(v => v.Estado).SingleAsync(),
+                await c.Productos.Where(p => p.Id == productoId).Select(p => p.StockActual).SingleAsync(),
+                await c.MovimientosStock.CountAsync(m => m.ProductoId == productoId && m.Tipo == TipoMovimiento.Salida),
+                await c.MovimientosCaja.CountAsync(m => m.VentaId == ventaId)));
+            Assert.Equal(canceloOk
+                    ? (EstadoVenta.Cancelada, 10m, confirmoOk ? 1 : 0, confirmoOk ? 2 : 0)
+                    : (EstadoVenta.Confirmada, 9m, 1, 1),
+                (estado, stock, salidas, caja));
+        }
+    }
+
     // ------------------------------------------------------------------ carrera
 
     private GatePlan? _planA, _planB;
@@ -331,6 +384,18 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
 
     private static async Task<string> EliminarAsync(IServiceProvider s, int ventaId) =>
         await s.GetRequiredService<IVentaService>().DeleteAsync(ventaId) ? Ok : "no encontrada";
+
+    private static async Task<string> ConfirmarAsync(IServiceProvider s, int ventaId) =>
+        await s.GetRequiredService<IVentaService>().ConfirmarVentaAsync(ventaId) ? Ok : "no encontrada";
+
+    private static async Task<string> CancelarAsync(IServiceProvider s, int ventaId) =>
+        await s.GetRequiredService<IVentaService>().CancelarVentaAsync(ventaId, "QA CRES-09") ? Ok : "no encontrada";
+
+    private async Task<int> EjecutarConIdAsync(Func<IServiceProvider, Task<int>> operacion)
+    {
+        using var scope = fx.Services.CreateScope();
+        return await operacion(scope.ServiceProvider);
+    }
 
     private static async Task<string> ConvertirAsync(IServiceProvider s, int cotizacionId)
     {

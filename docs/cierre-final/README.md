@@ -7,6 +7,7 @@ Documentos del cierre técnico, funcional y operativo. No se inicia otra moderni
 | [aceptacion-propietario.md](aceptacion-propietario.md) | C1 a C6: recorrido visual, dispositivos físicos, accesibilidad, impresión, Mercado Libre real y licencias |
 | [preparacion-produccion.md](preparacion-produccion.md) | D1 a D7: decisiones fiscales y legales, servidor, respaldos, migraciones, despliegue con piloto y bloqueos del dólar |
 | [previsualizacion.md](previsualizacion.md) | B6: instancia propia para revisar una versión con datos sintéticos |
+| [ultima-tanda.md](ultima-tanda.md) | Decisiones tomadas pendientes de implementar en la última tanda (R-D1 a R-D4, P9, P11 y O-1) |
 
 Herramientas de diagnóstico de solo lectura (no reparan nada; cualquier corrección de datos históricos requiere autorización):
 

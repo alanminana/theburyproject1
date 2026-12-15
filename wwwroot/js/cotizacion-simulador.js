@@ -89,7 +89,8 @@
         bestKey: null,
         pendingDeleteIndex: null,
         cotizacionGuardadaId: null,
-        guardadaParaConfirmar: null,
+        // Cotización que guardó el último intento de pasar a venta ({ data, huella, convertida }): ver guardarParaContinuar().
+        intentoGuardado: null,
         huellaUltimoGuardado: null,
         cotizacionGuardadaClienteId: null,
         busy: false,
@@ -1378,7 +1379,8 @@
     async function abrirModalFacturar() {
         clearFeedback();
         if (!state.cotizacionGuardadaId) {
-            const data = await guardarCotizacion({ silencioso: true });
+            // La misma cotización que después usa «Confirmar Mi Venta» (no una segunda).
+            const data = await guardarParaContinuar();
             if (!data) {
                 if (els.facturarCheckbox) els.facturarCheckbox.checked = false;
                 return;
@@ -1654,6 +1656,12 @@
             body: JSON.stringify(construirPayloadConversion(overrides))
         });
         const data = await resp.json().catch(() => ({}));
+        // Ya es una venta: no se reemplaza ni se cancela; otro intento sin cambios la reutiliza y el servidor rechaza
+        // convertirla dos veces (guardarParaContinuar).
+        if (path === 'convertir' && resp.ok && data?.exitoso && data?.ventaId
+            && state.intentoGuardado?.data.id === state.cotizacionGuardadaId) {
+            state.intentoGuardado.convertida = true;
+        }
         // Fase 4.9: la cotización del dólar cambió desde el presupuesto en dólares. El próximo intento convierte con la vigente que
         // informó el servidor (reconfirmación explícita del operador).
         if (data?.cotizacionDolarCambio && data.cotizacionVigenteId) {
@@ -1743,11 +1751,10 @@
         if (els.continuar) els.continuar.disabled = true;
         clearFeedback();
         try {
-            const data = await guardarCotizacion({ silencioso: true });
+            // Auditoría funcional (H-13): el modal de confirmación reutiliza ESTA cotización, y un nuevo
+            // intento sin cambios (p. ej. después de un bloqueo) también: no se guarda otra.
+            const data = await guardarParaContinuar();
             if (!data) return;
-            // Auditoría funcional (H-13): el modal de confirmación reutiliza ESTA cotización; antes
-            // continuarConOpcion() guardaba otra y la primera quedaba huérfana en estado Emitida.
-            state.guardadaParaConfirmar = { data, huella: state.huellaUltimoGuardado };
 
             const preflight = await ejecutarPreflight();
             if (!preflight) {
@@ -1778,11 +1785,34 @@
                     'Content-Type': 'application/json',
                     'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
                 },
-                body: JSON.stringify({ motivo: 'Reemplazada por una nueva cotización antes de confirmar la venta' })
+                body: JSON.stringify({ motivo: 'Reemplazada por una nueva cotización antes de pasarla a venta' })
             });
         } catch (error) {
             console.warn('No se pudo cancelar la cotización reemplazada', id, error);
         }
+    }
+
+    // ¿La cotización del último intento sigue siendo exactamente lo que hay en pantalla? Misma huella que H-13 (todo lo que
+    // se guarda: productos, cliente, opción de pago, observaciones, envío…); resetGuardado la descarta al cambiar el contexto.
+    function intentoVigente() {
+        const previa = state.intentoGuardado;
+        return !!previa
+            && state.cotizacionGuardadaId === previa.data.id
+            && previa.huella === JSON.stringify(construirPayloadGuardado());
+    }
+
+    // Cierre residual (punto 3): los caminos que guardan para convertir enseguida («Siguiente»/«Continuar con wizard»,
+    // «Confirmar Mi Venta», el crédito desde Mi Venta y el preview de factura) guardaban una cotización NUEVA en cada intento:
+    // si la conversión fallaba, cada reintento dejaba otra Emitida. Ahora un reintento sin cambios reutiliza la del intento
+    // anterior; si algo cambió se guarda otra y la anterior queda cancelada con motivo (nunca se borra), salvo que ya sea venta.
+    async function guardarParaContinuar() {
+        if (intentoVigente()) return state.intentoGuardado.data;
+        const previa = state.intentoGuardado;
+        const data = await guardarCotizacion({ silencioso: true });
+        if (!data) return null;
+        state.intentoGuardado = { data, huella: state.huellaUltimoGuardado, convertida: false };
+        if (previa && !previa.convertida && previa.data.id !== data.id) await cancelarCotizacionReemplazada(previa.data.id);
+        return data;
     }
 
     // Acción primaria dentro del modal de confirmación: crea/confirma/factura vía
@@ -1804,22 +1834,9 @@
         state.confirmando = true;
         if (els.continuar) els.continuar.disabled = true;
         try {
-            // Reusa la cotización guardada por iniciarConfirmarMiVenta() mientras siga vigente (resetGuardado
-            // la invalida al editar); si no hay una vigente, guarda como antes.
-            const previa = state.guardadaParaConfirmar;
-            state.guardadaParaConfirmar = null;
-            // Se reutiliza solo si NADA de lo que se guarda cambió desde la verificación (opción de pago, observaciones,
-            // envío, cliente…): se compara contra la huella del payload; si difiere, se vuelve a guardar.
-            const vigente = previa
-                && state.cotizacionGuardadaId === previa.data.id
-                && previa.huella === JSON.stringify(construirPayloadGuardado());
-            // Si lo guardado en la verificación ya no coincide con lo que se ve (cambió la opción de pago, etc.), la cotización
-            // previa quedaría huérfana en estado Emitida: se cancela (mejor esfuerzo) al reemplazarla por la nueva.
-            const huerfanaId = (!vigente && previa) ? previa.data.id : null;
-            const data = vigente
-                ? previa.data
-                : await guardarCotizacion({ silencioso: true });
-            if (data && huerfanaId && data.id !== huerfanaId) await cancelarCotizacionReemplazada(huerfanaId);
+            // Reusa la cotización guardada por iniciarConfirmarMiVenta() si NADA de lo que se guarda cambió desde la
+            // verificación; si cambió, guarda otra y cancela la anterior con motivo (guardarParaContinuar).
+            const data = await guardarParaContinuar();
             if (!data) return;
 
             showFeedback(`Cotización ${data.numero} guardada. Confirmando venta…`, 'ok');
@@ -1941,7 +1958,8 @@
         state.continuandoWizard = true;
         if (els.continuarWizard) els.continuarWizard.disabled = true;
         try {
-            const data = await guardarCotizacion({ silencioso: true });
+            // Un reintento después de una conversión fallida no deja otra cotización guardada (guardarParaContinuar).
+            const data = await guardarParaContinuar();
             if (!data) return;
 
             if (!state.cotizacionGuardadaClienteId) {
@@ -2061,10 +2079,25 @@
         window.openModal?.('modal-confirmar-credito');
     }
 
+    // Quedó pendiente de autorización (sin excepción aplicable): sólo se puede seguir en el wizard de esa venta.
+    function mostrarVentaPendienteDeAutorizacion(ventaId) {
+        creditoMostrarError('La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.');
+        const w = creditoEls().contratoLink;
+        w.href = `${urls.ventaEdit}${ventaId}`;
+        w.lastChild.textContent = ' Abrir en el wizard';
+        creditoEls().contratoWrap.classList.remove('hidden');
+    }
+
     // Crea la venta (una sola vez por cotización) y devuelve el crédito pendiente.
     async function asegurarVentaCredito() {
         if (credito.ventaId && credito.creditoId) return true;
-        const data = await guardarCotizacion({ silencioso: true });
+        // Cierre residual (R1): la venta de este intento ya existe y espera autorización. Mientras no cambie nada de lo
+        // cotizado, «Generar» otra vez creaba otra cotización y una segunda venta pendiente: se vuelve a indicar el wizard.
+        if (credito.ventaId && state.intentoGuardado?.convertida && intentoVigente()) {
+            mostrarVentaPendienteDeAutorizacion(credito.ventaId);
+            return false;
+        }
+        const data = await guardarParaContinuar();
         if (!data) return false;
         if (!state.cotizacionGuardadaClienteId) {
             creditoMostrarError('Seleccioná un cliente del sistema para continuar.');
@@ -2078,12 +2111,7 @@
         credito.ventaId = conv.ventaId;
         credito.numero = conv.numeroVenta || null;
         if (!conv.creditoId) {
-            // Quedó pendiente de autorización (sin excepción aplicable): sólo se puede seguir en el wizard.
-            creditoMostrarError('La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.');
-            const w = creditoEls().contratoLink;
-            w.href = `${urls.ventaEdit}${conv.ventaId}`;
-            w.lastChild.textContent = ' Abrir en el wizard';
-            creditoEls().contratoWrap.classList.remove('hidden');
+            mostrarVentaPendienteDeAutorizacion(conv.ventaId);
             return false;
         }
         credito.creditoId = conv.creditoId;
@@ -2352,10 +2380,29 @@
         return `<p class="aptitud-card__resumen" data-cotizacion-referencias>Referencias verificadas: ${esc(String(r.verificadas))} de ${esc(String(r.requeridas))} requeridas. La venta va a requerir la autorización de un segundo usuario.${enlace}</p>`;
     }
 
-    function aptitudTone(data) {
+    // Aptitud del cliente tal como la devuelve IClienteAptitudService (sin la validación de venta).
+    function aptitudToneCliente(data) {
         if (!data) return null;
         if (data.estado === 'RequiereAutorizacion') return 'requiere-autorizacion';
         return data.apto === true ? 'apto' : 'no-apto';
+    }
+
+    // Cierre residual (punto 2): `data.venta` es la validación de venta que la conversión vuelve a correr
+    // (IValidacionVentaService, la misma que Venta/Create). Si rechaza o pide autorización, el crédito no se muestra
+    // disponible aunque el cliente salga «Apto» (p. ej. con la validación de cupo desactivada y un puntaje sin límite
+    // configurado, la conversión igual lo rechaza). Sólo puede restringir: nunca afloja la aptitud del cliente.
+    function aptitudTone(data) {
+        const tone = aptitudToneCliente(data);
+        if (!tone || !data.venta) return tone;
+        if (data.venta.noViable === true) return 'no-apto';
+        if (data.venta.requiereAutorizacion === true && tone === 'apto') return 'requiere-autorizacion';
+        return tone;
+    }
+
+    // Motivos (texto del servidor) de la validación de venta cuando es ella, y no la aptitud del cliente, la que restringe.
+    function motivosVenta(data) {
+        if (!data?.venta || aptitudTone(data) === aptitudToneCliente(data)) return [];
+        return Array.isArray(data.venta.motivos) ? data.venta.motivos.filter(Boolean) : [];
     }
 
     // Nota inline de aptitud para cuando Crédito personal SÍ trae planes (el cálculo
@@ -2378,6 +2425,9 @@
         // la pill de al lado decía "No apto": la misma fila repetía el veredicto dos
         // veces y no aportaba el número que permite decidir qué hacer.
         const clsTone = tone === 'requiere-autorizacion' ? 'rmedio-aptitud--requiere-autorizacion' : 'rmedio-aptitud--no-apto';
+        // La restricción viene de la validación de venta (no del cupo): el dato que explica el estado es su motivo.
+        const motivoVenta = state.aptitud.excedeCupo === true ? null : motivosVenta(state.aptitud)[0];
+        if (motivoVenta) return `<span class="rmedio-aptitud ${clsTone}">${esc(motivoVenta)}</span>`;
         const excede = state.aptitud.excedeCupo === true ? ' · supera el cupo' : '';
         return `<span class="rmedio-aptitud ${clsTone}">Cupo ${cupoTexto(state.aptitud)} · solicitado ${formatCurrency(state.aptitud.montoSolicitado)}${excede}</span>`;
     }
@@ -2431,7 +2481,8 @@
             ? `<ul>${motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`
             : '';
 
-        if (tone === 'apto' && data.excedeCupo === true) {
+        const toneCliente = aptitudToneCliente(data);
+        if (toneCliente === 'apto' && data.excedeCupo === true) {
             // H11: «Apto» describe al cliente, no a este monto: si supera el cupo disponible se dice claramente
             // (la confirmación de la venta rechaza una financiación que exceda el límite).
             els.aptitudCredito.innerHTML = `
@@ -2446,6 +2497,30 @@
                             <dt>Faltante</dt><dd>${formatCurrency(data.faltante)}</dd>
                         </dl>
                         <p class="aptitud-card__resumen">No se puede financiar este monto: reducí el monto, elegí otro medio de pago o ampliá el límite del cliente.</p>
+                    </details>
+                </div>`;
+            return;
+        }
+
+        if (tone !== toneCliente) {
+            // Cierre residual (punto 2): la aptitud del cliente no lo impide, pero la validación de venta que corre la
+            // conversión sí (ver aptitudTone): se muestra ese estado con el motivo tal como lo da el servidor.
+            const noApto = tone === 'no-apto';
+            const lista = motivosVenta(data);
+            els.aptitudCredito.innerHTML = `
+                <div class="aptitud-card ${noApto ? 'aptitud-card--no-apto' : 'aptitud-card--requiere-autorizacion'}">
+                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">${noApto ? 'cancel' : 'gpp_maybe'}</span> ${noApto ? 'No apto' : 'Requiere autorización'}</span></div>
+                    ${lista.length ? `<p class="aptitud-card__resumen">${esc(lista[0])}</p>` : ''}
+                    <details class="aptitud-card__detalle">
+                        <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
+                        <p class="aptitud-card__resumen">${noApto
+                            ? 'Con Crédito personal la venta no se puede crear: elegí otro medio de pago o resolvé la situación crediticia del cliente.'
+                            : 'Podés continuar: la venta va a pedir autorización de un supervisor.'}</p>
+                        <dl>
+                            <dt>Cupo disponible</dt><dd>${cupoTexto(data)}</dd>
+                            <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
+                        </dl>
+                        ${lista.length ? `<ul>${lista.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
                     </details>
                 </div>`;
             return;
@@ -3354,6 +3429,8 @@
                 const cardCls = tone === 'apto' ? 'aptitud-card--apto' : (tone === 'requiere-autorizacion' ? 'aptitud-card--requiere-autorizacion' : 'aptitud-card--no-apto');
                 const icon = tone === 'apto' ? 'check_circle' : (tone === 'requiere-autorizacion' ? 'gpp_maybe' : 'cancel');
                 const titulo = tone === 'apto' ? 'Apto para crédito' : (tone === 'requiere-autorizacion' ? 'Requiere autorización' : 'No apto para crédito');
+                // Motivos de la aptitud más, si es ella la que restringe, los de la validación de venta (cierre residual, punto 2).
+                const motivosDrawer = [...(Array.isArray(state.aptitud.motivos) ? state.aptitud.motivos : []), ...motivosVenta(state.aptitud)];
                 els.planElegibilidad.innerHTML = `
                     <div class="aptitud-card ${cardCls}">
                         <div class="aptitud-card__head">
@@ -3361,9 +3438,9 @@
                             ${esc(titulo)}
                         </div>
                         ${tone === 'requiere-autorizacion' ? `<p class="aptitud-card__resumen">Podés continuar: la venta va a pedir autorización de un supervisor.</p>` : ''}
-                        ${tone === 'no-apto' ? `<dl><dt>Faltante</dt><dd>${formatCurrency(state.aptitud.faltante)}</dd></dl>` : ''}
-                        ${Array.isArray(state.aptitud.motivos) && state.aptitud.motivos.length
-                            ? `<ul>${state.aptitud.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+                        ${tone === 'no-apto' && state.aptitud.cupoEvaluado !== false ? `<dl><dt>Faltante</dt><dd>${formatCurrency(state.aptitud.faltante)}</dd></dl>` : ''}
+                        ${motivosDrawer.length
+                            ? `<ul>${motivosDrawer.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
                     </div>`;
                 show(els.planElegibilidad);
 

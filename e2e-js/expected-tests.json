@@ -1,4 +1,5 @@
 {
+  "boton-flotante-reporte.spec.js": 5,
   "cantidades-porcentajes-number.spec.js": 18,
   "com-xss-render.spec.js": 15,
   "compras-caja-envio-involuntario.spec.js": 7,
@@ -6,6 +7,7 @@
   "confirm-modal-dialog.spec.js": 13,
   "confirmaciones-declarativas.spec.js": 18,
   "contratos-ui.spec.js": 18,
+  "cotizacion-residual.spec.js": 6,
   "cotizacion-t3.spec.js": 16,
   "credito-cuotas-enteras.spec.js": 5,
   "credito-embebido-inicializacion.spec.js": 15,
@@ -18,6 +20,7 @@
   "dolares-ui2.spec.js": 17,
   "encabezado-titulo-ayuda.spec.js": 3,
   "escape-atributos.spec.js": 6,
+  "fechas-zona-navegador.spec.js": 6,
   "glob03b-cliente.spec.js": 8,
   "glob03b-cotizacion-ml.spec.js": 6,
   "glob03b-handlers.spec.js": 8,
