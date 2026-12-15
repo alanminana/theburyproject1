@@ -2954,7 +2954,6 @@ degradados.
 - `DiferenciasCambio` en la instancia real (requiere decisión del propietario sobre la compuerta, criterio C-13/VP-06).
 - Mercado Libre contra cuenta real; importación de catálogo, subida de imágenes y liquidación en caja; crear venta con cliente ML.
 - Órdenes de compra: pestaña activa cortada en `Index` 390, vista por el evaluador y no reproducida (componente compartido `_ModuloTabs`).
-- `CajaDolares/RegistrarMovimiento` con error a 390: el botón Registrar queda unos 156 px bajo el primer viewport.
 
 **Sin corregir (frontend compartido y backend)**
 - `tailwind-input.css` sigue redeclarando `sm:grid-cols-2`/`3`; no se tocó globalmente (cambia `Reporte/*`, diálogos de Producto,
@@ -3283,7 +3282,7 @@ unidades globales y páginas de Movimientos; orden con varios productos; venta y
 **Defectos conocidos.** «Actividad reciente» del Dashboard atrasa tres horas las ventas. Una unidad que quedó ocupada por una venta eliminada antes de este cambio no se libera sola.
 Una cotización con unidad con serie elegida se convierte en venta pero no se puede confirmar («no está disponible (estado: Vendida)»); cancelar esa venta deja la unidad ocupada.
 
-**NO VALIDADO.** Safari físico, táctil, lector de pantalla, impresora, cuenta real de Mercado Libre, pantallas en dólares y error de carga del listado de Proveedores.
+**NO VALIDADO.** Safari físico, táctil, lector de pantalla, impresora, cuenta real de Mercado Libre, pantallas en dólares (salvo `CajaDolares/RegistrarMovimiento`, validada en el cierre residual).
 Sin aceptación visual del propietario.
 
 ## Cierre integral final — DEF-01 permisos documentales (2026-12-15)
@@ -3309,3 +3308,18 @@ Evidencias: `D:\git\QA-AUDITORIA\cierre-final-20261215\coordinacion\r4-fix` y `a
 - **Venta, configurar crédito (A5).** Con «9,5» cuotas no se simula ni se acerca a un plan, aparece «La cantidad de cuotas debe ser un número entero.» y «Guardar configuración» queda deshabilitado; con 12 simula el plan de 12. A 1440 y 390, sin desborde.
 
 **NO VALIDADO.** Arrastrar texto desde otra aplicación (dispositivo). Safari físico.
+
+## Cierre residual — res-ui (2026-12-15)
+
+Rama `task/res-ui` (base `8386d5fb`). Sin migraciones, permisos, contratos ni utilidades Tailwind nuevas. Evidencias: `D:\git\QA-AUDITORIA\cierre-residual-20261215\res-ui`.
+
+| Pantalla | Cambio |
+|---|---|
+| Proveedores / Index (B7 R9) | Si falla la consulta del listado: error persistente `role="alert"` con «Reintentar» (misma URL, filtros, orden y página), sin «Nuevo proveedor» ni «0 proveedores». El vacío real no cambia. |
+| Usuarios, Seguridad e Identity (B7 R5) | Errores de Identity en español (`IdentityErrorDescriberEs`, mismo `Code`). `ConfirmarEmail` que pierde contra otra edición avisa en concreto. |
+| Layout: botón flotante de reporte (B3) | A más de 1400 px se aparta mientras tapa un botón o enlace (≥ ¼ de su ancho, fuera de tablas) o el elemento con foco; `scroll-padding-bottom: 6rem` en `#main-content`. A 1400 px o menos, sin cambios. |
+| CajaDolares / RegistrarMovimiento (B7 R10) | El error del servidor va dentro del formulario, antes de «Registrar», con `role="alert" tabindex="-1" autofocus` (patrón de Moneda). |
+
+**Validado.** Proveedores a 1440 y 390 (error real provocado en una copia propia de la base, y vacío real). Borrador de Mercado Libre a 1440/1366/1024/390: Guardar tapado en 8 posiciones antes y en 0 después; con Tab, sin superposición. Dashboard y Seguridad a 1440/1366 sin cambios. Caja en dólares a 390 y 1440, con y sin error (Chromium y Firefox; WebKit a 390). Consola y CSP limpias en Chromium.
+
+**NO VALIDADO.** Lector de pantalla real, Safari físico, 1920 px, errores de campo devueltos por el servidor en Caja en dólares (sin foco, como antes).
