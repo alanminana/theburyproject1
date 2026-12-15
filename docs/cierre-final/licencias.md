@@ -1,6 +1,6 @@
 # Licencias de terceros (C6)
 
-Condiciones leídas en los sitios de los fabricantes el 2026-12-15. Dato del propietario, confirmado el 2026-12-15: **la facturación anual bruta es inferior a USD 1.000.000**. Con ese dato las dos bibliotecas califican para su licencia gratuita.
+Condiciones leídas en los sitios de los fabricantes el 2026-12-15. Dato del propietario, confirmado el 2026-12-15: **la facturación anual máxima estimada es de USD 200.000**, y la elegibilidad para la licencia Community de AutoMapper y de QuestPDF queda confirmada.
 
 No se compra nada, no se crea ninguna cuenta en nombre del propietario y ninguna clave entra al repositorio, a un chat, a un ticket ni a un documento.
 
@@ -8,8 +8,8 @@ No se compra nada, no se crea ninguna cuenta en nombre del propietario y ninguna
 
 | Biblioteca | Versión en `main` | Licencia | Condición del fabricante | ¿Cumple? | Qué falta |
 |---|---|---|---|---|---|
-| AutoMapper (Lucky Penny Software) | 16.3.0 | Community | Facturación anual bruta menor a USD 5.000.000; no haber recibido nunca más de USD 10.000.000 de capital externo; no ser un organismo de gobierno | Sí, por facturación. El propietario confirma las otras dos condiciones en el paso 1 | Registrarse, obtener la clave anual y cargarla en el servidor |
-| QuestPDF | 2026.2.4 | Community (texto 3.0, vigente desde el 2026-07-06) | Facturación anual bruta menor a USD 1.000.000 en el último ejercicio cerrado, **sumando las empresas bajo control común**; no aplica a organismos públicos ni a empresas que cotizan en bolsa | Sí, si la suma de empresas relacionadas también es menor a USD 1.000.000 | Nada en el código ni en el servidor. Dejar asentada la autocertificación (paso 1) |
+| AutoMapper (Lucky Penny Software) | 16.3.0 | Community | Facturación anual bruta menor a USD 5.000.000; no haber recibido nunca más de USD 10.000.000 de capital externo; no ser un organismo de gobierno | Sí: elegibilidad confirmada por el propietario (facturación máxima estimada USD 200.000) | Registrarse, obtener la clave anual y cargarla en el servidor |
+| QuestPDF | 2026.2.4 | Community (texto 3.0, vigente desde el 2026-07-06) | Facturación anual bruta menor a USD 1.000.000 en el último ejercicio cerrado, **sumando las empresas bajo control común**; no aplica a organismos públicos ni a empresas que cotizan en bolsa | Sí: elegibilidad confirmada por el propietario (USD 200.000, una quinta parte del tope) | Nada en el código ni en el servidor. Dejar asentada la autocertificación (paso 1) |
 
 Ninguna de las dos necesita conexión a internet para validar la licencia ni limita funciones.
 
@@ -19,9 +19,10 @@ Fuentes: [automapper.io](https://automapper.io/) (precios y requisitos), [FAQ de
 
 Marcar y conservar esta lista con la fecha. No hace falta enviarla a nadie.
 
-- [ ] Facturación anual bruta del último ejercicio cerrado inferior a USD 1.000.000, sumando todas las empresas bajo control común (QuestPDF). Confirmado el 2026-12-15.
-- [ ] La empresa nunca recibió más de USD 10.000.000 de capital de terceros (AutoMapper).
-- [ ] No es un organismo público ni una empresa que cotiza en bolsa (las dos).
+- [x] Facturación anual bruta inferior a USD 1.000.000, sumando todas las empresas bajo control común (QuestPDF), e inferior a USD 5.000.000 (AutoMapper). Confirmado el 2026-12-15: máximo estimado USD 200.000.
+- [x] Elegibilidad Community de AutoMapper y QuestPDF (capital externo y tipo de entidad incluidos). Confirmada por el propietario el 2026-12-15.
+
+Repetir la confirmación al cerrar cada ejercicio.
 
 Para pasar pesos a dólares, QuestPDF pide usar un tipo de cambio promedio de una fuente oficial. Una empresa nueva usa una estimación de buena fe.
 
@@ -85,8 +86,7 @@ Una fusión o adquisición puede terminar la elegibilidad de QuestPDF desde esa 
 | Paso | Responsable | Estado |
 |---|---|---|
 | Condiciones leídas en los sitios oficiales | Equipo técnico | Hecho (2026-12-15) |
-| Facturación inferior a USD 1.000.000 | Propietario | Confirmado (2026-12-15) |
-| Capital externo y tipo de entidad (paso 1) | Propietario | Pendiente: dos casillas |
+| Elegibilidad Community de las dos bibliotecas (facturación máxima estimada USD 200.000) | Propietario | Confirmada (2026-12-15) |
 | Registro y clave de AutoMapper (paso 2) | Propietario | Pendiente |
 | Clave cargada en producción (paso 3) | Operador, en la ventana de despliegue | Pendiente: requiere la autorización del despliegue |
 | QuestPDF | — | Sin acción técnica pendiente |

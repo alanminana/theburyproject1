@@ -7,7 +7,7 @@ Una copia del ERP para que el propietario revise una versión (un commit candida
 | Código | Worktree `..\theburyproject1-previsualizacion`, sin rama, en el commit pedido | No cambia el checkout principal ni los worktrees de trabajo |
 | Base | `TheBuryProject_Preview` en LocalDB, con datos sintéticos | El script se niega a usar una base que no termine en `_Preview` o un servidor que no sea local |
 | Puerto | 5288, abierto como `http://preview.localhost:5288` | Otro puerto y otro nombre de host: las cookies no se mezclan con el ERP local (18787) ni con el clon de QA (5199) |
-| Red | Solo `127.0.0.1` | Nadie fuera del equipo puede entrar. Por eso no se puede abrir desde un celular (ver «Dispositivos físicos») |
+| Red | Solo `127.0.0.1` | Nadie fuera del equipo puede entrar. Los celulares se conectan como indica «Dispositivos físicos» |
 | Archivos | `keys\`, `wwwroot\uploads\` y `App_Data\` del worktree | No lee los tokens cifrados ni los documentos del ERP local |
 | Seguridad del navegador | CSP en Enforce | Igual que producción |
 
@@ -50,12 +50,7 @@ Para pasar a otra versión: Detener, Preparar con el nuevo `-Ref` (aplica las mi
 
 ## Dispositivos físicos
 
-La instancia escucha solo en `127.0.0.1`: un celular o una tableta no la alcanzan. Para C2 ([aceptacion-propietario.md](aceptacion-propietario.md)) hay dos caminos, y elegir es una decisión del propietario:
-
-| Opción | Qué implica |
-|---|---|
-| A. Hacer C2 después del despliegue, sobre el servidor (recomendada) | Sin cambios. Se prueba la instalación real, con HTTPS, como la van a usar. Requiere una cuenta de prueba en producción que después se desactiva |
-| B. Exponer la previsualización en la red local por un rato | Hay que autorizar abrir el puerto 5288 del firewall de Windows y arrancarla escuchando en la IP del equipo. Sin HTTPS: sirve para ver el diseño, no para probar la cámara ni otras funciones que exigen conexión segura |
+La instancia escucha solo en `127.0.0.1`: un celular o una tableta no la alcanzan directamente. El propietario decidió probar los dispositivos antes de la puesta en producción, sobre esta previsualización: un Android se conecta por cable sin abrir la red, y el resto por la red local durante unas horas, con autorización en el momento. Procedimiento y casos: [dispositivos-fisicos.md](dispositivos-fisicos.md).
 
 ## Aceptación preliminar en curso (2026-12-15)
 
@@ -73,7 +68,7 @@ Datos representativos cargados desde la aplicación, además del dataset sintét
 | Inventario | «Heladera No Frost 360 L» (`ACEPT-HEL360`, 21 %), con número de serie: unidades `SN-HEL360-0001` a `0003` en stock | `/Producto/Unidades/7` | Venta con unidad, trazabilidad |
 | Inventario | «Notebook 15 pulgadas» (`ACEPT-NB15`, 10,5 %), stock 4, mínimo 2 | Catálogo | Alícuota distinta de 21 %, alerta de stock al vender 3 |
 | Ventas | `VTA-202612-000003`: Ana Martinez, notebook + ventana, efectivo, $782.000, factura B `FA-B-202612-000001`. **Emitida con V1**, antes de activar V2 | `/Venta/Details/4` | Comprobante, devolución |
-| Ventas | `VTA-202612-000004`: Isabel Roldan, heladera, tarjeta en 3 cuotas. **Quedó en cotización sin confirmar** (observación O-1) | `/Venta/Details/5` | O-1 |
+| Ventas | `VTA-202612-000004`: Isabel Roldan, heladera, tarjeta en 3 cuotas. **Quedó en cotización sin confirmar** (defecto pendiente O-1) | `/Venta/Details/5` | O-1 |
 | Devoluciones | `DEV-202612-000001` sobre la venta anterior: una ventana, nota de crédito, **pendiente de aprobar** | Devoluciones | Aprobar: genera la nota de crédito y mueve el stock |
 | Créditos | Cobro de la cuota 1 del crédito `E2E-0db18246-NoAptoPunitorio` por transferencia: $1.000 + recargo del 5 % = $1.050 | `/Credito/PagarCuota/6` | Recibo con desglose |
 | Clientes | Isabel Roldan: DNI **verificado** y recibo de sueldo **pendiente** | `/DocumentoCliente?clienteId=2` | Verificar, rechazar, reemplazar |
@@ -81,7 +76,7 @@ Datos representativos cargados desde la aplicación, además del dataset sintét
 | Precios | Lista «Contado mostrador» (`CONT-MOST`), margen 45 %, no predeterminada | `/ListaPrecio` | Precios por lista y cambios por lote sin afectar Ventas |
 | Cajas | Cierre 1: caja del cajero, faltante de $500 justificado. Siguen abiertas las del administrador y el gerente; la caja 4 está libre | `/Caja/DetallesCierre/1`, `/Caja` | Arqueo, historial, abrir turno |
 
-**O-1. Venta con tarjeta en cuotas que no se confirma (observación de la aceptación preliminar).** Con la tarjeta sintética «E2E Tarjeta Planes», configurada «con interés» pero sin tasa mensual porque el recargo sale de sus planes (+5 %, +12 %, +20 %), «Confirmar Mi Venta» crea la venta y no la confirma («requiere datos de tarjeta»), y completarla desde Editar muestra «No se pudo guardar la operación: La tarjeta con interés no tiene tasa configurada». El cálculo de cuotas exige la tasa aunque haya un plan elegido, y la pantalla de configuración permite guardar una tarjeta así. No se corrigió (no se desarrolla en esta etapa). Antes del piloto: configurar las tarjetas reales y hacer una venta con tarjeta en cuotas de punta a punta (fila de Ventas en C1). Si falla igual, es un defecto a corregir antes de producción.
+**O-1. Defecto pendiente: venta con tarjeta en cuotas que no se confirma.** Con la tarjeta sintética «E2E Tarjeta Planes», configurada «con interés» pero sin tasa mensual porque el recargo sale de sus planes, «Confirmar Mi Venta» crea la venta y no la confirma, y completarla desde Editar muestra «La tarjeta con interés no tiene tasa configurada». Registrado como defecto pendiente, sin corregir: reproducción, causa y alcance en la ficha de [aceptacion-propietario.md](aceptacion-propietario.md#ficha-del-defecto-o-1-pendiente-sin-corregir).
 
 ## Prueba
 

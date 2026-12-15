@@ -7,6 +7,7 @@ Documentos del cierre técnico, funcional y operativo. No se inicia otra moderni
 | [estado-cierre-definitivo.md](estado-cierre-definitivo.md) | Estado por punto de la preparación del cierre definitivo, bloqueos y autorizaciones (2026-12-15) |
 | [previsualizacion.md](previsualizacion.md) | B6: instancia propia para revisar una versión con datos sintéticos; datos cargados para la aceptación preliminar |
 | [aceptacion-propietario.md](aceptacion-propietario.md) | C0 a C6: acceso, flujos comerciales y recorrido por módulo, dispositivos físicos, accesibilidad, impresión, Mercado Libre real y licencias |
+| [dispositivos-fisicos.md](dispositivos-fisicos.md) | C2: cómo conectar celulares y tabletas a la previsualización y qué probar, antes de producción |
 | [cuestionario-contador.md](cuestionario-contador.md) | Preguntas fiscales y contables pendientes (F1 a F11, D1 a D3), con prioridad y qué depende de cada una |
 | [cuestionario-abogado.md](cuestionario-abogado.md) | Validaciones legales pendientes (L1 a L8) |
 | [licencias.md](licencias.md) | Condiciones de AutoMapper y QuestPDF, y cómo obtener y cargar la clave de AutoMapper |

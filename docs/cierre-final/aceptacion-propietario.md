@@ -16,7 +16,7 @@ Dónde probar: la instancia de previsualización ([previsualizacion.md](previsua
 | Etapa | Sobre qué versión | Qué se acepta | Cuándo |
 |---|---|---|---|
 | **Preliminar** | Candidato local `8386d5fb`, en la previsualización | C1 (flujos y recorrido), C3 (lector de pantalla) y C4 (impresión) | Ahora, mientras se publica y verifica la PR |
-| **Definitiva** | El commit de `main` que incluya el candidato, con los workflows en verde | Lo mismo, más C2 (dispositivos), C5 (Mercado Libre) y C6 (licencias) | Después de fusionar; C2 y C5, sobre el servidor |
+| **Definitiva** | El commit de `main` que incluya el candidato, con los workflows en verde | Lo mismo, más C2 (dispositivos físicos, en la previsualización) y C6 (licencias); C5 (Mercado Libre), sobre el servidor | Después de fusionar y antes de la puesta en producción; C5, después del despliegue |
 
 **Cuándo se reutiliza la preliminar.** Con el commit fusionado (`<main>`), correr `git diff --quiet 8386d5fb <main>`. Si termina en 0 (mismo contenido), los resultados de la preliminar valen para la definitiva: se vuelve a Preparar la previsualización con `-Ref <main>` solo para confirmar que arranca. Si hay diferencias, `git diff --stat 8386d5fb <main>` dice qué cambió y se repiten las filas de los módulos tocados.
 
@@ -29,7 +29,7 @@ Probar primero. Cada flujo atraviesa varios módulos y es como se trabaja todos 
 | # | Flujo | Pasos | Resultado esperado | Resultado |
 |---|---|---|---|---|
 | F-1 | Venta de contado facturada y devuelta | Nueva venta con dos productos de distinta alícuota (heladera 21 %, notebook 10,5 %), efectivo, facturar al confirmar → comprobante → devolver un producto → aprobar la devolución | Total con descuento por efectivo solo sobre productos; comprobante con IVA por alícuota; la devolución aprobada genera la nota de crédito y devuelve el stock; caja coherente | |
-| F-2 | Venta con tarjeta en cuotas | Nueva venta, tarjeta real configurada, 3 cuotas, confirmar y facturar | Se confirma; recargo del plan igual en formulario, detalle y comprobante. **Ver O-1**: con la tarjeta sintética no se confirma | |
+| F-2 | Venta con tarjeta en cuotas | Nueva venta, tarjeta real configurada, 3 cuotas, confirmar y facturar | Se confirma; recargo del plan igual en formulario, detalle y comprobante. **Defecto pendiente O-1**: con la tarjeta sintética no se confirma | |
 | F-3 | Venta con crédito personal | Nueva venta, crédito personal en 6 cuotas, confirmar → contrato y pagaré → cobrar la primera cuota por transferencia | Contrato y pagaré con los datos del cliente; recibo con capital, interés y recargo separados | |
 | F-4 | Cotización convertida con número de serie | Cotizar la heladera, guardar, convertir y confirmar eligiendo una unidad | La unidad queda vendida al confirmar, no antes (A1) | |
 | F-5 | Compra y pago a proveedor | Orden de compra → confirmar → recepción parcial → cuenta por pagar → pago | Stock y deuda coherentes; una cantidad no entera se rechaza (A3) | |
@@ -62,7 +62,7 @@ Prioridad: **1** = se usa todos los días; **2** = semanal o de gestión; **3** 
 
 ## C2. Dispositivos físicos
 
-La emulación del navegador no reemplaza un dispositivo real, y la previsualización no acepta conexiones desde otro equipo. **Decisión del propietario**: hacer esta sección después del despliegue, sobre el servidor (recomendado), o autorizar exponer la previsualización en la red local por un rato ([previsualizacion.md](previsualizacion.md), «Dispositivos físicos»).
+La emulación del navegador no reemplaza un dispositivo real. **Decisión del propietario (2026-12-15): se prueba antes de la puesta en producción**, sobre la previsualización. Cómo conectar cada dispositivo y los casos D-1 a D-10: [dispositivos-fisicos.md](dispositivos-fisicos.md).
 
 | Dispositivo | Navegador | Qué verificar | Resultado |
 |---|---|---|---|
@@ -78,7 +78,7 @@ Arrastrar y soltar (solo hay tres usos): subir documentos en `Cliente/Details` (
 
 Automático (ya existe, corre en la pila sintética con Chromium, Firefox y WebKit): `scripts/qa/ui-stack/a11y-global.js` (teclado, trampas de foco, diálogos, errores, reflow al 200 % y 400 %, móviles, movimiento reducido, colores forzados) y el rastreo axe de `ronda.sh`. Antes de la aceptación definitiva, correr la ronda completa sobre el commit fusionado y adjuntar el informe; es una prueba pesada: no correrla mientras otra intervención compila o prueba.
 
-Guion con lector de pantalla (NVDA en Windows, sobre la previsualización; VoiceOver en iPhone o Mac, con la decisión de C2):
+Guion con lector de pantalla (NVDA en Windows, sobre la previsualización; VoiceOver en iPhone o Mac, conectados como indica [dispositivos-fisicos.md](dispositivos-fisicos.md)):
 
 | Paso | Esperado | Resultado |
 |---|---|---|
@@ -122,8 +122,8 @@ Procedimiento completo, condiciones y casillas anuales: [licencias.md](licencias
 
 | Biblioteca | Licencia | Condición | Acción del propietario | Estado |
 |---|---|---|---|---|
-| AutoMapper 16.3.0 | Community, con clave anual gratuita | Facturación anual bruta menor a USD 5 millones (cumple: el propietario confirmó menos de USD 1 millón) | Registrarse, obtener la clave y cargarla en el servidor en la ventana de despliegue (paso PR-11 de [preparacion-produccion.md](preparacion-produccion.md)) | Pendiente del propietario |
-| QuestPDF 2026.2.4 | Community, fijada en el código | Facturación anual bruta menor a USD 1 millón (cumple) | Ninguna; revisar la condición una vez por año | Cumple |
+| AutoMapper 16.3.0 | Community, con clave anual gratuita | Facturación anual bruta menor a USD 5 millones. Elegibilidad confirmada (máximo estimado USD 200.000) | Registrarse, obtener la clave y cargarla en el servidor en la ventana de despliegue (paso PR-11 de [preparacion-produccion.md](preparacion-produccion.md)) | Pendiente del propietario |
+| QuestPDF 2026.2.4 | Community, fijada en el código | Facturación anual bruta menor a USD 1 millón. Elegibilidad confirmada (máximo estimado USD 200.000) | Ninguna; repetir la confirmación cada año | Cumple |
 
 ## Decisiones y defectos conocidos que quedan abiertos
 
@@ -132,13 +132,13 @@ Resueltos en los ajustes finales (2026-12-15):
 - **Reemplazar un documento de cliente (A6, C-1).** Decisión del propietario: reemplazar da de baja el anterior, así que exige subir **y** eliminar documentos. Lo controla el servidor y el botón «Reemplazar» aparece solo con los dos permisos. Llega con el candidato de permisos documentales.
 - **Pegar o arrastrar «1.500,50» en una cantidad (B7 R4).** Ahora vale 1500,50 en Chrome, Edge, Firefox y Safari. Un formato que no se entiende («1.50.0,5») deja el campo como estaba y lo avisa.
 
-No se corrigieron en este cierre. Ninguno pone en riesgo datos ni dinero. Cada uno necesita una decisión del propietario o una ficha aparte.
+No se corrigieron en este cierre. Ninguno pone en riesgo datos ni dinero. Cada uno necesita una decisión del propietario o una ficha aparte. O-1 puede impedir vender con tarjeta en cuotas.
 
 Impacto: **alta**, puede impedir una operación habitual; **media**, confunde a quien opera o devuelve un error técnico, sin dañar datos; **baja**, texto o detalle visual.
 
 | Tema | Impacto | Qué pasa hoy | Propuesta |
 |---|---|---|---|
-| O-1. Venta con tarjeta «con interés» sin tasa, con planes (aceptación preliminar) | Alta, a confirmar con las tarjetas reales | «Confirmar Mi Venta» crea la venta sin confirmarla y Editar avisa «La tarjeta con interés no tiene tasa configurada». La configuración permite guardar una tarjeta así ([previsualizacion.md](previsualizacion.md), O-1) | Probar F-2 con las tarjetas reales antes del piloto. Si falla, ficha para que el plan elegido alcance sin tasa, o para exigir la tasa al configurar |
+| **O-1. Defecto pendiente.** Venta con tarjeta «con interés» sin tasa y con planes | Alta | Con la tarjeta sintética, la venta con tarjeta en cuotas no se puede confirmar ni desde Nueva venta ni desde Editar. Ver la ficha más abajo | No se corrige en esta intervención. Ficha de corrección antes de producción |
 | Confirmar y cancelar a la vez la misma venta (A2) | Media | Con la base sin RCSI, la cancelación puede recibir un error técnico por interbloqueo; el estado final es coherente. Con RCSI (configuración recomendada) no ocurre | Confirmar que producción tenga RCSI (preparación de producción). Si no, ficha aparte para ordenar los bloqueos de la cancelación |
 | Error al cargar el listado de Proveedores (B7 R9) | Media | El aviso se oculta a los 5 segundos y queda «Todavía no cargaste proveedores» | Estado de error persistente con «Reintentar» |
 | Nueva venta: crédito personal «disponible» que después se rechaza | Media | Si al puntaje del cliente le falta el límite de crédito, la cotización muestra al cliente «Apto» y el crédito personal «Disponible», pero al avanzar el servidor lo rechaza con el motivo («No hay límite de crédito configurado para el puntaje del cliente»). No se crea nada mal | Que la evaluación de la cotización use el mismo requisito de límite por puntaje |
@@ -146,3 +146,15 @@ Impacto: **alta**, puede impedir una operación habitual; **media**, confunde a 
 | Confirmar un email mientras otro edita al usuario (B7 R5) | Baja | El estado queda bien, pero el aviso sale en inglés («Optimistic concurrency failure…») | Mensaje propio, como en Desactivar |
 | Botón flotante mientras se desplaza (B3) | Baja | Al final de la página no tapa nada; mientras «Guardar borrador» cruza los últimos centímetros de la pantalla, lo cubre en parte | `scroll-margin-bottom` en la barra de acciones, si molesta |
 | Registrar un movimiento en dólares a 390 px con error (B7 R10) | Baja, sin validar | El botón queda debajo de la primera pantalla | Revisar en la aceptación con un celular |
+
+### Ficha del defecto O-1 (pendiente, sin corregir)
+
+| Campo | Detalle |
+|---|---|
+| Estado | **Pendiente.** Registrado el 2026-12-15 en la aceptación preliminar sobre `8386d5fb`. No se corrige en esta intervención |
+| Impacto | Alto: impide confirmar una venta con tarjeta de crédito en cuotas cuando la tarjeta está configurada «con interés», sin tasa mensual, y el recargo sale de sus planes. No daña datos: la venta queda sin confirmar, sin cobro ni factura |
+| Reproducción | Previsualización, tarjeta «E2E Tarjeta Planes» (tipo de cuota «con interés», tasa vacía, planes de 1, 3 y 6 cuotas con +5 %, +12 % y +20 %). 1) Nueva venta, heladera con unidad, cliente Isabel Roldan, elegir «3 cuotas», tildar «Facturar al confirmar», «Confirmar Mi Venta»: aparece «Venta creada — no se pudo confirmar: el medio de pago requiere datos de tarjeta» (venta `VTA-202612-000004`). 2) Editar esa venta, Pago: tarjeta, 3 cuotas, número de autorización, Revisión (muestra recargo $114.000 y total $1.064.000), «Confirmar venta»: aparece «No se pudo guardar la operación: La tarjeta con interés no tiene tasa configurada» |
+| Causa | `VentaService.CalcularCuotasTarjetaAsync` lanza esa excepción si la tarjeta es «con interés» y no tiene tasa, aunque la venta tenga un plan global elegido. Lo llama `AplicarSnapshotDatosTarjetaAsync`, tanto desde la conversión de la cotización (`CotizacionConversionService`, que registra «No se pudieron guardar los datos de tarjeta» y deja la venta sin confirmar) como desde Editar. La configuración de medios de pago permite guardar una tarjeta «con interés» sin tasa |
+| Alcance probado | Solo con la tarjeta sintética del dataset E2E. No se probó con «sin interés» ni con una tasa cargada |
+| Corrección posible (requiere ficha y autorización) | Que el cálculo de cuotas use el plan global cuando lo hay y exija la tasa solo sin plan; o que la configuración no permita guardar «con interés» sin tasa. Cualquiera de las dos cambia código y necesita pruebas |
+| Qué hacer antes de producción | Configurar las tarjetas reales y hacer el flujo F-2 en la previsualización. Si falla, la corrección pasa a ser requisito del despliegue |

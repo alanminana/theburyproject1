@@ -81,7 +81,7 @@ Respecto de la instalación actual (145 aplicadas) faltan **19**, todas del mód
 
 **No se aplican con un `deploy.sh` común.** Las migraciones de la fase 4 en adelante se rechazan sobre una base con datos (y el bloqueo detiene toda la secuencia, no solo la fase 4). Se aplican con el procedimiento B-1 ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5): escrituras congeladas, respaldo, y `migrate` con `Database__AllowDolarizacionFase4=true` **solo en esa corrida**. Sin la variable falla cerrado (salida 1, nada modificado); `deploy.sh` solo diría «migrate falló».
 
-**El despliegue cambia permisos** (§7 del mismo documento): el sembrador que corre con `migrate` agrega `ventas.confirm`, `ventas.editdraft`, `ventas.invoice` y los de moneda según el rol. Consecuencia operativa: Vendedor y los roles personalizados sin `ventas.confirm` dejan de confirmar ventas. El propietario aprobó el circuito Vendedor → Cajero → Gerente; hace falta que Cajero y Vendedor estén en el padrón de la caja.
+**El despliegue cambia permisos** (§7 del mismo documento): el sembrador que corre con `migrate` agrega `ventas.confirm`, `ventas.editdraft`, `ventas.invoice` y los de moneda según el rol. Consecuencia operativa: Vendedor y los roles personalizados sin `ventas.confirm` dejan de confirmar ventas. No se les quita ningún permiso: el código nuevo exige `ventas.confirm` para confirmar (antes alcanzaba `ventas.create`) y el rol Vendedor no lo recibe. Origen: Fase 4.9 de la dolarización (commits `34c12af3` del 2026-12-05 y `2e26d41d` del 2026-12-06), en `main` desde la PR #388 (2026-12-09); la instalación actual (`1ba62e7a`) no lo tiene. Es el circuito Vendedor → Cajero → Gerente que aprobó el propietario ([fase-4-9-venta-comercial-usd.md](../dolarizacion/fase-4-9-venta-comercial-usd.md), «Circuito de permisos definitivo»). Hace falta que Cajero y Vendedor estén en el padrón de la caja.
 
 El cierre integral final no agrega migraciones. Los permisos documentales nuevos (A6) se cargan en una base existente con `scripts/sql/def01-permisos-documentales.sql` (ensayo con `DryRun = 1` primero; requiere autorización).
 
@@ -129,7 +129,7 @@ Punto de no retorno: **ninguno** mientras la dolarización no se active.
 |---|---|---|---|
 | PR-19 | Firewall y monitoreo: puertos publicados según [actualizacion-notebook-firewall.md](../actualizacion-notebook-firewall.md); señales y alertas de [monitoreo-alertas.md](../monitoreo-alertas.md) | Sin puertos de más; alerta de prueba recibida | Propietario |
 | PR-20 | Respaldo nocturno y copia a la PC del día siguiente; diagnósticos de documentos y unidades sobre la base real (solo lectura) | Archivos del día; diagnósticos en 0 | Propietario |
-| PR-21 | Aceptación sobre el servidor: C2 (dispositivos físicos) y C5 (Mercado Libre con cuenta real, si se autoriza conectarla) | Filas registradas | Propietario |
+| PR-21 | Aceptación sobre el servidor: C5 (Mercado Libre con cuenta real, si se autoriza conectarla) y el caso D-1 de [dispositivos-fisicos.md](dispositivos-fisicos.md) en un teléfono contra la dirección real con HTTPS. El resto de C2 se hizo antes, en la previsualización (PR-01) | Filas registradas | Propietario |
 | PR-22 | Piloto de 30 días ([piloto-30-dias-preparacion.md](../piloto-30-dias-preparacion.md)) | Revisión semanal; tickets de soporte | Propietario |
 
 ## D7. Bloqueos de la dolarización
