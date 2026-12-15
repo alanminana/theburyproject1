@@ -47,6 +47,13 @@ public class UnidadSerieCotizacionSqlServerTests(UnidadSerieCotizacionSqlHostFix
     private static bool TomaElLockDeLaVenta(string sql) =>
         sql.Contains("UPDATE [v]", StringComparison.Ordinal) && sql.Contains("FROM [Ventas] AS [v]", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Confirmar se detiene al pedir el lock de la venta, antes de leerla y de tocar el stock (cierre residual 2026-12-15). Sin ese lock (código
+    /// anterior) no lo pide y se detiene en su primer guardado.
+    /// </summary>
+    private static bool ConfirmarTomaLaVenta(string sql) =>
+        sql.Contains("FROM [Ventas] WITH (UPDLOCK", StringComparison.Ordinal) || sql.Contains("UPDATE [Ventas]", StringComparison.Ordinal);
+
     [SqlServerConcFact(DisplayName = "[USC-01] dos conversiones con la misma unidad: una sola venta, la otra recibe un mensaje claro y la unidad sigue EnStock")]
     public async Task DosConversiones_MismaUnidad_UnaSolaVenta()
     {
@@ -108,19 +115,19 @@ public class UnidadSerieCotizacionSqlServerTests(UnidadSerieCotizacionSqlHostFix
             if (legada)
                 await DejarComoLaReglaAnteriorAsync(ventaId, unidadId);
 
-            // Cancelar se detiene al tomar el lock de la venta; confirmar, en su primer guardado (stock, movimiento y caja de la venta).
+            // Las dos se detienen al tomar el lock de la venta (confirmar, antes de leerla y de tocar el stock).
             var (cancelar, confirmar) = await EnCarreraAsync(orden, TomaElLockDeLaVenta, s => CancelarAsync(s, ventaId),
-                Escribe("UPDATE [Ventas]"), s => ConfirmarAsync(s, ventaId));
+                ConfirmarTomaLaVenta, s => ConfirmarAsync(s, ventaId));
 
             output.WriteLine($"  legada={legada}");
+            // Cierre residual 2026-12-15: confirmar y cancelar toman la venta en el mismo orden (venta y después productos), así que nunca se
+            // interbloquean, tampoco sin RCSI; la que pierde recibe un mensaje de negocio, nunca un error técnico ni de concurrencia.
             Assert.DoesNotContain("TÉCNICO", cancelar + confirmar);
-            // Liberadas a la vez, cancelar (venta y después productos) y confirmar (productos y después venta) pueden interbloquearse sin
-            // RCSI: es previo a esta corrección y no depende de la unidad. La víctima se revierte entera; el estado final igual se verifica.
-            if (orden != Orden.ALaVez)
-                Assert.DoesNotContain("INTERBLOQUEO", cancelar + confirmar);
+            Assert.DoesNotContain("INTERBLOQUEO", cancelar + confirmar);
+            Assert.DoesNotContain("CONCURRENCIA", cancelar + confirmar);
             Assert.True(cancelar == Ok || confirmar == Ok, "Ninguna de las dos terminó.");
             if (orden == Orden.PrimeroA)
-                Assert.NotEqual(Ok, confirmar); // la venta ya estaba cancelada: el guardado no la encuentra como la leyó
+                Assert.NotEqual(Ok, confirmar); // la venta ya estaba cancelada: confirmar la lee bajo el lock y la rechaza
             if (orden == Orden.PrimeroB)
                 Assert.Equal((Ok, Ok), (cancelar, confirmar)); // se cancela la venta ya confirmada
 

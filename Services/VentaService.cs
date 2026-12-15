@@ -1274,6 +1274,9 @@ namespace TheBuryProject.Services
             {
                 await transaction.RollbackAsync();
                 _logger.LogError(ex, "ConfirmarVentaAsync error al confirmar venta {Id}", id);
+                // Una carrera técnica con otra operación sobre la venta no llega al usuario con el texto del motor (en inglés).
+                if (VentaConcurrencia.EsCarreraConOtraOperacion(ex))
+                    throw new InvalidOperationException(VentaConcurrencia.MensajeOperacionSimultanea);
                 throw;
             }
         }
@@ -1415,6 +1418,16 @@ namespace TheBuryProject.Services
                     "No se puede confirmar la venta sin una caja abierta para el usuario actual.");
                 _logger.LogInformation("ConfirmarVentaAsync inicio venta {Id}", id);
                 await AsegurarClienteActivoParaConfirmarAsync(id);
+                // Cierre residual 2026-12-15 (A2): la fila de la venta se toma ANTES de leerla y de tocar el stock, en el orden Cliente -> Venta ->
+                // productos de «Confirmar y facturar», eliminar y cancelar. Antes se descontaba el stock y recién al guardar se tocaba la venta,
+                // mientras cancelar toma la venta y después los productos: sin RCSI, a la vez, se interbloqueaban. Ahora la que llega segunda
+                // espera y valida el estado que dejó la otra (mensaje de negocio, sin efectos). Dentro de «Confirmar y facturar» ya está tomada.
+                if (await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, id) == null)
+                {
+                    _logger.LogWarning("ConfirmarVentaAsync venta {Id} no encontrada", id);
+                    return false;
+                }
+                await RefrescarVentaRastreadaTrasLockAsync(id);
                 var venta = await CargarVentaCompleta(id);
                 if (venta == null)
                 {
@@ -2316,6 +2329,9 @@ namespace TheBuryProject.Services
             {
                 await transaction.RollbackAsync();
                 _logger.LogError(ex, "Error al cancelar venta {Id}", id);
+                // Una carrera técnica con otra operación sobre la venta no llega al usuario con el texto del motor (en inglés).
+                if (VentaConcurrencia.EsCarreraConOtraOperacion(ex))
+                    throw new InvalidOperationException(VentaConcurrencia.MensajeOperacionSimultanea);
                 throw;
             }
         }
