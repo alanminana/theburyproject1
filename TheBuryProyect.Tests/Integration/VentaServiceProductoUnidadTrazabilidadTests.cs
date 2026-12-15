@@ -1565,7 +1565,8 @@ public class VentaServiceProductoUnidadTrazabilidadTests : IDisposable
         Assert.Equal((EstadoUnidad.Vendida, nueva.Id), (vendida.Estado, await _context.VentaDetalles.Where(d => d.Id == vendida.VentaDetalleId).Select(d => d.VentaId).SingleAsync()));
     }
 
-    // 23b. La conversión de una cotización marca la unidad Vendida aunque la venta quede sin confirmar: eliminarla la devuelve a stock.
+    // 23b. Venta convertida desde una cotización con la regla anterior al cierre 2026-12-15 (la conversión marcaba la unidad Vendida aunque la
+    // venta quedara sin confirmar; hoy la marca la confirmación): eliminarla la devuelve a stock. El estado se siembra directamente.
     [Fact]
     public async Task Delete_VentaConUnidadYaMarcadaVendida_LaDevuelveAStock()
     {

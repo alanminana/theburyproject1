@@ -37,7 +37,6 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     // lectura, para enriquecer (nunca bloquear más de lo que ya bloquea) el aviso de Crédito
     // personal con los datos contractuales del cliente que YA sabemos que van a faltar.
     private readonly IContratoVentaCreditoService _contratoVentaCreditoService;
-    private readonly IProductoUnidadService _productoUnidadService;
     private readonly ILogger<CotizacionConversionService> _logger;
     // Fase 4.9: presupuestos en USD (opcionales: sin ellos un presupuesto en USD no se convierte).
     private readonly ICotizacionPactoProvider? _cotizacionPacto;
@@ -106,7 +105,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         _ventaValidator = ventaValidator;
         _cajaService = cajaService;
         _contratoVentaCreditoService = contratoVentaCreditoService;
-        _productoUnidadService = productoUnidadService;
+        // productoUnidadService queda sin uso: desde el cierre del 2026-12-15 la conversión no marca la unidad (la marca la confirmación).
+        // Se conserva en la firma porque los dobles de prueba construyen este servicio con argumentos posicionales.
         _logger = logger;
     }
 
@@ -226,8 +226,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 precioCambio = cotizadoUsd.HasValue && actualUsd.HasValue && cotizadoUsd.Value != actualUsd.Value;
             }
 
-            // Ya elegida en la cotización (ProductoUnidadId): no hace falta advertir, se revalida y
-            // se marca Vendida recién al convertir (ver ConvertirAVentaAsync).
+            // Ya elegida en la cotización (ProductoUnidadId): no hace falta advertir. Se revalida al convertir y
+            // la marca Vendida la confirmación de la venta, igual que en la venta directa.
             bool requiereUnidad = (producto?.RequiereNumeroSerie ?? false) && !detalle.ProductoUnidadId.HasValue;
 
             var detalleAdvertencias = new List<string>();
@@ -853,14 +853,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
 
             await _context.SaveChangesAsync(cancellationToken);
 
-            // Recién acá, con venta.Id/detalle.Id ya asignados, se reserva la unidad físicamente
-            // (mismo método y misma transición que VentaService.MarcarUnidadesVendidasAsync usa para
-            // Venta/Create) — la cotización nunca la reserva, sólo la referencia informativamente.
-            foreach (var detalle in venta.Detalles.Where(d => d.ProductoUnidadId.HasValue))
-            {
-                await _productoUnidadService.MarcarVendidaAsync(
-                    detalle.ProductoUnidadId!.Value, detalle.Id, clienteId, usuario);
-            }
+            // La unidad física elegida queda EnStock: la marca Vendida la confirmación (en un paso, abajo, o después), igual que en la
+            // venta directa (decisión del propietario, cierre 2026-12-15). Mientras tanto, el índice único UX_VentaDetalles_ProductoUnidadId
+            // impide que otra línea vigente la tome. Cancelar o eliminar esta venta solo desvincula la línea.
 
             // Tarjeta: la cotización sólo guarda el texto del plan elegido ("Visa · 3 cuotas"). Sin los
             // datos de tarjeta de la venta (tarjeta + plan global) ConfirmarVentaAsync la rechaza, así que
@@ -923,6 +918,25 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 Facturada = facturada,
                 MensajeConfirmacion = mensajeConfirmacion
             };
+        }
+        catch (DbUpdateException ex) when (VentaService.EsUnidadEnOtraVenta(ex))
+        {
+            // Otra venta guardó la misma unidad entre la revalidación y este guardado: es un rechazo de negocio, no un error técnico.
+            await transaction.RollbackAsync(cancellationToken);
+            _context.ChangeTracker.Clear();
+            _logger.LogWarning(ex, "Cotización {CotizacionId}: una unidad física elegida ya está en otra venta", cotizacionId);
+            var unidadIds = cotizacion.Detalles
+                .Where(d => d.ProductoUnidadId.HasValue)
+                .Select(d => d.ProductoUnidadId!.Value)
+                .ToList();
+            var codigos = await _context.VentaDetalles
+                .AsNoTracking()
+                .Where(d => !d.IsDeleted && d.ProductoUnidadId.HasValue && unidadIds.Contains(d.ProductoUnidadId.Value))
+                .Select(d => d.ProductoUnidad!.CodigoInternoUnidad)
+                .ToListAsync(cancellationToken);
+            return CotizacionConversionResultado.Fallido(cotizacionId, [codigos.Count == 1
+                ? MensajeUnidadEnOtraVenta(codigos[0])
+                : "Una unidad elegida ya está en otra venta: no se convirtió nada. Cotizá otra unidad o cancelá esa venta."]);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1351,8 +1365,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 EntregaCajaCerrada = detalle.EntregaCajaCerrada,
                 ArmadoPrecioUnitario = detalle.ArmadoPrecioUnitario,
                 ArmadoSubtotal = detalle.ArmadoSubtotal,
-                // Unidad física elegida en la cotización (si la hay): se revalida y se marca
-                // Vendida recién acá, en ConvertirAVentaAsync — nunca antes (ver MarcarUnidadesTrazablesVendidasAsync).
+                // Unidad física elegida en la cotización (si la hay): se revalida al convertir y queda EnStock;
+                // la marca Vendida la confirmación de la venta.
                 ProductoUnidadId = detalle.ProductoUnidadId
             };
 
@@ -1370,7 +1384,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     // Revalida disponibilidad al momento de convertir (la cotización sólo referenció la unidad, sin
     // reservarla): puede haber cambiado de estado desde que se simuló o se guardó. Mismas reglas que
     // VentaService.ValidarUnidadesTrazablesAsync para Venta/Create, sin lanzar — acá se traduce a
-    // errores de conversión para que ConvertirAVentaAsync pueda devolver un Fallido prolijo.
+    // errores de conversión para que ConvertirAVentaAsync pueda devolver un Fallido prolijo. Además,
+    // ninguna línea vigente de otra venta puede tenerla (el índice único lo rechazaría al guardar).
     private async Task<List<string>> ValidarUnidadesFisicasAsync(
         List<VentaDetalle> detalles,
         IReadOnlyDictionary<int, Producto> productos,
@@ -1403,6 +1418,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                     errores.Add($"La unidad '{unidad.CodigoInternoUnidad}' no pertenece al producto '{producto.Nombre}'.");
                 else if (unidad.Estado != EstadoUnidad.EnStock)
                     errores.Add($"La unidad '{unidad.CodigoInternoUnidad}' no está disponible (estado: {unidad.Estado}).");
+                else if (await _context.VentaDetalles.AnyAsync(d => !d.IsDeleted && d.ProductoUnidadId == unidad.Id, cancellationToken))
+                    errores.Add(MensajeUnidadEnOtraVenta(unidad.CodigoInternoUnidad));
                 else if (detalle.Cantidad != 1)
                     errores.Add($"Una unidad física seleccionada sólo puede venderse con cantidad 1. Producto: '{producto.Nombre}'.");
             }
@@ -1414,6 +1431,9 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
 
         return errores;
     }
+
+    private static string MensajeUnidadEnOtraVenta(string codigo) =>
+        $"La unidad '{codigo}' ya está en otra venta: no se convirtió nada. Cotizá otra unidad o cancelá esa venta.";
 
     private static string? ErrorContactoLibre(Cotizacion cotizacion) =>
         VentaContactoLibre.Validar(
