@@ -3281,3 +3281,19 @@ Una cotización con unidad con serie elegida se convierte en venta pero no se pu
 
 **NO VALIDADO.** Safari físico, táctil, lector de pantalla, impresora, cuenta real de Mercado Libre, pantallas en dólares y error de carga del listado de Proveedores.
 Sin aceptación visual del propietario.
+
+## Cierre integral final: ajustes antes de publicar (2026-12-15)
+
+Rama `task/cierre-integral-final`. Sin migraciones, permisos, CSP, cálculos, criterio fiscal ni activación de dólares.
+Evidencias: `D:\git\QA-AUDITORIA\cierre-final-20261215\coordinacion\r4-fix` y `a3a5-navegador`.
+
+| Pantalla | Cambio |
+|---|---|
+| Cantidades, cuotas y enteros (`type="number"`) | Pegar o arrastrar «1.500,50» vale 1500,50 en Chromium, Firefox y WebKit, con el navegador en español o en inglés. Antes quedaba 1,5005 en Chromium y en WebKit en inglés, y vacío en Firefox. Un formato que no se entiende («1.50.0,5», «1.500,50 kg») deja el campo como estaba y lo avisa. Los importes no cambian |
+
+**Validado ahora (estaba como NO VALIDADO).** En la previsualización (`9c317d1d`, base sintética), con un proveedor, una orden de compra y planes de crédito sintéticos:
+
+- **Orden de compra, recepción (A3).** «9,5» queda a la vista, inválido, fuera del total y con aviso; «Confirmar recepción» no envía. «1.500,50» pegado queda 1500,50 y se rechaza igual. El servidor rechaza un envío forzado con 9,5 sin tocar el stock. Con 4 unidades la recepción se registra (quedan 6 pendientes). A 1440 y 390, sin desborde.
+- **Venta, configurar crédito (A5).** Con «9,5» cuotas no se simula ni se acerca a un plan, aparece «La cantidad de cuotas debe ser un número entero.» y «Guardar configuración» queda deshabilitado; con 12 simula el plan de 12. A 1440 y 390, sin desborde.
+
+**NO VALIDADO.** Arrastrar texto desde otra aplicación (dispositivo). Safari físico.

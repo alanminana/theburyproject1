@@ -96,13 +96,21 @@ Ninguna de las dos requiere conexión a internet ni limita funciones.
 
 ## Decisiones y defectos conocidos que quedan abiertos
 
-No se corrigieron en este cierre. Cada uno necesita una decisión del propietario o una ficha aparte.
+Resueltos en los ajustes finales (2026-12-15):
 
-| Tema | Qué pasa hoy | Propuesta |
-|---|---|---|
-| Reemplazar un documento de cliente (A6, C-1) | Reemplazar un documento da de baja el anterior aunque el usuario no tenga `clientes.deletedocs` | Decidir si reemplazar exige ese permiso |
-| Confirmar y cancelar a la vez la misma venta (A2) | Con la base sin RCSI, la cancelación puede recibir un error técnico por interbloqueo; el estado final es coherente. Con RCSI (configuración recomendada) no ocurre | Ficha aparte: ordenar los bloqueos de la cancelación |
-| Error al cargar el listado de Proveedores (B7 R9) | El aviso se oculta a los 5 segundos y queda «Todavía no cargaste proveedores» | Estado de error persistente con «Reintentar» |
-| Confirmar un email mientras otro edita al usuario (B7 R5) | El estado queda bien, pero el aviso sale en inglés («Optimistic concurrency failure…») | Mensaje propio, como en Desactivar |
-| Pegar o arrastrar «1.500,50» en una cantidad (B7 R4) | Según el navegador queda inválido, vacío o, en Chrome con un formulario sin validación del navegador, 1,5005 | Regla de cantidades igual a la de importes |
-| Botón flotante mientras se desplaza (B3) | Al final de la página no tapa nada; mientras «Guardar borrador» cruza los últimos centímetros de la pantalla, lo cubre en parte | `scroll-margin-bottom` en la barra de acciones, si molesta |
+- **Reemplazar un documento de cliente (A6, C-1).** Decisión del propietario: reemplazar da de baja el anterior, así que exige subir **y** eliminar documentos. Lo controla el servidor y el botón «Reemplazar» aparece solo con los dos permisos. Llega con el candidato de permisos documentales.
+- **Pegar o arrastrar «1.500,50» en una cantidad (B7 R4).** Ahora vale 1500,50 en Chrome, Edge, Firefox y Safari. Un formato que no se entiende («1.50.0,5») deja el campo como estaba y lo avisa.
+
+No se corrigieron en este cierre. Ninguno pone en riesgo datos ni dinero. Cada uno necesita una decisión del propietario o una ficha aparte.
+
+Impacto: **media**, confunde a quien opera o devuelve un error técnico, sin dañar datos; **baja**, texto o detalle visual.
+
+| Tema | Impacto | Qué pasa hoy | Propuesta |
+|---|---|---|---|
+| Confirmar y cancelar a la vez la misma venta (A2) | Media | Con la base sin RCSI, la cancelación puede recibir un error técnico por interbloqueo; el estado final es coherente. Con RCSI (configuración recomendada) no ocurre | Confirmar que producción tenga RCSI (preparación de producción). Si no, ficha aparte para ordenar los bloqueos de la cancelación |
+| Error al cargar el listado de Proveedores (B7 R9) | Media | El aviso se oculta a los 5 segundos y queda «Todavía no cargaste proveedores» | Estado de error persistente con «Reintentar» |
+| Nueva venta: crédito personal «disponible» que después se rechaza | Media | Si al puntaje del cliente le falta el límite de crédito, la cotización muestra al cliente «Apto» y el crédito personal «Disponible», pero al avanzar el servidor lo rechaza con el motivo («No hay límite de crédito configurado para el puntaje del cliente»). No se crea nada mal | Que la evaluación de la cotización use el mismo requisito de límite por puntaje |
+| Nueva venta: cada intento fallido guarda otra cotización | Baja | Si «Siguiente» no puede convertir la cotización, igual la deja guardada; cada reintento suma una más en «Ver guardadas» | Reusar la cotización del intento anterior |
+| Confirmar un email mientras otro edita al usuario (B7 R5) | Baja | El estado queda bien, pero el aviso sale en inglés («Optimistic concurrency failure…») | Mensaje propio, como en Desactivar |
+| Botón flotante mientras se desplaza (B3) | Baja | Al final de la página no tapa nada; mientras «Guardar borrador» cruza los últimos centímetros de la pantalla, lo cubre en parte | `scroll-margin-bottom` en la barra de acciones, si molesta |
+| Registrar un movimiento en dólares a 390 px con error (B7 R10) | Baja, sin validar | El botón queda debajo de la primera pantalla | Revisar en la aceptación con un celular |

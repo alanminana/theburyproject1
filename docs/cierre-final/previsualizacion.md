@@ -47,6 +47,22 @@ Para pasar a otra versión: Detener, Preparar con el nuevo `-Ref` (aplica las mi
 
 Ensayada el 2026-12-15 sobre `e7e37db1` (`origin/main`): Preparar creó la base con 164 migraciones y el dataset sintético (17 clientes, 6 productos, 2 cajas, 8 usuarios); Iniciar respondió 200 en el login de `http://preview.localhost:5288` con CSP Enforce; Estado y Detener funcionaron y el puerto quedó libre. Una carpeta `..\theburyproject1-preview` ajena (clon independiente) existía en el equipo: el script se negó a usarla, por eso el worktree por defecto es `..\theburyproject1-previsualizacion`.
 
+Segunda corrida, el 2026-12-15 sobre la rama del cierre (`9c317d1d`): Preparar tardó 1,5 minutos (compilación incremental). Iniciar se negó con 3,0 GB libres, como corresponde, y arrancó con 6,2 GB; la instancia usa unos 370 MB. Se usó para validar en pantalla la recepción de órdenes de compra y la configuración del crédito de una venta.
+
+## Datos para probar compras y crédito
+
+El dataset no trae proveedores, órdenes de compra ni planes de crédito personal. Para probar esas pantallas:
+
+- Proveedor y orden de compra: se cargan desde la aplicación (Proveedores > Nuevo proveedor; Órdenes de compra > Nueva, y «Actualizar Estado» a Confirmada para recepcionar).
+- Planes de crédito personal de 3, 6 y 12 cuotas y una tarjeta con planes: con la previsualización preparada, desde el worktree de la previsualización:
+
+```powershell
+$env:E2E_SEED_CONNECTION = 'Server=(localdb)\MSSQLLocalDB;Database=TheBuryProject_Preview;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true'
+dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~ConfiguracionAisladaE2ESeedRunner.Activar'
+```
+
+  `Restaurar`, con el mismo filtro, los quita. `Activar` también exige documentación para el crédito: para un cliente sin documentos hay que desactivarla en Configuración > Crédito personal. El cliente necesita además un límite para su puntaje (Configuración > Crédito personal > Límites por puntaje): el dataset solo trae el del puntaje 0.
+
 ## Borrar la previsualización
 
 Detener y, si ya no se usa:
