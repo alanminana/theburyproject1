@@ -50,7 +50,7 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
                  })
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(ruta)).StatusCode);
 
-        // Verificar, rechazar y eliminar exigen clientes.edit: el Vendedor lo cumple porque clientes.update vale lo mismo.
+        // Verificar, rechazar y eliminar exigen clientes.verifydocs/rejectdocs/deletedocs (DEF-01): el Vendedor sembrado los tiene.
         await PostAsync(client, token, "/DocumentoCliente/Verificar", ("id", $"{verificado}"));
         await PostAsync(client, token, "/DocumentoCliente/Rechazar", ("id", $"{rechazado}"), ("motivo", "Ilegible"));
         Assert.Equal((EstadoDocumento.Verificado, false), await EstadoAsync(verificado));

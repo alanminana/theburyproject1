@@ -985,6 +985,16 @@ namespace TheBuryProject.Services.Documentos
             if (original.Estado is EstadoDocumentoGenerado.Cancelado or EstadoDocumentoGenerado.Reemplazado)
                 throw new DocumentoException(DocumentoErrores.Operacion, "Solo se puede regenerar un documento vigente.");
 
+            // DEF-01: reemplazar un documento ya firmado exige «Regenerar firmados» además de «Generar» (que el controller ya exige);
+            // se controla acá, en el único punto que reemplaza documentos, para que ninguna vía lo saltee.
+            if (original.Estado == EstadoDocumentoGenerado.Firmado && !_currentUser.HasPermission("documentos", "regeneratesigned"))
+            {
+                _logger.LogWarning("Regeneración del documento firmado {Numero} denegada a {Usuario}: falta documentos.regeneratesigned",
+                    original.Numero, _currentUser.GetUsername());
+                throw new DocumentoException(DocumentoErrores.Operacion,
+                    "El documento está firmado: regenerarlo requiere el permiso «Regenerar firmados».");
+            }
+
             if (original.Estado == EstadoDocumentoGenerado.Firmado && !confirmarSobreFirmado)
                 throw new DocumentoException(DocumentoErrores.Operacion,
                     "El documento está firmado: regenerarlo lo reemplaza y requiere confirmación explícita.");

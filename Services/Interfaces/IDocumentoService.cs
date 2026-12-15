@@ -125,8 +125,8 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>
         /// Regeneración explícita: crea un documento nuevo con la plantilla vigente y los datos
-        /// actuales y marca el anterior como Reemplazado. No permitida sobre documentos firmados
-        /// salvo <paramref name="confirmarSobreFirmado"/>.
+        /// actuales y marca el anterior como Reemplazado. Sobre un documento firmado exige el permiso
+        /// documentos.regeneratesigned («Regenerar firmados») y <paramref name="confirmarSobreFirmado"/>.
         /// </summary>
         Task<DocumentoGenerado> RegenerarAsync(int id, string motivo, bool confirmarSobreFirmado = false);
 

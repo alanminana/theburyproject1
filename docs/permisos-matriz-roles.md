@@ -22,7 +22,7 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `caja` (8) | todo | todo | - | - | close, history, movements, open, view | - | - | - |
 | `categorias` (4) | todo | todo | - | view | - | - | - | - |
 | `cheques` (6) | todo | todo | - | - | - | - | - | - |
-| `clientes` (10) | todo | todo | configurecredit, consultbcra, create, export, managecreditlimits, update, uploaddocs, view, viewdocs | create, update, uploaddocs, view, viewdocs | view | - | - | view |
+| `clientes` (13) | todo | todo | configurecredit, consultbcra, create, deletedocs, export, managecreditlimits, rejectdocs, update, uploaddocs, verifydocs, view, viewdocs | create, deletedocs, rejectdocs, update, uploaddocs, verifydocs, view, viewdocs | view | - | - | view |
 | `cobranzas` (6) | todo | todo | todo | - | payinstallment, view, viewalerts, viewarrears | - | - | view, viewalerts, viewarrears |
 | `configuracion` (6) | todo | view, viewpunitorio | - | - | - | - | - | - |
 | `cotizaciones` (5) | todo | todo | todo | convert, create, update, view | - | - | - | - |
@@ -30,7 +30,7 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `cuentasporpagar` (4) | todo | todo | - | - | - | - | - | view |
 | `dashboard` (1) | todo | todo | todo | todo | todo | todo | todo | todo |
 | `devoluciones` (5) | todo | todo | todo | - | - | view | todo | - |
-| `documentos` (8) | todo | todo | cancel, generate, managerules, managetemplates, reprint, sign, view | generate, reprint, sign, view | reprint, view | - | - | - |
+| `documentos` (9) | todo | todo | cancel, generate, managerules, managetemplates, regeneratesigned, reprint, sign, view | generate, regeneratesigned, reprint, sign, view | reprint, view | - | - | - |
 | `evaluacioncredito` (4) | todo | todo | todo | - | - | - | - | - |
 | `garantias` (3) | todo | todo | todo | - | - | - | todo | - |
 | `marcas` (4) | todo | todo | - | view | - | - | - | - |
@@ -56,6 +56,10 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `ventas` (13) | todo | todo | authorize, cancel, confirm, create, delete, editdraft, export, invoice, reject, requestexception, update, view | create, editdraft, requestexception, view | confirm, invoice, view | - | - | view |
 
 Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.update, configuracion.managepunitorio, configuracion.retroactivepunitorio, configuracion.recalcularscoringglobal, moneda.configure/activate/revalue, creditos.otorgardolarizado`. Gerente, en los módulos que recibe en bloque, no recibe `ventas.discount`, `mora.config`, `precios.create/update/delete`, `clientes.delete`, `notascredito.linkfiscal`, `creditos.otorgardolarizado`. Resolver y eliminar tickets: solo SuperAdmin y Administrador. `ventas.discount` solo SuperAdmin hasta que se asigne a mano (decisión previa).
+
+**DEF-01 (permisos documentales, 2026-12-15).** Verificar, rechazar y eliminar documentos de cliente ya no dependen de `clientes.edit`: exigen (además de `clientes.viewdocs` de la clase) `clientes.verifydocs` («Verificar documentos»: Verificar, VerificarTodos, VerificarBatch), `clientes.rejectdocs` («Rechazar documentos»: Rechazar, RechazarBatch) y `clientes.deletedocs` («Eliminar documentos»: Delete). Regenerar un documento emitido **Firmado** exige además de `documentos.generate` el permiso `documentos.regeneratesigned` («Regenerar firmados»); el control está en el motor documental (`DocumentoService.RegenerarAsync`), no solo en la vista, y regenerar uno no firmado sigue igual. Asignación inicial por equivalencia, para que nadie gane ni pierda acceso el día del cambio: quien tenía `clientes.update` (o `clientes.edit`) recibe los tres de documentos de cliente y quien tenía `documentos.generate` recibe «Regenerar firmados» (SuperAdmin y Administrador por el grant general, Gerente por el grant en bloque de `clientes` y su lista de `documentos`, Vendedor por su lista). Después cada rol se ajusta desde Seguridad > Roles. En una base existente se aplica con el script de la sección 6.
+
+**Reemplazar un documento de cliente** (decisión del propietario, 2026-12-15) sube el nuevo y da de baja el anterior, así que exige `clientes.uploaddocs` **y** `clientes.deletedocs`. La acción `Upload` mantiene su atributo (`uploaddocs`); cuando la pantalla o el envío piden reemplazar (`replaceId`, o `ReemplazarExistente` con `DocumentoAReemplazarId`), el controlador exige además `deletedocs` y responde 403 sin guardar nada. Las vistas ofrecen «Reemplazar» con la misma regla. Una carga nueva sigue exigiendo solo `uploaddocs`. Ningún rol sembrado cambia: los que tienen `uploaddocs` también tienen `deletedocs`; un rol creado a mano con `uploaddocs` y sin `deletedocs` ya no puede reemplazar. El documento anterior sigue en la base, dado de baja y con quién y cuándo lo reemplazó.
 
 ## 3. Acciones sin permiso granular (por diseño)
 
@@ -490,19 +494,19 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
-| Delete | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
+| Delete | POST | C:clientes.viewdocs & M:clientes.deletedocs | Authorize() |
 | Descargar | GET* | C:clientes.viewdocs | Authorize() |
 | Details | GET* | C:clientes.viewdocs | Authorize() |
 | GetDocumentosByCliente | GET | C:clientes.viewdocs | Authorize() |
 | GetDocumentosPartial | GET | C:clientes.viewdocs | Authorize() |
 | Index | GET* | C:clientes.viewdocs | Authorize() |
-| Rechazar | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
-| RechazarBatch | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
+| Rechazar | POST | C:clientes.viewdocs & M:clientes.rejectdocs | Authorize() |
+| RechazarBatch | POST | C:clientes.viewdocs & M:clientes.rejectdocs | Authorize() |
 | Upload | GET* | C:clientes.viewdocs & M:clientes.uploaddocs | Authorize() |
 | Upload | POST | C:clientes.viewdocs & M:clientes.uploaddocs | Authorize() |
-| Verificar | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
-| VerificarBatch | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
-| VerificarTodos | POST | C:clientes.viewdocs & M:clientes.edit | Authorize() |
+| Verificar | POST | C:clientes.viewdocs & M:clientes.verifydocs | Authorize() |
+| VerificarBatch | POST | C:clientes.viewdocs & M:clientes.verifydocs | Authorize() |
+| VerificarTodos | POST | C:clientes.viewdocs & M:clientes.verifydocs | Authorize() |
 | VistaPrevia | GET | C:clientes.viewdocs | Authorize() |
 
 ### DocumentoController
@@ -514,7 +518,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | GenerarPendientes | POST | M:documentos.generate | Authorize() |
 | GenerarPresupuesto | POST | M:documentos.generate | Authorize() |
 | Index | GET | M:documentos.view | Authorize() |
-| Regenerar | POST | M:documentos.generate | Authorize() |
+| Regenerar | POST | M:documentos.generate (+ `documentos.regeneratesigned` en el servicio si el documento está Firmado) | Authorize() |
 | Reimprimir | POST | M:documentos.reprint | Authorize() |
 | Ver | GET | M:documentos.view | Authorize() |
 | VerGrupo | GET | M:documentos.view | Authorize() |
@@ -998,3 +1002,18 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
 | Guardar | POST | M:ventas.update | Authorize() |
+
+## 6. Aplicar DEF-01 en una base existente
+
+Las bases reales arrancan con `Database:InitializeOnStartup=false`: el sembrador no corre al iniciar la app y las acciones nuevas no existen hasta que se aplica `scripts/sql/def01-permisos-documentales.sql`. Sin él, al desplegar esta versión nadie (salvo SuperAdmin) puede verificar, rechazar ni eliminar documentos de cliente ni regenerar documentos firmados. El script crea las 4 acciones si faltan (mismos datos que el sembrador) y las otorga por equivalencia a **cualquier** rol, del sistema o creado desde Seguridad, que en esa base tenga vigente `clientes.update`/`clientes.edit` (→ `verifydocs`, `rejectdocs`, `deletedocs`) o `documentos.generate` (→ `regeneratesigned`). No quita nada, no toca usuarios ni otros permisos y no revive una asignación que el propietario haya quitado. Aborta sin cambios si una acción nueva ya existe dada de baja, inactiva o repetida.
+
+1. **Respaldo verificado** de la base antes de tocarla: `BACKUP DATABASE … WITH CHECKSUM` y `RESTORE VERIFYONLY … WITH CHECKSUM` sobre ese archivo (o el procedimiento de respaldo vigente del servidor). Sin respaldo verificado no se sigue.
+2. **Ensayo** (no deja cambios, revierte todo): `sqlcmd -S <servidor> -d <base> -I -b -i scripts/sql/def01-permisos-documentales.sql -v DryRun=1`. Revisar las cuatro salidas: asignaciones que otorgaría (rol y permiso), asignaciones omitidas porque el rol ya tenía el permiso nuevo quitado, roles con un permiso nuevo **sin** su equivalente (para revisar en Seguridad) y el resumen. Debe terminar con `DryRun=1: se revirtio todo (ensayo).`
+3. **Aplicación**: el mismo comando con `-v DryRun=0`, en la misma ventana de mantenimiento del despliegue (antes de que los usuarios vuelvan a operar). Debe terminar con `DryRun=0: cambios confirmados.` Volver a correrlo no inserta nada (resumen con `AccionesCreadas = 0` y `AsignacionesInsertadas = 0`).
+4. **Re-login**: los permisos se recalculan en cada pedido (`PermissionClaimsTransformation`), pero conviene que los usuarios afectados cierren sesión y vuelvan a entrar para que el menú y los botones queden al día.
+5. **Ajuste por rol**: desde Seguridad > Roles, el propietario quita a cada rol los permisos nuevos que no deba tener. No volver a correr el script después de ese ajuste si entretanto se le dio `clientes.update` o `documentos.generate` a un rol que no tenía ninguna fila del permiso nuevo: el script se lo otorgaría por equivalencia (lo que ya fue quitado no se revive).
+
+Notas:
+
+- Si el despliegue usa el servicio `migrate` (Docker), el sembrador corre ahí, crea las acciones y las otorga con la misma regla de equivalencia que el script, a cualquier rol (del sistema o propio) con el equivalente vigente: un rol al que el propietario le quitó `clientes.update` o `documentos.generate` no recibe la acción nueva. Correr el script después no cambia nada (resumen en cero). El sembrador no revive lo quitado.
+- Ensayo de referencia (SQL Server descartable, base reconstruida al estado anterior con roles propios): `Def01PermisosDocumentalesSqlServerTests` y la salida de `sqlcmd` guardada en `QA-AUDITORIA/cierre-final-20261215/permisos-doc/`.
