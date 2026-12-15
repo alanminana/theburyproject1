@@ -221,6 +221,55 @@ for (const idioma of ['es-AR', 'en-US']) {
             await expect(aviso(page)).toContainText('"9,500" es ambiguo');
             expect(envios).toHaveLength(0);
         });
+
+        // Se borra y se teclea de a una tecla: {Todo} selecciona lo escrito y {ArrowLeft} mueve el cursor.
+        const escribir = async (id, texto) => {
+            await page.fill(id, '');
+            await page.click(id);
+            for (const tecla of texto.match(/\{\w+\}|./g)) {
+                if (tecla.length === 1) await page.keyboard.type(tecla);
+                else await page.keyboard.press(tecla === '{Todo}' ? 'ControlOrMeta+a' : tecla.slice(1, -1));
+            }
+        };
+
+        test('un importe negativo conserva la coma y el signo', async () => {
+            for (const [texto, importe] of [
+                ['-3,5', -3.5], ['-3.5', -3.5], ['-0,25', -0.25], ['-,5', -0.5], ['-9500,50', -9500.5], ['-9.500,50', -9500.5], ['-1.500.000', -1500000],
+                ['-12{ArrowLeft},', -1.2], ['77{Todo}-3,5', -3.5], ['-9,5{Backspace}7', -9.7],
+            ]) {
+                envios.length = 0;
+                await escribir('#libre', texto);
+                await enviar(page);
+                await expect.poll(() => envios.length, texto).toBe(1);
+                expect(Number(envios[0].Limite), texto).toBe(importe);
+                await expect(aviso(page)).toHaveCount(0);
+            }
+            envios.length = 0;
+            await escribir('#libre', '-9,500');
+            await enviar(page);
+            await expect(aviso(page)).toContainText('"-9,500" es ambiguo: escribí -9500 si son miles, o -9,50 si son decimales.');
+            expect(envios).toHaveLength(0);
+
+            for (const [texto, importe] of [['-3,5', -3.5], ['-9.500,50', -9500.5]]) {
+                await page.fill('#planilla', texto);
+                await page.locator('#planilla').press('ControlOrMeta+a');
+                await page.keyboard.press('ControlOrMeta+c');
+                await page.fill('#libre', '');
+                await page.click('#libre');
+                await page.keyboard.press('ControlOrMeta+v');
+                expect(Number(await page.inputValue('#libre')), `pegar ${texto}`).toBe(importe);
+            }
+        });
+
+        test('la coma entra donde está el cursor y sobre lo seleccionado', async () => {
+            for (const [texto, importe] of [['12{ArrowLeft},', 1.2], ['77{Todo},5', 0.5], ['77{Todo}3,5', 3.5], ['3,5', 3.5]]) {
+                envios.length = 0;
+                await escribir('#monto', texto);
+                await enviar(page);
+                await expect.poll(() => envios.length, texto).toBe(1);
+                expect(Number(envios[0].Monto), texto).toBe(importe);
+            }
+        });
     });
 }
 

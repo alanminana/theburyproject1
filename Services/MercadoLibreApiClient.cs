@@ -63,7 +63,7 @@ namespace TheBuryProject.Services
             await EnsureSuccessAsync(response, "GET /users/me", ct);
 
             var user = await response.Content.ReadFromJsonAsync<MeliUserDto>(JsonOptions, ct);
-            return user ?? throw new MercadoLibreApiException("GET /users/me devolvió un body vacío.");
+            return user is { Id: > 0 } ? user : throw new MercadoLibreApiException("GET /users/me no devolvió los datos de la cuenta.");
         }
 
         public async Task<MeliItemSearchPageDto> SearchItemIdsAsync(

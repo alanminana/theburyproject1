@@ -133,6 +133,8 @@
     .rep-tabla[data-erp-cards] td { border-bottom: 0; }
     .rep-tabla[data-erp-cards] tbody td, .rep-tabla[data-erp-cards] tbody th, .rep-tabla[data-erp-cards] tfoot td { padding: .4rem 1rem; }
     .rep-tabla[data-erp-cards] tbody th { display: block; flex: 1 1 100%; padding-top: .75rem; }
+    /* Tabla dentro de otra: la regla anterior también le mostraba los encabezados, y cada tarjeta ya lleva su etiqueta. */
+    .rep-tabla.rep-tabla--detalle > thead { display: none; }
     .rep-tabla[data-erp-cards] td.rep-num { text-align: left; white-space: normal; overflow-wrap: anywhere; }
 }
 

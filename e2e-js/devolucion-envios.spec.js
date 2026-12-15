@@ -25,7 +25,8 @@ const aHtml = (razor) => razor
     .replace(/="@[^"]*(?:"[^"<>]*"[^"<>]*)*"/g, '="1"');
 
 const FORMS = (VISTA.match(/<form [\s\S]*?<\/form>/g) || []).map(aHtml);
-const BOTONES_PANEL = (VISTA.match(/<button type="button"[\s\S]*?data-action="toggle-hide"[\s\S]*?<\/button>/g) || []).join('');
+const BOTONES_PANEL = (VISTA.match(/<button type="button"[\s\S]*?data-action="toggle-hide"[\s\S]*?<\/button>/g) || []).join('')
+    .replace(/aria-expanded="@\(.*?\)"/g, 'aria-expanded="false"'); // sin un rechazo previo, los paneles empiezan cerrados
 
 const ACCIONES = ['Aprobar', 'Completar', 'Rechazar', 'Cancelar', 'VincularNcFiscal', 'CrearRMA'];
 const form = (accion) => FORMS.find((f) => f.includes(`action="/Devolucion/${accion}"`)) || '';

@@ -1376,7 +1376,7 @@ namespace TheBuryProject.Services
         /// frente a otra simultánea. EF lo envuelve en un <see cref="InvalidOperationException"/>,
         /// por eso hay que recorrer la cadena interna.
         /// </summary>
-        private static bool EsConflictoTransitorioDeBase(Exception excepcion)
+        internal static bool EsConflictoTransitorioDeBase(Exception excepcion)
         {
             for (Exception? actual = excepcion; actual != null; actual = actual.InnerException)
             {

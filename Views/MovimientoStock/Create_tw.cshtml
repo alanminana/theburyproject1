@@ -52,7 +52,7 @@
 
         <div class="inv-campo">
             <label asp-for="Cantidad" class="inv-campo__etiqueta">Cantidad</label>
-            <input asp-for="Cantidad" type="number" min="0" step="0.01" inputmode="decimal" class="inv-control" />
+            <input asp-for="Cantidad" data-rule="monto-libre" type="number" min="0" step="0.01" inputmode="decimal" class="inv-control" />
             <span asp-validation-for="Cantidad" class="inv-campo__error"></span>
         </div>
 
