@@ -302,6 +302,33 @@
         // es sólo informativo en el datalist (Razor) — nunca se copia acá a txtTasa, que
         // se pinta exclusivamente con la respuesta de /Credito/SimularPlanVenta.
 
+        // La cantidad de cuotas es entera (el servidor rechaza otra cosa al confirmar). Lo que no lo es («9,5», o «9.» a medio
+        // escribir, que el navegador informa como badInput) da NaN: no se trunca, no se acerca a un plan ni se simula. Vacío es 0.
+        const MSG_CUOTAS_NO_ENTERAS = 'La cantidad de cuotas debe ser un número entero.';
+        function cuotasTecleadas() {
+            if (!txtCuotas) return 0;
+            if (txtCuotas.validity?.badInput) return Number.NaN;
+            const texto = String(txtCuotas.value ?? '').trim();
+            if (texto === '') return 0;
+            const valor = Number(texto);
+            return Number.isInteger(valor) ? valor : Number.NaN;
+        }
+
+        // El mensaje propio reemplaza al genérico del navegador (bloquea el envío nativo) y el aviso va en #plan-error, sin
+        // moverle el foco al operador. aria-invalid lo pinta validation-motion.css; el aviso se lee con el campo mientras dure.
+        function marcarCuotasNoEnteras(noEnteras) {
+            if (!txtCuotas) return;
+            txtCuotas.setCustomValidity(noEnteras ? MSG_CUOTAS_NO_ENTERAS : '');
+            if (noEnteras) {
+                txtCuotas.setAttribute('aria-invalid', 'true');
+                if (planError) txtCuotas.setAttribute('aria-describedby', planError.id);
+            } else if (txtCuotas.getAttribute('aria-invalid') === 'true') {
+                txtCuotas.removeAttribute('aria-invalid');
+                txtCuotas.removeAttribute('aria-describedby');
+                if (planError?.textContent === MSG_CUOTAS_NO_ENTERAS) hide(planError);
+            }
+        }
+
         function cuotasHabilitadasGlobal() {
             const lista = Array.isArray(clienteConfig.cuotasHabilitadas) ? clienteConfig.cuotasHabilitadas : [];
             const maxProducto = parseInt(clienteConfig.maxCuotasCreditoProducto) || null;
@@ -330,7 +357,8 @@
             if (!planes.length) return;
 
             const cantidades = planes.map(c => c.cantidadCuotas);
-            const actual = parseInt(txtCuotas.value) || 0;
+            const actual = cuotasTecleadas();
+            if (Number.isNaN(actual)) return; // lo no entero queda como se escribió, inválido y con aviso
             if (!cantidades.includes(actual)) {
                 const cercana = cantidades.reduce((p, c) => Math.abs(c - actual) < Math.abs(p - actual) ? c : p);
                 txtCuotas.value = cercana;
@@ -365,10 +393,24 @@
             const totalVenta = parseFloat(hdnMontoVenta?.value) || 0;
             const billetes = anticipoEnBilletes();
             const anticipo = billetes ? 0 : (parseFloat(txtAnticipo?.value) || 0);
-            const cuotas = parseInt(txtCuotas?.value) || 0;
+            const cuotas = cuotasTecleadas();
             const gastos = parseFloat(txtGastos?.value) || 0;
             const fecha = txtFecha?.value || '';
             const ventaId = hdnVentaId?.value || '';
+
+            // Sin plan a la vista ni confirmación: sería el de otra cantidad que la que se ve. Una respuesta todavía en
+            // vuelo de la cantidad anterior tampoco se pinta.
+            if (Number.isNaN(cuotas)) {
+                simulacionToken++;
+                resetPlanResumen();
+                marcarCuotasNoEnteras(true);
+                if (planError) {
+                    planError.textContent = MSG_CUOTAS_NO_ENTERAS;
+                    show(planError);
+                }
+                return;
+            }
+            marcarCuotasNoEnteras(false);
 
             if (totalVenta <= 0 || cuotas <= 0) {
                 resetPlanResumen();
@@ -792,6 +834,8 @@
 
         // ── 5. Event Listeners ────────────────────────────────────────────
         txtCuotas?.addEventListener('input', programarSimulacion);
+        // Corregida a un entero, la marca y el aviso se van al escribirla (la simulación llega después).
+        txtCuotas?.addEventListener('input', () => { if (!Number.isNaN(cuotasTecleadas())) marcarCuotasNoEnteras(false); });
         txtCuotas?.addEventListener('change', function () {
             ajustarCuotaAPlanHabilitado();
             programarSimulacion();
@@ -940,8 +984,10 @@
             txtFecha.value = d.toISOString().split('T')[0];
         }
 
-        // Si no hay cuotas definidas aún, usar 12 como valor inicial para mostrar la simulación
-        if (txtCuotas && (parseInt(txtCuotas.value) || 0) <= 0) {
+        // Si no hay cuotas definidas aún, usar 12 como valor inicial para mostrar la simulación. Un valor no entero (la
+        // pantalla devuelta por el servidor con lo que se envió) no se reemplaza: la simulación inicial lo marca inválido.
+        const cuotasIniciales = cuotasTecleadas();
+        if (txtCuotas && !Number.isNaN(cuotasIniciales) && cuotasIniciales <= 0) {
             txtCuotas.value = 12;
         }
 

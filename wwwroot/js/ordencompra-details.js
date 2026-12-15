@@ -83,7 +83,10 @@
         const feedbackIcon = document.getElementById('recepcionar-feedback-icon');
         const feedbackText = document.getElementById('recepcionar-feedback-text');
         const totalPendienteInicial = Number(summary?.dataset.totalPendiente || lblPendientes?.dataset.initial || 0);
+        const MSG_LINEA_NO_ENTERA = 'La cantidad a recepcionar debe ser un número entero.';
+        const MSG_NO_ENTERAS = 'Las cantidades a recepcionar deben ser números enteros.';
         let feedbackTimer = null;
+        let avisandoNoEnteras = false;
 
         function setFeedback(message, variant) {
             if (!feedback || !feedbackText || !feedbackIcon) {
@@ -94,6 +97,8 @@
                 window.clearTimeout(feedbackTimer);
                 feedbackTimer = null;
             }
+
+            avisandoNoEnteras = message === MSG_NO_ENTERAS;
 
             if (!message) {
                 feedback.hidden = true;
@@ -115,17 +120,51 @@
             }
         }
 
+        // Las cantidades son enteras. Lo que no lo es («9,5», o «9.» a medio escribir, que el navegador informa como badInput)
+        // no se trunca ni se vuelve 0: queda como se escribió, inválido y fuera del total. Vacío es 0, como siempre.
+        function cantidadTecleada(input) {
+            if (input.validity.badInput) {
+                return Number.NaN;
+            }
+
+            const texto = input.value.trim();
+            if (texto === '') {
+                return 0;
+            }
+
+            const valor = Number(texto);
+            return Number.isInteger(valor) ? valor : Number.NaN;
+        }
+
+        // El mensaje propio reemplaza al genérico del navegador. La marca visible (aria-invalid, que validation-motion.css
+        // ya pinta) y el vínculo con el aviso del panel aparecen al salir del campo o al intentar enviar, no mientras se escribe.
+        function marcarLinea(input, entera, avisar) {
+            input.setCustomValidity(entera ? '' : MSG_LINEA_NO_ENTERA);
+            if (entera) {
+                input.removeAttribute('aria-invalid');
+                input.removeAttribute('aria-describedby');
+            } else if (avisar || input.getAttribute('aria-invalid') === 'true') {
+                input.setAttribute('aria-invalid', 'true');
+                input.setAttribute('aria-describedby', 'recepcionar-feedback-text');
+            }
+        }
+
         function updateSummary(options = {}) {
             let totalIngresar = 0;
             let productosSeleccionados = 0;
             let clamped = false;
+            let noEnteras = 0;
+            let primeraNoEntera = null;
 
             inputs.forEach((input) => {
                 const max = Number(input.getAttribute('max') || 0);
-                let value = Number.parseInt(input.value, 10);
+                let value = cantidadTecleada(input);
 
-                if (!Number.isFinite(value)) {
-                    value = 0;
+                marcarLinea(input, !Number.isNaN(value), options.showClampFeedback);
+                if (Number.isNaN(value)) {
+                    noEnteras += 1;
+                    primeraNoEntera ??= input;
+                    return;
                 }
 
                 if (value < 0) {
@@ -166,23 +205,32 @@
                 btnConfirmar.classList.toggle('shadow-none', !hasUnits);
             }
 
-            if (totalIngresar > 0 && feedback?.dataset.variant === 'error') {
-                setFeedback('', '');
+            if (noEnteras > 0) {
+                // Igual que el aviso de ajuste: al salir del campo o al intentar enviar; si ya está a la vista, se mantiene.
+                if (options.showClampFeedback || avisandoNoEnteras) {
+                    setFeedback(MSG_NO_ENTERAS, 'error');
+                }
+            } else {
+                if (avisandoNoEnteras || (totalIngresar > 0 && feedback?.dataset.variant === 'error')) {
+                    setFeedback('', '');
+                }
+
+                if (clamped && options.showClampFeedback) {
+                    setFeedback('Se ajustó una cantidad al máximo pendiente permitido para ese producto.', 'info');
+                } else if (!clamped && options.clearInfoFeedback && feedback?.dataset.variant === 'info') {
+                    setFeedback('', '');
+                }
             }
 
-            if (clamped && options.showClampFeedback) {
-                setFeedback('Se ajustó una cantidad al máximo pendiente permitido para ese producto.', 'info');
-            } else if (!clamped && options.clearInfoFeedback && feedback?.dataset.variant === 'info') {
-                setFeedback('', '');
-            }
-
-            return { totalIngresar, productosSeleccionados, restante };
+            return { totalIngresar, productosSeleccionados, restante, primeraNoEntera };
         }
 
         inputs.forEach((input) => {
             input.addEventListener('input', () => updateSummary());
             input.addEventListener('change', () => updateSummary({ showClampFeedback: true, clearInfoFeedback: true }));
             input.addEventListener('blur', () => updateSummary({ showClampFeedback: true, clearInfoFeedback: true }));
+            // El navegador frena el envío de una cantidad no entera (validación nativa): el panel dice por qué.
+            input.addEventListener('invalid', () => updateSummary({ showClampFeedback: true }));
         });
 
         recForm.addEventListener('submit', (event) => {
@@ -190,9 +238,15 @@
                 return;
             }
 
-            const { totalIngresar, productosSeleccionados } = updateSummary();
+            const { totalIngresar, productosSeleccionados, primeraNoEntera } = updateSummary({ showClampFeedback: true });
 
             event.preventDefault();
+
+            // Sin validación nativa (formnovalidate, envío por script) tampoco sale una cantidad no entera.
+            if (primeraNoEntera) {
+                primeraNoEntera.focus();
+                return;
+            }
 
             if (totalIngresar <= 0) {
                 setFeedback('Debés ingresar al menos una unidad para recepcionar.', 'error');
