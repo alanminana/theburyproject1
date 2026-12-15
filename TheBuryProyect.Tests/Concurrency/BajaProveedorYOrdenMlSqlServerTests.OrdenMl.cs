@@ -54,6 +54,23 @@ public partial class BajaProveedorYOrdenMlSqlServerTests
         Assert.Equal((false, MercadoLibreOrderEstadoInterno.Ignorada, null, 10m, 0, 0), await FotoOrdenMlAsync(ordenId, productoId));
     }
 
+    // Cierre final, B7 R7 (B-H7): el orden inverso de CAR-23. Quien ignora ya leyó la orden sin venta y se detiene antes de guardar; la venta se
+    // crea mientras tanto. Al guardar, la orden ya cambió: recibe el mismo mensaje que los demás caminos de la orden, no un error técnico (500).
+    [SqlServerConcFact(DisplayName = "[MLIGN-01] ignorar una orden de Mercado Libre cuya venta se creó mientras tanto: conserva su venta y quien ignoraba recibe un mensaje, no un error técnico")]
+    public async Task OrdenMl_VentaCreadaMientrasSeIgnora()
+    {
+        var (ordenId, productoId) = await SembrarOrdenMlAsync();
+
+        var r = await EnCarreraAsync(EscrituraDeOrdenMl, async s =>
+        {
+            await s.GetRequiredService<IMercadoLibreOrderService>().MarcarIgnoradaAsync(ordenId, ConcCurrentUser.Usuario);
+            return "OK";
+        }, s => CrearVentaMlAsync(s, ordenId));
+
+        Assert.Equal(("La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.", "OK", false), r);
+        await AsegurarUnaVentaAsync(ordenId, productoId, stockFinal: 9m);
+    }
+
     private async Task DosProcesosDejanUnaVentaAsync(string compuerta, MercadoLibreOrderEstadoInterno estadoInicial)
     {
         var (ordenId, productoId) = await SembrarOrdenMlAsync(estadoInicial: estadoInicial);

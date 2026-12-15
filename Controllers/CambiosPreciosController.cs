@@ -349,10 +349,11 @@ public class CambiosPreciosController : Controller
     {
         try
         {
-            // Validar request
+            // Validar request. A4: un cuerpo que no se pudo leer (p. ej. el porcentaje "1.500", ambiguo) llega nulo: se informa
+            // el motivo y no se simula nada.
             if (request == null)
             {
-                return BadRequest(new { success = false, error = "Request inválido" });
+                return BadRequest(new { success = false, error = ImporteJsonConverter.MensajeAmbiguo(ModelState) ?? "Request inválido" });
             }
 
             if (request.Porcentaje == 0)
@@ -466,9 +467,10 @@ public class CambiosPreciosController : Controller
             });
         }
 
+        // A4: un cuerpo que no se pudo leer (p. ej. el porcentaje "1.500", ambiguo) llega nulo: se informa el motivo y no se aplica nada.
         if (request == null)
         {
-            return BadRequest(new { success = false, error = "Request inválido" });
+            return BadRequest(new { success = false, error = ImporteJsonConverter.MensajeAmbiguo(ModelState) ?? "Request inválido" });
         }
 
         _logger.LogInformation(

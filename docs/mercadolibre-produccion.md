@@ -27,6 +27,7 @@
 - **Idempotencia en DB**: índices únicos sobre `ItemId`, `(ListingId,VariationId)`,
   `MeliOrderId`, `QuestionId`, `MessageId`. Los webhooks se deduplican por
   `(topic, resource)` y los reintentos están acotados (`MaxIntentos = 5`).
+- **Fotos bajo la CSP**: `img-src` admite solo `https://http2.mlstatic.com` (host exacto, sin comodines ni `http:`; una foto que ML entrega en http se muestra por https, cualquier otro host sigue bloqueado con «Sin vista previa») y las imágenes que sube el ERP (máx. 5 MB, el aviso dice cuánto pesa la que sobra) se sirven desde el propio ERP.
 
 ---
 

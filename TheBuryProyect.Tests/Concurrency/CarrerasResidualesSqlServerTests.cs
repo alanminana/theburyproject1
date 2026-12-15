@@ -238,14 +238,17 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
         Assert.Equal((EstadoVenta.Cotizacion, true, 0, EstadoUnidad.EnStock, 10m), await FotoUnidadAsync(ventaId, productoId, unidadId));
     }
 
-    [SqlServerConcFact(DisplayName = "[CRES-08] eliminar una venta convertida desde una cotización devuelve su unidad a stock y se puede vender")]
+    [SqlServerConcFact(DisplayName = "[CRES-08] eliminar una venta convertida desde una cotización (también con la unidad ya Vendida por la regla anterior) la deja en stock y se puede vender")]
     public async Task EliminarVentaConvertida_DevuelveLaUnidadAStock()
     {
         var (productoId, unidadId) = await SembrarUnidadAsync();
         var cotizacionId = await SembrarCotizacionAsync(DateTime.UtcNow.AddDays(5), (productoId, unidadId));
         Assert.Equal(Ok, await EjecutarAsync(s => ConvertirAsync(s, cotizacionId), null));
         var ventaId = await ConContextoAsync(c => c.Ventas.Where(v => v.CotizacionOrigenId == cotizacionId).Select(v => v.Id).SingleAsync());
-        // La conversión marca la unidad aunque la venta quede sin confirmar; el stock todavía no se descontó.
+        // A1 (cierre 2026-12-15): la conversión ya no marca la unidad; la ocupa la línea vigente y el stock todavía no se descontó.
+        Assert.Equal((EstadoVenta.Cotizacion, false, 1, EstadoUnidad.EnStock, 10m), await FotoUnidadAsync(ventaId, productoId, unidadId));
+        // Venta convertida con la regla anterior (la conversión dejaba la unidad Vendida, ligada a su línea): se siembra ese estado.
+        await SembrarMarcaDeLaReglaAnteriorAsync(ventaId, unidadId);
         Assert.Equal((EstadoVenta.Cotizacion, false, 1, EstadoUnidad.Vendida, 10m), await FotoUnidadAsync(ventaId, productoId, unidadId));
 
         Assert.Equal(Ok, await EjecutarAsync(s => EliminarAsync(s, ventaId), null));
@@ -348,6 +351,17 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
     {
         using var scope = fx.Services.CreateScope();
         return await accion(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>Estado que dejaba la conversión antes del cierre 2026-12-15. Si la conversión todavía la marca (código sin corregir), ya está así.</summary>
+    private async Task SembrarMarcaDeLaReglaAnteriorAsync(int ventaId, int unidadId)
+    {
+        using var scope = fx.Services.CreateScope();
+        var c = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await c.ProductoUnidades.Where(u => u.Id == unidadId).Select(u => u.Estado).SingleAsync() != EstadoUnidad.EnStock)
+            return;
+        var linea = await c.VentaDetalles.Include(d => d.Venta).SingleAsync(d => d.VentaId == ventaId && !d.IsDeleted && d.ProductoUnidadId == unidadId);
+        await scope.ServiceProvider.GetRequiredService<IProductoUnidadService>().MarcarVendidaAsync(unidadId, linea.Id, linea.Venta.ClienteId, "regla anterior");
     }
 
     private Task<int> MovimientosDeCajaAsync(int ventaId) => ConContextoAsync(c => c.MovimientosCaja.CountAsync(m => m.VentaId == ventaId));

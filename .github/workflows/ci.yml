@@ -26,7 +26,8 @@ jobs:
   # ---------------------------------------------------------------------------------------------
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # La suite completa ya tarda 17-19 min (11.115 pruebas en #409); con 20 min un runner lento la cortaba sin fallas.
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
@@ -310,6 +311,7 @@ jobs:
           bash scripts/deploy/test-rollback-dolares.sh
           bash scripts/install/test-install.sh
           bash scripts/install/test-verificadores-sql.sh
+          bash scripts/documentos/test-verificar-archivos-documentos-cliente.sh
           bash scripts/install/test-tailscale-policy.sh
           python3 -I scripts/install/tailscale-policy-check.py
           python3 -m unittest discover -s scripts/monitoring -p 'test_monitor.py'

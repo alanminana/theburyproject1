@@ -1,18 +1,37 @@
 #!/usr/bin/env bash
 # SOLO LECTURA: compara los documentos activos con los archivos en disco. No crea, mueve ni borra nada.
-# Uso: verificar-archivos-documentos-cliente.sh <listado.txt> <wwwroot>
+# Uso: verificar-archivos-documentos-cliente.sh <listado.txt> <wwwroot> [<wwwroot-de-un-respaldo>]
 #   listado.txt: salida de scripts/sql/documentos-cliente-listado-archivos.sql (Id|TamanoBytes|RutaArchivo)
 #   wwwroot:     carpeta que contiene uploads/
+#   wwwroot-de-un-respaldo (opcional): copia de uploads/ restaurada de un respaldo en una carpeta aparte, montada en solo lectura.
+#                Para cada FALTANTE o TAMANO_DISTINTO agrega si ese respaldo lo tiene con el tamaño registrado
+#                (respaldo=RECUPERABLE), con otro tamaño (respaldo=TAMANO_DISTINTO) o no lo tiene (respaldo=NO_ESTA).
+#                No copia nada: recuperar es una operación aparte que decide el propietario.
 # Salida: una línea por problema y un resumen. Código 0 = sin problemas, 1 = hay problemas,
 # 2 = uso incorrecto o listado inválido (en ese caso el resultado no sirve).
 set -u
 
-[ $# -eq 2 ] && [ -f "$1" ] && [ -d "$2/uploads" ] || {
-  echo "Uso: $0 <listado.txt> <wwwroot que contiene uploads/>" >&2
+{ [ $# -eq 2 ] || { [ $# -eq 3 ] && [ -d "$3/uploads" ]; }; } && [ -f "$1" ] && [ -d "$2/uploads" ] || {
+  echo "Uso: $0 <listado.txt> <wwwroot que contiene uploads/> [<wwwroot de un respaldo que contiene uploads/>]" >&2
   exit 2
 }
+respaldo=${3:-}
 
-total=0 faltantes=0 distintos=0 invalidas=0 ilegibles=0
+# Con respaldo: deja en $marca si el archivo esperado está en la copia restaurada y con el tamaño registrado.
+marca_respaldo() {
+  marca=""
+  [ -n "$respaldo" ] || return 0
+  if [ ! -f "$respaldo/$1" ]; then
+    marca='|respaldo=NO_ESTA'
+  elif [ "$(wc -c < "$respaldo/$1" | tr -d '[:space:]')" = "$2" ]; then
+    marca='|respaldo=RECUPERABLE'
+    recuperables=$((recuperables + 1))
+  else
+    marca='|respaldo=TAMANO_DISTINTO'
+  fi
+}
+
+total=0 faltantes=0 distintos=0 invalidas=0 ilegibles=0 recuperables=0
 declare -A referenciados
 
 while IFS='|' read -r id tamano ruta || [ -n "$id" ]; do
@@ -39,7 +58,8 @@ while IFS='|' read -r id tamano ruta || [ -n "$id" ]; do
   referenciados["${ruta##*/}"]=1
 
   if [ ! -f "$2/$ruta" ]; then
-    echo "FALTANTE|$id|$ruta"
+    marca_respaldo "$ruta" "$tamano"
+    echo "FALTANTE|$id|$ruta$marca"
     faltantes=$((faltantes + 1))
     continue
   fi
@@ -47,7 +67,8 @@ while IFS='|' read -r id tamano ruta || [ -n "$id" ]; do
   real=$(wc -c < "$2/$ruta")
   real=${real//[[:space:]]/}
   if [ "$real" != "$tamano" ]; then
-    echo "TAMANO_DISTINTO|$id|$ruta|registrado=$tamano|disco=$real"
+    marca_respaldo "$ruta" "$tamano"
+    echo "TAMANO_DISTINTO|$id|$ruta|registrado=$tamano|disco=$real$marca"
     distintos=$((distintos + 1))
   fi
 done < "$1"
@@ -67,4 +88,5 @@ for archivo in "$2"/uploads/documentos-clientes/*; do
 done
 
 echo "Documentos activos: $total | faltantes: $faltantes | tamaño distinto: $distintos | rutas inválidas: $invalidas | archivos sin registro activo: $sin_registro"
+[ -n "$respaldo" ] && echo "Recuperables desde el respaldo (mismo tamaño registrado): $recuperables de $((faltantes + distintos))"
 [ $((faltantes + distintos + invalidas + sin_registro)) -eq 0 ]

@@ -16,6 +16,7 @@ namespace TheBuryProject.ViewModels.Requests
         /// </summary>
         public int? VentaId { get; set; }
 
+        [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal DescuentoGeneral { get; set; }
 
         public bool DescuentoEsPorcentaje { get; set; }
@@ -47,11 +48,13 @@ namespace TheBuryProject.ViewModels.Requests
         public decimal Cantidad { get; set; }
 
         [MontoArgentino]
+        [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal PrecioUnitario { get; set; }
 
         // VENTA-CREDITO-ELEGIBILIDAD-DESCUENTO-FIX: porcentaje (0-100) sobre PrecioUnitario*Cantidad,
         // no importe absoluto. Único consumidor autoritativo: VentaService.CalcularSubtotalLineaConDescuento.
         [Range(0, 100)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal Descuento { get; set; }
 
         // Legacy pago por item: el preview activo de Nueva Venta ignora este campo.

@@ -2970,7 +2970,7 @@ Rama `task/ui2-final` = `origin/main` (5cb35e8f) + `task/ui2-coord` + política 
 
 **Corregido en esta pasada**
 - `shared-ui.js`: el guard `data-prevent-double-submit` se libera también con `offline`/`online` (WebKit no navega ni dispara `pageshow` si la red corta el envío). Solo rehabilita el botón: no reenvía nada, así que con resultado desconocido decide la persona. Pruebas en Chromium, Firefox y WebKit (la de corte falla con el JS anterior).
-- Mercado Libre: las miniaturas bloqueadas por `img-src` o caídas muestran «Sin vista previa» en lugar de imagen rota. La CSP no se tocó.
+- Mercado Libre: las miniaturas bloqueadas por `img-src` o caídas muestran «Sin vista previa» en lugar de imagen rota. La CSP admite en `img-src` solo `https://http2.mlstatic.com` (B2, 2026-12-15); los demás hosts siguen mostrando «Sin vista previa».
 - Órdenes de compra `Details`: «Cambiar estado» y «Recepcionar» se ofrecían a quien solo tenía `ordenescompra.view` (el POST ya devolvía 403). Ahora exigen `update` / `receive`, igual que el controller; prueba HTTP nueva. Con `view` solo se muestra el aviso de falta de permiso.
 
 **Validado** (servidor sintético en base `_sint` nueva, Development, CSP Enforce; Chromium, Firefox, WebKit; 1440/1024/390; sin desbordes, errores de consola ni violaciones CSP): `cajero` y `contador` reales del seed (Caja, Cheques, accesos denegados a CreditosDolares, OrdenCompra y DiferenciasCambio); roles sintéticos de Mercado Libre solo-ver y vincula/ordena (páginas permitidas, 403 en el resto, formularios visibles según permiso); `OrdenCompra/Details` a 390 y 1024.
@@ -3289,3 +3289,19 @@ Verificar, rechazar y eliminar documentos de cliente y regenerar un documento fi
 **Validado.** HTML de `/DocumentoCliente`, `/DocumentoCliente/Details`, `/Cliente/Details` y `/Cotizacion/Detalles` por permiso (pruebas HTTP); script en SQL Server con RCSI 0 y 1. Reemplazo: pantalla y envío por combinación de permisos en roles propios, sin nombres de rol (`DocumentoClienteReemplazoPermisosHttpTests`).
 
 **NO VALIDADO.** Navegador real: solo cambian condiciones Razor, sin marcado nuevo. Los endpoints por lote no tienen pantalla.
+
+## Cierre integral final: ajustes antes de publicar (2026-12-15)
+
+Rama `task/cierre-integral-final`. Sin migraciones, permisos, CSP, cálculos, criterio fiscal ni activación de dólares.
+Evidencias: `D:\git\QA-AUDITORIA\cierre-final-20261215\coordinacion\r4-fix` y `a3a5-navegador`.
+
+| Pantalla | Cambio |
+|---|---|
+| Cantidades, cuotas y enteros (`type="number"`) | Pegar o arrastrar «1.500,50» vale 1500,50 en Chromium, Firefox y WebKit, con el navegador en español o en inglés. Antes quedaba 1,5005 en Chromium y en WebKit en inglés, y vacío en Firefox. Un formato que no se entiende («1.50.0,5», «1.500,50 kg») deja el campo como estaba y lo avisa. Los importes no cambian |
+
+**Validado ahora (estaba como NO VALIDADO).** En la previsualización (`9c317d1d`, base sintética), con un proveedor, una orden de compra y planes de crédito sintéticos:
+
+- **Orden de compra, recepción (A3).** «9,5» queda a la vista, inválido, fuera del total y con aviso; «Confirmar recepción» no envía. «1.500,50» pegado queda 1500,50 y se rechaza igual. El servidor rechaza un envío forzado con 9,5 sin tocar el stock. Con 4 unidades la recepción se registra (quedan 6 pendientes). A 1440 y 390, sin desborde.
+- **Venta, configurar crédito (A5).** Con «9,5» cuotas no se simula ni se acerca a un plan, aparece «La cantidad de cuotas debe ser un número entero.» y «Guardar configuración» queda deshabilitado; con 12 simula el plan de 12. A 1440 y 390, sin desborde.
+
+**NO VALIDADO.** Arrastrar texto desde otra aplicación (dispositivo). Safari físico.

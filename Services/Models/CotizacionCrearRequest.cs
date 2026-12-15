@@ -16,6 +16,7 @@ public sealed class CotizacionCrearRequest
     /// Total que mostraba la simulación al pedir el guardado. En modo dolarizado tiene que coincidir con el recalculado:
     /// una cotización del dólar que cambió mientras se preparaba no se guarda en silencio.
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal? TotalMostrado { get; init; }
 
     /// <summary>Checkbox "Esta venta tiene envío a domicilio" del simulador.</summary>
@@ -186,6 +187,11 @@ public sealed class CotizacionCancelacionResultado
         new() { Exitoso = false, CotizacionId = cotizacionId, Errores = errores.ToList() };
 }
 
+/// <summary>
+/// Resultado de una corrida de vencimiento. Cada cotización vence por separado: <see cref="Exitoso"/> es <c>true</c> solo si vencieron
+/// todas las evaluadas; si alguna quedó pendiente, las demás igual vencieron (ver <see cref="CotizacionesVencidasIds"/>) y
+/// <see cref="Pendientes"/> dice cuáles y por qué. Las pendientes se vuelven a evaluar en la corrida siguiente.
+/// </summary>
 public sealed class CotizacionVencimientoResultado
 {
     public bool Exitoso { get; init; }
@@ -194,7 +200,17 @@ public sealed class CotizacionVencimientoResultado
     public List<int> CotizacionesVencidasIds { get; init; } = new();
     public List<string> Advertencias { get; init; } = new();
     public List<string> Errores { get; init; } = new();
+    public int CantidadPendientes { get; init; }
+    public List<CotizacionVencimientoPendiente> Pendientes { get; init; } = new();
 
     public static CotizacionVencimientoResultado Fallido(IEnumerable<string> errores) =>
         new() { Exitoso = false, Errores = errores.ToList() };
+}
+
+/// <summary>Cotización que no se venció en esta corrida, con el motivo (sin detalle técnico).</summary>
+public sealed class CotizacionVencimientoPendiente
+{
+    public int CotizacionId { get; init; }
+    public string Numero { get; init; } = string.Empty;
+    public string Motivo { get; init; } = string.Empty;
 }

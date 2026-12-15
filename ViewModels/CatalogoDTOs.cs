@@ -380,6 +380,7 @@ namespace TheBuryProject.ViewModels
         /// <summary>
         /// Valor del cambio (% o monto absoluto)
         /// </summary>
+        [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal Valor { get; set; }
 
         /// <summary>

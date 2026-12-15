@@ -475,6 +475,19 @@ namespace TheBuryProject.Controllers
         {
             try
             {
+                // Las cantidades son enteras: «9,5» no se enlaza al int y quedaba en 0, así que se recibían las otras líneas y
+                // esa se descartaba sin avisar. Si algún valor enviado de los detalles no se pudo enlazar, no se recibe nada.
+                // Un campo vacío no es un error: es «nada que recepcionar» en esa línea (el formulario lo muestra como 0).
+                var enlaceFallido = ModelState.Any(e =>
+                    e.Key.StartsWith(nameof(detalles) + "[", StringComparison.OrdinalIgnoreCase)
+                    && e.Value is { Errors.Count: > 0 } entrada
+                    && !string.IsNullOrWhiteSpace(entrada.AttemptedValue));
+                if (enlaceFallido)
+                {
+                    TempData["Error"] = "Las cantidades a recepcionar deben ser números enteros.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
                 // Validar que al menos se haya recepcionado algo
                 if (detalles == null || !detalles.Any(d => d.CantidadARecepcionar > 0))
                 {

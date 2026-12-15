@@ -919,7 +919,9 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Feed de actividad reciente combinando últimas ventas, altas de cliente y alertas de stock pendientes.
+        /// Feed de actividad reciente combinando últimas ventas, altas de cliente y alertas de stock pendientes. Todas las fechas son
+        /// instantes UTC tal como se guardan (<c>FechaVenta</c>, <c>CreatedAt</c>, <c>FechaAlerta</c>): así se ordenan entre sí y se
+        /// comparan con el reloj UTC para «Hace …». Solo lo que se muestra como fecha pasa a hora comercial (en <see cref="FormatHace"/>).
         /// </summary>
         private async Task<List<ActividadRecienteDto>> GetActividadRecienteAsync()
         {
@@ -957,7 +959,8 @@ namespace TheBuryProject.Services
                 Tipo = "venta",
                 Titulo = "Venta registrada",
                 Detalle = $"#{v.Numero} por {v.Total.ToString("C", cultura)}",
-                Fecha = FechaComercial.AComercial(v.FechaVenta),
+                // B1: instante UTC. Pasarlo antes a hora comercial lo atrasaba 3 h frente al reloj UTC y frente a clientes y alertas.
+                Fecha = v.FechaVenta,
                 Color = "emerald"
             }));
 
@@ -979,7 +982,7 @@ namespace TheBuryProject.Services
                 Color = "orange"
             }));
 
-            var ahora = DateTime.UtcNow;
+            var ahora = _reloj.AhoraUtc;
             return eventos
                 .OrderByDescending(e => e.Fecha)
                 .Take(6)

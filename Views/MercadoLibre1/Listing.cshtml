@@ -231,7 +231,7 @@
             <div class="imgslots">
                 @foreach (var img in Model.ImagenesActuales)
                 {
-                    <div class="imgslot filled" style="overflow:hidden"><img src="@img" alt="Imagen" loading="lazy" style="width:100%;height:100%;object-fit:cover" /></div>
+                    <div class="imgslot filled" style="overflow:hidden"><img src="@TheBuryProject.Security.CspPolicy.UrlImagenParaMostrar(img)" alt="Imagen" loading="lazy" style="width:100%;height:100%;object-fit:cover" /></div>
                 }
             </div>
         }
@@ -243,7 +243,7 @@
         @if (canSync)
         {
         <div class="subsec" style="cursor:default;margin-top:18px"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>Reemplazar fotos</div>
-        <form asp-action="ListingEditarImagenes" method="post" data-prevent-double-submit data-ml-listing-img data-url-subir="@Url.Action("ListingSubirImagen")" data-confirm="¿Reemplazar TODAS las imágenes de la publicación en Mercado Libre?">
+        <form asp-action="ListingEditarImagenes" method="post" data-prevent-double-submit data-ml-listing-img data-url-subir="@Url.Action("ListingSubirImagen")" data-max-bytes="@TheBuryProject.Controllers.MercadoLibreController.TamanoMaximoImagenMlBytes" data-confirm="¿Reemplazar TODAS las imágenes de la publicación en Mercado Libre?">
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">

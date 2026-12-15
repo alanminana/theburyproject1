@@ -1,4 +1,4 @@
-# Diagnóstico de archivos de documentos de cliente
+# Diagnóstico de documentos: archivos de cliente y referencias
 
 Para instalaciones que cargaron documentos antes de la corrección: el nombre físico era `cliente_tipo_segundo`, por lo que dos cargas del mismo cliente y tipo en el mismo segundo compartían un archivo. La segunda sobrescribía a la primera, y eliminar o reemplazar una borraba el archivo de la otra.
 
@@ -48,9 +48,45 @@ El listado identifica documentos de clientes: guardarlo fuera del repositorio y 
 
 Con un listado vacío (por ejemplo, si `sqlcmd` falló y la salida se redirigió en lugar de usar `-o`) todos los archivos salen como `SIN_REGISTRO_ACTIVO`: generar siempre el listado como se indica arriba.
 
-## 3. Qué hacer con los resultados
+### Cruce con un respaldo
 
-No renombrar, borrar ni editar archivos o filas sin una decisión del propietario. Para un `FALTANTE` o `TAMANO_DISTINTO`, las opciones son recuperar el archivo desde un respaldo (`docs/backup-restore.md`) o pedir de nuevo el documento al cliente.
+Para saber qué `FALTANTE` o `TAMANO_DISTINTO` se pueden recuperar, extraer **solo** `uploads/` de un tar de archivos verificado (`files_<fecha>.tar.gz`, ver `docs/backup-restore.md`) en una carpeta temporal vacía, fuera de la instalación, y pasarla como tercer argumento:
+
+```bash
+mkdir -m 700 /tmp/resp-docs && tar -xzf files_<fecha>.tar.gz -C /tmp/resp-docs uploads/
+bash scripts/documentos/verificar-archivos-documentos-cliente.sh listado.txt <wwwroot> /tmp/resp-docs
+```
+
+Cada `FALTANTE` y `TAMANO_DISTINTO` agrega `respaldo=RECUPERABLE` (el respaldo lo tiene con el tamaño registrado), `respaldo=TAMANO_DISTINTO` o `respaldo=NO_ESTA`, y el resumen cuenta los recuperables. El verificador no copia nada: reponer un archivo es una operación aparte que decide el propietario. La carpeta temporal tiene documentos de clientes: borrarla al terminar.
+
+## 3. Referencias inconsistentes (documentos de cliente y emitidos)
+
+```bash
+sqlcmd -S <servidor> -d <base> -E -I -f 65001 -W -s "|" -i scripts/sql/documentos-diagnostico-referencias.sql
+```
+
+Solo lee. Devuelve un resumen por control (`Hallazgos` = 0 es lo esperado) y un detalle de hasta 500 filas. Los documentos emitidos (contratos, pagarés, recibos, presupuestos) guardan su contenido en la base, así que no tienen archivo que verificar en disco.
+
+| Control | Tipo | Qué marca |
+|---|---|---|
+| `DOC-C1` | Inconsistencia | Documento de cliente activo de un cliente dado de baja o inexistente |
+| `DOC-C2` | Inconsistencia | Documento de cliente activo sin ruta o con tamaño cero |
+| `DOC-C3` | Inconsistencia | Archivo compartido por dos o más documentos (paso 1, por documento) |
+| `DOC-C4` | Revisar | Verificado sin fecha o sin usuario de verificación |
+| `DOC-C5` | Revisar | Rechazado sin motivo |
+| `DOC-E1` | Inconsistencia | Emitido Reemplazado sin reemplazo o con un reemplazo inexistente |
+| `DOC-E2` | Inconsistencia | Emitido vigente que figura reemplazado por otro |
+| `DOC-E3` | Inconsistencia | Reemplazo no recíproco: el nuevo no apunta al que reemplaza |
+| `DOC-E4` | Inconsistencia | Emitido Cancelado sin motivo o sin fecha |
+| `DOC-E5` | Inconsistencia | Emitido Firmado sin firmas registradas |
+| `DOC-E6` | Inconsistencia | Emitido vigente sin contenido o sin huella del contenido |
+| `DOC-E7` | Revisar | Emitido vigente ligado a una venta, crédito o cliente dado de baja |
+
+«Revisar» puede ser legítimo (por ejemplo, un cliente dado de baja después de firmar un contrato). El detalle identifica clientes: guardar la salida fuera del repositorio y borrarla al terminar.
+
+## 4. Qué hacer con los resultados
+
+No renombrar, borrar ni editar archivos o filas sin una decisión del propietario. Para un `FALTANTE` o `TAMANO_DISTINTO`, las opciones son recuperar el archivo desde un respaldo (ver «Cruce con un respaldo») o pedir de nuevo el documento al cliente. Las referencias inconsistentes no se reparan con un script automático: cada caso se revisa y se corrige, si corresponde, con una autorización específica.
 
 ## Límites que permanecen
 

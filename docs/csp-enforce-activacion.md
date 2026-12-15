@@ -230,6 +230,7 @@ Evidencia cruda (fuera del repo): `D:\tmp\mision\r2csp\` (logs `app-*.log`, res�
 
 **Verificado en esta pasada (sin repetir suites):**
 - Política vigente = `Security/Csp.cs` (sin `unsafe-inline`/`unsafe-eval` en scripts; única excepción acotada `style-src-attr 'unsafe-inline'`; `script-src-attr 'none'`; `frame-src 'self' blob:`). Sin cambios de política.
+- 2026-12-15 (B2, decisión del propietario): `img-src` suma solo `https://http2.mlstatic.com`, el host exacto de las fotos de Mercado Libre (sin comodines, sin `http:` y sin tocar otras directivas; lo fija `CspHttpTests`).
 - Inventario estático sobre `main` (647207c1): 0 `on*=` en Views/Areas, 0 `javascript:` ejecutable, 0 `eval`/`new Function`/`setTimeout(string)`, ningún host externo salvo las fuentes de Google permitidas. Desde el último recorrido (2026-11-14) cambiaron ~100 archivos de Views/JS: la cobertura la da el gate de CI (`Playwright Tests`, 0 violaciones, verde en las 3 últimas corridas de `main` del 2026-11-23); `CspHandlersInlineContractTests` impide reintroducir handlers inline.
 - Violaciones conocidas: **ninguna abierta de la app**. Las dos históricas están corregidas (`frame-src blob:` de DocumentosConfig, `Csp:Mode` inválido que degradaba en silencio). Abierto y sin relación con Enforce: DEF-ML-01 (Mercado Libre, diferido).
 - Scripts inline: todos con nonce por `CspNonceTagHelper`; los atributos de evento migraron a `data-action` (`wwwroot/js/csp-actions.js`, lista cerrada).

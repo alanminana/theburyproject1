@@ -94,6 +94,7 @@ namespace TheBuryProject.Models.DTOs
         public string Tipo { get; set; } = string.Empty;
         public string Titulo { get; set; } = string.Empty;
         public string Detalle { get; set; } = string.Empty;
+        /// <summary>Instante UTC del evento, como se guarda. Para mostrarlo como fecha u hora, pasarlo a hora comercial.</summary>
         public DateTime Fecha { get; set; }
         /// <summary>Color del bullet ("emerald" / "primary" / "orange").</summary>
         public string Color { get; set; } = "emerald";

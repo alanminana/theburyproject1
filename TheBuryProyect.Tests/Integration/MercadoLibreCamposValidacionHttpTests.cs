@@ -265,4 +265,110 @@ public class MercadoLibreCamposValidacionHttpTests : IClassFixture<CustomWebAppl
     [InlineData(10.555, false)]
     public void Liquidacion_ValidaNeto(double neto, bool valido)
         => Assert.Equal(valido, MercadoLibreController.ValidarNetoLiquidacion((decimal)neto) == null);
+
+    // ================= Imágenes (B2 fotos de Mercado Libre, B3 tamaño) =================
+
+    private async Task<MercadoLibrePublicacionBorrador> SembrarBorradorAsync(MercadoLibreBorradorEstado estado, params string[] imagenes)
+    {
+        var n = Interlocked.Increment(ref _counter);
+        await using var ctx = await NuevoContextoAsync();
+        var marca = new Marca { Codigo = $"MI{n}", Nombre = $"Marca img {n}", Activo = true };
+        ctx.Marcas.Add(marca);
+        await ctx.SaveChangesAsync();
+        var producto = new Producto { Codigo = $"IMG{n}", Nombre = $"Producto img {n}", CategoriaId = 1, MarcaId = marca.Id, PrecioCompra = 100m, PrecioVenta = 200m };
+        ctx.Productos.Add(producto);
+        await ctx.SaveChangesAsync();
+        var borrador = new MercadoLibrePublicacionBorrador
+        {
+            ProductoId = producto.Id,
+            Titulo = $"Borrador img {n}",
+            Precio = 200m,
+            Stock = 1,
+            Estado = estado,
+            ImagenesJson = imagenes.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(imagenes)
+        };
+        ctx.MercadoLibrePublicacionBorradores.Add(borrador);
+        await ctx.SaveChangesAsync();
+        return borrador;
+    }
+
+    /// <summary>PNG de <paramref name="bytes"/> bytes: firma válida y relleno (pasa la validación de contenido, solo falla por tamaño).</summary>
+    private static ByteArrayContent Png(int bytes)
+    {
+        var contenido = new byte[bytes];
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(contenido, 0);
+        var archivo = new ByteArrayContent(contenido);
+        archivo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        return archivo;
+    }
+
+    [Theory]
+    [InlineData("borrador")]
+    [InlineData("listing")]
+    public async Task SubirImagen_MasPesadaQueElMaximo_DiceCuantoPesaYCualEsElMaximo(string destino)
+    {
+        // B3: el mensaje nombraba el máximo pero no el peso del archivo; el usuario no sabía cuánto achicarlo.
+        var client = _factory.CreateAuthenticatedClient();
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(await TokenAsync(client)), "__RequestVerificationToken" },
+            { Png((int)(5.5 * 1024 * 1024)), "archivo", "grande.png" }
+        };
+        var ruta = "/MercadoLibre/ListingSubirImagen";
+        if (destino == "borrador")
+        {
+            form.Add(new StringContent((await SembrarBorradorAsync(MercadoLibreBorradorEstado.Borrador)).Id.ToString()), "id");
+            ruta = "/MercadoLibre/BorradorSubirImagen";
+        }
+
+        var resp = await client.PostAsync(ruta, form);
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("La imagen pesa 5,5 MB; el máximo es 5 MB.", json.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task BorradorYListing_ExponenElTopeDeImagenDelServidor_ParaQueElNavegadorNoSubaDeMas()
+    {
+        // B3: el navegador controla el tamaño antes de enviar con el tope que publica el servidor (no un número repetido en el JS).
+        var client = _factory.CreateAuthenticatedClient();
+        var borrador = await SembrarBorradorAsync(MercadoLibreBorradorEstado.Borrador);
+        var (_, listing) = await SembrarCuentaYListingAsync();
+
+        var htmlBorrador = await client.GetStringAsync($"/MercadoLibre/Borrador/{borrador.Id}");
+        var htmlListing = await client.GetStringAsync($"/MercadoLibre/Listing/{listing.Id}");
+
+        Assert.Matches(new Regex(@"<div\b[^>]*\bid=""ml-imagenes""[^>]*\bdata-max-bytes=""5242880"""), htmlBorrador);
+        Assert.Contains("JPG/PNG, máx. 5 MB", WebUtility.HtmlDecode(htmlBorrador));
+        Assert.Matches(new Regex(@"<form\b[^>]*\bdata-ml-listing-img\b[^>]*\bdata-max-bytes=""5242880"""), htmlListing);
+    }
+
+    [Fact]
+    public async Task BorradorPublicado_MuestraPorHttpsLasFotosDeMercadoLibreQueLlegaronEnHttp_YNoTocaOtrosHosts()
+    {
+        // B2: la CSP admite https://http2.mlstatic.com y no http; una foto de Mercado Libre guardada en http se pide por https.
+        var borrador = await SembrarBorradorAsync(MercadoLibreBorradorEstado.Publicado,
+            "http://http2.mlstatic.com/D_NQ_NP_1-O.jpg", "https://http2.mlstatic.com/D_NQ_NP_2-O.jpg", "http://otro.example/x.jpg");
+
+        var html = await _factory.CreateAuthenticatedClient().GetStringAsync($"/MercadoLibre/Borrador/{borrador.Id}");
+
+        var fotos = Regex.Matches(html, @"<img\b[^>]*\bsrc=""([^""]+)""").Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).ToList();
+        Assert.Contains("https://http2.mlstatic.com/D_NQ_NP_1-O.jpg", fotos);
+        Assert.Contains("https://http2.mlstatic.com/D_NQ_NP_2-O.jpg", fotos);
+        Assert.Contains("http://otro.example/x.jpg", fotos); // otro host: sin cambios (la CSP lo bloquea y se ve «Sin vista previa»)
+        Assert.DoesNotContain(fotos, f => f.StartsWith("http://http2.mlstatic.com", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TopeDeImagen_EsElMismoQueAplicaLaValidacionDeArchivos()
+    {
+        // B3: el tope que publica el controlador (data-max-bytes y mensaje) no puede apartarse del que aplica DocumentoValidationHelper.
+        static Microsoft.AspNetCore.Http.IFormFile Png(long largo) => new Microsoft.AspNetCore.Http.FormFile(
+            new MemoryStream(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }), 0, largo, "archivo", "a.png");
+
+        Assert.True(TheBuryProject.Helpers.DocumentoValidationHelper.ValidateFile(Png(MercadoLibreController.TamanoMaximoImagenMlBytes)).IsValid);
+        Assert.Contains("tamaño máximo", TheBuryProject.Helpers.DocumentoValidationHelper.ValidateFile(Png(MercadoLibreController.TamanoMaximoImagenMlBytes + 1)).ErrorMessage);
+    }
 }

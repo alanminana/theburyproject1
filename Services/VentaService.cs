@@ -573,9 +573,9 @@ namespace TheBuryProject.Services
 
         /// <summary>
         /// True solo si el índice único que impide la misma unidad física en dos ventas rechazó el guardado
-        /// (SQL Server: nombre del índice; SQLite: columna VentaDetalles.ProductoUnidadId).
+        /// (SQL Server: nombre del índice; SQLite: columna VentaDetalles.ProductoUnidadId). También lo usa la conversión de cotizaciones.
         /// </summary>
-        private static bool EsUnidadEnOtraVenta(DbUpdateException ex)
+        internal static bool EsUnidadEnOtraVenta(DbUpdateException ex)
         {
             var mensaje = ex.InnerException?.Message ?? ex.Message;
             return mensaje.Contains(IndiceUnidadVendida, StringComparison.OrdinalIgnoreCase)
@@ -1049,7 +1049,7 @@ namespace TheBuryProject.Services
             var importesGuardados = VentaImportesCatalogo.Capturar(venta);
 
             ActualizarDatosVenta(venta, viewModel);
-            await ValidarTrazabilidadDetallesVMAsync(viewModel.Detalles);
+            await ValidarTrazabilidadDetallesVMAsync(venta.Id, viewModel.Detalles);
             ActualizarDetalles(venta, viewModel.Detalles);
             VentaContactoLibre.ValidarVenta(venta);
 
@@ -1201,7 +1201,8 @@ namespace TheBuryProject.Services
                     detalle.IsDeleted = true;
                 await _context.SaveChangesAsync();
 
-                // La venta convertida desde una cotización ya tiene su unidad Vendida. Va después de las líneas: al revés podría interbloquearse
+                // Una venta convertida desde una cotización con la regla anterior (la conversión marcaba la unidad Vendida sin confirmar) la
+                // devuelve a stock; con la regla vigente no hay nada que revertir. Va después de las líneas: al revés podría interbloquearse
                 // con quien choca con la unidad y lee su código (RechazoUnidadEnOtraVentaAsync).
                 await RevertirUnidadesVentaAsync(venta, "Venta eliminada sin confirmar", "EliminacionVenta");
                 await transaction.CommitAsync();
@@ -1569,9 +1570,10 @@ namespace TheBuryProject.Services
         {
             // H-01: el número «VTA-…» se asigna ANTES de que caja y stock copien el número como texto.
             await _numberGenerator.AsegurarNumeroDeVentaAsync(venta);
-            await ValidarUnidadesTrazablesAsync(venta);
+            var marcadasAntes = await UnidadesMarcadasAntesDeConfirmarAsync(venta.Id);
+            await ValidarUnidadesTrazablesAsync(venta, marcadasAntes);
             await DescontarStockYRegistrarMovimientos(venta);
-            await MarcarUnidadesVendidasAsync(venta);
+            await MarcarUnidadesVendidasAsync(venta, marcadasAntes);
         }
 
         private static void MarcarVentaConfirmada(Venta venta)
@@ -2285,6 +2287,11 @@ namespace TheBuryProject.Services
                 }
 
                 await _context.SaveChangesAsync();
+
+                // Sin confirmar no se descontó stock ni se marcó ninguna unidad, salvo en una venta convertida desde una cotización con la
+                // regla anterior: su unidad quedó Vendida y vuelve a stock (el stock agregado no se toca). Va después de las líneas, como al eliminar.
+                if (EstaSinConfirmar(estadoOriginal))
+                    await DevolverUnidadesMarcadasAntesDeConfirmarAsync(venta.Id, motivo, "CancelacionVenta");
 
                 // Crear contramovimiento de caja para ventas que tuvieron ingreso inmediato
                 if (estadoOriginal == EstadoVenta.Confirmada || estadoOriginal == EstadoVenta.Facturada)
@@ -4378,9 +4385,10 @@ namespace TheBuryProject.Services
         // Valida trazabilidad desde el viewmodel antes de persistir (usado en UpdateAsync). Fase 8.2.S.
         // Acumula todos los motivos y lanza una sola excepción: el operador ve de una vez todas
         // las líneas a corregir en lugar de descubrirlas de a una, guardado por guardado.
-        private async Task ValidarTrazabilidadDetallesVMAsync(List<VentaDetalleViewModel> detallesVM)
+        private async Task ValidarTrazabilidadDetallesVMAsync(int ventaId, List<VentaDetalleViewModel> detallesVM)
         {
             var motivos = new List<string>();
+            var marcadasAntes = await UnidadesMarcadasAntesDeConfirmarAsync(ventaId);
 
             var unidadIds = detallesVM
                 .Where(d => d.ProductoUnidadId.HasValue)
@@ -4404,7 +4412,7 @@ namespace TheBuryProject.Services
                 if (producto == null)
                     continue;
 
-                var motivo = await ObtenerMotivoTrazabilidadInvalidaAsync(detalleVM, producto);
+                var motivo = await ObtenerMotivoTrazabilidadInvalidaAsync(detalleVM, producto, marcadasAntes);
                 if (motivo != null)
                     motivos.Add(motivo);
             }
@@ -4420,7 +4428,8 @@ namespace TheBuryProject.Services
         /// </summary>
         private async Task<string?> ObtenerMotivoTrazabilidadInvalidaAsync(
             VentaDetalleViewModel detalleVM,
-            Producto producto)
+            Producto producto,
+            IReadOnlySet<int> marcadasAntes)
         {
             if (detalleVM.ProductoUnidadId.HasValue)
             {
@@ -4434,7 +4443,7 @@ namespace TheBuryProject.Services
                 if (unidad.ProductoId != detalleVM.ProductoId)
                     return $"La unidad '{unidad.CodigoInternoUnidad}' no pertenece al producto '{producto.Nombre}'.";
 
-                if (unidad.Estado != EstadoUnidad.EnStock)
+                if (unidad.Estado != EstadoUnidad.EnStock && !marcadasAntes.Contains(unidad.Id))
                     return $"La unidad '{unidad.CodigoInternoUnidad}' no está disponible (estado: {unidad.Estado}).";
 
                 if (detalleVM.Cantidad != 1)
@@ -4471,7 +4480,7 @@ namespace TheBuryProject.Services
                 : $"No hay stock no trazado suficiente. {contexto} Registrá el ingreso de stock del producto antes de guardar.";
         }
 
-        private async Task ValidarUnidadesTrazablesAsync(Venta venta)
+        private async Task ValidarUnidadesTrazablesAsync(Venta venta, IReadOnlySet<int> marcadasAntes)
         {
             var detallesActivos = venta.Detalles.Where(d => !d.IsDeleted).ToList();
 
@@ -4510,7 +4519,7 @@ namespace TheBuryProject.Services
                         throw new InvalidOperationException(
                             $"La unidad '{unidad.CodigoInternoUnidad}' no pertenece al producto '{producto.Nombre}'.");
 
-                    if (unidad.Estado != EstadoUnidad.EnStock)
+                    if (unidad.Estado != EstadoUnidad.EnStock && !marcadasAntes.Contains(unidad.Id))
                         throw new InvalidOperationException(
                             $"La unidad '{unidad.CodigoInternoUnidad}' no está disponible (estado: {unidad.Estado}).");
 
@@ -4542,21 +4551,73 @@ namespace TheBuryProject.Services
             }
         }
 
-        private async Task MarcarUnidadesVendidasAsync(Venta venta)
+        private async Task MarcarUnidadesVendidasAsync(Venta venta, IReadOnlySet<int> marcadasAntes)
         {
             if (_productoUnidadService == null)
                 return;
 
             var usuario = _currentUserService.GetUsername();
+            var lineas = venta.Detalles.Where(d => !d.IsDeleted && d.ProductoUnidadId.HasValue).ToList();
 
-            foreach (var detalle in venta.Detalles.Where(d => !d.IsDeleted && d.ProductoUnidadId.HasValue))
+            foreach (var detalle in lineas)
             {
+                var unidadId = detalle.ProductoUnidadId!.Value;
+                if (marcadasAntes.Contains(unidadId))
+                {
+                    // Ya Vendida por la conversión anterior, con su movimiento: no se marca otra vez. Queda ligada a la línea vigente (una
+                    // edición recrea las líneas) y al cliente de la venta.
+                    var yaVendida = await _context.ProductoUnidades.FirstAsync(u => u.Id == unidadId);
+                    yaVendida.VentaDetalleId = detalle.Id;
+                    yaVendida.ClienteId = venta.ClienteId;
+                    continue;
+                }
+
                 await _productoUnidadService.MarcarVendidaAsync(
-                    detalle.ProductoUnidadId!.Value,
+                    unidadId,
                     detalle.Id,
                     venta.ClienteId,
                     usuario);
             }
+
+            // La que una edición quitó de la venta antes de confirmarla vuelve a stock.
+            foreach (var quitada in marcadasAntes.Where(id => lineas.All(d => d.ProductoUnidadId != id)))
+            {
+                await _productoUnidadService.RevertirVentaAsync(
+                    quitada,
+                    "Unidad quitada de la venta antes de confirmarla",
+                    usuario,
+                    $"ConfirmacionVenta:{venta.Id}");
+            }
+        }
+
+        private static bool EstaSinConfirmar(EstadoVenta estado) =>
+            estado is EstadoVenta.Cotizacion or EstadoVenta.Presupuesto
+                or EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion;
+
+        /// <summary>
+        /// Unidades que la conversión desde el Cotizador marcó Vendidas con la regla anterior al cierre del 2026-12-15 (la conversión las
+        /// marcaba al crear la venta, sin confirmarla): Vendidas y ligadas a una línea de esta venta, vigente o dada de baja por una edición.
+        /// Solo se consulta para una venta sin confirmar; con la regla vigente no hay ninguna. La confirmación y la edición las aceptan como
+        /// propias; una unidad Vendida ligada a otra venta sigue rechazada.
+        /// </summary>
+        private async Task<IReadOnlySet<int>> UnidadesMarcadasAntesDeConfirmarAsync(int ventaId) =>
+            (await _context.ProductoUnidades
+                .AsNoTracking()
+                .Where(u => !u.IsDeleted && u.Estado == EstadoUnidad.Vendida
+                         && u.VentaDetalle != null && u.VentaDetalle.VentaId == ventaId)
+                .Select(u => u.Id)
+                .ToListAsync())
+            .ToHashSet();
+
+        /// <summary>Venta sin confirmar que se cancela: devuelve a stock las unidades marcadas con la regla anterior (sin tocar el stock agregado).</summary>
+        private async Task DevolverUnidadesMarcadasAntesDeConfirmarAsync(int ventaId, string motivo, string origen)
+        {
+            if (_productoUnidadService == null)
+                return;
+
+            var usuario = _currentUserService.GetUsername();
+            foreach (var unidadId in await UnidadesMarcadasAntesDeConfirmarAsync(ventaId))
+                await _productoUnidadService.RevertirVentaAsync(unidadId, motivo, usuario, $"{origen}:{ventaId}");
         }
 
         private async Task RevertirUnidadesVentaAsync(Venta venta, string motivo, string origen = "CancelacionVenta")

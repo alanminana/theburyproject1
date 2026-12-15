@@ -7,6 +7,8 @@
     // Slots de orden: las plantillas ya elegidas primero (en su orden), luego un par de espacios libres.
     var seleccion = Model.PlantillaIds.ToList();
     var slots = Math.Max(4, seleccion.Count + 1);
+    // El PDF del paquete exige documentos.managetemplates (PaqueteVistaPreviaPdf): sin ese permiso no se ofrece la vista previa.
+    var puedeVerPdfPaquete = User.TienePermiso("documentos", "managetemplates");
 }
 
 @section Styles {
@@ -67,7 +69,7 @@
             <button type="submit" class="doc-btn doc-btn-primary">
                 <span class="material-symbols-outlined" aria-hidden="true">save</span>Guardar
             </button>
-            @if (!esNuevo && seleccion.Count > 0)
+            @if (!esNuevo && seleccion.Count > 0 && puedeVerPdfPaquete)
             {
                 <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = Model.Id })" data-doc-preview-title="Paquete: @Model.Nombre"
                         title="Muestra el paquete guardado; guardá antes para ver los cambios">

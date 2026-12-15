@@ -1207,6 +1207,15 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(Borrador), new { id = viewModel.Id });
         }
 
+        /// <summary>
+        /// B3: tope de una imagen de Mercado Libre, el mismo de <see cref="DocumentoValidationHelper.ValidateFile"/> (5 MB). Las vistas lo
+        /// publican en data-max-bytes para que el navegador no envíe una imagen de más.
+        /// </summary>
+        public const long TamanoMaximoImagenMlBytes = 5 * 1024 * 1024;
+
+        // El pedido admite 1 MB más que la imagen (multipart y antiforgery): una imagen de más llega a la acción y recibe un mensaje con su peso.
+        private const long TopePedidoImagenMl = TamanoMaximoImagenMlBytes + 1024 * 1024;
+
         // POST: /MercadoLibre/BorradorSubirImagen — sube una imagen local del equipo
         // y devuelve su URL para agregarla a la lista de imágenes del borrador.
         // No persiste el borrador: solo guarda el archivo y devuelve la URL (el JS la
@@ -1214,7 +1223,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "mercadolibre", Accion = "sync")]
-        [RequestSizeLimit(6 * 1024 * 1024)]
+        [RequestSizeLimit(TopePedidoImagenMl)]
         public async Task<IActionResult> BorradorSubirImagen(int id, IFormFile? archivo)
         {
             var borrador = await _publicacionService.GetBorradorAsync(id);
@@ -1234,7 +1243,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "mercadolibre", Accion = "sync")]
-        [RequestSizeLimit(6 * 1024 * 1024)]
+        [RequestSizeLimit(TopePedidoImagenMl)]
         public async Task<IActionResult> ListingSubirImagen(IFormFile? archivo)
         {
             var (ok, url, error) = await GuardarImagenMlAsync(archivo, "listing");
@@ -1247,6 +1256,9 @@ namespace TheBuryProject.Controllers
         private async Task<(bool Ok, string? Url, string? Error)> GuardarImagenMlAsync(
             IFormFile? archivo, string contexto)
         {
+            if (archivo is { Length: > TamanoMaximoImagenMlBytes })
+                return (false, null, MensajeImagenPesada(archivo.Length));
+
             var (valido, errorArchivo) = DocumentoValidationHelper.ValidateFile(archivo!);
             if (!valido)
                 return (false, null, errorArchivo);
@@ -1266,6 +1278,14 @@ namespace TheBuryProject.Controllers
                 _logger.LogError(ex, "Error al subir imagen ({Contexto})", contexto);
                 return (false, null, "No se pudo guardar la imagen.");
             }
+        }
+
+        // B3: «La imagen pesa 7,2 MB; el máximo es 5 MB.» El peso se redondea hacia arriba a un decimal (nunca dice que pesa el máximo).
+        // Mismo texto que arma el navegador (mercadolibre-borrador.js y mercadolibre-listing.js).
+        private static string MensajeImagenPesada(long bytes)
+        {
+            static string Mb(long b) => (Math.Ceiling(b * 10d / (1024 * 1024)) / 10).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("es-AR"));
+            return $"La imagen pesa {Mb(bytes)} MB; el máximo es {Mb(TamanoMaximoImagenMlBytes)} MB.";
         }
 
         // POST: /MercadoLibre/ListingEditarImagenes — reemplaza TODAS las imágenes de una
