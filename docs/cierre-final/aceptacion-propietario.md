@@ -38,6 +38,7 @@ La emulación de Playwright (WebKit, `hasTouch`) no reemplaza un dispositivo rea
 | Android | Chrome | Lo mismo que iPhone | |
 | iPad o tableta | Safari/Chrome | Pantallas anchas: Ventas, Cliente, Caja | |
 | Mac | Safari | Recorrido C1 de escritorio | |
+| iPhone y Mac | Safari | Campos de fecha y hora (`datetime-local`): bloquear un usuario hasta una hora y elegir fechas en Caja o Cobranzas. El WebKit de Playwright en Windows no los trata como selectores de fecha, así que no se pudieron validar ahí | |
 | PC con pantalla táctil (si existe en el local) | Edge/Chrome | Toque en tablas y diálogos | |
 
 Arrastrar y soltar (solo hay tres usos): subir documentos en `Cliente/Details` (`cliente-details.js`) y en Documentos (`documento-module.js`), y el simulador del Cotizador (`cotizacion-simulador.js`). En cada uno: arrastrar desde el escritorio, desde el explorador de archivos del celular (cuando el sistema lo permite) y con el botón alternativo de selección.
@@ -101,16 +102,28 @@ Resueltos en los ajustes finales (2026-12-15):
 - **Reemplazar un documento de cliente (A6, C-1).** Decisión del propietario: reemplazar da de baja el anterior, así que exige subir **y** eliminar documentos. Lo controla el servidor y el botón «Reemplazar» aparece solo con los dos permisos. Llega con el candidato de permisos documentales.
 - **Pegar o arrastrar «1.500,50» en una cantidad (B7 R4).** Ahora vale 1500,50 en Chrome, Edge, Firefox y Safari. Un formato que no se entiende («1.50.0,5») deja el campo como estaba y lo avisa.
 
-No se corrigieron en este cierre. Ninguno pone en riesgo datos ni dinero. Cada uno necesita una decisión del propietario o una ficha aparte.
+Resueltos en el cierre residual (2026-12-15):
 
-Impacto: **media**, confunde a quien opera o devuelve un error técnico, sin dañar datos; **baja**, texto o detalle visual.
+- **Confirmar y cancelar a la vez la misma venta (A2).** Sin RCSI ya no aparece un error técnico. La confirmación toma la venta antes que el stock, y la operación que pierde recibe un aviso en español. Estado, stock y caja quedan de acuerdo.
+- **Error al cargar el listado de Proveedores (B7 R9).** Se ve un error que no desaparece, con «Reintentar» y los mismos filtros, en lugar de «Todavía no cargaste proveedores».
+- **Nueva venta: Crédito personal «disponible» que después se rechaza.** El Cotizador muestra «No apto» con el mismo motivo que da la venta («No hay límite de crédito configurado para el puntaje del cliente»). La consulta no modifica la situación BCRA del cliente.
+- **Nueva venta: cada intento fallido guardaba otra cotización.** Un reintento sin cambios usa la misma cotización. Si algo cambió, la anterior queda cancelada con el motivo. En el crédito, pulsar «Generar» otra vez ya no crea una segunda venta pendiente de autorización (B7 R1).
+- **Mensajes de Identity en inglés (B7 R5).** Usuarios, Seguridad y la auditoría los muestran en español. Si se confirma un email mientras otra persona edita al usuario, el aviso explica exactamente qué pasó.
+- **Botón flotante de reporte (B3).** En pantallas de más de 1400 px se oculta mientras tapa un botón o el elemento con foco.
+- **Registrar un movimiento en dólares a 390 px con error (B7 R10).** El aviso aparece junto a «Registrar» y toma el foco.
+- **Fechas con la computadora en otra zona horaria (B7 R8).** «Hoy» y el fin de un bloqueo usan la hora argentina aunque el navegador esté en UTC o en otro país. Se validó en Chromium, Firefox y WebKit, también con la aplicación en UTC y con el ingreso justo al vencer un bloqueo.
+- **Mercado Libre: la sesión del ERP vence mientras se autoriza (B7 R6).** Se probó con el simulador en los tres motores. El ERP vuelve a la pantalla de ingreso sin vincular nada ni mostrar secretos. Si después ingresa la misma persona, la cuenta se vincula a su usuario.
+
+No se corrigieron. Ninguno pone en riesgo datos ni dinero. Cada uno necesita una decisión del propietario o una ficha aparte.
+
+Impacto: **media**, confunde a quien opera, sin dañar datos; **baja**, texto, detalle visual o caso poco probable.
 
 | Tema | Impacto | Qué pasa hoy | Propuesta |
 |---|---|---|---|
-| Confirmar y cancelar a la vez la misma venta (A2) | Media | Con la base sin RCSI, la cancelación puede recibir un error técnico por interbloqueo; el estado final es coherente. Con RCSI (configuración recomendada) no ocurre | Confirmar que producción tenga RCSI (preparación de producción). Si no, ficha aparte para ordenar los bloqueos de la cancelación |
-| Error al cargar el listado de Proveedores (B7 R9) | Media | El aviso se oculta a los 5 segundos y queda «Todavía no cargaste proveedores» | Estado de error persistente con «Reintentar» |
-| Nueva venta: crédito personal «disponible» que después se rechaza | Media | Si al puntaje del cliente le falta el límite de crédito, la cotización muestra al cliente «Apto» y el crédito personal «Disponible», pero al avanzar el servidor lo rechaza con el motivo («No hay límite de crédito configurado para el puntaje del cliente»). No se crea nada mal | Que la evaluación de la cotización use el mismo requisito de límite por puntaje |
-| Nueva venta: cada intento fallido guarda otra cotización | Baja | Si «Siguiente» no puede convertir la cotización, igual la deja guardada; cada reintento suma una más en «Ver guardadas» | Reusar la cotización del intento anterior |
-| Confirmar un email mientras otro edita al usuario (B7 R5) | Baja | El estado queda bien, pero el aviso sale en inglés («Optimistic concurrency failure…») | Mensaje propio, como en Desactivar |
-| Botón flotante mientras se desplaza (B3) | Baja | Al final de la página no tapa nada; mientras «Guardar borrador» cruza los últimos centímetros de la pantalla, lo cubre en parte | `scroll-margin-bottom` en la barra de acciones, si molesta |
-| Registrar un movimiento en dólares a 390 px con error (B7 R10) | Baja, sin validar | El botón queda debajo de la primera pantalla | Revisar en la aceptación con un celular |
+| Límite de crédito por puntaje con la validación de cupo desactivada | Media, decisión | Con «Validar límite de crédito» desactivado, la aptitud no mira el cupo, pero la venta igual exige un límite configurado para el puntaje del cliente. El Cotizador ya lo muestra como «No apto» con ese motivo | Decidir una de dos opciones: que sin validar cupo se pueda vender sin límite configurado (cambio en la validación de venta), o configurar un límite para cada puntaje |
+| Vendedor sin permiso para cancelar cotizaciones | Baja, decisión | Si el vendedor cambia algo entre dos intentos de pasar a venta, la cotización anterior queda «Emitida» porque no puede cancelarla. Queda una por cada cambio; antes quedaba una por cada intento | Dar `cotizaciones.cancel` al rol de vendedor, o aceptar que queden emitidas hasta que venzan |
+| Mercado Libre: vincular sin permiso para conectar | Baja, decisión | Si una persona pierde el permiso para conectar mientras autoriza en Mercado Libre pero conserva el permiso para ver, igual termina la vinculación, porque la vuelta solo exige ver. Es la misma decisión que quedó abierta en la revisión de integridad de Mercado Libre | Exigir también «conectar» en la vuelta de la autorización |
+| Mercado Libre: el código de autorización queda en la dirección de retorno | Baja | Si la sesión venció, la pantalla de ingreso conserva en su dirección de retorno el código y el estado de la autorización. El código es de un solo uso y no sirve sin la clave de la aplicación | Si se quiere, quitar esos parámetros al volver al ingreso |
+| Contraseña incorrecta durante un bloqueo | Baja, decisión | Muestra «Acceso bloqueado temporalmente», lo que confirma que la cuenta existe. Es el comportamiento estándar de ASP.NET Identity | Mantenerlo o mostrar el mensaje genérico |
+| Dos fechas que el navegador propone en UTC | Baja, sin reproducir | La fecha de emisión que propone el modal de factura del Cotizador y la primera cuota sugerida al configurar un crédito se calculan en UTC, así que desde las 21:00 proponen el día siguiente. El servidor fija la fecha de emisión real con la hora comercial, y la primera cuota se puede editar | Usar la hora comercial (`TheBury.ahoraComercial()`) en esos dos valores |
+| Año del pie de la pantalla de ingreso | Baja | Se calcula con la zona del servidor: con el servidor en UTC, el 31/12 entre las 21:00 y las 24:00 muestra el año siguiente | Usar la hora comercial |
