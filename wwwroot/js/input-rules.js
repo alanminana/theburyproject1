@@ -352,7 +352,8 @@
         if (!separadores || (separadores === 1 && texto.indexOf(',') === -1)) return;
         e.preventDefault();
         el.focus();
-        var cantidad = separadores === 1 ? (/^-?\d*,\d*$/.test(texto) ? texto.replace(',', '.') : null) : leerCantidad(texto);
+        // Una coma sola necesita al menos un dígito: "," o "-," dejarían el campo vacío.
+        var cantidad = separadores === 1 ? (/^-?(\d+,\d*|,\d+)$/.test(texto) ? texto.replace(',', '.') : null) : leerCantidad(texto);
         if (cantidad == null) {
             rechazarCantidad(el, texto);
             return;

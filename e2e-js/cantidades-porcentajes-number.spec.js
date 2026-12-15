@@ -210,6 +210,7 @@ for (const idioma of ['es-AR', 'en-US']) {
 
         test('arrastrar "1.500,50" a una cantidad vale lo mismo que pegarlo', async () => {
             await abrir(page, `${CAMPOS}<p id="fuente" draggable="true">1.500,50</p><p id="fuente-mala" draggable="true">1.50.0,5</p>
+<p id="fuente-decimal" draggable="true">9,5</p><p id="fuente-coma" draggable="true">,</p><p id="fuente-menos-coma" draggable="true">-,</p>
 <script>document.querySelectorAll('[draggable]').forEach(function (p) { p.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', p.textContent); }); });</script>`);
             await page.fill('#cantidad', '');
             await page.dragAndDrop('#fuente', '#cantidad');
@@ -218,6 +219,17 @@ for (const idioma of ['es-AR', 'en-US']) {
             await page.dragAndDrop('#fuente-mala', '#cantidad');
             await expect(page.getByRole('alert')).toHaveText('"1.50.0,5" no se entiende como cantidad. Escribí la cantidad sin separador de miles, por ejemplo 1500 o 1500,50.');
             expect(await valor(page, '#cantidad')).toBe(7);
+            // Una coma sola, sin dígitos, no borra lo que había (revisión de Codex).
+            for (const [fuente, texto] of [['#fuente-coma', ','], ['#fuente-menos-coma', '-,']]) {
+                await page.fill('#cantidad', '7');
+                await page.dragAndDrop(fuente, '#cantidad');
+                await expect(page.getByRole('alert'), texto).toHaveText(`"${texto}" no se entiende como cantidad. Escribí la cantidad sin separador de miles, por ejemplo 1500 o 1500,50.`);
+                expect(await valor(page, '#cantidad'), texto).toBe(7);
+            }
+            await page.fill('#cantidad', '');
+            await page.dragAndDrop('#fuente-decimal', '#cantidad');
+            await expect.poll(() => valor(page, '#cantidad')).toBe(9.5);
+            await expect(page.getByRole('alert')).toHaveCount(0);
         });
 
         test('la pantalla recibe los "input" con el valor bueno, también en campos creados por JS', async () => {
