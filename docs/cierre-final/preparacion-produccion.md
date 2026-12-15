@@ -134,7 +134,7 @@ Punto de no retorno: **ninguno** mientras la dolarización no se active.
 | PR-19 | Firewall y monitoreo: puertos publicados según [actualizacion-notebook-firewall.md](../actualizacion-notebook-firewall.md); señales y alertas de [monitoreo-alertas.md](../monitoreo-alertas.md) | Sin puertos de más; alerta de prueba recibida | Propietario |
 | PR-20 | Respaldo nocturno y copia a la PC del día siguiente; diagnósticos de documentos y unidades sobre la base real (solo lectura) | Archivos del día; diagnósticos en 0 | Propietario |
 | PR-21 | Aceptación sobre el servidor: C5 (Mercado Libre con cuenta real, si se autoriza conectarla) y el caso D-1 de [dispositivos-fisicos.md](dispositivos-fisicos.md) en un teléfono contra la dirección real con HTTPS. El resto de C2 se hizo antes, en la previsualización (PR-01) | Filas registradas | Propietario |
-| PR-22 | Piloto de 30 días ([piloto-30-dias-preparacion.md](../piloto-30-dias-preparacion.md)) | Revisión semanal; tickets de soporte | Propietario |
+| PR-22 | Piloto de 30 días ([piloto-30-dias-preparacion.md](../piloto-30-dias-preparacion.md)), con las instrucciones manuales de P11 (no cambiar el proveedor de una orden con factura o cheque) y P14 (ajuste de stock), mientras P11 no esté corregida | Revisión semanal; tickets de soporte | Propietario |
 
 ## D7. Bloqueos de la dolarización
 
@@ -157,10 +157,10 @@ La activación requiere una autorización independiente, posterior al piloto en 
 
 | Punto | Qué es | Estado |
 |---|---|---|
-| P7 | ¿El Gerente puede resolver tickets? | Espera la confirmación definitiva del propietario; mientras tanto sigue como hoy (no puede) |
-| P9 | Mostrar en el detalle de la venta el recargo que integra el total | Espera la confirmación definitiva del propietario; solo cambia centavos en pantalla |
-| P11 | Una orden de compra con factura o cheque puede cambiar de proveedor | Espera la confirmación definitiva del propietario. Arreglo probado para cheques; para facturas falta |
-| P14 | Unidad devuelta por Mercado Libre y marcada para reparar o descartar sigue contada en el stock | Espera la confirmación definitiva del propietario; hoy se corrige con un ajuste de stock |
+| P7 | ¿El Gerente puede resolver tickets? | **Cerrada, A** (2026-12-15): no, queda como está |
+| P9 | Mostrar en el detalle de la venta el recargo que integra el total | **Decidida A** (2026-12-15): corrección pendiente de implementación y verificación |
+| P11 | Una orden de compra con factura o cheque puede cambiar de proveedor | **Decidida A** (2026-12-15): corrección pendiente de implementación y verificación. Arreglo probado solo para cheques; para facturas falta |
+| P14 | Unidad devuelta por Mercado Libre y marcada para reparar o descartar sigue contada en el stock | **Cerrada, A** (2026-12-15): procedimiento manual con un ajuste de stock, sin automatizar ([criterios-operativos.md](criterios-operativos.md)) |
 | P13 bis | Stock que vuelve dos veces (Mercado Libre y Devoluciones) | Contestada; la cancelación está corregida |
 | T2-06 | Actualizaciones de dependencias (`jquery-validation`, paquetes, acciones de GitHub) | Requieren autorización |
 | T2-07 | Deriva física del esquema (índices y claves en la base que el modelo no tiene) | Riesgo bajo; el comparador de PR-06 la mide |

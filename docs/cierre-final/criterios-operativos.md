@@ -56,6 +56,24 @@ Siguen vigentes, además, las respuestas anteriores que estos criterios no reemp
 | D3, cotización de la nota de crédito en dólares | Criterio 8 (la interna); la fiscal pasa a D2 |
 | En F6, facturar el total de la cuota | Criterio 3: repetiría el capital |
 
-## Fuera de estos criterios
+## Decisiones P7, P9, P11 y P14
 
-P7, P9, P11 y P14 esperan la confirmación definitiva del propietario ([preparacion-produccion.md](preparacion-produccion.md), «Fuera del alcance»).
+Confirmadas definitivamente por el propietario el 2026-12-15, todas con la opción A. Quedan cerradas: no se vuelven a consultar.
+
+| Decisión | Qué se decidió | Qué falta |
+|---|---|---|
+| P7-A | El Gerente no resuelve tickets; queda como está. Resuelven Administrador y SuperAdmin | Nada. Un comentario del código (`RolesPermisosSeeder`) dice que el Gerente puede resolver: es inexacto y no cambia ningún permiso |
+| P9-A | Corregir el detalle de la venta para que muestre el recargo que realmente integra el total, una sola vez. No cambia ningún importe guardado ni cobrado | **Corrección pendiente de implementación y verificación** ([aceptacion-propietario.md](aceptacion-propietario.md), cuadro de pendientes) |
+| P11-A | Una orden de compra con factura o cheque sin anular no puede cambiar de proveedor: antes hay que anular la factura o el cheque | **Corrección pendiente de implementación y verificación** (mismo cuadro) |
+| P14-A | La unidad devuelta por Mercado Libre que se marca para reparar, descartar o devolver al proveedor se descuenta a mano, con un ajuste de stock, como hoy. **No se desarrolla automatización** | Nada técnico: aplicar el procedimiento de abajo |
+
+### Procedimiento manual de P14
+
+Cuándo: al completar en Devoluciones una devolución de Mercado Libre con una unidad que no se puede vender (para reparar, descartar o devolver al proveedor). Mercado Libre ya sumó esa unidad al stock, así que hay que restarla.
+
+1. Inventario → «Registrar ajuste de stock» (`/MovimientoStock/Create`; permiso `movimientos.create`).
+2. Producto: el de la devolución. Tipo de movimiento: **Salida** (resta). Cantidad: las unidades no vendibles.
+3. Motivo: «Devolución Mercado Libre no vendible: reparar», «descartar» o «devolver al proveedor», según el caso. Referencia: el número de la devolución (`DEV-…`).
+4. En un producto con número de serie, revisar después en la ficha del producto que el stock y las unidades coincidan.
+
+No se usa el tipo **Ajuste**: fija el stock en el valor indicado en lugar de restar.

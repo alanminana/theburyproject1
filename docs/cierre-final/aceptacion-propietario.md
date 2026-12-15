@@ -116,6 +116,8 @@ Comparar el PDF descargado con la hoja impresa: mismo contenido y saltos de pág
 | Recibir una notificación (webhook) de una venta o pregunta de prueba | Registrada una sola vez | |
 | Desconectar | El ERP deja de usar el token | |
 
+Una devolución de Mercado Libre con una unidad que no se puede vender se descuenta a mano (decisión P14-A): procedimiento en [criterios-operativos.md](criterios-operativos.md).
+
 ## C6. Licencias de terceros
 
 Procedimiento completo, condiciones y casillas anuales: [licencias.md](licencias.md). No se compra ninguna licencia ni se guarda ninguna clave en el repositorio.
@@ -139,6 +141,8 @@ Impacto: **alta**, puede impedir una operación habitual; **media**, confunde a 
 | Tema | Impacto | Qué pasa hoy | Propuesta |
 |---|---|---|---|
 | **O-1. Defecto pendiente.** Venta con tarjeta «con interés» sin tasa y con planes | Alta | Con la tarjeta sintética, la venta con tarjeta en cuotas no se puede confirmar ni desde Nueva venta ni desde Editar. Ver la ficha más abajo | No se corrige en esta intervención. Ficha de corrección antes de producción |
+| **P9-A. Corrección pendiente de implementación y verificación.** Recargo en el detalle de la venta | Baja | En ventas con recargo que nacen de una cotización, el detalle muestra el recargo nominal con centavos (medido el 2026-12-13 en V2: $516.037,13 contra $516.037,00 del comprobante, con el mismo total) y, si hay envío o armado, lo repite en dos renglones. No cambia lo cobrado | Decidido A (2026-12-15): mostrar el recargo que integra el total, una sola vez. No hay arreglo preparado. Antes de programarlo, verificar que siga pasando en el commit que se acepte |
+| **P11-A. Corrección pendiente de implementación y verificación.** Cambio de proveedor de una orden de compra con factura o cheque | Media | Se puede cambiar el proveedor y la factura o el cheque del proveedor A quedan sobre una orden del proveedor B | Decidido A (2026-12-15): rechazar el cambio mientras haya factura o cheque sin anular. Hay un arreglo probado **solo para cheques**, sin aplicar (`D:\git\QA-AUDITORIA\estabilizacion-20261213\B-concurrencia\demostraciones\propuesta-obs3-proveedor-de-orden-con-cheques.patch`); falta sumar las facturas y adaptar las pruebas CAR-13 y CAR-17. Hasta entonces, instrucción al personal: no cambiar el proveedor de esas órdenes |
 | Confirmar y cancelar a la vez la misma venta (A2) | Media | Con la base sin RCSI, la cancelación puede recibir un error técnico por interbloqueo; el estado final es coherente. Con RCSI (configuración recomendada) no ocurre | Confirmar que producción tenga RCSI (preparación de producción). Si no, ficha aparte para ordenar los bloqueos de la cancelación |
 | Error al cargar el listado de Proveedores (B7 R9) | Media | El aviso se oculta a los 5 segundos y queda «Todavía no cargaste proveedores» | Estado de error persistente con «Reintentar» |
 | Nueva venta: crédito personal «disponible» que después se rechaza | Media | Si al puntaje del cliente le falta el límite de crédito, la cotización muestra al cliente «Apto» y el crédito personal «Disponible», pero al avanzar el servidor lo rechaza con el motivo («No hay límite de crédito configurado para el puntaje del cliente»). No se crea nada mal | Que la evaluación de la cotización use el mismo requisito de límite por puntaje |

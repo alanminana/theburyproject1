@@ -17,6 +17,7 @@ Trabajo hecho mientras otra intervención publica y verifica el consolidado `838
 | 3. Fiscal y legal | Criterios operativos | **Registrados**: los 12 criterios aprobados por el propietario el 2026-12-15 y las 10 decisiones que se mantienen, con lo que hace hoy el sistema y la validación profesional que queda en cada uno. No se vuelven a preguntar | [criterios-operativos.md](criterios-operativos.md) |
 | 3. Fiscal y legal | Cuestionario del contador | **Actualizado**: solo validaciones profesionales. Quedan 7 para operar en pesos (F1, F2, F4, F6, F7, F10, F11) y 2 para el dólar (D1, D2). F3, F5, F8, F9 y D3 quedaron cerradas por los criterios | [cuestionario-contador.md](cuestionario-contador.md) |
 | 3. Fiscal y legal | Cuestionario del abogado | **Actualizado**: solo validaciones legales, 5 en pesos (L1 a L5) y 3 en dólares (L6 a L8). L1, L5 y L7 validan decisiones ya tomadas (criterio 2, sin descuento por adelanto, criterio 10) | [cuestionario-abogado.md](cuestionario-abogado.md) |
+| 3. Fiscal y legal | Decisiones P7, P9, P11 y P14 | **Cerradas**: el propietario confirmó la opción A en las cuatro (2026-12-15). P7 y P14 no requieren desarrollo (P14 es un procedimiento manual); P9 y P11 quedan como correcciones pendientes | [criterios-operativos.md](criterios-operativos.md) |
 | 3. Fiscal y legal | Punitorios en la instalación real (criterio 9) | **Agregado a PR-07**: la instalación no siembra 0 % / 30 días / gracia 12 ni la gracia de mora 12; se verifican en solo lectura y, si faltan, se cargan por pantalla antes del piloto | [preparacion-produccion.md](preparacion-produccion.md), PR-07 |
 | 4. Operación | Diagnóstico de documentos históricos | Procedimiento existente; corrido hoy sobre la previsualización (no se repitió). Sobre la base real: PR-06 y PR-20 | [documentos-cliente-diagnostico.md](../documentos-cliente-diagnostico.md) |
 | 4. Operación | Diagnóstico de unidades con número de serie | **Verificado** sobre la previsualización: 13 controles en 0. Base real: PR-06 y PR-20 | `scripts/sql/diagnostico-unidades-serie.sql` |
@@ -40,6 +41,7 @@ Trabajo hecho mientras otra intervención publica y verifica el consolidado `838
 | F6, L2 y L5 sin responder | Dar el primer crédito personal con textos y criterios validados | Contador y abogado |
 | F7 y L3 sin responder | Cargar una tasa de punitorios mayor a 0 % (hoy no se carga: criterio 9) | Contador y abogado |
 | O-1 (defecto pendiente) | Vender con tarjeta en cuotas con tarjetas «con interés» sin tasa | Prueba F-2 con las tarjetas reales; si falla, la corrección es requisito del despliegue |
+| P9-A y P11-A sin implementar | Que el detalle de la venta muestre el recargo real (P9) y que una orden con factura o cheque no cambie de proveedor (P11). Mientras tanto, P11 se cubre con una instrucción al personal | Una ficha de corrección, al coordinar la integración |
 | Clave de AutoMapper | Quitar el aviso de licencia del log (la aplicación funciona igual) | El propietario |
 | Equipo y energía del servidor | Abrir la ventana (PR-03) | El propietario |
 
@@ -47,12 +49,12 @@ Trabajo hecho mientras otra intervención publica y verifica el consolidado `838
 
 Ninguna se pidió ni se usó en este trabajo.
 
-1. Publicar estos documentos: push de la rama `task/cierre-preparacion-definitiva` (commit local, sin PR) y PR, o sumarlos a la tanda siguiente.
+1. Integrar estos documentos: push de la rama `task/cierre-preparacion-definitiva` (commits locales, sin PR) y PR, o sumarlos a la tanda siguiente, cuando se coordine la integración definitiva.
 2. Dispositivos físicos: si se usa la red local (camino B de [dispositivos-fisicos.md](dispositivos-fisicos.md)), autorizar en el momento el reenvío del puerto 5288 y la regla temporal del firewall de esta PC.
 3. Conectar una cuenta real de Mercado Libre (C5), después del despliegue.
 4. Cada paso de la lista de producción que toca el servidor o la base real: PR-05 a PR-22.
-5. P7, P9, P11 y P14: esperan la confirmación definitiva del propietario ([preparacion-produccion.md](preparacion-produccion.md), «Fuera del alcance»). No están entre los 12 criterios.
-6. Activar RCSI si PR-04 muestra que está apagado.
+5. Activar RCSI si PR-04 muestra que está apagado.
+6. Programar las correcciones de P9 y P11, ya decididas.
 
 ## Coordinación con la otra intervención
 
