@@ -89,7 +89,8 @@
         bestKey: null,
         pendingDeleteIndex: null,
         cotizacionGuardadaId: null,
-        guardadaParaConfirmar: null,
+        // Cotización que guardó el último intento de pasar a venta ({ data, huella, convertida }): ver guardarParaContinuar().
+        intentoGuardado: null,
         huellaUltimoGuardado: null,
         cotizacionGuardadaClienteId: null,
         busy: false,
@@ -1378,7 +1379,8 @@
     async function abrirModalFacturar() {
         clearFeedback();
         if (!state.cotizacionGuardadaId) {
-            const data = await guardarCotizacion({ silencioso: true });
+            // La misma cotización que después usa «Confirmar Mi Venta» (no una segunda).
+            const data = await guardarParaContinuar();
             if (!data) {
                 if (els.facturarCheckbox) els.facturarCheckbox.checked = false;
                 return;
@@ -1654,6 +1656,12 @@
             body: JSON.stringify(construirPayloadConversion(overrides))
         });
         const data = await resp.json().catch(() => ({}));
+        // Ya es una venta: no se reemplaza ni se cancela; otro intento sin cambios la reutiliza y el servidor rechaza
+        // convertirla dos veces (guardarParaContinuar).
+        if (path === 'convertir' && resp.ok && data?.exitoso && data?.ventaId
+            && state.intentoGuardado?.data.id === state.cotizacionGuardadaId) {
+            state.intentoGuardado.convertida = true;
+        }
         // Fase 4.9: la cotización del dólar cambió desde el presupuesto en dólares. El próximo intento convierte con la vigente que
         // informó el servidor (reconfirmación explícita del operador).
         if (data?.cotizacionDolarCambio && data.cotizacionVigenteId) {
@@ -1743,11 +1751,10 @@
         if (els.continuar) els.continuar.disabled = true;
         clearFeedback();
         try {
-            const data = await guardarCotizacion({ silencioso: true });
+            // Auditoría funcional (H-13): el modal de confirmación reutiliza ESTA cotización, y un nuevo
+            // intento sin cambios (p. ej. después de un bloqueo) también: no se guarda otra.
+            const data = await guardarParaContinuar();
             if (!data) return;
-            // Auditoría funcional (H-13): el modal de confirmación reutiliza ESTA cotización; antes
-            // continuarConOpcion() guardaba otra y la primera quedaba huérfana en estado Emitida.
-            state.guardadaParaConfirmar = { data, huella: state.huellaUltimoGuardado };
 
             const preflight = await ejecutarPreflight();
             if (!preflight) {
@@ -1778,11 +1785,34 @@
                     'Content-Type': 'application/json',
                     'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
                 },
-                body: JSON.stringify({ motivo: 'Reemplazada por una nueva cotización antes de confirmar la venta' })
+                body: JSON.stringify({ motivo: 'Reemplazada por una nueva cotización antes de pasarla a venta' })
             });
         } catch (error) {
             console.warn('No se pudo cancelar la cotización reemplazada', id, error);
         }
+    }
+
+    // ¿La cotización del último intento sigue siendo exactamente lo que hay en pantalla? Misma huella que H-13 (todo lo que
+    // se guarda: productos, cliente, opción de pago, observaciones, envío…); resetGuardado la descarta al cambiar el contexto.
+    function intentoVigente() {
+        const previa = state.intentoGuardado;
+        return !!previa
+            && state.cotizacionGuardadaId === previa.data.id
+            && previa.huella === JSON.stringify(construirPayloadGuardado());
+    }
+
+    // Cierre residual (punto 3): los caminos que guardan para convertir enseguida («Siguiente»/«Continuar con wizard»,
+    // «Confirmar Mi Venta», el crédito desde Mi Venta y el preview de factura) guardaban una cotización NUEVA en cada intento:
+    // si la conversión fallaba, cada reintento dejaba otra Emitida. Ahora un reintento sin cambios reutiliza la del intento
+    // anterior; si algo cambió se guarda otra y la anterior queda cancelada con motivo (nunca se borra), salvo que ya sea venta.
+    async function guardarParaContinuar() {
+        if (intentoVigente()) return state.intentoGuardado.data;
+        const previa = state.intentoGuardado;
+        const data = await guardarCotizacion({ silencioso: true });
+        if (!data) return null;
+        state.intentoGuardado = { data, huella: state.huellaUltimoGuardado, convertida: false };
+        if (previa && !previa.convertida && previa.data.id !== data.id) await cancelarCotizacionReemplazada(previa.data.id);
+        return data;
     }
 
     // Acción primaria dentro del modal de confirmación: crea/confirma/factura vía
@@ -1804,22 +1834,9 @@
         state.confirmando = true;
         if (els.continuar) els.continuar.disabled = true;
         try {
-            // Reusa la cotización guardada por iniciarConfirmarMiVenta() mientras siga vigente (resetGuardado
-            // la invalida al editar); si no hay una vigente, guarda como antes.
-            const previa = state.guardadaParaConfirmar;
-            state.guardadaParaConfirmar = null;
-            // Se reutiliza solo si NADA de lo que se guarda cambió desde la verificación (opción de pago, observaciones,
-            // envío, cliente…): se compara contra la huella del payload; si difiere, se vuelve a guardar.
-            const vigente = previa
-                && state.cotizacionGuardadaId === previa.data.id
-                && previa.huella === JSON.stringify(construirPayloadGuardado());
-            // Si lo guardado en la verificación ya no coincide con lo que se ve (cambió la opción de pago, etc.), la cotización
-            // previa quedaría huérfana en estado Emitida: se cancela (mejor esfuerzo) al reemplazarla por la nueva.
-            const huerfanaId = (!vigente && previa) ? previa.data.id : null;
-            const data = vigente
-                ? previa.data
-                : await guardarCotizacion({ silencioso: true });
-            if (data && huerfanaId && data.id !== huerfanaId) await cancelarCotizacionReemplazada(huerfanaId);
+            // Reusa la cotización guardada por iniciarConfirmarMiVenta() si NADA de lo que se guarda cambió desde la
+            // verificación; si cambió, guarda otra y cancela la anterior con motivo (guardarParaContinuar).
+            const data = await guardarParaContinuar();
             if (!data) return;
 
             showFeedback(`Cotización ${data.numero} guardada. Confirmando venta…`, 'ok');
@@ -1941,7 +1958,8 @@
         state.continuandoWizard = true;
         if (els.continuarWizard) els.continuarWizard.disabled = true;
         try {
-            const data = await guardarCotizacion({ silencioso: true });
+            // Un reintento después de una conversión fallida no deja otra cotización guardada (guardarParaContinuar).
+            const data = await guardarParaContinuar();
             if (!data) return;
 
             if (!state.cotizacionGuardadaClienteId) {
@@ -2061,10 +2079,25 @@
         window.openModal?.('modal-confirmar-credito');
     }
 
+    // Quedó pendiente de autorización (sin excepción aplicable): sólo se puede seguir en el wizard de esa venta.
+    function mostrarVentaPendienteDeAutorizacion(ventaId) {
+        creditoMostrarError('La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.');
+        const w = creditoEls().contratoLink;
+        w.href = `${urls.ventaEdit}${ventaId}`;
+        w.lastChild.textContent = ' Abrir en el wizard';
+        creditoEls().contratoWrap.classList.remove('hidden');
+    }
+
     // Crea la venta (una sola vez por cotización) y devuelve el crédito pendiente.
     async function asegurarVentaCredito() {
         if (credito.ventaId && credito.creditoId) return true;
-        const data = await guardarCotizacion({ silencioso: true });
+        // Cierre residual (R1): la venta de este intento ya existe y espera autorización. Mientras no cambie nada de lo
+        // cotizado, «Generar» otra vez creaba otra cotización y una segunda venta pendiente: se vuelve a indicar el wizard.
+        if (credito.ventaId && state.intentoGuardado?.convertida && intentoVigente()) {
+            mostrarVentaPendienteDeAutorizacion(credito.ventaId);
+            return false;
+        }
+        const data = await guardarParaContinuar();
         if (!data) return false;
         if (!state.cotizacionGuardadaClienteId) {
             creditoMostrarError('Seleccioná un cliente del sistema para continuar.');
@@ -2078,12 +2111,7 @@
         credito.ventaId = conv.ventaId;
         credito.numero = conv.numeroVenta || null;
         if (!conv.creditoId) {
-            // Quedó pendiente de autorización (sin excepción aplicable): sólo se puede seguir en el wizard.
-            creditoMostrarError('La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.');
-            const w = creditoEls().contratoLink;
-            w.href = `${urls.ventaEdit}${conv.ventaId}`;
-            w.lastChild.textContent = ' Abrir en el wizard';
-            creditoEls().contratoWrap.classList.remove('hidden');
+            mostrarVentaPendienteDeAutorizacion(conv.ventaId);
             return false;
         }
         credito.creditoId = conv.creditoId;
