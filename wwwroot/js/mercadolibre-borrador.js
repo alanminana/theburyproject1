@@ -53,6 +53,10 @@
     var status = document.querySelector('[data-ml-img-status]');
     var urlSubir = contenedor ? contenedor.getAttribute('data-url-subir') : null;
     var borradorId = contenedor ? contenedor.getAttribute('data-borrador-id') : null;
+    // Tope que publica el servidor (MercadoLibreController.TamanoMaximoImagenMlBytes): una imagen de más no se envía.
+    var maxBytes = contenedor ? Number(contenedor.getAttribute('data-max-bytes')) || 0 : 0;
+    // Mismo texto que el servidor: MB redondeados hacia arriba a un decimal («7,2 MB»).
+    function mb(bytes) { return (Math.ceil(bytes * 10 / 1048576) / 10).toLocaleString('es-AR'); }
     var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
     var pendiente;
     function parseUrls() { return (input.value || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
@@ -104,6 +108,7 @@
         if (guardar) guardar.disabled = true;
         for (var i = 0; i < files.length; i++) {
             if (status) status.textContent = 'Subiendo ' + (i + 1) + ' de ' + total + '…';
+            if (maxBytes && files[i].size > maxBytes) { errores.push((files[i].name || 'archivo') + ': pesa ' + mb(files[i].size) + ' MB; el máximo es ' + mb(maxBytes) + ' MB.'); continue; }
             try { var r = await subir(files[i]); if (r && r.ok && r.url) { addUrl(r.url); ok++; } else { errores.push((files[i].name || 'archivo') + ': ' + ((r && r.error) || 'error')); } }
             catch (e) { errores.push((files[i].name || 'archivo') + ': no se pudo subir'); }
         }
