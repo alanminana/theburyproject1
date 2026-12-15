@@ -473,14 +473,6 @@ body.app-layout {
     }
 }
 
-/* Con el botón flotante a la vista (bottom 1.5rem + 44px), el final de cada página se puede desplazar por encima de él:
-   las acciones del pie (p. ej. «Guardar borrador») no quedan tapadas. El ID supera al py-8 de Tailwind. */
-@media (min-width: 1401px) {
-    #main-content.main-con-accion-flotante {
-        padding-bottom: 6rem;
-    }
-}
-
 /* Menú de usuario del header */
 [data-user-menu] > #user-menu-panel {
     position: absolute;
