@@ -3281,3 +3281,11 @@ Una cotización con unidad con serie elegida se convierte en venta pero no se pu
 
 **NO VALIDADO.** Safari físico, táctil, lector de pantalla, impresora, cuenta real de Mercado Libre, pantallas en dólares y error de carga del listado de Proveedores.
 Sin aceptación visual del propietario.
+
+## Cierre integral final — DEF-01 permisos documentales (2026-12-15)
+
+Verificar, rechazar y eliminar documentos de cliente y regenerar un documento firmado tienen permiso propio (`clientes.verifydocs`, `clientes.rejectdocs`, `clientes.deletedocs`, `documentos.regeneratesigned`). Cada botón de Documentación, Ficha del cliente y el panel de documentos de la operación depende de su permiso; el servidor exige lo mismo. Los roles que hoy hacen cada acción reciben el permiso nuevo: nadie gana ni pierde acceso. Bases existentes: `scripts/sql/def01-permisos-documentales.sql` (procedimiento en `docs/permisos-matriz-roles.md` §6; requiere autorización).
+
+**Validado.** HTML de `/DocumentoCliente`, `/DocumentoCliente/Details`, `/Cliente/Details` y `/Cotizacion/Detalles` por permiso (pruebas HTTP); script en SQL Server con RCSI 0 y 1.
+
+**NO VALIDADO.** Navegador real: solo cambian condiciones Razor, sin marcado nuevo. Los endpoints por lote no tienen pantalla.
