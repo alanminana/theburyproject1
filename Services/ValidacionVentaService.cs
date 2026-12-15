@@ -653,8 +653,19 @@ namespace TheBuryProject.Services
                 if (evaluacion.Resultado == ResultadoPrevalidacion.NoViable)
                     return;
 
+                var limiteCredito = evaluacion.LimiteCredito;
+                if (!await ValidaLimiteCreditoAsync())
+                {
+                    // R-D1 (decisión del propietario, 2026-12-15): con la validación del límite desactivada la aptitud no
+                    // leyó el límite. Sin límite configurado para el cliente se opera sin límite; uno configurado se sigue
+                    // controlando (igual que la confirmación, ValidarCupoDisponibleEnConfirmacionAsync).
+                    limiteCredito = await ResolverLimiteConfiguradoAsync(clienteId);
+                    if (limiteCredito is null or <= 0m)
+                        return;
+                }
+
                 // Verificar si hay cupo asignado (limite o cupo > 0)
-                var tieneCupoAsignado = (evaluacion.LimiteCredito.HasValue && evaluacion.LimiteCredito.Value > 0) 
+                var tieneCupoAsignado = (limiteCredito.HasValue && limiteCredito.Value > 0)
                                        || cupoDisponible > 0;
                 
                 // Si excede cupo pero hay cupo asignado, requiere autorización
@@ -688,6 +699,43 @@ namespace TheBuryProject.Services
                         TipoRequisito = TipoRequisitoPendiente.SinLimiteCredito
                     });
                 }
+            }
+        }
+
+        /// <summary>
+        /// Casilla «Validar límite de crédito» de la configuración de crédito (sin configuración guardada vale el
+        /// valor por defecto, validar). Solo lectura: no crea la configuración.
+        /// </summary>
+        private async Task<bool> ValidaLimiteCreditoAsync()
+            => await _context.ConfiguracionesCredito
+                .AsNoTracking()
+                .OrderByDescending(c => c.Id)
+                .Select(c => (bool?)c.ValidarLimiteCredito)
+                .FirstOrDefaultAsync() ?? true;
+
+        /// <summary>
+        /// Límite de crédito configurado para el cliente, con la misma resolución que el cupo real
+        /// (<see cref="CreditoDisponibleService.ResolverLimiteAsync"/>). <c>null</c> si su puntaje no tiene límite configurado.
+        /// </summary>
+        private async Task<decimal?> ResolverLimiteConfiguradoAsync(int clienteId)
+        {
+            var cliente = await _context.Clientes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == clienteId && !c.IsDeleted);
+            if (cliente == null)
+                return null;
+
+            var config = await _context.ClientesCreditoConfiguraciones
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.ClienteId == clienteId);
+
+            try
+            {
+                return (await CreditoDisponibleService.ResolverLimiteAsync(_context, cliente, config, DateTime.UtcNow)).Limite;
+            }
+            catch (TheBuryProject.Services.Exceptions.CreditoDisponibleException)
+            {
+                return null;
             }
         }
 

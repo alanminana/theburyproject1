@@ -6,6 +6,7 @@ Base: `main` ddcef55c. Solo se agregó una prueba, un control SQL de solo lectur
 
 | Parámetro | Valor inicial | Dónde se cambia después (por pantalla) |
 |---|---|---|
+| Casilla «Validar límite de crédito» | **Activada** (valor por defecto). Con la casilla apagada los cupos en $0 no cierran el crédito (decisión R-D1, 2026-12-15) | Configuración de crédito |
 | Cupo por puntaje | **$0** en los seis puntajes que tienen cupo (0 al 5); los puntajes 6 al 10 no tienen fila de cupo, por lo que no dan cupo | Clientes → «Límites por puntaje» (permiso `clientes.managecreditlimits`; el modelo restringe el cupo a los puntajes 0-5) |
 | Monto máximo financiable por puntaje | **$0** | Configuración de pagos → Crédito personal |
 | Punitorios: porcentaje / período / gracia | **0 % / 30 días / 12 días** | Configuración de punitorios (`configuracion.managepunitorio`) |
@@ -19,7 +20,7 @@ Nada se escribe por código ni por SQL: el SQL de este PR solo **lee**. **La sem
 2. **Con cupo $0**: la validación de venta a crédito (`ValidacionVentaService.VerificarCupoUnificado`) responde `NoViable` («Sin límite de crédito por puntaje») para cualquier monto > 0 al **crear** la venta, y `CreditoService` rechaza de nuevo todo monto que supere el disponible (segunda barrera).
 3. **Un plan de cuotas no habilita financiación**: los planes (`ConfiguracionCreditoPersonalCuotas`) no entran en el cálculo del cupo. Sin planes activos, además, el sistema informa que no puede financiarse. Con planes y cupo $0 sigue siendo `NoViable`.
 4. **`ConfiguracionCreditoMontoPorPuntaje` (montos financiables) no es consultada por ninguna regla** de venta o crédito: es configuración que hoy no gobierna nada. Se deja en $0 por consistencia.
-5. **La casilla «validar límite de crédito»** (`ValidarLimiteCredito`) solo gobierna la tarjeta de aptitud; `VerificarCupoUnificado` no la consulta. Con la casilla apagada el cupo $0 sigue bloqueando.
+5. **La casilla «validar límite de crédito»** (`ValidarLimiteCredito`). **Cambió con la decisión R-D1 del propietario (2026-12-15):** con la casilla apagada, la venta a crédito se opera sin límite configurado (cupo $0 o puntaje sin fila de cupo) y solo se controla un límite configurado mayor a $0; los demás controles (BCRA, documentación, mora, referencias, autorizaciones) siguen igual. Por eso **el crédito cerrado al inicio exige la casilla activada**, y el control de §4 lo verifica. Hasta R-D1, `VerificarCupoUnificado` no consultaba la casilla y el cupo $0 bloqueaba igual.
 6. **Todo es editable por pantalla** (cupos por puntaje 0-5, montos financiables por puntaje 0-10, planes, punitorios, límites por cliente). La validación de los cupos acepta $0 en todos.
 7. **Límite de la garantía — operaciones preexistentes**: el cupo se evalúa al **crear** la venta. Una venta/crédito ya configurado antes de cerrar los cupos puede confirmarse después sin nueva excepción (`ConfirmarVentaCreditoAsync` excluye la categoría cupo; sujeto a los demás controles). La garantía «nadie obtiene financiación» vale para una instalación **sin ventas ni créditos preexistentes**; el control de §4 lo exige (0 créditos).
 
