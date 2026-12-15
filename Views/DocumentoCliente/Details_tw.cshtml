@@ -3,7 +3,10 @@
 @{
     ViewData["Title"] = "Detalle de Documento";
     var returnUrl = ViewData["ReturnUrl"] as string;
-    var puedeEditarDocs = User.TienePermiso("clientes", "edit");
+    // DEF-01: verificar, rechazar y eliminar tienen cada uno su permiso (antes colgaban de clientes.edit).
+    var puedeVerificarDocs = User.TienePermiso("clientes", "verifydocs");
+    var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
+    var puedeEliminarDocs = User.TienePermiso("clientes", "deletedocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
@@ -229,7 +232,7 @@
             <section class="rounded-xl border p-6 shadow-sm border-slate-800 bg-slate-900">
                 <h3 class="mb-3 text-sm font-bold uppercase tracking-[0.18em] text-slate-400">Acciones</h3>
                 <div class="space-y-3">
-                    @if (Model.Estado == EstadoDocumento.Pendiente && puedeEditarDocs)
+                    @if (Model.Estado == EstadoDocumento.Pendiente && puedeVerificarDocs)
                     {
                         <form asp-action="Verificar" asp-route-id="@Model.Id"
                               asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })"
@@ -241,7 +244,10 @@
                                 Verificar Documento
                             </button>
                         </form>
+                    }
 
+                    @if (Model.Estado == EstadoDocumento.Pendiente && puedeRechazarDocs)
+                    {
                         <form asp-action="Rechazar" asp-route-id="@Model.Id"
                               asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })"
                               method="post"
@@ -260,7 +266,7 @@
                         </form>
                     }
 
-                    @if (puedeEditarDocs)
+                    @if (puedeEliminarDocs)
                     {
                     <form asp-action="Delete" asp-route-id="@Model.Id"
                           asp-route-returnUrl="@Url.Action("Index", new { clienteId = Model.ClienteId })"

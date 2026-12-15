@@ -3,7 +3,10 @@
 @{
     // Fila compartida por la vista plana y el modal por cliente (en móvil se muestra como tarjeta).
     var returnUrlFila = ViewData["FilaReturnUrl"] as string;
-    var puedeEditarDocs = User.TienePermiso("clientes", "edit");
+    // DEF-01: verificar, rechazar y eliminar tienen cada uno su permiso (antes colgaban de clientes.edit).
+    var puedeVerificarDocs = User.TienePermiso("clientes", "verifydocs");
+    var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
+    var puedeEliminarDocs = User.TienePermiso("clientes", "deletedocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
     var deleteLabel = $"el documento {Model.TipoDocumentoNombre} de {(Model.ClienteNombre ?? "cliente")}";
 
@@ -58,7 +61,7 @@
                 <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Descargar</span>
             </a>
 
-            @if (Model.Estado == EstadoDocumento.Pendiente && puedeEditarDocs)
+            @if (Model.Estado == EstadoDocumento.Pendiente && puedeVerificarDocs)
             {
                 <form asp-action="Verificar" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrlFila"
                       method="post" class="inline" data-prevent-double-submit>
@@ -69,6 +72,10 @@
                         <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Verificar</span>
                     </button>
                 </form>
+            }
+
+            @if (Model.Estado == EstadoDocumento.Pendiente && puedeRechazarDocs)
+            {
                 <button type="button" class="documento-index-row-action row-action row-action--danger"
                         title="Rechazar documento" aria-label="Rechazar @Model.TipoDocumentoNombre" aria-haspopup="dialog"
                         data-documento-rechazar="@Url.Action("Rechazar", new { id = Model.Id, returnUrl = returnUrlFila })"
@@ -92,7 +99,7 @@
                 </button>
             }
 
-            @if (puedeEditarDocs)
+            @if (puedeEliminarDocs)
             {
                 <form asp-action="Delete"
                       asp-route-id="@Model.Id"

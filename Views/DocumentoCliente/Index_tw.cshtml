@@ -10,7 +10,8 @@
     var documentos = Model.Documentos?.ToList() ?? new List<DocumentoClienteViewModel>();
     var totalEnPagina = documentos.Count;
     var modoAgrupado = !Model.ClienteId.HasValue;
-    var puedeEditarDocs = User.TienePermiso("clientes", "edit");
+    // DEF-01: el diálogo de rechazo solo hace falta con «Rechazar documentos».
+    var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
 }
 
@@ -784,7 +785,7 @@
     </div>
 </dialog>
 
-@if (puedeEditarDocs)
+@if (puedeRechazarDocs)
 {
     @* Único diálogo para todas las filas: documento-index.js le pone el destino del botón «Rechazar» que lo abrió. *@
     <dialog id="modal-rechazar-documento"

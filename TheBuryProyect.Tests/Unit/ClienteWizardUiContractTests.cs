@@ -315,11 +315,16 @@ public class ClienteWizardUiContractTests
         Assert.Contains("tieneCuil && puedeConsultarBcra", details);
         Assert.Contains("@if (puedeAdministrarLimites)", details);
 
-        // Documentos: subir exige uploaddocs; verificar/rechazar/eliminar exigen edit.
+        // Documentos: subir exige uploaddocs; verificar, rechazar y eliminar exigen cada uno su permiso propio (DEF-01), ya no clientes.edit.
         foreach (var sig in new[] { "Upload(int? clienteId", "Upload(DocumentoClienteViewModel" })
             Assert.Matches(@"Accion = ""uploaddocs""\)\]\s*public async Task<IActionResult> " + System.Text.RegularExpressions.Regex.Escape(sig), docs);
-        foreach (var sig in new[] { "Verificar(int id", "Rechazar(int id", "VerificarTodos(", "Delete(int id", "VerificarBatch(", "RechazarBatch(" })
-            Assert.Matches(@"Accion = ""edit""\)\]\s*public async Task<IActionResult> " + System.Text.RegularExpressions.Regex.Escape(sig), docs);
+        foreach (var (accion, sig) in new[]
+                 {
+                     ("verifydocs", "Verificar(int id"), ("verifydocs", "VerificarTodos("), ("verifydocs", "VerificarBatch("),
+                     ("rejectdocs", "Rechazar(int id"), ("rejectdocs", "RechazarBatch("), ("deletedocs", "Delete(int id")
+                 })
+            Assert.Matches($@"Accion = ""{accion}""\)\]\s*public async Task<IActionResult> " + System.Text.RegularExpressions.Regex.Escape(sig), docs);
+        Assert.DoesNotContain("Accion = \"edit\"", docs);
     }
 
     [Fact]

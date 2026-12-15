@@ -98,6 +98,8 @@
                 @foreach (var d in docs)
                 {
                     var activo = d.Estado != EstadoDocumentoGenerado.Cancelado && d.Estado != EstadoDocumentoGenerado.Reemplazado;
+                    // DEF-01: un documento Firmado solo se ofrece a regenerar con «Regenerar firmados» (el motor lo vuelve a exigir).
+                    var puedeRegenerarEste = Model.PuedeGenerar && (d.Estado != EstadoDocumentoGenerado.Firmado || Model.PuedeRegenerarFirmado);
                     var firmas = DocumentoPdfService.LeerFirmas(d.FirmasJson);
                     var faltan = (d.FirmantesRequeridos ?? string.Empty)
                         .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -155,7 +157,7 @@
                             }
                         </div>
 
-                        @if (activo && !Model.Compacto && ((Model.PuedeFirmar && d.Estado == EstadoDocumentoGenerado.PendienteFirma) || Model.PuedeCancelar || Model.PuedeGenerar))
+                        @if (activo && !Model.Compacto && ((Model.PuedeFirmar && d.Estado == EstadoDocumentoGenerado.PendienteFirma) || Model.PuedeCancelar || puedeRegenerarEste))
                         {
                             <details class="doc-op-more">
                                 <summary>Más acciones</summary>
@@ -181,7 +183,7 @@
                                         <button type="submit" class="doc-btn doc-btn-primary">Registrar firma</button>
                                     </form>
                                 }
-                                @if (Model.PuedeGenerar)
+                                @if (puedeRegenerarEste)
                                 {
                                     <form method="post" asp-controller="Documento" asp-action="Regenerar"
                                           data-confirm-message="Se creará un documento nuevo con la plantilla y los datos actuales y este quedará como Reemplazado." data-confirm-title="Regenerar documento" data-confirm-label="Regenerar" data-confirm-tone="primary">
@@ -199,7 +201,7 @@
                                 @if (Model.PuedeCancelar)
                                 {
                                     <p class="doc-hint doc-hint-flush doc-op-aviso">
-                                        @(Model.PuedeGenerar
+                                        @(puedeRegenerarEste
                                             ? "Para corregir el texto o un dato usá Regenerar: reemplaza este documento. Cancelar lo deja sin efecto y se vuelve a emitir con «Generar pendientes»."
                                             : "Cancelar deja el documento sin efecto; no se borra.")
                                     </p>
