@@ -26,6 +26,27 @@ public static class CspPolicy
     public static string NuevoNonce() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
 
     /// <summary>
+    /// B2 (2026-12-15): hosts exactos de las fotos de Mercado Libre (pictures[].secure_url de la API), admitidos en img-src solo por https.
+    /// Debe coincidir con el literal de img-src de <see cref="Construir"/> (lo comprueba CspHttpTests).
+    /// </summary>
+    public static readonly IReadOnlyList<string> HostsFotosMercadoLibre = ["http2.mlstatic.com"];
+
+    /// <summary>
+    /// URL con la que se muestra una imagen: una foto de Mercado Libre que llegó por http (sin secure_url) se pide por https, porque la
+    /// política no admite http. Cualquier otra URL queda igual: las del ERP siguen en 'self' y las de otros hosts siguen bloqueadas.
+    /// </summary>
+    public static string UrlImagenParaMostrar(string url)
+    {
+        const string http = "http://";
+        if (!url.StartsWith(http, StringComparison.OrdinalIgnoreCase)) return url;
+        var resto = url[http.Length..];
+        var fin = resto.IndexOfAny(['/', '?', '#']);
+        var autoridad = fin < 0 ? resto : resto[..fin];
+        // Autoridad exacta: sin puerto ni credenciales, y nunca un host que solo empiece o termine igual.
+        return HostsFotosMercadoLibre.Contains(autoridad, StringComparer.OrdinalIgnoreCase) ? "https://" + resto : url;
+    }
+
+    /// <summary>
     /// Política candidata. Scripts y estilos de elemento: solo 'self' + nonce (sin unsafe-inline/unsafe-eval).
     /// style-src-attr 'unsafe-inline' es una excepción acotada: el estilo en atributo no ejecuta código y
     /// el sistema usa más de mil style="" (Razor + JS). SignalR (WebSocket) cae en connect-src 'self'.
@@ -39,7 +60,8 @@ public static class CspPolicy
         sb.Append($"style-src 'self' 'nonce-{nonce}'; ");
         sb.Append("style-src-attr 'unsafe-inline'; ");
         sb.Append("font-src 'self' data:; ");
-        sb.Append("img-src 'self' data: blob:; ");
+        // Fotos de Mercado Libre: solo el host exacto y solo https (ver HostsFotosMercadoLibre). Sin comodines ni http.
+        sb.Append("img-src 'self' data: blob: https://http2.mlstatic.com; ");
         sb.Append("connect-src 'self'; ");
         // blob: solo para la vista previa PDF de DocumentosConfig (documentos-preview.js crea un blob: same-origin y lo muestra en un iframe);
         // un blob: solo lo puede crear JavaScript del propio origen (script-src: 'self' + nonce), no amplía a terceros. Medido con

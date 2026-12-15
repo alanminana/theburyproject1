@@ -251,4 +251,47 @@ public sealed class CspHttpTests : IClassFixture<CustomWebApplicationFactory>, I
         Assert.Contains("object-src 'none'", csp);
         Assert.DoesNotContain("unsafe-inline", csp.Split(';', StringSplitOptions.TrimEntries).Single(d => d.StartsWith("script-src ")));
     }
+
+    [Fact]
+    public async Task Politica_ImgSrcAdmiteSoloElHostExactoDeLasFotosDeMercadoLibre_PorHttps_YNoCambiaElResto()
+    {
+        // B2 (2026-12-15): las fotos de una publicación importada vienen de https://http2.mlstatic.com (pictures[].secure_url) y la CSP
+        // las bloqueaba. Se admite ese host exacto, solo por https y solo en img-src: sin comodines, sin http y sin tocar otra directiva.
+        var r = await Cliente("Enforce").GetAsync("/Identity/Account/Login");
+        var csp = r.Headers.GetValues("Content-Security-Policy").Single();
+        var directivas = csp.Split(';', StringSplitOptions.TrimEntries);
+
+        Assert.Equal("img-src 'self' data: blob: https://http2.mlstatic.com", directivas.Single(d => d.StartsWith("img-src ")));
+        Assert.DoesNotContain("*", csp);
+        Assert.DoesNotContain("http:", csp);
+        Assert.Single(directivas, d => d.Contains("mlstatic"));
+
+        // El resto de la política queda exactamente como estaba (el nonce cambia por solicitud).
+        var nonce = System.Text.RegularExpressions.Regex.Match(csp, "'nonce-([^']+)'").Groups[1].Value;
+        Assert.Equal(
+            "default-src 'self'; " +
+            $"script-src 'self' 'nonce-{nonce}'; script-src-attr 'none'; style-src 'self' 'nonce-{nonce}'; style-src-attr 'unsafe-inline'; " +
+            "font-src 'self' data:; img-src 'self' data: blob: https://http2.mlstatic.com; connect-src 'self'; frame-src 'self' blob:; " +
+            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; report-uri /csp-report",
+            csp);
+    }
+
+    [Theory]
+    [InlineData("http://http2.mlstatic.com/D_NQ_NP_1-O.jpg", "https://http2.mlstatic.com/D_NQ_NP_1-O.jpg")]
+    [InlineData("HTTP://HTTP2.MLSTATIC.COM/D_2.jpg?x=1#f", "https://HTTP2.MLSTATIC.COM/D_2.jpg?x=1#f")]
+    [InlineData("http://http2.mlstatic.com", "https://http2.mlstatic.com")]
+    [InlineData("https://http2.mlstatic.com/D_3.jpg", "https://http2.mlstatic.com/D_3.jpg")]
+    // Ningún otro host se toca: la CSP los sigue bloqueando y la miniatura dice «Sin vista previa».
+    [InlineData("http://otro.example/x.jpg", "http://otro.example/x.jpg")]
+    [InlineData("http://mla-s1-p.mlstatic.com/x.jpg", "http://mla-s1-p.mlstatic.com/x.jpg")]
+    [InlineData("http://http2.mlstatic.com.evil.example/x.jpg", "http://http2.mlstatic.com.evil.example/x.jpg")]
+    [InlineData("http://http2.mlstatic.com:8080/x.jpg", "http://http2.mlstatic.com:8080/x.jpg")]
+    [InlineData("http://usr@http2.mlstatic.com/x.jpg", "http://usr@http2.mlstatic.com/x.jpg")]
+    [InlineData("/uploads/mercadolibre/a.png", "/uploads/mercadolibre/a.png")]
+    [InlineData("", "")]
+    public void UrlImagenParaMostrar_PasaAHttpsSoloLasFotosDeMercadoLibre(string url, string esperada)
+    {
+        // B2: una foto de Mercado Libre que llega en http (sin secure_url) se muestra por https: la CSP no admite http.
+        Assert.Equal(esperada, CspPolicy.UrlImagenParaMostrar(url));
+    }
 }

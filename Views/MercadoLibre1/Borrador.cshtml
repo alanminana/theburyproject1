@@ -211,13 +211,13 @@
 
         <div class="card"><div class="cardpad">
             <div class="subsec" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>Imágenes</div>
-            <div data-ml-field="pictures" id="ml-imagenes" data-url-subir="@Url.Action("BorradorSubirImagen")" data-borrador-id="@Model.Id">
+            <div data-ml-field="pictures" id="ml-imagenes" data-url-subir="@Url.Action("BorradorSubirImagen")" data-borrador-id="@Model.Id" data-max-bytes="@TheBuryProject.Controllers.MercadoLibreController.TamanoMaximoImagenMlBytes">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
                     <label class="btn sm" style="cursor:pointer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>Seleccionar imágenes<input type="file" accept="image/png,image/jpeg" multiple class="hidden" data-ml-img-file /></label>
                     <span class="hint" data-ml-img-status aria-live="polite"></span>
                 </div>
                 <div class="ml-img-preview" data-ml-img-preview hidden style="margin-top:10px"></div>
-                <span class="hint" style="display:block;margin-top:10px">Subí imágenes (JPG/PNG, máx. 5 MB). ML exige al menos una para publicación gratuita [free].</span>
+                <span class="hint" style="display:block;margin-top:10px">Subí imágenes (JPG/PNG, máx. @(TheBuryProject.Controllers.MercadoLibreController.TamanoMaximoImagenMlBytes / (1024 * 1024)) MB). ML exige al menos una para publicación gratuita [free].</span>
                 <details style="margin-top:8px">
                     <summary class="hint" style="cursor:pointer">Pegar URLs manualmente (avanzado)</summary>
                     <textarea asp-for="ImagenesUrls" class="ctl" style="width:100%" aria-label="URLs de imágenes, una por línea" rows="3" placeholder="Una URL http/https por línea" data-ml-img-input style="margin-top:8px"></textarea>
@@ -253,7 +253,7 @@ else
             <div class="imgslots" style="margin-top:16px">
                 @foreach (var url in Model.Imagenes)
                 {
-                    <div class="imgslot filled" style="overflow:hidden"><img src="@url" alt="Imagen" loading="lazy" style="width:100%;height:100%;object-fit:cover" /></div>
+                    <div class="imgslot filled" style="overflow:hidden"><img src="@TheBuryProject.Security.CspPolicy.UrlImagenParaMostrar(url)" alt="Imagen" loading="lazy" style="width:100%;height:100%;object-fit:cover" /></div>
                 }
             </div>
         }

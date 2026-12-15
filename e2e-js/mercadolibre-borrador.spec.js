@@ -72,7 +72,7 @@ test('al salir del campo se actualiza en el acto: aviso de URL inválida y foto 
 
 test('quitar, reordenar y una foto bloqueada por la CSP: las miniaturas siguen el orden de las URL', async ({ page }) => {
     const { fotos, caja, miniaturas, creadas } = await montar(page);
-    const externa = 'https://http2.mlstatic.com/D_NQ_NP_1.jpg';
+    const externa = 'https://otro-cdn.example/D_NQ_NP_1.jpg'; // un origen que la CSP no admite
     const titulos = () => miniaturas.evaluateAll((l) => l.map((m) => /** @type {HTMLElement} */ (m).title));
 
     await caja.fill(`${externa}\n${B}\n${A}`);
