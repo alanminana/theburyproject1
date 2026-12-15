@@ -40,15 +40,7 @@ namespace TheBuryProject.Services
             {
                 try
                 {
-                    _logger.LogInformation("Iniciando vencimiento automático de cotizaciones...");
-
-                    using var scope = _serviceProvider.CreateScope();
-                    var cotizacionService = scope.ServiceProvider.GetRequiredService<ICotizacionService>();
-                    var resultado = await cotizacionService.VencerEmitidasAsync(DateTime.UtcNow, "Sistema", stoppingToken);
-
-                    _logger.LogInformation(
-                        "Vencimiento automático completado: {CantidadVencidas} cotizaciones vencidas de {CantidadEvaluadas} evaluadas.",
-                        resultado.CantidadVencidas, resultado.CantidadEvaluadas);
+                    await EjecutarCorridaAsync(stoppingToken);
 
                     await EsperarUnDiaAsync(stoppingToken);
                 }
@@ -73,6 +65,31 @@ namespace TheBuryProject.Services
             }
 
             _logger.LogInformation("CotizacionVencimientoBackgroundService detenido");
+        }
+
+        /// <summary>
+        /// Una corrida: vence las cotizaciones emitidas expiradas y deja el resultado en el log. Si alguna quedó pendiente (cambió
+        /// mientras se vencía), avisa cuál y por qué; las demás ya vencieron y la pendiente se vuelve a evaluar en la corrida siguiente.
+        /// </summary>
+        internal async Task EjecutarCorridaAsync(CancellationToken stoppingToken)
+        {
+            _logger.LogInformation("Iniciando vencimiento automático de cotizaciones...");
+
+            using var scope = _serviceProvider.CreateScope();
+            var cotizacionService = scope.ServiceProvider.GetRequiredService<ICotizacionService>();
+            var resultado = await cotizacionService.VencerEmitidasAsync(DateTime.UtcNow, "Sistema", stoppingToken);
+
+            if (resultado.Exitoso)
+                _logger.LogInformation(
+                    "Vencimiento automático completado: {CantidadVencidas} cotizaciones vencidas de {CantidadEvaluadas} evaluadas.",
+                    resultado.CantidadVencidas, resultado.CantidadEvaluadas);
+            else if (resultado.CantidadPendientes > 0)
+                _logger.LogWarning(
+                    "Vencimiento automático parcial. {Resumen} Pendientes: {Pendientes}",
+                    string.Join(" ", resultado.Errores),
+                    string.Join("; ", resultado.Pendientes.Select(p => $"{p.Numero}: {p.Motivo}")));
+            else
+                _logger.LogError("Vencimiento automático sin vencer ninguna cotización: {Errores}", string.Join(" ", resultado.Errores));
         }
 
         private TimeSpan CalcularTiempoEsperaHastaSiguienteEjecucion()

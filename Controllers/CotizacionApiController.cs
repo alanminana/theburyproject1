@@ -265,10 +265,15 @@ public sealed class CotizacionApiController : ControllerBase
             var usuario = User?.Identity?.Name ?? "System";
             var resultado = await _cotizacionService.VencerEmitidasAsync(DateTime.UtcNow, usuario, cancellationToken);
 
-            if (!resultado.Exitoso)
-                return StatusCode(500, new { errores = resultado.Errores });
+            if (resultado.Exitoso)
+                return Ok(resultado);
 
-            return Ok(resultado);
+            // A7: con pendientes, las demás sí vencieron. Se devuelve el detalle (cuántas vencieron, cuáles quedaron y por qué) para que
+            // se sepa que la próxima corrida las vuelve a evaluar. Sin pendientes es que no se pudo vencer ninguna: error interno, como antes.
+            if (resultado.CantidadPendientes > 0)
+                return Conflict(resultado);
+
+            return StatusCode(500, new { errores = resultado.Errores });
         }
         catch (OperationCanceledException)
         {

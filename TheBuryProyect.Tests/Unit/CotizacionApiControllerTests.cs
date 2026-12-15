@@ -147,8 +147,53 @@ public sealed class CotizacionApiControllerTests
         Assert.Equal("view", permiso.Accion);
     }
 
-    private static CotizacionApiController CreateController(StubCotizacionPagoCalculator? calculator = null) =>
-        new(calculator ?? new StubCotizacionPagoCalculator(), new StubCotizacionService(), new StubCotizacionConversionService(), new StubClienteAptitudService(), NullLogger<CotizacionApiController>.Instance);
+    private static CotizacionApiController CreateController(StubCotizacionPagoCalculator? calculator = null, StubCotizacionService? servicio = null) =>
+        new(calculator ?? new StubCotizacionPagoCalculator(), servicio ?? new StubCotizacionService(), new StubCotizacionConversionService(), new StubClienteAptitudService(), NullLogger<CotizacionApiController>.Instance);
+
+    // A7: cada cotización vence por separado. Si alguna quedó pendiente, la respuesta dice cuántas vencieron, cuáles quedaron y por qué.
+    [Fact]
+    public async Task VencerExpiradas_ConPendientes_DevuelveConflictoConLasVencidasYLasPendientes()
+    {
+        var controller = CreateController(servicio: new StubCotizacionService
+        {
+            Vencimiento = new CotizacionVencimientoResultado
+            {
+                Exitoso = false,
+                CantidadEvaluadas = 3,
+                CantidadVencidas = 2,
+                CotizacionesVencidasIds = [1, 3],
+                CantidadPendientes = 1,
+                Pendientes = [new CotizacionVencimientoPendiente { CotizacionId = 2, Numero = "COT-2", Motivo = "Cambió mientras se vencía." }],
+                Errores = ["Se vencieron 2 de 3 cotizaciones; quedó 1 pendiente para la próxima corrida."]
+            }
+        });
+
+        var result = await controller.VencerExpiradas();
+
+        var conflicto = Assert.IsType<ConflictObjectResult>(result);
+        var json = ToJson(conflicto.Value).RootElement;
+        Assert.Equal((2, 1), (json.GetProperty("cantidadVencidas").GetInt32(), json.GetProperty("cantidadPendientes").GetInt32()));
+        Assert.Equal("COT-2", json.GetProperty("pendientes")[0].GetProperty("numero").GetString());
+        Assert.Equal("Cambió mientras se vencía.", json.GetProperty("pendientes")[0].GetProperty("motivo").GetString());
+        Assert.Equal("Se vencieron 2 de 3 cotizaciones; quedó 1 pendiente para la próxima corrida.", json.GetProperty("errores")[0].GetString());
+    }
+
+    [Fact]
+    public async Task VencerExpiradas_FalloSinVencerNinguna_ConservaElErrorInterno()
+    {
+        var controller = CreateController(servicio: new StubCotizacionService
+        {
+            Vencimiento = CotizacionVencimientoResultado.Fallido(["Ocurrió un error interno al vencer cotizaciones."])
+        });
+
+        var result = await controller.VencerExpiradas();
+
+        var error = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(500, error.StatusCode);
+        var json = ToJson(error.Value).RootElement;
+        Assert.Equal("Ocurrió un error interno al vencer cotizaciones.", json.GetProperty("errores")[0].GetString());
+        Assert.False(json.TryGetProperty("cantidadPendientes", out _));
+    }
 
     private static CotizacionSimulacionRequest RequestValido() =>
         new()
@@ -251,8 +296,10 @@ public sealed class CotizacionApiControllerTests
         public Task<CotizacionCancelacionResultado> CancelarAsync(int id, CotizacionCancelacionRequest request, string usuario, CancellationToken cancellationToken = default) =>
             Task.FromResult(new CotizacionCancelacionResultado { Exitoso = true, CotizacionId = id });
 
+        public CotizacionVencimientoResultado Vencimiento { get; init; } = new() { Exitoso = true };
+
         public Task<CotizacionVencimientoResultado> VencerEmitidasAsync(DateTime fechaReferenciaUtc, string usuario, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new CotizacionVencimientoResultado { Exitoso = true });
+            Task.FromResult(Vencimiento);
     }
 
     private sealed class StubCotizacionConversionService : ICotizacionConversionService
