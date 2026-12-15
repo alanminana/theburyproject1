@@ -24,7 +24,7 @@ Viewports: escritorio 1440×900 y 1366×768; tableta 1024×768; celular 390×844
 | Precios | Listas, cambios por lote con simulación | La simulación coincide con lo aplicado | |
 | Proveedores y compras | Orden de compra, recepción parcial (A3), cuentas por pagar, tesorería | Una cantidad no entera se rechaza con aviso | |
 | Reportes | Valoración de stock, reportes de ventas | Totales coherentes con los módulos | |
-| Mercado Libre | Borrador con fotos, imagen de más de 6 MB (B3) | Fotos visibles; aviso del tamaño máximo | |
+| Mercado Libre | Borrador con fotos; subir una imagen de más de 5 MB (B3) | Fotos visibles; la imagen de más no se sube y el aviso dice cuánto pesa y que el máximo es 5 MB | |
 | Seguridad y configuración | Usuarios, roles, permisos, configuración de pago, mora, documentos | Cambios guardados; acceso por rol | |
 | Tickets de soporte | Crear un ticket desde el botón flotante, adjuntar un archivo, cambiar su estado | El botón no tapa acciones de la pantalla (B3) | |
 
@@ -78,7 +78,7 @@ Comparar el PDF descargado con la hoja impresa: mismo contenido y saltos de pág
 | Paso | Esperado | Resultado |
 |---|---|---|
 | Conectar la cuenta (OAuth) desde la instancia definitiva | Vuelve al ERP con la cuenta vinculada; el token queda cifrado | |
-| Importar publicaciones | Fotos visibles con la CSP en Enforce (B2) | |
+| Importar publicaciones | Fotos visibles con la CSP en Enforce (B2). La política admite solo `https://http2.mlstatic.com`: si alguna foto real viene de otro host se ve «Sin vista previa» y agregarlo (host exacto) es una decisión aparte | |
 | Crear un borrador con fotos y publicarlo en modo de prueba o pausado | Publicación creada sin errores | |
 | Recibir una notificación (webhook) de una venta o pregunta de prueba | Registrada una sola vez | |
 | Desconectar | El ERP deja de usar el token | |
@@ -93,3 +93,16 @@ No se compra ninguna licencia ni se guarda ninguna clave en el repositorio.
 | QuestPDF | 2026.2.4 | Community (fijada en el código: `LicenseType.Community` en cuatro servicios de PDF) | Uso gratuito para empresas con facturación anual bruta inferior a USD 1 millón, según la licencia publicada por QuestPDF | Confirmar que la empresa cumple el tope; si no, contratar la licencia profesional y cambiar el tipo en el código | Pendiente del propietario |
 
 Ninguna de las dos requiere conexión a internet ni limita funciones.
+
+## Decisiones y defectos conocidos que quedan abiertos
+
+No se corrigieron en este cierre. Cada uno necesita una decisión del propietario o una ficha aparte.
+
+| Tema | Qué pasa hoy | Propuesta |
+|---|---|---|
+| Reemplazar un documento de cliente (A6, C-1) | Reemplazar un documento da de baja el anterior aunque el usuario no tenga `clientes.deletedocs` | Decidir si reemplazar exige ese permiso |
+| Confirmar y cancelar a la vez la misma venta (A2) | Con la base sin RCSI, la cancelación puede recibir un error técnico por interbloqueo; el estado final es coherente. Con RCSI (configuración recomendada) no ocurre | Ficha aparte: ordenar los bloqueos de la cancelación |
+| Error al cargar el listado de Proveedores (B7 R9) | El aviso se oculta a los 5 segundos y queda «Todavía no cargaste proveedores» | Estado de error persistente con «Reintentar» |
+| Confirmar un email mientras otro edita al usuario (B7 R5) | El estado queda bien, pero el aviso sale en inglés («Optimistic concurrency failure…») | Mensaje propio, como en Desactivar |
+| Pegar o arrastrar «1.500,50» en una cantidad (B7 R4) | Según el navegador queda inválido, vacío o, en Chrome con un formulario sin validación del navegador, 1,5005 | Regla de cantidades igual a la de importes |
+| Botón flotante mientras se desplaza (B3) | Al final de la página no tapa nada; mientras «Guardar borrador» cruza los últimos centímetros de la pantalla, lo cubre en parte | `scroll-margin-bottom` en la barra de acciones, si molesta |
