@@ -13,7 +13,7 @@ Viewports: escritorio 1440×900 y 1366×768; tableta 1024×768; celular 390×844
 | Módulo | Recorrido | Resultado esperado | Resultado |
 |---|---|---|---|
 | Dashboard | Abrir con ventas, clientes y alertas del día | Indicadores coherentes; «Hace…» correcto (B1) | |
-| Ventas | Crear venta de contado, con tarjeta y con crédito personal; confirmar, facturar y entregar | Totales, recargos y cuotas iguales en formulario, detalle y comprobante | |
+| Ventas | Crear venta de contado, con tarjeta y con crédito personal; confirmar, facturar y entregar | Totales, recargos y cuotas iguales en formulario, detalle y comprobante; una cantidad de cuotas no entera (9,5) se marca inválida con aviso y no se simula (A5) | |
 | Cotizador | Simular, guardar, convertir en venta; con producto con número de serie (A1) | La conversión no bloquea la confirmación; la unidad queda vendida al confirmar | |
 | Devoluciones | Devolver un producto de una venta facturada | Stock, nota de crédito y caja coherentes | |
 | Clientes | Alta, edición, referencias, documentación (subir, verificar, rechazar) | Botones según el rol (A6) | |
