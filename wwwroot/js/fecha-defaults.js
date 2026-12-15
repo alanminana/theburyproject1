@@ -8,22 +8,44 @@
  * Si el input ya trae un valor pasado (edición de un registro histórico) no se impone
  * min, para no bloquear el submit de datos existentes.
  * Aplica a input[type=date] y [type=datetime-local], también a los insertados luego en el DOM.
+ * «Hoy» y la hora son los comerciales de Argentina, los mismos que usa el servidor, y no los del reloj del navegador: con la PC en
+ * otra zona (UTC, otro país) el día corría desde las 21:00. TheBury.ahoraComercial() los expone para otras validaciones de fecha.
  */
 (function () {
     'use strict';
 
     var pad = function (n) { return String(n).padStart(2, '0'); };
 
-    function hoyIso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    var formatoComercial = null;
+    try {
+        formatoComercial = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+        });
+    } catch (e) { formatoComercial = null; }
+
+    // { fecha: 'AAAA-MM-DD', hora: 'HH:mm', iso: 'AAAA-MM-DDTHH:mm:ss' } en hora comercial argentina.
+    // Sin zonas horarias en Intl (navegador muy viejo) usa la hora del navegador, como antes.
+    function ahoraComercial(d) {
+        d = d || new Date();
+        var p = { year: String(d.getFullYear()), month: pad(d.getMonth() + 1), day: pad(d.getDate()),
+            hour: pad(d.getHours()), minute: pad(d.getMinutes()), second: pad(d.getSeconds()) };
+        if (formatoComercial) formatoComercial.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+        var fecha = p.year + '-' + p.month + '-' + p.day, hora = p.hour + ':' + p.minute;
+        return { fecha: fecha, hora: hora, iso: fecha + 'T' + hora + ':' + p.second };
+    }
+
+    window.TheBury = window.TheBury || {};
+    window.TheBury.ahoraComercial = ahoraComercial;
 
     function aplicar(input) {
         var regla = input.getAttribute('data-fecha');
         if (!regla || input.dataset.fechaAplicada === '1') return;
         input.dataset.fechaAplicada = '1';
 
-        var ahora = new Date();
+        var ahora = ahoraComercial();
         var esLocal = input.type === 'datetime-local';
-        var hoy = hoyIso(ahora);
+        var hoy = ahora.fecha;
         var minimo = esLocal ? hoy + 'T00:00' : hoy;
         var valor = input.value || '';
         // DateTime sin inicializar llega como 0001-01-01.
@@ -40,7 +62,7 @@
         if (!esPasado && regla !== 'hoy-libre') input.min = minimo;
 
         if ((regla === 'hoy' || regla === 'hoy-libre') && valor === '' && !input.readOnly && !input.disabled) {
-            input.value = esLocal ? hoy + 'T' + pad(ahora.getHours()) + ':' + pad(ahora.getMinutes()) : hoy;
+            input.value = esLocal ? hoy + 'T' + ahora.hora : hoy;
         }
     }
 
