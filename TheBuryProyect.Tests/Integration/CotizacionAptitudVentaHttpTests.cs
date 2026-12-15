@@ -165,6 +165,36 @@ public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Empty(venta.GetProperty("motivos").EnumerateArray());
     }
 
+    // Revisión de Codex (cierre residual): la vista previa es un GET con cotizaciones.view. La validación de venta que la
+    // conversión corre refresca BCRA/Veraz y guarda la situación del cliente; esa actualización exige clientes.edit o
+    // clientes.consultbcra por POST. Con la caché vencida, el GET no debe consultar afuera ni escribir en el cliente.
+    [Fact]
+    public async Task AptitudCredito_ConCacheBcraVencida_NoActualizaLaSituacionDelCliente()
+    {
+        var (clienteId, _) = await SeedClienteYProductoAsync(PuntajeSinLimite);
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            // Sin CUIL y sin consulta previa: un refresco guardaría «CUIL no cargado» con la fecha de consulta (sin red).
+            var cli = await ctx.Clientes.SingleAsync(c => c.Id == clienteId);
+            cli.CuilCuit = null;
+            cli.SituacionCrediticiaBcra = null;
+            cli.SituacionCrediticiaDescripcion = null;
+            cli.SituacionCrediticiaConsultaOk = null;
+            cli.SituacionCrediticiaUltimaConsultaUtc = null;
+            await ctx.SaveChangesAsync();
+        }
+        var client = _factory.CreateAuthenticatedClient();
+
+        var aptitud = await AptitudAsync(client, clienteId, 1_000m);
+
+        Assert.Equal(JsonValueKind.Object, aptitud.GetProperty("venta").ValueKind);
+        await using var verificar = await NuevoContextoAsync();
+        var despues = await verificar.Clientes.AsNoTracking().SingleAsync(c => c.Id == clienteId);
+        Assert.Null(despues.SituacionCrediticiaUltimaConsultaUtc);
+        Assert.Null(despues.SituacionCrediticiaDescripcion);
+        Assert.Null(despues.SituacionCrediticiaConsultaOk);
+    }
+
     [Fact]
     public async Task AptitudCredito_SinMonto_NoEvaluaLaVenta()
     {

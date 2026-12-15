@@ -39,6 +39,15 @@ namespace TheBuryProject.Services.Interfaces
             int? creditoId = null);
 
         /// <summary>
+        /// Misma evaluación que <see cref="ValidarVentaCreditoPersonalAsync"/>, pero de solo lectura: no refresca BCRA/Veraz
+        /// (no consulta afuera ni guarda la situación del cliente) y usa la última situación guardada. Es para vistas previas
+        /// que se sirven por GET con permisos de consulta (Cotizador); la operación que crea la venta vuelve a validar con el
+        /// refresco. Implementación por defecto: no disponible (los dobles de prueba no la necesitan y el llamador la omite).
+        /// </summary>
+        Task<ValidacionVentaResult> EvaluarVentaCreditoPersonalSinActualizarAsync(int clienteId, decimal montoVenta)
+            => throw new NotSupportedException("La evaluación de solo lectura no está disponible en esta implementación.");
+
+        /// <summary>
         /// Valida si una venta existente puede ser confirmada.
         /// Re-evalúa todos los requisitos antes de confirmar.
         /// </summary>

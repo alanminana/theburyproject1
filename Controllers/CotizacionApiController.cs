@@ -52,6 +52,9 @@ public sealed class CotizacionApiController : ControllerBase
     /// <see cref="IValidacionVentaService.ValidarVentaCreditoPersonalAsync"/> — la validación que la conversión vuelve
     /// a correr antes de crear la venta — para que la cotización no ofrezca disponible un crédito que la conversión
     /// rechaza (p. ej. un puntaje sin límite configurado con la validación de cupo de la aptitud desactivada).
+    /// Se usa su variante de solo lectura (<see cref="IValidacionVentaService.EvaluarVentaCreditoPersonalSinActualizarAsync"/>):
+    /// este GET con cotizaciones.view no refresca BCRA/Veraz ni escribe en el cliente (eso exige clientes.edit o
+    /// clientes.consultbcra); la conversión vuelve a validar con el refresco.
     /// </summary>
     [HttpGet("aptitud-credito")]
     public async Task<IActionResult> AptitudCredito(
@@ -127,7 +130,7 @@ public sealed class CotizacionApiController : ControllerBase
     {
         try
         {
-            var resultado = await validacionVenta.ValidarVentaCreditoPersonalAsync(clienteId, monto);
+            var resultado = await validacionVenta.EvaluarVentaCreditoPersonalSinActualizarAsync(clienteId, monto);
             var motivos = (resultado.NoViable
                     ? resultado.RequisitosPendientes.Select(r => r.Descripcion)
                     : resultado.RazonesAutorizacion.Select(r => r.Descripcion))

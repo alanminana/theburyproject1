@@ -107,8 +107,16 @@ namespace TheBuryProject.Services
         {
             // Usar evaluación unificada
             var evaluacion = await EvaluarCreditoUnificadoAsync(clienteId, montoVenta, creditoId);
-            
+
             // Mapear a ValidacionVentaResult
+            return MapearAValidacionVenta(evaluacion);
+        }
+
+        /// <inheritdoc />
+        public async Task<ValidacionVentaResult> EvaluarVentaCreditoPersonalSinActualizarAsync(int clienteId, decimal montoVenta)
+        {
+            // Mismas reglas, sin el refresco BCRA/Veraz: un GET de consulta no sale a la red ni escribe en el cliente.
+            var evaluacion = await EvaluarCreditoUnificadoAsync(clienteId, montoVenta, refrescarBcra: false);
             return MapearAValidacionVenta(evaluacion);
         }
 
@@ -123,7 +131,8 @@ namespace TheBuryProject.Services
             int clienteId,
             decimal monto,
             int? creditoId = null,
-            decimal saldoPropioExcluido = 0m)
+            decimal saldoPropioExcluido = 0m,
+            bool refrescarBcra = true)
         {
             var evaluacion = new EvaluacionCrediticiaIntermedia
             {
@@ -132,8 +141,10 @@ namespace TheBuryProject.Services
             };
 
             // 1. Refrescar BCRA/Veraz (con caché) para que la aptitud evalúe con el
-            // dato más reciente disponible en esta misma operación.
-            await RefrescarBcraAntesDeEvaluarCreditoAsync(clienteId);
+            // dato más reciente disponible en esta misma operación. La vista previa de solo lectura
+            // (EvaluarVentaCreditoPersonalSinActualizarAsync) lo omite y usa la última situación guardada.
+            if (refrescarBcra)
+                await RefrescarBcraAntesDeEvaluarCreditoAsync(clienteId);
 
             // 2. Evaluar aptitud crediticia del cliente
             var aptitud = await _aptitudService.EvaluarAptitudSinGuardarAsync(clienteId);
