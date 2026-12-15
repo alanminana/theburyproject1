@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
@@ -266,54 +265,16 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
 
     // ------------------------------------------------------------------ ejecución
 
-    private static string RutaScript()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "TheBuryProyect.csproj")))
-            dir = dir.Parent;
-        Assert.NotNull(dir);
-        return Path.Combine(dir!.FullName, "scripts", "sql", "diagnostico-unidades-serie.sql");
-    }
-
+    // Detalle del script: Control(0) | UnidadId(1) | … | ProductoId(3) | … | VentaId(6).
     private async Task<Resultado> EjecutarScriptAsync()
     {
-        var mensajes = new List<string>();
-        await using var cn = new SqlConnection(_fx.ConnectionString);
-        cn.InfoMessage += (_, e) => mensajes.Add(e.Message);
-        await cn.OpenAsync();
-        await using var cmd = new SqlCommand(await File.ReadAllTextAsync(RutaScript()), cn) { CommandTimeout = 120 };
-        await using var rd = await cmd.ExecuteReaderAsync();
-
-        var resumen = new List<FilaResumen>();
-        while (await rd.ReadAsync())
-            resumen.Add(new FilaResumen(rd.GetString(0), rd.GetString(1), rd.GetInt32(3)));
-
-        Assert.True(await rd.NextResultAsync(), "el script no devolvió el detalle");
-        var detalle = new List<FilaDetalle>();
-        while (await rd.ReadAsync())
-            detalle.Add(new FilaDetalle(
-                rd.GetString(0),
-                rd.IsDBNull(1) ? null : rd.GetInt32(1),
-                rd.IsDBNull(3) ? null : rd.GetInt32(3),
-                rd.IsDBNull(6) ? null : rd.GetInt32(6)));
-        while (await rd.NextResultAsync()) { }
-        await rd.CloseAsync();
-
-        return new Resultado(resumen, detalle, string.Join("\n", mensajes));
+        var r = await ScriptDiagnosticoSql.EjecutarAsync(_fx.ConnectionString, "diagnostico-unidades-serie.sql");
+        return new Resultado(
+            r.Resumen.Select(f => new FilaResumen(f.Control, f.Tipo, f.Hallazgos)).ToList(),
+            r.Detalle.Select(d => new FilaDetalle((string)d[0]!, d[1] as int?, d[3] as int?, d[6] as int?)).ToList(),
+            r.Mensajes);
     }
 
-    private async Task<string> HuellaAsync()
-    {
-        await using var cn = new SqlConnection(_fx.ConnectionString);
-        await cn.OpenAsync();
-        var partes = new List<string>();
-        foreach (var tabla in new[] { "ProductoUnidades", "ProductoUnidadMovimientos", "VentaDetalles", "Ventas", "Productos" })
-        {
-            await using var cmd = new SqlCommand($"SELECT COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM [{tabla}]", cn);
-            await using var rd = await cmd.ExecuteReaderAsync();
-            await rd.ReadAsync();
-            partes.Add($"{tabla}:{rd.GetInt64(0)}:{(rd.IsDBNull(1) ? 0 : rd.GetInt32(1))}");
-        }
-        return string.Join("|", partes);
-    }
+    private Task<string> HuellaAsync() => ScriptDiagnosticoSql.HuellaAsync(
+        _fx.ConnectionString, "ProductoUnidades", "ProductoUnidadMovimientos", "VentaDetalles", "Ventas", "Productos");
 }
