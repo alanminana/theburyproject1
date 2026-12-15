@@ -353,6 +353,7 @@ public class SimularCambioRapidoRequest
     /// <summary>
     /// Porcentaje de cambio (positivo = aumento, negativo = descuento)
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal Porcentaje { get; set; }
 
     /// <summary>
@@ -408,6 +409,7 @@ public class AplicarRapidoRequest
     /// <summary>
     /// Porcentaje de cambio (positivo = aumento, negativo = descuento)
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal Porcentaje { get; set; }
 
     /// <summary>

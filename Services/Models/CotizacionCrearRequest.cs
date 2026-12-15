@@ -16,6 +16,7 @@ public sealed class CotizacionCrearRequest
     /// Total que mostraba la simulación al pedir el guardado. En modo dolarizado tiene que coincidir con el recalculado:
     /// una cotización del dólar que cambió mientras se preparaba no se guarda en silencio.
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal? TotalMostrado { get; init; }
 
     /// <summary>Checkbox "Esta venta tiene envío a domicilio" del simulador.</summary>

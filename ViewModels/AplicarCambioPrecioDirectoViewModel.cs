@@ -8,6 +8,7 @@ namespace TheBuryProject.ViewModels
         public string Alcance { get; set; } = string.Empty; // "seleccionados" | "filtrados"
 
         [Required]
+        [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal ValorPorcentaje { get; set; }
 
         public string? ProductoIdsText { get; set; } // CSV de IDs si seleccionados
