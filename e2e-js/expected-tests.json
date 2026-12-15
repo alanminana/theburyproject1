@@ -18,6 +18,7 @@
   "dolares-ui2.spec.js": 17,
   "encabezado-titulo-ayuda.spec.js": 3,
   "escape-atributos.spec.js": 6,
+  "fechas-zona-navegador.spec.js": 6,
   "glob03b-cliente.spec.js": 8,
   "glob03b-cotizacion-ml.spec.js": 6,
   "glob03b-handlers.spec.js": 8,
