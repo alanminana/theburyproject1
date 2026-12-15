@@ -73,7 +73,7 @@ const PAGINA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><titl
   </div>
 </form>
 <script id="cliente-config-data" data-credito-json="cliente-config" type="application/json">${JSON.stringify(CLIENTE_CONFIG)}</script>
-${['shared-ui.js', 'credito-module.js', 'configurar-venta-credito.js'].map((s) => `<script src="/${s}"></script>`).join('')}
+${['shared-ui.js', 'input-rules.js', 'credito-module.js', 'configurar-venta-credito.js'].map((s) => `<script src="/${s}"></script>`).join('')}
 </body></html>`;
 
 async function montar(page) {
