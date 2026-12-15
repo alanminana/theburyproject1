@@ -360,7 +360,7 @@
             </header>
 
             <!-- Page content: destino de "Ir al contenido principal" y único contenedor con scroll -->
-            <main id="main-content" tabindex="-1" class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8" data-moneda-raiz
+            <main id="main-content" tabindex="-1" class="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8@(canCreateTicket ? " main-con-accion-flotante" : "")" data-moneda-raiz
                  data-moneda-pantalla="@(PantallaMonedaFija() ? "fija" : "convertible")"
                  data-moneda-precios="@(PantallaDePreciosDeCatalogo() ? "true" : "false")"
                  style="background-color:var(--pal-neutral-950);padding-bottom:6rem;">
