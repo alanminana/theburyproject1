@@ -11,8 +11,11 @@ public sealed class CotizacionSimulacionRequest
     /// Ignorado por el resto de los medios de pago. Validado server-side contra el total real
     /// (0 &lt;= anticipo &lt;= total): nunca se calcula en el navegador.
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal? Anticipo { get; init; }
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal? DescuentoGeneralPorcentaje { get; init; }
+    [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal? DescuentoGeneralImporte { get; init; }
     public bool IncluirEfectivo { get; init; } = true;
     public bool IncluirTransferencia { get; init; } = true;

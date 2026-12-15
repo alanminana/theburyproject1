@@ -289,7 +289,8 @@ namespace TheBuryProject.Controllers
             {
                 if (!ModelState.IsValid)
                 {
-                    return BadRequest(new { error = "Datos de solicitud inválidos", detalles = ModelState });
+                    // A4: si el cuerpo no se pudo leer por un valor ambiguo ("1.500"), la pantalla muestra ese motivo.
+                    return BadRequest(new { error = ImporteJsonConverter.MensajeAmbiguo(ModelState) ?? "Datos de solicitud inválidos", detalles = ModelState });
                 }
 
                 var resultado = await _catalogoService.SimularCambioPreciosAsync(solicitud);
@@ -349,7 +350,8 @@ namespace TheBuryProject.Controllers
             {
                 if (!ModelState.IsValid)
                 {
-                    return BadRequest(new { error = "Datos de solicitud inválidos", detalles = ModelState });
+                    // A4: si el cuerpo no se pudo leer por un valor ambiguo ("1.500"), la pantalla muestra ese motivo.
+                    return BadRequest(new { error = ImporteJsonConverter.MensajeAmbiguo(ModelState) ?? "Datos de solicitud inválidos", detalles = ModelState });
                 }
 
                 // Llama al servicio para aplicar el cambio directo

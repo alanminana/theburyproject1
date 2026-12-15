@@ -115,6 +115,7 @@ public sealed class CotizacionConversionRequest
     public string? EnvioProvincia { get; init; }
     public string? EnvioCodigoPostal { get; init; }
     public string? EnvioTransportista { get; init; }
+    [JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
     public decimal? EnvioCostoEnvio { get; init; }
     public DateTime? EnvioFechaProgramada { get; init; }
     public string? EnvioObservaciones { get; init; }
