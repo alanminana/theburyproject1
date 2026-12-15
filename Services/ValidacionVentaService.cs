@@ -115,7 +115,7 @@ namespace TheBuryProject.Services
         /// <inheritdoc />
         public async Task<ValidacionVentaResult> EvaluarVentaCreditoPersonalSinActualizarAsync(int clienteId, decimal montoVenta)
         {
-            // Mismas reglas, sin el refresco BCRA/Veraz: un GET de consulta no sale a la red ni escribe en el cliente.
+            // Mismas reglas, sin el refresco BCRA/Veraz: un GET de consulta no sale a la red ni escribe la situación del cliente.
             var evaluacion = await EvaluarCreditoUnificadoAsync(clienteId, montoVenta, refrescarBcra: false);
             return MapearAValidacionVenta(evaluacion);
         }
