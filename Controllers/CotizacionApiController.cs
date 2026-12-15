@@ -48,10 +48,17 @@ public sealed class CotizacionApiController : ControllerBase
     /// Cliente/Details (mismo método <see cref="IClienteAptitudService.EvaluarAptitudSinGuardarAsync"/>,
     /// que no persiste ni reserva cupo — es sólo lectura/consulta, ver su XML doc).
     /// No duplica reglas de aptitud ni recalcula nada en el cliente.
+    /// Cierre residual (punto 2): con un monto, <c>venta</c> trae además lo que dice
+    /// <see cref="IValidacionVentaService.ValidarVentaCreditoPersonalAsync"/> — la validación que la conversión vuelve
+    /// a correr antes de crear la venta — para que la cotización no ofrezca disponible un crédito que la conversión
+    /// rechaza (p. ej. un puntaje sin límite configurado con la validación de cupo de la aptitud desactivada).
     /// </summary>
     [HttpGet("aptitud-credito")]
     public async Task<IActionResult> AptitudCredito(
         [FromQuery] int clienteId,
+        // Por acción y no en el constructor: la API de cotización no depende de servicios de venta (ver
+        // CotizacionApiControllerTests.Simular_NoTocaVentaNiCajaNiStock); sólo esta consulta de lectura lo usa.
+        [FromServices] IValidacionVentaService validacionVenta,
         [FromQuery] decimal monto = 0,
         CancellationToken cancellationToken = default)
     {
@@ -69,6 +76,7 @@ public sealed class CotizacionApiController : ControllerBase
                 .ToList();
 
             var (cupoEvaluado, cupoDisponible, excedeCupo, faltante) = ResumirCupo(aptitud.Cupo, monto);
+            var venta = monto > 0 ? await EvaluarVentaAsync(validacionVenta, clienteId, monto) : null;
 
             return Ok(new
             {
@@ -95,7 +103,8 @@ public sealed class CotizacionApiController : ControllerBase
                 {
                     completa = aptitud.Documentacion.Completa,
                     faltantes = aptitud.Documentacion.DocumentosFaltantes
-                }
+                },
+                venta
             });
         }
         catch (OperationCanceledException)
@@ -106,6 +115,36 @@ public sealed class CotizacionApiController : ControllerBase
         {
             _logger.LogError(ex, "Error al evaluar aptitud crediticia (preview) para cliente {ClienteId}", clienteId);
             return StatusCode(500, new { error = "No se pudo evaluar el crédito." });
+        }
+    }
+
+    /// <summary>
+    /// Resultado de la validación de venta para este monto, con sus motivos tal como los da el servicio: los requisitos
+    /// pendientes si no es viable, las razones si requiere autorización. Si la validación falla se omite (null) y la
+    /// cotización muestra sólo la aptitud, como antes; la conversión igual vuelve a validar.
+    /// </summary>
+    private async Task<object?> EvaluarVentaAsync(IValidacionVentaService validacionVenta, int clienteId, decimal monto)
+    {
+        try
+        {
+            var resultado = await validacionVenta.ValidarVentaCreditoPersonalAsync(clienteId, monto);
+            var motivos = (resultado.NoViable
+                    ? resultado.RequisitosPendientes.Select(r => r.Descripcion)
+                    : resultado.RazonesAutorizacion.Select(r => r.Descripcion))
+                .Where(d => !string.IsNullOrWhiteSpace(d))
+                .Distinct()
+                .ToList();
+            return new
+            {
+                noViable = resultado.NoViable,
+                requiereAutorizacion = resultado.RequiereAutorizacion,
+                motivos
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "No se pudo evaluar la venta a crédito (preview) para cliente {ClienteId}", clienteId);
+            return null;
         }
     }
 
