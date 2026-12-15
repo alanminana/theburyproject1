@@ -119,7 +119,8 @@
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
                     Descargar
                 </a>
-                @if (puedeSubirDocs)
+                @* Reemplazar da de baja el documento anterior: exige subir y eliminar. *@
+                @if (puedeSubirDocs && puedeEliminarDocs)
                 {
                 <a asp-action="Upload" asp-route-clienteId="@Model.ClienteId" asp-route-replaceId="@Model.Id"
                    asp-route-returnUrl="@Url.Action("Index", new { clienteId = Model.ClienteId })"

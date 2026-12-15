@@ -85,7 +85,8 @@
                 </button>
             }
 
-            @if (puedeSubirDocs)
+            @* Reemplazar da de baja el documento anterior: exige subir y eliminar. *@
+            @if (puedeSubirDocs && puedeEliminarDocs)
             {
                 <button type="button" class="documento-index-row-action row-action row-action--warning"
                         title="Reemplazar" aria-label="Reemplazar @Model.TipoDocumentoNombre"

@@ -114,6 +114,8 @@
     // parte de la aptitud).
     var puedeVerDocs = User.TienePermiso("clientes", "viewdocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
+    // Reemplazar da de baja el documento anterior: exige subir y eliminar.
+    var puedeReemplazarDocs = puedeSubirDocs && User.TienePermiso("clientes", "deletedocs");
     // DEF-01: aprobar y rechazar un documento tienen su propio permiso (antes colgaban de clientes.edit).
     var puedeVerificarDocs = User.TienePermiso("clientes", "verifydocs");
     var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
@@ -1043,7 +1045,7 @@ else
                                             <button type="submit" class="btn btn-ghost btn-sm" title="Rechazar documento"><span class="material-symbols-outlined">block</span></button>
                                         </form>
                                     }
-                                    @if (!esVerificado && puedeSubirDocs)
+                                    @if (!esVerificado && puedeReemplazarDocs)
                                     {
                                         <button type="button" data-cliente-upload-open data-tipo-documento-value="@((int)doc.TipoDocumento)" data-tipo-documento-label="@doc.TipoDocumentoNombre" data-replace-id="@doc.Id" class="btn btn-ghost btn-sm" title="Reemplazar archivo">
                                             <span class="material-symbols-outlined">upload</span>
