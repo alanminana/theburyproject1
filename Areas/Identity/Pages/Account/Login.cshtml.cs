@@ -211,13 +211,22 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
 
                 // LOG-D-002 / LOG-D-004: los intentos fallidos y bloqueos quedan en el log (Warning) con el id interno, nunca con el
                 // nombre tipeado (puede ser una contraseña pegada por error).
-                var idUsuario = (await _userManager.FindByNameAsync(userName))?.Id ?? "desconocido";
+                var usuarioIntento = await _userManager.FindByNameAsync(userName);
+                var idUsuario = usuarioIntento?.Id ?? "desconocido";
 
                 if (result.IsLockedOut)
                 {
                     _logger.LogWarning("Cuenta bloqueada: {UserId}", idUsuario);
                     await RegistrarAccesoAsync("Bloqueo", idUsuario, "Cuenta bloqueada por intentos fallidos");
-                    return RedirectToPage("./Lockout");
+
+                    // R-D4 (decisión del propietario, 2026-12-15): el aviso de bloqueo confirmaría que la cuenta existe. Solo lo ve
+                    // quien escribió la contraseña correcta; con una incorrecta, el mismo mensaje que un usuario inexistente. El
+                    // bloqueo no cambia: CheckPasswordAsync no cuenta intentos ni habilita el ingreso.
+                    if (usuarioIntento != null && await _userManager.CheckPasswordAsync(usuarioIntento, Input.Password))
+                        return RedirectToPage("./Lockout");
+
+                    ModelState.AddModelError(string.Empty, "Usuario o contraseña incorrectos.");
+                    return Page();
                 }
 
                 _logger.LogWarning("Intento de acceso fallido para {UserId}", idUsuario);
