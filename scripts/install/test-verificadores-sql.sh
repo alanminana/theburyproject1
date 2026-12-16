@@ -24,9 +24,9 @@ for f in "${VERIF[@]}"; do
     ! sed "s/--.*$//" "$1" | grep -Ei "insert\s+(into\s+)?[^#[:space:]]" ' _ "$SQLD/$f"
 done
 
-# R-D1: con «Validar límite de crédito» apagada la venta se opera sin límite configurado; el crédito cerrado exige la casilla activada.
-check "p07-verificar-credito-cerrado.sql: exige la casilla «Validar límite de crédito» activada (R-D1)" \
-  grep -q "ISNULL(@validaLimite, 1) = 1 THEN N'OK' WHEN @Operando = 1 THEN N'INFO' ELSE N'FALLA'" "$SQLD/p07-verificar-credito-cerrado.sql"
+# R-D1: con «Validar límite de crédito» apagada, el puntaje con el cupo desactivado se opera sin límite; el control lo marca.
+check "p07-verificar-credito-cerrado.sql: un cupo desactivado con la casilla apagada es FALLA (R-D1)" \
+  grep -q "CASE WHEN @desactivados IS NULL OR ISNULL(@validaLimite, 1) = 1 THEN N'OK' WHEN @Operando = 1 THEN N'INFO' ELSE N'FALLA' END" "$SQLD/p07-verificar-credito-cerrado.sql"
 
 if [[ -n "${P07_DB_CONTAINER:-}" && -n "${P07_SA_PASSWORD:-}" ]]; then
   DB="${P07_DB_NAME:-TheBuryProjectDb}"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -62,8 +62,9 @@ SQL
   expect "crédito: cupo > 0 en fila inactiva no da cupo" 0 "sin FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0; UPDATE PuntajeCreditoLimites SET LimiteMonto = 5, Activo = 0 WHERE Puntaje = 3;" $C
   expect "crédito: límite manual de cliente => FALLA" 1 "Clientes con límite manual.*FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins Clientes 'LimiteCredito=50000')" $C
   expect "crédito: override de cupo => FALLA" 1 "override.*FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins ClientesCreditoConfiguraciones 'LimiteOverride=1000')" $C
-  expect "crédito: «Validar límite de crédito» desactivada => FALLA (R-D1)" 1 "Validar límite de crédito.*FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins ConfiguracionesCredito 'ValidarLimiteCredito=0')" $C
-  expect "crédito: «Validar límite de crédito» activada => sin FALLA" 0 "sin FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins ConfiguracionesCredito 'ValidarLimiteCredito=1')" $C
+  expect "crédito: cupos en \$0 con «Validar límite de crédito» desactivada => sin FALLA (el \$0 cierra igual)" 0 "sin FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins ConfiguracionesCredito 'ValidarLimiteCredito=0')" $C
+  expect "crédito: cupo desactivado con la casilla desactivada => FALLA (R-D1)" 1 "cupo desactivado.*FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0; UPDATE PuntajeCreditoLimites SET Activo = 0 WHERE Puntaje = 3;$(ins ConfiguracionesCredito 'ValidarLimiteCredito=0')" $C
+  expect "crédito: cupo desactivado con la casilla activada => sin FALLA" 0 "sin FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0; UPDATE PuntajeCreditoLimites SET Activo = 0 WHERE Puntaje = 3;$(ins ConfiguracionesCredito 'ValidarLimiteCredito=1')" $C
   expect "crédito: crédito preexistente => FALLA" 1 "Créditos existentes.*FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins Creditos 'IsDeleted=0')" $C
   expect "crédito: crédito eliminado (borrado lógico) no cuenta" 0 "sin FALLA" "UPDATE PuntajeCreditoLimites SET LimiteMonto = 0;$(ins Creditos 'IsDeleted=1')" $C
   expect "cuentas: cuenta sintética activa => FALLA (exit != 0)" 1 "sintéticas/demo.*FALLA" "UPDATE AspNetUsers SET Email = N'x@example.invalid';" p07-verificar-cuentas.sql

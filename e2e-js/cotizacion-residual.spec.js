@@ -28,11 +28,10 @@ const MODAL_CREDITO = (/<div id="modal-confirmar-credito"[\s\S]*?(?=<!-- =+ MODA
     .replace(/@if \(!puedeGenerarContrato\)\s*\{[\s\S]*?<\/p>\s*\}/, '').replace(/@if \(puedeGenerarContrato\)\s*\{([\s\S]*?<\/button>)\s*\}/, '$1')
     .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*"/, '');
 
-// Con la validación del límite desactivada (dataset E2E) solo rechaza un límite configurado y agotado (R-D1, 2026-12-15).
-const MOTIVO_VENTA = 'Excede el crédito disponible por puntaje. Disponible: $ 0,00. Ajuste el monto, cambie método de pago o actualice puntaje/límites.';
+const MOTIVO_SIN_LIMITE = 'No hay límite de crédito configurado para el puntaje del cliente.';
 // Texto de CotizacionConversionService cuando la validación de venta da NoViable.
 const RECHAZO_CONVERSION = 'Crédito personal no está disponible para este cliente en este momento: OPERACIÓN NO VIABLE: El cliente no cumple '
-    + `los requisitos mínimos para crédito.. Requisitos pendientes: ${MOTIVO_VENTA}. Elegí otro medio de pago o resolvé la situación `
+    + `los requisitos mínimos para crédito.. Requisitos pendientes: ${MOTIVO_SIN_LIMITE}. Elegí otro medio de pago o resolvé la situación `
     + 'crediticia del cliente antes de continuar.';
 const R1_MENSAJE = 'La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.';
 
@@ -59,7 +58,7 @@ function aptitud(venta, extra = {}) {
         ...extra,
     };
 }
-const VENTA_NO_VIABLE = { noViable: true, requiereAutorizacion: false, motivos: [MOTIVO_VENTA] };
+const VENTA_SIN_LIMITE = { noViable: true, requiereAutorizacion: false, motivos: [MOTIVO_SIN_LIMITE] };
 const VENTA_DISPONIBLE = { noViable: false, requiereAutorizacion: false, motivos: [] };
 
 /**
@@ -171,7 +170,7 @@ async function siguiente(page, h, convertidasEsperadas) {
     await expect.poll(() => h.convertidas.length).toBe(convertidasEsperadas);
     // El botón queda deshabilitado durante todo el intento: habilitado otra vez = el intento terminó.
     await expect(page.locator('#cotizacion-continuar-wizard')).toBeEnabled();
-    await expect(feedback(page)).toContainText(MOTIVO_VENTA);
+    await expect(feedback(page)).toContainText(MOTIVO_SIN_LIMITE);
 }
 
 async function capturar(page, nombre) {
@@ -273,12 +272,12 @@ test('R1: venta creada pendiente de autorización → se indica el wizard y «Ge
 
 // ---------------------------------------------------------------- punto 2
 
-test('punto 2: cliente «Apto» cuya venta se rechaza por exceder su límite → Crédito personal No apto, con el motivo del servidor', async ({ page }) => {
-    const h = await montarCotizador(page, { aptitud: aptitud(VENTA_NO_VIABLE) });
+test('punto 2: cliente «Apto» cuya venta se rechaza por falta de límite → Crédito personal No apto, con el motivo del servidor', async ({ page }) => {
+    const h = await montarCotizador(page, { aptitud: aptitud(VENTA_SIN_LIMITE) });
 
-    await expect(filaCredito(page).locator('.pill')).toHaveText(/No apto/);
-    await expect(filaCredito(page).locator('.pill')).not.toContainText('Disponible');
-    await expect(filaCredito(page)).toContainText(MOTIVO_VENTA);
+    await expect(filaCredito(page)).toContainText('No apto');
+    await expect(filaCredito(page)).not.toContainText('Disponible');
+    await expect(filaCredito(page)).toContainText(MOTIVO_SIN_LIMITE);
     await expect(planesCredito(page)).toHaveCount(2);
     for (const fila of await planesCredito(page).all()) {
         await expect(fila).toContainText('No disponible');
@@ -286,18 +285,18 @@ test('punto 2: cliente «Apto» cuya venta se rechaza por exceder su límite →
     }
     const tarjeta = page.locator('#cotizacion-aptitud-credito');
     await expect(tarjeta).toContainText('No apto');
-    await expect(tarjeta).toContainText(MOTIVO_VENTA);
+    await expect(tarjeta).toContainText(MOTIVO_SIN_LIMITE);
     await expect(tarjeta).not.toContainText('Cupo: sin validar');
 
     // El detalle del plan tampoco ofrece elegirlo y da el mismo motivo.
     await planesCredito(page).first().locator('td').first().click();
     await expect(page.locator('#plan-elegibilidad')).toContainText('No apto para crédito');
-    await expect(page.locator('#plan-elegibilidad')).toContainText(MOTIVO_VENTA);
+    await expect(page.locator('#plan-elegibilidad')).toContainText(MOTIVO_SIN_LIMITE);
     await expect(page.locator('[data-cotizacion-elegir-drawer]')).toBeDisabled();
 
     // Los demás medios siguen disponibles.
     await expect(page.locator('#cotizacion-continuar')).toBeEnabled();
-    await capturar(page, 'p2-harness-excede-limite');
+    await capturar(page, 'p2-harness-sin-limite');
     expect(h.errores).toEqual([]);
 });
 

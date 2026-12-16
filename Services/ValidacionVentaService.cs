@@ -657,16 +657,15 @@ namespace TheBuryProject.Services
                 if (!await ValidaLimiteCreditoAsync())
                 {
                     // R-D1 (decisión del propietario, 2026-12-15): con la validación del límite desactivada la aptitud no
-                    // leyó el límite. Sin límite configurado para el cliente se opera sin límite; uno configurado se sigue
-                    // controlando (igual que la confirmación, ValidarCupoDisponibleEnConfirmacionAsync). Si el límite no se
-                    // puede calcular (límite propio con el preset faltante o inactivo), se rechaza como antes de R-D1.
-                    var (determinado, limite) = await ResolverLimiteConfiguradoAsync(clienteId);
-                    if (determinado)
-                    {
-                        if (limite <= 0m)
-                            return;
-                        limiteCredito = limite;
-                    }
+                    // leyó el límite. Sin límite configurado (el cupo del puntaje del cliente está desactivado y el cliente
+                    // no tiene un límite propio) se opera sin límite. Un límite configurado se sigue controlando: uno mayor a
+                    // $0 contra el disponible y uno de $0 como el cierre del crédito (decisión 2026-11-22), igual que con la
+                    // casilla activada. Si el límite no se puede calcular, también se rechaza como antes de R-D1.
+                    var limite = await ResolverLimiteConfiguradoAsync(clienteId);
+                    if (limite.SinConfigurar)
+                        return;
+                    if (limite.Valor is decimal valor)
+                        limiteCredito = valor;
                 }
 
                 // Verificar si hay cupo asignado (limite o cupo > 0)
@@ -718,19 +717,25 @@ namespace TheBuryProject.Services
                 .Select(c => (bool?)c.ValidarLimiteCredito)
                 .FirstOrDefaultAsync() ?? true;
 
+        /// <summary>Límite del cliente con la validación del límite desactivada (R-D1).</summary>
+        /// <param name="SinConfigurar">Sin límite configurado: se opera sin límite.</param>
+        /// <param name="Valor">El límite configurado ($0 es el cierre del crédito); <c>null</c> si no se puede calcular.</param>
+        private readonly record struct LimiteSinValidacion(bool SinConfigurar, decimal? Valor);
+
         /// <summary>
         /// Límite de crédito configurado para el cliente, con la misma resolución que el cupo real
-        /// (<see cref="CreditoDisponibleService.ResolverLimiteAsync"/>). Un límite de 0 significa «sin límite configurado»
-        /// (su puntaje no tiene cupo y el cliente no tiene límite propio). <c>Determinado = false</c> si no se puede calcular:
-        /// el cliente no existe, o tiene un límite propio y falta el preset que la resolución necesita.
+        /// (<see cref="CreditoDisponibleService.ResolverLimiteAsync"/>). «Sin límite configurado» es solo el caso en que el cupo
+        /// del puntaje efectivo del cliente está desactivado en la configuración y el cliente no tiene un límite propio. Un cupo
+        /// activo de $0 es un límite configurado (el cierre del crédito). Un puntaje sin fila de cupo, un preset asignado
+        /// inactivo o un límite propio sin el cupo que la resolución necesita no se pueden calcular.
         /// </summary>
-        private async Task<(bool Determinado, decimal Limite)> ResolverLimiteConfiguradoAsync(int clienteId)
+        private async Task<LimiteSinValidacion> ResolverLimiteConfiguradoAsync(int clienteId)
         {
             var cliente = await _context.Clientes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == clienteId && !c.IsDeleted);
             if (cliente == null)
-                return (false, 0m);
+                return new LimiteSinValidacion(false, null);
 
             var config = await _context.ClientesCreditoConfiguraciones
                 .AsNoTracking()
@@ -738,19 +743,26 @@ namespace TheBuryProject.Services
 
             try
             {
-                return (true, (await CreditoDisponibleService.ResolverLimiteAsync(_context, cliente, config, DateTime.UtcNow)).Limite);
+                var resuelto = await CreditoDisponibleService.ResolverLimiteAsync(_context, cliente, config, DateTime.UtcNow);
+                return new LimiteSinValidacion(false, resuelto.Limite);
             }
             catch (TheBuryProject.Services.Exceptions.CreditoDisponibleException)
             {
-                // Falta el preset. Es «sin límite configurado» solo si la resolución no tenía otra fuente de límite.
-                return TieneLimitePropio(cliente, config) ? (false, 0m) : (true, 0m);
+                if (TieneLimitePropio(cliente, config))
+                    return new LimiteSinValidacion(false, null);
+
+                var puntaje = PuntajeCreditoEfectivo.Resolver(cliente.PuntajeCliente, config?.NivelCreditoManual);
+                var cupoDesactivado = await _context.PuntajesCreditoLimite
+                    .AsNoTracking()
+                    .AnyAsync(p => p.Puntaje == puntaje && !p.Activo);
+                return new LimiteSinValidacion(cupoDesactivado, null);
             }
         }
 
         /// <summary>
         /// Fuentes de límite del cliente que la resolución canónica aplica además del preset de su puntaje, en el mismo orden:
-        /// con puntaje manual solo cuenta ese preset; con configuración, el override, el preset asignado o la excepción;
-        /// sin configuración, el límite manual y el monto máximo personalizado.
+        /// con puntaje manual solo cuenta ese preset; con configuración, el override (también uno de $0), el preset asignado o
+        /// la excepción; sin configuración, el límite manual y el monto máximo personalizado.
         /// </summary>
         private static bool TieneLimitePropio(Cliente cliente, ClienteCreditoConfiguracion? config)
         {
@@ -758,11 +770,7 @@ namespace TheBuryProject.Services
                 return false;
 
             if (config is not null)
-            {
-                return config.LimiteOverride.HasValue
-                    ? config.LimiteOverride.Value > 0m
-                    : config.CreditoPresetId.HasValue || config.ExcepcionDelta is > 0m;
-            }
+                return config.LimiteOverride.HasValue || config.CreditoPresetId.HasValue || config.ExcepcionDelta is > 0m;
 
             return cliente.LimiteCredito is > 0m || cliente.MontoMaximoPersonalizado is > 0m;
         }

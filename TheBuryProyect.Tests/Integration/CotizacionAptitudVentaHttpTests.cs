@@ -16,17 +16,19 @@ namespace TheBuryProject.Tests.Integration;
 /// (<c>IValidacionVentaService.ValidarVentaCreditoPersonalAsync</c>). La aptitud del cliente no cambia (mismos campos y
 /// valores); el dato nuevo es <c>venta</c>.
 /// Última tanda (R-D1, decisión del propietario 2026-12-15): con la validación del límite desactivada
-/// (<c>ValidarLimiteCredito = false</c>, como en el dataset E2E) se opera sin límite configurado para el puntaje; un límite
-/// configurado sigue controlándose, y BCRA y documentación siguen bloqueando.
+/// (<c>ValidarLimiteCredito = false</c>, como en el dataset E2E) se opera sin límite configurado, es decir, cuando el cupo del
+/// puntaje está desactivado en la configuración. Un cupo explícito de $0 sigue cerrando el crédito (decisión 2026-11-22), un
+/// límite mayor a $0 sigue controlándose, y BCRA y documentación siguen bloqueando.
 /// </summary>
 [Collection("HttpIntegration.2")]
 public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
     private const string MotivoSinLimite = "No hay límite de crédito configurado para el puntaje del cliente.";
     private const string MotivoExcede = "Excede el crédito disponible por puntaje.";
-    private const int PuntajeSinLimite = 3;
+    private const int PuntajeSinLimite = 3;          // cupo explícito de $0: crédito cerrado
     private const int PuntajeConLimite = 0;
     private const int PuntajeLimiteChico = 1;
+    private const int PuntajeCupoDesactivado = 4;    // sin límite configurado (R-D1)
     private static int _counter = 61000;
     private readonly CustomWebApplicationFactory _factory;
 
@@ -47,7 +49,11 @@ public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicatio
         config.ValidarLimiteCredito = false;
         config.ValidarMora = false;
         config.ReferenciasVerificadasMinimas = 0;
-        foreach (var (puntaje, limite) in new[] { (PuntajeConLimite, 500_000m), (PuntajeSinLimite, 0m), (PuntajeLimiteChico, 800m) })
+        foreach (var (puntaje, limite, activo) in new[]
+                 {
+                     (PuntajeConLimite, 500_000m, true), (PuntajeSinLimite, 0m, true), (PuntajeLimiteChico, 800m, true),
+                     (PuntajeCupoDesactivado, 0m, false)
+                 })
         {
             var preset = await ctx.PuntajesCreditoLimite.FirstOrDefaultAsync(p => p.Puntaje == puntaje);
             if (preset == null)
@@ -56,6 +62,7 @@ public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicatio
                 ctx.PuntajesCreditoLimite.Add(preset);
             }
             preset.LimiteMonto = limite;
+            preset.Activo = activo;
         }
         await ctx.SaveChangesAsync();
     }
@@ -138,12 +145,41 @@ public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicatio
     private static List<string?> MotivosVenta(JsonElement aptitud)
         => aptitud.GetProperty("venta").GetProperty("motivos").EnumerateArray().Select(m => m.GetString()).ToList();
 
-    // R-D1: antes la venta exigía un límite por puntaje aunque la validación del límite estuviera desactivada
-    // («No hay límite de crédito configurado para el puntaje del cliente.») y la conversión rechazaba.
+    // Cupo explícito de $0 con la validación del límite desactivada: el crédito sigue cerrado (decisión 2026-11-22, que R-D1 no
+    // cambia) y el Cotizador lo informa con el mismo motivo que da la conversión.
     [Fact]
-    public async Task AptitudCredito_ValidacionDeLimiteDesactivadaYPuntajeSinLimite_LaVentaEsViableYLaConversionAvanza()
+    public async Task AptitudCredito_PuntajeSinLimite_InformaQueLaVentaNoEsViableConElMismoMotivoQueLaConversion()
     {
         var (clienteId, productoId) = await SeedClienteYProductoAsync(PuntajeSinLimite);
+        var client = _factory.CreateAuthenticatedClient();
+
+        var aptitud = await AptitudAsync(client, clienteId, 1_000m);
+
+        // La aptitud del cliente queda como estaba (la validación de cupo está desactivada en la configuración)...
+        Assert.True(aptitud.GetProperty("apto").GetBoolean());
+        Assert.False(aptitud.GetProperty("cupoEvaluado").GetBoolean());
+        // ...y además se informa lo que exige la venta: no viable, con el texto del servidor.
+        var venta = aptitud.GetProperty("venta");
+        Assert.True(venta.GetProperty("noViable").GetBoolean());
+        var motivos = venta.GetProperty("motivos").EnumerateArray().Select(m => m.GetString()).ToList();
+        Assert.Contains(MotivoSinLimite, motivos);
+
+        // La conversión de esa misma situación rechaza con ese mismo texto.
+        var cotizacionId = await SeedCotizacionCreditoAsync(clienteId, productoId);
+        var conversion = await client.PostAsJsonAsync($"/api/cotizacion/{cotizacionId}/conversion/convertir",
+            new { usarPrecioCotizado = true, confirmarAdvertencias = true, confirmarVenta = false, facturar = false });
+        Assert.Equal(HttpStatusCode.BadRequest, conversion.StatusCode);
+        var errores = JsonDocument.Parse(await conversion.Content.ReadAsStringAsync()).RootElement.GetProperty("errores")
+            .EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToList();
+        Assert.Contains(errores, e => e.Contains(MotivoSinLimite, StringComparison.Ordinal));
+    }
+
+    // R-D1: sin límite configurado (el cupo del puntaje está desactivado) y con la validación del límite desactivada, la venta
+    // se opera sin límite. Antes exigía un límite («No hay límite de crédito configurado...») y la conversión rechazaba.
+    [Fact]
+    public async Task AptitudCredito_ValidacionDeLimiteDesactivadaYCupoDelPuntajeDesactivado_LaVentaEsViableYLaConversionAvanza()
+    {
+        var (clienteId, productoId) = await SeedClienteYProductoAsync(PuntajeCupoDesactivado);
         var client = _factory.CreateAuthenticatedClient();
 
         var aptitud = await AptitudAsync(client, clienteId, 1_000m);
@@ -190,7 +226,7 @@ public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicatio
     [Fact]
     public async Task AptitudCredito_ValidacionDesactivadaYPuntajeSinLimite_BcraDesfavorableSigueBloqueando()
     {
-        var (clienteId, _) = await SeedClienteYProductoAsync(PuntajeSinLimite);
+        var (clienteId, _) = await SeedClienteYProductoAsync(PuntajeCupoDesactivado);
         await using (var ctx = await NuevoContextoAsync())
         {
             var cli = await ctx.Clientes.SingleAsync(c => c.Id == clienteId);
@@ -215,7 +251,7 @@ public class CotizacionAptitudVentaHttpTests : IClassFixture<CustomWebApplicatio
             config.ValidarDocumentacion = true;
             await ctx.SaveChangesAsync();
         }
-        var (clienteId, _) = await SeedClienteYProductoAsync(PuntajeSinLimite);
+        var (clienteId, _) = await SeedClienteYProductoAsync(PuntajeCupoDesactivado);
         var client = _factory.CreateAuthenticatedClient();
 
         var aptitud = await AptitudAsync(client, clienteId, 1_000m);
