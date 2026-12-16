@@ -80,7 +80,7 @@ El servidor definitivo (P-04) y CSP Enforce (D-05) siguen diferidos; las respues
 - [ ] Dos SuperAdmin reales ingresaron; `p07-verificar-cuentas.sql` con `@Cierre = 1` sin FALLA (≥ 2 SuperAdmin, 0 cuentas sintéticas).
 - [ ] Personal con rol mínimo, sucursal y caja; cuenta inicial con contraseña cambiada.
 - [ ] Punitorios cargados: 0 % / 30 días / gracia 12; mora: gracia coincidente (12).
-- [ ] **Crédito cerrado (condición inicial obligatoria):** cupos $0 en los puntajes 0 al 5, los únicos con cupo (el 0 viene sembrado en $200.000: bajarlo por pantalla), montos financiables $0, sin planes de cuotas, ningún límite por cliente; solo SuperAdmin con `ventas.authorize` y `clientes.managecreditlimits`. Comprobar con `scripts/sql/p07-verificar-credito-cerrado.sql` (`@Operando = 0`) sin FALLA.
+- [ ] **Crédito cerrado (condición inicial obligatoria):** cupos $0 y activos en los puntajes 0 al 5, los únicos con cupo (el 0 viene sembrado en $200.000: bajarlo por pantalla; con «Validar límite de crédito» apagada, un cupo desactivado se opera sin límite, decisión R-D1), montos financiables $0, sin planes de cuotas, ningún límite por cliente; solo SuperAdmin con `ventas.authorize` y `clientes.managecreditlimits`. Comprobar con `scripts/sql/p07-verificar-credito-cerrado.sql` (`@Operando = 0`) sin FALLA.
 - [ ] **Para abrir el crédito más adelante (decisión del propietario, por pantalla):** definir cupos por puntaje, planes de cuotas y permisos; volver a correr el control con `@Operando = 1` y dejar constancia.
 - [ ] Costos de envío/armado, medios de pago, origen de fondos y cajas cargados.
 - [ ] `backup.sh all` + `restore-test.sh` verdes; `.env` completo guardado fuera del servidor; clave y cabecera LUKS de la copia local custodiadas fuera del servidor.

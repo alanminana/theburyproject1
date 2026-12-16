@@ -197,6 +197,26 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("El proveedor especificado no existe");
         }
 
+        /// <summary>
+        /// P11-A (decisión del propietario): una orden con un cheque o un comprobante del proveedor (factura o nota) sin anular no cambia de
+        /// proveedor; quedaría un cheque o una factura de un proveedor sobre la orden de otro, el par que sus altas ya rechazan. Se decide con
+        /// los dos proveedores bloqueados, siempre en orden de Id (dos órdenes que los intercambian no se interbloquean): el cheque y el
+        /// comprobante se guardan con el candado de su proveedor, así que uno en vuelo se ve acá o, si llega después, ve la orden ya movida.
+        /// </summary>
+        private async Task ValidarCambioDeProveedorAsync(int ordenId, int proveedorActualId, int proveedorNuevoId)
+        {
+            foreach (var id in new[] { proveedorActualId, proveedorNuevoId }.Order())
+                await ProveedorConcurrencia.BloquearAsync(_context, id);
+
+            if (await _context.Cheques.AnyAsync(c => c.OrdenCompraId == ordenId && !c.IsDeleted && c.Estado != EstadoCheque.Anulado))
+                throw new InvalidOperationException(
+                    "No se puede cambiar el proveedor: la orden tiene cheques sin anular. Anulalos antes de cambiarlo.");
+
+            if (await _context.ComprobantesProveedor.AnyAsync(c => c.OrdenCompraId == ordenId && !c.IsDeleted && c.Estado != EstadoComprobanteProveedor.Anulado))
+                throw new InvalidOperationException(
+                    "No se puede cambiar el proveedor: la orden tiene facturas o notas del proveedor sin anular. Anulalas antes de cambiarlo.");
+        }
+
         public async Task<OrdenCompra> UpdateAsync(OrdenCompra ordenCompra)
         {
             if (ordenCompra.RowVersion == null || ordenCompra.RowVersion.Length == 0)
@@ -231,6 +251,8 @@ namespace TheBuryProject.Services
             ValidarDescuentoNoSuperaSubtotal(ordenCompra);
 
             await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            if (ordenExistente.ProveedorId != ordenCompra.ProveedorId)
+                await ValidarCambioDeProveedorAsync(ordenCompra.Id, ordenExistente.ProveedorId, ordenCompra.ProveedorId);
             await BloquearProveedorVigenteAsync(ordenCompra.ProveedorId);
 
             ordenExistente.Numero = ordenCompra.Numero;
@@ -309,6 +331,9 @@ namespace TheBuryProject.Services
                     "No se puede eliminar una orden con mercadería ya recepcionada: el stock ingresado y el Kardex referencian su número. Dejala como Cancelada.");
             }
 
+            // Mismo candado que toma el cheque al guardarse: sin él, uno en vuelo quedaba vigente sobre la orden eliminada.
+            await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
+            await ProveedorConcurrencia.BloquearAsync(_context, orden.ProveedorId);
             if (await _context.Cheques.AnyAsync(c => c.OrdenCompraId == id && !c.IsDeleted))
             {
                 throw new InvalidOperationException("No se puede eliminar una orden con cheques asociados");
@@ -318,6 +343,7 @@ namespace TheBuryProject.Services
             foreach (var detalle in (orden.Detalles ?? new List<OrdenCompraDetalle>()))
                 detalle.IsDeleted = true;
             await _context.SaveChangesAsync();
+            if (transaccion != null) await transaccion.CommitAsync();
             _logger.LogInformation("Orden de compra {Id} eliminada exitosamente", id);
             return true;
         }

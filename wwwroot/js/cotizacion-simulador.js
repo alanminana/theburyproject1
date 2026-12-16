@@ -1545,7 +1545,7 @@
     // pantalla, y el preflight de "Confirmar Mi Venta"/"Continuar con wizard" tampoco debe
     // esconder sus propios botones mientras decide qué mostrar — sólo "Guardar cotización"
     // (guardarSolo, la única acción cuyo propósito ES persistir y quedarse) usa el modo normal.
-    async function guardarCotizacion({ silencioso = false } = {}) {
+    async function guardarCotizacion({ silencioso = false, reemplazaCotizacionId = null } = {}) {
         clearFeedback();
         if (!state.ultimaSimulacion?.exitoso) {
             showFeedback('Primero simulá una cotización válida.', 'warning');
@@ -1562,6 +1562,8 @@
             huellaEnviada = JSON.stringify(payload);
             // Lo que hay en pantalla: en modo dolarizado el servidor no guarda si ese total ya cambió.
             payload.totalMostrado = state.ultimaSimulacion.totalBase;
+            // R-D2: la del intento anterior queda reemplazada en el mismo guardado (fuera de la huella: no es contenido).
+            if (reemplazaCotizacionId) payload.reemplazaCotizacionId = reemplazaCotizacionId;
 
             data = await fetchJson(urls.guardar, {
                 method: 'POST',
@@ -1775,23 +1777,6 @@
         }
     }
 
-    // Cancela una cotización que este mismo flujo dejó reemplazada (H-13). Si el usuario no tiene permiso de cancelar o falla,
-    // no se interrumpe la confirmación: queda registrada como Emitida y se informa en consola.
-    async function cancelarCotizacionReemplazada(id) {
-        try {
-            await fetch(`${urls.convertirBase}/${id}/cancelar`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
-                },
-                body: JSON.stringify({ motivo: 'Reemplazada por una nueva cotización antes de pasarla a venta' })
-            });
-        } catch (error) {
-            console.warn('No se pudo cancelar la cotización reemplazada', id, error);
-        }
-    }
-
     // ¿La cotización del último intento sigue siendo exactamente lo que hay en pantalla? Misma huella que H-13 (todo lo que
     // se guarda: productos, cliente, opción de pago, observaciones, envío…); resetGuardado la descarta al cambiar el contexto.
     function intentoVigente() {
@@ -1805,13 +1790,15 @@
     // «Confirmar Mi Venta», el crédito desde Mi Venta y el preview de factura) guardaban una cotización NUEVA en cada intento:
     // si la conversión fallaba, cada reintento dejaba otra Emitida. Ahora un reintento sin cambios reutiliza la del intento
     // anterior; si algo cambió se guarda otra y la anterior queda cancelada con motivo (nunca se borra), salvo que ya sea venta.
+    // R-D2: el reemplazo lo hace el servidor en el mismo guardado (solo si la anterior sigue emitida y es del mismo usuario),
+    // así que no hace falta el permiso de cancelar cotizaciones y nadie lo recibe.
     async function guardarParaContinuar() {
         if (intentoVigente()) return state.intentoGuardado.data;
         const previa = state.intentoGuardado;
-        const data = await guardarCotizacion({ silencioso: true });
+        const reemplaza = previa && !previa.convertida ? previa.data.id : null;
+        const data = await guardarCotizacion({ silencioso: true, reemplazaCotizacionId: reemplaza });
         if (!data) return null;
         state.intentoGuardado = { data, huella: state.huellaUltimoGuardado, convertida: false };
-        if (previa && !previa.convertida && previa.data.id !== data.id) await cancelarCotizacionReemplazada(previa.data.id);
         return data;
     }
 

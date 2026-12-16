@@ -14,7 +14,8 @@ DECLARE @Operando bit = 0;
 IF OBJECT_ID(N'tempdb..#c') IS NOT NULL DROP TABLE #c;
 CREATE TABLE #c (n int identity(1,1), control nvarchar(160), valor nvarchar(400), esperado nvarchar(160), estado nvarchar(10));
 
--- 1) Cupo por puntaje (autoridad del cupo: PuntajeCreditoLimites). Los puntajes sin fila activa no dan cupo (falla cerrado).
+-- 1) Cupo por puntaje (autoridad del cupo: PuntajeCreditoLimites). Un cupo activo de $0 cierra el crédito con la casilla «Validar
+--    límite de crédito» en cualquier estado. Los puntajes sin fila activa no dan cupo con la casilla activada (ver 1b).
 DECLARE @cuposPos nvarchar(400) = (
   SELECT STRING_AGG(CONCAT(N'puntaje ', Puntaje, N' = ', CONVERT(nvarchar(40), LimiteMonto)), N'; ')
   FROM PuntajeCreditoLimites WHERE Activo = 1 AND LimiteMonto > 0);
@@ -23,6 +24,18 @@ INSERT #c VALUES (N'Cupos por puntaje con monto > 0 (activos)', ISNULL(@cuposPos
 
 INSERT #c SELECT N'Puntajes con cupo configurado y activo', CAST(COUNT(*) AS nvarchar(10)), N'(informativo: el resto no da cupo)', N'INFO'
 FROM PuntajeCreditoLimites WHERE Activo = 1;
+
+-- 1b) Puntajes sin límite configurado (decisión R-D1, 2026-12-15): con la casilla «Validar límite de crédito» apagada, el puntaje
+--     cuyo cupo está desactivado se opera sin límite. Un cupo activo de $0 no se abre. Sin configuración guardada la aplicación
+--     usa el valor por defecto de la casilla (activada).
+DECLARE @validaLimite bit = (SELECT TOP 1 ValidarLimiteCredito FROM ConfiguracionesCredito ORDER BY Id DESC);
+DECLARE @desactivados nvarchar(400) = (
+  SELECT STRING_AGG(CONVERT(nvarchar(10), Puntaje), N', ') FROM PuntajeCreditoLimites WHERE Activo = 0);
+INSERT #c VALUES (N'Puntajes con el cupo desactivado (sin límite configurado)',
+       CONCAT(ISNULL(@desactivados, N'ninguno'), N'; casilla «Validar límite de crédito» ',
+              CASE WHEN @validaLimite IS NULL THEN N'activada por defecto' WHEN @validaLimite = 1 THEN N'activada' ELSE N'desactivada' END),
+       N'ninguno, o la casilla activada',
+       CASE WHEN @desactivados IS NULL OR ISNULL(@validaLimite, 1) = 1 THEN N'OK' WHEN @Operando = 1 THEN N'INFO' ELSE N'FALLA' END);
 
 -- 2) Tabla «monto máximo financiable» (solo configuración: no la consulta ninguna regla de venta; se deja en 0 igualmente).
 DECLARE @montosPos nvarchar(400) = (

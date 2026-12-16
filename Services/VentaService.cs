@@ -3453,15 +3453,31 @@ namespace TheBuryProject.Services
                 datosTarjeta.CantidadCuotas.HasValue &&
                 datosTarjeta.ConfiguracionTarjetaId.HasValue)
             {
-                var calculado = await CalcularCuotasTarjetaAsync(
-                    datosTarjeta.ConfiguracionTarjetaId.Value,
-                    venta.Total,
-                    datosTarjeta.CantidadCuotas.Value
-                );
+                if (planGlobal == null)
+                {
+                    // Sin plan, la tasa de la tarjeta es la única fuente de la cuota: una tarjeta «con interés» sin tasa se rechaza.
+                    var calculado = await CalcularCuotasTarjetaAsync(
+                        datosTarjeta.ConfiguracionTarjetaId.Value,
+                        venta.Total,
+                        datosTarjeta.CantidadCuotas.Value
+                    );
 
-                datosTarjetaEntity.TasaInteres = calculado.TasaInteres;
-                datosTarjetaEntity.MontoCuota = calculado.MontoCuota;
-                datosTarjetaEntity.MontoTotalConInteres = calculado.MontoTotalConInteres;
+                    datosTarjetaEntity.TasaInteres = calculado.TasaInteres;
+                    datosTarjetaEntity.MontoCuota = calculado.MontoCuota;
+                    datosTarjetaEntity.MontoTotalConInteres = calculado.MontoTotalConInteres;
+                }
+                else
+                {
+                    // O-1: con plan global, el recargo, el total y la cuota salen del plan (AplicarAjustePagoGlobal, más abajo, pisa
+                    // cuota y total). La tasa de la tarjeta no interviene, así que no se exige: queda como dato solo si está cargada
+                    // (0 si la tarjeta es sin interés), igual que antes; nunca se inventa.
+                    datosTarjetaEntity.TasaInteres = configuracionTarjeta!.TipoCuota switch
+                    {
+                        TipoCuotaTarjeta.SinInteres => 0m,
+                        TipoCuotaTarjeta.ConInteres => configuracionTarjeta.TasaInteresesMensual,
+                        _ => null
+                    };
+                }
             }
 
             if (planGlobal == null &&

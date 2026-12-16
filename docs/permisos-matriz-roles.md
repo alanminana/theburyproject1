@@ -643,7 +643,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | MensajeResponder | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | MensajeSimular | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | Mensajes | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
-| OAuthCallback | GET | C:mercadolibre.view | Authorize() |
+| OAuthCallback | GET | C:mercadolibre.view & M:mercadolibre.connect | Authorize() |
 | Orden | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenActualizarEnvio | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenAsignarUnidades | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |

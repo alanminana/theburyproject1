@@ -5,7 +5,8 @@
  * Punto 2: Crédito personal no se ofrece «Disponible» cuando la validación de venta que corre la conversión lo rechaza
  *          (dato `venta` de /api/cotizacion/aptitud-credito), aunque la aptitud del cliente diga «Apto».
  * Punto 3: un intento fallido de pasar a venta no deja otra cotización guardada: el reintento sin cambios reutiliza la
- *          del intento anterior; si algo cambió, la anterior se cancela con motivo.
+ *          del intento anterior; si algo cambió, el guardado nuevo la reemplaza (R-D2: lo hace el servidor en el mismo
+ *          guardado, sin pedir el permiso de cancelar cotizaciones).
  * R1:      con la venta ya creada y pendiente de autorización, «Generar» otra vez no crea una segunda venta.
  *
  * Sin app ni base: el JS real del cotizador en una página sintética con CSP estricta; las respuestas del servidor se
@@ -32,7 +33,6 @@ const MOTIVO_SIN_LIMITE = 'No hay límite de crédito configurado para el puntaj
 const RECHAZO_CONVERSION = 'Crédito personal no está disponible para este cliente en este momento: OPERACIÓN NO VIABLE: El cliente no cumple '
     + `los requisitos mínimos para crédito.. Requisitos pendientes: ${MOTIVO_SIN_LIMITE}. Elegí otro medio de pago o resolvé la situación `
     + 'crediticia del cliente antes de continuar.';
-const MOTIVO_CANCELACION = 'Reemplazada por una nueva cotización antes de pasarla a venta';
 const R1_MENSAJE = 'La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.';
 
 const SIMULACION = {
@@ -195,7 +195,7 @@ test('punto 3: «Siguiente» falla dos veces sin cambios → una sola cotizació
     expect(h.errores).toEqual([]);
 });
 
-test('punto 3: con un cambio entre intentos se guarda otra y la anterior queda cancelada con motivo', async ({ page }) => {
+test('punto 3 / R-D2: con un cambio entre intentos se guarda otra que reemplaza a la anterior en el mismo guardado, sin pedir cancelarla', async ({ page }) => {
     const h = await montarCotizador(page);
     await siguiente(page, h, 1);
     await page.fill('#cotizacion-observaciones', 'Entregar por la tarde');
@@ -204,9 +204,12 @@ test('punto 3: con un cambio entre intentos se guarda otra y la anterior queda c
     await siguiente(page, h, 3);
 
     expect(h.guardadas).toHaveLength(2);
+    expect(h.guardadas[0].reemplazaCotizacionId).toBeUndefined();
     expect(h.guardadas[1].observaciones).toBe('Entregar por la tarde');
+    expect(h.guardadas[1].reemplazaCotizacionId).toBe(101);
     expect(h.convertidas).toEqual([101, 102, 102]);
-    expect(h.canceladas).toEqual([{ id: 101, motivo: MOTIVO_CANCELACION }]);
+    // Ya no se llama a /cancelar (exige cotizaciones.cancel, que el Vendedor no tiene).
+    expect(h.canceladas).toEqual([]);
     expect(h.errores).toEqual([]);
 });
 

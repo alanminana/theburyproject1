@@ -28,6 +28,14 @@ public sealed class CotizacionCrearRequest
     /// </summary>
     public int? CotizacionPactoMostradaId { get; init; }
 
+    /// <summary>
+    /// R-D2: cotización del intento anterior de pasar a venta que esta reemplaza (el Cotizador la manda cuando algo cambió
+    /// entre intentos). Si sigue emitida, la guardó el mismo usuario y es del mismo cliente (registrado, o el mismo DNI sin cliente
+    /// registrado), queda cancelada con el número de la nueva como motivo, en la misma transacción; si no, no se toca. No exige ni
+    /// da el permiso de cancelar cotizaciones.
+    /// </summary>
+    public int? ReemplazaCotizacionId { get; init; }
+
     // El importe del envío ya no viaja desde el cliente: lo fija el tipo (Simulacion.TipoEnvio) contra
     // la tabla global de precios.
 }

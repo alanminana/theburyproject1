@@ -167,13 +167,14 @@ public partial class BajaProveedorYOrdenMlSqlServerTests(BajaProveedorYOrdenMlSq
 
     // ------------------------------------------------------------------ bajas simultáneas de los dos proveedores y ediciones cruzadas
 
+    // P11-A: el cambio de proveedor de una orden toma el candado de los dos proveedores, así que la baja del origen también espera.
     [SqlServerConcFact(DisplayName = "[CAR-13] orden que pasa de un proveedor a otro, ya escrita y sin confirmar, contra la baja simultánea de los dos: ninguna orden queda en uno dado de baja")]
     public Task EdicionDeOrden_BajaDeLosDosProveedores() =>
         EdicionContraLasDosBajasAsync(TieneOrdenes, async (origenId, productoId) =>
         {
             var orden = await OrdenGuardadaAsync(origenId, productoId);
             return (s, destinoId) => EditarOrdenAsync(s, orden, destinoId);
-        });
+        }, bloqueaElOrigen: true);
 
     [SqlServerConcFact(DisplayName = "[CAR-14] cheque que pasa de un proveedor a otro, ya escrito y sin confirmar, contra la baja simultánea de los dos: ningún cheque queda en uno dado de baja")]
     public Task EdicionDeCheque_BajaDeLosDosProveedores() =>
@@ -209,13 +210,14 @@ public partial class BajaProveedorYOrdenMlSqlServerTests(BajaProveedorYOrdenMlSq
 
     // ------------------------------------------------------------------ lo que se valida después del candado se lee después del candado
 
-    [SqlServerConcFact(DisplayName = "[CAR-17] cheque que sigue a su orden al proveedor nuevo mientras se confirma ese cambio: se valida contra la orden ya confirmada, no contra la leída antes")]
+    // P11-A: una orden con un cheque sin anular ya no cambia de proveedor, así que el cheque se vincula a la orden recién en esta edición.
+    [SqlServerConcFact(DisplayName = "[CAR-17] cheque que pasa a la orden y al proveedor nuevo mientras se confirma el cambio de proveedor de esa orden: se valida contra la orden ya confirmada, no contra la leída antes")]
     public async Task EdicionDeCheque_ValidaLaOrdenConfirmadaMientrasEsperaba()
     {
         var (origenId, productoId) = await SembrarAsync();
         var (destinoId, _) = await SembrarAsync();
         var orden = await OrdenGuardadaAsync(origenId, productoId);
-        var cheque = await ChequeGuardadoAsync(origenId, orden.Id);
+        var cheque = await ChequeGuardadoAsync(origenId);
 
         var r = await EnCarreraAsync(EdicionDeOrden, s => EditarOrdenAsync(s, orden, destinoId), s => EditarChequeAsync(s, cheque, destinoId, orden.Id));
 
@@ -242,7 +244,7 @@ public partial class BajaProveedorYOrdenMlSqlServerTests(BajaProveedorYOrdenMlSq
     // ------------------------------------------------------------------ escenarios compartidos
 
     private async Task EdicionContraLasDosBajasAsync(
-        string rechazo, Func<int, int, Task<Func<IServiceProvider, int, Task<string>>>> preparar)
+        string rechazo, Func<int, int, Task<Func<IServiceProvider, int, Task<string>>>> preparar, bool bloqueaElOrigen = false)
     {
         var (origenId, productoId) = await SembrarAsync();
         var (destinoId, _) = await SembrarAsync();
@@ -255,7 +257,9 @@ public partial class BajaProveedorYOrdenMlSqlServerTests(BajaProveedorYOrdenMlSq
         {
             await LlegarAsync(plan, edicion);
             var t1 = EjecutarAsync(s => BajaAsync(s, origenId));
-            await EsperarFinOBloqueoAsync(t1, plan.Spid);
+            var origenEspero = await EsperarFinOBloqueoAsync(t1, plan.Spid);
+            if (bloqueaElOrigen)
+                Assert.True(origenEspero, "La baja del proveedor de origen no esperó a la edición.");
             var t2 = EjecutarAsync(s => BajaAsync(s, destinoId));
             Assert.True(await EsperarFinOBloqueoAsync(t2, plan.Spid, t1.IsCompleted ? 1 : 2), "La baja del proveedor nuevo no esperó a la edición.");
             plan.Release.TrySetResult();
@@ -266,12 +270,14 @@ public partial class BajaProveedorYOrdenMlSqlServerTests(BajaProveedorYOrdenMlSq
         output.WriteLine($"edición: {await edicion}\nbaja del origen: {bajaOrigen}\nbaja del destino: {bajaDestino}");
         Assert.Equal("OK", await edicion);
         Assert.Equal(rechazo, bajaDestino);
-        // La baja del origen puede ver el estado anterior (RCSI) o esperar la fila movida: las dos son correctas, un error técnico no.
-        Assert.Equal(fx.RcsiActivo ? rechazo : "OK", bajaOrigen);
+        // Sin el candado del origen, su baja puede ver el estado anterior (RCSI) o esperar la fila movida: las dos son correctas, un
+        // error técnico no. Con el candado (orden, P11-A) espera a la edición confirmada y la orden ya no está: la baja procede.
+        var origenSeDaDeBaja = bloqueaElOrigen || !fx.RcsiActivo;
+        Assert.Equal(origenSeDaDeBaja ? "OK" : rechazo, bajaOrigen);
         var destino = await FotoAsync(destinoId);
         Assert.Equal((false, 1), (destino.Baja, destino.Ordenes + destino.Cheques));
         var origen = await FotoAsync(origenId);
-        Assert.Equal((!fx.RcsiActivo, 0), (origen.Baja, origen.Ordenes + origen.Cheques));
+        Assert.Equal((origenSeDaDeBaja, 0), (origen.Baja, origen.Ordenes + origen.Cheques));
     }
 
     /// <summary>

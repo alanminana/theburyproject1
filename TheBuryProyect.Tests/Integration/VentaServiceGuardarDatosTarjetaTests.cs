@@ -1163,6 +1163,69 @@ public class VentaServiceGuardarDatosTarjetaTests : IDisposable
         Assert.Equal("Visa 3 +12", datos.NombrePlanPagoSnapshot);
     }
 
+    // O-1: tarjeta «con interés» sin tasa mensual cuyo recargo sale de sus planes. El plan global ya define recargo, total y cuota
+    // (AplicarAjustePagoGlobal); exigir además la tasa impedía guardar los datos de tarjeta y la venta no se confirmaba.
+    [Fact]
+    [Trait("Category", "PagosAbm")]
+    public async Task GuardarDatosTarjeta_CreditoConInteresSinTasa_ConPlanGlobal_AplicaElPlanSinInventarTasa_O1()
+    {
+        var venta = await SeedVenta(total: 10_000m, tipoPago: TipoPago.TarjetaCredito);
+        var tarjeta = await SeedConfiguracionTarjeta(TipoTarjeta.Credito, TipoCuotaTarjeta.ConInteres, tasa: null, nombre: "Tarjeta Planes");
+        var (_, _, plan) = await SeedPlanGlobal(TipoPago.TarjetaCredito, ajustePorcentaje: 12m, cantidadCuotas: 3, tarjeta: tarjeta, etiqueta: "3 cuotas +12");
+
+        var result = await _service.GuardarDatosTarjetaAsync(venta.Id, new DatosTarjetaViewModel
+        {
+            ConfiguracionTarjetaId = tarjeta.Id, NombreTarjeta = tarjeta.NombreTarjeta, TipoTarjeta = TipoTarjeta.Credito,
+            ConfiguracionPagoPlanId = plan.Id, CantidadCuotas = 3
+        });
+
+        Assert.True(result);
+        Assert.Equal(11_200m, (await _context.Ventas.AsNoTracking().SingleAsync(v => v.Id == venta.Id)).Total);
+        var datos = await _context.DatosTarjeta.AsNoTracking().SingleAsync(d => d.VentaId == venta.Id);
+        Assert.Equal((plan.Id, 3, TipoCuotaTarjeta.ConInteres), (datos.ConfiguracionPagoPlanId, datos.CantidadCuotas, datos.TipoCuota));
+        Assert.Equal((12m, 1_200m, 3_733.33m, 11_200m), (datos.PorcentajeAjustePagoAplicado, datos.MontoAjustePagoAplicado, datos.MontoCuota, datos.MontoTotalConInteres));
+        Assert.Null(datos.TasaInteres);
+    }
+
+    // Sin plan, la tasa sigue siendo la única fuente de la cuota: no se inventa y se exige.
+    [Fact]
+    [Trait("Category", "PagosAbm")]
+    public async Task GuardarDatosTarjeta_CreditoConInteresSinTasa_SinPlan_SigueExigiendoLaTasa_O1()
+    {
+        var venta = await SeedVenta(total: 10_000m, tipoPago: TipoPago.TarjetaCredito);
+        var tarjeta = await SeedConfiguracionTarjeta(TipoTarjeta.Credito, TipoCuotaTarjeta.ConInteres, tasa: null, nombre: "Tarjeta Sin Tasa");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.GuardarDatosTarjetaAsync(venta.Id, new DatosTarjetaViewModel
+        {
+            ConfiguracionTarjetaId = tarjeta.Id, NombreTarjeta = tarjeta.NombreTarjeta, TipoTarjeta = TipoTarjeta.Credito, CantidadCuotas = 3
+        }));
+
+        Assert.Equal("La tarjeta con interés no tiene tasa configurada", ex.Message);
+        _context.ChangeTracker.Clear();
+        Assert.False(await _context.DatosTarjeta.AnyAsync(d => d.VentaId == venta.Id));
+        Assert.Equal(10_000m, (await _context.Ventas.AsNoTracking().SingleAsync(v => v.Id == venta.Id)).Total);
+    }
+
+    // Con tasa y plan, el resultado no cambia: el plan define el importe y la tasa queda como dato informativo.
+    [Fact]
+    [Trait("Category", "PagosAbm")]
+    public async Task GuardarDatosTarjeta_CreditoConInteresConTasa_ConPlanGlobal_ElPlanDefineElImporteYLaTasaQuedaComoDato_O1()
+    {
+        var venta = await SeedVenta(total: 10_000m, tipoPago: TipoPago.TarjetaCredito);
+        var tarjeta = await SeedConfiguracionTarjeta(TipoTarjeta.Credito, TipoCuotaTarjeta.ConInteres, tasa: 4m, nombre: "Tarjeta Con Tasa");
+        var (_, _, plan) = await SeedPlanGlobal(TipoPago.TarjetaCredito, ajustePorcentaje: 12m, cantidadCuotas: 3, tarjeta: tarjeta);
+
+        Assert.True(await _service.GuardarDatosTarjetaAsync(venta.Id, new DatosTarjetaViewModel
+        {
+            ConfiguracionTarjetaId = tarjeta.Id, NombreTarjeta = tarjeta.NombreTarjeta, TipoTarjeta = TipoTarjeta.Credito,
+            ConfiguracionPagoPlanId = plan.Id, CantidadCuotas = 3
+        }));
+
+        Assert.Equal(11_200m, (await _context.Ventas.AsNoTracking().SingleAsync(v => v.Id == venta.Id)).Total);
+        var datos = await _context.DatosTarjeta.AsNoTracking().SingleAsync(d => d.VentaId == venta.Id);
+        Assert.Equal((4m, 3_733.33m, 11_200m), (datos.TasaInteres, datos.MontoCuota, datos.MontoTotalConInteres));
+    }
+
     [Fact]
     [Trait("Category", "PagosAbm")]
     public async Task GuardarDatosTarjeta_PlanGlobalInactivo_Rechaza()

@@ -89,8 +89,8 @@ public sealed class SegBajaAuditoriaAccesoYCajaTests : IClassFixture<CustomWebAp
         for (var i = 0; i < 6; i++)
             ultimo = await LoginAsync(client, nombre, "mala-clave");
 
-        Assert.Equal(HttpStatusCode.Redirect, ultimo!.StatusCode);
-        Assert.Contains("Lockout", ultimo.Headers.Location!.OriginalString);
+        // R-D4: con la contraseña incorrecta el bloqueo no se anuncia (LoginBloqueoSinEnumeracionHttpTests); la auditoría sí lo registra.
+        Assert.Equal(HttpStatusCode.OK, ultimo!.StatusCode);
 
         var bloqueo = Assert.Single(await EventosAsync("Bloqueo"), e => e.Entidad == $"Usuario:{userId}");
         Assert.DoesNotContain(nombre, bloqueo.Detalle ?? "");

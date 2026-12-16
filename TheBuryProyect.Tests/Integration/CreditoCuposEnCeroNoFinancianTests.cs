@@ -5,6 +5,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -13,6 +14,8 @@ namespace TheBuryProject.Tests.Integration;
 /// puntajes. Contrato verificado con los servicios REALES (cupo + aptitud + validación de venta), sin stubs:
 /// con todos los cupos en $0 ningún cliente, de cualquier puntaje, puede validar una venta a crédito personal,
 /// exista o no un plan de cuotas activo y esté o no activada la «validación de límite» de la configuración.
+/// La decisión posterior R-D1 (2026-12-15) no cambia este contrato: con la casilla apagada solo opera sin límite el puntaje
+/// cuyo cupo está desactivado en la configuración («sin límite configurado»); un cupo explícito de $0 sigue cerrando.
 /// La contraprueba (cupo &gt; 0 ⇒ viable) evita que la prueba pase por un motivo ajeno al cupo.
 /// No cubre la excepción explícita de un usuario con <c>ventas.authorize</c> ni el límite manual por cliente:
 /// son autorizaciones deliberadas, documentadas en docs/cierre-credito-cupos-cero-20261122.md.
@@ -115,6 +118,110 @@ public class CreditoCuposEnCeroNoFinancianTests
                 Assert.True(result.NoViable, $"puntaje {puntaje}: debe ser NoViable con cupo $0");
                 Assert.False(result.PuedeProceeder, $"puntaje {puntaje}: no debe poder proceder");
             }
+        }
+    }
+
+    // R-D1 (2026-12-15): con la validación del límite desactivada, un puntaje sin límite configurado (su cupo está
+    // desactivado en la configuración) ya no impide la venta. Con la casilla activada sigue cerrado.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task CupoDelPuntajeDesactivado_SoloConLaValidacionDesactivadaSeVendeSinLimite_R_D1(bool validarLimite, bool viable)
+    {
+        var (ctx, conn) = CreateContext();
+        await using (ctx) using (conn)
+        {
+            await PonerTodosLosCuposEnCeroAsync(ctx);
+            (await ctx.PuntajesCreditoLimite.FirstAsync(p => p.Puntaje == 2)).Activo = false;
+            ctx.Set<ConfiguracionCredito>().Add(Config(validarLimite));
+            ctx.Clientes.Add(ClienteConPuntaje(1, puntaje: 2));
+            await ctx.SaveChangesAsync();
+
+            var result = await BuildService(ctx).ValidarVentaCreditoPersonalAsync(1, montoVenta: 500m);
+
+            Assert.Equal(!viable, result.NoViable);
+            if (viable)
+                Assert.DoesNotContain(result.RequisitosPendientes, r => r.Tipo == TipoRequisitoPendiente.SinLimiteCredito);
+        }
+    }
+
+    [Fact]
+    public async Task ValidacionDeLimiteDesactivada_UnLimiteConfiguradoSeSigueControlando_R_D1()
+    {
+        var (ctx, conn) = CreateContext();
+        await using (ctx) using (conn)
+        {
+            await PonerTodosLosCuposEnCeroAsync(ctx);
+            (await ctx.PuntajesCreditoLimite.FirstAsync(p => p.Puntaje == 4)).LimiteMonto = 100m;
+            ctx.Set<ConfiguracionCredito>().Add(Config(validarLimite: false));
+            ctx.Clientes.Add(ClienteConPuntaje(1, puntaje: 4));
+            await ctx.SaveChangesAsync();
+
+            var result = await BuildService(ctx).ValidarVentaCreditoPersonalAsync(1, montoVenta: 500m);
+
+            Assert.True(result.NoViable);
+            Assert.Contains(result.RequisitosPendientes, r => r.Descripcion.StartsWith("Excede el crédito disponible por puntaje", StringComparison.Ordinal));
+        }
+    }
+
+    // Revisión de Codex sobre R-D1: si falta el cupo activo (el del puntaje o el preset asignado), el límite no se puede
+    // calcular. Un cliente con un límite propio (override, incluso de $0, límite manual o monto máximo) no queda «sin límite
+    // configurado» aunque el cupo de su puntaje esté desactivado: se rechaza como antes de R-D1, en la validación de la venta
+    // y en la de su confirmación. Lo mismo un puntaje que no tiene fila de cupo (falla cerrado, decisión 2026-11-22).
+    [Theory]
+    [InlineData("override con el preset asignado inactivo")]
+    [InlineData("override de $0")]
+    [InlineData("límite manual")]
+    [InlineData("monto máximo")]
+    [InlineData("puntaje sin fila de cupo")]
+    public async Task ValidacionDeLimiteDesactivada_LimitePropioConElPresetFaltante_NoSeVendeSinLimite_R_D1(string caso)
+    {
+        var (ctx, conn) = CreateContext();
+        await using (ctx) using (conn)
+        {
+            ctx.Set<ConfiguracionCredito>().Add(Config(validarLimite: false));
+            // El cupo del puntaje 2 está desactivado: sin un límite propio, el cliente operaría sin límite (R-D1).
+            (await ctx.PuntajesCreditoLimite.FirstAsync(p => p.Puntaje == 2)).Activo = false;
+            var cliente = ClienteConPuntaje(1, puntaje: 2);
+            switch (caso)
+            {
+                case "override con el preset asignado inactivo":
+                    var inactivo = await ctx.PuntajesCreditoLimite.FirstAsync(p => p.Puntaje == 4);
+                    inactivo.LimiteMonto = 50_000m;
+                    inactivo.Activo = false;
+                    ctx.ClientesCreditoConfiguraciones.Add(new ClienteCreditoConfiguracion
+                    {
+                        ClienteId = 1, CreditoPresetId = inactivo.Id, LimiteOverride = 300m
+                    });
+                    break;
+                case "override de $0":
+                    ctx.ClientesCreditoConfiguraciones.Add(new ClienteCreditoConfiguracion { ClienteId = 1, LimiteOverride = 0m });
+                    break;
+                case "límite manual":
+                    cliente.LimiteCredito = 300m;
+                    break;
+                case "monto máximo":
+                    cliente.MontoMaximoPersonalizado = 300m;
+                    break;
+                default:
+                    cliente.PuntajeCliente = 8; // la base solo admite cupos para los puntajes 0 a 5
+                    break;
+            }
+            ctx.Clientes.Add(cliente);
+            ctx.Ventas.Add(new Venta
+            {
+                Id = 1, Numero = "V-RD1-1", ClienteId = 1, Estado = EstadoVenta.Presupuesto,
+                TipoPago = TipoPago.CreditoPersonal, FechaVenta = RelojComercial.Sistema.InicioDiaComercial,
+                Subtotal = 500m, Total = 500m
+            });
+            await ctx.SaveChangesAsync();
+            var service = BuildService(ctx);
+
+            var venta = await service.ValidarVentaCreditoPersonalAsync(1, montoVenta: 500m);
+            var confirmacion = await service.ValidarConfirmacionVentaAsync(1);
+
+            Assert.True(venta.NoViable, $"{caso}: la venta no debe quedar sin límite");
+            Assert.True(confirmacion.NoViable, $"{caso}: la confirmación no debe quedar sin límite");
         }
     }
 
