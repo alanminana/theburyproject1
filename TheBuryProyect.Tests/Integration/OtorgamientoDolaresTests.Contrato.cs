@@ -168,6 +168,50 @@ public sealed partial class OtorgamientoDolaresTests
         }
     }
 
+    [Fact]
+    public async Task Contrato_EnDolares_ConElPagareCancelado_NoHabilitaConfirmar_YAlRegenerarloSeEmitenLosDosDeNuevo()
+    {
+        // Revisión de Codex (etapa 2): cancelar el pagaré después de generar el contrato dejaba confirmar igual (solo se miraba el registro y su
+        // PDF), y el contrato no se podía regenerar porque «ya existía».
+        var v = await ConfiguradaEnDolaresAsync(anticipo: 1_000m, cuotas: 3);
+        await SembrarDocumentosAsync();
+        var dir = Directory.CreateTempSubdirectory("contrato-usd-cancelado-");
+        try
+        {
+            var instalacion = new InstalacionDolaresDePrueba(laboratorio: true);
+            var servicio = ServicioContratos(instalacion, new EntornoTemporal(dir.FullName));
+            var anterior = await servicio.GenerarPdfAsync(v.VentaId, "lab");
+            Assert.True(await servicio.ExisteContratoGeneradoAsync(v.VentaId));
+
+            var pagare = await _ctx.DocumentosGenerados.AsNoTracking()
+                .SingleAsync(d => d.VentaId == v.VentaId && d.TipoDocumento.Codigo == "PAGARE" && d.Estado != EstadoDocumentoGenerado.Cancelado);
+            await MotorDocumental(instalacion).CancelarAsync(pagare.Id, "Pagaré firmado con un error");
+            _ctx.ChangeTracker.Clear();
+
+            Assert.False(await servicio.ExisteContratoGeneradoAsync(v.VentaId));                       // la confirmación lo exige: no confirma
+
+            var nuevo = await servicio.GenerarPdfAsync(v.VentaId, "lab");
+            _ctx.ChangeTracker.Clear();
+
+            Assert.NotEqual(anterior.Id, nuevo.Id);
+            Assert.True(await _ctx.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().AnyAsync(c => c.Id == anterior.Id && c.IsDeleted));
+            var vigentes = await TextosVigentesAsync(v.VentaId);
+            Assert.Equal(new[] { "CONTRATO", "PAGARE" }, vigentes.Select(d => d.Codigo).OrderBy(c => c));
+            var numeros = await _ctx.DocumentosGenerados.AsNoTracking()
+                .Where(d => d.VentaId == v.VentaId && d.Estado != EstadoDocumentoGenerado.Cancelado && d.Estado != EstadoDocumentoGenerado.Reemplazado
+                    && d.EventoOrigen == EventosDocumentales.ContratoCreditoSolicitado)
+                .Select(d => new { d.TipoDocumento.Codigo, d.Numero })
+                .ToDictionaryAsync(d => d.Codigo, d => d.Numero);
+            Assert.Equal(nuevo.NumeroContrato, numeros["CONTRATO"]);                                    // los dos con los números del contrato nuevo
+            Assert.Equal(nuevo.NumeroPagare, numeros["PAGARE"]);
+            Assert.True(await servicio.ExisteContratoGeneradoAsync(v.VentaId));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     private async Task<List<(string Codigo, string Texto)>> TextosVigentesAsync(int ventaId) =>
         (await _ctx.DocumentosGenerados.AsNoTracking().Include(d => d.TipoDocumento)
             .Where(d => d.VentaId == ventaId && d.EventoOrigen == EventosDocumentales.ContratoCreditoSolicitado

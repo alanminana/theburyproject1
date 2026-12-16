@@ -2813,26 +2813,12 @@ namespace TheBuryProject.Services
                     .FirstOrDefaultAsync(c => c.VentaId == cmd.VentaId.Value);
                 if (contratoExistente != null)
                 {
-                    contratoExistente.IsDeleted = true;
+                    // El contrato y el pagaré emitidos para el contrato invalidado tienen los importes viejos: se cancelan con él.
+                    await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contratoExistente, _currentUserService?.GetUsername() ?? "Sistema",
+                        DateTime.UtcNow, $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.");
                     _logger.LogWarning(
                         "Contrato {NumeroContrato} invalidado por re-configuración del crédito {CreditoId} (venta {VentaId})",
                         contratoExistente.NumeroContrato, cmd.CreditoId, cmd.VentaId.Value);
-
-                    // El contrato y el pagaré emitidos para el contrato invalidado tienen los importes viejos: se cancelan con él. Si quedaran
-                    // vigentes, el contrato regenerado los tomaría como «ya emitidos» y se imprimiría con los importes anteriores.
-                    var documentosDelContrato = await _context.DocumentosGenerados
-                        .Where(d => d.VentaId == cmd.VentaId.Value
-                            && d.EventoOrigen == EventosDocumentales.ContratoCreditoSolicitado
-                            && d.Estado != EstadoDocumentoGenerado.Cancelado
-                            && d.Estado != EstadoDocumentoGenerado.Reemplazado)
-                        .ToListAsync();
-                    foreach (var documento in documentosDelContrato)
-                    {
-                        documento.Estado = EstadoDocumentoGenerado.Cancelado;
-                        documento.CanceladoPor = _currentUserService.GetUsername();
-                        documento.FechaCancelacionUtc = DateTime.UtcNow;
-                        documento.MotivoCancelacion = $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.";
-                    }
                 }
             }
 

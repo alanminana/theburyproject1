@@ -2794,15 +2794,16 @@ namespace TheBuryProject.Services
             {
                 // H10: contrato ya emitido (PDF verificado en la base) pero sin archivo en el servidor (copia restaurada sin
                 // App_Data, otro directorio de contenido). No es "falta generarlo": se regenera desde sus datos guardados.
+                // Etapa 2: en dólares también llega acá si le cancelaron el contrato o el pagaré; la salida es la misma (generarlo de nuevo).
                 var archivoPerdido = await _context.ContratosVentaCredito.ConCreditosEnDolares().AsNoTracking().AnyAsync(c =>
                     c.VentaId == venta.Id
                     && c.EstadoDocumento == EstadoDocumento.Verificado
                     && c.RutaArchivo != null && c.RutaArchivo != string.Empty);
 
                 throw new InvalidOperationException(archivoPerdido
-                    ? "El contrato de esta venta figura emitido, pero su archivo PDF no está disponible en el servidor " +
-                      "(por ejemplo, tras restaurar una copia sin la carpeta de contratos). Abrí «Ver contrato» en " +
-                      "el detalle de la venta, generalo de nuevo y reintentá."
+                    ? "El contrato de esta venta figura emitido, pero no está disponible para imprimir: falta su archivo PDF en el " +
+                      "servidor (por ejemplo, tras restaurar una copia sin la carpeta de contratos) o se canceló el contrato o el pagaré " +
+                      "emitidos. Abrí «Ver contrato» en el detalle de la venta, generalo de nuevo y reintentá."
                     : "Debe generar e imprimir el Contrato de Venta antes de continuar.");
             }
 
