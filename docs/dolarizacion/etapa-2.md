@@ -59,7 +59,9 @@ contado y esa pantalla no se alcanza desde la interfaz actual. Mientras tanto la
 
 - **P-3** (baja): en el resumen lateral de la configuración del crédito, la tabla «Detalle por cuota» desplaza horizontalmente a 1366 px cuando
   el crédito en dólares financia gastos (cinco columnas en unos 275 px). En la fase 4.6 se mitigó quitando «US$» de cada celda. Resolverlo
-  exige cambiar el layout de una pantalla cerrada.
+  exige cambiar el layout de una pantalla cerrada. **Corregido en el cierre funcional del 2026-12-16**: con el contenedor angosto, Capital,
+  Recargo y Gastos pasan a una línea bajo el total de cada cuota (ver [UI-REFACTOR-STATUS](../ui/UI-REFACTOR-STATUS.md), «Cierre funcional
+  y seguridad local — P-3»).
 - La validación visual de la confirmación de contado con «Pesos y dólares billete» (ver QA visual).
 
 ## Pendientes, sin corregir en esta etapa

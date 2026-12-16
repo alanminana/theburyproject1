@@ -3323,3 +3323,19 @@ Rama `task/res-ui` (base `8386d5fb`). Sin migraciones, permisos, contratos ni ut
 **Validado.** Proveedores a 1440 y 390 (error real provocado en una copia propia de la base, y vacío real). Borrador de Mercado Libre a 1440/1366/1024/390: Guardar tapado en 8 posiciones antes y en 0 después; con Tab, sin superposición. Dashboard y Seguridad a 1440/1366 sin cambios. Caja en dólares a 390 y 1440, con y sin error (Chromium y Firefox; WebKit a 390). Consola y CSP limpias en Chromium.
 
 **NO VALIDADO.** Lector de pantalla real, Safari físico, 1920 px, errores de campo devueltos por el servidor en Caja en dólares (sin foco, como antes).
+
+## Cierre funcional y seguridad local — P-3 (2026-12-16)
+
+Rama `task/cierre-funcional-seguridad-local` (base `13f3afef`). Pantalla cerrada `Credito/ConfigurarVenta` reabierta solo para P-3, por
+pedido expreso. Sin cambios de montos, reglas, permisos, contratos ni utilidades Tailwind nuevas. Evidencias:
+`D:\git\QA-AUDITORIA\cierre-funcional-20261216` (`p3-*.png`, `datos/p3-antes.json`, `datos/p3-despues.json`).
+
+| Pantalla | Cambio |
+|---|---|
+| `Credito/ConfigurarVenta`, «Detalle por cuota» del resumen lateral (P-3) | Con el contenedor angosto (menos de 26rem: el resumen lateral desde 1024 px y el celular), Capital, Recargo y Gastos pasan a una línea rotulada bajo el total de cada cuota (container query `plan-cuotas`, patrón de §6). Antes la tabla se desplazaba 8 px a 1440, 33 a 1366, 62 a 1280, 147 a 1024 y 29 a 390, y la columna Total quedaba detrás del desplazamiento; con un plan en dólares que financia gastos eran cinco columnas en unos 275 px |
+| Desglose del asistente (`_ConfigurarVentaEmbebida`) | Mismo comportamiento en el celular; con espacio, la tabla sigue con todas sus columnas. Se agrega el encabezado oculto de Gastos que faltaba (la fila quedaba con una celda más que la cabecera) |
+| Las dos tablas | `th scope="col"` |
+
+**Validado.** Instancia sintética con CSP Enforce, venta a crédito real de 12 cuotas: sin desplazamiento a 1440/1366/1280/1024/768/390/360 en la pantalla de crédito y en el asistente (tabla completa a 768 en las dos y en el asistente desde 1024). Con importes de 9 cifras queda un desplazamiento propio y accesible (`role="region"`, `tabindex="0"`) de 7 a 40 px, y de 125 px a 1024. axe WCAG 2.2 AA sin violaciones en las tres variantes. Arnés `credito-detalle-cuota-angosto.spec.js` (plan en dólares con gastos, cinco columnas, 275 y 900 px, en las dos vistas): 4/4; con el código de main fallan 3.
+
+**NO VALIDADO.** El plan en dólares con gastos en la instancia (cubierto por el arnés con la vista, el CSS y el JS reales), Safari físico y lector de pantalla real.
