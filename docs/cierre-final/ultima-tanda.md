@@ -41,5 +41,5 @@ Efectos que el propietario debe conocer:
 
 ## Fuera de la última tanda
 
-- Detalles de impacto bajo del cierre residual que no se decidieron: el código de autorización de Mercado Libre en la dirección de retorno, las dos fechas que el navegador propone en UTC y el año del pie de la pantalla de ingreso ([aceptacion-propietario.md](aceptacion-propietario.md), cuadro de abiertos).
+- Detalles de impacto bajo del cierre residual que no se decidieron: el código de autorización de Mercado Libre en la dirección de retorno ([aceptacion-propietario.md](aceptacion-propietario.md), cuadro de abiertos). Las dos fechas que el navegador proponía en UTC y el año del pie de la pantalla de ingreso se corrigieron después, en el cierre funcional del 2026-12-16.
 - Producción: no se interviene desde esta tanda.
