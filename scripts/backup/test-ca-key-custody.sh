@@ -18,7 +18,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 cd "$REPO"
 
-ALPINE_IMAGE='alpine:3@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6'
+ALPINE_IMAGE='alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e'
 OFFSITE_ENV="$REPO/backup-offsite.env"
 ENV_MARK='# generado por scripts/backup/test-ca-key-custody.sh (sintetico, se borra al terminar)'
 DB=BuryCaKey DOMAIN=tbp CA_DIR=caddy/pki/authorities/local

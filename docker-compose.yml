@@ -104,7 +104,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Logging__LogLevel__Microsoft.Hosting.Lifetime: Information
-      ConnectionStrings__DefaultConnection: "Server=db,1433;Database=${MSSQL_DATABASE:-TheBuryProjectDb};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      # Sin MARS: con MARS, al terminar el proceso SQL Server a veces conservaba la sesion del usuario de migraciones sin conexion
+      # (minutos, hasta bajar la base) y el preflight de la ventana la informaba como sesion ajena. migrate no usa MARS.
+      ConnectionStrings__DefaultConnection: "Server=db,1433;Database=${MSSQL_DATABASE:-TheBuryProjectDb};TrustServerCertificate=True;MultipleActiveResultSets=false"
       ErpDb__User: ${ERP_MIGRATION_USER:?Definir ERP_MIGRATION_USER en .env}
       ErpDb__Password: ${ERP_MIGRATION_PASSWORD:?Definir ERP_MIGRATION_PASSWORD en .env}
       Admin__Email: ${ADMIN_EMAIL:?Definir ADMIN_EMAIL en .env}
@@ -173,7 +175,7 @@ services:
     cpus: ${CADDY_CPUS:-1.0}
     mem_limit: ${CADDY_MEMORY:-256m}
     <<: *runtime
-    image: caddy:2-alpine@sha256:de23def33b17fb5d1290b0f6c2add1d70780e52341896c00a4c8a2a2fe9d355e
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     depends_on:
       app:
@@ -202,7 +204,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
-    image: alpine:3@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+    image: alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     profiles: ["tools"]
     restart: "no"
     network_mode: none
@@ -223,7 +225,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
-    image: alpine:3@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+    image: alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     profiles: ["tools"]
     restart: "no"
     network_mode: none
@@ -246,7 +248,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
-    image: rclone/rclone:1@sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5
+    image: rclone/rclone:1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
     profiles: ["tools"]
     restart: "no"
     network_mode: none
@@ -277,7 +279,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
-    image: rclone/rclone:1@sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5
+    image: rclone/rclone:1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
     profiles: ["tools"]
     restart: "no"
     network_mode: none
@@ -309,7 +311,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
-    image: rclone/rclone:1@sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5
+    image: rclone/rclone:1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
     profiles: ["tools"]
     restart: "no"
     healthcheck:
@@ -329,7 +331,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
-    image: rclone/rclone:1@sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5
+    image: rclone/rclone:1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
     profiles: ["tools"]
     restart: "no"
     healthcheck:

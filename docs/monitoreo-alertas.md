@@ -261,11 +261,12 @@ habitual de 10–15 s y una parada más larga sigue siendo indisponibilidad real
 
 ```powershell
 python -m unittest discover -s scripts/monitoring -p test_monitor.py -v
-python scripts/monitoring/isolated_smoke.py
+$env:BURY_SMOKE_IMAGE = 'theburyproject/erp:<etiqueta de la revisión>'; python scripts/monitoring/isolated_smoke.py
 docker compose -f docker-compose.monitoring.yml config --quiet
 ```
 
-El smoke requiere imagen local `theburyproject/erp:production-qa`, puertos QA 18891 libre y
+El smoke usa la imagen local de `BURY_SMOKE_IMAGE` (la de la revisión que se valida; sin la variable,
+`theburyproject/erp:production-qa`), puertos QA 18891 libre y
 subred 172.29.94.0/24 libre. Usa secretos aleatorios propios en `artifacts/monitoring/` ignorado,
 un proyecto único y seis volúmenes propios; elimina solo sus contenedores/red, conserva los
 volúmenes. Nunca usa volúmenes reales. Acorta el reloj de evaluación de alertas para las pruebas;

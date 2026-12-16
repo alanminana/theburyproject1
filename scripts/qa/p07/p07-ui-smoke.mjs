@@ -41,6 +41,9 @@ for (const [vpName, viewport] of viewports) {
     await page.check('input[name="Input.AceptaTerminos"]', { force: true }).catch(() => {});
     await Promise.all([page.waitForLoadState('domcontentloaded'), page.locator('form button[type="submit"]').first().click()]);
   }
+  // La pagina de llegada (el Dashboard) abre SignalR y pide notificaciones: dejarla quieta antes del recorrido, para que esos
+  // pedidos no aparezcan como fallidos (net::ERR_ABORTED) en la primera pantalla al navegar enseguida.
+  await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   for (const [name, ruta] of rutas) {
     const errores = [], fallidas = [];
     const onConsole = m => { if (m.type() === 'error') errores.push(m.text().slice(0, 160)); };

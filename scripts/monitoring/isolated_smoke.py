@@ -26,12 +26,14 @@ def main():
     cfg.update(project=project, base_url="https://localhost:18891", backup_dir=str(artifact / "backups"))
     (artifact / "backups" / "sql").mkdir(parents=True)
     env = artifact / "qa.env"
+    # Imagen del ERP: la de la revision a validar (BURY_SMOKE_IMAGE); sin ella, la etiqueta historica del ensayo.
+    image = os.environ.get("BURY_SMOKE_IMAGE", "").strip() or "theburyproject/erp:production-qa"
     password = "Qa!" + secrets.token_hex(18)
     env.write_text("\n".join([
         "MSSQL_SA_PASSWORD=" + password, "ERP_DB_USER=qa_runtime", "ERP_DB_PASSWORD=" + password,
         "ERP_MIGRATION_USER=qa_migrate", "ERP_MIGRATION_PASSWORD=" + password,
         "ADMIN_EMAIL=monitor@example.invalid", "ADMIN_PASSWORD=" + password,
-        "ERP_DOMAIN=localhost", "ERP_IMAGE=theburyproject/erp:production-qa", "MSSQL_PID=Express",
+        "ERP_DOMAIN=localhost", "ERP_IMAGE=" + image, "MSSQL_PID=Express",
         "BURY_NET_SUBNET=172.29.94.0/24", "BACKUP_DIR=" + (artifact / "backups").as_posix()
     ]), encoding="utf-8")
     caddyfile = artifact / "Caddyfile"
