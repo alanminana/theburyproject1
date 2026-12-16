@@ -739,7 +739,9 @@ namespace TheBuryProject.Services
                         ["CONTRATO"] = numeroContrato,
                         ["PAGARE"] = numeroPagare
                     },
-                    Usuario = usuario
+                    Usuario = usuario,
+                    // Solo cuenta lo vigente: los documentos de un contrato invalidado (crédito reconfigurado) están cancelados y se emiten de nuevo.
+                    ReemitirCancelados = true
                 });
                 // Etapa 2 (C-12): un crédito en dólares no tiene el formato anterior de respaldo (solo conoce pesos); sin documentos, no hay contrato.
                 if (snapshot.Credito.EnDolares && resultado.Generados.Count == 0 && resultado.YaExistentes.Count == 0)

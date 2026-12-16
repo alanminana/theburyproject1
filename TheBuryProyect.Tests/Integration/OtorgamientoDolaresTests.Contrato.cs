@@ -130,6 +130,52 @@ public sealed partial class OtorgamientoDolaresTests
         }
     }
 
+    [Theory]
+    [InlineData(ModalidadCredito.Dolares)]
+    [InlineData(ModalidadCredito.PesosFijos)]
+    public async Task Contrato_RegeneradoDespuesDeReconfigurar_ImprimeLosImportesNuevos_NoLosDelContratoInvalidado(ModalidadCredito modalidad)
+    {
+        // QA del laboratorio: reconfigurar invalida el contrato, pero el contrato y el pagaré emitidos seguían vigentes; al regenerar, el motor los
+        // tomaba como «ya existentes» y el contrato nuevo se imprimía con los importes del anterior.
+        await SembrarAsync();
+        var v = await NuevaVentaAsync();
+        await _creditos.ConfigurarCreditoAsync(Comando(v.VentaId, v.CreditoId, v.Total, modalidad, 1_000m, 3));
+        _ctx.ChangeTracker.Clear();
+        await SembrarDocumentosAsync();
+        var dir = Directory.CreateTempSubdirectory("contrato-reconf-");
+        try
+        {
+            var servicio = ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true), new EntornoTemporal(dir.FullName));
+            await servicio.GenerarPdfAsync(v.VentaId, "lab");
+            var antes = await TextosVigentesAsync(v.VentaId);
+
+            await _creditos.ConfigurarCreditoAsync(Comando(v.VentaId, v.CreditoId, v.Total, modalidad, 2_000m, 3));
+            _ctx.ChangeTracker.Clear();
+            Assert.Empty(await TextosVigentesAsync(v.VentaId));                                      // el contrato invalidado se lleva sus documentos
+
+            await servicio.GenerarPdfAsync(v.VentaId, "lab");
+            _ctx.ChangeTracker.Clear();
+            var despues = await TextosVigentesAsync(v.VentaId);
+
+            Assert.Equal(new[] { "CONTRATO", "PAGARE" }, despues.Select(d => d.Codigo).OrderBy(c => c));
+            foreach (var d in despues)
+                Assert.DoesNotContain(d.Texto, antes.Select(a => a.Texto));                          // otro anticipo, otros importes
+            Assert.True(await servicio.ExisteContratoGeneradoAsync(v.VentaId));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    private async Task<List<(string Codigo, string Texto)>> TextosVigentesAsync(int ventaId) =>
+        (await _ctx.DocumentosGenerados.AsNoTracking().Include(d => d.TipoDocumento)
+            .Where(d => d.VentaId == ventaId && d.EventoOrigen == EventosDocumentales.ContratoCreditoSolicitado
+                && d.Estado != EstadoDocumentoGenerado.Cancelado && d.Estado != EstadoDocumentoGenerado.Reemplazado)
+            .Select(d => new { d.TipoDocumento.Codigo, d.ContenidoRenderizado })
+            .ToListAsync())
+        .Select(d => (d.Codigo, d.ContenidoRenderizado)).ToList();
+
     private sealed class EntornoTemporal(string raiz) : Microsoft.AspNetCore.Hosting.IWebHostEnvironment
     {
         public string WebRootPath { get; set; } = raiz;
