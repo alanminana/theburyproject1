@@ -120,12 +120,19 @@ Ahora:
 | Caso | Qué hace el ERP |
 |---|---|
 | Pregunta | `GET /questions/{id}` con el token de la cuenta. Entra solo si existe y su `seller_id` es la cuenta notificada |
-| Mensaje | `GET /messages/{id}?tag=post_sale` con el token de la cuenta. Entra solo si existe y la cuenta es emisora, destinataria o el vendedor de sus recursos. La orden sale de los recursos del mensaje verificado, nunca de la notificación: un recurso `orders` es la orden; un `packs` es el paquete de compra, que agrupa una orden por ítem. Si la compra no tiene pack, su id es el de la orden; si lo tiene, sus órdenes se leen con `GET /packs/{id}` y el mensaje se vincula a la que esté importada. Si ninguna lo está, se guarda el id de una orden del pack y la importación de esa orden lo vincula. El id se acepta solo (formato oficial) o como `/messages/{id}`, con letras, números, `-` y `_` y hasta 80 caracteres. El cliente lee los dos formatos de respuesta que documenta Mercado Libre |
+| Mensaje | `GET /messages/{id}?tag=post_sale` con el token de la cuenta. Entra solo si existe y la cuenta es emisora, destinataria o el vendedor de sus recursos. La orden sale de los recursos del mensaje verificado, nunca de la notificación: un recurso `orders` es la orden; un `packs` es el paquete de compra, que agrupa una orden por ítem. Siempre se consulta `GET /packs/{id}`, porque el id de un pack puede coincidir con el de otra orden: con 200 se usan sus órdenes, y con 404 la compra no tiene pack y el id es el de la orden. El mensaje se vincula a la orden importada; si todavía no lo está, se guarda el id de la orden y se vincula al importarla. También se vincula cuando la notificación se repite, o si la orden se importa mientras el mensaje se procesa. El id se acepta solo (formato oficial) o como `/messages/{id}`, con letras, números, `-` y `_` y hasta 80 caracteres. El cliente lee los dos formatos de respuesta que documenta Mercado Libre |
 | No existe, es ajeno o la API lo rechaza (4xx salvo 401, 408 y 429) | No se crea nada. El evento queda procesado con la nota del motivo |
 | Error temporal (5xx, 401, 408, 429, red o tiempo agotado) | No se crea nada y el evento se reintenta con espera (ver «Reintentos» arriba) |
 | Ya está en la bandeja con texto | No se vuelve a consultar (idempotencia por id) |
 | Quedó sin texto (fila de la versión anterior) | Se completa cuando la notificación vuelve a llegar y la API la confirma. Si la API no la confirma, no se toca |
-| Modo simulación activo | No se llama a la API, ni siquiera para leer, y la notificación no se incorpora: queda procesada con la nota «Modo simulación…». Las preguntas y los mensajes de QA se crean con la simulación local, que no pasa por el webhook. Una notificación real que llegue mientras el modo simulación está activo no se recupera después |
+| Modo simulación activo | No se llama a la API, ni siquiera para leer, y la notificación no se incorpora: queda procesada con la nota «Modo simulación…». Las preguntas y los mensajes de QA se crean con la simulación local, que no pasa por el webhook. **Pendiente funcional:** una notificación real que llegue mientras el modo simulación está activo se pierde y no se recupera al pasar a modo real (ver abajo) |
+
+**Pendiente funcional (decidido por el propietario el 2026-12-16): pérdida de notificaciones en modo simulación.** Con una cuenta
+real conectada y el modo simulación activo, las preguntas y los mensajes reales que se notifiquen en ese lapso no entran a la bandeja
+y no se recuperan al pasar a modo real: el ERP no los vuelve a pedir, y Mercado Libre reintenta solo durante una hora y guarda
+`missed_feeds` dos días. Mientras no se resuelva, conectar la cuenta real y pasar a modo real sin dejar pasar tiempo en modo
+simulación, y revisar las preguntas de ese lapso en Mercado Libre. Resolverlo (por ejemplo, reprocesar al pasar a modo real los
+eventos de ese lapso o leer las preguntas recibidas) queda para una tanda posterior.
 
 Una notificación falsa ya no crea registros ni ocupa el id de una legítima. Las pruebas usan respuestas simuladas de la API
 (cliente falso), con los ejemplos de la documentación oficial y sin cuentas reales. Falta probarlo con la cuenta real (C5, PR-21).

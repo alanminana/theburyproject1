@@ -245,7 +245,12 @@ namespace TheBuryProject.Services
                 .FirstOrDefaultAsync(m => m.MessageId == messageId, ct);
 
             if (existente is not null && (existente.EsSimulado || existente.Texto != TextoPendiente))
+            {
+                // Una repetición de la notificación vincula el mensaje si su orden se importó después.
+                if (!existente.EsSimulado)
+                    await VincularOrdenImportadaAsync(existente, ct);
                 return MercadoLibreWebhookRegistro.Incorporado(existente.Id);
+            }
 
             if (config.ModoSimulacion)
                 return MercadoLibreWebhookRegistro.Descartado(MercadoLibreVerificacionWebhook.NotaModoSimulacion);
@@ -309,15 +314,18 @@ namespace TheBuryProject.Services
 
             await _context.SaveChangesAsync(ct);
 
+            // La orden pudo importarse entre la resolución y el guardado, cuando su importación ya había buscado mensajes.
+            await VincularOrdenImportadaAsync(mensaje, ct);
+
             return MercadoLibreWebhookRegistro.Incorporado(mensaje.Id);
         }
 
         /// <summary>
         /// Orden del mensaje, solo desde sus recursos verificados (nunca desde la notificación). Un recurso <c>orders</c> es la
-        /// orden. Un <c>packs</c> es el paquete de compra, que agrupa una o varias órdenes: si la compra no tiene pack, Mercado
-        /// Libre usa el id de la orden en la ruta /packs; si lo tiene, sus órdenes se leen con GET /packs/{id} y el token de la
-        /// cuenta. <c>MeliOrderId</c> guarda siempre un id de orden, nunca el de un pack: si la orden todavía no está importada,
-        /// <see cref="MercadoLibreOrderService.ImportarOrdenAsync"/> vincula el mensaje cuando llega.
+        /// orden. Un <c>packs</c> es el paquete de compra, que agrupa una o varias órdenes: siempre se pregunta a GET /packs/{id}
+        /// con el token de la cuenta, porque un id de pack puede coincidir con el de otra orden importada. Un 404 significa que
+        /// la compra no tiene pack y Mercado Libre usó el id de la orden en la ruta /packs. <c>MeliOrderId</c> guarda siempre un
+        /// id de orden, nunca el de un pack: si la orden todavía no está importada, la importación vincula el mensaje.
         /// </summary>
         private async Task<(long? MeliOrderId, int? OrderId)> ResolverOrdenAsync(
             MeliMessageDetalleDto dto, int accountId, string token, CancellationToken ct)
@@ -334,12 +342,6 @@ namespace TheBuryProject.Services
                 if (!long.TryParse(recurso.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var packId))
                     continue;
 
-                if (await _context.MercadoLibreOrders.AnyAsync(o => o.MeliOrderId == packId && o.AccountId == accountId, ct))
-                {
-                    candidatas.Add(packId); // compra sin pack: el id es el de la orden ya importada
-                    continue;
-                }
-
                 MeliPackDto? pack;
                 try
                 {
@@ -353,7 +355,7 @@ namespace TheBuryProject.Services
                 }
 
                 if (pack is null)
-                    candidatas.Add(packId); // 404: no es un pack, es el id de una orden todavía no importada
+                    candidatas.Add(packId); // 404: compra sin pack, el id es el de la orden
                 else
                     candidatas.AddRange(pack.Orders.Select(o => o.Id).Where(id => id > 0));
             }
@@ -374,6 +376,28 @@ namespace TheBuryProject.Services
             }
 
             return (candidatas[0], null);
+        }
+
+        /// <summary>
+        /// Vincula el mensaje con su orden si ya está importada en la misma cuenta. Cierra la carrera con la importación de la
+        /// orden, que primero guarda la orden y después busca mensajes pendientes, mientras que este paso corre después de
+        /// guardar el mensaje: siempre alguno de los dos ve lo que guardó el otro.
+        /// </summary>
+        private async Task VincularOrdenImportadaAsync(MercadoLibreMessage mensaje, CancellationToken ct)
+        {
+            if (mensaje.OrderId is not null || mensaje.MeliOrderId is not { } meliOrderId)
+                return;
+
+            var orderId = await _context.MercadoLibreOrders
+                .Where(o => o.MeliOrderId == meliOrderId && o.AccountId == mensaje.AccountId)
+                .Select(o => (int?)o.Id)
+                .FirstOrDefaultAsync(ct);
+
+            if (orderId is null)
+                return;
+
+            mensaje.OrderId = orderId;
+            await _context.SaveChangesAsync(ct);
         }
 
         private void RegistrarLog(int accountId, string operacion, bool exito, string detalle, string usuario)

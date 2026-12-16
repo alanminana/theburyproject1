@@ -29,6 +29,7 @@ public class MercadoLibreQuestionMessageServiceTests : IDisposable
     }
 
     private readonly TestDbContextFactory _factory;
+    private readonly Microsoft.Data.Sqlite.SqliteConnection _connection;
     private readonly AppDbContext _context;
     private readonly FakeMercadoLibreApiClient _api;
     private readonly MercadoLibreConfiguracionService _configService;
@@ -37,7 +38,7 @@ public class MercadoLibreQuestionMessageServiceTests : IDisposable
 
     public MercadoLibreQuestionMessageServiceTests()
     {
-        (_factory, _) = MercadoLibreTestDb.Create();
+        (_factory, _connection) = MercadoLibreTestDb.Create();
         _context = _factory.CreateDbContext();
         _api = new FakeMercadoLibreApiClient();
 
@@ -557,7 +558,7 @@ public class MercadoLibreQuestionMessageServiceTests : IDisposable
         Assert.Equal(MercadoLibreMessageDireccion.Entrante, mensaje.Direccion);
         Assert.Equal(MercadoLibreMessageEstado.Recibido, mensaje.Estado);
         Assert.False(mensaje.EsSimulado);
-        Assert.Equal(0, _api.GetPackCalls); // compra sin pack: el id del pack es el de la orden importada
+        Assert.Equal(1, _api.GetPackCalls); // compra sin pack: GET /packs da 404 y el id es el de la orden
     }
 
     [Fact]
@@ -580,6 +581,98 @@ public class MercadoLibreQuestionMessageServiceTests : IDisposable
         Assert.Equal(orden.Id, mensaje.OrderId);
         Assert.Equal(5002L, mensaje.MeliOrderId);
         Assert.Equal(1, _api.GetPackCalls);
+    }
+
+    [Fact]
+    public async Task RegistrarMensajeDesdeWebhook_PackQueCoincideConOtraOrdenImportada_NoSeVinculaAEsaOrden()
+    {
+        // Revisión de Codex del delta de packs (alta): el id de un pack puede coincidir con el de otra orden de la cuenta.
+        var cuenta = await SembrarCuentaAsync();
+        await SembrarOrdenAsync(cuenta.Id, meliOrderId: 9001);
+        var delPack = await SembrarOrdenAsync(cuenta.Id, meliOrderId: 5002);
+        var config = await ConfigRealParaMensajesAsync();
+        _api.MensajesPorId["m-pack"] = MensajeMl("m-pack", packId: 9001);
+        _api.Packs[9001] = new MeliPackDto { Id = 9001, Orders = { new MeliPackOrderDto { Id = 5002 } } };
+
+        await _messageService.RegistrarDesdeWebhookAsync("m-pack", cuenta.Id, config);
+
+        var mensaje = await _context.MercadoLibreMessages.SingleAsync();
+        Assert.Equal(delPack.Id, mensaje.OrderId);
+        Assert.Equal(5002L, mensaje.MeliOrderId);
+    }
+
+    [Fact]
+    public async Task RegistrarMensajeDesdeWebhook_RepeticionDeLaNotificacion_VinculaLaOrdenImportadaDespues()
+    {
+        var cuenta = await SembrarCuentaAsync();
+        var config = await ConfigRealParaMensajesAsync();
+        _api.MensajesPorId["m-1"] = MensajeMl("m-1", packId: 5001);
+        await _messageService.RegistrarDesdeWebhookAsync("m-1", cuenta.Id, config);
+        Assert.Null((await _context.MercadoLibreMessages.AsNoTracking().SingleAsync()).OrderId);
+
+        var orden = await SembrarOrdenAsync(cuenta.Id, meliOrderId: 5001);
+        await _messageService.RegistrarDesdeWebhookAsync("m-1", cuenta.Id, config);
+
+        Assert.Equal(orden.Id, (await _context.MercadoLibreMessages.AsNoTracking().SingleAsync()).OrderId);
+        Assert.Equal(1, _api.GetMessageCalls); // la repetición no vuelve a consultar el mensaje
+    }
+
+    /// <summary>Guarda la orden justo antes de que se guarde el primer mensaje, como una importación concurrente.</summary>
+    private sealed class OrdenImportadaAntesDeGuardarElMensaje(Func<Task> importar) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        private bool _hecho;
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!_hecho && eventData.Context!.ChangeTracker.Entries<MercadoLibreMessage>().Any(e => e.State == EntityState.Added))
+            {
+                _hecho = true;
+                await importar();
+            }
+
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task RegistrarMensajeDesdeWebhook_OrdenImportadaEntreLaResolucionYElGuardado_QuedaVinculada()
+    {
+        // Revisión de Codex del delta de packs (media): la importación guarda la orden y busca mensajes pendientes antes de
+        // que el webhook guarde el mensaje, que ya había resuelto que la orden no estaba.
+        var cuenta = await SembrarCuentaAsync();
+        var config = await ConfigRealParaMensajesAsync();
+        _api.MensajesPorId["m-carrera"] = MensajeMl("m-carrera", packId: 5001);
+
+        var ordenId = 0;
+        var interceptor = new OrdenImportadaAntesDeGuardarElMensaje(async () =>
+        {
+            await using var importacion = _factory.CreateDbContext();
+            var orden = new MercadoLibreOrder
+            {
+                AccountId = cuenta.Id,
+                MeliOrderId = 5001,
+                Status = "paid",
+                TotalAmount = 1000m,
+                FechaCreacionUtc = DateTime.UtcNow
+            };
+            importacion.MercadoLibreOrders.Add(orden);
+            await importacion.SaveChangesAsync();
+            ordenId = orden.Id;
+            // La importación busca mensajes pendientes ahora y no encuentra ninguno: el mensaje todavía no se guardó.
+            Assert.False(await importacion.MercadoLibreMessages.AnyAsync());
+        });
+        var opciones = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).AddInterceptors(interceptor).Options;
+        await using var contexto = new AppDbContext(opciones);
+        var servicio = new MercadoLibreMessageService(
+            contexto, _configService, new FakeAuthService(), _api, NullLogger<MercadoLibreMessageService>.Instance);
+
+        await servicio.RegistrarDesdeWebhookAsync("m-carrera", cuenta.Id, config);
+
+        Assert.NotEqual(0, ordenId);
+        Assert.Equal(ordenId, (await _context.MercadoLibreMessages.AsNoTracking().SingleAsync()).OrderId);
     }
 
     [Fact]
