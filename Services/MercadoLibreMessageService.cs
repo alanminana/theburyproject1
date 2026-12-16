@@ -259,9 +259,10 @@ namespace TheBuryProject.Services
                 return MercadoLibreWebhookRegistro.Descartado($"La cuenta {accountId} no está activa; no se incorpora.");
 
             MeliMessageDetalleDto? dto;
+            string token;
             try
             {
-                var token = await _authService.GetValidAccessTokenAsync(accountId, ct);
+                token = await _authService.GetValidAccessTokenAsync(accountId, ct);
                 dto = await _apiClient.GetMessageAsync(token, messageId, ct);
             }
             catch (MercadoLibreApiException ex) when (MercadoLibreVerificacionWebhook.EsRechazoDefinitivo(ex))
@@ -282,23 +283,7 @@ namespace TheBuryProject.Services
                 return MercadoLibreWebhookRegistro.Descartado(
                     $"El mensaje {messageId} no es de la cuenta notificada; no se incorpora.");
 
-            // La orden sale del mensaje verificado: un pack_id de la notificación no se usa.
-            long? meliOrderId = null;
-            foreach (var recurso in dto.Recursos.Where(r => r.Name is "packs" or "orders"))
-            {
-                if (long.TryParse(recurso.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
-                {
-                    meliOrderId = id;
-                    break;
-                }
-            }
-
-            int? orderId = meliOrderId.HasValue
-                ? await _context.MercadoLibreOrders
-                    .Where(o => o.MeliOrderId == meliOrderId.Value && o.AccountId == accountId)
-                    .Select(o => (int?)o.Id)
-                    .FirstOrDefaultAsync(ct)
-                : null;
+            var (meliOrderId, orderId) = await ResolverOrdenAsync(dto, accountId, token, ct);
 
             var saliente = dto.FromUserId == sellerId;
 
@@ -325,6 +310,70 @@ namespace TheBuryProject.Services
             await _context.SaveChangesAsync(ct);
 
             return MercadoLibreWebhookRegistro.Incorporado(mensaje.Id);
+        }
+
+        /// <summary>
+        /// Orden del mensaje, solo desde sus recursos verificados (nunca desde la notificación). Un recurso <c>orders</c> es la
+        /// orden. Un <c>packs</c> es el paquete de compra, que agrupa una o varias órdenes: si la compra no tiene pack, Mercado
+        /// Libre usa el id de la orden en la ruta /packs; si lo tiene, sus órdenes se leen con GET /packs/{id} y el token de la
+        /// cuenta. <c>MeliOrderId</c> guarda siempre un id de orden, nunca el de un pack: si la orden todavía no está importada,
+        /// <see cref="MercadoLibreOrderService.ImportarOrdenAsync"/> vincula el mensaje cuando llega.
+        /// </summary>
+        private async Task<(long? MeliOrderId, int? OrderId)> ResolverOrdenAsync(
+            MeliMessageDetalleDto dto, int accountId, string token, CancellationToken ct)
+        {
+            var candidatas = new List<long>();
+            foreach (var recurso in dto.Recursos.Where(r => r.Name == "orders"))
+            {
+                if (long.TryParse(recurso.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                    candidatas.Add(id);
+            }
+
+            foreach (var recurso in dto.Recursos.Where(r => r.Name == "packs"))
+            {
+                if (!long.TryParse(recurso.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var packId))
+                    continue;
+
+                if (await _context.MercadoLibreOrders.AnyAsync(o => o.MeliOrderId == packId && o.AccountId == accountId, ct))
+                {
+                    candidatas.Add(packId); // compra sin pack: el id es el de la orden ya importada
+                    continue;
+                }
+
+                MeliPackDto? pack;
+                try
+                {
+                    pack = await _apiClient.GetPackAsync(token, packId, ct);
+                }
+                catch (MercadoLibreApiException ex) when (MercadoLibreVerificacionWebhook.EsRechazoDefinitivo(ex))
+                {
+                    _logger.LogWarning("Mercado Libre rechazó la lectura del pack {PackId} (status {Status}); el mensaje queda sin orden.",
+                        packId, (int)ex.StatusCode!.Value);
+                    continue;
+                }
+
+                if (pack is null)
+                    candidatas.Add(packId); // 404: no es un pack, es el id de una orden todavía no importada
+                else
+                    candidatas.AddRange(pack.Orders.Select(o => o.Id).Where(id => id > 0));
+            }
+
+            if (candidatas.Count == 0)
+                return (null, null);
+
+            var locales = await _context.MercadoLibreOrders
+                .Where(o => candidatas.Contains(o.MeliOrderId) && o.AccountId == accountId)
+                .Select(o => new { o.Id, o.MeliOrderId })
+                .ToListAsync(ct);
+
+            foreach (var candidata in candidatas)
+            {
+                var local = locales.FirstOrDefault(o => o.MeliOrderId == candidata);
+                if (local is not null)
+                    return (candidata, local.Id);
+            }
+
+            return (candidatas[0], null);
         }
 
         private void RegistrarLog(int accountId, string operacion, bool exito, string detalle, string usuario)

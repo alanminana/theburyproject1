@@ -310,6 +310,19 @@ namespace TheBuryProject.Services
             return LeerMensaje(body, messageId);
         }
 
+        public async Task<MeliPackDto?> GetPackAsync(string accessToken, long packId, CancellationToken ct = default)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Get, $"/packs/{packId}", accessToken);
+            using var response = await _http.SendAsync(request, ct);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+
+            await EnsureSuccessAsync(response, "GET /packs/{id}", ct);
+
+            return await response.Content.ReadFromJsonAsync<MeliPackDto>(JsonOptions, ct);
+        }
+
         /// <summary>
         /// Normaliza los dos formatos documentados de GET /messages/{id}: el objeto suelto (<c>message_id</c>, <c>text.plain</c>,
         /// <c>resource</c>/<c>resource_id</c>) y el actualizado (<c>messages[]</c> con <c>id</c>, <c>text</c> y

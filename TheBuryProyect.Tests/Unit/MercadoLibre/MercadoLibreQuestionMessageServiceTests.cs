@@ -557,6 +557,65 @@ public class MercadoLibreQuestionMessageServiceTests : IDisposable
         Assert.Equal(MercadoLibreMessageDireccion.Entrante, mensaje.Direccion);
         Assert.Equal(MercadoLibreMessageEstado.Recibido, mensaje.Estado);
         Assert.False(mensaje.EsSimulado);
+        Assert.Equal(0, _api.GetPackCalls); // compra sin pack: el id del pack es el de la orden importada
+    }
+
+    [Fact]
+    public async Task RegistrarMensajeDesdeWebhook_PackConVariasOrdenes_SeVinculaALaOrdenImportadaDelPack()
+    {
+        // Hallazgo de Codex sobre el delta: un pack agrupa varias órdenes y su id no es el de ninguna.
+        var cuenta = await SembrarCuentaAsync();
+        var orden = await SembrarOrdenAsync(cuenta.Id, meliOrderId: 5002);
+        var config = await ConfigRealParaMensajesAsync();
+        _api.MensajesPorId["m-pack"] = MensajeMl("m-pack", packId: 9001);
+        _api.Packs[9001] = new MeliPackDto
+        {
+            Id = 9001,
+            Orders = { new MeliPackOrderDto { Id = 5001 }, new MeliPackOrderDto { Id = 5002 } }
+        };
+
+        await _messageService.RegistrarDesdeWebhookAsync("m-pack", cuenta.Id, config);
+
+        var mensaje = await _context.MercadoLibreMessages.SingleAsync();
+        Assert.Equal(orden.Id, mensaje.OrderId);
+        Assert.Equal(5002L, mensaje.MeliOrderId);
+        Assert.Equal(1, _api.GetPackCalls);
+    }
+
+    [Fact]
+    public async Task RegistrarMensajeDesdeWebhook_PackSinOrdenesImportadas_GuardaElIdDeUnaOrdenYNoElDelPack()
+    {
+        var cuenta = await SembrarCuentaAsync();
+        var config = await ConfigRealParaMensajesAsync();
+        _api.MensajesPorId["m-pack"] = MensajeMl("m-pack", packId: 9001);
+        _api.Packs[9001] = new MeliPackDto { Id = 9001, Orders = { new MeliPackOrderDto { Id = 5001 } } };
+
+        await _messageService.RegistrarDesdeWebhookAsync("m-pack", cuenta.Id, config);
+
+        var mensaje = await _context.MercadoLibreMessages.SingleAsync();
+        Assert.Null(mensaje.OrderId);
+        Assert.Equal(5001L, mensaje.MeliOrderId); // la importación de la orden 5001 lo vincula
+    }
+
+    [Fact]
+    public async Task RegistrarMensajeDesdeWebhook_RecursoOrders_SeVinculaSinConsultarElPack()
+    {
+        var cuenta = await SembrarCuentaAsync();
+        var orden = await SembrarOrdenAsync(cuenta.Id, meliOrderId: 5003);
+        var config = await ConfigRealParaMensajesAsync();
+        _api.MensajesPorId["m-orden"] = new MeliMessageDetalleDto
+        {
+            Id = "m-orden",
+            Text = "Hola",
+            FromUserId = 888,
+            ToUserId = 777,
+            Recursos = { new MeliMessageRecursoDto("orders", "5003") }
+        };
+
+        await _messageService.RegistrarDesdeWebhookAsync("m-orden", cuenta.Id, config);
+
+        Assert.Equal(orden.Id, (await _context.MercadoLibreMessages.SingleAsync()).OrderId);
+        Assert.Equal(0, _api.GetPackCalls);
     }
 
     [Fact]

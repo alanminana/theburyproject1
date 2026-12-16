@@ -115,6 +115,7 @@ Comparar el PDF descargado con la hoja impresa: mismo contenido y saltos de pág
 | Importar publicaciones | Fotos visibles con la CSP en Enforce (B2). La política admite solo `https://http2.mlstatic.com`: si alguna foto real viene de otro host se ve «Sin vista previa» y agregarlo (host exacto) es una decisión aparte | |
 | Crear un borrador con fotos y publicarlo en modo de prueba o pausado | Publicación creada sin errores | |
 | Recibir una notificación (webhook) de una venta o pregunta de prueba | Registrada una sola vez. La pregunta entra con su texto y solo con el modo simulación desactivado: con el modo simulación activo queda procesada sin incorporarse (CONS-1, [mercadolibre-produccion.md](../mercadolibre-produccion.md) §4) | |
+| Mensaje del comprador en una compra de varios ítems (pack) | Entra con su texto y vinculado a una orden del pack. Responderlo desde el ERP: hoy se envía al id de la orden y Mercado Libre podría pedir el del pack ([mercadolibre-produccion.md](../mercadolibre-produccion.md) §4) | |
 | Desconectar | El ERP deja de usar el token | |
 
 Una devolución de Mercado Libre con una unidad que no se puede vender se descuenta a mano (decisión P14-A): procedimiento en [criterios-operativos.md](criterios-operativos.md).

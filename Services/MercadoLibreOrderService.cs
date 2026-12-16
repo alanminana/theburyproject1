@@ -69,6 +69,7 @@ namespace TheBuryProject.Services
 
             var config = await _configuracionService.GetAsync(ct);
             var orden = await UpsertOrdenAsync(accountId, dto, config, ct);
+            await VincularMensajesPendientesAsync(orden, ct);
 
             // Venta automática solo si: la config lo permite, la orden está paga
             // y todavía no generó venta. CrearVentaInternaAsync re-chequea todo.
@@ -89,6 +90,25 @@ namespace TheBuryProject.Services
             }
 
             return orden;
+        }
+
+        /// <summary>
+        /// Mensajes verificados que llegaron antes que su orden: el webhook guardó el id de la orden (<c>MeliOrderId</c>) sin
+        /// poder vincularla. Se vinculan al importarla, solo dentro de la misma cuenta.
+        /// </summary>
+        private async Task VincularMensajesPendientesAsync(MercadoLibreOrder orden, CancellationToken ct)
+        {
+            var pendientes = await _context.MercadoLibreMessages
+                .Where(m => m.OrderId == null && m.MeliOrderId == orden.MeliOrderId && m.AccountId == orden.AccountId)
+                .ToListAsync(ct);
+
+            if (pendientes.Count == 0)
+                return;
+
+            foreach (var mensaje in pendientes)
+                mensaje.OrderId = orden.Id;
+
+            await _context.SaveChangesAsync(ct);
         }
 
         public async Task<int> ImportarOrdenesRecientesAsync(

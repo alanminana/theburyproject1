@@ -120,7 +120,7 @@ Ahora:
 | Caso | Qué hace el ERP |
 |---|---|
 | Pregunta | `GET /questions/{id}` con el token de la cuenta. Entra solo si existe y su `seller_id` es la cuenta notificada |
-| Mensaje | `GET /messages/{id}?tag=post_sale` con el token de la cuenta. Entra solo si existe y la cuenta es emisora, destinataria o el vendedor de sus recursos. La orden sale de los recursos del mensaje verificado, nunca de la notificación. El id se acepta solo (formato oficial) o como `/messages/{id}`, con letras, números, `-` y `_` y hasta 80 caracteres. El cliente lee los dos formatos de respuesta que documenta Mercado Libre |
+| Mensaje | `GET /messages/{id}?tag=post_sale` con el token de la cuenta. Entra solo si existe y la cuenta es emisora, destinataria o el vendedor de sus recursos. La orden sale de los recursos del mensaje verificado, nunca de la notificación: un recurso `orders` es la orden; un `packs` es el paquete de compra, que agrupa una orden por ítem. Si la compra no tiene pack, su id es el de la orden; si lo tiene, sus órdenes se leen con `GET /packs/{id}` y el mensaje se vincula a la que esté importada. Si ninguna lo está, se guarda el id de una orden del pack y la importación de esa orden lo vincula. El id se acepta solo (formato oficial) o como `/messages/{id}`, con letras, números, `-` y `_` y hasta 80 caracteres. El cliente lee los dos formatos de respuesta que documenta Mercado Libre |
 | No existe, es ajeno o la API lo rechaza (4xx salvo 401, 408 y 429) | No se crea nada. El evento queda procesado con la nota del motivo |
 | Error temporal (5xx, 401, 408, 429, red o tiempo agotado) | No se crea nada y el evento se reintenta con espera (ver «Reintentos» arriba) |
 | Ya está en la bandeja con texto | No se vuelve a consultar (idempotencia por id) |
@@ -129,6 +129,10 @@ Ahora:
 
 Una notificación falsa ya no crea registros ni ocupa el id de una legítima. Las pruebas usan respuestas simuladas de la API
 (cliente falso), con los ejemplos de la documentación oficial y sin cuentas reales. Falta probarlo con la cuenta real (C5, PR-21).
+
+Limitación anterior, sin cambios: la respuesta desde el ERP se envía a `/messages/packs/{id de la orden}`. En una compra con pack de
+varias órdenes Mercado Libre espera el id del pack; el ERP no lo guarda en la orden. Verificarlo con la cuenta real (C5) antes de
+responder desde el ERP una compra de varios ítems.
 
 Riesgo residual, anterior a esta corrección y común a todos los tópicos: una inundación de notificaciones falsas con el `user_id`
 propio no crea nada, pero cada una de preguntas o mensajes gasta una lectura de la API, y todas ocupan la cola. El límite

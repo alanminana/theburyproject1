@@ -237,8 +237,8 @@ public class MercadoLibreApiClientTests
     }
 
     // ── CONS-1: lecturas por id con las que se verifican las notificaciones de preguntas y mensajes. Los cuerpos son los
-    // ejemplos de la documentación oficial (developers.mercadolibre.com.ar, «Gestión de mensajes» y «Preguntas y
-    // respuestas», consultada el 2026-12-16). ──
+    // ejemplos de la documentación oficial (developers.mercadolibre.com.ar, «Gestión de mensajes», «Preguntas y
+    // respuestas» y «Packs», consultada el 2026-12-16). ──
 
     [Fact]
     public async Task GetQuestion_LeeElVendedorDeLaPregunta()
@@ -310,6 +310,24 @@ public class MercadoLibreApiClientTests
     [InlineData("""{"messages":[]}""")]
     public void LeerMensaje_RespuestaSinElMensajePedido_DevuelveNull(string cuerpo)
         => Assert.Null(MercadoLibreApiClient.LeerMensaje(cuerpo, "pedido"));
+
+    [Fact]
+    public async Task GetPack_LeeLasOrdenesDelPaquete_Y404EsNull()
+    {
+        var (cliente, handler) = BuildCliente();
+        handler.Responder = r => r.RequestUri!.AbsolutePath == "/packs/2000006181551917"
+            ? Json("""
+                {"shipment":{"id":43729529445},"orders":[{"id":2000009047722568},{"id":2000009047707726}],
+                 "id":2000006181551917,"status":"released","status_detail":null,"buyer":{"id":1944693439},
+                 "date_created":"2024-08-15T17:38:30.000-0400","last_updated":"2024-08-15T17:42:52.000-0400"}
+                """)
+            : Json("""{"message":"Order do not exists"}""", HttpStatusCode.NotFound);
+
+        var pack = await cliente.GetPackAsync("tk", 2000006181551917);
+
+        Assert.Equal(new[] { 2000009047722568L, 2000009047707726L }, pack!.Orders.Select(o => o.Id));
+        Assert.Null(await cliente.GetPackAsync("tk", 5001)); // compra sin pack
+    }
 
     [Fact]
     public async Task GetMessage_404_DevuelveNull()

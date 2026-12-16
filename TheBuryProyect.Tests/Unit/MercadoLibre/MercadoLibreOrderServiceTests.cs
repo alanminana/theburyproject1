@@ -582,6 +582,34 @@ public partial class MercadoLibreOrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportarOrden_VinculaLosMensajesVerificadosQueLlegaronAntes_SoloDeLaMismaCuenta()
+    {
+        var (accountId, _, _, itemId) = await SembrarBaseAsync();
+        var otra = new MercadoLibreAccount
+        {
+            MeliUserId = 999,
+            Nickname = "OTRA",
+            AccessTokenEncrypted = "x",
+            RefreshTokenEncrypted = "x",
+            Activa = true
+        };
+        _context.MercadoLibreAccounts.Add(otra);
+        await _context.SaveChangesAsync();
+        _context.MercadoLibreMessages.AddRange(
+            new MercadoLibreMessage { AccountId = accountId, MessageId = "m-antes", MeliOrderId = 2004, Texto = "¿Llega hoy?" },
+            new MercadoLibreMessage { AccountId = otra.Id, MessageId = "m-otra", MeliOrderId = 2004, Texto = "Otra cuenta" });
+        await _context.SaveChangesAsync();
+
+        _api.Ordenes[2004] = OrdenDto(2004, itemId);
+        await _servicio.ImportarOrdenAsync(accountId, 2004);
+
+        var orden = await _context.MercadoLibreOrders.SingleAsync();
+        var mensajes = await _context.MercadoLibreMessages.AsNoTracking().ToDictionaryAsync(m => m.MessageId);
+        Assert.Equal(orden.Id, mensajes["m-antes"].OrderId);
+        Assert.Null(mensajes["m-otra"].OrderId);
+    }
+
+    [Fact]
     public async Task ImportarOrden_ConVentaAutomatica_CreaVentaYStock()
     {
         var (accountId, _, productoId, itemId) = await SembrarBaseAsync(stockInicial: 10m);

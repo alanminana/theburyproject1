@@ -328,6 +328,16 @@ internal sealed class FakeMercadoLibreApiClient : IMercadoLibreApiClient
         return Task.FromResult(Preguntas.GetValueOrDefault(questionId));
     }
 
+    public Dictionary<long, MeliPackDto> Packs { get; } = new();
+    public int GetPackCalls { get; private set; }
+
+    public Task<MeliPackDto?> GetPackAsync(string accessToken, long packId, CancellationToken ct = default)
+    {
+        UltimoAccessTokenUsado = accessToken;
+        GetPackCalls++;
+        return Task.FromResult(Packs.GetValueOrDefault(packId));
+    }
+
     public Task<MeliMessageDetalleDto?> GetMessageAsync(
         string accessToken, string messageId, CancellationToken ct = default)
     {

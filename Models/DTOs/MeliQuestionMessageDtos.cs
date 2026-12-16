@@ -119,4 +119,22 @@ namespace TheBuryProject.Models.DTOs
     }
 
     public sealed record MeliMessageRecursoDto(string Name, string Id);
+
+    /// <summary>
+    /// Paquete de compra (GET /packs/{id}): agrupa una o varias órdenes, una por ítem. Un mensaje postventa se refiere al pack.
+    /// </summary>
+    public class MeliPackDto
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("orders")]
+        public List<MeliPackOrderDto> Orders { get; set; } = new();
+    }
+
+    public class MeliPackOrderDto
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+    }
 }
