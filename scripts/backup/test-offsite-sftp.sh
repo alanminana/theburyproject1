@@ -20,7 +20,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 cd "$REPO"
 
 SFTP_IMAGE='atmoz/sftp@sha256:c5fb9e4beb8b7054a4c0b65c5e11df47cc20da95ad6002e88aecff62bab06372'   # atmoz/sftp:alpine
-ALPINE_IMAGE='alpine:3@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6'   # el mismo que docker-compose.yml
+ALPINE_IMAGE='alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e'   # el mismo que docker-compose.yml
 OFFSITE_ENV="$REPO/backup-offsite.env"
 ENV_MARK='# generado por scripts/backup/test-offsite-sftp.sh (sintetico, se borra al terminar)'
 SFTP_PORT=2222
