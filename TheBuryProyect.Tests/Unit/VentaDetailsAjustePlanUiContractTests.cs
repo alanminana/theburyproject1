@@ -118,6 +118,20 @@ public class VentaDetailsAjustePlanUiContractTests
         Assert.Contains("SinCortarImportes(Model.CobroEnDolares)", view);
     }
 
+    [Fact]
+    public void ComprobanteView_LosImportesNoSeCortanEntreElSignoYElNumero()
+    {
+        // QA-02 (cierre funcional, 2026-12-16): Firefox y WebKit parten «-$ 1.234,56» después del signo aun con espacio duro, así que
+        // los importes del cuadro de totales van sin corte de línea; el nombre del plan aplicado sí puede pasar de línea.
+        var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "ComprobanteFactura_tw.cshtml"));
+
+        Assert.Matches(@"\.total-row > strong,\s*\.importe \{\s*white-space: nowrap;", view);
+        Assert.Contains(".total-row[data-plan-aplicado] > strong {", view);
+        Assert.Contains("neto <span class=\"importe\">@Model.Totales.RecargoIncluidoNeto.ToString(\"C2\")</span>", view);
+        Assert.Contains("+ IVA <span class=\"importe\">@Model.Totales.RecargoIncluidoIVA.ToString(\"C2\")</span>", view);
+        Assert.Contains("<div class=\"total-row\" data-plan-aplicado><span>Plan aplicado</span>", view);
+    }
+
 
     [Fact]
     public void ComprobanteView_LeeMontoPlanDesdeSnapshot()

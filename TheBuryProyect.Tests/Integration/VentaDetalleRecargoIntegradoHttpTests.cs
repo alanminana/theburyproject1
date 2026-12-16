@@ -55,7 +55,7 @@ public class VentaDetalleRecargoIntegradoHttpTests
         var comprobante = await HtmlAsync(client, $"/Venta/ComprobanteFactura?facturaId={facturaId}");
         var detalle = await HtmlAsync(client, $"/Venta/Details/{ventaId}");
 
-        var delComprobante = Importe(Regex.Match(comprobante, @"Recargo del medio de pago incluido:[^<]*</span><strong>([^<]+)</strong>"));
+        var delComprobante = Importe(Regex.Match(comprobante, @"Recargo del medio de pago incluido:.*?</span><strong>([^<]+)</strong>"));
         Assert.Equal(integrado, delComprobante);
 
         var renglonPlan = Regex.Match(detalle, @"data-ajuste-plan[^>]*>\s*<span[^>]*>([^<]*)</span>\s*<span[^>]*>([^<]*)</span>");

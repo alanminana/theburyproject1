@@ -259,9 +259,22 @@
         .total-row {
             display: grid;
             grid-template-columns: 1fr auto;
+            column-gap: 12px;
             border-bottom: 1px solid #d1d5db;
             padding: 10px 12px;
             font-size: 14px;
+        }
+
+        /* Los importes no se cortan entre el signo y el número: Firefox y WebKit parten «-$ 1.234,56» después del signo aun con espacio
+           duro. El nombre del plan aplicado sí puede pasar de línea. */
+        .total-row > strong,
+        .importe {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .total-row[data-plan-aplicado] > strong {
+            white-space: normal;
         }
 
         /* last-of-type: las notas de moneda (<p>) van después del Total y no le quitan el resaltado. */
@@ -578,7 +591,7 @@
             <div class="total-row"><span>IVA</span><strong>@Model.Totales.IVA.ToString("C2")</strong></div>
             @if (Model.Totales.RecargoIncluido)
             {
-                <div class="total-row"><span>@((Model.Totales.RecargoIncluidoNeto + Model.Totales.RecargoIncluidoIVA) < 0 ? "Descuento" : "Recargo") del medio de pago incluido: neto @Model.Totales.RecargoIncluidoNeto.ToString("C2") + IVA @Model.Totales.RecargoIncluidoIVA.ToString("C2")</span><strong>@((Model.Totales.RecargoIncluidoNeto + Model.Totales.RecargoIncluidoIVA).ToString("C2"))</strong></div>
+                <div class="total-row"><span>@((Model.Totales.RecargoIncluidoNeto + Model.Totales.RecargoIncluidoIVA) < 0 ? "Descuento" : "Recargo") del medio de pago incluido: neto <span class="importe">@Model.Totales.RecargoIncluidoNeto.ToString("C2")</span> + IVA <span class="importe">@Model.Totales.RecargoIncluidoIVA.ToString("C2")</span></span><strong>@((Model.Totales.RecargoIncluidoNeto + Model.Totales.RecargoIncluidoIVA).ToString("C2"))</strong></div>
             }
             @if (Model.Totales.RecargoDebitoAplicado > 0)
             {
@@ -605,7 +618,7 @@
                 }
                 @if (!string.IsNullOrWhiteSpace(nombrePlan))
                 {
-                    <div class="total-row"><span>Plan aplicado</span><strong>@Model.Totales.NombrePlanPagoSnapshot</strong></div>
+                    <div class="total-row" data-plan-aplicado><span>Plan aplicado</span><strong>@Model.Totales.NombrePlanPagoSnapshot</strong></div>
                 }
             }
             <div class="total-row"><span>Total</span><strong>@Model.Totales.Total.ToString("C2")</strong></div>

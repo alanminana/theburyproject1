@@ -3339,3 +3339,16 @@ pedido expreso. Sin cambios de montos, reglas, permisos, contratos ni utilidades
 **Validado.** Instancia sintética con CSP Enforce, venta a crédito real de 12 cuotas: sin desplazamiento a 1440/1366/1280/1024/768/390/360 en la pantalla de crédito y en el asistente (tabla completa a 768 en las dos y en el asistente desde 1024). Con importes de 9 cifras queda un desplazamiento propio y accesible (`role="region"`, `tabindex="0"`) de 7 a 40 px, y de 125 px a 1024. axe WCAG 2.2 AA sin violaciones en las tres variantes. Arnés `credito-detalle-cuota-angosto.spec.js` (plan en dólares con gastos, cinco columnas, 275 y 900 px, en las dos vistas): 4/4; con el código de main fallan 3.
 
 **NO VALIDADO.** El plan en dólares con gastos en la instancia (cubierto por el arnés con la vista, el CSS y el JS reales), Safari físico y lector de pantalla real.
+
+## Cierre funcional y seguridad local — comprobante (2026-12-16)
+
+Misma rama. Pendiente de la etapa 2 del dólar («el comprobante puede cortar un importe negativo entre el signo y el número»), acordado con la
+terminal de dolarización; la línea de dólares billete, su ayudante `SinCortarImportes` y sus pruebas quedan como estaban.
+
+| Pantalla | Cambio |
+|---|---|
+| `Venta/ComprobanteFactura` (comprobante interno), cuadro de totales | Los importes (`.total-row > strong` y los dos importes del renglón «Recargo/Descuento del medio de pago incluido: neto … + IVA …», ahora en `span.importe`) van con `white-space: nowrap` y cifras tabulares. El nombre del plan aplicado (`data-plan-aplicado`) sí puede pasar de línea. El renglón suma `column-gap: 12px`: con importes largos el rótulo tocaba el importe |
+
+**Validado.** Comprobante real de una venta con tarjeta en 3 cuotas (+12 %), con los importes del cuadro reemplazados por negativos de hasta 9 cifras, en Chromium (Chrome del sistema), Firefox y WebKit a 320, 390 y 1366 px: con la regla anulada se parten uno o dos importes según el ancho (el del renglón del medio de pago, entre «-» y «$»); con la regla, 0, sin desborde de página ni importes fuera del cuadro. Comprobante real a 390 y 1366 sin desborde ni violaciones de CSP. Pruebas de contrato de la vista y del renglón del medio de pago (`VentaDetailsAjustePlanUiContractTests`, `VentaDetalleRecargoIntegradoHttpTests`) y las del comprobante en dólares, en verde.
+
+**NO VALIDADO.** Impresión en papel (la regla aplica igual en `@media print`) y un descuento real del medio de pago en la instancia (no hay planes con descuento sembrados: se inyectaron importes negativos sobre el comprobante real). Con un cuadro forzado a 200 px, más angosto que cualquier pantalla soportada, el Total negativo de 9 cifras queda fuera del cuadro en vez de partirse.
