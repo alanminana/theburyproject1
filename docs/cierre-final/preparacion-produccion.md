@@ -158,8 +158,8 @@ La activación requiere una autorización independiente, posterior al piloto en 
 | Punto | Qué es | Estado |
 |---|---|---|
 | P7 | ¿El Gerente puede resolver tickets? | **Cerrada, A** (2026-12-15): no, queda como está |
-| P9 | Mostrar en el detalle de la venta el recargo que integra el total | **Decidida A** (2026-12-15): corrección pendiente de implementación y verificación |
-| P11 | Una orden de compra con factura o cheque puede cambiar de proveedor | **Decidida A** (2026-12-15): corrección pendiente de implementación y verificación. Arreglo probado solo para cheques; para facturas falta |
+| P9 | Mostrar en el detalle de la venta el recargo que integra el total | **Decidida A** (2026-12-15) y **corregida** en la [última tanda](ultima-tanda.md) |
+| P11 | Una orden de compra con factura o cheque puede cambiar de proveedor | **Decidida A** (2026-12-15) y **corregida** en la [última tanda](ultima-tanda.md), para cheques y comprobantes del proveedor |
 | P14 | Unidad devuelta por Mercado Libre y marcada para reparar o descartar sigue contada en el stock | **Cerrada, A** (2026-12-15): procedimiento manual con un ajuste de stock, sin automatizar ([criterios-operativos.md](criterios-operativos.md)) |
 | P13 bis | Stock que vuelve dos veces (Mercado Libre y Devoluciones) | Contestada; la cancelación está corregida |
 | T2-06 | Actualizaciones de dependencias (`jquery-validation`, paquetes, acciones de GitHub) | Requieren autorización |

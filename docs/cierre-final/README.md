@@ -13,7 +13,7 @@ Documentos del cierre técnico, funcional y operativo. No se inicia otra moderni
 | [cuestionario-abogado.md](cuestionario-abogado.md) | Validaciones legales pendientes (L1 a L8) de decisiones ya tomadas |
 | [licencias.md](licencias.md) | Condiciones de AutoMapper y QuestPDF, y cómo obtener y cargar la clave de AutoMapper |
 | [preparacion-produccion.md](preparacion-produccion.md) | D1 a D7: decisiones fiscales y legales, servidor, respaldos, migraciones, lista de producción PR-01 a PR-22 y bloqueos del dólar |
-| [ultima-tanda.md](ultima-tanda.md) | Decisiones tomadas pendientes de implementar en la última tanda (R-D1 a R-D4, P9, P11 y O-1) |
+| [ultima-tanda.md](ultima-tanda.md) | Decisiones de la última tanda (R-D1 a R-D4, P9, P11 y O-1) y el resultado de su implementación |
 
 Herramientas de diagnóstico de solo lectura (no reparan nada; cualquier corrección de datos históricos requiere autorización):
 

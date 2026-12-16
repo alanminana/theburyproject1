@@ -63,8 +63,8 @@ Confirmadas definitivamente por el propietario el 2026-12-15, todas con la opci�
 | Decisión | Qué se decidió | Qué falta |
 |---|---|---|
 | P7-A | El Gerente no resuelve tickets; queda como está. Resuelven Administrador y SuperAdmin | Nada. Un comentario del código (`RolesPermisosSeeder`) dice que el Gerente puede resolver: es inexacto y no cambia ningún permiso |
-| P9-A | Corregir el detalle de la venta para que muestre el recargo que realmente integra el total, una sola vez. No cambia ningún importe guardado ni cobrado | **Corrección pendiente de implementación y verificación** ([aceptacion-propietario.md](aceptacion-propietario.md), cuadro de pendientes) |
-| P11-A | Una orden de compra con factura o cheque sin anular no puede cambiar de proveedor: antes hay que anular la factura o el cheque | **Corrección pendiente de implementación y verificación** (mismo cuadro) |
+| P9-A | Corregir el detalle de la venta para que muestre el recargo que realmente integra el total, una sola vez. No cambia ningún importe guardado ni cobrado | Nada: **corregido** en la [última tanda](ultima-tanda.md) |
+| P11-A | Una orden de compra con factura o cheque sin anular no puede cambiar de proveedor: antes hay que anular la factura o el cheque | Nada: **corregido** en la [última tanda](ultima-tanda.md). Ya no hace falta la instrucción al personal |
 | P14-A | La unidad devuelta por Mercado Libre que se marca para reparar, descartar o devolver al proveedor se descuenta a mano, con un ajuste de stock, como hoy. **No se desarrolla automatización** | Nada técnico: aplicar el procedimiento de abajo |
 
 ### Procedimiento manual de P14
