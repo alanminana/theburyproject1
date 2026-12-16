@@ -2051,7 +2051,10 @@ namespace TheBuryProject.Services
 
             if (vigente.Id != credito.TipoCambioOrigenId || vigente.Compra != credito.TipoCambioOrigen)
                 throw new CotizacionCambioDuranteOtorgamientoException(
-                    $"La cotización del dólar cambió de {credito.TipoCambioOrigen:N4} a {vigente.Compra:N4} desde que el cliente aceptó el plan. " +
+                    // La aceptación es de un registro de cotización: uno nuevo con el mismo valor también pide aceptarla otra vez (el texto no dice «cambió de X a X»).
+                    (vigente.Compra == credito.TipoCambioOrigen
+                        ? $"Se registró una cotización del dólar nueva (con el mismo valor, {vigente.Compra:N4}) desde que el cliente aceptó el plan. "
+                        : $"La cotización del dólar cambió de {credito.TipoCambioOrigen:N4} a {vigente.Compra:N4} desde que el cliente aceptó el plan. ") +
                     "Volvé a configurar el crédito para mostrarle la cotización nueva y registrar su aceptación.",
                     vigente.Compra, vigente.Id);
         }
