@@ -164,6 +164,56 @@ public class CreditoCuposEnCeroNoFinancianTests
         }
     }
 
+    // Revisión de Codex sobre R-D1: si falta el preset (el del puntaje o el asignado, inactivo), el cupo no se puede
+    // calcular. Un cliente con un límite propio (override, límite manual o monto máximo) no queda «sin límite
+    // configurado»: se rechaza como antes de R-D1, en la validación de la venta y en la de su confirmación.
+    [Theory]
+    [InlineData("override con el preset asignado inactivo")]
+    [InlineData("límite manual con el puntaje sin preset")]
+    [InlineData("monto máximo con el puntaje sin preset")]
+    public async Task ValidacionDeLimiteDesactivada_LimitePropioConElPresetFaltante_NoSeVendeSinLimite_R_D1(string caso)
+    {
+        var (ctx, conn) = CreateContext();
+        await using (ctx) using (conn)
+        {
+            ctx.Set<ConfiguracionCredito>().Add(Config(validarLimite: false));
+            var cliente = ClienteConPuntaje(1, puntaje: 8); // el puntaje 8 no tiene fila de cupo
+            switch (caso)
+            {
+                case "override con el preset asignado inactivo":
+                    var inactivo = await ctx.PuntajesCreditoLimite.FirstAsync(p => p.Puntaje == 4);
+                    inactivo.LimiteMonto = 50_000m;
+                    inactivo.Activo = false;
+                    ctx.ClientesCreditoConfiguraciones.Add(new ClienteCreditoConfiguracion
+                    {
+                        ClienteId = 1, CreditoPresetId = inactivo.Id, LimiteOverride = 300m
+                    });
+                    break;
+                case "límite manual con el puntaje sin preset":
+                    cliente.LimiteCredito = 300m;
+                    break;
+                default:
+                    cliente.MontoMaximoPersonalizado = 300m;
+                    break;
+            }
+            ctx.Clientes.Add(cliente);
+            ctx.Ventas.Add(new Venta
+            {
+                Id = 1, Numero = "V-RD1-1", ClienteId = 1, Estado = EstadoVenta.Presupuesto,
+                TipoPago = TipoPago.CreditoPersonal, FechaVenta = RelojComercial.Sistema.InicioDiaComercial,
+                Subtotal = 500m, Total = 500m
+            });
+            await ctx.SaveChangesAsync();
+            var service = BuildService(ctx);
+
+            var venta = await service.ValidarVentaCreditoPersonalAsync(1, montoVenta: 500m);
+            var confirmacion = await service.ValidarConfirmacionVentaAsync(1);
+
+            Assert.True(venta.NoViable, $"{caso}: la venta no debe quedar sin límite");
+            Assert.True(confirmacion.NoViable, $"{caso}: la confirmación no debe quedar sin límite");
+        }
+    }
+
     [Fact]
     public async Task Contraprueba_ConCupoPositivoLaMismaVentaEsViable()
     {
