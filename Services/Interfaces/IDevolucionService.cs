@@ -39,6 +39,12 @@ public interface IDevolucionService
     /// </summary>
     Task<IReadOnlyList<TheBuryProject.Services.Models.DevolucionPreviewProducto>> ObtenerPreviewDevolucionAsync(int ventaId);
 
+    /// <summary>
+    /// Etapa 2 (decisión 5): parte en dólares billete del reembolso de una devolución. Completada: la registrada en la caja en dólares; pendiente,
+    /// en revisión o aprobada: la que se registraría hoy con la misma regla que <see cref="CompletarDevolucionAsync"/>. Null si no corresponde.
+    /// </summary>
+    Task<TheBuryProject.Services.Moneda.ReembolsoEnDolares?> ObtenerReembolsoEnDolaresAsync(Devolucion devolucion);
+
     // ============================================
     // DETALLES DE DEVOLUCIÓN
     // ============================================

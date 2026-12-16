@@ -82,13 +82,20 @@
                        (dev.Venta.TipoPago == TipoPago.CreditoPersonal || dev.Venta.TipoPago == TipoPago.CuentaCorriente);
     // El backend rechaza completar un reembolso de una venta que no se cobró por caja (datos anteriores a esa regla).
     var reembolsoSinCaja = esReembolso && dev.Venta?.TipoPago is TipoPago.CreditoPersonal or TipoPago.CuentaCorriente or TipoPago.NotaCredito;
+    // Etapa 2 (decisión 5): lo cobrado en dólares billete se devuelve en dólares, a la cotización con que entró; el resto, en pesos.
+    var reembolsoUsd = esReembolso && !reembolsoSinCaja ? Model.ReembolsoEnDolares : null;
+    var reembolsoPesos = dev.TotalDevolucion - (reembolsoUsd?.EquivalentePesos ?? 0m);
     // El vencimiento no cambia el estado guardado de la nota: se muestra con el mismo criterio con que deja de poder usarse.
     var ncVencida = Model.NotaCredito is { Estado: EstadoNotaCredito.Vigente or EstadoNotaCredito.UtilizadaParcialmente } n
         && n.FechaVencimiento < Reloj.AhoraUtc;
     var rowVersionBase64 = Convert.ToBase64String(dev.RowVersion);
     // Completar es terminal (no se puede rechazar, cancelar ni revertir) y, con reembolso, siempre saca efectivo de la caja.
     var mensajeCompletar = $"¿Completar la devolución {dev.NumeroDevolucion}? Se aplican las acciones de stock de cada producto"
-        + (esReembolso && !reembolsoSinCaja ? $" y se registra un egreso en caja por {dev.TotalDevolucion.ToString("C2")}" : "")
+        + (esReembolso && !reembolsoSinCaja
+            ? reembolsoUsd is { } u
+                ? $" y se devuelven US$ {u.MontoUsd.ToString("N2")} en dólares billete" + (reembolsoPesos > 0m ? $" y {reembolsoPesos.ToString("C2")} en pesos" : "")
+                : $" y se registra un egreso en caja por {dev.TotalDevolucion.ToString("C2")}"
+            : "")
         + ". Esta operación no se puede deshacer.";
     var puedeVerVenta = User.TienePermiso("ventas", "view");
     var hayAcciones = canAprobar || canRechazar || canCompletar;
@@ -234,6 +241,10 @@
                                 @if (reembolsoSinCaja)
                                 {
                                     @:Esta venta no se cobró por caja: no admite reembolso en efectivo y completar será rechazado.
+                                }
+                                else if (reembolsoUsd is { } usdAviso)
+                                {
+                                    @:Al completar se devuelven US$ @usdAviso.MontoUsd.ToString("N2") en dólares billete (lo cobrado en dólares, a $ @usdAviso.TipoCambio.ToString("N2"))@(reembolsoPesos > 0m ? $" y se registra un egreso en caja por {reembolsoPesos.ToString("C2")}" : ""). Requiere una caja abierta con esos dólares.
                                 }
                                 else
                                 {
@@ -446,6 +457,20 @@
                                 })
                             </dd>
                         </div>
+                        @if (reembolsoUsd is { } usdPanel)
+                        {
+                            <div class="flex justify-between gap-2">
+                                <dt class="text-[11px] font-semibold text-slate-500">En dólares billete</dt>
+                                <dd class="text-right text-[11px] font-bold tabular-nums text-amber-300">
+                                    US$ @usdPanel.MontoUsd.ToString("N2")
+                                    <span class="block font-semibold text-slate-400">a $ @usdPanel.TipoCambio.ToString("N2") · @(dev.Estado == EstadoDevolucion.Completada ? "caja en dólares" : "estimado")</span>
+                                </dd>
+                            </div>
+                            <div class="flex justify-between gap-2">
+                                <dt class="text-[11px] font-semibold text-slate-500">En pesos</dt>
+                                <dd class="text-right text-[11px] font-bold tabular-nums text-slate-200">@reembolsoPesos.ToString("C2")</dd>
+                            </div>
+                        }
                     }
                 </dl>
                 <div class="mt-2 space-y-2">
@@ -456,6 +481,10 @@
                     else if (!reembolsoSinCaja && dev.Estado is EstadoDevolucion.Pendiente or EstadoDevolucion.EnRevision or EstadoDevolucion.Aprobada)
                     {
                         <p class="text-[11px] leading-relaxed text-slate-400">Al completar la devolución se registra un egreso en la caja abierta del usuario que completa.</p>
+                    }
+                    else if (dev.Estado == EstadoDevolucion.Completada && dev.RegistrarEgresoCaja && reembolsoUsd is not null)
+                    {
+                        <p class="text-[11px] leading-relaxed text-slate-400">El reembolso quedó registrado: los dólares en la caja en dólares@(reembolsoPesos > 0m ? " y los pesos en la caja en pesos" : ""), como movimientos de devolución.</p>
                     }
                     else if (dev.Estado == EstadoDevolucion.Completada && dev.RegistrarEgresoCaja)
                     {

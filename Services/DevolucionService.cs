@@ -84,6 +84,24 @@ public class DevolucionService : IDevolucionService
             .ToListAsync();
     }
 
+    public async Task<Moneda.ReembolsoEnDolares?> ObtenerReembolsoEnDolaresAsync(Devolucion devolucion)
+    {
+        ArgumentNullException.ThrowIfNull(devolucion);
+        if (devolucion.TipoResolucion != TipoResolucionDevolucion.ReembolsoDinero)
+            return null;
+        if (devolucion.Estado == EstadoDevolucion.Completada)
+        {
+            var clave = Moneda.ReembolsoDolares.Clave(devolucion.Id);
+            return await _context.MovimientosCajaDolares.AsNoTracking()
+                .Where(m => m.IdempotencyKey == clave && !m.IsDeleted && m.TipoCambio != null && m.EquivalentePesos != null)
+                .Select(m => new Moneda.ReembolsoEnDolares(m.MontoUsd, m.EquivalentePesos!.Value, m.TipoCambio!.Value))
+                .FirstOrDefaultAsync();
+        }
+        if (devolucion.Estado is not (EstadoDevolucion.Pendiente or EstadoDevolucion.EnRevision or EstadoDevolucion.Aprobada))
+            return null;
+        return await Moneda.ReembolsoDolares.CalcularAsync(_context, devolucion.VentaId, devolucion.Id, devolucion.TotalDevolucion);
+    }
+
     public async Task<Devolucion?> ObtenerDevolucionAsync(int id)
     {
         return await _context.Devoluciones

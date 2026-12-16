@@ -359,7 +359,8 @@ public class DevolucionController : Controller
             Devolucion = devolucion,
             Detalles = devolucion.Detalles.ToList(),
             NotaCredito = devolucion.NotaCredito,
-            RMA = devolucion.RMA
+            RMA = devolucion.RMA,
+            ReembolsoEnDolares = await _devolucionService.ObtenerReembolsoEnDolaresAsync(devolucion)
         };
 
         // RMA: el formulario de solicitud solo se ofrece sobre una devolución aprobada sin RMA, a quien puede crearlo.

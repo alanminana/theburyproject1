@@ -112,6 +112,36 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
     }
 
     [Fact]
+    public async Task DetalleDeLaDevolucion_LoEstimadoAntesEsLoQueSeRegistraAlCompletar()
+    {
+        var apertura = await AbrirAsync(pesos: 200_000m);
+        var venta = await VentaCobradaAsync(apertura.Id, 150_000m);
+        await RecibirAsync(apertura.Id, venta.Id, 60m);
+        var aprobada = await AprobadaAsync(venta, 75_000m);
+
+        var estimado = await _devoluciones.ObtenerReembolsoEnDolaresAsync(aprobada);
+        var completada = await _devoluciones.CompletarDevolucionAsync(aprobada.Id, aprobada.RowVersion);
+        var registrado = await _devoluciones.ObtenerReembolsoEnDolaresAsync(completada);
+
+        Assert.Equal(new ReembolsoEnDolares(30m, 45_000m, Cotizacion), estimado);
+        Assert.Equal(estimado, registrado);
+    }
+
+    [Fact]
+    public async Task DetalleDeLaDevolucion_SinDolares_OSinReembolso_NoInformaParteEnDolares()
+    {
+        var apertura = await AbrirAsync(pesos: 200_000m);
+        var enPesos = await VentaCobradaAsync(apertura.Id, 150_000m);
+        var enDolares = await VentaCobradaAsync(apertura.Id, 150_000m);
+        await RecibirAsync(apertura.Id, enDolares.Id, 100m);
+        var cambio = await AprobadaAsync(enDolares, 150_000m);
+        cambio.TipoResolucion = TipoResolucionDevolucion.CambioMismoProducto;
+
+        Assert.Null(await _devoluciones.ObtenerReembolsoEnDolaresAsync(await AprobadaAsync(enPesos, 50_000m)));
+        Assert.Null(await _devoluciones.ObtenerReembolsoEnDolaresAsync(cambio));
+    }
+
+    [Fact]
     public async Task SinDolaresRecibidos_ElReembolsoSigueTodoEnPesos()
     {
         var apertura = await AbrirAsync(pesos: 200_000m);
