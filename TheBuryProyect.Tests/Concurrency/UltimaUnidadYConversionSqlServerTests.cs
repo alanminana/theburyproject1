@@ -32,6 +32,8 @@ public class UltimaUnidadYConversionSqlServerTests(UltimaUnidadYConversionSqlHos
 
     private static bool InsertaVenta(string sql) => sql.Contains("INSERT INTO [Ventas]", StringComparison.Ordinal);
 
+    private static bool InsertaCotizacion(string sql) => sql.Contains("INSERT INTO [Cotizaciones]", StringComparison.Ordinal);
+
     [SqlServerConcFact(DisplayName = "[CAR-01] dos ventas distintas por la última unidad: confirma una sola, sin stock negativo ni doble ingreso")]
     public async Task UltimaUnidad_DosVentas_ConfirmaUnaSola()
     {
@@ -79,6 +81,90 @@ public class UltimaUnidadYConversionSqlServerTests(UltimaUnidadYConversionSqlHos
         Assert.Single(new[] { conversion, cancelacion }, r => r == "OK");
         Assert.Equal(conversion == "OK" ? (EstadoCotizacion.ConvertidaAVenta, 1) : (EstadoCotizacion.Cancelada, 0),
             await FotoCotizacionAsync(cotizacionId));
+    }
+
+    // R-D2: el reintento con cambios guarda la cotización nueva y cancela la anterior con un UPDATE condicionado a «sigue emitida», en la
+    // misma transacción. Acá ese reintento choca con la conversión de la anterior. Las dos se detienen después de leer y antes de su
+    // primera escritura, y se liberan primero una, primero la otra o a la vez. Si el reemplazo escribe primero, la versión de la fila hace
+    // fallar la conversión entera: no queda venta. Si la conversión escribe primero, el reemplazo ya no la ve emitida y no la toca. Nunca
+    // queda una cotización convertida y cancelada a la vez, ni una venta de una cotización cancelada, y el reintento siempre guarda la nueva.
+    [SqlServerConcFact(DisplayName = "[CAR-53] reintento que reemplaza la cotización contra su conversión: gana una y la convertida nunca queda cancelada ni sin su venta")]
+    public async Task ReemplazoContraConversion_NuncaPisaUnaCotizacionConvertida()
+    {
+        foreach (var primero in new[] { "conversión", "reemplazo", "a la vez" })
+        {
+            var (anterior, clienteId, productoId) = await SembrarCotizacionConDatosAsync();
+            var (pc, pr) = (new GatePlan("conversión", InsertaVenta), new GatePlan("reemplazo", InsertaCotizacion));
+            var tc = EjecutarAsync(s => ConvertirAsync(s, anterior), pc);
+            var tr = EjecutarAsync(s => ReemplazarAsync(s, anterior, clienteId, productoId), pr);
+            try
+            {
+                await LlegarAsync(pc, tc);
+                await LlegarAsync(pr, tr);
+                Assert.False(tc.IsCompleted || tr.IsCompleted, "Una operación terminó antes de que la otra leyera.");
+                if (primero != "a la vez")
+                {
+                    var (plan, tarea) = primero == "conversión" ? (pc, tc) : (pr, tr);
+                    plan.Release.TrySetResult();
+                    await tarea.WaitAsync(TimeSpan.FromSeconds(60));
+                }
+            }
+            finally
+            {
+                pc.Release.TrySetResult();
+                pr.Release.TrySetResult();
+            }
+            var (conversion, reemplazo) = (await tc.WaitAsync(TimeSpan.FromSeconds(60)), await tr.WaitAsync(TimeSpan.FromSeconds(60)));
+            output.WriteLine($"primero {primero}: conversión «{conversion}» | reemplazo «{reemplazo}»");
+
+            Assert.StartsWith("OK ", reemplazo);
+            var nueva = int.Parse(reemplazo[3..]);
+            using var scope = fx.Services.CreateScope();
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var cotizaciones = await ctx.Cotizaciones.AsNoTracking().Where(c => c.Id == anterior || c.Id == nueva).ToDictionaryAsync(c => c.Id);
+            var (vieja, reintento) = (cotizaciones[anterior], cotizaciones[nueva]);
+            var ventasDeLaAnterior = await ctx.Ventas.CountAsync(v => v.CotizacionOrigenId == anterior);
+            var ventasDelCliente = await ctx.Ventas.CountAsync(v => v.ClienteId == clienteId);
+
+            Assert.Equal(EstadoCotizacion.Emitida, reintento.Estado);
+            if (conversion == "OK")
+            {
+                // Ganó la conversión: la anterior queda convertida, con su venta, y sin rastro de un reemplazo que no ocurrió.
+                Assert.Equal((EstadoCotizacion.ConvertidaAVenta, (string?)null, 1, 1),
+                    (vieja.Estado, vieja.MotivoCancelacion, ventasDeLaAnterior, ventasDelCliente));
+            }
+            else
+            {
+                // Ganó el reemplazo: la anterior queda cancelada con su motivo y la conversión no dejó ninguna venta.
+                Assert.Equal((EstadoCotizacion.Cancelada, $"Reemplazada por {reintento.Numero} en un nuevo intento de pasarla a venta", 0, 0),
+                    (vieja.Estado, vieja.MotivoCancelacion, ventasDeLaAnterior, ventasDelCliente));
+            }
+            if (primero == "conversión")
+                Assert.Equal("OK", conversion);
+            if (primero == "reemplazo")
+                Assert.NotEqual("OK", conversion);
+        }
+    }
+
+    private static async Task LlegarAsync(GatePlan plan, Task<string> operacion)
+    {
+        if (await Task.WhenAny(plan.Reached.Task, operacion).WaitAsync(TimeSpan.FromSeconds(60)) != plan.Reached.Task)
+            Assert.Fail($"«{plan.Nombre}» no llegó a escribir ({await operacion}). Comandos:\n" + string.Join("\n", plan.Trace));
+    }
+
+    /// <summary>El reintento del vendedor que guardó la cotización: la nueva, para el mismo cliente, reemplaza a la anterior.</summary>
+    private static async Task<string> ReemplazarAsync(IServiceProvider s, int anterior, int clienteId, int productoId)
+    {
+        var r = await s.GetRequiredService<ICotizacionService>().CrearAsync(new CotizacionCrearRequest
+        {
+            Simulacion = new CotizacionSimulacionRequest
+            {
+                ClienteId = clienteId,
+                Productos = [new CotizacionProductoRequest { ProductoId = productoId, Cantidad = 2 }]
+            },
+            ReemplazaCotizacionId = anterior
+        }, ConcCurrentUser.Usuario);
+        return $"OK {r.Id}";
     }
 
     /// <summary>Detiene la primera antes de escribir, deja correr la segunda (hasta que termine o quede esperando un lock) y libera la primera.</summary>
@@ -134,7 +220,9 @@ public class UltimaUnidadYConversionSqlServerTests(UltimaUnidadYConversionSqlHos
         })).Id;
     }
 
-    private async Task<int> SembrarCotizacionAsync()
+    private async Task<int> SembrarCotizacionAsync() => (await SembrarCotizacionConDatosAsync()).CotizacionId;
+
+    private async Task<(int CotizacionId, int ClienteId, int ProductoId)> SembrarCotizacionConDatosAsync()
     {
         var (clienteId, productoId) = await SembrarAsync(stock: 10m);
         using var scope = fx.Services.CreateScope();
@@ -143,6 +231,7 @@ public class UltimaUnidadYConversionSqlServerTests(UltimaUnidadYConversionSqlHos
         {
             Numero = "COT-CAR-" + Guid.NewGuid().ToString("N")[..10], Fecha = DateTime.UtcNow, Estado = EstadoCotizacion.Emitida,
             ClienteId = clienteId, Subtotal = Precio, TotalBase = Precio, MedioPagoSeleccionado = CotizacionMedioPagoTipo.Efectivo,
+            CreatedBy = ConcCurrentUser.Usuario, // la guardó el mismo vendedor que convierte o reintenta (sin esto el fixture pone «System»)
             Detalles =
             {
                 new CotizacionDetalle
@@ -154,7 +243,7 @@ public class UltimaUnidadYConversionSqlServerTests(UltimaUnidadYConversionSqlHos
         };
         ctx.Cotizaciones.Add(cotizacion);
         await ctx.SaveChangesAsync();
-        return cotizacion.Id;
+        return (cotizacion.Id, clienteId, productoId);
     }
 
     private async Task<(int ClienteId, int ProductoId)> SembrarAsync(decimal stock)
