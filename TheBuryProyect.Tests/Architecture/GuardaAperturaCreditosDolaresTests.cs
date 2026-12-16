@@ -24,10 +24,8 @@ public class GuardaAperturaCreditosDolaresTests
             "la pantalla de confirmación deja pasar el crédito en dólares sin contrato"),
         ("Services/ContratoVentaCreditoService.cs",
             new Regex(@"result\.Errores\.Add\(MotivoContratoDolares\)"),
-            "el contrato y el pagaré en dólares no se pueden emitir"),
-        ("Services/DevolucionService.cs",
-            new Regex(@"Task\s+ValidarCreditoNoVigenteAsync\((?:(?!ConCreditosEnDolares).)*?FirstOrDefaultAsync\(\)", RegexOptions.Singleline),
-            "una venta con crédito en dólares vigente se puede devolver (la consulta no ve créditos en dólares)")
+            "el contrato y el pagaré en dólares no se pueden emitir")
+        // E-05 (devolver una venta con crédito en dólares vigente) se corrigió en la etapa 2: DevolucionCreditoVigenteTests lo prueba.
     ];
 
     private static IReadOnlyList<string> ExcepcionesVigentes() =>

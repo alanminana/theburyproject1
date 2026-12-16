@@ -62,6 +62,8 @@ namespace TheBuryProject.Services.Moneda
             Rec("Services/Documentos/DocumentoService.cs", "4.5", "no emite contratos, pagarés ni recibos de créditos en dólares (C-12): queda como documento no emitido, nunca obligatorio, sin revertir el cobro u otorgamiento; probado"),
             Ado("Services/Documentos/DocumentoConfiguracionService.cs", "4.5", "vista previa: una operación de crédito en dólares solo se previsualiza como DOCUMENTO DE PRUEBA en el laboratorio (nunca emitible); fuera de él se rechaza con el motivo C-12; probado"),
 
+            Ado("Services/DevolucionService.cs", "etapa 2", "E-05: bloquea la devolución de una venta con crédito personal vigente también cuando el crédito está en dólares; solo lee el estado del crédito con ConCreditosEnDolares; probado"),
+
             Ado("Services/Moneda/CajaDolares.cs", "4.8", "recepción de dólares billete por el cobro de una cuota: lee solo el cobro registrado (pesos cobrados, cotización y movimiento de caja) con ConCreditosEnDolares; no recalcula deuda; probado"),
 
             new("Services/PagoCuotaBackfillService.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "-", "reconstruye el ledger histórico: solo existe para créditos en pesos"),

@@ -113,7 +113,9 @@ public class DevolucionService : IDevolucionService
     /// </summary>
     private async Task ValidarCreditoNoVigenteAsync(int ventaId, string accion)
     {
-        var estadoCredito = await _context.Ventas
+        // E-05: el filtro global oculta los créditos en dólares; sin pedirlos, una venta con un crédito en dólares vigente se tomaba como
+        // «sin crédito» y se devolvía con la deuda intacta. Solo se lee el estado del crédito.
+        var estadoCredito = await _context.Ventas.ConCreditosEnDolares()
             .AsNoTracking()
             .Where(v => v.Id == ventaId && !v.IsDeleted && v.CreditoId != null)
             .Select(v => v.Credito != null && !v.Credito.IsDeleted ? (EstadoCredito?)v.Credito.Estado : null)
