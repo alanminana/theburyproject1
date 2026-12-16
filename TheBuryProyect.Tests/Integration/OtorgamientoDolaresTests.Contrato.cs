@@ -212,6 +212,21 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.StartsWith(DocumentoDolares.LeyendaProvisoria, recibo);
     }
 
+    [Fact]
+    public void LeyendaProvisoria_EnUnDocumentoAdministrativo_VaDespuesDeLaMarca_QueSigueSiendoLaPrimeraLinea()
+    {
+        // QA del laboratorio: con la leyenda antes de @@admin el contrato y el pagaré de referencia se imprimían con el formato equivocado.
+        var admin = DocumentoDolares.ConLeyendaProvisoria("@@admin\n** Contrato\nCuerpo");
+        Assert.True(DocumentoLayout.EsAdministrativo(admin));
+        Assert.StartsWith("@@admin" + Environment.NewLine + DocumentoDolares.LeyendaProvisoria, admin);
+        Assert.EndsWith(DocumentoDolares.LeyendaProvisoria, admin);
+        Assert.Contains("** Contrato\nCuerpo", admin);
+
+        var comun = DocumentoDolares.ConLeyendaProvisoria("CONTRATO\nCuerpo");
+        Assert.False(DocumentoLayout.EsAdministrativo(comun));
+        Assert.StartsWith(DocumentoDolares.LeyendaProvisoria, comun);
+    }
+
     [Theory]
     [InlineData("1", "Un Dólar Estadounidense")]
     [InlineData("120.5", "Ciento Veinte Dólares Estadounidenses con 50/100")]

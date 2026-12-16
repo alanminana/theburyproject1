@@ -41,8 +41,22 @@ namespace TheBuryProject.Services.Documentos
             => requeridas is null ? null : string.Join(",", requeridas.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Where(r => !VariablesSoloPesos.Contains(r)));
 
-        /// <summary>El texto emitido lleva la leyenda provisoria al principio y al final mientras C-12 no esté resuelto.</summary>
+        /// <summary>
+        /// El texto emitido lleva la leyenda provisoria al principio y al final mientras C-12 no esté resuelto. En un documento administrativo la
+        /// marca <c>@@admin</c> sigue siendo la primera línea (si no, se imprimiría con otro formato).
+        /// </summary>
         public static string ConLeyendaProvisoria(string texto)
-            => LeyendaProvisoria + Environment.NewLine + Environment.NewLine + texto + Environment.NewLine + Environment.NewLine + LeyendaProvisoria;
+        {
+            var nl = Environment.NewLine;
+            var cola = nl + nl + LeyendaProvisoria;
+            if (!DocumentoLayout.EsAdministrativo(texto))
+                return LeyendaProvisoria + nl + nl + texto + cola;
+
+            var marca = texto.IndexOf(DocumentoLayout.MarcaAdministrativo, StringComparison.OrdinalIgnoreCase);
+            var finLinea = texto.IndexOf('\n', marca);
+            var cabecera = finLinea < 0 ? texto : texto[..(finLinea + 1)];
+            var resto = finLinea < 0 ? string.Empty : texto[(finLinea + 1)..];
+            return cabecera.TrimEnd('\r', '\n') + nl + LeyendaProvisoria + nl + nl + resto + cola;
+        }
     }
 }
