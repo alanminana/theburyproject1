@@ -72,7 +72,7 @@ file sealed class StubCreditoDisponibleF4 : ICreditoDisponibleService
 public class FiscalConciliacionF4Tests : IDisposable
 {
     private readonly SqliteConnection _connection;
-    private readonly AppDbContext _context;
+    private protected readonly AppDbContext _context;
     private readonly IMapper _mapper;
     private readonly CajaService _caja;
     private readonly VentaService _ventas;
@@ -124,7 +124,7 @@ public class FiscalConciliacionF4Tests : IDisposable
 
     // ───────────────────────── siembra ─────────────────────────
 
-    private sealed record Escenario(
+    private protected sealed record Escenario(
         Cliente Cliente, Producto A, Producto B,
         int V1, int V2, int V3, int V4, int V5, int DevolucionId, int Cuota1Id, int Cuota2Id, int Cuota3Id);
 
@@ -163,7 +163,7 @@ public class FiscalConciliacionF4Tests : IDisposable
         return venta.Id;
     }
 
-    private async Task<Escenario> SeedEscenarioAsync()
+    private protected async Task<Escenario> SeedEscenarioAsync()
     {
         var n = Interlocked.Increment(ref _n);
         var cat = new Categoria { Codigo = $"CF4{n}", Nombre = $"Cat F4 {n}" };
@@ -553,8 +553,8 @@ public class FiscalConciliacionF4Tests : IDisposable
     [Fact]
     public async Task Devolucion_VentaConCentavosTruncados_DevolverTodoReintegraExactamenteLoCobrado()
     {
-        // 3 × 333,33 = 999,99 → el total cobrado se trunca a 999 (criterio vigente). Devolver las 3 unidades debe reintegrar
-        // 999,00 (lo cobrado), nunca 999,99: un reembolso mayor que el ingreso no cierra contra Caja.
+        // 3 × 333,33 = 999,99 → el total cobrado se lleva a pesos con el criterio vigente: V1 trunca (999) y V2 redondea (1.000). Devolver las
+        // 3 unidades debe reintegrar exactamente lo cobrado, nunca 999,99: un reembolso distinto del ingreso no cierra contra Caja.
         var n = Interlocked.Increment(ref _n);
         var cat = new Categoria { Codigo = $"CT{n}", Nombre = $"Cat T {n}" };
         var marca = new Marca { Codigo = $"MT{n}", Nombre = $"Marca T {n}" };
@@ -569,7 +569,7 @@ public class FiscalConciliacionF4Tests : IDisposable
 
         var ventaId = await CrearConfirmarYFacturarAsync(Vm(cliente.Id, TipoPago.Efectivo, (prod.Id, 3, 333.33m)));
         var venta = await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == ventaId);
-        Assert.Equal(999m, venta.Total);
+        Assert.Equal(CriterioFiscalRegistry.Vigente.TruncarAPesos(3 * 333.33m), venta.Total);
         Assert.Equal(venta.Total, venta.Subtotal + venta.IVA);
 
         var dev = await _devoluciones.CrearDevolucionAsync(
@@ -604,7 +604,9 @@ public class FiscalConciliacionF4Tests : IDisposable
             reintegrado += dev.TotalDevolucion;
         }
 
-        Assert.Equal(999m, reintegrado);
+        // Las tres parciales suman exactamente lo cobrado (V1: 999; V2: 1.000).
+        Assert.Equal((await _context.Ventas.AsNoTracking().FirstAsync(v => v.Id == ventaId)).Total, reintegrado);
+        Assert.Equal(CriterioFiscalRegistry.Vigente.TruncarAPesos(3 * 333.33m), reintegrado);
     }
 
     // ───────────────────────── 7c. nota de crédito interna ─────────────────────────
