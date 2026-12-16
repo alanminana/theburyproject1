@@ -12,6 +12,9 @@ public sealed class CobroDolaresFormulario
     public const string Pesos = "ARS";
     public const string Dolares = "USD";
 
+    /// <summary>Etapa 2 (decisión 4): pago mixto, una parte en dólares billete y el resto en pesos en efectivo.</summary>
+    public const string PesosYDolares = "MIX";
+
     public string? Moneda { get; set; }
 
     [TheBuryProject.Validation.MontoSinAmbiguedad]
@@ -23,7 +26,10 @@ public sealed class CobroDolaresFormulario
     /// <summary>Clave de la recepción (idempotencia), generada al mostrar el formulario.</summary>
     public Guid? Clave { get; set; }
 
-    public bool EligioDolares => string.Equals(Moneda, Dolares, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Recibe dólares billete: todo en dólares o una parte con el resto en pesos.</summary>
+    public bool EligioDolares => EligioMixto || string.Equals(Moneda, Dolares, StringComparison.OrdinalIgnoreCase);
+
+    public bool EligioMixto => string.Equals(Moneda, PesosYDolares, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Null si se cobra en pesos. Lanza InvalidOperationException si eligió dólares y faltan datos.</summary>
     public CobroDolaresConfirmacion? ACobro()
@@ -38,6 +44,6 @@ public sealed class CobroDolaresFormulario
             throw new InvalidOperationException("Falta la cotización del dólar: recargá la pantalla y volvé a confirmar.");
         if (Clave is not { } clave || clave == Guid.Empty)
             throw new InvalidOperationException("La clave de la operación no es válida: recargá la pantalla y volvé a confirmar.");
-        return new CobroDolaresConfirmacion(usd, cotizacion, clave);
+        return new CobroDolaresConfirmacion(usd, cotizacion, clave, RestoEnPesos: EligioMixto);
     }
 }

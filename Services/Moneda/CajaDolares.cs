@@ -71,13 +71,17 @@ namespace TheBuryProject.Services.Moneda
         bool ExigeCubrirTodo = false,
         // Fase 4.9: venta pactada en USD cobrada al confirmar. Los billetes cubren el total PACTADO en dólares (no su equivalente redondeado
         // en pesos) y el excedente en dólares vuelve en pesos a la misma cotización.
-        decimal? TotalPactadoUsd = null);
+        decimal? TotalPactadoUsd = null,
+        // Etapa 2 (decisión 4, pagos mixtos): «Pesos y dólares» al confirmar una venta. Los billetes cubren una parte (sin vuelto) y el resto se cobró
+        // en pesos en la misma confirmación: no queda un cobro en dólares pendiente. Solo como primera recepción de la venta.
+        bool RestoEnPesos = false);
 
     /// <summary>
     /// Moneda de cobro elegida ANTES de confirmar una venta en efectivo: los dólares billete se reciben en la misma transacción que la confirmación
     /// (ingreso en pesos, cambio y dólares), así nunca queda un ingreso en pesos que no ocurrió.
     /// </summary>
-    public sealed record CobroDolaresConfirmacion(decimal MontoUsd, int CotizacionAceptadaId, Guid IdempotencyKey);
+    /// <param name="RestoEnPesos">Etapa 2 (decisión 4): pago mixto; los dólares cubren una parte y el resto se cobra en pesos en efectivo.</param>
+    public sealed record CobroDolaresConfirmacion(decimal MontoUsd, int CotizacionAceptadaId, Guid IdempotencyKey, bool RestoEnPesos = false);
 
     /// <summary>
     /// Fase 4.9 (D49-P1): anticipo de una venta pactada en USD financiada con crédito, pagado en dólares billete al confirmar la venta. Se recibe en
@@ -411,15 +415,36 @@ namespace TheBuryProject.Services.Moneda
             if (pendiente.PendientePesos <= 0m)
                 throw new InvalidOperationException("Esta operación ya está cubierta: no queda importe en pesos por recibir en dólares.");
 
-            // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse, por su total pactado. Recibirlos después (pago mixto o
-            // posterior) tendría una diferencia de cambio sin regla definida (C-13).
+            // Etapa 2: el pago mixto se registra al confirmar la venta (es su primera recepción): así lo cobrado en pesos queda fijo y otra recepción
+            // no puede volver a convertirlo.
+            if (pedido.RestoEnPesos)
+            {
+                if (pedido.ExigeCubrirTodo || pedido.VentaId is not { } ventaMixta)
+                    throw new InvalidOperationException("El pago en pesos y dólares se registra al confirmar una venta.");
+                if (await context.MovimientosCajaDolares.AsNoTracking()
+                        .AnyAsync(m => m.VentaId == ventaMixta && !m.IsDeleted && m.MovimientoCajaPesosId != null, cancellationToken))
+                    throw new InvalidOperationException("El pago en pesos y dólares se registra al confirmar la venta: esta venta ya recibió dólares.");
+            }
+
+            // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse (por su total pactado o, desde la etapa 2, una parte con el resto en
+            // pesos, a la cotización del pacto). Recibirlos después tendría otra cotización que la del pacto.
             if (pedido.VentaId is { } ventaUsdId && pedido.TotalPactadoUsd is null
                 && await context.Ventas.AsNoTracking().AnyAsync(v => v.Id == ventaUsdId && v.MonedaComercial == CodigoMoneda.USD, cancellationToken))
                 throw new InvalidOperationException(
-                    "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla. Los pagos mixtos o posteriores de ventas en dólares no están definidos.");
+                    "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla, todos o una parte con «Pesos y dólares». Recibirlos después usaría otra cotización que la del pacto.");
 
             decimal equivalente, vuelto, aplicado;
-            if (pedido.TotalPactadoUsd is { } pactadoUsd)
+            if (pedido.TotalPactadoUsd is { } pactadoUsdMixto && pedido.RestoEnPesos)
+            {
+                // Pago mixto de una venta en USD: los billetes cubren su equivalente a la cotización del pacto y el resto se cobró en pesos.
+                aplicado = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
+                if (pedido.MontoUsd >= pactadoUsdMixto || aplicado >= pendiente.PendientePesos)
+                    throw new InvalidOperationException(
+                        $"Los dólares (US$ {pedido.MontoUsd:N2}) cubren todo el total pactado (US$ {pactadoUsdMixto:N2}): elegí «Dólares billete».");
+                vuelto = 0m;
+                equivalente = aplicado;
+            }
+            else if (pedido.TotalPactadoUsd is { } pactadoUsd)
             {
                 if (pedido.MontoUsd < pactadoUsd)
                     throw new InvalidOperationException(
@@ -431,6 +456,9 @@ namespace TheBuryProject.Services.Moneda
             else
             {
                 equivalente = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
+                if (pedido.RestoEnPesos && equivalente >= pendiente.PendientePesos)
+                    throw new InvalidOperationException(
+                        $"Los dólares (US$ {pedido.MontoUsd:N2} = ${equivalente:N2}) cubren todo el total (${pendiente.PendientePesos:N2}): elegí «Dólares billete».");
                 vuelto = Math.Max(0m, equivalente - pendiente.PendientePesos);
                 aplicado = equivalente - vuelto;
             }
@@ -463,7 +491,7 @@ namespace TheBuryProject.Services.Moneda
                     declaracion.FechaResolucion = ahora;
                 }
             }
-            else if (declaracion is null)
+            else if (declaracion is null && !pedido.RestoEnPesos)
             {
                 context.CobrosDolaresPendientes.Add(NuevaDeclaracion(pedido.AperturaCajaId, pedido.VentaId, pedido.PagoCuotaId, pendiente.Operacion, usuario, ahora));
             }

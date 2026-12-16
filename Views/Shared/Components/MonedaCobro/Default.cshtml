@@ -23,6 +23,9 @@
         <label class="inline-flex items-center gap-2 text-white">
             <input type="radio" name="@(p).Moneda" value="@CobroDolaresFormulario.Dolares" data-moneda-cobro-opcion /> Dólares billete
         </label>
+        <label class="inline-flex items-center gap-2 text-white">
+            <input type="radio" name="@(p).Moneda" value="@CobroDolaresFormulario.PesosYDolares" data-moneda-cobro-opcion /> Pesos y dólares
+        </label>
     </div>
     <p id="@(id)-ayuda" class="mt-1 text-xs text-slate-400">La venta sigue en pesos y se factura en pesos; elegí cómo paga el cliente.</p>
     <input type="hidden" name="@(p).CotizacionId" value="@Model.Condiciones.CotizacionId" data-moneda-cobro-cotizacion />
@@ -34,9 +37,12 @@
         <p id="@(id)-calculo" class="text-xs text-slate-300" aria-live="polite" data-moneda-cobro-calculo>
             Cotización $&nbsp;@Model.Condiciones.TipoCambio.ToString("N2", ar) (@Model.Condiciones.OrigenCotizacion).
         </p>
-        <p class="text-xs text-slate-400" data-moneda-cobro-condiciones>
+        <p class="text-xs text-slate-400" data-moneda-cobro-condiciones="USD">
             Los dólares tienen que cubrir todo el total; el vuelto se entrega en pesos y debe ser menor a US$&nbsp;@Model.Condiciones.VueltoMaximoUsd.ToString("N2", ar)
-            ($&nbsp;@vueltoMaximoPesos.ToString("N2", ar)). Para un pago mixto elegí «Pesos» y recibí los dólares desde el detalle de la venta.
+            ($&nbsp;@vueltoMaximoPesos.ToString("N2", ar)).
+        </p>
+        <p class="text-xs text-slate-400" data-moneda-cobro-condiciones="MIX" hidden>
+            Los dólares cubren una parte, sin vuelto, y el resto se cobra en pesos en efectivo en esta misma confirmación.
         </p>
     </div>
 </fieldset>

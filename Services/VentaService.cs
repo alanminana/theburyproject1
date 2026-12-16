@@ -1381,12 +1381,17 @@ namespace TheBuryProject.Services
         {
             var recepciones = await _context.MovimientosCajaDolares.AsNoTracking()
                 .Where(m => m.VentaId == id && !m.IsDeleted && m.MovimientoCajaPesosId != null)
-                .Select(m => new { m.IdempotencyKey, m.MontoUsd, m.TipoCambioCotizacionId })
+                .Select(m => new { m.IdempotencyKey, m.MontoUsd, m.TipoCambioCotizacionId, m.EquivalentePesos, m.VueltoPesos })
                 .ToListAsync();
+            // Etapa 2: también el modo. Un pago mixto dejó los dólares cubriendo menos que lo cobrado; uno en dólares, todo.
+            var cobradoEnCaja = recepciones.Count == 1 && cobroDolares is not null
+                ? (await _context.MovimientosCaja.AsNoTracking().Where(IngresoVentaCaja.Directo(id)).Select(m => m.Monto).ToListAsync()).Sum()
+                : 0m;
             var cobroCompatible = cobroDolares is null
                 ? recepciones.Count == 0
                 : recepciones.Count == 1 && recepciones[0].IdempotencyKey == cobroDolares.IdempotencyKey
-                    && recepciones[0].MontoUsd == cobroDolares.MontoUsd && recepciones[0].TipoCambioCotizacionId == cobroDolares.CotizacionAceptadaId;
+                    && recepciones[0].MontoUsd == cobroDolares.MontoUsd && recepciones[0].TipoCambioCotizacionId == cobroDolares.CotizacionAceptadaId
+                    && ((recepciones[0].EquivalentePesos ?? 0m) - (recepciones[0].VueltoPesos ?? 0m) < cobradoEnCaja) == cobroDolares.RestoEnPesos;
             if (!cobroCompatible)
                 throw new InvalidOperationException(MensajeClaveConfirmacionReutilizada);
 
@@ -1551,9 +1556,11 @@ namespace TheBuryProject.Services
                             throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
                         await _cajaDolares!.RecibirAsync(
                             new RecepcionDolares(aperturaActiva.Id, cobroDolares.MontoUsd, venta.Id, null,
-                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: true,
+                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: !cobroDolares.RestoEnPesos,
                                 // Fase 4.9: venta en USD: los billetes cubren el total PACTADO en dólares.
-                                TotalPactadoUsd: venta.MonedaComercial == CodigoMoneda.USD ? venta.TotalPactadoUsd : null),
+                                TotalPactadoUsd: venta.MonedaComercial == CodigoMoneda.USD ? venta.TotalPactadoUsd : null,
+                                // Etapa 2 (decisión 4): «Pesos y dólares»: el resto ya ingresó en pesos con el movimiento de la venta.
+                                RestoEnPesos: cobroDolares.RestoEnPesos),
                             usuario);
                     }
                 }
