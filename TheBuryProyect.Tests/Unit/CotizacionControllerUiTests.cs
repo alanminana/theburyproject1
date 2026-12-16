@@ -52,6 +52,23 @@ public sealed class CotizacionControllerUiTests
         Assert.DoesNotContain(parameterTypes, t => t.Name.Contains("Stock", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("Cotizacion", "Index_tw.cshtml")]
+    [InlineData("Venta", "Create_tw.cshtml")]
+    [InlineData("Venta", "Edit_tw.cshtml")]
+    public void VistasConElCotizador_CarganMonedaCobro_AntesDelSimulador(string carpeta, string vista)
+    {
+        // Etapa 2 (QA del laboratorio): «Nueva Venta» incluye el cotizador y el asistente con el bloque de moneda de cobro, pero no cargaba
+        // moneda-cobro.js: el bloque quedaba oculto y la venta en efectivo no se podía cobrar en dólares billete ni en pesos y dólares.
+        var html = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", carpeta, vista));
+
+        var monedaCobro = html.IndexOf("~/js/moneda-cobro.js", StringComparison.Ordinal);
+        var simulador = html.IndexOf("~/js/cotizacion-simulador.js", StringComparison.Ordinal);
+        Assert.True(monedaCobro >= 0, $"{carpeta}/{vista} no carga moneda-cobro.js");
+        // Edit no carga el simulador (la venta ya existe); donde está, lo usa al abrir el modal y tiene que encontrarlo cargado.
+        Assert.True(simulador < 0 || simulador > monedaCobro, $"{carpeta}/{vista}: moneda-cobro.js tiene que cargar antes que cotizacion-simulador.js");
+    }
+
     [Fact]
     public void View_ConsumeApiCotizacionYScriptPropio()
     {

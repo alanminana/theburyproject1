@@ -35,6 +35,9 @@ namespace TheBuryProject.Services
                 ? new Dictionary<string, VentaRef>(StringComparer.OrdinalIgnoreCase)
                 : await _context.Ventas
                     .AsNoTracking()
+                    // E-06 (etapa 2): sin el opt-in, el filtro SoloPesosFijos deja v.Credito en null para un crédito en dólares y la referencia
+                    // pierde la cantidad de cuotas. Solo se lee CantidadCuotas; la venta conserva su filtro de borrado lógico.
+                    .ConCreditosEnDolares()
                     .Where(v => numerosVenta.Contains(v.Numero))
                     .Select(v => new VentaRef(
                         v.Id,

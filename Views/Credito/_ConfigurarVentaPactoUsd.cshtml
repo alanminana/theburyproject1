@@ -6,7 +6,10 @@
 *@
 @if (Model.VentaEnDolares)
 {
-    var enBilletes = Model.AnticipoBilleteUsd is > 0m;
+    // Etapa 2 (decisión 4, pagos mixtos): «Pesos y dólares billete»: la parte en pesos va en el campo «Anticipo» y los billetes se suman.
+    var mixto = Model.AnticipoMixto;
+    var enBilletes = Model.AnticipoBilleteUsd is > 0m && !mixto;
+    var conBilletes = enBilletes || mixto;
     var fecha = Model.VentaCotizacionPactadaFechaUtc is { } f
         ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(f, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy HH:mm")
         : null;
@@ -32,18 +35,25 @@
                 <input type="radio" name="pacto-anticipo-moneda" id="rad-anticipo-billetes" value="USD" checked="@enBilletes" data-pacto-anticipo-moneda />
                 <label for="rad-anticipo-billetes">Anticipo en dólares billete</label>
             </div>
+            <div>
+                <input type="radio" name="pacto-anticipo-moneda" id="rad-anticipo-mixto" value="MIX" checked="@mixto" data-pacto-anticipo-moneda />
+                <label for="rad-anticipo-mixto">Anticipo en pesos y dólares billete</label>
+            </div>
         </div>
-        <div class="@(enBilletes ? "" : "hidden")" style="max-width:280px" data-pacto-billete-campo>
+        <input type="hidden" name="AnticipoMixto" value="true" disabled="@(!mixto)" data-pacto-anticipo-mixto />
+        <div class="@(conBilletes ? "" : "hidden")" style="max-width:280px" data-pacto-billete-campo>
             <label for="txt-anticipo-usd" class="label">Dólares billete del anticipo</label>
             <div class="field-money field-money--usd">
                 <span class="cur">US$</span>
                 <input type="number" step="0.01" min="0" class="field" id="txt-anticipo-usd" name="AnticipoBilleteUsd"
                        value="@Model.AnticipoBilleteUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                       disabled="@(!enBilletes)" inputmode="decimal" data-pacto-billete />
+                       disabled="@(!conBilletes)" inputmode="decimal" data-pacto-billete />
             </div>
-            <p class="hint" style="margin-top:.35rem">Se cobran al confirmar la venta, en la caja en dólares; el anticipo en pesos es su equivalente.</p>
+            <p class="hint @(mixto ? "hidden" : "")" style="margin-top:.35rem" data-pacto-billete-ayuda="USD">Se cobran al confirmar la venta, en la caja en dólares; el anticipo en pesos es su equivalente.</p>
+            <p class="hint @(mixto ? "" : "hidden")" style="margin-top:.35rem" data-pacto-billete-ayuda="MIX">Se cobran al confirmar la venta, en la caja en dólares, junto con la parte en pesos que indicás en «Anticipo».</p>
         </div>
         <dl class="kv" data-pacto-resumen aria-live="polite">
+            <div class="kv-row @(mixto ? "" : "hidden")" data-pacto-anticipo-total><dt>Anticipo total en pesos</dt><dd class="num" data-pacto-anticipo-pesos>—</dd></div>
             <div class="kv-row"><dt>Anticipo en dólares</dt><dd class="num" data-pacto-anticipo-usd>—</dd></div>
             <div class="kv-row"><dt>Capital a financiar en dólares</dt><dd class="num" data-pacto-capital-usd>—</dd></div>
         </dl>

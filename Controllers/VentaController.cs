@@ -1422,7 +1422,8 @@ namespace TheBuryProject.Controllers
                 return bloqueos;
             }
 
-            if (!credito.EnDolares && !credito.ContratoGenerado)
+            // Etapa 2 (E-04): también en dólares.
+            if (!credito.ContratoGenerado)
                 bloqueos.Add("Falta generar e imprimir el contrato del crédito (lo hace quien preparó la venta).");
 
             if (credito.EnDolares && !string.IsNullOrWhiteSpace(autorizacionDolaresInvalidada))
@@ -1596,25 +1597,10 @@ namespace TheBuryProject.Controllers
                     new { id = venta.CreditoId.Value, ventaId = venta.Id, returnUrl = returnToVentaDetailsUrl });
             }
 
-            // REGLA 3.5: Crédito configurado → contrato obligatorio antes de confirmar
+            // REGLA 3.5: Crédito configurado → contrato obligatorio antes de confirmar. Etapa 2 (E-04): también en dólares (su contrato se emite donde
+            // C-12 está abierto; fuera de ahí un crédito en dólares tampoco se otorga).
             var contratoGenerado = await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(id);
-            if (!contratoGenerado && credito?.Modalidad == ModalidadCredito.Dolares)
-            {
-                // Fase 4.6 (C-12): el contrato y el pagaré de un crédito en dólares no se pueden generar (cláusulas sin aprobar). Solo con la compuerta
-                // REAL abierta para otorgar (laboratorio + habilitación) se confirma sin contrato; ConfirmarVentaCreditoAsync vuelve a exigir compuerta,
-                // permiso, plan y cotización. Fuera del laboratorio esto nunca abre.
-                var motivoDolares = _compuertaDolares is null
-                    ? ReglaInstalacionDolares.MotivoNoAutorizada
-                    : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
-                if (motivoDolares is not null)
-                {
-                    _logger.LogWarning("Confirmar(POST) venta {Id}: crédito en dólares sin contrato y compuerta cerrada ({Motivo})", id, motivoDolares);
-                    TempData["Error"] = motivoDolares;
-                    return RedirectToAction(nameof(Details), new { id });
-                }
-                _logger.LogInformation("Confirmar(POST) venta {Id}: crédito en dólares de laboratorio, sin contrato legal (C-12)", id);
-            }
-            else if (!contratoGenerado)
+            if (!contratoGenerado)
             {
                 _logger.LogInformation(
                     "Confirmar(POST) venta {Id}: contrato no generado, redirigiendo a Preparar",
@@ -2331,6 +2317,7 @@ namespace TheBuryProject.Controllers
             }
 
             var viewModel = FacturaComprobanteBuilder.Build(factura);
+            viewModel.CobroEnDolares = await TheBuryProject.Services.Moneda.CobroEnDolaresComprobante.TextoAsync(_context, factura.VentaId);
             return View("ComprobanteFactura_tw", viewModel);
         }
 

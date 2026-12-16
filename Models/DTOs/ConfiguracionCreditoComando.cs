@@ -57,6 +57,12 @@ namespace TheBuryProject.Models.DTOs
         /// <summary>Fase 4.9 (D49-P1): dólares billete del anticipo de una venta pactada en USD (null: anticipo en pesos).</summary>
         public decimal? AnticipoBilleteUsd { get; init; }
 
+        /// <summary>
+        /// Etapa 2 (decisión 4, pagos mixtos): el anticipo es <see cref="Anticipo"/> en pesos MÁS <see cref="AnticipoBilleteUsd"/> en billetes. Sin esto,
+        /// con billetes, <see cref="Anticipo"/> es solo el equivalente mostrado y no cuenta.
+        /// </summary>
+        public bool AnticipoMixto { get; init; }
+
         /// <summary>Fase 4.9: cotización del pacto con la que se mostraron los importes de la financiación.</summary>
         public int? CotizacionPactoMostradaId { get; init; }
     }

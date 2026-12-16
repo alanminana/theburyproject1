@@ -21,17 +21,14 @@ namespace TheBuryProject.Controllers
         private readonly ILogger<ContratoVentaCreditoController> _logger;
         private readonly IDescuentoVisibilidadService _descuentoVisibilidad;
         private readonly IDocumentosEmitidosTracker? _tracker;
-        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _laboratorio;
 
         public ContratoVentaCreditoController(
             IContratoVentaCreditoService contratoService,
             ICurrentUserService currentUser,
             ILogger<ContratoVentaCreditoController> logger,
             IDescuentoVisibilidadService descuentoVisibilidad,
-            IDocumentosEmitidosTracker? tracker = null,
-            TheBuryProject.Services.Moneda.IInstalacionDolares? laboratorio = null)
+            IDocumentosEmitidosTracker? tracker = null)
         {
-            _laboratorio = laboratorio;
             _descuentoVisibilidad = descuentoVisibilidad;
             _tracker = tracker;
             _contratoService = contratoService;
@@ -55,11 +52,8 @@ namespace TheBuryProject.Controllers
                 var validacion = await _contratoService.ValidarDatosParaGenerarAsync(ventaId);
                 ViewBag.DatosFaltantes = validacion.EsValido ? new List<string>() : validacion.Errores;
                 ViewBag.ClienteId = validacion.ClienteId;
-                // Fase 4.6 (C-12): un crédito en dólares no tiene contrato ni pagaré aprobados. Solo en el laboratorio se ofrece la vista previa de PRUEBA y
-                // confirmar sin contrato (VentaController vuelve a exigir la compuerta real). Fuera del laboratorio queda solo el motivo C-12.
-                ViewBag.CreditoDolaresLaboratorioId = validacion.CreditoEnDolaresId is int idUsd && _laboratorio?.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.ContratosYPagares) is null && _laboratorio is not null
-                    ? idUsd
-                    : (int?)null;
+                // Etapa 2 (C-12): en el laboratorio el contrato de un crédito en dólares se genera como cualquier otro (texto provisorio); fuera de él
+                // los datos faltantes traen el motivo C-12.
             }
             else
             {

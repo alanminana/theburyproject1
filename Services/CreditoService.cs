@@ -2808,11 +2808,14 @@ namespace TheBuryProject.Services
                     }
                 }
 
-                var contratoExistente = await _context.ContratosVentaCredito
+                // Etapa 2 (C-12): también el contrato de un crédito en dólares (el filtro global lo ocultaría y quedaría vigente con los importes viejos).
+                var contratoExistente = await _context.ContratosVentaCredito.ConCreditosEnDolares()
                     .FirstOrDefaultAsync(c => c.VentaId == cmd.VentaId.Value);
                 if (contratoExistente != null)
                 {
-                    contratoExistente.IsDeleted = true;
+                    // El contrato y el pagaré emitidos para el contrato invalidado tienen los importes viejos: se cancelan con él.
+                    await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contratoExistente, _currentUserService?.GetUsername() ?? "Sistema",
+                        DateTime.UtcNow, $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.");
                     _logger.LogWarning(
                         "Contrato {NumeroContrato} invalidado por re-configuración del crédito {CreditoId} (venta {VentaId})",
                         contratoExistente.NumeroContrato, cmd.CreditoId, cmd.VentaId.Value);
@@ -2922,7 +2925,7 @@ namespace TheBuryProject.Services
         {
             if (venta is null || venta.MonedaComercial != CodigoMoneda.USD)
             {
-                if (cmd.AnticipoBilleteUsd is not null)
+                if (cmd.AnticipoBilleteUsd is not null || cmd.AnticipoMixto)
                     throw RechazoPactoUsd("El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
                 return null;
             }
@@ -2948,7 +2951,7 @@ namespace TheBuryProject.Services
             Moneda.PactoVentaUsd.AnticipoPacto anticipo;
             try
             {
-                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(cmd.Anticipo, cmd.AnticipoBilleteUsd, cotizacion);
+                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(cmd.Anticipo, cmd.AnticipoBilleteUsd, cotizacion, cmd.AnticipoMixto);
             }
             catch (InvalidOperationException ex)
             {

@@ -12,6 +12,8 @@ namespace TheBuryProject.ViewModels
         public FacturaComprobanteTotalesViewModel Totales { get; set; } = new();
         /// <summary>Fase 4.9: «Operación pactada en US$ …» de una venta en dólares; null en las de pesos.</summary>
         public string? ReferenciaMonedaComercial { get; set; }
+        /// <summary>Etapa 2 (pagos mixtos): lo recibido en dólares billete; null si la venta no recibió dólares.</summary>
+        public string? CobroEnDolares { get; set; }
         // Fase 16.6: desglose por grupo cuando hay pagos por ítem. Vacío si todos los detalles usan TipoPago global.
         public List<FacturaComprobanteGrupoPagoViewModel> GruposPagoPorItem { get; set; } = new();
     }

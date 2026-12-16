@@ -103,6 +103,8 @@ namespace TheBuryProject.Services.Models
     internal sealed class CreditoSnapshot
     {
         public string Numero { get; init; } = string.Empty;
+        /// <summary>Etapa 2 (C-12): importes del plan en dólares estadounidenses.</summary>
+        public bool EnDolares { get; init; }
         public int CantidadCuotas { get; init; }
         public decimal MontoCuota { get; init; }
         public decimal TotalAPagar { get; init; }
@@ -115,6 +117,8 @@ namespace TheBuryProject.Services.Models
         public int NumeroCuota { get; init; }
         public decimal MontoCapital { get; init; }
         public decimal MontoInteres { get; init; }
+        /// <summary>Gastos financiados de la cuota (créditos en dólares); <see cref="MontoTotal"/> los incluye.</summary>
+        public decimal MontoGastos { get; init; }
         public decimal MontoTotal { get; init; }
         public DateTime FechaVencimiento { get; init; }
     }

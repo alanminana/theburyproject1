@@ -33,7 +33,7 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.Equal(4_000m, ctx.Valores["credito.gastosDeclaradosPesos"]);
         Assert.True((decimal)ctx.Valores["credito.interesUsd"]! > 0m);
         Assert.Equal(10m, ctx.Valores["credito.tasaUsd"]);
-        Assert.Contains("Texto de PRUEBA", (string)ctx.Valores["credito.condicionesPago"]!);
+        Assert.Contains("Texto PROVISORIO", (string)ctx.Valores["credito.condicionesPago"]!);   // etapa 2: C-12 sin resolver
         Assert.Equal(new[] { 2m, 2m }, ctx.Colecciones["cuotasUsd"].Select(c => (decimal)c["gastosUsd"]!));
         Assert.Equal((decimal)ctx.Valores["credito.totalUsd"]! - 1m, ctx.Valores["credito.saldoCuotasUsd"]);   // con interés y gastos, no solo capital
         var cobro = Assert.Single(ctx.Colecciones["cobrosDolares"]);

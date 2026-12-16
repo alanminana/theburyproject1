@@ -35,7 +35,7 @@ public class DescuentoVisibilidadService : IDescuentoVisibilidadService
     // ilegible se trata cerrado: no se puede probar que no tenga descuentos.
     private async Task<bool> ContratoLegadoEmitidoConDescuentosAsync(int ventaId)
     {
-        var snapshots = await _context.ContratosVentaCredito.AsNoTracking()
+        var snapshots = await _context.ContratosVentaCredito.ConCreditosEnDolares().AsNoTracking()
             .Where(c => c.VentaId == ventaId && !c.IsDeleted)
             .Select(c => c.DatosSnapshotJson)
             .ToListAsync();

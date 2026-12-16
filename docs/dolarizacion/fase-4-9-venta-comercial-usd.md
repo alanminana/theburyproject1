@@ -54,6 +54,7 @@ No se fusionó, no se desplegó, no se migró ninguna base real. La revaluación
 - **D49-03 — cobertura con billetes.** Se mide en US$ contra el total pactado (no contra su equivalente en pesos redondeado). Vuelto =
   `(US$ recibidos − US$ pactados) × cotización`, en pesos, con el tope de vuelto de la fase 4.8.
 - **D49-04 — sin cobros posteriores ni mixtos.** Una venta de contado en USD no admite recepciones de dólares posteriores ni pagos mixtos.
+  *Reemplazada en cuanto a los pagos mixtos por la decisión 4 del propietario (2026-12-14): ver [etapa-2.md](etapa-2.md). Las recepciones posteriores siguen sin admitirse.*
 - **D49-05 — medios admitidos.** Efectivo, transferencia, tarjeta de débito, tarjeta de crédito, Mercado Pago y, desde el lote 5, crédito
   personal. Cheques, cuenta corriente y nota de crédito siguen bloqueados con un mensaje explícito.
 
@@ -223,7 +224,7 @@ se edita desde la interfaz.
 | VP-06 diferencia de cambio | Contador (C-13) | No se generan diferencias: pacto, anticipo, factura y cobro usan la misma cotización. |
 | VP-07 devoluciones y notas de crédito de ventas en USD | Contador + propietario | **Bloqueadas** en `DevolucionService` con un mensaje (verificado en el navegador). |
 | Cotización de facturación de una venta financiada | Contador | Provisorio: la del pacto. |
-| Pagos mixtos (parte en pesos, parte en dólares) | Propietario + contador | Bloqueados (D49-04); el anticipo es en pesos **o** en billetes. |
+| Pagos mixtos (parte en pesos, parte en dólares) | Propietario | Resuelto (decisión 4, 2026-12-14) y programado en la etapa 2: al confirmar y en el anticipo. |
 | Mención del pacto en US$ en la factura fiscal | Contador | Solo en el comprobante interno («Operación pactada en US$ …»). |
 | Quitar `ventas.invoice` al Vendedor en bases existentes (el seeder solo agrega) | Propietario | Procedimiento preparado (`permisos-circuito-venta.ps1`), probado en clon; **no aplicado** en producción. |
 | Resumen por alícuota del modal de factura frente a los totales de cabecera | Contador | Diagnosticado, sin cambio de código (ver «Diagnóstico del resumen por alícuota»). |
@@ -233,11 +234,11 @@ se edita desde la interfaz.
 
 ## Diagnóstico del resumen por alícuota
 
-El resumen por alícuota del modal de factura y los totales de cabecera salen del mismo criterio fiscal vigente (`CriterioFiscal` V1:
-`TruncarAPesos` = `Math.Floor`). El total de la venta se trunca a pesos enteros; el resumen reparte ese total entero entre las alícuotas y la
+El resumen por alícuota del modal de factura y los totales de cabecera salen del mismo criterio fiscal de la venta (`CriterioFiscal` V1:
+`TruncarAPesos` = `Math.Floor`; V2: redondeo comercial). El total de la venta se trunca a pesos enteros; el resumen reparte ese total entero entre las alícuotas y la
 cabecera suma los netos e IVA calculados por línea con centavos, de modo que puede aparecer una diferencia de centavos entre ambos. No es un
 defecto de la dolarización (ocurre igual en pesos) ni se introdujo ningún criterio nuevo. **Excepción:** el resumen no incluye el recargo del
-medio de pago; en una venta con recargo la diferencia es el recargo completo, no centavos. Cambiar el redondeo o el reparto es una decisión
+medio de pago; en una venta con recargo la diferencia es el recargo completo, no centavos (desde la etapa 2 la pantalla lo aclara junto al resumen, E-03). Cambiar el redondeo o el reparto es una decisión
 fiscal: queda pendiente con el contador, junto con la cotización de facturación de las ventas financiadas.
 
 ## Garantías técnicas

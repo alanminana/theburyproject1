@@ -62,6 +62,9 @@ public class DevolucionDetallesViewModel
     public NotaCredito? NotaCredito { get; set; }
     public RMA? RMA { get; set; }
 
+    /// <summary>Etapa 2 (decisión 5): parte del reembolso que se devuelve (o se devolvió) en dólares billete, si la venta se cobró así.</summary>
+    public TheBuryProject.Services.Moneda.ReembolsoEnDolares? ReembolsoEnDolares { get; set; }
+
     [Display(Name = "Observaciones Internas")]
     [StringLength(500)]
     public string? ObservacionesInternas { get; set; }

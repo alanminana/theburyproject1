@@ -40,6 +40,9 @@
     <script src="~/js/credito-module.js" asp-append-version="true"></script>
     <script src="~/js/venta-page-wizard.js" asp-append-version="true"></script>
     <script src="~/js/venta-create.js" asp-append-version="true"></script>
+    @* Moneda de cobro (pesos, dólares billete o ambos) del modal «Confirmar Mi Venta» y del asistente: sin este script el bloque queda oculto
+       y la venta solo se cobra en pesos. Mismo lugar que en Edit_tw.cshtml; carga antes que cotizacion-simulador.js, que lo usa. *@
+    <script src="~/js/moneda-cobro.js" asp-append-version="true"></script>
     <script src="~/js/venta-moneda-comercial.js" asp-append-version="true"></script>
     @* Paso Envío: lee window.ventaInicial (ya sembrado por venta-page-wizard.js arriba)
        y escucha la selección de cliente que dispara venta-create.js. *@

@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Moneda;
 
@@ -51,7 +52,7 @@ namespace TheBuryProject.Controllers
                     N(f.UsdPunitorio), N(f.PesosPunitorio), N(f.AjusteMedioPago), N(f.Cobrado),
                     T(string.Join(" | ", f.Comprobantes.Select(c => $"{c.Tipo} {c.Numero} {c.Fecha:yyyy-MM-dd}")))));
             var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-            return File(bytes, "text/csv; charset=utf-8", $"diferencias-de-cambio-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
+            return File(bytes, "text/csv; charset=utf-8", $"diferencias-de-cambio-{DateTime.UtcNow.AHoraComercial():yyyyMMdd-HHmm}.csv");
         }
 
         [HttpPost("Vincular")]

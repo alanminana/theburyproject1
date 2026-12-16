@@ -22,20 +22,30 @@ namespace TheBuryProject.Services.Documentos
         public const string LeyendaPrueba =
             "DOCUMENTO DE PRUEBA — LABORATORIO — SIN VALIDEZ LEGAL NI FISCAL. Los textos de los créditos en dólares no están aprobados (C-12).";
 
-        /// <summary>Solo durante <see cref="ConstruirPruebaDolaresAsync"/>: las consultas ven los créditos en dólares.</summary>
+        /// <summary>Solo mientras se arma el contexto de un crédito en dólares: las consultas ven los créditos en dólares.</summary>
         private bool _pruebaDolares;
+        private readonly IInstalacionDolares? _instalacion;
 
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
         private readonly AppDbContext _context;
         private readonly IPlanCuotasProyector? _proyector;
         private readonly IRelojComercial _reloj;
 
-        public DocumentoContextoBuilder(AppDbContext context, IPlanCuotasProyector? proyector = null, IRelojComercial? reloj = null)
+        public DocumentoContextoBuilder(AppDbContext context, IPlanCuotasProyector? proyector = null, IRelojComercial? reloj = null,
+            IInstalacionDolares? instalacion = null)
         {
             _context = context;
             _proyector = proyector;
             _reloj = reloj ?? RelojComercial.Sistema;
+            _instalacion = instalacion;
         }
+
+        /// <summary>
+        /// Etapa 2 (C-12): los documentos de un crédito en dólares se emiten donde su criterio está abierto (laboratorio, o resuelto por el asesor
+        /// legal). Sin instalación conocida, cerrado: es lo seguro.
+        /// </summary>
+        public static bool DocumentosEnDolaresHabilitados(IInstalacionDolares? instalacion)
+            => instalacion is not null && instalacion.MotivoCriterioPendiente(CriterioPendienteDolares.ContratosYPagares) is null;
 
         public async Task<DocumentoContexto> ConstruirAsync(string evento, DocumentoOrigen origen)
         {
@@ -43,9 +53,13 @@ namespace TheBuryProject.Services.Documentos
                 ?? throw new DocumentoException(DocumentoErrores.ContextoIncompleto, $"Evento documental desconocido: {evento}.");
 
             // Fase 4.5 (C-12): sin esta comprobación el filtro SoloPesosFijos haría que el crédito en dólares de la venta «desaparezca» y el documento
-            // saliera como si fuera una venta sin crédito. Se rechaza de forma explícita.
+            // saliera como si fuera una venta sin crédito. Etapa 2: donde el criterio está abierto se arma el contexto en dólares; si no, se rechaza.
             if (!_pruebaDolares && await EsOperacionEnDolaresAsync(origen))
-                throw new DocumentoException(DocumentoErrores.CreditoEnDolares, MotivoC12);
+            {
+                if (!DocumentosEnDolaresHabilitados(_instalacion))
+                    throw new DocumentoException(DocumentoErrores.CreditoEnDolares, MotivoC12);
+                return await ConstruirConDolaresAsync(evento, origen, prueba: false);
+            }
 
             var ctx = new DocumentoContexto { Ancla = info.Ancla };
             var empresa = await AplicarEmpresaAsync(ctx);
@@ -405,6 +419,7 @@ namespace TheBuryProject.Services.Documentos
 
         public static void AplicarDatosCredito(DocumentoContexto ctx, Credito? credito, IEnumerable<PlanCuotaProyectada> plan)
         {
+            ctx.Set(DocumentoDolares.Marca, false);   // un crédito en dólares lo pone en true después (AplicarDolaresAsync)
             ctx.Set("credito.numero", credito?.Numero);
             ctx.Set("credito.total", credito?.TotalAPagar);
             ctx.Set("credito.saldo", credito?.SaldoPendiente);
@@ -580,12 +595,17 @@ namespace TheBuryProject.Services.Documentos
             if (!await EsOperacionEnDolaresAsync(origen))
                 throw new DocumentoException(DocumentoErrores.Operacion, "La vista previa de prueba en dólares es solo para operaciones de créditos en dólares.");
 
+            return await ConstruirConDolaresAsync(evento, origen, prueba: true);
+        }
+
+        private async Task<DocumentoContexto> ConstruirConDolaresAsync(string evento, DocumentoOrigen origen, bool prueba)
+        {
             _pruebaDolares = true;
             try
             {
                 var ctx = await ConstruirAsync(evento, origen);
                 if (ctx.CreditoId is int creditoId)
-                    await AplicarDolaresAsync(ctx, creditoId);
+                    await AplicarDolaresAsync(ctx, creditoId, prueba, await PlanProyectadoAsync(ctx, creditoId));
                 return ctx;
             }
             finally
@@ -594,29 +614,66 @@ namespace TheBuryProject.Services.Documentos
             }
         }
 
+        /// <summary>Antes de confirmar la venta el crédito todavía no tiene cuotas: el plan en dólares es el proyectado (el mismo que luego se persiste).</summary>
+        private async Task<IReadOnlyList<PlanCuotaProyectada>?> PlanProyectadoAsync(DocumentoContexto ctx, int creditoId)
+        {
+            if (_proyector is null || ctx.VentaId is not int ventaId
+                || await _context.Cuotas.ConCreditosEnDolares().AnyAsync(c => c.CreditoId == creditoId && !c.IsDeleted))
+                return null;
+            var venta = await VentaCompleta().FirstOrDefaultAsync(v => v.Id == ventaId && !v.IsDeleted);
+            return venta?.Credito is { } credito ? await _proyector.ObtenerPlanAsync(venta, credito) : null;
+        }
+
+        /// <summary>
+        /// Etapa 2 (C-12): datos en dólares sobre un contexto ya armado en pesos (lo usa el contrato, que arma el suyo desde su snapshot y le pasa el
+        /// plan del snapshot: el documento muestra exactamente lo que el contrato registró).
+        /// </summary>
+        public Task AplicarCreditoEnDolaresAsync(DocumentoContexto ctx, int creditoId, IReadOnlyList<PlanCuotaProyectada> plan)
+            => AplicarDolaresAsync(ctx, creditoId, prueba: false, plan);
+
         /// <summary>
         /// Datos en dólares de un documento de prueba (C-12, estructura seleccionada): capital y plan en US$, anticipo en pesos (ya cargado como entrega inicial),
         /// cotización de origen con su fecha, equivalente INFORMATIVO en pesos a esa cotización (no es deuda en pesos) y, por cada cobro, los pesos efectivamente
         /// cobrados, los dólares cancelados y la cotización de ese cobro. Los importes en pesos congelados del crédito se vacían para que nadie los lea como deuda.
         /// </summary>
-        private async Task AplicarDolaresAsync(DocumentoContexto ctx, int creditoId)
+        private async Task AplicarDolaresAsync(DocumentoContexto ctx, int creditoId, bool prueba, IReadOnlyList<PlanCuotaProyectada>? planProyectado)
         {
             var credito = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
                 .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted).OrderBy(cu => cu.NumeroCuota)).ThenInclude(cu => cu.Pagos)
                 .AsSplitQuery()
                 .FirstAsync(c => c.Id == creditoId);
             var cuotas = credito.Cuotas.Where(c => !c.IsDeleted).OrderBy(c => c.NumeroCuota).ToList();
+            // Etapa 2: sin cuotas todavía (contrato antes de confirmar), el plan proyectado hace de cuotas pendientes.
+            var proyectadas = cuotas.Count == 0 && planProyectado is { Count: > 0 }
+                ? planProyectado.Select(p => new Cuota
+                {
+                    NumeroCuota = p.Numero, FechaVencimiento = p.Vencimiento, Estado = EstadoCuota.Pendiente,
+                    MontoCapitalUsd = p.Capital, MontoInteresUsd = p.Interes, MontoGastosUsd = p.Gastos, MontoTotalUsd = p.Total, MontoPagadoUsd = 0m
+                }).ToList()
+                : null;
+            if (proyectadas is not null)
+                cuotas = proyectadas;
             var origen = credito.TipoCambioOrigen ?? 0m;
             var capitalUsd = credito.MontoFinanciadoUsd ?? 0m;
             var equivalenteOrigen = origen > 0m ? CreditoDolaresCalculador.ImporteEnPesos(capitalUsd, origen) : (decimal?)null;
+            // Mientras C-12 no esté resuelto, todo documento de un crédito en dólares es provisorio (y la vista previa, además, de prueba).
+            var provisorio = prueba || !CriteriosPendientesDolares.Registro[CriterioPendienteDolares.ContratosYPagares].Resuelto;
+            var totalUsd = cuotas.Sum(c => c.MontoTotalUsd ?? 0m);
 
-            ctx.Set("documento.esPrueba", true);
-            ctx.Set("documento.leyendaPrueba", LeyendaPrueba);
+            ctx.Set("documento.esPrueba", prueba);
+            ctx.Set("documento.leyendaPrueba", prueba ? LeyendaPrueba : null);
+            ctx.Set(DocumentoDolares.MarcaProvisoria, !prueba && provisorio);
+            ctx.Set("documento.leyendaProvisoria", !prueba && provisorio ? DocumentoDolares.LeyendaProvisoria : null);
+            ctx.Set(DocumentoDolares.Marca, true);
             ctx.Set("credito.modalidad", "Dólares");
             ctx.Set("credito.capitalUsd", capitalUsd);
             ctx.Set("credito.capitalUsdFormato", FormatoUsd.Texto(capitalUsd));
-            ctx.Set("credito.totalUsd", cuotas.Sum(c => c.MontoTotalUsd ?? 0m));
-            ctx.Set("credito.totalUsdFormato", FormatoUsd.Texto(cuotas.Sum(c => c.MontoTotalUsd ?? 0m)));
+            ctx.Set("credito.totalUsd", totalUsd);
+            ctx.Set("credito.totalUsdFormato", FormatoUsd.Texto(totalUsd));
+            ctx.Set("credito.totalUsdLetras", NumeroALetras.ImporteDolares(totalUsd));
+            ctx.Set("credito.importeCuotaUsd", cuotas.FirstOrDefault()?.MontoTotalUsd);
+            ctx.Set("credito.importeCuotaUsdFormato", cuotas.FirstOrDefault()?.MontoTotalUsd is { } primera ? FormatoUsd.Texto(primera) : null);
+            ctx.Set("credito.fechaPrimeraCuota", cuotas.FirstOrDefault()?.FechaVencimiento.Date ?? credito.FechaPrimeraCuota?.Date);
             ctx.Set("credito.saldoUsd", credito.SaldoPendienteUsd ?? 0m);
             ctx.Set("credito.saldoUsdFormato", FormatoUsd.Texto(credito.SaldoPendienteUsd ?? 0m));
             // Cierre 4.7: SaldoPendienteUsd es el capital pendiente; lo que resta pagar de las cuotas incluye interés y gastos financiados.
@@ -638,8 +695,8 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("credito.cantidadCuotas", credito.CantidadCuotas);
             ctx.Set("credito.condicionesPago",
                 $"{credito.CantidadCuotas} cuota{(credito.CantidadCuotas == 1 ? "" : "s")} mensual{(credito.CantidadCuotas == 1 ? "" : "es")} en dólares estadounidenses, " +
-                "pagaderas en pesos al dólar oficial comprador vigente el día de cada pago; cada pago cancela primero los punitorios aplicados y después la cuota. " +
-                "Texto de PRUEBA: no es una cláusula aprobada.");
+                "pagaderas en pesos al dólar oficial comprador vigente el día de cada pago; cada pago cancela primero los punitorios aplicados y después la cuota." +
+                (provisorio ? " Texto PROVISORIO: no es una cláusula aprobada (C-12)." : ""));
             ctx.Set("credito.cotizacionOrigen", origen);
             ctx.Set("credito.cotizacionOrigenFormato", origen.ToString("N4", Cultura));
             // 4.6: la fecha del dato se guarda en UTC; el documento la muestra en el día comercial (Argentina).

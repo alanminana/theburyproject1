@@ -39,8 +39,8 @@ namespace TheBuryProject.Services.Moneda
     /// A10 (T7): registro único, en código, de los criterios fiscales, contables y legales pendientes. Todos nacen sin resolver. Cuando el propietario, el
     /// contador o el asesor legal decidan, una PR pone <c>Resuelto = true</c> citando la decisión: ninguna configuración, permiso ni autorización de la
     /// instalación lo hace. Hasta entonces la superficie queda abierta solo en el laboratorio. Ya bloqueadas por código aparte, sin depender de este registro:
-    /// devoluciones y notas de crédito de ventas en dólares (VP-07), pagos mixtos, cuenta corriente y cheques en dólares, acuerdos de pago y
-    /// refinanciaciones (C-09).
+    /// cuenta corriente, cheques y notas de crédito como medio de pago de una venta en dólares, cancelación anticipada (C-06), acuerdos de pago y
+    /// refinanciaciones (C-09). Etapa 2: los pagos mixtos y las devoluciones de ventas en dólares (VP-07) ya no están bloqueados (decisiones 4 y 5).
     /// </summary>
     public static class CriteriosPendientesDolares
     {

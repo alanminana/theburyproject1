@@ -342,7 +342,7 @@ namespace TheBuryProject.Controllers
             try
             {
                 var data = await generarDatos();
-                var fileName = $"{nombreReporte}_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
+                var fileName = $"{nombreReporte}_{DateTime.UtcNow.AHoraComercial():yyyyMMdd_HHmmss}.xlsx";   // P-1: hora comercial
                 return File(data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (NotImplementedException)
@@ -363,7 +363,7 @@ namespace TheBuryProject.Controllers
             try
             {
                 var data = await generarDatos();
-                var fileName = $"{nombreReporte}_{DateTime.UtcNow:yyyyMMdd_HHmmss}.pdf";
+                var fileName = $"{nombreReporte}_{DateTime.UtcNow.AHoraComercial():yyyyMMdd_HHmmss}.pdf";   // P-1: hora comercial
                 return File(data, "application/pdf", fileName);
             }
             catch (NotImplementedException)

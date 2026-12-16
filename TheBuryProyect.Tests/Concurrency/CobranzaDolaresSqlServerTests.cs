@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +21,8 @@ namespace TheBuryProject.Tests.Concurrency;
 // ---------------------------------------------------------------------------------------------
 // Fase 4.2/4.3 — otorgamiento y cobranza de créditos en dólares con SERVICIOS REALES contra SQL Server real (migraciones completas, CHECK reales,
 // aislamiento serializable, bloqueos de moneda). Solo se reemplaza la compuerta general (cerrada por los lectores pendientes y por el entorno de
-// laboratorio) por una que aplica la MISMA regla de cotización y autorización; todo lo demás es el código de producción.
+// laboratorio) por una que aplica la MISMA regla de cotización y autorización, y la comprobación del contrato emitido (ver el fixture); todo lo
+// demás es el código de producción.
 // Mismo gate que los demás harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL con catálogo «qa_fin_conc*».
 // ---------------------------------------------------------------------------------------------
 
@@ -51,6 +53,15 @@ public sealed class CobranzaDolaresSqlHostFixture : ConcSqlHostFixture
     {
         services.RemoveAll<ICompuertaCreditosDolarizados>();
         services.AddScoped<ICompuertaCreditosDolarizados, CompuertaLaboratorioSimulada>();
+        // Etapa 2 (E-04): confirmar exige el contrato también en dólares. Emitirlo de verdad pide plantillas, el criterio C-12 abierto y un PDF en
+        // disco, ajenos a lo que miden estas pruebas; igual que en ConfigurarVsConfirmar, «generado» = existe un contrato vigente de la venta.
+        services.RemoveAll<IContratoVentaCreditoService>();
+        services.AddScoped<IContratoVentaCreditoService>(sp =>
+        {
+            var proxy = DispatchProxy.Create<IContratoVentaCreditoService, ContratoVigenteEnBdProxy>();
+            ((ContratoVigenteEnBdProxy)(object)proxy).Context = sp.GetRequiredService<AppDbContext>();
+            return proxy;
+        });
     }
 }
 
@@ -524,6 +535,30 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
             return "OK(configurado)";
         }));
 
+    /// <summary>Etapa 2 (E-04): el contrato emitido, después de configurar (configurar invalida uno previo), como en el flujo real.</summary>
+    private async Task SembrarContratoEmitidoAsync(VentaSemilla s)
+    {
+        using var scope = _fx.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var sufijo = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        var clienteId = await ctx.Ventas.AsNoTracking().Where(v => v.Id == s.VentaId).Select(v => v.ClienteId).FirstAsync()
+                        ?? throw new InvalidOperationException("La venta sembrada no tiene cliente.");
+        var plantilla = new PlantillaContratoCredito
+        {
+            Nombre = "Plantilla " + sufijo, NombreVendedor = "QA", DomicilioVendedor = "QA", CiudadFirma = "QA",
+            Jurisdiccion = "QA", TextoContrato = "x", TextoPagare = "x"
+        };
+        ctx.PlantillasContratoCredito.Add(plantilla);
+        await ctx.SaveChangesAsync();
+        ctx.ContratosVentaCredito.Add(new ContratoVentaCredito
+        {
+            VentaId = s.VentaId, CreditoId = s.CreditoId, ClienteId = clienteId, PlantillaContratoCreditoId = plantilla.Id,
+            NumeroContrato = "CT" + sufijo, NumeroPagare = "PG" + sufijo, UsuarioGeneracion = "qa",
+            TextoContratoSnapshot = "x", TextoPagareSnapshot = "x", DatosSnapshotJson = "{}"
+        });
+        await ctx.SaveChangesAsync();
+    }
+
     private Task<string> Confirmar(int ventaId) =>
         Task.Run(() => EjecutarAsync(null, async sp => $"OK({await sp.GetRequiredService<IVentaService>().ConfirmarVentaCreditoAsync(ventaId)})"));
 
@@ -536,6 +571,7 @@ public class CobranzaDolaresSqlServerTests : IClassFixture<CobranzaDolaresSqlHos
 
         var configurado = await Configurar(s, cotizacionId);
         Assert.True(Ok(configurado), configurado);
+        await SembrarContratoEmitidoAsync(s);                          // E-04: sin el contrato emitido, confirmar se rechaza
 
         var confirmar = await Task.WhenAll(Confirmar(s.VentaId), Confirmar(s.VentaId));
         _out.WriteLine(string.Join(" | ", confirmar));

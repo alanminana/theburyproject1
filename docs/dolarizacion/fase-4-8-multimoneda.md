@@ -122,10 +122,11 @@ sin el signo `$` no se convierte. Una pantalla nueva que muestre cotizaciones de
 - **D48-01 — Cómo entran los dólares de una operación en pesos.** Aplicado: *cambio vinculado a la operación* (la venta sigue en pesos y se
   factura en pesos; la caja registra el cambio). Alternativas: (a) cobrar la venta directamente en USD como medio de pago (exige cambiar
   facturación, devoluciones y reportes por medio de pago; afecta D-14); (b) no vincular el cambio a la operación (pierde la trazabilidad).
-  Las devoluciones siguen en pesos (D-14 sin cambios).
+  Las devoluciones siguen en pesos (D-14 sin cambios). *Etapa 2: la decisión 5 del propietario (2026-12-14) reemplaza a D-14 para lo cobrado
+  en dólares billete, que se devuelve en dólares; ver [etapa-2.md](etapa-2.md).*
 - **D48-02 — Vuelto.** Aplicado: *vuelto en pesos, menor al equivalente de US$ 100.* Alternativas: (a) sin vuelto (solo dólares exactos o
   pago mixto); (b) vuelto en dólares (exige cambio chico en USD y complica el arqueo). Pendiente de validar con el propietario si el tope
-  de US$ 100 es el adecuado.
+  de US$ 100 es el adecuado. *Etapa 2: vuelto siempre en pesos (decisión 3) y pagos mixtos permitidos (decisión 4, 2026-12-14).*
 - **D48-03 — Moneda comercial de la venta.** Aplicado: *la venta sigue en ARS* y se factura en pesos. Facturar en dólares es una decisión
   **fiscal pendiente del contador** (no se inventan criterios fiscales). Los créditos en dólares ya tienen USD como moneda comercial.
 

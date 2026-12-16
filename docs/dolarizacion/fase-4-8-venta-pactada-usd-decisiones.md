@@ -8,7 +8,7 @@ falta antes de construirlo, con alternativas y una recomendación por punto. Amp
 No se inventan tasas ni criterios fiscales: donde la decisión es contable, fiscal o legal, la recomendación es solo técnica (qué deja el
 sistema más simple y auditable) y la decisión queda del contador o del asesor legal.
 
-## Qué existe hoy y qué no
+## Qué existía el 2026-12-04 y qué no
 
 | Pieza | Estado |
 |---|---|

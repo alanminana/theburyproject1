@@ -7,9 +7,10 @@ namespace TheBuryProject.Services
 {
     /// <summary>Cuota proyectada de un crédito cuyo plan todavía no está persistido.</summary>
     /// <param name="Moneda">Unidad de cuenta de <paramref name="Capital"/>, <paramref name="Interes"/> y <paramref name="Total"/>: pesos fijos (siempre, hasta la fase 4) o dólares.</param>
+    /// <param name="Gastos">Gastos financiados de la cuota (créditos en dólares, 4.7): <paramref name="Total"/> los incluye.</param>
     public sealed record PlanCuotaProyectada(
         int Numero, decimal Capital, decimal Interes, decimal Total, DateTime Vencimiento, string Estado = "Pendiente",
-        ModalidadCredito Moneda = ModalidadCredito.PesosFijos);
+        ModalidadCredito Moneda = ModalidadCredito.PesosFijos, decimal Gastos = 0m);
 
     public interface IPlanCuotasProyector
     {
@@ -45,7 +46,7 @@ namespace TheBuryProject.Services
                 return persistidas
                     .Select(c => new PlanCuotaProyectada(
                         c.NumeroCuota, c.MontoCapitalUsd ?? 0m, c.MontoInteresUsd ?? 0m, c.MontoTotalUsd ?? 0m,
-                        c.FechaVencimiento, c.Estado.ToString(), ModalidadCredito.Dolares))
+                        c.FechaVencimiento, c.Estado.ToString(), ModalidadCredito.Dolares, c.MontoGastosUsd ?? 0m))
                     .ToList();
             }
 
@@ -68,11 +69,13 @@ namespace TheBuryProject.Services
                     credito.MontoFinanciadoUsd!.Value, 0m, credito.CantidadCuotas, credito.TasaInteres, 0m, fechaUsd,
                     cuotasSinRecargo: sinRecargoUsd);
 
+                // Etapa 2 (C-12): con los gastos financiados, igual que VentaService.GenerarCuotasCreditoEnDolares (el contrato muestra lo que se persiste).
                 var planUsd = new List<PlanCuotaProyectada>();
-                foreach (var item in simulacionUsd.Cuotas)
+                foreach (var item in CreditoDolaresCalculador.PlanConGastos(
+                             simulacionUsd.Cuotas.Select(c => (c.NumeroCuota, c.Capital, c.Interes)), credito.GastosAdministrativosUsd ?? 0m))
                 {
                     planUsd.Add(new PlanCuotaProyectada(item.NumeroCuota, item.Capital, item.Interes, item.Total, fechaUsd,
-                        Moneda: ModalidadCredito.Dolares));
+                        Moneda: ModalidadCredito.Dolares, Gastos: item.Gastos));
                     fechaUsd = fechaUsd.AddMonths(1);
                 }
 

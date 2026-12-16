@@ -4,6 +4,10 @@
     var tituloFactura = $"Factura {Model.Factura.Tipo} {Model.Factura.Numero}";
     var leyendaInterna = TheBuryProject.Helpers.ComprobanteInternoLeyenda.Texto;
 }
+@functions {
+    // «$ 1.590,00» no se parte entre el símbolo y el importe al cortar la línea.
+    private static string SinCortarImportes(string? texto) => (texto ?? string.Empty).Replace("$ ", "$\u00A0");
+}
 <!doctype html>
 <html lang="es">
 <head>
@@ -260,12 +264,23 @@
             font-size: 14px;
         }
 
-        .total-row:last-child {
+        /* last-of-type: las notas de moneda (<p>) van después del Total y no le quitan el resaltado. */
+        .total-row:last-of-type {
             border-bottom: 0;
             background: #111827;
             color: #ffffff;
             font-size: 18px;
             font-weight: 800;
+        }
+
+        .referencia-moneda {
+            margin: 0;
+            padding: 8px 12px;
+            border-top: 1px solid #d1d5db;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #374151;
+            text-wrap: pretty;
         }
 
         .notes {
@@ -350,7 +365,7 @@
             }
 
             /* Sin "imprimir fondos" el Total (texto blanco sobre fondo oscuro) quedaba ilegible: en papel va en negro con filete. */
-            .total-row:last-child {
+            .total-row:last-of-type {
                 background: #ffffff;
                 color: #111827;
                 border-top: 2px solid #111827;
@@ -596,7 +611,11 @@
             <div class="total-row"><span>Total</span><strong>@Model.Totales.Total.ToString("C2")</strong></div>
             @if (!string.IsNullOrWhiteSpace(Model.ReferenciaMonedaComercial))
             {
-                <p class="referencia-moneda" data-comprobante-moneda-comercial>@Model.ReferenciaMonedaComercial</p>
+                <p class="referencia-moneda" data-comprobante-moneda-comercial>@SinCortarImportes(Model.ReferenciaMonedaComercial)</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.CobroEnDolares))
+            {
+                <p class="referencia-moneda" data-comprobante-cobro-dolares>@SinCortarImportes(Model.CobroEnDolares)</p>
             }
         </section>
 

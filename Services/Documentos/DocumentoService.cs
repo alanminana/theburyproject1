@@ -29,6 +29,7 @@ namespace TheBuryProject.Services.Documentos
         private readonly IRelojComercial _reloj;
         private readonly ILogger<DocumentoService> _logger;
         private readonly IDocumentosEmitidosTracker? _tracker;
+        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _instalacion;
 
         public DocumentoService(
             AppDbContext context,
@@ -39,8 +40,10 @@ namespace TheBuryProject.Services.Documentos
             ISeguridadAuditoriaService auditoria,
             IRelojComercial reloj,
             ILogger<DocumentoService> logger,
-            IDocumentosEmitidosTracker? tracker = null)
+            IDocumentosEmitidosTracker? tracker = null,
+            TheBuryProject.Services.Moneda.IInstalacionDolares? instalacion = null)
         {
+            _instalacion = instalacion;
             _tracker = tracker;
             _context = context;
             _contextoBuilder = contextoBuilder;
@@ -87,7 +90,9 @@ namespace TheBuryProject.Services.Documentos
 
             // Fase 4.5 (C-12): un crédito en dólares no tiene textos legales aprobados. No se emite NINGÚN documento definitivo (contrato, pagaré, recibo):
             // queda registrado como no emitido, nunca obligatorio, y el flujo que disparó el evento (cobro u otorgamiento) no se revierte por esto.
-            if (request.Contexto is null && await EsOperacionDeCreditoEnDolaresAsync(request.Origen, ct))
+            // Etapa 2: donde el criterio está abierto (laboratorio, o resuelto) sí se emiten, con su contexto en dólares y texto provisorio.
+            if (request.Contexto is null && !DocumentoContextoBuilder.DocumentosEnDolaresHabilitados(_instalacion)
+                && await EsOperacionDeCreditoEnDolaresAsync(request.Origen, ct))
             {
                 _logger.LogWarning("Evento documental {Evento}: operación de un crédito en dólares; no se emiten documentos (C-12).", evento);
                 resultado.Errores.Add(new DocumentoErrorItem(DocumentoErrores.CreditoEnDolares, DocumentoContextoBuilder.MotivoC12, null, null, false));
@@ -656,7 +661,22 @@ namespace TheBuryProject.Services.Documentos
                 provisorio.Set("documento.numeroPagare", "(sin asignar)");
                 provisorio.Set("recibo.numero", "(sin asignar)");
 
-                var faltantes = VariablesFaltantes(item.Version.VariablesRequeridas, item.Version.Contenido, provisorio);
+                // Etapa 2 (C-12): una plantilla que trata la deuda sin sección en dólares imprimiría pesos; no se emite. Nunca es obligatoria (un cobro
+                // no se revierte por esto); el contrato comprueba por su cuenta que sus documentos salieron.
+                var requeridas = item.Version.VariablesRequeridas;
+                if (DocumentoDolares.EsContextoEnDolares(provisorio))
+                {
+                    if (!DocumentoDolares.PlantillaAdmiteDolares(item.Version.Contenido))
+                    {
+                        errores.Add(new DocumentoErrorItem(DocumentoErrores.CreditoEnDolares,
+                            DocumentoDolares.MotivoPlantillaSinDolares(item.Plantilla.Nombre), item.Regla.Nombre, item.Plantilla.Codigo, false));
+                        items.Remove(item);
+                        continue;
+                    }
+                    requeridas = DocumentoDolares.SinVariablesSoloPesos(requeridas);
+                }
+
+                var faltantes = VariablesFaltantes(requeridas, item.Version.Contenido, provisorio);
                 if (faltantes.Count > 0)
                 {
                     errores.Add(new DocumentoErrorItem(DocumentoErrores.ContextoIncompleto,
@@ -730,7 +750,11 @@ namespace TheBuryProject.Services.Documentos
             if (string.Equals(item.Plantilla.TipoDocumento.Codigo, TipoRecibo, StringComparison.OrdinalIgnoreCase))
                 c.Set("recibo.numero", item.Numero);
             item.Contexto = c;
-            return PlantillaRenderer.Renderizar(item.Version.Contenido, c);
+            var render = PlantillaRenderer.Renderizar(item.Version.Contenido, c);
+            // Etapa 2 (C-12): mientras las cláusulas en dólares no estén aprobadas, el documento emitido lo dice al principio y al final.
+            return DocumentoDolares.EsTextoProvisorio(c)
+                ? new RenderResultado { Texto = DocumentoDolares.ConLeyendaProvisoria(render.Texto), Vacias = render.Vacias, NoResueltas = render.NoResueltas }
+                : render;
         }
 
         /// <summary>

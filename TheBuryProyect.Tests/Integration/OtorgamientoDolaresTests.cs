@@ -503,6 +503,20 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
     }
 
     [Fact]
+    public async Task Confirmar_ConUnaCotizacionNuevaDelMismoValor_PideOtraAceptacion_ConUnMensajeQueNoDiceQueCambio()
+    {
+        // QA del laboratorio: el mensaje decía «cambió de 1.590,0000 a 1.590,0000». La regla no cambia: un registro nuevo pide aceptarlo otra vez.
+        var v = await ConfiguradaEnDolaresAsync();
+        _cotizaciones.Publicar(Cotizacion);
+
+        var ex = await Assert.ThrowsAsync<CotizacionCambioDuranteOtorgamientoException>(() => _ventas.ConfirmarVentaCreditoAsync(v.VentaId));
+
+        Assert.StartsWith("Se registró una cotización del dólar nueva (con el mismo valor", ex.Message);
+        Assert.DoesNotContain("cambió de", ex.Message);
+        await AssertSinOtorgarAsync(v);
+    }
+
+    [Fact]
     public async Task Confirmar_SiLaCotizacionCambioDespuesDeConfigurar_PideNuevaAceptacionYNoPersisteNada()
     {
         var v = await ConfiguradaEnDolaresAsync();

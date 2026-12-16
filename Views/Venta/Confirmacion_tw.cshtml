@@ -167,7 +167,9 @@
                         {
                             <div>
                                 <dt>Anticipo</dt>
-                                <dd>@Usd(credito.AnticipoUsd)@(credito.AnticipoBilleteUsd is not null ? " en billetes" : credito.AnticipoUsd is > 0 ? " en pesos" : "")</dd>
+                                <dd>@Usd(credito.AnticipoUsd)@(credito.AnticipoBilleteUsd is { } billetes
+                                        ? credito.AnticipoUsd > billetes ? $": {Usd(billetes)} en billetes y el resto en pesos" : " en billetes"
+                                        : credito.AnticipoUsd is > 0 ? " en pesos" : "")</dd>
                             </div>
                             <div>
                                 <dt>Capital financiado</dt>
@@ -190,11 +192,12 @@
                                 <dt>Monto financiado</dt>
                                 <dd>@Pesos(credito.MontoFinanciadoPesos)</dd>
                             </div>
-                            <div>
-                                <dt>Contrato</dt>
-                                <dd>@(credito.ContratoGenerado ? "Generado" : "Pendiente")</dd>
-                            </div>
                         }
+                        @* Etapa 2 (E-04): el contrato se exige también en un crédito en dólares. *@
+                        <div>
+                            <dt>Contrato</dt>
+                            <dd>@(credito.ContratoGenerado ? "Generado" : "Pendiente")</dd>
+                        </div>
                         <div>
                             <dt>Configuró</dt>
                             <dd>@(credito.ConfiguradoPor ?? "—")</dd>

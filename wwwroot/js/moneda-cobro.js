@@ -1,4 +1,5 @@
 // Fase 4.8: «Moneda de cobro» antes de confirmar una venta en efectivo (pesos o dólares billete).
+// Etapa 2 (decisión 4): «Pesos y dólares» (MIX): una parte en dólares billete, sin vuelto, y el resto en pesos en efectivo.
 // Solo ayuda al operador (equivalente, vuelto, faltante); el servidor recalcula y exige todo al confirmar.
 (function () {
     'use strict';
@@ -28,9 +29,37 @@
         return fuente ? parsearPesos(fuente.textContent) : null;
     }
 
+    function recibeDolares(moneda) {
+        return moneda === 'USD' || moneda === 'MIX';
+    }
+
+    // Pesos y dólares: los billetes no pueden cubrir todo (para eso está «Dólares billete»); el resto se cobra en pesos.
+    function evaluarMixto(root, usd, equivalente) {
+        const totalUsd = Number.parseFloat(root.dataset.totalUsd || '');
+        const total = totalDe(root);
+        const cubreTodo = (Number.isFinite(totalUsd) && totalUsd > 0 && usd >= totalUsd)
+            || (total !== null && Number.isFinite(total) && equivalente >= total);
+        if (cubreTodo) {
+            return {
+                valido: false,
+                montoUsd: usd,
+                mensaje: 'Los dólares cubren todo el total: elegí «Dólares billete» (el vuelto se entrega en pesos).'
+            };
+        }
+        if (total === null || !Number.isFinite(total)) {
+            return { valido: true, montoUsd: usd, mensaje: `US$\u00a0${ar.format(usd)} = $\u00a0${ar.format(equivalente)}; el resto se cobra en pesos.` };
+        }
+        return {
+            valido: true,
+            montoUsd: usd,
+            mensaje: `US$\u00a0${ar.format(usd)} = $\u00a0${ar.format(equivalente)}. Resto en pesos: $\u00a0${ar.format(redondear(total - equivalente))}.`
+        };
+    }
+
     // Resultado del cálculo: null si eligió pesos; si no, { valido, mensaje, montoUsd }.
     function evaluar(root) {
-        if (root.hidden || estado(root) !== 'USD') return null;
+        const moneda = estado(root);
+        if (root.hidden || !recibeDolares(moneda)) return null;
         const input = root.querySelector('[data-moneda-cobro-usd]');
         const usd = Number.parseFloat(input?.value || '');
         const tipoCambio = Number.parseFloat(root.dataset.tipoCambio);
@@ -39,6 +68,7 @@
             return { valido: false, mensaje: 'Ingresá los dólares billete que entrega el cliente.' };
         }
         const equivalente = redondear(usd * tipoCambio);
+        if (moneda === 'MIX') return evaluarMixto(root, usd, equivalente);
         // Fase 4.9: venta pactada en dólares. La cobertura se mide en US$ contra el total pactado (como el servidor) y el vuelto es el
         // excedente en US$ llevado a pesos.
         const totalUsd = Number.parseFloat(root.dataset.totalUsd || '');
@@ -106,9 +136,13 @@
 
     function refrescar(root) {
         sincronizarMedio(root);
-        const dolares = estado(root) === 'USD';
+        const moneda = estado(root);
+        const dolares = recibeDolares(moneda);
         const panel = root.querySelector('[data-moneda-cobro-dolares]');
         if (panel) panel.hidden = !dolares;
+        root.querySelectorAll('[data-moneda-cobro-condiciones]').forEach((p) => {
+            p.hidden = p.dataset.monedaCobroCondiciones !== moneda;
+        });
         const calculo = root.querySelector('[data-moneda-cobro-calculo]');
         const resultado = evaluar(root);
         if (calculo) {
@@ -183,7 +217,7 @@
             if (!resultado) return null;
             if (!resultado.valido) return { error: resultado.mensaje };
             return {
-                moneda: 'USD',
+                moneda: estado(root),
                 montoUsd: resultado.montoUsd,
                 cotizacionId: Number.parseInt(root.querySelector('[data-moneda-cobro-cotizacion]')?.value || '0', 10),
                 clave: root.querySelector('[data-moneda-cobro-clave]')?.value || null

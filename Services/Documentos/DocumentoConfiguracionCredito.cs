@@ -29,8 +29,9 @@ namespace TheBuryProject.Services.Documentos
         private const string CondicionCredito =
             """{"op":"todas","condiciones":[{"campo":"venta.tipoPago","operador":"igual","valor":"CreditoPersonal"}]}""";
 
+        // Etapa 2 (C-12): un crédito en dólares no tiene saldo en pesos (equivalente congelado); su contrato y pagaré aplican igual.
         private const string CondicionCreditoConSaldo =
-            """{"op":"todas","condiciones":[{"campo":"venta.tipoPago","operador":"igual","valor":"CreditoPersonal"},{"campo":"credito.saldoFinanciado","operador":"mayor","valor":0}]}""";
+            """{"op":"todas","condiciones":[{"campo":"venta.tipoPago","operador":"igual","valor":"CreditoPersonal"},{"op":"cualquiera","condiciones":[{"campo":"credito.saldoFinanciado","operador":"mayor","valor":0},{"campo":"credito.enDolares","operador":"verdadero"}]}]}""";
 
         private const string CondicionCobroConfirmado =
             """{"op":"todas","condiciones":[{"campo":"pago.confirmado","operador":"verdadero"},{"campo":"pago.importeTotal","operador":"mayor","valor":0}]}""";
@@ -296,9 +297,17 @@ Vence el: {{pagare.fechaVencimientoTexto}}
 {{^pagare.fechaDefinida}}
 Vence el: ..............................................
 {{/pagare.fechaDefinida}}
+{{^credito.enDolares}}
 Por $ {{credito.saldoFinanciadoFormato}}.-
 
 {{empresa.localidad|upper}}, {{operacion.fechaTexto}}, pagaré sin protesto (art.50 D.Ley 5965/63) al Señor {{empresa.titular|upper}} a su orden La cantidad de pesos: {{credito.saldoFinanciadoLetras}}.- por igual valor recibido en mercaderías a entera satisfacción pagadero en {{empresa.direccion}} de la ciudad de {{empresa.localidad|upper}}.-
+{{/credito.enDolares}}
+{{#credito.enDolares}}
+Por {{credito.totalUsdFormato}}.-
+
+{{empresa.localidad|upper}}, {{operacion.fechaTexto}}, pagaré sin protesto (art.50 D.Ley 5965/63) al Señor {{empresa.titular|upper}} a su orden La cantidad de {{credito.totalUsdLetras}}.- por igual valor recibido en mercaderías a entera satisfacción pagadero en {{empresa.direccion}} de la ciudad de {{empresa.localidad|upper}}, en pesos al dólar oficial comprador vigente el día del pago.-
+Cotización de origen: $ {{credito.cotizacionOrigenFormato}} del {{credito.fechaCotizacionOrigen}}. Equivalente informativo: $ {{credito.equivalenteInformativoFormato}} (no es una deuda en pesos).
+{{/credito.enDolares}}
 
 Firmante: ({{cliente.codigo}}) {{cliente.nombreCompleto|upper}}
 Dirección: {{cliente.direccionCompleta}}
@@ -321,10 +330,20 @@ El bien de objeto de venta es recibido de plena conformidad por el comprador sie
 {{/productos}}
 
 ** SEGUNDA
+{{^credito.enDolares}}
 El saldo deudor del/de los artículo/s se establece en la suma de Pesos: {{credito.saldoFinanciadoLetras}} ($ {{credito.saldoFinanciadoFormato}}) pagaderos de la siguiente forma:
 {{#cuotas}}
 Pago: {{numeroFormateado}} Vencimiento: {{vencimiento}} Forma: Cuotas $ {{importeFormato}}
 {{/cuotas}}
+{{/credito.enDolares}}
+{{#credito.enDolares}}
+El saldo deudor del/de los artículo/s se establece en la suma de {{credito.totalUsdLetras}} ({{credito.totalUsdFormato}}) pagaderos de la siguiente forma:
+{{#cuotasUsd}}
+Pago: {{numero}} Vencimiento: {{vencimiento}} Forma: Cuotas {{totalUsdFormato}}
+{{/cuotasUsd}}
+{{credito.condicionesPago}}
+Cotización de origen: $ {{credito.cotizacionOrigenFormato}} del {{credito.fechaCotizacionOrigen}}. Equivalente informativo del capital financiado: $ {{credito.equivalenteInformativoFormato}}; no es una deuda en pesos.
+{{/credito.enDolares}}
 El lugar de pago se fija en el domicilio del Vendedor. La falta de pago en término de una sola de las cuotas determinará la caducidad y vencimiento de todos los plazos por el presente contrato se establecen y dará derecho al vendedor a exigir la totalidad del saldo adeudado al comprador sin necesidad de intimación extrajudicial, pactándose en forma expresa la vía ejecutiva para perseguir dicho cobro.
 
 ** TERCERA
@@ -380,6 +399,10 @@ Fecha¦Comprobante¦Monto
 >> {{pago.ajusteMedioPagoEtiqueta}}: {{pago.ajusteMedioPagoFormato}}
 >> Total cobrado: {{pago.totalCobradoFormato}}
 {{/pago.tieneAjusteMedioPago}}
+{{#credito.enDolares}}
+>> Cotización del cobro (oficial comprador): $ {{pago.cotizacion}}
+>> Dólares cancelados: {{pago.usdCanceladosFormato}}
+{{/credito.enDolares}}
 
 Son Pesos: ${{pago.totalCobradoFormato}}
 

@@ -87,6 +87,9 @@ namespace TheBuryProject.Services.Documentos
             new ColeccionDocumento("cuotas", "Cuotas financiadas del crédito",
                 new[] { "numero", "numeroFormateado", "importe", "importeFormato", "capital", "interes", "vencimiento", "estado" },
                 VentaYPago),
+            new ColeccionDocumento("cuotasUsd", "Cuotas en dólares del crédito (crédito en dólares)",
+                new[] { "numero", "vencimiento", "capitalUsd", "interesUsd", "gastosUsd", "totalUsd", "totalUsdFormato", "pagadoUsd", "saldoUsd", "estado" },
+                VentaYPago),
             new ColeccionDocumento("medios", "Medios de pago recibidos (recibo)",
                 new[] { "descripcion", "numeroCheque", "banco", "observaciones", "fechaVencimiento", "importeFormato" },
                 SoloPago),
@@ -182,6 +185,30 @@ namespace TheBuryProject.Services.Documentos
             F("credito.fechaPrimeraCuota", "Fecha de primera cuota", "Crédito", VentaYPago);
             T("credito.planCuotasDetalle", "Plan de cuotas (texto)", "Crédito", VentaYPago);
             B("credito.requiereFiador", "Requiere fiador", "Crédito", VentaYPago);
+
+            // Etapa 2 (C-12): crédito en dólares. Una plantilla que trata la deuda se emite para un crédito en dólares solo con su sección
+            // {{#credito.enDolares}} (DocumentoDolares); ahí los importes en pesos del crédito quedan vacíos (equivalente congelado, no deuda).
+            B("credito.enDolares", "El crédito es en dólares", "Crédito en dólares", VentaYPago);
+            N("credito.capitalUsd", "Capital financiado en dólares", "Crédito en dólares", VentaYPago);
+            T("credito.capitalUsdFormato", "Capital financiado formateado en dólares", "Crédito en dólares", VentaYPago);
+            N("credito.totalUsd", "Total a pagar en dólares (suma de las cuotas)", "Crédito en dólares", VentaYPago);
+            T("credito.totalUsdFormato", "Total a pagar formateado en dólares", "Crédito en dólares", VentaYPago);
+            T("credito.totalUsdLetras", "Total a pagar en letras (dólares estadounidenses)", "Crédito en dólares", VentaYPago);
+            N("credito.importeCuotaUsd", "Importe de la primera cuota en dólares", "Crédito en dólares", VentaYPago);
+            T("credito.importeCuotaUsdFormato", "Importe de la primera cuota formateado en dólares", "Crédito en dólares", VentaYPago);
+            T("credito.interesUsdFormato", "Interés total formateado en dólares", "Crédito en dólares", VentaYPago);
+            T("credito.gastosUsdFormato", "Gastos financiados formateados en dólares", "Crédito en dólares", VentaYPago);
+            B("credito.gastosFinanciados", "Tiene gastos financiados", "Crédito en dólares", VentaYPago);
+            T("credito.saldoCuotasUsdFormato", "Saldo de las cuotas formateado en dólares", "Crédito en dólares", VentaYPago);
+            T("credito.condicionesPago", "Condiciones de pago en dólares (texto)", "Crédito en dólares", VentaYPago);
+            T("credito.cotizacionOrigenFormato", "Cotización de origen (oficial comprador)", "Crédito en dólares", VentaYPago);
+            F("credito.fechaCotizacionOrigen", "Fecha de la cotización de origen", "Crédito en dólares", VentaYPago);
+            T("credito.equivalenteInformativoFormato", "Equivalente informativo en pesos a la cotización de origen", "Crédito en dólares", VentaYPago);
+            T("credito.equivalenteInformativoLeyenda", "Leyenda del equivalente informativo (no es deuda en pesos)", "Crédito en dólares", VentaYPago);
+            T("pago.usdCanceladosFormato", "Dólares cancelados por este cobro en dólares", "Crédito en dólares", SoloPago);
+            N("pago.cotizacion", "Cotización del cobro", "Crédito en dólares", SoloPago);
+            B("documento.textoProvisorio", "Texto provisorio (cláusulas en dólares sin aprobar)", "Crédito en dólares", VentaYPago);
+            T("documento.leyendaProvisoria", "Leyenda de texto provisorio", "Crédito en dólares", VentaYPago);
 
             B("fiador.existe", "Tiene fiador/garante", "Fiador", VentaYPago);
             T("fiador.nombreCompleto", "Nombre completo", "Fiador", VentaYPago);

@@ -71,13 +71,17 @@ namespace TheBuryProject.Services.Moneda
         bool ExigeCubrirTodo = false,
         // Fase 4.9: venta pactada en USD cobrada al confirmar. Los billetes cubren el total PACTADO en dólares (no su equivalente redondeado
         // en pesos) y el excedente en dólares vuelve en pesos a la misma cotización.
-        decimal? TotalPactadoUsd = null);
+        decimal? TotalPactadoUsd = null,
+        // Etapa 2 (decisión 4, pagos mixtos): «Pesos y dólares» al confirmar una venta. Los billetes cubren una parte (sin vuelto) y el resto se cobró
+        // en pesos en la misma confirmación: no queda un cobro en dólares pendiente. Solo como primera recepción de la venta.
+        bool RestoEnPesos = false);
 
     /// <summary>
     /// Moneda de cobro elegida ANTES de confirmar una venta en efectivo: los dólares billete se reciben en la misma transacción que la confirmación
     /// (ingreso en pesos, cambio y dólares), así nunca queda un ingreso en pesos que no ocurrió.
     /// </summary>
-    public sealed record CobroDolaresConfirmacion(decimal MontoUsd, int CotizacionAceptadaId, Guid IdempotencyKey);
+    /// <param name="RestoEnPesos">Etapa 2 (decisión 4): pago mixto; los dólares cubren una parte y el resto se cobra en pesos en efectivo.</param>
+    public sealed record CobroDolaresConfirmacion(decimal MontoUsd, int CotizacionAceptadaId, Guid IdempotencyKey, bool RestoEnPesos = false);
 
     /// <summary>
     /// Fase 4.9 (D49-P1): anticipo de una venta pactada en USD financiada con crédito, pagado en dólares billete al confirmar la venta. Se recibe en
@@ -204,6 +208,13 @@ namespace TheBuryProject.Services.Moneda
 
         /// <summary>Lo que falta de la operación se cobró en pesos: cierra la declaración con motivo (auditado). La caja debe estar abierta.</summary>
         Task DescartarAsync(int pendienteId, string motivo, string usuario, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Etapa 2 (decisión 5): egreso en dólares billete de la parte de una devolución que la venta cobró en dólares (<see cref="ReembolsoDolares"/>).
+        /// Corre en la transacción de la devolución, en el turno abierto <paramref name="aperturaId"/>, y no puede dejar los dólares en negativo.
+        /// </summary>
+        Task<MovimientoCajaDolares> ReembolsarDevolucionAsync(int aperturaId, int devolucionId, string numeroDevolucion, int ventaId, string ventaNumero,
+            ReembolsoEnDolares reembolso, string usuario, CancellationToken cancellationToken = default);
     }
 
     public sealed class CajaDolaresService(
@@ -367,6 +378,10 @@ namespace TheBuryProject.Services.Moneda
 
             var propia = context.Database.CurrentTransaction is null;
             await using var transaccion = propia ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
+            // Etapa 2: la recepción de una venta toma primero el lock de la venta (mismo orden venta → apertura que confirmar, cancelar y devolver):
+            // un reembolso en dólares de la misma venta no puede repartirse con recepciones a medio registrar.
+            if (pedido.VentaId is { } ventaBloqueada)
+                await VentaConcurrencia.BloquearYObtenerEstadoAsync(context, ventaBloqueada, cancellationToken);
             await AperturaCajaConcurrencia.BloquearAsync(context, pedido.AperturaCajaId, cancellationToken);
 
             var previo = await context.MovimientosCajaDolares.AsNoTracking()
@@ -400,15 +415,36 @@ namespace TheBuryProject.Services.Moneda
             if (pendiente.PendientePesos <= 0m)
                 throw new InvalidOperationException("Esta operación ya está cubierta: no queda importe en pesos por recibir en dólares.");
 
-            // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse, por su total pactado. Recibirlos después (pago mixto o
-            // posterior) tendría una diferencia de cambio sin regla definida (C-13).
+            // Etapa 2: el pago mixto se registra al confirmar la venta (es su primera recepción): así lo cobrado en pesos queda fijo y otra recepción
+            // no puede volver a convertirlo.
+            if (pedido.RestoEnPesos)
+            {
+                if (pedido.ExigeCubrirTodo || pedido.VentaId is not { } ventaMixta)
+                    throw new InvalidOperationException("El pago en pesos y dólares se registra al confirmar una venta.");
+                if (await context.MovimientosCajaDolares.AsNoTracking()
+                        .AnyAsync(m => m.VentaId == ventaMixta && !m.IsDeleted && m.MovimientoCajaPesosId != null, cancellationToken))
+                    throw new InvalidOperationException("El pago en pesos y dólares se registra al confirmar la venta: esta venta ya recibió dólares.");
+            }
+
+            // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse (por su total pactado o, desde la etapa 2, una parte con el resto en
+            // pesos, a la cotización del pacto). Recibirlos después tendría otra cotización que la del pacto.
             if (pedido.VentaId is { } ventaUsdId && pedido.TotalPactadoUsd is null
                 && await context.Ventas.AsNoTracking().AnyAsync(v => v.Id == ventaUsdId && v.MonedaComercial == CodigoMoneda.USD, cancellationToken))
                 throw new InvalidOperationException(
-                    "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla. Los pagos mixtos o posteriores de ventas en dólares no están definidos.");
+                    "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla, todos o una parte con «Pesos y dólares». Recibirlos después usaría otra cotización que la del pacto.");
 
             decimal equivalente, vuelto, aplicado;
-            if (pedido.TotalPactadoUsd is { } pactadoUsd)
+            if (pedido.TotalPactadoUsd is { } pactadoUsdMixto && pedido.RestoEnPesos)
+            {
+                // Pago mixto de una venta en USD: los billetes cubren su equivalente a la cotización del pacto y el resto se cobró en pesos.
+                aplicado = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
+                if (pedido.MontoUsd >= pactadoUsdMixto || aplicado >= pendiente.PendientePesos)
+                    throw new InvalidOperationException(
+                        $"Los dólares (US$ {pedido.MontoUsd:N2}) cubren todo el total pactado (US$ {pactadoUsdMixto:N2}): elegí «Dólares billete».");
+                vuelto = 0m;
+                equivalente = aplicado;
+            }
+            else if (pedido.TotalPactadoUsd is { } pactadoUsd)
             {
                 if (pedido.MontoUsd < pactadoUsd)
                     throw new InvalidOperationException(
@@ -420,6 +456,9 @@ namespace TheBuryProject.Services.Moneda
             else
             {
                 equivalente = Math.Round(pedido.MontoUsd * pendiente.TipoCambio, 2, MidpointRounding.AwayFromZero);
+                if (pedido.RestoEnPesos && equivalente >= pendiente.PendientePesos)
+                    throw new InvalidOperationException(
+                        $"Los dólares (US$ {pedido.MontoUsd:N2} = ${equivalente:N2}) cubren todo el total (${pendiente.PendientePesos:N2}): elegí «Dólares billete».");
                 vuelto = Math.Max(0m, equivalente - pendiente.PendientePesos);
                 aplicado = equivalente - vuelto;
             }
@@ -452,7 +491,7 @@ namespace TheBuryProject.Services.Moneda
                     declaracion.FechaResolucion = ahora;
                 }
             }
-            else if (declaracion is null)
+            else if (declaracion is null && !pedido.RestoEnPesos)
             {
                 context.CobrosDolaresPendientes.Add(NuevaDeclaracion(pedido.AperturaCajaId, pedido.VentaId, pedido.PagoCuotaId, pendiente.Operacion, usuario, ahora));
             }
@@ -556,7 +595,7 @@ namespace TheBuryProject.Services.Moneda
                 throw new InvalidOperationException("El anticipo en dólares billete solo se recibe en una venta pactada en dólares, con su crédito.");
             var credito = await context.Creditos.ConCreditosEnDolares().AsNoTracking()
                 .Where(c => c.Id == pedido.CreditoId && !c.IsDeleted)
-                .Select(c => new { c.Numero, c.AnticipoBilletePactoUsd, c.CotizacionPactoVentaId })
+                .Select(c => new { c.Numero, c.AnticipoBilletePactoUsd, c.AnticipoPactoUsd, c.CotizacionPactoVentaId })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new InvalidOperationException("El crédito de la venta no existe.");
             if (credito.AnticipoBilletePactoUsd != pedido.MontoUsd || credito.CotizacionPactoVentaId != qId)
@@ -569,8 +608,25 @@ namespace TheBuryProject.Services.Moneda
                 ?? throw new InvalidOperationException("El anticipo en pesos no está asentado en la caja.");
             if (ingresoAnticipo.AperturaCajaId != pedido.AperturaCajaId || ingresoAnticipo.Concepto != ConceptoMovimientoCaja.AnticipoCredito
                 || ingresoAnticipo.Tipo != TipoMovimientoCaja.Ingreso || ingresoAnticipo.ReferenciaId != pedido.CreditoId
-                || ingresoAnticipo.TipoPago is not (null or TipoPago.Efectivo) || ingresoAnticipo.Monto != equivalente)
+                || ingresoAnticipo.TipoPago is not (null or TipoPago.Efectivo) || !AnticipoAsentadoCoincide(ingresoAnticipo.Monto))
                 throw new InvalidOperationException("El anticipo en pesos asentado no coincide con los dólares billete a la cotización del pacto.");
+
+            // Solo billetes: el ingreso en pesos es su equivalente. Etapa 2 (decisión 4), anticipo mixto: es la parte en pesos más ese equivalente, y
+            // las dos partes reconstruyen el anticipo en US$ guardado en el crédito. El cambio de abajo convierte solo la parte en billetes.
+            bool AnticipoAsentadoCoincide(decimal monto)
+            {
+                if (credito.AnticipoPactoUsd is not { } anticipoUsd || anticipoUsd <= pedido.MontoUsd)
+                    return monto == equivalente;
+                try
+                {
+                    var mixto = PactoVentaUsd.ReconstruirAnticipo(monto, pedido.MontoUsd, anticipoUsd, q);
+                    return mixto.Pesos == monto && mixto.Usd == anticipoUsd;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }
             if (await context.MovimientosCajaDolares.AsNoTracking().AnyAsync(m => m.VentaId == pedido.VentaId && !m.IsDeleted
                     && m.Concepto == ConceptoMovimientoCaja.AnticipoCredito, cancellationToken))
                 throw new InvalidOperationException("El anticipo en dólares de esta venta ya está registrado.");
@@ -776,6 +832,64 @@ namespace TheBuryProject.Services.Moneda
 
             logger.LogInformation("Movimiento de dólares: {Tipo} US$ {Monto:N2} en la apertura {Apertura} por {Usuario}",
                 pedido.Tipo, pedido.MontoUsd, pedido.AperturaCajaId, usuario);
+            return movimiento;
+        }
+
+        /// <inheritdoc />
+        public async Task<MovimientoCajaDolares> ReembolsarDevolucionAsync(int aperturaId, int devolucionId, string numeroDevolucion, int ventaId,
+            string ventaNumero, ReembolsoEnDolares reembolso, string usuario, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(reembolso);
+            ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            if (context.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("El reembolso en dólares de una devolución va en la transacción de la devolución.");
+            // Devolver dólares ya recibidos nunca queda bloqueado por revocar la autorización (misma capacidad que cobrar cuotas existentes).
+            if (MotivoNoDisponibleParaCobroCredito() is { } motivo)
+                throw new InvalidOperationException("La venta se cobró en dólares billete y la caja en dólares no está disponible para devolverlos: " + motivo);
+            if (reembolso.MontoUsd <= 0m || decimal.Round(reembolso.MontoUsd, 2) != reembolso.MontoUsd || reembolso.TipoCambio <= 0m
+                || reembolso.EquivalentePesos < 0m)
+                throw new InvalidOperationException("El reembolso en dólares no es válido.");
+
+            await AperturaCajaConcurrencia.BloquearAsync(context, aperturaId, cancellationToken);
+            var clave = ReembolsoDolares.Clave(devolucionId);
+            if (await context.MovimientosCajaDolares.AsNoTracking().AnyAsync(m => m.IdempotencyKey == clave, cancellationToken))
+                throw new InvalidOperationException($"La devolución {numeroDevolucion} ya tiene su reembolso en dólares registrado.");
+
+            var apertura = await AperturaCajaConcurrencia.LeerAsync(context, aperturaId, cancellationToken)
+                ?? throw new InvalidOperationException("Apertura de caja no encontrada.");
+            if (apertura.Cerrada)
+                throw new InvalidOperationException("No se pueden devolver dólares desde una caja cerrada.");
+            if (CajaService.EsAperturaVencida(apertura, reloj.HoyComercial, reloj.ZonaComercial))
+                throw new InvalidOperationException("La caja quedó abierta desde el día anterior. Debés cerrarla antes de poder operar.");
+
+            var disponibles = (await CajaDolaresCalculo.CalcularAsync(context, aperturaId, cancellationToken)).Esperado;
+            if (reembolso.MontoUsd > disponibles)
+                throw new InvalidOperationException(
+                    $"Lo que el cliente pagó en dólares se devuelve en dólares: hacen falta US$ {reembolso.MontoUsd:N2} y la caja tiene US$ {Math.Max(0m, disponibles):N2}. " +
+                    "Ingresá los dólares en la caja (traslado o ingreso) y volvé a completar la devolución.");
+
+            var ahora = DateTime.UtcNow;
+            var movimiento = new MovimientoCajaDolares
+            {
+                AperturaCajaId = aperturaId,
+                FechaMovimiento = ahora,
+                Tipo = TipoMovimientoCaja.Egreso,
+                Concepto = ConceptoMovimientoCaja.DevolucionCliente,
+                MontoUsd = reembolso.MontoUsd,
+                TipoCambio = reembolso.TipoCambio,
+                EquivalentePesos = reembolso.EquivalentePesos,
+                Descripcion = $"Reembolso devolución {numeroDevolucion} (venta {ventaNumero}): US$ {reembolso.MontoUsd:N2} a $ {reembolso.TipoCambio:N2}, la cotización con que se cobraron",
+                Referencia = numeroDevolucion,
+                VentaId = ventaId,
+                Usuario = usuario,
+                IdempotencyKey = clave,
+                CreatedAt = ahora
+            };
+            context.MovimientosCajaDolares.Add(movimiento);
+            await context.SaveChangesAsync(cancellationToken);
+
+            logger.LogInformation("Reembolso en dólares: devolución {Devolucion} US$ {Usd:N2} (= ${Pesos:N2}) en la apertura {Apertura} por {Usuario}",
+                numeroDevolucion, reembolso.MontoUsd, reembolso.EquivalentePesos, aperturaId, usuario);
             return movimiento;
         }
     }

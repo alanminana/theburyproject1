@@ -21,6 +21,9 @@ namespace TheBuryProject.Services.Documentos
             }
 
             ctx.Set("pago.importeEnLetras", NumeroALetras.Importe(12345.67m));
+            // Etapa 2: el ejemplo es un crédito en pesos (las secciones {{#credito.enDolares}} no se muestran con datos de ejemplo).
+            ctx.Set(DocumentoDolares.Marca, false);
+            ctx.Set(DocumentoDolares.MarcaProvisoria, false);
             ctx.Set("documento.numero", "XXX-000000-000001");
 
             var productos = Enumerable.Range(1, 3).Select(i => DocumentoContextoBuilder.ItemProducto(

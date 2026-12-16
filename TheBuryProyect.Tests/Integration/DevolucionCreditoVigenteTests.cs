@@ -6,6 +6,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -29,7 +30,8 @@ public class DevolucionCreditoVigenteTests : IDisposable
 
     public void Dispose() { _context.Dispose(); _connection.Dispose(); }
 
-    private async Task<(Cliente Cliente, Producto Producto, Venta Venta)> SeedAsync(EstadoCredito? estadoCredito)
+    private async Task<(Cliente Cliente, Producto Producto, Venta Venta)> SeedAsync(EstadoCredito? estadoCredito,
+        ModalidadCredito modalidad = ModalidadCredito.PesosFijos)
     {
         var doc = Guid.NewGuid().ToString("N")[..8];
         var cliente = new Cliente { Nombre = "Test", Apellido = "Dev", TipoDocumento = "DNI", NumeroDocumento = doc, Email = $"{doc}@test.com", Activo = true };
@@ -52,11 +54,21 @@ public class DevolucionCreditoVigenteTests : IDisposable
 
         if (estadoCredito != null)
         {
-            var credito = new Credito { ClienteId = cliente.Id, Numero = "CR-" + doc, Estado = estadoCredito.Value };
+            var usd = modalidad == ModalidadCredito.Dolares;
+            // Un crédito en dólares solo se guarda con la operación autorizada (CreditosDolaresSaveGuard) y queda oculto por el filtro global.
+            _context.OperacionAutorizada = usd ? OperacionCreditoDolares.Otorgar : default;
+            var credito = new Credito
+            {
+                ClienteId = cliente.Id, Numero = "CR-" + doc, Estado = estadoCredito.Value, Modalidad = modalidad,
+                MontoFinanciadoUsd = usd ? 100m : null, TipoCambioOrigen = usd ? 1_500m : null, SaldoPendienteUsd = usd ? 100m : null
+            };
             _context.Creditos.Add(credito);
             await _context.SaveChangesAsync();
             venta.CreditoId = credito.Id;
             await _context.SaveChangesAsync();
+            _context.OperacionAutorizada = default;
+            if (usd)
+                _context.ChangeTracker.Clear();
         }
         return (cliente, producto, venta);
     }
@@ -97,6 +109,32 @@ public class DevolucionCreditoVigenteTests : IDisposable
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CrearAsync(c, p, v));
         Assert.Contains("crédito personal vigente", ex.Message);
         Assert.Equal(0, await _context.Devoluciones.CountAsync());
+    }
+
+    /// <summary>
+    /// E-05 (etapa 2 de dolarización): el filtro global oculta los créditos en dólares; sin pedirlos explícitamente, una venta con un crédito en
+    /// dólares vigente se tomaba como «sin crédito» y se devolvía (con nota de crédito) dejando la deuda en dólares intacta.
+    /// </summary>
+    [Theory]
+    [InlineData(EstadoCredito.Activo)]
+    [InlineData(EstadoCredito.Generado)]
+    public async Task Crear_ConCreditoEnDolaresVigente_Bloquea(EstadoCredito estado)
+    {
+        var (c, p, v) = await SeedAsync(estado, ModalidadCredito.Dolares);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CrearAsync(c, p, v));
+        Assert.Contains("crédito personal vigente", ex.Message);
+        Assert.Equal(0, await _context.Devoluciones.CountAsync());
+    }
+
+    [Fact]
+    public async Task Completar_ConCreditoEnDolaresVigente_Bloquea_NoToqueEstado()
+    {
+        var (c, _, v) = await SeedAsync(EstadoCredito.Activo, ModalidadCredito.Dolares);
+        var dev = await SeedDevolucionAsync(v, c, EstadoDevolucion.Aprobada);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CompletarDevolucionAsync(dev.Id, dev.RowVersion));
+        Assert.Contains("crédito personal vigente", ex.Message);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(EstadoDevolucion.Aprobada, (await _context.Devoluciones.FirstAsync(d => d.Id == dev.Id)).Estado);
     }
 
     [Theory]

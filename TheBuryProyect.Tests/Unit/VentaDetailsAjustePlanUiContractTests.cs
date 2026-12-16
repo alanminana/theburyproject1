@@ -91,6 +91,34 @@ public class VentaDetailsAjustePlanUiContractTests
 
     // ── UI contract: ComprobanteFactura_tw.cshtml ───────────────────────
 
+    [Theory]
+    [InlineData("Venta", "Details_tw.cshtml", "sin el recargo ni el descuento del medio de pago")]
+    [InlineData("Venta", "Facturar_tw.cshtml", "sin el recargo ni el descuento del medio de pago")]
+    [InlineData("Shared", "_FacturaCamposEmision.cshtml", "sin el recargo ni el descuento del medio de pago")]
+    public void ResumenPorAlicuota_AclaraQueNoIncluyeElAjusteDelMedioDePago(string carpeta, string vista, string aclaracion)
+    {
+        // E-03: el resumen por alícuota de Details, «Facturar» y el modal «Emitir factura» sale de FacturaAlicuotaResumenBuilder, sin el
+        // recargo ni el descuento del medio de pago; el modal no lo aclaraba y «Facturar» decía «sólo de productos».
+        var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", carpeta, vista));
+
+        Assert.Contains(aclaracion, view);
+        Assert.DoesNotContain("s&oacute;lo de productos", view);
+    }
+
+    [Fact]
+    public void ComprobanteView_LasNotasDeMonedaDespuesDelTotal_NoLeQuitanElResaltado()
+    {
+        // QA del laboratorio (etapa 2): con la nota «Recibido en dólares billete» después del Total, «.total-row:last-child» dejaba de
+        // coincidir y el Total perdía el fondo oscuro (y el filete al imprimir).
+        var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "ComprobanteFactura_tw.cshtml"));
+
+        Assert.DoesNotContain(".total-row:last-child", view);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(view, @"\.total-row:last-of-type").Count);   // pantalla e impresión
+        Assert.Contains(".referencia-moneda {", view);
+        Assert.Contains("SinCortarImportes(Model.CobroEnDolares)", view);
+    }
+
+
     [Fact]
     public void ComprobanteView_LeeMontoPlanDesdeSnapshot()
     {

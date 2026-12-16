@@ -1381,12 +1381,17 @@ namespace TheBuryProject.Services
         {
             var recepciones = await _context.MovimientosCajaDolares.AsNoTracking()
                 .Where(m => m.VentaId == id && !m.IsDeleted && m.MovimientoCajaPesosId != null)
-                .Select(m => new { m.IdempotencyKey, m.MontoUsd, m.TipoCambioCotizacionId })
+                .Select(m => new { m.IdempotencyKey, m.MontoUsd, m.TipoCambioCotizacionId, m.EquivalentePesos, m.VueltoPesos })
                 .ToListAsync();
+            // Etapa 2: también el modo. Un pago mixto dejó los dólares cubriendo menos que lo cobrado; uno en dólares, todo.
+            var cobradoEnCaja = recepciones.Count == 1 && cobroDolares is not null
+                ? (await _context.MovimientosCaja.AsNoTracking().Where(IngresoVentaCaja.Directo(id)).Select(m => m.Monto).ToListAsync()).Sum()
+                : 0m;
             var cobroCompatible = cobroDolares is null
                 ? recepciones.Count == 0
                 : recepciones.Count == 1 && recepciones[0].IdempotencyKey == cobroDolares.IdempotencyKey
-                    && recepciones[0].MontoUsd == cobroDolares.MontoUsd && recepciones[0].TipoCambioCotizacionId == cobroDolares.CotizacionAceptadaId;
+                    && recepciones[0].MontoUsd == cobroDolares.MontoUsd && recepciones[0].TipoCambioCotizacionId == cobroDolares.CotizacionAceptadaId
+                    && ((recepciones[0].EquivalentePesos ?? 0m) - (recepciones[0].VueltoPesos ?? 0m) < cobradoEnCaja) == cobroDolares.RestoEnPesos;
             if (!cobroCompatible)
                 throw new InvalidOperationException(MensajeClaveConfirmacionReutilizada);
 
@@ -1551,9 +1556,11 @@ namespace TheBuryProject.Services
                             throw new InvalidOperationException("Solo una venta en efectivo se puede cobrar en dólares billete al confirmarla.");
                         await _cajaDolares!.RecibirAsync(
                             new RecepcionDolares(aperturaActiva.Id, cobroDolares.MontoUsd, venta.Id, null,
-                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: true,
+                                cobroDolares.CotizacionAceptadaId, cobroDolares.IdempotencyKey, ExigeCubrirTodo: !cobroDolares.RestoEnPesos,
                                 // Fase 4.9: venta en USD: los billetes cubren el total PACTADO en dólares.
-                                TotalPactadoUsd: venta.MonedaComercial == CodigoMoneda.USD ? venta.TotalPactadoUsd : null),
+                                TotalPactadoUsd: venta.MonedaComercial == CodigoMoneda.USD ? venta.TotalPactadoUsd : null,
+                                // Etapa 2 (decisión 4): «Pesos y dólares»: el resto ya ingresó en pesos con el movimiento de la venta.
+                                RestoEnPesos: cobroDolares.RestoEnPesos),
                             usuario);
                     }
                 }
@@ -1745,10 +1752,8 @@ namespace TheBuryProject.Services
 
                 ExigirAutorizacionDeReferencias(venta, validacionVigente);
                 ExigirTodasLasRazonesAutorizadas(venta, validacionVigente);
-                // C-12 pendiente: el contrato de un crédito en dólares no se puede generar hasta que el asesor legal apruebe los textos; mientras
-                // tanto no se exige ni se emite (solo laboratorio). Los de pesos, igual que siempre.
-                if (!esCreditoEnDolares)
-                    await ValidarContratoCreditoPersonalGeneradoAsync(venta);
+                // Etapa 2 (E-04): el contrato se exige también en dólares (se emite donde C-12 está abierto, con texto provisorio mientras no se apruebe).
+                await ValidarContratoCreditoPersonalGeneradoAsync(venta);
 
                 await ValidarUnidadesYDescontarStockAsync(venta);
 
@@ -1798,9 +1803,8 @@ namespace TheBuryProject.Services
                             new Moneda.AnticipoBilletePacto(aperturaActiva.Id, venta.Id, credito.Id, movimientoAnticipo.Id, billeteAnticipo), usuario);
                 }
 
-                // C-12: sin textos aprobados no se emiten documentos de un crédito en dólares.
-                if (!esCreditoEnDolares)
-                    await EmitirDocumentosVentaConfirmadaAsync(venta);
+                // Etapa 2 (C-12): los documentos de un crédito en dólares los decide el motor documental (solo donde C-12 está abierto).
+                await EmitirDocumentosVentaConfirmadaAsync(venta);
 
                 // Última comprobación antes de confirmar: si la cotización cambió durante la confirmación, se revierte todo.
                 if (esCreditoEnDolares)
@@ -2047,7 +2051,10 @@ namespace TheBuryProject.Services
 
             if (vigente.Id != credito.TipoCambioOrigenId || vigente.Compra != credito.TipoCambioOrigen)
                 throw new CotizacionCambioDuranteOtorgamientoException(
-                    $"La cotización del dólar cambió de {credito.TipoCambioOrigen:N4} a {vigente.Compra:N4} desde que el cliente aceptó el plan. " +
+                    // La aceptación es de un registro de cotización: uno nuevo con el mismo valor también pide aceptarla otra vez (el texto no dice «cambió de X a X»).
+                    (vigente.Compra == credito.TipoCambioOrigen
+                        ? $"Se registró una cotización del dólar nueva (con el mismo valor, {vigente.Compra:N4}) desde que el cliente aceptó el plan. "
+                        : $"La cotización del dólar cambió de {credito.TipoCambioOrigen:N4} a {vigente.Compra:N4} desde que el cliente aceptó el plan. ") +
                     "Volvé a configurar el crédito para mostrarle la cotización nueva y registrar su aceptación.",
                     vigente.Compra, vigente.Id);
         }
@@ -2783,25 +2790,20 @@ namespace TheBuryProject.Services
             if (venta.TipoPago != TipoPago.CreditoPersonal)
                 return;
 
-            // C-12: el contrato de un crédito en dólares no se emite hasta que se aprueben sus textos (solo laboratorio). La confirmación ya no lo
-            // exige; la factura de esa venta (en pesos, fase 4.9) tampoco. Los créditos en pesos, igual que siempre.
-            if (venta.CreditoId is { } creditoIdContrato && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
-                    .AnyAsync(c => c.Id == creditoIdContrato && c.Modalidad == ModalidadCredito.Dolares))
-                return;
-
             if (!await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(venta.Id))
             {
                 // H10: contrato ya emitido (PDF verificado en la base) pero sin archivo en el servidor (copia restaurada sin
                 // App_Data, otro directorio de contenido). No es "falta generarlo": se regenera desde sus datos guardados.
-                var archivoPerdido = await _context.ContratosVentaCredito.AsNoTracking().AnyAsync(c =>
+                // Etapa 2: en dólares también llega acá si le cancelaron el contrato o el pagaré; la salida es la misma (generarlo de nuevo).
+                var archivoPerdido = await _context.ContratosVentaCredito.ConCreditosEnDolares().AsNoTracking().AnyAsync(c =>
                     c.VentaId == venta.Id
                     && c.EstadoDocumento == EstadoDocumento.Verificado
                     && c.RutaArchivo != null && c.RutaArchivo != string.Empty);
 
                 throw new InvalidOperationException(archivoPerdido
-                    ? "El contrato de esta venta figura emitido, pero su archivo PDF no está disponible en el servidor " +
-                      "(por ejemplo, tras restaurar una copia sin la carpeta de contratos). Abrí «Ver contrato» en " +
-                      "el detalle de la venta, generalo de nuevo y reintentá."
+                    ? "El contrato de esta venta figura emitido, pero no está disponible para imprimir: falta su archivo PDF en el " +
+                      "servidor (por ejemplo, tras restaurar una copia sin la carpeta de contratos) o se canceló el contrato o el pagaré " +
+                      "emitidos. Abrí «Ver contrato» en el detalle de la venta, generalo de nuevo y reintentá."
                     : "Debe generar e imprimir el Contrato de Venta antes de continuar.");
             }
 
@@ -4711,8 +4713,8 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Regla de negocio: el total de una venta se redondea siempre hacia abajo a pesos enteros
-        /// (9,99 → 9); los centavos se descartan.
+        /// Regla de negocio: el total de una venta se lleva a pesos enteros con el criterio fiscal de la venta: V1 trunca (9,99 → 9);
+        /// V2 redondea comercialmente (hasta $0,50 hacia abajo, desde $0,51 hacia arriba).
         /// </summary>
         private static decimal TruncarAPesos(decimal value, Venta? venta = null) =>
             CriterioDe(venta).TruncarAPesos(value);
@@ -6000,7 +6002,16 @@ namespace TheBuryProject.Services
             var anticipoPesos = venta.Total - credito.MontoAprobado;
             if (anticipoPesos < 0m)
                 throw new InvalidOperationException(reconfigurar);
-            var esperado = Moneda.PactoVentaUsd.CalcularAnticipo(anticipoPesos, credito.AnticipoBilletePactoUsd, q);
+            // Etapa 2: un anticipo mixto se reconstruye desde lo persistido (el anticipo en US$ supera a los billetes).
+            Moneda.PactoVentaUsd.AnticipoPacto esperado;
+            try
+            {
+                esperado = Moneda.PactoVentaUsd.ReconstruirAnticipo(anticipoPesos, credito.AnticipoBilletePactoUsd, anticipoUsd, q);
+            }
+            catch (InvalidOperationException)
+            {
+                throw new InvalidOperationException(reconfigurar);
+            }
             var capitalUsd = Moneda.PactoVentaUsd.CapitalUsd(totalUsd, esperado);
             if (esperado.Pesos != anticipoPesos || esperado.Usd != anticipoUsd || capitalUsd < 0.01m)
                 throw new InvalidOperationException(reconfigurar);

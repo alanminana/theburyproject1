@@ -422,6 +422,9 @@
         if (cotizacionPacto?.value) params.append('CotizacionPactoMostradaId', cotizacionPacto.value);
         const anticipoBillete = contenedor.querySelector('[data-pacto-billete]');
         if (anticipoBillete && !anticipoBillete.disabled && anticipoBillete.value) params.append('AnticipoBilleteUsd', anticipoBillete.value);
+        // Etapa 2 (decisión 4): anticipo mixto (parte en pesos más billetes).
+        const anticipoMixto = contenedor.querySelector('[data-pacto-anticipo-mixto]');
+        if (anticipoMixto && !anticipoMixto.disabled) params.append('AnticipoMixto', 'true');
         const chkCobrar = contenedor.querySelector('[data-primera-cuota-cobrar]');
         params.append('CobrarPrimeraCuota', chkCobrar?.checked ? 'true' : 'false');
         if (tokenInput) params.append('__RequestVerificationToken', tokenInput.value);
