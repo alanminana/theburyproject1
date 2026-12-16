@@ -107,8 +107,17 @@ checkdb() { sql "$1" "$DB" "DBCC CHECKDB (N'$DB') WITH NO_INFOMSGS, ALL_ERRORMSG
 esperar_sql() { # esperar_sql <contenedor> <segundos>: plazo por reloj (un intento fallido puede tardar hasta el -l de sqlcmd)
   local fin=$((SECONDS + $2)); while ((SECONDS < fin)); do sql "$1" master "SELECT 'LISTO'" 2>/dev/null | grep -q '^LISTO$' && return 0; sleep 2; done; return 1
 }
-estado() { # estado <contenedor> <etiqueta>: version + propiedades + huella en estado-<etiqueta>.txt
-  { echo "version: $(sql "$1" master "$VERSION_Q")"; echo "base:    $(sql "$1" "$DB" "$PROPS_Q")"; huella "$1"; } >"$OUT/estado-$2.txt"
+estado() { # estado <contenedor> <etiqueta>: version + propiedades + huella en estado-<etiqueta>.txt. Falla si alguna de las tres consultas falla
+  # (sqlcmd -b sale distinto de 0 ante un error de SQL o de conexion; con pipefail el codigo llega hasta aca) o si la huella no trae filas:
+  # dos salidas de error iguales no pueden pasar por un estado igual al previo.
+  local v p r=0
+  v="$(sql "$1" master "$VERSION_Q")" || r=1
+  p="$(sql "$1" "$DB" "$PROPS_Q")" || r=1
+  { echo "version: $v"; echo "base:    $p"; huella "$1" || r=1; } >"$OUT/estado-$2.txt"
+  return $r
+}
+control_sql() { # control_sql <archivo de salida> <archivo.sql>: corre un control sobre $DBC; falla si sqlcmd falla o si no devuelve ninguna fila
+  sqlf "$DBC" "$DB" "$2" >"$1" && grep -q '|' "$1"
 }
 nuevo_volumen() { # nuevo_volumen <nombre>: lo crea y lo registra; si ya existe falla (nunca se reutiliza ni se borra uno ajeno)
   docker volume inspect "$1" >/dev/null 2>&1 && { echo "  [FALLA] ya existe el volumen $1: no se reutiliza"; return 1; }
@@ -148,13 +157,18 @@ BAKDIR="$(envv BACKUP_DIR)/sql"
 # ------------------------------------------------------------------------------------------------ 1. estado previo
 paso "1. Estado previo con $DESDE"
 docker inspect -f '{{.State.Health.Status}}' "$DBC" | grep -qx healthy || { echo "db no esta sana"; exit 1; }
-estado "$DBC" previo; R[version_previa]="$(sed -n 's/^version: //p' "$OUT/estado-previo.txt")"
+estado "$DBC" previo || { echo "no se pudo leer el estado previo (ver $OUT/estado-previo.txt): sin linea de base no hay ensayo"; exit 1; }
+R[version_previa]="$(sed -n 's/^version: //p' "$OUT/estado-previo.txt")"
 R[props_previas]="$(sed -n 's/^base:    //p' "$OUT/estado-previo.txt")"
 ok "version ${R[version_previa]}"; ok "base ${R[props_previas]}"
 checkdb "$DBC" && ok "CHECKDB sin errores" || mal "CHECKDB con errores antes de actualizar"
-sqlf "$DBC" "$DB" "$REPO/scripts/sql/verificar-invariantes-financieros.sql" >"$OUT/invariantes-previo.txt"
-sqlf "$DBC" "$DB" "$REPO/scripts/sql/p02-verificar-instalacion.sql" >"$OUT/instalacion-previo.txt"
-grep -q "|FALLA" "$OUT/instalacion-previo.txt" && mal "p02-verificar-instalacion con FALLA antes de actualizar" || ok "p02-verificar-instalacion sin FALLA"
+control_sql "$OUT/invariantes-previo.txt" "$REPO/scripts/sql/verificar-invariantes-financieros.sql" \
+  && ok "invariantes financieros leidos" || mal "invariantes financieros: la consulta fallo antes de actualizar (ver invariantes-previo.txt)"
+if control_sql "$OUT/instalacion-previo.txt" "$REPO/scripts/sql/p02-verificar-instalacion.sql"; then
+  grep -q "|FALLA" "$OUT/instalacion-previo.txt" && mal "p02-verificar-instalacion con FALLA antes de actualizar" || ok "p02-verificar-instalacion sin FALLA"
+else
+  mal "p02-verificar-instalacion: la consulta fallo antes de actualizar (ver instalacion-previo.txt)"
+fi
 
 # ------------------------------------------------------------------------------------------------ 2. congelar y respaldo previo
 paso "2. Congelar escrituras y respaldo previo"
@@ -187,16 +201,23 @@ docker exec "$DBC" cat /var/opt/mssql/log/errorlog 2>/dev/null | tr -d '\r\000' 
 
 # ------------------------------------------------------------------------------------------------ 5. verificacion
 paso "5. Verificacion con la imagen nueva"
-estado "$DBC" actualizado
+estado "$DBC" actualizado; ESTADO_NUEVO=$?
 R[version_nueva]="$(sed -n 's/^version: //p' "$OUT/estado-actualizado.txt")"; R[props_nuevas]="$(sed -n 's/^base:    //p' "$OUT/estado-actualizado.txt")"
-ok "version ${R[version_nueva]}"
-[[ "${R[props_nuevas]}" == "${R[props_previas]}" ]] && ok "propiedades de la base sin cambios" || mal "propiedades cambiaron: ${R[props_nuevas]}"
-cmp -s <(sed 1,2d "$OUT/estado-previo.txt") <(sed 1,2d "$OUT/estado-actualizado.txt") && ok "huella de datos identica (todas las tablas)" || mal "la huella de datos cambio"
+if ((ESTADO_NUEVO == 0)); then
+  ok "version ${R[version_nueva]}"
+  [[ "${R[props_nuevas]}" == "${R[props_previas]}" ]] && ok "propiedades de la base sin cambios" || mal "propiedades cambiaron: ${R[props_nuevas]}"
+  cmp -s <(sed 1,2d "$OUT/estado-previo.txt") <(sed 1,2d "$OUT/estado-actualizado.txt") && ok "huella de datos identica (todas las tablas)" || mal "la huella de datos cambio"
+else
+  mal "no se pudo leer el estado con la imagen nueva (ver estado-actualizado.txt)"
+fi
 escrituras verificar --env-file "$ENVF" --project "$PROJECT" >"$OUT/verificar.log" 2>&1 \
   && ok "escrituras.sh verificar: sin escrituras desde el congelamiento" || mal "escrituras.sh verificar (ver verificar.log)"
 checkdb "$DBC" && ok "CHECKDB sin errores" || mal "CHECKDB con errores despues de actualizar"
-sqlf "$DBC" "$DB" "$REPO/scripts/sql/verificar-invariantes-financieros.sql" >"$OUT/invariantes-actualizado.txt"
-cmp -s "$OUT/invariantes-previo.txt" "$OUT/invariantes-actualizado.txt" && ok "invariantes financieros: misma salida que antes" || mal "invariantes financieros distintos"
+if control_sql "$OUT/invariantes-actualizado.txt" "$REPO/scripts/sql/verificar-invariantes-financieros.sql"; then
+  cmp -s "$OUT/invariantes-previo.txt" "$OUT/invariantes-actualizado.txt" && ok "invariantes financieros: misma salida que antes" || mal "invariantes financieros distintos"
+else
+  mal "invariantes financieros: la consulta fallo despues de actualizar (ver invariantes-actualizado.txt)"
+fi
 escrituras descongelar --env-file "$ENVF" --project "$PROJECT" >"$OUT/descongelar.log" 2>&1 && ok "descongelado" || mal "descongelar"
 dcn run --rm --no-deps db-init >"$OUT/db-init.log" 2>&1 && ok "db-init con la imagen nueva (idempotente)" || mal "db-init (ver db-init.log)"
 dcn run --rm --no-deps migrate >"$OUT/migrate.log" 2>&1 && ok "migrate: termina bien" || mal "migrate (ver migrate.log)"
@@ -207,8 +228,11 @@ for ruta in /health/live /health/ready /Identity/Account/Login; do
   codigo="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$APP_PORT$ruta")"
   [[ "$codigo" == 200 ]] && ok "GET $ruta = 200" || mal "GET $ruta = $codigo"
 done
-sqlf "$DBC" "$DB" "$REPO/scripts/sql/p02-verificar-instalacion.sql" >"$OUT/instalacion-actualizado.txt"
-grep -q "|FALLA" "$OUT/instalacion-actualizado.txt" && mal "p02-verificar-instalacion con FALLA" || ok "p02-verificar-instalacion sin FALLA"
+if control_sql "$OUT/instalacion-actualizado.txt" "$REPO/scripts/sql/p02-verificar-instalacion.sql"; then
+  grep -q "|FALLA" "$OUT/instalacion-actualizado.txt" && mal "p02-verificar-instalacion con FALLA" || ok "p02-verificar-instalacion sin FALLA"
+else
+  mal "p02-verificar-instalacion: la consulta fallo con la imagen nueva (ver instalacion-actualizado.txt)"
+fi
 
 # ------------------------------------------------------------------------------------------------ 6. respaldo con la imagen nueva
 paso "6. Respaldo con la imagen nueva"
@@ -229,8 +253,11 @@ restaurar_en() { # restaurar_en <contenedor> <archivo .bak> -> 0 si restauro
   grep -q '^RESTORE_OK$' "$OUT/restore-$1.txt"
 }
 comparar_con_previo() { # comparar_con_previo <contenedor> <etiqueta>
-  estado "$1" "$2"
-  cmp -s <(sed 1,2d "$OUT/estado-previo.txt") <(sed 1,2d "$OUT/estado-$2.txt") && ok "$2: huella de datos igual a la previa" || mal "$2: huella distinta de la previa"
+  if estado "$1" "$2"; then
+    cmp -s <(sed 1,2d "$OUT/estado-previo.txt") <(sed 1,2d "$OUT/estado-$2.txt") && ok "$2: huella de datos igual a la previa" || mal "$2: huella distinta de la previa"
+  else
+    mal "$2: no se pudo leer el estado (ver estado-$2.txt)"
+  fi
   checkdb "$1" && ok "$2: CHECKDB sin errores" || mal "$2: CHECKDB con errores"
   ok "$2: $(sed -n 's/^version: //p' "$OUT/estado-$2.txt")"
 }

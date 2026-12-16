@@ -59,6 +59,7 @@ los cierres de B7.
 | MON-04: `Mon04_` | 1/1 |
 | T2-08: `LicenciaAutoMapperArranqueHttpTests`; `test-preflight-licencia.sh` | 3/3 (0/3 sin el cambio); 5/5 (3 fallas con el preflight original) |
 | OP-04: ensayo completo, antes y después de la revisión de Codex | 0 fallas las dos veces (42 controles); la segunda, con el script corregido: sana en 30 s, sin contenedores ni volúmenes del ensayo al terminar y sin la contraseña en el log |
+| OP-04: errores de SQL en los controles del ensayo (CRO-5; arnés con un `docker` simulado que hace fallar `sqlcmd`, sobre las funciones y los bloques de control tal como están en el script) | 13/13. Una consulta fallida, una conexión caída o una salida sin filas cuentan como falla, y dos salidas de error iguales no pasan como «misma salida». Con el script de `7bd35596`: 8 fallas |
 | OP-04: aislamiento del ensayo (arnés con Docker real y un doble que simula fallas) | 19/19. No reutiliza ni borra un volumen o contenedor ajeno y la contraseña no va en los argumentos. Si Docker no logra borrar un recurso, este sigue registrado y la falla se cuenta. Un contenedor que no arranca queda registrado. Con la versión anterior marca las fallas de `rm` y `volume rm`. El camino nuevo (crear, registrar, arrancar) probado con SQL Server real sin red |
 
 ## Revisión independiente
@@ -70,4 +71,6 @@ Registro: `D:\git\_agent-coord\theburyproject1\reviews\20261216-2010-cierre-resi
 | `review-mxqqjg2j-ch1qta` | Todo el diff de la rama (CSV, arranque, `appsettings`, preflight, ensayo y procedimiento) | needs-attention | CRO-1 (alta): nombres del ensayo colisionables y borrado de recursos ajenos. CRO-2 (media): la contraseña de `sa` en los argumentos de `docker run` | Confirmados y corregidos (`03f80cc3`). Sin hallazgos sobre el CSV, el arranque ni el preflight |
 | Relanzado tras un corte por falta de memoria (el primero, `review-mxqr9c2o-5dm6do`, quedó «running» huérfano) | Solo `03f80cc3` | needs-attention | CRO-3 (media): un recurso salía del registro aunque Docker no lo borrara. CRO-4 (media): un contenedor creado que no arrancaba quedaba sin registrar | Confirmados y corregidos (`49f17c91`), con el arnés y SQL Server real. Sin tercera revisión: el presupuesto es de dos |
 
-En los dos trabajos, el hash del worktree fue el mismo antes y después.
+| `review-mxqruij8-usc7qb` (integración, revisión independiente pedida por el propietario) | Los 9 commits, `eeaf55c7..7bd35596` | needs-attention | CRO-5 (media): los controles SQL del ensayo ignoraban el código de salida de `sqlcmd`. Un error se informaba como «p02-verificar-instalacion sin FALLA», y dos salidas de error iguales pasaban como «invariantes: misma salida». Confirma que CRO-1 a CRO-4 están corregidos | Confirmado y corregido en la rama de integración: cada control exige que `sqlcmd` termine bien y devuelva filas, y sin un estado previo legible el ensayo se corta antes de tocar nada. Sin hallazgos sobre el CSV, el arranque, el preflight ni las pruebas de MON-03 y MON-04 |
+
+En todos los trabajos, el hash del worktree fue el mismo antes y después.
