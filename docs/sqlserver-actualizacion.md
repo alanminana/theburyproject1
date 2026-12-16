@@ -18,7 +18,7 @@ La versión interna de la base es **957** en las dos imágenes: la base no cambi
 
 ## 2. Ensayo
 
-`scripts/qa/ensayo-actualizacion-sqlserver.sh` hace todo el recorrido sobre una pila descartable. La guarda solo acepta los proyectos `buryp07<6 hex>` o `bury-ensayo-<nombre>`, nunca `theburyproject`.
+`scripts/qa/ensayo-actualizacion-sqlserver.sh` hace todo el recorrido sobre una pila descartable. La guarda solo acepta los proyectos `buryp07<6 hex>` o `bury-ensayo-<nombre>`, nunca `theburyproject`. Cada contenedor, volumen y respaldo que crea lleva el nombre del proyecto y un identificador aleatorio de la corrida. Si uno ya existe, ese paso falla: nunca reutiliza ni borra algo que no creó. La contraseña de `sa` no aparece en los argumentos de ningún proceso.
 
 ```bash
 bash scripts/qa/p07/run-p07.sh --keep --no-ui            # pila descartable con datos (o la de recuperación de PR-06 con la copia real)

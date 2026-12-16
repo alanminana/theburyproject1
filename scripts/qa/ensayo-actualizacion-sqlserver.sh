@@ -5,7 +5,10 @@
 #
 # La pila tiene que existir, estar sana y tener datos: por ejemplo la que deja `scripts/qa/p07/run-p07.sh --keep` (datos sinteticos), o
 # la pila de recuperacion donde se restauro la copia del respaldo real (PR-06). La guarda rechaza cualquier proyecto que no se llame
-# buryp07<6 hex> o bury-ensayo-<nombre>: nunca corre sobre la instalacion (`theburyproject`) ni sobre otra pila.
+# buryp07<6 hex> o bury-ensayo-<nombre>: nunca corre sobre la instalacion (`theburyproject`) ni sobre otra pila. Cada contenedor, volumen y
+# respaldo que crea lleva el proyecto y un id aleatorio de la corrida; si el nombre ya existe, ese paso falla y nada ajeno se reutiliza ni
+# se borra. Al terminar solo quita lo que creo; si se corta, quita sus contenedores y lista los volumenes que dejo. La contraseña de sa
+# nunca va en los argumentos de un proceso.
 #
 # Hace, en este orden, con las herramientas del propio despliegue:
 #   1. Estado previo con la imagen actual: version, propiedades de la base, CHECKDB, invariantes y verificacion de instalacion.
@@ -46,12 +49,22 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 win() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 OUT="${OUT:-$(mktemp -d)}"; mkdir -p "$OUT"
 W="$(mktemp -d)"; chmod 700 "$W"
-trap 'rm -rf "$W"' EXIT
+# Solo se limpia lo que esta corrida creo (y registro). Si el ensayo se corta, los contenedores aparte se quitan pero los volumenes
+# quedan y se listan: la copia en frio es la vuelta atras de la pila hasta que el ensayo termine.
+CREADOS_C=(); CREADOS_V=()
+al_salir() {
+  local c; for c in "${CREADOS_C[@]}"; do docker rm -f "$c" >/dev/null 2>&1; done
+  ((${#CREADOS_V[@]})) && echo "  [INFO] volumenes de esta corrida que quedan (borrarlos a mano cuando ya no hagan falta): ${CREADOS_V[*]}"
+  rm -rf "$W"
+}
+trap al_salir EXIT
 envv() { sed -n "s/^$1=//p" "$ENVF" | tail -n1 | tr -d '\r'; }
 DB="$(envv MSSQL_DATABASE)"; DB="${DB:-TheBuryProjectDb}"
 APP_PORT="$(envv APP_PORT)"
 ALPINE='alpine@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6'
-RUN_ID="$(date +%H%M%S)"
+# Identificador unico de la corrida: hora + 6 hex aleatorios. Va en el nombre de cada contenedor, volumen y respaldo junto con el proyecto,
+# asi dos ensayos (o restos de otro dia) nunca comparten un nombre.
+RUN_ID="$(date +%H%M%S)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
 SUFIJO="${PROJECT}-${RUN_ID}"
 
 cat > "$W/override.yml" <<EOF
@@ -94,12 +107,26 @@ esperar_sql() { # esperar_sql <contenedor> <segundos>: plazo por reloj (un inten
 estado() { # estado <contenedor> <etiqueta>: version + propiedades + huella en estado-<etiqueta>.txt
   { echo "version: $(sql "$1" master "$VERSION_Q")"; echo "base:    $(sql "$1" "$DB" "$PROPS_Q")"; huella "$1"; } >"$OUT/estado-$2.txt"
 }
-contenedor_aparte() { # contenedor_aparte <nombre> <imagen> <volumen>: SQL Server suelto, sin red ni puertos, edicion Express (la de produccion)
-  docker run -d --name "$1" --network none -e ACCEPT_EULA=Y -e MSSQL_PID=Express -e MSSQL_SA_PASSWORD="$SA" \
-    --entrypoint /opt/mssql/bin/sqlservr -v "$3":/var/opt/mssql "$2" >/dev/null
+nuevo_volumen() { # nuevo_volumen <nombre>: lo crea y lo registra; si ya existe falla (nunca se reutiliza ni se borra uno ajeno)
+  docker volume inspect "$1" >/dev/null 2>&1 && { echo "  [FALLA] ya existe el volumen $1: no se reutiliza"; return 1; }
+  docker volume create "$1" >/dev/null && CREADOS_V+=("$1")
 }
-copiar_volumen() { # copiar_volumen <origen> <destino>: en frio, conserva dueño y permisos (mssql = 10001)
-  docker volume create "$2" >/dev/null && docker run --rm -v "$1":/desde:ro -v "$2":/hacia "$ALPINE" sh -c 'cp -a /desde/. /hacia/'
+quitar_volumen() { # quitar_volumen <nombre>: solo si lo creo esta corrida
+  local v resto=(); for v in "${CREADOS_V[@]}"; do [[ "$v" == "$1" ]] && { docker volume rm "$1" >/dev/null; continue; }; resto+=("$v"); done
+  CREADOS_V=("${resto[@]}")
+}
+contenedor_aparte() { # contenedor_aparte <nombre> <imagen> <volumen>: SQL Server suelto, sin red ni puertos, edicion Express (la de produccion)
+  docker container inspect "$1" >/dev/null 2>&1 && { echo "  [FALLA] ya existe el contenedor $1: no se reutiliza"; return 1; }
+  # La contraseña viaja por el entorno del proceso docker (-e sin valor), no por sus argumentos: no se ve con ps.
+  MSSQL_SA_PASSWORD="$SA" docker run -d --name "$1" --network none -e ACCEPT_EULA=Y -e MSSQL_PID=Express -e MSSQL_SA_PASSWORD \
+    --entrypoint /opt/mssql/bin/sqlservr -v "$3":/var/opt/mssql "$2" >/dev/null && CREADOS_C+=("$1")
+}
+quitar_contenedor() { # quitar_contenedor <nombre>: solo si lo creo esta corrida
+  local c resto=(); for c in "${CREADOS_C[@]}"; do [[ "$c" == "$1" ]] && { docker rm -f "$1" >/dev/null; continue; }; resto+=("$c"); done
+  CREADOS_C=("${resto[@]}")
+}
+copiar_volumen() { # copiar_volumen <origen> <destino nuevo>: en frio, conserva dueño y permisos (mssql = 10001)
+  nuevo_volumen "$2" && docker run --rm -v "$1":/desde:ro -v "$2":/hacia "$ALPINE" sh -c 'cp -a /desde/. /hacia/'
 }
 VOL="${PROJECT}_bury-sqldata"
 BAKDIR="$(envv BACKUP_DIR)/sql"
@@ -122,7 +149,7 @@ export DP_STATE_DIR="$W/estado-deploy"
 escrituras() { env -u MSYS_NO_PATHCONV bash "$REPO/scripts/deploy/escrituras.sh" "$@"; }
 escrituras congelar --env-file "$ENVF" --project "$PROJECT" >"$OUT/congelar.log" 2>&1 \
   && ok "congelado: app detenida y login de la app deshabilitado" || { mal "no se pudo congelar (ver congelar.log)"; exit 1; }
-PREVIO="ensayo-previo-${RUN_ID}.bak"
+PREVIO="ensayo-previo-${SUFIJO}.bak"
 T0=$SECONDS
 sql "$DBC" master "BACKUP DATABASE [$DB] TO DISK = N'/backups/sql/$PREVIO' WITH INIT, CHECKSUM, COPY_ONLY, STATS = 100; SELECT 'BAK_OK'" | grep -q '^BAK_OK$' \
   && sql "$DBC" master "RESTORE VERIFYONLY FROM DISK = N'/backups/sql/$PREVIO' WITH CHECKSUM; SELECT 'VERIFY_OK'" | grep -q '^VERIFY_OK$' \
@@ -134,7 +161,7 @@ R[respaldo_previo_cabecera]="$(sql "$DBC" master "$CABECERA_Q" | head -1)"
 paso "3. Cierre ordenado de db y copia en frio del volumen"
 dc stop -t 60 db >/dev/null && ok "db detenida" || { mal "no se detuvo db"; exit 1; }
 docker logs --tail 5 "$DBC" 2>&1 | tr -d '\r' >"$OUT/cierre-db.txt"
-SNAP="bury-ensayo-snap-previo-${RUN_ID}"
+SNAP="bury-ensayo-snap-${SUFIJO}"
 T0=$SECONDS; copiar_volumen "$VOL" "$SNAP" && ok "copia en frio $SNAP ($((SECONDS - T0)) s)" || { mal "copia del volumen"; exit 1; }
 
 # ------------------------------------------------------------------------------------------------ 4. actualizacion
@@ -171,7 +198,7 @@ grep -q "|FALLA" "$OUT/instalacion-actualizado.txt" && mal "p02-verificar-instal
 
 # ------------------------------------------------------------------------------------------------ 6. respaldo con la imagen nueva
 paso "6. Respaldo con la imagen nueva"
-NUEVO="ensayo-actualizado-${RUN_ID}.bak"
+NUEVO="ensayo-actualizado-${SUFIJO}.bak"
 sql "$DBC" master "BACKUP DATABASE [$DB] TO DISK = N'/backups/sql/$NUEVO' WITH INIT, CHECKSUM, COPY_ONLY, STATS = 100; SELECT 'BAK_OK'" | grep -q '^BAK_OK$' \
   && sql "$DBC" master "RESTORE VERIFYONLY FROM DISK = N'/backups/sql/$NUEVO' WITH CHECKSUM; SELECT 'VERIFY_OK'" | grep -q '^VERIFY_OK$' \
   && ok "respaldo $NUEVO verificado" || mal "respaldo con la imagen nueva"
@@ -195,32 +222,31 @@ comparar_con_previo() { # comparar_con_previo <contenedor> <etiqueta>
 }
 
 paso "7a. R1 OFICIAL: respaldo previo restaurado en la imagen anterior"
-C="bury-ensayo-r1-${RUN_ID}"; contenedor_aparte "$C" "$DESDE" "bury-ensayo-r1-${RUN_ID}"
-if esperar_sql "$C" 180 && restaurar_en "$C" "$PREVIO"; then ok "R1: restaurado"; comparar_con_previo "$C" r1; R[r1]=OK; else mal "R1: no restauro (ver restore-$C.txt)"; R[r1]=FALLA; fi
-docker rm -f "$C" >/dev/null; docker volume rm "bury-ensayo-r1-${RUN_ID}" >/dev/null
+C="bury-ensayo-r1-${SUFIJO}"
+if nuevo_volumen "$C" && contenedor_aparte "$C" "$DESDE" "$C" && esperar_sql "$C" 180 && restaurar_en "$C" "$PREVIO"; then ok "R1: restaurado"; comparar_con_previo "$C" r1; R[r1]=OK; else mal "R1: no restauro (ver restore-$C.txt)"; R[r1]=FALLA; fi
+quitar_contenedor "$C"; quitar_volumen "$C"
 
 paso "7b. R2 PLATAFORMA: copia en frio del volumen con la imagen que la genero"
-C="bury-ensayo-r2-${RUN_ID}"; contenedor_aparte "$C" "$DESDE" "$SNAP"
-if esperar_sql "$C" 180; then comparar_con_previo "$C" r2; R[r2]=OK; else mal "R2: no arranco"; docker logs --tail 40 "$C" >"$OUT/r2.log" 2>&1; R[r2]=FALLA; fi
-docker rm -f "$C" >/dev/null
+C="bury-ensayo-r2-${SUFIJO}"
+if contenedor_aparte "$C" "$DESDE" "$SNAP" && esperar_sql "$C" 180; then comparar_con_previo "$C" r2; R[r2]=OK; else mal "R2: no arranco"; docker logs --tail 40 "$C" >"$OUT/r2.log" 2>&1; R[r2]=FALLA; fi
+quitar_contenedor "$C"
 
 paso "7c. R3 EXPERIMENTAL: respaldo hecho con la imagen nueva, restaurado en la anterior"
-C="bury-ensayo-r3-${RUN_ID}"; contenedor_aparte "$C" "$DESDE" "bury-ensayo-r3-${RUN_ID}"
-if esperar_sql "$C" 180 && restaurar_en "$C" "$NUEVO"; then ok "R3: restauro (no soportado por Microsoft aunque funcione)"; comparar_con_previo "$C" r3; R[r3]=RESTAURO; else echo "  [INFO] R3: no restauro: $(grep -m1 -i 'msg' "$OUT/restore-$C.txt" | cut -c1-160)"; R[r3]=NO_RESTAURO; fi
-docker rm -f "$C" >/dev/null; docker volume rm "bury-ensayo-r3-${RUN_ID}" >/dev/null
+C="bury-ensayo-r3-${SUFIJO}"
+if nuevo_volumen "$C" && contenedor_aparte "$C" "$DESDE" "$C" && esperar_sql "$C" 180 && restaurar_en "$C" "$NUEVO"; then ok "R3: restauro (no soportado por Microsoft aunque funcione)"; comparar_con_previo "$C" r3; R[r3]=RESTAURO; else echo "  [INFO] R3: no restauro: $(grep -m1 -i 'msg' "$OUT/restore-$C.txt" | cut -c1-160)"; R[r3]=NO_RESTAURO; fi
+quitar_contenedor "$C"; quitar_volumen "$C"
 
 paso "7d. R4 EXPERIMENTAL: imagen anterior sobre una copia del volumen ya actualizado"
 dc stop -t 60 app db >/dev/null
-COPIA_ACT="bury-ensayo-act-${RUN_ID}"; copiar_volumen "$VOL" "$COPIA_ACT"
-C="bury-ensayo-r4-${RUN_ID}"; contenedor_aparte "$C" "$DESDE" "$COPIA_ACT"
-if esperar_sql "$C" 180; then
+COPIA_ACT="bury-ensayo-act-${SUFIJO}"; C="bury-ensayo-r4-${SUFIJO}"
+if copiar_volumen "$VOL" "$COPIA_ACT" && contenedor_aparte "$C" "$DESDE" "$COPIA_ACT" && esperar_sql "$C" 180; then
   R[r4]=ARRANCO; ok "R4: arranco (no documentado para contenedores; equivale a un downgrade de paquete)"
   docker exec "$C" cat /var/opt/mssql/log/errorlog 2>/dev/null | tr -d '\r\000' | grep -i -E "downgrad|script level|upgrad|error|is newer" | head -40 >"$OUT/errorlog-r4.txt"
   comparar_con_previo "$C" r4
 else
   R[r4]=NO_ARRANCO; echo "  [INFO] R4: no arranco"; docker logs --tail 60 "$C" >"$OUT/r4.log" 2>&1
 fi
-docker rm -f "$C" >/dev/null; docker volume rm "$COPIA_ACT" "$SNAP" >/dev/null
+quitar_contenedor "$C"; quitar_volumen "$COPIA_ACT"; quitar_volumen "$SNAP"
 dcn up -d --no-deps --wait --wait-timeout 300 db app >/dev/null 2>&1 && ok "pila original otra vez arriba con la imagen nueva" || mal "la pila no volvio a levantar"
 
 # ------------------------------------------------------------------------------------------------ resumen
