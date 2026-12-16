@@ -1,7 +1,11 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Models.DTOs;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services
@@ -223,45 +227,104 @@ namespace TheBuryProject.Services
                 envioReal ? "Mensaje enviado a Mercado Libre." : "Mensaje simulado guardado localmente.");
         }
 
-        public async Task<int?> RegistrarDesdeWebhookAsync(
-            string messageId, int accountId, string? resource, long? meliOrderId,
-            MercadoLibreConfiguracion config, CancellationToken ct = default)
+        /// <summary>Texto con el que quedaba un mensaje notificado que no se había podido leer en Mercado Libre.</summary>
+        internal const string TextoPendiente = "(mensaje recibido; texto pendiente de obtener desde Mercado Libre)";
+
+        /// <summary>Id de mensaje aceptable para consultarlo: Mercado Libre usa ids hexadecimales de 32 caracteres.</summary>
+        private static readonly Regex MessageIdValido = new("^[A-Za-z0-9_-]{1,80}$", RegexOptions.Compiled);
+
+        public async Task<MercadoLibreWebhookRegistro> RegistrarDesdeWebhookAsync(
+            string messageId, int accountId, MercadoLibreConfiguracion config, CancellationToken ct = default)
         {
-            var idNormalizado = Truncar(messageId, 80);
+            if (!MessageIdValido.IsMatch(messageId))
+                return MercadoLibreWebhookRegistro.Descartado("Id de mensaje no válido; no se incorpora.");
 
-            // Idempotencia por MessageId.
+            // Idempotencia por MessageId: un mensaje simulado o ya completo no se vuelve a pedir. Uno que quedó sin texto
+            // (registrado antes de verificar las notificaciones) se completa cuando la notificación vuelve a llegar.
             var existente = await _context.MercadoLibreMessages
-                .FirstOrDefaultAsync(m => m.MessageId == idNormalizado, ct);
+                .FirstOrDefaultAsync(m => m.MessageId == messageId, ct);
 
-            if (existente is not null)
-                return existente.Id;
+            if (existente is not null && (existente.EsSimulado || existente.Texto != TextoPendiente))
+                return MercadoLibreWebhookRegistro.Incorporado(existente.Id);
+
+            if (config.ModoSimulacion)
+                return MercadoLibreWebhookRegistro.Descartado(MercadoLibreVerificacionWebhook.NotaModoSimulacion);
+
+            var sellerId = await _context.MercadoLibreAccounts
+                .Where(a => a.Id == accountId && a.Activa)
+                .Select(a => (long?)a.MeliUserId)
+                .FirstOrDefaultAsync(ct);
+
+            if (sellerId is null)
+                return MercadoLibreWebhookRegistro.Descartado($"La cuenta {accountId} no está activa; no se incorpora.");
+
+            MeliMessageDetalleDto? dto;
+            try
+            {
+                var token = await _authService.GetValidAccessTokenAsync(accountId, ct);
+                dto = await _apiClient.GetMessageAsync(token, messageId, ct);
+            }
+            catch (MercadoLibreApiException ex) when (MercadoLibreVerificacionWebhook.EsRechazoDefinitivo(ex))
+            {
+                return MercadoLibreWebhookRegistro.Descartado(
+                    $"Mercado Libre rechazó la lectura del mensaje {messageId} (status {(int)ex.StatusCode!.Value}); no se incorpora.");
+            }
+
+            if (dto is null || dto.Id != messageId)
+                return MercadoLibreWebhookRegistro.Descartado($"Mercado Libre no tiene el mensaje {messageId}; no se incorpora.");
+
+            var vendedor = sellerId.Value.ToString(CultureInfo.InvariantCulture);
+            var participa = dto.FromUserId == sellerId
+                || dto.ToUserId == sellerId
+                || dto.Recursos.Any(r => r.Name == "sellers" && r.Id == vendedor);
+
+            if (!participa)
+                return MercadoLibreWebhookRegistro.Descartado(
+                    $"El mensaje {messageId} no es de la cuenta notificada; no se incorpora.");
+
+            // La orden sale del mensaje verificado: un pack_id de la notificación no se usa.
+            long? meliOrderId = null;
+            foreach (var recurso in dto.Recursos.Where(r => r.Name is "packs" or "orders"))
+            {
+                if (long.TryParse(recurso.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+                {
+                    meliOrderId = id;
+                    break;
+                }
+            }
 
             int? orderId = meliOrderId.HasValue
                 ? await _context.MercadoLibreOrders
-                    .Where(o => o.MeliOrderId == meliOrderId.Value)
+                    .Where(o => o.MeliOrderId == meliOrderId.Value && o.AccountId == accountId)
                     .Select(o => (int?)o.Id)
                     .FirstOrDefaultAsync(ct)
                 : null;
 
-            var mensaje = new MercadoLibreMessage
+            var saliente = dto.FromUserId == sellerId;
+
+            var mensaje = existente ?? new MercadoLibreMessage
             {
-                AccountId = accountId,
-                MessageId = idNormalizado,
-                OrderId = orderId,
-                MeliOrderId = meliOrderId,
-                Texto = "(mensaje recibido; texto pendiente de obtener desde Mercado Libre)",
-                Direccion = MercadoLibreMessageDireccion.Entrante,
-                Estado = MercadoLibreMessageEstado.Recibido,
-                FechaMensajeUtc = DateTime.UtcNow,
+                MessageId = messageId,
                 EsSimulado = false,
-                RawJson = JsonSerializer.Serialize(new { resource, recibidoUtc = DateTime.UtcNow }),
                 CreatedBy = "Sistema (webhook)"
             };
 
-            _context.MercadoLibreMessages.Add(mensaje);
+            mensaje.AccountId = accountId;
+            mensaje.OrderId = orderId;
+            mensaje.MeliOrderId = meliOrderId;
+            mensaje.Texto = string.IsNullOrWhiteSpace(dto.Text) ? TextoPendiente : Truncar(dto.Text.Trim(), 2000);
+            mensaje.Direccion = saliente ? MercadoLibreMessageDireccion.Saliente : MercadoLibreMessageDireccion.Entrante;
+            mensaje.Estado = saliente ? MercadoLibreMessageEstado.Enviado : MercadoLibreMessageEstado.Recibido;
+            mensaje.MeliUserId = dto.FromUserId;
+            mensaje.FechaMensajeUtc = dto.Fecha?.UtcDateTime ?? mensaje.FechaMensajeUtc;
+            mensaje.RawJson = dto.RawJson;
+
+            if (existente is null)
+                _context.MercadoLibreMessages.Add(mensaje);
+
             await _context.SaveChangesAsync(ct);
 
-            return mensaje.Id;
+            return MercadoLibreWebhookRegistro.Incorporado(mensaje.Id);
         }
 
         private void RegistrarLog(int accountId, string operacion, bool exito, string detalle, string usuario)

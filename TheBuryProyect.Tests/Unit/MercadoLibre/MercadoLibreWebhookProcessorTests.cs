@@ -167,6 +167,34 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         return evento.Id;
     }
 
+    private async Task DesactivarSimulacionAsync()
+    {
+        var config = await _configService.GetAsync();
+        await using var ctx = _factory.CreateDbContext();
+        var c = await ctx.MercadoLibreConfiguraciones.FirstAsync(x => x.Id == config.Id);
+        c.ModoSimulacion = false;
+        await ctx.SaveChangesAsync();
+    }
+
+    /// <summary>Corre hacia atrás el último intento fallido de cada evento, para que ya le toque el reintento.</summary>
+    private Task EnvejecerReintentosAsync()
+        => _context.MercadoLibreWebhookEvents
+            .Where(e => !e.Procesado)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.UpdatedAt, DateTime.UtcNow.AddHours(-2)));
+
+    private static MeliQuestionDto PreguntaMl(long id, long sellerId = 777)
+        => new() { Id = id, SellerId = sellerId, ItemId = "MLA1", Text = "¿Tiene stock?", From = new MeliQuestionFromDto { Id = 888 } };
+
+    private static MeliMessageDetalleDto MensajeMl(string id, long sellerId = 777)
+        => new()
+        {
+            Id = id,
+            Text = "¿Cuándo llega?",
+            FromUserId = 888,
+            ToUserId = sellerId,
+            Recursos = { new MeliMessageRecursoDto("packs", "1"), new MeliMessageRecursoDto("sellers", sellerId.ToString()) }
+        };
+
     [Fact]
     public async Task Orders_EventoValido_ImportaOrdenYMarcaProcesado()
     {
@@ -342,36 +370,152 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
     }
 
     [Fact]
-    public async Task Questions_EventosDuplicados_CreanUnaSolaPreguntaPendiente()
+    public async Task Questions_EventosDuplicados_SeVerificanUnaVezYCreanUnaSolaPregunta()
     {
         await SembrarCuentaAsync(777);
-        // ModoSimulacion=true por defecto: NO se llama a la API real.
+        await DesactivarSimulacionAsync();
+        _api.Preguntas[4001] = PreguntaMl(4001);
         await SembrarEventoAsync("questions", "/questions/4001", 777);
         await SembrarEventoAsync("questions", "/questions/4001", 777);
 
         var procesados = await _processor.ProcesarPendientesAsync();
 
         Assert.Equal(2, procesados);
+        Assert.Equal(1, _api.GetQuestionCalls);
         var pregunta = await _context.MercadoLibreQuestions.SingleAsync();
         Assert.Equal(4001L, pregunta.QuestionId);
+        Assert.Equal("¿Tiene stock?", pregunta.TextoPregunta);
         Assert.Equal(MercadoLibreQuestionEstado.Pendiente, pregunta.Estado);
         Assert.Null(pregunta.ListingId); // sin publicación: queda pendiente controlada
-        Assert.Empty(_api.AnswerQuestionCalls); // no se respondió ni se llamó a ML
+        Assert.Empty(_api.AnswerQuestionCalls); // no se respondió
     }
 
-    [Fact]
-    public async Task Messages_EventoValido_CreaMensajeRecibidoSinLlamarMl()
+    [Theory]
+    [InlineData("3f6da1e35ac84f70a24af7360d24c7bc")] // formato oficial: el id solo
+    [InlineData("/messages/3f6da1e35ac84f70a24af7360d24c7bc")]
+    public async Task Messages_EventoValido_SeVerificaYCreaMensajeRecibido(string resource)
     {
         await SembrarCuentaAsync(777);
-        await SembrarEventoAsync("messages", "/messages/m-9001?pack_id=1", 777);
+        await DesactivarSimulacionAsync();
+        _api.MensajesPorId["3f6da1e35ac84f70a24af7360d24c7bc"] = MensajeMl("3f6da1e35ac84f70a24af7360d24c7bc");
+        await SembrarEventoAsync("messages", resource, 777);
 
         var procesados = await _processor.ProcesarPendientesAsync();
 
         Assert.Equal(1, procesados);
         var mensaje = await _context.MercadoLibreMessages.SingleAsync();
-        Assert.Equal("m-9001", mensaje.MessageId);
+        Assert.Equal("3f6da1e35ac84f70a24af7360d24c7bc", mensaje.MessageId);
+        Assert.Equal("¿Cuándo llega?", mensaje.Texto);
         Assert.Equal(MercadoLibreMessageDireccion.Entrante, mensaje.Direccion);
+        Assert.Null((await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync()).ErrorProcesamiento);
         Assert.Empty(_api.SendMessageCalls);
+    }
+
+    [Fact]
+    public async Task Messages_ResourceDeUnaConversacion_NoSeTomaComoIdDeMensaje()
+    {
+        await SembrarCuentaAsync(777);
+        await DesactivarSimulacionAsync();
+        await SembrarEventoAsync("messages", "/messages/packs/1/sellers/777", 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        Assert.Equal(0, _api.GetMessageCalls);
+        Assert.False(await _context.MercadoLibreMessages.AnyAsync());
+        Assert.Contains("sin id de mensaje", (await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync()).ErrorProcesamiento);
+    }
+
+    // ── CONS-1: con el user_id público de la cuenta propia ya no alcanza para dejar algo en la bandeja. ──
+
+    [Theory]
+    [InlineData("questions", "/questions/4100")]
+    [InlineData("messages", "4f6da1e35ac84f70a24af7360d24c7bc")]
+    public async Task NotificacionFalsaConElUserIdPropio_NoCreaNada_NiBloqueaLaLegitimaPosterior(string topic, string resource)
+    {
+        await SembrarCuentaAsync(777);
+        await DesactivarSimulacionAsync();
+        await SembrarEventoAsync(topic, resource, 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        Assert.False(await _context.MercadoLibreQuestions.AnyAsync());
+        Assert.False(await _context.MercadoLibreMessages.AnyAsync());
+        var falsa = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
+        Assert.True(falsa.Procesado);
+        Assert.Contains("no se incorpora", falsa.ErrorProcesamiento);
+
+        // Después el recurso existe de verdad y Mercado Libre lo notifica: entra completo, con el mismo id.
+        _api.Preguntas[4100] = PreguntaMl(4100);
+        _api.MensajesPorId["4f6da1e35ac84f70a24af7360d24c7bc"] = MensajeMl("4f6da1e35ac84f70a24af7360d24c7bc");
+        await SembrarEventoAsync(topic, resource, 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        var incorporados = topic == "questions"
+            ? await _context.MercadoLibreQuestions.CountAsync(q => q.TextoPregunta == "¿Tiene stock?")
+            : await _context.MercadoLibreMessages.CountAsync(m => m.Texto == "¿Cuándo llega?");
+        Assert.Equal(1, incorporados);
+    }
+
+    [Fact]
+    public async Task NotificacionDeUnaPreguntaDeOtroVendedorConElUserIdPropio_NoCreaNada()
+    {
+        await SembrarCuentaAsync(777);
+        await DesactivarSimulacionAsync();
+        _api.Preguntas[4101] = PreguntaMl(4101, sellerId: 999);
+        await SembrarEventoAsync("questions", "/questions/4101", 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        Assert.False(await _context.MercadoLibreQuestions.AnyAsync());
+        Assert.Contains("no es de la cuenta notificada",
+            (await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync()).ErrorProcesamiento);
+    }
+
+    [Fact]
+    public async Task Questions_ErrorTemporalDeLaApi_ReintentaYSeRecupera()
+    {
+        await SembrarCuentaAsync(777);
+        await DesactivarSimulacionAsync();
+        _api.Preguntas[4102] = PreguntaMl(4102);
+        _api.ErroresLectura.Enqueue(new TheBuryProject.Services.Exceptions.MercadoLibreApiException(
+            "caída", System.Net.HttpStatusCode.ServiceUnavailable));
+        await SembrarEventoAsync("questions", "/questions/4102", 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        var evento = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
+        Assert.False(evento.Procesado);
+        Assert.Equal(1, evento.IntentosProcesamiento);
+        Assert.False(await _context.MercadoLibreQuestions.AnyAsync());
+
+        await EnvejecerReintentosAsync();
+        await _processor.ProcesarPendientesAsync();
+
+        evento = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
+        Assert.True(evento.Procesado);
+        Assert.Null(evento.ErrorProcesamiento);
+        Assert.Equal("¿Tiene stock?", (await _context.MercadoLibreQuestions.SingleAsync()).TextoPregunta);
+    }
+
+    [Theory]
+    [InlineData("questions", "/questions/4103")]
+    [InlineData("messages", "5f6da1e35ac84f70a24af7360d24c7bc")]
+    public async Task ConModoSimulacion_PreguntasYMensajes_NoLlamanALaApiNiCreanNada(string topic, string resource)
+    {
+        await SembrarCuentaAsync(777); // ModoSimulacion=true por defecto
+        _api.Preguntas[4103] = PreguntaMl(4103);
+        _api.MensajesPorId["5f6da1e35ac84f70a24af7360d24c7bc"] = MensajeMl("5f6da1e35ac84f70a24af7360d24c7bc");
+        await SembrarEventoAsync(topic, resource, 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        Assert.Equal(0, _api.GetQuestionCalls + _api.GetMessageCalls);
+        Assert.False(await _context.MercadoLibreQuestions.AnyAsync());
+        Assert.False(await _context.MercadoLibreMessages.AnyAsync());
+        var evento = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
+        Assert.True(evento.Procesado);
+        Assert.Equal(MercadoLibreVerificacionWebhook.NotaModoSimulacion, evento.ErrorProcesamiento);
     }
 
     [Fact]
@@ -405,13 +549,37 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
 
         // Tras agotar los reintentos queda procesado con error (no bloquea la cola).
         for (var i = 1; i < MercadoLibreWebhookProcessor.MaxIntentos; i++)
+        {
+            await EnvejecerReintentosAsync();
             await _processor.ProcesarPendientesAsync();
+        }
 
         evento = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
         Assert.True(evento.Procesado);
         Assert.Equal(MercadoLibreWebhookProcessor.MaxIntentos, evento.IntentosProcesamiento);
         Assert.Empty(_orderService.Importadas);
     }
+    [Fact]
+    public async Task Error_ElReintentoEsperaSuTurno()
+    {
+        await SembrarCuentaAsync(777);
+        _orderService.LanzarError = true;
+        await SembrarEventoAsync("orders_v2", "/orders/322", 777);
+        await _processor.ProcesarPendientesAsync();
+
+        // Recién falló: en el ciclo siguiente (30 s después) todavía no le toca.
+        Assert.Equal(0, await _processor.ProcesarPendientesAsync());
+        Assert.Equal(1, (await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync()).IntentosProcesamiento);
+
+        // Pasada la espera, se reintenta; un evento nuevo no espera aunque haya otro en espera.
+        _orderService.LanzarError = false;
+        await SembrarEventoAsync("orders_v2", "/orders/323", 777);
+        Assert.Equal(1, await _processor.ProcesarPendientesAsync());
+        await EnvejecerReintentosAsync();
+        Assert.Equal(1, await _processor.ProcesarPendientesAsync());
+        Assert.Equal(new long[] { 323, 322 }, _orderService.Importadas.Select(i => i.MeliOrderId));
+    }
+
     // ── OP-11: Mercado Libre no firma sus notificaciones. Lo que las autentica es el user_id de una cuenta propia activa y que el
     // procesamiento vuelve a pedir el recurso con credenciales propias. ──
 
@@ -465,6 +633,9 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         // no fuera parte de la clave, el rechazo de la segunda marcaba procesada la propia sin actuar.
         var cuenta = await SembrarCuentaAsync(777);
         await ConfigurarCuentaPorDefectoAsync(cuenta.Id);
+        await DesactivarSimulacionAsync();
+        _api.Preguntas[4250] = PreguntaMl(4250);
+        _api.MensajesPorId["m-4250"] = MensajeMl("m-4250");
         var ahora = DateTime.UtcNow;
         var propia = await SembrarEventoAsync(topic, resource, 777, ahora.AddMinutes(-2));
         var otra = await SembrarEventoAsync(topic, resource, otroUserId, ahora.AddMinutes(-1));
@@ -505,6 +676,8 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
     public async Task Questions_LaMismaNotificacionEnDosLotes_NoDuplicaLaPregunta()
     {
         await SembrarCuentaAsync(777);
+        await DesactivarSimulacionAsync();
+        _api.Preguntas[5001] = PreguntaMl(5001);
         await SembrarEventoAsync("questions", "/questions/5001", 777);
         await _processor.ProcesarPendientesAsync();
 

@@ -118,14 +118,21 @@ namespace TheBuryProject.Services.Interfaces
 
         // ------------------------------------------------------------------
         // Preguntas y mensajes (Fase 16)
-        // Estos métodos SOLO deben invocarse en modo real, con ModoSimulacion
-        // desactivado y confirmación explícita. En QA/simulación nunca se llaman.
+        // Estos métodos SOLO se invocan en modo real (ModoSimulacion desactivado); con ModoSimulacion
+        // activo nunca se llaman. Las lecturas verifican las notificaciones con el token de la cuenta
+        // notificada; las escrituras además requieren confirmación explícita.
         // ------------------------------------------------------------------
 
         /// <summary>
         /// GET /questions/{questionId} — pregunta preventa completa. Null si 404.
         /// </summary>
         Task<MeliQuestionDto?> GetQuestionAsync(string accessToken, long questionId, CancellationToken ct = default);
+
+        /// <summary>
+        /// GET /messages/{messageId}?tag=post_sale — un mensaje postventa por id, para verificar una notificación
+        /// <c>messages</c>. Null si 404 o si la respuesta no trae ese mensaje.
+        /// </summary>
+        Task<MeliMessageDetalleDto?> GetMessageAsync(string accessToken, string messageId, CancellationToken ct = default);
 
         /// <summary>
         /// POST /answers — responde una pregunta preventa. SOLO modo real confirmado.
