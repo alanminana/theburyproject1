@@ -64,14 +64,16 @@ namespace TheBuryProject.Services.Moneda
             decimal Acumulado(decimal total, decimal reembolsado) =>
                 reembolsado >= cobradoPesos ? total : Redondear(total * reembolsado / cobradoPesos);
 
-            var tipoCambio = Math.Round(cubiertoPesos / dolares, 4, MidpointRounding.AwayFromZero);
+            // A la cotización de entrada, no más que el reembolso. Se usa la proporción exacta (pesos cubiertos / dólares aplicados): con la cotización
+            // redondeada a 4 decimales un reembolso total truncaba un centavo de dólar (QA: US$ 7,61 y $ 15,90 en vez de US$ 7,62).
             var montoUsd = Math.Min(
                 Acumulado(dolares, despues) - Acumulado(dolares, antes),
-                Math.Floor(reembolso / tipoCambio * 100m) / 100m);   // a la cotización de entrada, no más que el reembolso
+                Math.Floor(reembolso * dolares / cubiertoPesos * 100m) / 100m);
             if (montoUsd <= 0m)
                 return null;   // menos de un centavo de dólar: ese tramo sale en pesos.
 
-            var equivalentePesos = Math.Min(reembolso, Redondear(montoUsd * tipoCambio));
+            var equivalentePesos = Math.Min(reembolso, Redondear(montoUsd * cubiertoPesos / dolares));
+            var tipoCambio = Math.Round(cubiertoPesos / dolares, 4, MidpointRounding.AwayFromZero);   // la del asiento (informativa)
             return new ReembolsoEnDolares(montoUsd, equivalentePesos, tipoCambio);
         }
 

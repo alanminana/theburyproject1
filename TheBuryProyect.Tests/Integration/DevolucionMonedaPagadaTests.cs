@@ -259,6 +259,17 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
     }
 
     [Fact]
+    public void Repartir_ReembolsoTotal_ConVuelto_DevuelveEnterosLosDolaresAplicados()
+    {
+        // QA del laboratorio: US$ 10 a $ 1.590 por una venta de $ 12.114,40 con $ 3.785,60 de vuelto (quedan aplicados US$ 7,62). Con la
+        // cotización redondeada a 4 decimales antes de dividir, el reembolso total devolvía US$ 7,61 y $ 15,90 en pesos.
+        var r = ReembolsoDolares.Repartir([new ReembolsoDolares.Recepcion(10m, 15_900m, 3_785.60m, 1_590m)], 12_114.40m, 0m, 12_114.40m);
+
+        Assert.Equal(7.62m, r?.MontoUsd);
+        Assert.Equal(12_114.40m, r?.EquivalentePesos);
+    }
+
+    [Fact]
     public void Repartir_RecepcionHistoricaSinVuelto_SeDevuelveEnPesos()
     {
         Assert.Null(ReembolsoDolares.Repartir([new ReembolsoDolares.Recepcion(100m, 150_000m, null, Cotizacion)], 150_000m, 0m, 150_000m));
