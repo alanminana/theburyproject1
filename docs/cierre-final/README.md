@@ -14,6 +14,7 @@ Documentos del cierre técnico, funcional y operativo. No se inicia otra moderni
 | [licencias.md](licencias.md) | Condiciones de AutoMapper y QuestPDF, y cómo obtener y cargar la clave de AutoMapper |
 | [preparacion-produccion.md](preparacion-produccion.md) | D1 a D7: decisiones fiscales y legales, servidor, respaldos, migraciones, lista de producción PR-01 a PR-22 y bloqueos del dólar |
 | [ultima-tanda.md](ultima-tanda.md) | Decisiones de la última tanda (R-D1 a R-D4, P9, P11 y O-1) y el resultado de su implementación |
+| [checklist-infraestructura.md](checklist-infraestructura.md) | Checklist operativo de infraestructura (2026-12-16): qué está verificado, qué está preparado y qué falta ejecutar en versiones, respaldos, firewall, energía, diagnósticos, esquema, cuentas, migraciones, AutoMapper, despliegue y piloto, con los comandos y los bloqueos |
 
 Herramientas de diagnóstico de solo lectura (no reparan nada; cualquier corrección de datos históricos requiere autorización):
 
