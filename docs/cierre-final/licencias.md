@@ -88,5 +88,6 @@ Una fusión o adquisición puede terminar la elegibilidad de QuestPDF desde esa 
 | Condiciones leídas en los sitios oficiales | Equipo técnico | Hecho (2026-12-15) |
 | Elegibilidad Community de las dos bibliotecas (facturación máxima estimada USD 200.000) | Propietario | Confirmada (2026-12-15) |
 | Registro y clave de AutoMapper (paso 2) | Propietario | Pendiente |
+| Desarrollo local sin clave, y carga opcional en user-secrets sin mostrarla ([desarrollo-local.md](../desarrollo-local.md), «AutoMapper») | Equipo técnico | Hecho (2026-12-16) |
 | Clave cargada en producción (paso 3) | Operador, en la ventana de despliegue | Pendiente: requiere la autorización del despliegue |
 | QuestPDF | — | Sin acción técnica pendiente |
