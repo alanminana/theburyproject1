@@ -24,6 +24,7 @@ public class DevolucionService : IDevolucionService
     private readonly ICajaService? _cajaService;
     private readonly ISeguridadAuditoriaService? _auditoria;
     private readonly ILogger<DevolucionService> _logger;
+    private readonly Moneda.ICajaDolaresService? _cajaDolares;
 
     public DevolucionService(
         AppDbContext context,
@@ -31,7 +32,8 @@ public class DevolucionService : IDevolucionService
         ICurrentUserService currentUserService,
         ILogger<DevolucionService> logger,
         ICajaService? cajaService = null,
-        ISeguridadAuditoriaService? auditoria = null)
+        ISeguridadAuditoriaService? auditoria = null,
+        Moneda.ICajaDolaresService? cajaDolares = null)
     {
         _context = context;
         _movimientoStockService = movimientoStockService;
@@ -39,6 +41,7 @@ public class DevolucionService : IDevolucionService
         _logger = logger;
         _cajaService = cajaService;
         _auditoria = auditoria;
+        _cajaDolares = cajaDolares;
     }
 
     #region Devoluciones
@@ -168,11 +171,10 @@ public class DevolucionService : IDevolucionService
             if (venta == null)
                 throw new InvalidOperationException("La venta no existe");
 
-            // Fase 4.9 (VP-07): devoluciones y notas de crédito de ventas pactadas en dólares: criterio pendiente del contador y del
-            // propietario (en pesos a la cotización de la factura, en dólares o a la del día). No se asume ninguno.
-            if (venta.MonedaComercial == CodigoMoneda.USD)
-                throw new InvalidOperationException(
-                    "Esta venta está pactada en dólares: las devoluciones de ventas en dólares esperan la definición del criterio (VP-07). No se registró nada.");
+            // Etapa 2 (VP-07, decisión 5 del propietario): una venta pactada en dólares se devuelve como las demás. Sus importes son los pesos de la
+            // venta (a la cotización del pacto, la de la factura); el reembolso en dinero devuelve en dólares lo que se cobró en dólares billete
+            // (ReembolsoDolares) y la nota de crédito queda en pesos con los importes originales. La cotización de la nota de crédito fiscal la
+            // define el contador fuera del sistema (ARCA).
 
             // Devolucion.ClienteId es obligatorio: una venta sin cliente (ClienteId null) no puede
             // devolverse; sin esta guarda el insert falla con FK_Devoluciones_Clientes_ClienteId.
@@ -801,13 +803,34 @@ public class DevolucionService : IDevolucionService
                 if (_cajaService == null)
                     throw new InvalidOperationException("No hay servicio de caja configurado para registrar el reembolso.");
 
-                await _cajaService.RegistrarMovimientoDevolucionAsync(
-                    devolucion.Id,
-                    devolucion.VentaId,
-                    devolucion.Venta.Numero,
-                    devolucion.NumeroDevolucion,
-                    devolucion.TotalDevolucion,
-                    usuario);
+                // Etapa 2 (decisión 5): lo que la venta cobró en dólares billete se devuelve en dólares, a la cotización con que entró; el resto,
+                // en pesos. Sin dólares recibidos es el reembolso en pesos de siempre. Se calcula bajo el lock de la venta tomado arriba.
+                var enDolares = await Moneda.ReembolsoDolares.CalcularAsync(
+                    _context, devolucion.VentaId, devolucion.Id, devolucion.TotalDevolucion);
+                var pesos = devolucion.TotalDevolucion - (enDolares?.EquivalentePesos ?? 0m);
+                // Sin parte en dólares, la caja valida el importe como siempre (un reembolso de $0 se rechaza); solo se omite el egreso en
+                // pesos cuando los dólares cubren todo el reembolso.
+                if (pesos > 0m || enDolares is null)
+                {
+                    await _cajaService.RegistrarMovimientoDevolucionAsync(
+                        devolucion.Id,
+                        devolucion.VentaId,
+                        devolucion.Venta.Numero,
+                        devolucion.NumeroDevolucion,
+                        pesos,
+                        usuario);
+                }
+
+                if (enDolares is not null)
+                {
+                    if (_cajaDolares is null)
+                        throw new InvalidOperationException(
+                            "La venta se cobró en dólares billete y la caja en dólares no está disponible en esta instalación: no se puede devolver en la moneda pagada.");
+                    var apertura = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(usuario)
+                        ?? throw new InvalidOperationException("No hay una caja abierta para registrar el reembolso.");
+                    await _cajaDolares.ReembolsarDevolucionAsync(apertura.Id, devolucion.Id, devolucion.NumeroDevolucion,
+                        devolucion.VentaId, devolucion.Venta.Numero, enDolares, usuario);
+                }
             }
 
             if (transaction != null)

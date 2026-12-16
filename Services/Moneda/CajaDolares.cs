@@ -204,6 +204,13 @@ namespace TheBuryProject.Services.Moneda
 
         /// <summary>Lo que falta de la operación se cobró en pesos: cierra la declaración con motivo (auditado). La caja debe estar abierta.</summary>
         Task DescartarAsync(int pendienteId, string motivo, string usuario, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Etapa 2 (decisión 5): egreso en dólares billete de la parte de una devolución que la venta cobró en dólares (<see cref="ReembolsoDolares"/>).
+        /// Corre en la transacción de la devolución, en el turno abierto <paramref name="aperturaId"/>, y no puede dejar los dólares en negativo.
+        /// </summary>
+        Task<MovimientoCajaDolares> ReembolsarDevolucionAsync(int aperturaId, int devolucionId, string numeroDevolucion, int ventaId, string ventaNumero,
+            ReembolsoEnDolares reembolso, string usuario, CancellationToken cancellationToken = default);
     }
 
     public sealed class CajaDolaresService(
@@ -367,6 +374,10 @@ namespace TheBuryProject.Services.Moneda
 
             var propia = context.Database.CurrentTransaction is null;
             await using var transaccion = propia ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
+            // Etapa 2: la recepción de una venta toma primero el lock de la venta (mismo orden venta → apertura que confirmar, cancelar y devolver):
+            // un reembolso en dólares de la misma venta no puede repartirse con recepciones a medio registrar.
+            if (pedido.VentaId is { } ventaBloqueada)
+                await VentaConcurrencia.BloquearYObtenerEstadoAsync(context, ventaBloqueada, cancellationToken);
             await AperturaCajaConcurrencia.BloquearAsync(context, pedido.AperturaCajaId, cancellationToken);
 
             var previo = await context.MovimientosCajaDolares.AsNoTracking()
@@ -776,6 +787,64 @@ namespace TheBuryProject.Services.Moneda
 
             logger.LogInformation("Movimiento de dólares: {Tipo} US$ {Monto:N2} en la apertura {Apertura} por {Usuario}",
                 pedido.Tipo, pedido.MontoUsd, pedido.AperturaCajaId, usuario);
+            return movimiento;
+        }
+
+        /// <inheritdoc />
+        public async Task<MovimientoCajaDolares> ReembolsarDevolucionAsync(int aperturaId, int devolucionId, string numeroDevolucion, int ventaId,
+            string ventaNumero, ReembolsoEnDolares reembolso, string usuario, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(reembolso);
+            ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            if (context.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("El reembolso en dólares de una devolución va en la transacción de la devolución.");
+            // Devolver dólares ya recibidos nunca queda bloqueado por revocar la autorización (misma capacidad que cobrar cuotas existentes).
+            if (MotivoNoDisponibleParaCobroCredito() is { } motivo)
+                throw new InvalidOperationException("La venta se cobró en dólares billete y la caja en dólares no está disponible para devolverlos: " + motivo);
+            if (reembolso.MontoUsd <= 0m || decimal.Round(reembolso.MontoUsd, 2) != reembolso.MontoUsd || reembolso.TipoCambio <= 0m
+                || reembolso.EquivalentePesos < 0m)
+                throw new InvalidOperationException("El reembolso en dólares no es válido.");
+
+            await AperturaCajaConcurrencia.BloquearAsync(context, aperturaId, cancellationToken);
+            var clave = ReembolsoDolares.Clave(devolucionId);
+            if (await context.MovimientosCajaDolares.AsNoTracking().AnyAsync(m => m.IdempotencyKey == clave, cancellationToken))
+                throw new InvalidOperationException($"La devolución {numeroDevolucion} ya tiene su reembolso en dólares registrado.");
+
+            var apertura = await AperturaCajaConcurrencia.LeerAsync(context, aperturaId, cancellationToken)
+                ?? throw new InvalidOperationException("Apertura de caja no encontrada.");
+            if (apertura.Cerrada)
+                throw new InvalidOperationException("No se pueden devolver dólares desde una caja cerrada.");
+            if (CajaService.EsAperturaVencida(apertura, reloj.HoyComercial, reloj.ZonaComercial))
+                throw new InvalidOperationException("La caja quedó abierta desde el día anterior. Debés cerrarla antes de poder operar.");
+
+            var disponibles = (await CajaDolaresCalculo.CalcularAsync(context, aperturaId, cancellationToken)).Esperado;
+            if (reembolso.MontoUsd > disponibles)
+                throw new InvalidOperationException(
+                    $"Lo que el cliente pagó en dólares se devuelve en dólares: hacen falta US$ {reembolso.MontoUsd:N2} y la caja tiene US$ {Math.Max(0m, disponibles):N2}. " +
+                    "Ingresá los dólares en la caja (traslado o ingreso) y volvé a completar la devolución.");
+
+            var ahora = DateTime.UtcNow;
+            var movimiento = new MovimientoCajaDolares
+            {
+                AperturaCajaId = aperturaId,
+                FechaMovimiento = ahora,
+                Tipo = TipoMovimientoCaja.Egreso,
+                Concepto = ConceptoMovimientoCaja.DevolucionCliente,
+                MontoUsd = reembolso.MontoUsd,
+                TipoCambio = reembolso.TipoCambio,
+                EquivalentePesos = reembolso.EquivalentePesos,
+                Descripcion = $"Reembolso devolución {numeroDevolucion} (venta {ventaNumero}): US$ {reembolso.MontoUsd:N2} a $ {reembolso.TipoCambio:N2}, la cotización con que se cobraron",
+                Referencia = numeroDevolucion,
+                VentaId = ventaId,
+                Usuario = usuario,
+                IdempotencyKey = clave,
+                CreatedAt = ahora
+            };
+            context.MovimientosCajaDolares.Add(movimiento);
+            await context.SaveChangesAsync(cancellationToken);
+
+            logger.LogInformation("Reembolso en dólares: devolución {Devolucion} US$ {Usd:N2} (= ${Pesos:N2}) en la apertura {Apertura} por {Usuario}",
+                numeroDevolucion, reembolso.MontoUsd, reembolso.EquivalentePesos, aperturaId, usuario);
             return movimiento;
         }
     }

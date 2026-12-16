@@ -348,8 +348,12 @@ public sealed class CajaDolaresCierreFase48Tests : IDisposable
         Assert.Equal(0m, cierre.ArqueoDolaresDiferencia);
     }
 
+    /// <summary>
+    /// El egreso en pesos de un reembolso no toca el libro de dólares. Desde la etapa 2 (decisión 5) la parte cobrada en dólares billete se devuelve
+    /// en dólares: ese reparto lo hace DevolucionService (ver DevolucionMonedaPagadaTests) y a la caja en pesos solo le llega la parte en pesos.
+    /// </summary>
     [Fact]
-    public async Task Devolucion_DeUnaVentaCobradaEnDolares_SaleEnPesos_SinTocarLosDolares()
+    public async Task EgresoEnPesosDeUnReembolso_NoTocaLosDolares()
     {
         var apertura = await AbrirAsync(pesos: 200_000m);
         var venta = await VentaCobradaAsync(apertura.Id, 150_000m);
