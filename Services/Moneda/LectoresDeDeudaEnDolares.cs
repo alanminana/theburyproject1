@@ -70,9 +70,16 @@ namespace TheBuryProject.Services.Moneda
 
             new("Services/PagoCuotaBackfillService.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "-", "reconstruye el ledger histórico: solo existe para créditos en pesos"),
 
+            // E-06 (etapa 2): leen el crédito navegando desde la venta o la cuota (la búsqueda por texto no los veía).
+            Ado("Services/MovimientoStockReferenciaResolver.cs", "E2", "la referencia de un movimiento de stock muestra la cantidad de cuotas también de una venta con crédito en dólares; solo lee CantidadCuotas, no deuda"),
+            Ado("Services/Moneda/SaldoCuotaDolares.cs", "4.4", "criterio de cuota con saldo en la moneda del crédito (pesos o dólares); lo aplica quien ya hizo el opt-in"),
+            new("Services/BorradorCreditoVencimientoService.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "E2",
+                "un borrador de crédito siempre está en pesos: la modalidad se fija al configurar y un crédito configurado deja de ser borrador (EsBorradorCreditoVencidoAsync exige la venta sin FechaConfiguracionCredito)"),
+
             // Coinciden con la búsqueda por texto pero no leen deuda de créditos
             Na("Data/AppDbContext.cs", "mapeo y barreras del modelo"),
             Na("Data/CreditosDolaresSaveGuard.cs", "barrera de guardado: consulta la moneda del crédito padre para validar, no lee deuda"),
+            Na("Data/CreditosDolaresModelConfiguration.cs", "define el filtro SoloPesosFijos y el opt-in; no lee datos"),
             Na("Services/Documentos/DocumentoConfiguracionCredito.cs", "cuenta contratos emitidos (numeración), no lee deuda"),
             Na("Services/Documentos/DocumentoSeeder.cs", "cuenta contratos emitidos (numeración), no lee deuda"),
             Na("Controllers/ConfiguracionPagoController.cs", "cuotas de tarjeta y recargos"),

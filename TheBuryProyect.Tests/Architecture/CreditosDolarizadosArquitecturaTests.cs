@@ -86,19 +86,26 @@ public class CreditosDolarizadosArquitecturaTests
     private static HashSet<string> Registrados() =>
         LectoresDeDeudaEnDolares.Todos.Select(l => l.Archivo).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    // E-06 (cierre integral 2026-12-13): el crédito también se lee navegando desde otra entidad (venta.Credito, v.Credito!.Estado). El filtro
+    // SoloPesosFijos lo deja en null para un crédito en dólares sin que nada falle: así pasó E-05 (devoluciones) sin que esta prueba avisara.
+    // Receptor en minúscula (variable o parámetro de lambda) para no confundirlo con un valor de enum como TipoTarjeta.Credito.
+    private static readonly Regex LecturaDelCreditoPorNavegacion = new(@"\b[a-z_]\w*[!?]?\.Credito\b", RegexOptions.Compiled);
+
     [Fact]
     public void LectoresDeCuotasYSaldos_TodosEstanEnElInventarioEjecutable()
     {
         var registrados = Registrados();
         var sinClasificar = ArchivosCs()
             .Where(a => a.Relativa.Split('/')[0] is not ("Views" or "ViewModels" or "Models"))
-            .Where(a => LecturaDeCuotas.IsMatch(File.ReadAllText(a.Ruta)))
+            .Where(a => File.ReadAllText(a.Ruta) is var texto
+                        && (LecturaDeCuotas.IsMatch(texto) || LecturaDelCreditoPorNavegacion.IsMatch(texto)))
             .Select(a => a.Relativa)
             .Where(r => !registrados.Contains(r))
             .ToList();
 
         Assert.True(sinClasificar.Count == 0,
-            "Archivos que leen cuotas, pagos o Credito.SaldoPendiente y no están en LectoresDeDeudaEnDolares: " + string.Join(", ", sinClasificar));
+            "Archivos que leen cuotas, pagos, Credito.SaldoPendiente o el crédito de otra entidad (venta.Credito) y no están en " +
+            "LectoresDeDeudaEnDolares: " + string.Join(", ", sinClasificar));
     }
 
     [Fact]

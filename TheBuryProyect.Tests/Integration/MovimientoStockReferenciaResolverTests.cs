@@ -82,24 +82,35 @@ public class MovimientoStockReferenciaResolverTests : IDisposable
         Assert.Contains("Efectivo", m.ReferenciaTexto);
     }
 
-    [Fact]
-    public async Task Enriquecer_VentaCreditoPersonal_MuestraCantidadCuotas()
+    // E-06 (etapa 2): también con el crédito en dólares, que el filtro global oculta si la consulta no hace el opt-in.
+    [Theory]
+    [InlineData(ModalidadCredito.PesosFijos)]
+    [InlineData(ModalidadCredito.Dolares)]
+    public async Task Enriquecer_VentaCreditoPersonal_MuestraCantidadCuotas(ModalidadCredito modalidad)
     {
         var cliente = await SeedCliente("María", "Gómez");
+        var usd = modalidad == ModalidadCredito.Dolares;
+        // Un crédito en dólares solo se guarda con la operación autorizada (CreditosDolaresSaveGuard).
+        _context.OperacionAutorizada = usd ? TheBuryProject.Services.Moneda.OperacionCreditoDolares.Otorgar : default;
         var credito = new Credito
         {
             Numero = "CRE-1",
             ClienteId = cliente.Id,
             Estado = EstadoCredito.Generado,
+            Modalidad = modalidad,
             MontoSolicitado = 6000m,
             MontoAprobado = 6000m,
             SaldoPendiente = 6000m,
+            MontoFinanciadoUsd = usd ? 4m : null,
+            TipoCambioOrigen = usd ? 1_500m : null,
+            SaldoPendienteUsd = usd ? 4m : null,
             TasaInteres = 5m,
             CantidadCuotas = 6,
             FechaSolicitud = DateTime.UtcNow
         };
         _context.Creditos.Add(credito);
         await _context.SaveChangesAsync();
+        _context.OperacionAutorizada = default;
 
         var venta = new Venta
         {
