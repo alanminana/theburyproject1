@@ -1503,7 +1503,7 @@ namespace TheBuryProject.Controllers
                 {
                     TempData["Success"] = cobro is null
                         ? "Venta confirmada exitosamente. El stock ha sido descontado."
-                        : $"Venta confirmada y cobrada en dólares billete (US$ {cobro.MontoUsd:N2}). El stock ha sido descontado.";
+                        : $"Venta confirmada y cobrada {DescribirCobroDolares(cobro)}. El stock ha sido descontado.";
                 }
                 else
                 {
@@ -2218,7 +2218,7 @@ namespace TheBuryProject.Controllers
                 {
                     TempData["Success"] = cobro is null
                         ? "Venta confirmada y facturada en un solo paso. El stock fue descontado."
-                        : $"Venta confirmada, cobrada en dólares billete (US$ {cobro.MontoUsd:N2}) y facturada en un solo paso. El stock fue descontado.";
+                        : $"Venta confirmada, cobrada {DescribirCobroDolares(cobro)} y facturada en un solo paso. El stock fue descontado.";
                 }
 
                 return RedirectToAction(nameof(Details), new { id });
@@ -2490,6 +2490,13 @@ namespace TheBuryProject.Controllers
             ModelState.AddModelError("", "Debe agregar al menos un producto a la venta");
             return false;
         }
+
+        /// <summary>
+        /// Cómo se cobró, para el aviso de éxito: en el cobro mixto los dólares cubren solo una parte y el resto se cobra en pesos.
+        /// </summary>
+        private static string DescribirCobroDolares(CobroDolaresConfirmacion cobro) => cobro.RestoEnPesos
+            ? $"en dólares billete (US$ {cobro.MontoUsd:N2}) y el resto en pesos"
+            : $"en dólares billete (US$ {cobro.MontoUsd:N2})";
 
         private static string CrearMensajePresentacionCondicionesPago(string mensajeBackend)
         {
