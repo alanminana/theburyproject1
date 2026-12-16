@@ -91,9 +91,20 @@ Para saber qué código ejecuta, mirar el commit grabado en la DLL (no su fecha)
 
 2. Leer las migraciones pendientes (el lanzador las lista) y ensayarlas sobre una copia restaurada del respaldo.
 3. Aplicarlas con las líneas de `dotnet build` y `--migrate` de «Base nueva» (**sin** el `CREATE DATABASE`). `--migrate` aplica migraciones **y** datos iniciales (roles, permisos, sucursales).
+   Si a la base le faltan las migraciones de moneda (por ejemplo, está en 145), `--migrate` termina con error y no aplica nada.
+   Hace falta `$env:Database__AllowDolarizacionFase4 = 'true'` solo para esa ejecución, y quitarla después ([compatibilidad-esquema.md](compatibilidad-esquema.md)).
 4. Verificar con `iniciar-erp-local.ps1 -SoloVerificar`.
 
-Volver atrás exige restaurar el respaldo del paso 1 (sobrescribe la base; requiere autorización) y ejecutar el código anterior.
+Volver atrás exige restaurar el respaldo del paso 1 (sobrescribe la base; requiere autorización) con el ERP detenido, y después ejecutar el código anterior:
+
+```powershell
+$bak = '<carpeta del respaldo>\TheBuryProjectDb.bak'
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -C -b -Q "ALTER DATABASE [TheBuryProjectDb] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; RESTORE DATABASE [TheBuryProjectDb] FROM DISK = N'$bak' WITH REPLACE, CHECKSUM, RECOVERY; ALTER DATABASE [TheBuryProjectDb] SET MULTI_USER;"
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -C -d TheBuryProjectDb -h -1 -W -Q "SELECT COUNT(*) FROM __EFMigrationsHistory"   # igual a «migraciones» del manifest.json
+```
+
+Si el `RESTORE` falla, la base queda en `SINGLE_USER`: volver a `MULTI_USER` y leer el error antes de reintentar.
+Se ensayó el 2026-12-16 sobre una base sintética, de 164 a 145. Tardó menos de un segundo, y las huellas de las 140 tablas quedaron iguales a las del respaldo ([checklist-infraestructura.md](cierre-final/checklist-infraestructura.md), A4).
 `respaldo-local.ps1` no incluye user-secrets. Los respaldos contienen datos sensibles y no quedan cifrados.
 
 Las herramientas de EF (`dotnet ef`) también están protegidas: contra `TheBuryProjectDb` exigen `Database__AllowMigrations=true`.

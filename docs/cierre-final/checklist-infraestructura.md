@@ -1,48 +1,399 @@
 # Checklist operativo de infraestructura (2026-12-16)
 
-Reúne en un solo lugar lo que falta para poner el ERP en producción del lado de la infraestructura: qué se verificó, qué quedó preparado y qué falta ejecutar, con los comandos y los bloqueos. Parte de los procedimientos de esta carpeta (los cuatro commits documentales `fbc44f2d`..`99ef08e5`, integrados en la PR #412) y del diagnóstico del servidor del 2026-12-12 (`D:\tmp\preparacion-servidor-20261212\`). No reemplaza la lista de producción PR-01 a PR-22 de [preparacion-produccion.md](preparacion-produccion.md): le agrega el estado de hoy y los comandos de cada paso.
+Este checklist tiene dos partes:
 
-**Alcance de esta intervención:** solo lectura. No se actualizó ningún servidor, no se cambió ninguna configuración real, no se restauró ninguna base, no se ejecutaron migraciones, no se corrieron pruebas pesadas y no se tocó Notion. Consultas hechas: el observador y el destino de copias en la PC, los paquetes de custodia (solo su `sha256`), el repositorio, el CI en GitHub y los registros públicos de imágenes (MCR, Docker Hub y las versiones publicadas en GitHub).
+- **Parte A. Desarrollo local:** lo que se verificó en Windows, con Docker Desktop y con bases sintéticas descartables. Es lo que acompaña el cierre del desarrollo.
+- **Parte B. Futura instalación real:** lo que queda preparado y pendiente para el día en que se instale. **Nada de la Parte B bloquea el desarrollo**: ni el servidor, ni las licencias de producción, ni las validaciones fiscales o legales externas.
+
+La lista de producción PR-01 a PR-22 sigue en [preparacion-produccion.md](preparacion-produccion.md). Este documento le agrega el estado de hoy y los comandos de cada paso. Los procedimientos de esta carpeta salen de los cuatro commits documentales `fbc44f2d`..`99ef08e5`, integrados en la PR #412.
+
+**El servidor Ubuntu es solo de pruebas.** No se usó, no se consultó y no hace falta encenderlo para cerrar el desarrollo (B0).
+
+**Alcance.** Hubo dos intervenciones el 2026-12-16, en hora local:
+
+1. De 00:20 a 00:40, consultas de solo lectura para la Parte B: el observador y el destino de copias en la PC, los paquetes de custodia (solo su `sha256`), el repositorio, el CI en GitHub y los registros públicos de imágenes.
+2. De 02:08 a 02:46, el laboratorio local de la Parte A.
+
+En ninguna de las dos se tocó un servidor, una configuración real, la base `TheBuryProjectDb` de la LocalDB, las bases de las otras terminales ni Notion. Todo lo que creó el laboratorio se borró al terminar (A0).
 
 Marcas:
 
-- **[V]**: verificado hoy (2026-12-16, de 00:20 a 00:40, hora local).
+- **[V]**: verificado hoy.
+- **[CI]**: verificado por el CI de `main` `ed0c618e`. Los 6 workflows terminaron en verde y se reutilizan sin repetir.
 - **[P]**: verificado antes y no repetido. Se indica la fecha y la fuente.
 - **[PREP]**: preparado. El comando está listo y revisado, pero no se ejecutó.
 - **[PEND]**: falta ejecutarlo. Se indica quién lo autoriza.
 - **[BLOQ]**: bloqueado. Se indica qué lo levanta.
 
-## 0. El bloqueo que condiciona todo: el servidor está apagado
+# Parte A. Desarrollo local
+
+## A0. Cómo se ejecutó
+
+**Revisiones:**
+
+- Revisión probada: `main` `ed0c618e`, con 164 migraciones. Se construyó la imagen `theburyproject/erp:infra-ed0c618e` (87 s) y un build de Debug en el worktree `D:\git\theburyproject1-infra`.
+- Origen de las actualizaciones: `1ba62e7a`, la revisión del piloto, con 145 migraciones. Se usaron dos cosas:
+  - un build en un worktree aparte, para crear la base sintética de LocalDB;
+  - la imagen `a10-r145`, que ya existía, para el ensayo en Docker.
+
+**Bases y motores:**
+
+- LocalDB 17.0.4025.3 con la base sintética `TbpInfraLab145_qa`. Se creó con el `--migrate` documentado de 1ba62e7a, en Development, con un administrador sintético. Tenía 145 migraciones, 8 usuarios (el administrador y los de prueba) y 587 permisos activos.
+- Docker Desktop 29.6.2 con proyectos de Compose descartables (`bury-infra-*`, `bury-a10-*`, `bury-instlimpia-*` y `buryhi*`). SQL Server es el del digest fijado: 2022 CU27, 16.0.4295.3, Developer.
+
+**Recursos del equipo:**
+
+- Las pruebas pesadas corrieron con el turno tomado: `D:\git\_agent-coord\theburyproject1\turno-pesado.txt`, de 02:08 a 02:43.
+- La memoria libre estuvo entre 5,2 y 6,5 GB.
+
+**Limpieza al terminar:**
+
+- Se borraron la base sintética, el worktree de `1ba62e7a`, `D:\tmp\infra-lab-20261216` y el volumen del laboratorio.
+- Se borraron también las imágenes `infra-ed0c618e`, la auxiliar y `docker:29-cli`.
+- Quedan cero contenedores, volúmenes y bases del laboratorio.
+- No se tocaron `a10-r145` ni `a10-r163`, que ya existían antes.
+
+**Hallazgo del entorno: la integración de Docker Desktop con WSL está rota desde el 08/12** [V]:
+
+- En las distribuciones `Ubuntu` y `Ubuntu-24.04`, `docker` responde «not found»: `/usr/bin/docker` apunta a `/mnt/wsl/docker-desktop/cli-tools`, que está vacío.
+- El socket responde `_ping`, pero las llamadas a la API devuelven 500.
+- En la configuración (consultada sin cambiarla) la integración figura habilitada.
+
+No se reinició Docker Desktop porque las otras terminales lo estaban usando. Los scripts de Bash del repositorio (`instalacion-limpia.sh`, `a10-ensayo-docker.sh` y `test-host-independence.sh`) se corrieron desde un contenedor auxiliar.
+
+El contenedor auxiliar tiene el cliente de Docker y monta el volumen del laboratorio **en el mismo camino que tiene dentro del motor**. Así, los `-v $LAB/...:/x` que arman los scripts apuntan a un directorio que el motor encuentra:
+
+```powershell
+@'
+FROM docker:29-cli
+RUN apk add --no-cache bash openssl coreutils iproute2 curl git findutils grep sed gawk tar util-linux procps python3 jq ncurses
+'@ | docker build -t bury-infra-helper:local -
+```
+
+```bash
+# Git Bash. Para test-host-independence.sh (usa mktemp en /tmp) agregar -v /tmp:/tmp.
+V=bury-infra-lab; L=/var/lib/docker/volumes/$V/_data
+MSYS_NO_PATHCONV=1 docker run --rm -i --network host -e TMPDIR=$L/tmp -e LAB=$L \
+  -v /var/run/docker.sock:/var/run/docker.sock -v $V:$L -w $L bury-infra-helper:local bash -c '<comando>'
+```
+
+Dentro de `$LAB` se clona el commit que se quiere probar (`git clone --depth 1`).
+
+## A1. Resumen
+
+| Frente | Resultado | Marca | Detalle |
+|---|---|---|---|
+| Instalación limpia | `instalacion-limpia.sh` en 65 s: 164 migraciones, 1 SuperAdmin, sin datos comerciales | [V] | A2 |
+| Actualización 145 → 164 | En Docker y en LocalDB: sin la autorización falla y no aplica nada. Con B-1 llega a 164, y repetirla no cambia nada. Se quitan 0 permisos y se agregan 33 | [V] | A3 |
+| Permisos: limpia frente a actualizada | Solo difieren en `Vendedor` `ventas.invoice`. Con `permisos-circuito-venta.ps1` quedan iguales, y su reversión deja la base como estaba | [V] | A3 |
+| Reversión | Docker: `rollback.sh` R1 a R4 bien. LocalDB: restaurar el respaldo devuelve la base a 145 idéntica | [V] | A4 |
+| Preflight de la ventana en el ensayo A10 | **Falla por una sesión ajena** que queda abierta después del `migrate` (2 corridas: 1 y 2 FAIL) | [V] | A4, pendiente L1 |
+| Esquema físico | Las bases limpia y actualizada coinciden: 0 nuevas, 0 resueltas, 163 conocidas, y 0 diferencias entre ellas. `EsquemaSqlServerTests` 7/7 | [V] | A5 |
+| Diagnósticos de documentos y de unidades con serie | DIAG-DOC-01, DIAG-UNI-01 y DEF01-SQL-01 en RCSI 0 y 1; contrato de solo lectura y verificador de archivos | [CI] | A6 |
+| Usuarios, permisos y recuperación de acceso | Ensayo P-03: 23 OK y 2 informativos. Último SuperAdmin SA-00 a SA-10 en CI | [V] [CI] | A7 |
+| Respaldo, restauración y recuperación | `respaldo-local.ps1` Respaldar y Probar bien. Independencia del equipo en Docker Desktop 48/48 | [V] | A8 |
+| AutoMapper | Sin clave: solo el aviso de «development and testing», sin errores | [V] | A9 |
+
+## A2. Instalación limpia
+
+```bash
+ERP_IMAGE=theburyproject/erp:infra-ed0c618e bash scripts/qa/instalacion-limpia.sh   # fijar siempre ERP_IMAGE para no pisar :local
+```
+
+Se corrió dos veces y las dos terminaron en rc 0, la primera en 65 s [V]. Resultado:
+
+- 164 migraciones, iguales a las del repositorio.
+- Un único usuario SuperAdmin (`admin`) y ningún dato comercial.
+- Las tablas de D-01 a D-03 existen.
+- SQL Server 16.0.4295.3 Developer.
+- 619 permisos activos.
+
+El esquema exportado tiene 151 tablas.
+
+## A3. Actualización 145 → 164 (B-1) y permisos
+
+**Docker** [V]. Sobre un proyecto conservado se hizo esta secuencia:
+
+1. `db-init` y `migrate` con la imagen `a10-r145` (145 migraciones).
+2. Foto de los permisos.
+3. `migrate` con la imagen nueva **sin** autorización: rc 1, se queda en 145.
+4. B-1 (`run --rm -e Database__AllowDolarizacionFase4=true migrate`): rc 0 en 10 s, llega a 164.
+5. `migrate` repetido: rc 0, sin cambios.
+6. La app quedó lista (`ready` 200) en unos 6 s.
+
+Tardó 71 s en total. Los controles SQL posteriores dieron:
+
+- `consulta-cuentas-2fa.sql`: 0 filas.
+- `p02-verificar-instalacion.sql`: sin FALLA.
+- `p07-verificar-cuentas.sql`: FALLA, como se esperaba en el laboratorio. El `admin` sintético sigue activo y, con `@Cierre = 1`, además hay un solo SuperAdmin.
+- `permisos-circuito-venta.sh preflight`: OK.
+
+**LocalDB, con el procedimiento de [desarrollo-local.md](../desarrollo-local.md)** [V]. Primero se corrió `scripts\qa\ensayo-actualizacion-esquema.ps1 -Origen TbpInfraLab145_qa -Puerto 5391`: ENSAYO OK en 34 s, sobre un clon. Comprobó lo siguiente:
+
+- La app desactualizada responde `live` 200, y `ready` y el login 503.
+- `--migrate` sin autorización termina con exit 1 y no aplica nada. Con autorización llega a 164.
+- De los 428 agregados comparados, solo cambian los de permisos: `AccionesModulo` pasa de 182 a 194, `ModulosSistema` de 36 a 37 y `RolPermisos` de 587 a 620.
+- `CHECKDB` OK, `ready` 200, `/Dashboard` y `/Venta` 200, y 0 errores en el log.
+
+Después, el `--migrate` documentado sobre la base sintética:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:ConnectionStrings__DefaultConnection = 'Server=(localdb)\MSSQLLocalDB;Database=<base>;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true'
+dotnet bin\Debug\net10.0\TheBuryProyect.dll --migrate                                         # rc 1: «[migrate] FALLO», sigue en 145
+$env:Database__AllowDolarizacionFase4 = 'true'; dotnet bin\Debug\net10.0\TheBuryProyect.dll --migrate   # rc 0 en 12 s: 164
+Remove-Item Env:Database__AllowDolarizacionFase4; dotnet bin\Debug\net10.0\TheBuryProyect.dll --migrate # rc 0: sin cambios
+```
+
+**Permisos** [V]:
+
+- La actualización pasa de 587 a 620 permisos: **no quita ninguno** y agrega 33. Por rol: Administrador 8, Cajero 2, Gerente 6, SuperAdmin 12 y Vendedor 5.
+- Entre los agregados están `clientes.deletedocs`, `clientes.rejectdocs`, `clientes.verifydocs`, `documentos.regeneratesigned` y `ventas.editdraft`.
+- El Vendedor no tiene `ventas.confirm` ni en 145 ni en 164.
+
+La instalación limpia tiene 619 permisos. La única diferencia es `Vendedor` `ventas.invoice`, porque el sembrador solo agrega. Es el caso que resuelve `scripts\ops\permisos-circuito-venta.ps1` ([fase-4-9-venta-comercial-usd.md](../dolarizacion/fase-4-9-venta-comercial-usd.md)). Se ensayó sobre la base sintética migrada:
+
+| Modo | Resultado |
+|---|---|
+| `Preflight` | rc 0; plan: revocar `Vendedor` `ventas.invoice` |
+| `Respaldo` | rc 0 |
+| `Aplicar -Autorizado PERM49-<hoy>` | rc 0; revoca 1 fila y no agrega ninguna, porque el `migrate` ya las sembró |
+| `Verificar` | rc 0, «el estado coincide con el modelo»; quedan **619 permisos, idénticos a los de la instalación limpia (0 diferencias)** |
+| `Rollback` | rc 0; quedan 620, **idénticos a los de antes de aplicar** |
+| `Verificar` después del `Rollback` | rc 2 con 1 diferencia. Es lo correcto: la base volvió a diferir del modelo |
+
+## A4. Reversión
+
+**Docker: `scripts/qa/a10-ensayo-docker.sh`** con `a10-r145`, `a10-r163` e `infra-ed0c618e`. Se corrió dos veces, en 262 s y 306 s [V]. Los cuatro casos de `rollback.sh` pasaron en las dos:
+
+| Caso | Resultado |
+|---|---|
+| R1 | Se acepta volver a la imagen 163. La app vieja queda sana sobre el esquema 164 y la base no se toca |
+| R2 | Se rechaza (exit 9) volver a una imagen sin soporte de dólares. La app actual sigue sana y la base no cambia |
+| R3 | Se acepta volver a una imagen con soporte |
+| R4 | No hay opción para saltear la guarda: se sigue rechazando con exit 9 |
+
+También pasaron en las dos corridas, y en cada uno de los dos caminos (145 → 164 y 163 → 164):
+
+- el rechazo sin autorización;
+- B-1;
+- A10 desautorizada;
+- el modo pesos;
+- el `migrate` repetido.
+
+**LocalDB: volver atrás una actualización local** [V]. Se restauró el respaldo de `respaldo-local.ps1`, tomado en 145, sobre la base ya migrada a 164:
+
+```powershell
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -C -b -Q "ALTER DATABASE [<base>] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; RESTORE DATABASE [<base>] FROM DISK = N'<carpeta del respaldo>\<base>.bak' WITH REPLACE, CHECKSUM, RECOVERY; ALTER DATABASE [<base>] SET MULTI_USER;"
+```
+
+La base volvió de 164 a 145 en 0,3 s. Al respaldarla de nuevo, el manifiesto quedó igual al original: 140 de 140 tablas con la misma huella y la misma lista de migraciones. El comando se agregó a [desarrollo-local.md](../desarrollo-local.md), «Aplicar migraciones a una base con datos», que pedía restaurar sin dar el comando.
+
+**Hallazgo: el preflight de la ventana falla en el ensayo A10 por una sesión ajena** [V]:
+
+- Primera corrida: 42 PASS y 1 FAIL («preflight 164: hay BLOQUEO» en 145 → 164).
+- Segunda corrida: 41 PASS y 2 FAIL (en 145 → 164 y en 163 → 164).
+
+En los tres casos, el único BLOQUEO es «Sesiones activas: 1 sesión ajena». Para la segunda corrida se registraron las sesiones cada 3 s:
+
+- La sesión es la del login `erp_mig` del contenedor `migrate` de la imagen nueva, después de un B-1 exitoso (`program_name` `EFCore/10.0.16`, `host_name` = el id del contenedor).
+- Sigue figurando como `sleeping` 73 s después de que el contenedor desapareció en 145 → 164, y unos 2 minutos después de su último pedido en 163 → 164.
+- El preflight del ensayo reintenta solo 60 s (12 veces cada 5 s).
+- Las sesiones del `migrate` de la imagen del piloto (EFCore 10.0.13) y del `migrate` rechazado de la imagen nueva desaparecieron al terminar.
+
+Una reproducción aislada (145 y B-1, 36 muestras en 3 minutos) no mostró ninguna sesión: el fenómeno es intermitente. [activacion-comercial-a10.md](../dolarizacion/activacion-comercial-a10.md) lo prevé, pero dice «unos segundos»; en Docker Desktop llegó a unos 2 minutos.
+
+No afecta datos. En una ventana real el operador espera y repite el preflight, sin saltear el bloqueo ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5, paso 6). Queda como pendiente L1.
+
+## A5. Esquema físico
+
+**Exportación** con `scripts/qa/esquema/exportar-esquema.sql` (`sqlcmd -y 0`) y **comparación** con `InformeDesdeArchivo` [V]:
+
+```powershell
+$env:QA_ESQUEMA_ARCHIVO = '<export>.jsonl'           # opcional: $env:QA_ESQUEMA_REFERENCIA = '<otro export>.jsonl'
+dotnet test TheBuryProyect.Tests --no-build --filter "FullyQualifiedName~InformeDesdeArchivo"
+```
+
+| Base | Contra | Nuevas | Resueltas | Conocidas |
+|---|---|---|---|---|
+| Instalación limpia (164) | Modelo y línea base | 0 | 0 | 163 |
+| Actualizada 145 → 164 | Modelo y línea base | 0 | 0 | 163 |
+| Actualizada 145 → 164 | Instalación limpia | 0 diferencias | | |
+
+Las dos exportaciones difieren en 6 bytes: el nombre de la base.
+
+**`EsquemaSqlServerTests`: 7 de 7 en 99 s** [V], contra un SQL Server descartable del digest fijado, publicado solo en `127.0.0.1:14391` y borrado al terminar. Cubre:
+
+- una base recién migrada sin novedades;
+- cada divergencia provocada, detectada una sola vez;
+- una conocida que desaparece, informada como resuelta;
+- lo que no es divergencia, no informado;
+- otra intercalación;
+- una base en una versión anterior comparada contra otra de la misma versión;
+- los permisos mínimos.
+
+```powershell
+$env:QA_ESQUEMA_SQL = 'Server=127.0.0.1,<puerto>;User Id=sa;Password=<del contenedor descartable>;TrustServerCertificate=True;Encrypt=True'
+dotnet test TheBuryProyect.Tests --no-build --filter "FullyQualifiedName~EsquemaSqlServerTests"
+Remove-Item Env:QA_ESQUEMA_SQL
+```
+
+La prueba solo acepta un servidor en loopback con puerto explícito, nunca una LocalDB.
+
+## A6. Diagnósticos de documentos y de unidades con número de serie
+
+Se reutilizan sin repetir, porque no hubo cambios desde que pasaron [CI]:
+
+- En `fin-dev-sqlserver` (corrida 49714767671, SQL Server 2022), en RCSI 0 y 1, pasaron tres pruebas:
+  - **DIAG-DOC-01**: `documentos-diagnostico-referencias.sql` marca cada caso sintético, no marca los sanos y no escribe;
+  - **DIAG-UNI-01**: lo mismo con `diagnostico-unidades-serie.sql`;
+  - **DEF01-SQL-01**: permisos documentales por equivalencia, idempotente y sin revivir lo quitado.
+- `DiagnosticosSqlSoloLecturaContractTests` corre en el CI general y cubre el contrato de solo lectura de los cuatro scripts, incluido `documentos-cliente-listado-archivos.sql`.
+- `compose-validate` corre `scripts/documentos/test-verificar-archivos-documentos-cliente.sh`.
+
+Que esas tres pruebas corrieron se confirmó en el TRX, porque el paso «no omitidos» del workflow solo controla R-06 a R-14.
+
+No hacía falta correrlos sobre la base actualizada: su esquema es idéntico al de la instalación limpia (A5), así que los scripts se comportan igual.
+
+## A7. Usuarios, permisos y recuperación de acceso
+
+**Ensayo P-03** sobre un clon `_p03` de la base sintética ya en 164, en Staging: **23 OK y 2 informativos, en 19 s**. El clon y el directorio de build se borraron al terminar [V].
+
+```powershell
+Copy-Item -Recurse bin\Debug\net10.0 bin\p03run      # el script escribe un centinela ahí y lo borra con -Limpiar
+$env:P03_ADMIN_PASSWORD = '<contraseña del admin de la base de origen>'   # nunca en el repositorio ni en el chat
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\p03-ensayo-transicion-cuentas.ps1 -BaseOrigen <base> -BaseClon <nombre>_p03 `
+  -CarpetaTrabajo <carpeta> -Prefijo tbp_p03_<algo> -Puerto <libre> -Entorno Staging -DirectorioBuild (Resolve-Path bin\p03run).Path `
+  -SalidaJson <archivo>.json -CrearClon -Ejecutar -Limpiar
+Remove-Item Env:P03_ADMIN_PASSWORD
+```
+
+Lo que comprobó el ensayo:
+
+- **Altas:** rechaza una contraseña corta y da de alta el SuperAdmin principal y el de recuperación desde Seguridad → Usuarios. Cada uno ingresa por su cuenta y acepta los Términos.
+- **Rotación:** al rotar la contraseña de `admin`, su sesión abierta se cierra en el siguiente pedido, la clave vieja deja de servir y la nueva funciona.
+- **Bajas:** al desactivar `admin`, `administrador` y las cuentas de prueba, sus sesiones se cierran. Siguen activos al menos 2 SuperAdmin. Desactivar o eliminar al último SuperAdmin se rechaza.
+- **Recuperación:** con la cuenta de recuperación se reactiva al propietario y se reactiva `admin` con contraseña nueva.
+- **Diagnóstico:** `/Diagnostico` responde en Staging.
+
+Además:
+
+- `consulta-cuentas-2fa.sql` devuelve 0 filas [V].
+- Último SuperAdmin, SA-00 a SA-10, en RCSI 0 y 1 [CI].
+
+## A8. Respaldo, restauración y recuperación local
+
+**LocalDB: `scripts\respaldo-local.ps1`** [V], con una raíz sintética (`keys\`, `wwwroot\uploads\` y `App_Data\` con archivos de prueba):
+
+- **Respaldar** tardó 52 s y generó 5 archivos, con 140 tablas.
+- **Probar** tardó 28 s y comprobó:
+  - `SHA256` y `VERIFYONLY`;
+  - la restauración en una base nueva, con `CHECKDB` y `CHECKCONSTRAINTS`;
+  - 145 migraciones y las huellas de las 140 tablas;
+  - 1 SuperAdmin y saldos en 0;
+  - los 5 archivos con el mismo `SHA256` y las claves de protección de datos.
+
+  La base de prueba se borra sola.
+
+**Docker: `scripts/install/test-host-independence.sh --image theburyproject/erp:infra-ed0c618e`**, en Docker Desktop: **48 de 48 en 184 s** [V]. La corrida anterior en Windows 11 fue el 14/11 [P]. Cubre:
+
+- **Instalación:** `install.sh` completo, `.env` en `600` sin `CHANGE_ME` y con secretos distintos, HTTPS por Caddy solo en loopback, y `db` y `app` sin puertos publicados.
+- **Primer ingreso:** primer ingreso con Términos.
+- **Reinicios y caídas:** con `down`/`up` y con `SIGKILL` de `app`, `db` y `caddy` (se recuperan en 4 a 7 s), el marcador escrito en SQL Server y la sesión del administrador sobreviven.
+- **Respaldo y restauración:** `backup.sh full` (`VERIFYONLY` y `sha256`), `restore-test.sh` (restauración aislada y `CHECKDB`) y `restore-sql.sh`, cuyo `.bak` restaurado contiene el marcador.
+
+No dejó contenedores, volúmenes ni carpetas temporales.
+
+Ya verificado y que no se repite [P], porque entre ese commit y `ed0c618e` no cambió `scripts/backup`:
+
+- recuperación integral;
+- rotación de claves;
+- custodia de la clave de la CA;
+- copia SFTP.
+
+Todo pasó en el CI sobre `b913d984` (14/12).
+
+**Límite comprobado:** un `.bak` de SQL Server 2022 en Docker (Linux) **no se puede restaurar en la LocalDB 17**. Falla con «Msg 1855 System table sysfiles1 is corrupted» y deja la base en `RECOVERY_PENDING`. No es un procedimiento documentado: los respaldos de Docker se restauran en Docker (`restore-sql.sh`, `restore-test.sh`), y los de LocalDB con `respaldo-local.ps1` y el `RESTORE` de A4.
+
+## A9. AutoMapper
+
+En desarrollo no hay clave y no hace falta [V]:
+
+- `AUTOMAPPER_LICENSE_KEY` no está en los user-secrets ni en las variables de usuario o de máquina. Se revisó por nombre, sin leer valores.
+- `Program.cs` asigna `cfg.LicenseKey` solo si la clave no está vacía.
+- Los registros locales y los de la app del laboratorio muestran solo el aviso `LuckyPennySoftware.AutoMapper.License … allowed for development and testing`, sin errores ni críticos.
+
+La clave es para la instalación real (B, F7).
+
+## A10. Pendientes del entorno local
+
+Ninguno bloquea el desarrollo.
+
+| # | Pendiente | Propuesta | Quién |
+|---|---|---|---|
+| L1 | Sesión ajena después del `migrate` en Docker Desktop (A4): el preflight del ensayo A10 falla de forma intermitente | Hay dos opciones:<br>(a) alargar la espera del preflight en `a10-ensayo-docker.sh` a unos 180 s;<br>(b) probar si se evita cerrando las conexiones al terminar `--migrate` (`SqlConnection.ClearAllPools()`); la causa no está confirmada.<br>La (b) es un cambio de código: va en su propia tanda, con varias corridas del ensayo A10. Ajustar después «unos segundos» en `activacion-comercial-a10.md` | Decisión técnica; no se aplicó nada |
+| L2 | Integración de Docker Desktop con WSL rota desde el 08/12 (A0) | Reiniciar Docker Desktop o volver a activar la integración cuando ninguna terminal lo esté usando. Hasta entonces, el contenedor auxiliar de A0 | Propietario o la terminal que coordine Docker |
+| L3 | Un `.bak` de Docker no se restaura en la LocalDB (A8) | Documentado; no hay que corregir nada | — |
+
+## A11. Evidencias de la Parte A
+
+En `D:\git\QA-AUDITORIA\infra-local-20261216\`, fuera del repositorio y sin contraseñas:
+
+| Ruta | Contenido |
+|---|---|
+| `ci-ed0c618e.txt` | Los 6 workflows de `main` `ed0c618e` y los resultados reutilizados de cada TRX |
+| `docker\instalacion-limpia.log`, `docker\limpia\` | Las dos instalaciones limpias y los permisos de la limpia |
+| `docker\actualizacion.log`, `docker\actualizacion\` | Actualización 145 → 164: `migrate` por etapas, permisos 145, 164 y agregados, y log de la app |
+| `docker\a10-ensayo.log`, `docker\a10-ensayo-2.log`, `docker\sesion\` | Las dos corridas del ensayo A10, la reproducción aislada y el registro de sesiones |
+| `docker\host-independence.log`, `docker\host-independence\` | Independencia del equipo: instalación, respaldo, restauraciones y perfil del equipo |
+| `esquema\` | Exportaciones, informes de comparación y log de `EsquemaSqlServerTests` |
+| `localdb\` | `respaldo-local`, `ensayo-actualizacion-esquema`, P-03 (log y JSON), manifiestos antes y después de la restauración, y permisos con el procedimiento del circuito de venta y sus logs |
+
+# Parte B. Futura instalación real
+
+Nada de esta parte bloquea el desarrollo. Son los pasos para el día en que se haga la instalación real, siempre con autorización del propietario.
+
+## B0. El servidor Ubuntu de pruebas
+
+La notebook `192.168.50.223` es **solo de pruebas**. Tiene dos instancias: `theburyproject-prov` (puerto 8443) y `theburyproject-notebook` (puerto 443). No se usa, no se consulta y no hace falta encenderla para cerrar el desarrollo.
+
+La plataforma de la instalación real sigue sin decidir (P-04): Windows 11 con Docker Desktop o Ubuntu con Docker Engine. Los comandos de §2 usan la instancia de pruebas como ejemplo; en la instalación real cambian el equipo, el usuario y el nombre del proyecto de Compose.
+
+Último estado conocido, por si se vuelve a usar:
 
 | Hecho | Marca |
 |---|---|
-| La notebook `192.168.50.223` no responde por SSH ni por ping (00:24 y 00:31) y no figura en la tabla ARP de la PC | [V] |
-| El observador registró `CORRIENTE_PERDIDA` el 12/12 a las 17:48:59 y `EQUIPO_CAIDO` el 13/12 a las 03:08:58 («funcionaba a batería (2 %)»). Desde entonces acumula 3.603 muestras fallidas | [V] |
-| Lo último que llegó a la PC: el respaldo completo del 13/12 a las 03:00 (SQL y archivos, marcas `_ok-sql` y `_ok-files` de las 03:01) y el último log del 13/12 a las 02:52. Después, nada | [V] |
-| La base no tiene datos comerciales: un usuario y cero clientes, productos y ventas. El corte no perdió operaciones | [P] 12/12 |
-| El corte de las 17:48 coincidió con la conexión de un adaptador USB con lector. Lo más probable es que se haya desenchufado el cargador; no está confirmado. El corte de las 16:24 sigue sin explicación | [P] 12/12 |
+| La notebook no responde por SSH ni por ping (00:24 y 00:31) y no figura en la tabla ARP de la PC | [V] 00:31 |
+| El observador registró `CORRIENTE_PERDIDA` el 12/12 a las 17:48:59 y `EQUIPO_CAIDO` el 13/12 a las 03:08:58 («funcionaba a batería (2 %)») | [V] 00:31 |
+| Lo último que llegó a la PC: el respaldo completo del 13/12 a las 03:00 (SQL y archivos, marcas `_ok-sql` y `_ok-files` de las 03:01) | [V] 00:31 |
+| La base no tiene datos comerciales: un usuario y cero clientes, productos y ventas | [P] 12/12 |
+| El corte de las 17:48 coincidió con la conexión de un adaptador USB con lector. Lo más probable es que se haya desenchufado el cargador, pero no está confirmado. El corte de las 16:24 sigue sin explicación | [P] 12/12 |
 
-Todo lo que depende del servidor se apoya, entonces, en el estado del 12/12. Para refrescarlo, correr F0 (§2) apenas vuelva. **Lo levanta el propietario:** conectar el cargador, encender la notebook y encontrar la causa de los cortes (cargador, adaptador USB o tomacorriente); se recomienda una UPS. Con el equipo a batería no se abre ninguna ventana (PR-03).
+Si se vuelve a usar:
 
-Detalle menor: mientras el equipo está caído, el observador no evalúa el ERP, así que `estado.json` conserva `"erp": "up"` del último dato. No es una falla.
+- Primero, F0.
+- Con el equipo a batería no se abre ninguna ventana (PR-03).
+- Mientras está caído, el observador conserva `"erp": "up"` en `estado.json`, porque es el último dato que tiene. No es una falla.
 
 ## 1. Resumen por frente
 
-| Frente | Verificado | Preparado | Falta ejecutar | Bloqueo |
+| Frente | Verificado | Preparado | Falta ejecutar | Bloqueo para la instalación real |
 |---|---|---|---|---|
-| Versiones y actualizaciones | Lo fijado en el repositorio y lo publicado hoy [V]; lo instalado [P] 12/12 (§3) | F0 | Paquetes del sistema, Docker 29.10.2 y Compose 5.8.1, SQL Server CU28-GDR1, Caddy, rclone y alpine | Servidor apagado; cada actualización requiere autorización |
-| Respaldo y restauración | Última copia en la PC del 13/12 03:00 [V]; los 6 paquetes de custodia con `sha256` OK [V]; suites de recuperación, rotación de claves, copia SFTP e independencia del equipo en verde en el CI del 14/12, con los scripts idénticos al candidato [V] | F1 | `restore-test` local y contra la copia externa en el servidor; prueba de la passphrase desde la custodia | Servidor apagado; passphrases solo en el servidor; copia LUKS caída desde el 28/11 |
-| Firewall, monitoreo, alertas y energía | Pruebas de firewall (aislamiento, cierre por defecto, vigilancia) y del monitor en verde en el CI de `main` [V]; observador en ejecución y alertando [V]; firewall instalado que falla abierto y sin vigilancia [P] 12/12 | F2 | Ventana de firewall; canal de alertas externo; UPS | Energía; custodia de la passphrase (requisito previo); consola física y `sudo` |
-| Documentos históricos y unidades con número de serie | 13 controles en 0 sobre la previsualización [P] 15/12; base real sin datos [P] 12/12 | F3 | Sobre la copia del ensayo (PR-06) y después de cargar datos (PR-20) | Servidor apagado |
-| Esquema físico | Comparación sobre la previsualización (`8386d5fb`): 0 nuevas, 0 resueltas, 163 conocidas [P] 15/12. Sigue valiendo: entre `8386d5fb` y `main` `ed0c618e` (con la PR #412) no cambió ningún archivo de `Migrations/` ni de `Data/` [V] | F4 | Exportar y comparar la copia migrada en PR-06 | Servidor apagado |
-| Usuarios, permisos, 2FA y SuperAdmin | 1 usuario (`prov-admin`) [P] 12/12; consulta de 2FA con 0 filas sobre la previsualización [P] 15/12 | F5 | PR-07, PR-08 y el circuito de venta (PR-09 y PR-17) | Servidor apagado; las personas las define el propietario |
-| Migraciones | 145 en `1ba62e7a` y en el clon `ea7229d8`; 164 en `main` `ed0c618e`; faltan 19, todas de moneda y dólares [V] | F6 | Ensayo B-1 sobre la copia (PR-06) y B-1 en la ventana (PR-13) | Autorización; aceptación |
-| AutoMapper | La clave recorre `.env` → `docker-compose.yml` → `Program.cs` → `cfg.LicenseKey`, y el preflight respeta `AUTOMAPPER_LICENSE_MODE`; AutoMapper 16.3.0 [V] | F7 | Registro y clave (propietario); carga en PR-11; verificación en PR-16 | La clave del propietario (no impide operar) |
-| Despliegue, reversión y piloto | Los 14 scripts del procedimiento pasan `bash -n` (y el `.py`, el análisis de Python) y tienen todas las opciones que se usan abajo; CI de `main` `5ef4f0a2` 6/6 en verde; PR #412 fusionada (`main` `ed0c618e`), con sus workflows en curso al cerrar este documento [V] | F8 | PR-01 a PR-22 | #412 sin fusionar; aceptación; energía |
+| Versiones y actualizaciones | Lo fijado en el repositorio y lo publicado hoy [V]; lo instalado en el servidor de pruebas [P] 12/12 (§3) | F0 | Según la plataforma que se elija: paquetes del sistema, Docker y Compose, SQL Server CU28-GDR1, Caddy, rclone y alpine | Plataforma (P-04); cada actualización requiere autorización |
+| Respaldo y restauración | En local: `respaldo-local.ps1`, independencia del equipo 48/48 y reversión (A4, A8) [V]. En CI: recuperación, rotación de claves y SFTP [P] 14/12. Última copia del servidor de pruebas en la PC del 13/12 03:00 y los 6 paquetes de custodia con `sha256` OK [V] | F1 | `restore-test` local y contra la copia externa en el equipo real; prueba de la passphrase desde la custodia | Passphrases solo en el servidor de pruebas; copia fuera del local |
+| Firewall, monitoreo, alertas y energía | Pruebas de firewall (aislamiento, cierre por defecto, vigilancia) y del monitor en verde en el CI [V]; observador en ejecución [V]; firewall de la notebook que falla abierto y sin vigilancia [P] 12/12 | F2 | Ventana de firewall; canal de alertas externo; UPS | Energía; custodia de la passphrase; consola física y `sudo` |
+| Documentos históricos y unidades con número de serie | Scripts validados en CI (A6) [CI] | F3 | Sobre la copia del ensayo (PR-06) y después de cargar datos (PR-20) | Equipo real |
+| Esquema físico | Comparador validado en local contra SQL Server, 7/7; las bases limpia y actualizada coinciden (A5) [V] | F4 | Exportar y comparar la copia migrada en PR-06 | Equipo real |
+| Usuarios, permisos, 2FA y SuperAdmin | Transición de cuentas P-03 ensayada en laboratorio (A7) y procedimiento de permisos del circuito de venta con su reversión (A3) [V] | F5 | PR-07, PR-08 y el circuito de venta (PR-09 y PR-17) | Las personas las define el propietario |
+| Migraciones | 145 en `1ba62e7a`; 164 en `main` `ed0c618e`; faltan 19, todas de moneda y dólares. B-1 ensayado hoy en Docker y LocalDB (A3) [V] | F6 | Ensayo B-1 sobre la copia (PR-06) y B-1 en la ventana (PR-13) | Autorización; aceptación |
+| AutoMapper | La clave recorre `.env` → `docker-compose.yml` → `Program.cs` → `cfg.LicenseKey`; el preflight respeta `AUTOMAPPER_LICENSE_MODE`; AutoMapper 16.3.0 [V] | F7 | Registro y clave (propietario); carga en PR-11; verificación en PR-16 | La clave del propietario (no impide operar) |
+| Despliegue, reversión y piloto | CI de `main` `ed0c618e` 6/6 en verde [V]; `rollback.sh` R1 a R4 en local (A4) [V]; los 14 scripts del procedimiento pasan `bash -n` [V] | F8 | PR-01 a PR-22 | Aceptación; equipo y energía |
 
 ## 2. Checklist con comandos
 
-**Desde la PC** (PowerShell). SSH con el cliente de Windows y la clave cargada en `ssh-agent`; el `ssh` de Git Bash no la ve:
+Los comandos usan la instancia de pruebas como ejemplo (B0).
+
+**Desde la PC** (PowerShell). SSH con el cliente de Windows y la clave cargada en `ssh-agent`, porque el `ssh` de Git Bash no la ve:
 
 ```powershell
 $S='snowsh@192.168.50.223'; $SSH='C:\Windows\System32\OpenSSH\ssh.exe'; $SCP='C:\Windows\System32\OpenSSH\scp.exe'
@@ -63,7 +414,19 @@ sqlro() {  # sqlro <archivo.sql> [cierre]: con «cierre», @Cierre = 1 en una co
 }
 ```
 
-El clon del servidor está en `ea7229d8`, y a ese commit le faltan varios scripts de este checklist: `consulta-cuentas-2fa.sql`, `diagnostico-unidades-serie.sql`, `documentos-diagnostico-referencias.sql`, `documentos-cliente-listado-archivos.sql`, `dolarizacion-f6-preflight.sql`, `exportar-esquema.sql`, `escrituras.sh`, `permisos-circuito-venta.sh` y `verificar-archivos-documentos-cliente.sh` [V]. **No actualizar el clon para conseguirlos:** de él leen los cron de respaldo, y actualizarlo es parte del despliegue. Los SQL se copian a `/tmp` desde la PC, desde el worktree del commit aceptado:
+El clon del servidor de pruebas está en `ea7229d8`, y a ese commit le faltan varios scripts de este checklist [V]:
+
+- `consulta-cuentas-2fa.sql`
+- `diagnostico-unidades-serie.sql`
+- `documentos-diagnostico-referencias.sql`
+- `documentos-cliente-listado-archivos.sql`
+- `dolarizacion-f6-preflight.sql`
+- `exportar-esquema.sql`
+- `escrituras.sh`
+- `permisos-circuito-venta.sh`
+- `verificar-archivos-documentos-cliente.sh`
+
+**No actualizar el clon para conseguirlos:** de él leen los cron de respaldo, y actualizarlo es parte del despliegue. Los SQL se copian a `/tmp` desde la PC, desde el worktree del commit aceptado:
 
 ```powershell
 $R='D:\git\theburyproject1-infra'   # o el worktree del commit aceptado
@@ -105,9 +468,27 @@ sqlq "SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NA
 df -h / /srv; free -h
 ```
 
-Valores esperados (último estado conocido, [P] 12/12): Ubuntu 26.04.1 LTS con kernel 7.0.0-48 y sin reinicio pendiente; 107 paquetes actualizables, 0 de seguridad; Docker 29.10.0 y Compose 5.8.0; `current-image` `theburyproject/erp:20261125-1ba62e7a`, clon `ea7229d8` sin cambios; .NET 10.0.13; glibc de la app 2.39-0ubuntu8.9; SQL Server 16.0.4295.3 (CU27), Express; glibc de SQL Server 2.35-0ubuntu3.14; **145** migraciones, la última `20261120015427_P02NotaCreditoFiscalExterna`; disco al 22 %. El RCSI nunca se consultó en el servidor: queda pendiente. Si resulta 0, el caso A2 sigue abierto ([aceptacion-propietario.md](aceptacion-propietario.md)), y activarlo es una decisión aparte.
+Valores esperados, según el último estado conocido [P] 12/12:
 
-**Detenerse** si el commit de `current-image` no es `1ba62e7a`, si `app` corre otra imagen, si el clon tiene cambios o si la cantidad de migraciones no es 145 ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §3).
+| Componente | Valor esperado |
+|---|---|
+| Sistema | Ubuntu 26.04.1 LTS, kernel 7.0.0-48, sin reinicio pendiente |
+| Paquetes | 107 actualizables, 0 de seguridad |
+| Docker / Compose | 29.10.0 / 5.8.0 |
+| Imagen y clon | `current-image` `theburyproject/erp:20261125-1ba62e7a`; clon `ea7229d8` sin cambios |
+| App | .NET 10.0.13; glibc 2.39-0ubuntu8.9 |
+| SQL Server | 16.0.4295.3 (CU27), Express; glibc 2.35-0ubuntu3.14 |
+| Migraciones | **145**, la última `20261120015427_P02NotaCreditoFiscalExterna` |
+| Disco | Al 22 % |
+
+El RCSI nunca se consultó en el servidor: queda pendiente. Si resulta 0, el caso A2 sigue abierto ([aceptacion-propietario.md](aceptacion-propietario.md)), y activarlo es una decisión aparte.
+
+**Detenerse** en cualquiera de estos casos ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §3):
+
+- el commit de `current-image` no es `1ba62e7a`;
+- `app` corre otra imagen;
+- el clon tiene cambios;
+- la cantidad de migraciones no es 145.
 
 Para refrescar el índice de paquetes (`sudo apt update`) hace falta autorización: es un cambio en el equipo, aunque no instale nada.
 
@@ -130,7 +511,7 @@ Get-ChildItem E:\bury-respaldo-pc\datos\erp\_ok-sql, E:\bury-respaldo-pc\datos\e
 Select-String -Path D:\bury-observador\eventos.log -Pattern 'COPIA' | Select-Object -Last 4
 ```
 
-Integridad de los paquetes de custodia (sin la passphrase). Hoy: **6 de 6 OK** [V]:
+Integridad de los paquetes de custodia, sin la passphrase. Hoy dio **6 de 6 OK** [V]:
 
 ```bash
 cd /d/custodia-B-tbp && for f in */*.gpg; do [ "$(awk '{print $1}' "$f.sha256")" = "$(sha256sum "$f" | awk '{print $1}')" ] && echo "OK $f" || echo "FALLA $f"; done
@@ -140,13 +521,11 @@ Faltan ejecutar:
 
 | Paso | Comando | Marca |
 |---|---|---|
-| Comprobar que la passphrase guardada **fuera** del equipo abre el paquete vigente (`bury-recovery_20261127-035932Z_74d1ce1c`) | [actualizacion-notebook-firewall.md](../actualizacion-notebook-firewall.md) §8.1 y §8.2: `scripts/backup/recovery-package.sh verify <paquete>` desde WSL, con la frase sacada del gestor de contraseñas | [PEND] propietario. Hoy las passphrases están solo en el servidor: si se pierde la notebook, las copias de la PC no se pueden leer |
-| Prueba de restauración local y desde la copia externa (ninguna desde el 27/11 y el 26/11; no se hicieron las semanales del 29/11, 06/12 y 13/12 ni la mensual del 01/12) | `scripts/backup/restore-test.sh && scripts/backup/restore-test.sh --offsite` | [PEND] con autorización: restaura en `<db>_RestoreTest` y `<db>_OffsiteRestoreTest`, valida y las borra. No toca la base viva, pero escribe en el servidor. Fuera de 02:15–04:15 |
+| Comprobar que la passphrase guardada **fuera** del equipo abre el paquete vigente (`bury-recovery_20261127-035932Z_74d1ce1c`) | [actualizacion-notebook-firewall.md](../actualizacion-notebook-firewall.md) §8.1 y §8.2: `scripts/backup/recovery-package.sh verify <paquete>` desde WSL, con la frase sacada del gestor de contraseñas | [PEND] propietario. Hoy las passphrases están solo en el servidor de pruebas: si se pierde la notebook, las copias de la PC no se pueden leer |
+| Prueba de restauración local y desde la copia externa. La última fue el 27/11 (local) y el 26/11 (externa); no se hicieron las semanales del 29/11, 06/12 y 13/12 ni la mensual del 01/12 | `scripts/backup/restore-test.sh && scripts/backup/restore-test.sh --offsite` | [PEND] con autorización. Restaura en `<db>_RestoreTest` y `<db>_OffsiteRestoreTest`, valida y las borra. No toca la base viva, pero escribe en el servidor. Fuera de 02:15–04:15. En local ya pasó dentro del arnés de independencia (A8) |
 | Respaldo completo antes de cada cambio | `scripts/backup/backup.sh all` (detiene `app` unos segundos) | [PREP]; se corre en cada ventana |
 | Copia LUKS | Reconectar el disco y verificarlo, o decidir reemplazarlo | [PEND] propietario |
 | Copia fuera del local | Hoy la PC y el servidor están en el mismo lugar | [PEND] propietario: destino o aceptación escrita del riesgo |
-
-Ya verificado y que no se repite: recuperación integral, rotación de claves, custodia de la clave de la CA y copia SFTP. Pasaron en CI sobre `b913d984` (14/12), y entre ese commit y `main` `ed0c618e` no cambió ningún script de `scripts/backup`, `scripts/deploy`, `scripts/install` ni `scripts/monitoring`, ni `docker-compose.yml` ni el `Dockerfile` (solo `scripts/install/test-verificadores-sql.sh`, con 7 líneas de prueba) [V].
 
 ### F2. Firewall, monitoreo, alertas y energía — PR-19
 
@@ -172,7 +551,7 @@ Faltan ejecutar:
 
 | Paso | Procedimiento | Marca |
 |---|---|---|
-| **FW-1: ventana de firewall**, después de PR-03 y antes de cargar datos | [actualizacion-notebook-firewall.md](../actualizacion-notebook-firewall.md) §1 a §7: clon aparte `~/bury-fw` en el commit de `main`, `check-config` y `verify` antes de cambiar nada, instalación, corte desde un origen no autorizado, vigilancia que repone una regla borrada y reinicio con la consola delante | [PEND] con autorización. Requiere consola física, `sudo`, batería sobre 80 %, la PC encendida y la passphrase ya en custodia (§8). La lista PR-01 a PR-22 solo pide verificarlo (PR-19): **sin FW-1, PR-19 no puede pasar** |
+| **FW-1: ventana de firewall**, después de PR-03 y antes de cargar datos | [actualizacion-notebook-firewall.md](../actualizacion-notebook-firewall.md) §1 a §7, en este orden:<br>1. Clon aparte `~/bury-fw` en el commit de `main`.<br>2. `check-config` y `verify` antes de cambiar nada.<br>3. Instalación.<br>4. Corte desde un origen no autorizado.<br>5. Vigilancia que repone una regla borrada.<br>6. Reinicio con la consola delante. | [PEND] con autorización. Requiere consola física, `sudo`, batería sobre 80 %, la PC encendida y la passphrase ya en custodia (§8). La lista PR-01 a PR-22 solo pide verificarlo (PR-19): **sin FW-1, PR-19 no puede pasar** |
 | Verificación integral | `scripts/install/verificar-servidor.sh --project "$PROY" --lan-cidr 192.168.50.0/24 --fw-chain BURY-ERP-PROV --sudo-cmd sudo` | [PREP]; esperado: 0 FAIL |
 | Alertas externas | Hoy solo avisan en la PC. El repositorio trae el reenvío a Telegram (`scripts/monitoring/telegram_relay.py`, `activar-canales.sh`) y el observador externo ([monitoreo-alertas.md](../monitoreo-alertas.md), «Uptime Kuma»), sin instalar | [PEND] propietario: canal, token y quién recibe |
 | Energía | Cargador fijo, causa de los cortes y UPS. Batería con 40,3 de 45,7 Wh de diseño y 258 ciclos [P] 12/12 | [BLOQ] propietario |
@@ -181,7 +560,7 @@ Faltan ejecutar:
 
 ### F3. Documentos históricos y unidades con número de serie — PR-06 y PR-20
 
-Sobre la base real se puede correr en solo lectura, pero hoy no tiene datos [P] 12/12: el resultado útil sale sobre la copia del ensayo (PR-06) y después de cargar datos reales (PR-20).
+Los scripts ya están validados (A6). El resultado útil sale sobre la copia del ensayo (PR-06) y después de cargar datos reales (PR-20).
 
 ```bash
 sqlro /tmp/infra-ro/diagnostico-unidades-serie.sql           # 13 controles; Hallazgos = 0
@@ -196,27 +575,25 @@ docker run --rm --network none --entrypoint bash \
   "$(cat .deploy-state/$PROY/current-image)" /s/verificar-archivos-documentos-cliente.sh /t/listado.txt /w
 ```
 
-Para no descargar otra imagen, el último paso usa la del ERP ya instalada, que trae `bash`; la guía ([documentos-cliente-diagnostico.md](../documentos-cliente-diagnostico.md) §2) usa `bash:5`. El script se toma del clon aparte `~/bury-fw` (FW-1), porque el de la instancia no lo trae. El listado y la salida identifican clientes: borrar `/tmp/docs-diag` y `/tmp/infra-ro` al terminar. Cualquier corrección de datos se autoriza aparte.
+Notas sobre el último paso:
+
+- Usa la imagen del ERP ya instalada, que trae `bash`, para no descargar otra. La guía ([documentos-cliente-diagnostico.md](../documentos-cliente-diagnostico.md) §2) usa `bash:5`.
+- El script se toma del clon aparte `~/bury-fw` (FW-1), porque el de la instancia no lo trae.
+- El listado y la salida identifican clientes: borrar `/tmp/docs-diag` y `/tmp/infra-ro` al terminar.
+- Cualquier corrección de datos se autoriza aparte.
 
 ### F4. Esquema físico — PR-06
 
-1. Exportar en el servidor (solo lectura; tarda menos de un segundo; nombres de tablas y columnas, sin datos), sobre la base de la copia migrada del ensayo (proyecto de Compose `<ensayo>`):
+1. Exportar en el equipo, en solo lectura, sobre la base de la copia migrada del ensayo (proyecto de Compose `<ensayo>`). Tarda menos de un segundo y trae nombres de tablas y columnas, sin datos:
 
    ```bash
    docker exec -i "<ensayo>-db-1" bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -C -b -y 0 -S localhost -U sa -d "$0"' "$DBN" \
      < /tmp/infra-ro/exportar-esquema.sql > ~/esquema-ensayo-$(date +%Y%m%d).jsonl
    ```
 
-2. Traerlo a la PC (`scp`) y comparar. Es prueba pesada: hay que tomar el turno (§6).
+2. Traerlo a la PC y compararlo, con el comando de A5 y el turno tomado (§6). Criterio: **0 NUEVAS** ([scripts/qa/esquema/README.md](../../scripts/qa/esquema/README.md)). Si se pasa `QA_ESQUEMA_REFERENCIA` con la exportación de una instalación limpia de la misma versión, el criterio es 0 diferencias.
 
-   ```powershell
-   $env:QA_ESQUEMA_ARCHIVO='D:\git\QA-AUDITORIA\<carpeta>\esquema-ensayo.jsonl'
-   dotnet test TheBuryProyect.Tests --filter "FullyQualifiedName~InformeDesdeArchivo"
-   ```
-
-   Criterio: **0 NUEVAS** ([scripts/qa/esquema/README.md](../../scripts/qa/esquema/README.md)).
-
-Antes de migrar, la base real (145) no se puede comparar contra la línea base (164): haría falta una referencia de 145 armada en un SQL Server descartable (README, «La base está en una versión anterior»). No se armó porque es una prueba pesada y porque la base real salió de un `migrate` limpio del 25/11, sin datos ni cambios manuales conocidos. La comparación que decide es la del paso 1, después de B-1.
+La base del servidor de pruebas (145) no se puede comparar contra la línea base (164). La comparación de una versión anterior contra otra de la misma versión ya está validada en local (A5, `BaseEnUnaVersionAnterior`). La comparación que decide es la del paso 1, después de B-1.
 
 ### F5. Usuarios, permisos, 2FA y SuperAdmin — PR-07, PR-08 y PR-09
 
@@ -231,31 +608,38 @@ En pantalla: Mora → Configuración, con gracia 12 (criterio 9; ya se cargó el
 
 | Paso | Qué | Marca |
 |---|---|---|
-| PR-08 | El propietario crea, desde Seguridad → Usuarios, su SuperAdmin y uno de recuperación; los dos ingresan; la contraseña de recuperación se guarda fuera del equipo. Recién entonces se cambia y se desactiva `prov-admin` ([piloto-30-dias-preparacion.md](../piloto-30-dias-preparacion.md) §3). Control final: `verificar-servidor.sh … --cierre` sin FAIL | [PEND] propietario |
+| PR-08 | El propietario crea, desde Seguridad → Usuarios, su SuperAdmin y uno de recuperación. Los dos ingresan, y la contraseña de recuperación se guarda fuera del equipo. Recién entonces se cambia y se desactiva `prov-admin` ([piloto-30-dias-preparacion.md](../piloto-30-dias-preparacion.md) §3). Control final: `verificar-servidor.sh … --cierre` sin FAIL. La secuencia completa ya se ensayó en laboratorio (A7) | [PEND] propietario |
 | PR-09 | Quiénes son Vendedor, Cajero y Gerente, y el padrón de cada caja | [PEND] propietario |
 | PR-09 → PR-17 | `scripts/ops/permisos-circuito-venta.sh preflight` | **Se mueve a la ventana (PR-17).** El script no está en el clon `ea7229d8`, y los permisos que revisa (`ventas.confirm` y los demás) los siembra el `migrate` de la versión nueva. Antes de migrar no da un resultado útil |
-| PR-17 | `permisos-circuito-venta.sh preflight`, después `aplicar --autorizado PERM49-<yyyyMMdd>` **sin** `--conservar-invoice` (Vendedor deja de facturar, respondida A el 13/12) y `verificar` | [PREP]; `aplicar` exige un respaldo completo de menos de 120 minutos |
+| PR-17 | `permisos-circuito-venta.sh preflight`, después `aplicar --autorizado PERM49-<yyyyMMdd>` **sin** `--conservar-invoice` (el Vendedor deja de facturar; respondida A el 13/12) y `verificar` | [PREP]; `aplicar` exige un respaldo completo de menos de 120 minutos. La versión de PowerShell, con su reversión, se ensayó en local (A3) |
 
-Cuando migre, **Vendedor deja de confirmar ventas** (lo exige `ventas.confirm`, que su rol no recibe): es el circuito Vendedor → Cajero → Gerente que ya aprobó el propietario ([preparacion-produccion.md](preparacion-produccion.md), D5).
+Cuando migre, **el Vendedor deja de confirmar ventas**, porque hace falta `ventas.confirm` y su rol no lo recibe. Es el circuito Vendedor → Cajero → Gerente que ya aprobó el propietario ([preparacion-produccion.md](preparacion-produccion.md), D5).
 
 ### F6. Migraciones — PR-06, PR-13 a PR-15
-
-Verificado hoy desde el repositorio [V]:
 
 | Revisión | Migraciones | Última |
 |---|---|---|
 | `1ba62e7a` (imagen instalada) y `ea7229d8` (clon) | 145 | `20261120015427_P02NotaCreditoFiscalExterna` |
-| `8386d5fb` (previsualización), `main` `5ef4f0a2` y `main` `ed0c618e` (con la PR #412) | 164 | `20261209164330_Moneda_A10_AutorizacionInstalacionDolares` |
+| `8386d5fb` (previsualización), `main` `5ef4f0a2` y `main` `ed0c618e` | 164 | `20261209164330_Moneda_A10_AutorizacionInstalacionDolares` |
 
-Faltan 19, todas de moneda y dólares, listadas en [preparacion-produccion.md](preparacion-produccion.md) D5. Ninguna PR posterior a `8386d5fb` agregó o cambió una migración.
+Faltan 19, todas de moneda y dólares, listadas en [preparacion-produccion.md](preparacion-produccion.md) D5. Ninguna PR posterior a `8386d5fb` agregó o cambió una migración [V].
 
 - **No se aplican con `deploy.sh` ni con `install.sh`.** Se aplican con B-1, solo con autorización: escrituras congeladas, respaldo y `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate` ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5).
-- Los controles previos y posteriores salen de `dolarizacion-f6-preflight.sql`. Necesitan un login con `VIEW SERVER STATE` (`sa`): `sqlro /tmp/infra-ro/dolarizacion-f6-preflight.sql` → `RESULTADO: GO`. El control C3 admite exactamente 145, 163 o 164.
-- Ensayos que ya pasaron y no se repiten: 145 → 163 con `deploy.sh`, `rollback.sh` y restauración (8 y 9/12); 145 → 164 con datos sintéticos y control de esquema (11/12) [P]. Falta el ensayo con la copia de la base real y la imagen exacta (PR-06).
+- Los controles previos y posteriores salen de `dolarizacion-f6-preflight.sql`. Necesitan un login con `VIEW SERVER STATE` (`sa`): `sqlro /tmp/infra-ro/dolarizacion-f6-preflight.sql` debe dar `RESULTADO: GO`. El control C3 admite exactamente 145, 163 o 164.
+- Si informa «1 sesión ajena» justo después del `migrate`, esperar y repetir: en Docker Desktop llegó a unos 2 minutos (A4, L1).
+- Ensayos que ya pasaron y no se repiten [P]: 145 → 163 con `deploy.sh`, `rollback.sh` y restauración (8 y 9/12); 145 → 164 con datos sintéticos y control de esquema (11/12).
+- Hoy se ensayaron 145 → 164 con la imagen de `ed0c618e` y la reversión, en Docker y en LocalDB (A3 y A4) [V].
+- Falta el ensayo con la copia de la base real y la imagen exacta (PR-06).
 
 ### F7. AutoMapper — PR-11 y PR-16
 
-Verificado hoy en `main` `ed0c618e` [V]: `.env.example` trae `AUTOMAPPER_LICENSE_MODE` y `AUTOMAPPER_LICENSE_KEY`; `docker-compose.yml` le pasa la clave solo a `app`; `Program.cs` la lee de la configuración y la asigna a `cfg.LicenseKey` solo si no está vacía, sin escribirla en el log; `preflight.sh` no exige la clave con `community` y la exige con el modo vacío, sin imprimirla. AutoMapper 16.3.0.
+Verificado hoy en `main` `ed0c618e` [V]:
+
+- `.env.example` trae `AUTOMAPPER_LICENSE_MODE` y `AUTOMAPPER_LICENSE_KEY`.
+- `docker-compose.yml` le pasa la clave solo a `app`.
+- `Program.cs` la lee de la configuración y la asigna a `cfg.LicenseKey` solo si no está vacía, sin escribirla en el log.
+- `preflight.sh` no exige la clave con `community` y la exige con el modo vacío, sin imprimirla.
+- AutoMapper 16.3.0.
 
 | Paso | Qué | Marca |
 |---|---|---|
@@ -263,7 +647,7 @@ Verificado hoy en `main` `ed0c618e` [V]: `.env.example` trae `AUTOMAPPER_LICENSE
 | PR-11, con `app` detenida | Editar el `.env` con un editor (no con `echo`), con permisos `600`: `AUTOMAPPER_LICENSE_MODE=community` y `AUTOMAPPER_LICENSE_KEY=<clave>` | [PREP] |
 | PR-16 | `docker compose --env-file "$ENVF" -p "$PROY" logs app --since 15m \| grep -i -E 'luckypenny\|license'` → ninguna línea de aviso o error | [PREP] |
 
-Nunca usar `docker compose config`, `docker inspect` ni `env` para comprobarla: imprimen la clave. Sin clave, la aplicación funciona igual y solo deja un aviso en el log.
+Nunca usar `docker compose config`, `docker inspect` ni `env` para comprobarla: imprimen la clave. Sin clave, la aplicación funciona igual y solo deja un aviso en el log (A9).
 
 ### F8. Despliegue, reversión y piloto — PR-01 a PR-22
 
@@ -271,75 +655,95 @@ Los pasos y sus criterios de corte están en [preparacion-produccion.md](prepara
 
 | Paso | Estado hoy | Marca |
 |---|---|---|
-| PR-01 Aceptación definitiva | Sobre `main` `ed0c618e` (incluye la PR #412), cuando sus workflows terminen en verde | [PEND] propietario; antes, el CI de `ed0c618e` en verde |
-| PR-02 Contador (F1, F2, F4) y abogado (L1, L4) | Sin respuesta | [PEND] |
-| PR-03 Energía y respaldos al día | Servidor apagado desde el 13/12 | [BLOQ] §0 |
+| PR-01 Aceptación definitiva | Sobre `main` `ed0c618e` (incluye la PR #412), con su CI 6/6 en verde [V] | [PEND] propietario |
+| PR-02 Contador (F1, F2, F4) y abogado (L1, L4) | Sin respuesta. No bloquea el desarrollo | [PEND] |
+| PR-03 Energía y respaldos al día | Depende del equipo que se elija (B0) | [PEND] |
 | FW-1 Ventana de firewall | Ver F2 | [PEND] |
 | PR-04 Estado de partida y RCSI | F0 | [PREP] |
-| PR-05 Imagen del commit aceptado, escaneada | `git switch --detach <SHA> && TAG=theburyproject/erp:$(date -u +%Y%m%d)-$(git rev-parse --short HEAD) && docker build -t "$TAG" .`, después `scripts/deploy/preflight.sh --image "$TAG" --env-file "$ENVF" --project "$PROY"` y Trivy ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §8). Se construye en un clon aparte, no en el de la instancia. La documentación fija Trivy 0.70.0 (la última publicada es 0.77.0): se usa la fijada, salvo que se decida otra cosa. Conservar la imagen anterior; nunca `prune` | [PREP]; requiere el SHA aceptado |
-| PR-06 Ensayo sobre la copia del último respaldo | En un proyecto de Compose aparte: B-1 145 → 164, `migrate` repetido sin pendientes, preflight SQL, F3, F4 e invariantes. Es pesado para la notebook (174 GB libres [P]) | [PREP] |
+| PR-05 Imagen del commit aceptado, escaneada | Se construye en un clon aparte, no en el de la instancia, en tres pasos:<br>1. `git switch --detach <SHA> && TAG=theburyproject/erp:$(date -u +%Y%m%d)-$(git rev-parse --short HEAD) && docker build -t "$TAG" .`<br>2. `scripts/deploy/preflight.sh --image "$TAG" --env-file "$ENVF" --project "$PROY"`<br>3. Trivy ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §8). La documentación fija Trivy 0.70.0 (la última publicada es 0.77.0): se usa la fijada, salvo que se decida otra cosa.<br>Conservar la imagen anterior; nunca `prune` | [PREP]; requiere el SHA aceptado |
+| PR-06 Ensayo sobre la copia del último respaldo | En un proyecto de Compose aparte: B-1 145 → 164, `migrate` repetido sin pendientes, preflight SQL, F3, F4 e invariantes. Con datos sintéticos ya pasó en local (A3 a A5) | [PREP] |
 | PR-07 a PR-09 | F5 | [PREP] y [PEND] |
 | PR-10 Fecha y hora | 60 minutos, fuera del horario de ventas; a los 40 minutos sin PR-15 en verde, se vuelve atrás | [PEND] propietario |
 | PR-11 a PR-18 Ventana | Comandos en D6 y en [fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5 y §14. Se agregan F7 (PR-11 y PR-16) y el `preflight` de permisos (PR-17) | [PREP] |
-| Reversión | Imagen: `scripts/deploy/rollback.sh --confirm-compatible --env-file "$ENVF" --project "$PROY"` (vuelve a la imagen anterior sin deshacer el esquema y **reintroduce** .NET 10.0.13 y glibc 8.9: es temporal). Base: solo si B-1 falla, restaurando el completo de PR-12 (con autorización). Usar el `rollback.sh` del clon ya actualizado: el de `ea7229d8` tiene el defecto que corrigió #382 | [PREP] |
+| Reversión | **Imagen:** `scripts/deploy/rollback.sh --confirm-compatible --env-file "$ENVF" --project "$PROY"` (ensayado en local, A4). Vuelve a la imagen anterior sin deshacer el esquema y **reintroduce** .NET 10.0.13 y glibc 8.9, así que es temporal.<br>**Base:** solo si B-1 falla, restaurando el completo de PR-12, con autorización.<br>Usar el `rollback.sh` del clon ya actualizado: el de `ea7229d8` tiene el defecto que corrigió #382 | [PREP] |
 | PR-19 Firewall y monitoreo | Depende de FW-1 | [PEND] |
 | PR-20 Respaldo nocturno, copia a la PC y diagnósticos | F1 y F3 | [PREP] |
 | PR-21 Mercado Libre real y el caso D-1 en un teléfono | Después del despliegue | [PEND] |
-| PR-22 Piloto de 30 días | Empieza con la primera operación real: verificar versión fiscal 2 y Subtotal + IVA = Total (`p02-verificar-instalacion.sql`). Generar un paquete de recuperación nuevo y custodiarlo | [PEND] |
+| PR-22 Piloto de 30 días | Empieza con la primera operación real: verificar la versión fiscal 2 y que Subtotal + IVA = Total (`p02-verificar-instalacion.sql`). Generar un paquete de recuperación nuevo y custodiarlo | [PEND] |
 
 ## 3. Inventario de versiones
 
-| Componente | Instalado ([P] 12/12) | Fijado en `main` `ed0c618e` [V] | Publicado hoy [V] | Qué hace falta |
+| Componente | Instalado en el servidor de pruebas ([P] 12/12) | Fijado en `main` `ed0c618e` [V] | Publicado hoy [V] | Qué hace falta |
 |---|---|---|---|---|
-| Ubuntu (anfitrión) | 26.04.1 LTS, kernel 7.0.0-48; 107 actualizables, 0 de seguridad; glibc 2.43-2ubuntu2.8 | — | No se puede consultar con el equipo apagado | Ventana de mantenimiento con autorización (`apt`, reinicio). F0 vuelve a contar |
+| Sistema operativo del equipo | Ubuntu 26.04.1 LTS, kernel 7.0.0-48; 107 actualizables, 0 de seguridad; glibc 2.43-2ubuntu2.8 | — | No se puede consultar con el equipo apagado | Según la plataforma elegida (P-04): ventana de mantenimiento con autorización |
 | Docker Engine / Compose | 29.10.0 / 5.8.0 | — | 29.10.2 (10/12) / 5.8.1 (27/11) | Ventana de mantenimiento con autorización, antes del despliegue |
-| Imagen del ERP | `20261125-1ba62e7a`: .NET 10.0.13, glibc 2.39-0ubuntu8.9 | `aspnet:10.0` con digest `e4f02c02…` (10.0.16, compilada el 08/12); el `Dockerfile` exige glibc 2.39-0ubuntu8.13 o posterior y falla el build si no la alcanza | `aspnet:10.0.16` recompilada el 15/12 (`70aed277…`, misma versión de .NET); no hay 10.0.17 | El despliegue (PR-05 a PR-15) trae 10.0.16 y el glibc corregido. Actualizar el digest es un lote de dependencias aparte (T2-06) |
-| SQL Server | 2022 CU27, 16.0.4295.3, Express; glibc 2.35-0ubuntu3.14 | `mssql/server@sha256:4402d880…` = `2022-CU27-ubuntu-22.04` (16.0.4295.3, compilada el 26/08) | `2022-CU27-GDR2` (16.0.4315.2, 22/10) y `2022-CU28-GDR1` (16.0.4335.5, 05/12; es `2022-latest`) | **Hay dos compilaciones de seguridad (GDR) posteriores a la instalada.** Cambiarla requiere una PR propia (digest en `docker-compose.yml`, que también usan `db-init` y los respaldos) con las 4 suites SQL Server del CI, ensayo sobre la copia y ventana. Decide el propietario. No forma parte del despliegue del ERP. Antes de decidir, leer la nota de Microsoft de cada GDR |
+| Imagen del ERP | `20261125-1ba62e7a`: .NET 10.0.13, glibc 2.39-0ubuntu8.9 | `aspnet:10.0` con digest `e4f02c02…` (10.0.16, compilada el 08/12). El `Dockerfile` exige glibc 2.39-0ubuntu8.13 o posterior y falla el build si no la alcanza | `aspnet:10.0.16` recompilada el 15/12 (`70aed277…`, misma versión de .NET); no hay 10.0.17 | El despliegue (PR-05 a PR-15) trae 10.0.16 y el glibc corregido. Actualizar el digest es un lote de dependencias aparte (T2-06) |
+| SQL Server | 2022 CU27, 16.0.4295.3, Express; glibc 2.35-0ubuntu3.14 | `mssql/server@sha256:4402d880…` = `2022-CU27-ubuntu-22.04` (16.0.4295.3, compilada el 26/08) | `2022-CU27-GDR2` (16.0.4315.2, 22/10) y `2022-CU28-GDR1` (16.0.4335.5, 05/12; es `2022-latest`) | **Hay dos compilaciones de seguridad (GDR) posteriores a la instalada.** Cambiarla requiere una PR propia: el digest está en `docker-compose.yml`, que también usan `db-init` y los respaldos. Esa PR necesita las 4 suites SQL Server del CI, ensayo sobre la copia y ventana. Antes de decidir, leer la nota de Microsoft de cada GDR. Decide el propietario y no forma parte del despliegue del ERP |
 | Caddy | — | `caddy:2-alpine`, `de23def3…` = v2.11.4 (desde el 22/09) | v2.11.9 | Lote de dependencias (T2-06) |
 | rclone | — | `rclone/rclone:1`, `45401ad7…` = 1.75.1 (desde el 22/09) | 1.76.1 | Lote de dependencias. Toca la copia externa: probar `restore-test --offsite` |
 | alpine | — | `alpine:3`, `294b683c…` (compilada el 17/09) | Hay una más nueva (`5cae5332…`) | Lote de dependencias |
 | Trivy (escaneo) | — | 0.70.0 en la documentación | 0.77.0 | Decidir si se actualiza antes de PR-05 |
 | Migraciones | 145 | 164 | — | F6 |
 
-## 4. Bloqueos concretos
+En la PC de desarrollo [V]:
+
+- Docker Desktop 29.6.2.
+- LocalDB 17.0.4025.3.
+- .NET SDK con runtime 10.0.16, el del build de `ed0c618e`.
+
+## 4. Bloqueos de la instalación real
+
+Ninguno bloquea el desarrollo.
 
 | # | Bloqueo | Impide | Evidencia | Lo levanta |
 |---|---|---|---|---|
-| B1 | Servidor apagado desde el 13/12 03:08, sin corriente | Todo lo del servidor: F0 a F6 en vivo, PR-03 en adelante | §0 | Propietario: energía estable y causa de los cortes |
-| B2 | CI de `main` `ed0c618e` (PR #412 fusionada) en curso al cerrar este documento | Fijar el commit aceptado (PR-01 y PR-05) | `gh run list --branch main` | El CI en verde |
+| B1 | Equipo de la instalación real sin decidir (P-04). El servidor de pruebas está apagado desde el 13/12 03:08 y usa Wi-Fi y DHCP | Todo lo que se ejecuta en el equipo: F0 a F6 en vivo, PR-03 en adelante | B0 | Propietario: equipo, energía estable y red |
+| B2 | (Resuelto el 16/12) El CI de `main` `ed0c618e` terminó en verde, 6/6 | — | `ci-ed0c618e.txt` (A11) | — |
 | B3 | Aceptación sin ejecutar | PR-01 | [aceptacion-propietario.md](aceptacion-propietario.md) | Propietario |
 | B4 | Validaciones F1, F2, F4, L1 y L4 sin responder | PR-02 | [cuestionario-contador.md](cuestionario-contador.md), [cuestionario-abogado.md](cuestionario-abogado.md) | Contador y abogado |
-| B5 | Passphrases solo en el servidor | La prueba de custodia y FW-1 | [P] 12/12; los paquetes de la PC están íntegros [V] | Propietario (§8 del documento del firewall) |
-| B6 | Firewall que falla abierto, sin vigilancia | PR-19 | [P] 12/12 | FW-1, con consola física y `sudo` |
+| B5 | Passphrases solo en el servidor de pruebas | La prueba de custodia y FW-1 | [P] 12/12; los paquetes de la PC están íntegros [V] | Propietario (§8 del documento del firewall) |
+| B6 | Firewall que falla abierto, sin vigilancia (servidor de pruebas) | PR-19 | [P] 12/12 | FW-1, con consola física y `sudo` |
 | B7 | Copia LUKS caída y nada fuera del local | Recuperar ante robo o incendio | [P] 12/12 | Propietario |
-| B8 | Un solo SuperAdmin | `p07 --cierre` y el piloto | [P] 12/12 | Propietario (PR-08) |
+| B8 | Un solo SuperAdmin | `p07 --cierre` y el piloto | [P] 12/12 | Propietario (PR-08; ensayado en A7) |
 | B9 | Clave de AutoMapper | Quitar el aviso del log (no impide operar) | [licencias.md](licencias.md) | Propietario |
-| B10 | `sudo` y la contraseña de `snowsh` sin cambiar desde el 24/11 | FW-1 y cualquier verificación con root | [P] | Propietario |
-| B11 | Servidor definitivo sin decidir (P-04); Wi-Fi y DHCP | Salir del servidor provisional | [P] | Propietario |
-| B12 | Actualizaciones de SQL Server, Caddy, rclone, Docker y del sistema | Cerrar las brechas de §3 | §3 [V] | Autorización de un lote de dependencias y de una ventana de mantenimiento |
+| B10 | `sudo` y la contraseña de `snowsh` sin cambiar desde el 24/11 | FW-1 y cualquier verificación con root en ese equipo | [P] | Propietario |
+| B11 | Actualizaciones de SQL Server, Caddy, rclone, Docker y del sistema | Cerrar las brechas de §3 | §3 [V] | Autorización de un lote de dependencias y de una ventana de mantenimiento |
 
 ## 5. Autorizaciones que van a hacer falta, en orden
 
-1. Ninguna para enchufar el cargador y encender la notebook. Después, F0 en solo lectura.
+1. Elegir el equipo de la instalación real (P-04). Si es la notebook de pruebas: ninguna autorización para enchufarla y encenderla, y después F0 en solo lectura.
 2. Prueba de restauración local y desde la copia externa (F1).
-3. Ventana de mantenimiento del anfitrión (paquetes, Docker y Compose), si se decide hacerla antes del despliegue.
+3. Ventana de mantenimiento del equipo (paquetes, Docker y Compose), si se decide hacerla antes del despliegue.
 4. FW-1: ventana de firewall.
-5. Lote de dependencias: SQL Server GDR, Caddy, rclone y alpine (PR propia y CI), si se decide antes del piloto.
-6. PR-05 y PR-06: construir la imagen y ensayar sobre una copia en el servidor.
+5. Lote de dependencias (SQL Server GDR, Caddy, rclone y alpine), con PR propia y CI, si se decide antes del piloto.
+6. PR-05 y PR-06: construir la imagen y ensayar sobre una copia en el equipo.
 7. La ventana PR-11 a PR-18, nombrando imagen, fecha y hora, con las 19 migraciones y el cambio de permisos.
 8. Activar RCSI, si PR-04 lo muestra apagado (decisión aparte).
 9. Qué hacer con la instancia de laboratorio en el puerto 443 (`theburyproject-notebook`).
 
 ## 6. Coordinación con las otras terminales
 
-- Esta intervención trabajó en su propio worktree, `D:\git\theburyproject1-infra`, rama local `task/preparacion-infraestructura`, rebasada sobre `main` `ed0c618e` después de fusionarse la PR #412. No tocó los worktrees de la última tanda ni de la aceptación, la previsualización (`:5288`), la LocalDB ni el CI de la #412.
-- No corrió ninguna prueba pesada: no hubo build, pruebas, contenedores ni SQL Server. Al empezar había 6,1 GB de memoria libre.
-- Turno único para pruebas pesadas, acordado entre las tres terminales activas (infraestructura, última tanda y dolarización) el 2026-12-16: antes de algo pesado (suite .NET, bloque SQL, contenedores de SQL o de la app, arnés grande o restauraciones), mirar si existe `D:\git\_agent-coord\theburyproject1\turno-pesado.txt`. Si no existe, crearlo con una línea «sesión | qué | hora de inicio» y borrarlo al terminar; si existe, esperar. Se aplica a la comparación de F4 en la PC y al CI de la PR que integre este documento, que conviene abrir después de fusionar la #412.
-- Lo pesado del servidor (ensayo PR-06, Trivy, rendimiento C10) corre en la notebook y no compite con la PC, pero se hace dentro de las ventanas autorizadas.
+**Worktree y alcance:**
+
+- Esta intervención trabajó en su propio worktree, `D:\git\theburyproject1-infra`, rama local `task/preparacion-infraestructura`, sobre `main` `ed0c618e`.
+- No tocó los worktrees de la última tanda, de la aceptación ni de la dolarización. Tampoco la previsualización (`:5288`), la base `TheBuryProjectDb` de la LocalDB ni las bases ajenas.
+
+**Turno único para pruebas pesadas**, acordado el 2026-12-16 entre las terminales activas:
+
+- Cuenta como pesado: la suite .NET, un bloque SQL, contenedores de SQL o de la app, un arnés grande o una restauración.
+- Antes de algo pesado, mirar si existe `D:\git\_agent-coord\theburyproject1\turno-pesado.txt`.
+- Si no existe, crearlo con una línea «sesión | qué | hora de inicio», y borrarlo al terminar. Si existe, esperar.
+- La Parte A lo tomó de 02:08 a 02:43 y lo liberó.
+
+**Integración:** los cambios documentales (este checklist y [desarrollo-local.md](../desarrollo-local.md)) quedan en la rama local, sin PR, para la próxima tanda compatible.
+
+**Pruebas pesadas en el equipo real:** el ensayo PR-06, Trivy y el rendimiento C10 corren en ese equipo y no compiten con la PC, pero solo dentro de las ventanas autorizadas.
 
 ## 7. Evidencias
 
-En `D:\git\QA-AUDITORIA\infraestructura-20261216\` (fuera del repositorio):
+**Parte A:** ver A11.
+
+**Parte B:** en `D:\git\QA-AUDITORIA\infraestructura-20261216\`, fuera del repositorio:
 
 | Archivo | Contenido |
 |---|---|
@@ -349,4 +753,7 @@ En `D:\git\QA-AUDITORIA\infraestructura-20261216\` (fuera del repositorio):
 | `scripts-estatico.txt` | `bash -n` y opciones de los 14 scripts del procedimiento |
 | `ci.txt` | Workflows y jobs de `main` `5ef4f0a2`, corridas de recuperación, SFTP e independencia del equipo, y la PR abierta |
 
-Evidencias anteriores que se reutilizan: `D:\tmp\preparacion-servidor-20261212\INFORME.md` y `INFORME-2-diagnostico-operativo.md` (estado del servidor del 12/12) y `D:\git\QA-AUDITORIA\cierre-final-20261215\preparacion-definitiva\` (diagnósticos y esquema sobre la previsualización).
+Evidencias anteriores que se reutilizan:
+
+- `D:\tmp\preparacion-servidor-20261212\INFORME.md` y `INFORME-2-diagnostico-operativo.md`: estado del servidor de pruebas del 12/12.
+- `D:\git\QA-AUDITORIA\cierre-final-20261215\preparacion-definitiva\`: diagnósticos y esquema sobre la previsualización.
