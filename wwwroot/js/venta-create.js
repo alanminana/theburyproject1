@@ -154,6 +154,9 @@
     // selector de planes lo borran del hidden, así que se recuerda acá y se reaplica una sola vez cuando
     // se dibujan los planes, hasta que el operador elija otra tarjeta u otro plan.
     let planGuardadoPendiente = hdnConfiguracionPagoPlanId?.value || '';
+    // Medio y tarjeta con los que se guardó ese plan: el cálculo de totales solo lo usa mientras sigan siendo los mismos.
+    const tipoPagoDelPlanGuardado = selectTipoPago?.value || '';
+    const tarjetaDelPlanGuardado = selectTarjeta?.value || '';
     const estadoConfiguracionPagosGlobal = $('#configuracion-pagos-global-estado');
 
     const panelPlanesPago = $('#panel-planes-pago');
@@ -1688,7 +1691,7 @@
 
         try {
             const tarjetaId = parseInt(selectTarjeta?.value) || null;
-            const planId = parseInt(hdnConfiguracionPagoPlanId?.value) || null;
+            const planId = planParaCalcularTotales();
             const body = {
                 detalles: detalles.map(d => ({
                     lineaId: d.lineaId ?? null,
@@ -1732,6 +1735,21 @@
         // Update credit availability notice
         actualizarAvisoCredito();
         verificarElegibilidadAuto();
+    }
+
+    // Plan de pago que viaja en el cálculo de totales. Al abrir Editar, los reseteos del selector de planes vacían el campo
+    // oculto antes de reaplicar el plan guardado: sin este respaldo salían pedidos sin plan, que el servidor rechaza con 400
+    // («Debe seleccionar un plan de pago para el medio elegido.») y dejaban errores en la consola. El respaldo vale solo
+    // mientras el plan guardado siga pendiente y con el mismo medio y la misma tarjeta con que se guardó.
+    function planParaCalcularTotales() {
+        const elegido = parseInt(hdnConfiguracionPagoPlanId?.value) || null;
+        if (elegido) return elegido;
+        if (planGuardadoPendiente
+            && (selectTipoPago?.value || '') === tipoPagoDelPlanGuardado
+            && (selectTarjeta?.value || '') === tarjetaDelPlanGuardado) {
+            return parseInt(planGuardadoPendiente) || null;
+        }
+        return null;
     }
 
     // Fase 4.9: moneda de la venta (0 = ARS, 1 = USD). Sin selector, la del campo oculto (o pesos).
