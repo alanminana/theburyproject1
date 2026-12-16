@@ -1,0 +1,68 @@
+# Dolarización — Etapa 2: completar lo decidido
+
+Fecha: 2026-12-16 · Rama `task/dolarizacion-etapa2` (base `ed0c618e`) · **La operatoria real en dólares sigue desactivada**: ningún criterio de
+`CriteriosPendientesDolares` cambió (`Resuelto = false`) y la autorización de cada instalación sigue cerrada por defecto. Sin migraciones.
+
+Alcance fijado por el propietario: completar solo lo que faltaba de pagos mixtos, devoluciones en la moneda pagada, contratos y pagarés en
+dólares, registro de diferencias de cambio, comprobantes internos y reportes, y los defectos menores ya identificados, sin volver a pedir
+decisiones comerciales. Decisiones aplicadas: las ocho del 2026-12-14 ([decisiones-pendientes.md](decisiones-pendientes.md)). La facturación
+fiscal se hace fuera del ERP (ARCA); el comprobante del ERP es interno.
+
+## Resultado por punto
+
+| Punto | Qué faltaba | Qué quedó | Commits |
+|---|---|---|---|
+| 1. Pagos mixtos (decisión 4) | Un solo medio por venta (D49-04) | «Pesos y dólares billete» al confirmar una venta, en pesos o pactada en dólares: los billetes cubren una parte, sin vuelto, y el resto se cobra en pesos en la misma transacción. También en el anticipo de un crédito en dólares. En la Nueva Venta el selector de moneda de cobro no se cargaba (`moneda-cobro.js`), defecto previo ya presente en `main` | `38d1b13f`, `2bb954a3`, `270a239b` |
+| 2. Devoluciones en la moneda pagada (decisión 5, VP-07) | Rechazaba devolver ventas en dólares; un crédito en dólares vigente no impedía devolver (E-05) | Lo cobrado en dólares billete se devuelve en dólares por la caja en dólares, valuado a la cotización con la que se cobró (nunca más de lo cobrado ni de lo reembolsado); el resto en pesos; la nota de crédito queda en pesos. El detalle informa cuánto se devuelve en cada moneda. Un reembolso total devuelve enteros los dólares aplicados. Un crédito en dólares vigente impide devolver, igual que en pesos | `7f854561`, `53bfe788`, `8988d17a`, `c9c88fe4`, `d22876d0` |
+| 3. Contratos y pagarés en dólares (C-12, E-04) | No se emitían, y confirmar y facturar no los exigían | Contrato, pagaré y recibo en dólares por el motor documental, con la leyenda provisoria hasta que el asesor apruebe los textos y solo con el criterio abierto (laboratorio). Confirmar y facturar vuelven a exigir el contrato; en dólares, los dos documentos vigentes. Reconfigurar el crédito o cancelar el contrato o el pagaré obligan a regenerar, y la regeneración cancela lo anterior y numera de nuevo. La generación toma los mismos locks que configurar y confirmar | `5e10ae46`, `1f96e4e1`, `e594bbdf`, `be10a4c2`, `14b2ec32`, `56efa25c`, `535ea004` |
+| 4. Diferencias de cambio (C-13, opción B) | Nada: la opción B (registro por cobro, reporte, CSV y vinculación manual de comprobantes) ya estaba desde la fase 4.7 | Sin cambios de cálculo. El CSV usa la hora comercial en su nombre. El reporte sigue cerrado fuera del laboratorio hasta que el contador defina el tratamiento fiscal (VP-06) | `2f5a6e91` |
+| 5. Comprobantes internos y reportes | El comprobante no decía cuánto se recibió en dólares | El comprobante interno informa lo recibido en dólares billete, su cotización y su equivalente, y el Total vuelve a destacarse. Los reportes exportados llevan la hora comercial (P-1) | `1eeffda0`, `d2368f2f`, `2f5a6e91` |
+| 6. Defectos menores | E-03, E-04, E-05, E-06, E-08 del informe fiscal; P-1 a P-6 de la fase 4 | E-03: el resumen por alícuota aclara que no incluye el ajuste del medio de pago (`a4c9d991`). E-04 y E-05: puntos 2 y 3. E-06: la guarda de arquitectura ve las lecturas por `venta.Credito` (`9f0e35a3`). E-08: pantalla de instalación, comentarios y documentos (`c1b0bc9c`). P-1 y P-5 (`2f5a6e91`). P-4 y P-6 ya estaban resueltos en `main`. E-02 ya estaba resuelto (P9-A, PR #412) | ver columna anterior |
+
+## Revisión de Codex
+
+- T1 (dinero): consulta de plan y revisión adversarial. Un hallazgo medio (el reembolso no conservaba el valor), corregido en `c9c88fe4`.
+- T2 (documentos): revisión adversarial con dos hallazgos altos: un contrato en dólares se confirmaba con el pagaré cancelado, y la generación
+  leía las condiciones sin locks. Los dos están corregidos en `535ea004`, con rojo verificado. La revisión del delta aprobó sin hallazgos.
+- Registro: `_agent-coord/theburyproject1/reviews/20261216-0230-dolarizacion-etapa2-T1.md` y `20261216-0705-dolarizacion-etapa2-T2.md`.
+
+## Pruebas nuevas
+
+- Integración: `DevolucionMonedaPagadaTests`, `CobroDolaresAlConfirmarTests.PagoMixto`, `OtorgamientoDolaresTests.AnticipoMixto`,
+  `OtorgamientoDolaresTests.Contrato` (incluida la regeneración con el pagaré cancelado), `MovimientoStockReferenciaResolverTests` en las dos
+  modalidades, la hora comercial en los archivos exportados y el orden de scripts de las vistas con el cotizador.
+- SQL Server: `[CTR-GEN-01]` (la generación del contrato espera el lock del crédito), en RCSI 0 y 1, sumada al paso de conteo exacto de
+  `fin-dev-sqlserver.yml`.
+- Arnés JS: `moneda-cobro-mixto.spec.js`.
+- Cada corrección tuvo su rojo verificado sobre el código anterior.
+
+## QA visual (laboratorio `TheBuryDolar_f5`, 1366 y 390 px)
+
+Validado: el modal de la factura con la aclaración E-03, el detalle de una devolución con la parte en dólares, la moneda de cobro en la Nueva
+Venta con «Pesos y dólares billete», el comprobante con la línea de dólares, el contrato y el pagaré en dólares, y el aviso de la pantalla de
+instalación (E-08). Sin desbordes.
+
+**NO VALIDADA en pantalla:** la confirmación de contado con «Pesos y dólares billete» desde la pantalla Confirmación. «Pasar a venta» y
+«Confirmar Mi Venta» confirman directamente las ventas de contado y esa pantalla no se alcanza desde la interfaz actual. La cubren las
+pruebas HTTP y de integración.
+
+## Pendientes, sin corregir en esta etapa
+
+- **E-01** (media, requiere decisión del contador): en ventas V1 desde presupuesto con recargo de tarjeta, el neto y el IVA guardados difieren
+  de los del comprobante (DEF-20). No se elige un criterio fiscal.
+- **P-3** (baja): en el resumen lateral de la configuración del crédito, la tabla «Detalle por cuota» desplaza horizontalmente a 1366 px cuando
+  el crédito en dólares financia gastos (cinco columnas en unos 275 px). En la fase 4.6 se mitigó quitando «US$» de cada celda. Resolverlo
+  exige cambiar el layout de una pantalla cerrada.
+- `SimularPlanVenta` con respuesta 400 (por ejemplo, si la cotización cambió desde el pacto) deja «Calculando…» y la tabla vacía.
+- En las páginas de Crédito, el menú lateral marca «Clientes».
+- El comprobante puede cortar un importe negativo entre el signo y el número.
+- Reeditar una venta en dólares en presupuesto con unidad física asignada choca con esa unidad.
+- Cancelar un documento del contrato de un crédito en pesos no invalida el contrato: el alcance de la regeneración es solo para dólares,
+  porque en pesos el contrato tiene su propio texto.
+
+## Qué sigue cerrado
+
+Nada de lo anterior habilita operaciones reales: C-12 (textos del asesor), VP-05 (factura de ventas en dólares) y VP-06 (tratamiento fiscal
+de la diferencia de cambio) siguen sin resolver y cierran sus superficies fuera del laboratorio
+([activacion-comercial-a10.md](activacion-comercial-a10.md) §3). Tampoco existen en dólares la cuenta corriente, los cheques, la cancelación
+anticipada (C-06), los acuerdos ni las refinanciaciones (C-09).
