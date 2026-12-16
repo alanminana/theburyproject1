@@ -223,7 +223,10 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
     [Theory]
     [InlineData("1000", "1", "0", "1", null, null)]                        // menos de medio centavo de dólar: sale en pesos
     [InlineData("150000", "100", "0", "150000", "100", "150000")]
-    [InlineData("150000", "100", "149000", "1000", "0.67", "1000")]         // el último tramo cierra exacto (99,33 + 0,67)
+    [InlineData("150000", "100", "149000", "1000", "0.66", "990")]          // US$ 0,67 valdrían $ 1.005: se devuelven 0,66 y $ 10 en pesos
+    [InlineData("1500", "1", "0", "1", null, null)]                         // Codex: $ 1 primero, en pesos…
+    [InlineData("1500", "1", "1", "1499", "0.99", "1485")]                  // …y los $ 1.499 restantes no devuelven US$ 1 entero ($ 1.500)
+    [InlineData("1500", "1", "7", "1", null, null)]                         // tramo de US$ 0,01 que vale más que el reembolso: en pesos
     [InlineData("150000", "100", "149999", "1", null, null)]               // el tramo final ya no tiene centavos de dólar
     [InlineData("150000", "100", "200000", "1", null, null)]               // ya se reembolsó todo lo cobrado
     public void Repartir_EsFuncionDelAcumulado(string cobrado, string usd, string antes, string reembolso, string? esperadoUsd, string? esperadoPesos)
@@ -233,6 +236,26 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
             [new ReembolsoDolares.Recepcion(D(usd), D(cobrado), 0m, D(cobrado) / D(usd))], D(cobrado), D(antes), D(reembolso));
         Assert.Equal(esperadoUsd is null ? null : D(esperadoUsd), r?.MontoUsd);
         Assert.Equal(esperadoPesos is null ? null : D(esperadoPesos), r?.EquivalentePesos);
+    }
+
+    [Fact]
+    public async Task DevolucionesSucesivas_ElClienteRecibeExactoLoReembolsado_NiUnPesoDeMas()
+    {
+        // Revisión de Codex: venta de $ 1.500 cobrada con US$ 1; se devuelve $ 1 y después $ 1.499.
+        var apertura = await AbrirAsync(pesos: 10_000m);
+        var venta = await VentaCobradaAsync(apertura.Id, 1_500m);
+        await RecibirAsync(apertura.Id, venta.Id, 1m);
+
+        await CompletarAsync(venta, 1m);
+        await CompletarAsync(venta, 1_499m);
+
+        var usd = Assert.Single(await EgresosDolaresAsync());
+        var pesos = await MontosEgresosPesosDevolucionAsync();
+        Assert.Equal((0.99m, (decimal?)1_485m), (usd.MontoUsd, usd.EquivalentePesos));
+        Assert.Equal(new[] { 1m, 14m }, pesos);
+        // Valor entregado = lo reembolsado: $ 1 + $ 14 + US$ 0,99 a $ 1.500.
+        Assert.Equal(1_500m, pesos.Sum() + usd.MontoUsd * Cotizacion);
+        Assert.Equal(0.01m, (await _dolares.ObtenerResumenAsync(apertura.Id)).Esperado);
     }
 
     [Fact]

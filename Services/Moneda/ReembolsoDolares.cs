@@ -15,7 +15,10 @@ namespace TheBuryProject.Services.Moneda
     /// mismos dólares y no hay diferencia de cambio. El resto del reembolso sale en pesos, como siempre.</item>
     /// <item>Reparto proporcional y acumulativo: cada reembolso toma la diferencia entre lo que corresponde al acumulado reembolsado de la venta después
     /// y antes de él. Es una función del acumulado (no de los asientos anteriores): las devoluciones que se pagaron todo en pesos antes de esta regla
-    /// no se recuperan después, y el último reembolso cierra exacto, sin residuos.</item>
+    /// no se recuperan después.</item>
+    /// <item>Conservación del valor (revisión de Codex): los dólares que se devuelven nunca valen más que el reembolso, a la cotización con que entraron,
+    /// y su equivalente sale de esos mismos dólares. Lo que el redondeo no permite devolver en dólares sale en pesos: el cliente recibe exactamente el
+    /// reembolso y, a lo sumo, un centavo de dólar queda en la caja contra los pesos entregados.</item>
     /// <item>Una recepción anterior a la columna del vuelto no permite saber cuántos pesos cubrió: su parte se devuelve en pesos, como antes.</item>
     /// <item>Solo el reembolso en dinero (<see cref="TipoResolucionDevolucion.ReembolsoDinero"/>). La nota de crédito sigue en pesos con los importes
     /// originales y la cancelación de la venta sigue la regla D48-01 (revierte en pesos).</item>
@@ -61,14 +64,14 @@ namespace TheBuryProject.Services.Moneda
             decimal Acumulado(decimal total, decimal reembolsado) =>
                 reembolsado >= cobradoPesos ? total : Redondear(total * reembolsado / cobradoPesos);
 
-            var montoUsd = Acumulado(dolares, despues) - Acumulado(dolares, antes);
+            var tipoCambio = Math.Round(cubiertoPesos / dolares, 4, MidpointRounding.AwayFromZero);
+            var montoUsd = Math.Min(
+                Acumulado(dolares, despues) - Acumulado(dolares, antes),
+                Math.Floor(reembolso / tipoCambio * 100m) / 100m);   // a la cotización de entrada, no más que el reembolso
             if (montoUsd <= 0m)
                 return null;   // menos de un centavo de dólar: ese tramo sale en pesos.
 
-            var tipoCambio = Math.Round(cubiertoPesos / dolares, 4, MidpointRounding.AwayFromZero);
-            var equivalentePesos = Math.Min(reembolso, Acumulado(cubiertoPesos, despues) - Acumulado(cubiertoPesos, antes));
-            if (equivalentePesos <= 0m)
-                equivalentePesos = Math.Min(reembolso, Redondear(montoUsd * tipoCambio));
+            var equivalentePesos = Math.Min(reembolso, Redondear(montoUsd * tipoCambio));
             return new ReembolsoEnDolares(montoUsd, equivalentePesos, tipoCambio);
         }
 
