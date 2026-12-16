@@ -1928,7 +1928,7 @@ namespace TheBuryProject.Services
                         page.Footer().AlignCenter().Text(text =>
                         {
                             text.Span("Generado el ");
-                            text.Span(DateTime.UtcNow.ToString("dd/MM/yyyy HH:mm"));
+                            text.Span(DateTime.UtcNow.AHoraComercial().ToString("dd/MM/yyyy HH:mm"));   // P-1: hora comercial
                         });
                     });
                 });

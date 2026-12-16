@@ -155,6 +155,26 @@ public class LoteABacklogSeguridadHttpTests : IClassFixture<CustomWebApplication
         }
     }
 
+    // P-1 (fase 4, defectos preexistentes): el nombre del archivo exportado lleva la hora comercial, no la UTC (3 h de diferencia).
+    [Theory]
+    [InlineData("/Reporte/ExportarMorosidadExcel")]
+    [InlineData("/Reporte/ExportarMorosidadPdf")]
+    public async Task ReporteExportar_ElNombreDelArchivoLlevaLaHoraComercial(string url)
+    {
+        await _factory.SeedUserWithReporteSinDescuentoAsync();   // reportes.view + reportes.export
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.ReporteSinDescuentoUserId);
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var nombre = response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName ?? "";
+        var marca = System.Text.RegularExpressions.Regex.Match(nombre, @"_(\d{8}_\d{6})\.");
+        Assert.True(marca.Success, $"El archivo «{nombre}» no lleva fecha y hora.");
+        var hora = DateTime.ParseExact(marca.Groups[1].Value, "yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var diferencia = (hora - DateTime.UtcNow.AHoraComercial()).Duration();
+        Assert.True(diferencia < TimeSpan.FromMinutes(5), $"«{nombre}» no está en hora comercial (difiere {diferencia} de la hora comercial actual).");
+    }
+
     [Fact]
     public async Task ReporteMorosidad_SoloVer_SigueMostrandoLaPantalla()
     {

@@ -282,13 +282,13 @@
                                         <thead>
                                             <tr
                                                 class="bg-slate-800/50 text-slate-400 text-xs font-bold uppercase tracking-wider">
-                                                <th data-card="title" class="dash-cell py-3">Cliente</th>
-                                                <th class="dash-cell py-3">Concepto</th>
-                                                <th data-card="half" class="dash-cell py-3">Vencimiento</th>
-                                                <th data-card="half" class="dash-cell py-3">Monto</th>
+                                                <th scope="col" data-card="title" class="dash-cell py-3">Cliente</th>
+                                                <th scope="col" class="dash-cell py-3">Concepto</th>
+                                                <th scope="col" data-card="half" class="dash-cell py-3">Vencimiento</th>
+                                                <th scope="col" data-card="half" class="dash-cell py-3">Monto</th>
                                                 @if (mostrarAcciones)
                                                 {
-                                                    <th class="dash-cell py-3 text-right">Acciones</th>
+                                                    <th scope="col" class="dash-cell py-3 text-right">Acciones</th>
                                                 }
                                             </tr>
                                         </thead>
@@ -511,13 +511,13 @@
                                 <thead>
                                     <tr
                                         class="bg-slate-800/50 text-slate-400 text-xs font-bold uppercase tracking-wider">
-                                        <th data-card="half" class="px-4 py-3">SKU</th>
-                                        <th data-card="title" class="px-4 py-3">Producto</th>
-                                        <th data-card="half" class="px-4 py-3">Stock</th>
-                                        <th data-card="half" class="px-4 py-3">Estado</th>
+                                        <th scope="col" data-card="half" class="px-4 py-3">SKU</th>
+                                        <th scope="col" data-card="title" class="px-4 py-3">Producto</th>
+                                        <th scope="col" data-card="half" class="px-4 py-3">Stock</th>
+                                        <th scope="col" data-card="half" class="px-4 py-3">Estado</th>
                                         @if (puedeReponer)
                                         {
-                                            <th class="px-4 py-3 text-right">Acciones</th>
+                                            <th scope="col" class="px-4 py-3 text-right">Acciones</th>
                                         }
                                     </tr>
                                 </thead>
