@@ -51,13 +51,19 @@ otorgar créditos en dólares **sin contrato ni pagaré** y devolver la venta co
 
 `GuardaAperturaCreditosDolaresTests` falla si el indicador cambia con alguno de esos puntos sin resolver.
 
+**Etapa 2 (2026-12-16):** los tres puntos están programados. El contrato y el pagaré en dólares se emiten por el motor documental y la confirmación
+exige los dos vigentes; la devolución ve el crédito en dólares vigente. Lo que falta para resolver C-12 son los textos definitivos del asesor legal:
+hasta entonces se imprimen con la leyenda provisoria y solo en el laboratorio. Ver [etapa-2.md](etapa-2.md).
+
 ### 3.2 Bloqueos por código aparte
 
 Ya bloqueadas por código aparte, que A10 no toca:
 
-- Devoluciones y notas de crédito de ventas en dólares (VP-07): `DevolucionService`.
-- Pagos mixtos, cuenta corriente, cheques y notas de crédito en una venta en dólares: `PactoVentaUsd.MotivoMedioNoPermitido`.
+- Cuenta corriente, cheques y notas de crédito como medio de pago de una venta en dólares: `PactoVentaUsd.MotivoMedioNoPermitido`.
 - Acuerdos de pago y refinanciaciones de créditos en dólares (C-09): `MoraService`.
+
+Desde la etapa 2 (decisiones 4 y 5 del propietario, 2026-12-14) ya no están bloqueados los pagos mixtos (pesos y dólares billete) ni las
+devoluciones de ventas en dólares (VP-07): se devuelven en la moneda pagada y la nota de crédito queda en pesos.
 
 **Consecuencia práctica:** con la instalación autorizada y todos los criterios sin resolver, un entorno real solo puede dolarizar precios y costos, operar la caja en dólares billete y configurar planes y punitorios. Otorgar créditos y vender en dólares siguen cerrados.
 
@@ -103,7 +109,7 @@ Revisión independiente con Codex (solo lectura) sobre el diff completo; hallazg
 |---|---|---|
 | **Propietario** | Autorizar la activación en cada instalación (el acto en sí); confirmar fuente, vigencia (96 h), variación máxima (15 %) y vuelto máximo (US$ 100); quién tiene los permisos `moneda.*` y `creditos.otorgardolarizado`; fecha y ventana de activación | Ninguno: es un acto de configuración auditado |
 | **Asesor legal** | C-00 viabilidad legal de comercializar en dólares; C-12 cláusulas de contrato y pagaré; forma de la aceptación del cliente; tasa y cláusula del punitorio en dólares (C-07); cancelación anticipada y derechos del consumidor (C-06); acuerdos y refinanciaciones (C-09) | C-12 resuelto → **no alcanza con `ContratosYPagares.Resuelto = true`**: antes hay que desarrollar lo que indica §3.1 y cargar las plantillas definitivas |
-| **Contador** | C-13 / VP-06 tratamiento fiscal y contable de la diferencia de cambio (notas, IVA, asientos); VP-05 cotización y mención fiscal de la factura de una venta en dólares; VP-07 devoluciones y notas de crédito en dólares; pagos mixtos, cuenta corriente y cheques en dólares | VP-05 → `FacturacionDeVentasEnDolares`; C-13 → `DiferenciaDeCambio`; VP-07 y medios de pago requieren además código nuevo (hoy bloqueados por código) |
+| **Contador** | C-13 / VP-06 tratamiento fiscal y contable de la diferencia de cambio (notas, IVA, asientos); VP-05 cotización y mención fiscal de la factura de una venta en dólares; cuenta corriente y cheques en dólares (VP-07 y los pagos mixtos se resolvieron con las decisiones 5 y 4 del propietario, 2026-12-14, y están programados en la etapa 2) | VP-05 → `FacturacionDeVentasEnDolares`; C-13 → `DiferenciaDeCambio`; cuenta corriente y cheques requieren además código nuevo (hoy bloqueados por código) |
 
 ## 9. Límites y bloqueos reales
 

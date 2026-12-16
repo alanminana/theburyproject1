@@ -4713,8 +4713,8 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Regla de negocio: el total de una venta se redondea siempre hacia abajo a pesos enteros
-        /// (9,99 → 9); los centavos se descartan.
+        /// Regla de negocio: el total de una venta se lleva a pesos enteros con el criterio fiscal de la venta: V1 trunca (9,99 → 9);
+        /// V2 redondea comercialmente (hasta $0,50 hacia abajo, desde $0,51 hacia arriba).
         /// </summary>
         private static decimal TruncarAPesos(decimal value, Venta? venta = null) =>
             CriterioDe(venta).TruncarAPesos(value);

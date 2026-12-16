@@ -299,7 +299,7 @@ namespace TheBuryProject.Helpers
 
             if (lineas.Count > 0)
             {
-                // El cargo financiero de debito no se prorratea ni integra IVA.
+                // El recargo del medio de pago se discrimina con IVA prorrateado entre alícuotas (RecargoMedioPagoIva, H5-I) cuando hay ajuste.
                 // Si productos + recargo difiere por redondeo, el total persistido de Factura/Venta es la autoridad.
                 return new FacturaComprobanteTotalesViewModel
                 {

@@ -42,7 +42,10 @@ public partial class DolarizacionHttpTests
         Assert.Contains("Cerrada (nunca autorizada)", html);
         Assert.Contains("data-form-autorizar", html);
         Assert.Contains("data-criterios-pendientes", html);
-        Assert.Contains("Aunque se autorice, siguen bloqueadas", html);
+        Assert.Contains("Aunque se autorice, fuera del laboratorio siguen cerradas", html);
+        // Etapa 2 (E-08): los pagos mixtos y las devoluciones en la moneda pagada ya no figuran como bloqueados.
+        Assert.Contains("Los pagos en pesos y dólares billete y las devoluciones en la moneda pagada ya están disponibles", html);
+        Assert.DoesNotContain("pagos mixtos, cuenta corriente", html);
         Assert.DoesNotContain("data-form-revocar", html);
     }
 

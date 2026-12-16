@@ -1,6 +1,7 @@
 # Dolarización — decisiones
 
-D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-01 a C-12 y C-14/C-15 fueron **seleccionadas el 2026-12-02** (ver abajo); **C-00 y C-13 siguen pendientes** de asesor legal y contador.
+D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-01 a C-12 y C-14/C-15 fueron **seleccionadas el 2026-12-02** (ver abajo). C-13 quedó seleccionada el 2026-12-03 (opción B: registro, reporte y vinculación
+manual; ver «Fase 4.7»); su tratamiento fiscal y contable (notas, IVA, asientos) sigue con el contador. **C-00 sigue pendiente** del asesor legal.
 
 ## Confirmado por el propietario el 2026-12-14
 
@@ -11,13 +12,14 @@ No se vuelve a consultar. La dolarización sigue desactivada.
 | 1 | Se paga en pesos y en dólares | Implementado |
 | 2 | Cotización del día del pago, dólar oficial comprador (C-01) | Implementado |
 | 3 | Vuelto siempre en pesos (D48-02) | Implementado |
-| 4 | Pagos mixtos permitidos. Reemplaza a D49-04 | **Falta programar**: un solo medio por venta (`PactoVentaUsd`, `CajaDolares`) |
-| 5 | Devolución en la moneda pagada. Reemplaza a D-14 para lo pagado en dólares | **Falta programar**: `DevolucionService` rechaza devolver ventas en dólares (VP-07) |
+| 4 | Pagos mixtos permitidos. Reemplaza a D49-04 | Implementado en la etapa 2: «Pesos y dólares billete» al confirmar una venta (en pesos o en dólares) y en el anticipo de un crédito en dólares (`CajaDolares`, `PactoVentaUsd`) |
+| 5 | Devolución en la moneda pagada. Reemplaza a D-14 para lo pagado en dólares | Implementado en la etapa 2: lo cobrado en dólares billete se devuelve en dólares por la caja en dólares y el resto en pesos; la nota de crédito queda en pesos (`DevolucionService`, `ReembolsoDolares`) |
 | 6 | Punitorios sobre el equivalente en pesos (C-07) | Implementado: mismo importe con la misma tasa |
 | 7 | No se refinancian deudas (C-09) | Implementado para créditos en dólares |
 | 8 | No se descuentan intereses por pago anticipado (C-05) | Implementado |
 
-Antes de programar la 5, el contador tiene que definir la cotización de la nota de crédito. Siguen abiertas C-00, C-12 (textos), C-13, VP-05 y VP-06.
+La nota de crédito de una devolución queda en pesos (los importes de la venta); los dólares devueltos se valúan a la cotización con la que se cobraron.
+Siguen abiertas C-00, C-12 (textos definitivos), el tratamiento fiscal de C-13, VP-05 y VP-06. Detalle de la etapa 2: [etapa-2.md](etapa-2.md).
 
 ## Aprobadas
 

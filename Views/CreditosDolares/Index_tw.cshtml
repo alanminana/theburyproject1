@@ -78,8 +78,9 @@
             <div><dt class="text-slate-400">Último cambio</dt><dd class="font-semibold">@(instalacion.CambiadaUtc is DateTime cambio ? $"{Fecha(cambio)} · {instalacion.CambiadaPor}" : "Sin cambios")</dd></div>
         </dl>
         <p class="mt-3 text-xs text-amber-300" data-criterios-pendientes>
-            Aunque se autorice, siguen bloqueadas las operaciones con criterio fiscal, contable o legal pendiente: diferencias de cambio, contratos y pagarés en dólares,
-            devoluciones y notas de crédito de ventas en dólares, pagos mixtos, cuenta corriente y cheques en dólares, cancelaciones anticipadas, acuerdos y refinanciaciones.
+            Aunque se autorice, fuera del laboratorio siguen cerradas las operaciones con criterio fiscal, contable o legal pendiente: créditos en dólares con su contrato y pagaré,
+            ventas en dólares y diferencias de cambio. En dólares tampoco hay cuenta corriente, cheques, cancelación anticipada, acuerdos de pago ni refinanciaciones.
+            Los pagos en pesos y dólares billete y las devoluciones en la moneda pagada ya están disponibles.
         </p>
 
         @if (esSuperAdmin)

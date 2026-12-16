@@ -162,7 +162,7 @@ namespace TheBuryProject.Helpers
     }
 
     /// <summary>
-    /// Registro de versiones de criterio fiscal. En producción solo existe la versión 1 (también la vigente). Las versiones
+    /// Registro de versiones de criterio fiscal: 1 y 2. La vigente es 1 salvo que la configuración active la 2 (ver <see cref="CriterioFiscalV2"/>). Las versiones
     /// son inmutables una vez usadas: una operación con versión N se calcula y se relee SIEMPRE con la versión N.
     /// </summary>
     public static class CriterioFiscalRegistry
@@ -170,7 +170,7 @@ namespace TheBuryProject.Helpers
         /// <summary>Versión que se asigna a toda operación histórica (backfill) y a las nuevas mientras no exista otra.</summary>
         public const int VersionInicial = 1;
 
-        /// <summary>Versión 2: redondeo comercial a pesos (C1/C2). Registrada, NO vigente hasta autorización del propietario (P6).</summary>
+        /// <summary>Versión 2: redondeo comercial a pesos (C1/C2). Autorizada (P6); vigente desde la fecha que fija la configuración (<c>Fiscal:CriterioV2Desde</c>).</summary>
         public const int VersionDosRedondeoComercial = 2;
 
         private static readonly ICriterioFiscal V1 = new CriterioFiscalV1();
