@@ -44,8 +44,9 @@ public class ContratoVigenteEnBdProxy : DispatchProxy
         throw new NotSupportedException($"{targetMethod?.Name} no está soportado por el stub de contrato de PROMPT 96.");
     }
 
+    // Etapa 2 (E-04): opt-in de dólares, porque confirmar también exige el contrato de un crédito en dólares (CobranzaDolaresSqlServerTests).
     private async Task<bool> ExisteAsync(int ventaId) =>
-        await Context.ContratosVentaCredito.AsNoTracking().AnyAsync(c => c.VentaId == ventaId && !c.IsDeleted);
+        await Context.ContratosVentaCredito.ConCreditosEnDolares().AsNoTracking().AnyAsync(c => c.VentaId == ventaId && !c.IsDeleted);
 }
 
 public sealed class ConfigurarConfirmarSqlHostFixture : ConcSqlHostFixture
