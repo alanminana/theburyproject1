@@ -116,7 +116,7 @@ docker compose ps        # confirmar que son los contenedores del piloto antes d
 3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. Con `app` ya detenida, el respaldo **no** la vuelve a levantar.
 4. **Justo antes de migrar:** `scripts/deploy/escrituras.sh verificar --env-file "$ENVF" --project "$PROY"`. Si falla, algo escribió: `descongelar`, `congelar` y repetir el paso 3.
 5. `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
-6. Preflight SQL: 164 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto).
+6. Preflight SQL: 164 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo. Desde la corrección L1 (`migrate` sin MARS en `docker-compose.yml`) no deberían aparecer. Antes, `migrate` con MARS podía dejar una sesión huérfana que no se iba esperando: se observó más de 4 minutos ([checklist-infraestructura.md](../cierre-final/checklist-infraestructura.md) A4).
 7. `scripts/deploy/escrituras.sh descongelar --env-file "$ENVF" --project "$PROY"` y luego `scripts/deploy/deploy.sh --image <tag> --env-file "$ENVF" --project "$PROY"` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
 8. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
 

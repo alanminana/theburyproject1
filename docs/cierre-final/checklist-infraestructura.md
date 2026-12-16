@@ -87,7 +87,7 @@ Dentro de `$LAB` se clona el commit que se quiere probar (`git clone --depth 1`)
 | Actualización 145 → 164 | En Docker y en LocalDB: sin la autorización falla y no aplica nada. Con B-1 llega a 164, y repetirla no cambia nada. Se quitan 0 permisos y se agregan 33 | [V] | A3 |
 | Permisos: limpia frente a actualizada | Solo difieren en `Vendedor` `ventas.invoice`. Con `permisos-circuito-venta.ps1` quedan iguales, y su reversión deja la base como estaba | [V] | A3 |
 | Reversión | Docker: `rollback.sh` R1 a R4 bien. LocalDB: restaurar el respaldo devuelve la base a 145 idéntica | [V] | A4 |
-| Preflight de la ventana en el ensayo A10 | **Falla por una sesión ajena** que queda abierta después del `migrate` (2 corridas: 1 y 2 FAIL) | [V] | A4, pendiente L1 |
+| Preflight de la ventana en el ensayo A10 | **Resuelto (L1).** La «sesión ajena» era una sesión huérfana que dejaba `migrate` con MARS. Con `migrate` sin MARS: 2 corridas del ensayo sin fallos, 0 sesiones y 0 reintentos | [V] | A4 |
 | Esquema físico | Las bases limpia y actualizada coinciden: 0 nuevas, 0 resueltas, 163 conocidas, y 0 diferencias entre ellas. `EsquemaSqlServerTests` 7/7 | [V] | A5 |
 | Diagnósticos de documentos y de unidades con serie | DIAG-DOC-01, DIAG-UNI-01 y DEF01-SQL-01 en RCSI 0 y 1; contrato de solo lectura y verificador de archivos | [CI] | A6 |
 | Usuarios, permisos y recuperación de acceso | Ensayo P-03: 23 OK y 2 informativos. Último SuperAdmin SA-00 a SA-10 en CI | [V] [CI] | A7 |
@@ -203,7 +203,41 @@ En los tres casos, el único BLOQUEO es «Sesiones activas: 1 sesión ajena». P
 
 Una reproducción aislada (145 y B-1, 36 muestras en 3 minutos) no mostró ninguna sesión: el fenómeno es intermitente. [activacion-comercial-a10.md](../dolarizacion/activacion-comercial-a10.md) lo prevé, pero dice «unos segundos»; en Docker Desktop llegó a unos 2 minutos.
 
-No afecta datos. En una ventana real el operador espera y repite el preflight, sin saltear el bloqueo ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5, paso 6). Queda como pendiente L1.
+No afecta datos. Quedó como pendiente L1 y se resolvió (abajo). Los «2 minutos» resultaron no ser un tope: con más corridas, la sesión siguió más de 4 minutos.
+
+**Resolución de L1: `migrate` sin MARS** [V] (commit `987574c5`, local, para la próxima tanda):
+
+Causa. Con `MultipleActiveResultSets=true`, SQL Server 2022 (Linux) a veces conserva la sesión del usuario de migraciones después de que el proceso terminó:
+
+- La sesión queda `sleeping` y sigue en `sys.dm_exec_connections` (transporte TCP, sin conexiones MARS hijas), pero el contenedor de SQL Server ya no tiene ningún socket para ese cliente (`/proc/net/tcp`). Una conexión viva de control sí aparece, como ESTABLISHED.
+- En la captura de paquetes, esas conexiones cerraron con un FIN del cliente seguido enseguida de un RST, sin FIN del servidor. Lo normal es un FIN de cada lado (151 de las 164 conexiones del `migrate` en la captura). Cerraron con FIN y RST 13, y dos de ellas quedaron huérfanas.
+- No se va esperando: duró más de 4 minutos, hasta que el ensayo bajó la base. Por eso alargar la espera del preflight no lo resuelve; una espera de 180 s también falló.
+
+Medición. Se corrió `migrate` muchas veces sobre una base descartable, por el camino rechazado y por el exitoso, alternando las variantes:
+
+| `migrate` | Corridas que dejaron una sesión huérfana |
+|---|---|
+| Con MARS (como estaba) | 13 de 102 |
+| Sin MARS | 0 de 70 |
+
+Descartado: vaciar el pool de SqlClient al salir (`SqlConnection.ClearAllPools()`). Dejó sesiones huérfanas igual que sin el cambio (3 de 16 en cada imagen), y dos de tres corridas del ensayo con esa imagen fallaron. No se dejó.
+
+Cambio:
+
+- `docker-compose.yml`: la cadena de `migrate` va con `MultipleActiveResultSets=false`. `migrate` no usa MARS; la app no cambia.
+- `scripts/qa/a10-ensayo-docker.sh`:
+  - el preflight pasa solo con `RESULTADO: GO` y sin BLOQUEO;
+  - reintenta solo si todas las sesiones ajenas son del login de migraciones, inactivas y sin transacción, y como mucho 60 s; cualquier otro caso falla en el acto;
+  - después de cada B-1 verifica que no quede ninguna sesión del login de migraciones;
+  - borra la etiqueta `a10-soporte-*` que creaba y dejaba.
+
+Verificación:
+
+- Control: la imagen de `ed0c618e` con la cadena anterior y el script nuevo. Dio 2 FAIL en 163 → 164: la sesión siguió abierta 4 min 17 s y el preflight falló cerrado después de 180 s.
+- Con el cambio, dos corridas del ensayo A10. La imagen tenía el código de `ed0c618e`, porque el cambio está en el compose y no en la imagen. Resultado: 45 PASS y 0 FAIL cada una, en 197 s y 211 s. Después de cada B-1 no quedó ninguna sesión, y ningún preflight necesitó reintentos. En el registro de sesiones, ninguna sesión de `migrate` sobrevivió a su contenedor.
+- `instalacion-limpia.sh`, porque la instalación usa el mismo `migrate`: 164 migraciones, 1 SuperAdmin y ningún dato de negocio, en 67 s.
+
+La app también usa MARS. En los registros, al reemplazar su contenedor durante la reversión quedaron sesiones `erp_app` sin contenedor hasta que se bajó la base. En una ventana real no bloquean: `escrituras.sh congelar` detiene la app, deshabilita su login y cierra sus sesiones antes del preflight. No se cambió.
 
 ## A5. Esquema físico
 
@@ -331,7 +365,7 @@ Ninguno bloquea el desarrollo.
 
 | # | Pendiente | Propuesta | Quién |
 |---|---|---|---|
-| L1 | Sesión ajena después del `migrate` en Docker Desktop (A4): el preflight del ensayo A10 falla de forma intermitente | Hay dos opciones:<br>(a) alargar la espera del preflight en `a10-ensayo-docker.sh` a unos 180 s;<br>(b) probar si se evita cerrando las conexiones al terminar `--migrate` (`SqlConnection.ClearAllPools()`); la causa no está confirmada.<br>La (b) es un cambio de código: va en su propia tanda, con varias corridas del ensayo A10. Ajustar después «unos segundos» en `activacion-comercial-a10.md` | Decisión técnica; no se aplicó nada |
+| L1 | Sesión ajena después del `migrate` (A4) | **Resuelto** [V]: `migrate` sin MARS en `docker-compose.yml` y preflight del ensayo más estricto (A4). Commit local `987574c5`, para la próxima tanda compatible | — |
 | L2 | Integración de Docker Desktop con WSL rota desde el 08/12 (A0) | Reiniciar Docker Desktop o volver a activar la integración cuando ninguna terminal lo esté usando. Hasta entonces, el contenedor auxiliar de A0 | Propietario o la terminal que coordine Docker |
 | L3 | Un `.bak` de Docker no se restaura en la LocalDB (A8) | Documentado; no hay que corregir nada | — |
 
@@ -345,6 +379,7 @@ En `D:\git\QA-AUDITORIA\infra-local-20261216\`, fuera del repositorio y sin cont
 | `docker\instalacion-limpia.log`, `docker\limpia\` | Las dos instalaciones limpias y los permisos de la limpia |
 | `docker\actualizacion.log`, `docker\actualizacion\` | Actualización 145 → 164: `migrate` por etapas, permisos 145, 164 y agregados, y log de la app |
 | `docker\a10-ensayo.log`, `docker\a10-ensayo-2.log`, `docker\sesion\` | Las dos corridas del ensayo A10, la reproducción aislada y el registro de sesiones |
+| `l1\` | L1: el control con la imagen anterior, las corridas con el pool vaciado y las finales sin MARS (`a10-*.log` y sus `vigia-*.log`), las reproducciones (`repro-*.log`, con la captura de FIN y RST en `repro-4-tcp.log`), la instalación limpia y el build |
 | `docker\host-independence.log`, `docker\host-independence\` | Independencia del equipo: instalación, respaldo, restauraciones y perfil del equipo |
 | `esquema\` | Exportaciones, informes de comparación y log de `EsquemaSqlServerTests` |
 | `localdb\` | `respaldo-local`, `ensayo-actualizacion-esquema`, P-03 (log y JSON), manifiestos antes y después de la restauración, y permisos con el procedimiento del circuito de venta y sus logs |
@@ -626,7 +661,8 @@ Faltan 19, todas de moneda y dólares, listadas en [preparacion-produccion.md](p
 
 - **No se aplican con `deploy.sh` ni con `install.sh`.** Se aplican con B-1, solo con autorización: escrituras congeladas, respaldo y `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate` ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5).
 - Los controles previos y posteriores salen de `dolarizacion-f6-preflight.sql`. Necesitan un login con `VIEW SERVER STATE` (`sa`): `sqlro /tmp/infra-ro/dolarizacion-f6-preflight.sql` debe dar `RESULTADO: GO`. El control C3 admite exactamente 145, 163 o 164.
-- Si informa «1 sesión ajena» justo después del `migrate`, esperar y repetir: en Docker Desktop llegó a unos 2 minutos (A4, L1).
+- El `docker-compose.yml` que se instale tiene que incluir la corrección de L1: `migrate` sin MARS (A4). Es un cambio del compose, no de la imagen. Sin ella, `migrate` puede dejar una sesión huérfana que no se va esperando, y el preflight responde NO-GO.
+- Si igual informa «1 sesión ajena» del usuario de migraciones justo después del `migrate`, esperar y repetir, sin saltear el bloqueo.
 - Ensayos que ya pasaron y no se repiten [P]: 145 → 163 con `deploy.sh`, `rollback.sh` y restauración (8 y 9/12); 145 → 164 con datos sintéticos y control de esquema (11/12).
 - Hoy se ensayaron 145 → 164 con la imagen de `ed0c618e` y la reversión, en Docker y en LocalDB (A3 y A4) [V].
 - Falta el ensayo con la copia de la base real y la imagen exacta (PR-06).

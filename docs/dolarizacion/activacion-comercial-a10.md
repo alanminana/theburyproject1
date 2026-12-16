@@ -137,7 +137,7 @@ Todo contra bases **descartables** (proyectos Compose propios, secretos sintéti
 | 145 → 164 con la autorización de la fase 4 | exit 0; 19 migraciones aplicadas; `migrate` repetido: 0 pendientes |
 | 163 → 164 sin / con la autorización | rechaza (exit 1, nada cambia) / exit 0, 1 migración |
 | Estado tras migrar (ambos caminos) | `InstalacionDolaresAutorizada = 0`, sin autor, fecha ni primera autorización; modo de precios en pesos; 4 columnas presentes |
-| Preflight SQL de la fase 6 en 145, 163 y 164 | sin BLOQUEO (acepta exactamente 145, 163 o 164; A10 sin la dolarización completa es BLOQUEO). Justo después de `migrate` puede informar «1 sesión ajena» unos segundos: es el comportamiento documentado (§5 paso 6); se espera y se repite |
+| Preflight SQL de la fase 6 en 145, 163 y 164 | sin BLOQUEO (acepta exactamente 145, 163 o 164; A10 sin la dolarización completa es BLOQUEO). Justo después de `migrate` podía informar «1 sesión ajena». No eran unos segundos: con MARS, `migrate` a veces dejaba una sesión huérfana que duraba minutos. Desde la corrección L1 (`migrate` sin MARS) no queda ninguna, y el ensayo lo verifica después de cada B-1 ([checklist-infraestructura.md](../cierre-final/checklist-infraestructura.md) A4) |
 | `rollback.sh` completo, sin operaciones en dólares | acepta (exit 0); la app vieja arranca sana sobre el esquema 164; base intacta |
 | `rollback.sh`, con operaciones en dólares y destino sin etiqueta | **rechaza (exit 9)**; la app actual se restaura y responde sana; base intacta; registro `RECHAZADO` |
 | `rollback.sh`, con operaciones y destino que declara soporte | acepta (exit 0) |
