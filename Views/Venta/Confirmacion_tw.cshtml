@@ -167,7 +167,9 @@
                         {
                             <div>
                                 <dt>Anticipo</dt>
-                                <dd>@Usd(credito.AnticipoUsd)@(credito.AnticipoBilleteUsd is not null ? " en billetes" : credito.AnticipoUsd is > 0 ? " en pesos" : "")</dd>
+                                <dd>@Usd(credito.AnticipoUsd)@(credito.AnticipoBilleteUsd is { } billetes
+                                        ? credito.AnticipoUsd > billetes ? $": {Usd(billetes)} en billetes y el resto en pesos" : " en billetes"
+                                        : credito.AnticipoUsd is > 0 ? " en pesos" : "")</dd>
                             </div>
                             <div>
                                 <dt>Capital financiado</dt>

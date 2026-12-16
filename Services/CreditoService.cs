@@ -2922,7 +2922,7 @@ namespace TheBuryProject.Services
         {
             if (venta is null || venta.MonedaComercial != CodigoMoneda.USD)
             {
-                if (cmd.AnticipoBilleteUsd is not null)
+                if (cmd.AnticipoBilleteUsd is not null || cmd.AnticipoMixto)
                     throw RechazoPactoUsd("El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
                 return null;
             }
@@ -2948,7 +2948,7 @@ namespace TheBuryProject.Services
             Moneda.PactoVentaUsd.AnticipoPacto anticipo;
             try
             {
-                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(cmd.Anticipo, cmd.AnticipoBilleteUsd, cotizacion);
+                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(cmd.Anticipo, cmd.AnticipoBilleteUsd, cotizacion, cmd.AnticipoMixto);
             }
             catch (InvalidOperationException ex)
             {

@@ -74,20 +74,45 @@ namespace TheBuryProject.Services.Moneda
         /// <summary>
         /// Anticipo en pesos (<c>Usd = round2(pesos ÷ q)</c>) o en dólares billete (<c>Pesos = round2(billete × q)</c>, <c>Usd = billete</c>).
         /// Cada moneda cierra por su lado: pesos de la venta = anticipo en pesos + financiado en pesos; US$ pactados = anticipo en US$ + capital en US$.
+        /// Etapa 2 (decisión 4, pagos mixtos): con <paramref name="mixto"/> el anticipo es una parte en pesos (<paramref name="anticipoPesos"/>) más
+        /// dólares billete; cada parte se convierte por su lado: <c>Pesos = pesos + round2(billete × q)</c>, <c>Usd = round2(pesos ÷ q) + billete</c>.
+        /// Sin <paramref name="mixto"/>, con billetes, <paramref name="anticipoPesos"/> no cuenta (el formulario manda ahí el equivalente mostrado).
         /// </summary>
-        public static AnticipoPacto CalcularAnticipo(decimal anticipoPesos, decimal? billeteUsd, decimal cotizacion)
+        public static AnticipoPacto CalcularAnticipo(decimal anticipoPesos, decimal? billeteUsd, decimal cotizacion, bool mixto = false)
         {
             if (cotizacion <= 0m)
                 throw new ArgumentOutOfRangeException(nameof(cotizacion), "La cotización debe ser mayor que cero.");
+            if (mixto && billeteUsd is null)
+                throw new InvalidOperationException("Ingresá los dólares billete del anticipo, o elegí «Anticipo en pesos».");
             if (billeteUsd is { } billete)
             {
                 if (billete <= 0m || decimal.Round(billete, DecimalesUsd) != billete)
                     throw new InvalidOperationException("Ingresá los dólares billete del anticipo: mayor a cero, con hasta dos decimales.");
-                return new AnticipoPacto(decimal.Round(billete * cotizacion, 2, MidpointRounding.AwayFromZero), billete, billete);
+                var equivalente = decimal.Round(billete * cotizacion, 2, MidpointRounding.AwayFromZero);
+                if (!mixto)
+                    return new AnticipoPacto(equivalente, billete, billete);
+                // La parte en pesos tiene que valer al menos US$ 0,01: si no, el anticipo no se distingue de uno solo en billetes.
+                if (anticipoPesos <= 0m || decimal.Round(anticipoPesos, 2) != anticipoPesos || TotalUsd(anticipoPesos, cotizacion) < 0.01m)
+                    throw new InvalidOperationException(
+                        "Ingresá la parte del anticipo que se paga en pesos (al menos el equivalente a US$ 0,01), o elegí «Anticipo en dólares billete».");
+                return new AnticipoPacto(anticipoPesos + equivalente, TotalUsd(anticipoPesos, cotizacion) + billete, billete);
             }
             if (anticipoPesos < 0m)
                 throw new InvalidOperationException("El anticipo no puede ser negativo.");
             return new AnticipoPacto(anticipoPesos, TotalUsd(anticipoPesos, cotizacion), null);
+        }
+
+        /// <summary>
+        /// Anticipo de un crédito ya configurado, desde lo persistido: <paramref name="anticipoPesosTotal"/> (total de la venta menos el financiado o
+        /// el ingreso en pesos asentado), los billetes y el anticipo en US$ guardados. Es mixto solo si el anticipo en US$ supera a los billetes; si no,
+        /// es el de siempre (y la comprobación del llamador exige que los pesos sean exactamente el equivalente de los billetes).
+        /// </summary>
+        public static AnticipoPacto ReconstruirAnticipo(decimal anticipoPesosTotal, decimal? billeteUsd, decimal anticipoUsdGuardado, decimal cotizacion)
+        {
+            if (billeteUsd is not { } billete || anticipoUsdGuardado <= billete)
+                return CalcularAnticipo(anticipoPesosTotal, billeteUsd, cotizacion);
+            var parteEnPesos = anticipoPesosTotal - decimal.Round(billete * cotizacion, 2, MidpointRounding.AwayFromZero);
+            return CalcularAnticipo(parteEnPesos, billete, cotizacion, mixto: true);
         }
 
         /// <summary>Capital en dólares de la financiación: total pactado menos el anticipo en US$. Nunca se reconvierte desde pesos.</summary>

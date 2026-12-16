@@ -151,12 +151,27 @@
         const radAnticipoMoneda = Array.from(root.querySelectorAll('[data-pacto-anticipo-moneda]'));
         const campoBillete = $('[data-pacto-billete-campo]');
         const txtAnticipoUsd = $('[data-pacto-billete]');
-        function anticipoEnBilletes() { return radAnticipoMoneda.some((r) => r.checked && r.value === 'USD'); }
+        // Etapa 2 (decisión 4, pagos mixtos): «MIX» = la parte en pesos del campo «Anticipo» más los billetes; el servidor suma y convierte.
+        const hdnAnticipoMixto = $('[data-pacto-anticipo-mixto]');
+        const filaAnticipoTotal = $('[data-pacto-anticipo-total]');
+        function monedaAnticipo() { return radAnticipoMoneda.find((r) => r.checked)?.value || 'ARS'; }
+        function anticipoEnBilletes() { return monedaAnticipo() === 'USD'; }
+        function anticipoMixto() { return monedaAnticipo() === 'MIX'; }
+        let monedaAnticipoPrevia = monedaAnticipo();
         function sincronizarAnticipoMoneda() {
             if (!panelPacto) return;
             const billetes = anticipoEnBilletes();
-            campoBillete?.classList.toggle('hidden', !billetes);
-            if (txtAnticipoUsd) txtAnticipoUsd.disabled = !billetes;
+            const mixto = anticipoMixto();
+            campoBillete?.classList.toggle('hidden', !(billetes || mixto));
+            if (txtAnticipoUsd) txtAnticipoUsd.disabled = !(billetes || mixto);
+            if (hdnAnticipoMixto) hdnAnticipoMixto.disabled = !mixto;
+            filaAnticipoTotal?.classList.toggle('hidden', !mixto);
+            panelPacto.querySelectorAll('[data-pacto-billete-ayuda]').forEach((p) => {
+                p.classList.toggle('hidden', p.dataset.pactoBilleteAyuda !== (mixto ? 'MIX' : 'USD'));
+            });
+            // Con billetes solos el campo mostraba el equivalente calculado; en el mixto ese campo es la parte en pesos: se vuelve a cargar.
+            if (mixto && monedaAnticipoPrevia === 'USD' && txtAnticipo) txtAnticipo.value = '';
+            monedaAnticipoPrevia = monedaAnticipo();
             if (txtAnticipo) {
                 txtAnticipo.readOnly = billetes;
                 txtAnticipo.classList.toggle('cursor-not-allowed', billetes);
@@ -169,6 +184,7 @@
             set('[data-pacto-capital-usd]', data.capitalPactoUsd != null ? formatUsd(data.capitalPactoUsd) : '—');
             // En billetes, el anticipo en pesos es el equivalente que calculó el servidor (solo se muestra; el servidor lo recalcula al guardar).
             if (anticipoEnBilletes() && txtAnticipo && data.anticipo != null) txtAnticipo.value = Number(data.anticipo).toFixed(2);
+            set('[data-pacto-anticipo-pesos]', anticipoMixto() && data.anticipo != null ? formatCurrency(data.anticipo) : '—');
         }
 
         function formatUsd(valor) {
@@ -436,7 +452,8 @@
                 // plan de cuotas, nunca de un valor local (ver CreditoController.SimularPlanVenta).
                 if (ventaId) params.set('ventaId', ventaId);
                 if (esDolaresSeleccionado()) params.set('modalidad', 'Dolares');
-                if (billetes) params.set('anticipoBilleteUsd', (parseFloat(txtAnticipoUsd?.value) || 0).toString());
+                if (billetes || anticipoMixto()) params.set('anticipoBilleteUsd', (parseFloat(txtAnticipoUsd?.value) || 0).toString());
+                if (anticipoMixto()) params.set('anticipoMixto', 'true');
 
                 const resp = await fetch(`/Credito/SimularPlanVenta?${params}`);
                 if (token !== simulacionToken) return; // superada por una simulación más nueva

@@ -74,7 +74,7 @@ public sealed partial class OtorgamientoDolaresTests
 
     private ConfiguracionCreditoComando ComandoPacto(
         (int VentaId, int CreditoId, decimal Total, decimal TotalUsd, decimal Q) v, ModalidadCredito modalidad, decimal anticipoPesos = 0m,
-        decimal? billete = null, int cuotas = 3, int? mostrada = null)
+        decimal? billete = null, int cuotas = 3, int? mostrada = null, bool mixto = false)
     {
         var b = Comando(v.VentaId, v.CreditoId, v.Total, modalidad, anticipoPesos, cuotas);
         return new ConfiguracionCreditoComando
@@ -83,7 +83,7 @@ public sealed partial class OtorgamientoDolaresTests
             TasaMensual = b.TasaMensual, GastosAdministrativos = b.GastosAdministrativos, FechaPrimeraCuota = b.FechaPrimeraCuota,
             MetodoCalculo = b.MetodoCalculo, FuenteConfiguracion = b.FuenteConfiguracion, CuotasMinPermitidas = b.CuotasMinPermitidas,
             CuotasMaxPermitidas = b.CuotasMaxPermitidas, Modalidad = b.Modalidad, AceptaDolares = b.AceptaDolares,
-            TipoCambioAceptadoId = b.TipoCambioAceptadoId, AnticipoBilleteUsd = billete,
+            TipoCambioAceptadoId = b.TipoCambioAceptadoId, AnticipoBilleteUsd = billete, AnticipoMixto = mixto,
             CotizacionPactoMostradaId = mostrada ?? _cotizaciones.Actual?.Id
         };
     }

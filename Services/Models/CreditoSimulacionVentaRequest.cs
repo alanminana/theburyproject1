@@ -16,6 +16,9 @@ public sealed class CreditoSimulacionVentaRequest
 
     /// <summary>Fase 4.9 (D49-P1): dólares billete del anticipo de una venta pactada en USD (sustituye a <see cref="Anticipo"/>).</summary>
     public decimal? AnticipoBilleteUsd { get; init; }
+
+    /// <summary>Etapa 2 (decisión 4): anticipo mixto, <see cref="Anticipo"/> en pesos más <see cref="AnticipoBilleteUsd"/> en billetes.</summary>
+    public bool AnticipoMixto { get; init; }
     public int Cuotas { get; init; }
     public decimal? GastosAdministrativos { get; init; }
     public string? FechaPrimeraCuota { get; init; }

@@ -958,7 +958,15 @@ namespace TheBuryProject.Controllers
             modelo.VentaCotizacionPactadaFechaUtc = venta.CotizacionPactadaFechaUtc;
             modelo.CotizacionPactoMostradaId = cotizacionPactoId;
             if (credito?.Estado == EstadoCredito.Configurado && credito.CotizacionPactoVentaId == cotizacionPactoId && credito.AnticipoBilletePactoUsd is { } billete)
+            {
                 modelo.AnticipoBilleteUsd ??= billete;
+                // Etapa 2: anticipo mixto (el anticipo en US$ supera a los billetes): se reabre con la parte en pesos, no con el total.
+                if (credito.AnticipoPactoUsd > billete && venta.CotizacionPactada is { } q && modelo.Anticipo is { } total)
+                {
+                    modelo.AnticipoMixto = true;
+                    modelo.Anticipo = Math.Max(0m, total - decimal.Round(billete * q, 2, MidpointRounding.AwayFromZero));
+                }
+            }
         }
 
         /// <summary>El asistente de ventas ve también el crédito en dólares de la venta (fase 4); sin el servicio de lectura cae al comportamiento de siempre.</summary>
@@ -1312,7 +1320,8 @@ namespace TheBuryProject.Controllers
             MetodoCalculoCredito? metodoCalculo = null,
             FuenteConfiguracionCredito? fuenteConfiguracion = null,
             ModalidadCredito modalidad = ModalidadCredito.PesosFijos,
-            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? anticipoBilleteUsd = null)
+            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? anticipoBilleteUsd = null,
+            bool anticipoMixto = false)
         {
             // Fase 4: simular en dólares exige ser SuperAdmin (rol del servidor); la compuerta y la cotización vigente las valida el servicio de simulación.
             if (modalidad == ModalidadCredito.Dolares && !PuedeOtorgarDolares)
@@ -1346,6 +1355,7 @@ namespace TheBuryProject.Controllers
                     TotalVenta = totalVenta,
                     Anticipo = anticipo,
                     AnticipoBilleteUsd = anticipoBilleteUsd is > 0m ? anticipoBilleteUsd : null,
+                    AnticipoMixto = anticipoMixto,
                     Cuotas = cuotas,
                     GastosAdministrativos = gastosAdministrativos,
                     FechaPrimeraCuota = fechaPrimeraCuota,

@@ -135,6 +135,12 @@ namespace TheBuryProject.ViewModels
         [TheBuryProject.Validation.MontoSinAmbiguedad]
         public decimal? AnticipoBilleteUsd { get; set; }
 
+        /// <summary>
+        /// Etapa 2 (decisión 4, pagos mixtos): el anticipo se paga con <see cref="Anticipo"/> en pesos MÁS <see cref="AnticipoBilleteUsd"/> en billetes.
+        /// Sin esto, con billetes, <see cref="Anticipo"/> es solo el equivalente que se muestra.
+        /// </summary>
+        public bool AnticipoMixto { get; set; }
+
         /// <summary>Cotización del pacto con la que se mostraron los importes; el servidor exige que siga siendo la de la venta.</summary>
         public int? CotizacionPactoMostradaId { get; set; }
 

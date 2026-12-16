@@ -120,7 +120,7 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         {
             try
             {
-                anticipoPacto = PactoVentaUsd.CalcularAnticipo(anticipoVal, request.AnticipoBilleteUsd, cotizacionPacto);
+                anticipoPacto = PactoVentaUsd.CalcularAnticipo(anticipoVal, request.AnticipoBilleteUsd, cotizacionPacto, request.AnticipoMixto);
             }
             catch (InvalidOperationException ex)
             {
@@ -137,7 +137,7 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
                         "La cotización del dólar cambió desde que se pactó la venta: abrí la venta, revisá los importes y guardala otra vez.");
             }
         }
-        else if (request.AnticipoBilleteUsd is not null)
+        else if (request.AnticipoBilleteUsd is not null || request.AnticipoMixto)
         {
             return CreditoSimulacionVentaResultado.Invalido("El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
         }

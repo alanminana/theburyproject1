@@ -595,7 +595,7 @@ namespace TheBuryProject.Services.Moneda
                 throw new InvalidOperationException("El anticipo en dólares billete solo se recibe en una venta pactada en dólares, con su crédito.");
             var credito = await context.Creditos.ConCreditosEnDolares().AsNoTracking()
                 .Where(c => c.Id == pedido.CreditoId && !c.IsDeleted)
-                .Select(c => new { c.Numero, c.AnticipoBilletePactoUsd, c.CotizacionPactoVentaId })
+                .Select(c => new { c.Numero, c.AnticipoBilletePactoUsd, c.AnticipoPactoUsd, c.CotizacionPactoVentaId })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new InvalidOperationException("El crédito de la venta no existe.");
             if (credito.AnticipoBilletePactoUsd != pedido.MontoUsd || credito.CotizacionPactoVentaId != qId)
@@ -608,8 +608,25 @@ namespace TheBuryProject.Services.Moneda
                 ?? throw new InvalidOperationException("El anticipo en pesos no está asentado en la caja.");
             if (ingresoAnticipo.AperturaCajaId != pedido.AperturaCajaId || ingresoAnticipo.Concepto != ConceptoMovimientoCaja.AnticipoCredito
                 || ingresoAnticipo.Tipo != TipoMovimientoCaja.Ingreso || ingresoAnticipo.ReferenciaId != pedido.CreditoId
-                || ingresoAnticipo.TipoPago is not (null or TipoPago.Efectivo) || ingresoAnticipo.Monto != equivalente)
+                || ingresoAnticipo.TipoPago is not (null or TipoPago.Efectivo) || !AnticipoAsentadoCoincide(ingresoAnticipo.Monto))
                 throw new InvalidOperationException("El anticipo en pesos asentado no coincide con los dólares billete a la cotización del pacto.");
+
+            // Solo billetes: el ingreso en pesos es su equivalente. Etapa 2 (decisión 4), anticipo mixto: es la parte en pesos más ese equivalente, y
+            // las dos partes reconstruyen el anticipo en US$ guardado en el crédito. El cambio de abajo convierte solo la parte en billetes.
+            bool AnticipoAsentadoCoincide(decimal monto)
+            {
+                if (credito.AnticipoPactoUsd is not { } anticipoUsd || anticipoUsd <= pedido.MontoUsd)
+                    return monto == equivalente;
+                try
+                {
+                    var mixto = PactoVentaUsd.ReconstruirAnticipo(monto, pedido.MontoUsd, anticipoUsd, q);
+                    return mixto.Pesos == monto && mixto.Usd == anticipoUsd;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }
             if (await context.MovimientosCajaDolares.AsNoTracking().AnyAsync(m => m.VentaId == pedido.VentaId && !m.IsDeleted
                     && m.Concepto == ConceptoMovimientoCaja.AnticipoCredito, cancellationToken))
                 throw new InvalidOperationException("El anticipo en dólares de esta venta ya está registrado.");

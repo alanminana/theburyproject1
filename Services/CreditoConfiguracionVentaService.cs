@@ -82,7 +82,9 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
 
         // Fase 4.9 (D49-P1): en una venta pactada en USD el anticipo puede pagarse en dólares billete; su equivalente en pesos sale de la
         // cotización del pacto (una sola conversión). El servidor del crédito vuelve a calcularlo todo sobre la venta bloqueada.
-        if (modelo.AnticipoBilleteUsd is > 0m)
+        // Etapa 2 (decisión 4): anticipo mixto, la parte en pesos del formulario MÁS los billetes; el comando lleva la parte en pesos.
+        var anticipoTotal = anticipo;
+        if (modelo.AnticipoBilleteUsd is > 0m || modelo.AnticipoMixto)
         {
             if (venta?.MonedaComercial != CodigoMoneda.USD || venta.CotizacionPactada is not { } cotizacionPacto)
                 return CreditoConfiguracionVentaResultado.Invalido(
@@ -90,7 +92,10 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
                     "El anticipo en dólares billete solo corresponde a una venta pactada en dólares.");
             try
             {
-                anticipo = Moneda.PactoVentaUsd.CalcularAnticipo(0m, modelo.AnticipoBilleteUsd, cotizacionPacto).Pesos;
+                var billete = modelo.AnticipoBilleteUsd is > 0m ? modelo.AnticipoBilleteUsd : null;
+                anticipoTotal = Moneda.PactoVentaUsd.CalcularAnticipo(anticipo, billete, cotizacionPacto, modelo.AnticipoMixto).Pesos;
+                if (!modelo.AnticipoMixto)
+                    anticipo = anticipoTotal;
             }
             catch (InvalidOperationException ex)
             {
@@ -98,7 +103,7 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
             }
         }
 
-        if (anticipo > montoAutoritativo)
+        if (anticipoTotal > montoAutoritativo)
         {
             return CreditoConfiguracionVentaResultado.Invalido(
                 nameof(modelo.Anticipo),
@@ -324,6 +329,7 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
             AceptaDolares               = modelo.AceptaDolares,
             TipoCambioAceptadoId        = modelo.TipoCambioAceptadoId,
             AnticipoBilleteUsd          = modelo.AnticipoBilleteUsd is > 0m ? modelo.AnticipoBilleteUsd : null,
+            AnticipoMixto               = modelo.AnticipoMixto,
             CotizacionPactoMostradaId   = modelo.CotizacionPactoMostradaId
         };
 

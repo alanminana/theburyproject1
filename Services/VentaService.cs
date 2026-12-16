@@ -6007,7 +6007,16 @@ namespace TheBuryProject.Services
             var anticipoPesos = venta.Total - credito.MontoAprobado;
             if (anticipoPesos < 0m)
                 throw new InvalidOperationException(reconfigurar);
-            var esperado = Moneda.PactoVentaUsd.CalcularAnticipo(anticipoPesos, credito.AnticipoBilletePactoUsd, q);
+            // Etapa 2: un anticipo mixto se reconstruye desde lo persistido (el anticipo en US$ supera a los billetes).
+            Moneda.PactoVentaUsd.AnticipoPacto esperado;
+            try
+            {
+                esperado = Moneda.PactoVentaUsd.ReconstruirAnticipo(anticipoPesos, credito.AnticipoBilletePactoUsd, anticipoUsd, q);
+            }
+            catch (InvalidOperationException)
+            {
+                throw new InvalidOperationException(reconfigurar);
+            }
             var capitalUsd = Moneda.PactoVentaUsd.CapitalUsd(totalUsd, esperado);
             if (esperado.Pesos != anticipoPesos || esperado.Usd != anticipoUsd || capitalUsd < 0.01m)
                 throw new InvalidOperationException(reconfigurar);
