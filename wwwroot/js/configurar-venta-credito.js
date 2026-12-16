@@ -956,11 +956,17 @@
         const pcCobrar       = $('[data-primera-cuota-cobrar]');
         const pcMedioBox     = $('[data-primera-cuota-medio-container]');
 
+        // «Hoy» y la fecha sugerida son los del día comercial argentino (fecha-defaults.js), no los del reloj del navegador.
+        function hoyComercialIso() {
+            const c = window.TheBury && typeof window.TheBury.ahoraComercial === 'function' ? window.TheBury.ahoraComercial() : null;
+            if (c) return c.fecha;
+            const hoy = new Date();
+            return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+        }
+
         function fechaEsHoy(valor) {
             if (!valor) return false;
-            const hoy = new Date();
-            const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
-            return valor === hoyIso;
+            return valor === hoyComercialIso();
         }
 
         function actualizarMedioVisibilidad() {
@@ -995,10 +1001,11 @@
 
         // ── Init ──────────────────────────────────────────────────────────
         // Set default date if empty
+        // Un mes después del día comercial de hoy. Antes salía de toISOString() (UTC): desde las 21:00 proponía un día de más.
         if (txtFecha && !txtFecha.value) {
-            const d = new Date();
-            d.setMonth(d.getMonth() + 1);
-            txtFecha.value = d.toISOString().split('T')[0];
+            const [anio, mes, dia] = hoyComercialIso().split('-').map(Number);
+            const d = new Date(Date.UTC(anio, mes, dia));
+            txtFecha.value = d.toISOString().slice(0, 10);
         }
 
         // Si no hay cuotas definidas aún, usar 12 como valor inicial para mostrar la simulación. Un valor no entero (la
