@@ -598,6 +598,10 @@
             {
                 <p class="referencia-moneda" data-comprobante-moneda-comercial>@Model.ReferenciaMonedaComercial</p>
             }
+            @if (!string.IsNullOrWhiteSpace(Model.CobroEnDolares))
+            {
+                <p class="referencia-moneda" data-comprobante-cobro-dolares>@Model.CobroEnDolares</p>
+            }
         </section>
 
         <div class="leyenda-interna leyenda-interna-pie" id="leyenda-comprobante-interno-pie" role="note">@leyendaInterna</div>

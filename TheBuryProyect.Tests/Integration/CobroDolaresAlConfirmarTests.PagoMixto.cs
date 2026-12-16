@@ -33,6 +33,19 @@ public sealed partial class CobroDolaresAlConfirmarTests
         var cierre = await _caja.CerrarCajaAsync(
             new CerrarCajaViewModel { AperturaCajaId = apertura.Id, EfectivoContado = 55_500m, DolaresContados = 100m }, Cajero);
         Assert.False(cierre.TieneDiferencia);
+        // El comprobante interno (en pesos) dice con qué se pagó la parte en dólares.
+        Assert.Equal("Recibido en dólares billete: US$ 100,00 a $ 1.000,00 = $ 100.000,00.",
+            await TheBuryProject.Services.Moneda.CobroEnDolaresComprobante.TextoAsync(_context, venta.Id));
+    }
+
+    [Fact]
+    public void ComprobanteInterno_SinDolares_NoDiceNada_YConVueltoLoInforma()
+    {
+        Assert.Null(TheBuryProject.Services.Moneda.CobroEnDolaresComprobante.Texto([]));
+        Assert.Equal("Recibido en dólares billete: US$ 50,00 a $ 1.000,00 = $ 50.000,00 (vuelto en pesos: $ 500,00).",
+            TheBuryProject.Services.Moneda.CobroEnDolaresComprobante.Texto([new(50m, 50_000m, 500m, 1_000m)]));
+        Assert.Equal("Recibido en dólares billete: US$ 30,00 = $ 31.000,00.",   // dos cotizaciones distintas: no se elige una
+            TheBuryProject.Services.Moneda.CobroEnDolaresComprobante.Texto([new(10m, 10_000m, 0m, 1_000m), new(20m, 21_000m, null, 1_050m)]));
     }
 
     [Fact]

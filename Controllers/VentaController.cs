@@ -2317,6 +2317,7 @@ namespace TheBuryProject.Controllers
             }
 
             var viewModel = FacturaComprobanteBuilder.Build(factura);
+            viewModel.CobroEnDolares = await TheBuryProject.Services.Moneda.CobroEnDolaresComprobante.TextoAsync(_context, factura.VentaId);
             return View("ComprobanteFactura_tw", viewModel);
         }
 
