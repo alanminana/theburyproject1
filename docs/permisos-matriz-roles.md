@@ -67,7 +67,7 @@ Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.up
 |---|---|
 | NotaRapidaApi.* (6) | notas personales: solo el dueño las ve y modifica (filtro por `UsuarioId` en cada consulta) |
 | Home.* (Index, Privacy, Error, Estado) | públicas |
-| MercadoLibreWebhook.Recibir | webhook externo anónimo; firma/secreto y retención diferidos por el usuario |
+| MercadoLibreWebhook.Recibir | webhook externo anónimo; Mercado Libre no firma: se procesa solo con el `user_id` de una cuenta propia activa y los eventos procesados se borran a los 90 días (OP-11) |
 | Diagnostico.* (11) | `[Authorize(Roles=SuperAdmin)]` y 404 fuera de Development |
 | Ticket.CambiarEstado | exige `tickets.changestatus` o `tickets.resolve` dentro del handler según el estado destino |
 | CotizacionApi.Simular, VentaApi.CalcularTotalesVenta, Reporte.Ventas (POST) | solo `*.view`: cálculo/lectura, no persisten |

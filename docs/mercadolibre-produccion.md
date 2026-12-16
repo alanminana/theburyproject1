@@ -26,7 +26,8 @@
   `[ValidateAntiForgeryToken]` y `[PermisoRequerido(Modulo="mercadolibre", Accion=...)]`.
 - **Idempotencia en DB**: índices únicos sobre `ItemId`, `(ListingId,VariationId)`,
   `MeliOrderId`, `QuestionId`, `MessageId`. Los webhooks se deduplican por
-  `(topic, resource)` y los reintentos están acotados (`MaxIntentos = 5`).
+  `(topic, resource)` y los reintentos están acotados (`MaxIntentos = 5`). Una notificación
+  repetida después de procesada vuelve a pedir el recurso y no duplica nada (pruebas de OP-11).
 - **Fotos bajo la CSP**: `img-src` admite solo `https://http2.mlstatic.com` (host exacto, sin comodines ni `http:`; una foto que ML entrega en http se muestra por https, cualquier otro host sigue bloqueado con «Sin vista previa») y las imágenes que sube el ERP (máx. 5 MB, el aviso dice cuánto pesa la que sobra) se sirven desde el propio ERP.
 
 ---
@@ -84,9 +85,22 @@ el botón de conexión muestra el motivo. No se puede iniciar OAuth sin las tres
   `orders_v2`, `items`, `shipments`, `questions`, `messages`, `claims`.
 - Topics desconocidos se guardan y se marcan procesados sin acción (no rompen la cola).
 
-> Endurecimiento recomendado (deuda, ver §9): validar el `user_id`/origen del webhook
-> y/o un secreto compartido a nivel proxy. Hoy el endpoint confía en el contenido y
-> resuelve la cuenta por `user_id`.
+**Autenticidad (OP-11, 2026-12-16).** Las notificaciones de ventas de Mercado Libre **no traen firma**: la
+cabecera `x-signature` con HMAC es de los webhooks de Mercado Pago, no de estos. Mercado Libre recomienda no
+confiar en el contenido y volver a pedir el recurso a su API, y publica direcciones de origen que pueden
+cambiar. El ERP aplica estos controles:
+
+| Control | Qué hace |
+|---|---|
+| Cuenta propia | El evento se procesa solo si su `user_id` es el de una cuenta conectada y activa. Sin `user_id`, o con el de otro vendedor, queda procesado sin ninguna acción («Sin cuenta ML activa que coincida con el user_id del evento»). Antes caía en la cuenta de la configuración |
+| Recurso consultado | Órdenes, publicaciones y envíos se vuelven a pedir a la API con el token propio; el cuerpo solo aporta el id |
+| Superficie | Tope de 64 KB por cuerpo, límite de pedidos `mercadolibre-webhook`, nunca un 5xx evitable y el interruptor `MercadoLibre:Webhook:Enabled` |
+| Retención | Los eventos ya procesados se borran a los `MercadoLibre:Webhook:RetencionDias` días (90 por defecto; 0 no borra nada), en lotes de 500 y una vez por día, desde el mismo servicio. Un evento pendiente no se borra nunca |
+
+Limitación conocida: en modo simulación una pregunta o un mensaje de una cuenta propia se registran sin
+consultar la API (así está diseñado el modo), de modo que alguien que conozca el `user_id` de la cuenta
+puede dejar una pregunta pendiente vacía. No mueve dinero ni stock. Un filtro por dirección de origen
+tendría que hacerse en el proxy, con la lista vigente de Mercado Libre.
 
 ---
 
@@ -197,8 +211,8 @@ momento ninguna acción vuelve a escribir a ML. Es el botón de pánico.
   **re-autorizar la cuenta** (OAuth de nuevo). No hay pérdida de datos, pero conviene
   configurar `PersistKeysToFileSystem` (o key ring compartido) en producción. Cambio
   transversal a toda la app → decidir con criterio de infraestructura.
-- **Seguridad del webhook.** Validar origen/`user_id` o secreto compartido a nivel
-  proxy (ver §4).
+- **Seguridad del webhook.** El `user_id` y la retención quedaron resueltos en OP-11 (ver §4). Queda
+  opcional un filtro por dirección de origen en el proxy.
 - **Índice por `Resource` en `MercadoLibreWebhookEvents`** (hoy hay índice por `Topic`,
   `Procesado`, `RecibidoUtc`). No crítico al volumen esperado. Nota: la deduplicación
   por `(Topic, Resource)` se resuelve **en memoria** (`GroupBy` tras `ToListAsync`), no

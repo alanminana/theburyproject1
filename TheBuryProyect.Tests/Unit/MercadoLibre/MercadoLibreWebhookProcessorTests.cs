@@ -412,4 +412,137 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         Assert.Equal(MercadoLibreWebhookProcessor.MaxIntentos, evento.IntentosProcesamiento);
         Assert.Empty(_orderService.Importadas);
     }
+    // ── OP-11: Mercado Libre no firma sus notificaciones. Lo que las autentica es el user_id de una cuenta propia activa y que el
+    // procesamiento vuelve a pedir el recurso con credenciales propias. ──
+
+    private async Task ConfigurarCuentaPorDefectoAsync(int accountId)
+    {
+        var config = await _configService.GetAsync();
+        await using var ctx = _factory.CreateDbContext();
+        var c = await ctx.MercadoLibreConfiguraciones.FirstAsync(x => x.Id == config.Id);
+        c.AccountId = accountId;
+        await ctx.SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData("orders_v2", "/orders/4242", 999L)]
+    [InlineData("orders_v2", "/orders/4242", null)]
+    [InlineData("questions", "/questions/4242", 999L)]
+    [InlineData("questions", "/questions/4242", null)]
+    [InlineData("messages", "/messages/m-4242?pack_id=1", 999L)]
+    [InlineData("messages", "/messages/m-4242?pack_id=1", null)]
+    public async Task NotificacionDeOtroVendedorOSinUserId_NoSeTrataComoPropia_AunqueHayaCuentaConfigurada(
+        string topic, string resource, long? meliUserId)
+    {
+        var cuenta = await SembrarCuentaAsync(777);
+        await ConfigurarCuentaPorDefectoAsync(cuenta.Id);
+        await SembrarEventoAsync(topic, resource, meliUserId);
+
+        var procesados = await _processor.ProcesarPendientesAsync();
+
+        // Se marca procesado (no bloquea la cola) sin ninguna acción: ni importación, ni pregunta, ni mensaje.
+        Assert.Equal(1, procesados);
+        Assert.Empty(_orderService.Importadas);
+        Assert.False(await _context.MercadoLibreQuestions.AnyAsync());
+        Assert.False(await _context.MercadoLibreMessages.AnyAsync());
+        var evento = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
+        Assert.True(evento.Procesado);
+        Assert.Contains("Sin cuenta ML activa", evento.ErrorProcesamiento);
+    }
+
+    [Fact]
+    public async Task NotificacionDeUnaCuentaPropiaDesactivada_NoSeProcesa()
+    {
+        var cuenta = await SembrarCuentaAsync(777);
+        await ConfigurarCuentaPorDefectoAsync(cuenta.Id);
+        cuenta.Activa = false;
+        await _context.SaveChangesAsync();
+        await SembrarEventoAsync("orders_v2", "/orders/4243", 777);
+
+        await _processor.ProcesarPendientesAsync();
+
+        Assert.Empty(_orderService.Importadas);
+        Assert.Contains("Sin cuenta ML activa", (await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync()).ErrorProcesamiento);
+    }
+
+    [Fact]
+    public async Task Questions_LaMismaNotificacionEnDosLotes_NoDuplicaLaPregunta()
+    {
+        await SembrarCuentaAsync(777);
+        await SembrarEventoAsync("questions", "/questions/5001", 777);
+        await _processor.ProcesarPendientesAsync();
+
+        // Mercado Libre reintenta o vuelve a notificar después de que el primer lote ya se procesó.
+        await SembrarEventoAsync("questions", "/questions/5001", 777);
+        var procesados = await _processor.ProcesarPendientesAsync();
+
+        Assert.Equal(1, procesados);
+        Assert.Equal(5001L, (await _context.MercadoLibreQuestions.SingleAsync()).QuestionId);
+        Assert.Equal(2, await _context.MercadoLibreWebhookEvents.CountAsync(e => e.Procesado));
+    }
+
+    private async Task<int> SembrarEventoProcesadoAsync(DateTime procesadoUtc, bool procesado = true)
+    {
+        var evento = new MercadoLibreWebhookEvent
+        {
+            Topic = "orders_v2",
+            Resource = "/orders/1",
+            RawBody = "{}",
+            RecibidoUtc = procesadoUtc.AddMinutes(-1),
+            Procesado = procesado,
+            ProcesadoUtc = procesado ? procesadoUtc : null
+        };
+        _context.MercadoLibreWebhookEvents.Add(evento);
+        await _context.SaveChangesAsync();
+        return evento.Id;
+    }
+
+    [Fact]
+    public async Task Retencion_BorraSoloLosProcesadosMasViejosQueElPlazo()
+    {
+        var ahora = DateTime.UtcNow;
+        var viejo = await SembrarEventoProcesadoAsync(ahora.AddDays(-91));
+        var reciente = await SembrarEventoProcesadoAsync(ahora.AddDays(-89));
+        // Un pendiente viejo (por ejemplo, sin procesar por una caída) no se borra nunca: todavía tiene que procesarse.
+        var pendienteViejo = await SembrarEventoProcesadoAsync(ahora.AddDays(-200), procesado: false);
+        // Un evento con los reintentos agotados quedó procesado y entra en la retención como cualquier otro.
+        var conError = await SembrarEventoProcesadoAsync(ahora.AddDays(-120));
+
+        var borrados = await _processor.PurgarProcesadosAsync(90);
+
+        Assert.Equal(2, borrados);
+        var quedan = await _context.MercadoLibreWebhookEvents.AsNoTracking().Select(e => e.Id).OrderBy(i => i).ToListAsync();
+        Assert.Equal(new[] { reciente, pendienteViejo }.OrderBy(i => i), quedan);
+        Assert.DoesNotContain(viejo, quedan);
+        Assert.DoesNotContain(conError, quedan);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public async Task Retencion_EnCeroONegativa_NoBorraNada(int dias)
+    {
+        await SembrarEventoProcesadoAsync(DateTime.UtcNow.AddDays(-400));
+
+        Assert.Equal(0, await _processor.PurgarProcesadosAsync(dias));
+        Assert.Equal(1, await _context.MercadoLibreWebhookEvents.CountAsync());
+    }
+
+    [Fact]
+    public async Task Retencion_BorraEnVariosLotes()
+    {
+        var hace = DateTime.UtcNow.AddDays(-100);
+        _context.MercadoLibreWebhookEvents.AddRange(Enumerable.Range(0, MercadoLibreWebhookProcessor.LotePurga * 2 + 3)
+            .Select(i => new MercadoLibreWebhookEvent
+            {
+                Topic = "items", Resource = $"/items/MLA{i}", RawBody = "{}", RecibidoUtc = hace, Procesado = true, ProcesadoUtc = hace
+            }));
+        await _context.SaveChangesAsync();
+        await SembrarEventoProcesadoAsync(DateTime.UtcNow.AddDays(-1));
+
+        var borrados = await _processor.PurgarProcesadosAsync(90);
+
+        Assert.Equal(MercadoLibreWebhookProcessor.LotePurga * 2 + 3, borrados);
+        Assert.Equal(1, await _context.MercadoLibreWebhookEvents.CountAsync());
+    }
 }

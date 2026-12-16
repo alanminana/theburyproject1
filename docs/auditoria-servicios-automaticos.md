@@ -14,7 +14,7 @@ migraciones/seed). Una sola instancia de la app es la configuración soportada (
 | `AlertaStockBackgroundService` | 30 s tras el arranque y cada 2 h; limpieza diaria | Activo | `AlertasStock` (alta; limpieza de las de más de 30 días) | Sí (no duplica alertas abiertas) | Seguro: solo genera avisos |
 | `DocumentoVencidoBackgroundService` | Diario 02:00 UTC | Activo | `DocumentosCliente.Estado` Verificado→Vencido (un `UPDATE` masivo) | Sí (solo toca Verificados vencidos) | Seguro |
 | `CotizacionVencimientoBackgroundService` | Diario 03:00 UTC | Activo | `Cotizaciones.Estado` Emitida→Vencida | Sí; transacción + `RowVersion` (una conversión concurrente produce conflicto y se reintenta al día siguiente) | Seguro |
-| `MercadoLibreWebhookBackgroundService` | Cada 30 s | Activo salvo `MercadoLibre:Webhook:Enabled=false` (sin integración ML no encuentra eventos) | `MercadoLibreWebhookEvents` y lo que procese ML | Sí (agrupa por topic+resource; reintentos acotados) | Mercado Libre queda **fuera de alcance**: usar `MercadoLibre__Webhook__Enabled=false` en producción |
+| `MercadoLibreWebhookBackgroundService` | Cada 30 s | Activo salvo `MercadoLibre:Webhook:Enabled=false` (sin integración ML no encuentra eventos) | `MercadoLibreWebhookEvents` y lo que procese ML; una vez por día borra los eventos ya procesados con más de `MercadoLibre:Webhook:RetencionDias` días (90 por defecto, 0 = no borra) | Sí (agrupa por topic+resource; reintentos acotados; la retención nunca toca pendientes) | Mercado Libre queda **fuera de alcance**: usar `MercadoLibre__Webhook__Enabled=false` en producción |
 
 ## Mora (el único con efecto sobre datos de negocio relevante)
 

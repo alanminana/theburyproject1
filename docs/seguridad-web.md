@@ -153,7 +153,7 @@ líneas ya modificadas por otro agente donde fue posible.
 
 - Callback: valida `state` antes de procesar `code`.
 - Tokens: comentario en `Program.cs` confirma cifrado con Data Protection para persistir entre reinicios.
-- Webhook: `[AllowAnonymous]` + rate limiting, sin validación de firma — consistente con el contrato real de Mercado Libre (no hay HMAC ni firma que validar en sus webhooks; el procesamiento real vuelve a pedir el recurso con credenciales propias).
+- Webhook: `[AllowAnonymous]` + rate limiting, sin validación de firma — consistente con el contrato real de Mercado Libre (no hay HMAC ni firma que validar en sus webhooks; el procesamiento real vuelve a pedir el recurso con credenciales propias). Desde OP-11 solo se procesan eventos con el `user_id` de una cuenta propia activa, y los procesados se borran a los 90 días (`MercadoLibre:Webhook:RetencionDias`).
 - Pending network exposure: sin cambios — no se abrió nada a Internet, no se hizo OAuth productivo.
 
 ## Tests
