@@ -227,7 +227,8 @@ public sealed class CotizacionService : ICotizacionService
     /// <summary>
     /// R-D2 (decisión del propietario, 2026-12-15): la cotización del intento anterior de pasar a venta queda cancelada como
     /// reemplazada por la nueva, sin pedir <c>cotizaciones.cancel</c> y sin dar ese permiso: solo la que sigue emitida, guardó
-    /// el mismo usuario (identificado) y es del mismo cliente que la nueva. La condición va en el propio UPDATE, así que una que se
+    /// el mismo usuario (identificado) y es del mismo cliente que la nueva: el mismo cliente registrado o, sin cliente registrado,
+    /// el mismo DNI. Si la nueva no tiene ni cliente ni DNI, no se reemplaza nada. La condición va en el propio UPDATE, así que una que se
     /// convirtió en venta o se canceló mientras tanto no se toca. No se borra ni se reescribe: conserva su contenido, el motivo
     /// nombra a la nueva y quedan la fecha y el usuario de la modificación, como en la cancelación manual. Corre en la misma
     /// transacción que el guardado de la nueva: si falla, no queda ninguna de las dos cosas.
@@ -238,10 +239,23 @@ public sealed class CotizacionService : ICotizacionService
         var motivo = $"Reemplazada por {nueva.Numero} en un nuevo intento de pasarla a venta";
         var ahora = DateTime.UtcNow;
 
-        var clienteId = nueva.ClienteId;
-        var marcadas = await _context.Cotizaciones
-            .Where(c => c.Id == reemplazadaId && !c.IsDeleted && c.Estado == EstadoCotizacion.Emitida && c.CreatedBy == usuario
-                        && c.ClienteId == clienteId)
+        var candidata = _context.Cotizaciones
+            .Where(c => c.Id == reemplazadaId && !c.IsDeleted && c.Estado == EstadoCotizacion.Emitida && c.CreatedBy == usuario);
+        if (nueva.ClienteId is int clienteId)
+            candidata = candidata.Where(c => c.ClienteId == clienteId);
+        else if (!string.IsNullOrWhiteSpace(nueva.DniClienteLibre))
+        {
+            var dni = nueva.DniClienteLibre;
+            candidata = candidata.Where(c => c.ClienteId == null && c.DniClienteLibre == dni);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Cotizacion {Id} no se marcó como reemplazada por {Numero}: la nueva no identifica al cliente.", reemplazadaId, nueva.Numero);
+            return;
+        }
+
+        var marcadas = await candidata
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Estado, EstadoCotizacion.Cancelada)
                 .SetProperty(c => c.MotivoCancelacion, motivo)
