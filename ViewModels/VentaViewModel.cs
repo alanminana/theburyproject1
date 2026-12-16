@@ -434,6 +434,32 @@ namespace TheBuryProject.ViewModels
 
         public decimal TotalFacturable => Helpers.VentaMontos.CalcularTotalFacturable(Total);
 
+        /// <summary>
+        /// P9-A (decisión del propietario, 2026-12-15): ajuste del medio de pago (recargo o descuento del plan, recargo de débito o
+        /// ajuste de Efectivo/Transferencia) que integra <see cref="Total"/>: el mismo importe que informa el comprobante
+        /// (<see cref="Helpers.FacturaComprobanteBuilder"/>), calculado igual (lo que suman productos, armados y envío incluido, con el
+        /// redondeo a pesos del criterio fiscal de la venta). El monto guardado del plan puede tener centavos que el total no incluye;
+        /// este no cambia ningún importe guardado. null sin detalle (no hay contra qué medirlo).
+        /// </summary>
+        public decimal? AjusteMedioPagoIntegradoEnTotal()
+        {
+            if (Detalles == null || Detalles.Count == 0)
+                return null;
+
+            var criterio = Helpers.CriterioFiscalRegistry.Resolver(CriterioFiscalVersion, AlicuotaServiciosSnapshot);
+            var lineas = FacturaAlicuotaResumenBuilder.Build(Detalles, ImporteEnvioIncluido, criterio)
+                .Select(r => (r.PorcentajeIVA, r.Total, r.BaseImponible, r.IVA))
+                .ToList();
+            var discriminacion = criterio.Discriminar(
+                Total,
+                lineas,
+                new Helpers.RecargoMedioPagoIva.AjusteMedioContexto(
+                    DatosTarjeta == null ? AjusteMedioPagoMonto : null,
+                    criterio.DescuentoDeMedioSoloSobreProductos ? TotalArmados + ImporteEnvioIncluido : 0m,
+                    criterio.AlicuotaServicios));
+            return discriminacion.Partes.Sum(p => p.Bruto);
+        }
+
         public bool PuedeCambiarEstadoEnvio =>
             Envio != null && !Envio.EsTerminal && Estado != EstadoVenta.Cancelada;
 

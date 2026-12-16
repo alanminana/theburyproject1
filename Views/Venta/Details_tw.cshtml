@@ -92,6 +92,11 @@
     var ajustePlanPct = datosTarjeta?.PorcentajeAjustePagoAplicado ?? datosTarjeta?.PorcentajeAjustePlanAplicado
         ?? (ajusteMedioEfectivo ? Model.AjusteMedioPagoPorcentaje : null);
     var nombrePlanPago = datosTarjeta?.NombrePlanPagoSnapshot;
+    // P9-A: el ajuste del medio de pago se muestra con el importe que integra el total (el del comprobante), no con el monto
+    // guardado del plan, que puede tener centavos que el total redondeado no incluye. Solo con una única fuente de ajuste
+    // (plan o recargo de débito): si conviven (plan legacy por producto + débito) se conservan los montos guardados.
+    var fuentesAjuste = (recargoDebitoAplicado > 0m ? 1 : 0) + (ajustePlanMonto is { } ajusteGuardado && ajusteGuardado != 0m ? 1 : 0);
+    var ajusteIntegrado = fuentesAjuste == 1 ? Model.AjusteMedioPagoIntegradoEnTotal() : null;
     var cuotasPlanPago = datosTarjeta?.CantidadCuotas;
     var heroDescripcion = Model.Estado switch
     {
@@ -666,7 +671,7 @@
                                     }
                                     @if (Model.RecargoFormaPago > 0m)
                                     {
-                                        <div class="flex justify-between"><span class="text-slate-400">Recargo por forma de pago</span><span id="venta-op-recargo" class="font-medium text-amber-300">@Model.RecargoFormaPago.ToString("C2")</span></div>
+                                        <div class="flex justify-between"><span class="text-slate-400">Recargo por forma de pago</span><span id="venta-op-recargo" class="font-medium text-amber-300">@((ajusteIntegrado ?? Model.RecargoFormaPago).ToString("C2"))</span></div>
                                     }
                                 </div>
                             }
@@ -684,11 +689,15 @@
                                     <span class="font-medium text-red-500">-@Model.Descuento.ToString("C2")</span>
                                 </div>
                             }
+                            @{
+                                // P9-A: con servicios incluidos, el recargo ya figura en el desglose de la operación; abajo no se repite el importe.
+                                var recargoYaEnDesglose = hayServiciosIncluidos && Model.RecargoFormaPago > 0m;
+                            }
                             @if (recargoDebitoAplicado > 0)
                             {
                                 <div class="flex justify-between w-full max-w-xs text-sm">
                                     <span class="text-slate-500">Recargo d&eacute;bito</span>
-                                    <span class="font-medium text-amber-300">@recargoDebitoAplicado.ToString("C2")</span>
+                                    <span class="font-medium text-amber-300">@(recargoYaEnDesglose ? "Incluido" : (ajusteIntegrado ?? recargoDebitoAplicado).ToString("C2"))</span>
                                 </div>
                             }
                             @if (ajustePlanMonto.HasValue)
@@ -698,10 +707,21 @@
                                 var labelPlan = esRecargoPlan ? "Recargo por plan" : esDescuentoPlan ? "Descuento por plan" : "Ajuste por plan";
                                 var colorPlan = esRecargoPlan ? "text-amber-300" : esDescuentoPlan ? "text-red-500" : "text-slate-400";
                                 var sufijoPct = ajustePlanPct.HasValue ? $" ({(ajustePlanPct.Value > 0 ? "+" : "")}{ajustePlanPct.Value:0.##}%)" : "";
-                                <div class="flex justify-between w-full max-w-xs text-sm">
-                                    <span class="text-slate-500">@labelPlan@sufijoPct</span>
-                                    <span class="font-medium @colorPlan">@ajustePlanMonto.Value.ToString("C2")</span>
-                                </div>
+                                if (recargoYaEnDesglose && ajustePlanMonto.Value > 0)
+                                {
+                                    @* Mismo criterio que el comprobante: el importe ya se informó una vez; acá solo el porcentaje del plan. *@
+                                    <div class="flex justify-between w-full max-w-xs text-sm" data-ajuste-plan>
+                                        <span class="text-slate-500">@labelPlan</span>
+                                        <span class="font-medium @colorPlan">@(ajustePlanPct.HasValue ? $"{(ajustePlanPct.Value > 0 ? "+" : "")}{ajustePlanPct.Value:0.##}%" : "Incluido")</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="flex justify-between w-full max-w-xs text-sm" data-ajuste-plan>
+                                        <span class="text-slate-500">@labelPlan@sufijoPct</span>
+                                        <span class="font-medium @colorPlan">@((ajusteIntegrado ?? ajustePlanMonto.Value).ToString("C2"))</span>
+                                    </div>
+                                }
                             }
                             @if (tieneEnvioACobrar)
                             {
