@@ -49,11 +49,14 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 win() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 OUT="${OUT:-$(mktemp -d)}"; mkdir -p "$OUT"
 W="$(mktemp -d)"; chmod 700 "$W"
-# Solo se limpia lo que esta corrida creo (y registro). Si el ensayo se corta, los contenedores aparte se quitan pero los volumenes
-# quedan y se listan: la copia en frio es la vuelta atras de la pila hasta que el ensayo termine.
+# Solo se limpia lo que esta corrida creo (y registro). Un recurso sale del registro recien cuando Docker confirma que lo borro. Si el
+# ensayo se corta, los contenedores aparte se quitan pero los volumenes quedan y se listan: la copia en frio es la vuelta atras de la
+# pila hasta que el ensayo termine.
 CREADOS_C=(); CREADOS_V=()
 al_salir() {
-  local c; for c in "${CREADOS_C[@]}"; do docker rm -f "$c" >/dev/null 2>&1; done
+  local c quedan=()
+  for c in "${CREADOS_C[@]}"; do docker rm -f "$c" >/dev/null 2>&1 || quedan+=("$c"); done
+  ((${#quedan[@]})) && echo "  [INFO] contenedores de esta corrida que no se pudieron quitar: ${quedan[*]}"
   ((${#CREADOS_V[@]})) && echo "  [INFO] volumenes de esta corrida que quedan (borrarlos a mano cuando ya no hagan falta): ${CREADOS_V[*]}"
   rm -rf "$W"
 }
@@ -111,19 +114,30 @@ nuevo_volumen() { # nuevo_volumen <nombre>: lo crea y lo registra; si ya existe 
   docker volume inspect "$1" >/dev/null 2>&1 && { echo "  [FALLA] ya existe el volumen $1: no se reutiliza"; return 1; }
   docker volume create "$1" >/dev/null && CREADOS_V+=("$1")
 }
-quitar_volumen() { # quitar_volumen <nombre>: solo si lo creo esta corrida
-  local v resto=(); for v in "${CREADOS_V[@]}"; do [[ "$v" == "$1" ]] && { docker volume rm "$1" >/dev/null; continue; }; resto+=("$v"); done
-  CREADOS_V=("${resto[@]}")
+quitar_volumen() { # quitar_volumen <nombre>: solo si lo creo esta corrida; si Docker no lo borra, sigue registrado y cuenta como falla
+  local v resto=() r=0
+  for v in "${CREADOS_V[@]}"; do
+    if [[ "$v" == "$1" ]]; then docker volume rm "$1" >/dev/null && continue; mal "no se pudo borrar el volumen $1"; r=1; fi
+    resto+=("$v")
+  done
+  CREADOS_V=("${resto[@]}"); return $r
 }
 contenedor_aparte() { # contenedor_aparte <nombre> <imagen> <volumen>: SQL Server suelto, sin red ni puertos, edicion Express (la de produccion)
   docker container inspect "$1" >/dev/null 2>&1 && { echo "  [FALLA] ya existe el contenedor $1: no se reutiliza"; return 1; }
-  # La contraseña viaja por el entorno del proceso docker (-e sin valor), no por sus argumentos: no se ve con ps.
-  MSSQL_SA_PASSWORD="$SA" docker run -d --name "$1" --network none -e ACCEPT_EULA=Y -e MSSQL_PID=Express -e MSSQL_SA_PASSWORD \
-    --entrypoint /opt/mssql/bin/sqlservr -v "$3":/var/opt/mssql "$2" >/dev/null && CREADOS_C+=("$1")
+  # La contraseña viaja por el entorno del proceso docker (-e sin valor), no por sus argumentos: no se ve con ps. Se registra apenas se
+  # crea y antes de arrancarlo: si el arranque falla, la limpieza igual lo quita.
+  MSSQL_SA_PASSWORD="$SA" docker create --name "$1" --network none -e ACCEPT_EULA=Y -e MSSQL_PID=Express -e MSSQL_SA_PASSWORD \
+    --entrypoint /opt/mssql/bin/sqlservr -v "$3":/var/opt/mssql "$2" >/dev/null || return 1
+  CREADOS_C+=("$1")
+  docker start "$1" >/dev/null || { mal "no arranco el contenedor $1"; return 1; }
 }
-quitar_contenedor() { # quitar_contenedor <nombre>: solo si lo creo esta corrida
-  local c resto=(); for c in "${CREADOS_C[@]}"; do [[ "$c" == "$1" ]] && { docker rm -f "$1" >/dev/null; continue; }; resto+=("$c"); done
-  CREADOS_C=("${resto[@]}")
+quitar_contenedor() { # quitar_contenedor <nombre>: solo si lo creo esta corrida; si Docker no lo quita, sigue registrado y cuenta como falla
+  local c resto=() r=0
+  for c in "${CREADOS_C[@]}"; do
+    if [[ "$c" == "$1" ]]; then docker rm -f "$1" >/dev/null && continue; mal "no se pudo quitar el contenedor $1"; r=1; fi
+    resto+=("$c")
+  done
+  CREADOS_C=("${resto[@]}"); return $r
 }
 copiar_volumen() { # copiar_volumen <origen> <destino nuevo>: en frio, conserva dueño y permisos (mssql = 10001)
   nuevo_volumen "$2" && docker run --rm -v "$1":/desde:ro -v "$2":/hacia "$ALPINE" sh -c 'cp -a /desde/. /hacia/'
