@@ -65,9 +65,11 @@ namespace TheBuryProject.Services
             var config = await _configuracionService.GetAsync(ct);
             var procesados = 0;
 
-            // Idempotencia por (topic, resource): N notificaciones repetidas del
-            // mismo recurso se procesan UNA vez y se marcan todas.
-            foreach (var grupo in pendientes.GroupBy(e => (e.Topic, e.Resource)))
+            // Idempotencia por (topic, resource, user_id): N notificaciones repetidas del
+            // mismo recurso se procesan UNA vez y se marcan todas. El user_id es parte de la
+            // clave porque solo se procesa el más reciente del grupo: una notificación ajena
+            // o sin user_id del mismo recurso no debe arrastrar al rechazo a la de la cuenta propia.
+            foreach (var grupo in pendientes.GroupBy(e => (e.Topic, e.Resource, e.MeliUserId)))
             {
                 var eventos = grupo.OrderBy(e => e.RecibidoUtc).ToList();
                 var representante = eventos[^1]; // el más reciente manda

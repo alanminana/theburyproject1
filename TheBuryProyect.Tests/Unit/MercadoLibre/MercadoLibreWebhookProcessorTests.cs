@@ -152,7 +152,7 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         return cuenta;
     }
 
-    private async Task<int> SembrarEventoAsync(string topic, string resource, long? meliUserId = null)
+    private async Task<int> SembrarEventoAsync(string topic, string resource, long? meliUserId = null, DateTime? recibidoUtc = null)
     {
         var evento = new MercadoLibreWebhookEvent
         {
@@ -160,7 +160,7 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
             Resource = resource,
             MeliUserId = meliUserId,
             RawBody = "{}",
-            RecibidoUtc = DateTime.UtcNow.AddMinutes(-1)
+            RecibidoUtc = recibidoUtc ?? DateTime.UtcNow.AddMinutes(-1)
         };
         _context.MercadoLibreWebhookEvents.Add(evento);
         await _context.SaveChangesAsync();
@@ -448,6 +448,42 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         var evento = await _context.MercadoLibreWebhookEvents.AsNoTracking().SingleAsync();
         Assert.True(evento.Procesado);
         Assert.Contains("Sin cuenta ML activa", evento.ErrorProcesamiento);
+    }
+
+    [Theory]
+    [InlineData("orders_v2", "/orders/4250", 999L)]
+    [InlineData("orders_v2", "/orders/4250", null)]
+    [InlineData("questions", "/questions/4250", 999L)]
+    [InlineData("questions", "/questions/4250", null)]
+    [InlineData("messages", "/messages/m-4250?pack_id=1", 999L)]
+    [InlineData("messages", "/messages/m-4250?pack_id=1", null)]
+    public async Task NotificacionAjenaOSinUserIdDelMismoRecurso_NoAnulaLaDeLaCuentaPropia(
+        string topic, string resource, long? otroUserId)
+    {
+        // En el mismo lote llega primero la notificación propia y después otra del mismo recurso,
+        // ajena o sin user_id. Solo se procesa el evento más reciente de cada grupo: si el user_id
+        // no fuera parte de la clave, el rechazo de la segunda marcaba procesada la propia sin actuar.
+        var cuenta = await SembrarCuentaAsync(777);
+        await ConfigurarCuentaPorDefectoAsync(cuenta.Id);
+        var ahora = DateTime.UtcNow;
+        var propia = await SembrarEventoAsync(topic, resource, 777, ahora.AddMinutes(-2));
+        var otra = await SembrarEventoAsync(topic, resource, otroUserId, ahora.AddMinutes(-1));
+
+        var procesados = await _processor.ProcesarPendientesAsync();
+
+        Assert.Equal(2, procesados);
+        var actuo = topic switch
+        {
+            "orders_v2" => _orderService.Importadas.Count == 1 && _orderService.Importadas[0].AccountId == cuenta.Id,
+            "questions" => await _context.MercadoLibreQuestions.CountAsync() == 1,
+            _ => await _context.MercadoLibreMessages.CountAsync() == 1,
+        };
+        Assert.True(actuo, "la notificación de la cuenta propia no se procesó");
+        var eventos = await _context.MercadoLibreWebhookEvents.AsNoTracking().ToDictionaryAsync(e => e.Id);
+        Assert.True(eventos[propia].Procesado);
+        Assert.Null(eventos[propia].ErrorProcesamiento);
+        Assert.True(eventos[otra].Procesado);
+        Assert.Contains("Sin cuenta ML activa", eventos[otra].ErrorProcesamiento);
     }
 
     [Fact]

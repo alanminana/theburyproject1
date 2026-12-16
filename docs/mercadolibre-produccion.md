@@ -26,8 +26,10 @@
   `[ValidateAntiForgeryToken]` y `[PermisoRequerido(Modulo="mercadolibre", Accion=...)]`.
 - **Idempotencia en DB**: índices únicos sobre `ItemId`, `(ListingId,VariationId)`,
   `MeliOrderId`, `QuestionId`, `MessageId`. Los webhooks se deduplican por
-  `(topic, resource)` y los reintentos están acotados (`MaxIntentos = 5`). Una notificación
-  repetida después de procesada vuelve a pedir el recurso y no duplica nada (pruebas de OP-11).
+  `(topic, resource, user_id)` y los reintentos están acotados (`MaxIntentos = 5`). El `user_id` es
+  parte de la clave para que una notificación ajena o sin `user_id` del mismo recurso no arrastre al
+  rechazo a la de la cuenta propia. Una notificación repetida después de procesada vuelve a pedir el
+  recurso y no duplica nada (pruebas de OP-11).
 - **Fotos bajo la CSP**: `img-src` admite solo `https://http2.mlstatic.com` (host exacto, sin comodines ni `http:`; una foto que ML entrega en http se muestra por https, cualquier otro host sigue bloqueado con «Sin vista previa») y las imágenes que sube el ERP (máx. 5 MB, el aviso dice cuánto pesa la que sobra) se sirven desde el propio ERP.
 
 ---
@@ -215,7 +217,7 @@ momento ninguna acción vuelve a escribir a ML. Es el botón de pánico.
   opcional un filtro por dirección de origen en el proxy.
 - **Índice por `Resource` en `MercadoLibreWebhookEvents`** (hoy hay índice por `Topic`,
   `Procesado`, `RecibidoUtc`). No crítico al volumen esperado. Nota: la deduplicación
-  por `(Topic, Resource)` se resuelve **en memoria** (`GroupBy` tras `ToListAsync`), no
+  por `(Topic, Resource, MeliUserId)` se resuelve **en memoria** (`GroupBy` tras `ToListAsync`), no
   con un `WHERE`/`JOIN` por `Resource`, así que un índice sobre `Resource` no acelera
   el camino actual; agregarlo solo tendría sentido si se introduce una consulta que
   filtre por `Resource` en DB.

@@ -3,7 +3,7 @@ namespace TheBuryProject.Services.Interfaces
     /// <summary>
     /// Procesa en background los MercadoLibreWebhookEvents pendientes (Fase J).
     /// El endpoint del webhook solo guarda crudo y responde 200; acá se hace el
-    /// trabajo real, idempotente por (topic, resource) y con reintentos acotados.
+    /// trabajo real, idempotente por (topic, resource, user_id) y con reintentos acotados.
     /// </summary>
     public interface IMercadoLibreWebhookProcessor
     {
