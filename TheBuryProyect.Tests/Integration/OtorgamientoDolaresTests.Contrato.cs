@@ -203,6 +203,32 @@ public sealed partial class OtorgamientoDolaresTests
     }
 
     [Fact]
+    public async Task Contrato_EnDolares_SinLaReglaDelContrato_SoloConElPagare_NoQuedaUnContratoQueNoSePuedaImprimir()
+    {
+        var v = await ConfiguradaEnDolaresAsync(anticipo: 1_000m, cuotas: 3);
+        await SembrarDocumentosAsync();
+        // Solo se emite el pagaré: el paquete «contrato y pagaré» se apaga y una regla propia emite únicamente el pagaré.
+        await _ctx.ReglasDocumento.Where(r => r.EventoCodigo == EventosDocumentales.ContratoCreditoSolicitado)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Activa, false));
+        var pagare = await _ctx.PlantillasDocumento.AsNoTracking().FirstAsync(p => p.TipoDocumento.Codigo == "PAGARE" && p.Activa);
+        _ctx.ReglasDocumento.Add(new ReglaDocumento
+        {
+            Nombre = "Solo pagaré", EventoCodigo = EventosDocumentales.ContratoCreditoSolicitado, PlantillaDocumentoId = pagare.Id,
+            Prioridad = 100, Obligatoria = true, Activa = true
+        });
+        await _ctx.SaveChangesAsync();
+        _ctx.ChangeTracker.Clear();
+
+        var ex = await Assert.ThrowsAsync<ContratoVentaCreditoValidacionException>(() =>
+            ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab"));
+
+        Assert.Contains(ContratoVentaCreditoService.MotivoContratoDolaresSinDocumentos, ex.Errores);
+        _ctx.ChangeTracker.Clear();
+        Assert.Empty(await _ctx.DocumentosGenerados.AsNoTracking().Where(d => d.VentaId == v.VentaId).ToListAsync());        // el pagaré se deshizo
+        Assert.False(await _ctx.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().AnyAsync(c => c.VentaId == v.VentaId));
+    }
+
+    [Fact]
     public async Task Contrato_EnDolares_ConC12CerradoFueraDelLaboratorio_SigueRechazadoConElMotivoC12()
     {
         var v = await ConfiguradaEnDolaresAsync();

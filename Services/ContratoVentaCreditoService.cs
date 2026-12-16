@@ -743,10 +743,15 @@ namespace TheBuryProject.Services
                     // Solo cuenta lo vigente: los documentos de un contrato invalidado (crédito reconfigurado) están cancelados y se emiten de nuevo.
                     ReemitirCancelados = true
                 });
-                // Etapa 2 (C-12): un crédito en dólares no tiene el formato anterior de respaldo (solo conoce pesos); sin documentos, no hay contrato.
-                if (snapshot.Credito.EnDolares && resultado.Generados.Count == 0 && resultado.YaExistentes.Count == 0)
-                    throw new ContratoVentaCreditoValidacionException(
-                        new[] { MotivoContratoDolaresSinDocumentos }.Concat(resultado.Errores.Select(e => e.Mensaje)).Distinct().ToList());
+                // Etapa 2 (C-12): un crédito en dólares no tiene el formato anterior de respaldo (solo conoce pesos): sin el contrato Y el pagaré
+                // vigentes del motor documental no hay contrato (se busca igual que al imprimir, así nunca queda uno confirmado que no se pueda imprimir).
+                if (snapshot.Credito.EnDolares)
+                {
+                    var (textoContrato, textoPagare) = await ObtenerTextosDocumentalesAsync(datos.Venta.Id);
+                    if (textoContrato is null || textoPagare is null)
+                        throw new ContratoVentaCreditoValidacionException(
+                            new[] { MotivoContratoDolaresSinDocumentos }.Concat(resultado.Errores.Select(e => e.Mensaje)).Distinct().ToList());
+                }
             }
             catch (DocumentoObligatorioFallidoException ex)
             {
