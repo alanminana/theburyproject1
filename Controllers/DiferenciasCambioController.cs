@@ -44,7 +44,17 @@ namespace TheBuryProject.Controllers
             sb.AppendLine("Fecha;Crédito;Cliente;Cuota;Cobro;Medio;Cotización origen;Cotización cobro;US$ a cuota;Capital a origen;Interés a origen;Gastos a origen;" +
                           "Cuota a origen;Pesos cobrados por la cuota;Diferencia de cambio;US$ a punitorio;Pesos a punitorio;Ajuste medio de pago;Total cobrado;Comprobantes");
             string N(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
-            string T(string? v) => "\"" + (v ?? string.Empty).Replace("\"", "\"\"") + "\"";
+            // Inyección de fórmulas (CWE-1236), la misma regla que el CSV de Devoluciones: Excel y LibreOffice evalúan una celda que empieza con
+            // = + - @ (o tab/CR) aunque vaya entre comillas. Al texto (cliente, medio de pago, comprobantes) se le antepone un apóstrofo; los importes
+            // van por N() y siguen siendo números.
+            string T(string? v)
+            {
+                var texto = v ?? string.Empty;
+                if (texto.Length > 0 && texto[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
+                    && !decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+                    texto = "'" + texto;
+                return "\"" + texto.Replace("\"", "\"\"") + "\"";
+            }
             foreach (var f in reporte.Filas)
                 sb.AppendLine(string.Join(';', f.Fecha.ToString("yyyy-MM-dd"), T(f.CreditoNumero), T(f.Cliente), f.NumeroCuota, f.PagoCuotaId, T(f.MedioPago),
                     f.TipoCambioOrigen.ToString("0.####", CultureInfo.InvariantCulture), f.TipoCambioCobro.ToString("0.####", CultureInfo.InvariantCulture),
