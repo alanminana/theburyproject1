@@ -71,7 +71,9 @@ if [[ -f "$DP_ENV_FILE" ]]; then
       log ERROR "FAIL falta variable obligatoria en env-file: $key"; FAIL=1
     fi
   done
-  # Licencia de AutoMapper. Con AUTOMAPPER_LICENSE_MODE=community (licencia Community gratuita, autoservicio, sin key) no se exige key.
+  # Licencia de AutoMapper. Con AUTOMAPPER_LICENSE_MODE=community (licencia Community gratuita, de autoservicio) no se exige key: la app
+  # funciona igual y la instalacion inicial nace sin ella. Pero la licencia Community tambien se registra y entrega una key anual
+  # (docs/cierre-final/licencias.md, pasos 2 y 3): sin ella se avisa (WARN, no falla) para que no llegue a produccion por olvido (T2-08).
   # Cualquier otro valor (o ausente) = licencia comercial: solo se valida que la key exista y no este vacia. Nunca se imprime el valor.
   # Se ignoran espacios y comillas envolventes para que AUTOMAPPER_LICENSE_KEY='' o "" cuenten como vacia.
   am_mode_line=$(grep -E '^[[:space:]]*AUTOMAPPER_LICENSE_MODE=' "$DP_ENV_FILE" | tail -n1 || true)
@@ -80,8 +82,11 @@ if [[ -f "$DP_ENV_FILE" ]]; then
   am_line=$(grep -E '^[[:space:]]*AUTOMAPPER_LICENSE_KEY=' "$DP_ENV_FILE" | tail -n1 || true)
   am_val=${am_line#*=}
   am_val=$(printf '%s' "$am_val" | tr -d '\r' | sed -E "s/^[[:space:]]+//; s/[[:space:]]+$//; s/^(['\"])(.*)\1$/\2/")
-  if [[ "$am_mode" == "community" ]]; then
+  if [[ "$am_mode" == "community" && -n "${am_val//[[:space:]]/}" ]]; then
+    log INFO "OK   AutoMapper: licencia Community (AUTOMAPPER_LICENSE_MODE=community) con AUTOMAPPER_LICENSE_KEY presente"
+  elif [[ "$am_mode" == "community" ]]; then
     log INFO "OK   AutoMapper: licencia Community (AUTOMAPPER_LICENSE_MODE=community), no se exige AUTOMAPPER_LICENSE_KEY"
+    log WARN "AutoMapper Community sin AUTOMAPPER_LICENSE_KEY: en produccion registrarla y cargarla (docs/cierre-final/licencias.md, pasos 2 y 3); la app funciona igual"
   elif [[ -n "${am_val//[[:space:]]/}" ]]; then
     log INFO "OK   variable presente: AUTOMAPPER_LICENSE_KEY"
   else
