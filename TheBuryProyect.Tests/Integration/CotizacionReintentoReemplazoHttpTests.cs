@@ -14,8 +14,8 @@ namespace TheBuryProject.Tests.Integration;
 /// Cuando cambia algo entre dos intentos de pasar a venta, el Cotizador guarda otra cotización; antes pedía cancelar la
 /// anterior con <c>/cancelar</c>, que al Vendedor le devolvía 403 y la dejaba «Emitida» (una por cada cambio). Ahora el
 /// guardado recibe la cotización que reemplaza y, en la misma operación, la deja «Cancelada» con el número de la nueva como
-/// motivo, solo si sigue emitida y la guardó el mismo usuario. Ningún permiso cambia, nada se borra y una cotización ya
-/// convertida en venta, o de otra persona, no se toca.
+/// motivo, solo si sigue emitida, la guardó el mismo usuario y es del mismo cliente. Ningún permiso cambia, nada se borra y una
+/// cotización ya convertida en venta, de otra persona o de otro cliente no se toca. Si el reemplazo falla, tampoco queda la nueva.
 /// </summary>
 [Collection("HttpIntegration.2")]
 public class CotizacionReintentoReemplazoHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
@@ -80,13 +80,14 @@ public class CotizacionReintentoReemplazoHttpTests : IClassFixture<CustomWebAppl
         return await ctx.Cotizaciones.AsNoTracking().SingleAsync(c => c.Id == id);
     }
 
-    private async Task<int> SeedCotizacionAsync(int productoId, EstadoCotizacion estado, string creadaPor)
+    private async Task<int> SeedCotizacionAsync(int productoId, EstadoCotizacion estado, string creadaPor, int? clienteId = null)
     {
         var n = Interlocked.Increment(ref _counter);
         await using var ctx = await NuevoContextoAsync();
         var cotizacion = new Cotizacion
         {
             Numero = $"COT-RR-{n}", Fecha = DateTime.UtcNow, Estado = estado, Subtotal = 1_000m, TotalBase = 1_000m, CreatedBy = creadaPor,
+            ClienteId = clienteId,
             Detalles =
             {
                 new CotizacionDetalle
@@ -114,6 +115,9 @@ public class CotizacionReintentoReemplazoHttpTests : IClassFixture<CustomWebAppl
         Assert.Equal(EstadoCotizacion.Cancelada, anterior.Estado);
         Assert.Contains(segunda.Numero, anterior.MotivoCancelacion);
         Assert.False(anterior.IsDeleted);
+        // Mismo rastro que la cancelación manual: quién y cuándo, además del motivo.
+        Assert.Equal("testuser", anterior.UpdatedBy);
+        Assert.NotNull(anterior.UpdatedAt);
         // La anterior conserva su contenido (trazabilidad): no se reescribe, se marca reemplazada.
         await using (var ctx = await NuevoContextoAsync())
         {
@@ -157,5 +161,71 @@ public class CotizacionReintentoReemplazoHttpTests : IClassFixture<CustomWebAppl
         var despues = await LeerAsync(propia);
         Assert.Equal(estado, despues.Estado);
         Assert.Null(despues.MotivoCancelacion);
+    }
+
+    // El reemplazo solo alcanza a la cotización del mismo cliente: con el id de una cotización propia de otro cliente no se
+    // puede cancelar nada guardando una cotización cualquiera.
+    [Fact]
+    public async Task Reemplazo_DeUnaCotizacionPropiaDeOtroCliente_NoLaToca()
+    {
+        var productoId = await SeedProductoAsync();
+        int clienteId;
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            var n = Interlocked.Increment(ref _counter);
+            var cliente = new Cliente
+            {
+                Nombre = "Reemplazo", Apellido = $"Otro{n}", TipoDocumento = "DNI", NumeroDocumento = $"6{n}", Activo = true
+            };
+            ctx.Clientes.Add(cliente);
+            await ctx.SaveChangesAsync();
+            clienteId = cliente.Id;
+        }
+        var deOtroCliente = await SeedCotizacionAsync(productoId, EstadoCotizacion.Emitida, creadaPor: "testuser", clienteId: clienteId);
+        using var vendedor = ClienteVendedor();
+
+        await GuardarAsync(vendedor, productoId, cantidad: 1, reemplaza: deOtroCliente);
+
+        var despues = await LeerAsync(deOtroCliente);
+        Assert.Equal(EstadoCotizacion.Emitida, despues.Estado);
+        Assert.Null(despues.MotivoCancelacion);
+    }
+
+    // Atomicidad: la nueva y la cancelación de la anterior van juntas. Si la cancelación falla (acá, un disparador de la base que
+    // la rechaza), no queda guardada la nueva y la anterior sigue emitida.
+    [Fact]
+    public async Task Reemplazo_SiFallaLaCancelacionDeLaAnterior_NoQuedaGuardadaLaNueva()
+    {
+        var productoId = await SeedProductoAsync();
+        using var vendedor = ClienteVendedor();
+        var primera = await GuardarAsync(vendedor, productoId, cantidad: 1, reemplaza: null);
+        int antes;
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            antes = await ctx.Cotizaciones.CountAsync();
+            await ctx.Database.ExecuteSqlRawAsync(
+                $"CREATE TRIGGER rd2_falla_reemplazo BEFORE UPDATE OF Estado ON Cotizaciones WHEN OLD.Id = {primera.Id} " +
+                "BEGIN SELECT RAISE(ABORT, 'rd2: cancelacion rechazada'); END;");
+        }
+        try
+        {
+            var resp = await vendedor.PostAsJsonAsync("/api/cotizacion/guardar", new
+            {
+                simulacion = new { productos = new[] { new { productoId, cantidad = 2 } } },
+                reemplazaCotizacionId = primera.Id
+            });
+            Assert.NotEqual(HttpStatusCode.OK, resp.StatusCode);
+        }
+        finally
+        {
+            await using var ctx = await NuevoContextoAsync();
+            await ctx.Database.ExecuteSqlRawAsync("DROP TRIGGER IF EXISTS rd2_falla_reemplazo;");
+        }
+
+        await using (var ctx = await NuevoContextoAsync())
+            Assert.Equal(antes, await ctx.Cotizaciones.CountAsync());
+        var anterior = await LeerAsync(primera.Id);
+        Assert.Equal(EstadoCotizacion.Emitida, anterior.Estado);
+        Assert.Null(anterior.MotivoCancelacion);
     }
 }

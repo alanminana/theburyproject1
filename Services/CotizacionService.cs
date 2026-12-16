@@ -210,7 +210,7 @@ public sealed class CotizacionService : ICotizacionService
             }
         }
 
-        if (request.ReemplazaCotizacionId is int reemplazadaId && reemplazadaId != cotizacion.Id)
+        if (request.ReemplazaCotizacionId is int reemplazadaId && reemplazadaId != cotizacion.Id && !string.IsNullOrWhiteSpace(usuario))
             await MarcarReemplazadaAsync(reemplazadaId, cotizacion, cancellationToken);
 
         if (transaccionPacto is not null)
@@ -226,9 +226,11 @@ public sealed class CotizacionService : ICotizacionService
 
     /// <summary>
     /// R-D2 (decisión del propietario, 2026-12-15): la cotización del intento anterior de pasar a venta queda cancelada como
-    /// reemplazada por la nueva, sin pedir <c>cotizaciones.cancel</c> y sin dar ese permiso: solo la que sigue emitida y guardó
-    /// el mismo usuario. La condición va en el propio UPDATE, así que una que se convirtió en venta o se canceló mientras tanto
-    /// no se toca. No se borra ni se reescribe: conserva su contenido y el motivo nombra a la nueva.
+    /// reemplazada por la nueva, sin pedir <c>cotizaciones.cancel</c> y sin dar ese permiso: solo la que sigue emitida, guardó
+    /// el mismo usuario (identificado) y es del mismo cliente que la nueva. La condición va en el propio UPDATE, así que una que se
+    /// convirtió en venta o se canceló mientras tanto no se toca. No se borra ni se reescribe: conserva su contenido, el motivo
+    /// nombra a la nueva y quedan la fecha y el usuario de la modificación, como en la cancelación manual. Corre en la misma
+    /// transacción que el guardado de la nueva: si falla, no queda ninguna de las dos cosas.
     /// </summary>
     private async Task MarcarReemplazadaAsync(int reemplazadaId, Cotizacion nueva, CancellationToken cancellationToken)
     {
@@ -236,8 +238,10 @@ public sealed class CotizacionService : ICotizacionService
         var motivo = $"Reemplazada por {nueva.Numero} en un nuevo intento de pasarla a venta";
         var ahora = DateTime.UtcNow;
 
+        var clienteId = nueva.ClienteId;
         var marcadas = await _context.Cotizaciones
-            .Where(c => c.Id == reemplazadaId && !c.IsDeleted && c.Estado == EstadoCotizacion.Emitida && c.CreatedBy == usuario)
+            .Where(c => c.Id == reemplazadaId && !c.IsDeleted && c.Estado == EstadoCotizacion.Emitida && c.CreatedBy == usuario
+                        && c.ClienteId == clienteId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Estado, EstadoCotizacion.Cancelada)
                 .SetProperty(c => c.MotivoCancelacion, motivo)
@@ -248,7 +252,7 @@ public sealed class CotizacionService : ICotizacionService
             _logger.LogInformation("Cotizacion {Id} reemplazada por {Numero} ({Usuario}).", reemplazadaId, nueva.Numero, usuario);
         else
             _logger.LogInformation(
-                "Cotizacion {Id} no se marcó como reemplazada por {Numero}: no está emitida o la guardó otro usuario.",
+                "Cotizacion {Id} no se marcó como reemplazada por {Numero}: no está emitida, la guardó otro usuario o es de otro cliente.",
                 reemplazadaId, nueva.Numero);
     }
 
