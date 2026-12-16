@@ -10,6 +10,8 @@
 #   bash scripts/qa/p07/run-p07.sh --keep          # deja la pila arriba para inspeccionarla (destruir: docker compose -p <proyecto> down -v)
 #   bash scripts/qa/p07/run-p07.sh --no-ui         # omite la smoke de interfaz (Playwright + Chrome del sistema)
 #   bash scripts/qa/p07/run-p07.sh --out DIR       # copia resultado.json y las capturas de UI a DIR antes de destruir la pila
+#   P07_FISCAL_V2_DESDE=<ISO-8601 con zona> bash scripts/qa/p07/run-p07.sh   # pila con CriterioFiscal V2 vigente desde ese instante
+#                                                  # (como el piloto, que arranca con V2); sin la variable, V1 como siempre
 #
 # Requisitos: docker (con compose v2), python3, openssl; para la smoke de UI: node y Chrome (P07_NODE_MODULES con playwright-core).
 # En Windows se ejecuta desde Git Bash o WSL.
@@ -61,6 +63,7 @@ APP_PORT=$APP_PORT
 MSSQL_HOST_PORT=$DB_PORT
 BACKUP_DIR=$(win "$T/backups")
 CSP_MODE=Off
+FISCAL_CRITERIO_V2_DESDE=${P07_FISCAL_V2_DESDE:-}
 EOF
 chmod 600 "$T/.env" 2>/dev/null || true
 

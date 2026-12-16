@@ -18,7 +18,8 @@ if [[ "${1:-}" == "--in-dind" ]]; then
   docker run -d --privileged --name "$name" -e DOCKER_TLS_CERTDIR= docker:dind >/dev/null || exit 2
   for _ in $(seq 1 60); do docker exec "$name" docker info >/dev/null 2>&1 && break; sleep 1; done
   docker exec "$name" docker info >/dev/null 2>&1 || { echo "el dockerd interno no arranco"; exit 2; }
-  docker exec "$name" apk add --no-cache bash >/dev/null 2>&1 || { echo "no se pudo instalar bash en dind"; exit 2; }
+  # flock de util-linux: bury-firewall.sh toma su bloqueo con `flock -w`, que el flock de BusyBox no tiene
+  docker exec "$name" apk add --no-cache bash flock >/dev/null 2>&1 || { echo "no se pudo instalar bash y flock en dind"; exit 2; }
   docker exec "$name" mkdir -p /opt/bf/scripts/install || exit 2
   for f in bury-firewall.sh test-firewall-isolation.sh; do   # por stdin: evita `docker cp` y la conversion de rutas de Git Bash
     docker exec -i "$name" sh -c "cat > /opt/bf/scripts/install/$f" <"$HERE/$f" || exit 2
@@ -29,7 +30,7 @@ fi
 
 [[ $EUID -eq 0 ]] || { echo "requiere root (o --in-dind)"; exit 2; }
 FW="$HERE/bury-firewall.sh"
-IMG="alpine:3@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6"   # el mismo que usa docker-compose.yml
+IMG="alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"   # el mismo que usa docker-compose.yml
 PORT=9443                                                                                  # puerto PUBLICADO (equivale al 443 de Caddy)
 P=buryfw
 CONF=$(mktemp)
