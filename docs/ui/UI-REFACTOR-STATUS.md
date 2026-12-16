@@ -3352,3 +3352,18 @@ terminal de dolarización; la línea de dólares billete, su ayudante `SinCortar
 **Validado.** Comprobante real de una venta con tarjeta en 3 cuotas (+12 %), con los importes del cuadro reemplazados por negativos de hasta 9 cifras, en Chromium (Chrome del sistema), Firefox y WebKit a 320, 390 y 1366 px: con la regla anulada se parten uno o dos importes según el ancho (el del renglón del medio de pago, entre «-» y «$»); con la regla, 0, sin desborde de página ni importes fuera del cuadro. Comprobante real a 390 y 1366 sin desborde ni violaciones de CSP. Pruebas de contrato de la vista y del renglón del medio de pago (`VentaDetailsAjustePlanUiContractTests`, `VentaDetalleRecargoIntegradoHttpTests`) y las del comprobante en dólares, en verde.
 
 **NO VALIDADO.** Impresión en papel (la regla aplica igual en `@media print`) y un descuento real del medio de pago en la instancia (no hay planes con descuento sembrados: se inyectaron importes negativos sobre el comprobante real). Con un cuadro forzado a 200 px, más angosto que cualquier pantalla soportada, el Total negativo de 9 cifras queda fuera del cuadro en vez de partirse.
+
+## Consolidación final — Confirmación con cobro mixto (2026-12-16)
+
+Rama `integracion/consolidacion-final` (base `13f3afef`). Aceptación de pagos mixtos (D1 del propietario) sobre la copia sintética aislada
+`TheBuryConsol_mixto`, con el dólar autorizado solo en esa copia. Sin cambios de reglas, montos, permisos ni contratos. Evidencias:
+`D:\git\QA-AUDITORIA\consolidacion-final-20261216\pagos-mixtos` (`mixto-*.png`, `cobro-dolares-y-webhook.trx`).
+
+| Pantalla | Cambio |
+|---|---|
+| `Venta/Confirmacion`, campo «Dólares que entrega el cliente» del componente `MonedaCobro` | Usaba `.field`, que vive en `caja-module.css` y esa pantalla no carga: quedaba sin fondo, borde ni relleno y con 20 px de alto. Ahora usa `venta-input`, como el selector de factura: 46 px, 49 px en móvil. Nueva Venta y el cotizador no cambian |
+| Aviso de éxito al confirmar con «Pesos y dólares» | Agrega «y el resto en pesos»: antes decía «cobrada en dólares billete (US$ X)» aunque los dólares cubrieran solo una parte |
+
+**Validado.** Como `cajero`, desde «Confirmar venta» del Detalle: resto en pesos en pantalla, rechazo en el navegador y en el servidor de los dólares que cubren todo el total y del campo vacío, confirmar, cobrar y facturar, y confirmar sin facturar. Caja en pesos y en dólares y comprobante coherentes. Sin desbordes ni errores de consola a 1440/1366/1280/1024/900/768/390/360, antes y después de la corrección; capturas a 1366, 768 y 390. Arnés `moneda-cobro-mixto.spec.js`: 4/4. Pruebas `CobroDolaresAlConfirmar*` y del webhook: 132/132.
+
+**NO VALIDADO.** Venta pactada en dólares con cobro mixto en pantalla, porque fuera del laboratorio está cerrada (C-13 y VP-05); la cubren las pruebas de integración y el arnés. Tampoco se probó Safari físico ni con lector de pantalla real.

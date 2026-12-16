@@ -99,6 +99,17 @@ cambiar. El ERP aplica estos controles:
 | Superficie | Tope de 64 KB por cuerpo, límite de pedidos `mercadolibre-webhook`, nunca un 5xx evitable y el interruptor `MercadoLibre:Webhook:Enabled` |
 | Retención | Los eventos ya procesados se borran a los `MercadoLibre:Webhook:RetencionDias` días (90 por defecto; 0 no borra nada), en lotes de 500 y una vez por día, desde el mismo servicio. Un evento pendiente no se borra nunca |
 
+**Documentación oficial, verificada el 2026-12-16** («Recibe notificaciones», developers.mercadolibre.com.ar):
+
+- No menciona firma, HMAC ni clave secreta. La firma `x-signature` es de los webhooks de **Mercado Pago**, que el ERP no integra.
+- Pide responder 200 en 500 ms; si no, puede desactivar los tópicos. El endpoint cumple por diseño: guarda el evento crudo y responde, y el
+  procesamiento corre después. Medirlo con la cuenta real (C5 de la aceptación).
+- Reintenta durante una hora y después descarta la notificación. `missed_feeds` guarda las perdidas de los últimos dos días. Después de una
+  caída de más de una hora, recuperar las órdenes con la importación manual de órdenes recientes.
+- El `user_id` aparece como número en la mayoría de los ejemplos y como texto en otros (`questions`, `price_to_win`). Desde la consolidación
+  del 2026-12-16 el endpoint acepta los dos, solo si es un entero sin signo; antes esas notificaciones de la cuenta propia quedaban sin procesar.
+- Publica la lista de IP de origen para quien filtre.
+
 Limitación conocida: en modo simulación una pregunta o un mensaje de una cuenta propia se registran sin
 consultar la API (así está diseñado el modo), de modo que alguien que conozca el `user_id` de la cuenta
 puede dejar una pregunta pendiente vacía. No mueve dinero ni stock. Un filtro por dirección de origen

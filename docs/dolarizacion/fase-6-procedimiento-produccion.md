@@ -215,9 +215,11 @@ Activación comercial (**fuera del alcance del despliegue**), en este orden: (1)
 | C-13 y VP-06: diferencia de cambio, tratamiento fiscal | Pendiente | Solo se registran datos; no hay IVA, notas ni asientos | Contador |
 | VP-07: devoluciones y notas de crédito de ventas en USD | **Bloqueadas** en `DevolucionService` | Mensaje explícito | Contador + propietario |
 | Factura *quote*, mención fiscal | Pendiente | Sin emisión fiscal en dólares | Contador |
-| Pagos mixtos, cuenta corriente y cheques en USD | Bloqueados (D49-04) | Mensaje explícito | Propietario + contador |
+| Cuenta corriente y cheques en USD | Bloqueados (D49-04) | Mensaje explícito | Propietario + contador |
 | Convertir y confirmar en un paso desde el cotizador en USD | Bloqueado | Se convierte sin confirmar | Propietario |
 | Cancelación anticipada, acuerdos y refinanciaciones en USD (C-06, C-09) | Sin habilitar | Sin camino | Asesor |
+
+Los pagos mixtos dejaron de estar bloqueados en la etapa 2 de dolarización (decisión 4, [etapa-2.md](etapa-2.md)): «Pesos y dólares» al confirmar, aceptado en pantalla el 2026-12-16.
 
 ## 12. Autorizaciones
 

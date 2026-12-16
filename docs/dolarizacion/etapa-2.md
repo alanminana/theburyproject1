@@ -42,9 +42,40 @@ Validado: el modal de la factura con la aclaración E-03, el detalle de una devo
 Venta con «Pesos y dólares billete», el comprobante con la línea de dólares, el contrato y el pagaré en dólares, y el aviso de la pantalla de
 instalación (E-08). Sin desbordes.
 
-**NO VALIDADA en pantalla, derivada a la intervención de aceptación** (decisión del propietario, 2026-12-16): la confirmación de contado
-con «Pesos y dólares billete» desde la pantalla Confirmación. «Pasar a venta» y «Confirmar Mi Venta» confirman directamente las ventas de
-contado y esa pantalla no se alcanza desde la interfaz actual. Mientras tanto la cubren las pruebas HTTP y de integración.
+**Confirmación de contado con «Pesos y dólares billete»: VALIDADA en pantalla el 2026-12-16**, en la consolidación final (D1 del
+propietario), sobre la copia sintética aislada `TheBuryConsol_mixto`, restaurada de `TheBuryDolar_f5`. El dólar se autorizó solo en esa copia,
+desde la pantalla de instalación (A10); `TheBuryDolar_f5` y toda instalación real siguen sin autorizar. Ver «Aceptación de pagos mixtos» más abajo.
+
+Corrección sobre lo que decía este punto: la pantalla Confirmación **sí se alcanza** desde la interfaz. El Detalle de la venta muestra
+«Confirmar venta» a quien puede confirmar pero no editar esa venta, como el rol Cajero, en Cotización, Presupuesto, Pendiente de requisitos
+y Pendiente de financiación. Quien puede editarla, como el administrador, ve «Editar» en su lugar, y por eso no apareció en la QA del laboratorio.
+
+### Aceptación de pagos mixtos (2026-12-16)
+
+Con el usuario sintético `cajero`, que abrió su propia caja, sobre dos ventas de contado en pesos de $ 12.114,40, preparadas por `admin` con el
+asistente y cotización $ 1.590:
+
+| Caso | Resultado |
+|---|---|
+| «Pesos y dólares» con US$ 5 | La pantalla muestra «US$ 5,00 = $ 7.950,00. Resto en pesos: $ 4.164,40.» |
+| US$ 8 y US$ 7,62, que cubren todo el total | En pantalla, «Los dólares cubren todo el total: elegí «Dólares billete»», y el formulario no se envía. Con un POST armado a mano, el servidor rechaza con el mismo criterio. La venta no cambia y la caja queda sin movimientos |
+| Sin dólares | En pantalla y en el servidor: «Ingresá los dólares billete que entrega el cliente.» |
+| Confirmar, cobrar y facturar con US$ 5 | VTA-202612-000011, Facturada, factura B FA-B-202612-000006. En la caja en pesos, ingreso de $ 12.114,40 y egreso «Cambio por dólares billete» de $ 7.950; en la de dólares, ingreso de US$ 5 a $ 1.590, enlazado a ese egreso y sin vuelto |
+| Confirmar sin facturar con US$ 3,50 | VTA-202612-000012, Confirmada, sin factura. En pesos, $ 12.114,40 y egreso de $ 5.565; en dólares, US$ 3,50 |
+| Caja | Esperado en pesos: $ 20.713,80 (10.000 + 24.228,80 − 13.515). Dólares esperados: US$ 8,50 |
+| Comprobante | «Recibido en dólares billete: US$ 5,00 a $ 1.590,00 = $ 7.950,00.» bajo el Total, con la leyenda de comprobante interno |
+| Viewports | 1440, 1366, 1280, 1024, 900, 768, 390 y 360 px: sin desbordes ni errores de consola |
+
+Dos defectos hallados y corregidos en la misma consolidación (`82e02aed`):
+
+- El campo «Dólares que entrega el cliente» de Confirmación usaba una clase que esa pantalla no carga y quedaba sin fondo, borde ni relleno,
+  con 20 px de alto. Ahora tiene el estilo de los campos de venta: 46 px de alto, 49 px en móvil.
+- El aviso de éxito decía «cobrada en dólares billete (US$ X)» también en el cobro mixto. Ahora agrega «y el resto en pesos».
+
+Después de la corrección se repitió la matriz de viewports, con capturas a 1366, 768 y 390 px, y el arnés `moneda-cobro-mixto.spec.js`
+dio 4 de 4. Las ventas **pactadas en dólares** con cobro mixto no se pueden operar fuera del laboratorio (C-13 y VP-05). Esa variante la
+cubren `CobroDolaresAlConfirmarTests.PagoMixto`, `OtorgamientoDolaresTests.AnticipoMixto` y el arnés («el mixto se mide contra el total
+pactado»). Evidencia: `D:\git\QA-AUDITORIA\consolidacion-final-20261216\pagos-mixtos\`.
 
 ## Cerrado por alcance
 
@@ -62,7 +93,7 @@ contado y esa pantalla no se alcanza desde la interfaz actual. Mientras tanto la
   exige cambiar el layout de una pantalla cerrada. **Corregido en el cierre funcional del 2026-12-16**: con el contenedor angosto, Capital,
   Recargo y Gastos pasan a una línea bajo el total de cada cuota (ver [UI-REFACTOR-STATUS](../ui/UI-REFACTOR-STATUS.md), «Cierre funcional
   y seguridad local — P-3»).
-- La validación visual de la confirmación de contado con «Pesos y dólares billete» (ver QA visual).
+- La validación visual de la confirmación de contado con «Pesos y dólares billete»: **hecha el 2026-12-16** (ver «Aceptación de pagos mixtos»).
 
 ## Pendientes, sin corregir en esta etapa
 
