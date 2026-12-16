@@ -26,7 +26,10 @@
   `[ValidateAntiForgeryToken]` y `[PermisoRequerido(Modulo="mercadolibre", Accion=...)]`.
 - **Idempotencia en DB**: índices únicos sobre `ItemId`, `(ListingId,VariationId)`,
   `MeliOrderId`, `QuestionId`, `MessageId`. Los webhooks se deduplican por
-  `(topic, resource)` y los reintentos están acotados (`MaxIntentos = 5`).
+  `(topic, resource, user_id)` y los reintentos están acotados (`MaxIntentos = 5`). El `user_id` es
+  parte de la clave para que una notificación ajena o sin `user_id` del mismo recurso no arrastre al
+  rechazo a la de la cuenta propia. Una notificación repetida después de procesada vuelve a pedir el
+  recurso y no duplica nada (pruebas de OP-11).
 - **Fotos bajo la CSP**: `img-src` admite solo `https://http2.mlstatic.com` (host exacto, sin comodines ni `http:`; una foto que ML entrega en http se muestra por https, cualquier otro host sigue bloqueado con «Sin vista previa») y las imágenes que sube el ERP (máx. 5 MB, el aviso dice cuánto pesa la que sobra) se sirven desde el propio ERP.
 
 ---
@@ -84,9 +87,66 @@ el botón de conexión muestra el motivo. No se puede iniciar OAuth sin las tres
   `orders_v2`, `items`, `shipments`, `questions`, `messages`, `claims`.
 - Topics desconocidos se guardan y se marcan procesados sin acción (no rompen la cola).
 
-> Endurecimiento recomendado (deuda, ver §9): validar el `user_id`/origen del webhook
-> y/o un secreto compartido a nivel proxy. Hoy el endpoint confía en el contenido y
-> resuelve la cuenta por `user_id`.
+**Autenticidad (OP-11, 2026-12-16).** Las notificaciones de ventas de Mercado Libre **no traen firma**: la
+cabecera `x-signature` con HMAC es de los webhooks de Mercado Pago, no de estos. Mercado Libre recomienda no
+confiar en el contenido y volver a pedir el recurso a su API, y publica direcciones de origen que pueden
+cambiar. El ERP aplica estos controles:
+
+| Control | Qué hace |
+|---|---|
+| Cuenta propia | El evento se procesa solo si su `user_id` es el de una cuenta conectada y activa. Sin `user_id`, o con el de otro vendedor, queda procesado sin ninguna acción («Sin cuenta ML activa que coincida con el user_id del evento»). Antes caía en la cuenta de la configuración |
+| Recurso consultado | Órdenes, publicaciones y envíos se vuelven a pedir a la API con el token propio; el cuerpo solo aporta el id |
+| Preguntas y mensajes verificados | Desde la consolidación del 2026-12-16 (hallazgo CONS-1 de Codex), una pregunta o un mensaje entra a la bandeja solo si la API, con el token de la cuenta notificada, confirma que existe y es suyo. Detalle abajo |
+| Reintentos | Un error temporal se reintenta hasta 5 veces, con esperas de 1, 5, 15 y 60 minutos: cubre una caída de hasta ~1 h 20 min sin perder la notificación. Después queda procesado con el error a la vista en el tablero |
+| Superficie | Tope de 64 KB por cuerpo, límite de pedidos `mercadolibre-webhook`, nunca un 5xx evitable y el interruptor `MercadoLibre:Webhook:Enabled` |
+| Retención | Los eventos ya procesados se borran a los `MercadoLibre:Webhook:RetencionDias` días (90 por defecto; 0 no borra nada), en lotes de 500 y una vez por día, desde el mismo servicio. Un evento pendiente no se borra nunca |
+
+**Documentación oficial, verificada el 2026-12-16** («Recibe notificaciones», developers.mercadolibre.com.ar):
+
+- No menciona firma, HMAC ni clave secreta. La firma `x-signature` es de los webhooks de **Mercado Pago**, que el ERP no integra.
+- Pide responder 200 en 500 ms; si no, puede desactivar los tópicos. El endpoint cumple por diseño: guarda el evento crudo y responde, y el
+  procesamiento corre después. Medirlo con la cuenta real (C5 de la aceptación).
+- Reintenta durante una hora y después descarta la notificación. `missed_feeds` guarda las perdidas de los últimos dos días. Después de una
+  caída de más de una hora, recuperar las órdenes con la importación manual de órdenes recientes.
+- El `user_id` aparece como número en la mayoría de los ejemplos y como texto en otros (`questions`, `price_to_win`). Desde la consolidación
+  del 2026-12-16 el endpoint acepta los dos, solo si es un entero sin signo; antes esas notificaciones de la cuenta propia quedaban sin procesar.
+- Publica la lista de IP de origen para quien filtre.
+
+Preguntas y mensajes (hallazgo CONS-1 de Codex en la consolidación del 2026-12-16, severidad media, **corregido** con
+autorización del propietario). Antes, una notificación de `questions` o `messages` con el `user_id` de una cuenta propia, que es
+público, dejaba una entrada en la bandeja sin verificar el recurso, y si anticipaba el id de una legítima la dejaba sin texto.
+Ahora:
+
+| Caso | Qué hace el ERP |
+|---|---|
+| Pregunta | `GET /questions/{id}` con el token de la cuenta. Entra solo si existe y su `seller_id` es la cuenta notificada |
+| Mensaje | `GET /messages/{id}?tag=post_sale` con el token de la cuenta. Entra solo si existe y la cuenta es emisora, destinataria o el vendedor de sus recursos. La orden sale de los recursos del mensaje verificado, nunca de la notificación: un recurso `orders` es la orden; un `packs` es el paquete de compra, que agrupa una orden por ítem. Siempre se consulta `GET /packs/{id}`, porque el id de un pack puede coincidir con el de otra orden: con 200 se usan sus órdenes, y con 404 la compra no tiene pack y el id es el de la orden. El mensaje se vincula a la orden importada; si todavía no lo está, se guarda el id de la orden y se vincula al importarla. También se vincula cuando la notificación se repite, o si la orden se importa mientras el mensaje se procesa. El id se acepta solo (formato oficial) o como `/messages/{id}`, con letras, números, `-` y `_` y hasta 80 caracteres. El cliente lee los dos formatos de respuesta que documenta Mercado Libre |
+| No existe, es ajeno o la API lo rechaza (4xx salvo 401, 408 y 429) | No se crea nada. El evento queda procesado con la nota del motivo |
+| Error temporal (5xx, 401, 408, 429, red o tiempo agotado) | No se crea nada y el evento se reintenta con espera (ver «Reintentos» arriba) |
+| Ya está en la bandeja con texto | No se vuelve a consultar (idempotencia por id) |
+| Quedó sin texto (fila de la versión anterior) | Se completa cuando la notificación vuelve a llegar y la API la confirma. Si la API no la confirma, no se toca |
+| Modo simulación activo | No se llama a la API, ni siquiera para leer, y la notificación no se incorpora: queda procesada con la nota «Modo simulación…». Las preguntas y los mensajes de QA se crean con la simulación local, que no pasa por el webhook. **Pendiente funcional:** una notificación real que llegue mientras el modo simulación está activo se pierde y no se recupera al pasar a modo real (ver abajo) |
+
+**Pendiente funcional (decidido por el propietario el 2026-12-16): pérdida de notificaciones en modo simulación.** Con una cuenta
+real conectada y el modo simulación activo, las preguntas y los mensajes reales que se notifiquen en ese lapso no entran a la bandeja
+y no se recuperan al pasar a modo real: el ERP no los vuelve a pedir, y Mercado Libre reintenta solo durante una hora y guarda
+`missed_feeds` dos días. Mientras no se resuelva, conectar la cuenta real y pasar a modo real sin dejar pasar tiempo en modo
+simulación, y revisar las preguntas de ese lapso en Mercado Libre. Resolverlo (por ejemplo, reprocesar al pasar a modo real los
+eventos de ese lapso o leer las preguntas recibidas) queda para una tanda posterior.
+
+Una notificación falsa ya no crea registros ni ocupa el id de una legítima. Las pruebas usan respuestas simuladas de la API
+(cliente falso), con los ejemplos de la documentación oficial y sin cuentas reales. Falta probarlo con la cuenta real (C5, PR-21).
+
+Limitación anterior, sin cambios: la respuesta desde el ERP se envía a `/messages/packs/{id de la orden}`. En una compra con pack de
+varias órdenes Mercado Libre espera el id del pack; el ERP no lo guarda en la orden. Verificarlo con la cuenta real (C5) antes de
+responder desde el ERP una compra de varios ítems.
+
+Riesgo residual, anterior a esta corrección y común a todos los tópicos: una inundación de notificaciones falsas con el `user_id`
+propio no crea nada, pero cada una de preguntas o mensajes gasta una lectura de la API, y todas ocupan la cola. El límite
+`mercadolibre-webhook` admite 1000 pedidos por minuto y el procesador atiende 100 eventos por minuto (50 cada 30 segundos), así que
+una inundación sostenida demora también las notificaciones legítimas. Lo corta el filtro por dirección de origen en el proxy.
+
+Un filtro por dirección de origen tendría que hacerse en el proxy, con la lista vigente de Mercado Libre.
 
 ---
 
@@ -197,11 +257,11 @@ momento ninguna acción vuelve a escribir a ML. Es el botón de pánico.
   **re-autorizar la cuenta** (OAuth de nuevo). No hay pérdida de datos, pero conviene
   configurar `PersistKeysToFileSystem` (o key ring compartido) en producción. Cambio
   transversal a toda la app → decidir con criterio de infraestructura.
-- **Seguridad del webhook.** Validar origen/`user_id` o secreto compartido a nivel
-  proxy (ver §4).
+- **Seguridad del webhook.** El `user_id` y la retención quedaron resueltos en OP-11 (ver §4). Queda
+  opcional un filtro por dirección de origen en el proxy.
 - **Índice por `Resource` en `MercadoLibreWebhookEvents`** (hoy hay índice por `Topic`,
   `Procesado`, `RecibidoUtc`). No crítico al volumen esperado. Nota: la deduplicación
-  por `(Topic, Resource)` se resuelve **en memoria** (`GroupBy` tras `ToListAsync`), no
+  por `(Topic, Resource, MeliUserId)` se resuelve **en memoria** (`GroupBy` tras `ToListAsync`), no
   con un `WHERE`/`JOIN` por `Resource`, así que un índice sobre `Resource` no acelera
   el camino actual; agregarlo solo tendría sentido si se introduce una consulta que
   filtre por `Resource` en DB.

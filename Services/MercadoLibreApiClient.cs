@@ -275,7 +275,7 @@ namespace TheBuryProject.Services
 
         // ------------------------------------------------------------------
         // Preguntas y mensajes (Fase 16).
-        // Solo se invocan en modo real confirmado; en QA/simulación los
+        // Solo se invocan en modo real; con ModoSimulacion activo los
         // servicios cortan antes de llegar acá.
         // ------------------------------------------------------------------
 
@@ -293,6 +293,129 @@ namespace TheBuryProject.Services
             var body = await response.Content.ReadAsStringAsync(ct);
             return JsonSerializer.Deserialize<MeliQuestionDto>(body, JsonOptions);
         }
+
+        public async Task<MeliMessageDetalleDto?> GetMessageAsync(
+            string accessToken, string messageId, CancellationToken ct = default)
+        {
+            using var request = CreateAuthorizedRequest(
+                HttpMethod.Get, $"/messages/{Uri.EscapeDataString(messageId)}?tag=post_sale", accessToken);
+            using var response = await _http.SendAsync(request, ct);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+
+            await EnsureSuccessAsync(response, "GET /messages/{id}", ct);
+
+            var body = await response.Content.ReadAsStringAsync(ct);
+            return LeerMensaje(body, messageId);
+        }
+
+        public async Task<MeliPackDto?> GetPackAsync(string accessToken, long packId, CancellationToken ct = default)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Get, $"/packs/{packId}", accessToken);
+            using var response = await _http.SendAsync(request, ct);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+
+            await EnsureSuccessAsync(response, "GET /packs/{id}", ct);
+
+            return await response.Content.ReadFromJsonAsync<MeliPackDto>(JsonOptions, ct);
+        }
+
+        /// <summary>
+        /// Normaliza los dos formatos documentados de GET /messages/{id}: el objeto suelto (<c>message_id</c>, <c>text.plain</c>,
+        /// <c>resource</c>/<c>resource_id</c>) y el actualizado (<c>messages[]</c> con <c>id</c>, <c>text</c> y
+        /// <c>message_resources</c>). Devuelve null si la respuesta no trae el mensaje pedido.
+        /// </summary>
+        internal static MeliMessageDetalleDto? LeerMensaje(string body, string messageId)
+        {
+            using var documento = JsonDocument.Parse(body);
+            var raiz = documento.RootElement;
+
+            JsonElement? mensaje = null;
+            if (raiz.ValueKind == JsonValueKind.Object
+                && raiz.TryGetProperty("messages", out var lista) && lista.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in lista.EnumerateArray())
+                {
+                    if (string.Equals(LeerTexto(item, "id") ?? LeerTexto(item, "message_id"), messageId, StringComparison.Ordinal))
+                    {
+                        mensaje = item;
+                        break;
+                    }
+                }
+            }
+            else if (raiz.ValueKind == JsonValueKind.Object)
+            {
+                mensaje = raiz;
+            }
+
+            if (mensaje is not { } m)
+                return null;
+
+            var id = LeerTexto(m, "id") ?? LeerTexto(m, "message_id");
+            if (!string.Equals(id, messageId, StringComparison.Ordinal))
+                return null;
+
+            string? texto = null;
+            if (m.TryGetProperty("text", out var t))
+                texto = t.ValueKind == JsonValueKind.String ? t.GetString() : LeerTexto(t, "plain");
+
+            DateTimeOffset? fecha = null;
+            var fechaTexto = m.TryGetProperty("message_date", out var fechas) && fechas.ValueKind == JsonValueKind.Object
+                ? LeerTexto(fechas, "created") ?? LeerTexto(fechas, "received")
+                : LeerTexto(m, "date_received") ?? LeerTexto(m, "date");
+            if (DateTimeOffset.TryParse(fechaTexto, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out var f))
+                fecha = f;
+
+            var recursos = new List<MeliMessageRecursoDto>();
+            if (m.TryGetProperty("message_resources", out var rs) && rs.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var r in rs.EnumerateArray())
+                {
+                    if (LeerTexto(r, "name") is { } nombre && LeerTexto(r, "id") is { } rid)
+                        recursos.Add(new MeliMessageRecursoDto(nombre, rid));
+                }
+            }
+            else if (LeerTexto(m, "resource") is { } nombre && LeerTexto(m, "resource_id") is { } rid)
+            {
+                recursos.Add(new MeliMessageRecursoDto(nombre, rid));
+            }
+
+            return new MeliMessageDetalleDto
+            {
+                Id = id,
+                Text = texto,
+                FromUserId = LeerUserId(m, "from"),
+                ToUserId = LeerUserId(m, "to"),
+                Fecha = fecha,
+                Recursos = recursos,
+                RawJson = m.GetRawText()
+            };
+        }
+
+        /// <summary>Texto de una propiedad que puede venir como texto o como número; null si falta o es de otro tipo.</summary>
+        private static string? LeerTexto(JsonElement objeto, string propiedad)
+        {
+            if (objeto.ValueKind != JsonValueKind.Object || !objeto.TryGetProperty(propiedad, out var valor))
+                return null;
+
+            return valor.ValueKind switch
+            {
+                JsonValueKind.String => valor.GetString(),
+                JsonValueKind.Number => valor.GetRawText(),
+                _ => null
+            };
+        }
+
+        private static long? LeerUserId(JsonElement mensaje, string participante)
+            => mensaje.TryGetProperty(participante, out var p)
+               && long.TryParse(LeerTexto(p, "user_id"), System.Globalization.NumberStyles.None,
+                   System.Globalization.CultureInfo.InvariantCulture, out var userId)
+                ? userId
+                : null;
 
         public async Task AnswerQuestionAsync(
             string accessToken, long questionId, string text, CancellationToken ct = default)

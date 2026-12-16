@@ -132,6 +132,30 @@ public class MercadoLibreWebhookControllerTests
         Assert.Equal(77, evento.MeliUserId);
     }
 
+    // La documentación oficial de Mercado Libre («Notificaciones») muestra el user_id como número en la mayoría de los tópicos y
+    // como texto en otros (questions, price_to_win). OP-11 solo procesa el user_id de una cuenta propia: si el texto no se leyera,
+    // esas notificaciones de la cuenta propia quedarían sin procesar.
+    [Theory]
+    [InlineData("""{"topic": "questions", "resource": "/questions/5036111111", "user_id": "123456789"}""", 123456789L)]
+    [InlineData("""{"topic": "orders_v2", "resource": "/orders/9", "user_id": 123456789}""", 123456789L)]
+    [InlineData("""{"topic": "questions", "resource": "/questions/1", "user_id": "abc"}""", null)]
+    [InlineData("""{"topic": "questions", "resource": "/questions/1", "user_id": "-5"}""", null)]
+    [InlineData("""{"topic": "questions", "resource": "/questions/1", "user_id": " 12"}""", null)]
+    [InlineData("""{"topic": "questions", "resource": "/questions/1", "user_id": "1.5"}""", null)]
+    [InlineData("""{"topic": "questions", "resource": "/questions/1", "user_id": ""}""", null)]
+    [InlineData("""{"topic": "questions", "resource": "/questions/1", "user_id": "99999999999999999999999999"}""", null)]
+    public async Task Recibir_UserIdComoNumeroOTextoEntero_SeLee_YOtroTextoNo(string body, long? esperado)
+    {
+        var (controller, factory) = BuildController(body);
+
+        var resultado = await controller.Recibir(default);
+
+        Assert.IsType<OkResult>(resultado);
+        await using var ctx = factory.CreateDbContext();
+        var evento = await ctx.MercadoLibreWebhookEvents.SingleAsync();
+        Assert.Equal(esperado, evento.MeliUserId);
+    }
+
     [Fact]
     public async Task Recibir_CuerpoQueSuperaElTope_Responde413_YNoPersiste()
     {

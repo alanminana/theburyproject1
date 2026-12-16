@@ -3323,3 +3323,47 @@ Rama `task/res-ui` (base `8386d5fb`). Sin migraciones, permisos, contratos ni ut
 **Validado.** Proveedores a 1440 y 390 (error real provocado en una copia propia de la base, y vacío real). Borrador de Mercado Libre a 1440/1366/1024/390: Guardar tapado en 8 posiciones antes y en 0 después; con Tab, sin superposición. Dashboard y Seguridad a 1440/1366 sin cambios. Caja en dólares a 390 y 1440, con y sin error (Chromium y Firefox; WebKit a 390). Consola y CSP limpias en Chromium.
 
 **NO VALIDADO.** Lector de pantalla real, Safari físico, 1920 px, errores de campo devueltos por el servidor en Caja en dólares (sin foco, como antes).
+
+## Cierre funcional y seguridad local — P-3 (2026-12-16)
+
+Rama `task/cierre-funcional-seguridad-local` (base `13f3afef`). Pantalla cerrada `Credito/ConfigurarVenta` reabierta solo para P-3, por
+pedido expreso. Sin cambios de montos, reglas, permisos, contratos ni utilidades Tailwind nuevas. Evidencias:
+`D:\git\QA-AUDITORIA\cierre-funcional-20261216` (`p3-*.png`, `datos/p3-antes.json`, `datos/p3-despues.json`).
+
+| Pantalla | Cambio |
+|---|---|
+| `Credito/ConfigurarVenta`, «Detalle por cuota» del resumen lateral (P-3) | Con el contenedor angosto (menos de 26rem: el resumen lateral desde 1024 px y el celular), Capital, Recargo y Gastos pasan a una línea rotulada bajo el total de cada cuota (container query `plan-cuotas`, patrón de §6). Antes la tabla se desplazaba 8 px a 1440, 33 a 1366, 62 a 1280, 147 a 1024 y 29 a 390, y la columna Total quedaba detrás del desplazamiento; con un plan en dólares que financia gastos eran cinco columnas en unos 275 px |
+| Desglose del asistente (`_ConfigurarVentaEmbebida`) | Mismo comportamiento en el celular; con espacio, la tabla sigue con todas sus columnas. Se agrega el encabezado oculto de Gastos que faltaba (la fila quedaba con una celda más que la cabecera) |
+| Las dos tablas | `th scope="col"` |
+
+**Validado.** Instancia sintética con CSP Enforce, venta a crédito real de 12 cuotas: sin desplazamiento a 1440/1366/1280/1024/768/390/360 en la pantalla de crédito y en el asistente (tabla completa a 768 en las dos y en el asistente desde 1024). Con importes de 9 cifras queda un desplazamiento propio y accesible (`role="region"`, `tabindex="0"`) de 7 a 40 px, y de 125 px a 1024. axe WCAG 2.2 AA sin violaciones en las tres variantes. Arnés `credito-detalle-cuota-angosto.spec.js` (plan en dólares con gastos, cinco columnas, 275 y 900 px, en las dos vistas): 4/4; con el código de main fallan 3.
+
+**NO VALIDADO.** El plan en dólares con gastos en la instancia (cubierto por el arnés con la vista, el CSS y el JS reales), Safari físico y lector de pantalla real.
+
+## Cierre funcional y seguridad local — comprobante (2026-12-16)
+
+Misma rama. Pendiente de la etapa 2 del dólar («el comprobante puede cortar un importe negativo entre el signo y el número»), acordado con la
+terminal de dolarización; la línea de dólares billete, su ayudante `SinCortarImportes` y sus pruebas quedan como estaban.
+
+| Pantalla | Cambio |
+|---|---|
+| `Venta/ComprobanteFactura` (comprobante interno), cuadro de totales | Los importes (`.total-row > strong` y los dos importes del renglón «Recargo/Descuento del medio de pago incluido: neto … + IVA …», ahora en `span.importe`) van con `white-space: nowrap` y cifras tabulares. El nombre del plan aplicado (`data-plan-aplicado`) sí puede pasar de línea. El renglón suma `column-gap: 12px`: con importes largos el rótulo tocaba el importe |
+
+**Validado.** Comprobante real de una venta con tarjeta en 3 cuotas (+12 %), con los importes del cuadro reemplazados por negativos de hasta 9 cifras, en Chromium (Chrome del sistema), Firefox y WebKit a 320, 390 y 1366 px: con la regla anulada se parten uno o dos importes según el ancho (el del renglón del medio de pago, entre «-» y «$»); con la regla, 0, sin desborde de página ni importes fuera del cuadro. Comprobante real a 390 y 1366 sin desborde ni violaciones de CSP. Pruebas de contrato de la vista y del renglón del medio de pago (`VentaDetailsAjustePlanUiContractTests`, `VentaDetalleRecargoIntegradoHttpTests`) y las del comprobante en dólares, en verde.
+
+**NO VALIDADO.** Impresión en papel (la regla aplica igual en `@media print`) y un descuento real del medio de pago en la instancia (no hay planes con descuento sembrados: se inyectaron importes negativos sobre el comprobante real). Con un cuadro forzado a 200 px, más angosto que cualquier pantalla soportada, el Total negativo de 9 cifras queda fuera del cuadro en vez de partirse.
+
+## Consolidación final — Confirmación con cobro mixto (2026-12-16)
+
+Rama `integracion/consolidacion-final` (base `13f3afef`). Aceptación de pagos mixtos (D1 del propietario) sobre la copia sintética aislada
+`TheBuryConsol_mixto`, con el dólar autorizado solo en esa copia. Sin cambios de reglas, montos, permisos ni contratos. Evidencias:
+`D:\git\QA-AUDITORIA\consolidacion-final-20261216\pagos-mixtos` (`mixto-*.png`, `cobro-dolares-y-webhook.trx`).
+
+| Pantalla | Cambio |
+|---|---|
+| `Venta/Confirmacion`, campo «Dólares que entrega el cliente» del componente `MonedaCobro` | Usaba `.field`, que vive en `caja-module.css` y esa pantalla no carga: quedaba sin fondo, borde ni relleno y con 20 px de alto. Ahora usa `venta-input`, como el selector de factura: 46 px, 49 px en móvil. Nueva Venta y el cotizador no cambian |
+| Aviso de éxito al confirmar con «Pesos y dólares» | Agrega «y el resto en pesos»: antes decía «cobrada en dólares billete (US$ X)» aunque los dólares cubrieran solo una parte |
+
+**Validado.** Como `cajero`, desde «Confirmar venta» del Detalle: resto en pesos en pantalla, rechazo en el navegador y en el servidor de los dólares que cubren todo el total y del campo vacío, confirmar, cobrar y facturar, y confirmar sin facturar. Caja en pesos y en dólares y comprobante coherentes. Sin desbordes ni errores de consola a 1440/1366/1280/1024/900/768/390/360, antes y después de la corrección; capturas a 1366, 768 y 390. Arnés `moneda-cobro-mixto.spec.js`: 4/4. Pruebas `CobroDolaresAlConfirmar*` y del webhook: 132/132.
+
+**NO VALIDADO.** Venta pactada en dólares con cobro mixto en pantalla, porque fuera del laboratorio está cerrada (C-13 y VP-05); la cubren las pruebas de integración y el arnés. Tampoco se probó Safari físico ni con lector de pantalla real.

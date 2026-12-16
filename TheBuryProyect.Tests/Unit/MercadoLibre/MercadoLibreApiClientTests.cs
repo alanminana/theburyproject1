@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Helpers;
+using TheBuryProject.Models.DTOs;
 using TheBuryProject.Services;
 
 namespace TheBuryProject.Tests.Unit.MercadoLibre;
@@ -233,5 +234,117 @@ public class MercadoLibreApiClientTests
         Assert.Equal(196332252298, variacion.Id);
         Assert.Equal(500000m, variacion.Price);
         Assert.Equal(1, variacion.AvailableQuantity);
+    }
+
+    // ── CONS-1: lecturas por id con las que se verifican las notificaciones de preguntas y mensajes. Los cuerpos son los
+    // ejemplos de la documentación oficial (developers.mercadolibre.com.ar, «Gestión de mensajes», «Preguntas y
+    // respuestas» y «Packs», consultada el 2026-12-16). ──
+
+    [Fact]
+    public async Task GetQuestion_LeeElVendedorDeLaPregunta()
+    {
+        var (cliente, handler) = BuildCliente();
+        handler.Responder = _ => Json("""
+            {"id":3957150025,"answer":null,"date_created":"2016-02-29T11:19:42.957-04:00","item_id":"MLA608007087",
+             "seller_id":202593498,"status":"UNANSWERED","text":"Test question.","from":{"id":207119838}}
+            """);
+
+        var pregunta = await cliente.GetQuestionAsync("tk", 3957150025);
+
+        Assert.Equal("/questions/3957150025", Assert.Single(handler.Requests).RequestUri!.AbsolutePath);
+        Assert.Equal(202593498L, pregunta!.SellerId);
+        Assert.Equal("Test question.", pregunta.Text);
+    }
+
+    [Fact]
+    public async Task GetMessage_PideConTagPostSaleYBearer_YLeeElFormatoActualizado()
+    {
+        var (cliente, handler) = BuildCliente();
+        handler.Responder = _ => Json("""
+            {"paging":null,"conversation_status":null,"messages":[{"id":"fd1d2e37ad004ede9e0bf25d1215002d","site_id":"MLB",
+             "client_id":123456789,"from":{"user_id":123456789000},"to":{"user_id":2332423234},"status":"available",
+             "subject":null,"text":"Mensaje de prueba","message_date":{"received":"2020-12-05T20:01:46.000Z",
+             "available":"2020-12-05T20:01:46.000Z","notified":"2020-12-05T20:01:46.000Z","created":"2020-12-05T20:01:46.000Z",
+             "read":null},"message_moderation":{"status":"clean","reason":null,"source":"online",
+             "moderation_date":"2020-12-05T20:01:46.000Z"},"message_attachments":null,
+             "message_resources":[{"id":"000011122344","name":"packs"},{"id":"475684066","name":"sellers"}],
+             "conversation_first_message":false}]}
+            """);
+
+        var mensaje = await cliente.GetMessageAsync("tk", "fd1d2e37ad004ede9e0bf25d1215002d");
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("/messages/fd1d2e37ad004ede9e0bf25d1215002d", request.RequestUri!.AbsolutePath);
+        Assert.Equal("?tag=post_sale", request.RequestUri.Query);
+        Assert.Equal("tk", request.Headers.Authorization!.Parameter);
+        Assert.NotNull(mensaje);
+        Assert.Equal("Mensaje de prueba", mensaje.Text);
+        Assert.Equal(123456789000L, mensaje.FromUserId);
+        Assert.Equal(2332423234L, mensaje.ToUserId);
+        Assert.Equal(new DateTimeOffset(2020, 12, 5, 20, 1, 46, TimeSpan.Zero), mensaje.Fecha);
+        Assert.Equal(
+            new[] { new MeliMessageRecursoDto("packs", "000011122344"), new MeliMessageRecursoDto("sellers", "475684066") },
+            mensaje.Recursos);
+    }
+
+    [Fact]
+    public void LeerMensaje_FormatoSinHeader_LeeTextoPlanoYRecursoDeLaOrden()
+    {
+        var mensaje = MercadoLibreApiClient.LeerMensaje("""
+            {"message_id":"0033b582a1474fa98c02d229abcec43c","date_received":"2016-09-01T05:15:25.821Z",
+             "date":"2016-09-01T05:15:25.821Z","from":{"user_id":123456789},"to":{"user_id":123456780},
+             "subject":"Test Item subject","text":{"plain":"Ejemplo de texto"},"site_id":"MLB","resource":"orders",
+             "resource_id":"1234567871","status":"available","moderation":{"status":"clean"}}
+            """, "0033b582a1474fa98c02d229abcec43c");
+
+        Assert.NotNull(mensaje);
+        Assert.Equal("Ejemplo de texto", mensaje.Text);
+        Assert.Equal(123456789L, mensaje.FromUserId);
+        Assert.Equal(123456780L, mensaje.ToUserId);
+        Assert.Equal(new[] { new MeliMessageRecursoDto("orders", "1234567871") }, mensaje.Recursos);
+    }
+
+    [Theory]
+    [InlineData("""{"messages":[{"id":"otro","text":"x"}]}""")]
+    [InlineData("""{"message_id":"otro","text":{"plain":"x"}}""")]
+    [InlineData("""{"messages":[]}""")]
+    public void LeerMensaje_RespuestaSinElMensajePedido_DevuelveNull(string cuerpo)
+        => Assert.Null(MercadoLibreApiClient.LeerMensaje(cuerpo, "pedido"));
+
+    [Fact]
+    public async Task GetPack_LeeLasOrdenesDelPaquete_Y404EsNull()
+    {
+        var (cliente, handler) = BuildCliente();
+        handler.Responder = r => r.RequestUri!.AbsolutePath == "/packs/2000006181551917"
+            ? Json("""
+                {"shipment":{"id":43729529445},"orders":[{"id":2000009047722568},{"id":2000009047707726}],
+                 "id":2000006181551917,"status":"released","status_detail":null,"buyer":{"id":1944693439},
+                 "date_created":"2024-08-15T17:38:30.000-0400","last_updated":"2024-08-15T17:42:52.000-0400"}
+                """)
+            : Json("""{"message":"Order do not exists"}""", HttpStatusCode.NotFound);
+
+        var pack = await cliente.GetPackAsync("tk", 2000006181551917);
+
+        Assert.Equal(new[] { 2000009047722568L, 2000009047707726L }, pack!.Orders.Select(o => o.Id));
+        Assert.Null(await cliente.GetPackAsync("tk", 5001)); // compra sin pack
+    }
+
+    [Fact]
+    public async Task GetMessage_404_DevuelveNull()
+    {
+        var (cliente, handler) = BuildCliente();
+        handler.Responder = _ => Json("""{"message":"not found"}""", HttpStatusCode.NotFound);
+
+        Assert.Null(await cliente.GetMessageAsync("tk", "abc"));
+    }
+
+    [Fact]
+    public async Task GetMessage_403_LanzaConElStatus()
+    {
+        var (cliente, handler) = BuildCliente();
+        handler.Responder = _ => Json("""{"message":"forbidden"}""", HttpStatusCode.Forbidden);
+
+        var error = await Assert.ThrowsAsync<MercadoLibreApiException>(() => cliente.GetMessageAsync("tk", "abc"));
+        Assert.Equal(HttpStatusCode.Forbidden, error.StatusCode);
     }
 }

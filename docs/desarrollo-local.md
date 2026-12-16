@@ -21,6 +21,27 @@ dotnet user-secrets set "Admin:Password" "<contraseña propia>" --project TheBur
 
 Con `Database:InitializeOnStartup=false`, arrancar **no** migra ni siembra, y **tampoco avisa** si a la base le faltan migraciones. Por eso se usa el lanzador.
 
+### AutoMapper
+
+En desarrollo **no hace falta clave**. AutoMapper funciona igual y solo registra un aviso al arrancar: `LuckyPennySoftware.AutoMapper.License … allowed for development and testing`. La clave Community es para la instalación real ([licencias.md](cierre-final/licencias.md) §2 y §3).
+
+Si el propietario quiere usar en esta PC la clave ya registrada (por ejemplo, para que no aparezca el aviso), va en user-secrets. No se escribe en la línea de comandos, porque queda en el historial de PowerShell. Se pega en una pregunta oculta:
+
+```powershell
+$s = Read-Host 'Clave de AutoMapper' -AsSecureString
+@{ AUTOMAPPER_LICENSE_KEY = [Net.NetworkCredential]::new('', $s).Password } | ConvertTo-Json | dotnet user-secrets set --project TheBuryProyect.csproj
+Remove-Variable s
+```
+
+`dotnet user-secrets set` con JSON en la entrada **agrega** la clave y conserva los otros secretos. Para comprobar que está cargada sin mostrar su valor (no usar `dotnet user-secrets list`, que lo imprime):
+
+```powershell
+$id = ([xml](Get-Content TheBuryProyect.csproj)).Project.PropertyGroup.UserSecretsId | Where-Object { $_ } | Select-Object -First 1
+(Get-Content "$env:APPDATA\Microsoft\UserSecrets\$id\secrets.json" -Raw | ConvertFrom-Json).PSObject.Properties.Name -contains 'AUTOMAPPER_LICENSE_KEY'   # True o False
+```
+
+Con la clave cargada, el aviso de «development and testing» deja de aparecer. Si aparece un aviso de clave inválida o vencida, la clave no corresponde o hay que renovarla ([licencias.md](cierre-final/licencias.md) §4). Para quitarla: `dotnet user-secrets remove AUTOMAPPER_LICENSE_KEY --project TheBuryProyect.csproj`. Los user-secrets se guardan sin cifrar en el perfil de Windows: sirven para esta PC, no para el servidor.
+
 ### Base nueva
 
 Solo para una base **nueva y vacía** (nunca una con datos). La base debe **existir**: si no existe, `--migrate` termina con error.

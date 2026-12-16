@@ -116,7 +116,7 @@ docker compose ps        # confirmar que son los contenedores del piloto antes d
 3. `scripts/backup/backup.sh all` y `scripts/backup/restore-test.sh` (ambos deben terminar en 0). Anotar el nombre del `.bak` full. Con `app` ya detenida, el respaldo **no** la vuelve a levantar.
 4. **Justo antes de migrar:** `scripts/deploy/escrituras.sh verificar --env-file "$ENVF" --project "$PROY"`. Si falla, algo escribió: `descongelar`, `congelar` y repetir el paso 3.
 5. `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate`. Sin la variable falla cerrado (exit 1, nada modificado).
-6. Preflight SQL: 164 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo (observado una vez: 2 sesiones inactivas por más de un minuto).
+6. Preflight SQL: 164 migraciones, huella de conteos idéntica, dolarización sin activar. Si informa sesiones del usuario de migraciones ya terminado, esperar y repetir; **no** saltear el bloqueo. Desde la corrección L1 (`migrate` sin MARS en `docker-compose.yml`) no deberían aparecer. Antes, `migrate` con MARS podía dejar una sesión huérfana que no se iba esperando: se observó más de 4 minutos ([checklist-infraestructura.md](../cierre-final/checklist-infraestructura.md) A4).
 7. `scripts/deploy/escrituras.sh descongelar --env-file "$ENVF" --project "$PROY"` y luego `scripts/deploy/deploy.sh --image <tag> --env-file "$ENVF" --project "$PROY"` (repite `migrate` sin la variable, 0 pendientes, y reemplaza `app`; health y smoke).
 8. Confirmar que ni `.env` ni el compose contienen la variable. Permisos según §7.
 
@@ -215,9 +215,11 @@ Activación comercial (**fuera del alcance del despliegue**), en este orden: (1)
 | C-13 y VP-06: diferencia de cambio, tratamiento fiscal | Pendiente | Solo se registran datos; no hay IVA, notas ni asientos | Contador |
 | VP-07: devoluciones y notas de crédito de ventas en USD | **Bloqueadas** en `DevolucionService` | Mensaje explícito | Contador + propietario |
 | Factura *quote*, mención fiscal | Pendiente | Sin emisión fiscal en dólares | Contador |
-| Pagos mixtos, cuenta corriente y cheques en USD | Bloqueados (D49-04) | Mensaje explícito | Propietario + contador |
+| Cuenta corriente y cheques en USD | Bloqueados (D49-04) | Mensaje explícito | Propietario + contador |
 | Convertir y confirmar en un paso desde el cotizador en USD | Bloqueado | Se convierte sin confirmar | Propietario |
 | Cancelación anticipada, acuerdos y refinanciaciones en USD (C-06, C-09) | Sin habilitar | Sin camino | Asesor |
+
+Los pagos mixtos dejaron de estar bloqueados en la etapa 2 de dolarización (decisión 4, [etapa-2.md](etapa-2.md)): «Pesos y dólares» al confirmar, aceptado en pantalla el 2026-12-16.
 
 ## 12. Autorizaciones
 

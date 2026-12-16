@@ -16,9 +16,9 @@ silenciosamente a otra versión. Los prefijos siguientes identifican esos digest
 | Runtime base | `dotnet/aspnet:10.0` | mismo tag + digest `e4f02c02f087…` (10.0.16) | Digest |
 | SDK build | `dotnet/sdk:10.0` | mismo tag + digest `aff8e56307cc…` (10.0.405) | Digest, compatible con global.json |
 | db / db-init | `mssql/server:2022-latest` | `mssql/server@sha256:4402d880dd4c…` (16.0.4295.3) | Digest |
-| caddy | `caddy:2-alpine` | mismo tag + digest `de23def33b17…` (2.11.4) | Digest |
-| backup-files / restore-files | `alpine:3` | mismo tag + digest `294b683cb724…` | Digest; sin cambiar procedimientos |
-| backup-offsite / restore-offsite | `rclone/rclone:1` | mismo tag + digest `45401ad7410d…` (1.75.1) | Digest; sin cambiar procedimientos |
+| caddy | `caddy:2-alpine` | mismo tag + digest `003a97808e78…` (2.11.9) | Digest |
+| backup-files / restore-files | `alpine:3` | mismo tag + digest `deacde40308b…` (3.25.1) | Digest; sin cambiar procedimientos |
+| backup-offsite / restore-offsite | `rclone/rclone:1` | mismo tag + digest `62dae32d3bf7…` (1.76.1) | Digest; sin cambiar procedimientos |
 
 `:local` es comodidad de desarrollo, **no una etiqueta de release**. En producción definir `ERP_IMAGE`
 con una etiqueta nueva antes del build y conservar su ID/digest. Un reinicio no descarga ni reconstruye.

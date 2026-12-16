@@ -39,7 +39,7 @@ Arnés: 47 PASS, 0 FAIL, con el repo en `/mnt/d` (aviso de lentitud, no fallo). 
 5. **Repo en `/mnt/c` o `/mnt/d` (9p) en Windows 11**: lento y sin permisos POSIX; el arnés avisa. En el servidor, clonar dentro del sistema de archivos de Linux (`~/…`); SQL Server y los respaldos ya viven en volúmenes/ext4.
 6. **Bit ejecutable**: `scripts/backup/test-offsite-sftp.sh` estaba en modo 100644 en el índice; corregido (solo el modo, sin tocar su contenido, para no colisionar con #308).
 7. **Job `windows-scripts` de CI es `continue-on-error: true`**: sus fallos no bloquean. Las tres pruebas PowerShell relevantes pasan hoy en Windows 11 real; queda como **decisión** quitar `continue-on-error` (no se cambió: depende de la estabilidad del runner `windows-latest`, no medible desde acá).
-8. **`production-qa`** (imagen usada por `isolated_smoke.py`) ya existía localmente y es anterior a `main`: el smoke valida el monitor, no la versión actual de la app.
+8. **`production-qa`** (imagen usada por `isolated_smoke.py`) ya existía localmente y es anterior a `main`: el smoke valida el monitor, no la versión actual de la app. Desde el 2026-12-16 la imagen se elige con `BURY_SMOKE_IMAGE` ([monitoreo-alertas.md](monitoreo-alertas.md)); sin la variable sigue usando `production-qa`. El smoke no corre en el CI: allí corre `test_monitor.py`.
 
 ## 4. Adaptaciones por plataforma (lo que NO es común)
 

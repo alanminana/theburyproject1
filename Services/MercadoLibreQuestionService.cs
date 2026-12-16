@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Models.DTOs;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services
@@ -199,81 +201,80 @@ namespace TheBuryProject.Services
                 envioReal ? "Respuesta enviada a Mercado Libre." : "Respuesta simulada guardada localmente.");
         }
 
-        public async Task<int?> RegistrarDesdeWebhookAsync(
-            long questionId, int accountId, string? resource, MercadoLibreConfiguracion config, CancellationToken ct = default)
+        /// <summary>Texto con el que quedaba una pregunta notificada que no se había podido leer en Mercado Libre.</summary>
+        internal const string TextoPendiente = "(pregunta recibida; texto pendiente de obtener desde Mercado Libre)";
+
+        public async Task<MercadoLibreWebhookRegistro> RegistrarDesdeWebhookAsync(
+            long questionId, int accountId, MercadoLibreConfiguracion config, CancellationToken ct = default)
         {
-            // Idempotencia por QuestionId.
+            // Idempotencia por QuestionId: una pregunta simulada o ya completa no se vuelve a pedir. Una que quedó sin
+            // texto (registrada antes de verificar las notificaciones) se completa cuando la notificación vuelve a llegar.
             var existente = await _context.MercadoLibreQuestions
                 .FirstOrDefaultAsync(q => q.QuestionId == questionId, ct);
 
-            if (existente is not null)
-                return existente.Id;
+            if (existente is not null && (existente.EsSimulada || existente.TextoPregunta != TextoPendiente))
+                return MercadoLibreWebhookRegistro.Incorporado(existente.Id);
 
-            string? itemId = null;
-            string? texto = null;
-            long? meliUserId = null;
-            DateTime fecha = DateTime.UtcNow;
-            string? rawJson = JsonSerializer.Serialize(new { resource, recibidoUtc = DateTime.UtcNow });
+            if (config.ModoSimulacion)
+                return MercadoLibreWebhookRegistro.Descartado(MercadoLibreVerificacionWebhook.NotaModoSimulacion);
 
-            // Solo en modo real consultamos la API para completar el texto.
-            if (!config.ModoSimulacion)
+            var sellerId = await _context.MercadoLibreAccounts
+                .Where(a => a.Id == accountId && a.Activa)
+                .Select(a => (long?)a.MeliUserId)
+                .FirstOrDefaultAsync(ct);
+
+            if (sellerId is null)
+                return MercadoLibreWebhookRegistro.Descartado($"La cuenta {accountId} no está activa; no se incorpora.");
+
+            MeliQuestionDto? dto;
+            try
             {
-                try
-                {
-                    var token = await _authService.GetValidAccessTokenAsync(accountId, ct);
-                    var dto = await _apiClient.GetQuestionAsync(token, questionId, ct);
-                    if (dto is not null)
-                    {
-                        itemId = dto.ItemId;
-                        texto = dto.Text;
-                        meliUserId = dto.From?.Id;
-                        if (dto.DateCreated.HasValue) fecha = dto.DateCreated.Value.UtcDateTime;
-                        rawJson = JsonSerializer.Serialize(dto);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex,
-                        "No se pudo obtener la pregunta {QuestionId} desde Mercado Libre; se guarda pendiente.", questionId);
-                }
+                var token = await _authService.GetValidAccessTokenAsync(accountId, ct);
+                dto = await _apiClient.GetQuestionAsync(token, questionId, ct);
+            }
+            catch (MercadoLibreApiException ex) when (MercadoLibreVerificacionWebhook.EsRechazoDefinitivo(ex))
+            {
+                return MercadoLibreWebhookRegistro.Descartado(
+                    $"Mercado Libre rechazó la lectura de la pregunta {questionId} (status {(int)ex.StatusCode!.Value}); no se incorpora.");
             }
 
-            var listingId = itemId is null
-                ? (int?)null
+            if (dto is null || dto.Id != questionId)
+                return MercadoLibreWebhookRegistro.Descartado($"Mercado Libre no tiene la pregunta {questionId}; no se incorpora.");
+
+            if (dto.SellerId != sellerId)
+                return MercadoLibreWebhookRegistro.Descartado(
+                    $"La pregunta {questionId} no es de la cuenta notificada; no se incorpora.");
+
+            var listing = dto.ItemId is null
+                ? null
                 : await _context.MercadoLibreListings
-                    .Where(l => l.ItemId == itemId)
-                    .Select(l => (int?)l.Id)
+                    .Where(l => l.ItemId == dto.ItemId && l.AccountId == accountId)
+                    .Select(l => new { l.Id, l.ProductoId })
                     .FirstOrDefaultAsync(ct);
 
-            var productoId = itemId is null
-                ? (int?)null
-                : await _context.MercadoLibreListings
-                    .Where(l => l.ItemId == itemId)
-                    .Select(l => l.ProductoId)
-                    .FirstOrDefaultAsync(ct);
-
-            var pregunta = new MercadoLibreQuestion
+            var pregunta = existente ?? new MercadoLibreQuestion
             {
-                AccountId = accountId,
                 QuestionId = questionId,
-                ListingId = listingId,
-                ItemId = itemId,
-                ProductoId = productoId,
-                MeliUserId = meliUserId,
-                TextoPregunta = string.IsNullOrWhiteSpace(texto)
-                    ? "(pregunta recibida; texto pendiente de obtener desde Mercado Libre)"
-                    : Truncar(texto.Trim(), 2000),
                 Estado = MercadoLibreQuestionEstado.Pendiente,
-                FechaPreguntaUtc = fecha,
                 EsSimulada = false,
-                RawJson = rawJson,
                 CreatedBy = "Sistema (webhook)"
             };
 
-            _context.MercadoLibreQuestions.Add(pregunta);
+            pregunta.AccountId = accountId;
+            pregunta.ItemId = dto.ItemId;
+            pregunta.ListingId = listing?.Id;
+            pregunta.ProductoId = listing?.ProductoId;
+            pregunta.MeliUserId = dto.From?.Id;
+            pregunta.TextoPregunta = string.IsNullOrWhiteSpace(dto.Text) ? TextoPendiente : Truncar(dto.Text.Trim(), 2000);
+            pregunta.FechaPreguntaUtc = dto.DateCreated?.UtcDateTime ?? pregunta.FechaPreguntaUtc;
+            pregunta.RawJson = JsonSerializer.Serialize(dto);
+
+            if (existente is null)
+                _context.MercadoLibreQuestions.Add(pregunta);
+
             await _context.SaveChangesAsync(ct);
 
-            return pregunta.Id;
+            return MercadoLibreWebhookRegistro.Incorporado(pregunta.Id);
         }
 
         private void RegistrarLog(int accountId, string operacion, bool exito, string detalle, string usuario)

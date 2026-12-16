@@ -32,12 +32,15 @@ namespace TheBuryProject.Services.Interfaces
             int orderId, string texto, bool confirmarReal, string usuario, CancellationToken ct = default);
 
         /// <summary>
-        /// Idempotente por MessageId. Crea/actualiza un mensaje a partir de un
-        /// webhook. En simulación guarda pendiente con el resource (no llama a ML).
+        /// Incorpora a la bandeja un mensaje notificado por webhook solo después de leerlo en Mercado Libre
+        /// (GET /messages/{id}) con el token de la cuenta y comprobar que la cuenta participa en él. La orden sale de los
+        /// recursos del mensaje verificado, nunca de la notificación. Idempotente por MessageId: un mensaje ya completo no
+        /// se vuelve a pedir; uno que quedó sin texto se completa. Un mensaje inexistente o ajeno no crea nada y devuelve la
+        /// nota; un error temporal de la API se propaga para que el procesador reintente. Con ModoSimulacion activo no se
+        /// llama a la API y la notificación no se incorpora.
         /// </summary>
-        Task<int?> RegistrarDesdeWebhookAsync(
-            string messageId, int accountId, string? resource, long? meliOrderId,
-            MercadoLibreConfiguracion config, CancellationToken ct = default);
+        Task<MercadoLibreWebhookRegistro> RegistrarDesdeWebhookAsync(
+            string messageId, int accountId, MercadoLibreConfiguracion config, CancellationToken ct = default);
     }
 
     /// <summary>Filtros canónicos del listado de mensajes.</summary>

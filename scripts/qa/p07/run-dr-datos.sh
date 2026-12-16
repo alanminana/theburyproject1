@@ -32,7 +32,7 @@ RAND="$(openssl rand -hex 3)"; PA="buryp07${RAND}"; PB="buryp07$(openssl rand -h
 T="$(mktemp -d)"; chmod 700 "$T"
 pw() { openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20; }
 freeport() { python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1]);s.close()"; }
-ALPINE='alpine:3@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6'
+ALPINE='alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e'
 SA="Sa$(pw)#9a"; ADM="Adm$(pw)#3d"
 mkenv() { # mkenv <archivo> <backup_dir> <subred>
   cat > "$1" <<EOF

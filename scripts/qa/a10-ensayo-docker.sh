@@ -6,7 +6,7 @@
 #   M1  145 -> 164: migrate de la imagen nueva SIN autorizacion de fase 4 falla cerrado (nada cambia); con ella aplica 19 migraciones,
 #       la huella de datos se conserva y la instalacion queda DESAUTORIZADA por defecto.
 #   M2  163 -> 164: idem desde el esquema de la dolarizacion sin A10 (imagen de main).
-#   M3  preflight SQL de la fase 6 en cada estado (145, 163, 164) sin BLOQUEO.
+#   M3  preflight SQL de la fase 6 en cada estado (145, 163, 164) sin BLOQUEO; tras cada B-1, el migrate no deja sesiones abiertas.
 #   R   rollback.sh completo contra Docker: sin operaciones en dolares (se acepta), con operaciones y destino sin etiqueta (se rechaza con
 #       exit 9, la app actual sigue sana y la base no cambia) y con operaciones y destino que declara soporte (se acepta).
 #
@@ -27,7 +27,7 @@ TMP="$(mktemp -d)"; FAIL=0; P=""; ENVF=""
 rnd() { openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | cut -c1-20; }
 ok()  { echo "  PASS  $*"; }
 bad() { echo "  FAIL  $*"; FAIL=$((FAIL+1)); }
-DB="TheBuryProjectDb"
+DB="TheBuryProjectDb"; MIG_USER="erp_mig"
 DC() { docker compose --progress quiet --env-file "$ENVF" -p "$P" -f "$REPO/docker-compose.yml" "$@"; }
 SQL() { DC exec -T db bash -c "SQLCMDPASSWORD=\"\$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d $DB -I -h -1 -W -s '|' -b -Q \"SET NOCOUNT ON; $1\"" 2>&1; }
 SQLF() { DC exec -T db bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$0" -I -b -f 65001 -h -1 -W -s "|" -i /dev/stdin' "$DB" < "$1" 2>&1 | tr -d '\r'; }
@@ -43,7 +43,7 @@ MSSQL_SA_PASSWORD=$SA
 MSSQL_DATABASE=$DB
 ERP_DB_USER=erp_app
 ERP_DB_PASSWORD=$DBP
-ERP_MIGRATION_USER=erp_mig
+ERP_MIGRATION_USER=$MIG_USER
 ERP_MIGRATION_PASSWORD=$MP
 MSSQL_PID=Developer
 ADMIN_EMAIL=admin-prueba@example.invalid
@@ -65,18 +65,38 @@ migrar() { # migrar <imagen> [--fase4] -> rc de migrate
 }
 n_hist() { escalar "SELECT COUNT(*) FROM __EFMigrationsHistory"; }
 huella_hash() { SQLF scripts/sql/dolarizacion-f6-huella-datos.sql | grep -vE '^(TOTAL|__EFMigrationsHistory\|)' | sort | sha256sum | cut -c1-16; }
-preflight() { # preflight <estado>: sin BLOQUEO. Reintenta mientras el unico bloqueo sea una sesion del migrate que termina (ver el procedimiento de la fase 6, paso 6).
-  local out i
-  for i in $(seq 1 12); do
-    out="$(SQLF scripts/sql/dolarizacion-f6-preflight.sql)"
-    echo "$out" | grep '^BLOQUEO' | grep -qv 'Sesiones activas' && break
+# Sesiones ajenas con el mismo criterio que el control «Sesiones activas» del preflight: login|estado|transacciones|programa|equipo.
+sesiones_ajenas() { SQL "SELECT CONCAT(s.login_name,'|',s.status,'|',s.open_transaction_count,'|',s.program_name,'|',s.host_name) FROM sys.dm_exec_sessions s WHERE s.is_user_process = 1 AND s.session_id <> @@SPID AND (s.database_id = DB_ID() OR EXISTS (SELECT 1 FROM sys.dm_tran_locks l WHERE l.request_session_id = s.session_id AND l.resource_database_id = DB_ID()) OR EXISTS (SELECT 1 FROM sys.dm_tran_session_transactions st JOIN sys.dm_tran_database_transactions dt ON dt.transaction_id = st.transaction_id WHERE st.session_id = s.session_id AND dt.database_id = DB_ID()))" | tr -d '\r'; }
+preflight() { # preflight <estado>: RESULTADO GO, sin BLOQUEO.
+  # Solo se reintenta (procedimiento de la fase 6, paso 6) si el unico BLOQUEO son sesiones ajenas y todas son del login de migraciones,
+  # inactivas y sin transaccion abierta: un migrate que termina. Como mucho 60 s: una sesion huerfana no se va esperando (se vio pasar los
+  # 4 minutos, L1); cualquier otro bloqueo o sesion falla en el acto.
+  local out ses t0=$SECONDS t r=0
+  while :; do
+    out="$(SQLF scripts/sql/dolarizacion-f6-preflight.sql)"; ses=""
     echo "$out" | grep -q '^BLOQUEO' || break
-    sleep 5
+    echo "$out" | grep '^BLOQUEO' | grep -qvE '^BLOQUEO\|Sesiones activas\|[0-9]+ sesion\(es\) ajena\(s\)' && break
+    ses="$(sesiones_ajenas)"
+    [ -n "$ses" ] && echo "$ses" | grep -qv "^$MIG_USER|sleeping|0|" && break
+    [ $((SECONDS - t0)) -ge 60 ] && break
+    sleep 5; r=$((r + 1))
   done
+  t=$((SECONDS - t0))
   echo "$out" | grep -E "Historial de migraciones" | sed 's/^/        /'
-  if echo "$out" | grep -q '^BLOQUEO'; then bad "preflight $1: hay BLOQUEO"; echo "$out" | grep '^BLOQUEO' | sed 's/^/        /'; else ok "preflight SQL fase 6 en $1: sin BLOQUEO"; fi
+  if echo "$out" | grep -q '^BLOQUEO' || ! echo "$out" | grep -q '^RESULTADO: GO'; then
+    bad "preflight $1: NO-GO tras $r reintentos ($t s)"; echo "$out" | grep -E '^(BLOQUEO|RESULTADO|Msg )' | sed 's/^/        /'
+    [ -n "$ses" ] && echo "$ses" | sed 's/^/        sesion ajena: /'
+  else ok "preflight SQL fase 6 en $1: GO, sin BLOQUEO ($r reintentos)"; fi
 }
-trap 'baja; if [ "$KEEP" = 0 ]; then rm -rf "$TMP"; fi; echo "limpieza hecha"' EXIT
+# Terminado el contenedor, no queda ninguna sesion del login de migraciones (su cadena va sin MARS en docker-compose.yml, ver L1).
+cierre_migrate() { local n i
+  for i in $(seq 0 10); do n="$(escalar "SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND login_name = '$MIG_USER'")"; [ "$n" = "0" ] && break; sleep 1; done
+  if [ "$n" = "0" ]; then ok "$1: el migrate no dejo sesiones abiertas (${i} s)"
+  else bad "$1: quedan $n sesion(es) del login de migraciones tras terminar el migrate"
+    SQL "SELECT CONCAT(login_name,'|',status,'|',program_name,'|',host_name) FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND login_name = '$MIG_USER'" | tr -d '\r' | sed 's/^/        sesion: /'; fi
+}
+IMGSOP=""
+trap 'baja; [ -n "$IMGSOP" ] && docker rmi "$IMGSOP" >/dev/null 2>&1; if [ "$KEEP" = 0 ]; then rm -rf "$TMP"; fi; echo "limpieza hecha"' EXIT
 
 verificar_desautorizada() {
   local a; a="$(escalar "SELECT CAST(InstalacionDolaresAutorizada AS int) FROM ConfiguracionesMoneda")"
@@ -103,6 +123,7 @@ migrar "$IMGNEW"; RC=$?
 [ "$(huella_hash)" = "$H0" ] && ok "sin autorizacion: la huella de datos no cambio" || bad "sin autorizacion: la huella cambio"
 echo "  -- imagen nueva CON autorizacion de la fase 4"
 migrar "$IMGNEW" --fase4 && ok "B-1 145 -> 164 termina en 0" || bad "B-1 145 -> 164 falla"
+cierre_migrate "B-1 145 -> 164"
 N164="$(n_hist)"; echo "        migraciones en la base: $N164"
 [ "$N164" = "$((N145 + 19))" ] && ok "se aplicaron 19 migraciones ($N145 -> $N164)" || bad "esperado $((N145 + 19)), hay $N164"
 [ "$(escalar "SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId LIKE '%Moneda_A10_AutorizacionInstalacionDolares'")" = "1" ] && ok "la migracion A10 figura en el historial" || bad "falta la migracion A10"
@@ -126,6 +147,7 @@ migrar "$IMGNEW"; RC=$?
 [ "$(huella_hash)" = "$H1" ] && ok "sin autorizacion: la huella de datos no cambio" || bad "sin autorizacion: la huella cambio"
 echo "  -- imagen nueva CON autorizacion de la fase 4"
 migrar "$IMGNEW" --fase4 && ok "B-1 163 -> 164 termina en 0" || bad "B-1 163 -> 164 falla"
+cierre_migrate "B-1 163 -> 164"
 [ "$(n_hist)" = "$((M163 + 1))" ] && ok "se aplico 1 migracion ($M163 -> $(n_hist))" || bad "esperado $((M163 + 1)), hay $(n_hist)"
 verificar_desautorizada
 preflight "164"

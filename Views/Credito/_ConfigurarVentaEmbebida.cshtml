@@ -274,14 +274,17 @@
                     <div class="kv-row"><dt>Gastos administrativos</dt><dd class="num" id="plan-gastos">$ 0,00</dd></div>
                     <div class="kv-row"><dt>Cuotas sin recargo</dt><dd id="plan-cuotas-sin-recargo">Ninguna</dd></div>
                 </dl>
-                <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px;margin-top:.75rem" tabindex="0" role="region" aria-label="Detalle por cuota">
+                <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px;margin-top:.75rem" tabindex="0" role="region" aria-label="Detalle por cuota" data-plan-cuotas-wrap>
                     <table class="tbl" id="plan-cuotas-tabla">
                         <thead>
                             <tr>
-                                <th>N°</th>
-                                <th style="text-align:right">Capital</th>
-                                <th style="text-align:right">Recargo</th>
-                                <th style="text-align:right">Total</th>
+                                <th scope="col">N°</th>
+                                <th scope="col" style="text-align:right" data-col-sec>Capital</th>
+                                <th scope="col" style="text-align:right" data-col-sec>Recargo</th>
+                                @* renderTablaCuotas agrega la celda de gastos cuando el plan (en dólares) los financia: sin este encabezado
+                                   la fila quedaba con una celda más que la cabecera. Oculto por defecto, igual que en ConfigurarVenta_tw. *@
+                                <th scope="col" style="text-align:right" class="hidden" data-col-gastos data-col-sec>Gastos</th>
+                                <th scope="col" style="text-align:right">Total</th>
                             </tr>
                         </thead>
                         <tbody id="plan-cuotas-tabla-body"></tbody>

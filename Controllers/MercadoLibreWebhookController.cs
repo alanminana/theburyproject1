@@ -89,8 +89,7 @@ namespace TheBuryProject.Controllers
                     if (root.TryGetProperty("resource", out var resource) && resource.ValueKind == JsonValueKind.String)
                         evento.Resource = Truncar(resource.GetString(), 300) ?? string.Empty;
 
-                    if (root.TryGetProperty("user_id", out var userId)
-                        && userId.ValueKind == JsonValueKind.Number && userId.TryGetInt64(out var meliUserId))
+                    if (root.TryGetProperty("user_id", out var userId) && LeerUserId(userId) is { } meliUserId)
                         evento.MeliUserId = meliUserId;
 
                     if (root.TryGetProperty("attempts", out var attempts)
@@ -119,6 +118,19 @@ namespace TheBuryProject.Controllers
 
             return Ok();
         }
+
+        /// <summary>
+        /// La documentación oficial de Mercado Libre muestra el <c>user_id</c> como número en la mayoría de los tópicos y como texto en
+        /// otros (<c>questions</c>, <c>price_to_win</c>). Se aceptan los dos, solo si es un entero sin signo ni espacios. La autenticidad
+        /// no cambia: el procesamiento exige que ese <c>user_id</c> sea el de una cuenta propia activa (OP-11).
+        /// </summary>
+        private static long? LeerUserId(JsonElement valor) => valor.ValueKind switch
+        {
+            JsonValueKind.Number when valor.TryGetInt64(out var numero) => numero,
+            JsonValueKind.String when long.TryParse(valor.GetString(), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var numero) => numero,
+            _ => null
+        };
 
         private static string? Truncar(string? valor, int max) =>
             valor is null ? null : (valor.Length <= max ? valor : valor[..max]);

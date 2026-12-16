@@ -87,12 +87,13 @@ Dentro de `$LAB` se clona el commit que se quiere probar (`git clone --depth 1`)
 | Actualización 145 → 164 | En Docker y en LocalDB: sin la autorización falla y no aplica nada. Con B-1 llega a 164, y repetirla no cambia nada. Se quitan 0 permisos y se agregan 33 | [V] | A3 |
 | Permisos: limpia frente a actualizada | Solo difieren en `Vendedor` `ventas.invoice`. Con `permisos-circuito-venta.ps1` quedan iguales, y su reversión deja la base como estaba | [V] | A3 |
 | Reversión | Docker: `rollback.sh` R1 a R4 bien. LocalDB: restaurar el respaldo devuelve la base a 145 idéntica | [V] | A4 |
-| Preflight de la ventana en el ensayo A10 | **Falla por una sesión ajena** que queda abierta después del `migrate` (2 corridas: 1 y 2 FAIL) | [V] | A4, pendiente L1 |
+| Preflight de la ventana en el ensayo A10 | **Resuelto (L1).** La «sesión ajena» era una sesión huérfana que dejaba `migrate` con MARS. Con `migrate` sin MARS: 2 corridas del ensayo sin fallos, 0 sesiones y 0 reintentos | [V] | A4 |
 | Esquema físico | Las bases limpia y actualizada coinciden: 0 nuevas, 0 resueltas, 163 conocidas, y 0 diferencias entre ellas. `EsquemaSqlServerTests` 7/7 | [V] | A5 |
 | Diagnósticos de documentos y de unidades con serie | DIAG-DOC-01, DIAG-UNI-01 y DEF01-SQL-01 en RCSI 0 y 1; contrato de solo lectura y verificador de archivos | [CI] | A6 |
 | Usuarios, permisos y recuperación de acceso | Ensayo P-03: 23 OK y 2 informativos. Último SuperAdmin SA-00 a SA-10 en CI | [V] [CI] | A7 |
 | Respaldo, restauración y recuperación | `respaldo-local.ps1` Respaldar y Probar bien. Independencia del equipo en Docker Desktop 48/48 | [V] | A8 |
 | AutoMapper | Sin clave: solo el aviso de «development and testing», sin errores | [V] | A9 |
+| Cierre operativo local (OP-03, OP-04, OP-06 a OP-10 y T2-08) | Parche de seguridad listo y sin desplegar, con Caddy, rclone y alpine actualizados (OP-03); glibc del anfitrión y SQL Server a decisión del propietario (OP-04); cuentas de prueba y SuperAdmin de recuperación ensayados (OP-07); firewall y monitor simulados en aislamiento, con la prueba en Docker-in-Docker arreglada; CSP sin violaciones con `Enforce` y piloto P-07 con V2 131/131 (OP-10); documentos recuperados desde el respaldo | [V] | A12 |
 
 ## A2. Instalación limpia
 
@@ -203,7 +204,41 @@ En los tres casos, el único BLOQUEO es «Sesiones activas: 1 sesión ajena». P
 
 Una reproducción aislada (145 y B-1, 36 muestras en 3 minutos) no mostró ninguna sesión: el fenómeno es intermitente. [activacion-comercial-a10.md](../dolarizacion/activacion-comercial-a10.md) lo prevé, pero dice «unos segundos»; en Docker Desktop llegó a unos 2 minutos.
 
-No afecta datos. En una ventana real el operador espera y repite el preflight, sin saltear el bloqueo ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5, paso 6). Queda como pendiente L1.
+No afecta datos. Quedó como pendiente L1 y se resolvió (abajo). Los «2 minutos» resultaron no ser un tope: con más corridas, la sesión siguió más de 4 minutos.
+
+**Resolución de L1: `migrate` sin MARS** [V] (commit `987574c5`, integrado en la consolidación final del 2026-12-16):
+
+Causa. Con `MultipleActiveResultSets=true`, SQL Server 2022 (Linux) a veces conserva la sesión del usuario de migraciones después de que el proceso terminó:
+
+- La sesión queda `sleeping` y sigue en `sys.dm_exec_connections` (transporte TCP, sin conexiones MARS hijas), pero el contenedor de SQL Server ya no tiene ningún socket para ese cliente (`/proc/net/tcp`). Una conexión viva de control sí aparece, como ESTABLISHED.
+- En la captura de paquetes, esas conexiones cerraron con un FIN del cliente seguido enseguida de un RST, sin FIN del servidor. Lo normal es un FIN de cada lado (151 de las 164 conexiones del `migrate` en la captura). Cerraron con FIN y RST 13, y dos de ellas quedaron huérfanas.
+- No se va esperando: duró más de 4 minutos, hasta que el ensayo bajó la base. Por eso alargar la espera del preflight no lo resuelve; una espera de 180 s también falló.
+
+Medición. Se corrió `migrate` muchas veces sobre una base descartable, por el camino rechazado y por el exitoso, alternando las variantes:
+
+| `migrate` | Corridas que dejaron una sesión huérfana |
+|---|---|
+| Con MARS (como estaba) | 13 de 102 |
+| Sin MARS | 0 de 70 |
+
+Descartado: vaciar el pool de SqlClient al salir (`SqlConnection.ClearAllPools()`). Dejó sesiones huérfanas igual que sin el cambio (3 de 16 en cada imagen), y dos de tres corridas del ensayo con esa imagen fallaron. No se dejó.
+
+Cambio:
+
+- `docker-compose.yml`: la cadena de `migrate` va con `MultipleActiveResultSets=false`. `migrate` no usa MARS; la app no cambia.
+- `scripts/qa/a10-ensayo-docker.sh`:
+  - el preflight pasa solo con `RESULTADO: GO` y sin BLOQUEO;
+  - reintenta solo si todas las sesiones ajenas son del login de migraciones, inactivas y sin transacción, y como mucho 60 s; cualquier otro caso falla en el acto;
+  - después de cada B-1 verifica que no quede ninguna sesión del login de migraciones;
+  - borra la etiqueta `a10-soporte-*` que creaba y dejaba.
+
+Verificación:
+
+- Control: la imagen de `ed0c618e` con la cadena anterior y el script nuevo. Dio 2 FAIL en 163 → 164: la sesión siguió abierta 4 min 17 s y el preflight falló cerrado después de 180 s.
+- Con el cambio, dos corridas del ensayo A10. La imagen tenía el código de `ed0c618e`, porque el cambio está en el compose y no en la imagen. Resultado: 45 PASS y 0 FAIL cada una, en 197 s y 211 s. Después de cada B-1 no quedó ninguna sesión, y ningún preflight necesitó reintentos. En el registro de sesiones, ninguna sesión de `migrate` sobrevivió a su contenedor.
+- `instalacion-limpia.sh`, porque la instalación usa el mismo `migrate`: 164 migraciones, 1 SuperAdmin y ningún dato de negocio, en 67 s.
+
+La app también usa MARS. En los registros, al reemplazar su contenedor durante la reversión quedaron sesiones `erp_app` sin contenedor hasta que se bajó la base. En una ventana real no bloquean: `escrituras.sh congelar` detiene la app, deshabilita su login y cierra sus sesiones antes del preflight. No se cambió.
 
 ## A5. Esquema físico
 
@@ -331,7 +366,7 @@ Ninguno bloquea el desarrollo.
 
 | # | Pendiente | Propuesta | Quién |
 |---|---|---|---|
-| L1 | Sesión ajena después del `migrate` en Docker Desktop (A4): el preflight del ensayo A10 falla de forma intermitente | Hay dos opciones:<br>(a) alargar la espera del preflight en `a10-ensayo-docker.sh` a unos 180 s;<br>(b) probar si se evita cerrando las conexiones al terminar `--migrate` (`SqlConnection.ClearAllPools()`); la causa no está confirmada.<br>La (b) es un cambio de código: va en su propia tanda, con varias corridas del ensayo A10. Ajustar después «unos segundos» en `activacion-comercial-a10.md` | Decisión técnica; no se aplicó nada |
+| L1 | Sesión ajena después del `migrate` (A4) | **Resuelto** [V]: `migrate` sin MARS en `docker-compose.yml` y preflight del ensayo más estricto (A4). Commit `987574c5`, integrado en la consolidación final del 2026-12-16 | — |
 | L2 | Integración de Docker Desktop con WSL rota desde el 08/12 (A0) | Reiniciar Docker Desktop o volver a activar la integración cuando ninguna terminal lo esté usando. Hasta entonces, el contenedor auxiliar de A0 | Propietario o la terminal que coordine Docker |
 | L3 | Un `.bak` de Docker no se restaura en la LocalDB (A8) | Documentado; no hay que corregir nada | — |
 
@@ -345,9 +380,60 @@ En `D:\git\QA-AUDITORIA\infra-local-20261216\`, fuera del repositorio y sin cont
 | `docker\instalacion-limpia.log`, `docker\limpia\` | Las dos instalaciones limpias y los permisos de la limpia |
 | `docker\actualizacion.log`, `docker\actualizacion\` | Actualización 145 → 164: `migrate` por etapas, permisos 145, 164 y agregados, y log de la app |
 | `docker\a10-ensayo.log`, `docker\a10-ensayo-2.log`, `docker\sesion\` | Las dos corridas del ensayo A10, la reproducción aislada y el registro de sesiones |
+| `l1\` | L1: el control con la imagen anterior, las corridas con el pool vaciado y las finales sin MARS (`a10-*.log` y sus `vigia-*.log`), las reproducciones (`repro-*.log`, con la captura de FIN y RST en `repro-4-tcp.log`), la instalación limpia y el build |
 | `docker\host-independence.log`, `docker\host-independence\` | Independencia del equipo: instalación, respaldo, restauraciones y perfil del equipo |
 | `esquema\` | Exportaciones, informes de comparación y log de `EsquemaSqlServerTests` |
 | `localdb\` | `respaldo-local`, `ensayo-actualizacion-esquema`, P-03 (log y JSON), manifiestos antes y después de la restauración, y permisos con el procedimiento del circuito de venta y sus logs |
+| `op\` | A12: dependencias (`dependencias\`), Trivy de las imágenes de soporte (`trivy\`, con `resumen.txt` y `candidatas\`), monitor con fallas, suite P-05 y firewall en Docker-in-Docker, simulacro SFTP, piloto P-07 (`p07\`, `p07.log`) y sus controles y la recuperación de documentos (`p07-post\`) |
+
+## A12. Cierre operativo local: OP-03, OP-04, OP-06 a OP-10 y T2-08
+
+Intervención del 2026-12-16 por la tarde, sobre el código de `main` `13f3afef`, con el turno pesado de 15:33 a 16:10. Reutiliza A2 a A9 y el CI de `13f3afef` (8 jobs en verde) sin repetirlos. Cada punto se separa en lo **finalizado en desarrollo local** y lo **diferido a la operación real**, que está en la Parte B y no bloquea el desarrollo.
+
+Qué es cada código. El propietario fijó el significado de OP-03, OP-04, OP-07 y OP-10 el 2026-12-16, en la consolidación final. La primera versión de esta sección los había deducido, porque no figuraban en ningún documento, y la evidencia se reubicó según esta tabla:
+
+| Código | Qué es | Dónde estaba antes en esta sección |
+|---|---|---|
+| **OP-03** | Despliegue del parche de seguridad: .NET 10.0.16 y glibc de la imagen ([redespliegue-net-10016.md](../redespliegue-net-10016.md)), más las imágenes de soporte | «OP-03 y OP-04. Dependencias y actualización» |
+| **OP-04** | Actualización de la glibc del anfitrión y de SQL Server | Mezclado en esa misma fila, en la columna de operación |
+| **OP-06** | Diagnóstico de documentos históricos (B4 del plan del 2026-12-15) | Sin cambios |
+| **OP-07** | Cuentas de prueba y SuperAdmin de recuperación | Se había tomado como «CSP» |
+| **OP-08** | Respaldos y recuperación | Sin cambios |
+| **OP-09** | Firewall y monitoreo | Sin cambios |
+| **OP-10** | CSP `Enforce` y piloto operativo | Se había tomado como «Piloto con datos sintéticos»; la CSP estaba en OP-07 |
+
+| Punto | Desarrollo local: finalizado | Operación real: diferida |
+|---|---|---|
+| **OP-03.** Despliegue del parche de seguridad | **Parche de la imagen:** .NET 10.0.16 con SDK 10.0.405, la última versión del canal 10, de seguridad, del 08/12, y la glibc de la imagen corregida para CVE-2026-136270: preparado y probado en aislamiento ([redespliegue-net-10016.md](../redespliegue-net-10016.md)) y ya en `main` [V].<br>**Paquetes:** NuGet sin vulnerables ni obsoletos en la app ni en las pruebas; npm de desarrollo sin avisos; las bibliotecas de `wwwroot/lib` (jQuery 3.6.0, jquery-validation 1.22.1, unobtrusive 4.0.0, SignalR 8.0.7) sin avisos [V].<br>**Imagen del ERP:** Trivy, 0 altas y críticas en el sistema y en .NET [CI].<br>**Imágenes de soporte:** con Trivy local tenían altas y críticas con arreglo publicado. Se actualizaron a la versión vigente de su mismo tag (commit `134dfc4e`): Caddy 2.11.4 → 2.11.9, de 49 (1 crítica) a 17 sin críticas; rclone 1.75.1 → 1.76.1, de 27 a 2; alpine 3.24.2 → 3.25.1, de 10 a 0 [V] | **No desplegado en ningún servidor.** El despliegue va en una ventana que autoriza el propietario, por uno de los dos caminos de [redespliegue-net-10016.md](../redespliegue-net-10016.md) §2, sin mezclarlos.<br>Trivy de la imagen de la versión, en PR-05.<br>Paquetes, Docker y Compose del equipo (F0) |
+| **OP-04.** glibc del anfitrión y SQL Server | **No se ejecutó, por instrucción:** no se intervino Ubuntu ni se actualizó SQL Server.<br>Lo medido: la imagen de SQL Server 2022 CU27 tiene 97 altas; CU28-GDR1 baja a 19. Su glibc es 2.35-0ubuntu3.14 y la corregida, 3.19 [V] | **Anfitrión:** actualización de seguridad de `libc6` y `libc-bin` y reinicio, en una ventana acordada ([redespliegue-net-10016.md](../redespliegue-net-10016.md) §1).<br>**SQL Server CU28-GDR1:** cambiarla no tiene vuelta atrás sobre los volúmenes. Lo decide el propietario antes de la instalación, con PR propia, las 4 suites SQL Server del CI y el ensayo sobre la copia (PR-06) |
+| **OP-06.** Documentos históricos | Los scripts siguen validados en CI (A6).<br>**Prueba completa** sobre la base del piloto (OP-10), con los 3 documentos que subió la app:<br>1. Listado y verificador: 0 problemas. Las referencias DOC-C1 a DOC-E7 dan 0.<br>2. Se borra un archivo y se pisa otro: el verificador marca `FALTANTE` y `TAMANO_DISTINTO`.<br>3. Contra el respaldo: **2 de 2 `RECUPERABLE`** [V]. El respaldo se tomó copiando `uploads/` en solo lectura, que equivale a extraerlo de `files_<fecha>.tar.gz`; `backup.sh files` ya está validado en A8 | F3, sobre la copia del ensayo (PR-06) y después de cargar datos (PR-20). Reponer un archivo lo decide el propietario |
+| **OP-07.** Cuentas de prueba y SuperAdmin de recuperación | Ensayo P-03 (A7): **23 OK y 2 informativos**. Alta del SuperAdmin principal y del de recuperación, rotación de la contraseña de `admin` con cierre de su sesión, baja de `admin`, `administrador` y las cuentas de prueba con sus sesiones cerradas, y recuperación con la cuenta de recuperación [V].<br>Último SuperAdmin, SA-00 a SA-10, en RCSI 0 y 1 [CI]. `consulta-cuentas-2fa.sql`: 0 filas [V] | PR-08: el propietario crea su SuperAdmin y el de recuperación, guarda la contraseña de recuperación fuera del equipo y recién entonces se desactiva `prov-admin`. Las cuentas de prueba no pasan a la instalación real. PR-09: Vendedor, Cajero, Gerente y el padrón de cada caja |
+| **OP-08.** Respaldos y recuperación | A8 [V] y recuperación en CI [P].<br>Hoy, con rclone 1.76.1 y alpine 3.25.1, el simulacro SFTP completo (`test-offsite-sftp.sh`): copia cifrada, retención remota, fallos de conexión y de clave, corrupción y pérdida total con restauración: **89 de 89 en 450 s**, sobre el commit `3fb63323`, sin residuos [V] | F1: abrir el paquete con la passphrase de la custodia, `restore-test` local y contra la copia externa en el equipo, copia LUKS y copia fuera del local |
+| **OP-09.** Firewall y monitoreo | **Simulación aislada:**<br>- Firewall `DOCKER-USER` real en un Docker-in-Docker descartable: **18 de 18**, después de arreglar la prueba (ver abajo).<br>- Suite P-05 `--in-dind`, 6 de 6 bloques: Tailscale 131, modelo de acceso 44, instalador 117, portabilidad 9, Caddy TLS 14 (con el Caddy nuevo) y firewall 18.<br>- Monitor con fallas reales (`isolated_smoke.py`, imagen de `13f3afef`): SQL, app y Caddy detenidos y recuperados en 9 casos, con 8 alertas, sus 8 `resolved` y sin repeticiones. No corre en el CI.<br>- Observador de la PC (`test-observador.ps1`): 49 de 49. Tampoco corre en el CI [V].<br>Cierre por defecto y vigilancia con systemd real: `network-security` de `13f3afef` [CI] y VM 26.04 del 27/11, 62 y 84 de 84 [P] | FW-1 con consola y `sudo`, `verificar-servidor.sh`, canal de alertas externo, energía y UPS, IP reservada y Tailscale (F2).<br>**Uptime Kuma sigue sin instalar** hasta resolver su riesgo residual: la 2.x vigente baja de 4.490 altas y críticas a 1.303, casi todas del Chromium que trae. Las condiciones para instalarlo están en [aceptacion-propietario.md](aceptacion-propietario.md), «Riesgos residuales conciliados» |
+| **OP-10.** CSP `Enforce` y piloto operativo | **CSP:** el CI de `13f3afef` corre con `ReportOnly` y el control de CSP da 0 [CI]. La terminal de aceptación hizo todo su QA de navegador con `Enforce`, en su propia instancia sintética: **ninguna violación atribuible a la app**. La única, `style-src-elem` en WebKit, la provoca la captura de pantalla de Playwright y ya estaba documentada el 14/12. Esta intervención no tocó `Security/Csp.cs`, las vistas ni los documentos de CSP.<br>**Piloto, ensayado con datos sintéticos:** **P-07** sobre la imagen de `13f3afef`, con V2 vigente desde el 15/12 como arranca el piloto: **131 de 131 en 56 s**. Recorre clientes, compras, stock, apertura de caja y cobros, cotización, venta, devoluciones y notas de crédito, crédito con documentos y cuotas, cierre de caja, reportes y permisos. Interfaz: 48 de 48, en 1366 y 390 px.<br>Sobre esa base:<br>- invariantes financieros: 14 en 0;<br>- unidades con número de serie: 13 en 0;<br>- documentos: 12 en 0;<br>- `p02-verificar-instalacion.sql`: sin FALLA. Las 5 ventas son V2, Subtotal + IVA = Total, V2 nunca es retroactiva y cada factura coincide con su venta [V] | **CSP:** ventana de al menos 10 días hábiles en `ReportOnly` con uso real, navegadores y dispositivos reales (G1 a G8 de [csp-enforce-activacion.md](../csp-enforce-activacion.md)). Activar `Enforce` lo autoriza el propietario.<br>**Piloto operativo:** usuarios y cajas reales (OP-07, PR-07 a PR-09), carga inicial y PR-22, que empieza con la primera operación real |
+| **T2-08.** AutoMapper y licencias | En desarrollo no hace falta clave (A9).<br>P5 está respondida: elegibilidad Community confirmada el 15/12 ([licencias.md](licencias.md)).<br>[desarrollo-local.md](../desarrollo-local.md) explica cómo cargar la clave en user-secrets, si se quiere, sin que quede en el historial, y cómo comprobarla por nombre sin ver el valor. Se probó en un proyecto descartable: agrega la clave sin borrar los otros secretos [V] | Registro y clave (propietario), carga en PR-11 y verificación en PR-16 (F7) |
+
+**Hallazgos de esta intervención, ya corregidos** (commits `134dfc4e` y `3fb63323`):
+
+1. **Imágenes de soporte con vulnerabilidades altas y una crítica que ya tenían arreglo** (OP-03): se actualizaron Caddy, rclone y alpine, como figura en la tabla. El digest cambió en el compose y en todas sus copias: las pruebas de respaldo, firewall y DR, y las imágenes que descargan de antemano los workflows de respaldo. Cualquier PR que toque el compose dispara en CI la independencia del equipo, el simulacro SFTP, la rotación de claves y la DR integral.
+2. **`test-firewall-isolation.sh --in-dind` no funcionaba.** Desde que el firewall falla cerrado, `bury-firewall.sh` toma su bloqueo con `flock -w`, y el `flock` de BusyBox del Docker-in-Docker no tiene `-w`: `apply` y `remove` fallaban y la prueba daba 5 FAIL. El CI no lo veía porque no usa Docker-in-Docker. Ahora instala el `flock` de util-linux.
+3. **`isolated_smoke.py` validaba el monitor con una app vieja**, porque la imagen estaba fija. Ahora la toma de `BURY_SMOKE_IMAGE`.
+4. **Observación falsa del smoke de interfaz de P-07** en el Dashboard a 1366 px. La página de llegada después del ingreso es el Dashboard: el smoke navegaba enseguida y cortaba su negotiate de SignalR y el pedido de notificaciones (`net::ERR_ABORTED`), que aparecían como fallidos. Se confirmó aparte que con la página quieta no falla nada. Ahora el smoke espera.
+5. **`run-p07.sh` solo levantaba V1.** `P07_FISCAL_V2_DESDE` permite ensayar con V2, como arranca el piloto.
+
+**No se actualizó, por decisión:**
+
+- **La línea .NET 11:** EF e Identity 11.0.1, SqlClient 8 y AutoMapper 17. .NET 10 es LTS y está al día.
+- **QuestPDF 2026.9.2:** antes hay que releer su licencia.
+- **Las herramientas de prueba** (xunit 2.5.3, Test.Sdk 17.8.0, runner 2.5.3, coverlet 6.0.0): no tienen vulnerabilidades, y cambiarlas altera cómo se descubren y cuentan las pruebas que controlan los manifiestos del CI. Van en un lote propio, con el CI completo.
+- **jQuery 3.6.0 y el cliente de SignalR 8.0.7:** no tienen avisos.
+
+**En la PC quedan instalados los runtimes 10.0.8, 10.0.14 y 10.0.15.** La app usa 10.0.16, porque `global.json` y el runtime eligen el último parche. Desinstalarlos requiere administrador: es opcional y lo hace el propietario.
+
+**Para repetir en Windows:**
+
+- `test-p05-suite.sh` se corre desde Git Bash **sin** exportar `MSYS_NO_PATHCONV`. Con la variable, el Python de Windows recibe rutas `/tmp/...` que no encuentra, y Tailscale y el modelo de acceso fallan. En Linux, con el mismo árbol, dan 131 y 44 de 44.
+- `test-offsite-sftp.sh` pide Linux. Como el Docker de WSL no funciona (L2), se corrió desde el contenedor auxiliar de A0.
 
 # Parte B. Futura instalación real
 
@@ -379,15 +465,15 @@ Si se vuelve a usar:
 
 | Frente | Verificado | Preparado | Falta ejecutar | Bloqueo para la instalación real |
 |---|---|---|---|---|
-| Versiones y actualizaciones | Lo fijado en el repositorio y lo publicado hoy [V]; lo instalado en el servidor de pruebas [P] 12/12 (§3) | F0 | Según la plataforma que se elija: paquetes del sistema, Docker y Compose, SQL Server CU28-GDR1, Caddy, rclone y alpine | Plataforma (P-04); cada actualización requiere autorización |
+| Versiones y actualizaciones | Lo fijado en el repositorio y lo publicado hoy [V]; lo instalado en el servidor de pruebas [P] 12/12 (§3) | F0 | Según la plataforma que se elija: paquetes del sistema, Docker y Compose, y SQL Server CU28-GDR1. Caddy 2.11.9, rclone 1.76.1 y alpine 3.25.1 ya están fijados desde `134dfc4e` (A12) | Plataforma (P-04); cada ventana de mantenimiento requiere autorización |
 | Respaldo y restauración | En local: `respaldo-local.ps1`, independencia del equipo 48/48 y reversión (A4, A8) [V]. En CI: recuperación, rotación de claves y SFTP [P] 14/12. Última copia del servidor de pruebas en la PC del 13/12 03:00 y los 6 paquetes de custodia con `sha256` OK [V] | F1 | `restore-test` local y contra la copia externa en el equipo real; prueba de la passphrase desde la custodia | Passphrases solo en el servidor de pruebas; copia fuera del local |
-| Firewall, monitoreo, alertas y energía | Pruebas de firewall (aislamiento, cierre por defecto, vigilancia) y del monitor en verde en el CI [V]; observador en ejecución [V]; firewall de la notebook que falla abierto y sin vigilancia [P] 12/12 | F2 | Ventana de firewall; canal de alertas externo; UPS | Energía; custodia de la passphrase; consola física y `sudo` |
-| Documentos históricos y unidades con número de serie | Scripts validados en CI (A6) [CI] | F3 | Sobre la copia del ensayo (PR-06) y después de cargar datos (PR-20) | Equipo real |
+| Firewall, monitoreo, alertas y energía | Pruebas de firewall (aislamiento, cierre por defecto, vigilancia) en verde en el CI [V]; en local, firewall real en Docker-in-Docker 18/18, suite P-05 6/6, monitor con fallas 9/9 y observador 49/49 (A12) [V]; observador en ejecución [V]; firewall de la notebook que falla abierto y sin vigilancia [P] 12/12 | F2 | Ventana de firewall; canal de alertas externo; UPS | Energía; custodia de la passphrase; consola física y `sudo` |
+| Documentos históricos y unidades con número de serie | Scripts validados en CI (A6) [CI]; prueba completa sobre la base del piloto: 2 de 2 archivos dañados `RECUPERABLE` desde el respaldo (A12) [V] | F3 | Sobre la copia del ensayo (PR-06) y después de cargar datos (PR-20) | Equipo real |
 | Esquema físico | Comparador validado en local contra SQL Server, 7/7; las bases limpia y actualizada coinciden (A5) [V] | F4 | Exportar y comparar la copia migrada en PR-06 | Equipo real |
 | Usuarios, permisos, 2FA y SuperAdmin | Transición de cuentas P-03 ensayada en laboratorio (A7) y procedimiento de permisos del circuito de venta con su reversión (A3) [V] | F5 | PR-07, PR-08 y el circuito de venta (PR-09 y PR-17) | Las personas las define el propietario |
 | Migraciones | 145 en `1ba62e7a`; 164 en `main` `ed0c618e`; faltan 19, todas de moneda y dólares. B-1 ensayado hoy en Docker y LocalDB (A3) [V] | F6 | Ensayo B-1 sobre la copia (PR-06) y B-1 en la ventana (PR-13) | Autorización; aceptación |
 | AutoMapper | La clave recorre `.env` → `docker-compose.yml` → `Program.cs` → `cfg.LicenseKey`; el preflight respeta `AUTOMAPPER_LICENSE_MODE`; AutoMapper 16.3.0 [V] | F7 | Registro y clave (propietario); carga en PR-11; verificación en PR-16 | La clave del propietario (no impide operar) |
-| Despliegue, reversión y piloto | CI de `main` `ed0c618e` 6/6 en verde [V]; `rollback.sh` R1 a R4 en local (A4) [V]; los 14 scripts del procedimiento pasan `bash -n` [V] | F8 | PR-01 a PR-22 | Aceptación; equipo y energía |
+| Despliegue, reversión y piloto | CI de `main` `ed0c618e` 6/6 en verde [V]; `rollback.sh` R1 a R4 en local (A4) [V]; los 14 scripts del procedimiento pasan `bash -n` [V]; piloto P-07 con V2 vigente, 131/131 e interfaz 48/48, con invariantes y `p02-verificar-instalacion.sql` sin falla (A12) [V] | F8 | PR-01 a PR-22 | Aceptación; equipo y energía |
 
 ## 2. Checklist con comandos
 
@@ -606,6 +692,8 @@ sqlro /tmp/infra-ro/p07-verificar-credito-cerrado.sql       # crédito cerrado, 
 
 En pantalla: Mora → Configuración, con gracia 12 (criterio 9; ya se cargó el 26/11 [P]).
 
+En pantalla: Configuración de pagos → Crédito personal (`/ConfiguracionPago/CreditoPersonal`), revisar y guardar una vez, para que la configuración de crédito exista antes del primer uso. Si falta, la app la crea con los valores por defecto en el primer pedido que la necesita (ADV2-1, [aceptacion-propietario.md](aceptacion-propietario.md), «Riesgos residuales conciliados»).
+
 | Paso | Qué | Marca |
 |---|---|---|
 | PR-08 | El propietario crea, desde Seguridad → Usuarios, su SuperAdmin y uno de recuperación. Los dos ingresan, y la contraseña de recuperación se guarda fuera del equipo. Recién entonces se cambia y se desactiva `prov-admin` ([piloto-30-dias-preparacion.md](../piloto-30-dias-preparacion.md) §3). Control final: `verificar-servidor.sh … --cierre` sin FAIL. La secuencia completa ya se ensayó en laboratorio (A7) | [PEND] propietario |
@@ -626,7 +714,8 @@ Faltan 19, todas de moneda y dólares, listadas en [preparacion-produccion.md](p
 
 - **No se aplican con `deploy.sh` ni con `install.sh`.** Se aplican con B-1, solo con autorización: escrituras congeladas, respaldo y `ERP_IMAGE=<tag> docker compose --env-file "$ENVF" -p "$PROY" run --rm -e Database__AllowDolarizacionFase4=true migrate` ([fase-6-procedimiento-produccion.md](../dolarizacion/fase-6-procedimiento-produccion.md) §5).
 - Los controles previos y posteriores salen de `dolarizacion-f6-preflight.sql`. Necesitan un login con `VIEW SERVER STATE` (`sa`): `sqlro /tmp/infra-ro/dolarizacion-f6-preflight.sql` debe dar `RESULTADO: GO`. El control C3 admite exactamente 145, 163 o 164.
-- Si informa «1 sesión ajena» justo después del `migrate`, esperar y repetir: en Docker Desktop llegó a unos 2 minutos (A4, L1).
+- El `docker-compose.yml` que se instale tiene que incluir la corrección de L1: `migrate` sin MARS (A4). Es un cambio del compose, no de la imagen. Sin ella, `migrate` puede dejar una sesión huérfana que no se va esperando, y el preflight responde NO-GO.
+- Si igual informa «1 sesión ajena» del usuario de migraciones justo después del `migrate`, esperar y repetir, sin saltear el bloqueo.
 - Ensayos que ya pasaron y no se repiten [P]: 145 → 163 con `deploy.sh`, `rollback.sh` y restauración (8 y 9/12); 145 → 164 con datos sintéticos y control de esquema (11/12).
 - Hoy se ensayaron 145 → 164 con la imagen de `ed0c618e` y la reversión, en Docker y en LocalDB (A3 y A4) [V].
 - Falta el ensayo con la copia de la base real y la imagen exacta (PR-06).
@@ -678,10 +767,10 @@ Los pasos y sus criterios de corte están en [preparacion-produccion.md](prepara
 | Sistema operativo del equipo | Ubuntu 26.04.1 LTS, kernel 7.0.0-48; 107 actualizables, 0 de seguridad; glibc 2.43-2ubuntu2.8 | — | No se puede consultar con el equipo apagado | Según la plataforma elegida (P-04): ventana de mantenimiento con autorización |
 | Docker Engine / Compose | 29.10.0 / 5.8.0 | — | 29.10.2 (10/12) / 5.8.1 (27/11) | Ventana de mantenimiento con autorización, antes del despliegue |
 | Imagen del ERP | `20261125-1ba62e7a`: .NET 10.0.13, glibc 2.39-0ubuntu8.9 | `aspnet:10.0` con digest `e4f02c02…` (10.0.16, compilada el 08/12). El `Dockerfile` exige glibc 2.39-0ubuntu8.13 o posterior y falla el build si no la alcanza | `aspnet:10.0.16` recompilada el 15/12 (`70aed277…`, misma versión de .NET); no hay 10.0.17 | El despliegue (PR-05 a PR-15) trae 10.0.16 y el glibc corregido. Actualizar el digest es un lote de dependencias aparte (T2-06) |
-| SQL Server | 2022 CU27, 16.0.4295.3, Express; glibc 2.35-0ubuntu3.14 | `mssql/server@sha256:4402d880…` = `2022-CU27-ubuntu-22.04` (16.0.4295.3, compilada el 26/08) | `2022-CU27-GDR2` (16.0.4315.2, 22/10) y `2022-CU28-GDR1` (16.0.4335.5, 05/12; es `2022-latest`) | **Hay dos compilaciones de seguridad (GDR) posteriores a la instalada.** Cambiarla requiere una PR propia: el digest está en `docker-compose.yml`, que también usan `db-init` y los respaldos. Esa PR necesita las 4 suites SQL Server del CI, ensayo sobre la copia y ventana. Antes de decidir, leer la nota de Microsoft de cada GDR. Decide el propietario y no forma parte del despliegue del ERP |
-| Caddy | — | `caddy:2-alpine`, `de23def3…` = v2.11.4 (desde el 22/09) | v2.11.9 | Lote de dependencias (T2-06) |
-| rclone | — | `rclone/rclone:1`, `45401ad7…` = 1.75.1 (desde el 22/09) | 1.76.1 | Lote de dependencias. Toca la copia externa: probar `restore-test --offsite` |
-| alpine | — | `alpine:3`, `294b683c…` (compilada el 17/09) | Hay una más nueva (`5cae5332…`) | Lote de dependencias |
+| SQL Server | 2022 CU27, 16.0.4295.3, Express; glibc 2.35-0ubuntu3.14 | `mssql/server@sha256:4402d880…` = `2022-CU27-ubuntu-22.04` (16.0.4295.3, compilada el 26/08) | `2022-CU27-GDR2` (16.0.4315.2, 22/10) y `2022-CU28-GDR1` (16.0.4335.5, 05/12; es `2022-latest`) | **Hay dos compilaciones de seguridad (GDR) posteriores a la instalada.** Cambiarla requiere una PR propia: el digest está en `docker-compose.yml`, que también usan `db-init` y los respaldos. Esa PR necesita las 4 suites SQL Server del CI, ensayo sobre la copia y ventana. Antes de decidir, leer la nota de Microsoft de cada GDR. Trivy 0.70.0 del 16/12: CU27 97 altas y críticas con arreglo (glibc, openssl, apt, Go); CU28-GDR1 (`aa8b3d8c…`) 19 (A12). La red de la base es interna. Decide el propietario y no forma parte del despliegue del ERP |
+| Caddy | — | `caddy:2-alpine`, `de23def3…` = v2.11.4 (desde el 22/09) | v2.11.9 | **Actualizada en `134dfc4e`** a `003a9780…` = v2.11.9. Trivy: de 49 altas y críticas con arreglo (1 crítica) a 17, sin críticas (A12) |
+| rclone | — | `rclone/rclone:1`, `45401ad7…` = 1.75.1 (desde el 22/09) | 1.76.1 | **Actualizada en `134dfc4e`** a `62dae32d…` = 1.76.1. Trivy: de 27 a 2 (A12). La copia externa se probó con el simulacro SFTP local; el CI de la tanda lo repite |
+| alpine | — | `alpine:3`, `294b683c…` = 3.24.2 (compilada el 17/09) | 3.25.1 | **Actualizada en `134dfc4e`** a `deacde40…` = 3.25.1. Trivy: de 10 a 0 (A12) |
 | Trivy (escaneo) | — | 0.70.0 en la documentación | 0.77.0 | Decidir si se actualiza antes de PR-05 |
 | Migraciones | 145 | 164 | — | F6 |
 
@@ -707,7 +796,7 @@ Ninguno bloquea el desarrollo.
 | B8 | Un solo SuperAdmin | `p07 --cierre` y el piloto | [P] 12/12 | Propietario (PR-08; ensayado en A7) |
 | B9 | Clave de AutoMapper | Quitar el aviso del log (no impide operar) | [licencias.md](licencias.md) | Propietario |
 | B10 | `sudo` y la contraseña de `snowsh` sin cambiar desde el 24/11 | FW-1 y cualquier verificación con root en ese equipo | [P] | Propietario |
-| B11 | Actualizaciones de SQL Server, Caddy, rclone, Docker y del sistema | Cerrar las brechas de §3 | §3 [V] | Autorización de un lote de dependencias y de una ventana de mantenimiento |
+| B11 | Actualizaciones de SQL Server, Docker y del sistema (Caddy, rclone y alpine ya actualizados, A12) | Cerrar las brechas de §3 | §3 [V] | Decisión del propietario sobre SQL Server y una ventana de mantenimiento del equipo |
 
 ## 5. Autorizaciones que van a hacer falta, en orden
 
@@ -715,7 +804,7 @@ Ninguno bloquea el desarrollo.
 2. Prueba de restauración local y desde la copia externa (F1).
 3. Ventana de mantenimiento del equipo (paquetes, Docker y Compose), si se decide hacerla antes del despliegue.
 4. FW-1: ventana de firewall.
-5. Lote de dependencias (SQL Server GDR, Caddy, rclone y alpine), con PR propia y CI, si se decide antes del piloto.
+5. SQL Server CU28-GDR1, con PR propia, las 4 suites SQL Server del CI y ensayo sobre la copia, si se decide antes del piloto. Caddy, rclone y alpine ya están actualizados (A12).
 6. PR-05 y PR-06: construir la imagen y ensayar sobre una copia en el equipo.
 7. La ventana PR-11 a PR-18, nombrando imagen, fecha y hora, con las 19 migraciones y el cambio de permisos.
 8. Activar RCSI, si PR-04 lo muestra apagado (decisión aparte).
@@ -733,9 +822,11 @@ Ninguno bloquea el desarrollo.
 - Cuenta como pesado: la suite .NET, un bloque SQL, contenedores de SQL o de la app, un arnés grande o una restauración.
 - Antes de algo pesado, mirar si existe `D:\git\_agent-coord\theburyproject1\turno-pesado.txt`.
 - Si no existe, crearlo con una línea «sesión | qué | hora de inicio», y borrarlo al terminar. Si existe, esperar.
-- La Parte A lo tomó de 02:08 a 02:43 y lo liberó.
+- La Parte A lo tomó de 02:08 a 02:43 y lo liberó. A12 esperó a que la terminal de aceptación lo liberara y lo tomó de 15:33 a 16:10, con aviso a esa terminal al soltarlo.
 
-**Integración:** los cambios documentales (este checklist y [desarrollo-local.md](../desarrollo-local.md)) quedan en la rama local, sin PR, para la próxima tanda compatible.
+**CSP (OP-10), con la terminal de aceptación:** esa terminal hizo su QA de navegador con `Enforce` y anota sus resultados de CSP en su informe y en [aceptacion-propietario.md](aceptacion-propietario.md). Esta intervención no tocó `Security/Csp.cs`, las vistas ni `csp-enforce-*.md`, para no duplicar trabajo.
+
+**Integración:** los cambios documentales (este checklist y [desarrollo-local.md](../desarrollo-local.md)) se integraron en la consolidación final del 2026-12-16, junto con la rama `task/cierre-funcional-seguridad-local`.
 
 **Pruebas pesadas en el equipo real:** el ensayo PR-06, Trivy y el rendimiento C10 corren en ese equipo y no compiten con la PC, pero solo dentro de las ventanas autorizadas.
 

@@ -309,12 +309,43 @@ internal sealed class FakeMercadoLibreApiClient : IMercadoLibreApiClient
     public List<(long QuestionId, string Text)> AnswerQuestionCalls { get; } = new();
     public List<(long PackId, long SellerId, long BuyerUserId, string Text)> SendMessageCalls { get; } = new();
     public Dictionary<(long PackId, long SellerId), MeliMessagesResponseDto> Mensajes { get; } = new();
+    public Dictionary<string, MeliMessageDetalleDto> MensajesPorId { get; } = new();
+
+    /// <summary>Lecturas de una pregunta o un mensaje por id (verificación de notificaciones).</summary>
+    public int GetQuestionCalls { get; private set; }
+    public int GetMessageCalls { get; private set; }
+
+    /// <summary>Errores que lanzan las próximas lecturas por id, uno por llamada (simula caídas o rechazos de la API).</summary>
+    public Queue<Exception> ErroresLectura { get; } = new();
 
     public Task<MeliQuestionDto?> GetQuestionAsync(
         string accessToken, long questionId, CancellationToken ct = default)
     {
         UltimoAccessTokenUsado = accessToken;
+        GetQuestionCalls++;
+        if (ErroresLectura.TryDequeue(out var error))
+            throw error;
         return Task.FromResult(Preguntas.GetValueOrDefault(questionId));
+    }
+
+    public Dictionary<long, MeliPackDto> Packs { get; } = new();
+    public int GetPackCalls { get; private set; }
+
+    public Task<MeliPackDto?> GetPackAsync(string accessToken, long packId, CancellationToken ct = default)
+    {
+        UltimoAccessTokenUsado = accessToken;
+        GetPackCalls++;
+        return Task.FromResult(Packs.GetValueOrDefault(packId));
+    }
+
+    public Task<MeliMessageDetalleDto?> GetMessageAsync(
+        string accessToken, string messageId, CancellationToken ct = default)
+    {
+        UltimoAccessTokenUsado = accessToken;
+        GetMessageCalls++;
+        if (ErroresLectura.TryDequeue(out var error))
+            throw error;
+        return Task.FromResult(MensajesPorId.GetValueOrDefault(messageId));
     }
 
     public Task AnswerQuestionAsync(

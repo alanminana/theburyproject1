@@ -12,12 +12,27 @@ namespace TheBuryProject.Services
         /// <summary>Reintentos máximos por evento antes de dejar de intentar.</summary>
         public const int MaxIntentos = 5;
 
+        /// <summary>
+        /// Espera antes de cada reintento, según los intentos fallidos (1, 2, 3, 4 o más): un error temporal de Mercado Libre
+        /// (caída, límite de llamadas, token que no se pudo renovar) se recupera en una ventana de ~1 h 20 min sin perder la
+        /// notificación. Se mide desde <c>UpdatedAt</c>, que el contexto pone al guardar el intento fallido.
+        /// </summary>
+        internal static readonly TimeSpan[] EsperaReintento =
+        [
+            TimeSpan.FromMinutes(1),
+            TimeSpan.FromMinutes(5),
+            TimeSpan.FromMinutes(15),
+            TimeSpan.FromHours(1)
+        ];
+
         private static readonly Regex OrderIdRegex = new(@"/orders/(\d+)", RegexOptions.Compiled);
         private static readonly Regex ItemIdRegex = new(@"(MLA\d+)", RegexOptions.Compiled);
         private static readonly Regex ShipmentIdRegex = new(@"/shipments/(\d+)", RegexOptions.Compiled);
         private static readonly Regex QuestionIdRegex = new(@"/questions/(\d+)", RegexOptions.Compiled);
-        private static readonly Regex MessageIdRegex = new(@"/messages/([^/?]+)", RegexOptions.Compiled);
-        private static readonly Regex PackIdRegex = new(@"/(?:packs|orders)/(\d+)", RegexOptions.Compiled);
+
+        // Mercado Libre manda el id del mensaje solo («3f6da1e35ac84f70a24af7360d24c7bc»); se acepta también «/messages/{id}».
+        // Un segmento más («/messages/packs/...») no es un id de mensaje.
+        private static readonly Regex MessageIdRegex = new(@"^/?(?:messages/)?([A-Za-z0-9_-]{1,80})(?:\?.*)?$", RegexOptions.Compiled);
 
         private readonly AppDbContext _context;
         private readonly IMercadoLibreOrderService _orderService;
@@ -53,8 +68,21 @@ namespace TheBuryProject.Services
 
         public async Task<int> ProcesarPendientesAsync(int max = 50, CancellationToken ct = default)
         {
+            var ahora = DateTime.UtcNow;
+            var tras1 = ahora - EsperaReintento[0];
+            var tras2 = ahora - EsperaReintento[1];
+            var tras3 = ahora - EsperaReintento[2];
+            var tras4 = ahora - EsperaReintento[3];
+
+            // Un evento que falló espera su turno de reintento; el filtro va en la consulta para que no ocupe el lote.
             var pendientes = await _context.MercadoLibreWebhookEvents
                 .Where(e => !e.Procesado && e.IntentosProcesamiento < MaxIntentos)
+                .Where(e => e.IntentosProcesamiento == 0
+                    || e.UpdatedAt == null
+                    || (e.IntentosProcesamiento == 1 && e.UpdatedAt <= tras1)
+                    || (e.IntentosProcesamiento == 2 && e.UpdatedAt <= tras2)
+                    || (e.IntentosProcesamiento == 3 && e.UpdatedAt <= tras3)
+                    || (e.IntentosProcesamiento >= 4 && e.UpdatedAt <= tras4))
                 .OrderBy(e => e.RecibidoUtc)
                 .Take(max)
                 .ToListAsync(ct);
@@ -65,9 +93,11 @@ namespace TheBuryProject.Services
             var config = await _configuracionService.GetAsync(ct);
             var procesados = 0;
 
-            // Idempotencia por (topic, resource): N notificaciones repetidas del
-            // mismo recurso se procesan UNA vez y se marcan todas.
-            foreach (var grupo in pendientes.GroupBy(e => (e.Topic, e.Resource)))
+            // Idempotencia por (topic, resource, user_id): N notificaciones repetidas del
+            // mismo recurso se procesan UNA vez y se marcan todas. El user_id es parte de la
+            // clave porque solo se procesa el más reciente del grupo: una notificación ajena
+            // o sin user_id del mismo recurso no debe arrastrar al rechazo a la de la cuenta propia.
+            foreach (var grupo in pendientes.GroupBy(e => (e.Topic, e.Resource, e.MeliUserId)))
             {
                 var eventos = grupo.OrderBy(e => e.RecibidoUtc).ToList();
                 var representante = eventos[^1]; // el más reciente manda
@@ -130,7 +160,7 @@ namespace TheBuryProject.Services
                     if (!match.Success)
                         return $"Resource sin id de orden reconocible: {evento.Resource}";
 
-                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, config, ct);
+                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, ct);
                     if (accountId is null)
                         return "Sin cuenta ML activa que coincida con el user_id del evento.";
 
@@ -176,16 +206,16 @@ namespace TheBuryProject.Services
                 case "questions":
                 {
                     var match = QuestionIdRegex.Match(evento.Resource);
-                    if (!match.Success)
+                    if (!match.Success || !long.TryParse(match.Groups[1].Value, out var questionId))
                         return $"Resource sin id de pregunta reconocible: {evento.Resource}";
 
-                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, config, ct);
+                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, ct);
                     if (accountId is null)
                         return "Sin cuenta ML activa que coincida con el user_id del evento.";
 
-                    await _questionService.RegistrarDesdeWebhookAsync(
-                        long.Parse(match.Groups[1].Value), accountId.Value, evento.Resource, config, ct);
-                    return null;
+                    // Solo entra a la bandeja lo que la API confirma con el token de la cuenta (ver MercadoLibreVerificacionWebhook).
+                    var registro = await _questionService.RegistrarDesdeWebhookAsync(questionId, accountId.Value, config, ct);
+                    return registro.Nota;
                 }
 
                 case "messages":
@@ -194,16 +224,13 @@ namespace TheBuryProject.Services
                     if (!match.Success)
                         return $"Resource sin id de mensaje reconocible: {evento.Resource}";
 
-                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, config, ct);
+                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, ct);
                     if (accountId is null)
                         return "Sin cuenta ML activa que coincida con el user_id del evento.";
 
-                    var packMatch = PackIdRegex.Match(evento.Resource);
-                    long? meliOrderId = packMatch.Success ? long.Parse(packMatch.Groups[1].Value) : null;
-
-                    await _messageService.RegistrarDesdeWebhookAsync(
-                        match.Groups[1].Value, accountId.Value, evento.Resource, meliOrderId, config, ct);
-                    return null;
+                    var registro = await _messageService.RegistrarDesdeWebhookAsync(
+                        match.Groups[1].Value, accountId.Value, config, ct);
+                    return registro.Nota;
                 }
 
                 default:
@@ -275,22 +302,57 @@ namespace TheBuryProject.Services
             return null;
         }
 
-        private async Task<int?> ResolverAccountIdAsync(
-            long? meliUserId, MercadoLibreConfiguracion config, CancellationToken ct)
+        /// <summary>
+        /// OP-11: la cuenta sale solo del <c>user_id</c> del evento, y debe ser una cuenta propia activa. Mercado Libre no firma sus
+        /// notificaciones y siempre manda el <c>user_id</c> del vendedor notificado: un evento sin él, o con el de otro vendedor, no es
+        /// de esta instalación y no se procesa. Antes se caía en la cuenta de la configuración, y una notificación ajena o fabricada
+        /// se trataba como propia. El <c>user_id</c> es público, así que no alcanza: órdenes, preguntas y mensajes se vuelven a
+        /// leer con el token de la cuenta antes de actuar.
+        /// </summary>
+        private async Task<int?> ResolverAccountIdAsync(long? meliUserId, CancellationToken ct)
         {
-            if (meliUserId.HasValue)
-            {
-                var porUserId = await _context.MercadoLibreAccounts
-                    .AsNoTracking()
-                    .Where(a => a.MeliUserId == meliUserId.Value && a.Activa)
-                    .Select(a => (int?)a.Id)
-                    .FirstOrDefaultAsync(ct);
+            if (!meliUserId.HasValue)
+                return null;
 
-                if (porUserId is not null)
-                    return porUserId;
+            return await _context.MercadoLibreAccounts
+                .AsNoTracking()
+                .Where(a => a.MeliUserId == meliUserId.Value && a.Activa)
+                .Select(a => (int?)a.Id)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <summary>Lote de borrado de la retención: acota la transacción y los bloqueos de cada sentencia.</summary>
+        internal const int LotePurga = 500;
+
+        public async Task<int> PurgarProcesadosAsync(int retencionDias, CancellationToken ct = default)
+        {
+            if (retencionDias <= 0)
+                return 0;
+
+            var limite = DateTime.UtcNow.AddDays(-retencionDias);
+            var borrados = 0;
+            while (true)
+            {
+                // Solo eventos ya procesados (con acción, sin acción o con los reintentos agotados): un pendiente nunca se borra.
+                var ids = await _context.MercadoLibreWebhookEvents
+                    .Where(e => e.Procesado && (e.ProcesadoUtc ?? e.RecibidoUtc) < limite)
+                    .OrderBy(e => e.Id)
+                    .Select(e => e.Id)
+                    .Take(LotePurga)
+                    .ToListAsync(ct);
+
+                if (ids.Count == 0)
+                    break;
+
+                borrados += await _context.MercadoLibreWebhookEvents
+                    .Where(e => ids.Contains(e.Id) && e.Procesado)
+                    .ExecuteDeleteAsync(ct);
+
+                if (ids.Count < LotePurga)
+                    break;
             }
 
-            return config.AccountId;
+            return borrados;
         }
     }
 }

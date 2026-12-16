@@ -37,7 +37,7 @@ Facturación anual máxima estimada: USD 200.000.
 | Notas de crédito fiscales externas imputadas informativamente al mes de emisión | Vigente: el Reporte de IVA resta la devolución en el mes de la nota de crédito fiscal cargada | Ninguna |
 | Fecha comercial argentina | Vigente | Ninguna |
 | Dólar oficial comprador | Programado; dólar desactivado | Ninguna |
-| Pagos mixtos permitidos | En dólares, **falta programar** (bloqueado por código) | Ninguna |
+| Pagos mixtos permitidos | Programado en la etapa 2 de dolarización ([etapa-2.md](../dolarizacion/etapa-2.md), decisión 4): «Pesos y dólares» al confirmar, con los billetes cubriendo una parte, sin vuelto, y el resto en pesos. Aceptado en pantalla el 2026-12-16 sobre una copia sintética. Rige cuando se active el dólar | Ninguna |
 | Vuelto en pesos | Rige cuando se active el dólar | Ninguna |
 | Sin refinanciación de créditos en dólares | Vigente: bloqueado por código | Ninguna |
 | Sin descuento de intereses por adelanto de cuotas | Vigente: no hay cancelación anticipada; las cuotas futuras se pagan completas | Legal: si alguna norma obliga a descontar ([L5](cuestionario-abogado.md)) |

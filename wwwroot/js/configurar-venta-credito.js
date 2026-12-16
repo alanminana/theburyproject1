@@ -562,6 +562,16 @@
             root.querySelectorAll('[data-col-gastos]').forEach((th) => th.classList.toggle('hidden', !conGastos));
             if (!Array.isArray(cuotas)) return;
 
+            // P-3: en un contenedor angosto (resumen lateral, móvil) las columnas secundarias [data-col-sec] se ocultan
+            // y su contenido pasa a una línea bajo el total (container query en credito-module.css). En ancho completo
+            // esa línea no se muestra ni se lee: cada importe aparece una sola vez.
+            const crearChipSinRecargo = () => {
+                const badge = document.createElement('span');
+                badge.className = 'chip chip-neutral';
+                badge.textContent = 'Sin recargo';
+                return badge;
+            };
+
             cuotas.forEach((c) => {
                 const sinRecargo = cuotasSinRecargoVigentes.includes(c.numeroCuota);
                 const tr = document.createElement('tr');
@@ -573,19 +583,17 @@
                 const tdCapital = document.createElement('td');
                 tdCapital.className = 'num';
                 tdCapital.style.textAlign = 'right';
+                tdCapital.setAttribute('data-col-sec', '');
                 tdCapital.textContent = celdaMonto(c.capital);
                 tr.appendChild(tdCapital);
 
                 const tdRecargo = document.createElement('td');
                 tdRecargo.className = 'num';
                 tdRecargo.style.textAlign = 'right';
+                tdRecargo.setAttribute('data-col-sec', '');
                 tdRecargo.textContent = celdaMonto(c.interes);
                 if (sinRecargo) {
-                    const badge = document.createElement('span');
-                    badge.className = 'chip chip-neutral';
-                    badge.style.marginLeft = '.4rem';
-                    badge.textContent = 'Sin recargo';
-                    tdRecargo.appendChild(badge);
+                    tdRecargo.appendChild(crearChipSinRecargo());
                 }
                 tr.appendChild(tdRecargo);
 
@@ -593,6 +601,7 @@
                     const tdGastos = document.createElement('td');
                     tdGastos.className = 'num';
                     tdGastos.style.textAlign = 'right';
+                    tdGastos.setAttribute('data-col-sec', '');
                     tdGastos.textContent = celdaMonto(c.gastos ?? 0);
                     tr.appendChild(tdGastos);
                 }
@@ -602,6 +611,25 @@
                 tdTotal.style.textAlign = 'right';
                 tdTotal.style.fontWeight = '600';
                 tdTotal.textContent = celdaMonto(c.total);
+
+                // Los espacios entre partes no se ven (el desglose es flex) pero separan los importes al leerlos.
+                const desglose = document.createElement('span');
+                desglose.className = 'cuota-desglose';
+                const agregarParte = (rotulo, valor) => {
+                    const parte = document.createElement('span');
+                    parte.textContent = `${rotulo} ${celdaMonto(valor)}`;
+                    desglose.append(' ', parte);
+                    return parte;
+                };
+                agregarParte('Capital', c.capital);
+                const parteRecargo = agregarParte('Recargo', c.interes);
+                if (sinRecargo) {
+                    parteRecargo.append(' ', crearChipSinRecargo());
+                }
+                if (conGastos) {
+                    agregarParte('Gastos', c.gastos ?? 0);
+                }
+                tdTotal.append(' ', desglose);
                 tr.appendChild(tdTotal);
 
                 planCuotasTablaBody.appendChild(tr);
@@ -956,11 +984,17 @@
         const pcCobrar       = $('[data-primera-cuota-cobrar]');
         const pcMedioBox     = $('[data-primera-cuota-medio-container]');
 
+        // «Hoy» y la fecha sugerida son los del día comercial argentino (fecha-defaults.js), no los del reloj del navegador.
+        function hoyComercialIso() {
+            const c = window.TheBury && typeof window.TheBury.ahoraComercial === 'function' ? window.TheBury.ahoraComercial() : null;
+            if (c) return c.fecha;
+            const hoy = new Date();
+            return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+        }
+
         function fechaEsHoy(valor) {
             if (!valor) return false;
-            const hoy = new Date();
-            const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
-            return valor === hoyIso;
+            return valor === hoyComercialIso();
         }
 
         function actualizarMedioVisibilidad() {
@@ -995,10 +1029,11 @@
 
         // ── Init ──────────────────────────────────────────────────────────
         // Set default date if empty
+        // Un mes después del día comercial de hoy. Antes salía de toISOString() (UTC): desde las 21:00 proponía un día de más.
         if (txtFecha && !txtFecha.value) {
-            const d = new Date();
-            d.setMonth(d.getMonth() + 1);
-            txtFecha.value = d.toISOString().split('T')[0];
+            const [anio, mes, dia] = hoyComercialIso().split('-').map(Number);
+            const d = new Date(Date.UTC(anio, mes, dia));
+            txtFecha.value = d.toISOString().slice(0, 10);
         }
 
         // Si no hay cuotas definidas aún, usar 12 como valor inicial para mostrar la simulación. Un valor no entero (la

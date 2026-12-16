@@ -147,7 +147,7 @@ La activación requiere una autorización independiente, posterior al piloto en 
 | C-13 y VP-06 diferencia de cambio | Fiscal (D1) | Registro por separado decidido (criterio 6); falta el tratamiento fiscal |
 | VP-05 factura y nota de crédito fiscales | Fiscal (D2) | Comprobante interno decidido (criterios 7 y 8); falta la cotización y la leyenda fiscales |
 | Mora en dólares | Legal (L8) | Abierto; base decidida (equivalente en pesos) y tasa 0 % (criterio 9) |
-| Pagos mixtos (decisión mantenida) | Código | Falta programar (un solo medio por venta) |
+| Pagos mixtos (decisión mantenida) | Código | **Programado** en la etapa 2 de dolarización ([etapa-2.md](../dolarizacion/etapa-2.md)) y aceptado en pantalla el 2026-12-16 sobre una copia sintética. En las ventas pactadas en dólares sigue cerrado fuera del laboratorio, como toda la venta en dólares (C-13 y VP-05) |
 | Devolución en la moneda pagada (criterio 8) | Código | Criterio completo, ya no depende del contador. Falta programar; `DevolucionService` rechaza devolver ventas en dólares |
 | Devolución con crédito en dólares sin saldar (P8) | Código | Arreglo probado y sin aplicar; no ocurre mientras esos créditos estén cerrados |
 | Compuerta «solo laboratorio» | Código | Activa: fuera del laboratorio se rechaza |
