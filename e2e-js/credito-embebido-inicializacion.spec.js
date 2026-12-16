@@ -342,6 +342,36 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
 });
 
 test.describe('Crédito standalone (ConfigurarVenta_tw)', () => {
+    test.describe('con el navegador en UTC a las 22:30 de Argentina', () => {
+        test.use({ timezoneId: 'UTC' });
+
+        test('la primera cuota sugerida es un mes después del día comercial, no del de UTC', async ({ page }) => {
+            // 15/12/2026 22:30 en Argentina = 16/12 01:30 UTC. Antes salía de toISOString() y proponía el 16/01.
+            await page.clock.setFixedTime(new Date('2026-12-16T01:30:00Z'));
+            await page.route(`${ORIGIN}/**`, async (route) => {
+                const url = new URL(route.request().url());
+                if (url.pathname === '/') {
+                    return route.fulfill({
+                        contentType: 'text/html',
+                        body: `<!doctype html><html><head><meta charset="utf-8"></head><body>${fragmento({ configurado: false })
+                            .replace('data-credito-config-embedded', '').replace('value="2030-01-15"', 'value=""')}
+<script>window.TheBury = { formatCurrency: function (v) { return '$' + Number(v).toFixed(2); } };</script>
+<script src="${ORIGIN}/js/fecha-defaults.js"></script><script src="${ORIGIN}/js/configurar-venta-credito.js"></script></body></html>`,
+                    });
+                }
+                if (url.pathname.startsWith('/js/')) {
+                    return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(JS_DIR, url.pathname.slice(4)), 'utf8') });
+                }
+                return route.fulfill({ contentType: 'application/json', body: JSON.stringify(SIM()) });
+            });
+            const errores = [];
+            page.on('pageerror', (e) => errores.push(String(e)));
+            await page.goto(`${ORIGIN}/`);
+            await expect(page.locator('#txt-fecha-primera-cuota')).toHaveValue('2027-01-15');
+            expect(errores).toEqual([]);
+        });
+    });
+
     test('sin onCambioPlan: simula al cargar y reacciona a cambios', async ({ page }) => {
         const calls = [];
         await page.route(`${ORIGIN}/**`, async (route) => {

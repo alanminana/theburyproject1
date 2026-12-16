@@ -11,10 +11,13 @@ namespace TheBuryProject.Services
     {
         private static readonly TimeSpan IntervaloEjecucion = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan EsperaInicial = TimeSpan.FromSeconds(20);
+        private static readonly TimeSpan IntervaloPurga = TimeSpan.FromDays(1);
 
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<MercadoLibreWebhookBackgroundService> _logger;
         private readonly bool _habilitado;
+        private readonly int _retencionDias;
+        private DateTime _ultimaPurgaUtc = DateTime.MinValue;
 
         public MercadoLibreWebhookBackgroundService(
             IServiceProvider serviceProvider,
@@ -24,6 +27,7 @@ namespace TheBuryProject.Services
             _serviceProvider = serviceProvider;
             _logger = logger;
             _habilitado = TheBuryProject.Helpers.MercadoLibreWebhookSwitch.Habilitado(configuration);
+            _retencionDias = TheBuryProject.Helpers.MercadoLibreWebhookSwitch.RetencionDias(configuration);
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -53,6 +57,17 @@ namespace TheBuryProject.Services
 
                         if (procesados > 0)
                             _logger.LogInformation("Webhooks ML procesados: {Cantidad}", procesados);
+
+                        // OP-11: retención de los eventos ya procesados, una vez por día y en el mismo ciclo (nunca en paralelo con el
+                        // procesamiento, que solo toca pendientes).
+                        if (DateTime.UtcNow - _ultimaPurgaUtc >= IntervaloPurga)
+                        {
+                            _ultimaPurgaUtc = DateTime.UtcNow;
+                            var borrados = await processor.PurgarProcesadosAsync(_retencionDias, stoppingToken);
+                            if (borrados > 0)
+                                _logger.LogInformation(
+                                    "Retención de webhooks ML: {Cantidad} eventos procesados hace más de {Dias} días borrados", borrados, _retencionDias);
+                        }
                     }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                     {

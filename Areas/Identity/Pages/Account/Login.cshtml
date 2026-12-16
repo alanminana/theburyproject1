@@ -1,5 +1,7 @@
 @page
 @model LoginModel
+@* Año del pie según el día comercial argentino, no el reloj del servidor (en UTC, el 31/12 desde las 21:00 mostraba el año siguiente). *@
+@inject TheBuryProject.Services.IRelojComercial Reloj
 @{
     ViewData["Title"] = Model.MostrarTerminos ? "Términos y Condiciones" : "Iniciar sesión";
     Layout = null;
@@ -260,7 +262,7 @@
                 <span class="id-dot w-1 h-1 rounded-full" aria-hidden="true"></span>
                 <span class="text-[11px] uppercase tracking-widest font-semibold">Acceso Restringido</span>
             </div>
-            <p class="text-[11px] uppercase tracking-widest font-semibold">© @DateTime.Now.Year TheBuryProject</p>
+            <p class="text-[11px] uppercase tracking-widest font-semibold">© @Reloj.AhoraComercial.Year TheBuryProject</p>
         </div>
     </footer>
 

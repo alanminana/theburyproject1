@@ -335,15 +335,15 @@
                            recargo ni total: cada fila pinta tal cual cuotas[i] de la respuesta. *@
                         <div class="mt-3" data-plan-cuotas-detalle>
                             <div class="sec-sub" style="margin-bottom:.35rem">Detalle por cuota<span data-plan-cuotas-moneda></span></div>
-                            <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px" tabindex="0" role="region" aria-label="Detalle por cuota">
+                            <div class="tbl-wrap" style="border:1px solid var(--line);border-radius:10px" tabindex="0" role="region" aria-label="Detalle por cuota" data-plan-cuotas-wrap>
                                 <table class="tbl" id="plan-cuotas-tabla">
                                     <thead>
                                         <tr>
-                                            <th>N°</th>
-                                            <th style="text-align:right">Capital</th>
-                                            <th style="text-align:right">Recargo</th>
-                                            <th style="text-align:right" class="hidden" data-col-gastos>Gastos</th>
-                                            <th style="text-align:right">Total</th>
+                                            <th scope="col">N°</th>
+                                            <th scope="col" style="text-align:right" data-col-sec>Capital</th>
+                                            <th scope="col" style="text-align:right" data-col-sec>Recargo</th>
+                                            <th scope="col" style="text-align:right" class="hidden" data-col-gastos data-col-sec>Gastos</th>
+                                            <th scope="col" style="text-align:right">Total</th>
                                         </tr>
                                     </thead>
                                     <tbody id="plan-cuotas-tabla-body"></tbody>

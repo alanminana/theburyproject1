@@ -59,14 +59,20 @@ contado y esa pantalla no se alcanza desde la interfaz actual. Mientras tanto la
 
 - **P-3** (baja): en el resumen lateral de la configuración del crédito, la tabla «Detalle por cuota» desplaza horizontalmente a 1366 px cuando
   el crédito en dólares financia gastos (cinco columnas en unos 275 px). En la fase 4.6 se mitigó quitando «US$» de cada celda. Resolverlo
-  exige cambiar el layout de una pantalla cerrada.
+  exige cambiar el layout de una pantalla cerrada. **Corregido en el cierre funcional del 2026-12-16**: con el contenedor angosto, Capital,
+  Recargo y Gastos pasan a una línea bajo el total de cada cuota (ver [UI-REFACTOR-STATUS](../ui/UI-REFACTOR-STATUS.md), «Cierre funcional
+  y seguridad local — P-3»).
 - La validación visual de la confirmación de contado con «Pesos y dólares billete» (ver QA visual).
 
 ## Pendientes, sin corregir en esta etapa
 
 - `SimularPlanVenta` con respuesta 400 (por ejemplo, si la cotización cambió desde el pacto) deja «Calculando…» y la tabla vacía.
-- En las páginas de Crédito, el menú lateral marca «Clientes».
-- El comprobante puede cortar un importe negativo entre el signo y el número.
+- En las páginas de Crédito, el menú lateral marca «Clientes». **Es el diseño vigente, no un defecto**: la navegación agrupa Crédito
+  dentro del módulo Clientes, con la pestaña «Créditos» (`Helpers/NavegacionModulos.cs`); se deja sin cambios (cierre funcional del
+  2026-12-16).
+- El comprobante puede cortar un importe negativo entre el signo y el número. **Corregido en el cierre funcional del 2026-12-16**: los
+  importes del cuadro de totales van sin corte de línea (Firefox y WebKit partían «-$ 1.234,56» después del signo aun con espacio duro);
+  ver [UI-REFACTOR-STATUS](../ui/UI-REFACTOR-STATUS.md), «Cierre funcional y seguridad local — comprobante».
 - Reeditar una venta en dólares en presupuesto con unidad física asignada choca con esa unidad.
 - Cancelar un documento del contrato de un crédito en pesos no invalida el contrato: el alcance de la regeneración es solo para dólares,
   porque en pesos el contrato tiene su propio texto.

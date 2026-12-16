@@ -3444,3 +3444,54 @@ select.field {
     min-width: 15rem;
   }
 }
+
+/* P-3 (2026-12-16): «Detalle por cuota» en un contenedor angosto.
+   El resumen lateral de ConfigurarVenta mide unos 250-300 px desde 1280 px de pantalla (y menos a 1024), y el
+   desglose del asistente en el móvil, unos 280 px: cuatro columnas de importes (cinco con los gastos de un plan en
+   dólares) no entran y la columna Total quedaba detrás del desplazamiento. Con el contenedor angosto, Capital,
+   Recargo y Gastos ([data-col-sec]) dejan de ser columnas y pasan a una línea bajo el total de cada cuota, con su
+   rótulo (patrón de tabla en contenedor angosto de ERP-UI-STANDARD §6). Con espacio, la tabla sigue igual y esa
+   línea no se muestra. El contenedor conserva su desplazamiento accesible (role="region", tabindex) como resguardo. */
+[data-plan-cuotas-wrap] {
+  container: plan-cuotas / inline-size;
+}
+
+#plan-cuotas-tabla .cuota-desglose {
+  display: none;
+}
+
+@container plan-cuotas (width < 26rem) {
+  #plan-cuotas-tabla [data-col-sec] {
+    display: none;
+  }
+
+  #plan-cuotas-tabla thead th,
+  #plan-cuotas-tabla tbody td {
+    padding: .6rem .75rem;
+    vertical-align: top;
+  }
+
+  #plan-cuotas-tabla .cuota-desglose {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .15rem .65rem;
+    margin-top: .2rem;
+    font-size: var(--erp-fs-min, .75rem);
+    font-weight: 400;
+    color: var(--muted-2);
+  }
+
+  #plan-cuotas-tabla .cuota-desglose > span {
+    white-space: nowrap;
+  }
+
+  #plan-cuotas-tabla .cuota-desglose .chip {
+    margin-left: .15rem;
+  }
+}
+
+#plan-cuotas-tabla td[data-col-sec] .chip {
+  margin-left: .4rem;
+}

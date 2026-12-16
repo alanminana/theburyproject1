@@ -1389,7 +1389,7 @@
 
         if (els.facturaTipo) els.facturaTipo.value = state.facturarConfig?.tipo || 'B';
         if (els.facturaPuntoVenta) els.facturaPuntoVenta.value = state.facturarConfig?.puntoVenta || '';
-        if (els.facturaFecha) els.facturaFecha.value = state.facturarConfig?.fechaEmision || new Date().toISOString().slice(0, 10);
+        if (els.facturaFecha) els.facturaFecha.value = state.facturarConfig?.fechaEmision || hoyComercialIso();
 
         if (state.facturaPreview && state.facturaPreviewCotizacionId === state.cotizacionGuardadaId) {
             renderPreviewFactura(state.facturaPreview);
@@ -1411,7 +1411,7 @@
         state.facturarConfig = {
             tipo: els.facturaTipo?.value || 'B',
             puntoVenta: els.facturaPuntoVenta?.value.trim() || null,
-            fechaEmision: els.facturaFecha?.value || new Date().toISOString().slice(0, 10)
+            fechaEmision: els.facturaFecha?.value || hoyComercialIso()
         };
         if (els.facturarCheckbox) els.facturarCheckbox.checked = true;
         renderResumenFacturar();
@@ -2014,11 +2014,19 @@
         e.classList.toggle('hidden', !mensaje);
     }
 
-    function fechaPorDefectoPrimeraCuota() {
+    // Día comercial argentino (fecha-defaults.js), no el del reloj del navegador: con la PC en UTC la fecha de emisión que se
+    // proponía ya era la de mañana desde las 21:00.
+    function hoyComercialIso() {
+        const c = window.TheBury && typeof window.TheBury.ahoraComercial === 'function' ? window.TheBury.ahoraComercial() : null;
+        if (c) return c.fecha;
         const d = new Date();
-        d.setMonth(d.getMonth() + 1);
         const p = n => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    }
+
+    function fechaPorDefectoPrimeraCuota() {
+        const [anio, mes, dia] = hoyComercialIso().split('-').map(Number);
+        return new Date(Date.UTC(anio, mes, dia)).toISOString().slice(0, 10);
     }
 
     function abrirModalCreditoPersonal() {

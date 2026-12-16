@@ -15,4 +15,21 @@ internal static class MercadoLibreWebhookSwitch
         // Solo un "false" valido lo apaga; ausente o ilegible conserva el comportamiento actual.
         return !(bool.TryParse(valor, out var habilitado) && !habilitado);
     }
+
+    internal const string ClaveRetencion = "MercadoLibre:Webhook:RetencionDias";
+
+    /// <summary>Dias que se conservan los eventos ya procesados (OP-11), si la configuracion no dice otra cosa.</summary>
+    internal const int RetencionDiasPorDefecto = 90;
+
+    /// <summary>
+    /// Retencion de <c>MercadoLibreWebhookEvents</c> ya procesados (<c>MercadoLibre:Webhook:RetencionDias</c>). Ausente o ilegible:
+    /// <see cref="RetencionDiasPorDefecto"/>. 0 o negativo: no se borra nada.
+    /// </summary>
+    internal static int RetencionDias(IConfiguration? configuration)
+    {
+        var valor = configuration?[ClaveRetencion];
+        if (!int.TryParse(valor, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var dias))
+            return RetencionDiasPorDefecto;
+        return dias < 0 ? 0 : dias;
+    }
 }

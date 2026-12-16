@@ -65,9 +65,11 @@ namespace TheBuryProject.Services
             var config = await _configuracionService.GetAsync(ct);
             var procesados = 0;
 
-            // Idempotencia por (topic, resource): N notificaciones repetidas del
-            // mismo recurso se procesan UNA vez y se marcan todas.
-            foreach (var grupo in pendientes.GroupBy(e => (e.Topic, e.Resource)))
+            // Idempotencia por (topic, resource, user_id): N notificaciones repetidas del
+            // mismo recurso se procesan UNA vez y se marcan todas. El user_id es parte de la
+            // clave porque solo se procesa el más reciente del grupo: una notificación ajena
+            // o sin user_id del mismo recurso no debe arrastrar al rechazo a la de la cuenta propia.
+            foreach (var grupo in pendientes.GroupBy(e => (e.Topic, e.Resource, e.MeliUserId)))
             {
                 var eventos = grupo.OrderBy(e => e.RecibidoUtc).ToList();
                 var representante = eventos[^1]; // el más reciente manda
@@ -130,7 +132,7 @@ namespace TheBuryProject.Services
                     if (!match.Success)
                         return $"Resource sin id de orden reconocible: {evento.Resource}";
 
-                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, config, ct);
+                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, ct);
                     if (accountId is null)
                         return "Sin cuenta ML activa que coincida con el user_id del evento.";
 
@@ -179,7 +181,7 @@ namespace TheBuryProject.Services
                     if (!match.Success)
                         return $"Resource sin id de pregunta reconocible: {evento.Resource}";
 
-                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, config, ct);
+                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, ct);
                     if (accountId is null)
                         return "Sin cuenta ML activa que coincida con el user_id del evento.";
 
@@ -194,7 +196,7 @@ namespace TheBuryProject.Services
                     if (!match.Success)
                         return $"Resource sin id de mensaje reconocible: {evento.Resource}";
 
-                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, config, ct);
+                    var accountId = await ResolverAccountIdAsync(evento.MeliUserId, ct);
                     if (accountId is null)
                         return "Sin cuenta ML activa que coincida con el user_id del evento.";
 
@@ -275,22 +277,56 @@ namespace TheBuryProject.Services
             return null;
         }
 
-        private async Task<int?> ResolverAccountIdAsync(
-            long? meliUserId, MercadoLibreConfiguracion config, CancellationToken ct)
+        /// <summary>
+        /// OP-11: la cuenta sale solo del <c>user_id</c> del evento, y debe ser una cuenta propia activa. Mercado Libre no firma sus
+        /// notificaciones y siempre manda el <c>user_id</c> del vendedor notificado: un evento sin él, o con el de otro vendedor, no es
+        /// de esta instalación y no se procesa. Antes se caía en la cuenta de la configuración, y una notificación ajena o fabricada
+        /// se trataba como propia (por ejemplo, dejaba una pregunta pendiente en la bandeja).
+        /// </summary>
+        private async Task<int?> ResolverAccountIdAsync(long? meliUserId, CancellationToken ct)
         {
-            if (meliUserId.HasValue)
-            {
-                var porUserId = await _context.MercadoLibreAccounts
-                    .AsNoTracking()
-                    .Where(a => a.MeliUserId == meliUserId.Value && a.Activa)
-                    .Select(a => (int?)a.Id)
-                    .FirstOrDefaultAsync(ct);
+            if (!meliUserId.HasValue)
+                return null;
 
-                if (porUserId is not null)
-                    return porUserId;
+            return await _context.MercadoLibreAccounts
+                .AsNoTracking()
+                .Where(a => a.MeliUserId == meliUserId.Value && a.Activa)
+                .Select(a => (int?)a.Id)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <summary>Lote de borrado de la retención: acota la transacción y los bloqueos de cada sentencia.</summary>
+        internal const int LotePurga = 500;
+
+        public async Task<int> PurgarProcesadosAsync(int retencionDias, CancellationToken ct = default)
+        {
+            if (retencionDias <= 0)
+                return 0;
+
+            var limite = DateTime.UtcNow.AddDays(-retencionDias);
+            var borrados = 0;
+            while (true)
+            {
+                // Solo eventos ya procesados (con acción, sin acción o con los reintentos agotados): un pendiente nunca se borra.
+                var ids = await _context.MercadoLibreWebhookEvents
+                    .Where(e => e.Procesado && (e.ProcesadoUtc ?? e.RecibidoUtc) < limite)
+                    .OrderBy(e => e.Id)
+                    .Select(e => e.Id)
+                    .Take(LotePurga)
+                    .ToListAsync(ct);
+
+                if (ids.Count == 0)
+                    break;
+
+                borrados += await _context.MercadoLibreWebhookEvents
+                    .Where(e => ids.Contains(e.Id) && e.Procesado)
+                    .ExecuteDeleteAsync(ct);
+
+                if (ids.Count < LotePurga)
+                    break;
             }
 
-            return config.AccountId;
+            return borrados;
         }
     }
 }

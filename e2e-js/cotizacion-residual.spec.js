@@ -100,8 +100,9 @@ async function montarCotizador(page, opciones = {}) {
   </div>
   <div id="cotizacion-acciones-post" class="hidden"><button type="button" id="cotizacion-pasar-venta">Pasar a venta</button></div>
   ${MODAL_CREDITO}
+  ${opciones.extraHtml ?? ''}
 </div>
-<script src="/js/input-rules.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
+<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
@@ -308,4 +309,23 @@ test('punto 2: con límite (venta viable) Crédito personal sigue Disponible y e
     await expect(page.locator('#cotizacion-aptitud-credito')).toContainText('Apto');
     await expect(page.locator('#cotizacion-aptitud-credito')).not.toContainText('No apto');
     expect(h.errores).toEqual([]);
+});
+
+// ---------------------------------------------------------------- fechas sugeridas en hora comercial
+// Facturar al confirmar: mínimo del modal real (_FacturaCamposEmision usa data-fecha="hoy"; el JS lee los campos por id).
+const MODAL_FACTURAR = `<input type="checkbox" id="cotizacion-facturar">
+<div id="modal-facturar-config" class="hidden"><input id="cotizacion-factura-fecha-emision" type="date" data-fecha="hoy"></div>`;
+
+test.describe('con el navegador en UTC a las 22:30 de Argentina', () => {
+    test.use({ timezoneId: 'UTC' });
+
+    test('la fecha de emisión que propone «Facturar al confirmar» es el día comercial, no el de UTC', async ({ page }) => {
+        // 15/12/2026 22:30 en Argentina = 16/12 01:30 UTC. Antes el JS pisaba el «hoy» comercial con toISOString() y proponía el 16/12.
+        await page.clock.setFixedTime(new Date('2026-12-16T01:30:00Z'));
+        const h = await montarCotizador(page, { aptitud: aptitud(VENTA_DISPONIBLE), extraHtml: MODAL_FACTURAR });
+        await page.locator('#cotizacion-facturar').check();
+        await expect.poll(() => h.guardadas.length).toBe(1);
+        await expect(page.locator('#cotizacion-factura-fecha-emision')).toHaveValue('2026-12-15');
+        expect(h.errores.filter((e) => !/preview/i.test(e))).toEqual([]);
+    });
 });

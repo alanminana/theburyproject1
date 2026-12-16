@@ -226,6 +226,14 @@ public class VentaEnvioUiContractTests
         var js = LeerJs("venta-create.js");
         Assert.Contains("let planGuardadoPendiente = hdnConfiguracionPagoPlanId?.value || '';", js);
         Assert.Contains("buscarPlan(planGuardadoPendiente)", js);
+
+        // QA-01 (2026-12-16): mientras se rehidrata, el cálculo de totales lleva el plan guardado (los reseteos del selector
+        // vaciaban el campo oculto y salían pedidos sin plan, rechazados con 400). Solo con el mismo medio y la misma tarjeta.
+        Assert.Contains("const planId = planParaCalcularTotales();", js);
+        Assert.Contains("return parseInt(planGuardadoPendiente) || null;", js);
+        Assert.Contains("(selectTipoPago?.value || '') === tipoPagoDelPlanGuardado", js);
+        Assert.Contains("(selectTarjeta?.value || '') === tarjetaDelPlanGuardado", js);
+        Assert.DoesNotContain("const planId = parseInt(hdnConfiguracionPagoPlanId?.value) || null;", js);
     }
 
     [Fact]
