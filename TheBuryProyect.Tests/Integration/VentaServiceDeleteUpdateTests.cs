@@ -572,6 +572,41 @@ public class VentaServiceDeleteUpdateTests : IDisposable
         Assert.Equal(1_100m, datos.MontoTotalConInteres);
     }
 
+    // O-1, flujo de Editar: «Confirmar venta» con una tarjeta «con interés» sin tasa y un plan de 3 cuotas daba «No se pudo guardar
+    // la operación: La tarjeta con interés no tiene tasa configurada». El plan define el recargo; la tasa solo se exige sin plan.
+    [Fact]
+    [Trait("Category", "PagosAbm")]
+    public async Task UpdateAsync_CreditoConInteresSinTasa_ConPlanGlobal_GuardaElPlan_O1()
+    {
+        var cliente = await SeedClienteAsync();
+        var venta = await SeedVentaAsync(cliente.Id, EstadoVenta.Presupuesto);
+        var producto = await SeedProductoAsync(precioVenta: 1_000m);
+        var tarjeta = await SeedConfiguracionTarjetaAsync(TipoPago.TarjetaCredito, TipoTarjeta.Credito);
+        tarjeta.TipoCuota = TipoCuotaTarjeta.ConInteres;
+        tarjeta.TasaInteresesMensual = null;
+        await _context.SaveChangesAsync();
+        var plan = await SeedPlanGlobalAsync(TipoPago.TarjetaCredito, ajustePorcentaje: 12m, cantidadCuotas: 3, tarjeta: tarjeta, etiqueta: "3 cuotas +12");
+        venta.RowVersion = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var ventaOriginal = await _context.Ventas.AsNoTracking().SingleAsync(v => v.Id == venta.Id);
+        var vm = CrearVentaUpdateVm(ventaOriginal, cliente.Id, producto.Id, TipoPago.TarjetaCredito, new DatosTarjetaViewModel
+        {
+            ConfiguracionTarjetaId = tarjeta.Id, NombreTarjeta = tarjeta.NombreTarjeta, TipoTarjeta = TipoTarjeta.Credito,
+            ConfiguracionPagoPlanId = plan.Id, CantidadCuotas = 3, NumeroAutorizacion = "AUT-O1"
+        });
+
+        var resultado = await _service.UpdateAsync(ventaOriginal.Id, vm);
+
+        Assert.NotNull(resultado);
+        Assert.Equal(1_120m, resultado!.Total);
+        var datos = await _context.DatosTarjeta.AsNoTracking().SingleAsync(d => d.VentaId == venta.Id);
+        Assert.Equal((plan.Id, 3, 12m, 120m), (datos.ConfiguracionPagoPlanId, datos.CantidadCuotas, datos.PorcentajeAjustePagoAplicado, datos.MontoAjustePagoAplicado));
+        Assert.Equal((373.33m, 1_120m), (datos.MontoCuota, datos.MontoTotalConInteres));
+        Assert.Null(datos.TasaInteres);
+    }
+
     [Fact]
     [Trait("Category", "PagosAbm")]
     public async Task UpdateAsync_DebitoConRecargoViejoLuegoPlanGlobal_LimpiaLegacyYSnapshotsIncompatibles()
