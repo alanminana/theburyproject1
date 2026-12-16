@@ -42,17 +42,28 @@ Validado: el modal de la factura con la aclaración E-03, el detalle de una devo
 Venta con «Pesos y dólares billete», el comprobante con la línea de dólares, el contrato y el pagaré en dólares, y el aviso de la pantalla de
 instalación (E-08). Sin desbordes.
 
-**NO VALIDADA en pantalla:** la confirmación de contado con «Pesos y dólares billete» desde la pantalla Confirmación. «Pasar a venta» y
-«Confirmar Mi Venta» confirman directamente las ventas de contado y esa pantalla no se alcanza desde la interfaz actual. La cubren las
-pruebas HTTP y de integración.
+**NO VALIDADA en pantalla, derivada a la intervención de aceptación** (decisión del propietario, 2026-12-16): la confirmación de contado
+con «Pesos y dólares billete» desde la pantalla Confirmación. «Pasar a venta» y «Confirmar Mi Venta» confirman directamente las ventas de
+contado y esa pantalla no se alcanza desde la interfaz actual. Mientras tanto la cubren las pruebas HTTP y de integración.
 
-## Pendientes, sin corregir en esta etapa
+## Cerrado por alcance
 
-- **E-01** (media, requiere decisión del contador): en ventas V1 desde presupuesto con recargo de tarjeta, el neto y el IVA guardados difieren
-  de los del comprobante (DEF-20). No se elige un criterio fiscal.
+- **E-01** (DEF-20), cerrado con el alcance ya definido por el propietario: el ERP es de gestión interna y la facturación fiscal se hace en
+  ARCA, así que no requiere una validación del contador. En ventas V1 desde presupuesto con recargo de tarjeta, el reparto entre neto e IVA
+  guardado difiere del que recalcula el comprobante interno (hasta $0,83 de IVA en 100 ventas simuladas), pero el total coincide en la venta,
+  la factura interna, el comprobante y la caja. Con V2, vigente para las operaciones nuevas, neto e IVA coinciden. Las ventas V1 se conservan
+  como se registraron: sus importes quedan congelados al momento de la operación y el criterio fiscal nunca es retroactivo
+  ([iva-preservacion-historica.md](../iva-preservacion-historica.md)).
+
+## Derivado a la intervención de aceptación
+
 - **P-3** (baja): en el resumen lateral de la configuración del crédito, la tabla «Detalle por cuota» desplaza horizontalmente a 1366 px cuando
   el crédito en dólares financia gastos (cinco columnas en unos 275 px). En la fase 4.6 se mitigó quitando «US$» de cada celda. Resolverlo
   exige cambiar el layout de una pantalla cerrada.
+- La validación visual de la confirmación de contado con «Pesos y dólares billete» (ver QA visual).
+
+## Pendientes, sin corregir en esta etapa
+
 - `SimularPlanVenta` con respuesta 400 (por ejemplo, si la cotización cambió desde el pacto) deja «Calculando…» y la tabla vacía.
 - En las páginas de Crédito, el menú lateral marca «Clientes».
 - El comprobante puede cortar un importe negativo entre el signo y el número.
