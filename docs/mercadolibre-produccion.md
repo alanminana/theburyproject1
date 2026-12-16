@@ -110,10 +110,18 @@ cambiar. El ERP aplica estos controles:
   del 2026-12-16 el endpoint acepta los dos, solo si es un entero sin signo; antes esas notificaciones de la cuenta propia quedaban sin procesar.
 - Publica la lista de IP de origen para quien filtre.
 
-Limitación conocida: en modo simulación una pregunta o un mensaje de una cuenta propia se registran sin
-consultar la API (así está diseñado el modo), de modo que alguien que conozca el `user_id` de la cuenta
-puede dejar una pregunta pendiente vacía. No mueve dinero ni stock. Un filtro por dirección de origen
-tendría que hacerse en el proxy, con la lista vigente de Mercado Libre.
+Limitación conocida (precisada por Codex en la consolidación del 2026-12-16, severidad media, **pendiente de decisión
+del propietario**): una notificación de `questions` o `messages` con el `user_id` de una cuenta propia entra a la
+bandeja sin verificar que el recurso exista y sea de esa cuenta.
+
+- Los mensajes nunca se consultan a la API: se guardan con el texto «pendiente de obtener».
+- Las preguntas se consultan solo en modo real, y si la consulta falla se guardan igual como pendientes. En modo
+  simulación no se consultan, porque el contrato del cliente de la API lo prohíbe.
+- El `user_id` de un vendedor es público, así que cualquiera puede dejar preguntas o mensajes vacíos. Si además
+  anticipa el id de uno legítimo, este queda sin completar: la idempotencia devuelve la fila que ya existe.
+- No mueve dinero ni stock. El interruptor `MercadoLibre:Webhook:Enabled` viene habilitado si no se configura.
+
+Un filtro por dirección de origen tendría que hacerse en el proxy, con la lista vigente de Mercado Libre.
 
 ---
 
