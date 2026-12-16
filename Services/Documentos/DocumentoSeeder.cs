@@ -397,12 +397,25 @@ BIENES:
 - {{cantidad}} x {{descripcion}} ({{codigo}}) — {{subtotal}}
 {{/productos}}
 
+{{^credito.enDolares}}
 PRECIO: {{venta.total}}, financiado en {{credito.cantidadCuotas}} cuotas de {{credito.importeCuota}}.
 
 PLAN DE CUOTAS:
 {{#cuotas}}
 Cuota {{numero}}: vence {{vencimiento}} — {{importe}}
 {{/cuotas}}
+{{/credito.enDolares}}
+{{#credito.enDolares}}
+PRECIO: {{venta.total}}. SALDO FINANCIADO EN DÓLARES ESTADOUNIDENSES: {{credito.totalUsdFormato}} ({{credito.totalUsdLetras}}), en {{credito.cantidadCuotas}} cuotas.
+
+PLAN DE CUOTAS (US$):
+{{#cuotasUsd}}
+Cuota {{numero}}: vence {{vencimiento}} — {{totalUsdFormato}}
+{{/cuotasUsd}}
+
+{{credito.condicionesPago}}
+Cotización de origen: $ {{credito.cotizacionOrigenFormato}} del {{credito.fechaCotizacionOrigen}}. Equivalente informativo del capital financiado: $ {{credito.equivalenteInformativoFormato}}; no es una deuda en pesos.
+{{/credito.enDolares}}
 
 {{#credito.requiereFiador}}
 FIADOR: {{fiador.nombreCompleto}}, documento {{fiador.dni}}, domicilio {{fiador.direccion}}.
@@ -414,7 +427,12 @@ Las partes se someten a la jurisdicción de {{empresa.jurisdiccion}}.";
 
 {{empresa.ciudad}}, {{venta.fecha}}
 
+{{^credito.enDolares}}
 Debo y pagaré a {{empresa.nombre}} la suma de {{credito.total}} en {{credito.cantidadCuotas}} cuotas, según el plan de la operación {{venta.numero}}.
+{{/credito.enDolares}}
+{{#credito.enDolares}}
+Debo y pagaré a {{empresa.nombre}} la suma de {{credito.totalUsdFormato}} ({{credito.totalUsdLetras}}) en {{credito.cantidadCuotas}} cuotas, según el plan de la operación {{venta.numero}}, en pesos al dólar oficial comprador vigente el día de cada pago.
+{{/credito.enDolares}}
 
 Deudor: {{cliente.nombreCompleto}}, {{cliente.tipoDocumento}} {{cliente.dni}}, domicilio {{cliente.direccion}}.";
 
@@ -427,7 +445,12 @@ Recibimos de {{cliente.nombreCompleto}}, {{cliente.tipoDocumento}} {{cliente.dni
 Concepto: pago de la cuota {{cuota.numero}} del crédito {{credito.numero}} (operación {{venta.numero}}).
 Medio de pago: {{pago.medioPago}}.
 Aplicado a la cuota: {{pago.importeCuota}}. Aplicado a punitorios: {{pago.importePunitorio}}.
+{{^credito.enDolares}}
 Saldo del crédito: {{credito.saldo}}.
+{{/credito.enDolares}}
+{{#credito.enDolares}}
+Cotización del cobro (oficial comprador): $ {{pago.cotizacion}}. Dólares cancelados: {{pago.usdCanceladosFormato}}.
+{{/credito.enDolares}}
 
 Emitido por {{documento.usuario}} el {{documento.fechaHora}}.";
 

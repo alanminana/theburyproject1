@@ -218,26 +218,10 @@ public class VentaControllerConfirmarCreditoPersonalTests
     // ----- Fase 4.6 (C-12): crédito en dólares sin contrato (sus cláusulas no están aprobadas)
 
     [Fact]
-    public async Task Confirmar_CreditoEnDolaresSinContrato_ConLaCompuertaRealAbierta_ConfirmaSinPedirElContrato()
+    public async Task Confirmar_CreditoEnDolaresSinContrato_PideElContrato_ConCualquierCompuerta()
     {
-        var venta = CreateVentaCreditoPersonalBase();
-        venta.RequiereAutorizacion = false;
-        venta.EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere;
-        var ventaService = new StubVentaService { VentaById = venta, ConfirmarCreditoResult = true };
-        var controller = CreateController(ventaService, new StubValidacionVentaService { Resultado = new ValidacionVentaResult() },
-            new StubCreditoService { ModalidadStub = ModalidadCredito.Dolares }, new StubContratoVentaCreditoService { ContratoGenerado = false },
-            new CompuertaFija(null));
-
-        var result = await controller.Confirmar(venta.Id);
-
-        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
-        Assert.Equal(1, ventaService.ConfirmarVentaCreditoCallCount);              // el servicio vuelve a exigir compuerta, permiso, plan y cotización
-    }
-
-    [Fact]
-    public async Task Confirmar_CreditoEnDolaresSinContrato_ConLaCompuertaCerradaOFueraDelLaboratorio_NoConfirma()
-    {
-        foreach (var compuerta in new ICompuertaCreditosDolarizados?[] { new CompuertaFija("cerrada por prueba"), null })
+        // Etapa 2 (E-04): el contrato de un crédito en dólares existe (motor documental, C-12 abierto) y se exige como el de pesos.
+        foreach (var compuerta in new ICompuertaCreditosDolarizados?[] { new CompuertaFija(null), new CompuertaFija("cerrada por prueba"), null })
         {
             var venta = CreateVentaCreditoPersonalBase();
             venta.RequiereAutorizacion = false;
@@ -249,11 +233,28 @@ public class VentaControllerConfirmarCreditoPersonalTests
 
             var result = await controller.Confirmar(venta.Id);
 
-            Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+            var redirect = Assert.IsType<RedirectToActionResult>(result);
+            Assert.Equal("Preparar", redirect.ActionName);
+            Assert.Equal("ContratoVentaCredito", redirect.ControllerName);
             Assert.Equal(0, ventaService.ConfirmarVentaCreditoCallCount);
-            Assert.Equal(compuerta is null ? TheBuryProject.Services.Moneda.ReglaInstalacionDolares.MotivoNoAutorizada : "cerrada por prueba",
-                controller.TempData["Error"]);
         }
+    }
+
+    [Fact]
+    public async Task Confirmar_CreditoEnDolaresConContrato_ConfirmaYElServicioVuelveAExigirCompuertaYCotizacion()
+    {
+        var venta = CreateVentaCreditoPersonalBase();
+        venta.RequiereAutorizacion = false;
+        venta.EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere;
+        var ventaService = new StubVentaService { VentaById = venta, ConfirmarCreditoResult = true };
+        var controller = CreateController(ventaService, new StubValidacionVentaService { Resultado = new ValidacionVentaResult() },
+            new StubCreditoService { ModalidadStub = ModalidadCredito.Dolares }, new StubContratoVentaCreditoService { ContratoGenerado = true },
+            new CompuertaFija(null));
+
+        var result = await controller.Confirmar(venta.Id);
+
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Equal(1, ventaService.ConfirmarVentaCreditoCallCount);
     }
 
     [Fact]

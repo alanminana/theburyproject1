@@ -76,16 +76,16 @@ public class ListadosDolaresUiContractTests
     // ----- Fase 4.6
 
     [Fact]
-    public void PrepararContrato_CreditoEnDolaresDeLaboratorio_OfreceLaVistaDePruebaYConfirmarSinGenerarContrato()
+    public void PrepararContrato_CreditoEnDolares_SeGeneraComoCualquierContrato_SinAtajoDeConfirmarSinContrato()
     {
+        // Etapa 2 (E-04): el contrato de un crédito en dólares se genera (C-12 abierto) y se exige; el atajo del laboratorio ya no existe.
         var vista = Leer("Views", "ContratoVentaCredito", "Preparar.cshtml");
-        var controlador = Leer("Controllers", "ContratoVentaCreditoController.cs");
+        var servicio = Leer("Services", "ContratoVentaCreditoService.cs");
 
-        Assert.Contains("data-contrato-dolares-laboratorio", vista);
-        Assert.Contains("asp-action=\"DocumentoPruebaDolares\"", vista);
-        Assert.Contains("contratoGenerado || creditoDolaresLab != null ? \"\" : \"hidden\"", vista);   // el botón Confirmar aparece sin contrato
-        Assert.Contains("(contratoGenerado || muestraFaltantes || creditoDolaresLab != null) ? \"hidden\"", vista);   // y no se ofrece generar
-        Assert.Contains("CriterioPendienteDolares.ContratosYPagares", controlador);   // fuera del laboratorio solo queda el motivo C-12 hasta que el asesor legal lo resuelva
+        Assert.DoesNotContain("data-contrato-dolares-laboratorio", vista);
+        Assert.DoesNotContain("creditoDolaresLab", vista);
+        Assert.Contains("@(contratoGenerado ? \"\" : \"hidden\")\" data-contrato-confirmar-form", vista);   // Confirmar solo con el contrato generado
+        Assert.Contains("DocumentosEnDolaresHabilitados(_instalacion)", servicio);   // fuera del laboratorio queda el motivo C-12 hasta que se resuelva
     }
 
     [Fact]

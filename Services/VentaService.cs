@@ -1752,10 +1752,8 @@ namespace TheBuryProject.Services
 
                 ExigirAutorizacionDeReferencias(venta, validacionVigente);
                 ExigirTodasLasRazonesAutorizadas(venta, validacionVigente);
-                // C-12 pendiente: el contrato de un crédito en dólares no se puede generar hasta que el asesor legal apruebe los textos; mientras
-                // tanto no se exige ni se emite (solo laboratorio). Los de pesos, igual que siempre.
-                if (!esCreditoEnDolares)
-                    await ValidarContratoCreditoPersonalGeneradoAsync(venta);
+                // Etapa 2 (E-04): el contrato se exige también en dólares (se emite donde C-12 está abierto, con texto provisorio mientras no se apruebe).
+                await ValidarContratoCreditoPersonalGeneradoAsync(venta);
 
                 await ValidarUnidadesYDescontarStockAsync(venta);
 
@@ -1805,9 +1803,8 @@ namespace TheBuryProject.Services
                             new Moneda.AnticipoBilletePacto(aperturaActiva.Id, venta.Id, credito.Id, movimientoAnticipo.Id, billeteAnticipo), usuario);
                 }
 
-                // C-12: sin textos aprobados no se emiten documentos de un crédito en dólares.
-                if (!esCreditoEnDolares)
-                    await EmitirDocumentosVentaConfirmadaAsync(venta);
+                // Etapa 2 (C-12): los documentos de un crédito en dólares los decide el motor documental (solo donde C-12 está abierto).
+                await EmitirDocumentosVentaConfirmadaAsync(venta);
 
                 // Última comprobación antes de confirmar: si la cotización cambió durante la confirmación, se revierte todo.
                 if (esCreditoEnDolares)
@@ -2788,12 +2785,6 @@ namespace TheBuryProject.Services
         private async Task ValidarContratoCreditoPersonalGeneradoAsync(Venta venta)
         {
             if (venta.TipoPago != TipoPago.CreditoPersonal)
-                return;
-
-            // C-12: el contrato de un crédito en dólares no se emite hasta que se aprueben sus textos (solo laboratorio). La confirmación ya no lo
-            // exige; la factura de esa venta (en pesos, fase 4.9) tampoco. Los créditos en pesos, igual que siempre.
-            if (venta.CreditoId is { } creditoIdContrato && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
-                    .AnyAsync(c => c.Id == creditoIdContrato && c.Modalidad == ModalidadCredito.Dolares))
                 return;
 
             if (!await _contratoVentaCreditoService.ExisteContratoGeneradoAsync(venta.Id))

@@ -43,8 +43,10 @@ namespace TheBuryProject.Services
             IDocumentoService? documentoService = null,
             IDocumentoNumeracionService? numeracion = null,
             IRelojComercial? reloj = null,
-            VentaNumberGenerator? generadorNumerosVenta = null)
+            VentaNumberGenerator? generadorNumerosVenta = null,
+            TheBuryProject.Services.Moneda.IInstalacionDolares? instalacion = null)
         {
+            _instalacion = instalacion;
             _generadorNumerosVenta = generadorNumerosVenta;
             _context = context;
             _financialService = financialService;
@@ -58,6 +60,14 @@ namespace TheBuryProject.Services
 
         public const string MotivoContratoDolares =
             "El contrato y el pagaré de un crédito en dólares no pueden generarse: sus cláusulas no están aprobadas (C-12). En el laboratorio hay una vista previa de prueba, sin validez legal.";
+
+        public const string MotivoContratoDolaresSinMotor =
+            "El contrato de un crédito en dólares se emite con el sistema documental (sus plantillas tienen la sección en dólares); el formato anterior solo conoce pesos.";
+
+        public const string MotivoContratoDolaresSinDocumentos =
+            "No se emitió el contrato ni el pagaré de este crédito en dólares: las reglas de «contrato de crédito» deben aplicar a créditos en dólares y sus plantillas tener la sección {{#credito.enDolares}} (Configuración → Documentos).";
+
+        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _instalacion;
 
         public async Task<ContratoVentaCreditoValidacionResult> ValidarDatosParaGenerarAsync(int ventaId)
         {
@@ -299,7 +309,24 @@ namespace TheBuryProject.Services
             int ventaId,
             ContratoVentaCreditoValidacionResult result)
         {
-            var venta = await _context.Ventas
+            // Etapa 2 (C-12): donde el criterio está abierto (laboratorio, o resuelto) el contrato de un crédito en dólares se emite en dólares.
+            var creditoIdVenta = await _context.Ventas.AsNoTracking().Where(v => v.Id == ventaId && !v.IsDeleted).Select(v => v.CreditoId).FirstOrDefaultAsync();
+            var enDolares = creditoIdVenta is int idCreditoVenta && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .AnyAsync(c => c.Id == idCreditoVenta && c.Modalidad == ModalidadCredito.Dolares);
+            if (enDolares && !DocumentoContextoBuilder.DocumentosEnDolaresHabilitados(_instalacion))
+            {
+                // Fase 4.5: sin esta comprobación el filtro SoloPesosFijos ocultaría el crédito y el motivo sería un engañoso «la venta no tiene crédito».
+                result.Errores.Add(MotivoContratoDolares);
+                result.CreditoEnDolaresId = creditoIdVenta;
+                return null;
+            }
+            if (enDolares && _documentoService is null)
+            {
+                result.Errores.Add(MotivoContratoDolaresSinMotor);
+                return null;
+            }
+
+            var venta = await (enDolares ? _context.Ventas.ConCreditosEnDolares() : _context.Ventas)
                 .AsNoTracking()
                 .Include(v => v.Cliente)
                 .Include(v => v.Credito).ThenInclude(c => c!.Garante).ThenInclude(g => g!.GaranteCliente)
@@ -316,16 +343,6 @@ namespace TheBuryProject.Services
             }
 
             result.ClienteId = venta.ClienteId;
-
-            // Fase 4.5 (C-12): el contrato y el pagaré de un crédito en dólares no tienen textos aprobados. Sin esta comprobación el filtro SoloPesosFijos
-            // ocultaría el crédito y el motivo sería un engañoso «la venta no tiene crédito». Nunca se emite: solo hay vista previa de prueba en el laboratorio.
-            if (venta.CreditoId is int creditoIdVenta && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
-                    .AnyAsync(c => c.Id == creditoIdVenta && c.Modalidad == ModalidadCredito.Dolares))
-            {
-                result.Errores.Add(MotivoContratoDolares);
-                result.CreditoEnDolaresId = creditoIdVenta;
-                return null;
-            }
 
             ValidarVenta(venta, result);
             ValidarCliente(venta.Cliente, result);
@@ -493,15 +510,18 @@ namespace TheBuryProject.Services
             {
                 // CSR-ML4 — Fase 4: crédito con cuotas persistidas. Se usan tal cual (histórico
                 // ya cerrado): no se recalcula ni se vuelve a resolver la configuración vigente.
+                var enDolares = credito.Modalidad == ModalidadCredito.Dolares;
                 var cuotasPersistidas = credito.Cuotas
                     .Where(c => !c.IsDeleted)
                     .OrderBy(c => c.NumeroCuota)
                     .Select(c => new CuotaContratoSnapshot
                     {
                         NumeroCuota = c.NumeroCuota,
-                        MontoCapital = c.MontoCapital,
-                        MontoInteres = c.MontoInteres,
-                        MontoTotal = c.MontoTotal,
+                        // Etapa 2 (C-12): la deuda de un crédito en dólares son sus importes en dólares, no el equivalente en pesos congelado.
+                        MontoCapital = enDolares ? c.MontoCapitalUsd ?? 0m : c.MontoCapital,
+                        MontoInteres = enDolares ? c.MontoInteresUsd ?? 0m : c.MontoInteres,
+                        MontoGastos = enDolares ? c.MontoGastosUsd ?? 0m : 0m,
+                        MontoTotal = enDolares ? c.MontoTotalUsd ?? 0m : c.MontoTotal,
                         FechaVencimiento = c.FechaVencimiento
                     })
                     .ToList();
@@ -521,6 +541,7 @@ namespace TheBuryProject.Services
                     NumeroCuota = c.Numero,
                     MontoCapital = c.Capital,
                     MontoInteres = c.Interes,
+                    MontoGastos = c.Gastos,
                     MontoTotal = c.Total,
                     FechaVencimiento = c.Vencimiento
                 })
@@ -602,6 +623,7 @@ namespace TheBuryProject.Services
                 Credito = new CreditoSnapshot
                 {
                     Numero = credito.Numero,
+                    EnDolares = credito.Modalidad == ModalidadCredito.Dolares,
                     CantidadCuotas = credito.CantidadCuotas,
                     MontoCuota = montoCuota,
                     TotalAPagar = totalAPagar,
@@ -707,7 +729,7 @@ namespace TheBuryProject.Services
 
             try
             {
-                await _documentoService!.ProcesarEventoAsync(new DocumentoEventoRequest
+                var resultado = await _documentoService!.ProcesarEventoAsync(new DocumentoEventoRequest
                 {
                     Evento = EventosDocumentales.ContratoCreditoSolicitado,
                     Origen = new DocumentoOrigen { VentaId = datos.Venta.Id },
@@ -719,6 +741,10 @@ namespace TheBuryProject.Services
                     },
                     Usuario = usuario
                 });
+                // Etapa 2 (C-12): un crédito en dólares no tiene el formato anterior de respaldo (solo conoce pesos); sin documentos, no hay contrato.
+                if (snapshot.Credito.EnDolares && resultado.Generados.Count == 0 && resultado.YaExistentes.Count == 0)
+                    throw new ContratoVentaCreditoValidacionException(
+                        new[] { MotivoContratoDolaresSinDocumentos }.Concat(resultado.Errores.Select(e => e.Mensaje)).Distinct().ToList());
             }
             catch (DocumentoObligatorioFallidoException ex)
             {
@@ -786,6 +812,13 @@ namespace TheBuryProject.Services
             DocumentoContextoBuilder.AplicarCuotas(ctx, snapshot.Credito.PlanCuotas.Select(c =>
                 DocumentoContextoBuilder.ItemCuota(c.NumeroCuota, c.MontoTotal, c.MontoCapital, c.MontoInteres, c.FechaVencimiento, "Pendiente")));
             DocumentoContextoBuilder.AplicarFinanciacion(ctx, venta.Total - credito.MontoAprobado, FechaComercial.AComercial(venta.FechaVenta));
+            ctx.Set(DocumentoDolares.Marca, false);
+
+            // Etapa 2 (C-12): datos en dólares con el plan del snapshot (el documento muestra lo que el contrato registró).
+            if (snapshot.Credito.EnDolares)
+                await new DocumentoContextoBuilder(_context, null, _reloj, _instalacion).AplicarCreditoEnDolaresAsync(ctx, credito.Id,
+                    snapshot.Credito.PlanCuotas.Select(c => new PlanCuotaProyectada(c.NumeroCuota, c.MontoCapital, c.MontoInteres, c.MontoTotal,
+                        c.FechaVencimiento, Moneda: ModalidadCredito.Dolares, Gastos: c.MontoGastos)).ToList());
 
             return ctx;
         }
@@ -808,6 +841,10 @@ namespace TheBuryProject.Services
             var snapshot = JsonSerializer.Deserialize<ContratoVentaCreditoSnapshot>(
                 contrato.DatosSnapshotJson,
                 SnapshotJsonOptions) ?? throw new InvalidOperationException("El snapshot del contrato es inválido.");
+
+            // Etapa 2 (C-12): el texto legado solo conoce pesos; un contrato en dólares se imprime únicamente con lo que emitió el motor documental.
+            if (snapshot.Credito.EnDolares && (textoContratoDocumento is null || textoPagareDocumento is null))
+                throw new ContratoVentaCreditoValidacionException(new List<string> { MotivoContratoDolaresSinDocumentos });
 
             var variables = CrearVariables(snapshot);
             // Si el motor documental ya emitió el contrato/pagaré, el PDF imprime ese contenido (única

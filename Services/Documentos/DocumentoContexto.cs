@@ -314,6 +314,28 @@ namespace TheBuryProject.Services.Documentos
             return TituloCaso(texto);
         }
 
+        /// <summary>
+        /// C-12 (etapa 2): importe en dólares estadounidenses en letras, con la misma forma que <see cref="Importe"/>:
+        /// "Un Dólar Estadounidense", "Ciento Veinte Dólares Estadounidenses con 50/100", "Un Millón de Dólares Estadounidenses".
+        /// </summary>
+        public static string ImporteDolares(decimal importe)
+        {
+            var negativo = importe < 0;
+            importe = Math.Abs(Math.Round(importe, 2, MidpointRounding.AwayFromZero));
+            var enteros = (long)Math.Truncate(importe);
+            var centavos = (int)Math.Round((importe - enteros) * 100m);
+
+            string palabras;
+            if (enteros == 1) palabras = "un dólar estadounidense";
+            else if (enteros > 0 && enteros % 1_000_000 == 0) palabras = ConvertirApocopado(enteros) + " de dólares estadounidenses";
+            else palabras = ConvertirApocopado(enteros) + " dólares estadounidenses";
+
+            var texto = $"{(negativo ? "menos " : string.Empty)}{palabras}";
+            if (centavos > 0)
+                texto += $" con {centavos:00}/100";
+            return TituloCaso(texto);
+        }
+
         // Cada palabra en mayúscula inicial salvo los conectores ("y", "de", "con").
         private static string TituloCaso(string texto)
         {
