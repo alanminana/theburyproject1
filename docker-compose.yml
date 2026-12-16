@@ -104,7 +104,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Logging__LogLevel__Microsoft.Hosting.Lifetime: Information
-      ConnectionStrings__DefaultConnection: "Server=db,1433;Database=${MSSQL_DATABASE:-TheBuryProjectDb};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      # Sin MARS: con MARS, al terminar el proceso SQL Server a veces conservaba la sesion del usuario de migraciones sin conexion
+      # (minutos, hasta bajar la base) y el preflight de la ventana la informaba como sesion ajena. migrate no usa MARS.
+      ConnectionStrings__DefaultConnection: "Server=db,1433;Database=${MSSQL_DATABASE:-TheBuryProjectDb};TrustServerCertificate=True;MultipleActiveResultSets=false"
       ErpDb__User: ${ERP_MIGRATION_USER:?Definir ERP_MIGRATION_USER en .env}
       ErpDb__Password: ${ERP_MIGRATION_PASSWORD:?Definir ERP_MIGRATION_PASSWORD en .env}
       Admin__Email: ${ADMIN_EMAIL:?Definir ADMIN_EMAIL en .env}
