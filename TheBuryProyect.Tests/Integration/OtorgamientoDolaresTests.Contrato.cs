@@ -25,8 +25,8 @@ public sealed partial class OtorgamientoDolaresTests
             new DocumentoNumeracionService(_ctx, NullLogger<DocumentoNumeracionService>.Instance),
             new DocumentoPdfService(), _usuario, _auditoria, RelojComercial.Sistema, NullLogger<DocumentoService>.Instance, null, instalacion);
 
-    private ContratoVentaCreditoService ServicioContratos(IInstalacionDolares instalacion) =>
-        new(_ctx, new FinancialCalculationService(), new StubConfiguracionPagoServiceVenta(), null!, NullLogger<ContratoVentaCreditoService>.Instance,
+    private ContratoVentaCreditoService ServicioContratos(IInstalacionDolares instalacion, Microsoft.AspNetCore.Hosting.IWebHostEnvironment? entorno = null) =>
+        new(_ctx, new FinancialCalculationService(), new StubConfiguracionPagoServiceVenta(), entorno!, NullLogger<ContratoVentaCreditoService>.Instance,
             MotorDocumental(instalacion), new DocumentoNumeracionService(_ctx, NullLogger<DocumentoNumeracionService>.Instance), RelojComercial.Sistema,
             null, instalacion);
 
@@ -96,6 +96,48 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.Contains(FormatoUsd.Texto(totalUsd), textoPagare);
         Assert.Contains(NumeroALetras.ImporteDolares(totalUsd), textoPagare);
         Assert.Contains("\"EnDolares\":true", contrato.DatosSnapshotJson);
+    }
+
+    [Fact]
+    public async Task Contrato_EnDolares_SeEncuentraDespuesDeEmitido_HabilitaConfirmar_YReconfigurarElCreditoLoInvalida()
+    {
+        // QA del laboratorio: el filtro global también oculta el contrato de un crédito en dólares; sin leerlo con su opt-in, «Generar» fallaba al
+        // releerlo, «¿existe?» daba siempre falso (la venta nunca se confirmaba) y reconfigurar el crédito dejaba vigente el contrato viejo.
+        var v = await ConfiguradaEnDolaresAsync(anticipo: 1_000m, cuotas: 3);
+        await SembrarDocumentosAsync();
+        var dir = Directory.CreateTempSubdirectory("contrato-usd-");
+        try
+        {
+            var servicio = ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true), new EntornoTemporal(dir.FullName));
+
+            var contrato = await servicio.GenerarPdfAsync(v.VentaId, "lab");
+
+            Assert.True(await servicio.ExisteContratoGeneradoAsync(v.VentaId));
+            Assert.Equal(contrato.Id, (await servicio.ObtenerContratoPorVentaAsync(v.VentaId))?.Id);
+            Assert.Equal(contrato.Id, (await servicio.ObtenerContratoPorCreditoAsync(v.CreditoId))?.Id);
+            Assert.Equal(contrato.Id, (await servicio.GenerarAsync(v.VentaId, "lab")).Id);           // idempotente: no intenta otro
+            Assert.Equal(1, await _ctx.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().CountAsync(c => c.VentaId == v.VentaId));
+
+            await _creditos.ConfigurarCreditoAsync(Comando(v.VentaId, v.CreditoId, v.Total, ModalidadCredito.Dolares, 2_000m, 3));
+            _ctx.ChangeTracker.Clear();
+
+            Assert.False(await servicio.ExisteContratoGeneradoAsync(v.VentaId));                       // los importes cambiaron: hay que volver a generarlo
+            Assert.Null(await servicio.ObtenerContratoPorVentaAsync(v.VentaId));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    private sealed class EntornoTemporal(string raiz) : Microsoft.AspNetCore.Hosting.IWebHostEnvironment
+    {
+        public string WebRootPath { get; set; } = raiz;
+        public Microsoft.Extensions.FileProviders.IFileProvider WebRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
+        public string ApplicationName { get; set; } = "TheBuryProyect";
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
+        public string ContentRootPath { get; set; } = raiz;
+        public string EnvironmentName { get; set; } = "Testing";
     }
 
     [Fact]

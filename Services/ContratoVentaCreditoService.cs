@@ -190,7 +190,7 @@ namespace TheBuryProject.Services
         {
             await GenerarAsync(ventaId, usuario);
 
-            var contrato = await _context.ContratosVentaCredito
+            var contrato = await _context.ContratosVentaCredito.ConCreditosEnDolares()
                 .Include(c => c.Venta)
                 .Include(c => c.Credito)
                 .Include(c => c.Cliente)
@@ -266,7 +266,7 @@ namespace TheBuryProject.Services
 
         public async Task<bool> ExisteContratoGeneradoAsync(int ventaId)
         {
-            var contrato = await _context.ContratosVentaCredito
+            var contrato = await _context.ContratosVentaCredito.ConCreditosEnDolares()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c =>
                     c.VentaId == ventaId &&
@@ -285,7 +285,7 @@ namespace TheBuryProject.Services
 
         public async Task<ContratoVentaCredito?> ObtenerContratoPorVentaAsync(int ventaId)
         {
-            return await _context.ContratosVentaCredito
+            return await _context.ContratosVentaCredito.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.PlantillaContratoCredito)
                 .Include(c => c.Venta)
@@ -296,7 +296,7 @@ namespace TheBuryProject.Services
 
         public async Task<ContratoVentaCredito?> ObtenerContratoPorCreditoAsync(int creditoId)
         {
-            return await _context.ContratosVentaCredito
+            return await _context.ContratosVentaCredito.ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.PlantillaContratoCredito)
                 .Include(c => c.Venta)

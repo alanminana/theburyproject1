@@ -2808,7 +2808,8 @@ namespace TheBuryProject.Services
                     }
                 }
 
-                var contratoExistente = await _context.ContratosVentaCredito
+                // Etapa 2 (C-12): también el contrato de un crédito en dólares (el filtro global lo ocultaría y quedaría vigente con los importes viejos).
+                var contratoExistente = await _context.ContratosVentaCredito.ConCreditosEnDolares()
                     .FirstOrDefaultAsync(c => c.VentaId == cmd.VentaId.Value);
                 if (contratoExistente != null)
                 {

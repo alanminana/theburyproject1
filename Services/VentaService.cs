@@ -2791,7 +2791,7 @@ namespace TheBuryProject.Services
             {
                 // H10: contrato ya emitido (PDF verificado en la base) pero sin archivo en el servidor (copia restaurada sin
                 // App_Data, otro directorio de contenido). No es "falta generarlo": se regenera desde sus datos guardados.
-                var archivoPerdido = await _context.ContratosVentaCredito.AsNoTracking().AnyAsync(c =>
+                var archivoPerdido = await _context.ContratosVentaCredito.ConCreditosEnDolares().AsNoTracking().AnyAsync(c =>
                     c.VentaId == venta.Id
                     && c.EstadoDocumento == EstadoDocumento.Verificado
                     && c.RutaArchivo != null && c.RutaArchivo != string.Empty);

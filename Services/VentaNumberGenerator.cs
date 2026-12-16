@@ -42,7 +42,7 @@ namespace TheBuryProject.Services
 
             // Un contrato/pagaré ya emitido copió el número como instantánea: no se altera (la venta quedaría desalineada
             // con un documento que no se puede reescribir).
-            if (venta.Id > 0 && await _context.ContratosVentaCredito.AsNoTracking().AnyAsync(c => c.VentaId == venta.Id))
+            if (venta.Id > 0 && await _context.ContratosVentaCredito.ConCreditosEnDolares().AsNoTracking().AnyAsync(c => c.VentaId == venta.Id))
                 return false;
 
             var prefijoCotizacion = await ObtenerPrefijoVentaAsync(EstadoVenta.Cotizacion);

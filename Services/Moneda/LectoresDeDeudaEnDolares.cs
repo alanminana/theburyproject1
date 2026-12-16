@@ -57,9 +57,11 @@ namespace TheBuryProject.Services.Moneda
             Ado("Services/CreditoUiQueryService.cs", "4.3", "agrupación por cliente: saldo y mora en dólares aparte de los pesos (C-14); probado"),
 
             // Documentos (4.5)
-            Rec("Services/ContratoVentaCreditoService.cs", "4.5", "contrato y pagaré de un crédito en dólares rechazados con motivo explícito (C-12: cláusulas del asesor legal pendientes); la vista previa de prueba vive en DocumentoContextoBuilder; probado"),
-            Ado("Services/Documentos/DocumentoContextoBuilder.cs", "4.5", "rechaza emitir documentos definitivos de créditos en dólares (C-12); arma el contexto de PRUEBA con capital y plan en USD, anticipo en pesos, cotización de origen, equivalente informativo y cobros (pesos, USD y cotización); probado"),
-            Rec("Services/Documentos/DocumentoService.cs", "4.5", "no emite contratos, pagarés ni recibos de créditos en dólares (C-12): queda como documento no emitido, nunca obligatorio, sin revertir el cobro u otorgamiento; probado"),
+            Ado("Services/ContratoVentaCreditoService.cs", "E2", "etapa 2 (C-12): con el criterio abierto (laboratorio o resuelto) emite el contrato y el pagaré de un crédito en dólares por el motor documental (plan en USD con gastos, igual al que se persiste); sus lecturas de contratos incluyen los de dólares (existe, ver, por crédito); con C-12 cerrado, el rechazo explícito; probado"),
+            Ado("Services/Documentos/DocumentoContextoBuilder.cs", "E2", "etapa 2: con C-12 abierto arma el contexto real en dólares (capital, total en números y letras, plan en USD, cotización y fecha de origen, equivalente informativo, cobros) con leyenda provisoria mientras C-12 no esté resuelto; cerrado, rechaza; vista previa de prueba aparte; probado"),
+            Ado("Services/Documentos/DocumentoService.cs", "E2", "etapa 2: con C-12 cerrado no emite (no emitido, nunca obligatorio); abierto, emite solo plantillas con sección {{#credito.enDolares}} o que no tratan la deuda, con leyenda provisoria; probado"),
+            Ado("Services/VentaNumberGenerator.cs", "E2", "no renumera una venta con contrato emitido, también si su crédito es en dólares"),
+            Ado("Services/DescuentoVisibilidadService.cs", "E2", "el contrato emitido con descuentos también restringe la vista cuando su crédito es en dólares"),
             Ado("Services/Documentos/DocumentoConfiguracionService.cs", "4.5", "vista previa: una operación de crédito en dólares solo se previsualiza como DOCUMENTO DE PRUEBA en el laboratorio (nunca emitible); fuera de él se rechaza con el motivo C-12; probado"),
 
             Ado("Services/DevolucionService.cs", "etapa 2", "E-05: bloquea la devolución de una venta con crédito personal vigente también cuando el crédito está en dólares; solo lee el estado del crédito con ConCreditosEnDolares; probado"),
