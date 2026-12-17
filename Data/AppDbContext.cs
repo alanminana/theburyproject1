@@ -3778,7 +3778,21 @@ namespace TheBuryProject.Data
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
-            MercadoLibreModoSaveGuard.Verificar(this);
+            // Lo decidible en memoria lanza acá mismo, como los otros guards; solo una entidad desconectada espera a la base.
+            var verificacionModo = MercadoLibreModoSaveGuard.VerificarAsync(this, cancellationToken);
+            return verificacionModo.IsCompletedSuccessfully
+                ? GuardarSinGuardsAsync(acceptAllChangesOnSuccess, cancellationToken)
+                : GuardarTrasVerificarModoAsync(verificacionModo, acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        private async Task<int> GuardarTrasVerificarModoAsync(Task verificacionModo, bool aceptar, CancellationToken cancellationToken)
+        {
+            await verificacionModo;
+            return await GuardarSinGuardsAsync(aceptar, cancellationToken);
+        }
+
+        private Task<int> GuardarSinGuardsAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+        {
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

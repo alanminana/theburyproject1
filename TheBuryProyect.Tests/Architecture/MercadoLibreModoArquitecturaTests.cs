@@ -56,7 +56,9 @@ public class MercadoLibreModoArquitecturaTests
     public void ElGuard_CorreEnLasDosSobrecargasDeGuardado()
     {
         var contexto = File.ReadAllText(Path.Combine(RepoRoot(), "Data", "AppDbContext.cs"));
-        Assert.Equal(2, Regex.Matches(contexto, @"MercadoLibreModoSaveGuard\.Verificar\(this\);").Count);
+        // SaveChanges(bool) usa la variante sincrónica y SaveChangesAsync(bool, ct) la asincrónica (consulta la base sin bloquear el hilo).
+        Assert.Single(Regex.Matches(contexto, @"MercadoLibreModoSaveGuard\.Verificar\(this\);"));
+        Assert.Single(Regex.Matches(contexto, @"MercadoLibreModoSaveGuard\.VerificarAsync\(this, cancellationToken\)"));
         Assert.Matches(@"public bool CambioModoMercadoLibrePermitido \{ get; set; \}", contexto);
     }
 
