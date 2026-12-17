@@ -405,6 +405,10 @@
             // Ningún cambio de entrada deja el botón de confirmar habilitado con un plan
             // desactualizado: se deshabilita apenas se agenda una nueva simulación.
             deshabilitarConfirmar(true);
+            // La simulación en vuelo se calculó con los valores anteriores: se invalida ya, no al
+            // vencer la espera, para que su respuesta no pinte el plan ni habilite Confirmar mientras tanto.
+            simulacionToken++;
+            cancelarSimulacionEnCurso();
             clearTimeout(simulacionTimer);
             simulacionTimer = setTimeout(simularPlan, 400);
         }

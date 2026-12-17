@@ -209,6 +209,30 @@ test.describe('simulación del plan de crédito', () => {
         await expect(ui.confirmar).toBeEnabled();
     });
 
+    test('una respuesta vieja que llega durante la espera de la nueva simulación no pinta su plan ni habilita Confirmar', async ({ page }) => {
+        const ui = await montar(page);
+        const lenta = retener();
+        const nueva = retener();
+        ui.respuestas.push(lenta.responder, nueva.responder); // 6 cuotas en vuelo; 9 cuotas retenida hasta el final
+        await ui.teclear('6');
+        await expect.poll(() => ui.pedidos).toEqual([12, 6]);
+        await ui.teclear('9');
+        // Dentro de los 400 ms de espera, antes de que salga el pedido de 9 cuotas, llega la respuesta de 6.
+        lenta.liberar((cuotas) => ({ json: SIM(cuotas) }));
+        await page.waitForTimeout(150);
+        // Lecturas instantáneas, sin los reintentos de expect: lo que se prueba es justamente el estado intermedio.
+        expect(await ui.confirmar.isDisabled()).toBe(true);
+        expect(await ui.cuota.textContent()).not.toContain('1.006');
+        expect(ui.cancelados).toContain('6');
+        await expect.poll(() => ui.pedidos).toEqual([12, 6, 9]);
+        expect(await ui.cuota.textContent()).not.toContain('1.006');
+        expect(await ui.confirmar.isDisabled()).toBe(true);
+        nueva.liberar((cuotas) => ({ json: SIM(cuotas) }));
+        await expect(ui.cuota).toContainText('1.009');
+        await expect(ui.confirmar).toBeEnabled();
+        expect(ui.errores).toEqual([]);
+    });
+
     test('un error que llega tarde no reemplaza el plan vigente', async ({ page }) => {
         const ui = await montar(page);
         const lenta = retener();
