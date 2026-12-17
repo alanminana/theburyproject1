@@ -163,10 +163,27 @@ namespace TheBuryProject.Services
                 CuentaNickname = cuenta?.Nickname,
                 CuentaMeliUserId = cuenta?.MeliUserId,
                 LotesRealesUltimas24h = await LotesRealesDesdeAsync(desde, ct),
+                OrdenesSimuladasSinResolver = modoSimulacion ? 0 : await ContarOrdenesSimuladasSinResolverAsync(context, ct),
                 PuedeActivar = usuario.HasPermission(Modulo, AccionPermiso),
                 PuedeVolverASimulacion = PuedeRevertir(),
                 Historial = historial
             };
+        }
+
+        /// <summary>
+        /// Órdenes operativas simuladas con venta y sin liquidar: el conteo de P6. En simulación bloquea la activación. En modo real es el aviso de
+        /// órdenes varadas, que pueden aparecer después de activar: «Crear venta» no mira el modo (una orden de A2 puede recibir su venta en real)
+        /// y una operación que leyó simulación termina en simulación. En real no se liquidan (<c>RegistrarLiquidacionAsync</c>) ni se ignoran
+        /// (<c>MarcarIgnoradaAsync</c> rechaza las que tienen venta): se resuelven volviendo a simulación.
+        /// </summary>
+        public static Task<int> ContarOrdenesSimuladasSinResolverAsync(AppDbContext db, CancellationToken ct = default)
+        {
+            var marcador = MercadoLibreOrderService.RawOperativaLocalMarker;
+            return db.MercadoLibreOrders.AsNoTracking().CountAsync(o =>
+                o.RawJson != null && o.RawJson.Contains(marcador)
+                && o.VentaId != null && o.MovimientoCajaId == null
+                && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Liquidada
+                && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Ignorada, ct);
         }
 
         public async Task<MercadoLibreModoRealViewModel> ObtenerVistaPreviaAsync(CancellationToken ct = default)
@@ -240,72 +257,113 @@ namespace TheBuryProject.Services
             if (reautenticacion is not null)
                 return await RechazarAsync(reautenticacion.Value.Detalle, reautenticacion.Value.Mensaje, ct);
 
-            // 4. Activación estricta: la fila de la vista previa, sin cambios desde entonces.
-            var config = await context.MercadoLibreConfiguraciones.OrderBy(c => c.Id).FirstOrDefaultAsync(ct);
-            if (config is null || !config.RowVersion.AsSpan().SequenceEqual(version))
-                return await RechazarAsync("la configuración cambió desde la vista previa", MensajeConcurrencia, ct);
-            if (!config.ModoSimulacion)
+            // 4. Evaluación y guardado en UNA transacción serializable (ver IntentarActivarAsync).
+            var intento = await IntentarActivarAsync(solicitud, motivo, version, ct);
+            if (intento.Rechazo is { } rechazo)
+                return await RechazarAsync(rechazo.Detalle, rechazo.Mensaje, ct);
+            if (intento.YaEnReal)
                 return ResultadoCambioModo.SinCambio("Mercado Libre ya está en modo real.");
 
-            var (entrada, cuenta) = await ArmarEntradaAsync(config, ct);
-            var evaluacion = ReglaModoRealMercadoLibre.Evaluar(entrada);
-            if (!evaluacion.Cumple)
-            {
-                var bloqueos = string.Join(", ", evaluacion.Bloqueos);
-                return await RechazarAsync($"prerrequisitos sin cumplir: {bloqueos}",
-                    $"No se cumplen todos los prerrequisitos ({bloqueos}). No se activó nada.", ct);
-            }
-
-            var leidas = new HashSet<string>(solicitud.AdvertenciasLeidas ?? [], StringComparer.OrdinalIgnoreCase);
-            var sinLeer = evaluacion.Advertencias.Where(a => !leidas.Contains(a.Codigo)).Select(a => a.Codigo).ToList();
-            if (sinLeer.Count > 0)
-                return await RechazarAsync($"advertencias sin marcar como leídas: {string.Join(", ", sinLeer)}",
-                    $"Marcá como leídas todas las advertencias ({string.Join(", ", sinLeer)}). No se activó nada.", ct);
-
             var quien = usuario.GetUsername();
-            var ahora = DateTime.UtcNow;
-            context.Entry(config).Property(c => c.RowVersion).OriginalValue = version;
-            config.ModoSimulacion = false;
-            config.UpdatedAt = ahora;
-            config.UpdatedBy = quien;
+            logger.LogWarning("Mercado Libre pasó a modo real por {Usuario}", quien);
+            await NotificarAsync("Mercado Libre pasó a modo real",
+                $"{quien} activó el modo real con la cuenta {intento.Cuenta?.Nickname}. Motivo: {motivo}", PrioridadNotificacion.Alta, ct);
+            return ResultadoCambioModo.Aplicado(
+                "Mercado Libre pasó a modo real. Activar no envió nada a Mercado Libre: las notificaciones retenidas vuelven a la cola en los próximos minutos.");
+        }
 
-            var advertencias = evaluacion.Advertencias.Count == 0 ? "ninguna" : string.Join(", ", evaluacion.Advertencias.Select(a => a.Codigo));
-            auditoria.AgregarEvento(Modulo, AccionActivar, nameof(MercadoLibreConfiguracion), Recortar(
-                $"Simulación → Real. Motivo: {motivo}. Cuenta: {cuenta?.Nickname} (user_id {cuenta?.MeliUserId}). " +
-                $"Prerrequisitos P1-P6 cumplidos. Advertencias leídas: {advertencias}. " +
-                "Declaró: O1 copia de seguridad hecha; O2 autorización del propietario para esta cuenta; O3 leyó los §5, §6 y §8 del runbook y la limitación de los packs; " +
-                $"O4 webhook configurado con la dirección productiva. Navegador: {Recortar(usuario.GetUserAgent() ?? "—", 160)}."));
-            context.MercadoLibreSyncLogs.Add(new MercadoLibreSyncLog
-            {
-                AccountId = cuenta?.Id,
-                Operacion = OperacionCambioModo,
-                Exito = true,
-                Detalle = Recortar($"Simulación → Real por {quien}. Motivo: {motivo}.", 2000)
-            });
+        private sealed record IntentoActivacion(bool YaEnReal, MercadoLibreAccount? Cuenta, (string Detalle, string Mensaje)? Rechazo)
+        {
+            public static IntentoActivacion Rechazada(string detalle, string mensaje) => new(false, null, (detalle, mensaje));
+        }
 
-            context.CambioModoMercadoLibrePermitido = true;
-            var conflicto = false;
+        /// <summary>
+        /// Prerrequisitos y guardado del modo en una sola transacción SERIALIZABLE: las lecturas de P1-P6 (cuenta, órdenes, configuración)
+        /// retienen sus locks de rango hasta el commit, así que nadie asigna una venta a una orden operativa simulada ni desconecta la cuenta entre
+        /// la evaluación y el guardado. Quien llega en el medio espera: si llegó antes, la evaluación lo ve (y rechaza); si llega después, ocurre
+        /// ya en modo real y lo muestra el aviso de órdenes simuladas sin resolver. En SQL Server la fila de configuración se toma primero con
+        /// UPDLOCK (<see cref="BloquearConfiguracionAsync"/>): dos activaciones, o una activación y un Guardar, se encolan en vez de interbloquearse.
+        /// Si igual pierde (interbloqueo 1205, conflicto bajo instantáneas 3960 o versión cambiada), la transacción ya se revirtió: se rechaza con el
+        /// aviso de concurrencia y se audita el rechazo; nunca un error técnico. RCSI no afecta: el nivel serializable lee con locks.
+        /// </summary>
+        private async Task<IntentoActivacion> IntentarActivarAsync(
+            ActivarModoRealViewModel solicitud, string motivo, byte[] version, CancellationToken ct)
+        {
             try
             {
+                await using var transaccion = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+                await BloquearConfiguracionAsync(ct);
+
+                // Activación estricta: la fila de la vista previa, sin cambios desde entonces.
+                var config = await context.MercadoLibreConfiguraciones.OrderBy(c => c.Id).FirstOrDefaultAsync(ct);
+                if (config is null || !config.RowVersion.AsSpan().SequenceEqual(version))
+                    return IntentoActivacion.Rechazada("la configuración cambió desde la vista previa", MensajeConcurrencia);
+                if (!config.ModoSimulacion)
+                    return new IntentoActivacion(true, null, null);
+
+                var (entrada, cuenta) = await ArmarEntradaAsync(config, ct);
+                var evaluacion = ReglaModoRealMercadoLibre.Evaluar(entrada);
+                if (!evaluacion.Cumple)
+                {
+                    var bloqueos = string.Join(", ", evaluacion.Bloqueos);
+                    return IntentoActivacion.Rechazada($"prerrequisitos sin cumplir: {bloqueos}",
+                        $"No se cumplen todos los prerrequisitos ({bloqueos}). No se activó nada.");
+                }
+
+                var leidas = new HashSet<string>(solicitud.AdvertenciasLeidas ?? [], StringComparer.OrdinalIgnoreCase);
+                var sinLeer = evaluacion.Advertencias.Where(a => !leidas.Contains(a.Codigo)).Select(a => a.Codigo).ToList();
+                if (sinLeer.Count > 0)
+                    return IntentoActivacion.Rechazada($"advertencias sin marcar como leídas: {string.Join(", ", sinLeer)}",
+                        $"Marcá como leídas todas las advertencias ({string.Join(", ", sinLeer)}). No se activó nada.");
+
+                var quien = usuario.GetUsername();
+                context.Entry(config).Property(c => c.RowVersion).OriginalValue = version;
+                config.ModoSimulacion = false;
+                config.UpdatedAt = DateTime.UtcNow;
+                config.UpdatedBy = quien;
+
+                var advertencias = evaluacion.Advertencias.Count == 0 ? "ninguna" : string.Join(", ", evaluacion.Advertencias.Select(a => a.Codigo));
+                auditoria.AgregarEvento(Modulo, AccionActivar, nameof(MercadoLibreConfiguracion), Recortar(
+                    $"Simulación → Real. Motivo: {motivo}. Cuenta: {cuenta?.Nickname} (user_id {cuenta?.MeliUserId}). " +
+                    $"Prerrequisitos P1-P6 cumplidos. Advertencias leídas: {advertencias}. " +
+                    "Declaró: O1 copia de seguridad hecha; O2 autorización del propietario para esta cuenta; O3 leyó los §5, §6 y §8 del runbook y la limitación de los packs; " +
+                    $"O4 webhook configurado con la dirección productiva. Navegador: {Recortar(usuario.GetUserAgent() ?? "—", 160)}."));
+                context.MercadoLibreSyncLogs.Add(new MercadoLibreSyncLog
+                {
+                    AccountId = cuenta?.Id,
+                    Operacion = OperacionCambioModo,
+                    Exito = true,
+                    Detalle = Recortar($"Simulación → Real por {quien}. Motivo: {motivo}.", 2000)
+                });
+
+                context.CambioModoMercadoLibrePermitido = true;
                 await context.SaveChangesAsync(ct);   // el flag, su auditoría y la línea del registro, juntos
+                await transaccion.CommitAsync(ct);
+                return new IntentoActivacion(false, cuenta, null);
             }
-            catch (DbUpdateConcurrencyException)
+            catch (Exception ex) when (VentaConcurrencia.EsCarreraConOtraOperacion(ex))
             {
-                conflicto = true;
+                logger.LogWarning(ex, "La activación del modo real de Mercado Libre perdió frente a otra operación simultánea");
+                return IntentoActivacion.Rechazada("otra operación simultánea cambió los datos mientras se confirmaba", MensajeConcurrencia);
             }
             finally
             {
                 context.CambioModoMercadoLibrePermitido = false;
             }
+        }
 
-            if (conflicto)
-                return await RechazarAsync("la configuración cambió mientras se confirmaba", MensajeConcurrencia, ct);
-
-            logger.LogWarning("Mercado Libre pasó a modo real por {Usuario}", quien);
-            await NotificarAsync("Mercado Libre pasó a modo real",
-                $"{quien} activó el modo real con la cuenta {cuenta?.Nickname}. Motivo: {motivo}", PrioridadNotificacion.Alta, ct);
-            return ResultadoCambioModo.Aplicado(
-                "Mercado Libre pasó a modo real. Activar no envió nada a Mercado Libre: las notificaciones retenidas vuelven a la cola en los próximos minutos.");
+        /// <summary>
+        /// SQL Server: lock de actualización de la fila de configuración hasta el fin de la transacción, ANTES de leerla (mismo recurso que el
+        /// UPDATE de Guardar y de la vuelta a simulación). Sin esto, dos lecturas serializables de la misma fila se interbloquean al pasar a
+        /// exclusivo. Otros proveedores (SQLite de las pruebas): un único escritor ya serializa. Mismo patrón que <see cref="VentaConcurrencia"/>.
+        /// </summary>
+        private async Task BloquearConfiguracionAsync(CancellationToken ct)
+        {
+            if (!context.Database.IsSqlServer())
+                return;
+            await context.Database
+                .SqlQuery<int>($"SELECT TOP (1) [Id] AS [Value] FROM [MercadoLibreConfiguraciones] WITH (UPDLOCK, HOLDLOCK, ROWLOCK) ORDER BY [Id]")
+                .ToListAsync(ct);
         }
 
         public async Task<ResultadoCambioModo> VolverASimulacionAsync(string? motivo, CancellationToken ct = default)
@@ -463,10 +521,7 @@ namespace TheBuryProject.Services
                 UltimaPruebaConexionOk: cuenta?.UltimaPruebaConexionOk,
                 SyncAutomaticaStock: config.SyncAutomaticaStock,
                 SyncAutomaticaPrecio: config.SyncAutomaticaPrecio,
-                OrdenesOperativasConVentaSinLiquidar: await operativas.CountAsync(o =>
-                    o.VentaId != null && o.MovimientoCajaId == null
-                    && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Liquidada
-                    && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Ignorada, ct),
+                OrdenesOperativasConVentaSinLiquidar: await ContarOrdenesSimuladasSinResolverAsync(context, ct),
                 OrdenesOperativasSinVenta: await operativas.CountAsync(o =>
                     o.VentaId == null
                     && o.EstadoInterno != MercadoLibreOrderEstadoInterno.Liquidada

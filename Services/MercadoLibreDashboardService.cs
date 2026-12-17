@@ -64,6 +64,8 @@ namespace TheBuryProject.Services
             vm.Conexion.ModoSimulacion = config.ModoSimulacion;
             vm.Conexion.PermitirPublicacionDesdeErp = config.PermitirPublicacionDesdeErp;
             vm.Conexion.ModuloConfigurado = true;
+            if (!config.ModoSimulacion)
+                vm.Conexion.OrdenesSimuladasSinResolver = await MercadoLibreModoService.ContarOrdenesSimuladasSinResolverAsync(ctx, ct);
 
             // Cuenta efectiva: la configurada, o la primera activa.
             var cuenta = await ctx.MercadoLibreAccounts
@@ -443,6 +445,19 @@ namespace TheBuryProject.Services
                     "Sincronización real activa",
                     "Mercado Libre está en modo real: las sincronizaciones, respuestas y mensajes confirmados impactan Mercado Libre. Se vuelve a simulación desde Configuración → Modo de operación.",
                     0, "Configuracion", null, "Ver modo de operación");
+            }
+
+            if (!vm.Conexion.ModoSimulacion && vm.Conexion.OrdenesSimuladasSinResolver > 0)
+            {
+                var varadas = vm.Conexion.OrdenesSimuladasSinResolver;
+                Agregar(alertas, MercadoLibreAlertaSeveridad.Error,
+                    "Órdenes simuladas sin resolver",
+                    (varadas == 1
+                        ? "1 orden operativa simulada tiene venta y no se liquidó. En modo real no se liquida ni se ignora: volvé a simulación desde " +
+                          "Configuración → Modo de operación, liquidala en Órdenes y después volvé a pasar a modo real."
+                        : $"{varadas} órdenes operativas simuladas tienen venta y no se liquidaron. En modo real no se liquidan ni se ignoran: " +
+                          "volvé a simulación desde Configuración → Modo de operación, liquidalas en Órdenes y después volvé a pasar a modo real."),
+                    vm.Conexion.OrdenesSimuladasSinResolver, "Configuracion", null, "Ver modo de operación");
             }
 
             if (vm.Conexion.ModuloConfigurado && !vm.Conexion.CuentaConectada)

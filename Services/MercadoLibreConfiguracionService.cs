@@ -210,8 +210,9 @@ namespace TheBuryProject.Services
             {
                 await context.SaveChangesAsync(ct);
             }
-            catch (DbUpdateConcurrencyException)
+            catch (Exception ex) when (VentaConcurrencia.EsCarreraConOtraOperacion(ex))
             {
+                // Versión cambiada o víctima de un interbloqueo con otra escritura de la fila (p. ej. el cambio de modo): nada quedó guardado.
                 throw new InvalidOperationException(MensajeConcurrenciaGuardar);
             }
 

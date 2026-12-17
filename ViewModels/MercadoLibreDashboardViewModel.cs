@@ -57,6 +57,9 @@ namespace TheBuryProject.ViewModels
         public DateTime? UltimoSyncUtc { get; set; }
         public DateTime? UltimoErrorUtc { get; set; }
         public string? UltimoErrorDetalle { get; set; }
+
+        /// <summary>Solo en modo real: órdenes operativas simuladas con venta y sin liquidar (el conteo de P6 del modo real).</summary>
+        public int OrdenesSimuladasSinResolver { get; set; }
     }
 
     /// <summary>KPIs del inventario de publicaciones.</summary>

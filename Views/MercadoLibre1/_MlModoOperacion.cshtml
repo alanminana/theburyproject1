@@ -13,6 +13,26 @@
         @* El título es el plegador de la tarjeta (mercadolibre1-module.js): el estado va dentro para seguir visible con la tarjeta plegada. *@
         <h2 class="subsec ml-modo-titulo" id="ml-modo-titulo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"></path></svg>Modo de operación<span class="chip @(Model.ModoSimulacion ? "warn" : "info")" data-ml-modo-estado><span class="dot"></span>@(Model.ModoSimulacion ? "Simulación" : "Modo real")</span></h2>
 
+        @if (!Model.ModoSimulacion && Model.OrdenesSimuladasSinResolver > 0)
+        {
+            @* Órdenes varadas en modo real (el conteo de P6): una venta creada después de activar, o una operación que leyó simulación. *@
+            <div class="tray bad ml-modo-varadas" data-ml-modo-varadas>
+                <span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 8v5M12 16h.01"></path><circle cx="12" cy="12" r="9"></circle></svg></span>
+                <div>
+                    @if (Model.OrdenesSimuladasSinResolver == 1)
+                    {
+                        <b>1 orden simulada sin resolver</b>
+                        <p>Tiene venta y no se liquidó. En modo real no se liquida ni se ignora: volvé a simulación, liquidala desde <a asp-action="Ordenes">Órdenes</a> y después volvé a pasar a modo real.</p>
+                    }
+                    else
+                    {
+                        <b>@Model.OrdenesSimuladasSinResolver órdenes simuladas sin resolver</b>
+                        <p>Tienen venta y no se liquidaron. En modo real no se liquidan ni se ignoran: volvé a simulación, liquidalas desde <a asp-action="Ordenes">Órdenes</a> y después volvé a pasar a modo real.</p>
+                    }
+                </div>
+            </div>
+        }
+
         <div class="ml-modo-cuerpo">
             <div class="ml-modo-texto">
                 @if (Model.ModoSimulacion)

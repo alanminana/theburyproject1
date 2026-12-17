@@ -21,6 +21,12 @@ namespace TheBuryProject.ViewModels
         /// <summary>Lotes de precio aplicados en real en las últimas 24 h: revertirlos exige modo real (§8 del diseño).</summary>
         public int LotesRealesUltimas24h { get; init; }
 
+        /// <summary>
+        /// Solo en modo real: órdenes operativas simuladas con venta y sin liquidar (el conteo de P6). En real no se liquidan ni se ignoran; se
+        /// resuelven volviendo a simulación.
+        /// </summary>
+        public int OrdenesSimuladasSinResolver { get; init; }
+
         public bool PuedeActivar { get; init; }
         public bool PuedeVolverASimulacion { get; init; }
         public IReadOnlyList<MercadoLibreModoEventoViewModel> Historial { get; init; } = Array.Empty<MercadoLibreModoEventoViewModel>();

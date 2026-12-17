@@ -508,6 +508,9 @@ span.ml-real-check__flag{color:color-mix(in srgb, var(--red) 70%, white)}
 .ml-modo-card{margin-bottom:16px}
 .ml-modo-card.real{border-color:color-mix(in srgb, var(--pal-info-400) 35%, transparent)}
 .ml-modo-titulo .chip{margin-left:auto;flex:none}
+.ml-modo-varadas{margin:0 0 14px;align-items:flex-start}
+.ml-modo-varadas p{margin-top:3px;font-size:13px;color:var(--muted);max-width:90ch}
+.ml-modo-varadas a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 .ml-modo-titulo .chip + .col-chev{margin-left:0}
 .ml-modo-cuerpo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 28px;align-items:start}
 .ml-modo-texto p{font-size:13px;color:var(--muted);max-width:68ch}
