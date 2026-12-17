@@ -8,6 +8,7 @@
     semánticas .phead/.card/.tbl/... que usan las vistas) cargado sólo en estas
     páginas para no colisionar con el CSS legacy del resto del sistema.
 *@
+@inject TheBuryProject.Services.Interfaces.IMercadoLibreModoService ModoMercadoLibre
 @{
     Layout = "_Layout";
     var mlAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
@@ -21,7 +22,7 @@
         "Aumentos" or "Aumento" or "AumentoNuevo" => "aumentos",
         "Borradores" or "Borrador" => "borradores",
         "Index" or "Conectar" or "OAuthCallback" => "conexion",
-        "Configuracion" => "configuracion",
+        "Configuracion" or "ModoReal" => "configuracion",
         _ => string.Empty
     };
     var active = MlArea(mlAction);
@@ -62,6 +63,9 @@
     string LinkClass(string baseCls, string id) => active == id ? $"{baseCls} active" : baseCls;
 
     var cuentaConectada = ViewData["MlCuenta"] != null;
+
+    // D10: el modo vigente en el encabezado de todo el módulo (sin fila de configuración, simulación).
+    var modoSimulacion = await ModoMercadoLibre.EsModoSimulacionAsync(Context.RequestAborted);
 }
 
 @section Styles {
@@ -85,6 +89,8 @@
     </nav>
 
     <div class="ml-account">
+        <span class="chip @(modoSimulacion ? "warn" : "info")" data-ml-modo-chip><span class="dot"></span>Modo: @(modoSimulacion ? "Simulación" : "Real")</span>
+        <span class="sep"></span>
         <span class="acc"><span class="dot @(cuentaConectada ? "" : "off")"></span>@(ViewData["MlCuenta"] ?? "Canal Mercado Libre")</span>
         @if (ViewData["MlUserId"] != null)
         {

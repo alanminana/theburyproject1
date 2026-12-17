@@ -1,0 +1,76 @@
+@*
+    Tarjeta «Modo de operación» de Configuración (§10 del diseño). Fuera del formulario de Guardar: el modo solo se cambia desde acá
+    (MercadoLibreModoService). Sin permiso, solo el estado y la explicación.
+*@
+@model MercadoLibreModoEstadoViewModel
+@{
+    var desde = Model.UltimoCambioUtc is { } fecha
+        ? $"{(Model.ModoSimulacion ? "Simulación" : "Modo real")} desde {fecha.AHoraComercial():dd/MM HH:mm}, por {Model.UltimoCambioPor}"
+        : null;
+}
+<section class="card ml-modo-card @(Model.ModoSimulacion ? "sim" : "real")" id="modo-operacion" aria-labelledby="ml-modo-titulo" data-ml-modo-card>
+    <div class="cardpad">
+        @* El título es el plegador de la tarjeta (mercadolibre1-module.js): el estado va dentro para seguir visible con la tarjeta plegada. *@
+        <h2 class="subsec ml-modo-titulo" id="ml-modo-titulo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"></path></svg>Modo de operación<span class="chip @(Model.ModoSimulacion ? "warn" : "info")" data-ml-modo-estado><span class="dot"></span>@(Model.ModoSimulacion ? "Simulación" : "Modo real")</span></h2>
+
+        <div class="ml-modo-cuerpo">
+            <div class="ml-modo-texto">
+                @if (Model.ModoSimulacion)
+                {
+                    <p>Nada se envía a Mercado Libre: las sincronizaciones de stock y precio, las respuestas y los mensajes se simulan. Las notificaciones de preguntas y mensajes quedan retenidas hasta pasar a modo real.</p>
+                }
+                else
+                {
+                    <p>Las sincronizaciones, las respuestas y los mensajes que alguien confirme impactan Mercado Libre@(Model.CuentaNickname != null ? $" con la cuenta {Model.CuentaNickname} (user_id {Model.CuentaMeliUserId})" : ""). Volver a simulación es inmediato y no depende de Mercado Libre.</p>
+                }
+                @if (desde != null)
+                {
+                    <p class="hint">@desde.</p>
+                }
+            </div>
+
+            <div class="ml-modo-accion">
+                @if (Model.ModoSimulacion)
+                {
+                    if (Model.PuedeActivar)
+                    {
+                        <a class="btn" asp-action="ModoReal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Revisar y pasar a modo real</a>
+                        <span class="hint">Muestra los prerrequisitos antes de pedir la confirmación.</span>
+                    }
+                    else
+                    {
+                        <p class="hint">Pasar a modo real requiere el permiso «Activar o desactivar el modo real» de Mercado Libre (por defecto, solo SuperAdmin).</p>
+                    }
+                }
+                else
+                {
+                    <partial name="_MlVolverSimulacion" model="Model.LotesRealesUltimas24h" />
+                }
+            </div>
+        </div>
+
+        <details class="ml-modo-historial">
+            <summary>Historial de cambios de modo (@Model.Historial.Count)</summary>
+            @if (Model.Historial.Count == 0)
+            {
+                <p class="hint">Sin cambios registrados. Cada cambio queda también en Seguridad → Auditoría.</p>
+            }
+            else
+            {
+                <ol>
+                    @foreach (var e in Model.Historial)
+                    {
+                        <li>
+                            <span class="chip @(e.EsActivacion ? "info" : "warn")"><span class="dot"></span>@(e.EsActivacion ? "Pasó a real" : "Volvió a simulación")</span>
+                            <span class="ml-modo-quien">@e.FechaUtc.AHoraComercial().ToString("dd/MM/yyyy HH:mm") · @e.Usuario</span>
+                            @if (!string.IsNullOrEmpty(e.Detalle))
+                            {
+                                <span class="ml-modo-detalle">@e.Detalle</span>
+                            }
+                        </li>
+                    }
+                </ol>
+            }
+        </details>
+    </div>
+</section>
