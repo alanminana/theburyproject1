@@ -423,6 +423,69 @@ public class MercadoLibreDashboardServiceTests
         Assert.Equal(1, vm.StockPrecio.UltimosSyncFallidos);
     }
 
+    [Fact]
+    public async Task Dashboard_no_cuenta_como_error_los_webhooks_retenidos_en_simulacion()
+    {
+        var (servicio, factory) = BuildServicio();
+        var cuentaId = await SembrarCuentaAsync(factory);
+        await SembrarConfigAsync(factory, true, cuentaId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.MercadoLibreWebhookEvents.AddRange(
+                new MercadoLibreWebhookEvent
+                {
+                    Topic = "questions", Resource = "/questions/1", MeliUserId = 1, RawBody = "{}",
+                    Procesado = true, ProcesadoUtc = DateTime.UtcNow,
+                    ErrorProcesamiento = MercadoLibreVerificacionWebhook.NotaModoSimulacion
+                },
+                new MercadoLibreWebhookEvent
+                {
+                    Topic = "messages", Resource = "/messages/2", MeliUserId = 1, RawBody = "{}",
+                    Procesado = true, ProcesadoUtc = DateTime.UtcNow,
+                    ErrorProcesamiento = MercadoLibreVerificacionWebhook.NotaModoSimulacion
+                });
+            await ctx.SaveChangesAsync();
+        }
+
+        var vm = await servicio.GetDashboardAsync();
+
+        Assert.Equal(2, vm.Webhooks.Recibidos);
+        Assert.Equal(2, vm.Webhooks.Procesados);
+        Assert.Equal(0, vm.Webhooks.ConError);
+        Assert.Equal(0, vm.Webhooks.Pendientes);
+        Assert.DoesNotContain(vm.Alertas, a => a.Titulo == "Webhooks con error");
+    }
+
+    [Fact]
+    public async Task Dashboard_sigue_contando_los_webhooks_que_fallaron()
+    {
+        var (servicio, factory) = BuildServicio();
+        var cuentaId = await SembrarCuentaAsync(factory);
+        await SembrarConfigAsync(factory, true, cuentaId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.MercadoLibreWebhookEvents.AddRange(
+                new MercadoLibreWebhookEvent
+                {
+                    Topic = "questions", Resource = "/questions/1", MeliUserId = 1, RawBody = "{}",
+                    Procesado = true, ProcesadoUtc = DateTime.UtcNow,
+                    ErrorProcesamiento = MercadoLibreVerificacionWebhook.NotaModoSimulacion
+                },
+                new MercadoLibreWebhookEvent
+                {
+                    Topic = "orders_v2", Resource = "/orders/3", MeliUserId = 1, RawBody = "{}",
+                    Procesado = false, IntentosProcesamiento = 1,
+                    ErrorProcesamiento = "Error de red simulado"
+                });
+            await ctx.SaveChangesAsync();
+        }
+
+        var vm = await servicio.GetDashboardAsync();
+
+        Assert.Equal(1, vm.Webhooks.ConError);
+        Assert.Contains(vm.Alertas, a => a.Severidad == MercadoLibreAlertaSeveridad.Error && a.Titulo == "Webhooks con error");
+    }
+
     // ------------------------------------------------------------------
     // 13. No modifica datos
     // ------------------------------------------------------------------
