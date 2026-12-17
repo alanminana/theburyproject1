@@ -14,7 +14,7 @@ namespace TheBuryProject.Tests.Unit.MercadoLibre;
 /// Tests de Fase J: el procesador de webhooks consume eventos pendientes en
 /// forma idempotente (dedup por topic+resource) con reintentos acotados.
 /// </summary>
-public class MercadoLibreWebhookProcessorTests : IDisposable
+public partial class MercadoLibreWebhookProcessorTests : IDisposable
 {
     private sealed class FakeAuthService : IMercadoLibreAuthService
     {
@@ -99,6 +99,7 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
     }
 
     private readonly TestDbContextFactory _factory;
+    private readonly Microsoft.Data.Sqlite.SqliteConnection _connection;
     private readonly AppDbContext _context;
     private readonly FakeMercadoLibreApiClient _api;
     private readonly FakeOrderService _orderService;
@@ -107,7 +108,7 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
 
     public MercadoLibreWebhookProcessorTests()
     {
-        (_factory, _) = MercadoLibreTestDb.Create();
+        (_factory, _connection) = MercadoLibreTestDb.Create();
         _context = _factory.CreateDbContext();
         _api = new FakeMercadoLibreApiClient();
         _orderService = new FakeOrderService();
@@ -115,6 +116,12 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
         _configService = new MercadoLibreConfiguracionService(
             _factory, NullLogger<MercadoLibreConfiguracionService>.Instance);
 
+        _processor = CrearProcesador(_context);
+    }
+
+    /// <summary>Un procesador completo sobre el contexto dado (mismo API simulado y misma configuración).</summary>
+    private MercadoLibreWebhookProcessor CrearProcesador(AppDbContext context)
+    {
         var pricing = new MercadoLibrePricingService(_configService, new FakePrecioVigenteResolver());
 
         var sync = new MercadoLibreSyncService(
@@ -122,15 +129,15 @@ public class MercadoLibreWebhookProcessorTests : IDisposable
             NullLogger<MercadoLibreSyncService>.Instance);
 
         var questionService = new MercadoLibreQuestionService(
-            _context, _configService, new FakeAuthService(), _api,
+            context, _configService, new FakeAuthService(), _api,
             NullLogger<MercadoLibreQuestionService>.Instance);
 
         var messageService = new MercadoLibreMessageService(
-            _context, _configService, new FakeAuthService(), _api,
+            context, _configService, new FakeAuthService(), _api,
             NullLogger<MercadoLibreMessageService>.Instance);
 
-        _processor = new MercadoLibreWebhookProcessor(
-            _context, _orderService, sync, new FakeAuthService(), _api, _configService,
+        return new MercadoLibreWebhookProcessor(
+            context, _orderService, sync, new FakeAuthService(), _api, _configService,
             questionService, messageService,
             NullLogger<MercadoLibreWebhookProcessor>.Instance);
     }

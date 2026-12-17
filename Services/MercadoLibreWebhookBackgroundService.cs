@@ -12,12 +12,14 @@ namespace TheBuryProject.Services
         private static readonly TimeSpan IntervaloEjecucion = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan EsperaInicial = TimeSpan.FromSeconds(20);
         private static readonly TimeSpan IntervaloPurga = TimeSpan.FromDays(1);
+        private static readonly TimeSpan IntervaloReencolado = TimeSpan.FromMinutes(5);
 
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<MercadoLibreWebhookBackgroundService> _logger;
         private readonly bool _habilitado;
         private readonly int _retencionDias;
         private DateTime _ultimaPurgaUtc = DateTime.MinValue;
+        private DateTime _ultimoReencoladoUtc = DateTime.MinValue;
 
         public MercadoLibreWebhookBackgroundService(
             IServiceProvider serviceProvider,
@@ -52,6 +54,14 @@ namespace TheBuryProject.Services
                     {
                         using var scope = _serviceProvider.CreateScope();
                         var processor = scope.ServiceProvider.GetRequiredService<IMercadoLibreWebhookProcessor>();
+
+                        // Notificaciones descartadas en modo simulación: con el modo real activo vuelven a la cola antes de procesar,
+                        // cada 5 minutos y en el mismo ciclo (nunca en paralelo con el procesamiento).
+                        if (DateTime.UtcNow - _ultimoReencoladoUtc >= IntervaloReencolado)
+                        {
+                            _ultimoReencoladoUtc = DateTime.UtcNow;
+                            await processor.ReencolarDescartadosEnSimulacionAsync(stoppingToken);
+                        }
 
                         var procesados = await processor.ProcesarPendientesAsync(50, stoppingToken);
 

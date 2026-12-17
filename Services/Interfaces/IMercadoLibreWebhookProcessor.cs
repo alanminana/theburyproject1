@@ -18,5 +18,11 @@ namespace TheBuryProject.Services.Interfaces
         /// pendientes no se tocan. Con 0 o menos no borra nada. Devuelve cuántos borró.
         /// </summary>
         Task<int> PurgarProcesadosAsync(int retencionDias, CancellationToken ct = default);
+
+        /// <summary>
+        /// Con el modo real activo, devuelve a la cola las preguntas y los mensajes que se descartaron en modo simulación, para
+        /// que se verifiquen contra Mercado Libre (una vez cada uno, por cuenta y en lotes). Devuelve cuántos reencoló.
+        /// </summary>
+        Task<int> ReencolarDescartadosEnSimulacionAsync(CancellationToken ct = default);
     }
 }
