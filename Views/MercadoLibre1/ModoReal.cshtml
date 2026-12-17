@@ -1,0 +1,184 @@
+@model MercadoLibreModoRealViewModel
+@{
+    ViewData["Title"] = "Mercado Libre · Modo real";
+    var f = Model.Formulario;
+    bool Leida(string codigo) => f.AdvertenciasLeidas.Contains(codigo, StringComparer.OrdinalIgnoreCase);
+    var puedeConfig = User.TienePermiso("mercadolibre", "config");
+    var cumplidos = Model.Prerrequisitos.Count(p => p.Cumplida);
+    if (Model.CuentaNickname != null)
+    {
+        ViewData["MlCuenta"] = Model.CuentaNickname;
+        ViewData["MlUserId"] = $"{Model.CuentaMeliUserId} · {Model.CuentaSiteId}";
+    }
+
+    const string IcoOk = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"><path d=\"M20 6L9 17l-5-5\"></path></svg>";
+    const string IcoNo = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"><path d=\"M18 6L6 18M6 6l12 12\"></path></svg>";
+}
+
+<!-- ============ MODO REAL ============ -->
+<div class="crumb">
+    @if (puedeConfig)
+    {
+        <a asp-action="Configuracion" asp-fragment="modo-operacion"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"></path></svg>Configuración</a>
+    }
+    else
+    {
+        <a asp-action="Dashboard"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"></path></svg>Panel</a>
+    }
+    <span class="sep">/</span><span class="cur">Modo de operación</span>
+</div>
+
+<div class="phead">
+    <div>
+        <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span>@(Model.ModoSimulacion ? "Pasar a modo real" : "Modo real activo")</h1>
+        <div class="sub">@(Model.ModoSimulacion
+            ? "Revisá los prerrequisitos, confirmá con tu contraseña y escribí MODO REAL. Activar no envía nada a Mercado Libre por sí mismo."
+            : "Las sincronizaciones, respuestas y mensajes confirmados impactan Mercado Libre. Volver a simulación es inmediato y no depende de Mercado Libre.")</div>
+    </div>
+    <div class="acts">
+        <span class="chip @(Model.ModoSimulacion ? "warn" : "info")"><span class="dot"></span>Modo actual: @(Model.ModoSimulacion ? "Simulación" : "Real")</span>
+    </div>
+</div>
+
+@if (!Model.ModoSimulacion)
+{
+    <div class="card"><div class="cardpad">
+        <div class="subsec" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>Volver a simulación</div>
+        <partial name="_MlVolverSimulacion" model="Model.LotesRealesUltimas24h" />
+    </div></div>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <div class="tray bad" role="alert" data-ml-modo-error>
+            <span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 8v5M12 16h.01"></path><circle cx="12" cy="12" r="9"></circle></svg></span>
+            <b>@Model.Error</b>
+        </div>
+    }
+
+    <div class="strip">
+        <div class="cell">
+            <span class="lbl">Cuenta</span>
+            @if (Model.CuentaNickname != null)
+            {
+                <span class="chip ok"><span class="dot"></span>@Model.CuentaNickname</span>
+            }
+            else
+            {
+                <span class="chip neutral"><span class="dot"></span>Sin cuenta activa</span>
+            }
+        </div>
+        <div class="cell"><span class="lbl">User ID · Site</span><span class="val mono">@(Model.CuentaMeliUserId != null ? $"{Model.CuentaMeliUserId} · {Model.CuentaSiteId}" : "—")</span></div>
+        <div class="cell">
+            <span class="lbl">Prerrequisitos</span>
+            <span class="chip @(Model.HayBloqueos ? "bad" : "ok")"><span class="dot"></span>@cumplidos de @Model.Prerrequisitos.Count cumplidos</span>
+        </div>
+        <div class="cell">
+            <span class="lbl">Advertencias</span>
+            <span class="chip @(Model.Advertencias.Count > 0 ? "warn" : "neutral")"><span class="dot"></span>@(Model.Advertencias.Count == 0 ? "Ninguna" : $"{Model.Advertencias.Count} para leer")</span>
+        </div>
+    </div>
+
+    <div class="twocol">
+        <section class="card" aria-labelledby="ml-modo-prerrequisitos"><div class="cardpad">
+            <h2 class="subsec" id="ml-modo-prerrequisitos" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Prerrequisitos (bloquean)</h2>
+            <ul class="valist ml-modo-lista">
+                @foreach (var p in Model.Prerrequisitos)
+                {
+                    <li class="valrow @(p.Cumplida ? "ok" : "err")" data-ml-prerrequisito="@p.Codigo">
+                        <span class="vi">@Html.Raw(p.Cumplida ? IcoOk : IcoNo)</span>
+                        <div><b>@p.Codigo · @p.Titulo</b> <span class="ml-modo-estado">@(p.Cumplida ? "Cumplido" : "Falta")</span><div class="vm">@p.Detalle</div></div>
+                    </li>
+                }
+            </ul>
+        </div></section>
+
+        <section class="card" aria-labelledby="ml-modo-efectos"><div class="cardpad">
+            <h2 class="subsec" id="ml-modo-efectos" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l3 2"></path></svg>Qué pasa al activar</h2>
+            <ul class="ml-modo-efectos">
+                <li><b>Nada se envía en el momento.</b> El modo real habilita los envíos que alguien confirme después.</li>
+                <li><b>@Model.NotificacionesAReencolar</b> @(Model.NotificacionesAReencolar == 1 ? "notificación de preguntas o mensajes retenida en simulación vuelve a la cola y se verifica" : "notificaciones de preguntas o mensajes retenidas en simulación vuelven a la cola y se verifican") contra Mercado Libre@(Model.WebhookHabilitado ? "" : " (con las notificaciones apagadas en el servidor, quedan en espera)").</li>
+                <li>Sincronización automática de stock: <b>@(Model.SyncAutomaticaStock ? "encendida" : "apagada")</b> · de precio: <b>@(Model.SyncAutomaticaPrecio ? "encendida" : "apagada")</b>.</li>
+                <li>Publicación desde el ERP: <b>@(Model.PermitirPublicacionDesdeErp ? "permitida" : "bloqueada")</b>. Cada borrador sigue exigiendo marcar «Publicación REAL».</li>
+                <li>Importación automática de órdenes: <b>@(Model.ImportacionAutomaticaOrdenes ? "encendida" : "apagada")</b> · venta automática: <b>@(Model.CrearVentaAutomatica ? "encendida" : "apagada")</b>.</li>
+                <li><b>@Model.LotesSimulados</b> @(Model.LotesSimulados == 1 ? "aumento masivo simulado" : "aumentos masivos simulados") · <b>@Model.OrdenesOperativasSinLiquidar</b> @(Model.OrdenesOperativasSinLiquidar == 1 ? "orden operativa simulada" : "órdenes operativas simuladas") sin liquidar · <b>@Model.OrdenesOperativasSinVenta</b> sin venta.</li>
+            </ul>
+        </div></section>
+    </div>
+
+    <form asp-action="ActivarModoReal" method="post" class="card ml-modo-form" aria-labelledby="ml-modo-confirmacion"
+          data-prevent-double-submit data-ml-activar
+          data-confirm="@Model.TextoConfirmacion"
+          data-confirm-title="Pasar Mercado Libre a modo real"
+          data-confirm-label="Sí, activar modo real">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="RowVersion" value="@Model.RowVersion" />
+        <div class="cardpad">
+            <h2 class="subsec" id="ml-modo-confirmacion" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Confirmación</h2>
+
+            @if (Model.Advertencias.Count > 0)
+            {
+                <fieldset class="ml-modo-grupo">
+                    <legend>Advertencias: marcá cada una como leída</legend>
+                    @foreach (var a in Model.Advertencias)
+                    {
+                        <label class="checkline">
+                            <input type="checkbox" class="cbx" name="AdvertenciasLeidas" value="@a.Codigo" required checked="@(Leida(a.Codigo) ? "checked" : null)" />
+                            <span><b>@a.Codigo · @a.Titulo</b><span class="cm">@a.Detalle</span></span>
+                        </label>
+                    }
+                </fieldset>
+            }
+
+            <fieldset class="ml-modo-grupo ml-modo-declaraciones">
+                <legend>Declaraciones (quedan en la auditoría)</legend>
+                <label class="checkline">
+                    <input type="checkbox" class="cbx" name="DeclaraRespaldo" value="true" required checked="@(f.DeclaraRespaldo ? "checked" : null)" />
+                    <span><b>O1 · Hice una copia de seguridad de la base</b><span class="cm">Runbook §10.</span></span>
+                </label>
+                <label class="checkline">
+                    <input type="checkbox" class="cbx" name="DeclaraAutorizacion" value="true" required checked="@(f.DeclaraAutorizacion ? "checked" : null)" />
+                    <span><b>O2 · El propietario autorizó operar en real con la cuenta @(Model.CuentaNickname ?? "—") (user_id @(Model.CuentaMeliUserId?.ToString() ?? "—"))</b></span>
+                </label>
+                <label class="checkline">
+                    <input type="checkbox" class="cbx" name="DeclaraLectura" value="true" required checked="@(f.DeclaraLectura ? "checked" : null)" />
+                    <span><b>O3 · Leí los §5, §6 y §8 del runbook</b><span class="cm">Incluida la limitación al responder packs de varias órdenes.</span></span>
+                </label>
+                <label class="checkline">
+                    <input type="checkbox" class="cbx" name="DeclaraWebhook" value="true" required checked="@(f.DeclaraWebhook ? "checked" : null)" />
+                    <span><b>O4 · El webhook está configurado en Mercado Libre Developers con la dirección productiva</b><span class="cm">El ERP no puede verificarlo.</span></span>
+                </label>
+            </fieldset>
+
+            <div class="formgrid">
+                <div class="field full">
+                    <label for="ml-modo-motivo">Motivo <span class="req" aria-hidden="true">*</span></label>
+                    <textarea id="ml-modo-motivo" name="Motivo" rows="2" required minlength="5" maxlength="300" aria-describedby="ml-modo-motivo-ayuda">@f.Motivo</textarea>
+                    <span class="hint" id="ml-modo-motivo-ayuda">Entre 5 y 300 caracteres. Queda en la auditoría y en el aviso a los SuperAdmin.</span>
+                </div>
+                <div class="field">
+                    <label for="ml-modo-contrasena">Tu contraseña <span class="req" aria-hidden="true">*</span></label>
+                    <input id="ml-modo-contrasena" name="Contrasena" type="password" autocomplete="current-password" required aria-describedby="ml-modo-contrasena-ayuda" />
+                    <span class="hint" id="ml-modo-contrasena-ayuda">La misma del ingreso. Un error cuenta como intento fallido.</span>
+                </div>
+                <div class="field">
+                    <label for="ml-modo-frase">Para confirmar, escribí <b>MODO REAL</b> <span class="req" aria-hidden="true">*</span></label>
+                    <input id="ml-modo-frase" name="Confirmacion" type="text" required pattern="MODO REAL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="ml-modo-frase-ayuda" />
+                    <span class="hint" id="ml-modo-frase-ayuda">En mayúsculas, con el espacio.</span>
+                </div>
+            </div>
+
+            <div class="formfoot">
+                @if (Model.HayBloqueos)
+                {
+                    <span class="ml-modo-bloqueo" id="ml-modo-bloqueo">No se puede activar: falta cumplir @string.Join(", ", Model.Prerrequisitos.Where(p => !p.Cumplida).Select(p => p.Codigo)).</span>
+                }
+                <a class="btn ghost" asp-action="@(puedeConfig ? "Configuracion" : "Dashboard")">Cancelar</a>
+                <button type="submit" class="btn danger" disabled="@Model.HayBloqueos" aria-describedby="@(Model.HayBloqueos ? "ml-modo-bloqueo" : null)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9z"></path></svg>Activar modo real
+                </button>
+            </div>
+        </div>
+    </form>
+}

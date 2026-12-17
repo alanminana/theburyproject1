@@ -34,6 +34,7 @@ namespace TheBuryProject.Extensions
             services.AddScoped<IMercadoLibreAccountService, MercadoLibreAccountService>();
             services.AddScoped<IMercadoLibreListingService, MercadoLibreListingService>();
             services.AddScoped<IMercadoLibreConfiguracionService, MercadoLibreConfiguracionService>();
+            services.AddScoped<IMercadoLibreModoService, MercadoLibreModoService>();
             services.AddScoped<IMercadoLibrePricingService, MercadoLibrePricingService>();
             services.AddScoped<IMercadoLibreSyncService, MercadoLibreSyncService>();
             services.AddScoped<IMercadoLibreOrderService, MercadoLibreOrderService>();

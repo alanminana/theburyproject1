@@ -180,6 +180,7 @@ public partial class MercadoLibreWebhookProcessorTests : IDisposable
         await using var ctx = _factory.CreateDbContext();
         var c = await ctx.MercadoLibreConfiguraciones.FirstAsync(x => x.Id == config.Id);
         c.ModoSimulacion = false;
+        ctx.CambioModoMercadoLibrePermitido = true; // El modo solo lo cambia MercadoLibreModoService (MercadoLibreModoSaveGuard): la preparación del escenario lo habilita explícitamente.
         await ctx.SaveChangesAsync();
     }
 

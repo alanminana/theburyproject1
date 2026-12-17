@@ -4645,6 +4645,27 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "MercadoLibre.ActivarModoReal:POST",
+    "controller": "MercadoLibre",
+    "accion": "ActivarModoReal",
+    "verbo": "POST",
+    "ruta": "/MercadoLibre/ActivarModoReal",
+    "permisos": [
+      "mercadolibre.realmode",
+      "mercadolibre.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "solicitud",
+        "tipo": "ActivarModoRealViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "MercadoLibre.AumentoAplicar:POST",
     "controller": "MercadoLibre",
     "accion": "AumentoAplicar",
@@ -5800,6 +5821,27 @@
       {
         "nombre": "productoId",
         "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "MercadoLibre.VolverASimulacion:POST",
+    "controller": "MercadoLibre",
+    "accion": "VolverASimulacion",
+    "verbo": "POST",
+    "ruta": "/MercadoLibre/VolverASimulacion",
+    "permisos": [
+      "mercadolibre.realmode|config",
+      "mercadolibre.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "motivo",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],

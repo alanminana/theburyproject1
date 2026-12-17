@@ -44,6 +44,12 @@ namespace TheBuryProject.ViewModels
 
         public MercadoLibrePoliticaDevolucion PoliticaDevolucion { get; set; }
 
+        /// <summary>
+        /// D11: <c>RowVersion</c> de la configuración en base64 tal como se mostró. Guardar lo exige y rechaza si otro la cambió
+        /// (por ejemplo, el control del modo de operación) mientras se editaba.
+        /// </summary>
+        public string? RowVersion { get; set; }
+
         // Lookups para selects (solo lectura)
         public List<(int Id, string Nombre)> CuentasDisponibles { get; set; } = new();
         public List<(int Id, string Nombre)> ListasPreciosDisponibles { get; set; } = new();

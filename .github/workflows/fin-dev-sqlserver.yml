@@ -326,6 +326,31 @@ jobs:
           done
           exit $RC
 
+      # Control del modo real de Mercado Libre: activacion serializable frente a la asignacion de una venta (P6), vueltas a simulacion y Guardar.
+      # Un omitido no es un aprobado: cada escenario debe figurar con outcome="Passed".
+      - name: Mercado Libre - control del modo real (activacion, vuelta a simulacion, Guardar y P6)
+        env:
+          QA_RELEASE_TURNO: '1'
+          QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
+        run: |
+          set -euo pipefail
+          export QA_FIN_CONC_SQL="Server=127.0.0.1,${MSSQL_HOST_PORT_CI};Database=qa_fin_conc;User Id=sa;Password=${SA_PW};TrustServerCertificate=True;MultipleActiveResultSets=true"
+          dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build \
+            --filter "FullyQualifiedName~MercadoLibreModoSqlServerTests" \
+            --logger "trx;LogFileName=ml-modo-real-sql-rcsi${{ matrix.rcsi }}.trx" \
+            --logger "console;verbosity=detailed" \
+            --results-directory ./TestResults
+          TRX=./TestResults/ml-modo-real-sql-rcsi${{ matrix.rcsi }}.trx
+          RC=0
+          for R in ElCatalogoCorreConElModoDeAislamientoPedido DosActivacionesConLaMismaVistaPrevia_SoloUnaCambiaElModoYSeAuditaUnaVez DosVueltasASimulacionALaVez_SoloUnaSeAplicaYSeAuditaUnaVez ActivarYVolverALaVez_ElModoFinalCoincideConElUltimoEventoAuditado ActivarYGuardarConLaMismaVersion_GanaUnoYElOtroNoPisaNada VolverYGuardarConUnFormularioViejo_VolverSiempreEntraYGuardarNoRestituyeElModoReal GuardarConUnFormularioAbiertoAntesDeVolver_SeRechazaConElAvisoDeConcurrencia VentaAsignadaSinConfirmarAntesDeContarP6_LaActivacionEsperaYSeRechazaPorP6 ActivacionDetenidaTrasContarP6_LaVentaEsperaYQuedaAvisadaEnModoReal; do
+            LINE=$(grep -o "<UnitTestResult [^>]*testName=\"[^\"]*MercadoLibreModoSqlServerTests\.$R\"[^>]*>" "$TRX" | head -n1 || true)
+            if [ -z "$LINE" ]; then OUT="NO ENCONTRADO"; else OUT=$(echo "$LINE" | grep -o 'outcome="[^"]*"' | head -n1 | cut -d'"' -f2); fi
+            echo "$R -> $OUT"
+            echo "- ML modo real (RCSI=${{ matrix.rcsi }}) $R -> $OUT" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$OUT" != "Passed" ]; then RC=1; fi
+          done
+          exit $RC
+
       # Clases de concurrencia que ningun workflow ejecutaba: en ci.yml se omiten (falta QA_FIN_CONC_SQL) y no figuraban en ningun filtro.
       # Un omitido no es un aprobado: cada caso debe figurar con outcome="Passed" y el total debe ser exactamente el esperado.
       - name: Acuerdos de pago, confirmar y facturar, edicion vs confirmacion, NC de canje, R-15 y carreras de stock, cotizacion, proveedor, Mercado Libre y plantillas de contrato

@@ -11,6 +11,18 @@ namespace TheBuryProject.Services
     {
         private static readonly string[] ReglasRedondeoValidas = { "ninguno", "decena", "centena", "mil" };
 
+        public const string MensajeConcurrenciaGuardar =
+            "Otro usuario cambió la configuración de Mercado Libre mientras la editabas. No se guardó nada: recargá la página y volvé a aplicar tus cambios.";
+
+        /// <summary><c>RowVersion</c> en base64 de un formulario; null si falta o no es válida.</summary>
+        public static byte[]? DecodificarVersion(string? texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto))
+                return null;
+            var bytes = new byte[texto.Length];
+            return Convert.TryFromBase64String(texto.Trim(), bytes, out var largo) && largo > 0 ? bytes[..largo] : null;
+        }
+
         private readonly IDbContextFactory<AppDbContext> _contextFactory;
         private readonly ILogger<MercadoLibreConfiguracionService> _logger;
 
@@ -77,7 +89,8 @@ namespace TheBuryProject.Services
                 CrearVentaAutomatica = config.CrearVentaAutomatica,
                 PermitirPublicacionDesdeErp = config.PermitirPublicacionDesdeErp,
                 ModoSimulacion = config.ModoSimulacion,
-                PoliticaDevolucion = config.PoliticaDevolucion
+                PoliticaDevolucion = config.PoliticaDevolucion,
+                RowVersion = config.RowVersion is { Length: > 0 } version ? Convert.ToBase64String(version) : null
             };
 
             vm.CuentasDisponibles = await context.MercadoLibreAccounts
@@ -175,15 +188,33 @@ namespace TheBuryProject.Services
             config.ImportacionAutomaticaOrdenes = viewModel.ImportacionAutomaticaOrdenes;
             config.CrearVentaAutomatica = viewModel.CrearVentaAutomatica;
             config.PermitirPublicacionDesdeErp = viewModel.PermitirPublicacionDesdeErp;
-            // ModoSimulacion ya NO se controla desde esta pantalla (Checkpoint 2/3): dejó de
-            // ser un toggle visible que compite con "Publicación REAL" del borrador. Sigue
-            // existiendo como cerrojo interno de sync/precio/mensajes y se preserva tal cual
-            // está persistido (nace en true). No se sobrescribe desde el viewModel.
+            // ModoSimulacion no se escribe acá: lo cambia solo el control del modo de operación (MercadoLibreModoService), con su
+            // permiso, reautenticación y auditoría; MercadoLibreModoSaveGuard rechaza cualquier otro guardado que lo modifique.
             config.PoliticaDevolucion = viewModel.PoliticaDevolucion;
             config.UpdatedAt = DateTime.UtcNow;
             config.UpdatedBy = usuario;
 
-            await context.SaveChangesAsync(ct);
+            // D11: concurrencia optimista completa. Sobre una fila existente, Guardar exige la versión que se mostró; si otro la cambió
+            // (por ejemplo, el modo de operación) no pisa nada y avisa. Se valida después del resto para conservar sus mensajes.
+            if (context.Entry(config).State != EntityState.Added)
+            {
+                var version = DecodificarVersion(viewModel.RowVersion)
+                    ?? throw new InvalidOperationException(
+                        "No se pudo confirmar qué versión de la configuración estabas editando. Recargá la página y volvé a guardar.");
+                if (!config.RowVersion.AsSpan().SequenceEqual(version))
+                    throw new InvalidOperationException(MensajeConcurrenciaGuardar);
+                context.Entry(config).Property(c => c.RowVersion).OriginalValue = version;
+            }
+
+            try
+            {
+                await context.SaveChangesAsync(ct);
+            }
+            catch (Exception ex) when (VentaConcurrencia.EsCarreraConOtraOperacion(ex))
+            {
+                // Versión cambiada o víctima de un interbloqueo con otra escritura de la fila (p. ej. el cambio de modo): nada quedó guardado.
+                throw new InvalidOperationException(MensajeConcurrenciaGuardar);
+            }
 
             _logger.LogInformation(
                 "Configuración ML guardada por {Usuario}. Simulación:{Simulacion} VentaAuto:{VentaAuto} SyncStock:{SyncStock} SyncPrecio:{SyncPrecio}",

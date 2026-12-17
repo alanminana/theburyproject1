@@ -1,0 +1,42 @@
+@*
+    Volver a simulación (§8 del diseño): siempre permitido con permiso realmode o config y motivo; sin frase ni contraseña, diálogo en
+    tono primary. No depende de Mercado Libre. Lo usan la tarjeta «Modo de operación» de Configuración y la vista del modo real.
+    Modelo: lotes de precio aplicados en real en las últimas 24 h.
+*@
+@model int
+@{
+    var puede = User.TienePermiso("mercadolibre", "realmode") || User.TienePermiso("mercadolibre", "config");
+    var aviso = Model > 0
+        ? $" Hay {Model} aumentos masivos aplicados en real en las últimas 24 h: en simulación ya no se pueden revertir."
+        : string.Empty;
+}
+@if (puede)
+{
+    <form asp-controller="MercadoLibre" asp-action="VolverASimulacion" method="post" class="ml-modo-volver" aria-label="Volver a modo simulación"
+          data-prevent-double-submit data-ml-volver
+          data-confirm="@("Mercado Libre vuelve a simulación ahora. Lo ya enviado a Mercado Libre no se deshace; lo que empiece desde ahora se simula." + aviso)"
+          data-confirm-title="Volver a modo simulación"
+          data-confirm-label="Volver a simulación"
+          data-confirm-tone="primary">
+        @Html.AntiForgeryToken()
+        @if (Model > 0)
+        {
+            <p class="confirmreal" data-ml-lotes-reales>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+                <span>Hay <b>@Model</b> aumentos masivos aplicados en real en las últimas 24 h. Revertir un lote exige modo real: si el problema es un lote, revertilo antes.</span>
+            </p>
+        }
+        <div class="field">
+            <label for="ml-volver-motivo">Motivo para volver a simulación <span class="req" aria-hidden="true">*</span></label>
+            <textarea id="ml-volver-motivo" name="motivo" rows="2" required minlength="5" maxlength="300" aria-describedby="ml-volver-motivo-ayuda"></textarea>
+            <span class="hint" id="ml-volver-motivo-ayuda">Entre 5 y 300 caracteres. No pide contraseña y funciona aunque Mercado Libre no responda.</span>
+        </div>
+        <div class="formfoot">
+            <button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>Volver a simulación</button>
+        </div>
+    </form>
+}
+else
+{
+    <p class="hint">Volver a simulación requiere el permiso de configuración o de modo real de Mercado Libre.</p>
+}

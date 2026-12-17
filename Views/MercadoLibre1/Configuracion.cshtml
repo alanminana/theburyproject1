@@ -6,21 +6,30 @@
     var catalogo = ViewBag.CatalogoEstado as TheBuryProject.ViewModels.MercadoLibreCatalogoEstadoVm;
 
     string? Sw(bool on) => on ? "checked" : null;
+    var modo = ViewBag.ModoEstado as MercadoLibreModoEstadoViewModel;
 }
 
 <!-- ============ CONFIGURACIÓN ============ -->
-<form asp-action="Configuracion" method="post" data-prevent-double-submit>
-    @Html.AntiForgeryToken()
-
-    <div class="phead">
-        <div>
-            <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></span>Configuración</h1>
-            <div class="sub">Impacta precios, stock, ventas automáticas y publicación real</div>
-        </div>
-        <div class="acts">
-            <button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"></path></svg>Guardar configuración</button>
-        </div>
+<div class="phead">
+    <div>
+        <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></span>Configuración</h1>
+        <div class="sub">Impacta precios, stock, ventas automáticas y publicación real</div>
     </div>
+    <div class="acts">
+        @* Fuera del formulario para que la tarjeta del modo (con su propio formulario) quede arriba: el botón se asocia con form=. *@
+        <button type="submit" form="ml-config-form" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"></path></svg>Guardar configuración</button>
+    </div>
+</div>
+
+@if (modo is not null)
+{
+    <partial name="_MlModoOperacion" model="modo" />
+}
+
+<form id="ml-config-form" asp-action="Configuracion" method="post" data-prevent-double-submit aria-label="Configuración del canal">
+    @Html.AntiForgeryToken()
+    @* D11: la versión que se mostró; Guardar no pisa un cambio hecho mientras tanto (por ejemplo, el modo de operación). *@
+    <input type="hidden" asp-for="RowVersion" />
 
     <div class="confirmreal" data-ml-publish-card style="margin-bottom:16px">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;flex:none"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>

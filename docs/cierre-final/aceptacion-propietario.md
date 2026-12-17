@@ -114,8 +114,10 @@ Comparar el PDF descargado con la hoja impresa: mismo contenido y saltos de pág
 | Conectar la cuenta (OAuth) desde la instancia definitiva | Vuelve al ERP con la cuenta vinculada; el token queda cifrado | |
 | Importar publicaciones | Fotos visibles con la CSP en Enforce (B2). La política admite solo `https://http2.mlstatic.com`: si alguna foto real viene de otro host se ve «Sin vista previa» y agregarlo (host exacto) es una decisión aparte | |
 | Crear un borrador con fotos y publicarlo en modo de prueba o pausado | Publicación creada sin errores | |
+| Pasar a modo real desde `Mercado Libre > Configuración > Modo de operación` (con la autorización del propietario, después de «Probar conexión») | La vista previa muestra la cuenta (nickname y user_id) y P1-P6 cumplidos; pide declaraciones, motivo, contraseña y «MODO REAL». El chip pasa a «Modo: Real», el cambio queda en el historial y en la auditoría, y activar no envía nada a Mercado Libre ([mercadolibre-produccion.md](../mercadolibre-produccion.md) §7) | |
 | Recibir una notificación (webhook) de una venta o pregunta de prueba | Registrada una sola vez. La pregunta entra con su texto y solo con el modo simulación desactivado: con el modo simulación activo queda procesada sin incorporarse (CONS-1, [mercadolibre-produccion.md](../mercadolibre-produccion.md) §4) | |
 | Mensaje del comprador en una compra de varios ítems (pack) | Entra con su texto y vinculado a una orden del pack. Responderlo desde el ERP: hoy se envía al id de la orden y Mercado Libre podría pedir el del pack ([mercadolibre-produccion.md](../mercadolibre-produccion.md) §4) | |
+| Volver a simulación desde la misma tarjeta, con un motivo | El chip vuelve a «Modo: Simulación» sin pedir contraseña ni llamar a Mercado Libre; queda en el historial y en la auditoría | |
 | Desconectar | El ERP deja de usar el token | |
 
 Una devolución de Mercado Libre con una unidad que no se puede vender se descuenta a mano (decisión P14-A): procedimiento en [criterios-operativos.md](criterios-operativos.md).

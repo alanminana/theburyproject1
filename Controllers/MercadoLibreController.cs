@@ -27,6 +27,7 @@ namespace TheBuryProject.Controllers
         private readonly IMercadoLibreAccountService _accountService;
         private readonly IMercadoLibreListingService _listingService;
         private readonly IMercadoLibreConfiguracionService _configuracionService;
+        private readonly IMercadoLibreModoService _modoService;
         private readonly IMercadoLibreSyncService _syncService;
         private readonly IMercadoLibreOrderService _orderService;
         private readonly IMercadoLibreListingAdminService _listingAdminService;
@@ -55,6 +56,7 @@ namespace TheBuryProject.Controllers
             IMercadoLibreAccountService accountService,
             IMercadoLibreListingService listingService,
             IMercadoLibreConfiguracionService configuracionService,
+            IMercadoLibreModoService modoService,
             IMercadoLibreSyncService syncService,
             IMercadoLibreOrderService orderService,
             IMercadoLibreListingAdminService listingAdminService,
@@ -78,6 +80,7 @@ namespace TheBuryProject.Controllers
             _accountService = accountService;
             _listingService = listingService;
             _configuracionService = configuracionService;
+            _modoService = modoService;
             _syncService = syncService;
             _orderService = orderService;
             _listingAdminService = listingAdminService;
@@ -347,6 +350,7 @@ namespace TheBuryProject.Controllers
             var viewModel = await _configuracionService.GetViewModelAsync();
             ViewBag.Clientes = await _clienteLookupService.GetClientesSelectListAsync(viewModel.ClienteMercadoLibreId);
             ViewBag.CatalogoEstado = await CargarCatalogoEstadoAsync();
+            ViewBag.ModoEstado = await _modoService.ObtenerEstadoAsync(HttpContext.RequestAborted);
             return View(viewModel);
         }
 
@@ -421,6 +425,7 @@ namespace TheBuryProject.Controllers
                 viewModel.ListasPreciosDisponibles = recargado.ListasPreciosDisponibles;
                 viewModel.SucursalesDisponibles = recargado.SucursalesDisponibles;
                 ViewBag.Clientes = await _clienteLookupService.GetClientesSelectListAsync(viewModel.ClienteMercadoLibreId);
+                ViewBag.ModoEstado = await _modoService.ObtenerEstadoAsync(HttpContext.RequestAborted);
                 return View(viewModel);
             }
 
@@ -436,6 +441,66 @@ namespace TheBuryProject.Controllers
 
             return RedirectToAction(nameof(Configuracion));
         }
+
+        // ------------------------------------------------------------------
+        // Modo de operación: simulación / real (docs/mercadolibre-control-modo-real-diseno.md)
+        // ------------------------------------------------------------------
+
+        // GET: /MercadoLibre/ModoReal — vista previa del paso a modo real; en modo real, el estado y la vuelta a simulación.
+        [PermisoRequerido(Modulo = "mercadolibre", Accion = "realmode")]
+        public async Task<IActionResult> ModoReal()
+        {
+            var modelo = await _modoService.ObtenerVistaPreviaAsync(HttpContext.RequestAborted);
+            return View(modelo);
+        }
+
+        // POST: /MercadoLibre/ActivarModoReal — exige frase, motivo, declaraciones, contraseña y el RowVersion de la vista previa.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "mercadolibre", Accion = "realmode")]
+        public async Task<IActionResult> ActivarModoReal(ActivarModoRealViewModel solicitud)
+        {
+            solicitud ??= new ActivarModoRealViewModel();
+            var resultado = await _modoService.ActivarModoRealAsync(solicitud, HttpContext.RequestAborted);
+
+            if (resultado.Exitoso)
+            {
+                TempData["Success"] = resultado.Mensaje;
+                return RedirigirAlModo();
+            }
+
+            // Como la vista previa de la dolarización: la vista previa vigente (RowVersion nuevo) conservando lo escrito, salvo la
+            // contraseña y la frase, que se vuelven a escribir.
+            var modelo = await _modoService.ObtenerVistaPreviaAsync(HttpContext.RequestAborted);
+            modelo.Error = resultado.Mensaje;
+            modelo.Formulario.Motivo = solicitud.Motivo;
+            modelo.Formulario.DeclaraRespaldo = solicitud.DeclaraRespaldo;
+            modelo.Formulario.DeclaraAutorizacion = solicitud.DeclaraAutorizacion;
+            modelo.Formulario.DeclaraLectura = solicitud.DeclaraLectura;
+            modelo.Formulario.DeclaraWebhook = solicitud.DeclaraWebhook;
+            modelo.Formulario.AdvertenciasLeidas = (solicitud.AdvertenciasLeidas ?? [])
+                .Where(c => modelo.Advertencias.Any(a => string.Equals(a.Codigo, c, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            ModelState.Clear();
+            return View(nameof(ModoReal), modelo);
+        }
+
+        // POST: /MercadoLibre/VolverASimulacion — siempre permitido con motivo (D1: realmode o config); no llama a Mercado Libre.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "mercadolibre", Accion = "realmode", AccionAlternativa = "config")]
+        public async Task<IActionResult> VolverASimulacion(string? motivo)
+        {
+            var resultado = await _modoService.VolverASimulacionAsync(motivo, HttpContext.RequestAborted);
+            TempData[resultado.Exitoso ? "Success" : "Error"] = resultado.Mensaje;
+            return RedirigirAlModo();
+        }
+
+        /// <summary>La tarjeta «Modo de operación» vive en Configuración (permiso config); sin ese permiso, la vista del modo real.</summary>
+        private IActionResult RedirigirAlModo() =>
+            User.TienePermiso("mercadolibre", "config") || !User.TienePermiso("mercadolibre", "realmode")
+                ? Redirect((Url.Action(nameof(Configuracion)) ?? "/MercadoLibre/Configuracion") + "#modo-operacion")
+                : RedirectToAction(nameof(ModoReal));
 
         // ------------------------------------------------------------------
         // ABM de publicaciones (Fase E) + calculadora (Fase G)

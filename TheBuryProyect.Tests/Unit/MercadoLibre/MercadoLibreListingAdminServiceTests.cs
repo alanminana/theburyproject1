@@ -73,6 +73,7 @@ public class MercadoLibreListingAdminServiceTests
         {
             config.ModoSimulacion = modoSimulacion;
         }
+        ctx.CambioModoMercadoLibrePermitido = true; // El modo solo lo cambia MercadoLibreModoService (MercadoLibreModoSaveGuard): la preparación del escenario lo habilita explícitamente.
         await ctx.SaveChangesAsync();
     }
 

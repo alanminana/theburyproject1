@@ -413,7 +413,9 @@ public static class RolesPermisosSeeder
                 ("Sincronizar", "sync", 3),
                 ("Vincular Productos", "link", 4),
                 ("Configurar", "config", 5),
-                ("Gestionar Órdenes", "orders", 6)
+                ("Gestionar Órdenes", "orders", 6),
+                // D2 (decisión del propietario, 2026-12-17): pasar a modo real o volver a simulación; solo SuperAdmin por defecto.
+                ("Activar o desactivar el modo real", "realmode", 7)
             })
         };
 
@@ -541,7 +543,9 @@ public static class RolesPermisosSeeder
                 "configuracion.recalcularscoringglobal",
                 "moneda.configure", "moneda.activate", "moneda.revalue",
                 // Fase 4.5 (C-15): otorgar créditos en dólares se asigna a mano; nadie más que SuperAdmin lo tiene por defecto.
-                "creditos.otorgardolarizado"
+                "creditos.otorgardolarizado",
+                // D2: el modo real de Mercado Libre lo cambia solo SuperAdmin por defecto; se asigna a mano desde Seguridad > Roles.
+                "mercadolibre.realmode"
             });
 
         var gerenteRole = roles.FirstOrDefault(r => r.Name == Models.Constants.Roles.Gerente);

@@ -3434,3 +3434,30 @@ aceptación visual no se deducen del código. Las secciones anteriores no se ree
 - **Fotos de Mercado Libre.** El pendiente de `## Estabilización integral (2026-12-13)` lo resolvió `e2bb627b`
   (2026-12-15): `img-src` admite solo `https://http2.mlstatic.com` (`Security/Csp.cs`), con `CspHttpTests` y
   `e2e-js/mercadolibre-imagenes.spec.js`.
+
+## Mercado Libre — control del modo real (2026-12-17)
+
+Rama `task/ml-control-modo-real`. Diseño: `docs/mercadolibre-control-modo-real-diseno.md`.
+
+**Superficies nuevas o cambiadas:**
+- tarjeta «Modo de operación» en Configuración;
+- vista previa `ModoReal`;
+- diálogos para activar y para volver a simulación;
+- chip de modo en la cabecera del módulo y en el Panel;
+- alertas del Panel en modo real y de órdenes simuladas sin resolver.
+
+**QA visual real:** app propia contra LocalDB sintéticas nuevas, sin cuenta ni API reales de Mercado Libre, a 320, 768, 1024 y 1440 px. Sin desborde horizontal ni errores de consola.
+
+**Estados validados:**
+- Configuración en simulación y en real, como SuperAdmin y como Administrador. El Administrador solo puede volver a simulación.
+- Vista previa bloqueada (P3) y vista previa con P6 en falta y A1–A5. P6 se validó en singular.
+- Vista previa con todo cumplido.
+- Diálogos: el foco va a «Cancelar» y Escape no envía nada.
+- Contraseña incorrecta y usuario bloqueado (reproducido con una carrera real entre dos pestañas).
+- Aviso de concurrencia con una vista previa vieja.
+- Vista «Modo real activo» e historial.
+- Órdenes simuladas sin resolver, en singular y en plural, en la tarjeta y en el Panel.
+
+**Pendiente:** el estado del módulo sigue en `REQUIERE AJUSTE` porque no hay una cuenta real. El modo real se activó solo sobre bases sintéticas.
+
+**Observación anterior a la rama:** el Panel cuenta como «Webhooks con error» los eventos retenidos en simulación (`MercadoLibreDashboardService.CargarWebhooksAsync`).

@@ -54,14 +54,14 @@
         }
     </div>
     <div class="cell">
-        <span class="lbl">Sync automáticas</span>
+        <span class="lbl">Modo</span>
         @if (Model.Conexion.ModoSimulacion)
         {
-            <span class="chip warn"><span class="dot"></span>Simuladas</span>
+            <span class="chip warn"><span class="dot"></span>Simulación</span>
         }
         else
         {
-            <span class="chip ok"><span class="dot"></span>Activas</span>
+            <span class="chip info"><span class="dot"></span>Real</span>
         }
     </div>
     <div class="cell"><span class="lbl">Última importación</span><span class="val muted">@(Model.Conexion.UltimaImportacionUtc?.AHoraComercial().ToString("dd/MM HH:mm") ?? "—")</span></div>
