@@ -52,7 +52,7 @@ acotada («acotada» en la tabla) no cambia el estado.
 | Órdenes de compra | `Details` con recepción | ver historial | `### OrdenCompra/Details + Recepcionar unificados (2026-09-25)`; `### Integración final de la segunda tanda (2026-12-11)` |
 | Cuentas por pagar | `Index` | ✅ Cerrado técnico (2026-11-24) | Tabla inicial |
 | Cuentas por pagar | Vistas secundarias | REQUIERE AJUSTE (2026-12-10; DEF-03 y DEF-11, 2026-12-13) | `## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)` |
-| Mercado Libre | `MercadoLibre1` | REQUIERE AJUSTE (sin cuenta real; 2026-12-14) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)` |
+| Mercado Libre | `MercadoLibre1` | REQUIERE AJUSTE (sin cuenta real; 2026-12-14). Control del modo real validado con datos sintéticos (2026-12-17) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)`; `## Mercado Libre — control del modo real (2026-12-17)` |
 | Caja | Todas (`Index`, alta, apertura, movimientos, cierre, detalles, `Historial`) | ✅ Cerrado (2026-09-25; acotada 2026-09-26) | `` ## Caja — cierre de módulo `/ui-module caja` (2026-09-25, sin commit) `` |
 | Caja / Dólares | `Caja/Cheques`, `CajaDolares`, `CreditosDolares` | REQUIERE AJUSTE (2026-12-11; `CajaDolares` 2026-12-15) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)` |
 | Dólares | `DiferenciasCambio` | REQUIERE AJUSTE (404 fuera del laboratorio: C-13/VP-06; 2026-12-17) | `### Integración final de la segunda tanda (2026-12-11)` |
