@@ -7,7 +7,7 @@ no se vuelve a tocar después de la regresión, para que la corrida aprobada sea
 
 | # | Punto | Commit | Estado |
 |---|---|---|---|
-| 1 | `SimularPlanVenta` con 400 dejaba «Calculando…» | `d1e4dc88` | Corregido |
+| 1 | `SimularPlanVenta` con 400 dejaba «Calculando…» | `d1e4dc88`, `9c638a05` | Corregido |
 | 2 | Regresiones independientes de la API real del BCRA | `e938e743` | Corregido |
 | 3 | axe-core con versión fija | `718fcc3a` | Corregido |
 | 4 | `landmark-unique` en Reportes | `b4b0e3e6`, `0a08d5a6` | Corregido |
@@ -18,17 +18,19 @@ no se vuelve a tocar después de la regresión, para que la corrida aprobada sea
 **Causa.** En `configurar-venta-credito.js`, `simularPlan` mostraba el error de un 400, un 500 o una red caída sin reemplazar el
 «Calculando…» del saldo a financiar ni el plan anterior. Además, el pedido no tenía tiempo límite y la rama de error leía el cuerpo
 de la respuesta sin volver a comprobar que la simulación siguiera vigente: un error que llegaba tarde podía pisar el plan nuevo.
+Y la vigencia cambiaba recién al empezar la simulación nueva, 400 ms después del cambio: una respuesta vieja que llegaba en esa
+espera pintaba su plan y habilitaba Confirmar con los campos ya cambiados (hallazgo de Codex).
 
-**Corrección.** Cada simulación cancela la anterior (`AbortController`) y tiene tiempo límite de 15 s
-(`AbortSignal.any` con `AbortSignal.timeout`). El token de vigencia se compara también después de leer el cuerpo del error. Con
+**Corrección.** Todo cambio que agenda una simulación invalida y cancela la que está en vuelo en ese momento, sin esperar los
+400 ms (`AbortController`), y cada simulación tiene tiempo límite de 15 s (`AbortSignal.any` con `AbortSignal.timeout`). El token de vigencia se compara también después de leer el cuerpo del error. Con
 error, tiempo agotado o red caída el resumen queda en «—», sin filas de cuotas, con el aviso visible y Confirmar deshabilitado; el
 tiempo agotado tiene su propio mensaje. No cambia el servidor ni el contrato del 400.
 
 **Pruebas.**
-- `e2e-js/credito-simulacion-errores.spec.js`: 7 casos (400 con mensaje, 500 sin cuerpo, red caída, tiempo límite, cancelación con
-  respuesta vieja, error tardío y recuperación). Contra el JS de `0f00a198`, 6 de los 7 fallan; «un error que llega tarde no
-  reemplaza el plan vigente» también pasaba antes.
-- El arnés completo pasa 459/459; los contratos de la vista, 190 en verde.
+- `e2e-js/credito-simulacion-errores.spec.js`: 8 casos (400 con mensaje, 500 sin cuerpo, red caída, tiempo límite, cancelación con
+  respuesta vieja, respuesta vieja durante la espera, error tardío y recuperación). Contra el JS de `0f00a198`, 7 de los 8 fallan;
+  «un error que llega tarde no reemplaza el plan vigente» también pasaba antes. Repetido 10 veces: 80/80.
+- El arnés completo pasa 460/460; los contratos C# que leen el JS, 197 en verde.
 - Capturas del panel con la vista y el CSS reales, antes y después, a 1440 y 390 (`simular-plan/`).
 
 ## 2. BCRA simulado en las regresiones

@@ -3397,10 +3397,11 @@ nuevas.
 
 **Configurar crédito: la simulación del plan con error.** Un 400 de `/Credito/SimularPlanVenta` (o un 500, o la red caída) dejaba el saldo a
 financiar en «Calculando…» y el plan anterior a la vista. Ahora el resumen queda en «—», sin filas de cuotas, con el aviso visible y
-Confirmar deshabilitado; cada simulación cancela la anterior, tiene tiempo límite (15 s) y ninguna respuesta vieja cambia lo que se ve.
+Confirmar deshabilitado; cada cambio cancela en el acto la simulación en vuelo, cada simulación tiene tiempo límite (15 s) y ninguna
+respuesta vieja cambia lo que se ve, tampoco durante la espera de 400 ms antes de la nueva.
 
-**Validado.** Arnés `e2e-js/credito-simulacion-errores.spec.js` (7 casos, con los fragmentos de la vista y el JS reales bajo CSP estricta;
-6 fallan con el JS de `0f00a198`) y capturas del panel con la vista y el CSS reales a 1440 y 390 antes y después.
+**Validado.** Arnés `e2e-js/credito-simulacion-errores.spec.js` (8 casos, con los fragmentos de la vista y el JS reales bajo CSP estricta;
+7 fallan con el JS de `0f00a198`) y capturas del panel con la vista y el CSS reales a 1440 y 390 antes y después.
 
 **NO VALIDADO.** Un 400 real del servidor en la instancia (no hay un caso sembrado que lo provoque) y el wizard embebido de Venta con un
 error real (usa el mismo JS; lo cubre `credito-embebido-inicializacion.spec.js` sin errores).

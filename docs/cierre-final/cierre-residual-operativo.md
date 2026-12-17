@@ -47,7 +47,7 @@ los cierres de B7.
 | Causa | Al cargar y con cada cambio del anticipo, `mostrarCalculando()` pone «Calculando…» en el saldo a financiar (`#txt-monto-financiado`). Ese texto solo lo reemplazan `actualizarPlanResumen` (respuesta correcta) o `resetPlanResumen`. Cuando el servidor rechaza la simulación (400 con `{ error }`) o no responde, `simularPlan` llama solo a `mostrarErrorPlan`: el mensaje se muestra, pero el saldo queda en «Calculando…» y la tabla de cuotas vacía |
 | Impacto | Medio, sin riesgo para los datos. Confirmar queda deshabilitado, como corresponde, pero la pantalla parece seguir calculando junto a un error |
 | Propuesta | En las ramas de error de `simularPlan` (`!resp.ok` y `catch`), dejar el resumen en un estado neutro (`—` en el saldo; no `$ 0,00`, que sugiere un saldo calculado) antes de `mostrarErrorPlan`. Prueba: un caso en el arnés `e2e-js` que responda 400 con `page.route` y compruebe que el error se ve y el saldo ya no dice «Calculando…». No cambia el servidor ni el contrato del 400 |
-| Corrección (2026-12-17) | Hecha como se propuso, más cancelación del pedido anterior, tiempo límite de 15 s y ninguna respuesta vieja (con éxito o con error) que pise la vigente. Arnés `e2e-js/credito-simulacion-errores.spec.js` (7 casos) |
+| Corrección (2026-12-17) | Hecha como se propuso, más cancelación del pedido anterior, tiempo límite de 15 s y ninguna respuesta vieja (con éxito o con error, también durante la espera antes de la nueva) que pise la vigente. Arnés `e2e-js/credito-simulacion-errores.spec.js` (8 casos) |
 
 ## Pruebas
 
