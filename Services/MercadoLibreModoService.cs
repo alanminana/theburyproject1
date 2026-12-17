@@ -79,7 +79,9 @@ namespace TheBuryProject.Services
                 new("P6", "Sin órdenes operativas simuladas con venta y sin liquidar", e.OrdenesOperativasConVentaSinLiquidar == 0,
                     e.OrdenesOperativasConVentaSinLiquidar == 0
                         ? "No hay órdenes operativas simuladas pendientes de liquidar."
-                        : $"Hay {e.OrdenesOperativasConVentaSinLiquidar} órdenes operativas simuladas con venta y sin liquidar. En modo real no se liquidan ni se pueden ignorar: liquidalas antes en simulación.")
+                        : e.OrdenesOperativasConVentaSinLiquidar == 1
+                            ? "Hay 1 orden operativa simulada con venta y sin liquidar. En modo real no se liquida ni se puede ignorar: liquidala antes en simulación."
+                            : $"Hay {e.OrdenesOperativasConVentaSinLiquidar} órdenes operativas simuladas con venta y sin liquidar. En modo real no se liquidan ni se pueden ignorar: liquidalas antes en simulación.")
             };
 
             var advertencias = new List<CondicionModoReal>();

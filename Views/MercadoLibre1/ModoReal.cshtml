@@ -98,11 +98,11 @@ else
             <h2 class="subsec" id="ml-modo-efectos" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l3 2"></path></svg>Qué pasa al activar</h2>
             <ul class="ml-modo-efectos">
                 <li><b>Nada se envía en el momento.</b> El modo real habilita los envíos que alguien confirme después.</li>
-                <li><b>@Model.NotificacionesAReencolar</b> notificaciones de preguntas o mensajes retenidas en simulación vuelven a la cola y se verifican contra Mercado Libre@(Model.WebhookHabilitado ? "" : " (con las notificaciones apagadas en el servidor, quedan en espera)").</li>
+                <li><b>@Model.NotificacionesAReencolar</b> @(Model.NotificacionesAReencolar == 1 ? "notificación de preguntas o mensajes retenida en simulación vuelve a la cola y se verifica" : "notificaciones de preguntas o mensajes retenidas en simulación vuelven a la cola y se verifican") contra Mercado Libre@(Model.WebhookHabilitado ? "" : " (con las notificaciones apagadas en el servidor, quedan en espera)").</li>
                 <li>Sincronización automática de stock: <b>@(Model.SyncAutomaticaStock ? "encendida" : "apagada")</b> · de precio: <b>@(Model.SyncAutomaticaPrecio ? "encendida" : "apagada")</b>.</li>
                 <li>Publicación desde el ERP: <b>@(Model.PermitirPublicacionDesdeErp ? "permitida" : "bloqueada")</b>. Cada borrador sigue exigiendo marcar «Publicación REAL».</li>
                 <li>Importación automática de órdenes: <b>@(Model.ImportacionAutomaticaOrdenes ? "encendida" : "apagada")</b> · venta automática: <b>@(Model.CrearVentaAutomatica ? "encendida" : "apagada")</b>.</li>
-                <li><b>@Model.LotesSimulados</b> aumentos masivos simulados · <b>@Model.OrdenesOperativasSinLiquidar</b> órdenes operativas simuladas sin liquidar · <b>@Model.OrdenesOperativasSinVenta</b> sin venta.</li>
+                <li><b>@Model.LotesSimulados</b> @(Model.LotesSimulados == 1 ? "aumento masivo simulado" : "aumentos masivos simulados") · <b>@Model.OrdenesOperativasSinLiquidar</b> @(Model.OrdenesOperativasSinLiquidar == 1 ? "orden operativa simulada" : "órdenes operativas simuladas") sin liquidar · <b>@Model.OrdenesOperativasSinVenta</b> sin venta.</li>
             </ul>
         </div></section>
     </div>
