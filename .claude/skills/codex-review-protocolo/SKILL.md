@@ -51,8 +51,9 @@ El esfuerzo se fija **en cada llamada**, nunca en la configuración compartida d
 Set-Location <worktree-de-la-tarea>
 # N1: objetivo nativo (sin commits todavía: --uncommitted; un commit: --commit <sha>)
 codex review --base origin/main -c model_reasoning_effort='"high"' -c sandbox_mode='"read-only"' *> "$env:TEMP\codex-review-<slug>.txt"
-# N2: el foco va como instrucción propia que nombra el diff
-codex review -c model_reasoning_effort='"xhigh"' -c sandbox_mode='"read-only"' "Revisá en solo lectura el diff de git diff origin/main...HEAD de este repo. Foco: <invariantes y riesgos a atacar>. Reportá solo hallazgos materiales con severidad, archivo:línea y evidencia." *> "$env:TEMP\codex-review-<slug>.txt"
+# N2: el foco va como instrucción propia que nombra el diff consolidado (commits + cambios sin commit + archivos nuevos)
+$base = git merge-base origin/main HEAD
+codex review -c model_reasoning_effort='"xhigh"' -c sandbox_mode='"read-only"' "Revisá en solo lectura el diff consolidado de este repo: git diff $base (commits de la rama y cambios sin commit del working tree) más los archivos sin seguimiento que liste git status --porcelain. Foco: <invariantes y riesgos a atacar>. Reportá solo hallazgos materiales con severidad, archivo:línea y evidencia." *> "$env:TEMP\codex-review-<slug>.txt"
 ```
 
 `--base`, `--commit` y `--uncommitted` no admiten texto de foco (la CLI lo rechaza: "cannot be used with '[PROMPT]'").
