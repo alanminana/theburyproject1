@@ -133,6 +133,15 @@ segundo POST es inocuo); fijar el `OriginalValue` del `RowVersion` con el de la 
 `AgregarEvento`, que se guarda junto con el cambio (`Services/Interfaces/ISeguridadAuditoriaService.cs:7-12`). Si la fila cambió:
 «Otro usuario cambió la configuración de Mercado Libre mientras confirmabas. No se activó nada: revisá la vista previa.»
 
+Evaluar los prerrequisitos y guardar ocurren en **una transacción serializable** (revisión de Codex ML-01): la versión de la fila solo
+protege la configuración, y entre contar P6 y guardar otra sesión podía asignar una venta a una orden operativa simulada
+(`CrearVentaInternaAsync`) o desconectar la cuenta (P2). Con `Serializable`, las lecturas de P1-P6 toman locks de rango hasta el commit
+(también con `READ_COMMITTED_SNAPSHOT`, que solo cambia `READ COMMITTED`): o la otra sesión confirmó antes y la activación la ve y se
+rechaza, o espera a que la activación termine y ocurre ya en modo real. En SQL Server la fila de configuración se toma primero con
+`UPDLOCK, HOLDLOCK, ROWLOCK`, como `VentaConcurrencia.BloquearYObtenerEstadoAsync`, para que dos activaciones (o activación y Guardar) se
+ordenen en vez de interbloquearse. Un interbloqueo o un conflicto de snapshot que igual ocurra se reconoce con
+`VentaConcurrencia.EsCarreraConOtraOperacion`, se audita como rechazo y muestra el mismo aviso de concurrencia, nunca un 500.
+
 **Reversión, tolerante:** sin `RowVersion`, para que un formulario viejo no trabe el botón de pánico. `ExecuteUpdateAsync` con
 `WHERE Id = @id AND ModoSimulacion = 0` en una transacción con su evento, como el reencolado (`MercadoLibreWebhookProcessor.cs:374-382`).
 Con 0 filas: «Ya estaba en modo simulación.»
@@ -141,7 +150,16 @@ Con 0 filas: «Ya estaba en modo simulación.»
 y acepta las altas con `true`, como `CreditosDolaresSaveGuard` (`Data/CreditosDolaresSaveGuard.cs:83-100`;
 `Data/AppDbContext.cs:3753-3758`). Para `ExecuteUpdate`, una prueba de arquitectura por texto
 (`TheBuryProyect.Tests/Architecture/CreditosDolarizadosArquitecturaTests.cs:212`). `GuardarAsync` debe convertir la
-`DbUpdateConcurrencyException` en un mensaje: hoy daría un 500.
+`DbUpdateConcurrencyException` en un mensaje: hoy daría un 500. El guard también cubre una entidad desconectada (`AsNoTracking` +
+`Update()`, o `Attach()` + `IsModified`), donde el valor original es el actual: si el flag figura modificado y no cambió en memoria, lo
+compara con el valor de la base (`GetDatabaseValues`/`GetDatabaseValuesAsync`, este último en `SaveChangesAsync`) (ML-02).
+
+**Lo que queda en vuelo (ML-01 b):** `CrearVentaInternaAsync` no mira el modo, así que una orden operativa simulada puede recibir su
+venta ya en real (por ejemplo una A2 que alguien convierte después de activar). La liquidación (`RegistrarLiquidacionAsync`) lee el
+modo antes de su transacción: si leyó simulación, termina `Liquidada` y la orden queda resuelta; si leyó real, la rechaza. Ignorar no
+mira el modo y rechaza las órdenes con venta. Bloquear la venta en real cambiaría una regla de negocio, así que en su lugar la orden
+varada se **detecta**: en real, `ContarOrdenesSimuladasSinResolverAsync` (la misma consulta que P6) alimenta un aviso en la tarjeta
+«Modo de operación» y una alerta del Panel, con el camino de salida (volver a simulación, liquidar y volver a activar).
 
 ---
 
@@ -201,7 +219,10 @@ Sin estructuras nuevas:
 - **HTTP** (`CustomWebApplicationFactory`): 403 sin el permiso, también Administrador; SuperAdmin pasa; antiforgery. Actualizar
   el inventario de acciones mutantes y la matriz de permisos.
 - **SQL Server** (`TheBuryProyect.Tests/Concurrency/`): dos activaciones con el mismo `RowVersion` dejan una y un evento;
-  activación contra reversión y contra Guardar terminan coherentes y sin 500.
+  activación contra reversión y contra Guardar terminan coherentes y sin 500; una venta sin confirmar antes de contar P6 hace esperar
+  a la activación, que se rechaza por P6; una activación detenida después de contar P6 hace esperar a la venta, que queda avisada en
+  real; un Guardar abierto antes de volver a simulación se rechaza (en SQLite el `ExecuteUpdate` no rota el `RowVersion`). Corre en
+  `fin-dev-sqlserver.yml` con `READ_COMMITTED_SNAPSHOT` en OFF y en ON.
 - **E2E:** harness sin app, como `e2e-js/mercadolibre-ui2.spec.js` (foco en «Cancelar», Escape no envía, un solo POST), en
   `e2e-js/expected-tests.json`; con la app y la API simulada, en las cuatro viewports. Nunca con una cuenta real.
 
@@ -210,7 +231,10 @@ Sin estructuras nuevas:
 ## 12. Riesgos
 
 - Lo que ya estaba corriendo termina con el valor anterior (una pasada). Todo SuperAdmin pasa el atributo (auditoría, D9).
-- Volver a simulación impide revertir un lote real (§8); las órdenes operativas simuladas quedan varadas (A2).
+- Volver a simulación impide revertir un lote real (§8); las órdenes operativas simuladas quedan varadas (A2). Si una recibe su venta
+  en real, el aviso de órdenes simuladas sin resolver lo muestra (§6).
+- La activación serializable toma locks de rango sobre órdenes, cuentas, lotes y notificaciones mientras dura (milisegundos): una
+  importación o un webhook que escriba esas tablas en ese momento espera, o pierde un interbloqueo y reintenta según su propio flujo.
 - El reencolado gasta lecturas de la API (hasta 90 días de notificaciones), ya acotado. Responder un pack de varias órdenes (O3).
 - El runbook §5 atribuye la publicación real a este flag: corregirlo. La fila única no tiene restricción: usar la de menor `Id`.
 
@@ -239,20 +263,21 @@ Sin estructuras nuevas:
 - **Permiso:** `Data/Seeds/RolesPermisosSeeder.cs` (acción `realmode` y excepción de Administrador).
 - **Servicio:** `Services/MercadoLibreModoService.cs` con `Services/Interfaces/IMercadoLibreModoService.cs`: la regla pura
   `ReglaModoRealMercadoLibre` (P1-P6, A1-A6), la vista previa, la activación estricta (permiso, frase, motivo, O1-O4, versión,
-  contraseña, prerrequisitos y advertencias leídas; flag, evento y línea `CambioModo` en un solo `SaveChanges`), la reversión tolerante
+  contraseña, prerrequisitos y advertencias leídas; evaluación, flag, evento y línea `CambioModo` en una transacción serializable), la reversión tolerante
   (`ExecuteUpdate … WHERE ModoSimulacion = 0` en una transacción con su evento), el historial y los avisos. No recibe el cliente de la API.
 - **Puerta única:** `Data/MercadoLibreModoSaveGuard.cs`, llamado desde las dos sobrecargas de guardado de `Data/AppDbContext.cs`
   (flag `CambioModoMercadoLibrePermitido`, que fija solo el servicio). Prueba de arquitectura:
   `TheBuryProyect.Tests/Architecture/MercadoLibreModoArquitecturaTests.cs` (llave del guard, `ExecuteUpdate` y SQL crudo sobre el modo).
 - **Controlador:** `GET ModoReal`, `POST ActivarModoReal` y `POST VolverASimulacion` con antiforgery en `Controllers/MercadoLibreController.cs`.
 - **Guardar (D11):** `RowVersion` en `ViewModels/MercadoLibreConfiguracionViewModel.cs` y en el formulario; `MercadoLibreConfiguracionService`
-  compara la versión y convierte `DbUpdateConcurrencyException` en un mensaje.
+  compara la versión y convierte `DbUpdateConcurrencyException` (o un interbloqueo) en un mensaje.
 - **Interfaz:** `Views/MercadoLibre1/_MlModoOperacion.cshtml` (tarjeta en Configuración, fuera del formulario de Guardar),
   `ModoReal.cshtml` (vista previa y formulario), `_MlVolverSimulacion.cshtml` (reversión), chip en `_MercadoLibre1Layout.cshtml` y en
-  `Dashboard.cshtml`, alerta del Panel que enlaza al control, estilos en `wwwroot/css/mercadolibre1-module.css`.
+  `Dashboard.cshtml`, alerta del Panel que enlaza al control, aviso de órdenes simuladas sin resolver en la tarjeta y en el Panel
+  (`MercadoLibreDashboardService`), estilos en `wwwroot/css/mercadolibre1-module.css`.
 - **Pruebas:** `Unit/MercadoLibre/MercadoLibreModoServiceTests.cs`, `Integration/MercadoLibreModoRealHttpTests.cs` (API de Mercado Libre
   reemplazada por un manejador que falla ante cualquier pedido), `Concurrency/MercadoLibreModoSqlServerTests.cs` (con el gate
-  `QA_RELEASE_TURNO` + `QA_FIN_CONC_SQL`), `e2e-js/mercadolibre-modo-real.spec.js`, inventario de acciones mutantes, matriz de permisos
+  `QA_RELEASE_TURNO` + `QA_FIN_CONC_SQL`, paso propio en `.github/workflows/fin-dev-sqlserver.yml`), `e2e-js/mercadolibre-modo-real.spec.js`, inventario de acciones mutantes, matriz de permisos
   y perfiles por rol.
 - **Documentación:** runbook §4, §5, §7 y §10; `docs/permisos-matriz-roles.md`; C5 de `docs/cierre-final/aceptacion-propietario.md`.
 

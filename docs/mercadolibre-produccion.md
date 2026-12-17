@@ -255,11 +255,18 @@ módulo y del Panel muestra el modo vigente.
    propietario para esa cuenta, lectura de §5, §6 y §8, webhook productivo), escribir el motivo, la
    contraseña propia y la frase `MODO REAL`, y confirmar en el diálogo.
 3. El servidor vuelve a verificar todo: permiso, contraseña (un error cuenta para el bloqueo del
-   usuario), prerrequisitos y que nadie haya cambiado la configuración desde la vista previa. Si algo
-   falla no cambia nada y el rechazo queda auditado.
+   usuario), prerrequisitos y que nadie haya cambiado la configuración desde la vista previa, todo en
+   una transacción serializable: una venta o una desconexión que llegue al mismo tiempo, o queda vista
+   y rechaza la activación, o espera y ocurre ya en real. Si algo falla (incluido un choque con otra
+   operación simultánea) no cambia nada y el rechazo queda auditado.
 
 Activar **no envía nada** a Mercado Libre: habilita los envíos que alguien confirme después, y las
 notificaciones retenidas en simulación vuelven a la cola (§4).
+
+**Órdenes simuladas sin resolver en real.** Crear la venta de una orden operativa simulada no depende
+del modo, así que una puede recibir su venta después de activar. En real esa orden no se liquida ni se
+ignora: la tarjeta «Modo de operación» y el Panel muestran «N órdenes simuladas sin resolver». Para
+resolverla, volver a simulación, liquidarla desde Órdenes y volver a pasar a modo real.
 
 **Volver a simulación** (permiso `mercadolibre.realmode` **o** `mercadolibre.config`): en la misma
 tarjeta, con un motivo de al menos 5 caracteres y la confirmación del diálogo. No pide contraseña ni
