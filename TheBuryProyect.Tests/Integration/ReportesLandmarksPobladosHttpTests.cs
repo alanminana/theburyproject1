@@ -60,6 +60,13 @@ public class ReportesLandmarksPobladosHttpTests : IClassFixture<ReportesLandmark
     public async Task Reporte_ConTablaPoblada_NoRepiteNombresDeLandmark(string nombre, string pedido, string[] regiones)
     {
         var html = await DibujarAsync(pedido);
+        // Antes de las aserciones: el HTML queda como evidencia aunque la prueba falle.
+        var salida = Environment.GetEnvironmentVariable("BURY_A11Y_HTML_OUT");
+        if (!string.IsNullOrWhiteSpace(salida))
+        {
+            Directory.CreateDirectory(salida);
+            await File.WriteAllTextAsync(Path.Combine(salida, $"{nombre}.html"), html);
+        }
 
         // La tabla está poblada: hay filas de datos sintéticos dentro de cada región de scroll.
         Assert.True(Regex.Matches(html, @"<tbody[^>]*>\s*<tr", RegexOptions.IgnoreCase).Count >= regiones.Length, $"{nombre}: menos tablas pobladas que regiones");
@@ -67,13 +74,6 @@ public class ReportesLandmarksPobladosHttpTests : IClassFixture<ReportesLandmark
         foreach (var region in regiones)
             Assert.Matches(new Regex($@"<div\b(?=[^>]*\brole=""region"")(?=[^>]*\baria-label=""{Regex.Escape(WebUtility.HtmlEncode(region))}""|[^>]*\baria-label=""{Regex.Escape(region)}"")[^>]*>"), html);
         Assert.Empty(LandmarksNombreUnicoContractTests.NombresRepetidos(html));
-
-        var salida = Environment.GetEnvironmentVariable("BURY_A11Y_HTML_OUT");
-        if (!string.IsNullOrWhiteSpace(salida))
-        {
-            Directory.CreateDirectory(salida);
-            await File.WriteAllTextAsync(Path.Combine(salida, $"{nombre}.html"), html);
-        }
     }
 
     private async Task<string> DibujarAsync(string pedido)
