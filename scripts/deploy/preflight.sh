@@ -136,6 +136,21 @@ if [[ -f "$DP_ENV_FILE" ]]; then
     log ERROR "FAIL docker compose config invalido: $(tr '\n' ' ' </tmp/.preflight-compose-err | cut -c1-300)"; FAIL=1
   fi
   rm -f /tmp/.preflight-compose-err
+  # Los ajustes y simuladores de prueba (variables E2E__*: reloj comercial acotado, BCRA simulado...) son solo de las pilas descartables de QA
+  # (docker-compose.ci.yml, scripts/qa/bcra-sim). Una instalacion real no los admite: falla si el env-file los declara o si la configuracion
+  # efectiva de Compose los trae, o trae el servicio bcra-sim.
+  if grep -qE '^[[:space:]]*(export[[:space:]]+)?E2E_' "$DP_ENV_FILE"; then
+    log ERROR "FAIL $DP_ENV_FILE define variables de prueba E2E_* (ajustes y simuladores de QA): no van en una instalacion real"; FAIL=1
+  else
+    log INFO "OK   sin variables de prueba E2E_* en $DP_ENV_FILE"
+  fi
+  compose_efectivo=$(dc config 2>/dev/null || true)
+  if grep -qE 'E2E__|bcra-sim' <<<"$compose_efectivo"; then
+    log ERROR "FAIL la configuracion de Compose trae ajustes de prueba (E2E__*) o el simulador bcra-sim: son solo para las pilas de QA"; FAIL=1
+  else
+    log INFO "OK   la configuracion de Compose no trae ajustes ni simuladores de prueba"
+  fi
+  unset compose_efectivo
 fi
 
 # --- DB disponible (si se pide, p.ej. redeploy sobre stack ya levantado) ---

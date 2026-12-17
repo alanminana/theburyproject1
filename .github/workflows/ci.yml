@@ -304,12 +304,17 @@ jobs:
       - name: Validar docker-compose.monitoring.yml
         run: docker compose -f docker-compose.monitoring.yml config --quiet
 
+      # Overlay de QA del simulador del BCRA (scripts/qa/bcra-sim): valido sobre el stack de CI, como lo usan run-p07/run-dr-datos/run-ui-stack.
+      - name: Validar overlay del simulador BCRA (solo QA)
+        run: docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.ci.yml -f scripts/qa/bcra-sim/docker-compose.bcra-sim.yml config --quiet
+
       # Tests de hardening de backup/monitoring (sin docker/cron/root reales; valores sinteticos).
       - name: Tests de scripts de backup y monitor
         run: |
           bash scripts/backup/test-hardening.sh
           bash scripts/deploy/test-rollback-dolares.sh
           bash scripts/deploy/test-preflight-licencia.sh
+          bash scripts/deploy/test-preflight-simuladores.sh
           bash scripts/install/test-install.sh
           bash scripts/install/test-verificadores-sql.sh
           bash scripts/documentos/test-verificar-archivos-documentos-cliente.sh

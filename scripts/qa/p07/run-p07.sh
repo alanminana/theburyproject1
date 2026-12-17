@@ -67,7 +67,7 @@ FISCAL_CRITERIO_V2_DESDE=${P07_FISCAL_V2_DESDE:-}
 EOF
 chmod 600 "$T/.env" 2>/dev/null || true
 
-dc() { docker compose --progress quiet -p "$P" --env-file "$(win "$T/.env")" -f "$(win "$REPO/docker-compose.yml")" -f "$(win "$REPO/docker-compose.ci.yml")" "$@"; }
+dc() { docker compose --progress quiet -p "$P" --env-file "$(win "$T/.env")" -f "$(win "$REPO/docker-compose.yml")" -f "$(win "$REPO/docker-compose.ci.yml")" -f "$(win "$REPO/scripts/qa/bcra-sim/docker-compose.bcra-sim.yml")" "$@"; }
 cleanup() {
   if [ "$KEEP" = 1 ]; then echo "Pila conservada: proyecto $P (app http://127.0.0.1:$APP_PORT). Destruir: docker compose -p $P down -v ; imagen $IMAGE"; return; fi
   dc down -v >/dev/null 2>&1 || true
@@ -86,7 +86,7 @@ dc up -d --wait --wait-timeout 420 db app || { echo "FALLO el arranque de la pil
 SA="$(grep ^MSSQL_SA_PASSWORD "$T/.env" | cut -d= -f2)"
 APASS="$(grep ^ADMIN_PASSWORD "$T/.env" | cut -d= -f2)"
 export P07_BASE_URL="http://127.0.0.1:$APP_PORT" P07_DB_CONTAINER="${P}-db-1" P07_SA_PASSWORD="$SA" P07_DB_NAME=BuryP07 \
-       P07_ADMIN_USER=admin_p07 P07_ADMIN_PASS="$APASS" P07_REPORT="$(win "$T/resultado.json")" P07_APP_CONTAINER="${P}-app-1" P07_PROJECT="$P"
+       P07_ADMIN_USER=admin_p07 P07_ADMIN_PASS="$APASS" P07_REPORT="$(win "$T/resultado.json")" P07_APP_CONTAINER="${P}-app-1" P07_PROJECT="$P" P07_BCRA_ESCENARIOS=1
 python3 "$(win "$REPO/scripts/qa/p07/p07_recorridos.py")"; RC=$?
 
 if [ "$UI" = 1 ] && command -v node >/dev/null 2>&1; then

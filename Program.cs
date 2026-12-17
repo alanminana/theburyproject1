@@ -278,7 +278,10 @@ builder.Services.AddScoped<IClienteLookupService, ClienteLookupService>();
 builder.Services.AddScoped<IProductoUnidadService, ProductoUnidadService>();
 builder.Services.AddScoped<VentaViewBagBuilder>();
 
-// 5.4 BCRA Central de Deudores
+// 5.4 BCRA Central de Deudores. La dirección es siempre la API real; E2E:BcraBaseUrl (solo el overlay de QA
+// scripts/qa/bcra-sim) la cambia por el simulador de las regresiones y cualquier otro valor impide el arranque.
+var bcraEndpoint = BcraEndpoint.Resolver(builder.Configuration);
+builder.Services.AddSingleton(bcraEndpoint);
 builder.Services.AddHttpClient<ISituacionCrediticiaBcraService, SituacionCrediticiaBcraService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
@@ -448,6 +451,10 @@ var app = builder.Build();
 if (timeProviderApp is TimeProviderDiaComercialAcotado acotado)
 {
     app.Logger.LogWarning("E2E:AcotarDiaComercial activo: el reloj comercial no pasa de {LimiteUtc:O}. Solo para el stack de CI.", acotado.LimiteUtc);
+}
+if (bcraEndpoint.EsSimulador)
+{
+    app.Logger.LogWarning("E2E:BcraBaseUrl activo: la situación crediticia se consulta al simulador de las regresiones {Simulador}. Solo para las pilas de QA.", bcraEndpoint.BaseUri);
 }
 
 // 7.2 Modo `--migrate` (servicio one-shot `migrate` de docker-compose): aplica migraciones + seeds con el usuario de migracion

@@ -108,7 +108,7 @@ Archivos: `Controllers/ClienteController.cs`, `Services/Models/SituacionBcraResu
 
 ## Deuda remanente
 
-- Modo simulación BCRA (para QA/desarrollo sin depender de la API pública real) queda pendiente si Javo lo pide en una fase futura.
+- ~~Modo simulación BCRA~~ resuelto para las regresiones (estabilización residual, 2026-12-17): las pilas descartables de QA (`run-p07.sh`, `run-dr-datos.sh`, `run-ui-stack.sh`) levantan `scripts/qa/bcra-sim` (Caddy con respuestas fijas: 404 por defecto, situación 1 y 3, 503 en mantenimiento, 500 y 429 según el CUIL sintético) con el overlay `docker-compose.bcra-sim.yml`. La app lo consulta con `E2E__BcraBaseUrl`, que solo admite `http://bcra-sim:8080/CentralDeDeudores/v1.0/Deudas/` (`BcraEndpoint`: cualquier otro valor impide el arranque); sin la variable consulta siempre la API real. `api.bcra.gob.ar` resuelve a la propia app en esas pilas y P-07 (R12) comprueba que el simulador respondió y que no hubo ningún intento hacia la API real. Una instalación real no puede recibirlo: `docker-compose.yml` no trae ajustes `E2E__` y `preflight.sh` falla si el env-file o la configuración de Compose los traen.
 - `ImpactarScorePorMora` (`ConfiguracionMora`) sigue sin exposición en UI de configuración (deuda heredada de FASE 10, no tocada en FASE 11).
 - Entidad/tabla histórica `EvaluacionCredito`/`EvaluacionesCredito` sigue pendiente de decisión futura (conservar datos o dropear en migración separada) — no se tocó en FASE 11.
 
