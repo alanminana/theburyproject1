@@ -23,8 +23,10 @@ Review files for compliance with Web Interface Guidelines.
 Fetch fresh guidelines before each review:
 
 ```
-https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md
+https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/434b7f91364665f2f733b310ec54809bf8f37937/command.md
 ```
+
+Source pinned to commit `434b7f913646` of `vercel-labs/web-interface-guidelines` (reviewed 2026-12-17). To update it, review the new `command.md` and change the commit in this URL.
 
 Use WebFetch to retrieve the latest rules. The fetched content contains all the rules and output format instructions.
 

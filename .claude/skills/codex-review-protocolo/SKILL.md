@@ -17,8 +17,8 @@ Claude coordina e implementa. Codex solo revisa, en solo lectura. Este protocolo
 | Nivel | Tarea | Codex |
 |---|---|---|
 | N0 | Texto, doc, trivial, UI/CSS puro | Ninguno. Registrar igual "N0, sin consulta" |
-| N1 | Lógica normal (services, controllers, JS con comportamiento, migraciones aditivas) | 1 `review` al terminar |
-| N2 | Seguridad/permisos, dinero, EF con datos, SignalR, concurrencia | 1 consulta de plan (`task` solo lectura) antes de implementar + 1 `adversarial-review` con foco al terminar |
+| N1 | Lógica normal (services, controllers, JS con comportamiento, migraciones aditivas) | 1 revisión nativa con esfuerzo `high` al terminar |
+| N2 (crítica) | Seguridad/permisos, dinero, EF con datos, SignalR, concurrencia, configuración de seguridad | 1 consulta de plan (`task --effort high`, solo lectura) antes de implementar + 1 revisión nativa con esfuerzo `xhigh` y foco al terminar |
 
 **Por tanda** (`integracion-por-tandas`): una revisión sobre el diff consolidado de la rama de integración, con el nivel del riesgo más alto que contenga, en lugar de una por subtarea. Revisiones adicionales solo con justificación de riesgo (abajo).
 
@@ -42,23 +42,33 @@ Presupuesto por tarea o tanda: ≤1 consulta de plan y ≤2 revisiones finales. 
 7. **Corregir** confirmados en alcance; volver a probar; re-revisión solo si aplica el presupuesto.
 8. **Informe único** al usuario: formato "Entregable" de AGENTS.md + sección "Revisión independiente" (jobs, hallazgos y disposición, pruebas, límites). Actualizar el registro con el estado final.
 
-## Invocación (mecanismo oficial del plugin, sin copiar/pegar)
-Localizar el runtime y llamarlo con la herramienta de shell de Claude:
+## Invocación (sin copiar/pegar)
+El esfuerzo se fija **en cada llamada**, nunca en la configuración compartida del repo ni en la global de Codex (que el usuario usa con su propio esfuerzo). Modelo: el de la configuración del usuario (verificado: `gpt-6.1-sol` admite `high` y `xhigh`).
+
+**Revisión final (N1 `high`, N2 `xhigh`)**: revisor nativo de la CLI de Codex, en solo lectura y sin broker:
+
+```powershell
+Set-Location <worktree-de-la-tarea>
+codex review --base origin/main -c model_reasoning_effort='"high"' -c sandbox_mode='"read-only"' *> "$env:TEMP\codex-review-<slug>.txt"
+codex review --base origin/main -c model_reasoning_effort='"xhigh"' -c sandbox_mode='"read-only"' "<foco: invariantes y riesgos a atacar>" *> "$env:TEMP\codex-review-<slug>.txt"
+# sin commits todavía: --uncommitted en lugar de --base origin/main
+```
+
+**Consulta de plan o rescate** (`task`, solo lectura porque nunca lleva `--write`), con el runtime del plugin:
 
 ```powershell
 $cc = (Get-ChildItem "$env:USERPROFILE\.claude\plugins\cache\openai-codex\codex\*\scripts\codex-companion.mjs" | Sort-Object FullName | Select-Object -Last 1).FullName
-Set-Location <worktree-de-la-tarea>
-node $cc review --background                       # nativo: cambios sin confirmar (o --base <ref>)
-node $cc adversarial-review --background "<foco>"  # con foco; salida JSON estructurada
-node $cc task --background "<prompt de solo lectura>"   # consulta de plan / rescate (sin --write)
-node $cc status <job-id> --wait --timeout-ms 240000  # repetir hasta completar
+node $cc task --background --effort high "<prompt autocontenido de solo lectura>"
+node $cc status <job-id> --wait --timeout-ms 240000   # repetir hasta completar
 node $cc result <job-id>
-node $cc status --json                              # comprobar write=false y stopReviewGate=false
+node $cc status --json                                # comprobar write=false y stopReviewGate=false
 ```
 
-`review` y `adversarial-review` **no aceptan `--background`**: corren en primer plano y duran minutos. Ejecutarlos con la salida redirigida a un archivo (`... *> $env:TEMP\x.txt`) y en segundo plano del arnés (`run_in_background`); **nunca** cortar su salida con `| Select-Object -First N` (mata el cliente, deja el job en `running` para siempre y `cancel` no puede limpiarlo). Solo `task` admite `--background`. Los ids reales salen de `%TEMP%\codex-companion\<repo>-<hash>\jobs\*.json` (campos `id`, `kind`, `status`, `write`).
+- Opciones reales del runtime (`codex-companion.mjs --help`): solo `task` acepta `--effort` y `--background`. `review` y `adversarial-review` del runtime aceptan `--background` en el parser pero lo ignoran y no aceptan `--effort`; por eso la revisión final usa `codex review` de la CLI.
+- Las revisiones duran minutos: correrlas con la salida redirigida a un archivo y en segundo plano del arnés (`run_in_background`); **nunca** cortar su salida con `| Select-Object -First N` (mata el cliente y deja el job en `running`). Los ids de `task` salen de `%TEMP%\codex-companion\<repo>-<hash>\jobs\*.json` (campos `id`, `kind`, `status`, `write`).
+- Brokers: `task --background` deja un broker (`app-server-broker.mjs serve`) que cierra el hook `SessionEnd` del plugin `codex`, habilitado a nivel de proyecto en `.claude/settings.json`. Si al cerrar la tarea queda alguno de la sesión propia, cerrarlo por su carpeta de `codex-companion`, nunca uno ajeno.
 
-Los slash commands `/codex:review` y `/codex:adversarial-review` son solo del usuario; Claude usa el runtime directamente. Los ids de job devueltos se anotan en el registro tal cual.
+Los slash commands `/codex:review` y `/codex:adversarial-review` son solo del usuario; Claude usa la CLI o el runtime directamente. Los ids de job se anotan en el registro tal cual.
 
 ## Registro
 Fuera del repo: `D:\git\_agent-coord\theburyproject1\reviews\` (`INDEX.md`, `PLANTILLA-TAREA.md`, un archivo por tarea). Cada tarea registra: tarea, worktree/rama/HEAD base, nivel, jobs (id, tipo, `write`, estado, veredicto), tabla de hallazgos (ID, severidad, archivo:línea, afirmación de Codex, evidencia de Claude, estado), pruebas, estado final.

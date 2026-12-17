@@ -1,6 +1,9 @@
 ---
 name: normalize-razor-structure
 description: Normalización estructural de vistas Razor en TheBuryProject (HTML, jerarquía y parciales consistentes por módulo y tipo de vista), sin rediseñar la interfaz ni reescribir clases visuales.
+paths:
+  - "Views/**/*.cshtml"
+  - "Areas/**/*.cshtml"
 ---
 
 

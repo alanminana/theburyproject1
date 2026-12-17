@@ -63,11 +63,11 @@ No afirmar que algo funciona sin evidencia suficiente.
 Para cualquier trabajo UI/UX:
 
 1. leer `docs/ui/ERP-UI-STANDARD.md`;
-2. leer `docs/ui/UI-REFACTOR-STATUS.md`;
+2. consultar en `docs/ui/UI-REFACTOR-STATUS.md` (índice) la fila del módulo y leer solo su sección del historial, como indica el índice;
 3. usar `.claude/skills/modulo-ui-refactor/SKILL.md`;
 4. respetar pantallas marcadas como cerradas;
 5. consultar `docs/ui/UI-COMPONENT-REGISTRY.md` (ver "Antirredundancia de frontend");
-6. actualizar STATUS al cerrar una pantalla;
+6. al cerrar una pantalla, actualizar su fila del índice y su sección del historial ("Al cerrar una pantalla" en el índice);
 7. actualizar STANDARD solo ante reglas reusables nuevas.
 
 Toda auditoría UI/UX distingue técnica, visual, flujo UX y estados reales (ver

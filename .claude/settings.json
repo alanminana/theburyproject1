@@ -1,23 +1,85 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
-    "defaultMode": "bypassPermissions"
+    "allow": [
+      "Bash(.claude/skills/impeccable/scripts/impeccable context *)"
+    ],
+    "deny": [
+      "Bash(gh pr merge * --admin*)",
+      "Bash(gh pr merge --admin*)",
+      "PowerShell(gh pr merge * --admin*)",
+      "PowerShell(gh pr merge --admin*)",
+      "Read(./.env)",
+      "Read(./**/*.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Read(./wwwroot/uploads/**)"
+    ],
+    "ask": [
+      "Bash(git add -A*)",
+      "Bash(git add --all*)",
+      "Bash(git add .)",
+      "PowerShell(git add -A*)",
+      "PowerShell(git add --all*)",
+      "PowerShell(git add .)",
+      "Bash(git push origin main*)",
+      "Bash(git push * HEAD:main*)",
+      "Bash(git push * HEAD:refs/heads/main*)",
+      "PowerShell(git push origin main*)",
+      "PowerShell(git push * HEAD:main*)",
+      "PowerShell(git push * HEAD:refs/heads/main*)",
+      "Bash(dotnet ef migrations remove*)",
+      "PowerShell(dotnet ef migrations remove*)",
+      "PowerShell(dotnet ef database *)",
+      "Bash(*192.168.50.162*)",
+      "PowerShell(*192.168.50.162*)",
+      "Bash(*tbp-prod*)",
+      "PowerShell(*tbp-prod*)",
+      "Bash(*api.mercadolibre.com*)",
+      "PowerShell(*api.mercadolibre.com*)",
+      "Bash(*auth.mercadolibre.com*)",
+      "PowerShell(*auth.mercadolibre.com*)",
+      "WebFetch(domain:api.mercadolibre.com)",
+      "WebFetch(domain:auth.mercadolibre.com.ar)"
+    ],
+    "disableBypassPermissionsMode": "disable"
   },
-  "skipDangerousModePermissionPrompt": true,
+  "enabledMcpjsonServers": [
+    "playwright",
+    "context7"
+  ],
+  "disabledMcpjsonServers": [
+    "github"
+  ],
   "skillOverrides": {
     "ui-ux-pro-max": "user-invocable-only",
     "impeccable": "user-invocable-only",
     "dotnet-patterns": "user-invocable-only",
-    "ui-module": "user-invocable-only"
+    "ui-module": "user-invocable-only",
+    "playwright-core": "user-invocable-only",
+    "playwright-automation": "user-invocable-only",
+    "playwright-qa": "user-invocable-only",
+    "writing-guidelines": "user-invocable-only",
+    "android-cli": "off"
   },
+  "deniedMcpServers": [
+    {
+      "serverName": "burp"
+    }
+  ],
   "enabledPlugins": {
-    "claude-mem@thedotmack": false,
-    "frontend-design@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": true,
     "context7@claude-plugins-official": false,
-    "code-simplifier@claude-plugins-official": false,
     "playwright@claude-plugins-official": false,
-    "skill-creator@claude-plugins-official": false,
-    "security-guidance@claude-plugins-official": false,
-    "vercel@claude-plugins-official": false
+    "codex@openai-codex": true
+  },
+  "extraKnownMarketplaces": {
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    }
   }
 }

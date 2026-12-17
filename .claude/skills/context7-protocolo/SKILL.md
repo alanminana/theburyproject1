@@ -1,6 +1,14 @@
 ---
 name: context7-protocolo
 description: "Reglas de uso de Context7 MCP en TheBuryProject: cuándo consultarlo, uso correcto e incorrecto y formato de evidencia. Usar al consultar documentación externa de ASP.NET Core, EF Core, Playwright, Tailwind o paquetes NuGet/npm."
+paths:
+  - "**/*.csproj"
+  - "package.json"
+  - "global.json"
+  - "Program.cs"
+  - "Extensions/**"
+  - "**/playwright.config.*"
+  - "wwwroot/css/tailwind-input.css"
 ---
 
 ## Reglas de Context7 MCP

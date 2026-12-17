@@ -41,7 +41,7 @@ Antes de auditar una pantalla:
 
 leer docs/ui/ERP-UI-STANDARD.md;
 
-leer docs/ui/UI-REFACTOR-STATUS.md.
+consultar en docs/ui/UI-REFACTOR-STATUS.md (índice) la fila de la pantalla y leer solo su sección del historial, como indica "Cómo consultar un módulo" del índice.
 
 antes de proponer CSS, JavaScript o Razor nuevo, consultar docs/ui/UI-COMPONENT-REGISTRY.md y aplicar "Antirredundancia de frontend" de AGENTS.md; para HTML/CSS/JS, consultar primero la skill modern-web-guidance.
 

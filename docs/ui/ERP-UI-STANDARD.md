@@ -226,8 +226,8 @@ Reglas de convergencia:
    - si existe equivalente y la migración es de bajo riesgo, reemplazar y eliminar el CSS
      local redundante;
    - si el componente local responde a una necesidad real específica del módulo, puede
-     mantenerse, documentando la excepción inline o en el resumen de
-     `UI-REFACTOR-STATUS.md`.
+     mantenerse, documentando la excepción inline o en la sección de la pantalla en
+     `historial/UI-REFACTOR-STATUS-historial.md`.
 3. Todo componente nuevo usa primero tokens y componentes compartidos (ya cubierto por
    las reglas de arriba en este mismo §12).
 4. No hacer una migración ERP-wide masiva de legacy existente de una sola vez — la

@@ -4,14 +4,17 @@
       "command": "npx.cmd",
       "args": [
         "-y",
-        "@upstash/context7-mcp"
-      ]
+        "@upstash/context7-mcp@4.9.14"
+      ],
+      "env": {
+        "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY:-}"
+      }
     },
     "playwright": {
       "command": "npx.cmd",
       "args": [
         "-y",
-        "@playwright/mcp@latest",
+        "@playwright/mcp@0.0.87",
         "--isolated"
       ]
     },

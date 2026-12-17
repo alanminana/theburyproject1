@@ -23,8 +23,10 @@ Review files for compliance with Writing Guidelines.
 Fetch fresh guidelines before each review:
 
 ```
-https://raw.githubusercontent.com/vercel-labs/writing-guidelines/main/command.md
+https://raw.githubusercontent.com/vercel-labs/writing-guidelines/83e2316b034cf572400513538e4e4da01c4cc742/command.md
 ```
+
+Source pinned to commit `83e2316b034c` of `vercel-labs/writing-guidelines` (reviewed 2026-12-17). To update it, review the new `command.md` and change the commit in this URL.
 
 Use WebFetch to retrieve the latest rules. The fetched content contains all the rules and output format instructions.
 

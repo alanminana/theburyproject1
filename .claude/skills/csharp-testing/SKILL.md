@@ -5,6 +5,8 @@ metadata:
   origin: adaptado de affaan-m/ECC (skills/csharp-testing/SKILL.md)
   upstream-commit: 5eddf1a3ffd311423be2d4ba7d26f7209c91b033
   upstream-date: 2026-08-27
+paths:
+  - "TheBuryProyect.Tests/**"
 ---
 
 # Testing C# (stack real del proyecto)
