@@ -321,6 +321,88 @@ namespace TheBuryProject.Services
                 .FirstOrDefaultAsync(ct);
         }
 
+        /// <summary>Notificaciones descartadas en modo simulación que vuelven a la cola por cuenta y por pasada.</summary>
+        internal const int LoteReencoladoPorCuenta = 50;
+
+        internal const string OperacionReencolado = "ReencolarWebhooksSimulacion";
+        internal const string UsuarioReencolado = "Sistema (webhooks ML)";
+        internal const string NotaReencolado =
+            "Reencolada al pasar a modo real: se verifica contra Mercado Libre como una notificación nueva.";
+
+        /// <summary>
+        /// Las preguntas y los mensajes que llegaron en modo simulación se guardaron sin verificar y quedaron procesados con
+        /// <see cref="MercadoLibreVerificacionWebhook.NotaModoSimulacion"/>. Con el modo real activo vuelven a la cola, una vez cada
+        /// uno, para que se verifiquen con el token de la cuenta como cualquier notificación nueva (la verificación no cambia):
+        /// solo los de una cuenta propia activa (el <c>user_id</c> del evento), en lotes de <see cref="LoteReencoladoPorCuenta"/>
+        /// por cuenta, y solo los que la retención todavía conserva. El reencolado es condicional y atómico: si otro proceso ya
+        /// lo hizo, o el evento cambió, la fila no cumple el filtro y no se toca. Un evento reencolado empieza sus reintentos de
+        /// cero con la espera escalonada de siempre. Cada cuenta deja una línea en el registro de operaciones de Mercado Libre.
+        /// </summary>
+        public async Task<int> ReencolarDescartadosEnSimulacionAsync(CancellationToken ct = default)
+        {
+            var nota = MercadoLibreVerificacionWebhook.NotaModoSimulacion;
+
+            // Sin descartados no se lee la configuración (GetAsync la crea si todavía no existe).
+            if (!await _context.MercadoLibreWebhookEvents.AnyAsync(e => e.Procesado && e.ErrorProcesamiento == nota, ct))
+                return 0;
+
+            var config = await _configuracionService.GetAsync(ct);
+            if (config.ModoSimulacion)
+                return 0;
+
+            var cuentas = await _context.MercadoLibreAccounts
+                .AsNoTracking()
+                .Where(a => a.Activa)
+                .OrderBy(a => a.Id)
+                .Select(a => new { a.Id, a.MeliUserId })
+                .ToListAsync(ct);
+
+            var total = 0;
+            foreach (var cuenta in cuentas)
+            {
+                var ids = await _context.MercadoLibreWebhookEvents
+                    .Where(e => e.Procesado && e.ErrorProcesamiento == nota && e.MeliUserId == cuenta.MeliUserId)
+                    .OrderBy(e => e.RecibidoUtc)
+                    .Select(e => e.Id)
+                    .Take(LoteReencoladoPorCuenta)
+                    .ToListAsync(ct);
+
+                if (ids.Count == 0)
+                    continue;
+
+                var ahora = DateTime.UtcNow;
+                var reencolados = await _context.MercadoLibreWebhookEvents
+                    .Where(e => ids.Contains(e.Id) && e.Procesado && e.ErrorProcesamiento == nota && e.MeliUserId == cuenta.MeliUserId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(e => e.Procesado, false)
+                        .SetProperty(e => e.ProcesadoUtc, (DateTime?)null)
+                        .SetProperty(e => e.IntentosProcesamiento, 0)
+                        .SetProperty(e => e.ErrorProcesamiento, NotaReencolado)
+                        .SetProperty(e => e.UpdatedAt, ahora)
+                        .SetProperty(e => e.UpdatedBy, UsuarioReencolado), ct);
+
+                if (reencolados == 0)
+                    continue;
+
+                total += reencolados;
+                _context.MercadoLibreSyncLogs.Add(new MercadoLibreSyncLog
+                {
+                    AccountId = cuenta.Id,
+                    Operacion = OperacionReencolado,
+                    Exito = true,
+                    Detalle = $"{reencolados} notificaciones de preguntas o mensajes recibidas en modo simulación vuelven a la cola " +
+                              $"para verificarse en modo real (eventos {string.Join(", ", ids)})."
+                });
+                await _context.SaveChangesAsync(ct);
+
+                _logger.LogInformation(
+                    "Webhooks ML descartados en modo simulación reencolados para la cuenta {AccountId}: {Cantidad}",
+                    cuenta.Id, reencolados);
+            }
+
+            return total;
+        }
+
         /// <summary>Lote de borrado de la retención: acota la transacción y los bloqueos de cada sentencia.</summary>
         internal const int LotePurga = 500;
 

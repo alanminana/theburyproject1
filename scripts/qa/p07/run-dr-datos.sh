@@ -61,10 +61,10 @@ EOF
 mkdir -p "$T/b1" "$T/b2"
 mkenv "$T/envA" "$T/b1" "172.30.$((100 + 0x${RAND:0:2} % 50)).0/24"
 mkenv "$T/envB" "$T/b2" "172.30.$((160 + 0x${RAND:2:2} % 50)).0/24"
-dcA() { docker compose --progress quiet -p "$PA" --env-file "$T/envA" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" "$@"; }
-dcB() { docker compose --progress quiet -p "$PB" --env-file "$T/envB" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" "$@"; }
-envA() { env COMPOSE_PROJECT_NAME="$PA" COMPOSE_ENV_FILES="$T/envA" COMPOSE_FILE="docker-compose.yml:docker-compose.ci.yml" "$@"; }
-envB() { env COMPOSE_PROJECT_NAME="$PB" COMPOSE_ENV_FILES="$T/envB" COMPOSE_FILE="docker-compose.yml:docker-compose.ci.yml" "$@"; }
+dcA() { docker compose --progress quiet -p "$PA" --env-file "$T/envA" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" -f "$REPO/scripts/qa/bcra-sim/docker-compose.bcra-sim.yml" "$@"; }
+dcB() { docker compose --progress quiet -p "$PB" --env-file "$T/envB" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" -f "$REPO/scripts/qa/bcra-sim/docker-compose.bcra-sim.yml" "$@"; }
+envA() { env COMPOSE_PROJECT_NAME="$PA" COMPOSE_ENV_FILES="$T/envA" COMPOSE_FILE="docker-compose.yml:docker-compose.ci.yml:scripts/qa/bcra-sim/docker-compose.bcra-sim.yml" "$@"; }
+envB() { env COMPOSE_PROJECT_NAME="$PB" COMPOSE_ENV_FILES="$T/envB" COMPOSE_FILE="docker-compose.yml:docker-compose.ci.yml:scripts/qa/bcra-sim/docker-compose.bcra-sim.yml" "$@"; }
 cleanup() {
   if [ "$KEEP" = 1 ]; then echo "--keep: proyectos $PA y $PB, tmp=$T"; return; fi
   dcA down -v >/dev/null 2>&1 || true; dcB down -v >/dev/null 2>&1 || true

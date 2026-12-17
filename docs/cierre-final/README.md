@@ -16,6 +16,7 @@ Documentos del cierre técnico, funcional y operativo. No se inicia otra moderni
 | [ultima-tanda.md](ultima-tanda.md) | Decisiones de la última tanda (R-D1 a R-D4, P9, P11 y O-1) y el resultado de su implementación |
 | [checklist-infraestructura.md](checklist-infraestructura.md) | Checklist operativo de infraestructura (2026-12-16). Parte A, desarrollo local: instalación, actualización 145 → 164, reversión, esquema, permisos, recuperación de acceso, respaldos y AutoMapper, verificados en Windows, Docker Desktop y bases sintéticas. Parte B, futura instalación real: lo preparado y lo pendiente, con los comandos y los bloqueos, sin bloquear el desarrollo |
 | [cierre-residual-operativo.md](cierre-residual-operativo.md) | Cierre residual y preparación operativa (2026-12-16): DEF-15, MON-03, MON-04, OP-04, OP-09, T2-08 y la matriz de brechas de evidencia QA-02, con lo resuelto, lo validado localmente y lo que requiere operación real |
+| [estabilizacion-residual.md](estabilizacion-residual.md) | Estabilización residual (2026-12-17): `SimularPlanVenta` con error, BCRA simulado en las regresiones, axe-core fijo, `landmark-unique` en Reportes y notificaciones de Mercado Libre recibidas en modo simulación |
 
 Herramientas de diagnóstico de solo lectura (no reparan nada; cualquier corrección de datos históricos requiere autorización):
 

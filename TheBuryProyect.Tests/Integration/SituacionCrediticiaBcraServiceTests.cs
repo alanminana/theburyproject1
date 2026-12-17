@@ -383,6 +383,39 @@ public class SituacionCrediticiaBcraServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ConsultarYActualizar_Http503EnMantenimiento_MarcaErrorYConservaElUltimoExito()
+    {
+        // Lo que contesta la Central de Deudores cuando está en mantenimiento (visto el 2026-12-17).
+        _fakeHttp.SetResponse(HttpStatusCode.ServiceUnavailable,
+            """{ "status": 503, "errorMessages": ["El servicio se encuentra en mantenimiento"] }""");
+        var exitoAnterior = DateTime.UtcNow.AddDays(-10);
+        var cliente = await SeedClienteAsync(cuil: "20123456789", situacionUltimoExito: 1,
+            descripcionUltimoExito: "Normal", ultimoExitoUtc: exitoAnterior);
+
+        await _service.ConsultarYActualizarAsync(cliente.Id);
+
+        _context.ChangeTracker.Clear();
+        var bd = await _context.Clientes.FindAsync(cliente.Id);
+        Assert.False(bd!.SituacionCrediticiaConsultaOk);
+        Assert.Equal("Error API (503)", bd.SituacionCrediticiaDescripcion);
+        Assert.Null(bd.SituacionCrediticiaBcra);
+        Assert.Equal(1, bd.SituacionCrediticiaBcraUltimoExito);
+        Assert.Equal("Normal", bd.SituacionCrediticiaDescripcionUltimoExito);
+        Assert.Equal(1, _fakeHttp.CallCount);
+    }
+
+    [Fact]
+    public async Task ConsultarYActualizar_ConsultaLaCentralDeDeudoresRealConElCuil()
+    {
+        _fakeHttp.SetResponse(HttpStatusCode.NotFound, """{ "status": 404, "errorMessages": ["No existe registro"] }""");
+        var cliente = await SeedClienteAsync(cuil: "20123456789");
+
+        await _service.ConsultarYActualizarAsync(cliente.Id);
+
+        Assert.Equal(new Uri("https://api.bcra.gob.ar/CentralDeDeudores/v1.0/Deudas/20123456789"), _fakeHttp.UltimaUri);
+    }
+
+    [Fact]
     public async Task ConsultarYActualizar_Http429_MarcaRateLimit()
     {
         _fakeHttp.SetResponse(HttpStatusCode.TooManyRequests, """{ "status": 429 }""");
@@ -651,6 +684,7 @@ internal sealed class FakeHttpHandlerBcra : HttpMessageHandler
     private HttpStatusCode _statusCode = HttpStatusCode.OK;
     private string _content = "{}";
     public int CallCount { get; private set; }
+    public Uri? UltimaUri { get; private set; }
 
     public void SetResponse(HttpStatusCode statusCode, string content)
     {
@@ -681,6 +715,7 @@ internal sealed class FakeHttpHandlerBcra : HttpMessageHandler
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         CallCount++;
+        UltimaUri = request.RequestUri;
 
         if (_queue.Count > 0)
         {

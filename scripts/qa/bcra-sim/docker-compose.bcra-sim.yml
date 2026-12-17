@@ -1,0 +1,41 @@
+# Overlay de QA: la app consulta la situacion crediticia a un simulador de la Central de Deudores en vez de la API real del BCRA,
+# para que las regresiones no dependan de que api.bcra.gob.ar este disponible. Uso (despues de docker-compose.yml y del overlay ci):
+#   docker compose -f docker-compose.yml -f docker-compose.ci.yml -f scripts/qa/bcra-sim/docker-compose.bcra-sim.yml up -d --wait db app
+#
+# SOLO pilas descartables de QA (run-p07.sh, run-dr-datos.sh, run-ui-stack.sh). NUNCA en una instalacion real: preflight.sh falla si la
+# configuracion efectiva de Compose trae variables E2E__ o el servicio bcra-sim, y la app solo acepta como E2E__BcraBaseUrl la direccion
+# exacta de este simulador (cualquier otra impide el arranque). Sin la variable la app consulta siempre la API real.
+
+services:
+  bcra-sim:
+    # Misma imagen (mismo digest) que el proxy de docker-compose.yml: no agrega una dependencia nueva.
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /data
+      - /config
+    # Rutas relativas al directorio del primer archivo (la raiz del repositorio).
+    volumes:
+      - ./scripts/qa/bcra-sim/Caddyfile:/etc/caddy/Caddyfile:ro
+    # Sin `ports:`: solo la app lo alcanza, por la red interna.
+    networks:
+      - bury-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/salud"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  app:
+    depends_on:
+      bcra-sim:
+        condition: service_healthy
+    environment:
+      E2E__BcraBaseUrl: "http://bcra-sim:8080/CentralDeDeudores/v1.0/Deudas/"
+    # Sumidero: si algo intentara consultar la API real, la conexion se corta en la propia app (y P-07 lo detecta en el log).
+    extra_hosts:
+      - "api.bcra.gob.ar:127.0.0.1"

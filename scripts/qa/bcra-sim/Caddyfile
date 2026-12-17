@@ -1,0 +1,66 @@
+# Simulador de la Central de Deudores del BCRA para las regresiones (P-07, DR de datos, ronda de interfaz). SOLO QA.
+# Lo levanta el overlay scripts/qa/bcra-sim/docker-compose.bcra-sim.yml; la app lo consulta con E2E__BcraBaseUrl, que solo
+# admite http://bcra-sim:8080/CentralDeDeudores/v1.0/Deudas/ (BcraEndpoint). Las respuestas copian la forma de las reales.
+#
+# CUIL sinteticos (20 + DNI + verificador) y lo que contesta cada uno:
+#   cualquier otro            404 sin registro: el cliente de P-07 (20111222339) y los que siembran las demas suites
+#   20-30111001-x             200 situacion 1 (Normal)
+#   20-30111003-x             200 situacion 3 (Con problemas)
+#   20-30111503-x             503 en mantenimiento (como la API real el 2026-12-17)
+#   20-30111500-x             500 sin cuerpo
+#   20-30111429-x             429 limite de consultas
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	# Una linea JSON por pedido en la salida del contenedor: P-07 cuenta las consultas que respondio el simulador.
+	log {
+		output stdout
+		format json
+	}
+
+	handle /salud {
+		respond "ok" 200
+	}
+
+	@situacion1 path_regexp ^/CentralDeDeudores/v1\.0/Deudas/2030111001[0-9]$
+	handle @situacion1 {
+		header Content-Type application/json
+		respond `{"status":200,"results":{"identificacion":20301110015,"denominacion":"SINTETICO SITUACION UNO","periodos":[{"periodo":"202611","entidades":[{"entidad":"BANCO SINTETICO S.A.","situacion":1,"monto":120.0,"enRevision":false,"procesoJud":false}]}]}}` 200
+	}
+
+	@situacion3 path_regexp ^/CentralDeDeudores/v1\.0/Deudas/2030111003[0-9]$
+	handle @situacion3 {
+		header Content-Type application/json
+		respond `{"status":200,"results":{"identificacion":20301110031,"denominacion":"SINTETICO SITUACION TRES","periodos":[{"periodo":"202611","entidades":[{"entidad":"BANCO SINTETICO S.A.","situacion":1,"monto":80.0,"enRevision":false,"procesoJud":false},{"entidad":"FINANCIERA SINTETICA S.A.","situacion":3,"monto":450.0,"enRevision":false,"procesoJud":false}]}]}}` 200
+	}
+
+	@mantenimiento path_regexp ^/CentralDeDeudores/v1\.0/Deudas/2030111503[0-9]$
+	handle @mantenimiento {
+		header Content-Type application/json
+		respond `{"status":503,"errorMessages":["El servicio se encuentra en mantenimiento"]}` 503
+	}
+
+	@error500 path_regexp ^/CentralDeDeudores/v1\.0/Deudas/2030111500[0-9]$
+	handle @error500 {
+		respond 500
+	}
+
+	@limite path_regexp ^/CentralDeDeudores/v1\.0/Deudas/2030111429[0-9]$
+	handle @limite {
+		header Content-Type application/json
+		respond `{"status":429}` 429
+	}
+
+	handle /CentralDeDeudores/v1.0/Deudas/* {
+		header Content-Type application/json
+		respond `{"status":404,"errorMessages":["No se encontraron datos para la identificacion ingresada."]}` 404
+	}
+
+	handle {
+		respond 404
+	}
+}

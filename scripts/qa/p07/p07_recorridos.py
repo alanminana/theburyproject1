@@ -589,6 +589,52 @@ def main():
     chk("R11.16", "logs de la app: sin excepciones no controladas ni nivel critico durante todo el recorrido", len(no_controladas) == 0, "; ".join(no_controladas[:3]))
     print("   (informativo) %d lineas 'fail:' en el log: son los rechazos de negocio provocados a proposito (codigo duplicado, stock insuficiente, tope de venta) registrados con nivel Error" % len(fails))
 
+    # ------------------------------------------------------------------ R12 Central de Deudores simulada
+    # La pila de QA levanta scripts/qa/bcra-sim (overlay docker-compose.bcra-sim.yml): la app consulta el simulador y api.bcra.gob.ar
+    # resuelve a la propia app (sumidero). Los escenarios extra (exito, situacion 3, mantenimiento, 500, 429) crean clientes, asi que
+    # solo corren con P07_BCRA_ESCENARIOS=1 (run-p07.sh): la siembra de la ronda de interfaz y del DR queda igual que antes.
+    sec("R12 Central de Deudores del BCRA: simulador de QA y sin salida a la API real")
+    sim_c = os.environ["P07_PROJECT"] + "-bcra-sim-1"
+
+    def bcra(cid_):
+        return sql("select isnull(cast(SituacionCrediticiaBcra as varchar(4)),'NULL'), isnull(SituacionCrediticiaDescripcion,''), "
+                   "isnull(cast(SituacionCrediticiaConsultaOk as varchar(1)),'NULL') from Clientes where Id=%d" % cid_)[0]
+
+    b_ = bcra(cid)
+    chk("R12.1", "cliente del recorrido (CUIL %s): el simulador contesta 404 y queda sin registro en BCRA, con la consulta OK" % ("20" + dni + str(ver)),
+        b_[1] == "Sin registro en BCRA (no encontrado)" and b_[2] == "1", b_)
+    consultas = 1
+    if os.environ.get("P07_BCRA_ESCENARIOS") == "1":
+        escenarios = [  # DNI, nombre (el alta solo acepta letras), situacion, comienzo de la descripcion guardada, consulta OK, texto del detalle
+            ("30111001", "Normal", "1", "Normal", "1", "Consulta OK"),
+            ("30111003", "Problemas", "3", "Con problemas", "1", "Consulta OK"),
+            ("30111503", "Mantenimiento", "NULL", "Error API (503)", "0", "No se pudo consultar"),
+            ("30111500", "Falla", "NULL", "Error API (500)", "0", "No se pudo consultar"),
+            ("30111429", "Limite", "NULL", "BCRA limit", "0", "BCRA limit"),  # "BCRA limit\u00f3 las consultas (429)": se compara sin el acento
+        ]
+        for n_, (dni_, nombre_, sit_, desc_, ok_, texto_) in enumerate(escenarios, start=2):
+            datos = dict(base_cli, NumeroDocumento=dni_, CuilVerificador=str(cuit_digit("20" + dni_)), Nombre="Bcra " + nombre_,
+                         Email="bcra%s.p07@example.invalid" % dni_)
+            alta_, _ = adm.submit("/Cliente/Create", datos, action_contains="/Cliente/Create", follow=False)
+            cid_ = q1("select Id from Clientes where NumeroDocumento='%s'" % dni_)
+            pg_ = adm.get("/Cliente/Details/%s" % cid_) if cid_ else None
+            b_ = bcra(int(cid_)) if cid_ else None
+            chk("R12.%d" % n_, "CUIL 20-%s: el alta pasa, el detalle abre y guarda situacion %s, '%s', consulta OK=%s" % (dni_, sit_, desc_, ok_),
+                alta_.status == 302 and b_ is not None and pg_.status == 200 and b_[0] == sit_ and b_[1].startswith(desc_) and b_[2] == ok_
+                and texto_ in pg_.text, (alta_.status, alta_.location, b_, pg_.status if pg_ else None))
+            consultas += 1
+    env_ = dict(os.environ, MSYS_NO_PATHCONV="1")
+    sim_log = subprocess.run(["docker", "logs", sim_c], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env_)
+    hits = len(re.findall(r'"uri":"/CentralDeDeudores/v1\.0/Deudas/\d{11}"', sim_log.stdout + sim_log.stderr))
+    chk("R12.10", "el simulador respondio las consultas del recorrido (%d esperadas como minimo)" % consultas,
+        sim_log.returncode == 0 and hits >= consultas, "%d consultas en el log de %s" % (hits, sim_c))
+    app_log = "\n".join(lineas)
+    chk("R12.11", "la app arranco apuntando al simulador (aviso E2E:BcraBaseUrl en el log)", "E2E:BcraBaseUrl activo" in app_log)
+    app_log_final = subprocess.run(["docker", "logs", os.environ["P07_APP_CONTAINER"]], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", env=env_)
+    chk("R12.12", "ningun intento de conexion a api.bcra.gob.ar en el log de la app (sin salida al BCRA real)",
+        app_log_final.returncode == 0 and "api.bcra.gob.ar" not in app_log_final.stdout + app_log_final.stderr)
+
     return t0
 
 

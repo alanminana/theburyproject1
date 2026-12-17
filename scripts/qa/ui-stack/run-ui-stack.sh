@@ -43,7 +43,7 @@ BACKUP_DIR=$T/backups
 CSP_MODE=$CSP
 EOT
 chmod 600 "$T/.env"
-dc() { docker compose --progress quiet -p "$P" --env-file "$T/.env" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" "$@"; }
+dc() { docker compose --progress quiet -p "$P" --env-file "$T/.env" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" -f "$REPO/scripts/qa/bcra-sim/docker-compose.bcra-sim.yml" "$@"; }
 cleanup() {
   if [ "$KEEP" = 1 ]; then echo "Pila conservada: $P (http 127.0.0.1:$APP_PORT, https 127.0.0.1:$HTTPS_PORT). Destruir: docker compose -p $P down -v"; return; fi
   dc down -v >/dev/null 2>&1 || true
@@ -60,7 +60,7 @@ services:
     environment:
       Csp__Mode: "$CSP"
 EOT
-dc() { docker compose --progress quiet -p "$P" --env-file "$T/.env" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" -f "$T/csp.yml" "$@"; }
+dc() { docker compose --progress quiet -p "$P" --env-file "$T/.env" -f "$REPO/docker-compose.yml" -f "$REPO/docker-compose.ci.yml" -f "$REPO/scripts/qa/bcra-sim/docker-compose.bcra-sim.yml" -f "$T/csp.yml" "$@"; }
 dc up -d --wait --wait-timeout 420 db app caddy || { echo "FALLO el arranque"; dc logs --tail 40 2>&1 | tail -40; exit 1; }
 SA="$(grep ^MSSQL_SA_PASSWORD "$T/.env" | cut -d= -f2)"; APASS="$(grep ^ADMIN_PASSWORD "$T/.env" | cut -d= -f2)"
 RC=0

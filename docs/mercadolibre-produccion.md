@@ -125,14 +125,26 @@ Ahora:
 | Error temporal (5xx, 401, 408, 429, red o tiempo agotado) | No se crea nada y el evento se reintenta con espera (ver «Reintentos» arriba) |
 | Ya está en la bandeja con texto | No se vuelve a consultar (idempotencia por id) |
 | Quedó sin texto (fila de la versión anterior) | Se completa cuando la notificación vuelve a llegar y la API la confirma. Si la API no la confirma, no se toca |
-| Modo simulación activo | No se llama a la API, ni siquiera para leer, y la notificación no se incorpora: queda procesada con la nota «Modo simulación…». Las preguntas y los mensajes de QA se crean con la simulación local, que no pasa por el webhook. **Pendiente funcional:** una notificación real que llegue mientras el modo simulación está activo se pierde y no se recupera al pasar a modo real (ver abajo) |
+| Modo simulación activo | No se llama a la API, ni siquiera para leer, y la notificación no se incorpora: queda procesada con la nota «Modo simulación…». Las preguntas y los mensajes de QA se crean con la simulación local, que no pasa por el webhook. Al pasar a modo real esas notificaciones vuelven a la cola y se verifican como nuevas (ver abajo) |
 
-**Pendiente funcional (decidido por el propietario el 2026-12-16): pérdida de notificaciones en modo simulación.** Con una cuenta
-real conectada y el modo simulación activo, las preguntas y los mensajes reales que se notifiquen en ese lapso no entran a la bandeja
-y no se recuperan al pasar a modo real: el ERP no los vuelve a pedir, y Mercado Libre reintenta solo durante una hora y guarda
-`missed_feeds` dos días. Mientras no se resuelva, conectar la cuenta real y pasar a modo real sin dejar pasar tiempo en modo
-simulación, y revisar las preguntas de ese lapso en Mercado Libre. Resolverlo (por ejemplo, reprocesar al pasar a modo real los
-eventos de ese lapso o leer las preguntas recibidas) queda para una tanda posterior.
+**Notificaciones recibidas en modo simulación (resuelto en la estabilización residual del 2026-12-17; antes, pendiente funcional
+del 2026-12-16).** Con una cuenta real conectada y el modo simulación activo, las preguntas y los mensajes que se notifican en ese
+lapso se guardan sin verificar y quedan procesados con la nota «Modo simulación…». Con el modo real activo, el servicio de webhooks
+los vuelve a poner en la cola cada 5 minutos y se verifican con el token de la cuenta como cualquier notificación nueva (la tabla
+de arriba no cambia: lo ajeno, inexistente o rechazado no entra):
+
+- solo los de una cuenta propia activa (el `user_id` del evento); los de cuentas ajenas, inactivas o sin `user_id` no se tocan;
+- en lotes de 50 por cuenta y por pasada, los más viejos primero;
+- una vez cada uno: el reencolado es una actualización condicional y atómica sobre el estado guardado (procesado y con la nota de
+  simulación), así que si dos procesos lo intentan a la vez, o el evento ya cambió, no se repite. Mientras espera, el evento dice
+  «Reencolada al pasar a modo real…»;
+- cada evento reencolado empieza sus reintentos de cero, con la espera escalonada de «Reintentos»;
+- cada cuenta deja una línea en `MercadoLibreSyncLogs` con la operación `ReencolarWebhooksSimulacion`, la cantidad y los ids de los
+  eventos; el evento queda con `UpdatedBy` «Sistema (webhooks ML)».
+
+Límites: solo se recupera lo que la retención (`MercadoLibre:Webhook:RetencionDias`, 90 días por defecto, sin cambios) todavía
+conserva, y solo lo que llegó al ERP: una notificación que Mercado Libre no pudo entregar (webhook apagado o servidor caído) no está
+en la tabla. El modo real no se activa desde el ERP (ver «Volver a modo simulación»). Falta probarlo con la cuenta real (C5, PR-21).
 
 Una notificación falsa ya no crea registros ni ocupa el id de una legítima. Las pruebas usan respuestas simuladas de la API
 (cliente falso), con los ejemplos de la documentación oficial y sin cuentas reales. Falta probarlo con la cuenta real (C5, PR-21).
@@ -216,15 +228,20 @@ Acciones reales sin flag persistente (gate por acción, requieren `ModoSimulacio
 - **Dashboard:** `MercadoLibre > Dashboard` (solo lectura; muestra banner cuando
   `ModoSimulacion` está desactivado).
 - **Revisar SyncLogs:** cada acción (real o simulada) queda en `MercadoLibreSyncLogs`
-  con operación, fecha y resultado. Filtrar por operación/fecha para auditar.
+  con operación, fecha y resultado. Filtrar por operación/fecha para auditar. Las
+  notificaciones recibidas en modo simulación que vuelven a la cola al pasar a modo real
+  quedan como `ReencolarWebhooksSimulacion`, una línea por cuenta y por lote.
 - **Revisar webhooks:** `MercadoLibreWebhookEvents` guarda el `RawBody` crudo, `Topic`,
   `Procesado`, `IntentosProcesamiento`. Eventos agotados (`Procesado=true` con error)
   quedan auditados sin bloquear la cola.
 
 ### Volver a modo simulación (rollback inmediato)
 
-`MercadoLibre > Configuración > ModoSimulacion = true > Guardar`. A partir de ese
-momento ninguna acción vuelve a escribir a ML. Es el botón de pánico.
+Desactualizado: desde el Checkpoint 2/3 `ModoSimulacion` ya no se controla desde
+`MercadoLibre > Configuración` (guardar la pantalla conserva el valor persistido, que nace
+en `true`). Con `ModoSimulacion = true` ninguna acción vuelve a escribir a ML. El ERP no
+tiene hoy un control para cambiar ese valor en ninguno de los dos sentidos: hacerlo es una
+operación sobre la base que queda pendiente de definir como procedimiento operativo.
 
 ### Detectar tokens filtrados
 

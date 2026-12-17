@@ -8,7 +8,6 @@ namespace TheBuryProject.Services
 {
     public class SituacionCrediticiaBcraService : ISituacionCrediticiaBcraService
     {
-        private static readonly Uri BaseUri = new("https://api.bcra.gob.ar/CentralDeDeudores/v1.0/Deudas/");
         private static readonly TimeSpan ErrorRetryCooldown = TimeSpan.FromHours(1);
         private static readonly TimeSpan NetworkRetryBaseDelay = TimeSpan.FromMilliseconds(200);
 
@@ -43,26 +42,50 @@ namespace TheBuryProject.Services
         private readonly IDbContextFactory<AppDbContext> _contextFactory;
         private readonly ILogger<SituacionCrediticiaBcraService> _logger;
         private readonly TimeSpan _presupuestoTotalConsulta;
+        private readonly Uri _baseUri;
 
+        // Sin BcraEndpoint: la API real del BCRA (los tests que construyen el servicio a mano).
         public SituacionCrediticiaBcraService(
             HttpClient http,
             IDbContextFactory<AppDbContext> contextFactory,
             ILogger<SituacionCrediticiaBcraService> logger)
-            : this(http, contextFactory, logger, PresupuestoTotalConsultaPorDefecto)
+            : this(http, contextFactory, logger, PresupuestoTotalConsultaPorDefecto, BcraEndpoint.Produccion)
         {
         }
 
-        // internal: la DI usa solo el constructor público; los tests fijan un presupuesto corto.
+        // El que usa la DI: la dirección sale de BcraEndpoint.Resolver al arrancar (la API real salvo el simulador de QA).
+        [ActivatorUtilitiesConstructor]
+        public SituacionCrediticiaBcraService(
+            HttpClient http,
+            IDbContextFactory<AppDbContext> contextFactory,
+            ILogger<SituacionCrediticiaBcraService> logger,
+            BcraEndpoint endpoint)
+            : this(http, contextFactory, logger, PresupuestoTotalConsultaPorDefecto, endpoint)
+        {
+        }
+
+        // internal: los tests fijan un presupuesto corto.
         internal SituacionCrediticiaBcraService(
             HttpClient http,
             IDbContextFactory<AppDbContext> contextFactory,
             ILogger<SituacionCrediticiaBcraService> logger,
             TimeSpan presupuestoTotalConsulta)
+            : this(http, contextFactory, logger, presupuestoTotalConsulta, BcraEndpoint.Produccion)
+        {
+        }
+
+        private SituacionCrediticiaBcraService(
+            HttpClient http,
+            IDbContextFactory<AppDbContext> contextFactory,
+            ILogger<SituacionCrediticiaBcraService> logger,
+            TimeSpan presupuestoTotalConsulta,
+            BcraEndpoint endpoint)
         {
             _http = http;
             _contextFactory = contextFactory;
             _logger = logger;
             _presupuestoTotalConsulta = presupuestoTotalConsulta;
+            _baseUri = endpoint.BaseUri;
         }
 
         public async Task ConsultarYActualizarAsync(int clienteId, int cacheDias = 7)
@@ -120,7 +143,7 @@ namespace TheBuryProject.Services
 
             try
             {
-                var requestUri = new Uri(BaseUri, cuil);
+                var requestUri = new Uri(_baseUri, cuil);
                 using var response = await GetWithNetworkRetryAsync(requestUri);
 
                 // La Central de Deudores devuelve 404 cuando la identificación no figura
