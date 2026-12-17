@@ -605,22 +605,23 @@ def main():
         b_[1] == "Sin registro en BCRA (no encontrado)" and b_[2] == "1", b_)
     consultas = 1
     if os.environ.get("P07_BCRA_ESCENARIOS") == "1":
-        escenarios = [  # DNI, situacion, comienzo de la descripcion guardada, consulta OK, texto del detalle del cliente
-            ("30111001", "1", "Normal", "1", "Consulta OK"),
-            ("30111003", "3", "Con problemas", "1", "Consulta OK"),
-            ("30111503", "NULL", "Error API (503)", "0", "No se pudo consultar"),
-            ("30111500", "NULL", "Error API (500)", "0", "No se pudo consultar"),
-            ("30111429", "NULL", "BCRA limit", "0", "BCRA limit"),  # "BCRA limit\u00f3 las consultas (429)": se compara sin el acento
+        escenarios = [  # DNI, nombre (el alta solo acepta letras), situacion, comienzo de la descripcion guardada, consulta OK, texto del detalle
+            ("30111001", "Normal", "1", "Normal", "1", "Consulta OK"),
+            ("30111003", "Problemas", "3", "Con problemas", "1", "Consulta OK"),
+            ("30111503", "Mantenimiento", "NULL", "Error API (503)", "0", "No se pudo consultar"),
+            ("30111500", "Falla", "NULL", "Error API (500)", "0", "No se pudo consultar"),
+            ("30111429", "Limite", "NULL", "BCRA limit", "0", "BCRA limit"),  # "BCRA limit\u00f3 las consultas (429)": se compara sin el acento
         ]
-        for n_, (dni_, sit_, desc_, ok_, texto_) in enumerate(escenarios, start=2):
-            datos = dict(base_cli, NumeroDocumento=dni_, CuilVerificador=str(cuit_digit("20" + dni_)), Nombre="Bcra" + dni_[-3:],
+        for n_, (dni_, nombre_, sit_, desc_, ok_, texto_) in enumerate(escenarios, start=2):
+            datos = dict(base_cli, NumeroDocumento=dni_, CuilVerificador=str(cuit_digit("20" + dni_)), Nombre="Bcra " + nombre_,
                          Email="bcra%s.p07@example.invalid" % dni_)
-            adm.submit("/Cliente/Create", datos, action_contains="/Cliente/Create", follow=False)
+            alta_, _ = adm.submit("/Cliente/Create", datos, action_contains="/Cliente/Create", follow=False)
             cid_ = q1("select Id from Clientes where NumeroDocumento='%s'" % dni_)
             pg_ = adm.get("/Cliente/Details/%s" % cid_) if cid_ else None
             b_ = bcra(int(cid_)) if cid_ else None
-            chk("R12.%d" % n_, "CUIL 20-%s: el detalle abre y guarda situacion %s, '%s', consulta OK=%s" % (dni_, sit_, desc_, ok_),
-                b_ is not None and pg_.status == 200 and b_[0] == sit_ and b_[1].startswith(desc_) and b_[2] == ok_ and texto_ in pg_.text, (b_, pg_.status if pg_ else None))
+            chk("R12.%d" % n_, "CUIL 20-%s: el alta pasa, el detalle abre y guarda situacion %s, '%s', consulta OK=%s" % (dni_, sit_, desc_, ok_),
+                alta_.status == 302 and b_ is not None and pg_.status == 200 and b_[0] == sit_ and b_[1].startswith(desc_) and b_[2] == ok_
+                and texto_ in pg_.text, (alta_.status, alta_.location, b_, pg_.status if pg_ else None))
             consultas += 1
     env_ = dict(os.environ, MSYS_NO_PATHCONV="1")
     sim_log = subprocess.run(["docker", "logs", sim_c], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env_)
