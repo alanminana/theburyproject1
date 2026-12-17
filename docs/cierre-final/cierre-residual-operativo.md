@@ -37,7 +37,7 @@ los cierres de B7.
 | 8 | Pantallas de moneda (`ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares`) | Visual | Cierre técnico | La aceptación visual del propietario | Propietario, cuando se active el dólar |
 | 9 | `Reporte/Index` sin `reportes.stock`; paso «Términos y Condiciones» del ingreso; redirección real a «Acceso bloqueado» | Visual | La lógica por código y pruebas HTTP; las páginas por URL directa | Verlas renderizadas (ningún rol sembrado produce la primera variante) | Próxima pasada visual, sobre la pila sintética: los tres estados se producen con un rol y usuarios sintéticos |
 | 10 | Proveedores: baja bloqueada por órdenes o cheques y conflicto de concurrencia. Unidades globales con unidades y paginación de Movimientos. Pestaña activa cortada en Órdenes de compra a 390 px (`_ModuloTabs`, vista una vez y no reproducida). Venta y devolución de una unidad serializada desde el navegador | Visual | Pruebas automatizadas; el resto de cada pantalla, validado en su cierre | Verlas en pantalla con datos | Próxima pasada visual, sobre la pila sintética |
-| 11 | `SimularPlanVenta` con 400 deja «Calculando…» | Defecto | Ficha abajo | La corrección | Próxima tanda |
+| 11 | `SimularPlanVenta` con 400 deja «Calculando…» | Defecto | Ficha abajo | — | Corregido en la estabilización residual del 2026-12-17 ([estabilizacion-residual.md](estabilizacion-residual.md)) |
 
 ### Ficha: `SimularPlanVenta` con 400 deja «Calculando…»
 
@@ -47,6 +47,7 @@ los cierres de B7.
 | Causa | Al cargar y con cada cambio del anticipo, `mostrarCalculando()` pone «Calculando…» en el saldo a financiar (`#txt-monto-financiado`). Ese texto solo lo reemplazan `actualizarPlanResumen` (respuesta correcta) o `resetPlanResumen`. Cuando el servidor rechaza la simulación (400 con `{ error }`) o no responde, `simularPlan` llama solo a `mostrarErrorPlan`: el mensaje se muestra, pero el saldo queda en «Calculando…» y la tabla de cuotas vacía |
 | Impacto | Medio, sin riesgo para los datos. Confirmar queda deshabilitado, como corresponde, pero la pantalla parece seguir calculando junto a un error |
 | Propuesta | En las ramas de error de `simularPlan` (`!resp.ok` y `catch`), dejar el resumen en un estado neutro (`—` en el saldo; no `$ 0,00`, que sugiere un saldo calculado) antes de `mostrarErrorPlan`. Prueba: un caso en el arnés `e2e-js` que responda 400 con `page.route` y compruebe que el error se ve y el saldo ya no dice «Calculando…». No cambia el servidor ni el contrato del 400 |
+| Corrección (2026-12-17) | Hecha como se propuso, más cancelación del pedido anterior, tiempo límite de 15 s y ninguna respuesta vieja (con éxito o con error) que pise la vigente. Arnés `e2e-js/credito-simulacion-errores.spec.js` (7 casos) |
 
 ## Pruebas
 

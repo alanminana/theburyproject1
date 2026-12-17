@@ -132,11 +132,11 @@ que la pantalla tenga defectos.
 | Devoluciones | `Devolucion` | 3 | Index cerrada; Detalles y NotasCredito listas (tanda modular 1), sin integrar |
 | Seguridad y Usuarios | `Seguridad`, `Usuarios` | 13 | Seguridad cerrada (2026-11-24); Detalle, baja y modales de Usuarios intervenidos (tanda modular 4), requiere ajuste |
 | Tickets | `Ticket` | 4 | Cerrado en módulo; queda táctil real NO VALIDADA |
-| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Intervenidos (tanda modular 4), requiere ajuste; Reporte/Index mantiene una variante de permiso sin validar |
+| Reportes y valoración | `Reporte`, `ValoracionStock` | 10 | Intervenidos (tanda modular 4), requiere ajuste; Reporte/Index mantiene una variante de permiso sin validar; `landmark-unique` corregido (2026-12-17) |
 | Documentos | `Documento`, `DocumentosConfig`, `DocumentoCliente`, `ContratoVentaCredito`, `PlantillaContratoCredito` | 21 | Documento y DocumentosConfig sin pendientes propios; DocumentoCliente intervenida (tanda modular 1), requiere ajuste; Contrato y Plantillas sin cierre registrado |
 | Dashboard y Home | `Dashboard`, `Home` | 3 | Dashboard cerrado; Home sin cierre |
 | Configuración monetaria | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares` | 6 | Cerrado técnico; pendiente aceptación visual del propietario |
-| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2); `DiferenciasCambio` sin validar en la instancia real (compuerta de laboratorio), requiere ajuste |
+| Dólares (caja, créditos, diferencias) | `CajaDolares`, `CreditosDolares`, `DiferenciasCambio` | 5 | Intervenidas (UI 2); `DiferenciasCambio` sin validar en la instancia real (compuerta de laboratorio), requiere ajuste; `landmark-unique` corregido (2026-12-17) |
 | Configuración general | `ConfiguracionPago`, `ConfiguracionCliente`, `ConfiguracionContratoCredito`, `ConfiguracionRentabilidad`, `PrefijosNumeracion`, `ServiciosVenta`, `Mantenimiento`, `ClienteReferencia` | 10 | ConfiguracionPago unificada; Cliente, Rentabilidad, Prefijos, Envíos y armados y Recálculo intervenidos (tanda modular 4), requiere ajuste; Contrato de crédito diferido |
 | Mercado Libre | `MercadoLibre1` | 19 | Intervenido (UI 2); validado contra simulador local, requiere ajuste: sin cuenta real |
 | Identity | `Areas/Identity` | 16 | Login, Lockout, Acceso denegado y Mi perfil (REQUIERE AJUSTE); el resto responde 404 por lista blanca |
@@ -3367,3 +3367,40 @@ Rama `integracion/consolidacion-final` (base `13f3afef`). Aceptación de pagos m
 **Validado.** Como `cajero`, desde «Confirmar venta» del Detalle: resto en pesos en pantalla, rechazo en el navegador y en el servidor de los dólares que cubren todo el total y del campo vacío, confirmar, cobrar y facturar, y confirmar sin facturar. Caja en pesos y en dólares y comprobante coherentes. Sin desbordes ni errores de consola a 1440/1366/1280/1024/900/768/390/360, antes y después de la corrección; capturas a 1366, 768 y 390. Arnés `moneda-cobro-mixto.spec.js`: 4/4. Pruebas `CobroDolaresAlConfirmar*` y del webhook: 132/132.
 
 **NO VALIDADO.** Venta pactada en dólares con cobro mixto en pantalla, porque fuera del laboratorio está cerrada (C-13 y VP-05); la cubren las pruebas de integración y el arnés. Tampoco se probó Safari físico ni con lector de pantalla real.
+
+## Estabilización residual — Reportes y Configurar crédito (2026-12-17)
+
+Rama `task/estabilizacion-residual` (base `0f00a198`). Sin cambios de reglas, montos, permisos ni contratos. Evidencias:
+`D:\git\QA-AUDITORIA\estabilizacion-residual-20261217` (`a11y-reportes`, `simular-plan`).
+
+**Reportes: `landmark-unique` (axe).** Nueve regiones de desplazamiento de tablas, en siete vistas, tomaban su nombre del título de la sección
+(`aria-labelledby`) y repetían el nombre de la `section` que las contiene, así que había dos landmarks con el mismo nombre. Cada región
+pasa a tener nombre propio con `aria-label`; el componente compartido (`role="region"` + `tabindex="0"`, patrón de tabla con
+desplazamiento de Modern Web Guidance) no cambia.
+
+| Vista | Región (nombre nuevo) |
+|---|---|
+| `Reporte/Margenes` | Tabla de productos |
+| `Reporte/Iva` | Tabla de compras por alícuota · Tabla de ventas por alícuota · Tabla de notas de crédito fiscales por alícuota |
+| `Reporte/ComisionesVendedores` | Tabla de resumen por vendedor |
+| `Reporte/Morosidad` | Tabla de clientes en mora |
+| `Reporte/MovimientosValorizados` | Tabla de detalle de movimientos |
+| `Reporte/Ventas` | Tabla de ventas del período |
+| `DiferenciasCambio/Index` (`/Reporte/DiferenciasCambio`) | Tabla de detalle por cobro |
+
+**Validado.** Las siete vistas renderizadas por la app con datos sintéticos y todas las tablas pobladas (2 filas por tabla,
+`ReportesLandmarksPobladosHttpTests`) y el contrato sobre todas las vistas (`LandmarksNombreUnicoContractTests`); con las vistas de
+`0f00a198` las dos fallan. axe-core 4.14.1 en Chromium a 1440 y 390 sobre ese HTML: `landmark-unique` 9 nodos antes, 0 después; sin reglas
+nuevas.
+
+**NO VALIDADO localmente.** La ronda de interfaz sobre la app real (`regresion-manual.yml`), que se corre sobre el candidato.
+
+**Configurar crédito: la simulación del plan con error.** Un 400 de `/Credito/SimularPlanVenta` (o un 500, o la red caída) dejaba el saldo a
+financiar en «Calculando…» y el plan anterior a la vista. Ahora el resumen queda en «—», sin filas de cuotas, con el aviso visible y
+Confirmar deshabilitado; cada simulación cancela la anterior, tiene tiempo límite (15 s) y ninguna respuesta vieja cambia lo que se ve.
+
+**Validado.** Arnés `e2e-js/credito-simulacion-errores.spec.js` (7 casos, con los fragmentos de la vista y el JS reales bajo CSP estricta;
+6 fallan con el JS de `0f00a198`) y capturas del panel con la vista y el CSS reales a 1440 y 390 antes y después.
+
+**NO VALIDADO.** Un 400 real del servidor en la instancia (no hay un caso sembrado que lo provoque) y el wizard embebido de Venta con un
+error real (usa el mismo JS; lo cubre `credito-embebido-inicializacion.spec.js` sin errores).
