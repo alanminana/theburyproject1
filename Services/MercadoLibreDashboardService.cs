@@ -395,7 +395,9 @@ namespace TheBuryProject.Services
             var w = vm.Webhooks;
             w.Recibidos = eventos.Count;
             w.Procesados = eventos.Count(x => x.Procesado);
-            w.ConError = eventos.Count(x => !string.IsNullOrEmpty(x.ErrorProcesamiento));
+            // La nota de modo simulación no es un error: la notificación se retuvo a propósito y vuelve a la cola al pasar a modo real.
+            w.ConError = eventos.Count(x => !string.IsNullOrEmpty(x.ErrorProcesamiento)
+                && x.ErrorProcesamiento != MercadoLibreVerificacionWebhook.NotaModoSimulacion);
             w.Pendientes = eventos.Count(x => !x.Procesado && string.IsNullOrEmpty(x.ErrorProcesamiento));
             w.ReintentosAgotados = eventos.Count(x => x.IntentosProcesamiento >= ReintentosAgotadosUmbral);
             w.TopicItems = eventos.Count(x => x.Topic == "items");
