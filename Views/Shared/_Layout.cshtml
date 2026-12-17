@@ -114,7 +114,7 @@
                style="background-color:var(--pal-neutral-925);">
 
             <!-- Brand -->
-            <a asp-controller="Home" asp-action="Index" title="TheBuryProject — Inicio" aria-label="TheBuryProject — Inicio"
+            <a asp-controller="Home" asp-action="Index" title="TheBuryProject — Inicio"
                class="p-6 flex items-center gap-3 no-underline text-inherit overflow-hidden">
 
                 <div
@@ -131,6 +131,9 @@
                         SISTEMA GESTIÓN
                     </p>
                 </div>
+                @* El nombre accesible sale del texto visible más este destino (WCAG 2.5.3): un aria-label distinto del texto visible
+                   no lo cumple, y la etiqueta sigue en el árbol de accesibilidad con el sidebar colapsado (ancho 0, no display:none). *@
+                <span class="sr-only">Inicio</span>
             </a>
 
             <!-- Nav -->

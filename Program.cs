@@ -486,6 +486,12 @@ if (args.Contains("--configurar-documentos"))
     return 0;
 }
 
+// T2-08: la licencia de AutoMapper se valida en segundo plano al construir la configuración, y el IMapper es un singleton perezoso: sin esto,
+// la validación corría recién con la primera página que lo usa y el control del despliegue (licencias.md, paso 3.4) podía leer un log sin
+// ningún mensaje de licencia, igual que con una clave válida. Construirlo acá la dispara al iniciar. Con la categoría
+// LuckyPennySoftware.AutoMapper.License en Information (appsettings.json) una clave válida deja su línea con el vencimiento.
+_ = app.Services.GetRequiredService<IMapper>();
+
 // 8. Pipeline
 // Forwarded Headers PRIMERO: todo lo que dependa de Request.Scheme/Host/RemoteIp (HSTS, redirects, cookies, auth, audit) lo necesita ya resuelto.
 app.UseForwardedHeaders();

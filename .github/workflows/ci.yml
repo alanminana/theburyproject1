@@ -309,6 +309,7 @@ jobs:
         run: |
           bash scripts/backup/test-hardening.sh
           bash scripts/deploy/test-rollback-dolares.sh
+          bash scripts/deploy/test-preflight-licencia.sh
           bash scripts/install/test-install.sh
           bash scripts/install/test-verificadores-sql.sh
           bash scripts/documentos/test-verificar-archivos-documentos-cliente.sh

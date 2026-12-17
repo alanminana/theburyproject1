@@ -47,15 +47,24 @@ Se hace dentro de la ventana de despliegue ([preparacion-produccion.md](preparac
    AUTOMAPPER_LICENSE_KEY=<la clave, sin comillas>
    ```
 
-   `community` describe la licencia real. Con ese valor el preflight no exige la clave; con el valor vacío (licencia comercial) la exige. Las dos variantes aceptan una clave cargada.
-3. Desplegar como indica la lista de producción. `Program.cs` lee `AUTOMAPPER_LICENSE_KEY` y la asigna a `cfg.LicenseKey`; la clave nunca se escribe en el log.
+   `community` describe la licencia real. Con ese valor el preflight no exige la clave, pero avisa (`WARN`) si falta; con el valor vacío (licencia comercial) la exige. Las dos variantes aceptan una clave cargada.
+3. Desplegar como indica la lista de producción. `Program.cs` lee `AUTOMAPPER_LICENSE_KEY`, la asigna a `cfg.LicenseKey` y construye AutoMapper al iniciar, así que la licencia se valida en el arranque y no con la primera página que lo usa. La clave nunca se escribe en el log.
 4. Verificar, sin mostrar variables de entorno:
 
    ```bash
    docker compose --env-file "$ENVF" -p "$PROY" logs app --since 15m | grep -i -E 'luckypenny|license'
    ```
 
-   Correcto: ninguna línea de aviso o error de licencia. Con la clave mal copiada aparece `fail` con «incomplete or corrupted»; sin clave, un aviso de licencia ausente. En ningún caso la aplicación deja de funcionar ([secretos-produccion.md](../secretos-produccion.md), «Prueba negativa documentada»).
+   Correcto: **una** línea `info` «You have a valid license key for the Lucky Penny software … edition. The license expires on …», con el producto y la edición de la clave: anotar esa fecha como vencimiento. La categoría `LuckyPennySoftware.AutoMapper.License` está en `Information` en `appsettings.json` para que esa línea se escriba; los detalles de la clave van en `Debug` y no se registran.
+
+   Incorrecto, y la aplicación funciona igual en todos los casos ([secretos-produccion.md](../secretos-produccion.md), «Prueba negativa documentada»):
+
+   - sin clave: `warn` «You do not have a valid license key…»;
+   - clave mal copiada o cortada: `fail` «…appears to be incomplete or corrupted…»;
+   - algo que no es una clave de Lucky Penny: `crit` «…is not a Lucky Penny Software license key…»;
+   - ninguna línea de licencia: el contenedor no arrancó con esta versión o el log no cubre el arranque. Ampliar `--since` hasta el arranque de `app`.
+
+   Lo de arriba se comprobó el 2026-12-16 con AutoMapper 16.3.0 y claves sintéticas: la clave no aparece en el log en ningún nivel, tampoco en `Debug` (pruebas `LicenciaAutoMapperArranqueHttpTests`). La línea de clave válida requiere una clave real: se comprueba en el primer despliegue con la clave.
 
 Nunca usar `docker compose config`, `docker inspect` ni `env` para «ver si quedó»: imprimen la clave.
 

@@ -3,7 +3,8 @@
 ## Decisión y alcance
 
 Un agente Python 3.10+ del **host Linux Docker Engine**, sin paquetes Python externos,
-y Uptime Kuma 2.5.5 fijado por digest, preferentemente en **otro servidor**.
+y un **observador externo** que avisa cuando deja de llegar el heartbeat del agente: Healthchecks.io
+(OP-09, 2026-12-16, ver «Observador externo» abajo). Uptime Kuma quedó descartado.
 El agente no modifica cargas, permisos SQL, migraciones ni datos; no hace limpieza automática.
 Solo añade señales atómicas a los scripts existentes después de verificar sus resultados.
 
@@ -152,7 +153,44 @@ CPU 25% de un core, I/O idle. No se instala automáticamente en esta estación W
 El lock de proceso evita dos agentes simultáneos. Excepciones de collectors se aíslan;
 una falla fatal del proceso la reinicia systemd y debe detectarla el heartbeat externo.
 
-## Uptime Kuma: observador externo
+## Observador externo: elección (OP-09, 2026-12-16)
+
+El observador externo tiene un solo trabajo que el resto no cubre: avisar **fuera del sitio** cuando el servidor, la
+red o la energía caen del todo y el agente deja de enviar su heartbeat. Las alertas del propio agente ya salen por
+Telegram con el relevo, y la PC administradora solo avisa en su pantalla.
+
+| Candidato | Trivy 0.70.0, altas / críticas (críticas con arreglo publicado) | Qué pide | Resultado |
+|---|---|---|---|
+| Uptime Kuma 2 (con Chromium) | 1.281 / 21 (12) | Otro equipo, mantener la imagen | Descartado |
+| Uptime Kuma 2-slim (y -rootless) | 259 / 13 (8) | Otro equipo, mantener la imagen | Descartado: no cumple «sin críticas con arreglo publicado» |
+| Gatus v5.38.0 | 13 / 0, todas de dependencias Go | Otro equipo en **otro sitio**; push por POST con token, que `monitor.py` no envía | Alternativa propia si no se quiere un servicio de terceros |
+| Healthchecks autoalojado | 65 / 0 | Otro equipo, base de datos y SMTP; Telegram exige HTTPS | Más pesado que Gatus |
+| **Healthchecks.io** (servicio, plan gratuito) | Nada que instalar ni mantener | Registro del propietario (correo); 20 chequeos | **Elegido** |
+
+Por qué Healthchecks.io: ya está fuera del sitio, que es justamente lo que hace falta; no se instala ni se parchea nada;
+el ERP no le manda datos, solo un ping a una URL con un código; tiene Telegram nativo, y `monitor.py` y
+`activar-canales.sh` ya lo soportan como estilo por defecto (`BURY_MONITOR_HEARTBEAT_STYLE=healthchecks`).
+Si el propietario prefiere no depender de un tercero, la alternativa es Gatus v5.38.0 fijado por digest en un equipo de
+otro sitio, que además necesita un estilo `gatus` nuevo en `monitor.py` (POST con token Bearer).
+
+Validado el 2026-12-16 con el código real de `monitor.py` contra Healthchecks autoalojado (misma API de ping, datos
+sintéticos): `--test-channel` entrega el heartbeat (estado arriba), un ciclo con problemas manda `/fail` (caído), el
+siguiente ciclo sano lo levanta y, tras el plazo y la gracia sin pings, el chequeo queda caído y lo registra
+`sendalerts`. Ninguna salida imprime la URL. Evidencias: `QA-AUDITORIA\cierre-residual-operativo-20261216\op09`.
+
+Puesta en marcha, en la operación real:
+
+1. El propietario crea la cuenta en Healthchecks.io con un correo de la empresa y un chequeo «Agente del servidor»:
+   período 1 min y gracia 3 min (el agente manda un ping por ciclo, cada `interval_seconds` = 60 s).
+2. En la integración de Telegram, agregar el mismo chat que recibe las alertas del agente y probarla desde su página.
+3. En el servidor, `sudo bash scripts/monitoring/activar-canales.sh --heartbeat` con la URL de ping y el estilo
+   `healthchecks`. Prueba el canal completo y reinicia el monitor.
+4. Prueba real: detener `bury-monitor` (o desenchufar el equipo en una ventana acordada) y comprobar que el aviso llega
+   por Telegram después del plazo y la gracia; volver a levantarlo y comprobar el aviso de recuperación.
+
+## Uptime Kuma: observador externo (descartado en OP-09)
+
+Se conserva por referencia. `docker-compose.monitoring.yml` sigue fijando la 2.5.5, que no debe instalarse.
 
 ```bash
 docker compose -f docker-compose.monitoring.yml up -d

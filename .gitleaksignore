@@ -9,3 +9,7 @@ cef122c8e1f5c4b0177f09696bf35b302a8fb18e:.claude/skills/playwright-core/third-pa
 
 # Falso positivo: clave PEM sintetica de relleno (no es una clave real) en la prueba de Install-ErpCa; ya reescrita para no contener el bloque literal.
 2e6e5807a58cd5d0d840fecea048b67c81bb399d:scripts/install/Test-InstallErpCa.ps1:private-key:69
+
+# Falso positivo: JWT sintetico de la prueba de T2-08 (LicenciaAutoMapperArranqueHttpTests, ClaveCorrupta). Decodificado: {"alg":"RS256"},
+# {"sub":"T208-SINTETICO"} y la firma "firma-sintetica-T208": no es una clave de Lucky Penny ni una credencial. Fingerprint exacto.
+c51059c5e59433af2420178a8188acfeaa1a075d:TheBuryProyect.Tests/Integration/LicenciaAutoMapperArranqueHttpTests.cs:jwt:20
