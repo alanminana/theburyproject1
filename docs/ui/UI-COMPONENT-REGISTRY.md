@@ -3,7 +3,7 @@
 Catálogo de lo reutilizable del frontend. Consultarlo **antes** de crear CSS, JavaScript o Razor
 (protocolo en `AGENTS.md` → "Antirredundancia de frontend"). Las reglas de diseño siguen en
 [ERP-UI-STANDARD.md](./ERP-UI-STANDARD.md); el estado por pantalla, en
-[UI-REFACTOR-STATUS.md](./UI-REFACTOR-STATUS.md).
+[UI-REFACTOR-STATUS.md](./UI-REFACTOR-STATUS.md), y su detalle, en el [historial](./historial/UI-REFACTOR-STATUS-historial.md).
 
 Línea base: GLOB-00 y GLOB-01A, 2026-12-09, `origin/main` `fdd7cdd7`. Lista nominal de archivos: [ui-frontend-inventory.csv](./ui-frontend-inventory.csv). Los conteos de consumidores son archivos que
 mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no como prueba de uso en runtime.
@@ -149,5 +149,5 @@ Ninguna se corrige en GLOB-00.
 ## 7. Cómo mantener este archivo
 
 - Componente compartido nuevo, promovido, retirado o con contrato cambiado: actualizar su fila en la misma PR.
-- Registrar solo lo reutilizable; el detalle de una pantalla va en STATUS.
+- Registrar solo lo reutilizable; el detalle de una pantalla va en el historial de STATUS.
 - Un `local` pasa a `canónico` cuando un segundo módulo lo necesita: se mueve, no se copia.

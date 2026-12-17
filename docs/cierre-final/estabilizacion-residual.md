@@ -92,7 +92,7 @@ versiones `next`. El control se probó en los dos sentidos.
 3 tamaños; no eran nueve páginas, como se dijo antes.
 
 **Corrección.** Cada región tiene nombre propio con `aria-label`; el componente compartido no cambia. El detalle por vista está en
-[UI-REFACTOR-STATUS.md](../ui/UI-REFACTOR-STATUS.md).
+[UI-REFACTOR-STATUS-historial.md](../ui/historial/UI-REFACTOR-STATUS-historial.md), «Estabilización residual — Reportes y Configurar crédito».
 
 **Pruebas.**
 - `LandmarksNombreUnicoContractTests`: contrato sobre todas las vistas, con detector por rol y nombre y control positivo.

@@ -21,7 +21,7 @@ Cada código se reporta en tres partes: lo **resuelto**, lo **validado localment
 ## QA-02. Brechas de evidencia
 
 Se juntaron C1 a C6 de [aceptacion-propietario.md](aceptacion-propietario.md), las superficies `NO VALIDADA` de
-[UI-REFACTOR-STATUS.md](../ui/UI-REFACTOR-STATUS.md) y los pendientes de las tandas del 15 y el 16 de diciembre. No se repite lo que ya
+[UI-REFACTOR-STATUS-historial.md](../ui/historial/UI-REFACTOR-STATUS-historial.md) y los pendientes de las tandas del 15 y el 16 de diciembre. No se repite lo que ya
 tiene evidencia: P-07 (131 recorridos sobre SQL Server), QA-01 (F-2 con tarjeta), DEF-14 (Mercado Libre con el simulador), I-10, I-18 y
 los cierres de B7.
 

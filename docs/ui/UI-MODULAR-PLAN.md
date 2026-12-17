@@ -1,22 +1,22 @@
 # Plan de modernización modular (GLOB-05)
 
-Base: `origin/main` `a4035a64` más la tanda GLOB-05. Complementa [STATUS](./UI-REFACTOR-STATUS.md) y [REGISTRY](./UI-COMPONENT-REGISTRY.md); no los reemplaza.
+Base: `origin/main` `a4035a64` más la tanda GLOB-05. Complementa [STATUS](./UI-REFACTOR-STATUS.md) (índice; detalle en su [historial](./historial/UI-REFACTOR-STATUS-historial.md)) y [REGISTRY](./UI-COMPONENT-REGISTRY.md); no los reemplaza.
 Los defectos "estáticos" salen de leer el código: reproducirlos en la app antes de corregir.
 
 Reglas: no cambiar moneda, cálculos, reglas comerciales ni permisos; pantallas cerradas no se reabren sin motivo; `InvUI.confirmar` no se toca sin necesidad demostrada; Mora espera decisiones del propietario.
 Corregido en la tanda GLOB-05: formularios anidados de Mercado Libre > Publicaciones; éxito falso al eliminar y texto mal codificado en Órdenes de compra; escape de comillas en atributos (`TheBury.escapeHtml`). Órdenes de compra y Mercado Libre quedan disponibles cuando esa tanda esté en `main`.
 
-Primera tanda (I-1 a I-3) integrada desde `task/modular1-coord`. Resultado y pendientes: STATUS
+Primera tanda (I-1 a I-3) integrada desde `task/modular1-coord`. Resultado y pendientes: historial de STATUS
 ("Primera tanda modular"). Las filas y el §3 describen el estado previo a la tanda.
 
 Segunda tanda (Órdenes de compra, Mercado Libre, dólares y `Caja/Cheques`) integrada en `task/ui2-final` (una PR).
-Resultado, evaluación independiente y pendientes: STATUS ("Segunda tanda modular"); cierre de validación hecho, los tres
+Resultado, evaluación independiente y pendientes: historial de STATUS ("Segunda tanda modular"); cierre de validación hecho, los tres
 módulos siguen en requiere ajuste. Las filas 22 a 24 describen el estado previo.
 
-Tercera tanda (Crédito, Venta secundaria y Cotización) en `task/t3-coord`: STATUS ("Tercera tanda modular"). Sus filas
+Tercera tanda (Crédito, Venta secundaria y Cotización) en `task/t3-coord`: historial de STATUS ("Tercera tanda modular"). Sus filas
 describen el estado previo.
 
-Cuarta tanda (Configuración general salvo Contrato, Reportes, Valoración y Usuarios): STATUS ("Cuarta tanda modular" y
+Cuarta tanda (Configuración general salvo Contrato, Reportes, Valoración y Usuarios): historial de STATUS ("Cuarta tanda modular" y
 "Cierre conjunto"), integrada con la tercera en `task/int-t3-t4`.
 
 ## 1. Matriz
@@ -52,7 +52,7 @@ Los ejecutores piden el cambio; no lo duplican en su módulo.
 - `wwwroot/css/{shared-components,palette,theme-ml,layout,erp-responsive-system}.css`.
 - `wwwroot/css/tailwind-input.css` y `tailwind.css` (generado). Una utilidad nueva exige `css:build`: usar clases ya compiladas o pedirlo.
 - `e2e-js/expected-tests.json`: el ejecutor crea su spec e informa la cantidad; el coordinador la registra.
-- `docs/ui/{UI-REFACTOR-STATUS,UI-COMPONENT-REGISTRY,ERP-UI-STANDARD,UI-MODULAR-PLAN}.md`, `ui-frontend-inventory.csv`.
+- `docs/ui/{UI-REFACTOR-STATUS,UI-COMPONENT-REGISTRY,ERP-UI-STANDARD,UI-MODULAR-PLAN}.md`, `docs/ui/historial/UI-REFACTOR-STATUS-historial.md`, `ui-frontend-inventory.csv`.
 - `.github/workflows/*`.
 
 Compartidos entre módulos (un solo ejecutor a la vez): `credito-module.js`, `configurar-venta-credito.js` (Crédito/Venta); `_VentaDevolucionModal`, `devolucion-module.js` (Venta/Devolución); `_CompletarDatosClienteModal`, `_ActualizarDatosClienteModal` (Cliente/Venta/Crédito/Cotización).

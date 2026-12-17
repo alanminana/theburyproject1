@@ -52,6 +52,7 @@ Solo tres: **vulnerabilidad urgente**, **bloqueo operativo** (CI roto en `main`,
 ## 6. Fusión y limpieza
 - Fusionar con el flujo normal de GitHub (**sin `--admin`**) cuando los cinco checks obligatorios estén verdes **sobre el SHA actual** y la revisión de Codex esté cerrada. Es autónomo; no requiere OK del usuario salvo lo listado en "Autorizaciones".
 - Limpiar solo worktrees y ramas propios (`git worktree remove`, `git branch -d`, ramas remotas de la tanda); dejar `main` local actualizado (`git switch main; git pull --ff-only`). No tocar trabajo ajeno ni WIP de otros agentes.
+- Orden de limpieza: `git worktree remove` (sin `--force`), luego `git branch -d` **antes** de borrar la rama remota: con el upstream presente, `-d` la acepta aunque `HEAD` no la contenga. `git branch -D` y `git worktree remove --force` se saltean las verificaciones de Git (commits sin integrar, cambios sin commit): no usarlos para limpiar.
 
 ## 7. Informe único por tanda
 Commits, PR, estado de CI por check (con SHA), hallazgos de Codex y su disposición, correcciones, tareas cerradas, bloqueos restantes, y qué quedó fuera. Mismo formato que "Entregable" de AGENTS.md más las secciones anteriores.

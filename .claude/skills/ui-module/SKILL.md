@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # ui-module
 
-Orquestador del pipeline UX/UI de una pantalla existente. **No define criterio de diseño propio**: coordina consultoras y `modulo-ui-refactor`. Las reglas viven en `CLAUDE.md`, `AGENTS.md`, `docs/ui/ERP-UI-STANDARD.md`, `docs/ui/UI-REFACTOR-STATUS.md` y `.claude/skills/modulo-ui-refactor/SKILL.md`; no se copian aquí. La jerarquía de autoridad es la de `CLAUDE.md` ("Criterio de autoridad visual"): `ux-heuristics` e `impeccable` quedan en el último nivel (consultivas).
+Orquestador del pipeline UX/UI de una pantalla existente. **No define criterio de diseño propio**: coordina consultoras y `modulo-ui-refactor`. Las reglas viven en `CLAUDE.md`, `AGENTS.md`, `docs/ui/ERP-UI-STANDARD.md`, `docs/ui/UI-REFACTOR-STATUS.md` y `.claude/skills/modulo-ui-refactor/SKILL.md`; no se copian aquí. La jerarquía de autoridad es la de `.claude/rules/ui-ux.md` ("Criterio de autoridad visual", sección movida desde `CLAUDE.md`): `ux-heuristics` e `impeccable` quedan en el último nivel (consultivas).
 
 Argumento: `$ARGUMENTS`.
 
@@ -40,7 +40,7 @@ Argumento: `$ARGUMENTS`.
 
 **Fase 7 — QA final.** Repetir Playwright (desktop, mobile, capturas, overflow, consola, requests). Corregir regresiones del polish.
 
-**Fase 8 — Estado y cierre.** Actualizar `UI-REFACTOR-STATUS.md` según reglas existentes; `ERP-UI-STANDARD.md` solo ante una regla nueva y reutilizable. Validación técnica proporcional (build; tests solo si protegen contrato real).
+**Fase 8 — Estado y cierre.** Actualizar la fila del índice `UI-REFACTOR-STATUS.md` y agregar la sección al historial (`docs/ui/historial/UI-REFACTOR-STATUS-historial.md`), según "Al cerrar una pantalla" del índice; `ERP-UI-STANDARD.md` solo ante una regla nueva y reutilizable. Validación técnica proporcional (build; tests solo si protegen contrato real).
 
 ## Resumen final
 
