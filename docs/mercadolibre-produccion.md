@@ -144,7 +144,8 @@ de arriba no cambia: lo ajeno, inexistente o rechazado no entra):
 
 Límites: solo se recupera lo que la retención (`MercadoLibre:Webhook:RetencionDias`, 90 días por defecto, sin cambios) todavía
 conserva, y solo lo que llegó al ERP: una notificación que Mercado Libre no pudo entregar (webhook apagado o servidor caído) no está
-en la tabla. El modo real no se activa desde el ERP (ver «Volver a modo simulación»). Falta probarlo con la cuenta real (C5, PR-21).
+en la tabla. El modo real se activa desde `MercadoLibre > Configuración > Modo de operación` (ver §7). Falta probarlo con la cuenta
+real (C5, PR-21).
 
 Una notificación falsa ya no crea registros ni ocupa el id de una legítima. Las pruebas usan respuestas simuladas de la API
 (cliente falso), con los ejemplos de la documentación oficial y sin cuentas reales. Falta probarlo con la cuenta real (C5, PR-21).
@@ -169,7 +170,7 @@ fila única `GetOrCreate`).
 
 | Flag | Dev | Prod inicial | Riesgo si se activa | Validar antes de activar |
 |------|-----|--------------|---------------------|--------------------------|
-| `ModoSimulacion` | `true` | **`true`** | Las acciones impactan ML real (precio/stock/publicación/mensajes) | QA real read-only OK; operador entiende el cambio; backup DB |
+| `ModoSimulacion` | `true` | **`true`** | Las acciones impactan ML real (precio, stock, respuestas y mensajes; la publicación no depende de este flag, ver abajo) | No se edita en esta pantalla: se cambia solo desde «Modo de operación» (§7), que exige los prerrequisitos, la contraseña y deja auditoría |
 | `PermitirPublicacionDesdeErp` | `false` | **`false`** | Crea publicaciones reales en ML | Borradores validados; mapeo categoría/atributos correcto; 1 publicación piloto |
 | `SyncAutomaticaStock` | `false` | **`false`** | Webhook `items` re-empuja stock ERP→ML automáticamente | Vínculo publicación↔producto correcto; origen de stock revisado |
 | `SyncAutomaticaPrecio` | `false` | **`false`** | Webhook `items` re-empuja precio ERP→ML automáticamente | Lista de precios + ajuste de canal + redondeo revisados |
@@ -177,7 +178,7 @@ fila única `GetOrCreate`).
 | `ImportacionAutomaticaOrdenes` | `true` | `true` (lectura) | Importa órdenes ML→ERP al recibir webhook. **Solo lectura/persistencia local**, no escribe a ML ni crea Venta (eso depende de `CrearVentaAutomatica`) | Aceptable en primera salida; revisar que el cliente/cuenta default exista |
 | `PoliticaDevolucion` | `PendienteRevision` | `PendienteRevision` | — (es sugerencia; la decisión es manual) | — |
 
-Acciones reales sin flag persistente (gate por acción, requieren `ModoSimulacion=false`
+Acciones reales sin flag persistente (gate por acción; todas salvo publicar requieren `ModoSimulacion=false`
 **y** confirmación explícita en el momento):
 
 | Acción | Gate |
@@ -185,7 +186,7 @@ Acciones reales sin flag persistente (gate por acción, requieren `ModoSimulacio
 | Responder pregunta real | `ModoSimulacion=false` **Y** `confirmarReal=true` (doble cerrojo) |
 | Responder mensaje real | `ModoSimulacion=false` **Y** orden no simulada |
 | Aplicar lote de precios real | `ModoSimulacion=false` **Y** `confirmarReal=true` |
-| Publicar borrador real | `PermitirPublicacionDesdeErp=true` **Y** `ModoSimulacion=false` **Y** borrador validado **Y** cuenta activa |
+| Publicar borrador real | `confirmarReal=true` (casilla «Publicación REAL» del borrador) **Y** `PermitirPublicacionDesdeErp=true` **Y** borrador validado **Y** cuenta configurada. **No depende de `ModoSimulacion`**: con el modo simulación activo también se publica en real si se cumplen esas condiciones (`MercadoLibrePublicacionService`, Checkpoint 2). Por eso `PermitirPublicacionDesdeErp` sigue en `false` el primer día |
 | Push stock/precio (sync) real | `ModoSimulacion=false` **Y** `confirmarReal=true` |
 | Liquidación | Acción manual (operador ingresa neto real); ordenes simuladas locales exigen `ModoSimulacion=true` |
 
@@ -235,13 +236,42 @@ Acciones reales sin flag persistente (gate por acción, requieren `ModoSimulacio
   `Procesado`, `IntentosProcesamiento`. Eventos agotados (`Procesado=true` con error)
   quedan auditados sin bloquear la cola.
 
-### Volver a modo simulación (rollback inmediato)
+### Modo de operación: pasar a modo real y volver a simulación (botón de pánico)
 
-Desactualizado: desde el Checkpoint 2/3 `ModoSimulacion` ya no se controla desde
-`MercadoLibre > Configuración` (guardar la pantalla conserva el valor persistido, que nace
-en `true`). Con `ModoSimulacion = true` ninguna acción vuelve a escribir a ML. El ERP no
-tiene hoy un control para cambiar ese valor en ninguno de los dos sentidos: hacerlo es una
-operación sobre la base que queda pendiente de definir como procedimiento operativo.
+El modo se cambia solo desde `MercadoLibre > Configuración > Modo de operación` (diseño:
+`docs/mercadolibre-control-modo-real-diseno.md`). Guardar la configuración nunca lo toca, y
+cualquier otro guardado que intente cambiarlo se rechaza (`MercadoLibreModoSaveGuard`). Ya no
+hace falta, ni corresponde, tocar la base. El chip «Modo: Simulación / Real» del encabezado del
+módulo y del Panel muestra el modo vigente.
+
+**Pasar a modo real** (permiso `mercadolibre.realmode`, por defecto solo SuperAdmin):
+
+1. «Revisar y pasar a modo real» abre la vista previa. Muestra la cuenta (nickname y user_id), los
+   prerrequisitos P1-P6 (credenciales, cuenta activa con tokens, prueba de conexión correcta en los
+   últimos 60 minutos, sincronizaciones automáticas de stock y precio apagadas, modo vigente
+   simulación, sin órdenes operativas simuladas con venta y sin liquidar) y las advertencias vigentes
+   (A1-A6). Mientras falte un prerrequisito el botón queda deshabilitado.
+2. Marcar cada advertencia como leída y las cuatro declaraciones (copia de seguridad, autorización del
+   propietario para esa cuenta, lectura de §5, §6 y §8, webhook productivo), escribir el motivo, la
+   contraseña propia y la frase `MODO REAL`, y confirmar en el diálogo.
+3. El servidor vuelve a verificar todo: permiso, contraseña (un error cuenta para el bloqueo del
+   usuario), prerrequisitos y que nadie haya cambiado la configuración desde la vista previa. Si algo
+   falla no cambia nada y el rechazo queda auditado.
+
+Activar **no envía nada** a Mercado Libre: habilita los envíos que alguien confirme después, y las
+notificaciones retenidas en simulación vuelven a la cola (§4).
+
+**Volver a simulación** (permiso `mercadolibre.realmode` **o** `mercadolibre.config`): en la misma
+tarjeta, con un motivo de al menos 5 caracteres y la confirmación del diálogo. No pide contraseña ni
+frase, no llama a Mercado Libre y funciona con la cuenta inactiva, el token vencido o la API caída.
+Desde ese momento ninguna acción vuelve a escribir a ML; lo ya enviado no se deshace. Si hay aumentos
+masivos aplicados en real en las últimas 24 h, la tarjeta lo avisa: revertir un lote exige modo real,
+así que conviene revertirlo antes.
+
+Cada cambio queda en la auditoría de seguridad (`ActivarModoReal` / `VolverASimulacion`, con motivo,
+cuenta, prerrequisitos, advertencias leídas y declaraciones; los rechazos como
+`ActivarModoRealRechazado`), en `MercadoLibreSyncLogs` (operación `CambioModo`) y en el historial de la
+tarjeta, y se avisa a los SuperAdmin.
 
 ### Detectar tokens filtrados
 
@@ -306,7 +336,7 @@ operación sobre la base que queda pendiente de definir como procedimiento opera
 - [ ] No hay tokens en logs.
 - [ ] Webhook productivo configurado (URL real, no ngrok).
 - [ ] Backup de DB realizado.
-- [ ] El operador entiende los flags y el botón de pánico (§7).
+- [ ] El operador entiende los flags y el botón de pánico: «Volver a simulación» en `Configuración > Modo de operación` (§7).
 - [ ] Primer día: solo lectura / importación.
 
 **NO-GO** si ocurre cualquiera de esto:

@@ -1,7 +1,11 @@
-# Mercado Libre — Control del modo real (diseño, sin implementar)
+# Mercado Libre — Control del modo real (diseño e implementación)
 
-> Diseño para el propietario, 2026-12-17, sobre `main` 799e8f0a. Sin cambios de código, migraciones, vistas, pruebas ni
-> configuración; ninguna cuenta conectada ni nada activado. «Runbook» = [mercadolibre-produccion.md](mercadolibre-produccion.md).
+> Diseño para el propietario, 2026-12-17, sobre `main` 799e8f0a. «Runbook» = [mercadolibre-produccion.md](mercadolibre-produccion.md).
+>
+> **Estado: implementado en la tanda `task/ml-control-modo-real` (2026-12-17, sobre `main` c1a0988d)**, con las decisiones D1-D11 del
+> §13 resueltas por el propietario. Sin migración. Probado solo con datos sintéticos y la API de Mercado Libre simulada: ninguna cuenta
+> real conectada ni modo real activado fuera de las pruebas. Las secciones §2-§12 conservan el análisis previo; donde la implementación
+> lo precisa, se indica. Lo implementado está en el §14.
 
 ---
 
@@ -64,8 +68,12 @@ instalación en dólares con palabra escrita y declaración (`Controllers/Credit
 4. **`POST /MercadoLibre/ActivarModoReal`.** Valida frase, motivo y declaraciones, vuelve a evaluar todos los prerrequisitos
    automáticos y aplica el cambio (§6). Si falla, vuelve a la vista previa con el motivo conservado (`ConversionMonedaController.cs:188-193`).
 
-El servidor exige la frase y el `RowVersion` de la vista previa; el diálogo es la segunda barrera. El ERP no pide la contraseña
-fuera del ingreso (`Areas/Identity/Pages/Account/Login.cshtml.cs:224-225`): la reautenticación queda como opción (D3).
+El servidor exige la frase y el `RowVersion` de la vista previa; el diálogo es la segunda barrera. El ERP no pedía la contraseña
+fuera del ingreso (`Areas/Identity/Pages/Account/Login.cshtml.cs:224-225`). **Implementado (D3):** activar pide siempre la contraseña
+del usuario (`type=password`, `autocomplete=current-password`) y la verifica con `UserManager.CheckPasswordAsync` respetando el
+bloqueo de Identity: un error cuenta como intento fallido (`AccessFailedAsync`), un acierto reinicia la cuenta y un usuario bloqueado
+no activa (el aviso de bloqueo se muestra solo con la contraseña correcta, como el ingreso, R-D4). La contraseña nunca se registra ni
+vuelve a la vista. Volver a simulación no la pide.
 
 ---
 
@@ -80,15 +88,32 @@ Evaluador puro, como `ReglaInstalacionDolares.Evaluar` (`InstalacionDolares.cs:8
 | P3 | Prueba de conexión correcta en los últimos 60 min (D5); «Probar conexión» solo lee y exige `connect` | `MercadoLibreAccount.cs:61-66`; `MercadoLibreController.cs:222-223` |
 | P4 | `SyncAutomaticaStock` y `SyncAutomaticaPrecio` apagados: si no, la primera notificación `items` empuja real | `MercadoLibreWebhookProcessor.cs:284-299`; runbook §6 y §10 |
 | P5 | El estado vigente es simulación | §6 |
+| P6 | Sin órdenes operativas simuladas **con venta** y sin liquidar (sale de A2 por D6, ver abajo) | `Services/MercadoLibreOrderService.cs:1017-1019,1385-1386` |
 
 | # | Advierte (hay que marcarla leída; D6) |
 |---|---|
 | A1 | `PermitirPublicacionDesdeErp` encendido: no depende del flag, pero el runbook lo pide apagado el primer día |
-| A2 | Órdenes operativas simuladas sin liquidar: en real ya no se liquidan (`Services/MercadoLibreOrderService.cs:1016-1018`) |
+| A2 | Órdenes operativas simuladas **sin venta** y sin liquidar: en real se pueden ignorar, pero si se les crea la venta ya no se liquidan |
 | A3 | Lotes `Simulado`: en real piden `confirmarReal` (`Services/MercadoLibrePriceBatchService.cs:222-248`) |
 | A4 | `MercadoLibre:Webhook:Enabled` apagado: sin procesamiento ni reencolado (`Helpers/MercadoLibreWebhookSwitch.cs:10`) |
 | A5 | Ninguna notificación de la cuenta en 7 días: señal de que el webhook no llega |
 | A6 | Más de una cuenta activa; cantidad de notificaciones a reencolar (informativa) |
+
+**Justificación de D6 (una por una, con el código):**
+
+- **A1 queda como advertencia.** Publicar un borrador en real depende de la casilla «Publicación REAL» (`confirmarReal`), de
+  `PermitirPublicacionDesdeErp` y de la cuenta, no de `ModoSimulacion` (`Services/MercadoLibrePublicacionService.cs:376-409`): sin
+  `confirmarReal` simula siempre, y con él publica aunque el modo sea simulación. Bloquear la activación por A1 no protegería nada que
+  el modo controle; el riesgo real lo cubre el runbook (apagado el primer día) y la advertencia lo recuerda.
+- **A2 se divide.** Una orden operativa simulada con venta interna y sin liquidar queda varada en modo real: liquidarla exige modo
+  simulación (`MercadoLibreOrderService.cs:1017-1019`, «requiere ModoSimulacion=true») e ignorarla está prohibido para las que tienen
+  venta (`MarcarIgnoradaAsync`, `MercadoLibreOrderService.cs:1385-1386`). Eso deja venta y stock locales sin cierre posible: pasa a
+  **bloquear (P6)**. Las que no tienen venta sí se pueden ignorar en real, así que siguen como advertencia A2.
+- **A4 queda como advertencia.** Con `MercadoLibre:Webhook:Enabled=false` el endpoint responde 404
+  (`Controllers/MercadoLibreWebhookController.cs:46-47`) y el servicio en segundo plano no arranca
+  (`Services/MercadoLibreWebhookBackgroundService.cs:37-41`): no se procesa ni se reencola nada, y por lo tanto tampoco se escribe
+  en Mercado Libre por notificaciones. Es un arranque más conservador, no más riesgoso; la advertencia avisa que las notificaciones
+  retenidas quedan en espera.
 
 Declaraciones del operador, que quedan en la auditoría:
 
@@ -191,30 +216,44 @@ Sin estructuras nuevas:
 
 ---
 
-## 13. Decisiones abiertas para el propietario
+## 13. Decisiones del propietario (resueltas)
 
-- **D1.** ¿La reversión admite también `mercadolibre.config` o solo `realmode`?
-- **D2.** ¿Solo SuperAdmin por defecto (propuesto)? ¿Exigir además el rol, como `moneda.activate`?
-- **D3.** ¿Pedir la contraseña al activar? Habría que construirlo.
-- **D4.** Frase fija «MODO REAL» (propuesto) o el nickname de la cuenta.
-- **D5.** Ventana de la prueba de conexión: 60 min (propuesto).
-- **D6.** ¿A1, A2 o A4 pasan a bloquear?
-- **D7.** ¿Motivo obligatorio para volver a simulación? Propuesto: sí, mínimo 5 caracteres.
-- **D8.** Historial desde la auditoría (propuesto, sin migración) o columnas propias (con migración).
-- **D9.** ¿Avisar a los SuperAdmin en cada cambio? Precedente: `ConversionMonetariaService.cs:190-206`.
-- **D10.** ¿Chip del modo en todo el módulo?
-- **D11.** ¿Llevar el `RowVersion` también al formulario de Guardar?
+- **D1.** Volver a simulación acepta `realmode` **o** `mercadolibre.config` (`AccionAlternativa`); activar, solo `realmode`.
+- **D2.** Acción nueva `realmode`, por defecto solo SuperAdmin: Administrador la tiene excluida (`exceptoAcciones`). Sin exigir además
+  el rol; el servicio vuelve a verificar el permiso con `HasPermission`.
+- **D3.** Activar pide **siempre** la contraseña, con el bloqueo de Identity (ver §4). Volver a simulación no la pide.
+- **D4.** Frase fija «MODO REAL». El diálogo y la declaración O2 muestran el nickname y el `user_id` de la cuenta.
+- **D5.** Prueba de conexión válida por 60 minutos (y no más de 5 minutos en el futuro, por relojes desfasados).
+- **D6.** A1 y A4 siguen como advertencias; A2 se divide y la parte «con venta» pasa a bloquear como P6 (justificación en el §5).
+- **D7.** Volver a simulación exige un motivo de al menos 5 caracteres (máximo 300, igual que al activar).
+- **D8.** Historial desde la auditoría de seguridad, sin migración.
+- **D9.** Se avisa a los SuperAdmin en cada cambio (notificación de prioridad alta con enlace a la tarjeta); si el aviso falla, el
+  cambio ya guardado no se deshace.
+- **D10.** Chip «Modo: Simulación / Real» en el encabezado de todo el módulo, además del Panel.
+- **D11.** Guardar lleva el `RowVersion`: si otro usuario cambió la configuración (incluido el modo) no pisa nada y avisa, sin 500.
 
 ---
 
-## 14. Estimación por archivo (no implementada)
+## 14. Implementación (tanda `task/ml-control-modo-real`)
 
-- `Data/Seeds/RolesPermisosSeeder.cs`: acción `realmode` y excepción para Administrador.
-- Nuevos: `Services/MercadoLibreModoService.cs` con su interfaz (~300 líneas), `Data/MercadoLibreModoSaveGuard.cs`,
-  `ViewModels/MercadoLibreModoViewModels.cs`, `Views/MercadoLibre1/ModoReal.cshtml`.
-- `Data/AppDbContext.cs` (flag y guard), `Program.cs` (registro), `Controllers/MercadoLibreController.cs` (tres acciones y
-  concurrencia en Guardar), `Services/MercadoLibreConfiguracionService.cs` (concurrencia y comentario de las líneas 178-181).
-- `Views/MercadoLibre1/Configuracion.cshtml`, `Dashboard.cshtml` y `Services/MercadoLibreDashboardService.cs`: tarjeta, chip y alerta.
-- Pruebas del §11. Documentación: runbook §5, §7 y §10, `docs/permisos-matriz-roles.md` y C5 de `docs/cierre-final/aceptacion-propietario.md`.
+- **Permiso:** `Data/Seeds/RolesPermisosSeeder.cs` (acción `realmode` y excepción de Administrador).
+- **Servicio:** `Services/MercadoLibreModoService.cs` con `Services/Interfaces/IMercadoLibreModoService.cs`: la regla pura
+  `ReglaModoRealMercadoLibre` (P1-P6, A1-A6), la vista previa, la activación estricta (permiso, frase, motivo, O1-O4, versión,
+  contraseña, prerrequisitos y advertencias leídas; flag, evento y línea `CambioModo` en un solo `SaveChanges`), la reversión tolerante
+  (`ExecuteUpdate … WHERE ModoSimulacion = 0` en una transacción con su evento), el historial y los avisos. No recibe el cliente de la API.
+- **Puerta única:** `Data/MercadoLibreModoSaveGuard.cs`, llamado desde las dos sobrecargas de guardado de `Data/AppDbContext.cs`
+  (flag `CambioModoMercadoLibrePermitido`, que fija solo el servicio). Prueba de arquitectura:
+  `TheBuryProyect.Tests/Architecture/MercadoLibreModoArquitecturaTests.cs` (llave del guard, `ExecuteUpdate` y SQL crudo sobre el modo).
+- **Controlador:** `GET ModoReal`, `POST ActivarModoReal` y `POST VolverASimulacion` con antiforgery en `Controllers/MercadoLibreController.cs`.
+- **Guardar (D11):** `RowVersion` en `ViewModels/MercadoLibreConfiguracionViewModel.cs` y en el formulario; `MercadoLibreConfiguracionService`
+  compara la versión y convierte `DbUpdateConcurrencyException` en un mensaje.
+- **Interfaz:** `Views/MercadoLibre1/_MlModoOperacion.cshtml` (tarjeta en Configuración, fuera del formulario de Guardar),
+  `ModoReal.cshtml` (vista previa y formulario), `_MlVolverSimulacion.cshtml` (reversión), chip en `_MercadoLibre1Layout.cshtml` y en
+  `Dashboard.cshtml`, alerta del Panel que enlaza al control, estilos en `wwwroot/css/mercadolibre1-module.css`.
+- **Pruebas:** `Unit/MercadoLibre/MercadoLibreModoServiceTests.cs`, `Integration/MercadoLibreModoRealHttpTests.cs` (API de Mercado Libre
+  reemplazada por un manejador que falla ante cualquier pedido), `Concurrency/MercadoLibreModoSqlServerTests.cs` (con el gate
+  `QA_RELEASE_TURNO` + `QA_FIN_CONC_SQL`), `e2e-js/mercadolibre-modo-real.spec.js`, inventario de acciones mutantes, matriz de permisos
+  y perfiles por rol.
+- **Documentación:** runbook §4, §5, §7 y §10; `docs/permisos-matriz-roles.md`; C5 de `docs/cierre-final/aceptacion-propietario.md`.
 
 Sin migración ni cambios en webhooks, reencolado, publicación, precios u órdenes.
