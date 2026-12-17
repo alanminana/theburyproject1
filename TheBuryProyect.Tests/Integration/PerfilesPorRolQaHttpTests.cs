@@ -163,6 +163,8 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         new object[] { "moneda.revalue", Array.Empty<string>() },
         // Fase 4.5 (C-15): otorgar créditos en dólares: solo SuperAdmin por defecto; se asigna a mano desde Seguridad > Roles.
         new object[] { "creditos.otorgardolarizado", Array.Empty<string>() },
+        // Control del modo real de Mercado Libre (D2): activar o desactivar el modo real es solo de SuperAdmin; se asigna a mano.
+        new object[] { "mercadolibre.realmode", Array.Empty<string>() },
     };
 
     [Theory]
@@ -208,6 +210,8 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
             "moneda.activate", "moneda.revalue",
             // Fase 4.5 (C-15): otorgar créditos en dólares es un permiso específico que se asigna a mano.
             "creditos.otorgardolarizado",
+            // Control del modo real de Mercado Libre (D2): solo SuperAdmin; Administrador vuelve a simulación con mercadolibre.config (D1).
+            "mercadolibre.realmode",
         };
         var noAprobadas = faltan.Except(aprobadas, StringComparer.OrdinalIgnoreCase).ToList();
         Assert.True(noAprobadas.Count == 0, "Administrador carece de permisos fuera de la lista aprobada: " + string.Join(", ", noAprobadas));

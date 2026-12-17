@@ -23,7 +23,8 @@ namespace TheBuryProject.Services
         private const string StatusPaid = "paid";
         private const string StatusCancelled = "cancelled";
         private const string RawQaMarker = "\"simuladaQa\":true";
-        private const string RawOperativaLocalMarker = "\"simuladaOperativaLocal\":true";
+        // internal: el control del modo real (MercadoLibreModoService) cuenta las órdenes operativas simuladas sin liquidar (P6).
+        internal const string RawOperativaLocalMarker = "\"simuladaOperativaLocal\":true";
 
         private readonly AppDbContext _context;
         private readonly IMercadoLibreApiClient _apiClient;

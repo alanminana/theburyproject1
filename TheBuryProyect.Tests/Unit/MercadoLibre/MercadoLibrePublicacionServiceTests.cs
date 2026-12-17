@@ -88,6 +88,7 @@ public class MercadoLibrePublicacionServiceTests
         }
 
         ajustar(config);
+        ctx.CambioModoMercadoLibrePermitido = true; // El modo solo lo cambia MercadoLibreModoService (MercadoLibreModoSaveGuard): la preparación del escenario lo habilita explícitamente.
         await ctx.SaveChangesAsync();
     }
 
@@ -440,6 +441,7 @@ public class MercadoLibrePublicacionServiceTests
                 ModoSimulacion = false,
                 PermitirPublicacionDesdeErp = true
             });
+            ctx.CambioModoMercadoLibrePermitido = true; // El modo solo lo cambia MercadoLibreModoService (MercadoLibreModoSaveGuard): la preparación del escenario lo habilita explícitamente.
             await ctx.SaveChangesAsync();
         }
 

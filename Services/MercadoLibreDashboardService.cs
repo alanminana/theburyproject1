@@ -441,8 +441,8 @@ namespace TheBuryProject.Services
             {
                 Agregar(alertas, MercadoLibreAlertaSeveridad.Warning,
                     "Sincronización real activa",
-                    "Las sincronizaciones automáticas de stock/precio y respuestas impactan Mercado Libre real.",
-                    0, "Configuracion", null, "Revisar configuración");
+                    "Mercado Libre está en modo real: las sincronizaciones, respuestas y mensajes confirmados impactan Mercado Libre. Se vuelve a simulación desde Configuración → Modo de operación.",
+                    0, "Configuracion", null, "Ver modo de operación");
             }
 
             if (vm.Conexion.ModuloConfigurado && !vm.Conexion.CuentaConectada)

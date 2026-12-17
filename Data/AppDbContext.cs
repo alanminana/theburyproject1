@@ -3752,11 +3752,18 @@ namespace TheBuryProject.Data
         /// </summary>
         public bool CambioAutorizacionInstalacionDolaresPermitido { get; set; }
 
+        /// <summary>
+        /// Lo fija únicamente <c>MercadoLibreModoService</c> mientras guarda un cambio del modo de operación de Mercado Libre (lo verifica una
+        /// prueba de arquitectura). Sin esto <see cref="MercadoLibreModoSaveGuard"/> rechaza cambiar <c>ModoSimulacion</c>.
+        /// </summary>
+        public bool CambioModoMercadoLibrePermitido { get; set; }
+
         // Las otras dos sobrecargas de EF delegan en estas dos.
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
+            MercadoLibreModoSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChanges(acceptAllChangesOnSuccess);
@@ -3771,6 +3778,7 @@ namespace TheBuryProject.Data
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
+            MercadoLibreModoSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
                 return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

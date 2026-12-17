@@ -37,6 +37,7 @@ public class MercadoLibreDashboardServiceTests
             ModoSimulacion = modoSimulacion,
             AccountId = accountId
         });
+        ctx.CambioModoMercadoLibrePermitido = true; // El modo solo lo cambia MercadoLibreModoService (MercadoLibreModoSaveGuard): la preparación del escenario lo habilita explícitamente.
         await ctx.SaveChangesAsync();
     }
 

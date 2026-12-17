@@ -34,7 +34,7 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `evaluacioncredito` (4) | todo | todo | todo | - | - | - | - | - |
 | `garantias` (3) | todo | todo | todo | - | - | - | todo | - |
 | `marcas` (4) | todo | todo | - | view | - | - | - | - |
-| `mercadolibre` (6) | todo | todo | - | - | - | - | - | - |
+| `mercadolibre` (7) | todo | config, connect, link, orders, sync, view | - | - | - | - | - | - |
 | `modulos` (4) | todo | todo | - | - | - | - | - | - |
 | `moneda` (5) | todo | updaterate, view | - | - | - | - | - | - |
 | `mora` (3) | todo | todo | manage, view | - | view | - | - | view |
@@ -55,11 +55,13 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `valoracionstock` (1) | todo | todo | - | - | - | - | - | todo |
 | `ventas` (13) | todo | todo | authorize, cancel, confirm, create, delete, editdraft, export, invoice, reject, requestexception, update, view | create, editdraft, requestexception, view | confirm, invoice, view | - | - | view |
 
-Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.update, configuracion.managepunitorio, configuracion.retroactivepunitorio, configuracion.recalcularscoringglobal, moneda.configure/activate/revalue, creditos.otorgardolarizado`. Gerente, en los módulos que recibe en bloque, no recibe `ventas.discount`, `mora.config`, `precios.create/update/delete`, `clientes.delete`, `notascredito.linkfiscal`, `creditos.otorgardolarizado`. Resolver y eliminar tickets: solo SuperAdmin y Administrador. `ventas.discount` solo SuperAdmin hasta que se asigne a mano (decisión previa).
+Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.update, configuracion.managepunitorio, configuracion.retroactivepunitorio, configuracion.recalcularscoringglobal, moneda.configure/activate/revalue, creditos.otorgardolarizado, mercadolibre.realmode`. Gerente, en los módulos que recibe en bloque, no recibe `ventas.discount`, `mora.config`, `precios.create/update/delete`, `clientes.delete`, `notascredito.linkfiscal`, `creditos.otorgardolarizado`. Resolver y eliminar tickets: solo SuperAdmin y Administrador. `ventas.discount` solo SuperAdmin hasta que se asigne a mano (decisión previa).
 
 **DEF-01 (permisos documentales, 2026-12-15).** Verificar, rechazar y eliminar documentos de cliente ya no dependen de `clientes.edit`: exigen (además de `clientes.viewdocs` de la clase) `clientes.verifydocs` («Verificar documentos»: Verificar, VerificarTodos, VerificarBatch), `clientes.rejectdocs` («Rechazar documentos»: Rechazar, RechazarBatch) y `clientes.deletedocs` («Eliminar documentos»: Delete). Regenerar un documento emitido **Firmado** exige además de `documentos.generate` el permiso `documentos.regeneratesigned` («Regenerar firmados»); el control está en el motor documental (`DocumentoService.RegenerarAsync`), no solo en la vista, y regenerar uno no firmado sigue igual. Asignación inicial por equivalencia, para que nadie gane ni pierda acceso el día del cambio: quien tenía `clientes.update` (o `clientes.edit`) recibe los tres de documentos de cliente y quien tenía `documentos.generate` recibe «Regenerar firmados» (SuperAdmin y Administrador por el grant general, Gerente por el grant en bloque de `clientes` y su lista de `documentos`, Vendedor por su lista). Después cada rol se ajusta desde Seguridad > Roles. En una base existente se aplica con el script de la sección 6.
 
 **Reemplazar un documento de cliente** (decisión del propietario, 2026-12-15) sube el nuevo y da de baja el anterior, así que exige `clientes.uploaddocs` **y** `clientes.deletedocs`. La acción `Upload` mantiene su atributo (`uploaddocs`); cuando la pantalla o el envío piden reemplazar (`replaceId`, o `ReemplazarExistente` con `DocumentoAReemplazarId`), el controlador exige además `deletedocs` y responde 403 sin guardar nada. Las vistas ofrecen «Reemplazar» con la misma regla. Una carga nueva sigue exigiendo solo `uploaddocs`. Ningún rol sembrado cambia: los que tienen `uploaddocs` también tienen `deletedocs`; un rol creado a mano con `uploaddocs` y sin `deletedocs` ya no puede reemplazar. El documento anterior sigue en la base, dado de baja y con quién y cuándo lo reemplazó.
+
+**Modo real de Mercado Libre** (control del modo de operación, 2026-12-17; diseño en `docs/mercadolibre-control-modo-real-diseno.md`). Permiso nuevo `mercadolibre.realmode` («Activar o desactivar el modo real»): por defecto solo SuperAdmin; Administrador queda excluido y se asigna a mano desde Seguridad > Roles. Ver la vista previa (`ModoReal`) y activar (`ActivarModoReal`) exigen `realmode`; volver a simulación (`VolverASimulacion`) acepta `realmode` **o** `mercadolibre.config` (`AccionAlternativa`), para que quien administra el canal pueda frenarlo. El servicio vuelve a verificar el permiso aunque `Seguridad:OmitirPermisosEnDev` omita el atributo, y activar pide además la contraseña del usuario.
 
 ## 3. Acciones sin permiso granular (por diseño)
 
@@ -600,6 +602,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
+| ActivarModoReal | POST | C:mercadolibre.view & M:mercadolibre.realmode | Authorize() |
 | Aumento | GET* | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | AumentoAplicar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | AumentoCancelar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
@@ -643,6 +646,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | MensajeResponder | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | MensajeSimular | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | Mensajes | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
+| ModoReal | GET* | C:mercadolibre.view & M:mercadolibre.realmode | Authorize() |
 | OAuthCallback | GET | C:mercadolibre.view & M:mercadolibre.connect | Authorize() |
 | Orden | GET* | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
 | OrdenActualizarEnvio | POST | C:mercadolibre.view & M:mercadolibre.orders | Authorize() |
@@ -666,6 +670,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | SyncAplicar | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | SyncPreview | POST | C:mercadolibre.view & M:mercadolibre.sync | Authorize() |
 | Vincular | POST | C:mercadolibre.view & M:mercadolibre.link | Authorize() |
+| VolverASimulacion | POST | C:mercadolibre.view & M:mercadolibre.realmode (o mercadolibre.config) | Authorize() |
 
 ### MercadoLibreWebhookController
 
