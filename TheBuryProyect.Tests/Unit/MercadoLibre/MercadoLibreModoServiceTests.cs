@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Identity;
+using System.Data.Common;
+using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -34,6 +38,7 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly UsuarioFalso _usuario = new();
     private readonly NotificacionesEspia _notificaciones = new();
+    private readonly FallaInyectada _falla = new();
     private readonly MercadoLibreConfiguracionService _configuracion;
     private readonly Dictionary<string, string?> _ajustes = new() { ["MercadoLibre:Webhook:Enabled"] = "true" };
     private MercadoLibreOptions _opciones = OpcionesCompletas();
@@ -45,7 +50,7 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
         _connection.Open();
         _options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(new SqliteRowVersionRotationInterceptor())
+            .AddInterceptors(new SqliteRowVersionRotationInterceptor(), _falla)
             .Options;
         using (var init = new AppDbContext(_options))
             init.Database.EnsureCreated();
@@ -314,6 +319,9 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
 
         Assert.Equal(new[] { Roles.SuperAdmin }, _notificaciones.PorRol);
         Assert.Equal("Mercado Libre pasó a modo real", _notificaciones.Titulos.Single());
+        var aviso = Assert.Single(_notificaciones.Mensajes);
+        Assert.Contains("Habilitar el canal real (prueba sintética)", aviso);
+        Assert.DoesNotContain(Clave, aviso);
     }
 
     [Fact]
@@ -529,6 +537,8 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
         Assert.Contains("sin cuenta activa", evento.Detalle);
         Assert.Equal(2, (await LineasCambioModoAsync()).Count);
         Assert.Equal("Mercado Libre volvió a modo simulación", _notificaciones.Titulos.Last());
+        Assert.Contains("Falla en el canal real (prueba)", _notificaciones.Mensajes.Last());
+        Assert.All(_notificaciones.Mensajes, m => Assert.DoesNotContain(Clave, m));
     }
 
     [Theory]
@@ -724,8 +734,228 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
     }
 
     // ==================================================================
+    // ML-01: evaluación y guardado en una transacción; quien pierde una carrera recibe el aviso de concurrencia
+    // ==================================================================
+
+    [Theory]
+    [InlineData("MovimientoCajaId")]                       // al contar P6, dentro de la transacción
+    [InlineData("UPDATE \"MercadoLibreConfiguraciones\"")]  // al guardar el modo, su evento y su línea
+    public async Task Activar_VictimaDeUnInterbloqueo_RechazaConElAvisoDeConcurrenciaYAuditaSin500(string comando)
+    {
+        var solicitud = await SolicitudValidaAsync();
+        _falla.Armar(comando, () => CrearSqlException(1205, "Transaction was deadlocked on lock resources with another process."));
+
+        var resultado = await Servicio().ActivarModoRealAsync(solicitud);
+
+        Assert.True(_falla.Disparada);
+        Assert.False(resultado.Exitoso);
+        Assert.Equal(MercadoLibreModoService.MensajeConcurrencia, resultado.Mensaje);
+        Assert.True((await ConfigAsync()).ModoSimulacion);
+        var rechazo = Assert.Single(await EventosAsync());   // la activación se revirtió entera: solo queda el rechazo
+        Assert.Equal(MercadoLibreModoService.AccionRechazo, rechazo.Accion);
+        Assert.Contains("otra operación simultánea", rechazo.Detalle);
+        Assert.Empty(await LineasCambioModoAsync());
+        Assert.Empty(_notificaciones.PorRol);
+    }
+
+    [Fact]
+    public async Task Activar_UnaFallaQueNoEsDeConcurrencia_NoSeDisfrazaYNoCambiaNada()
+    {
+        var solicitud = await SolicitudValidaAsync();
+        _falla.Armar("MovimientoCajaId", () => CrearSqlException(4060, "Cannot open database."));
+
+        await Assert.ThrowsAsync<SqlException>(() => Servicio().ActivarModoRealAsync(solicitud));
+
+        Assert.True((await ConfigAsync()).ModoSimulacion);
+        Assert.DoesNotContain(await EventosAsync(), e => e.Accion == MercadoLibreModoService.AccionActivar);
+    }
+
+    // ==================================================================
+    // ML-01 (b): órdenes simuladas que quedan sin resolver en modo real
+    // ==================================================================
+
+    [Fact]
+    public async Task Estado_EnRealConUnaOrdenSimuladaConVentaSinLiquidar_LaAvisa_YEnSimulacionNo()
+    {
+        await ActivarAsync();
+        await AgregarOrdenSimuladaConVentaAsync();   // p. ej. «Crear venta» sobre una orden de A2 después de activar
+
+        var enReal = await Servicio().ObtenerEstadoAsync();
+        Assert.Equal(1, enReal.OrdenesSimuladasSinResolver);
+
+        Assert.True((await Servicio().VolverASimulacionAsync("Liquidar las órdenes simuladas")).Cambio);
+        var enSimulacion = await Servicio().ObtenerEstadoAsync();
+        Assert.Equal(0, enSimulacion.OrdenesSimuladasSinResolver);   // en simulación se liquidan; P6 la muestra en la vista previa
+        Assert.False((await Servicio().ObtenerVistaPreviaAsync()).Prerrequisitos.Single(p => p.Codigo == "P6").Cumplida);
+    }
+
+    private async Task AgregarOrdenSimuladaConVentaAsync()
+    {
+        await using var ctx = _factory.CreateDbContext();
+        await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");   // la venta no hace falta para contar
+        ctx.MercadoLibreOrders.Add(new MercadoLibreOrder
+        {
+            AccountId = _cuentaId, MeliOrderId = 77002, Status = "paid", VentaId = 998,
+            EstadoInterno = MercadoLibreOrderEstadoInterno.VentaCreada,
+            RawJson = "{\"simuladaOperativaLocal\":true}"
+        });
+        await ctx.SaveChangesAsync();
+    }
+
+    // ==================================================================
+    // ML-02: el guard compara contra la base cuando la entidad llega desconectada
+    // ==================================================================
+
+    [Theory]
+    [InlineData(true, "Update", false)]
+    [InlineData(true, "Update", true)]
+    [InlineData(true, "Attach", false)]
+    [InlineData(true, "Attach", true)]
+    [InlineData(false, "Update", false)]
+    [InlineData(false, "Update", true)]
+    [InlineData(false, "Attach", false)]
+    [InlineData(false, "Attach", true)]
+    public async Task Guard_EntidadDesconectadaQueCambiaElModo_SeRechazaEnLasDosDirecciones(bool haciaReal, string forma, bool asincronico)
+    {
+        if (!haciaReal)
+            await ActivarAsync();   // la base queda en real y la entidad desconectada pide simulación
+        var desconectada = await _configuracion.GetAsync();   // AsNoTracking
+        desconectada.ModoSimulacion = !haciaReal;
+
+        await using var ctx = _factory.CreateDbContext();
+        Adjuntar(ctx, desconectada, forma);
+        var entrada = ctx.Entry(desconectada).Property(c => c.ModoSimulacion);
+        Assert.Equal(entrada.OriginalValue, entrada.CurrentValue);   // el change tracker solo no lo ve
+
+        if (asincronico)
+            await Assert.ThrowsAsync<CambioModoMercadoLibreNoPermitidoException>(() => ctx.SaveChangesAsync());
+        else
+            Assert.Throws<CambioModoMercadoLibreNoPermitidoException>(() => ctx.SaveChanges());
+
+        Assert.Equal(haciaReal, (await ConfigAsync()).ModoSimulacion);
+    }
+
+    [Theory]
+    [InlineData("Update", false)]
+    [InlineData("Update", true)]
+    [InlineData("Attach", false)]
+    [InlineData("Attach", true)]
+    public async Task Guard_EntidadDesconectadaQueNoCambiaElModo_SeGuarda(string forma, bool asincronico)
+    {
+        var desconectada = await _configuracion.GetAsync();
+        desconectada.MargenMinimoPorcentaje = 7m;
+
+        await using var ctx = _factory.CreateDbContext();
+        Adjuntar(ctx, desconectada, forma);
+        ctx.Entry(desconectada).Property(c => c.MargenMinimoPorcentaje).IsModified = true;
+        if (asincronico) await ctx.SaveChangesAsync(); else ctx.SaveChanges();
+
+        var config = await ConfigAsync();
+        Assert.True(config.ModoSimulacion);
+        Assert.Equal(7m, config.MargenMinimoPorcentaje);
+    }
+
+    [Fact]
+    public async Task Guard_EntidadDesconectadaConLaLlave_CambiaElModo()
+    {
+        var desconectada = await _configuracion.GetAsync();
+        desconectada.ModoSimulacion = false;
+
+        await using var ctx = _factory.CreateDbContext();
+        ctx.MercadoLibreConfiguraciones.Update(desconectada);
+        ctx.CambioModoMercadoLibrePermitido = true;
+        await ctx.SaveChangesAsync();
+
+        Assert.False((await ConfigAsync()).ModoSimulacion);
+    }
+
+    private static void Adjuntar(AppDbContext ctx, MercadoLibreConfiguracion entidad, string forma)
+    {
+        if (forma == "Update")
+        {
+            ctx.MercadoLibreConfiguraciones.Update(entidad);
+            return;
+        }
+        ctx.MercadoLibreConfiguraciones.Attach(entidad);
+        ctx.Entry(entidad).Property(c => c.ModoSimulacion).IsModified = true;
+    }
+
+    // ==================================================================
     // Dobles
     // ==================================================================
+
+    /// <summary>Lanza una vez, antes de ejecutar el primer comando cuyo texto contiene el fragmento armado (falla del motor simulada).</summary>
+    private sealed class FallaInyectada : DbCommandInterceptor
+    {
+        private string? _fragmento;
+        private Func<Exception>? _crear;
+        public bool Disparada { get; private set; }
+
+        public void Armar(string fragmento, Func<Exception> crear)
+        {
+            _fragmento = fragmento;
+            _crear = crear;
+            Disparada = false;
+        }
+
+        private void Revisar(DbCommand command)
+        {
+            if (_fragmento is null || _crear is null || !command.CommandText.Contains(_fragmento, StringComparison.Ordinal))
+                return;
+            var crear = _crear;
+            _fragmento = null;
+            _crear = null;
+            Disparada = true;
+            throw crear();
+        }
+
+        public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        {
+            Revisar(command);
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Revisar(command);
+            return ValueTask.FromResult(result);
+        }
+
+        public override InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+        {
+            Revisar(command);
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Revisar(command);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
+        {
+            Revisar(command);
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    // SqlException no tiene constructor público: mismo armado por reflexión que TransientDbUnavailableMiddlewareTests.
+    private static SqlException CrearSqlException(int numero, string mensaje)
+    {
+        var coleccion = typeof(SqlErrorCollection).GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance, null, Type.EmptyTypes, null)!
+            .Invoke(null);
+        var error = typeof(SqlError).GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance, null,
+                [typeof(int), typeof(byte), typeof(byte), typeof(string), typeof(string), typeof(string), typeof(int), typeof(Exception)], null)!
+            .Invoke([numero, (byte)0, (byte)0, "qa", mensaje, "qa", 0, null]);
+        typeof(SqlErrorCollection).GetMethod("Add", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(coleccion, [error]);
+        return (SqlException)typeof(SqlException).GetMethod("CreateException", BindingFlags.NonPublic | BindingFlags.Static, null,
+                [typeof(SqlErrorCollection), typeof(string)], null)!
+            .Invoke(null, [coleccion, "7.0.0.0"])!;
+    }
 
     private sealed class UsuarioFalso : ICurrentUserService
     {
@@ -754,13 +984,15 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
     {
         public List<string> PorRol { get; } = [];
         public List<string> Titulos { get; } = [];
+        public List<string> Mensajes { get; } = [];
 
+        // Solo registra: el servicio avisa dentro de un try/catch que se tragaría una aserción hecha acá (las pruebas afirman afuera).
         public Task CrearNotificacionParaRolAsync(string rol, TipoNotificacion tipo, string titulo, string mensaje,
             string? url = null, PrioridadNotificacion prioridad = PrioridadNotificacion.Media)
         {
             PorRol.Add(rol);
             Titulos.Add(titulo);
-            Assert.DoesNotContain(Clave, mensaje);
+            Mensajes.Add(mensaje);
             return Task.CompletedTask;
         }
 

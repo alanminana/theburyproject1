@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.ViewModels;
 
@@ -215,6 +216,42 @@ public class MercadoLibreDashboardServiceTests
         Assert.False(vm.Conexion.ModoSimulacion);
         // Sincronización real activa debe disparar alerta.
         Assert.Contains(vm.Alertas, a => a.Titulo == "Sincronización real activa");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Dashboard_en_modo_real_avisa_las_ordenes_simuladas_sin_resolver(bool modoSimulacion)
+    {
+        // Una orden operativa simulada con venta y sin liquidar (el conteo de P6) que quedó después de activar: en real no se liquida ni se ignora.
+        var (servicio, factory) = BuildServicio();
+        var cuentaId = await SembrarCuentaAsync(factory);
+        await SembrarConfigAsync(factory, modoSimulacion, cuentaId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");   // la venta no hace falta para contar
+            ctx.MercadoLibreOrders.Add(new MercadoLibreOrder
+            {
+                AccountId = cuentaId, MeliOrderId = 88001, Status = "paid", VentaId = 999,
+                EstadoInterno = MercadoLibreOrderEstadoInterno.VentaCreada, RawJson = "{\"simuladaOperativaLocal\":true}"
+            });
+            await ctx.SaveChangesAsync();
+        }
+
+        var vm = await servicio.GetDashboardAsync();
+
+        var alerta = vm.Alertas.SingleOrDefault(a => a.Titulo == "Órdenes simuladas sin resolver");
+        if (modoSimulacion)
+        {
+            Assert.Null(alerta);   // en simulación se liquidan normalmente; P6 ya las muestra en la vista previa
+            Assert.Equal(0, vm.Conexion.OrdenesSimuladasSinResolver);
+            return;
+        }
+        Assert.NotNull(alerta);
+        Assert.Equal(MercadoLibreAlertaSeveridad.Error, alerta.Severidad);
+        Assert.Equal(1, alerta.Contador);
+        Assert.Equal("Configuracion", alerta.LinkAccion);
+        Assert.Contains("volvé a simulación", alerta.Descripcion);
     }
 
     // ------------------------------------------------------------------

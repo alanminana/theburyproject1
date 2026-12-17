@@ -196,6 +196,10 @@ public class MercadoLibreModoRealHttpTests(CustomWebApplicationFactory factory) 
         });
         Assert.Equal(HttpStatusCode.Redirect, volver.StatusCode);
         Assert.True(await ModoSimulacionAsync());
+        // Límite de esta base (SQLite): la vuelta a simulación es un ExecuteUpdate y SqliteRowVersionRotationInterceptor solo rota el
+        // RowVersion en SaveChanges, así que acá un Guardar con el formulario de arriba (abierto en real) no se rechazaría. En SQL Server la
+        // columna rowversion rota en cada UPDATE: ese caso lo prueba
+        // MercadoLibreModoSqlServerTests.GuardarConUnFormularioAbiertoAntesDeVolver_SeRechazaConElAvisoDeConcurrencia.
 
         Assert.Equal(new[] { MercadoLibreModoService.AccionActivar, MercadoLibreModoService.AccionVolver },
             (await EventosAsync(superId)).Select(e => e.Accion));
