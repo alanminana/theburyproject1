@@ -3407,3 +3407,30 @@ respuesta vieja cambia lo que se ve, tampoco durante la espera de 400 ms antes d
 
 **NO VALIDADO.** Un 400 real del servidor en la instancia (no hay un caso sembrado que lo provoque) y el wizard embebido de Venta con un
 error real (usa el mismo JS; lo cubre `credito-embebido-inicializacion.spec.js` sin errores).
+
+## Contraste de consistencia del índice con el código (2026-12-17)
+
+Las ocho inconsistencias halladas al armar el índice, contrastadas con el código y el `git log` de `origin/main` (`799e8f0a`).
+Solo se corrige lo que prueban el código, los commits o el texto literal de este historial; una fase del pipeline o una
+aceptación visual no se deducen del código. Las secciones anteriores no se reescriben.
+
+- **Seguridad.** El cierre del 2026-11-24 y la falta de `impeccable polish` (2026-12-14) son estados de proceso. Cambios
+  posteriores ya registrados (`6531eb05`, `c259a7b6`, `30f5d2e1`). Sin cambios.
+- **Reportes / `Index`.** `0197231d` (2026-12-12, UI 4) reescribió la vista después del cierre técnico del 2026-11-24; la
+  variante sin `reportes.stock` sigue (`puedeVerStock`). Vale REQUIERE AJUSTE.
+- **Devolución / `Detalles`, `NotasCredito`.** «Sin integrar» (GLOB-00) quedó viejo: `26248914` y `d577eb9a` entraron a
+  `main` con #397 (`648e00d5`, 2026-12-11); correcciones hasta `8988d17a` (2026-12-16). Sin cierre registrado.
+- **Órdenes de compra / `Details`.** El pendiente «Details 390/1024» (`2f129f5f`) lo retiró `d9ac7ec0` el mismo día al
+  registrar la validación; `72f1a30d` exige `update`/`receive` en la vista, con prueba HTTP. La validación visual no se
+  prueba con código.
+- **Contratos.** «Sin cierre registrado» y «diferido» (GLOB-00) son anteriores a `c1c20fa3` (2026-12-13), que reescribió
+  las tres carpetas; siguieron `32b2adfd` y `2fda031e` (2026-12-14). REQUIERE AJUSTE consta en `## Cierre técnico integral
+  (2026-12-13)`. `5e10ae46` (2026-12-16, contrato en dólares) tocó `Preparar.cshtml`.
+- **Listas de precio.** `c136816d` (2026-11-27) reescribió `Index`, `Form`, `Precios` y `FijarPrecio` en la rama de la
+  modernización de Inventario (#384, `5823ce82`, 2026-11-28), cuyo alcance literal incluye «listas de precios» y que figura
+  aprobada visualmente el 2026-11-28. El cierre técnico del 2026-11-24 era solo de `Index` y anterior. Fila del índice corregida.
+- **Tabla inicial.** Registro histórico incompleto; el índice suma los módulos faltantes y la modernización reemplaza
+  Catálogo y Stock (`0492004a`…`4995cac6`, 2026-11-27/28).
+- **Fotos de Mercado Libre.** El pendiente de `## Estabilización integral (2026-12-13)` lo resolvió `e2bb627b`
+  (2026-12-15): `img-src` admite solo `https://http2.mlstatic.com` (`Security/Csp.cs`), con `CspHttpTests` y
+  `e2e-js/mercadolibre-imagenes.spec.js`.

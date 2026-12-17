@@ -36,6 +36,7 @@
       "PowerShell(git push * HEAD:refs/heads/main*)",
       "Bash(dotnet ef migrations remove*)",
       "PowerShell(dotnet ef migrations remove*)",
+      "Bash(dotnet ef database *)",
       "PowerShell(dotnet ef database *)",
       "Bash(*192.168.50.162*)",
       "PowerShell(*192.168.50.162*)",

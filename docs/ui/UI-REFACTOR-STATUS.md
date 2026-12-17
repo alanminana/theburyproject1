@@ -46,7 +46,7 @@ acotada («acotada» en la tabla) no cambia el estado.
 | Cliente | `Details` | ✅ Cerrado (2026-09-25); acotada 2026-12-10 | `## Cliente / Details — cerrado (serie CLIENTE-DETAILS-TABS)` |
 | Cliente | `Create`, `Edit`, drawer de edición, `Delete` | ver historial (auditadas) | `` ### Cliente / cierre de módulo — barrido `/ui-module` (2026-09-25) `` |
 | Inventario | Catálogo, diálogos, ficha, unidades, movimientos, Kardex, alertas, lotes | ✅ Cerrado (aprobado el 2026-11-28; reemplaza Catálogo y Stock de 2026-09-25) | `` ## Inventario — modernización integral (2026-11-27, rama `task/inventario-modernizacion-20261127`; aprobada visualmente el 2026-11-28) `` |
-| Listas de precio | `Index`, `Create`, `Edit`, `Precios`, Fijar precio | ✅ Cerrado técnico (2026-11-24); ayuda 2026-11-27 | Tabla inicial |
+| Listas de precio | `Index`, `Create`, `Edit`, `Precios`, Fijar precio | ✅ Cerrado (aprobado el 2026-11-28 con la modernización de Inventario, #384; reemplaza el cierre técnico de `Index` del 2026-11-24); ayuda 2026-11-27 | `` ## Inventario — modernización integral (2026-11-27, rama `task/inventario-modernizacion-20261127`; aprobada visualmente el 2026-11-28) ``; ayuda: Tabla inicial |
 | Proveedor | `Index`, `Details`, drawers, eliminar | ✅ Cerrado (2026-09-25; pasadas 2026-10-13); acotada 2026-12-15 | `` ## Proveedor — cierre de módulo `/ui-module proveedores` (2026-09-25, sin commit) `` |
 | Órdenes de compra | `Index`, `Create`/`Edit`, `Delete` | REQUIERE AJUSTE (2026-12-11) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)` |
 | Órdenes de compra | `Details` con recepción | ver historial | `### OrdenCompra/Details + Recepcionar unificados (2026-09-25)`; `### Integración final de la segunda tanda (2026-12-11)` |
@@ -60,7 +60,7 @@ acotada («acotada» en la tabla) no cambia el estado.
 | Mora | `Index`, `Alertas` | ✅ Cerrado técnico (2026-11-24) | Tabla inicial |
 | Mora | `ClientesMora`, `ConfiguracionExpandida`, `FichaCliente`, `Logs` | ver historial (sin cierre registrado) | `## GLOB-04 — helpers, anti doble envío, Mora y QA visual (2026-12-10)` |
 | Devolución | `Index` | ✅ Cerrado técnico (2026-11-24); acotada 2026-10-29 | Tabla inicial |
-| Devolución | `Detalles`, `NotasCredito` | ver historial | `## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)` |
+| Devolución | `Detalles`, `NotasCredito` | ver historial (integradas en `main` por #397, 2026-12-11; sin cierre registrado) | `## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)`; `## Contraste de consistencia del índice con el código (2026-12-17)` |
 | Dashboard | `Index` | ✅ Cerrado (2026-11-24); tarjeta de cotizaciones: ✅ Cerrado técnico (2026-11-28) | `` ### Dashboard / Index — cierre de módulo `/ui-module dashboard` (2026-09-24, sin commit) `` |
 | Home | `Privacy` (`Index` eliminada el 2026-12-13) | ver historial (sin cierre registrado) | `## Última tanda de modernización (2026-12-13)` |
 | Configuración | `ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares`; notas de dolarización (`AlertaStock`, `ValoracionStock`, `Reporte/Ventas`) | ✅ Cerrado técnico (2026-11-28); falta aceptación visual | Tabla inicial |
