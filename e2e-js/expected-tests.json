@@ -12,6 +12,7 @@
   "credito-cuotas-enteras.spec.js": 5,
   "credito-detalle-cuota-angosto.spec.js": 4,
   "credito-embebido-inicializacion.spec.js": 16,
+  "credito-simulacion-errores.spec.js": 7,
   "credito-t3.spec.js": 17,
   "css-global-encabezados.spec.js": 8,
   "cxp-envios.spec.js": 22,

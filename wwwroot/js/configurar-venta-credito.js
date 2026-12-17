@@ -268,6 +268,14 @@
         function hide(el) { el?.classList.add('hidden'); }
 
         let simulacionTimer = null;
+        // Pedido de simulación en vuelo: una simulación nueva (o una entrada que ya no se simula) lo cancela.
+        let simulacionEnCurso = null;
+        // Tiempo máximo de espera de /Credito/SimularPlanVenta: sin respuesta, el plan queda en error y no «Calculando…» para siempre.
+        // data-simulacion-timeout-ms en el contenedor [data-credito-config] lo acorta (pruebas); por defecto 15 s.
+        const timeoutConfigurado = Number(root.querySelector('[data-credito-config]')?.dataset.simulacionTimeoutMs);
+        const SIMULACION_TIMEOUT_MS = timeoutConfigurado > 0 ? timeoutConfigurado : 15000;
+        // Importes del resumen cuando no hay plan calculado: ni «Calculando…» ni «$ 0,00», que sugeriría un saldo calculado.
+        const SIN_PLAN = '—';
 
         // CSR-ML6: números de cuota (1-based) marcados "sin recargo" en la metadata del plan
         // (data.cuotasSinRecargo), la misma autoridad que ya pinta #plan-cuotas-sin-recargo.
@@ -418,6 +426,7 @@
             // vuelo de la cantidad anterior tampoco se pinta.
             if (Number.isNaN(cuotas)) {
                 simulacionToken++;
+                cancelarSimulacionEnCurso();
                 resetPlanResumen();
                 marcarCuotasNoEnteras(true);
                 if (planError) {
@@ -429,11 +438,16 @@
             marcarCuotasNoEnteras(false);
 
             if (totalVenta <= 0 || cuotas <= 0) {
+                simulacionToken++;
+                cancelarSimulacionEnCurso();
                 resetPlanResumen();
                 return;
             }
 
             const token = ++simulacionToken;
+            cancelarSimulacionEnCurso();
+            const propia = new AbortController();
+            simulacionEnCurso = propia;
             hide(planError);
             show(planSimulando);
             deshabilitarConfirmar(true);
@@ -455,11 +469,15 @@
                 if (billetes || anticipoMixto()) params.set('anticipoBilleteUsd', (parseFloat(txtAnticipoUsd?.value) || 0).toString());
                 if (anticipoMixto()) params.set('anticipoMixto', 'true');
 
-                const resp = await fetch(`/Credito/SimularPlanVenta?${params}`);
+                const resp = await fetch(`/Credito/SimularPlanVenta?${params}`, {
+                    signal: AbortSignal.any([propia.signal, AbortSignal.timeout(SIMULACION_TIMEOUT_MS)])
+                });
                 if (token !== simulacionToken) return; // superada por una simulación más nueva
 
                 if (!resp.ok) {
                     const body = await resp.json().catch(() => null);
+                    if (token !== simulacionToken) return; // un error que llega tarde no pisa la simulación vigente
+                    mostrarPlanNoDisponible();
                     mostrarErrorPlan(body?.error || 'No se pudo calcular el plan. Revisá los valores ingresados.');
                     return;
                 }
@@ -472,11 +490,30 @@
                 actualizarSemaforo(data);
                 deshabilitarConfirmar(false);
 
-            } catch {
+            } catch (error) {
+                // Cancelada por una simulación más nueva: el token ya cambió y la vigente pinta su propio resultado.
                 if (token !== simulacionToken) return;
-                mostrarErrorPlan('No se pudo contactar al servidor para calcular el plan. Reintentá.');
+                mostrarPlanNoDisponible();
+                mostrarErrorPlan(error?.name === 'TimeoutError'
+                    ? 'El cálculo del plan está tardando demasiado. Reintentá en unos segundos.'
+                    : 'No se pudo contactar al servidor para calcular el plan. Reintentá.');
             } finally {
                 if (token === simulacionToken) hide(planSimulando);
+                if (simulacionEnCurso === propia) simulacionEnCurso = null;
+            }
+        }
+
+        function cancelarSimulacionEnCurso() {
+            simulacionEnCurso?.abort();
+            simulacionEnCurso = null;
+        }
+
+        // Error de la simulación: no queda a la vista un plan calculado con otros valores ni el «Calculando…» del saldo.
+        function mostrarPlanNoDisponible() {
+            resetPlanResumen();
+            for (const el of [txtMontoFin, planCuotasLabel, planCuotaEstimada, planTasa, planInteres, planPrecioFinal, planAnticipo, planCapital,
+                planGastos, planTotal, revTotal, revCuota, revPrecioFinal, revAnticipo, revSaldo, revTasa, revInteres, revGastos]) {
+                if (el) el.textContent = SIN_PLAN;
             }
         }
 
