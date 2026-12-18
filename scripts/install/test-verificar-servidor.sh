@@ -109,4 +109,18 @@ no "salto previo a una cadena que NO se puede leer -> falla cerrado" docker_user
 unset -f fw_dump_chain
 no "sin funcion de lectura de cadenas, un salto previo a otra cadena -> falla cerrado" docker_user_alcanza_cadena "$(fx '-A DOCKER-USER -j EARLY' "$J")" BURY-ERP-PROV
 no "salto previo CONDICIONAL a otra cadena -> falla cerrado" docker_user_alcanza_cadena "$(fx '-A DOCKER-USER -s 10.0.0.0/8 -j EARLY' "$J")" BURY-ERP-PROV
+# ---- V24: ADMIN_PASSWORD en el .env (corrida completa con un docker FALSO: todo lo demas falla o se omite, solo se mira V24)
+mkdir -p "$T/vbin" "$T/vbk"; printf '#!/usr/bin/env bash\nexit 0\n' >"$T/vbin/docker"; chmod +x "$T/vbin/docker"
+vcorrer() { PATH="$T/vbin:$PATH" timeout 180 bash "$HERE/verificar-servidor.sh" --project bury-tvs --env-file "$1" --ca "$T/no-existe.crt" --sudo-cmd false "${@:2}" 2>&1; }
+printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=sintetica-v24-sintetica\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+o1=$(vcorrer "$T/v.env"); o2=$(vcorrer "$T/v.env" --cierre)
+si "V24: con ADMIN_PASSWORD en el .env y sin --cierre -> WARN" grep -q '^WARN  V24 ' <<<"$o1"
+si "V24: con ADMIN_PASSWORD en el .env y --cierre -> FAIL" grep -q '^FAIL  V24 ' <<<"$o2"
+no "V24: nunca imprime la contrasena" grep -q 'sintetica-v24-sintetica' <<<"$o1$o2"
+printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+si "V24: ADMIN_PASSWORD vacia (ya quitada) con --cierre -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
+printf 'ERP_DOMAIN=erp.invalid\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+si "V24: sin la clave ADMIN_PASSWORD -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
+no "la ayuda no trae valores del laboratorio (tbp-prov, BURY-ERP-PROV, 192.168.50.)" bash -c 'bash "$1" --help | grep -qE "theburyproject-prov|BURY-ERP-PROV|192\.168\.50\."' _ "$HERE/verificar-servidor.sh"
+
 echo; echo "verificar-servidor tests: $PASS PASS, $FAIL FAIL"; (( FAIL == 0 ))

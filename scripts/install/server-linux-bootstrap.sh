@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara un Ubuntu Server 22.04/24.04 (la VM de Hyper-V de Windows Server, o cualquier Linux) como anfitrion de TheBuryProject:
+# Prepara un Ubuntu Server LTS (24.04 o 26.04; Docker Engine tambien admite 22.04) como anfitrion de TheBuryProject:
 # Docker Engine + Compose v2, firewall de los puertos publicados, cierre ordenado de SQL Server y, opcionalmente, Tailscale.
 # NO instala el ERP (eso es scripts/install/install.sh) ni toca datos. Es idempotente.
 #
@@ -111,7 +111,7 @@ if [[ -n "$ADMIN_FROM" && ( $NO_UFW -eq 0 ) && -n "$ssh_ip" ]]; then
   ip_in_list "$ssh_ip" "$ADMIN_FROM" || die "tu sesion SSH actual ($ssh_ip) no esta dentro de --admin-from ($ADMIN_FROM): ufw te dejaria sin acceso. Agregala o usa --no-ufw"
 fi
 [[ -f /etc/os-release ]] && . /etc/os-release
-[[ "${ID:-}" == ubuntu ]] || log "AVISO: sistema no Ubuntu (${ID:-?}); el script esta pensado para Ubuntu 22.04/24.04"
+[[ "${ID:-}" == ubuntu ]] || log "AVISO: sistema no Ubuntu (${ID:-?}); el script esta pensado para Ubuntu Server LTS (24.04 o 26.04)"
 export DEBIAN_FRONTEND=noninteractive
 
 # ---------------------------------------------------------------- 1. paquetes base

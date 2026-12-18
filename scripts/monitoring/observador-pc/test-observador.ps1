@@ -137,5 +137,16 @@ try {
     Assert-Eq 'los tipos son independientes' ($null -eq (Get-ObsMarkerAge $tmp 'files' $now)) 'True'
 } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
 
+# Instalador (solo en el repositorio; la carpeta instalada no lo copia): sin valores de ningun servidor y datos obligatorios con -Ip
+$inst = Join-Path $PSScriptRoot 'instalar-observador.ps1'
+if (Test-Path -LiteralPath $inst) {
+    $tmpInst = Join-Path ([IO.Path]::GetTempPath()) ('obs-inst-' + [guid]::NewGuid())
+    $msg = ''
+    try { & $inst -Dir $tmpInst -Ip 192.0.2.10 -Domain 'erp.ejemplo' | Out-Null } catch { $msg = $_.Exception.Message }
+    Assert-Eq 'instalador: -Ip sin -SshUser ni -Gateway se rechaza' (($msg -like '*-SshUser*') -and ($msg -like '*-Gateway*')) 'True'
+    Assert-Eq 'instalador: el rechazo ocurre antes de crear la carpeta' (Test-Path -LiteralPath $tmpInst) 'False'
+    Assert-Eq 'instalador: sin valores del laboratorio (tbp-prov, snowsh, 192.168.50.x)' ((Get-Content -LiteralPath $inst -Raw) -match 'tbp-prov|snowsh|192\.168\.50\.') 'False'
+}
+
 if ($script:fails) { Write-Output "$($script:fails) FALLA(S)"; exit 1 }
 Write-Output 'OK'

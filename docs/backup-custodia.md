@@ -110,14 +110,15 @@ Si el `.enc` se crea con openssl: `openssl enc -aes-256-cbc -pbkdf2 -iter 600000
 | Qué | Frecuencia | Cómo | Quién alerta |
 |---|---|---|---|
 | Custodia (reglas C01-C10) | semanal (cron/tarea) | `check-custody.sh --quiet` | `backup.custody` (monitor): CRITICAL si falla; warning 8 d / critical 15 d sin corrida |
-| Restore desde el remoto | mensual (a mano o cron propio, ver abajo) | `restore-test.sh --offsite` | `backup.offsite-restore-test`: CRITICAL si falla; warning 35 d / critical 45 d |
+| Restore desde el remoto | mensual (`install-schedule.sh --offsite-restore-test-dom N`, ver abajo) | `restore-test.sh --offsite` | `backup.offsite-restore-test`: CRITICAL si falla; warning 35 d / critical 45 d |
 | Restore local | semanal | `restore-test.sh` | `backup.restore-test` (ya existente) |
 | Copia externa verificada | cada corrida | `backup.sh` | `backup.offsite-sql` / `backup.offsite-files` (ya existentes) |
 | **Ensayo humano de recuperación** | semestral y al cambiar de custodio | con solo A + B (sin acceso al servidor) descifrar el paquete y una muestra del remoto | manual |
 | Custodia B sigue legible | semestral | abrir el medio, comprobar el `sha256` | manual |
 
-Cron mensual sugerido (no se instala solo: es pesado y baja un full completo):
-`30 6 1 * *  <usuario>  cd <repo> && /bin/bash scripts/backup/restore-test.sh --offsite >/dev/null 2>>/var/log/bury-backup-errors.log`.
+Prueba mensual: no se programa sola (es pesada y baja un full completo). Con la copia externa ya configurada y probada a mano una vez, agregarla
+al cron de la instalación con la misma programación de siempre más `--offsite-restore-test-dom N` (día 1 a 28, 4 h después del full):
+`sudo scripts/backup/install-schedule.sh --install --user <usuario> --project <proyecto> --env-file <ruta absoluta del .env> --offsite-restore-test-dom 1`.
 
 ### Cómo cubre las alertas el monitor (`scripts/monitoring/monitor.py`)
 
@@ -145,7 +146,8 @@ Probado con un `docker` falso (`scripts/backup/test-offsite-restore-test.sh`, 24
 - **`custody` (8/15 d) y `offsite-restore-test` (35/45 d) alertan si no se programan.** `backup.custody` está habilitada por defecto: sin `check-custody.sh` programado,
   tras la gracia inicial pasa a WARNING a los 8 días y CRITICAL a los 15. `backup.offsite-restore-test` se activa sola (`"auto"`) en cuanto existe `offsite-sql.json`, y
   **no tiene cron automático**: sin programarla a mano alerta a los 35/45 días. Si no se va a usar alguna, desactivarla explícitamente en la config (`"enabled": false`).
-- `install-schedule.sh` y `install-windows.ps1` programan `check-custody.sh` (semanal); el restore desde el remoto hay que agregarlo (cron mensual sugerido arriba).
+- `install-schedule.sh` y `install-windows.ps1` programan `check-custody.sh` (semanal); el restore desde el remoto se agrega con
+  `install-schedule.sh --offsite-restore-test-dom N` (ver arriba).
 
 ## 8. Rotación
 

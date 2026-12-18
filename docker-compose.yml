@@ -1,5 +1,6 @@
 # TheBuryProject - stack Docker (ERP + SQL Server).
-# Uso:  cp .env.example .env   (editar secretos)   y luego   docker compose up -d --build
+# Instalacion en un servidor: scripts/install/install.sh (genera el .env y despliega con scripts/deploy/deploy.sh una imagen ERP_IMAGE
+# con tag de release); runbook: docs/instalacion-definitiva.md. No usar `up -d --build` en un servidor (AGENTS.md, docs/operacion-servidor-ubuntu.md).
 # Desarrollo: agregar  -f docker-compose.yml -f docker-compose.dev.yml  (ver docker-compose.dev.yml)
 
 name: theburyproject

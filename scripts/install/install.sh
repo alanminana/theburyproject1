@@ -66,7 +66,8 @@ case "$LICENSE_MODE" in
   commercial) [[ -n "$AUTOMAPPER_KEY" ]] || die $EX_USAGE "--license commercial requiere --automapper-key" ;;
   *) die $EX_USAGE "--license debe ser community|commercial" ;;
 esac
-[[ -z "$FISCAL_V2_DESDE" ]] || valid_fiscal_v2_desde "$FISCAL_V2_DESDE" \n  || die $EX_USAGE "--fiscal-v2-desde invalido: instante ISO-8601 con zona (p. ej. 2026-12-01T03:00:00Z = 00:00 de Argentina); la app no arrancaria"
+[[ -z "$FISCAL_V2_DESDE" ]] || valid_fiscal_v2_desde "$FISCAL_V2_DESDE" \
+  || die $EX_USAGE "--fiscal-v2-desde invalido: instante ISO-8601 con zona (p. ej. 2026-12-01T03:00:00Z = 00:00 de Argentina); la app no arrancaria"
 [[ "$BACKUP_DIR_ARG" == /* ]] || die $EX_USAGE "--backup-dir debe ser una ruta absoluta"
 [[ "$BACKUP_DIR_ARG" =~ ^/[A-Za-z0-9_./-]+$ ]] || die $EX_USAGE "--backup-dir tiene caracteres no soportados (usar letras, digitos, _ . / -)"
 
@@ -85,6 +86,11 @@ rand_password() { # rand_password N -> garantiza mayuscula, minuscula y digito (
     p=$(rand_alnum "$n")
     [[ "$p" =~ [A-Z] && "$p" =~ [a-z] && "$p" =~ [0-9] ]] && { printf '%s' "$p"; return; }
   done
+}
+
+abs_path() { # abs_path RUTA -> ruta absoluta (sin resolver enlaces): el cron corre desde el clon, no desde el directorio actual
+  local p=$1
+  if [[ "$p" == /* ]]; then printf '%s' "$p"; else printf '%s/%s' "$(pwd)" "${p#./}"; fi
 }
 
 set_env_value() { # set_env_value ARCHIVO CLAVE VALOR  (reemplaza la linea CLAVE=...; valor por ENVIRON, sin interpretar nada)
@@ -121,8 +127,8 @@ generate_env() {
   set_env_value "$tmp" BACKUP_DIR "$BACKUP_DIR_ARG"
   # P-02 / P6: fecha real de puesta en marcha de CriterioFiscal V2. Vacio = V1. Solo se escribe si el propietario la indico.
   [[ -z "$FISCAL_V2_DESDE" ]] || set_env_value "$tmp" FISCAL_CRITERIO_V2_DESDE "$FISCAL_V2_DESDE"
-  # Solo copias locales (decision de despliegue): sin destino externo no se exige copia offsite. Para activarla despues:
-  # BACKUP_REMOTE=secure:erp y BACKUP_REQUIRE_OFFSITE=true (docs/offsite-monitoring-activacion.md).
+  # Solo copias locales al instalar: sin destino externo no se exige copia offsite. Para activarla despues (con el destino ya probado
+  # con restore-test.sh --offsite): BACKUP_REMOTE=secure:erp y BACKUP_REQUIRE_OFFSITE=true (docs/instalacion-definitiva.md, N-13).
   set_env_value "$tmp" BACKUP_REQUIRE_OFFSITE "false"
   # preflight.sh rechaza cualquier .env que contenga la palabra CHANGE_ME, tambien en comentarios: la plantilla la usa
   # en sus textos de ayuda, asi que esas lineas de comentario no se copian al .env generado.
@@ -289,7 +295,10 @@ export_caddy_ca
 
 if (( SCHEDULE )); then
   if [[ "$(uname -s)" == Linux* ]] && ! grep -qi microsoft /proc/version 2>/dev/null; then
-    sudo bash "$REPO_DIR/scripts/backup/install-schedule.sh" --install --user "$(id -un)" || log WARN "no se pudo instalar el cron de backups"
+    # El cron lleva el proyecto Compose y el .env de ESTA instalacion: sin ellos, con --project/--env-file propios, los respaldos
+    # apuntarian al proyecto por defecto (theburyproject) y al .env del clon.
+    sudo bash "$REPO_DIR/scripts/backup/install-schedule.sh" --install --user "$(id -un)" --project "$DP_PROJECT" --env-file "$(abs_path "$DP_ENV_FILE")" \
+      || log WARN "no se pudo instalar el cron de backups (repetir: sudo bash scripts/backup/install-schedule.sh --install --user $(id -un) --project $DP_PROJECT --env-file <ruta absoluta del .env>)"
   else
     log WARN "--schedule solo aplica a Linux; en Windows/WSL usar scripts/install/install-windows.ps1"
   fi
@@ -301,7 +310,13 @@ echo "ERP:      https://$DOMAIN   (los clientes deben resolver '$DOMAIN' y confi
 echo "Imagen:   $IMAGE"
 if (( ENV_GENERATED )); then
   echo
-  echo "Ahora: 1) guardar el archivo $DP_ENV_FILE completo en el gestor de contrasenas (sin el no se puede recuperar el sistema)."
-  echo "       2) entrar, cambiar la password, y luego quitar ADMIN_PASSWORD del .env y ejecutar: docker compose -p $DP_PROJECT rm -f migrate"
+  echo "Ahora, en este orden (docs/instalacion-definitiva.md, N-09 y N-10):"
+  echo "  1) guardar el archivo $DP_ENV_FILE completo en el gestor de contrasenas (sin el no se puede recuperar el sistema);"
+  echo "  2) cerrar el credito con scripts/install/cerrar-credito-inicial.py (usa ADMIN_PASSWORD del .env: ANTES de cambiarla);"
+  echo "  3) entrar, aceptar los Terminos con el nombre real y cambiar la password;"
+  echo "  4) quitar ADMIN_PASSWORD del .env y ejecutar: docker compose -p $DP_PROJECT rm -f migrate"
 fi
-echo "Siguiente: docs/instalacion-servidor.md (clientes, DNS/VPN, backups programados) y docs/puesta-en-marcha-p07-p02.md (cuentas reales, V2, verificacion)."
+if ! grep -qE '^BACKUP_REMOTE=.+' "$DP_ENV_FILE" 2>/dev/null; then
+  echo "Pendiente: copia externa sin configurar (solo copias locales). Configurarla y probarla antes del piloto (docs/instalacion-definitiva.md, N-13)."
+fi
+echo "Siguiente: docs/instalacion-definitiva.md (runbook de la instalacion limpia: verificacion, respaldos, monitoreo, cuentas y carga inicial)."

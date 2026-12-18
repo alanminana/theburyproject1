@@ -16,13 +16,17 @@
 #           COMPOSE_PROJECT_NAME=PROYECTO y los archivos se llaman bury-backup-<sufijo> (theburyproject-prod -> /etc/cron.d/bury-backup-prod,
 #           /etc/logrotate.d/bury-backup-prod, /var/log/bury-backup-prod-errors.log): una segunda instalacion NO pisa el cron de la primera.
 #           --install se NIEGA a reemplazar un cron que apunta a OTRO clon del repo.
+#           --env-file RUTA  .env de ESTA instalacion (ruta absoluta) cuando no es el .env del clon: el cron lleva COMPOSE_ENV_FILES=RUTA
+#           (los scripts de backup y Compose leen la configuracion de ahi). Sin la opcion, el .env del clon, como hasta ahora.
+#           --offsite-restore-test-dom N  (1-28, opcional) agrega la prueba de restore DESDE LA COPIA EXTERNA (restore-test.sh --offsite)
+#           el dia N de cada mes, 4 h despues del full. Solo con la copia externa ya configurada y probada a mano una vez.
 # Programa:  full+archivos diario | log de transacciones cada N min | prueba de restore semanal | verificacion de custodia semanal
-#            (check-custody.sh, solo lectura; la prueba de restore DESDE la copia externa -restore-test.sh --offsite- NO se programa
-#            sola: es pesada, se agrega a mano mensualmente cuando haya copia externa, ver docs/backup-custodia.md).
+#            (check-custody.sh, solo lectura) | con --offsite-restore-test-dom, prueba de restore desde la copia externa mensual
+#            (restore-test.sh --offsite: pesada; sin la opcion NO se programa, ver docs/backup-custodia.md).
 # Los nombres de archivo de backup usan siempre UTC; solo los HORARIOS de cron usan la hora local del servidor.
 set -Eeuo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-ACTION="" FULL_AT="02:30" LOG_EVERY=15 RT_DAY=0 RUN_USER=root PROJECT="" LOG_OFFSET=0
+ACTION="" FULL_AT="02:30" LOG_EVERY=15 RT_DAY=0 RUN_USER=root PROJECT="" LOG_OFFSET=0 ENV_FILE_OPT="" OFFSITE_DOM="" ENV_FILE_SET=0 OFFSITE_SET=0
 while (( $# )); do
   case "$1" in
     --print|--print-logrotate|--install|--uninstall) ACTION="${1#--}"; shift ;;
@@ -32,11 +36,13 @@ while (( $# )); do
     --user) RUN_USER="${2:-}"; shift 2 ;;
     --project) PROJECT="${2:-}"; shift 2 ;;
     --log-offset) LOG_OFFSET="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    --env-file) ENV_FILE_OPT="${2:-}"; ENV_FILE_SET=1; shift 2 ;;
+    --offsite-restore-test-dom) OFFSITE_DOM="${2:-}"; OFFSITE_SET=1; shift 2 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     *) echo "argumento desconocido: $1" >&2; exit 1 ;;
   esac
 done
-[[ -n "$ACTION" ]] || { sed -n '2,24p' "$0"; exit 1; }
+[[ -n "$ACTION" ]] || { sed -n '2,29p' "$0"; exit 1; }
 [[ "$FULL_AT" =~ ^([01][0-9]|2[0-3]):([0-5][0-9])$ ]] || { echo "--full-at debe ser HH:MM" >&2; exit 1; }
 [[ "$LOG_EVERY" =~ ^[0-9]+$ ]] && (( LOG_EVERY >= 1 && LOG_EVERY <= 60 && 60 % LOG_EVERY == 0 )) || { echo "--log-every debe dividir 60 (1,2,3,5,10,15,20,30,60)" >&2; exit 1; }
 [[ "$LOG_OFFSET" =~ ^[0-9]+$ ]] && (( LOG_OFFSET < LOG_EVERY )) || { echo "--log-offset debe ser un entero entre 0 y --log-every menos 1" >&2; exit 1; }
@@ -44,6 +50,12 @@ done
 [[ "$RUN_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "--user invalido" >&2; exit 1; }
 [[ -z "$PROJECT" || "$PROJECT" =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || { echo "--project invalido (minusculas, digitos, - y _)" >&2; exit 1; }
 [[ "$REPO_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "la ruta del repo ($REPO_DIR) tiene caracteres no soportados en cron.d" >&2; exit 1; }
+# --env-file: ruta absoluta, sin '..' ni caracteres que cron.d o la linea de comandos interpreten (va literal en cada linea del cron)
+[[ ( $ENV_FILE_SET = 0 && -z "$ENV_FILE_OPT" ) || ( "$ENV_FILE_OPT" =~ ^/[A-Za-z0-9_./-]+$ && "$ENV_FILE_OPT" != *"/../"* && "$ENV_FILE_OPT" != */.. ) ]] \
+  || { echo "--env-file debe ser una ruta absoluta normalizada (letras, digitos, _ . / -)" >&2; exit 1; }
+[[ -z "$ENV_FILE_OPT" || "$ACTION" != install || -f "$ENV_FILE_OPT" ]] || { echo "--env-file: no existe $ENV_FILE_OPT" >&2; exit 1; }
+[[ ( $OFFSITE_SET = 0 && -z "$OFFSITE_DOM" ) || ( "$OFFSITE_DOM" =~ ^[0-9]{1,2}$ && 10#$OFFSITE_DOM -ge 1 && 10#$OFFSITE_DOM -le 28 ) ]] \
+  || { echo "--offsite-restore-test-dom debe ser un dia del mes entre 1 y 28" >&2; exit 1; }
 
 ROOT_PFX="${BURY_SCHEDULE_SANDBOX:-}"   # vacio en produccion
 # Sufijo de instancia: vacio para el proyecto por defecto (compatibilidad con las instalaciones existentes).
@@ -53,6 +65,8 @@ if [[ -n "$PROJECT" && "$PROJECT" != theburyproject ]]; then
   [[ "$SUF" =~ ^-[a-z0-9][a-z0-9_-]*$ ]] || { echo "--project no produce un sufijo valido" >&2; exit 1; }
 fi
 [[ -n "$PROJECT" ]] && PROJ_ENV="COMPOSE_PROJECT_NAME=$PROJECT "
+# El .env de la instalacion viaja en cada linea (como el proyecto): backup/lib.sh y Compose respetan COMPOSE_ENV_FILES.
+[[ -n "$ENV_FILE_OPT" ]] && PROJ_ENV+="COMPOSE_ENV_FILES=$ENV_FILE_OPT "
 FILE="$ROOT_PFX/etc/cron.d/bury-backup$SUF"
 LOGROTATE_FILE="$ROOT_PFX/etc/logrotate.d/bury-backup$SUF"
 ERR_LOG=/var/log/bury-backup$SUF-errors.log   # ruta que va en el cron (literal); el archivo real se prepara bajo $ROOT_PFX
@@ -62,6 +76,7 @@ if (( LOG_OFFSET > 0 )); then LOG_SPEC=$LOG_OFFSET; for (( m = LOG_OFFSET + LOG_
 HH=${FULL_AT%%:*}; MM=${FULL_AT##*:}; HH=$((10#$HH)); MM=$((10#$MM))
 RT_MM=$(( (MM + 60) % 60 )); RT_HH=$(( (HH + 2) % 24 ))
 CU_HH=$(( (HH + 3) % 24 ))   # custodia: una hora despues del restore-test
+OF_HH=$(( (HH + 4) % 24 ))   # restore-test desde la copia externa (mensual, opcional): despues de la custodia
 S="$REPO_DIR/scripts/backup"
 render() {
 cat <<CRON
@@ -80,6 +95,12 @@ $RT_MM $RT_HH * * $RT_DAY  $RUN_USER  cd $REPO_DIR && $PROJ_ENV/bin/bash $S/rest
 # verificacion de custodia de claves (solo lectura; publica monitor-status/custody.json; exit 11 = custodia insegura), semanal
 $RT_MM $CU_HH * * $RT_DAY  $RUN_USER  cd $REPO_DIR && $PROJ_ENV/bin/bash $S/check-custody.sh --quiet >/dev/null 2>>$ERR_LOG
 CRON
+if [[ -n "$OFFSITE_DOM" ]]; then
+cat <<CRON
+# prueba de restore DESDE LA COPIA EXTERNA (descarga, verifica y restaura en <db>_OffsiteRestoreTest; no toca la base real), mensual
+$RT_MM $OF_HH $((10#$OFFSITE_DOM)) * *  $RUN_USER  cd $REPO_DIR && $PROJ_ENV/bin/bash $S/restore-test.sh --offsite >/dev/null 2>>$ERR_LOG
+CRON
+fi
 }
 
 render_logrotate() {

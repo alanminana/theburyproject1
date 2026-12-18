@@ -24,7 +24,8 @@ caso() { # caso <descripcion> <modo> <clave> <rc esperado> <patron que debe apar
   local desc=$1 modo=$2 clave=$3 esperado=$4 debe=$5 nodebe=${6:-}
   printf '%s\nAUTOMAPPER_LICENSE_MODE=%s\nAUTOMAPPER_LICENSE_KEY=%s\n' "$BASE" "$modo" "$clave" >"$T/.env"
   local salida rc
-  salida="$(PATH="$T/bin:$PATH" DP_STATE_DIR="$T/estado" DP_LOG_DIR="$T/log" \
+  # DP_LABORATORIO=1: .env sintetico (correo .invalid, permisos por defecto); los controles de instalacion real: test-preflight-instalacion.sh
+  salida="$(PATH="$T/bin:$PATH" DP_STATE_DIR="$T/estado" DP_LOG_DIR="$T/log" DP_LABORATORIO=1 \
     bash "$AQUI/preflight.sh" --image imagen-sintetica:t208 --env-file "$T/.env" --project bury-t208 2>&1)"; rc=$?
   [[ $rc -eq $esperado ]] || { falla "$desc: salida $rc, se esperaba $esperado"; return; }
   grep -q -- "$debe" <<<"$salida" || { falla "$desc: falta «$debe»"; return; }

@@ -183,7 +183,8 @@ Las claves de descifrado y el material de recuperación **no** van junto a los r
 actuación ante compromiso en `docs/backup-custodia.md`. `scripts/backup/check-custody.sh` (semanal por cron/tarea) verifica permisos, archivos con aspecto de
 clave en `BACKUP_DIR`/destino offsite, secretos en logs, passwords crypt distintas y presencia de `BACKUP_REQUIRE_OFFSITE`; sale con 11 si falla y escribe
 `monitor-status/custody.json`. `restore-test.sh --offsite` baja el último full desde el remoto (pasando por crypt) y lo restaura en una base aislada
-`<db>_OffsiteRestoreTest`. `monitor.py` alerta `backup.custody` (8/15 d) y `backup.offsite-restore-test` (35/45 d; sin cron automático: programarlo mensual).
+`<db>_OffsiteRestoreTest`. `monitor.py` alerta `backup.custody` (8/15 d) y `backup.offsite-restore-test` (35/45 d; se programa mensual con
+`install-schedule.sh --offsite-restore-test-dom N`, [backup-custodia.md](backup-custodia.md)).
 
 ### 6.7 PC Windows como destino SFTP temporal (2026-11-26)
 
@@ -206,7 +207,7 @@ a las dos máquinas se lleva todo. El servidor sube cifrado (`crypt`) y la PC so
    con exit 6 en ~40 s (medido el 2026-11-26). Si la PC estaba apagada a las 03:00, la base pendiente se repone con la siguiente copia de logs, pero el tar de
    archivos espera a la próxima corrida `all`/`files` (o ejecutarla a mano).
 4. **Regenerar el paquete de recuperación** (`recovery-package.sh create`) y llevar copia fuera del servidor: sin las passwords crypt las copias no se leen.
-5. Programar `restore-test.sh --offsite` mensual (basta el crontab del usuario del servidor).
+5. Programar `restore-test.sh --offsite` mensual: `install-schedule.sh --offsite-restore-test-dom N` ([backup-custodia.md](backup-custodia.md)).
 6. Alertas: el observador de la PC (`instalar-observador.ps1 -DestinoRuta E:ury-respaldo-pc\datos\erp`) avisa si el servicio cae, si dejan de llegar los logs
    (45 min), si falta la copia diaria (27 h) y por espacio (80 % / 95 % del tope). El monitor del servidor marca además `backup.offsite-*` y `backup.run-*`.
 

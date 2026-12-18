@@ -15,6 +15,7 @@
 # contenedores, volumenes y red (--keep los conserva para inspeccion). La imagen construida se conserva (cache) salvo --rebuild.
 # Salida: 0 todo OK | 1 hay FAIL | 2 prerequisito/uso. No imprime secretos.
 set -uo pipefail
+export DP_LABORATORIO=1   # pila sintetica (correo .invalid): preflight.sh lo trata como laboratorio declarado (ver test-preflight-instalacion.sh)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 

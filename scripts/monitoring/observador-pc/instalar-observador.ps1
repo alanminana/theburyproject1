@@ -1,19 +1,25 @@
 # Instala el observador externo en la PC administradora, para el usuario actual (sin permisos de administrador).
-#   powershell -NoProfile -ExecutionPolicy Bypass -File instalar-observador.ps1 -Dir D:\bury-observador -Ip 192.168.50.223 -CaCert <caddy-root-ca.crt> `
+#   powershell -NoProfile -ExecutionPolicy Bypass -File instalar-observador.ps1 -Dir D:\bury-observador -Ip <IP del servidor> -CaCert <caddy-root-ca.crt> `
+#       -Domain <nombre del ERP> -SshUser <usuario SSH del servidor> -Gateway <IP del router> [-HttpsPort 443] `
 #       -HostKeyFingerprint SHA256:...   # huella leida EN el servidor: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+# Con -Ip se escribe config.json y son obligatorios -Domain, -SshUser y -Gateway (no hay valores por defecto de ningun servidor).
 # Copia los scripts, escribe config.json, genera una clave SSH DEDICADA sin passphrase (solo si no existe) e imprime su parte PUBLICA
 # para agregarla en el servidor con comando forzado. Con -RegistrarTarea crea la tarea programada que lo mantiene corriendo.
 # Quitar:  Unregister-ScheduledTask -TaskName BuryObservador   (y borrar la linea de la clave en authorized_keys del servidor).
 param(
     [Parameter(Mandatory = $true)][string]$Dir,
-    [string]$Ip, [string]$CaCert, [string]$Domain = 'tbp-prov', [int]$HttpsPort = 8443,
-    [string]$SshUser = 'snowsh', [string]$Gateway = '192.168.50.1', [int]$IntervalSeconds = 60,
+    [string]$Ip, [string]$CaCert, [string]$Domain, [ValidateRange(1, 65535)][int]$HttpsPort = 443,
+    [string]$SshUser, [string]$Gateway, [int]$IntervalSeconds = 60,
     [string]$HostKeyFingerprint,
     # destino de respaldos en esta PC (opcional): carpeta que contiene sql\ y files\
     [string]$DestinoRuta, [string]$DestinoServicio = 'sshd', [int]$DestinoPuerto = 2022, [int]$DestinoTopeGB = 50,
     [switch]$RegistrarTarea
 )
 $ErrorActionPreference = 'Stop'
+if ($Ip) {
+    $faltan = @(@{ Domain = $Domain; SshUser = $SshUser; Gateway = $Gateway }.GetEnumerator() | Where-Object { [string]::IsNullOrWhiteSpace($_.Value) } | ForEach-Object { "-$($_.Key)" })
+    if ($faltan.Count -gt 0) { throw "con -Ip faltan: $($faltan -join ', ') (datos de ESTE servidor; no hay valores por defecto)" }
+}
 New-Item -ItemType Directory -Force $Dir | Out-Null
 foreach ($f in 'observador-pc.ps1', 'observador-logica.ps1', 'test-observador.ps1') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $f) -Destination (Join-Path $Dir $f) -Force
