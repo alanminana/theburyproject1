@@ -496,12 +496,13 @@
                                                     <p class="text-[11px] text-slate-400">@item.ProductoCodigo</p>
                                                     @if (item.ProductoUnidadId.HasValue)
                                                     {
-                                                        @* Unidad física vendida (trazabilidad): código interno y, si tiene, número de serie. *@
-                                                        <p class="venta-detalle-unidad mt-0.5 text-[11px] text-slate-300">
-                                                            Unidad física: <span class="font-mono">@(item.ProductoUnidadCodigoInterno ?? $"#{item.ProductoUnidadId}")</span>
+                                                        @* Unidad física vendida (trazabilidad): código interno y, si tiene, número de serie.
+                                                           En líneas separadas para no ensanchar la columna del producto. *@
+                                                        <p class="venta-detalle-unidad mt-0.5 text-[11px] leading-snug text-slate-300">
+                                                            <span class="block">Unidad <span class="font-mono">@(item.ProductoUnidadCodigoInterno ?? $"#{item.ProductoUnidadId}")</span></span>
                                                             @if (!string.IsNullOrWhiteSpace(item.ProductoUnidadNumeroSerie))
                                                             {
-                                                                <text> · Serie <span class="font-mono">@item.ProductoUnidadNumeroSerie</span></text>
+                                                                <span class="block">Serie <span class="font-mono">@item.ProductoUnidadNumeroSerie</span></span>
                                                             }
                                                         </p>
                                                     }
