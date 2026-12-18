@@ -157,7 +157,10 @@ v=[d[k] for k in("MSSQL_SA_PASSWORD","ERP_DB_PASSWORD","ERP_MIGRATION_PASSWORD",
 sys.exit(0 if len(set(v))==4 and all(len(x)>=20 for x in v) else 1)
 PY
 # puerto y subred propios, solo loopback
-PORT=0; for _ in $(seq 1 50); do c=$(( 20000 + RANDOM % 30000 )); ss -ltn 2>/dev/null | grep -q ":$c " || { PORT=$c; break; }; done
+# Ademas de `ss`, se prueba publicar el puerto con un contenedor descartable: en Docker Desktop (Windows) los rangos reservados por Hyper-V
+# (`netsh int ipv4 show excludedportrange protocol=tcp`) no se ven desde la VM y la publicacion falla con «bind: ... no permitido».
+port_publicable() { docker run --rm --network bridge -p "127.0.0.1:$1:443" "$ALPINE" true >/dev/null 2>&1; }
+PORT=0; for _ in $(seq 1 50); do c=$(( 20000 + RANDOM % 30000 )); ss -ltn 2>/dev/null | grep -q ":$c " || ! port_publicable "$c" || { PORT=$c; break; }; done
 USED="$(docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null)"
 SUBNET=""; for _ in $(seq 1 50); do n=$(( 100 + RANDOM % 150 )); [[ "$USED" == *"172.29.$n.0/24"* ]] || { SUBNET="172.29.$n.0/24"; break; }; done
 [[ "$PORT" != 0 && -n "$SUBNET" ]] || { echo "sin puerto/subred libre"; exit 2; }
