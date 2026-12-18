@@ -485,6 +485,12 @@ body.app-layout {
     body:has(.floating-ticket-action) #main-content {
         scroll-padding-bottom: 6rem;
     }
+
+    /* El aviso flotante del evento catalogo:toast (shared-ui.js, hijo directo de <body>) sube por encima de esa franja:
+       en su esquina el flotante tapaba el final del mensaje, que ahora se muestra en todo el ERP (P0-4). */
+    body:has(.floating-ticket-action:not(.is-apartado)) > .toast-msg.fixed {
+        bottom: 6rem;
+    }
 }
 
 /* Menú de usuario del header */
