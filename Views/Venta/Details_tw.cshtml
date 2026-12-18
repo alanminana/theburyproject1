@@ -276,7 +276,7 @@
                        "Resumen" (2 tarjetas más abajo, misma pantalla) ya muestra con más contexto (plan, hora). *@
                 </div>
 
-                <div class="venta-hero-actions flex w-full flex-col gap-3 sm:flex-row xl:w-auto xl:min-w-60 xl:flex-col">
+                <div class="venta-hero-actions flex w-full flex-col gap-3 sm:flex-row xl:w-auto xl:min-w-60">
                     <a href="@(Context.Request.Query["volverA"] == "envios" ? Url.Action("Index", "Venta") + "#envios" : Url.Action("Index", "Venta"))" class="btn-erp-ghost xl:w-full no-underline">
                         @(Context.Request.Query["volverA"] == "envios" ? "Volver a Envíos pendientes" : "Volver a Ventas")
                     </a>
@@ -855,7 +855,7 @@
                                     @contratoVentaCredito.EstadoDocumento
                                 </span>
                             </div>
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div class="venta-stat">
                                     <p class="text-[10px] text-slate-500 font-bold uppercase">Contrato Nº</p>
                                     <p class="text-sm font-bold text-white">@contratoVentaCredito.NumeroContrato</p>
@@ -1045,7 +1045,7 @@
                             </div>
                             <span id="venta-envio-estado" class="badge-erp @envioPillClass shrink-0">@envioEstadoTexto</span>
                         </div>
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div class="venta-stat sm:col-span-2 xl:col-span-3">
                                 <p class="text-[10px] text-slate-500 font-bold uppercase">Destinatario</p>
                                 <p class="text-sm font-bold text-white">@envio.Destinatario</p>

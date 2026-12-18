@@ -92,7 +92,7 @@
                             <option value="@item.Value" selected="@(estadoActivo.HasValue && item.Value == ((int)estadoActivo.Value).ToString())">@item.Text</option>
                         }
                     </select>
-                    <label class="inv-opciones"><input type="checkbox" name="soloSinNumeroSerie" value="true" class="inv-check" checked="@filtros.SoloSinNumeroSerie" /> Sin número de serie</label>
+                    <label class="inv-filtro-opciones"><input type="checkbox" name="soloSinNumeroSerie" value="true" class="inv-check" checked="@filtros.SoloSinNumeroSerie" /> Sin número de serie</label>
                     <button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button>
                     @if (hayFiltros)
                     {

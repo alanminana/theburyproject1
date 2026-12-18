@@ -163,13 +163,13 @@
                         <option value="@estado" selected="@(Model.Filtros.Estado == estado)">@EstadoOpcionLabel(estado)</option>
                     }
                 </select>
-                <div class="inv-opciones" role="group" aria-label="Disponibilidad">
+                <div class="inv-filtro-opciones" role="group" aria-label="Disponibilidad">
                     @foreach (var (valor, texto) in new[] { ("todas", "Todas"), ("disponibles", "Disponibles"), ("vendidas", "Vendidas") })
                     {
                         <label><input type="radio" name="disponibilidadVista" class="inv-check" value="@valor" checked="@(dispoFilter == valor)" data-change-fn="puDispoChange" data-args='["@valor"]' /> @texto</label>
                     }
                 </div>
-                <label class="inv-opciones"><input type="checkbox" name="soloSinNumeroSerie" value="true" checked="@Model.Filtros.SoloSinNumeroSerie" class="inv-check" /> Sin número de serie</label>
+                <label class="inv-filtro-opciones"><input type="checkbox" name="soloSinNumeroSerie" value="true" checked="@Model.Filtros.SoloSinNumeroSerie" class="inv-check" /> Sin número de serie</label>
                 <button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button>
                 <a asp-controller="Producto" asp-action="Unidades" asp-route-productoId="@Model.ProductoId" class="inv-link">Limpiar</a>
             </div>

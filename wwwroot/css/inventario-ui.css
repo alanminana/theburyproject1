@@ -159,12 +159,20 @@ textarea.inv-control {
     resize: vertical;
 }
 
+/* Opciones con casilla del diálogo de Catálogo: en fila, pasan abajo si no entran.
+   Es el aspecto aprobado (2026-11-28), que antes salía de mezclar esta regla con la de
+   los filtros de Unidades (P0-5); ahora cada contexto tiene su clase. */
 .inv-opciones {
-    display: grid;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    min-height: 2.5rem;
     margin: 0;
     padding: 0;
     border: 0;
     border-top: 1px solid var(--pal-neutral-800);
+    font-size: .8125rem;
 }
 
 /* Dos clases: una regla global centra las etiquetas con casilla. */

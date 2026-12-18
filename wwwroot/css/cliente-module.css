@@ -123,79 +123,12 @@
 
 /* ============================================================
    Utility compatibility
+   Solo quedan las utilidades cuyo valor difiere del de Tailwind (colores de la
+   paleta y tamaños sin interlineado propio). Las de valor idéntico (display,
+   flex, alineación, gap, pesos, etc.) se quitaron: sin capa le ganaban a todas
+   las utilidades de Tailwind y anulaban .hidden y las variantes responsive
+   (P0-2: #ticket-modal-loading visible en Cliente, sm:flex-none sin efecto).
    ============================================================ */
-
-.flex {
-    display: flex;
-}
-
-.inline {
-    display: inline;
-}
-
-.inline-flex {
-    display: inline-flex;
-}
-
-.grid {
-    display: grid;
-}
-
-.flex-1 {
-    flex: 1 1 0%;
-}
-
-.items-center {
-    align-items: center;
-}
-
-.items-start {
-    align-items: flex-start;
-}
-
-.justify-between {
-    justify-content: space-between;
-}
-
-.justify-end {
-    justify-content: flex-end;
-}
-
-.self-center {
-    align-self: center;
-}
-
-.min-w-0 {
-    min-width: 0;
-}
-
-.relative {
-    position: relative;
-}
-
-.cursor-pointer {
-    cursor: pointer;
-}
-
-.font-medium {
-    font-weight: 500;
-}
-
-.font-semibold {
-    font-weight: 600;
-}
-
-.font-bold {
-    font-weight: 700;
-}
-
-.font-normal {
-    font-weight: 400;
-}
-
-.text-white {
-    color: var(--pal-white);
-}
 
 .text-slate-200 {
     color: var(--pal-neutral-200);
@@ -211,22 +144,6 @@
 
 .text-xs {
     font-size: var(--text-xs, 0.8125rem);
-}
-
-.text-right {
-    text-align: right;
-}
-
-.gap-1 {
-    gap: 0.25rem;
-}
-
-.gap-2 {
-    gap: 0.5rem;
-}
-
-.gap-3 {
-    gap: 0.75rem;
 }
 
 .muted {

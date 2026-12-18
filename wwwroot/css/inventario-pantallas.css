@@ -1165,7 +1165,8 @@ fieldset.inv-panel {
     flex: 1 1 16rem;
 }
 
-.inv-opciones {
+/* Opciones de los filtros de Unidades (radios y casillas en línea). */
+.inv-filtro-opciones {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1174,7 +1175,7 @@ fieldset.inv-panel {
     font-size: .8125rem;
 }
 
-.inv-opciones label {
+.inv-filtro-opciones label {
     display: inline-flex;
     align-items: center;
     gap: .35rem;
