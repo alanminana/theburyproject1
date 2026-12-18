@@ -15,7 +15,6 @@
 # contenedores, volumenes y red (--keep los conserva para inspeccion). La imagen construida se conserva (cache) salvo --rebuild.
 # Salida: 0 todo OK | 1 hay FAIL | 2 prerequisito/uso. No imprime secretos.
 set -uo pipefail
-export DP_LABORATORIO=1   # pila sintetica (correo .invalid): preflight.sh lo trata como laboratorio declarado (ver test-preflight-instalacion.sh)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 
@@ -42,6 +41,9 @@ docker info >/dev/null 2>&1 || { echo "docker no responde"; exit 2; }
 for v in $(compgen -e | grep -E '^(COMPOSE_|DP_|BACKUP_|ERP_|MSSQL_|ADMIN_|AUTOMAPPER_|CSP_|BURY_|DOCKER_CONTEXT$|DOCKER_CONFIG$)'); do unset "$v"; done
 case "${DOCKER_HOST:-}" in ""|unix://*) ;; *) echo "DOCKER_HOST=${DOCKER_HOST%%:*}://... es un daemon remoto: el arnés solo corre contra el daemon local"; exit 2 ;; esac
 [[ "$(docker context show 2>/dev/null)" =~ ^(default|desktop-linux)$ ]] || { echo "contexto de docker no local ($(docker context show)): usar el contexto default"; exit 2; }
+# Despues de descartar las DP_* heredadas: pila sintetica (correo .invalid) = laboratorio declarado para preflight.sh (test-preflight-instalacion.sh).
+# La seccion 2b corre ademas el preflight SIN esta declaracion, como una instalacion real.
+export DP_LABORATORIO=1
 
 PASS=0 FAIL=0 SKIP=0
 ok()   { PASS=$((PASS+1)); echo "PASS $1"; }
@@ -199,10 +201,61 @@ authed() { # authed ARCHIVO_COOKIES -> 0 si "/" no redirige al login
   local loc; loc="$(curl -sk --max-time 15 -b "$1" -o /dev/null -w '%{http_code} %{redirect_url}' --resolve "$DOMAIN:$PORT:127.0.0.1" "https://$DOMAIN:$PORT/")"
   [[ "$loc" != *"/Identity/Account/Login"* && "${loc%% *}" =~ ^(200|302)$ ]]
 }
+# ------------------------------------------------------------------ 2b. N-09/N-10: cierre del credito, verificadores, cron y preflight real
+echo "== 2b. Cierre del credito por la pantalla real, verificadores SQL, cron y preflight de una instalacion real =="
+CC=(python3 -I "$REPO/scripts/install/cerrar-credito-inicial.py" --base "https://$DOMAIN:$PORT" --ca "$CA_FILE" --resolve 127.0.0.1 --env-file "$ENVF")
+ADMPW="$(envval ADMIN_PASSWORD)"
+cc_out="$("${CC[@]}" </dev/null 2>&1)"; cc_rc=$?
+[[ $cc_rc != 0 && "$cc_out" == *"todavia no acepto los Terminos"* ]] && ok "cerrar-credito-inicial.py sin --nombre-completo: se detiene con los Terminos pendientes (no los acepta a nombre de nadie)" \
+  || bad "cerrar-credito-inicial.py sin --nombre-completo (rc=$cc_rc): $(tail -1 <<<"$cc_out")"
+cc_out2="$("${CC[@]}" --nombre-completo "Instalador Sintetico QA" </dev/null 2>&1)"; cc_rc=$?
+[[ $cc_rc == 0 && "$cc_out2" == *"guardado por la pantalla real"* ]] && ok "cerrar-credito-inicial.py --nombre-completo: acepta los Terminos a ese nombre y lleva los cupos a \$0 por la pantalla" \
+  || { bad "cerrar-credito-inicial.py --nombre-completo (rc=$cc_rc)"; tail -3 <<<"$cc_out2"; }
+[[ "$(sql "SELECT TOP 1 NombreIngresado FROM [$DB].dbo.TerminosCondicionesAceptaciones ORDER BY Id DESC")" == "Instalador Sintetico QA" ]] \
+  && ok "aceptacion de los Terminos registrada a nombre de quien instala (no de un usuario de prueba)" || bad "aceptacion de los Terminos: nombre inesperado"
+cc_out3="$("${CC[@]}" </dev/null 2>&1)"; cc_rc=$?
+[[ $cc_rc == 0 && "$cc_out3" == *"nada que hacer"* ]] && ok "cerrar-credito-inicial.py repetido: idempotente (ya en \$0, no escribe)" || bad "cerrar-credito-inicial.py repetido (rc=$cc_rc)"
+[[ -n "$ADMPW" ]] && ! grep -qF -- "$ADMPW" <<<"$cc_out$cc_out2$cc_out3" && ok "cerrar-credito-inicial.py nunca imprime la contrasena" || bad "cerrar-credito-inicial.py imprimio la contrasena"
+sqlf() { # sqlf ARCHIVO.sql [cierre]: corre un verificador con sqlcmd -b (con "cierre": @Cierre = 1 en una copia, como verificar-servidor.sh); salida en $ART
+  local f=$1 tag=${2:-} dst="$ART/${1%.sql}${2:+.$2}.txt" tmp="$T/v-$1" cid; cid="$(dc ps -q db | head -n1)"
+  if [[ "$tag" == cierre ]]; then sed 's/DECLARE @Cierre bit = 0/DECLARE @Cierre bit = 1/' "$REPO/scripts/sql/$f" >"$tmp"; else cp "$REPO/scripts/sql/$f" "$tmp"; fi
+  chmod 644 "$tmp"; docker cp "$tmp" "$cid:/tmp/v-$f" >/dev/null 2>&1; rm -f "$tmp"
+  docker exec "$cid" bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -C -b -I -S localhost -U sa -f 65001 -W -d "$1" -i "$0"' "/tmp/v-$f" "$DB" >"$dst" 2>&1
+}
+sqlf p02-verificar-instalacion.sql && ok "p02-verificar-instalacion.sql sin FALLA" || { bad "p02-verificar-instalacion.sql"; grep -E 'FALLA|Msg ' "$ART/p02-verificar-instalacion.txt" | head -5; }
+sqlf p07-verificar-credito-cerrado.sql && ok "p07-verificar-credito-cerrado.sql sin FALLA: credito cerrado (cupos en \$0)" || { bad "p07-verificar-credito-cerrado.sql"; grep -E 'FALLA|Msg ' "$ART/p07-verificar-credito-cerrado.txt" | head -5; }
+sqlf p07-verificar-cuentas.sql && ok "p07-verificar-cuentas.sql sin FALLA (sin @Cierre: una sola cuenta de instalacion)" || { bad "p07-verificar-cuentas.sql"; grep -E 'FALLA|Msg ' "$ART/p07-verificar-cuentas.txt" | head -5; }
+# Criterio 9 al cerrar la instalacion: la base limpia no siembra el punitorio 0 %/30/12 ni la gracia de mora 12 (se cargan por pantalla, N-21).
+sqlf p07-verificar-credito-cerrado.sql cierre; cc_rc=$?
+cc_otras="$(grep -E 'FALLA' "$ART/p07-verificar-credito-cerrado.cierre.txt" | grep -vE '^(Punitorio vigente hoy|Gracia de la mora)|RESULTADO')"
+echo "  criterio 9 en la base limpia: $(grep -E '^(Punitorio vigente hoy|Gracia de la mora)' "$ART/p07-verificar-credito-cerrado.cierre.txt" | tr -s ' ' | tr '\n' ';')"
+[[ $cc_rc != 0 && -z "$cc_otras" ]] && ok "p07-verificar-credito-cerrado.sql @Cierre=1: FALLA solo por el punitorio o la gracia de mora sin cargar (se cargan por pantalla antes del piloto)" \
+  || bad "p07-verificar-credito-cerrado.sql @Cierre=1: rc=$cc_rc, otras fallas: ${cc_otras:-ninguna}"
+sql "SELECT r.Name + N'=' + CAST(COUNT(*) AS nvarchar(10)) FROM [$DB].dbo.RolPermisos rp JOIN [$DB].dbo.AspNetRoles r ON r.Id = rp.RoleId WHERE rp.IsDeleted = 0 GROUP BY r.Name ORDER BY r.Name" >"$ART/permisos-por-rol.txt"
+echo "  permisos activos de una base limpia: $(sql "SELECT COUNT(*) FROM [$DB].dbo.RolPermisos WHERE IsDeleted = 0") ($(tr '\n' ' ' <"$ART/permisos-por-rol.txt"))"
+sch="$(bash "$REPO/scripts/backup/install-schedule.sh" --print --project "$P" --env-file "$ENVF" 2>&1)"
+[[ "$(grep -c "COMPOSE_PROJECT_NAME=$P COMPOSE_ENV_FILES=$ENVF /bin/bash" <<<"$sch")" == 4 ]] && ok "install-schedule.sh --print: los 4 trabajos del cron llevan el proyecto y el .env de esta instalacion" || bad "install-schedule.sh --print: proyecto/.env ausentes en el cron"
+pf() { DP_LABORATORIO=0 bash "$REPO/scripts/deploy/preflight.sh" --image "$IMAGE" --env-file "$1" --project "$P" 2>&1; }
+pf_out="$(pf "$ENVF")"; pf_rc=$?
+[[ $pf_rc != 0 && "$(grep -c 'FAIL ' <<<"$pf_out")" == 1 && "$pf_out" == *"FAIL ADMIN_EMAIL usa un dominio reservado"* ]] \
+  && ok "preflight.sh sin laboratorio sobre el .env del instalador: la unica falla es el correo de prueba (.invalid)" || { bad "preflight.sh sin laboratorio (rc=$pf_rc)"; grep 'FAIL ' <<<"$pf_out" | head -5; }
+cp -p "$ENVF" "$T/real.env" && sed -i "s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=responsable@empresa-sintetica.com.ar|" "$T/real.env" && chmod 600 "$T/real.env"
+pf_out="$(pf "$T/real.env")"; pf_rc=$?
+[[ $pf_rc == 0 ]] && ok "preflight.sh sin laboratorio: el .env del instalador con un correo real pasa (Express, 600, sin B-1, sin exigir copia externa)" || { bad "preflight.sh con correo real (rc=$pf_rc)"; grep 'FAIL ' <<<"$pf_out" | head -5; }
+rm -f "$T/real.env"
+vs_out="$(bash "$REPO/scripts/install/verificar-servidor.sh" --project "$P" --env-file "$ENVF" --ca "$CA_FILE" --sudo-cmd false 2>&1)"; vs_rc=$?
+printf '%s\n' "$vs_out" >"$ART/verificar-servidor.txt"
+[[ $vs_rc == 0 ]] && ok "verificar-servidor.sh sobre la instalacion recien hecha: sin FAIL ($(grep -c '^PASS' <<<"$vs_out") PASS, $(grep -c '^WARN' <<<"$vs_out") WARN, $(grep -c '^SKIP' <<<"$vs_out") SKIP)" \
+  || { bad "verificar-servidor.sh (rc=$vs_rc)"; grep '^FAIL' <<<"$vs_out" | head -6; }
+grep -q '^PASS  V05 ' <<<"$vs_out" && ok "V05: migraciones aplicadas = las del repositorio ($(grep '^PASS  V05 ' <<<"$vs_out" | grep -oE '= [0-9]+'))" || bad "V05 migraciones"
+grep -q '^WARN  V24 ' <<<"$vs_out" && ok "V24: avisa que ADMIN_PASSWORD sigue en el .env (normal antes del cierre)" || bad "V24 no aviso ADMIN_PASSWORD"
+
 LC="$(login "$CJ")"; echo "  login (fase 1: credenciales) POST -> $LC"
-# El primer ingreso del administrador exige aceptar los Terminos y Condiciones en la misma pantalla (fase 2). Es parte de la configuracion inicial.
+# El primer ingreso exige aceptar los Terminos y Condiciones (fase 2). Aqui ya los acepto cerrar-credito-inicial.py (2b): el ingreso va directo.
 terms_page="$(curl -sk --max-time 15 -b "$CJ" -c "$CJ" --resolve "$DOMAIN:$PORT:127.0.0.1" "https://$DOMAIN:$PORT/Identity/Account/Login")"
-if [[ "$LC" == 200 ]] && grep -q 'Input.AceptaTerminos' <<<"$terms_page"; then
+if [[ "$LC" == 302 ]] && authed "$CJ"; then
+  ok "ingreso del administrador por HTTPS: sin repetir los Terminos (ya aceptados en 2b), sesion valida"
+elif [[ "$LC" == 200 ]] && grep -q 'Input.AceptaTerminos' <<<"$terms_page"; then
   ok "primer ingreso: credenciales validas y pantalla de Terminos y Condiciones (fase 2)"
   tok="$(grep -o 'name="__RequestVerificationToken"[^>]*value="[^"]*"' <<<"$terms_page" | head -n1 | sed 's/.*value="//;s/"$//')"
   TC="$(curl -sk --max-time 20 -b "$CJ" -c "$CJ" -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:$PORT:127.0.0.1"     --data-urlencode "Input.NombreCompleto=Administrador Sintetico QA" --data-urlencode "Input.AceptaTerminos=true" --data-urlencode "__RequestVerificationToken=$tok"     "https://$DOMAIN:$PORT/Identity/Account/Login")"

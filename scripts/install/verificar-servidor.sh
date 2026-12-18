@@ -81,7 +81,12 @@ sqlfile() {  # sqlfile <archivo.sql> [cierre]: con "cierre" fija @Cierre = 1 en 
   docker exec "${PROJECT}-db-1" bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$1" -I -b -W -i "$0"' "/tmp/v-$1" "$DBN" >/dev/null 2>&1
 }
 sqlfile p02-verificar-instalacion.sql && pass "V06 p02-verificar-instalacion.sql (exit 0)" || fail "V06 p02-verificar-instalacion.sql (exit != 0)"
-sqlfile p07-verificar-credito-cerrado.sql && pass "V07 p07-verificar-credito-cerrado.sql (exit 0: credito cerrado)" || fail "V07 p07-verificar-credito-cerrado.sql (exit != 0)"
+# con --cierre, ademas, el punitorio 0 %/30/12 y la gracia de mora 12 (criterio 9) son obligatorios (@Cierre = 1)
+if [[ $CIERRE = 1 ]]; then
+  sqlfile p07-verificar-credito-cerrado.sql cierre && pass "V07 p07-verificar-credito-cerrado.sql @Cierre=1 (credito cerrado; punitorio y gracia de mora del criterio 9)" || fail "V07 p07-verificar-credito-cerrado.sql @Cierre=1 (exit != 0: cupos, punitorio o gracia de mora)"
+else
+  sqlfile p07-verificar-credito-cerrado.sql && pass "V07 p07-verificar-credito-cerrado.sql (exit 0: credito cerrado)" || fail "V07 p07-verificar-credito-cerrado.sql (exit != 0)"
+fi
 if [[ $CIERRE = 1 ]]; then
   sqlfile p07-verificar-cuentas.sql cierre && pass "V08 p07-verificar-cuentas.sql (>= 2 SuperAdmin reales, sin cuentas sinteticas)" || fail "V08 p07-verificar-cuentas.sql @Cierre=1 (exit != 0)"
 else info "V08 p07-verificar-cuentas.sql no se exige (sin --cierre): solo aplica a produccion"; fi

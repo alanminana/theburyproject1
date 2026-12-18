@@ -6,10 +6,14 @@
 --
 --   @Operando = 0 (defecto): instalación nueva, antes de abrir el crédito. Cualquier cupo > 0 es FALLA.
 --   @Operando = 1: el propietario ya definió cupos a propósito. Los cupos pasan a INFO (no FALLA); el resto se informa igual.
+--   @Cierre = 1: cierre de la instalación (verificar-servidor.sh --cierre, docs/instalacion-definitiva.md N-21). El punitorio
+--                0 % / 30 / gracia 12 y la gracia de mora 12 (criterio 9) pasan de INFO a FALLA si no coinciden: la instalación no los
+--                siembra y se cargan por pantalla antes del piloto.
 --
 -- Cada fila es «control | valor | esperado | estado». Cualquier FALLA detiene el procedimiento.
 SET NOCOUNT ON;
 DECLARE @Operando bit = 0;
+DECLARE @Cierre bit = 0;
 
 IF OBJECT_ID(N'tempdb..#c') IS NOT NULL DROP TABLE #c;
 CREATE TABLE #c (n int identity(1,1), control nvarchar(160), valor nvarchar(400), esperado nvarchar(160), estado nvarchar(10));
@@ -73,7 +77,8 @@ INSERT #c VALUES (N'Créditos existentes (no eliminados)', CAST(@creditos AS nva
        CASE WHEN @creditos = 0 THEN N'OK' WHEN @Operando = 1 THEN N'INFO' ELSE N'FALLA' END);
 
 -- 7) Punitorios: misma selección que ConfiguracionPunitorioService.ObtenerVigenteAsync (última versión con VigenteDesde <= hoy
---    comercial UTC-3, aunque esté inactiva). Esperado 0 % / 30 días / gracia 12 y versión Activa. Solo informa; se edita por pantalla.
+--    comercial UTC-3, aunque esté inactiva). Esperado 0 % / 30 días / gracia 12 y versión Activa. Informa; con @Cierre = 1 es FALLA si
+--    no coincide. Se edita por pantalla.
 DECLARE @hoy date = CONVERT(date, DATEADD(hour, -3, SYSUTCDATETIME()));
 DECLARE @pPorc decimal(18,4), @pPer int, @pGra int, @pDesde date, @pActiva bit;
 SELECT TOP 1 @pPorc = Porcentaje, @pPer = PeriodoDias, @pGra = DiasGracia, @pDesde = CONVERT(date, VigenteDesde), @pActiva = Activa
@@ -83,7 +88,17 @@ INSERT #c VALUES (N'Punitorio vigente hoy',
             ELSE CONCAT(CONVERT(nvarchar(20), @pPorc), N' % / ', @pPer, N' días / gracia ', @pGra, N' (desde ', CONVERT(nvarchar(10), @pDesde),
                         CASE WHEN @pActiva = 1 THEN N', activa)' ELSE N', INACTIVA)' END) END,
        N'0 % / 30 días / gracia 12, activa',
-       CASE WHEN @pPer IS NOT NULL AND @pActiva = 1 AND @pPorc = 0 AND @pPer = 30 AND @pGra = 12 THEN N'OK' ELSE N'INFO' END);
+       CASE WHEN @pPer IS NOT NULL AND @pActiva = 1 AND @pPorc = 0 AND @pPer = 30 AND @pGra = 12 THEN N'OK'
+            WHEN @Cierre = 1 THEN N'FALLA' ELSE N'INFO' END);
+
+-- 8) Gracia de la mora (Mora -> Configuración): misma fila que usa la aplicación (la primera no eliminada; sin fila, la aplicación crea
+--    una con gracia 3). Esperado 12 (criterio 9). Informa; con @Cierre = 1 es FALLA si no coincide. Se edita por pantalla.
+DECLARE @mGra int, @mHay bit = 0;
+SELECT TOP 1 @mGra = DiasGracia, @mHay = 1 FROM ConfiguracionesMora WHERE IsDeleted = 0 ORDER BY Id;
+INSERT #c VALUES (N'Gracia de la mora (días)',
+       CASE WHEN @mHay = 0 THEN N'(sin configuración guardada: la aplicación usa 3)' ELSE ISNULL(CONVERT(nvarchar(10), @mGra), N'(vacía: sin gracia)') END,
+       N'12',
+       CASE WHEN @mGra = 12 THEN N'OK' WHEN @Cierre = 1 THEN N'FALLA' ELSE N'INFO' END);
 
 SELECT control, valor, esperado, estado FROM #c ORDER BY n;
 DECLARE @fallas int = (SELECT COUNT(*) FROM #c WHERE estado = N'FALLA');
