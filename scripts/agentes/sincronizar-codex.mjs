@@ -1,6 +1,8 @@
 // Genera la configuración de Codex desde la de Claude, que es la fuente única:
 //   - .claude/agents/<n>.md  -> .codex/agents/<n>.toml (rol de Codex con el mismo cuerpo como developer_instructions);
 //   - .claude/skills/<n>     -> .agents/skills/<n>/SKILL.md (registro: mismo name y description, remite a la fuente sin copiarla).
+// Todos los roles corren en solo lectura (AGENTS.md: solo Claude escribe); a los agentes que en Claude escriben (tools con
+// Write o Edit) se les antepone ADAPTACION, que convierte la escritura en una propuesta para Claude.
 // Las skills manuales en Claude (skillOverrides user-invocable-only o disable-model-invocation) quedan manuales en Codex
 // (agents/openai.yaml con allow_implicit_invocation: false).
 // Uso: node scripts/agentes/sincronizar-codex.mjs          (escribe)
@@ -19,6 +21,13 @@ const SKILLS_CODEX = [
 ];
 const MARCA = 'Generado por scripts/agentes/sincronizar-codex.mjs';
 const ESFUERZOS = { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'xhigh' };
+const ADAPTACION = [
+    '## Adaptación para Codex', '',
+    'En este repositorio solo Claude escribe archivos (`AGENTS.md` → "Autonomía y autorizaciones" y "Revisión independiente"), y este',
+    'rol corre con `sandbox_mode = "read-only"`. Donde las instrucciones siguientes pidan crear o editar archivos, no lo hagas: devolvé',
+    'una propuesta concreta (archivo, cambio exacto y cómo verificarlo) para que Claude la aplique. Con Codex como interlocutor,',
+    'delegala según "Coordinación Codex → Claude Code". El resto de las instrucciones rige igual.', '', '---', '', '',
+].join('\n');
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const leer = (ruta) => readFileSync(join(raiz, ruta), 'utf8').replace(/\r\n/g, '\n');
@@ -47,13 +56,15 @@ for (const archivo of readdirSync(join(raiz, '.claude/agents')).filter((f) => f.
     if (`${nombre}.md` !== archivo) throw new Error(`${ruta}: name "${nombre}" no coincide con el archivo`);
     if (fm.cuerpo.includes("'''")) throw new Error(`${ruta}: el cuerpo contiene ''' y no cabe en un literal TOML`);
     const esfuerzo = ESFUERZOS[fm.valor('effort')];
+    const escribe = fm.valor('tools').split(',').some((h) => ['Write', 'Edit', 'NotebookEdit'].includes(h.trim()));
     esperados.set(`.codex/agents/${nombre}.toml`, [
         `# ${MARCA} desde ${ruta}: no editar a mano.`,
         `name = ${JSON.stringify(nombre)}`,
         `description = ${JSON.stringify(fm.valor('description'))}`,
         ...(esfuerzo ? [`model_reasoning_effort = ${JSON.stringify(esfuerzo)}`] : []),
+        'sandbox_mode = "read-only"',
         `developer_instructions = '''`,
-        `${fm.cuerpo}'''`,
+        `${escribe ? ADAPTACION : ''}${fm.cuerpo}'''`,
         '',
     ].join('\n'));
 }

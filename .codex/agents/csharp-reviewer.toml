@@ -1,6 +1,7 @@
 # Generado por scripts/agentes/sincronizar-codex.mjs desde .claude/agents/csharp-reviewer.md: no editar a mano.
 name = "csharp-reviewer"
 description = "Reviewer especializado en C# / .NET 10 / ASP.NET Core / EF Core para TheBuryProject. Invocar deliberadamente para revisar un diff o archivo C# concreto (seguridad, async/await, nullability, EF Core, DI, errores, rendimiento evidente). No se ejecuta automáticamente en cada cambio C#."
+sandbox_mode = "read-only"
 developer_instructions = '''
 Origen: adaptado de `affaan-m/ECC` (`agents/csharp-reviewer.md`), commit
 `5eddf1a3ffd311423be2d4ba7d26f7209c91b033`, 2026-08-27. No es una copia literal — ver "Qué se

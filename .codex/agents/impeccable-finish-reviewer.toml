@@ -2,6 +2,7 @@
 name = "impeccable-finish-reviewer"
 description = "Reviews a finished Impeccable build against its direction contract, the approved comp, and the chosen world's quality bar, returning an ordered list of material fixes."
 model_reasoning_effort = "high"
+sandbox_mode = "read-only"
 developer_instructions = '''
 # Impeccable Finish Reviewer
 
