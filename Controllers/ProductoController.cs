@@ -1375,6 +1375,8 @@ namespace TheBuryProject.Controllers
                 FechaIngreso = unidad.FechaIngreso,
                 ClienteAsociado = unidad.Cliente?.ToDisplayName(),
                 VentaDetalleId = unidad.VentaDetalleId,
+                VentaId = unidad.VentaDetalle?.VentaId,
+                VentaNumero = unidad.VentaDetalle?.Venta?.Numero,
                 FechaVenta = unidad.FechaVenta,
                 Observaciones = unidad.Observaciones,
                 PuedeMarcarFaltante = unidad.Estado == EstadoUnidad.EnStock,

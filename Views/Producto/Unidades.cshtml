@@ -25,6 +25,7 @@
     var puedeGestionarUnidades = User.TienePermiso("productos", "edit");
     var puedeAjustarStock = puedeGestionarUnidades && User.TienePermiso("movimientos", "create");
     var puedeVerKardex = User.TienePermiso("movimientos", "view");
+    var puedeVerVentas = User.TienePermiso("ventas", "view");
     var hayDesgloseVisible = conciliacion.UnidadesVendidas > 0
         || conciliacion.UnidadesFaltantes > 0
         || conciliacion.UnidadesBaja > 0
@@ -220,7 +221,24 @@
                                     <td data-label="Cliente / venta">
                                         @if (unidad.ClienteAsociado != null || unidad.VentaDetalleId.HasValue)
                                         {
-                                            @(unidad.ClienteAsociado ?? "")@(unidad.VentaDetalleId.HasValue ? $" · #{unidad.VentaDetalleId}" : "")
+                                            @(unidad.ClienteAsociado ?? "")
+                                            @if (unidad.VentaId.HasValue)
+                                            {
+                                                var numeroVenta = string.IsNullOrWhiteSpace(unidad.VentaNumero) ? $"Venta #{unidad.VentaId}" : unidad.VentaNumero;
+                                                @(unidad.ClienteAsociado != null ? " · " : "")
+                                                @if (puedeVerVentas)
+                                                {
+                                                    <a asp-controller="Venta" asp-action="Details" asp-route-id="@unidad.VentaId" class="inv-link">@numeroVenta</a>
+                                                }
+                                                else
+                                                {
+                                                    @numeroVenta
+                                                }
+                                            }
+                                            else if (unidad.VentaDetalleId.HasValue)
+                                            {
+                                                @($"{(unidad.ClienteAsociado != null ? " · " : "")}detalle #{unidad.VentaDetalleId}")
+                                            }
                                             @if (unidad.FechaVenta.HasValue)
                                             {
                                                 <p class="inv-sub">@unidad.FechaVenta.Value.AHoraComercial().ToString("dd/MM/yyyy")</p>

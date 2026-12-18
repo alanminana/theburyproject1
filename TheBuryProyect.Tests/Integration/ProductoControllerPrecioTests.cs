@@ -1518,6 +1518,43 @@ public class ProductoControllerPrecioTests : IDisposable
     }
 
     [Fact]
+    public async Task Unidades_UnidadVendida_ExponeIdYNumeroDeLaVenta()
+    {
+        // H-QA02-2: la columna "Cliente / venta" mostraba el id interno del detalle (#<VentaDetalleId>).
+        var producto = await SeedProductoAsync(requiereNumeroSerie: true);
+        var code = Guid.NewGuid().ToString("N")[..8];
+        var cliente = new Cliente { Nombre = "Ana", Apellido = "Vendida" + code, NumeroDocumento = code, NivelRiesgo = NivelRiesgoCredito.AprobadoTotal };
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        var unidad = await SeedProductoUnidadAsync(producto.Id, "UNI-VTA", "SN-VTA", EstadoUnidad.Vendida);
+        var venta = new Venta
+        {
+            ClienteId = cliente.Id, Numero = "VTA-202612-000077", Estado = EstadoVenta.Confirmada,
+            TipoPago = TipoPago.Efectivo, Total = 500m, FechaVenta = DateTime.UtcNow
+        };
+        _context.Ventas.Add(venta);
+        await _context.SaveChangesAsync();
+        var detalle = new VentaDetalle
+        {
+            VentaId = venta.Id, ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 500m, Subtotal = 500m,
+            CostoUnitarioAlMomento = 60m, CostoTotalAlMomento = 60m, ProductoUnidadId = unidad.Id
+        };
+        _context.VentaDetalles.Add(detalle);
+        await _context.SaveChangesAsync();
+        unidad.VentaDetalleId = detalle.Id;
+        unidad.ClienteId = cliente.Id;
+        await _context.SaveChangesAsync();
+
+        var result = await _controller.Unidades(producto.Id);
+
+        var model = Assert.IsType<ProductoUnidadesViewModel>(Assert.IsType<ViewResult>(result).Model);
+        var item = Assert.Single(model.Unidades);
+        Assert.Equal(detalle.Id, item.VentaDetalleId);
+        Assert.Equal(venta.Id, item.VentaId);
+        Assert.Equal("VTA-202612-000077", item.VentaNumero);
+    }
+
+    [Fact]
     public async Task Unidades_FiltroTexto_BuscaCodigoInternoONumeroSerie()
     {
         var producto = await SeedProductoAsync();

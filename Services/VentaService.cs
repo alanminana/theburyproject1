@@ -199,12 +199,16 @@ namespace TheBuryProject.Services
             {
                 var unidades = await _context.ProductoUnidades
                     .Where(u => unidadIds.Contains(u.Id) && !u.IsDeleted)
-                    .Select(u => new { u.Id, u.CodigoInternoUnidad })
+                    .Select(u => new { u.Id, u.CodigoInternoUnidad, u.NumeroSerie })
                     .ToListAsync();
                 foreach (var det in viewModel.Detalles.Where(d => d.ProductoUnidadId.HasValue))
                 {
                     var u = unidades.FirstOrDefault(x => x.Id == det.ProductoUnidadId!.Value);
-                    if (u != null) det.ProductoUnidadCodigoInterno = u.CodigoInternoUnidad;
+                    if (u != null)
+                    {
+                        det.ProductoUnidadCodigoInterno = u.CodigoInternoUnidad;
+                        det.ProductoUnidadNumeroSerie = u.NumeroSerie;
+                    }
                 }
             }
 

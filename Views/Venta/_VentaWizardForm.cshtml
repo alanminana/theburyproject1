@@ -589,7 +589,7 @@
                                         @* Panel de agregar producto (mostrado por JS) *@
                                         <div id="panel-agregar-producto"
                                              class="hidden grid-cols-2 gap-3 rounded-xl border border-primary/20 bg-primary/10 p-4 md:grid-cols-5">
-                                            <div class="md:col-span-2">
+                                            <div class="col-span-2">
                                                 <label for="txt-producto-seleccionado" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Producto
                                                     Seleccionado</label>
                                                     <input id="txt-producto-seleccionado" type="text" readonly
@@ -640,6 +640,8 @@
                                                                     aria-describedby="producto-unidad-ayuda producto-unidad-error">
                                                                 <option value="">Seleccione una unidad disponible...</option>
                                                             </select>
+                                                            @* En celular el select nativo corta el texto de la opción: la unidad elegida se repite completa. *@
+                                                            <p id="producto-unidad-elegida" class="hidden mt-2 break-words text-[11px] font-semibold text-slate-200 md:hidden"></p>
                                                             <p id="producto-unidad-ayuda" class="mt-2 text-[11px] font-semibold text-amber-500">
                                                                 Seleccioná una unidad física para vincularla a esta venta.
                                                             </p>

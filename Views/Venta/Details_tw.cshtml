@@ -494,6 +494,17 @@
                                                 <td class="px-6 py-4">
                                                     <p class="font-bold text-white">@item.ProductoNombre</p>
                                                     <p class="text-[11px] text-slate-400">@item.ProductoCodigo</p>
+                                                    @if (item.ProductoUnidadId.HasValue)
+                                                    {
+                                                        @* Unidad física vendida (trazabilidad): código interno y, si tiene, número de serie. *@
+                                                        <p class="venta-detalle-unidad mt-0.5 text-[11px] text-slate-300">
+                                                            Unidad física: <span class="font-mono">@(item.ProductoUnidadCodigoInterno ?? $"#{item.ProductoUnidadId}")</span>
+                                                            @if (!string.IsNullOrWhiteSpace(item.ProductoUnidadNumeroSerie))
+                                                            {
+                                                                <text> · Serie <span class="font-mono">@item.ProductoUnidadNumeroSerie</span></text>
+                                                            }
+                                                        </p>
+                                                    }
                                                     <div class="mt-1.5 flex flex-wrap gap-1">
                                                         @if (item.TipoArmado.HasValue)
                                                         {

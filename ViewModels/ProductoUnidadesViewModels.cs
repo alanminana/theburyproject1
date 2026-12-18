@@ -128,6 +128,9 @@ namespace TheBuryProject.ViewModels
         public DateTime FechaIngreso { get; set; }
         public string? ClienteAsociado { get; set; }
         public int? VentaDetalleId { get; set; }
+        // Venta de la unidad vendida, para mostrar su número y enlazarla (H-QA02-2).
+        public int? VentaId { get; set; }
+        public string? VentaNumero { get; set; }
         public DateTime? FechaVenta { get; set; }
         public string? Observaciones { get; set; }
         public bool PuedeMarcarFaltante { get; set; }

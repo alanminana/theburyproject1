@@ -119,6 +119,7 @@
     const panelSelectorUnidad = $('#panel-selector-unidad');
     const selectProductoUnidad = $('#select-producto-unidad');
     const productoUnidadError = $('#producto-unidad-error');
+    const productoUnidadElegida = $('#producto-unidad-elegida');
     const avisoSinUnidades = $('#aviso-sin-unidades');
     const linkGestionarUnidades = $('#link-gestionar-unidades');
     const stockError = $('#stock-error');
@@ -298,11 +299,21 @@
         }
     }
 
+    // En celular el select nativo corta el texto de la unidad elegida: se repite completo debajo (H-QA02-3).
+    function mostrarUnidadElegida() {
+        if (!productoUnidadElegida) return;
+        const opcion = selectProductoUnidad?.value ? selectProductoUnidad.selectedOptions?.[0] : null;
+        const texto = opcion ? (opcion.dataset?.label || opcion.textContent?.trim() || '') : '';
+        productoUnidadElegida.textContent = texto ? `Unidad elegida: ${texto}` : '';
+        if (texto) show(productoUnidadElegida); else hide(productoUnidadElegida);
+    }
+
     function limpiarSelectorUnidad() {
         if (selectProductoUnidad) {
             selectProductoUnidad.replaceChildren(new Option('Seleccione una unidad disponible...', ''));
             selectProductoUnidad.disabled = false;
         }
+        mostrarUnidadElegida();
         if (productoUnidadError) {
             productoUnidadError.textContent = '';
             hide(productoUnidadError);
@@ -379,6 +390,7 @@
         show(panelSelectorUnidad);
         selectProductoUnidad.disabled = true;
         selectProductoUnidad.replaceChildren(new Option('Cargando unidades disponibles...', ''));
+        mostrarUnidadElegida();
         productoUnidadError.textContent = '';
         hide(productoUnidadError);
 
@@ -1135,6 +1147,7 @@
     // ── 3. Add Product ────────────────────────────────────────────────
     selectProductoUnidad?.addEventListener('change', function () {
         if (this.value) hide(productoUnidadError);
+        mostrarUnidadElegida();
     });
 
     // Cambio de origen de stock (radio buttons)
