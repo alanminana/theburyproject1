@@ -1,0 +1,3 @@
+# Generado por scripts/agentes/sincronizar-codex.mjs: en Claude la skill es manual, en Codex también.
+policy:
+  allow_implicit_invocation: false

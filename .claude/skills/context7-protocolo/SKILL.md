@@ -61,7 +61,7 @@ Antes de consultar Context7:
 
 Ejemplos de consultas válidas:
 
-* comportamiento de model binding en ASP.NET Core 8;
+* comportamiento de model binding en ASP.NET Core 10;
 * validación antiforgery en formularios AJAX;
 * estrategia recomendada de transacciones en EF Core;
 * uso de `Locator` y auto-waiting en Playwright;

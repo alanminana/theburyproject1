@@ -106,3 +106,25 @@ Método igual al de arriba (`git cherry`, `git status`, comparación de contenid
 | p58, pm | bloqueados por Windows | — | Documentado, sin forzar |
 
 Ninguna operación destructiva: sin `reset --hard`, `clean` ni borrado de worktrees con cambios.
+
+## 8. Limpieza 2026-12-18 (bloque B, autorizada por el propietario)
+
+Revisión contra `origin/main` = `a44e55b1`: ancestría, `git cherry` (squash y cherry-pick), contención de líneas en el punto de integración
+y comparación del trabajo sin commit. Todo lo retirado estaba en `main` o quedó superado; el detalle por elemento está en la carpeta de
+coordinación local `mantenimiento-20261217` (`revision-bloque-b.md` y `limpieza-registro.md`, una fila por operación).
+
+- **Respaldo previo, verificado como recuperable**: un bundle con las 69 ramas locales, el stash y los dos HEAD sueltos (`diag-fin`,
+  `p04-fix`), restaurado de prueba en un repositorio vacío; y un zip por worktree con todo lo no versionado salvo `bin/`, `obj/`,
+  `node_modules/` y `.vs/`, más el parche de cambios sin commit, comparado con el disco por sha256 antes de borrar. Está fuera del
+  repositorio, en `%USERPROFILE%\.claude-respaldos\mantenimiento-20261217\bloque-b\`.
+- **Worktrees retirados: 21.** 12 sin `--force` y 9 con `--force` (los de §7 con cambios sin commit: `agent-a077…`, `agent-a1bd…`,
+  `coord-codex`, `diag-fin`, `qa-cfg-tx`, `qa-fin-p0`, `qa-seg`, `sec-s-005` y `t-pilot-n0-doc`). Ninguno tenía procesos ni sesiones
+  de Claude o Codex activas.
+- **Ramas locales borradas: 63.** 8 con `git branch -d` y 55 con `-D`, todas con su SHA verificado en el bundle. No se tocaron ramas remotas.
+- **Stash** `respaldo-pre-main-20261004` (`4ffd9a9e`): retirado; queda en el bundle y como parche legible junto al respaldo.
+- **Quedan 6 worktrees**: el checkout principal (`main` = `f9ddee10`, sin tocar), `-base`, `-ult`, `-int-t34`, `-previsualizacion`
+  y `-agent-e1` (E1 se conserva sin integrar; A2 y A5 diferidos, ver `STATE.md`). Quedan 6 ramas locales: `main`, las dos `respaldo/*`,
+  la de E1 y las de `-int-t34` y `-ult`.
+- **Agentes y skills de Codex** que solo existían sin versionar en el checkout principal y en `t-pilot-n0-doc`: ahora se generan
+  desde `.claude/` con `scripts/agentes/sincronizar-codex.mjs` (ver `AGENTS.md`). Las copias viejas del checkout principal quedan
+  hasta que se actualice ese checkout; hay que quitarlas antes, porque chocan con los archivos versionados.
