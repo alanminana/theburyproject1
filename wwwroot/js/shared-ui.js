@@ -61,6 +61,41 @@ TheBury.autoDismissToasts = function (delay) {
     });
 };
 
+/**
+ * Aviso flotante del evento `catalogo:toast` (detail: { message, type: 'success'|'error'|'warning' }).
+ * Lo emiten los modales de Catálogo y también el panel de incidentes (ticket-panel.js, cargado en todo
+ * el layout): por eso el listener vive acá y no en una pantalla. Antes estaba en catalogo-index.js y los
+ * errores del panel no se veían fuera de Catálogo (P0-4). El mensaje va como texto, nunca como HTML.
+ */
+(function () {
+    'use strict';
+    if (TheBury._toastEventoRegistrado) return;
+    TheBury._toastEventoRegistrado = true;
+
+    var TIPOS = {
+        success: { cls: 'alert-erp-success', icon: 'check_circle', role: 'status' },
+        error:   { cls: 'alert-erp-error',   icon: 'error',        role: 'alert'  },
+        warning: { cls: 'alert-erp-warning', icon: 'warning',      role: 'alert'  }
+    };
+
+    document.addEventListener('catalogo:toast', function (e) {
+        var detail = e.detail || {};
+        var v = TIPOS[detail.type] || TIPOS.success;
+
+        var div = document.createElement('div');
+        div.className = 'toast-msg alert-erp ' + v.cls + ' fixed bottom-4 right-4 z-[60] shadow-lg';
+        div.setAttribute('role', v.role);
+        var icono = document.createElement('span');
+        icono.className = 'material-symbols-outlined';
+        icono.textContent = v.icon;
+        div.appendChild(icono);
+        div.appendChild(document.createTextNode(detail.message || ''));
+        document.body.appendChild(div);
+
+        TheBury.autoDismissToasts(4000);
+    });
+})();
+
 // ── Confirm modal (<dialog> nativo del partial _ConfirmModal en _Layout) ──
 (function () {
     'use strict';

@@ -151,32 +151,7 @@
         });
     });
 
-    document.addEventListener('catalogo:toast', function (e) {
-        var detail  = e.detail || {};
-        var message = detail.message || '';
-        var type    = detail.type || 'success';
-
-        var typeMap = {
-            success: { cls: 'alert-erp-success', icon: 'check_circle', role: 'status' },
-            error:   { cls: 'alert-erp-error',   icon: 'error',        role: 'alert'  },
-            warning: { cls: 'alert-erp-warning', icon: 'warning',      role: 'alert'  }
-        };
-        var v = typeMap[type] || typeMap.success;
-
-        var div = document.createElement('div');
-        div.className = 'toast-msg alert-erp ' + v.cls + ' fixed bottom-4 right-4 z-[60] shadow-lg';
-        div.setAttribute('role', v.role);
-        var iconSpan = document.createElement('span');
-        iconSpan.className = 'material-symbols-outlined';
-        iconSpan.textContent = v.icon;
-        div.appendChild(iconSpan);
-        div.appendChild(document.createTextNode(message));
-        document.body.appendChild(div);
-
-        if (window.TheBury && typeof window.TheBury.autoDismissToasts === 'function') {
-            window.TheBury.autoDismissToasts(4000);
-        }
-    });
+    // Los avisos del evento 'catalogo:toast' los muestra shared-ui.js (cargado en todo el layout).
 
     initDelegatedActions();
     initScrollAffordances();
