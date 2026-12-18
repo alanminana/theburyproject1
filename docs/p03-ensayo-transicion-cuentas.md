@@ -46,7 +46,7 @@ Sin credenciales en este documento: el script genera las contraseñas en memoria
 
 Regla: las contraseñas las escribe el propietario en el formulario; no se dictan por chat ni se guardan en logs. Todo se hace con la app en el entorno definitivo (ideal: Production, que además aplica el mínimo de 10 y oculta Diagnóstico).
 
-0. **Antes (mejora respecto de §3):** respaldo completo vigente y verificado (`scripts/respaldo-local.ps1` o backup Docker); confirmar quién es quién entre `JAVIER`, `Javier2`, `nikky` (¿personas reales? ¿qué rol y caja?); tener a mano un correo real por cuenta. Nombres y apellidos de ≤ 10 letras por palabra (defecto 1).
+0. **Antes (mejora respecto de §3):** respaldo completo vigente y verificado (`scripts/respaldo-local.ps1` o backup Docker); confirmar quién es quién entre `JAVIER`, `Javier2`, `nikky` (¿personas reales? ¿qué rol y caja?); tener a mano un correo real por cuenta. Nombres y apellidos de hasta 20 letras por palabra y 6 palabras (límite vigente desde el 2026-11-19; defecto 1).
 1. Con `admin`: Seguridad → Usuarios → Nuevo: crear el **SuperAdmin del propietario** (rol SuperAdmin, contraseña ≥ 10 con mayúscula, minúscula y dígito).
 2. En **otro navegador/perfil**: ingresar con esa cuenta, aceptar Términos y confirmar que Seguridad abre.
 3. Con la cuenta propia: crear el **SuperAdmin de recuperación**; la contraseña queda guardada **offline**. Ingresar con ella en una tercera sesión y aceptar Términos. *No avanzar hasta que ambas cuentas hayan ingresado.*

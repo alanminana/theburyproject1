@@ -12,6 +12,7 @@ Documentos del cierre técnico, funcional y operativo. No se inicia otra moderni
 | [cuestionario-contador.md](cuestionario-contador.md) | Validaciones fiscales y contables pendientes (F1, F2, F4, F6, F7, F10, F11, D1, D2), con prioridad y qué depende de cada una |
 | [cuestionario-abogado.md](cuestionario-abogado.md) | Validaciones legales pendientes (L1 a L8) de decisiones ya tomadas |
 | [licencias.md](licencias.md) | Condiciones de AutoMapper y QuestPDF, y cómo obtener y cargar la clave de AutoMapper |
+| [../instalacion-definitiva.md](../instalacion-definitiva.md) | **Procedimiento vigente para el servidor definitivo** (Ruta N, 2026-12-18): compuertas G-1 a G-5, pasos N-01 a N-28, copia externa, custodia, monitoreo, cuentas, carga inicial, reversión y registro de evidencias |
 | [preparacion-produccion.md](preparacion-produccion.md) | D1 a D7: decisiones fiscales y legales, servidor, respaldos, migraciones, lista de producción PR-01 a PR-22 y bloqueos del dólar |
 | [ultima-tanda.md](ultima-tanda.md) | Decisiones de la última tanda (R-D1 a R-D4, P9, P11 y O-1) y el resultado de su implementación |
 | [checklist-infraestructura.md](checklist-infraestructura.md) | Checklist operativo de infraestructura (2026-12-16). Parte A, desarrollo local: instalación, actualización 145 → 164, reversión, esquema, permisos, recuperación de acceso, respaldos y AutoMapper, verificados en Windows, Docker Desktop y bases sintéticas. Parte B, futura instalación real: lo preparado y lo pendiente, con los comandos y los bloqueos, sin bloquear el desarrollo |

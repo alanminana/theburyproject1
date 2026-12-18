@@ -31,7 +31,7 @@ Si los scripts no conservaron el bit ejecutable (clonado desde Windows): `git up
 | Archivos | diario, junto al full, con `app` detenida ~10–15 s | Par SQL+archivos consistente (ver §7) |
 | Retención local | 14 días (por nombre, UTC) y **siempre** los 3 más recientes de cada tipo | Cubre "descubrí tarde que estaba mal"; el mínimo evita vaciar el directorio si los backups dejan de generarse |
 | Retención remota | 30 días | Más larga: es la copia que sobrevive al servidor |
-| Copia externa | rclone (SFTP / S3 / B2 / Azure Blob…), obligatoria en producción (`BACKUP_REQUIRE_OFFSITE=true`) | Un backup solo en el mismo servidor no protege de perder el servidor |
+| Copia externa | rclone (SFTP / S3 / B2 / Azure Blob…). `install.sh` deja `BACKUP_REQUIRE_OFFSITE=false`; se pasa a `true` después de un `restore-test.sh --offsite` en verde ([instalacion-definitiva.md](instalacion-definitiva.md), N-13) | Un backup solo en el mismo servidor no protege de perder el servidor |
 | Prueba de restore | semanal, automática (`restore-test.sh`) | `RESTORE VERIFYONLY` **no** demuestra que el backup se pueda restaurar |
 | RPO | ≈ 15 min (datos SQL); archivos: hasta 24 h (lo subido tras el último backup diario de archivos se pierde) | |
 

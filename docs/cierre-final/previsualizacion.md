@@ -68,7 +68,7 @@ Datos representativos cargados desde la aplicación, además del dataset sintét
 | Inventario | «Heladera No Frost 360 L» (`ACEPT-HEL360`, 21 %), con número de serie: unidades `SN-HEL360-0001` a `0003` en stock | `/Producto/Unidades/7` | Venta con unidad, trazabilidad |
 | Inventario | «Notebook 15 pulgadas» (`ACEPT-NB15`, 10,5 %), stock 4, mínimo 2 | Catálogo | Alícuota distinta de 21 %, alerta de stock al vender 3 |
 | Ventas | `VTA-202612-000003`: Ana Martinez, notebook + ventana, efectivo, $782.000, factura B `FA-B-202612-000001`. **Emitida con V1**, antes de activar V2 | `/Venta/Details/4` | Comprobante, devolución |
-| Ventas | `VTA-202612-000004`: Isabel Roldan, heladera, tarjeta en 3 cuotas. **Quedó en cotización sin confirmar** (defecto pendiente O-1) | `/Venta/Details/5` | O-1 |
+| Ventas | `VTA-202612-000004`: Isabel Roldan, heladera, tarjeta en 3 cuotas. **Quedó en cotización sin confirmar** por O-1, ya corregido (en una previsualización nueva se confirma) | `/Venta/Details/5` | O-1 |
 | Devoluciones | `DEV-202612-000001` sobre la venta anterior: una ventana, nota de crédito, **pendiente de aprobar** | Devoluciones | Aprobar: genera la nota de crédito y mueve el stock |
 | Créditos | Cobro de la cuota 1 del crédito `E2E-0db18246-NoAptoPunitorio` por transferencia: $1.000 + recargo del 5 % = $1.050 | `/Credito/PagarCuota/6` | Recibo con desglose |
 | Clientes | Isabel Roldan: DNI **verificado** y recibo de sueldo **pendiente** | `/DocumentoCliente?clienteId=2` | Verificar, rechazar, reemplazar |
@@ -76,7 +76,7 @@ Datos representativos cargados desde la aplicación, además del dataset sintét
 | Precios | Lista «Contado mostrador» (`CONT-MOST`), margen 45 %, no predeterminada | `/ListaPrecio` | Precios por lista y cambios por lote sin afectar Ventas |
 | Cajas | Cierre 1: caja del cajero, faltante de $500 justificado. Siguen abiertas las del administrador y el gerente; la caja 4 está libre | `/Caja/DetallesCierre/1`, `/Caja` | Arqueo, historial, abrir turno |
 
-**O-1. Defecto pendiente: venta con tarjeta en cuotas que no se confirma.** Con la tarjeta sintética «E2E Tarjeta Planes», configurada «con interés» pero sin tasa mensual porque el recargo sale de sus planes, «Confirmar Mi Venta» crea la venta y no la confirma, y completarla desde Editar muestra «La tarjeta con interés no tiene tasa configurada». Registrado como defecto pendiente, sin corregir: reproducción, causa y alcance en la ficha de [aceptacion-propietario.md](aceptacion-propietario.md#ficha-del-defecto-o-1-pendiente-sin-corregir).
+**O-1. Venta con tarjeta en cuotas que no se confirmaba (corregido en la [última tanda](ultima-tanda.md), `5f0fe947`).** Con la tarjeta sintética «E2E Tarjeta Planes», configurada «con interés» pero sin tasa mensual porque el recargo sale de sus planes, «Confirmar Mi Venta» crea la venta y no la confirma, y completarla desde Editar muestra «La tarjeta con interés no tiene tasa configurada». Así se comportaba en la base de la aceptación preliminar. Corrección y prueba en la ficha de [aceptacion-propietario.md](aceptacion-propietario.md#ficha-del-defecto-o-1-corregido-en-la-última-tanda); se vuelve a verificar con las tarjetas reales.
 
 ## Prueba
 
@@ -88,7 +88,7 @@ Tercera corrida, el 2026-12-15 sobre el candidato `8386d5fb` (un commit local, s
 
 ## Datos para probar compras y crédito
 
-Punitorios y mora: la base trae los del juego de datos de prueba (punitorio 10 % cada 20 días con 5 días de gracia, y gracia de mora de 3 días), no los aprobados (criterio 9: 0 % / 30 días / gracia 12, y gracia de mora 12; [criterios-operativos.md](criterios-operativos.md)). Sirven para ver el desglose del punitorio en el recibo, no sus importes. Para ver el comportamiento aprobado se cargan por pantalla (Configuración de pagos → Punitorios; Mora → Configuración), solo en esta base sintética.
+Punitorios y mora: la base trae los del juego de datos de prueba (punitorio 10 % cada 20 días con 5 días de gracia, y gracia de mora de 3 días), no los aprobados (criterio 9: 0 % / 30 días / gracia 12, y gracia de mora 12; [criterios-operativos.md](criterios-operativos.md)). Sirven para ver el desglose del punitorio en el recibo, no sus importes. Para ver el comportamiento aprobado se cargan por pantalla (Configuración de pagos → Punitorios; Mora → Configuración), solo en esta base sintética. En el servidor se cargan en N-21 y los exige `verificar-servidor.sh --cierre` ([instalacion-definitiva.md](../instalacion-definitiva.md)).
 
 El dataset no trae proveedores, órdenes de compra ni planes de crédito personal. Para probar esas pantallas:
 

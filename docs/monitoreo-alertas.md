@@ -11,7 +11,7 @@ Solo añade señales atómicas a los scripts existentes después de verificar su
 | Alternativa | Ventaja | Limitación / decisión |
 |---|---|---|
 | Solo Kuma | HTTP/TLS, histórico y notificaciones fáciles | No resuelve capacidad SQL, backups verificados, recursos ni OOM persistente |
-| Kuma + agente del host | Dos piezas pequeñas; sin socket Docker en el dashboard; histórico local y externo | Elegida; requiere mantener el agente y configurar el receptor |
+| Agente del host + observador externo | Dos piezas pequeñas; sin socket Docker en el dashboard; histórico local y externo | Elegida; el observador externo es Healthchecks.io desde OP-09 (2026-12-16), no Kuma; requiere mantener el agente y configurar el receptor |
 | Prometheus + exporters + Grafana + Alertmanager (+ Loki) | Métricas centralizadas y consultas avanzadas | Excesivo ahora; considerar al operar varios hosts o necesitar series más ricas |
 
 Kuma en el mismo servidor **no puede avisar que murió todo el servidor**. El observador externo
@@ -181,7 +181,7 @@ siguiente ciclo sano lo levanta y, tras el plazo y la gracia sin pings, el chequ
 Puesta en marcha, en la operación real:
 
 1. El propietario crea la cuenta en Healthchecks.io con un correo de la empresa y un chequeo «Agente del servidor»:
-   período 1 min y gracia 3 min (el agente manda un ping por ciclo, cada `interval_seconds` = 60 s).
+   período 2 min y gracia 3 min, los valores probados (el agente manda un ping por ciclo, cada `interval_seconds` = 60 s).
 2. En la integración de Telegram, agregar el mismo chat que recibe las alertas del agente y probarla desde su página.
 3. En el servidor, `sudo bash scripts/monitoring/activar-canales.sh --heartbeat` con la URL de ping y el estilo
    `healthchecks`. Prueba el canal completo y reinicia el monitor.

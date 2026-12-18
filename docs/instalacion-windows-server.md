@@ -1,5 +1,8 @@
 # Instalación en Windows Server (Hyper-V + VM Linux + Docker Compose) — P-04
 
+> **Histórico (2026-12-18).** La plataforma de referencia es Ubuntu con Docker Engine (2026-11-27). Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 Decisión del propietario (2026-11-12): **plataforma principal = Windows Server**; alternativa = Windows 11. El ERP sigue ejecutándose con
 el **mismo** `docker-compose.yml`. Este documento cubre la ruta Windows Server; la ruta Windows 11 (Docker Desktop + WSL2) sigue en
 [`instalacion-servidor.md`](instalacion-servidor.md) §3 con `install-windows.ps1`.

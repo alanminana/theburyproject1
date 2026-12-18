@@ -205,7 +205,8 @@ redeploy sin cambios: ~20 s.
 Probado en el stack aislado desde volúmenes vacíos (`docker compose -p bury-deploy-qa ... down -v`
 previo): `db` sano → `db-init` crea DB + logins → `migrate` aplica 106/106 migraciones y siembra
 roles/permisos/admin → `app` healthy. Sin pasos manuales. Tiempo total: ~50 s (dominado por el
-arranque de SQL Server, ~14 s, y las 106 migraciones, ~20 s).
+arranque de SQL Server, ~14 s, y las 106 migraciones, ~20 s). Medición de esa fecha: la instalación limpia actual aplica todas las
+migraciones del repositorio y la prueba `scripts/install/test-host-independence.sh` (workflow `host-independence`).
 
 ## 12. Fallo de migración
 
@@ -330,8 +331,8 @@ a la primera operación (se pierde lo posterior). Probado sin Docker: `bash scri
 ### 18.2 Compatibilidad de esquema
 
 Una imagen que incluya el control de esquema queda bloqueada (`/health/ready` 503) sobre una base con migraciones posteriores, también en
-categoría A, hasta que el operador las nombre en `Database__MigracionesPosterioresToleradas`. `docker-compose.yml` todavía no pasa esa
-variable. Detalle y decisión pendiente: [compatibilidad-esquema.md](compatibilidad-esquema.md).
+categoría A, hasta que el operador las nombre en `Database__MigracionesPosterioresToleradas`. `docker-compose.yml` la toma de `ERP_MIGRACIONES_TOLERADAS`
+en el `.env`. Detalle: [compatibilidad-esquema.md](compatibilidad-esquema.md).
 
 ## 19. DB rollback (distinto de rollback de aplicación)
 

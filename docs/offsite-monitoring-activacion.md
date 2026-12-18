@@ -1,5 +1,8 @@
 # Offsite + scheduler + monitoreo: activación en el host
 
+> **Histórico (2026-12-18).** Cita rutas y nombres viejos (`production.env`, `/opt/...`, `.enc`; hoy el paquete es `.gpg`) y Uptime Kuma, descartado en OP-09. La copia externa vigente está en [backup-restore.md](backup-restore.md) §6 y el monitoreo en [monitoreo-alertas.md](monitoreo-alertas.md). Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 Estado 2026-09-23 (main @ ecf9e0f): **preparado, no activado**. No hay proveedor offsite, receptor de alertas ni
 host definitivo. Este documento no contiene secretos; los valores reales van solo en `backup-offsite.env`,
 `monitor.env` y `.env` (0600, fuera de Git). Detalle de scripts: `backup-restore.md`; monitor: `monitoreo-alertas.md`.

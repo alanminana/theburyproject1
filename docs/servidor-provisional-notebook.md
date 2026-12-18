@@ -1,5 +1,8 @@
 # Servidor provisional (notebook Ubuntu) — instancia operativa, custodia, respaldo independiente y traslado (2026-11-25)
 
+> **Histórico (2026-12-18).** Desde el 2026-12-16 la notebook es solo de pruebas. Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 Decisión del propietario: hasta tener el servidor físico definitivo, la notebook Ubuntu `192.168.50.223` hace de **servidor provisional** que simula las condiciones de producción. La VM `tbp` queda descartada. **No hay datos comerciales reales** y esta instancia **no inicia la operación comercial ni la ventana CSP productiva** (`CSP_MODE=Off`).
 Código de la **aplicación**: tag `cierre-tecnico-software-20261125` (= `main` 41775ca5, CI verde). Los procedimientos y scripts de este documento (`verificar-servidor.sh`, `cerrar-credito-inicial.py`, `exportar-custodia.sh`) se agregaron después, solo como scripts y documentación (el código de la aplicación no cambió): para reproducirlos usar el tag **`servidor-provisional-20261125`** (el `main` que incluye la PR #373). Matriz de requisitos: [`matriz-lista-b-20261125.md`](matriz-lista-b-20261125.md).
 

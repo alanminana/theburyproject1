@@ -1,6 +1,7 @@
 # Operación del servidor Ubuntu: actualizar, respaldar, restaurar, volver atrás y recuperar
 
-Plataforma de referencia: **Ubuntu con Docker Engine**. Para la primera instalación: [instalacion-servidor.md](instalacion-servidor.md) §4.
+Plataforma de referencia: **Ubuntu con Docker Engine**. Para la primera instalación del servidor definitivo:
+[instalacion-definitiva.md](instalacion-definitiva.md) (Ruta N); detalle de cada script: [instalacion-servidor.md](instalacion-servidor.md) §4.
 Qué está probado y qué no: [evidencias-instalacion.md](evidencias-instalacion.md). Los pasos sin ensayo se marcan **NO VALIDADO**.
 
 Todos los comandos se ejecutan en el servidor, dentro del clon del repositorio, con la cuenta de administración. Los ejemplos usan el proyecto
@@ -33,7 +34,9 @@ scripts/install/verificar-servidor.sh --project theburyproject --lan-cidr 192.16
 ```
 
 `verificar-servidor.sh` es de solo lectura: salud, migraciones, puertos, HTTPS, respaldos, custodia, firewall y arranque. `--lan-cidr` debe
-listar **exactamente** los orígenes autorizados en `/etc/bury/firewall.conf`.
+listar **exactamente** los orígenes autorizados en `/etc/bury/firewall.conf`. Con las cuentas reales ya creadas
+([instalacion-definitiva.md](instalacion-definitiva.md), N-20), agregar `--cierre`: exige además dos SuperAdmin reales, `ADMIN_PASSWORD` fuera
+del `.env` y el punitorio y la gracia de mora del criterio 9.
 
 Tras un reinicio: los contenedores con `restart: unless-stopped` vuelven solos. Los detenidos a propósito (`docker stop`, `compose stop`, o un
 reinicio durante `backup.sh all`) no vuelven: usar el bloque de §0. Comprobar además `sudo bury-firewall verify` (ver §7).

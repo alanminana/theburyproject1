@@ -107,7 +107,9 @@ Se corrió dos veces y las dos terminaron en rc 0, la primera en 65 s [V]. Resul
 - Un único usuario SuperAdmin (`admin`) y ningún dato comercial.
 - Las tablas de D-01 a D-03 existen.
 - SQL Server 16.0.4295.3 Developer.
-- 619 permisos activos.
+- 619 permisos activos. **Medido de nuevo el 2026-12-18** sobre la instalación limpia de la tanda de instalación definitiva
+  (`test-host-independence.sh`, sección 2b): **620**, por el permiso del modo real de Mercado Libre que agregó 604fea2b (#418). Por rol:
+  Administrador 184, Cajero 25, Contador 28, Gerente 112, Repositor 17, SuperAdmin 195, Técnico 23 y Vendedor 36.
 
 El esquema exportado tiene 151 tablas.
 
@@ -152,7 +154,7 @@ Remove-Item Env:Database__AllowDolarizacionFase4; dotnet bin\Debug\net10.0\TheBu
 - Entre los agregados están `clientes.deletedocs`, `clientes.rejectdocs`, `clientes.verifydocs`, `documentos.regeneratesigned` y `ventas.editdraft`.
 - El Vendedor no tiene `ventas.confirm` ni en 145 ni en 164.
 
-La instalación limpia tiene 619 permisos. La única diferencia es `Vendedor` `ventas.invoice`, porque el sembrador solo agrega. Es el caso que resuelve `scripts\ops\permisos-circuito-venta.ps1` ([fase-4-9-venta-comercial-usd.md](../dolarizacion/fase-4-9-venta-comercial-usd.md)). Se ensayó sobre la base sintética migrada:
+La instalación limpia tenía 619 permisos (620 desde #418; ver arriba). La única diferencia es `Vendedor` `ventas.invoice`, porque el sembrador solo agrega. Es el caso que resuelve `scripts\ops\permisos-circuito-venta.ps1` ([fase-4-9-venta-comercial-usd.md](../dolarizacion/fase-4-9-venta-comercial-usd.md)). Se ensayó sobre la base sintética migrada:
 
 | Modo | Resultado |
 |---|---|
@@ -435,15 +437,17 @@ Qué es cada código. El propietario fijó el significado de OP-03, OP-04, OP-07
 - `test-p05-suite.sh` se corre desde Git Bash **sin** exportar `MSYS_NO_PATHCONV`. Con la variable, el Python de Windows recibe rutas `/tmp/...` que no encuentra, y Tailscale y el modelo de acceso fallan. En Linux, con el mismo árbol, dan 131 y 44 de 44.
 - `test-offsite-sftp.sh` pide Linux. Como el Docker de WSL no funciona (L2), se corrió desde el contenedor auxiliar de A0.
 
-# Parte B. Futura instalación real
+# Parte B. Ruta U: actualizar la notebook de pruebas
 
-Nada de esta parte bloquea el desarrollo. Son los pasos para el día en que se haga la instalación real, siempre con autorización del propietario.
+**Para un servidor nuevo, seguir [instalacion-definitiva.md](../instalacion-definitiva.md) (Ruta N, vigente desde el 2026-12-18).** Esta parte queda para la Ruta U: actualizar
+la notebook de 145 a 164 migraciones, con B-1 y la ventana FW-1. Nada de esta parte bloquea el desarrollo; siempre con autorización del
+propietario.
 
 ## B0. El servidor Ubuntu de pruebas
 
 La notebook `192.168.50.223` es **solo de pruebas**. Tiene dos instancias: `theburyproject-prov` (puerto 8443) y `theburyproject-notebook` (puerto 443). No se usa, no se consulta y no hace falta encenderla para cerrar el desarrollo.
 
-La plataforma de la instalación real sigue sin decidir (P-04): Windows 11 con Docker Desktop o Ubuntu con Docker Engine. Los comandos de §2 usan la instancia de pruebas como ejemplo; en la instalación real cambian el equipo, el usuario y el nombre del proyecto de Compose.
+La plataforma de referencia es Ubuntu con Docker Engine (AGENTS.md) y el servidor definitivo se instala con la Ruta N ([instalacion-definitiva.md](../instalacion-definitiva.md)). Los comandos de §2 usan la instancia de pruebas como ejemplo.
 
 Último estado conocido, por si se vuelve a usar:
 

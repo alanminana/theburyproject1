@@ -67,7 +67,7 @@ líneas ya modificadas por otro agente donde fue posible.
 
 - Login/logout: vía ASP.NET Core Identity estándar (no se encontró un `AccountController` custom en `Controllers/`; el scaffolding de Identity UI para Login/Logout no está expuesto como archivo propio en el repo explorado).
 - Lockout: `MaxFailedAccessAttempts=5`, `DefaultLockoutTimeSpan=5min`, `AllowedForNewUsers=true` — razonable.
-- Password policy: `RequireDigit/Lowercase/Uppercase=true`, `RequireNonAlphanumeric=false`, `RequiredLength=6`. Longitud mínima baja para 2026 (LOW, no corregido en este bloque — cambiar la policy sin coordinarlo puede romper cuentas existentes con passwords de 6 caracteres; requiere decisión de negocio).
+- Password policy: `RequireDigit/Lowercase/Uppercase=true`, `RequireNonAlphanumeric=false`, `RequiredLength`: **10 en Production** y 6 en Development/Testing (`Helpers/IdentityPasswordPolicy.cs`; la configuración solo puede endurecerla en Production). La observación original (6 en todos los entornos) quedó resuelta.
 - `RequireConfirmedEmail=false`/`RequireConfirmedAccount=false`: decisión documentada explícitamente en el propio código como intencional.
 - Session fixation: Identity regenera la cookie de autenticación en `SignInAsync`; no se detectó lógica propia que reutilice una sesión anónima como autenticada.
 

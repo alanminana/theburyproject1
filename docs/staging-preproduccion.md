@@ -1,5 +1,8 @@
 # Staging / preproducción integrada — 2026-09-23 (cierre de reservas)
 
+> **Histórico (2026-12-18).** Registro de una sesión de staging de septiembre. Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 Continuación de la sesión de staging inicial de este mismo día (ver historial git de este
 archivo / commit `8954707`). Objetivo de esta segunda pasada: cerrar las reservas registradas
 en la aprobación con reservas — smoke funcional de negocio, 500 transitorio de SQL, backup de
