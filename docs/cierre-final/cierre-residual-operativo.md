@@ -71,6 +71,11 @@ repositorio, en `D:\git\QA-AUDITORIA\instalacion-definitiva-20261218\qa02\`.
 - **H-QA02-3 (menor).** A 390 px, el asistente de venta recorta en los controles nativos el producto elegido y la unidad
   («QA-HEL-360-U-0002 - Serie: SN…»).
 
+**Prueba pendiente (fila 10):** la baja de proveedor bloqueada por **cheques** vigentes no se vio en navegador, porque la pila
+sintética no tenía un cheque vigente de un proveedor. La regla («…tiene cheques vigentes asociados») la cubre
+`BajaProveedorYOrdenMlSqlServerTests` contra SQL Server. Para cerrarla: registrar un cheque vigente de un proveedor sintético, intentar
+la baja a 1366 y 390 px y comprobar el aviso. Observaciones y prueba quedan en los pendientes de `docs/agentes/STATE.md` §3.
+
 ### Ficha: `SimularPlanVenta` con 400 deja «Calculando…»
 
 | Campo | Detalle |

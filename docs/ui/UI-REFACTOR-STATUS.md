@@ -97,7 +97,8 @@ propietario; tabla inicial y `ERP-UI-STANDARD.md` §15 bis) reabrió solo navega
 - `## Backlog transversal`: sin pendientes (P2 resuelto el 2026-12-10). `## Backlog residual (2026-12-13)`: DEF-03 y DEF-09
   resueltos en `## Estabilización integral (2026-12-13)`.
 - Brechas de evidencia vigentes: QA-02 de [cierre-residual-operativo.md](../cierre-final/cierre-residual-operativo.md). Las filas 9 y 10
-  se vieron el 2026-12-18 (`## QA-02 filas 9 y 10 — pasada visual (2026-12-18)`), con dos observaciones abiertas.
+  se vieron el 2026-12-18 (`## QA-02 filas 9 y 10 — pasada visual (2026-12-18)`): quedan abiertas H-QA02-1 a H-QA02-3 y la
+  baja de proveedor bloqueada por cheques, sin validar en navegador (pendientes en `docs/agentes/STATE.md` §3).
 - Abiertos en el último registro: recargo de `Venta/Details` contra el comprobante (`### Correcciones finales`), Excel de
   Movimientos valorizados (`## Cierre de integridad`), Dashboard y unidades con serie (`## Integridad de datos`).
 
