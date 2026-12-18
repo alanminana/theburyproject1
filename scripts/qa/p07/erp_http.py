@@ -85,6 +85,10 @@ class _FormParser(HTMLParser):
             self.ta = None
 
 
+class TerminosPendientes(Exception):
+    """La cuenta todavia no acepto los Terminos y no se indico a nombre de quien aceptarlos (Erp.login con nombre_terminos=None)."""
+
+
 class Erp:
     def __init__(self, base):
         self.base = base.rstrip("/")
@@ -174,17 +178,22 @@ class Erp:
         action = post_to or f["attrs"].get("action") or page_url
         return self.post(urllib.parse.urljoin(self.base + page_url, action), fields, follow=follow), pg
 
-    def login(self, user, pwd):
-        """Login en dos fases (credenciales y, la primera vez, Terminos y Condiciones). Devuelve la pagina final."""
+    def login(self, user, pwd, nombre_terminos="Usuario de prueba P07"):
+        """Login en dos fases (credenciales y, la primera vez, Terminos y Condiciones). Devuelve la pagina final.
+
+        nombre_terminos: nombre con el que se aceptan los Terminos si la cuenta todavia no lo hizo (el default es el de las pilas
+        sinteticas de QA). Con None no se aceptan a nombre de nadie: si estan pendientes se lanza TerminosPendientes."""
         pg = self.get("/Identity/Account/Login")
         f = self.forms(pg.text)[0]
         fields = [x for x in f["fields"] if x[0] not in ("Input.UserName", "Input.Password")]
         fields += [["Input.UserName", user], ["Input.Password", pwd]]
         r = self.post(urllib.parse.urljoin(pg.url, f["attrs"].get("action") or pg.url), fields, follow=True)
         if "Input.NombreCompleto" in r.text:
+            if nombre_terminos is None:
+                raise TerminosPendientes(user)
             f = self.forms(r.text)[0]
             fields = [x for x in f["fields"] if x[0] not in ("Input.NombreCompleto", "Input.AceptaTerminos")]
-            fields += [["Input.NombreCompleto", "Usuario de prueba P07"], ["Input.AceptaTerminos", "true"]]
+            fields += [["Input.NombreCompleto", nombre_terminos], ["Input.AceptaTerminos", "true"]]
             r = self.post(urllib.parse.urljoin(r.url, f["attrs"].get("action") or r.url), fields, follow=True)
         return r
 

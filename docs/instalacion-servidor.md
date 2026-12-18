@@ -1,5 +1,8 @@
 # Instalación del servidor
 
+> **Servidor definitivo: seguir [instalacion-definitiva.md](instalacion-definitiva.md) (Ruta N, vigente desde el 2026-12-18).** Este documento
+> detalla cada script que ese procedimiento usa.
+>
 > **Plataforma de referencia (decisión del propietario, 2026-11-27): Ubuntu con Docker Engine. Seguir la [§4](#4-ubuntu-con-docker-engine-referencia).**
 > Windows es el entorno principal de **desarrollo** ([desarrollo-local.md](desarrollo-local.md)). La [§3](#3-windows-1011-con-docker-desktop-alternativa) (Windows 10/11 con
 > Docker Desktop) queda como alternativa; [Windows Server](instalacion-windows-server.md) está archivada.
@@ -31,7 +34,8 @@ Todo es **idempotente**: se puede volver a ejecutar sin romper nada. Un `.env` e
 - 8 GB de RAM o más (SQL Server Express usa hasta 1 GB, más Docker y la app), 20 GB de disco libre como mínimo.
 - IP fija para el servidor: reserva DHCP en el router.
 - Salida a Internet del **servidor** (descargar imágenes de Docker y el código). El ERP en sí no necesita Internet.
-- Licencia de AutoMapper: por defecto **Community** (gratuita, sin clave). Ver [despliegue-produccion.md](despliegue-produccion.md) §9.
+- Licencia de AutoMapper: **Community**, gratuita pero con **clave anual** de registro: cargarla en `AUTOMAPPER_LICENSE_KEY`
+  ([licencias.md](cierre-final/licencias.md); sin ella la app funciona y el preflight solo avisa).
 
 ## 3. Windows 10/11 con Docker Desktop (alternativa)
 
@@ -188,16 +192,19 @@ el filtro en esta red. Si el ERP usa otro puerto, `--https-port` del bootstrap d
 
 Primero, **solo en una instalación nueva**, cerrar el crédito personal. La base recién creada trae un cupo de $200.000 en el puntaje 0, y hasta
 cerrarlo `verificar-servidor.sh` da `FAIL V07` ([cierre-credito-cupos-cero-20261122.md](cierre-credito-cupos-cero-20261122.md)). El script usa la
-pantalla real con el usuario `admin` y su contraseña inicial del `.env`: ejecutarlo **antes** de cambiarla o quitarla (§6). No usarlo sobre una
-instalación en operación.
+pantalla real con el usuario inicial y su contraseña del `.env`: ejecutarlo **antes** de cambiarla o quitarla (§6). Si los Términos y
+Condiciones están pendientes, los acepta a nombre de `--nombre-completo` (la persona que instala); sin ese dato se detiene. No usarlo sobre
+una instalación en operación.
 
 ```bash
-python3 scripts/install/cerrar-credito-inicial.py --base https://tbp --ca caddy-root-ca.crt --resolve 127.0.0.1 --user admin --env-file .env
+python3 scripts/install/cerrar-credito-inicial.py --base https://<dominio> --ca caddy-root-ca.crt --resolve 127.0.0.1 --env-file .env \
+        --nombre-completo "<nombre y apellido de quien instala>"
 scripts/install/verificar-servidor.sh --project theburyproject --lan-cidr 192.168.1.0/24 --sudo-cmd "sudo"
 scripts/backup/backup.sh all && scripts/backup/restore-test.sh
 ```
 
-Esperado: ningún `FAIL`. Los `WARN` son pendientes del propietario (por ejemplo, sin copia externa).
+Esperado: ningún `FAIL`. Los `WARN` son pendientes del propietario (por ejemplo, sin copia externa). Con las cuentas reales creadas, repetirlo
+con `--cierre` al terminar la configuración inicial ([instalacion-definitiva.md](instalacion-definitiva.md), N-21).
 
 ### 4.6 Resguardar fuera del servidor
 

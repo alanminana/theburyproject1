@@ -3,15 +3,16 @@
 # Agrupa en una sola corrida lo que hoy se comprueba a mano: salud, migraciones, aislamiento de puertos, HTTPS con la CA propia,
 # respaldos y su programacion, custodia, verificadores SQL, firewall y arranque automatico. Se repite tal cual en el servidor definitivo.
 #
-#   scripts/install/verificar-servidor.sh [--project theburyproject-prov] [--env-file .env] [--ca caddy-root-ca.crt]
-#                                         [--lan-cidr 192.168.50.0/24] [--fw-chain BURY-ERP-PROV] [--cierre] [--sudo-cmd "sudo -n"]
+#   scripts/install/verificar-servidor.sh [--project <proyecto>] [--env-file .env] [--ca caddy-root-ca.crt]
+#                                         [--lan-cidr <CIDR de la LAN>] [--fw-chain <cadena>] [--cierre] [--sudo-cmd "sudo -n"]
 #
 #   --project    proyecto Compose de ESTA instalacion (default: COMPOSE_PROJECT_NAME o el de install.sh)
 #   --ca         CA publica de Caddy (default: ./caddy-root-ca.crt, la deja install.sh)
-#   --lan-cidr   origenes autorizados, separados por coma; admite CIDR@INTERFAZ como en firewall.conf (p. ej. 192.168.50.0/24,100.64.0.0/10@tailscale0): cada uno debe
+#   --lan-cidr   origenes autorizados, separados por coma; admite CIDR@INTERFAZ como en firewall.conf (p. ej. 192.168.1.0/24,100.64.0.0/10@tailscale0): cada uno debe
 #                poder entrar por tcp y udp y NINGUN otro origen puede estar permitido. Solo IPv4 (si Caddy publica en IPv6, falla)
 #   --fw-chain   cadena de DOCKER-USER de esta instalacion (default BURY-ERP; una segunda instalacion usa otra)
-#   --cierre     exige ademas p07-verificar-cuentas.sql @Cierre=1 (>= 2 SuperAdmin reales, 0 cuentas sinteticas): SOLO para produccion
+#   --cierre     exige ademas p07-verificar-cuentas.sql @Cierre=1 (>= 2 SuperAdmin reales, 0 cuentas sinteticas) y que ADMIN_PASSWORD ya no este
+#                en el .env (V24): SOLO para produccion, al cerrar la instalacion
 #   --sudo-cmd   como obtener root para leer ufw/iptables (default "sudo -n"; si no hay permiso esas comprobaciones se marcan SKIP)
 #
 # Salida: PASS / FAIL / WARN / SKIP / INFO por comprobacion y un resumen. Exit 0 = ningun FAIL; 1 = hay FAIL; 2 = no se pudo empezar.
@@ -24,7 +25,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --project) need "$@"; PROJECT="$2"; shift 2 ;; --env-file) need "$@"; ENV_FILE="$2"; shift 2 ;; --ca) need "$@"; CA="$2"; shift 2 ;;
     --lan-cidr) need "$@"; LAN_CIDR="$2"; shift 2 ;; --fw-chain) need "$@"; FW_CHAIN="$2"; shift 2 ;; --cierre) CIERRE=1; shift ;;
-    --sudo-cmd) [[ $# -ge 2 ]] || { echo "falta el valor de --sudo-cmd (puede ser vacio: --sudo-cmd \"\")" >&2; exit 2; }; SUDO="$2"; shift 2 ;; -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --sudo-cmd) [[ $# -ge 2 ]] || { echo "falta el valor de --sudo-cmd (puede ser vacio: --sudo-cmd \"\")" >&2; exit 2; }; SUDO="$2"; shift 2 ;; -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "argumento desconocido: $1" >&2; exit 2 ;;
   esac
 done
@@ -45,6 +46,8 @@ check() { local n=$1; shift; if "$@" >/dev/null 2>&1; then pass "$n"; else fail 
 
 # funciones puras de validacion de puertos publicados y de la cadena de firewall (con su test: test-verificar-servidor.sh)
 source "$(dirname "${BASH_SOURCE[0]}")/verificar-servidor-lib.sh"
+# shellcheck source=../lib/dotenv.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/dotenv.sh"   # dotenv_val: el .env como lo lee Compose
 
 echo "== verificar-servidor: proyecto=$PROJECT dominio=$DOMAIN https=$PORT respaldos=$BDIR =="
 # --- 1. contenedores y salud
@@ -80,7 +83,12 @@ sqlfile() {  # sqlfile <archivo.sql> [cierre]: con "cierre" fija @Cierre = 1 en 
   docker exec "${PROJECT}-db-1" bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$1" -I -b -W -i "$0"' "/tmp/v-$1" "$DBN" >/dev/null 2>&1
 }
 sqlfile p02-verificar-instalacion.sql && pass "V06 p02-verificar-instalacion.sql (exit 0)" || fail "V06 p02-verificar-instalacion.sql (exit != 0)"
-sqlfile p07-verificar-credito-cerrado.sql && pass "V07 p07-verificar-credito-cerrado.sql (exit 0: credito cerrado)" || fail "V07 p07-verificar-credito-cerrado.sql (exit != 0)"
+# con --cierre, ademas, el punitorio 0 %/30/12 y la gracia de mora 12 (criterio 9) son obligatorios (@Cierre = 1)
+if [[ $CIERRE = 1 ]]; then
+  sqlfile p07-verificar-credito-cerrado.sql cierre && pass "V07 p07-verificar-credito-cerrado.sql @Cierre=1 (credito cerrado; punitorio y gracia de mora del criterio 9)" || fail "V07 p07-verificar-credito-cerrado.sql @Cierre=1 (exit != 0: cupos, punitorio o gracia de mora)"
+else
+  sqlfile p07-verificar-credito-cerrado.sql && pass "V07 p07-verificar-credito-cerrado.sql (exit 0: credito cerrado)" || fail "V07 p07-verificar-credito-cerrado.sql (exit != 0)"
+fi
 if [[ $CIERRE = 1 ]]; then
   sqlfile p07-verificar-cuentas.sql cierre && pass "V08 p07-verificar-cuentas.sql (>= 2 SuperAdmin reales, sin cuentas sinteticas)" || fail "V08 p07-verificar-cuentas.sql @Cierre=1 (exit != 0)"
 else info "V08 p07-verificar-cuentas.sql no se exige (sin --cierre): solo aplica a produccion"; fi
@@ -116,7 +124,13 @@ if $SUDO true >/dev/null 2>&1; then
 else skip "V13-V17 sin root ($SUDO): firewall/ufw/arranque no verificados (reintentar con --sudo-cmd 'sudo')"; fi
 # --- 6. respaldos, programacion y custodia
 suf="${PROJECT#theburyproject}"; suf="${suf#-}"; cron="/etc/cron.d/bury-backup${suf:+-$suf}"
-[[ -f "$cron" ]] && grep -q "COMPOSE_PROJECT_NAME=$PROJECT\|backup.sh" "$cron" 2>/dev/null && pass "V18 cron de respaldos de esta instalacion ($cron)" || warn "V18 no se encontro $cron (o no es legible): programar con scripts/backup/install-schedule.sh --project $PROJECT"
+[[ -f "$cron" ]] && grep -q "COMPOSE_PROJECT_NAME=$PROJECT\|backup.sh" "$cron" 2>/dev/null && pass "V18 cron de respaldos de esta instalacion ($cron)" || warn "V18 no se encontro $cron (o no es legible): programar con scripts/backup/install-schedule.sh --project $PROJECT --env-file <ruta absoluta del .env>"
+# V18b: CADA tarea del cron lee el .env de ESTA instalacion (su COMPOSE_ENV_FILES o, sin esa variable, el .env del clon donde hace cd)
+if [[ -r "$cron" ]]; then
+  env_abs="$(cd "$(dirname "$ENV_FILE")" && pwd)/$(basename "$ENV_FILE")"
+  if cron_env_ok "$cron" "$env_abs"; then pass "V18b todas las tareas del cron usan el .env de esta instalacion"
+  else warn "V18b no todas las tareas del cron usan '$env_abs' (leen: $(cron_env_efectivos "$cron" | sort -u | paste -sd ' ' -)): reprogramar con install-schedule.sh --project $PROJECT --env-file $env_abs"; fi
+fi
 if [[ -d "$BDIR/sql" ]] || $SUDO test -d "$BDIR/sql" 2>/dev/null; then
   lastfull="$($SUDO ls -1t "$BDIR/sql" 2>/dev/null | grep -E '_full_.*\.bak$' | head -1)"; [[ -z "$lastfull" ]] && lastfull="$(ls -1t "$BDIR/sql" 2>/dev/null | grep -E '_full_.*\.bak$' | head -1)"
   if [[ -n "$lastfull" ]]; then
@@ -130,5 +144,12 @@ rem="$(envv BACKUP_REMOVABLE_DIR)"; off="$(envv BACKUP_REMOTE)"
 [[ -n "$rem" ]] && info "V21 copia local cifrada en medio extraible: $rem" || warn "V21 sin copia local cifrada (BACKUP_REMOVABLE_DIR vacio)"
 [[ -n "$off" ]] && pass "V22 copia externa configurada (BACKUP_REMOTE)" || warn "V22 SIN copia externa independiente del equipo (B4: aceptarlo por escrito o mitigarlo)"
 [[ -f /etc/systemd/system/bury-monitor.service || -d /etc/bury-monitor${suf:+-$suf} ]] && pass "V23 monitor de alertas instalado" || warn "V23 monitor de alertas no instalado (B6)"
+# --- 7. cierre de la instalacion: la contrasena inicial no queda en el .env (install.sh la deja para el primer ingreso y cerrar-credito-inicial.py)
+if [[ ! -r "$ENV_FILE" ]]; then
+  if [[ $CIERRE = 1 ]]; then fail "V24 no se puede leer $ENV_FILE para comprobar ADMIN_PASSWORD"; else warn "V24 no se puede leer $ENV_FILE para comprobar ADMIN_PASSWORD"; fi
+elif [[ -n "$(dotenv_val "$ENV_FILE" ADMIN_PASSWORD)" ]]; then   # con export, espacios o comillas tambien cuenta: Compose la lee igual
+  if [[ $CIERRE = 1 ]]; then fail "V24 ADMIN_PASSWORD sigue en el .env: cambiar la contrasena inicial, quitarla y ejecutar docker compose -p $PROJECT rm -f migrate"
+  else warn "V24 ADMIN_PASSWORD sigue en el .env (normal hasta el primer ingreso; --cierre lo exige quitado)"; fi
+else pass "V24 ADMIN_PASSWORD ya no esta en el .env"; fi
 echo "== resumen: $NP PASS, $NF FAIL, $NW WARN, $NS SKIP =="
 [[ $NF -eq 0 ]]

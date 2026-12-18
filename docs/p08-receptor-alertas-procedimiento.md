@@ -1,5 +1,9 @@
 # P-08 — Conectar el receptor externo de alertas (procedimiento)
 
+> **Actualizado por OP-09 (2026-12-16):** el observador externo es **Healthchecks.io** y el canal es Telegram por el relevo
+> (`activar-canales.sh --telegram --heartbeat`). Las menciones a Uptime Kuma de este documento son históricas. Procedimiento vigente:
+> [instalacion-definitiva.md](instalacion-definitiva.md), N-16 a N-18.
+
 Estado 2026-11-14: **preparado, no conectado**. Este documento no contiene credenciales ni URLs reales; los valores van solo en
 `/etc/bury-monitor/monitor.env` (0600, fuera de Git). Diseño y umbrales: `monitoreo-alertas.md`; activación del host: `offsite-monitoring-activacion.md` §4.
 

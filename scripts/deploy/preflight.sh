@@ -4,8 +4,11 @@
 #   scripts/deploy/preflight.sh --image <tag> [--env-file .env] [--project theburyproject] [--require-db-up]
 #
 # No imprime secretos. No modifica nada: es seguro de ejecutar en cualquier momento.
+# DP_LABORATORIO=1 (solo pilas sinteticas de prueba): correo de dominio reservado, MSSQL_PID=Developer y .env legible por otros pasan a WARN.
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=../lib/dotenv.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/dotenv.sh"
 
 IMAGE=""
 REQUIRE_DB_UP=0
@@ -16,7 +19,7 @@ while [[ $# -gt 0 ]]; do
     --env-file) DP_ENV_FILE="$2"; shift 2 ;;
     --project) DP_PROJECT="$2"; shift 2 ;;
     --require-db-up) REQUIRE_DB_UP=1; shift ;;
-    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
     *) die $EX_USAGE "argumento desconocido: $1" ;;
   esac
 done
@@ -122,6 +125,52 @@ if [[ -f "$DP_ENV_FILE" ]]; then
     log ERROR "FAIL FISCAL_CRITERIO_V2_DESDE='$fv2_val' invalido: use un instante ISO-8601 con zona, p. ej. 2026-12-01T03:00:00Z (la app no arrancaria)"; FAIL=1
   fi
   unset fv2_line fv2_val
+  # --- configuracion de una instalacion real (Ruta N). DP_LABORATORIO=1 declara una pila sintetica de prueba: rebaja a WARN solo el correo
+  # reservado, la edicion Developer y los permisos; el resto sigue fallando. Las instalaciones reales nunca lo definen.
+  pf_val() { # valor de una clave del env-file tal como lo lee Compose (export, comillas, comentario final); ausente = vacio; exit 0
+    dotenv_val "$DP_ENV_FILE" "$1"
+  }
+  pf_lab() { # pf_lab "descripcion": FAIL en una instalacion real, WARN en un laboratorio declarado
+    if [[ "${DP_LABORATORIO:-0}" == 1 ]]; then log WARN "laboratorio declarado (DP_LABORATORIO=1): $1"; else log ERROR "FAIL $1"; FAIL=1; fi
+  }
+  [[ "${DP_LABORATORIO:-0}" == 1 ]] && log WARN "DP_LABORATORIO=1: pila sintetica de prueba; una instalacion real NO lo define"
+  adm_mail=$(pf_val ADMIN_EMAIL | tr 'A-Z' 'a-z')
+  # Dominios reservados para documentacion y pruebas (RFC 2606 / RFC 6761): el correo de ejemplo de .env.example no es el del responsable.
+  if [[ "$adm_mail" =~ @([^@]+\.)?(example\.(com|net|org)|example|invalid|test|localhost)$ ]]; then
+    pf_lab "ADMIN_EMAIL usa un dominio reservado de ejemplo o de prueba: poner el correo real del responsable del ERP"
+  elif [[ -n "$adm_mail" ]]; then
+    log INFO "OK   ADMIN_EMAIL con un dominio real"
+  fi
+  # Licencia de SQL Server: Developer no se puede usar en produccion (install.sh fija Express; .env.example trae Developer para desarrollo).
+  pid=$(pf_val MSSQL_PID | tr 'A-Z' 'a-z')
+  if [[ "$pid" == developer ]]; then
+    pf_lab "MSSQL_PID=Developer: edicion solo para desarrollo y pruebas; una instalacion real usa Express (la de install.sh) u otra licenciada"
+  else
+    log INFO "OK   MSSQL_PID=${pid:-<ausente: Express por defecto en docker-compose.yml>}"
+  fi
+  # El .env tiene todas las contrasenas: solo su dueno lo lee (install.sh lo crea con 600). Solo en Linux: en Windows o en un montaje
+  # sin permisos POSIX el modo no significa lo mismo.
+  if [[ "$(uname -s)" == Linux ]] && env_mode=$(stat -c %a "$DP_ENV_FILE" 2>/dev/null) && [[ "$env_mode" =~ ^[0-7]{3,4}$ ]]; then
+    if (( (8#$env_mode & 8#077) != 0 )); then
+      pf_lab "$DP_ENV_FILE con permisos $env_mode: grupo u otros pueden leer las contrasenas (chmod 600)"
+    else
+      log INFO "OK   $DP_ENV_FILE con permisos $env_mode (solo el dueno)"
+    fi
+  fi
+  # B-1 (Database__AllowDolarizacionFase4) es SOLO para la actualizacion de una base con datos, con su procedimiento y autorizacion:
+  # nunca en el .env de una instalacion (PR-16). La configuracion efectiva de Compose se revisa mas abajo.
+  if grep -qiE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_]*AllowDolarizacionFase4' "$DP_ENV_FILE"; then
+    log ERROR "FAIL $DP_ENV_FILE define AllowDolarizacionFase4 (B-1): solo se pasa con -e en la corrida autorizada de migrate, nunca en el .env"; FAIL=1
+  else
+    log INFO "OK   sin AllowDolarizacionFase4 en $DP_ENV_FILE"
+  fi
+  # Copia externa exigida sin destino: backup.sh fallaria en cada corrida (y el backup previo al deploy aborta el despliegue).
+  if [[ "$(pf_val BACKUP_REQUIRE_OFFSITE | tr 'A-Z' 'a-z')" == true && -z "$(pf_val BACKUP_REMOTE)" ]]; then
+    log ERROR "FAIL BACKUP_REQUIRE_OFFSITE=true sin BACKUP_REMOTE: configurar y probar la copia externa antes de exigirla (docs/instalacion-definitiva.md, N-13)"; FAIL=1
+  else
+    log INFO "OK   copia externa: exigencia coherente con el destino configurado"
+  fi
+  unset -f pf_val pf_lab; unset adm_mail pid env_mode
 else
   log ERROR "FAIL env-file no existe: $DP_ENV_FILE"; FAIL=1
 fi
@@ -149,6 +198,11 @@ if [[ -f "$DP_ENV_FILE" ]]; then
     log ERROR "FAIL la configuracion de Compose trae ajustes de prueba (E2E__*) o el simulador bcra-sim: son solo para las pilas de QA"; FAIL=1
   else
     log INFO "OK   la configuracion de Compose no trae ajustes ni simuladores de prueba"
+  fi
+  if grep -qi 'AllowDolarizacionFase4' <<<"$compose_efectivo"; then
+    log ERROR "FAIL la configuracion de Compose trae AllowDolarizacionFase4 (B-1): solo va con -e en la corrida autorizada de migrate"; FAIL=1
+  else
+    log INFO "OK   la configuracion de Compose no habilita B-1 (AllowDolarizacionFase4)"
   fi
   unset compose_efectivo
 fi

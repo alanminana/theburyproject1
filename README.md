@@ -23,7 +23,8 @@ cd ~/theburyproject1 && bash scripts/install/install.sh --admin-email correo@dom
 
 > **`ufw` no protege los puertos que publica Docker.** El 443 lo filtra `bury-firewall`, que instala el bootstrap. Verificarlo desde un equipo no autorizado.
 
-Antes de instalar, leer la guía completa: [docs/instalacion-servidor.md](docs/instalacion-servidor.md) §4. Perder el servidor sin haber resguardado afuera
+Servidor definitivo: seguir [docs/instalacion-definitiva.md](docs/instalacion-definitiva.md) (Ruta N: compuertas, pasos, verificación y reversión).
+Detalle de cada script: [docs/instalacion-servidor.md](docs/instalacion-servidor.md) §4. Perder el servidor sin haber resguardado afuera
 los respaldos **y** los secretos es perder los datos: [docs/operacion-servidor-ubuntu.md](docs/operacion-servidor-ubuntu.md) §3 y §6.
 
 **Alternativa Windows 10/11 con Docker Desktop (WSL2):** clonar dentro de WSL y, en PowerShell como administrador:
@@ -71,7 +72,7 @@ npx playwright test                       # E2E de navegador (ver docs/ci-playwr
 ## Documentación útil
 
 - [Desarrollo local](docs/desarrollo-local.md)
-- [Instalación del servidor](docs/instalacion-servidor.md) · [Operación y recuperación](docs/operacion-servidor-ubuntu.md)
+- [Instalación definitiva (Ruta N)](docs/instalacion-definitiva.md) · [Instalación del servidor](docs/instalacion-servidor.md) · [Operación y recuperación](docs/operacion-servidor-ubuntu.md)
 - [Red, firewall y acceso LAN/VPN](docs/red-privada-lan-vpn.md)
 - [Sincronización GitHub / Windows / Ubuntu](docs/sincronizacion-entornos.md) · [Evidencias y límites](docs/evidencias-instalacion.md)
 - [Despliegue a producción](docs/despliegue-produccion.md) · [Deploy y rollback](docs/deploy-rollback.md)

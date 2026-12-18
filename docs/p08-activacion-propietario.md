@@ -45,7 +45,7 @@ Prueba controlada en la preproducción sintética de la VM (`tbp`, monitor real,
 | Eventos de la prueba | 8, con 8 `event_id` distintos (`docker.app`, `http.erp`, `http.live`, `http.ready`: cada uno firing + resolved) → **sin duplicados** |
 | Estado final | app, caddy y db sanos; `/health/ready` = 200 |
 
-Otras fallas ya probadas y que **corren en CI**: SQL Server caído y recuperado, Caddy, disco/volúmenes, backup fallido y backup diario sin lock (`backup.run-*` ≤ 60 s), offsite/restore-test/custodia, cola con receptor caído, `resolved` (`isolated_smoke.py`, `test_status_chain.py`, `test_monitor.py`: 72/72 en Linux). Backup real de las 02:30 ART del 21/11 (05:30Z): **OK en 28 s**. Desde la VM las únicas alertas activas siguen siendo las **legítimas** `backup.offsite-sql` y `backup.offsite-files` (no hay copia externa, P-06): se dejan encendidas a propósito.
+Otras fallas ya probadas: SQL Server caído y recuperado, Caddy, disco/volúmenes, backup fallido y backup diario sin lock (`backup.run-*` ≤ 60 s), offsite/restore-test/custodia, cola con receptor caído, `resolved`. En CI corren `test_status_chain.py` y `test_monitor.py` (job `compose-validate`); `isolated_smoke.py` **no** corre en CI: se ejecuta a mano sobre una pila aislada (`BURY_SMOKE_IMAGE`). Backup real de las 02:30 ART del 21/11 (05:30Z): **OK en 28 s**. Desde la VM las únicas alertas activas siguen siendo las **legítimas** `backup.offsite-sql` y `backup.offsite-files` (no hay copia externa, P-06): se dejan encendidas a propósito.
 
 **Alertas que llegaron a un destinatario real: ninguna** (no existe todavía bot ni observador). Las pruebas con receptor/observador de ensayo (Uptime Kuma, 2026-11-19) demostraron el mecanismo pero no cuentan como recepción humana.
 

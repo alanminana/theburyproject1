@@ -36,7 +36,8 @@ recompute_state_paths # --project pudo haber cambiado DP_PROJECT recien arriba; 
 ensure_state_dir
 
 if [[ -z "$TO_IMAGE" ]]; then
-  [[ -f "$DP_PREVIOUS_FILE" ]] || die $EX_USAGE "--to-image no indicado y no hay previous-image registrada para '$DP_PROJECT'"
+  # Sin previa registrada (primera instalacion: deploy.sh solo la escribe cuando reemplaza una imagen) no hay a que volver con este script.
+  [[ -f "$DP_PREVIOUS_FILE" ]] || die $EX_USAGE "--to-image no indicado y no hay previous-image registrada para '$DP_PROJECT' (primera instalacion: no hay version anterior; antes de cargar datos se reinstala, ver docs/instalacion-definitiva.md, «Reversion»)"
   TO_IMAGE=$(cat "$DP_PREVIOUS_FILE")
   log INFO "--to-image no indicado: se usa la previa registrada: $TO_IMAGE"
 fi

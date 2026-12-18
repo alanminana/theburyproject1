@@ -1,5 +1,8 @@
 # Red local y acceso remoto por VPN
 
+> **Histórico (2026-12-18).** La red vigente es la de [red-privada-lan-vpn.md](red-privada-lan-vpn.md) y el firewall de `server-linux-bootstrap.sh`. Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 **Estado: POSPUESTA HASTA INSTALACIÓN EN EL HOST/RED DEFINITIVOS.**
 
 > **Actualización 2026-11-12:** la VPN elegida es Tailscale (dos personas, cuentas independientes). El diseño, la política de acceso, las pruebas y los pendientes

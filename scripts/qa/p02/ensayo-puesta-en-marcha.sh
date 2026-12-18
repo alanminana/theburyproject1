@@ -13,6 +13,7 @@
 # Al terminar destruye contenedores y volúmenes del proyecto (salvo --keep). No usa `docker compose down -v` sobre otro proyecto.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
+export DP_LABORATORIO=1   # pila sintetica (MSSQL_PID=Developer, correo .invalid): preflight.sh lo trata como laboratorio declarado
 
 IMG_A=""; IMG_B=""; OUT=""; KEEP=0
 while [ $# -gt 0 ]; do

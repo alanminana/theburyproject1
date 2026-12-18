@@ -202,6 +202,7 @@ class MonitoringTests(unittest.TestCase):
             env = {"BURY_MONITOR_WEBHOOK": f"http://127.0.0.1:{server.server_port}/secret-path", "BURY_MONITOR_TOKEN": "tok-synthetic",
                    "BURY_MONITOR_HEARTBEAT": "http://127.0.0.1:9/push/hb-synthetic?x=1"}
             with patch.dict(os.environ, env), patch("sys.stdout") as out:
+                os.environ.pop("BURY_MONITOR_HEARTBEAT_STYLE", None)  # estilo por defecto: Healthchecks.io
                 code = monitor.test_channel(ping=lambda url: pings.append(url) or True)
             printed = "".join(call.args[0] for call in out.write.call_args_list)
         finally:
@@ -212,7 +213,7 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual({e["key"] for e in received}, {"monitor.test"})
         self.assertEqual(len({e["event_id"] for e in received}), 2)
         self.assertEqual(headers, ["Bearer tok-synthetic"] * 2)
-        self.assertIn("status=up", pings[0])
+        self.assertEqual(pings[0], "http://127.0.0.1:9/push/hb-synthetic?x=1")  # ping "up" de Healthchecks.io: la URL tal cual, sin /fail
         for secret in ("secret-path", "tok-synthetic", "hb-synthetic"):
             self.assertNotIn(secret, printed)
 
@@ -227,8 +228,14 @@ class MonitoringTests(unittest.TestCase):
 
     def test_heartbeat_url_styles_kuma_and_healthchecks(self):
         base = "https://observer.invalid/ping/abc"
-        with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("BURY_MONITOR_HEARTBEAT_STYLE", None)
+        for sin_estilo in (None, "", "  "):  # sin declarar (o vacio): Healthchecks.io, el observador elegido (OP-09)
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("BURY_MONITOR_HEARTBEAT_STYLE", None)
+                if sin_estilo is not None:
+                    os.environ["BURY_MONITOR_HEARTBEAT_STYLE"] = sin_estilo
+                self.assertEqual(monitor.heartbeat_url(base, True, "ok"), base)
+                self.assertEqual(monitor.heartbeat_url(base, False, "mal"), base + "/fail")
+        with patch.dict(os.environ, {"BURY_MONITOR_HEARTBEAT_STYLE": "kuma"}):  # sigue admitido, declarado explicito
             self.assertIn("status=up", monitor.heartbeat_url(base + "?x=1", True, "ok"))
             self.assertIn("status=down", monitor.heartbeat_url(base, False, "mal"))
         with patch.dict(os.environ, {"BURY_MONITOR_HEARTBEAT_STYLE": "healthchecks"}):

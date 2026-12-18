@@ -3461,3 +3461,30 @@ Rama `task/ml-control-modo-real`. Diseño: `docs/mercadolibre-control-modo-real-
 **Pendiente:** el estado del módulo sigue en `REQUIERE AJUSTE` porque no hay una cuenta real. El modo real se activó solo sobre bases sintéticas.
 
 **Observación anterior a la rama:** el Panel cuenta como «Webhooks con error» los eventos retenidos en simulación (`MercadoLibreDashboardService.CargarWebhooksAsync`).
+
+## QA-02 filas 9 y 10 — pasada visual (2026-12-18)
+
+Hecha en la preparación de la instalación definitiva. El detalle está en `docs/cierre-final/cierre-residual-operativo.md`,
+sección «QA-02, filas 9 y 10: pasada visual del 2026-12-18».
+
+**Entorno:** previsualización propia sobre una base LocalDB sintética nueva, descartada al terminar. Chrome por Playwright, a 1366 y 390 px.
+Los estados se produjeron en esa base y los datos de la fila 10 se cargaron por la aplicación.
+
+**Superficies validadas:**
+- Paso «Términos y Condiciones» del ingreso, con sus validaciones.
+- `Reporte/Index` sin `reportes.stock`, y «Acceso denegado» por URL directa.
+- Redirección real a «Acceso bloqueado».
+- Baja de proveedor bloqueada por una orden de compra.
+- Conflicto de concurrencia al editar un proveedor.
+- Unidades globales con unidades y el tope de 50 movimientos.
+- Barra de módulo de Órdenes de compra a 390 px: la pestaña activa cortada no se reproduce.
+- Venta, confirmación, factura y devolución de una unidad con serie.
+
+Sin desborde horizontal ni errores de consola.
+
+**No validada:** la baja de proveedor bloqueada por cheques. Muestra el mismo aviso y la regla está cubierta por pruebas.
+
+**Observaciones abiertas (preexistentes, sin corregir en esta tanda):**
+- H-QA02-1: `Venta/Details` no muestra la unidad física vendida.
+- H-QA02-2: la columna «Cliente / venta» de Unidades del producto muestra el id de la línea (`#<VentaDetalleId>`) como si fuera el número de venta.
+- H-QA02-3 (menor): recorte de textos largos en los controles nativos del asistente de venta a 390 px.

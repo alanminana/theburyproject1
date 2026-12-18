@@ -8,9 +8,9 @@ Antecedentes: `docs/csp-enforce-pendientes.md` (pruebas y rondas previas), `docs
 
 La política la decide **una sola clave de configuración**: `Csp:Mode` = `Off` | `ReportOnly` | `Enforce` (variable de entorno `Csp__Mode`). Se lee al arrancar el proceso: **cambiar el valor exige reiniciar la app**. No hay cambio de código ni de base de datos. En el entorno real la clave **no está definida hoy** (verificado el 2026-11-11, solo lectura: `Csp__Mode` vacía en las variables de usuario y de máquina; la app real no estaba en ejecución al verificar, así que no se pudo inspeccionar su entorno de proceso) ⇒ `Off`: la app no envía cabecera CSP y `/csp-report` responde 404.
 
-El entorno real corre de dos formas, y el procedimiento cubre las dos:
+El modo se define de dos formas, y el procedimiento cubre las dos:
 
-| | A. App local (el entorno real de hoy) | B. Docker + Caddy (despliegue futuro, `docs/despliegue-produccion.md`) |
+| | A. App local (desarrollo y ensayo; no es el entorno real) | B. Docker + Caddy (servidor definitivo: [instalacion-definitiva.md](instalacion-definitiva.md), N-23) |
 |---|---|---|
 | Cómo corre | `scripts\ejecutar-erp-local.ps1` desde el worktree limpio `D:\git\theburyproject1-run`: `dotnet exec bin\app\TheBuryProyect.dll --urls http://127.0.0.1:18787`, LocalDB, entorno `Development`, una sola instancia | `docker compose` (`db`, `migrate` one-shot, `app`, `caddy`); `app` escucha en `app:8080` solo dentro de la red interna; los clientes entran por `https://<ERP_DOMAIN>` (Caddy, `tls internal`) |
 | Dónde se define el modo | Parámetro nuevo `-CspMode Off\|ReportOnly\|Enforce` del lanzador (solo admite esos tres nombres: un typo ni siquiera llega a la app). Sin el parámetro usa la `Csp__Mode` heredada del entorno (con aviso) o `Off`. **No se persiste en variables de usuario/sistema**: queda a la vista en el comando de arranque | Línea `CSP_MODE=` del `.env` (nueva en `.env.example`; `docker-compose.yml` la pasa a `app` como `Csp__Mode: ${CSP_MODE:-Off}`; ausente o vacía = `Off`) |

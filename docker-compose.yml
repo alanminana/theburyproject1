@@ -1,5 +1,6 @@
 # TheBuryProject - stack Docker (ERP + SQL Server).
-# Uso:  cp .env.example .env   (editar secretos)   y luego   docker compose up -d --build
+# Instalacion en un servidor: scripts/install/install.sh (genera el .env y despliega con scripts/deploy/deploy.sh una imagen ERP_IMAGE
+# con tag de release); runbook: docs/instalacion-definitiva.md. No usar `up -d --build` en un servidor (AGENTS.md, docs/operacion-servidor-ubuntu.md).
 # Desarrollo: agregar  -f docker-compose.yml -f docker-compose.dev.yml  (ver docker-compose.dev.yml)
 
 name: theburyproject
@@ -27,7 +28,8 @@ services:
     cpus: ${DB_CPUS:-4.0}
     mem_limit: ${DB_MEMORY:-3g}
     <<: *runtime
-    image: mcr.microsoft.com/mssql/server@sha256:4402d880dd4c34bfa7d8705e56a86cd6c88da80a1f6bbbe741f999e76264a090
+    # SQL Server 2022 CU28-GDR1 (2022-CU28-GDR1-ubuntu-22.04, 16.0.4335.5, KB5133578); db-init usa la misma. Cambiarla: docs/sqlserver-actualizacion.md
+    image: mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
     restart: unless-stopped
     # Cierre ordenado de SQL Server. El ENTRYPOINT de la imagen (launch_sqlservr.sh, un bash como PID 1) NO reenvia SIGTERM: con el entrypoint
     # por defecto `docker stop`/apagado del host espera todo el plazo y mata a sqlservr con SIGKILL (verificado: 60 s y cierre no limpio).
@@ -64,7 +66,7 @@ services:
     tmpfs:
       - /tmp:rw,nosuid,nodev,mode=1777
     <<: *runtime
-    image: mcr.microsoft.com/mssql/server@sha256:4402d880dd4c34bfa7d8705e56a86cd6c88da80a1f6bbbe741f999e76264a090
+    image: mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
     restart: "no"
     depends_on:
       db:

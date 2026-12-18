@@ -1,5 +1,8 @@
 # Puesta en marcha P-07 / P-02: qué está listo, qué falta y en qué orden (2026-11-21)
 
+> **2026-12-18:** el servidor definitivo se instala con [instalacion-definitiva.md](instalacion-definitiva.md) (Ruta N), que integra este
+> orden. Este documento queda como detalle de P-07 y P-02.
+
 > Nota (2026-11-24): la VM `tbp` quedó fuera del plan. Las menciones a la VM o a su preproducción son históricas; el destino es el servidor de pruebas (notebook Ubuntu) o el servidor definitivo (por definir). `theburyproject-prod` es un ejemplo de nombre de proyecto Compose.
 
 Complementa `instalacion-servidor.md`, `p02-procedimiento-activacion.md` §7 y `p03-ensayo-transicion-cuentas.md` §4; no los repite. Todo lo de esta página se validó en una base **nueva y descartable** (`scripts/qa/p02/validacion-base-nueva.sh`: 37 OK / 0 FALLA, 145 migraciones, V2 desde el primer arranque). **No se tocó ninguna base real ni la preproducción sintética de la VM.**
@@ -9,7 +12,7 @@ Complementa `instalacion-servidor.md`, `p02-procedimiento-activacion.md` §7 y `
 | Frente | Listo (técnico) | Falta (no es ingeniería) |
 |---|---|---|
 | P-07 instalación limpia | `install.sh` genera `.env`, construye, despliega con preflight/backup/migrate/health/smoke; ahora acepta `--fiscal-v2-desde` y **rechaza** generar un `.env` nuevo sobre un proyecto Compose que ya tiene volúmenes | Servidor definitivo (P-04, diferido), dominio/CA en los clientes, copia externa de respaldos (P-06) |
-| P-02 V2 / P3 / P6 | Mecanismo `FISCAL_CRITERIO_V2_DESDE` (se resuelve al arrancar; inválida = no arranca; preflight la valida con la misma regla), P3 llega con las 145 migraciones | Instante real de puesta en marcha |
+| P-02 V2 / P3 / P6 | Mecanismo `FISCAL_CRITERIO_V2_DESDE` (se resuelve al arrancar; inválida = no arranca; preflight la valida con la misma regla), P3 llega con las migraciones (145 en esa fecha; hoy la instalación limpia aplica todas las del repositorio) | Instante real de puesta en marcha |
 | Cuentas (P-03) | Alta por pantalla ensayada; `scripts/sql/p07-verificar-cuentas.sql` (solo lectura) comprueba el resultado | Las personas reales y sus contraseñas (las escribe cada una) |
 
 ## 2. Orden de la puesta en marcha (en el servidor definitivo, proyecto propio)

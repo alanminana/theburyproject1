@@ -54,29 +54,31 @@ Sin esto el circuito aprobado **no funciona**, aunque el despliegue esté bien:
 Una vez por rol, con cuentas que ya hayan aceptado los términos:
 
 ```bash
-docker cp theburyproject-prov-caddy-1:/data/caddy/pki/authorities/local/root.crt ~/raiz.crt
-python3 scripts/deploy/verificar-post-despliegue.py --base https://tbp-prov:8443 --ca ~/raiz.crt --usuario <cuenta>
+# en el clon del servidor: install.sh ya dejó la CA pública en caddy-root-ca.crt
+python3 scripts/deploy/verificar-post-despliegue.py --base https://<dominio>[:<puerto>] --ca caddy-root-ca.crt --usuario <cuenta>
 ```
 
 Abre todo lo que ofrece el menú de esa cuenta, las pestañas de cada módulo y las pantallas de navegación, inventario, ventas, créditos, facturación y caja. Debe terminar en `OK`.
 
 ### 4.2 Con operaciones (las hace el personal)
 
-Estas operaciones **quedan registradas en la base real**. Hacerlas con las primeras operaciones verdaderas del día; no cargar clientes ni ventas ficticias sin que el propietario lo decida.
+Estas operaciones **quedan registradas en la base real**. Hacerlas con las primeras operaciones verdaderas del día; no cargar clientes ni ventas ficticias sin que el propietario lo decida. En el servidor definitivo son el paso N-27 de [instalacion-definitiva.md](../instalacion-definitiva.md).
 
-| # | Área | Quién | Acción | Esperado |
-|---|---|---|---|---|
-| P1 | Navegación | Cada rol | Recorrer el menú nuevo y volver atrás | Cada opción abre; no aparece nada sin permiso |
-| P2 | Inventario | Administrador | Abrir Catálogo, buscar un producto, ver movimientos y precios | Stock y precios iguales a los previos |
-| P3 | Caja | Cajero | Abrir la caja con el fondo contado | Turno abierto |
-| P4 | Ventas | Vendedor | Cargar una venta | Queda sin confirmar; no hay botón de confirmar |
-| P5 | Ventas y facturación | Cajero | Desde la venta, **Confirmación** → confirmar y facturar | Factura emitida, cobro en la caja, stock descontado |
-| P6 | Créditos | Vendedor, Gerente, Cajero | Cargar un crédito; si queda pendiente, el Gerente marca cada razón y autoriza; el Cajero confirma | Cuotas generadas con las fechas pactadas |
-| P7 | Cobranza | Cajero | Cobrar una cuota | Saldo reducido, ingreso en caja, recibo si hay regla documental |
-| P8 | Caja | Cajero | Cerrar con el efectivo contado | Cierre sin diferencia |
-| P9 | Moneda | SuperAdmin | Abrir Configuración de moneda | Pesos; activación bloqueada con el motivo |
+Resultado = **OK**, **Falla** (captura, pasos y usuario) o **No aplica** (con el motivo). Una fila sin resultado queda pendiente.
 
-Falla en P3, P5, P7 u P8 = `rollback.sh` a la imagen anterior (ver procedimiento §8).
+| # | Área | Quién | Acción | Esperado | Resultado |
+|---|---|---|---|---|---|
+| P1 | Navegación | Cada rol | Recorrer el menú nuevo y volver atrás | Cada opción abre; no aparece nada sin permiso | |
+| P2 | Inventario | Administrador | Abrir Catálogo, buscar un producto, ver movimientos y precios | Stock y precios iguales a los cargados | |
+| P3 | Caja | Cajero | Abrir la caja con el fondo contado | Turno abierto | |
+| P4 | Ventas | Vendedor | Cargar una venta | Queda sin confirmar; no hay botón de confirmar | |
+| P5 | Ventas y facturación | Cajero | Desde la venta, **Confirmación** → confirmar y facturar | Factura emitida, cobro en la caja, stock descontado | |
+| P6 | Créditos | Vendedor, Gerente, Cajero | Cargar un crédito; si queda pendiente, el Gerente marca cada razón y autoriza; el Cajero confirma | Cuotas generadas con las fechas pactadas. **No aplica** mientras el crédito esté cerrado (cupos en $0) | |
+| P7 | Cobranza | Cajero | Cobrar una cuota | Saldo reducido, ingreso en caja, recibo si hay regla documental. **No aplica** sin créditos | |
+| P8 | Caja | Cajero | Cerrar con el efectivo contado | Cierre sin diferencia | |
+| P9 | Moneda | SuperAdmin | Abrir Configuración de moneda | Pesos; activación bloqueada con el motivo | |
+
+Falla en P3, P5, P7 u P8: en una actualización, `rollback.sh` a la imagen anterior (ver procedimiento §8); en la instalación limpia (Ruta N), restaurar el punto de reversión N-26.
 
 ## 5. No validado
 

@@ -73,7 +73,9 @@ chmod 600 /srv/bury-secrets/.env /srv/bury-secrets/backup-offsite.env
 # Configurar el propietario real mediante chown; no usar nombres de ejemplo sin adaptarlos.
 ```
 
-Si el archivo permanece junto a Compose, aplicar 600 allí. `backup-offsite.env` se resuelve relativo al Compose actual; moverlo requiere ajustar esa ruta explícitamente. No se cambió su ubicación.
+`install.sh` (Ruta N, [instalacion-definitiva.md](instalacion-definitiva.md)) deja el `.env` en el clon, con 600, y el preflight falla si
+otros pueden leerlo. Para usar `/srv/bury-secrets`, pasar `--env-file` a `install.sh`: el cron de respaldos lleva esa ruta
+(`COMPOSE_ENV_FILES`). Si el archivo permanece junto a Compose, aplicar 600 allí. `backup-offsite.env` se resuelve relativo al Compose actual; moverlo requiere ajustar esa ruta explícitamente. No se cambió su ubicación.
 
 | Grupo | Variables |
 |---|---|

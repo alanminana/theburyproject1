@@ -1,5 +1,8 @@
 # Propuesta de infraestructura y recuperación para producción (P-04, P-05, P-06)
 
+> **Histórico (2026-12-18).** Propuesta del 2026-11-07, ya decidida: Ubuntu con Docker Engine, Healthchecks.io y Telegram. Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 Fecha: 2026-11-07. Estado: **propuesta para decisión del propietario; no se desplegó nada ni se tocaron datos reales.**
 Base técnica ya existente (no se rediseña): `docker-compose.yml` (db → db-init → migrate → app → caddy), `Caddyfile` (`tls internal`),
 `scripts/install/`, `scripts/backup/`, `scripts/deploy/`, `docs/instalacion-servidor.md`, `docs/red-privada-lan-vpn.md`,

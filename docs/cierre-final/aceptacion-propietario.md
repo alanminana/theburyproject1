@@ -4,11 +4,40 @@ Lista para que el propietario acepte el ERP antes de la puesta en producción. *
 
 Cómo registrar: en cada fila, «Resultado» = **OK**, **Falla** (con captura y pasos) o **No aplica**. Una fila sin resultado queda **pendiente**: no se acepta por similitud con otra.
 
+## 0. Cómo hacer la aceptación, paso a paso
+
+Guía única, de punta a punta. Las secciones C0 a C6 tienen el detalle de cada fila.
+
+1. **Abrir la versión correcta.** La aceptación definitiva se hace sobre el commit de `main` que se va a instalar (G-1 de
+   [instalacion-definitiva.md](../instalacion-definitiva.md)). Desde el 2026-12-18 la previsualización de aceptación es una instancia propia
+   en el puerto 5289; la del 5288 corre una versión vieja (`8386d5fb`) y no sirve para la aceptación definitiva. Para prepararla (desde el
+   checkout principal, en PowerShell):
+
+   ```powershell
+   scripts\previsualizacion-erp.ps1 -Accion Preparar -Ref origin/main -Worktree D:\git\theburyproject1-previsualizacion-acept -Base TheBuryAceptacion_Preview -Puerto 5289
+   scripts\previsualizacion-erp.ps1 -Accion Iniciar  -Worktree D:\git\theburyproject1-previsualizacion-acept -Base TheBuryAceptacion_Preview -Puerto 5289
+   ```
+
+   y abrir `http://preview.localhost:5289`. `-Accion Estado` con los mismos parámetros dice qué commit corre.
+2. **Usuarios por rol** (solo en la previsualización, nunca en el servidor): `administrador` para recorrer todo; `vendedor`, `cajero`,
+   `gerente` y `contador` para comprobar que cada rol ve y hace solo lo suyo (contraseñas en C0).
+3. **Orden.** C0 → C1-a (flujos F-1 a F-7, prioridad 1) → C1-b por prioridad (1, después 2 y 3) → C3 (lector de pantalla) → C4 (impresión)
+   → C2 (celulares y tabletas) → C6 (licencias). C5 (Mercado Libre real) no va acá: se hace en el servidor, solo si se autoriza.
+4. **Cómo registrar.** En cada fila, «Resultado» = **OK**, **Falla** (con captura, pasos y usuario) o **No aplica**. Una fila sin resultado
+   queda pendiente. Una Falla abre una tanda de corrección y se vuelve a probar sobre el commit nuevo; no se acepta por parecido con otra fila.
+5. **Pendientes conocidos.** Las pantallas que [UI-REFACTOR-STATUS.md](../ui/UI-REFACTOR-STATUS.md) marca REQUIERE AJUSTE (Venta y su
+   comprobante, Cotización, Crédito, Órdenes de compra, Cuentas por pagar, Caja y dólares, Configuración, Contratos, Reportes, Usuarios,
+   Documentos e Identity) funcionan, pero tienen superficies sin validar visualmente. Al recorrerlas, anotar lo que moleste en el trabajo
+   diario: decide si se corrige antes o después del piloto.
+6. **Después de instalar, en el servidor y con usuarios reales:** C5 (si se autoriza), D-1 de [dispositivos-fisicos.md](dispositivos-fisicos.md)
+   contra la dirección real con HTTPS, y la primera operación real, que es P1 a P9 de
+   [fase-6-aceptacion.md](../dolarizacion/fase-6-aceptacion.md) (N-27). Ahí no se cargan registros inventados.
+
 ## C0. Acceso y dos etapas de aceptación
 
 Dónde probar: la instancia de previsualización ([previsualizacion.md](previsualizacion.md)), con base sintética y usuarios de prueba. Nunca con la base real.
 
-1. Abrir `http://preview.localhost:5288` en el equipo donde corre (escucha solo en ese equipo).
+1. Abrir la previsualización de aceptación, `http://preview.localhost:5289` (§0), en el equipo donde corre (escucha solo en ese equipo).
 2. Entrar con `administrador` / `Admin123!`. Para probar permisos por rol: `gerente` / `Gerente123!`, `vendedor` / `Vendedor123!`, `cajero` / `Cajero123!`, `contador` / `Contador123!`.
 3. La previsualización ya trae datos de todos los módulos; la tabla «Aceptación preliminar en curso» de [previsualizacion.md](previsualizacion.md) dice qué hay y dónde.
 4. Si la instancia no responde: `scripts\previsualizacion-erp.ps1 -Accion Estado` y, si está detenida, iniciarla con el criterio fiscal V2 (mismo documento, paso 2).
@@ -29,7 +58,7 @@ Probar primero. Cada flujo atraviesa varios módulos y es como se trabaja todos 
 | # | Flujo | Pasos | Resultado esperado | Resultado |
 |---|---|---|---|---|
 | F-1 | Venta de contado facturada y devuelta | Nueva venta con dos productos de distinta alícuota (heladera 21 %, notebook 10,5 %), efectivo, facturar al confirmar → comprobante → devolver un producto → aprobar la devolución | Total con descuento por efectivo solo sobre productos; comprobante con IVA por alícuota; la devolución aprobada genera la nota de crédito y devuelve el stock; caja coherente | |
-| F-2 | Venta con tarjeta en cuotas | Nueva venta, tarjeta real configurada, 3 cuotas, confirmar y facturar | Se confirma; recargo del plan igual en formulario, detalle y comprobante. **Defecto pendiente O-1**: con la tarjeta sintética no se confirma | |
+| F-2 | Venta con tarjeta en cuotas | Nueva venta, tarjeta real configurada, 3 cuotas, confirmar y facturar | Se confirma; recargo del plan igual en formulario, detalle y comprobante. O-1 está **corregido** ([ficha](#ficha-del-defecto-o-1-corregido-en-la-última-tanda)): confirmarlo con las tarjetas reales | |
 | F-3 | Venta con crédito personal | Nueva venta, crédito personal en 6 cuotas, confirmar → contrato y pagaré → cobrar la primera cuota por transferencia | Contrato y pagaré con los datos del cliente; recibo con capital, interés y recargo separados | |
 | F-4 | Cotización convertida con número de serie | Cotizar la heladera, guardar, convertir y confirmar eligiendo una unidad | La unidad queda vendida al confirmar, no antes (A1) | |
 | F-5 | Compra y pago a proveedor | Orden de compra → confirmar → recepción parcial → cuenta por pagar → pago | Stock y deuda coherentes; una cantidad no entera se rechaza (A3) | |
@@ -195,7 +224,7 @@ siendo suyas.
 | DEF-14 | Mercado Libre contra el simulador en Chromium, Firefox y WebKit: conexión OAuth, `state` vencido rechazado sin vincular, imágenes (fotos de `http2.mlstatic.com` permitidas por la CSP, otros orígenes bloqueados con aviso «Sin vista previa»), sin pedidos a otros orígenes. CSP Enforce sin violaciones de la aplicación | **OK**. Falta la cuenta real (C5, después del despliegue) |
 | OP-11 | Webhooks: autenticidad (Mercado Libre no firma; solo se procesa el `user_id` de una cuenta propia activa), duplicados, idempotencia y retención ([mercadolibre-produccion.md](../mercadolibre-produccion.md) §4) | **OK** con un defecto corregido: una notificación ajena (o sin `user_id`) del mismo recurso anulaba la de la cuenta propia (`7b41e53a`) |
 | QA-01 | O-1 (F-2 con la tarjeta sintética): formulario, borrador, Editar, confirmar y facturar; recargo del 12 %, cuota y total iguales en formulario, base, detalle y comprobante. Los residuales R1 a R10 de la conciliación del 15/12 ya estaban resueltos o acreditados (#404 a #412) y no se repitieron | **OK** con un defecto corregido (Editar con tarjeta en cuotas, `396211e5`) |
-| QA-02 | P-3 «Detalle por cuota» a 1366 px (`0a2dff6a`) y el comprobante que cortaba importes negativos (`8775048a`). «El menú lateral marca Clientes en Crédito» es el diseño vigente. `SimularPlanVenta` con 400 sigue pendiente: esa pantalla se reabrió solo para P-3 | **OK** en lo corregido; un pendiente |
+| QA-02 | P-3 «Detalle por cuota» a 1366 px (`0a2dff6a`) y el comprobante que cortaba importes negativos (`8775048a`). «El menú lateral marca Clientes en Crédito» es el diseño vigente. `SimularPlanVenta` con 400 se corrigió después (`d1e4dc88`, `9c638a05`; [estabilizacion-residual.md](estabilizacion-residual.md)) | **OK** |
 
 ## Riesgos residuales conciliados (consolidación final, 2026-12-16)
 

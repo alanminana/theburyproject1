@@ -315,7 +315,11 @@ jobs:
           bash scripts/deploy/test-rollback-dolares.sh
           bash scripts/deploy/test-preflight-licencia.sh
           bash scripts/deploy/test-preflight-simuladores.sh
+          bash scripts/lib/test-dotenv.sh
+          bash scripts/deploy/test-preflight-instalacion.sh
           bash scripts/install/test-install.sh
+          bash scripts/install/test-verificar-servidor.sh
+          python3 -m unittest discover -s scripts/install -p 'test_cerrar_credito_inicial.py'
           bash scripts/install/test-verificadores-sql.sh
           bash scripts/documentos/test-verificar-archivos-documentos-cliente.sh
           bash scripts/install/test-tailscale-policy.sh
@@ -324,6 +328,7 @@ jobs:
           python3 -m unittest discover -s scripts/monitoring -p 'test_status_chain.py'
           bash scripts/install/test-host-portability.sh
           bash scripts/monitoring/test-instalar-instancia.sh
+          bash scripts/monitoring/test-instalar-servicio.sh
 
       - name: Eliminar .env sintetico
         if: always()

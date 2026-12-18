@@ -24,6 +24,17 @@ for f in "${VERIF[@]}"; do
     ! sed "s/--.*$//" "$1" | grep -Ei "insert\s+(into\s+)?[^#[:space:]]" ' _ "$SQLD/$f"
 done
 
+# Criterio 9 al cerrar la instalación: punitorio 0 %/30/12 y gracia de mora 12 son FALLA con @Cierre = 1 (INFO sin él).
+check "p07-verificar-credito-cerrado.sql: declara @Cierre = 0 (verificar-servidor.sh --cierre lo cambia a 1 en una copia)" \
+  grep -q "^DECLARE @Cierre bit = 0;" "$SQLD/p07-verificar-credito-cerrado.sql"
+check "p07-verificar-credito-cerrado.sql: punitorio distinto de 0 %/30/12 es FALLA con @Cierre = 1" \
+  grep -Pzq "AND @pPorc = 0 AND @pPer = 30 AND @pGra = 12 THEN N'OK'\s*\n\s*WHEN @Cierre = 1 THEN N'FALLA' ELSE N'INFO' END" "$SQLD/p07-verificar-credito-cerrado.sql"
+check "p07-verificar-credito-cerrado.sql: el punitorio es el de pesos (Moneda = 0), como ConfiguracionPunitorioService" \
+  grep -q "FROM ConfiguracionesPunitorio WHERE IsDeleted = 0 AND Moneda = 0 AND VigenteDesde <= @hoy" "$SQLD/p07-verificar-credito-cerrado.sql"
+check "p07-verificar-credito-cerrado.sql: gracia de mora distinta de 12 es FALLA con @Cierre = 1" \
+  grep -q "CASE WHEN @mGra = 12 THEN N'OK' WHEN @Cierre = 1 THEN N'FALLA' ELSE N'INFO' END" "$SQLD/p07-verificar-credito-cerrado.sql"
+check "verificar-servidor.sh --cierre corre p07-verificar-credito-cerrado.sql con @Cierre = 1" \
+  grep -q 'sqlfile p07-verificar-credito-cerrado.sql cierre' "$HERE/verificar-servidor.sh"
 # R-D1: con «Validar límite de crédito» apagada, el puntaje con el cupo desactivado se opera sin límite; el control lo marca.
 check "p07-verificar-credito-cerrado.sql: un cupo desactivado con la casilla apagada es FALLA (R-D1)" \
   grep -q "CASE WHEN @desactivados IS NULL OR ISNULL(@validaLimite, 1) = 1 THEN N'OK' WHEN @Operando = 1 THEN N'INFO' ELSE N'FALLA' END" "$SQLD/p07-verificar-credito-cerrado.sql"

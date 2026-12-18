@@ -39,7 +39,8 @@ caso() { # caso <descripcion> <lineas extra del .env> <config de compose> <rc es
   local desc=$1 extra=$2 config=$3 esperado=$4 debe=$5 salida rc
   printf '%s\n%s\n' "$BASE" "$extra" >"$T/.env"
   printf '%s\n' "$config" >"$T/config.yml"
-  salida="$(PATH="$T/bin:$PATH" DP_STATE_DIR="$T/estado" DP_LOG_DIR="$T/log" \
+  # DP_LABORATORIO=1: .env sintetico (correo .invalid, permisos por defecto); los controles de instalacion real: test-preflight-instalacion.sh
+  salida="$(PATH="$T/bin:$PATH" DP_STATE_DIR="$T/estado" DP_LOG_DIR="$T/log" DP_LABORATORIO=1 \
     bash "$AQUI/preflight.sh" --image imagen-sintetica:estab --env-file "$T/.env" --project bury-estab 2>&1)"; rc=$?
   [[ $rc -eq $esperado ]] || { falla "$desc: salida $rc, se esperaba $esperado"; echo "$salida" | grep -E 'FAIL' | sed 's/^/    /'; return; }
   grep -q -- "$debe" <<<"$salida" || { falla "$desc: falta «$debe»"; return; }

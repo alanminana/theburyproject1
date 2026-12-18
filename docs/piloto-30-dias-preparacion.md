@@ -1,5 +1,8 @@
 # Preparación operativa del piloto de 30 días — instancia provisional (2026-11-25)
 
+> **Histórico (2026-12-18).** Escrito para la notebook de pruebas (`theburyproject-prov`, `prov-admin`, 145 migraciones). El piloto en el servidor definitivo sigue N-20 a N-28. Para instalar el servidor definitivo seguir
+> [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
+
 Estado: **instancia técnicamente lista; la operación real NO se inició.** Fiscal V2 sin activar (`FISCAL_CRITERIO_V2_DESDE` vacío), `CSP_MODE=Off`, crédito cerrado, sin datos comerciales. Complementa `docs/servidor-provisional-notebook.md` y `docs/puesta-en-marcha-p07-p02.md`; no los repite.
 
 ## 1. Evidencia de hoy (medida en la notebook, `theburyproject-prov`)
@@ -26,7 +29,7 @@ Base nueva: solo existen lo sembrado por el sistema y la cuenta inicial.
 
 | Existe (sembrado) | Falta (todo por pantalla; nada se inventa) |
 |---|---|
-| Sucursal «Casa Central»; 4 alícuotas (21, 10,5, 27, exento); 8 roles con 587 permisos; plantilla de contrato de crédito; configuración de crédito y de mora (por defecto) | **Empresa** (nombre, CUIT/DNI, domicilio, ciudad, jurisdicción, condición fiscal, nombre comercial: hoy placeholders) · **Cajas** (0) y asignación a quien opere caja · **Medios de pago**, recargos/descuentos y planes (0) · **Costos y precios de envío/armado** (0; IVA 21 % por configuración) · **Orígenes de fondos** (0) · **Punitorios**: versión vigente 0 % / período 30 días / gracia 12 días (decidido; no cargada) · **Mora**: `DiasGracia` está en 3 y debe coincidir con la gracia de punitorios (12) · **Catálogo** (productos, categorías, marcas, proveedores) y **clientes** · **Documentos** (plantillas de recibo/comprobante: 0 propias) · **Usuarios reales** (solo existe `prov-admin`) |
+| Sucursal «Casa Central»; 4 alícuotas (21, 10,5, 27, exento); 8 roles con 587 permisos (medición de la notebook; una instalación limpia actual tiene 620: [instalacion-definitiva.md](instalacion-definitiva.md)); plantilla de contrato de crédito; configuración de crédito y de mora (por defecto) | **Empresa** (nombre, CUIT/DNI, domicilio, ciudad, jurisdicción, condición fiscal, nombre comercial: hoy placeholders) · **Cajas** (0) y asignación a quien opere caja · **Medios de pago**, recargos/descuentos y planes (0) · **Costos y precios de envío/armado** (0; IVA 21 % por configuración) · **Orígenes de fondos** (0) · **Punitorios**: versión vigente 0 % / período 30 días / gracia 12 días (decidido; no cargada) · **Mora**: `DiasGracia` está en 3 y debe coincidir con la gracia de punitorios (12) · **Catálogo** (productos, categorías, marcas, proveedores) y **clientes** · **Documentos** (plantillas de recibo/comprobante: 0 propias) · **Usuarios reales** (solo existe `prov-admin`) |
 
 Nota: `ConfiguracionesMora.PorcentajeRecargo = 5` es un valor sembrado de la configuración de mora; ningún servicio de cobro lo usa como punitorio (el punitorio sale de `ConfiguracionesPunitorio`). Se informa por si se quiere llevar a 0 por claridad.
 

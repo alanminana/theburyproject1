@@ -109,4 +109,41 @@ no "salto previo a una cadena que NO se puede leer -> falla cerrado" docker_user
 unset -f fw_dump_chain
 no "sin funcion de lectura de cadenas, un salto previo a otra cadena -> falla cerrado" docker_user_alcanza_cadena "$(fx '-A DOCKER-USER -j EARLY' "$J")" BURY-ERP-PROV
 no "salto previo CONDICIONAL a otra cadena -> falla cerrado" docker_user_alcanza_cadena "$(fx '-A DOCKER-USER -s 10.0.0.0/8 -j EARLY' "$J")" BURY-ERP-PROV
+# ---- V24: ADMIN_PASSWORD en el .env (corrida completa con un docker FALSO: todo lo demas falla o se omite, solo se mira V24)
+mkdir -p "$T/vbin" "$T/vbk"; printf '#!/usr/bin/env bash\nexit 0\n' >"$T/vbin/docker"; chmod +x "$T/vbin/docker"
+vcorrer() { PATH="$T/vbin:$PATH" timeout 180 bash "$HERE/verificar-servidor.sh" --project bury-tvs --env-file "$1" --ca "$T/no-existe.crt" --sudo-cmd false "${@:2}" 2>&1; }
+printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=sintetica-v24-sintetica\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+o1=$(vcorrer "$T/v.env"); o2=$(vcorrer "$T/v.env" --cierre)
+si "V24: con ADMIN_PASSWORD en el .env y sin --cierre -> WARN" grep -q '^WARN  V24 ' <<<"$o1"
+si "V24: con ADMIN_PASSWORD en el .env y --cierre -> FAIL" grep -q '^FAIL  V24 ' <<<"$o2"
+no "V24: nunca imprime la contrasena" grep -q 'sintetica-v24-sintetica' <<<"$o1$o2"
+printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+si "V24: ADMIN_PASSWORD vacia (ya quitada) con --cierre -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
+printf 'ERP_DOMAIN=erp.invalid\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+si "V24: sin la clave ADMIN_PASSWORD -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
+for forma in 'export ADMIN_PASSWORD=sintetica-v24-sintetica' 'ADMIN_PASSWORD = sintetica-v24-sintetica' '  ADMIN_PASSWORD="sintetica-v24-sintetica" # nota' \
+             $'ADMIN_PASSWORD=\'\nsintetica-v24-sintetica\n\''; do
+  printf 'ERP_DOMAIN=erp.invalid\n%s\nBACKUP_DIR=%s\n' "$forma" "$T/vbk" >"$T/v.env"
+  si "V24: '${forma%%=*}=…' (sintaxis que Compose acepta) con --cierre -> FAIL" grep -q '^FAIL  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
+done
+printf 'ERP_DOMAIN=erp.invalid\n#ADMIN_PASSWORD=sintetica-v24-sintetica\nADMIN_PASSWORD=""\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+si "V24: comentada y vacia entre comillas -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
+# ---- V18b: el .env de CADA tarea del cron (funciones puras de verificar-servidor-lib.sh)
+L1='30 2 * * *  root  cd /srv/erp && COMPOSE_PROJECT_NAME=p COMPOSE_ENV_FILES=/srv/inst/.env /bin/bash /srv/erp/scripts/backup/backup.sh all >/dev/null'
+L2='*/15 * * * *  root  cd /srv/erp && COMPOSE_PROJECT_NAME=p COMPOSE_ENV_FILES=/srv/inst/.env /bin/bash /srv/erp/scripts/backup/backup.sh log >/dev/null'
+L2o='*/15 * * * *  root  cd /srv/erp && COMPOSE_PROJECT_NAME=p COMPOSE_ENV_FILES=/srv/otra/.env /bin/bash /srv/erp/scripts/backup/backup.sh log >/dev/null'
+Lv='30 4 * * 0  root  cd /srv/viejo && /bin/bash /srv/viejo/scripts/backup/restore-test.sh >/dev/null'
+si "V18b: todas las tareas con el .env de la instalacion -> ok" cron_env_ok "$(fx 'SHELL=/bin/bash' '# comentario COMPOSE_ENV_FILES=/x' "$L1" "$L2")" /srv/inst/.env
+no "V18b: el full correcto pero el log con otro .env -> no ok" cron_env_ok "$(fx "$L1" "$L2o")" /srv/inst/.env
+no "V18b: una tarea vieja que hace cd a otro clon sin COMPOSE_ENV_FILES -> no ok" cron_env_ok "$(fx "$L1" "$L2" "$Lv")" /srv/inst/.env
+si "V18b: cron viejo sin COMPOSE_ENV_FILES con el .env de su propio clon -> ok" cron_env_ok "$(fx "$Lv")" /srv/viejo/.env
+# ...y con el archivo cron que genera de verdad install-schedule.sh (--print no toca el sistema)
+CRON_REAL="$T/cron-real"
+bash "$HERE/../backup/install-schedule.sh" --print --project bury-tpi --env-file /srv/inst/.env >"$CRON_REAL" 2>/dev/null
+si "V18b: el cron de install-schedule.sh --env-file /srv/inst/.env -> ok" cron_env_ok "$CRON_REAL" /srv/inst/.env
+no "V18b: ...ese mismo cron contra otro .env -> no ok" cron_env_ok "$CRON_REAL" /srv/otra/.env
+si "V18b: ...y reconoce cada tarea de respaldo (al menos 4)" test "$(cron_env_efectivos "$CRON_REAL" | wc -l)" -ge 4
+no "V18b: cron sin tareas de respaldo -> no ok" cron_env_ok "$(fx 'SHELL=/bin/bash' '# 30 2 * * * root cd /srv/erp && /bin/bash scripts/backup/backup.sh all')" /srv/erp/.env
+no "la ayuda no trae valores del laboratorio (tbp-prov, BURY-ERP-PROV, 192.168.50.)" bash -c 'bash "$1" --help | grep -qE "theburyproject-prov|BURY-ERP-PROV|192\.168\.50\."' _ "$HERE/verificar-servidor.sh"
+
 echo; echo "verificar-servidor tests: $PASS PASS, $FAIL FAIL"; (( FAIL == 0 ))

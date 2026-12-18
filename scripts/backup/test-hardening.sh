@@ -86,6 +86,32 @@ check "--uninstall con su proyecto: borra solo su archivo" bash -c '[[ '"$rc"' =
 BURY_SCHEDULE_SANDBOX="$SB2" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod >/dev/null; rc=$?
 check "reinstalar el mismo proyecto desde el mismo clon sigue permitido" test "$rc" = 0
 
+# --env-file: el .env de ESTA instalacion viaja en cada linea del cron (install.sh --schedule con --project/--env-file propios)
+ENVI="$T/inst/erp.env"; mkdir -p "$T/inst"; printf 'MSSQL_DATABASE=x\n' >"$ENVI"
+BURY_SCHEDULE_SANDBOX="$SB2" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod --env-file "$ENVI" >/dev/null; rc=$?
+check "--env-file: los 4 jobs llevan COMPOSE_PROJECT_NAME y COMPOSE_ENV_FILES de esta instalacion" bash -c '[[ '"$rc"' == 0 && $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod COMPOSE_ENV_FILES=$2 /bin/bash" "$1") == 4 ]]' _ "$SB2/etc/cron.d/bury-backup-prod" "$ENVI"
+check "--env-file: no programa la prueba desde la copia externa sin pedirla" bash -c '! grep -q "restore-test.sh --offsite" "$1"' _ "$SB2/etc/cron.d/bury-backup-prod"
+check "--env-file relativo se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --env-file rel/.env >/dev/null 2>&1' _ "$HERE"
+check "--env-file con '..' se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --env-file /srv/a/../b/.env >/dev/null 2>&1' _ "$HERE"
+check "--env-file vacio se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --env-file "" >/dev/null 2>&1' _ "$HERE"
+check "--env-file con espacios o ';' se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --env-file "/srv/a b;x/.env" >/dev/null 2>&1' _ "$HERE"
+check "--install con --env-file inexistente se rechaza" bash -c '! BURY_SCHEDULE_SANDBOX="$2" bash "$1/install-schedule.sh" --install --user "$3" --project theburyproject-prod --env-file /no/existe/.env >/dev/null 2>&1' _ "$HERE" "$SB2" "$USER_NOW"
+# --offsite-restore-test-dom: prueba mensual del restore DESDE la copia externa (opcional)
+check "--offsite-restore-test-dom 3: una linea mensual (dia 3) con restore-test.sh --offsite y el mismo proyecto/.env" bash -c 'out=$(bash "$1/install-schedule.sh" --print --user "$2" --project theburyproject-prod --env-file /srv/erp/.env --offsite-restore-test-dom 3); [[ $(grep -c "restore-test.sh --offsite" <<<"$out") == 1 ]] && grep -Eq "^30 6 3 \* \*  $2  cd .* COMPOSE_PROJECT_NAME=theburyproject-prod COMPOSE_ENV_FILES=/srv/erp/.env /bin/bash .*/restore-test.sh --offsite " <<<"$out"' _ "$HERE" "$USER_NOW"
+check "--offsite-restore-test-dom 08 (con cero inicial) -> dia 8" bash -c 'bash "$1/install-schedule.sh" --print --offsite-restore-test-dom 08 | grep -Eq "^30 6 8 \* \* .*restore-test.sh --offsite"' _ "$HERE"
+for bad_dom in 0 29 31 x ''; do
+  check "--offsite-restore-test-dom '$bad_dom' se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --offsite-restore-test-dom "$2" >/dev/null 2>&1' _ "$HERE" "$bad_dom"
+done
+
+# guard con un cron largo: sed sigue escribiendo despues de la primera coincidencia. Con `| head -n1` y pipefail el script moria por SIGPIPE
+# (rc 141, sin mensaje); debe rechazar con su mensaje y dejar el cron intacto.
+SB3="$T/sb3"; mkdir -p "$SB3"
+BURY_SCHEDULE_SANDBOX="$SB3" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod >/dev/null
+l1=$(grep -m1 'backup.sh all' "$SB3/etc/cron.d/bury-backup-prod"); for _ in $(seq 1 3000); do printf '%s\n' "$l1"; done >>"$SB3/etc/cron.d/bury-backup-prod"
+hlargo=$(sha256sum "$SB3/etc/cron.d/bury-backup-prod" | cut -d' ' -f1)
+err=$(BURY_SCHEDULE_SANDBOX="$SB3" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project prod 2>&1 >/dev/null); rc=$?
+check "guard con un cron largo: rechaza con su mensaje (rc 1, sin SIGPIPE) y deja el cron intacto" bash -c '[[ '"$rc"' == 1 && "$1" == *"pertenece al proyecto"* && "$(sha256sum "$2" | cut -d" " -f1)" == "$3" ]]' _ "$err" "$SB3/etc/cron.d/bury-backup-prod" "$hlargo"
+
 # cron.d admite el valor entre comillas (cron manual): el guard no debe rechazar el mismo proyecto
 sed 's/COMPOSE_PROJECT_NAME=theburyproject-prod /COMPOSE_PROJECT_NAME="theburyproject-prod" /' "$SB2/etc/cron.d/bury-backup-prod" >"$T/quoted.cron" && cp "$T/quoted.cron" "$SB2/etc/cron.d/bury-backup-prod"
 BURY_SCHEDULE_SANDBOX="$SB2" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod >/dev/null 2>&1; rc=$?

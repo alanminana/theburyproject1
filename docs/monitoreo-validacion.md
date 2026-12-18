@@ -93,7 +93,8 @@ git add -- docker-compose.monitoring.yml scripts/monitoring/monitor.py scripts/m
 ## Pendientes exclusivos de monitoreo
 
 - Instalar el agente en el Linux definitivo; comprobar paths, permisos y capacidad/umbrales con datos reales.
-- Configurar Kuma en un observador externo, sus cinco monitores y una ruta privada/HTTPS para Push.
+- Observador externo: Healthchecks.io (OP-09, 2026-12-16; Kuma descartado), con un check nuevo de período 2 min y gracia 3 min
+  ([instalacion-definitiva.md](instalacion-definitiva.md), N-17).
 - Proveer webhook/canal real y comprobar recepción y resolved: **credencial real probada: no**.
 - Verificar HTTPS/TLS con dominio y ACME reales cuando existan; solo TLS local verificado aquí.
 - Probar la evidencia offsite con el proveedor real; no hubo upload externo en esta ejecución.
