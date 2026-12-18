@@ -636,11 +636,12 @@ def event_stream(config, store, stop, processes):
 
 def heartbeat_url(raw, healthy, msg):
     """URL del ping de heartbeat segun el observador externo (BURY_MONITOR_HEARTBEAT_STYLE):
-    `kuma` (defecto): Uptime Kuma Push, `?status=up|down&msg=...`.
-    `healthchecks`: Healthchecks.io y compatibles (ping URL; un fallo es el sufijo `/fail`; la ausencia de ping la detecta el servicio).
+    `healthchecks` (defecto, el elegido en OP-09): Healthchecks.io y compatibles (ping URL; un fallo es el sufijo `/fail`; la ausencia
+    de ping la detecta el servicio).
+    `kuma`: Uptime Kuma Push, `?status=up|down&msg=...` (descartado como observador; se conserva por compatibilidad: declararlo explicito).
     La URL y su token nunca se imprimen."""
     parts = urllib.parse.urlsplit(raw)
-    style = os.environ.get("BURY_MONITOR_HEARTBEAT_STYLE", "kuma").strip().lower()
+    style = (os.environ.get("BURY_MONITOR_HEARTBEAT_STYLE") or "").strip().lower() or "healthchecks"
     if style == "healthchecks":
         path = parts.path.rstrip("/")
         return urllib.parse.urlunsplit(parts._replace(path=path if healthy else path + "/fail"))

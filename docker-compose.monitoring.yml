@@ -1,4 +1,6 @@
-# Standalone: docker compose -f docker-compose.monitoring.yml up -d
+# DESCARTADO (OP-09, 2026-12-16): NO INSTALAR. El observador externo elegido es Healthchecks.io (docs/monitoreo-alertas.md,
+# docs/instalacion-definitiva.md N-16). Se conserva solo como referencia; la CI sigue validando su sintaxis.
+# (Historico) Standalone: docker compose -f docker-compose.monitoring.yml up -d
 # Prefer a separate observer host. No Docker socket and no ERP secrets.
 name: bury-observer
 services:

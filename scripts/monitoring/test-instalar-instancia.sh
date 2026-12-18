@@ -29,7 +29,7 @@ done
 # 3) --apply sobre un arbol sintetico; no pisa una instancia existente; no filtra el contenido de monitor.env
 mkdir -p "$T/etc/bury-monitor" "$T/units"; printf 'BURY_MONITOR_TOKEN=SECRETO-SINTETICO
 BURY_MONITOR_HEARTBEAT=https://hb.invalid/push/HBSECRETO
-  BURY_MONITOR_HEARTBEAT_STYLE=kuma
+  BURY_MONITOR_HEARTBEAT_STYLE=healthchecks
 	export BURY_MONITOR_HEARTBEAT_X=1
 ' > "$T/etc/bury-monitor/monitor.env"
 printf -- '-----BEGIN CERTIFICATE-----
