@@ -1,3 +1,4 @@
+using System.Globalization;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,7 @@ using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Validation;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Controllers
@@ -103,6 +105,14 @@ namespace TheBuryProject.Controllers
                 return Json(new { success = false, errors });
             }
 
+            // Sin permiso, el costo de envío no se puede fijar al crear: se ignora lo enviado
+            // (antes de resolver el costo real, para que no lo incluya).
+            if (!PuedeEditarCostoEnvio())
+                viewModel.CostoEnvio = 0m;
+            var errorCostoReal = ResolverCostoReal(viewModel, persistido: null);
+            if (errorCostoReal != null)
+                return ErrorCostoReal(errorCostoReal);
+
             // Se valida Crédito Personal antes de crear el producto: si el payload es
             // inconsistente (modo manipulado, duplicados, etc.) no debe quedar un producto
             // creado sin su configuración de crédito. Validar() es puro (no toca la base), así
@@ -125,9 +135,6 @@ namespace TheBuryProject.Controllers
             try
             {
                 var producto = await MapearProductoParaPersistenciaAsync(viewModel);
-                // Sin permiso, el costo de envío no se puede fijar al crear: se ignora lo enviado.
-                if (!PuedeEditarCostoEnvio())
-                    producto.CostoEnvio = 0m;
                 await _productoService.CreateAsync(producto);
 
                 var (creditoOk, erroresCreditoPersist) = await _productoCreditoPersonalConfigService.GuardarAsync(
@@ -323,6 +330,15 @@ namespace TheBuryProject.Controllers
                 return Json(new { success = false, errors });
             }
 
+            // Sin permiso, el costo de envío es solo lectura: se usa el persistido aunque el request
+            // traiga otro (input readonly manipulado). Se fija antes de resolver el costo real.
+            var costoPersistido = await ObtenerCostoPersistidoAsync(id);
+            if (!PuedeEditarCostoEnvio())
+                viewModel.CostoEnvio = costoPersistido?.CostoEnvio ?? 0m;
+            var errorCostoReal = ResolverCostoReal(viewModel, costoPersistido);
+            if (errorCostoReal != null)
+                return ErrorCostoReal(errorCostoReal);
+
             // Costos y precio de venta son importes: editar el producto (productos.update) no alcanza
             // para cambiarlos, hace falta precios.apply. Se valida antes de abrir la transacción para
             // que un rechazo no deje escritura ni historial. Ocultar los inputs no es el control.
@@ -363,8 +379,7 @@ namespace TheBuryProject.Controllers
 
                 var producto = await MapearProductoParaPersistenciaAsync(viewModel);
                 producto.RowVersion = viewModel.RowVersion!;
-                // Sin permiso, el costo de envío es solo lectura: se conserva el valor persistido
-                // aunque el request traiga otro (input readonly manipulado).
+                // El costo de envío sin permiso ya quedó en el valor persistido (ver arriba).
                 // Sin precios.apply los importes quedan en el valor persistido (las diferencias de
                 // redondeo del formulario no cuentan como cambio y no deben dejar historial).
                 if (importesVigentes != null)
@@ -374,14 +389,6 @@ namespace TheBuryProject.Controllers
                     producto.OtrosCostosCompra = importesVigentes.OtrosCostosCompra;
                     producto.PrecioVenta = importesVigentes.PrecioVenta;
                     producto.PorcentajeIVACompra = importesVigentes.PorcentajeIVACompra;
-                }
-                if (!PuedeEditarCostoEnvio())
-                {
-                    producto.CostoEnvio = await _context.Productos
-                        .AsNoTracking()
-                        .Where(p => p.Id == id)
-                        .Select(p => p.CostoEnvio)
-                        .FirstOrDefaultAsync();
                 }
                 // Subcategoría/submarca: el select vacío envía "" (= quitar la selección, se persiste null), pero un
                 // cliente que ni siquiera envía el campo no debe borrar lo guardado. El binding de MVC no distingue
@@ -603,6 +610,76 @@ namespace TheBuryProject.Controllers
                 || (vm.PorcentajeIVACompra.HasValue && vigente.PorcentajeIVACompra.HasValue
                     && Math.Abs(vm.PorcentajeIVACompra.Value - vigente.PorcentajeIVACompra.Value) >= 0.01m);
         }
+
+        private sealed record CostoProducto(
+            decimal PrecioCompra,
+            decimal CostoEnvio,
+            decimal PercepcionesCompra,
+            decimal OtrosCostosCompra);
+
+        private async Task<CostoProducto?> ObtenerCostoPersistidoAsync(int id) =>
+            await _context.Productos
+                .AsNoTracking()
+                .Where(p => p.Id == id)
+                .Select(p => new CostoProducto(p.PrecioCompra, p.CostoEnvio, p.PercepcionesCompra, p.OtrosCostosCompra))
+                .FirstOrDefaultAsync();
+
+        /// <summary>
+        /// Regla comercial: PrecioCompra persiste el costo real = compra con IVA + envío + percepciones + otros.
+        /// El formulario lo manda ya sumado en un oculto que calcula el JavaScript; si ese cálculo no corrió
+        /// (P0-1: el oculto llegaba en 0) se pisaba el costo. Por eso, cuando el request trae la compra con IVA,
+        /// el costo se resuelve acá desde sus componentes:
+        /// - si los componentes son los guardados (tal como el formulario los muestra), el costo no cambió y se
+        ///   conserva el persistido, aunque el oculto diga otra cosa; así tampoco se "corrigen" en silencio datos
+        ///   históricos cuyos gastos superan el costo;
+        /// - si cambió alguno, el costo es su suma.
+        /// Sin compra con IVA (cliente anterior) rige el contrato previo: PrecioCompra tal como llega.
+        /// Devuelve un mensaje de error si el costo resultante no es un monto válido.
+        /// </summary>
+        private string? ResolverCostoReal(ProductoViewModel vm, CostoProducto? persistido)
+        {
+            if (!vm.PrecioCompraTotalConIva.HasValue)
+                return null;
+
+            var costoReal = persistido != null && ComponentesDelCostoSinCambios(vm, persistido)
+                ? persistido.PrecioCompra
+                : vm.PrecioCompraTotalConIva.Value + vm.CostoEnvio + vm.PercepcionesCompra + vm.OtrosCostosCompra;
+
+            if (costoReal > MontoArgentinoAttribute.Maximo)
+                return "El costo real (compra con IVA, envío, percepciones y otros costos) no puede superar " +
+                       MontoArgentinoAttribute.Maximo.ToString("N0", CultureInfo.GetCultureInfo("es-AR")) + ".";
+
+            if (Math.Abs(costoReal - vm.PrecioCompra) >= 0.01m)
+            {
+                _logger.LogWarning(
+                    "Producto {Id}: el costo real enviado ({Enviado}) no coincide con sus componentes; se guarda {Resuelto}",
+                    vm.Id, vm.PrecioCompra, costoReal);
+            }
+
+            vm.PrecioCompra = costoReal;
+            return null;
+        }
+
+        // Misma descomposición que hace el formulario al abrir (producto-editar-modal.js, populate): la compra con
+        // IVA es el costo menos los gastos, nunca negativa. Una diferencia menor a un centavo es redondeo.
+        private static bool ComponentesDelCostoSinCambios(ProductoViewModel vm, CostoProducto persistido)
+        {
+            static bool Igual(decimal a, decimal b) => Math.Abs(a - b) < 0.01m;
+
+            var compraPersistida = Math.Max(0m,
+                persistido.PrecioCompra - persistido.CostoEnvio - persistido.PercepcionesCompra - persistido.OtrosCostosCompra);
+
+            return Igual(vm.PrecioCompraTotalConIva!.Value, compraPersistida)
+                && Igual(vm.CostoEnvio, persistido.CostoEnvio)
+                && Igual(vm.PercepcionesCompra, persistido.PercepcionesCompra)
+                && Igual(vm.OtrosCostosCompra, persistido.OtrosCostosCompra);
+        }
+
+        private JsonResult ErrorCostoReal(string mensaje) => Json(new
+        {
+            success = false,
+            errors = new Dictionary<string, string[]> { { nameof(ProductoViewModel.PrecioCompraTotalConIva), new[] { mensaje } } }
+        });
 
         private async Task<Producto> MapearProductoParaPersistenciaAsync(ProductoViewModel viewModel)
         {

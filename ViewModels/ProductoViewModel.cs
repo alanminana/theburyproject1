@@ -60,6 +60,16 @@ namespace TheBuryProject.ViewModels
         [DisplayFormat(DataFormatString = "{0:C2}", ApplyFormatInEditMode = false)]
         public decimal PrecioCompra { get; set; }
 
+        /// <summary>
+        /// Compra con IVA tal como la carga el formulario del catálogo (sin envío, percepciones ni otros costos).
+        /// Solo viaja en el request: el servidor recalcula con ella <see cref="PrecioCompra"/> (costo real) en vez de
+        /// confiar en el oculto que suma el JavaScript. Null si el cliente no la envía (contrato anterior).
+        /// </summary>
+        [Display(Name = "compra con IVA")]
+        [ModelBinder(typeof(DecimalModelBinder))]
+        [MontoArgentino]
+        public decimal? PrecioCompraTotalConIva { get; set; }
+
         [Display(Name = "Envío")]
         [MontoArgentino]
         public decimal CostoEnvio { get; set; }

@@ -32,7 +32,8 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.CategoriaNombre, o => o.MapFrom(s => s.Categoria != null ? s.Categoria.Nombre : null))
                 .ForMember(d => d.MarcaNombre, o => o.MapFrom(s => s.Marca != null ? s.Marca.Nombre : null))
                 .ForMember(d => d.AlicuotaIVANombre, o => o.MapFrom(s => s.AlicuotaIVA != null && !s.AlicuotaIVA.IsDeleted ? s.AlicuotaIVA.Nombre : null))
-                .ForMember(d => d.CreditoPersonal, o => o.Ignore());
+                .ForMember(d => d.CreditoPersonal, o => o.Ignore())
+                .ForMember(d => d.PrecioCompraTotalConIva, o => o.Ignore());
 
             CreateMap<ProductoViewModel, Producto>()
                 .ForMember(d => d.Categoria, o => o.Ignore())
