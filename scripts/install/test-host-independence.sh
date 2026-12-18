@@ -224,7 +224,12 @@ sqlf() { # sqlf ARCHIVO.sql [cierre]: corre un verificador con sqlcmd -b (con "c
 }
 sqlf p02-verificar-instalacion.sql && ok "p02-verificar-instalacion.sql sin FALLA" || { bad "p02-verificar-instalacion.sql"; grep -E 'FALLA|Msg ' "$ART/p02-verificar-instalacion.txt" | head -5; }
 sqlf p07-verificar-credito-cerrado.sql && ok "p07-verificar-credito-cerrado.sql sin FALLA: credito cerrado (cupos en \$0)" || { bad "p07-verificar-credito-cerrado.sql"; grep -E 'FALLA|Msg ' "$ART/p07-verificar-credito-cerrado.txt" | head -5; }
-sqlf p07-verificar-cuentas.sql && ok "p07-verificar-cuentas.sql sin FALLA (sin @Cierre: una sola cuenta de instalacion)" || { bad "p07-verificar-cuentas.sql"; grep -E 'FALLA|Msg ' "$ART/p07-verificar-cuentas.txt" | head -5; }
+# La cuenta inicial de esta pila usa un correo .invalid (sintetico): el verificador de cuentas DEBE marcarla, y solo a ella.
+sqlf p07-verificar-cuentas.sql; cc_rc=$?
+cc_fallas="$(grep -E 'FALLA$' "$ART/p07-verificar-cuentas.txt" | tr -s ' ')"
+[[ $cc_rc != 0 && "$(grep -c . <<<"$cc_fallas")" == 1 && "$cc_fallas" == "Cuentas sintéticas/demo activas $(envval ADMIN_USERNAME) 0 "* ]] \
+  && ok "p07-verificar-cuentas.sql: detecta como sintetica la cuenta inicial con correo de prueba (.invalid) y nada mas" \
+  || { bad "p07-verificar-cuentas.sql (rc=$cc_rc): ${cc_fallas:-sin FALLA}"; grep -E 'Msg ' "$ART/p07-verificar-cuentas.txt" | head -3; }
 # Criterio 9 al cerrar la instalacion: la base limpia no siembra el punitorio 0 %/30/12 ni la gracia de mora 12 (se cargan por pantalla, N-21).
 sqlf p07-verificar-credito-cerrado.sql cierre; cc_rc=$?
 cc_otras="$(grep -E 'FALLA' "$ART/p07-verificar-credito-cerrado.cierre.txt" | grep -vE '^(Punitorio vigente hoy|Gracia de la mora)|RESULTADO')"
