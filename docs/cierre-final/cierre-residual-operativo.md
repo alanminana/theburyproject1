@@ -35,9 +35,41 @@ los cierres de B7.
 | 6 | Mercado Libre con cuenta real (C5): OAuth, importación con CSP Enforce, borrador, webhooks, mensajes de un pack y desconexión | Funcional | DEF-14 y OP-11 con el simulador en tres motores | La cuenta real. Responder el mensaje de un pack: hoy se envía al id de la orden y Mercado Libre podría pedir el del pack | Propietario, en el servidor, después del despliegue |
 | 7 | Diferencias de cambio en la instancia real | Funcional | DEF-15 (arriba) | D1 fiscal y activar el dólar | Contador y propietario |
 | 8 | Pantallas de moneda (`ConfiguracionMoneda`, `ConversionMoneda`, `PreciosDolares`) | Visual | Cierre técnico | La aceptación visual del propietario | Propietario, cuando se active el dólar |
-| 9 | `Reporte/Index` sin `reportes.stock`; paso «Términos y Condiciones» del ingreso; redirección real a «Acceso bloqueado» | Visual | La lógica por código y pruebas HTTP; las páginas por URL directa | Verlas renderizadas (ningún rol sembrado produce la primera variante) | Próxima pasada visual, sobre la pila sintética: los tres estados se producen con un rol y usuarios sintéticos |
-| 10 | Proveedores: baja bloqueada por órdenes o cheques y conflicto de concurrencia. Unidades globales con unidades y paginación de Movimientos. Pestaña activa cortada en Órdenes de compra a 390 px (`_ModuloTabs`, vista una vez y no reproducida). Venta y devolución de una unidad serializada desde el navegador | Visual | Pruebas automatizadas; el resto de cada pantalla, validado en su cierre | Verlas en pantalla con datos | Próxima pasada visual, sobre la pila sintética |
+| 9 | `Reporte/Index` sin `reportes.stock`; paso «Términos y Condiciones» del ingreso; redirección real a «Acceso bloqueado» | Visual | La lógica por código y pruebas HTTP; las páginas por URL directa. **Vistas renderizadas el 2026-12-18** a 1366 y 390 px | — | Hecho: [pasada visual del 2026-12-18](#qa-02-filas-9-y-10-pasada-visual-del-2026-12-18) |
+| 10 | Proveedores: baja bloqueada por órdenes o cheques y conflicto de concurrencia. Unidades globales con unidades y paginación de Movimientos. Pestaña activa cortada en Órdenes de compra a 390 px (`_ModuloTabs`, vista una vez y no reproducida). Venta y devolución de una unidad serializada desde el navegador | Visual | Pruebas automatizadas; el resto de cada pantalla, validado en su cierre. **Vistas con datos el 2026-12-18** a 1366 y 390 px | La baja bloqueada por cheques (se vio la de órdenes, el mismo aviso) | Hecho, con dos observaciones: [pasada visual del 2026-12-18](#qa-02-filas-9-y-10-pasada-visual-del-2026-12-18) |
 | 11 | `SimularPlanVenta` con 400 deja «Calculando…» | Defecto | Ficha abajo | — | Corregido en la estabilización residual del 2026-12-17 ([estabilizacion-residual.md](estabilizacion-residual.md)) |
+
+### QA-02, filas 9 y 10: pasada visual del 2026-12-18
+
+Hecha en la preparación de la instalación definitiva, sobre una previsualización propia (`scripts/previsualizacion-erp.ps1`,
+base LocalDB sintética nueva y descartada al terminar). Chrome por Playwright, a 1366 y 390 px. Los estados se produjeron en esa base
+sintética: a Contador se le quitó `reportes.stock`, `repositor` quedó con `LockoutEnd` futuro y ningún usuario tenía aceptados los
+Términos. Los datos de la fila 10 se cargaron por la aplicación: proveedores, orden de compra, entrada en el Kardex, 3 unidades con
+serie, venta, factura y devolución.
+
+| Superficie | Resultado |
+|---|---|
+| Paso «Términos y Condiciones» | Aparece después del usuario y la contraseña; sin nombre ni casilla muestra los dos mensajes; al aceptar entra al Panel |
+| `Reporte/Index` sin `reportes.stock` | Sin «Movimientos valorizados»; el grupo Stock queda con «Valoración de stock». La URL directa lleva a «Acceso denegado» |
+| «Acceso bloqueado» | El ingreso de una cuenta bloqueada redirige a `/Identity/Account/Lockout`, con el texto de bloqueo temporal |
+| Baja de proveedor con orden de compra | Se rechaza con «No se puede eliminar el proveedor porque tiene órdenes de compra asociadas» |
+| Conflicto de concurrencia (dos sesiones editan el mismo proveedor) | La segunda recibe «El proveedor fue modificado por otro usuario. Recargá la página y volvé a intentar.» en el resumen del panel |
+| Unidades globales | Lista las 3 unidades con sus estados. Movimientos: 57, la tabla muestra 50 y el resumen dice «mostrando los 50 más recientes» |
+| Pestaña activa de Órdenes de compra a 390 px | **No se reproduce**: la barra se desplaza y deja la pestaña entera y centrada. El detalle y el alta de la orden no tienen barra (usan migas) |
+| Venta de una unidad serializada | El asistente exige elegir la unidad y solo ofrece las que están en stock. Confirmada y facturada (B) desde «Editar»; la unidad pasa a «Vendida» |
+| Devolución de esa unidad | «Crear Devolución» → aprobar (genera la nota de crédito) → completar. La unidad queda «Devuelta» y, por volver defectuosa, no vuelve al stock vendible |
+
+En las dos medidas: sin desborde horizontal ni errores de consola o de servidor. Las capturas y los resultados quedaron fuera del
+repositorio, en `D:\git\QA-AUDITORIA\instalacion-definitiva-20261218\qa02\`.
+
+**Observaciones (preexistentes, fuera del alcance de la tanda; no bloquean la instalación):**
+
+- **H-QA02-1.** El detalle de la venta (`Venta/Details`) no dice qué unidad física se vendió. El ViewModel ya trae
+  `ProductoUnidadCodigoInterno`. Hoy la unidad se ve en Unidades del producto, en Inventario global y en el detalle de la devolución.
+- **H-QA02-2.** En Unidades del producto, la columna «Cliente / venta» muestra `· #<VentaDetalleId>` (`Views/Producto/Unidades.cshtml:223`).
+  Se lee como número de venta, pero es el id de la línea: la venta `VTA-202612-000001` aparecía como «#2».
+- **H-QA02-3 (menor).** A 390 px, el asistente de venta recorta en los controles nativos el producto elegido y la unidad
+  («QA-HEL-360-U-0002 - Serie: SN…»).
 
 ### Ficha: `SimularPlanVenta` con 400 deja «Calculando…»
 
