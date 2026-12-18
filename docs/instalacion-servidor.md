@@ -204,7 +204,7 @@ scripts/backup/backup.sh all && scripts/backup/restore-test.sh
 ```
 
 Esperado: ningún `FAIL`. Los `WARN` son pendientes del propietario (por ejemplo, sin copia externa). Con las cuentas reales creadas, repetirlo
-con `--cierre` ([instalacion-definitiva.md](instalacion-definitiva.md), N-20).
+con `--cierre` al terminar la configuración inicial ([instalacion-definitiva.md](instalacion-definitiva.md), N-21).
 
 ### 4.6 Resguardar fuera del servidor
 

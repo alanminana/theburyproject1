@@ -71,5 +71,7 @@ done
 ln -s "$T/etc" "$T/etc3/bury-monitor"
 bash "$S" "${A[@]}" >/dev/null 2>&1; rc=$?
 si "un /etc/bury-monitor que es enlace simbolico: se rechaza sin seguirlo" test "$rc" = 2
+# systemd-analyze verify rechaza un archivo sin sufijo de unidad (mktemp -> /tmp/tmp.XXXX): el sandbox no corre systemd, se fija el contrato.
+si "systemd-analyze verify recibe un archivo con nombre de unidad (bury-monitor.service)" bash -c 'grep -qF "UNIT_TMP=\"\$UNIT_TMP_DIR/bury-monitor.service\"" "$1" && grep -qF "systemd-analyze verify \"\$UNIT_TMP\"" "$1"' _ "$S"
 
 echo; echo "instalar-servicio tests: $PASS PASS, $FAIL FAIL"; (( FAIL == 0 ))

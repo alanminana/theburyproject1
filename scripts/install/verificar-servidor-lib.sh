@@ -126,3 +126,18 @@ docker_user_alcanza_cadena() {
   done <"$f"
   return 1
 }
+
+# --- V18b: el .env que lee cada tarea de respaldo del cron
+# cron_env_efectivos ARCHIVO_CRON: una linea por tarea de respaldo (lineas no comentadas que llaman a scripts/backup/) con el .env que
+#  leera Compose: COMPOSE_ENV_FILES si la tarea lo declara; si no, el .env del clon donde hace `cd`.
+cron_env_efectivos() {
+  local ln dir envc
+  while IFS= read -r ln || [[ -n "$ln" ]]; do
+    [[ "$ln" =~ ^[[:space:]]*# || "$ln" != *scripts/backup/* ]] && continue
+    dir="$(sed -nE 's;.*[[:space:]]cd[[:space:]]+([^[:space:]&;]+).*;\1;p' <<<"$ln")"
+    envc="$(sed -nE 's;.*[[:space:]]COMPOSE_ENV_FILES=([^[:space:]]+).*;\1;p' <<<"$ln")"
+    printf '%s\n' "${envc:-${dir:-<sin cd>}/.env}"
+  done <"$1"
+}
+# cron_env_ok ARCHIVO_CRON ENV_ABS: exito solo si el cron tiene al menos una tarea y TODAS leen ENV_ABS.
+cron_env_ok() { local e; e="$(cron_env_efectivos "$1")"; [[ -n "$e" && -z "$(grep -vxF -- "$2" <<<"$e")" ]]; }

@@ -76,13 +76,13 @@ DECLARE @creditos int = (SELECT COUNT(*) FROM Creditos WHERE IsDeleted = 0);
 INSERT #c VALUES (N'Créditos existentes (no eliminados)', CAST(@creditos AS nvarchar(10)), N'0 en instalación nueva',
        CASE WHEN @creditos = 0 THEN N'OK' WHEN @Operando = 1 THEN N'INFO' ELSE N'FALLA' END);
 
--- 7) Punitorios: misma selección que ConfiguracionPunitorioService.ObtenerVigenteAsync (última versión con VigenteDesde <= hoy
---    comercial UTC-3, aunque esté inactiva). Esperado 0 % / 30 días / gracia 12 y versión Activa. Informa; con @Cierre = 1 es FALLA si
---    no coincide. Se edita por pantalla.
+-- 7) Punitorios: misma selección que ConfiguracionPunitorioService.ObtenerVigenteAsync para pesos (Moneda = 0, ModalidadCredito.PesosFijos;
+--    una versión en dólares no cuenta) y la última con VigenteDesde <= hoy comercial UTC-3 (aunque esté inactiva).
+--    Esperado 0 % / 30 días / gracia 12 y versión Activa. Informa; con @Cierre = 1 es FALLA si no coincide. Se edita por pantalla.
 DECLARE @hoy date = CONVERT(date, DATEADD(hour, -3, SYSUTCDATETIME()));
 DECLARE @pPorc decimal(18,4), @pPer int, @pGra int, @pDesde date, @pActiva bit;
 SELECT TOP 1 @pPorc = Porcentaje, @pPer = PeriodoDias, @pGra = DiasGracia, @pDesde = CONVERT(date, VigenteDesde), @pActiva = Activa
-FROM ConfiguracionesPunitorio WHERE IsDeleted = 0 AND VigenteDesde <= @hoy ORDER BY VigenteDesde DESC, Id DESC;
+FROM ConfiguracionesPunitorio WHERE IsDeleted = 0 AND Moneda = 0 AND VigenteDesde <= @hoy ORDER BY VigenteDesde DESC, Id DESC;
 INSERT #c VALUES (N'Punitorio vigente hoy',
        CASE WHEN @pPer IS NULL THEN N'(sin versión vigente)'
             ELSE CONCAT(CONVERT(nvarchar(20), @pPorc), N' % / ', @pPer, N' días / gracia ', @pGra, N' (desde ', CONVERT(nvarchar(10), @pDesde),

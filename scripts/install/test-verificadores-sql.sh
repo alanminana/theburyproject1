@@ -29,6 +29,8 @@ check "p07-verificar-credito-cerrado.sql: declara @Cierre = 0 (verificar-servido
   grep -q "^DECLARE @Cierre bit = 0;" "$SQLD/p07-verificar-credito-cerrado.sql"
 check "p07-verificar-credito-cerrado.sql: punitorio distinto de 0 %/30/12 es FALLA con @Cierre = 1" \
   grep -Pzq "AND @pPorc = 0 AND @pPer = 30 AND @pGra = 12 THEN N'OK'\s*\n\s*WHEN @Cierre = 1 THEN N'FALLA' ELSE N'INFO' END" "$SQLD/p07-verificar-credito-cerrado.sql"
+check "p07-verificar-credito-cerrado.sql: el punitorio es el de pesos (Moneda = 0), como ConfiguracionPunitorioService" \
+  grep -q "FROM ConfiguracionesPunitorio WHERE IsDeleted = 0 AND Moneda = 0 AND VigenteDesde <= @hoy" "$SQLD/p07-verificar-credito-cerrado.sql"
 check "p07-verificar-credito-cerrado.sql: gracia de mora distinta de 12 es FALLA con @Cierre = 1" \
   grep -q "CASE WHEN @mGra = 12 THEN N'OK' WHEN @Cierre = 1 THEN N'FALLA' ELSE N'INFO' END" "$SQLD/p07-verificar-credito-cerrado.sql"
 check "verificar-servidor.sh --cierre corre p07-verificar-credito-cerrado.sql con @Cierre = 1" \

@@ -34,8 +34,8 @@ scripts/install/verificar-servidor.sh --project theburyproject --lan-cidr 192.16
 ```
 
 `verificar-servidor.sh` es de solo lectura: salud, migraciones, puertos, HTTPS, respaldos, custodia, firewall y arranque. `--lan-cidr` debe
-listar **exactamente** los orígenes autorizados en `/etc/bury/firewall.conf`. Con las cuentas reales ya creadas
-([instalacion-definitiva.md](instalacion-definitiva.md), N-20), agregar `--cierre`: exige además dos SuperAdmin reales, `ADMIN_PASSWORD` fuera
+listar **exactamente** los orígenes autorizados en `/etc/bury/firewall.conf`. Con las cuentas reales y la configuración inicial hechas
+([instalacion-definitiva.md](instalacion-definitiva.md), N-20 y N-21), agregar `--cierre`: exige además dos SuperAdmin reales, `ADMIN_PASSWORD` fuera
 del `.env` y el punitorio y la gracia de mora del criterio 9.
 
 Tras un reinicio: los contenedores con `restart: unless-stopped` vuelven solos. Los detenidos a propósito (`docker stop`, `compose stop`, o un

@@ -120,8 +120,8 @@ scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-ci
 ```
 
 `verificar-servidor.sh` sin `--cierre` admite avisos (WARN) de lo que todavía no se hizo: copia externa, monitor, primer respaldo. Con
-`--cierre` (N-20) exige además dos SuperAdmin reales, `ADMIN_PASSWORD` fuera del `.env` (V24) y el punitorio y la gracia de mora del
-criterio 9 (V07).
+`--cierre` (al terminar N-21, cuando ya están las cuentas y la configuración del criterio 9) exige además dos SuperAdmin reales,
+`ADMIN_PASSWORD` fuera del `.env` (V24) y el punitorio y la gracia de mora del criterio 9 (V07).
 
 ## 3. Respaldo, copia externa y custodia
 
@@ -214,8 +214,8 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 
 | # | Qué hacer | Pasa si | Reversión |
 |---|---|---|---|
-| N-20 | Cuentas (más abajo) | `verificar-servidor.sh --cierre` sin FAIL (V08 y V24); `consulta-cuentas-2fa.sql` sin filas | — |
-| N-21 | Configuración inicial por pantalla (más abajo) | `p07-verificar-credito-cerrado.sql` con `@Cierre = 1` sin FALLA; `permisos-circuito-venta.sh verificar` OK; `def01-permisos-documentales.sql` con `DryRun = 1` sin pendientes | Corregir por pantalla |
+| N-20 | Cuentas (más abajo) | Los dos SuperAdmin ingresaron y la cuenta de instalación está desactivada; `consulta-cuentas-2fa.sql` sin filas | — |
+| N-21 | Configuración inicial por pantalla (más abajo) | `verificar-servidor.sh --cierre` sin FAIL (V07, V08 y V24); `p07-verificar-credito-cerrado.sql` con `@Cierre = 1` sin FALLA; `permisos-circuito-venta.sh verificar` OK; `def01-permisos-documentales.sql` con `DryRun = 1` sin pendientes | Corregir por pantalla |
 | N-22 | Catálogo, stock inicial, clientes y proveedores | Diagnósticos de unidades y documentos e invariantes financieros en 0 | Corregir por pantalla |
 | N-23 | CSP en `ReportOnly`, con la autorización 1 (responsable y suplente del archivado diario) | El centinela registra a través de Caddy | Volver a `Off` |
 | N-24 | Clientes: `hosts` o DNS; `Install-ErpCa.ps1 -Sha256 <huella>`; Firefox aparte; la CA en el teléfono | `https://<DOMINIO>` sin avisos en cada equipo | `Install-ErpCa.ps1 -Remove` |
@@ -231,7 +231,7 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 2. Personal: una cuenta por persona real, con el rol mínimo, su sucursal y, quien opere caja, su caja. Los permisos de cada rol se revisan en
    **Seguridad → Roles**; ningún cambio de permisos se hace por script.
 3. Desactivar la cuenta de instalación **después** de verificar los dos SuperAdmin.
-4. Control: `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo --cierre`.
+4. El control con `--cierre` se corre al terminar N-21: exige también la gracia y el punitorio del criterio 9, que se cargan ahí.
 
 ### Configuración inicial (N-21), en este orden y siempre por pantalla
 
@@ -243,6 +243,8 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 6. **Mora → Configuración:** gracia 12 días. **Punitorios:** 0 % / 30 días / gracia 12, activa (criterio 9; la instalación no los siembra).
 7. **Configuración de pagos → Crédito personal** (`/ConfiguracionPago/CreditoPersonal`): revisar y guardar una vez (ADV2-1).
 8. Crédito cerrado: los cupos quedan en $0 (N-09). Abrirlo es una decisión posterior, por pantalla.
+9. Control de cierre (cuentas de N-20 y criterio 9):
+   `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo --cierre`, sin FAIL.
 
 Controles de solo lectura, sin aplicar nada:
 
@@ -276,8 +278,8 @@ La planilla `carga-inicial-piloto.xlsx` (fuera del repositorio) tiene una hoja p
 | Situación | Vuelta atrás | Límite |
 |---|---|---|
 | Antes de cargar datos (falla N-08 a N-21) | Reinstalar: `docker compose -p "$PROY" down -v`, revisar el `.env` y volver a `install.sh`. No hay imagen anterior para `rollback.sh` | Sin pérdida: no hay datos |
-| Una actualización posterior falla (migración de categoría A) | `scripts/deploy/rollback.sh --confirm-compatible --env-file .env --project "$PROY"` **antes** de cambiar el clon; después `git switch --detach <SHA anterior>` | Nunca `prune` de la imagen anterior; con control de esquema, nombrar cada migración posterior en `ERP_MIGRACIONES_TOLERADAS` ([deploy-rollback.md](deploy-rollback.md)) |
-| Categoría B o C, o datos dañados | `backup.sh full` → detener `app` → `restore-sql.sh --backup <full previo> --overwrite --confirm-overwrite …` → `rollback.sh` → arrancar `app` | Se pierde lo posterior al respaldo; los archivos subidos no vuelven; no ejecutar el `compose up` que sugiere `restore-sql.sh` |
+| Una actualización posterior falla (migración de categoría A) | Antes de cada actualización, anotar la imagen en uso: `ANTERIOR="$(cat .deploy-state/$PROY/current-image)"` (y en el registro de evidencias). Si falla: `scripts/deploy/rollback.sh --to-image "$ANTERIOR" --confirm-compatible --env-file .env --project "$PROY"` **antes** de cambiar el clon; después `git switch --detach <SHA anterior>`. Sin `--to-image`, `rollback.sh` usa `previous-image`, que `deploy.sh` solo escribe cuando una actualización termina bien | Nunca `prune` de la imagen anterior; con control de esquema, nombrar cada migración posterior en `ERP_MIGRACIONES_TOLERADAS` ([deploy-rollback.md](deploy-rollback.md)) |
+| Categoría B o C, o datos dañados | `backup.sh full` → detener `app` → `restore-sql.sh --backup <full previo> --overwrite --confirm-overwrite …` → `rollback.sh --to-image "$ANTERIOR" --confirm-compatible …` → arrancar `app` | Se pierde lo posterior al respaldo; los archivos subidos no vuelven; no ejecutar el `compose up` que sugiere `restore-sql.sh` |
 | Pérdida del equipo | [operacion-servidor-ubuntu.md](operacion-servidor-ubuntu.md) §6: bootstrap, `recovery-package.sh extract`, respaldos, `recover.sh --plan` y después `--apply` | Nada de `install.sh`, `deploy.sh` ni `up` antes de «recover OK» |
 | Docker no arranca por el firewall | `sudo bury-firewall guard && sudo systemctl reset-failed docker && sudo systemctl start docker && sudo systemctl start bury-firewall` | Nunca `bury-firewall remove` ni borrar el drop-in |
 | CSP | Volver a `ReportOnly` (5 minutos o menos) | — |
@@ -301,8 +303,8 @@ Una fila por paso, con fecha, quién y la evidencia (salida resumida, captura o 
 | N-14 paquete verificado en otro equipo | | | |
 | N-15 independencia, reinicio y corte | | | |
 | N-16 a N-19 monitoreo con recepción humana | | | |
-| N-20 `--cierre` | | | |
-| N-21 configuración y controles | | | |
+| N-20 cuentas | | | |
+| N-21 configuración y `--cierre` | | | |
 | R-05 permisos de la base limpia (cifra) | | | |
 | N-22 a N-26 | | | |
 | N-27 primera operación | | | |

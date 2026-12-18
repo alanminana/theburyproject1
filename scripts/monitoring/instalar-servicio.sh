@@ -76,7 +76,8 @@ if [ -f "$ETC_DIR/monitor.env" ]; then chmod 0600 "$ETC_DIR/monitor.env"; echo "
 else install -m 0600 "$SRC/monitor.env.example" "$ETC_DIR/monitor.env"; echo "creado: $ETC_DIR/monitor.env (0600, vacio: cargar con activar-canales.sh)"; fi
 
 # 4) CA publica de Caddy y unidad
-UNIT_TMP="$(mktemp)"; trap 'rm -f "$UNIT_TMP"' EXIT
+# systemd-analyze verify exige un nombre de unidad valido: el temporal se llama bury-monitor.service dentro de un directorio temporal.
+UNIT_TMP_DIR="$(mktemp -d)"; UNIT_TMP="$UNIT_TMP_DIR/bury-monitor.service"; trap 'rm -f "$UNIT_TMP"; rmdir "$UNIT_TMP_DIR" 2>/dev/null' EXIT
 cp "$SRC/bury-monitor.service" "$UNIT_TMP"
 if [ -n "$CA_FILE" ]; then
   install -m 0644 "$CA_FILE" "$ETC_DIR/ca.crt"

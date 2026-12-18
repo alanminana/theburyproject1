@@ -7,6 +7,8 @@
 # DP_LABORATORIO=1 (solo pilas sinteticas de prueba): correo de dominio reservado, MSSQL_PID=Developer y .env legible por otros pasan a WARN.
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=../lib/dotenv.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/dotenv.sh"
 
 IMAGE=""
 REQUIRE_DB_UP=0
@@ -125,8 +127,8 @@ if [[ -f "$DP_ENV_FILE" ]]; then
   unset fv2_line fv2_val
   # --- configuracion de una instalacion real (Ruta N). DP_LABORATORIO=1 declara una pila sintetica de prueba: rebaja a WARN solo el correo
   # reservado, la edicion Developer y los permisos; el resto sigue fallando. Las instalaciones reales nunca lo definen.
-  pf_val() { # valor de una clave del env-file sin espacios ni comillas envolventes; ausente = vacio (siempre exit 0: set -e/pipefail)
-    { grep -E "^[[:space:]]*$1=" "$DP_ENV_FILE" || true; } | tail -n1 | cut -d= -f2- | tr -d '\r' | sed -E "s/^[[:space:]]+//; s/[[:space:]]+$//; s/^(['\"])(.*)\1$/\2/"
+  pf_val() { # valor de una clave del env-file tal como lo lee Compose (export, comillas, comentario final); ausente = vacio; exit 0
+    dotenv_val "$DP_ENV_FILE" "$1"
   }
   pf_lab() { # pf_lab "descripcion": FAIL en una instalacion real, WARN en un laboratorio declarado
     if [[ "${DP_LABORATORIO:-0}" == 1 ]]; then log WARN "laboratorio declarado (DP_LABORATORIO=1): $1"; else log ERROR "FAIL $1"; FAIL=1; fi

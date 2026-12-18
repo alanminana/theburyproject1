@@ -46,6 +46,8 @@ check() { local n=$1; shift; if "$@" >/dev/null 2>&1; then pass "$n"; else fail 
 
 # funciones puras de validacion de puertos publicados y de la cadena de firewall (con su test: test-verificar-servidor.sh)
 source "$(dirname "${BASH_SOURCE[0]}")/verificar-servidor-lib.sh"
+# shellcheck source=../lib/dotenv.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/dotenv.sh"   # dotenv_val: el .env como lo lee Compose
 
 echo "== verificar-servidor: proyecto=$PROJECT dominio=$DOMAIN https=$PORT respaldos=$BDIR =="
 # --- 1. contenedores y salud
@@ -123,12 +125,11 @@ else skip "V13-V17 sin root ($SUDO): firewall/ufw/arranque no verificados (reint
 # --- 6. respaldos, programacion y custodia
 suf="${PROJECT#theburyproject}"; suf="${suf#-}"; cron="/etc/cron.d/bury-backup${suf:+-$suf}"
 [[ -f "$cron" ]] && grep -q "COMPOSE_PROJECT_NAME=$PROJECT\|backup.sh" "$cron" 2>/dev/null && pass "V18 cron de respaldos de esta instalacion ($cron)" || warn "V18 no se encontro $cron (o no es legible): programar con scripts/backup/install-schedule.sh --project $PROJECT --env-file <ruta absoluta del .env>"
-# V18b: el cron lee el .env de ESTA instalacion (COMPOSE_ENV_FILES) o, sin esa variable, el .env del clon
+# V18b: CADA tarea del cron lee el .env de ESTA instalacion (su COMPOSE_ENV_FILES o, sin esa variable, el .env del clon donde hace cd)
 if [[ -r "$cron" ]]; then
-  cron_env="$(grep -vE '^[[:space:]]*#' "$cron" | sed -nE 's;.*[[:space:]]COMPOSE_ENV_FILES=([^[:space:]]+).*;\1;p' | head -n1)"
   env_abs="$(cd "$(dirname "$ENV_FILE")" && pwd)/$(basename "$ENV_FILE")"
-  if [[ -z "$cron_env" && "$env_abs" == "$REPO_DIR/.env" ]] || [[ -n "$cron_env" && "$cron_env" == "$env_abs" ]]; then pass "V18b el cron usa el .env de esta instalacion"
-  else warn "V18b el cron usa '${cron_env:-$REPO_DIR/.env}' y esta verificacion '$env_abs': reprogramar con install-schedule.sh --project $PROJECT --env-file $env_abs"; fi
+  if cron_env_ok "$cron" "$env_abs"; then pass "V18b todas las tareas del cron usan el .env de esta instalacion"
+  else warn "V18b no todas las tareas del cron usan '$env_abs' (leen: $(cron_env_efectivos "$cron" | sort -u | paste -sd ' ' -)): reprogramar con install-schedule.sh --project $PROJECT --env-file $env_abs"; fi
 fi
 if [[ -d "$BDIR/sql" ]] || $SUDO test -d "$BDIR/sql" 2>/dev/null; then
   lastfull="$($SUDO ls -1t "$BDIR/sql" 2>/dev/null | grep -E '_full_.*\.bak$' | head -1)"; [[ -z "$lastfull" ]] && lastfull="$(ls -1t "$BDIR/sql" 2>/dev/null | grep -E '_full_.*\.bak$' | head -1)"
@@ -144,7 +145,9 @@ rem="$(envv BACKUP_REMOVABLE_DIR)"; off="$(envv BACKUP_REMOTE)"
 [[ -n "$off" ]] && pass "V22 copia externa configurada (BACKUP_REMOTE)" || warn "V22 SIN copia externa independiente del equipo (B4: aceptarlo por escrito o mitigarlo)"
 [[ -f /etc/systemd/system/bury-monitor.service || -d /etc/bury-monitor${suf:+-$suf} ]] && pass "V23 monitor de alertas instalado" || warn "V23 monitor de alertas no instalado (B6)"
 # --- 7. cierre de la instalacion: la contrasena inicial no queda en el .env (install.sh la deja para el primer ingreso y cerrar-credito-inicial.py)
-if grep -qE '^[[:space:]]*ADMIN_PASSWORD=.+' "$ENV_FILE"; then
+if [[ ! -r "$ENV_FILE" ]]; then
+  if [[ $CIERRE = 1 ]]; then fail "V24 no se puede leer $ENV_FILE para comprobar ADMIN_PASSWORD"; else warn "V24 no se puede leer $ENV_FILE para comprobar ADMIN_PASSWORD"; fi
+elif [[ -n "$(dotenv_val "$ENV_FILE" ADMIN_PASSWORD)" ]]; then   # con export, espacios o comillas tambien cuenta: Compose la lee igual
   if [[ $CIERRE = 1 ]]; then fail "V24 ADMIN_PASSWORD sigue en el .env: cambiar la contrasena inicial, quitarla y ejecutar docker compose -p $PROJECT rm -f migrate"
   else warn "V24 ADMIN_PASSWORD sigue en el .env (normal hasta el primer ingreso; --cierre lo exige quitado)"; fi
 else pass "V24 ADMIN_PASSWORD ya no esta en el .env"; fi
