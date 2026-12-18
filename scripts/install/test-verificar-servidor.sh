@@ -136,6 +136,12 @@ si "V18b: todas las tareas con el .env de la instalacion -> ok" cron_env_ok "$(f
 no "V18b: el full correcto pero el log con otro .env -> no ok" cron_env_ok "$(fx "$L1" "$L2o")" /srv/inst/.env
 no "V18b: una tarea vieja que hace cd a otro clon sin COMPOSE_ENV_FILES -> no ok" cron_env_ok "$(fx "$L1" "$L2" "$Lv")" /srv/inst/.env
 si "V18b: cron viejo sin COMPOSE_ENV_FILES con el .env de su propio clon -> ok" cron_env_ok "$(fx "$Lv")" /srv/viejo/.env
+# ...y con el archivo cron que genera de verdad install-schedule.sh (--print no toca el sistema)
+CRON_REAL="$T/cron-real"
+bash "$HERE/../backup/install-schedule.sh" --print --project bury-tpi --env-file /srv/inst/.env >"$CRON_REAL" 2>/dev/null
+si "V18b: el cron de install-schedule.sh --env-file /srv/inst/.env -> ok" cron_env_ok "$CRON_REAL" /srv/inst/.env
+no "V18b: ...ese mismo cron contra otro .env -> no ok" cron_env_ok "$CRON_REAL" /srv/otra/.env
+si "V18b: ...y reconoce cada tarea de respaldo (al menos 4)" test "$(cron_env_efectivos "$CRON_REAL" | wc -l)" -ge 4
 no "V18b: cron sin tareas de respaldo -> no ok" cron_env_ok "$(fx 'SHELL=/bin/bash' '# 30 2 * * * root cd /srv/erp && /bin/bash scripts/backup/backup.sh all')" /srv/erp/.env
 no "la ayuda no trae valores del laboratorio (tbp-prov, BURY-ERP-PROV, 192.168.50.)" bash -c 'bash "$1" --help | grep -qE "theburyproject-prov|BURY-ERP-PROV|192\.168\.50\."' _ "$HERE/verificar-servidor.sh"
 
