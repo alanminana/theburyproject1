@@ -15,7 +15,7 @@ silenciosamente a otra versión. Los prefijos siguientes identifican esos digest
 | app / migrate | `theburyproject/erp:latest` | `${ERP_IMAGE:-theburyproject/erp:local}`; ensayo `:production-qa` | Tag único por release/commit en producción; conservar anterior |
 | Runtime base | `dotnet/aspnet:10.0` | mismo tag + digest `e4f02c02f087…` (10.0.16) | Digest |
 | SDK build | `dotnet/sdk:10.0` | mismo tag + digest `aff8e56307cc…` (10.0.405) | Digest, compatible con global.json |
-| db / db-init | `mssql/server:2022-latest` | `mssql/server@sha256:4402d880dd4c…` (16.0.4295.3) | Digest |
+| db / db-init | `mssql/server:2022-latest` | `mssql/server@sha256:aa8b3d8c1fcf…` = `2022-CU28-GDR1-ubuntu-22.04` (16.0.4335.5, desde el 2026-12-18) | Digest ([sqlserver-actualizacion.md](sqlserver-actualizacion.md)) |
 | caddy | `caddy:2-alpine` | mismo tag + digest `003a97808e78…` (2.11.9) | Digest |
 | backup-files / restore-files | `alpine:3` | mismo tag + digest `deacde40308b…` (3.25.1) | Digest; sin cambiar procedimientos |
 | backup-offsite / restore-offsite | `rclone/rclone:1` | mismo tag + digest `62dae32d3bf7…` (1.76.1) | Digest; sin cambiar procedimientos |

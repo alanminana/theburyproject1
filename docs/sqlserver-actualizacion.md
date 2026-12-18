@@ -1,18 +1,21 @@
 # Actualización de SQL Server en el contenedor `db` (OP-04)
 
-Procedimiento para pasar SQL Server 2022 de una actualización acumulativa a otra, con su respaldo, sus controles y sus vueltas atrás. **No se aplicó en ninguna instalación**: la decisión es del propietario y el cambio de imagen va en una PR propia ([checklist-infraestructura.md](cierre-final/checklist-infraestructura.md), §5 punto 5). Lo que sigue se ensayó el 2026-12-16 sobre una pila descartable con datos sintéticos.
+Procedimiento para pasar SQL Server 2022 de una actualización acumulativa a otra, con su respaldo, sus controles y sus vueltas atrás. Lo que sigue se ensayó el 2026-12-16 sobre una pila descartable con datos sintéticos.
+
+**Decisión del 2026-12-18: CU28-GDR1.** El repositorio fija desde entonces `2022-CU28-GDR1-ubuntu-22.04` en `docker-compose.yml` (`db` y `db-init`), en los respaldos del CI y en las 4 suites SQL Server del CI. Una **instalación limpia** ([instalacion-definitiva.md](instalacion-definitiva.md)) nace directamente en CU28-GDR1: no necesita este procedimiento. Este procedimiento queda para una instalación que **ya corre** CU27 con datos (la notebook de pruebas, Ruta U): no se aplicó en ninguna.
 
 ## 1. Versiones
 
 | | Imagen | Versión | Nota |
 |---|---|---|---|
-| Fijada hoy en `docker-compose.yml` (`db` y `db-init`) | `mcr.microsoft.com/mssql/server@sha256:4402d880…` (`2022-CU27-ubuntu-22.04`) | 16.0.4295.3 | 97 vulnerabilidades altas (A12, Trivy 0.70.0) |
-| Candidata | `mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff` (`2022-CU28-GDR1-ubuntu-22.04`) | 16.0.4335.5 | 19 altas. KB5133578 (2026-12-08): sin problemas conocidos |
+| Anterior (la de la notebook de pruebas) | `mcr.microsoft.com/mssql/server@sha256:4402d880…` (`2022-CU27-ubuntu-22.04`) | 16.0.4295.3 | 97 vulnerabilidades altas (A12, Trivy 0.70.0) |
+| **Fijada desde el 2026-12-18** en `docker-compose.yml` (`db` y `db-init`) | `mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff` (`2022-CU28-GDR1-ubuntu-22.04`) | 16.0.4335.5 | 19 altas. KB5133578 (2026-12-08): sin problemas conocidos |
 
-Antes de decidir, volver a leer las dos notas de Microsoft, porque cambian:
+Lectura de las notas de Microsoft y del registro el **2026-12-18**, al fijarla (repetirla antes de cada cambio de imagen, porque cambian):
 
-- **KB5133578** (CU28 + GDR): la versión candidata. Al 2026-12-16 no lista problemas conocidos.
-- **KB5125472** (CU28, 16.0.4325.4): avisaba que el paquete de CU28 para Linux había sido retirado y que el último paquete de SQL Server 2022 para Linux era CU27. La imagen GDR de arriba sí se descarga del registro de Microsoft. Confirmar ese día que la etiqueta sigue publicada y es la recomendada. Su problema conocido (`SESSION_CONTEXT` en planes paralelos) no afecta al ERP, que no usa `SESSION_CONTEXT`.
+- **KB5133578** (CU28 + GDR, 16.0.4335.5, 08/12/2026; aplica a SQL Server 2022 en Linux): «Microsoft is not currently aware of any issues in this update». Ninguna nota posterior la reemplaza: no hay CU29 ni otra GDR de 2022 publicadas.
+- **KB5125472** (CU28, 16.0.4325.4): hoy dice que el CU28 para Linux «is no longer available and has been replaced by CU28 GDR1». Su problema conocido (`SESSION_CONTEXT` en planes paralelos) no afecta al ERP, que no usa `SESSION_CONTEXT`.
+- Registro: `mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04` resuelve a `sha256:aa8b3d8c…` (`docker buildx imagetools inspect`), el mismo digest ensayado el 2026-12-16.
 
 La versión interna de la base es **957** en las dos imágenes: la base no cambia de formato. Eso explica por qué en el laboratorio funcionaron las dos vueltas atrás experimentales (§4). No las vuelve soportadas.
 
@@ -47,7 +50,7 @@ Los tiempos son de una base chica. Con la base real, el respaldo y la copia crec
 
 **Antes de la ventana**
 
-1. Decisión del propietario y PR propia que cambie el digest de `db` y `db-init` en `docker-compose.yml`. Con esa PR corren en CI las 4 suites contra SQL Server con la imagen nueva.
+1. Decisión del propietario y el digest nuevo en `docker-compose.yml` (`db` y `db-init`), con las 4 suites contra SQL Server del CI en verde. Para CU28-GDR1 ya está hecho (2026-12-18): en la instalación solo cambia el commit del clon.
 2. Ensayo con el script de arriba sobre la copia restaurada de la base real (PR-06), no solo sobre datos sintéticos.
 3. Descargar la imagen en el equipo con anticipación (`docker pull` del digest) y comprobar que hay espacio para un respaldo completo y una copia del volumen.
 
@@ -76,7 +79,7 @@ En la instalación solo se usan **R1 o R2**, y solo con lo que haya antes del co
 
 ## 5. Lo que queda para la operación real
 
-- La decisión de actualizar y la PR del digest, con las 4 suites SQL Server del CI.
+- Hecho el 2026-12-18: la decisión (CU28-GDR1) y el digest en el repositorio, con las 4 suites SQL Server del CI.
 - El ensayo sobre la copia de la base real (PR-06) y sus tiempos.
 - La ventana: congelar, respaldo previo fuera del equipo, copia en frío, despliegue, controles y reapertura.
 - El glibc del anfitrión es otra tarea, con su propia ventana ([checklist-infraestructura.md](cierre-final/checklist-infraestructura.md), OP-04).
