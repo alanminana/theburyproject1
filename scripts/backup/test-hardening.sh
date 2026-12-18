@@ -103,6 +103,15 @@ for bad_dom in 0 29 31 x ''; do
   check "--offsite-restore-test-dom '$bad_dom' se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --offsite-restore-test-dom "$2" >/dev/null 2>&1' _ "$HERE" "$bad_dom"
 done
 
+# guard con un cron largo: sed sigue escribiendo despues de la primera coincidencia. Con `| head -n1` y pipefail el script moria por SIGPIPE
+# (rc 141, sin mensaje); debe rechazar con su mensaje y dejar el cron intacto.
+SB3="$T/sb3"; mkdir -p "$SB3"
+BURY_SCHEDULE_SANDBOX="$SB3" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod >/dev/null
+l1=$(grep -m1 'backup.sh all' "$SB3/etc/cron.d/bury-backup-prod"); for _ in $(seq 1 3000); do printf '%s\n' "$l1"; done >>"$SB3/etc/cron.d/bury-backup-prod"
+hlargo=$(sha256sum "$SB3/etc/cron.d/bury-backup-prod" | cut -d' ' -f1)
+err=$(BURY_SCHEDULE_SANDBOX="$SB3" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project prod 2>&1 >/dev/null); rc=$?
+check "guard con un cron largo: rechaza con su mensaje (rc 1, sin SIGPIPE) y deja el cron intacto" bash -c '[[ '"$rc"' == 1 && "$1" == *"pertenece al proyecto"* && "$(sha256sum "$2" | cut -d" " -f1)" == "$3" ]]' _ "$err" "$SB3/etc/cron.d/bury-backup-prod" "$hlargo"
+
 # cron.d admite el valor entre comillas (cron manual): el guard no debe rechazar el mismo proyecto
 sed 's/COMPOSE_PROJECT_NAME=theburyproject-prod /COMPOSE_PROJECT_NAME="theburyproject-prod" /' "$SB2/etc/cron.d/bury-backup-prod" >"$T/quoted.cron" && cp "$T/quoted.cron" "$SB2/etc/cron.d/bury-backup-prod"
 BURY_SCHEDULE_SANDBOX="$SB2" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod >/dev/null 2>&1; rc=$?

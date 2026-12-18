@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+#!/usr/bin/env bash
 # Lectura de un .env con la misma sintaxis que Docker Compose (se hace `source`; no ejecuta nada).
 # Comprobado contra `docker compose config` el 2026-12-18: gana la ultima aparicion de la clave; se aceptan `export`, espacios al
 # inicio y alrededor del `=`; un valor entre comillas simples o dobles se toma sin ellas; en un valor sin comillas, un `#` precedido de
