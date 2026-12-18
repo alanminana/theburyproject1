@@ -67,6 +67,7 @@ LAB=1 caso "MSSQL_PID=Developer en un laboratorio declarado: WARN"       0 "WARN
 # misma sintaxis que Compose (medida con docker compose config): comentario final y export no esconden el valor efectivo
 caso "MSSQL_PID=Developer con comentario al final: falla"               1 "FAIL MSSQL_PID=Developer"             "" "MSSQL_PID=Developer # solo pruebas"
 caso "export MSSQL_PID=Developer (la ultima aparicion gana): falla"      1 "FAIL MSSQL_PID=Developer"             "" "export MSSQL_PID=Developer"
+caso "MSSQL_PID=Developer y otro valor de varias lineas con 'export MSSQL_PID=Express' adentro: falla" 1 "FAIL MSSQL_PID=Developer" "" "MSSQL_PID=Developer" $'NOTA_SINTETICA="linea 1\nexport MSSQL_PID=Express\n"'
 caso "MSSQL_PID=Developer#x (sin espacio no es comentario): no es Developer" 0 "" "FAIL MSSQL_PID=Developer" "MSSQL_PID=Developer#x"
 caso "ADMIN_EMAIL reservado con comentario al final: falla"              1 "FAIL ADMIN_EMAIL usa un dominio reservado" "" "ADMIN_EMAIL=admin@example.com # nota"
 # permisos del .env (solo Linux)

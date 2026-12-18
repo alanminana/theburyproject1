@@ -50,7 +50,7 @@ las cuatro suites SQL (`fin-dev-sqlserver`, `fin-s-002-sqlserver`, `sec-configur
 |---|---|---|
 | `build-test` | Restore + build Release + tests + chequeo de migraciones EF + auditoria de dependencias .NET | Si |
 | `docker-build` | Construye la imagen del `Dockerfile` existente, inspecciona su contenido y la escanea con Trivy | Si |
-| `compose-validate` | Valida sintaxis de `docker-compose.yml` (+ overlay dev, profile `tools`, monitoring) y corre las pruebas de scripts sin Docker real: respaldo (`test-hardening.sh` y afines), preflight (`test-preflight-*.sh`, incluido `test-preflight-instalacion.sh`), instalador (`test-install.sh`), `verificar-servidor.sh`, `cerrar-credito-inicial.py`, monitor (`test_monitor.py`, `test_status_chain.py`, `test-instalar-instancia.sh`, `test-instalar-servicio.sh`) | Si |
+| `compose-validate` | Valida sintaxis de `docker-compose.yml` (+ overlay dev, profile `tools`, monitoring) y corre las pruebas de scripts sin Docker real: respaldo (`test-hardening.sh` y afines), lector del `.env` con la sintaxis de Compose (`scripts/lib/test-dotenv.sh`), preflight (`test-preflight-*.sh`, incluido `test-preflight-instalacion.sh`), instalador (`test-install.sh`), `verificar-servidor.sh`, `cerrar-credito-inicial.py`, monitor (`test_monitor.py`, `test_status_chain.py`, `test-instalar-instancia.sh`, `test-instalar-servicio.sh`) | Si |
 | `frontend-css` | `npm run css:check`: el CSS compilado de Tailwind coincide con su fuente | Si en el workflow |
 | `secret-scan` | Detecta secretos nuevos en los commits del push/PR (no re-escanea todo el historial) | Si |
 | `build-test-windows` | Paridad informativa en Windows (build + tests .NET) | No (`continue-on-error: true`) |

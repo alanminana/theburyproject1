@@ -315,6 +315,7 @@ jobs:
           bash scripts/deploy/test-rollback-dolares.sh
           bash scripts/deploy/test-preflight-licencia.sh
           bash scripts/deploy/test-preflight-simuladores.sh
+          bash scripts/lib/test-dotenv.sh
           bash scripts/deploy/test-preflight-instalacion.sh
           bash scripts/install/test-install.sh
           bash scripts/install/test-verificar-servidor.sh

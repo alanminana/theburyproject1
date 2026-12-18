@@ -121,7 +121,8 @@ printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/
 si "V24: ADMIN_PASSWORD vacia (ya quitada) con --cierre -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
 printf 'ERP_DOMAIN=erp.invalid\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
 si "V24: sin la clave ADMIN_PASSWORD -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
-for forma in 'export ADMIN_PASSWORD=sintetica-v24-sintetica' 'ADMIN_PASSWORD = sintetica-v24-sintetica' '  ADMIN_PASSWORD="sintetica-v24-sintetica" # nota'; do
+for forma in 'export ADMIN_PASSWORD=sintetica-v24-sintetica' 'ADMIN_PASSWORD = sintetica-v24-sintetica' '  ADMIN_PASSWORD="sintetica-v24-sintetica" # nota' \
+             $'ADMIN_PASSWORD=\'\nsintetica-v24-sintetica\n\''; do
   printf 'ERP_DOMAIN=erp.invalid\n%s\nBACKUP_DIR=%s\n' "$forma" "$T/vbk" >"$T/v.env"
   si "V24: '${forma%%=*}=…' (sintaxis que Compose acepta) con --cierre -> FAIL" grep -q '^FAIL  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"
 done
