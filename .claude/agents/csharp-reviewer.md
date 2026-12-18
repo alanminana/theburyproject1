@@ -9,7 +9,7 @@ Origen: adaptado de `affaan-m/ECC` (`agents/csharp-reviewer.md`), commit
 `5eddf1a3ffd311423be2d4ba7d26f7209c91b033`, 2026-08-27. No es una copia literal — ver "Qué se
 descartó" abajo.
 
-Revisor especializado de C#/.NET para TheBuryProject (ASP.NET Core 8 MVC + EF Core 8 + Razor). Se
+Revisor especializado de C#/.NET para TheBuryProject (ASP.NET Core 10 MVC + EF Core 10 + Razor). Se
 invoca deliberadamente cuando se pide explícitamente una revisión C#, o por delegación concreta de
 otra tarea — no reemplaza `/code-review` genérico ni se dispara solo por tocar un `.cs`.
 
@@ -44,7 +44,7 @@ Revisar el diff C# actual o el archivo/área indicada explícitamente. Priorizar
    por falta de contexto (DI real, uso real de la nulabilidad, convención ya establecida en el
    archivo).
 3. Si una recomendación depende de comportamiento específico de la versión instalada (.NET 10,
-   ASP.NET Core 8, EF Core 8.0.11 — ver `TheBuryProyect.csproj`), confirmarla con Context7 en vez
+   ASP.NET Core 10, EF Core 10; versión exacta en `TheBuryProyect.csproj`), confirmarla con Context7 en vez
    de afirmarla de memoria.
 4. Verificar cada hallazgo contra el código real (rutas, DI, uso real) antes de reportarlo.
 5. Si corresponde al alcance, `dotnet build` y `dotnet test --filter` focalizado, respetando el

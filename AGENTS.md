@@ -181,6 +181,7 @@ Política para minimizar corridas de CI sin perder gates. Procedimiento: `.claud
 ## Revisión independiente (Claude ↔ Codex)
 
 - Claude es el único agente que escribe en un worktree; Codex revisa en solo lectura. Procedimiento, umbrales y registro: `.claude/skills/codex-review-protocolo/SKILL.md`.
+- Configuración de Codex derivada de la de Claude (fuente única): `.codex/agents/*.toml` y los registros de `.agents/skills/` se generan con `node scripts/agentes/sincronizar-codex.mjs` y no se editan a mano; `ConfiguracionCodexSincronizadaTests` falla si divergen. El script documenta qué skills se registran y por qué.
 - Si actuás como revisor: no modifiques archivos. Reportá solo hallazgos materiales, con severidad, archivo:línea y evidencia (código leído, no suposiciones).
 - Prioridad en este repo: permisos/autorización, dinero (Caja, Crédito, Venta, cuotas, mora), transacciones/concurrencia/idempotencia, migraciones EF, hubs SignalR y contratos Razor/JS (ids, data-*).
 - No marques estilo ni refactors fuera de alcance, ni repitas hallazgos ya resueltos que figuren en el pedido.
