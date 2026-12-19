@@ -15,6 +15,7 @@
      data-devolucion-modal
      role="dialog"
      aria-modal="true"
+     aria-labelledby="devolucion-venta-titulo"
      aria-hidden="true"
      data-context-url="@Url.Action("GetQuickCreateContext", "Devolucion")"
      data-submit-url="@Url.Action("QuickCreate", "Devolucion")"
@@ -35,7 +36,7 @@
                                 Devolución rápida
                             </span>
                             <div>
-                                <h3 class="text-2xl font-black tracking-tight text-white">Resolver desde la venta</h3>
+                                <h3 id="devolucion-venta-titulo" class="text-2xl font-black tracking-tight text-white">Resolver desde la venta</h3>
                                 <p class="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">
                                     Definí qué producto vuelve, en qué estado ingresa y cómo se resuelve con el cliente sin salir del circuito operativo actual.
                                 </p>

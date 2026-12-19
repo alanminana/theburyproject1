@@ -1,5 +1,6 @@
 @model IEnumerable<TheBuryProject.ViewModels.AlertaCobranzaViewModel>
 @using TheBuryProject.Models.Enums
+@using static TheBuryProject.Helpers.MoraUi
 @section Styles {
     <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
 }
@@ -29,14 +30,6 @@
     var sinResolver = alertas.Count(a => !a.Resuelta);
     var criticas = alertas.Count(a => !a.Resuelta && a.Prioridad == PrioridadAlerta.Critica);
 
-    string ClasePrioridad(PrioridadAlerta prioridad) => prioridad switch
-    {
-        PrioridadAlerta.Critica => "badge-erp-danger",
-        PrioridadAlerta.Alta => "badge-erp-warning",
-        PrioridadAlerta.Media => "badge-erp-info",
-        _ => "badge-erp-neutral"
-    };
-
     // MoraService arma ClienteNombre como "Apellido, Nombre - DNI: {documento}" y además envía
     // ClienteDocumento: se quita ese sufijo para no mostrar el documento dos veces.
     string NombreCliente(TheBuryProject.ViewModels.AlertaCobranzaViewModel a)
@@ -47,24 +40,6 @@
             ? a.ClienteNombre[..^sufijo.Length]
             : a.ClienteNombre;
     }
-
-    string NombrePrioridad(PrioridadAlerta prioridad) => prioridad switch
-    {
-        PrioridadAlerta.Critica => "Crítica",
-        PrioridadAlerta.Alta => "Alta",
-        PrioridadAlerta.Media => "Media",
-        PrioridadAlerta.Baja => "Baja",
-        _ => prioridad.ToString()
-    };
-
-    string NombreTipo(TipoAlertaCobranza tipo) => tipo switch
-    {
-        TipoAlertaCobranza.CuotaVencida => "Cuota vencida",
-        TipoAlertaCobranza.ProximoVencimiento => "Próximo vencimiento",
-        TipoAlertaCobranza.MoraElevada => "Mora elevada",
-        TipoAlertaCobranza.ClienteRiesgo => "Cliente en riesgo",
-        _ => tipo.ToString()
-    };
 
     var estados = new (string Valor, string Texto)[]
     {

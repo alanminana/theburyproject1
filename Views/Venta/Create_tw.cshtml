@@ -17,11 +17,11 @@
 
 @section Styles {
     <partial name="_VentaModuleStyles" />
-    @* Ruta calificada, NO "_CreditoModuleStyles" a secas: esta vista vive en Views/Venta,
-       así que Razor resolvería el nombre contra Views/Shared/_CreditoModuleStyles.cshtml
-       (el de CreditoPersonal_tw, homónimo y sin relación) en vez de éste, que trae
-       credito-module.css — el que realmente peina .card/.kv/.result-card/etc. del
-       configurador embebido (mismo patrón que usa la vista de ConfiguracionContratoCredito). *@
+    @* Solo el asistente (Create y Edit) usa esta hoja: todas sus reglas exigen #venta-create-page o #venta-edit-page. *@
+    <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
+    @* Ruta calificada: esta vista vive en Views/Venta y el parcial, que trae credito-module.css
+       (peina .card/.kv/.result-card/etc. del configurador embebido), está en Views/Credito
+       (mismo patrón que usa la vista de ConfiguracionContratoCredito). *@
     <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
     @* Estilos del cotizador embebido en el paso Cotizar. *@
     <link rel="stylesheet" href="~/css/cotizacion-simulador.css" asp-append-version="true" />

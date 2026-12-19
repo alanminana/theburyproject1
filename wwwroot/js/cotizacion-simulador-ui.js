@@ -7,13 +7,12 @@
     'use strict';
 
     // Sin el cotizador en la página no hay nada que exponer: evita publicar globales
-    // (openModal/closeModal/stepQty) en vistas que no los usan.
+    // (openModal/closeModal/stepRow) en vistas que no los usan.
     if (!document.querySelector('[data-cotizacion-simulador]')) return;
 
     // ---- Steppers ----
-    function stepQty(id, d) { const el = document.getElementById(id); if (!el) return; el.value = Math.max(1, (parseInt(el.value) || 1) + d); el.dispatchEvent(new Event('input', { bubbles: true })); }
     function stepRow(btn, d) { const inp = btn.parentElement.querySelector('input'); if (!inp) return; inp.value = Math.max(1, (parseInt(inp.value) || 1) + d); inp.dispatchEvent(new Event('input', { bubbles: true })); }
-    window.stepQty = stepQty; window.stepRow = stepRow;
+    window.stepRow = stepRow;
 
     // ---- Modals ----
     const MODAL_CREDITO = 'modal-confirmar-credito';

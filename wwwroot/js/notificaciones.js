@@ -10,7 +10,6 @@
     var root = document.querySelector('[data-notif-root]');
     var toggle = document.getElementById('btn-open-notificaciones');
     var badge = document.getElementById('notificacionesBadge');
-    // Id del panel NO termina en "Menu": shared-ui.js frena en captura todo click dentro de [id$="Menu"] (dropdowns legacy).
     var menu = document.getElementById('notificacionesPanel');
     var lista = document.getElementById('notificacionesLista');
     var noMsg = document.getElementById('noNotificacionesMsg');

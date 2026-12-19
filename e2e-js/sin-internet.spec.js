@@ -19,9 +19,12 @@ test('un sitio externo se corta en el proxy cerrado y la app local se alcanza', 
     await new Promise((listo) => app.once('listening', listo));
     try {
         const url = `http://127.0.0.1:${app.address().port}/`;
-        await page.goto(url);
-        await expect(page.locator('body')).toHaveText('local');
-        expect(await (await page.request.get(url)).text()).toBe('local');
+        // Pestaña nueva: en `page` la navegación fallida todavía puede estar confirmando chrome-error://chromewebdata/
+        // e interrumpir este goto (intermitente en CI).
+        const local = await context.newPage();
+        await local.goto(url);
+        await expect(local.locator('body')).toHaveText('local');
+        expect(await (await local.request.get(url)).text()).toBe('local');
     } finally {
         app.close();
     }

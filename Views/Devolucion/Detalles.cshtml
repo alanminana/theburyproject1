@@ -2,6 +2,7 @@
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Helpers
 @model TheBuryProject.ViewModels.DevolucionDetallesViewModel
+@using static TheBuryProject.Helpers.NotaCreditoUi
 @{
     ViewData["Title"] = $"Devolución {Model.Devolucion.NumeroDevolucion}";
 
@@ -49,14 +50,6 @@
         EstadoProductoDevuelto.UsadoConDetalles or EstadoProductoDevuelto.Marcado or EstadoProductoDevuelto.Incompleto => "badge-erp-warning",
         EstadoProductoDevuelto.Defectuoso or EstadoProductoDevuelto.Danado => "badge-erp-danger",
         _ => "badge-erp-neutral"
-    };
-
-    string EstadoNCClass(EstadoNotaCredito e) => e switch
-    {
-        EstadoNotaCredito.Vigente               => "badge-erp-success",
-        EstadoNotaCredito.UtilizadaParcialmente => "badge-erp-warning",
-        EstadoNotaCredito.Vencida               => "badge-erp-danger",
-        _                                       => "badge-erp-neutral"
     };
 
     string EstadoRMAClass(EstadoRMA e) => e switch

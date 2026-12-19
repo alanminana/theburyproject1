@@ -1,0 +1,8 @@
+Fuente original de Material Symbols Outlined, fuera de wwwroot para que no se publique.
+
+material-symbols-outlined.woff2 (3,9 MB): fuente variable completa de Google LLC
+(https://github.com/google/material-design-icons), con licencia Apache License 2.0
+(texto completo en wwwroot/fonts/LICENCIAS.txt).
+
+El sitio sirve wwwroot/fonts/material-symbols-outlined-fill.woff2, una instancia
+recortada que se genera desde este archivo (ver wwwroot/css/local-fonts.css).

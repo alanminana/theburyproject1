@@ -262,7 +262,6 @@ main:has(.pl-module) { scroll-padding-block: 5rem; }
 }
 .pl-ins-btn .material-symbols-outlined { font-size: 14px; }
 .pl-ins-btn:hover { border-color: var(--pl-primary); color: var(--pal-white); }
-.pl-ins-btn.is-firma { border-color: color-mix(in srgb, var(--pal-accent) 45%, transparent); color: var(--pal-accent); }
 .pl-ins-btn:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 
 .pl-count {
@@ -374,7 +373,6 @@ main:has(.pl-module) { scroll-padding-block: 5rem; }
 /* solo visible con JS */
 .pl-js-only { display: none; }
 .pl-has-js .pl-js-only { display: flex; }
-.pl-has-js .pl-no-js { display: none; }
 
 /* acciones del form */
 .pl-form-actions {

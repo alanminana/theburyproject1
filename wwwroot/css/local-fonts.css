@@ -21,8 +21,9 @@
 /* Material Symbols Outlined — variable font.
    MOBILE-DEBT-01: se sirve una instancia recortada de material-symbols-outlined.woff2 (3.9 MB) con los ejes
    GRAD=0 y opsz=24 fijados (los unicos valores que usa el sitio) y wght acotado a 400-700; se conservan FILL
-   (0-1, usado por las estrellas) y los 6570 glifos/ligaduras: 3.9 MB -> 0.77 MB. El archivo original queda como
-   fuente para regenerar (fontTools.varLib.instancer.instantiateVariableFont(font, {'GRAD': 0, 'opsz': 24, 'wght': (400, 700)})).
+   (0-1, usado por las estrellas) y los 6570 glifos/ligaduras: 3.9 MB -> 0.77 MB. El archivo original queda fuera
+   de wwwroot, en scripts/frontend/fuentes-origen/, como fuente para regenerar
+   (fontTools.varLib.instancer.instantiateVariableFont(font, {'GRAD': 0, 'opsz': 24, 'wght': (400, 700)})).
    Si se regenera, cambiar el nombre del archivo: la URL no lleva version. */
 @font-face {
   font-family: 'Material Symbols Outlined';

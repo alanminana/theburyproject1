@@ -48,6 +48,7 @@
   "usuarios-lote-filtrado.spec.js": 3,
   "usuarios-ui4.spec.js": 14,
   "validacion-cliente.spec.js": 3,
+  "venta-origen-stock-advertencia.spec.js": 2,
   "venta-t3.spec.js": 8,
   "xss-venta-buscador-clientes.spec.js": 5
 }

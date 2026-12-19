@@ -8,10 +8,8 @@
  */
 (() => {
     const modal = document.getElementById('modal-movimientos');
-    const btnOpen = document.getElementById('btn-movimientos-inventario');
     const btnClose = document.getElementById('btn-cerrar-movimientos');
     const tbody = document.getElementById('mov-tbody');
-    const emptyState = document.getElementById('mov-empty-state');
 
     // Stats
     const statTotal = document.getElementById('mov-stat-total');
@@ -51,10 +49,6 @@
     if (!modal) return;
 
     /* ── Open / Close ── */
-    if (btnOpen) {
-        btnOpen.addEventListener('click', () => abrirModal(null, null));
-    }
-
     // Apertura desde fila de catálogo (delegación sobre el documento)
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-movimientos-producto-id]');

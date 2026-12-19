@@ -15,7 +15,8 @@ Inter (inter-var-*.woff2)
 
 Material Symbols Outlined (material-symbols-outlined*.woff2)
   Copyright Google LLC. https://github.com/google/material-design-icons
-  Licencia: Apache License 2.0. La variante "-fill" es una instancia recortada (ver wwwroot/css/local-fonts.css).
+  Licencia: Apache License 2.0. Se sirve solo la variante "-fill", una instancia recortada (ver wwwroot/css/local-fonts.css);
+  la fuente original completa está en scripts/frontend/fuentes-origen/ y no se publica.
 
 
 ---------------------------------------------------------------------------

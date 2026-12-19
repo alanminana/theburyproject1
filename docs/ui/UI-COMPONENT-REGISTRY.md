@@ -27,8 +27,8 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Utilidades Tailwind v4 | `css/tailwind-input.css` → `css/tailwind.css` (generado, versionado) | `npm run css:build` / `css:check` (`AGENTS.md` → "CSS compilado"). Hay 73 clases usadas en código que se excluyen a propósito (pendientes de revisión visual, lista en la fuente): no tienen efecto. | canónico |
 | Layout | `css/layout.css`, `js/layout.js` | Sidebar, header, menú de usuario (`data-user-menu*`), skip link. Estructura: `#erp-app-shell` > `aside#sidebar` + `#erp-columna` > `header` + `main#main-content` (único contenedor con scroll, `data-moneda-raiz`; el header queda fuera). | canónico |
 | Botón flotante de reporte | `css/layout.css` (`.floating-ticket-action`, `.is-apartado`, `scroll-padding-bottom` de `#main-content` a más de 1400 px), `js/floating-ticket-action.js` | Solo visible a más de 1400 px. Se aparta (visibility) mientras tapa un botón o enlace del contenido (al menos ¼ de su ancho, fuera de tablas) o el elemento con foco; el foco por teclado deja libre su franja (WCAG 2.4.11). Prueba: `e2e-js/boton-flotante-reporte.spec.js`. Candidato a integrarse en `js/layout.js`. | canónico |
-| Fuentes | `css/local-fonts.css`, `wwwroot/fonts` | Inter, Hanken Grotesk, JetBrains Mono y Material Symbols, todas locales. No enlazar Google Fonts en vistas: la CSP no lo permite. | canónico |
-| Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-shell*`, `erp-table`, alto del shell y ajustes táctiles) | El andamiaje sin consumidores (`erp-page-header`, `erp-filter-*`, `erp-kpi-*`, `erp-modal-*`, `erp-empty-state`, `erp-mobile-card`) se retiró en GLOB-02B. | canónico |
+| Fuentes | `css/local-fonts.css`, `wwwroot/fonts` | Inter, Hanken Grotesk, JetBrains Mono y Material Symbols, todas locales. No enlazar Google Fonts en vistas: la CSP no lo permite. De Material Symbols se sirve solo la instancia recortada (`-fill`); la fuente completa, origen para regenerarla, está en `scripts/frontend/fuentes-origen/` y no se publica. | canónico |
+| Responsive del sistema | `css/erp-responsive-system.css` (`erp-page-shell` + `erp-page-shell-xl`, alto del shell y ajustes táctiles) | El andamiaje sin consumidores (`erp-page-header`, `erp-filter-*`, `erp-kpi-*`, `erp-modal-*`, `erp-empty-state`, `erp-mobile-card`) se retiró en GLOB-02B; `erp-page-shell-sm/md/lg/fluid` y `erp-table`, también sin uso, el 2026-12-19. | canónico |
 
 ## 2. Componentes CSS compartidos (`css/shared-components.css`)
 
@@ -41,7 +41,7 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Badge | `badge-erp-*` | 27 | canónico |
 | Chip | `chip-erp-*` | 3 | canónico (definir frente a badge) |
 | Alerta | `alert-erp-*` | 12 | canónico |
-| Campos | `input-erp`, `select-erp`, `*-sm` | 9 | canónico; los módulos tienen variantes (`catalogo-input`, `venta-input`, `caja-select`, `credito-input`): consolidar |
+| Campos | `input-erp`, `select-erp`, `*-sm` | 9 | canónico; los módulos tienen variantes (`catalogo-input`, `venta-input`, `caja-select`): consolidar. `credito-input` se retiró el 2026-12-19 (sin uso) |
 | Filtros | `filter-panel-erp` (+ `__body`), `filter-input-erp`, `filter-select-erp` | 8 | canónico (comportamiento en `module-index.js`) |
 | Tabla | `table-erp-wrapper` | 20 | canónico |
 | Encabezado de sección | `section-header-erp`, `hero-erp` | 1 / 3 | legacy (`hero-erp`: ver STANDARD §4) |
@@ -60,7 +60,6 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Resaltado de validación | `validation-motion.css` + `.js` | Automático; no valida. | canónico |
 | Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
 | Moneda visible | `moneda-visualizacion.css` + `.js` | Selector ARS/USD del header. | canónico |
-| Bordes de panel | `panel-borders.css` | Ajuste transversal, se carga al final. | local |
 | Foco de modales de Seguridad | `js/seguridad-module.js` (`bindModalFrame`) | Atributo `data-modal-foco` en la tarjeta: foco inicial, Tab contenido y retorno. Hoy solo los modales de Usuarios. | local |
 | Configuración general | `configuracion-general.{css,js}`, `ConfiguracionCliente/_EncabezadoConfiguracion` | Encabezado común y ayudas de esas pantallas. | local |
 | Contrato pendiente sin permiso | `ContratoVentaCredito/_QuienPuedeGenerar` | Texto único para quien ve el contrato pendiente y no puede generarlo; refleja la autorización de `Generar`. Lo usan Venta, Crédito y Preparar. | local |
@@ -84,8 +83,8 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `TheBury.normalizeText`, `show`, `hide`, `autoDismissToasts` (`.toast-msg`) | `shared-ui.js` | Helpers y cierre automático de toasts. Descarta `.toast-msg` y los ids que empiezan con `toast-`. | canónico |
 | Evento `catalogo:toast` (`detail: { message, type: 'success' \| 'error' \| 'warning' }`) | `shared-ui.js` (región `#avisos-flotantes`) + `layout.css` | Aviso flotante, abajo a la derecha, para todo el ERP. Los avisos se apilan en la región; con el botón flotante de reporte a la vista, la región sube sobre su franja. El mensaje va como texto. Registro único: una pantalla no vuelve a escuchar el evento. Lo emiten los modales de Catálogo y `ticket-panel.js`. | canónico |
 | `<div role="tablist" data-tabs-teclado>` | `shared-ui.js` | Flechas, Inicio y Fin; tabindex itinerante que sigue a `aria-selected`. Activa con `click()`: la pantalla conserva su lógica. Solo tablists presentes al cargar la página. Créditos, Conciliación de caja y Plantillas de contrato. | canónico |
-| `data-action`, `data-toggle`, `data-hide`, `data-fn`… | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). | canónico |
-| CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen. No añadirlo a mano. | canónico |
+| `data-action` (`print`, `history-back`, `stop`, `toggle-hide`, `submit-closest-form`, `call`, `call-self`), `data-toggle`, `data-hide`, `data-fn` + `data-args`, `data-change-fn`, `data-submit-fn` | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). Solo invoca funciones de la lista cerrada `PERMITIDAS`. `remove-closest`, `click-id`, `data-input-fn`, `data-key-fn`/`data-keys` y `data-change-next-opacity` se retiraron el 2026-12-19 por falta de uso; un test impide volver a usarlos sin reponer su rama. | canónico |
+| CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen, solo hacia `/api/*` y `Cliente/ActualizarBcra`. Ahí no añadirlo a mano; un `fetch` a un endpoint MVC (formularios, acciones de controller) lleva el token del formulario o del `<meta name="csrf-token">` a mano. | canónico |
 | `data-rule` (`nombre`, `dni`, `telefono`, `monto`…) | `input-rules.js` | Filtro de tipeo; la autoridad es el servidor. 13 vistas. Además repone la coma decimal en todo `type="number"` editable, salvo `data-rule="none"`. | canónico |
 | `data-fecha` (`hoy`, `hoy-libre`) | `fecha-defaults.js` | Defaults de fecha en día/hora comercial argentina (no la del navegador); expone `TheBury.ahoraComercial()` para validar contra la hora del servidor. 17 vistas. | canónico |
 | Token de cotización | `token-monetario.js` + VC `TokenMonetario` | Contrato del modo dolarizado; no quitar. | canónico |
@@ -95,7 +94,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 
 | API | Archivo | Uso | Estado |
 |---|---|---|---|
-| Índices: limpiar filtros, panel colapsable, borrar | `module-index.js` | Ids `filterForm`, `btnLimpiar`, `btn-toggle-filtros`, `filtros-body`; `data-delete-url`. El estado del panel vive en `data-expanded`; el script mantiene `aria-expanded` igual (lo fija al cargar). | canónico |
+| Índices: panel de filtros plegable | `module-index.js` | Ids `btn-toggle-filtros` y `filtros-body`. El estado del panel vive en `data-expanded`; el script mantiene `aria-expanded` igual (lo fija al cargar). Las ramas de limpiar filtros (`filterForm`/`btnLimpiar`) y borrar (`data-delete-url`) se retiraron el 2026-12-19: no tenían consumidores. | canónico |
 | `TheBury.createProveedorModal` | `proveedor-modal-base.js` | Drawer con foco atrapado, aviso de cambios y errores del servidor. Solo Proveedor. | local (candidato) |
 | Diálogo de entidad | `catalogo-entidad-modal.js` + `_EntidadDialogo.cshtml` | Alta y edición de Categoría y Marca. | local |
 | `VentaModule.{bindModal, initSharedUi, initScrollAffordance, requiereCredito}` | `venta-module.js` | Comportamiento compartido de Venta. | local |
@@ -126,11 +125,11 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `DocumentoCliente/_DocumentoFila`, `_DocumentoPaginacion` | DocumentoCliente | local |
 | `_ProveedorContexto` | Proveedor, OrdenCompra, CuentaPorPagar | local compartido |
 | `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |
-| `_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS) |
+| `Credito/_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS). El homónimo de `Views/Shared` se retiró el 2026-12-19; `Venta/_VentaModuleStyles` ya no incluye `venta-page-wizard.css`, que enlazan solo Create y Edit. |
 | `CambiosPrecios/_LoteAvisos`, `ConfiguracionPago/_ConfiguracionPagoTabs`, `CuentaPorPagar/_AyudaCuentasPorPagar` | dentro de su módulo | local |
 | `Venta/_VentaWizardForm` | Venta Create y Edit | canónico (con tests de paridad) |
 
-No hay TagHelpers propios.
+TagHelper propio: `CspNonceTagHelper` (`Security/Csp.cs`) agrega el nonce de la request a todo `<script>` y `<style>` en línea; los `<script src>` no lo llevan. Ninguna vista lo invoca a mano. Helpers de presentación de Razor (`Helpers/*Ui.cs`, `*UiHelper.cs`): las vistas los importan con `@using static` cuando varias comparten el mismo mapeo de estado a clase o texto (Mora, notas de crédito, estado de cotización, documentos generados).
 
 ## 6. Duplicaciones detectadas (candidatas a consolidar)
 
@@ -141,8 +140,8 @@ Ninguna se corrige en GLOB-00.
 | Confirmación | `<dialog>` global (declarativo en GLOB-03A; imperativos y handlers propios en GLOB-03B; eliminar rol sigue en JS por su guarda previa), `InvUI.confirmar` | converger en `TheBury.confirmAction` o en `data-confirm` |
 | Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
 | Pestañas en la página | lógica `tablist` propia en unos 17 scripts; el teclado ya tiene helper (`data-tabs-teclado`, GLOB-04A) | migrar el teclado propio al intervenir cada pantalla |
-| Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |
-| Escape de HTML | `esc`, `escHtml`, `escapeHtml` propios en varios scripts (3 ya delegan) | delegar en `TheBury.escapeHtml` al intervenir cada pantalla |
+| Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD); desde el 2026-12-19 reutiliza un único formateador |
+| Escape de HTML | `esc`, `escHtml`, `escapeHtml` propios en varios scripts (5 ya delegan, incluidos los dos de Mercado Libre) | delegar en `TheBury.escapeHtml` al intervenir cada pantalla, salvo los scripts que funcionan sin `shared-ui.js` (`venta-create.js`, `cotizacion-simulador.js`), que conservan el suyo |
 | Toasts | `.toast-msg` + `toast()`/`showToast()` propios; el evento `catalogo:toast` ya tiene receptor compartido | emitir `catalogo:toast` en lugar de un toast propio |
 | Campos y botones | variantes por módulo y `btn btn-*` | clases `*-erp` |
 | Estilos en vistas | `<style>` en 18 vistas, `<script>` inline en 23 | mover a assets al intervenir cada pantalla |

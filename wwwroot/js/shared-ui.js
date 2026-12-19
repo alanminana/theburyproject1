@@ -8,13 +8,17 @@ window.TheBury = window.TheBury || {};
 /**
  * Format a number as ARS currency (e.g. $ 1.234,56).
  */
-TheBury.formatCurrency = function (value) {
-    return new Intl.NumberFormat('es-AR', {
+TheBury.formatCurrency = (function () {
+    // Un solo formateador: crearlo en cada llamada es caro y el cotizador formatea decenas de importes por render.
+    var formato = new Intl.NumberFormat('es-AR', {
         style: 'currency',
         currency: 'ARS',
         minimumFractionDigits: 2
-    }).format(value || 0);
-};
+    });
+    return function (value) {
+        return formato.format(value || 0);
+    };
+})();
 
 /**
  * Escape de HTML para armar markup con datos: sirve en texto y dentro de atributos entre comillas.
@@ -327,13 +331,3 @@ TheBury.normalizeText = function (value) {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
 };
-
-// ── Prevent dropdown menus from closing when clicking inside them ──
-(function () {
-    'use strict';
-    document.addEventListener('click', function (e) {
-        if (e.target.closest('[id$="Menu"]')) {
-            e.stopPropagation();
-        }
-    }, true);
-})();

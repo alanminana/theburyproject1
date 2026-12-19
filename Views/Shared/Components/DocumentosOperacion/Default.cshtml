@@ -1,23 +1,9 @@
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.Documentos
 @model TheBuryProject.ViewComponents.DocumentosOperacionViewModel
+@using static TheBuryProject.Helpers.DocumentoGeneradoUi
 @{
     var docs = Model.Documentos;
-    string ChipClase(EstadoDocumentoGenerado e) => e switch
-    {
-        EstadoDocumentoGenerado.Generado or EstadoDocumentoGenerado.Firmado => "doc-chip doc-chip-ok",
-        EstadoDocumentoGenerado.PendienteFirma => "doc-chip doc-chip-warn",
-        _ => "doc-chip doc-chip-off"
-    };
-    string EstadoTexto(EstadoDocumentoGenerado e) => e switch
-    {
-        EstadoDocumentoGenerado.Generado => "Generado",
-        EstadoDocumentoGenerado.PendienteFirma => "Pendiente de firma",
-        EstadoDocumentoGenerado.Firmado => "Firmado",
-        EstadoDocumentoGenerado.Cancelado => "Cancelado",
-        _ => "Reemplazado"
-    };
-
     var vigentes = docs.Where(d => d.Estado != EstadoDocumentoGenerado.Cancelado && d.Estado != EstadoDocumentoGenerado.Reemplazado).ToList();
     var grupos = vigentes.Where(d => d.GrupoImpresionId != null)
         .GroupBy(d => d.GrupoImpresionId!.Value).Where(g => g.Count() > 1 && !g.Any(d => Model.Restringidos.Contains(d.Id))).ToList();

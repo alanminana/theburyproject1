@@ -1103,9 +1103,10 @@
         showGrid(panelAgregarProducto);
         hide(dropdownProductos);
         inputBuscarProducto.value = '';
-        actualizarAdvertenciaStockSinIdentificar();
 
         configurarOrigenStockProducto(requiereNumeroSerie, productoActualUnidadesEnStock, productoActualStockSinIdentificar);
+        // Después de configurar el origen: con stock no trazado en 0 se elige la unidad física y la advertencia no aplica.
+        actualizarAdvertenciaStockSinIdentificar();
     });
 
     // Stock validation on quantity change
@@ -1163,6 +1164,7 @@
         if (!this.checked) return;
         if (origenStockError) { origenStockError.textContent = ''; hide(origenStockError); }
         actualizarCantidadSegunOrigen();
+        actualizarAdvertenciaStockSinIdentificar();
         cargarUnidadesDisponibles(parseInt(hdnProductoId?.value));
     });
 

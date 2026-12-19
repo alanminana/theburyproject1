@@ -347,10 +347,6 @@ body.app-layout {
     #sidebarOverlay.active {
         display: block !important;
     }
-
-    body.sidebar-mobile-open {
-        overflow: hidden;
-    }
 }
 
 /* ─────────────────────────────────────────────

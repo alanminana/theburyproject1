@@ -78,5 +78,4 @@
     };
 
     window.TheBury.initHorizontalScrollAffordance = initHorizontalScrollAffordance;
-    window.TheBury.initOrdenCompraScrollAffordance = initHorizontalScrollAffordance;
 })();

@@ -1,6 +1,7 @@
 @model TheBuryProject.ViewModels.MoraIndexViewModel
 @using TheBuryProject.Services.Interfaces
 @using TheBuryProject.Models.Entities
+@using static TheBuryProject.Helpers.MoraUi
 @section Styles {
     <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
 }
@@ -16,14 +17,6 @@
 
     var puedeGestionar = User.TienePermiso("mora", "manage");
     var puedeConfigurar = User.TienePermiso("mora", "config");
-
-    string ClasePrioridad(PrioridadAlerta p) => p switch
-    {
-        PrioridadAlerta.Critica => "badge-erp-danger",
-        PrioridadAlerta.Alta => "badge-erp-warning",
-        PrioridadAlerta.Media => "badge-erp-info",
-        _ => "badge-erp-neutral"
-    };
 }
 
 <div class="space-y-6" data-mora-index>
