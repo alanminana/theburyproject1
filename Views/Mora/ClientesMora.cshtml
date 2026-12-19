@@ -1,6 +1,7 @@
 @model TheBuryProject.ViewModels.Mora.BandejaClientesMoraViewModel
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.ViewModels.Mora
+@using static TheBuryProject.Helpers.MoraUi
 @section Styles {
     <link rel="stylesheet" href="~/css/mora-clientes.css" asp-append-version="true" />
 }
@@ -47,23 +48,6 @@
         d["pagina"] = pagina.ToString();
         return d;
     }
-
-    string ClasePrioridad(PrioridadAlerta prioridad) => prioridad switch
-    {
-        PrioridadAlerta.Critica => "badge-erp-danger",
-        PrioridadAlerta.Alta => "badge-erp-warning",
-        PrioridadAlerta.Media => "badge-erp-info",
-        _ => "badge-erp-neutral"
-    };
-
-    string NombrePrioridad(PrioridadAlerta prioridad) => prioridad switch
-    {
-        PrioridadAlerta.Critica => "Crítica",
-        PrioridadAlerta.Alta => "Alta",
-        PrioridadAlerta.Media => "Media",
-        PrioridadAlerta.Baja => "Baja",
-        _ => prioridad.ToString()
-    };
 
     string NombreGestion(EstadoGestionCobranza estado) => estado switch
     {

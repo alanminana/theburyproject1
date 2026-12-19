@@ -1,6 +1,7 @@
 @model TheBuryProject.ViewModels.Mora.FichaMoraViewModel
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.ViewModels.Mora
+@using static TheBuryProject.Helpers.MoraUi
 @section Styles {
     <link rel="stylesheet" href="~/css/mora-clientes.css" asp-append-version="true" />
 }
@@ -28,32 +29,6 @@
     if (!string.IsNullOrWhiteSpace(Model.DocumentoCliente) && nombre.EndsWith(sufijoDoc, StringComparison.Ordinal))
         nombre = nombre[..^sufijoDoc.Length];
     if (string.IsNullOrWhiteSpace(nombre)) nombre = "Cliente sin nombre";
-
-    string ClasePrioridad(PrioridadAlerta prioridad) => prioridad switch
-    {
-        PrioridadAlerta.Critica => "badge-erp-danger",
-        PrioridadAlerta.Alta => "badge-erp-warning",
-        PrioridadAlerta.Media => "badge-erp-info",
-        _ => "badge-erp-neutral"
-    };
-
-    string NombrePrioridad(PrioridadAlerta prioridad) => prioridad switch
-    {
-        PrioridadAlerta.Critica => "Crítica",
-        PrioridadAlerta.Alta => "Alta",
-        PrioridadAlerta.Media => "Media",
-        PrioridadAlerta.Baja => "Baja",
-        _ => prioridad.ToString()
-    };
-
-    string NombreTipo(TipoAlertaCobranza tipo) => tipo switch
-    {
-        TipoAlertaCobranza.CuotaVencida => "Cuota vencida",
-        TipoAlertaCobranza.ProximoVencimiento => "Próximo vencimiento",
-        TipoAlertaCobranza.MoraElevada => "Mora elevada",
-        TipoAlertaCobranza.ClienteRiesgo => "Cliente en riesgo",
-        _ => tipo.ToString()
-    };
 
     string ClaseBadge(string color) => color switch
     {

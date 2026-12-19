@@ -1,6 +1,7 @@
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.Models
 @model CotizacionListadoResultado
+@using static TheBuryProject.Helpers.CotizacionEstadoUi
 
 @{
     ViewData["Title"] = "Cotizaciones guardadas";
@@ -19,30 +20,6 @@
         fechaHasta = fechaHasta?.ToString("yyyy-MM-dd"),
         page = pagina
     });
-
-    string QuoteBadgeClass(EstadoCotizacion e) => e switch
-    {
-        EstadoCotizacion.Emitida        => "quote-state-badge quote-state-badge--emitida",
-        EstadoCotizacion.ConvertidaAVenta => "quote-state-badge quote-state-badge--convertida",
-        EstadoCotizacion.Cancelada      => "quote-state-badge quote-state-badge--cancelada",
-        EstadoCotizacion.Vencida        => "quote-state-badge quote-state-badge--vencida",
-        _                               => "quote-state-badge"
-    };
-
-    string QuoteBadgeLabel(EstadoCotizacion e) => e switch
-    {
-        EstadoCotizacion.ConvertidaAVenta => "Convertida",
-        _ => e.ToString()
-    };
-
-    string QuoteBadgeIcon(EstadoCotizacion e) => e switch
-    {
-        EstadoCotizacion.Emitida          => "pending",
-        EstadoCotizacion.ConvertidaAVenta => "check_circle",
-        EstadoCotizacion.Cancelada        => "cancel",
-        EstadoCotizacion.Vencida          => "schedule",
-        _                                 => "fiber_manual_record"
-    };
 }
 
 @section Styles {

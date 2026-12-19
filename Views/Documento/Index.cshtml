@@ -1,6 +1,7 @@
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.Interfaces
 @model List<TheBuryProject.Models.Entities.DocumentoGenerado>
+@using static TheBuryProject.Helpers.DocumentoGeneradoUi
 @{
     ViewData["Title"] = "Documentos emitidos";
     var tipos = (List<TheBuryProject.Models.Entities.TipoDocumento>)ViewBag.Tipos;
@@ -33,20 +34,6 @@
     var puedeVerVentas = User.TienePermiso("ventas", "view");
     var puedeVerCotizaciones = User.TienePermiso("cotizaciones", "view");
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
-    string ChipClase(EstadoDocumentoGenerado e) => e switch
-    {
-        EstadoDocumentoGenerado.Generado or EstadoDocumentoGenerado.Firmado => "doc-chip doc-chip-ok",
-        EstadoDocumentoGenerado.PendienteFirma => "doc-chip doc-chip-warn",
-        _ => "doc-chip doc-chip-off"
-    };
-    string EstadoTexto(EstadoDocumentoGenerado e) => e switch
-    {
-        EstadoDocumentoGenerado.Generado => "Generado",
-        EstadoDocumentoGenerado.PendienteFirma => "Pendiente de firma",
-        EstadoDocumentoGenerado.Firmado => "Firmado",
-        EstadoDocumentoGenerado.Cancelado => "Cancelado",
-        _ => "Reemplazado"
-    };
 }
 
 @section Styles {

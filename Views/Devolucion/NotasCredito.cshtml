@@ -1,18 +1,11 @@
 @using TheBuryProject.Models.Entities
 @using TheBuryProject.Helpers
 @model TheBuryProject.ViewModels.NotasCreditoClienteViewModel
+@using static TheBuryProject.Helpers.NotaCreditoUi
 @{
     ViewData["Title"] = $"Notas de crédito — {Model.ClienteNombre}";
 
     var indexUrl = Url.Action("Index", "Devolucion");
-
-    string EstadoNCClass(EstadoNotaCredito e) => e switch
-    {
-        EstadoNotaCredito.Vigente               => "badge-erp-success",
-        EstadoNotaCredito.UtilizadaParcialmente => "badge-erp-warning",
-        EstadoNotaCredito.Vencida               => "badge-erp-danger",
-        _                                       => "badge-erp-neutral"
-    };
 
     // El vencimiento no cambia el estado guardado de la nota: una vencida deja de poder usarse (y de sumar al crédito
     // disponible) aunque siga como Vigente o Parcial. Se muestra como vencida y va al historial.
