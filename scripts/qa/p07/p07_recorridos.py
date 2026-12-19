@@ -164,8 +164,10 @@ def main():
     chk("R2.3", "proveedor con CUIT duplicado rechazado", '"success":false' in r.text, r.text[:120])
     prov = int(q1("select Id from Proveedores where Cuit='%s'" % cu))
 
+    # Lo que envía el modal del catálogo: el oculto PrecioCompra es el costo real final = compra con IVA + gastos (criterio
+    # operativo 4, C12). Con la compra con IVA, el servidor resuelve el costo desde sus componentes (P0-1).
     prod_ov = {"Codigo": "P07-HEL-001", "Nombre": "Heladera P07", "Descripcion": "sintetico", "CategoriaId": "2", "MarcaId": "2",
-               "PrecioCompraTotalConIva": "121000", "PrecioCompra": "100000", "MargenPorcentaje": "50", "PrecioVenta": "181500",
+               "PrecioCompraTotalConIva": "121000", "PrecioCompra": "121000", "MargenPorcentaje": "50", "PrecioVenta": "181500",
                "AlicuotaIVAId": "1", "PorcentajeIVA": "21", "StockActual": "0", "StockMinimo": "2"}
     r, _ = adm.submit("/Catalogo", dict(prod_ov, Codigo="", Nombre=""), action_contains="/Producto/CreateAjax", follow=False)
     chk("R2.4", "producto sin codigo ni nombre rechazado", '"success":false' in r.text, r.text[:120])
@@ -175,8 +177,8 @@ def main():
     chk("R2.6", "producto con codigo duplicado rechazado", '"success":false' in r.text, r.text[:120])
     pid = int(q1("select Id from Productos where Codigo='P07-HEL-001'"))
     pr = sql("select PrecioCompra,PrecioVenta,StockActual from Productos where Id=%d" % pid)[0]
-    chk("R2.7", "SQL: costo 100000 / venta 181500 (= costo +50 % +IVA 21 %) / stock 0",
-        dec(pr[0]) == 100000 and dec(pr[1]) == 181500 and dec(pr[2]) == 0, pr)
+    chk("R2.7", "SQL: costo real 121000 (compra con IVA, sin gastos) / venta 181500 (= costo real +50 %) / stock 0",
+        dec(pr[0]) == 121000 and dec(pr[1]) == 181500 and dec(pr[2]) == 0, pr)
 
     oc_ov = {"ProveedorId": str(prov), "Subtotal": "1210000", "Descuento": "0", "Iva": "0", "Total": "1210000", "Detalles[0].Id": "0",
              "Detalles[0].ProductoId": str(pid), "Detalles[0].ProductoNombre": "Heladera P07", "Detalles[0].ProductoCodigo": "P07-HEL-001",
