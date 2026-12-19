@@ -52,13 +52,32 @@ public class CspHandlersInlineContractTests
         var lista = Regex.Match(js, @"PERMITIDAS = \[(.*?)\]", RegexOptions.Singleline).Groups[1].Value;
         var permitidas = Regex.Matches(lista, "'([A-Za-z0-9_]+)'").Select(m => m.Groups[1].Value).ToHashSet();
         var usadas = new HashSet<string>();
-        var attr = new Regex(@"data-(?:fn|input-fn|change-fn|key-fn|submit-fn)=""([A-Za-z0-9_]+)""");
-        foreach (var f in Directory.EnumerateFiles(Path.Combine(root, "Views"), "*.cshtml", SearchOption.AllDirectories)
-                     .Concat(Directory.EnumerateFiles(Path.Combine(root, "Areas"), "*.cshtml", SearchOption.AllDirectories))
-                     .Concat(Directory.EnumerateFiles(Path.Combine(root, "wwwroot", "js"), "*.js").Where(x => !x.EndsWith("csp-actions.js"))))
+        var attr = new Regex(@"data-(?:fn|change-fn|submit-fn)=""([A-Za-z0-9_]+)""");
+        foreach (var f in FuentesQueArmanMarcado(root))
             foreach (Match m in attr.Matches(File.ReadAllText(f))) usadas.Add(m.Groups[1].Value);
         Assert.Empty(usadas.Except(permitidas));
     }
+
+    /// <summary>
+    /// csp-actions.js ya no atiende data-input-fn, data-key-fn/data-keys, data-change-next-opacity ni las acciones
+    /// remove-closest y click-id (se retiraron sin consumidores): un uso nuevo no haría nada en silencio.
+    /// </summary>
+    [Fact]
+    public void AtributosRetiradosDeCspActions_NoSeUsan()
+    {
+        var root = Root();
+        var retirados = new Regex(@"data-(?:input-fn|key-fn|keys|change-next-opacity)\b|data-action=""(?:remove-closest|click-id)""");
+        var ofensores = FuentesQueArmanMarcado(root)
+            .Where(f => retirados.IsMatch(File.ReadAllText(f)))
+            .Select(f => Path.GetRelativePath(root, f))
+            .ToList();
+        Assert.True(ofensores.Count == 0, "Atributos que csp-actions.js ya no atiende: " + string.Join(", ", ofensores));
+    }
+
+    private static IEnumerable<string> FuentesQueArmanMarcado(string root) =>
+        Directory.EnumerateFiles(Path.Combine(root, "Views"), "*.cshtml", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "Areas"), "*.cshtml", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "wwwroot", "js"), "*.js").Where(x => !x.EndsWith("csp-actions.js")));
 
     /// <summary>
     /// DEF-UNI-01: un clic fuera del diálogo «Gestionar unidad» lo cierra. Desde que es un &lt;dialog&gt; nativo, el clic en el

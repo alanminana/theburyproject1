@@ -84,26 +84,8 @@
         });
     }
 
-    function initGaranteToggle() {
-        var toggle = document.getElementById('requiere-garante-toggle');
-        var garanteField = document.getElementById('garante-field');
-        var garanteToggleCard = document.getElementById('garante-toggle');
-        if (!toggle || !garanteField) return;
-
-        function syncVisibility() {
-            garanteField.style.display = toggle.checked ? '' : 'none';
-            if (garanteToggleCard) {
-                garanteToggleCard.classList.toggle('is-sel', toggle.checked);
-            }
-        }
-
-        toggle.addEventListener('change', syncVisibility);
-        syncVisibility();
-    }
-
     TheBury.CreditoModule = {
         formatearFechaIso: formatearFechaIso,
-        initGaranteToggle: initGaranteToggle,
         initSharedUi: initSharedUi,
         initScrollAffordance: initScrollAffordance,
         limpiarPreview: limpiarPreview,

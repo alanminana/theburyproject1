@@ -82,15 +82,4 @@
         abierto.open = false;
         abierto.querySelector('summary').focus();
     });
-
-    // El catálogo cambia de pestaña sin recargar: se guarda su URL al salir.
-    var catalogo = document.getElementById('catalogo-topbar');
-    if (catalogo) {
-        catalogo.addEventListener('click', function (e) {
-            var enlace = e.target.closest('a[data-modulo-tab]');
-            if (!enlace) return;
-            var actual = new URLSearchParams(window.location.search).get('tab') || 'productos';
-            recordar(actual);
-        }, true);
-    }
 })();

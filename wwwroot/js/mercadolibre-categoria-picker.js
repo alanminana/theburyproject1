@@ -56,11 +56,7 @@
             (path ? '<div class="text-xs text-slate-400 mt-0.5">' + escapeHtml(path) + '</div>' : '');
     }
 
-    function escapeHtml(s) {
-        return String(s == null ? "" : s)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
+    var escapeHtml = window.TheBury.escapeHtml;
 
     function limpiarResultados() {
         if (el.resultados) el.resultados.innerHTML = "";

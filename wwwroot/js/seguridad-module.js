@@ -417,9 +417,6 @@
         getUserId(element) {
             return getDatasetValue(element, ['seguridadUserId', 'userId']);
         },
-        getUserName(element) {
-            return getDatasetValue(element, ['seguridadUserName', 'userName']);
-        },
         getRoleId(element) {
             return getDatasetValue(element, ['seguridadRoleId', 'roleId']);
         },

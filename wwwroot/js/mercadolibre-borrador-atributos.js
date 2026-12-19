@@ -20,11 +20,7 @@
     var condicionSel = document.getElementById("Condicion");
     var listingSel = document.querySelector("[data-ml-listing-type]") || document.getElementById("ListingTypeId");
 
-    function escapeHtml(s) {
-        return String(s == null ? "" : s)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
+    var escapeHtml = window.TheBury.escapeHtml;
 
     function setEstado(txt) { if (estado) estado.textContent = txt || ""; }
 

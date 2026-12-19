@@ -3,14 +3,13 @@
  * para poder servir una Content-Security-Policy sin 'unsafe-inline' en script-src-attr (D-05).
  * Sin eval ni new Function: solo llama funciones globales existentes por nombre. La autorización sigue en el servidor.
  *
- *  data-action="print | history-back | stop | remove-closest | click-id | toggle-hide | submit-closest-form | call | call-self"
+ *  data-action="print | history-back | stop | toggle-hide | submit-closest-form | call | call-self"
  *  data-confirm="mensaje"            en <form> (submit) o en botón/enlace (click): pide confirmación con el diálogo
  *                                    global (shared-ui.js) y recién al aceptar sigue; si se cancela no se ejecuta nada.
  *  data-confirm-message="mensaje"    solo en <form>: lo mismo (nombre usado por documentos, caja y compras).
  *                                    Opcionales en ambos: data-confirm-title, data-confirm-label, data-confirm-tone="primary".
  *  data-submit-fn="nombreFn"         en <form>: fn(form) === false cancela el envío.
- *  data-input-fn / data-change-fn    en inputs/selects: llama fn() en input / change.
- *  data-key-fn + data-keys="Enter, " en cualquier elemento: llama fn(args) ante esas teclas (previene el default).
+ *  data-change-fn                    en inputs/selects: llama fn() en change.
  *  data-fn + data-args='[...]'       argumentos JSON; el literal "$el" se reemplaza por el elemento.
  */
 (function () {
@@ -28,8 +27,7 @@
     // Lista cerrada: solo estas funciones globales pueden invocarse por data-*. Evita que HTML inyectado llame a
     // cualquier global (fetch, eval, ...). Al migrar un handler nuevo hay que agregar su función aquí (lo exige un test).
     var PERMITIDAS = [
-        'activateTab', 'closeModal', 'documentoClienteAbrirModal', 'documentoClienteCerrarModal', 'puDispoChange', 'puOpenManage',
-        'setMonto', 'toggleVendorDetail', 'stepRow'
+        'activateTab', 'closeModal', 'puDispoChange', 'puOpenManage', 'setMonto', 'toggleVendorDetail', 'stepRow'
     ];
 
     function callFn(el, name, extra) {
@@ -47,14 +45,6 @@
             case 'print': window.print(); break;
             case 'history-back': ev.preventDefault(); history.back(); break;
             case 'stop': return 'stop';
-            case 'remove-closest':
-                var c = el.closest(el.getAttribute('data-target') || 'div');
-                if (c) c.remove();
-                break;
-            case 'click-id':
-                var t = document.getElementById(el.getAttribute('data-target-id'));
-                if (t) t.click();
-                break;
             case 'toggle-hide':
                 var a = document.getElementById(el.getAttribute('data-toggle'));
                 var b = document.getElementById(el.getAttribute('data-hide'));
@@ -145,24 +135,8 @@
         downTarget = null;
     });
 
-    document.addEventListener('input', function (ev) {
-        var el = ev.target.closest ? ev.target.closest('[data-input-fn]') : null;
-        if (el) callFn(el, el.getAttribute('data-input-fn'));
-    });
-
     document.addEventListener('change', function (ev) {
         var el = ev.target.closest ? ev.target.closest('[data-change-fn]') : null;
         if (el) callFn(el, el.getAttribute('data-change-fn'));
-        var op = ev.target.closest ? ev.target.closest('[data-change-next-opacity]') : null;
-        if (op && op.nextElementSibling) op.nextElementSibling.style.opacity = op.checked ? '1' : '0';
-    });
-
-    document.addEventListener('keydown', function (ev) {
-        var el = ev.target.closest ? ev.target.closest('[data-key-fn]') : null;
-        if (!el) return;
-        var keys = (el.getAttribute('data-keys') || 'Enter').split(',');
-        if (keys.indexOf(ev.key) === -1) return;
-        ev.preventDefault();
-        callFn(el, el.getAttribute('data-key-fn'));
     });
 })();
