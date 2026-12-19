@@ -89,9 +89,9 @@ public class ContrasteAccesibilidadTests
     [Fact]
     public void ElResolverDeColoresCalculaElContrasteConocido()
     {
-        // Referencias: blanco sobre negro = 21:1; el defecto original (blanco sobre el verde success-600) era 2,46:1.
+        // Referencias: blanco sobre negro = 21:1; blanco sobre el verde success-600 no alcanza 4,5:1 (2,60:1).
         Assert.Equal(21.0, Contraste("#ffffff", "#000000"), 1);
-        Assert.Equal(2.46, Contraste("#ffffff", "var(--pal-success-600)"), 1);
+        Assert.Equal(2.60, Contraste("#ffffff", "var(--pal-success-600)"), 1);
     }
 
     [Fact]

@@ -21,11 +21,14 @@
 :root {
     /* Colores de marca. Cada uno genera su escala completa (sección 2). */
     --pal-accent: #a5d926;   /* acento principal: botones, foco, selección activa */
-    --pal-success: #75d65c;  /* ok / ingreso / confirmado */
+    --pal-success: #34d399;  /* ok / ingreso / confirmado */
     --pal-warning: #f59e0b;  /* atención / pendiente */
     --pal-danger: #f43f5e;   /* error / egreso / mora */
-    --pal-info: #8cd9a2;     /* informativo / enlaces */
-    --pal-violet: #8f1fad;   /* categoría / énfasis secundario */
+    --pal-info: #38bdf8;     /* informativo / enlaces */
+    --pal-violet: #c084fc;   /* categoría / énfasis secundario */
+
+    /* Borde de campos de formulario: >= 3:1 sobre neutral-800 a 950 (WCAG 1.4.11). */
+    --pal-field-border: #736991;
 
     /* Texto que va SOBRE el color de acento (contraste). */
     --pal-on-accent: #15110a;
@@ -56,20 +59,6 @@
     --pal-neutral-925: #13101b;
     --pal-neutral-950: #0e0b14;
 }
-
-/* ---------- ALTERNATIVA (paleta candidata de css/palette.css) --------------
-   Para probarla: descomentar este bloque (queda por encima del :root anterior).
-   Nota: sólo cubre 4 roles; warning/danger se mantienen (la paleta no los trae).
-   Ojo con textos blancos sobre --pal-info/--pal-success claros: revisar contraste.
-
-:root {
-    --pal-accent:  #a5d926;  lima
-    --pal-success: #75d65c;  verde
-    --pal-info:    #8cd9a2;  menta
-    --pal-violet:  #8f1fad;  magenta
-    (violeta #5f33cc queda libre: ideal para fondos/acentos oscuros)
-}
-*/
 
 /* ---------- 2. ESCALAS DERIVADAS (no editar) ------------------------------ */
 :root {
