@@ -90,7 +90,13 @@
             destino.append(fila('Equivalente en pesos (se factura)', pesos(moneda.totalPesos)));
             destino.append(fila('Cotización vigente', cotizacion));
         } else {
-            destino.append(fila('Equivalente en dólares (informativo)', dolares(moneda.totalUsd)));
+            // Venta en pesos: equivalentes informativos («≈») del total y de lo que lo compone, a la misma cotización.
+            const aprox = (v) => `≈ ${dolares(v)}`;
+            destino.append(fila('Equivalente en dólares (informativo)', aprox(moneda.totalUsd), 'font-semibold text-white'));
+            if (moneda.descuentoUsd) destino.append(fila('Descuento', `≈ -${dolares(moneda.descuentoUsd)}`));
+            if (moneda.ajusteMedioPagoUsd) destino.append(fila(moneda.ajusteMedioPagoUsd < 0 ? 'Descuento por medio' : 'Recargo por medio', aprox(moneda.ajusteMedioPagoUsd)));
+            if (moneda.armadosUsd) destino.append(fila('Armados', aprox(moneda.armadosUsd)));
+            if (moneda.envioUsd) destino.append(fila('Envío', aprox(moneda.envioUsd)));
             destino.append(fila('Cotización', cotizacion));
         }
     }

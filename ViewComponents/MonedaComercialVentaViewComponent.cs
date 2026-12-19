@@ -9,6 +9,8 @@ namespace TheBuryProject.ViewComponents
     /// ventas.pactardolares y criterio fiscal VP-05 resuelto o laboratorio); sin él la moneda actual se conserva en un campo oculto, para que
     /// guardar nunca cambie la moneda de una venta.
     /// El servidor vuelve a exigir todo (medio, cotización vigente, reconfirmación) al guardar y al confirmar.
+    /// Tanda de permisos de dólares (L5): siempre informa las tres monedas (comercial, de cobro y de visualización); la opción de pactar en dólares
+    /// solo se ofrece con ventas.pactardolares.
     /// </summary>
     public class MonedaComercialVentaViewComponent(
         IPermisosDolares permisos, ICriteriosDolares criterios, ICotizacionPactoProvider cotizaciones) : ViewComponent
@@ -23,7 +25,10 @@ namespace TheBuryProject.ViewComponents
             decimal? TotalPactadoUsd,
             decimal? CotizacionPactada,
             string? CotizacionPactadaFuente,
-            DateTime? CotizacionPactadaFechaUtc);
+            DateTime? CotizacionPactadaFechaUtc,
+            bool PuedePactar = false,
+            bool PuedeCobrarDolares = false,
+            CotizacionPacto? Referencia = null);
 
         /// <param name="moneda">Moneda actual de la operación (en un alta, la sugerida por la preferencia del usuario).</param>
         /// <param name="cotizacionMostradaId">Cotización con la que se mostraron los importes al volver por un error (se conserva).</param>
@@ -37,13 +42,17 @@ namespace TheBuryProject.ViewComponents
             string? cotizacionPactadaFuente = null,
             DateTime? cotizacionPactadaFechaUtc = null)
         {
+            var puedePactar = permisos.MotivoSinPactarDolares() is null;
             var motivo = criterios.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) ?? permisos.MotivoSinPactarDolares();
-            var vigente = motivo is null ? await cotizaciones.ObtenerVigenteAsync(HttpContext.RequestAborted) : null;
+            // L5: la cotización vigente también alimenta los equivalentes informativos de una venta en pesos (sin permiso propio).
+            var referencia = await cotizaciones.ObtenerVigenteAsync(HttpContext.RequestAborted);
+            var vigente = motivo is null ? referencia : null;
             if (motivo is null && vigente is null)
                 motivo = "No hay una cotización del dólar vigente.";
             return View(new Modelo(
                 moneda, motivo is null, motivo, vigente, cotizacionMostradaId ?? vigente?.Id, pactoFijado,
-                totalPactadoUsd, cotizacionPactada, cotizacionPactadaFuente, cotizacionPactadaFechaUtc));
+                totalPactadoUsd, cotizacionPactada, cotizacionPactadaFuente, cotizacionPactadaFechaUtc,
+                puedePactar, permisos.MotivoSinCajaDolares() is null, referencia));
         }
     }
 }

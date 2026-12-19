@@ -1596,10 +1596,11 @@
 
                                                                                             </div>
 
+            @* data-moneda-total-usd: con la venta pactada en dólares, el total en US$ junto al de pesos (venta-moneda-comercial.js; oculto en pesos). *@
             <div class="vm-mobile-summary-bar" data-venta-workspace role="region" aria-label="Resumen de compra">
                 <div class="vm-mobile-summary-bar__info">
                     <span class="material-symbols-outlined vm-mobile-summary-bar__icon">receipt_long</span>
-                    <span><span data-mobile-total-label>Total</span>: <strong id="vm-modal-sticky-total" data-mobile-total>$0,00</strong></span>
+                    <span><span data-mobile-total-label>Total</span>: <strong id="vm-modal-sticky-total" data-mobile-total>$0,00</strong><span class="vm-mobile-summary-bar__usd" data-moneda-total-usd data-moneda-fija hidden></span></span>
                 </div>
                 <button type="button" class="vm-btn-confirm-sm" data-wizard-primary>
                     <span class="material-symbols-outlined vm-btn-confirm-sm__icon">point_of_sale</span>

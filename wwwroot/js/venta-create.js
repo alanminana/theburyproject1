@@ -1804,9 +1804,12 @@
         });
     }
 
+    // En una venta pactada en dólares, el precio en US$ de la línea; en una en pesos, su equivalente informativo («≈», tanda de permisos de
+    // dólares L5). Los dos los calculó el servidor (venta:totales).
     function renderPrecioLinea(detalle) {
-        const usd = leerMonedaComercial() === 1 && Number.isFinite(detalle.precioUnitarioUsd)
-            ? `<div class="text-xs text-slate-400">US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(detalle.precioUnitarioUsd)}</div>`
+        const prefijo = leerMonedaComercial() === 1 ? '' : '≈ ';
+        const usd = Number.isFinite(detalle.precioUnitarioUsd)
+            ? `<div class="text-xs text-slate-400" data-moneda-fija>${prefijo}US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(detalle.precioUnitarioUsd)}</div>`
             : '';
         return `${formatCurrency(detalle.precioUnitario)}${usd}`;
     }

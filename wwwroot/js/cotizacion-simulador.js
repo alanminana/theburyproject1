@@ -2804,15 +2804,25 @@
         total.textContent = formatUsd(moneda.totalBaseUsd);
         const fecha = moneda.fechaUtc ? ` · ${formatoFecha.format(new Date(moneda.fechaUtc))}` : '';
         const cotizacion = ` · cotización $ ${formatoUsd.format(Number(moneda.cotizacion))} (${moneda.fuente || 'oficial comprador'}${fecha})`;
-        destino.append(enUsd ? 'Total en dólares ' : 'Equivalente en dólares (informativo) ', total, cotizacion + (enUsd
+        destino.append(enUsd ? 'Total en dólares ' : 'Equivalente en dólares (informativo) ≈ ', total, cotizacion + (enUsd
             ? '. Los pesos son el equivalente; los precios en dólares quedan fijos al guardar el presupuesto.'
             : '.'));
     }
 
-    // Equivalente en US$ de una opción (solo en un presupuesto en dólares).
+    // Equivalente en US$ de una opción, calculado por el servidor: el importe pactado en un presupuesto en dólares y, en uno en pesos, un
+    // equivalente informativo («≈») a la cotización vigente (tanda de permisos de dólares, L5).
+    function usdHtml(importeUsd) {
+        if (importeUsd == null) return '';
+        const prefijo = monedaPresupuesto() === 1 ? '' : '≈ ';
+        return `<div class="rmedio-sub" data-moneda-fija>${prefijo}${esc(formatUsd(importeUsd))}</div>`;
+    }
+
     function usdOpcionHtml(plan) {
-        if (monedaPresupuesto() !== 1 || plan?.totalUsd == null) return '';
-        return `<div class="rmedio-sub" data-moneda-fija>${esc(formatUsd(plan.totalUsd))}</div>`;
+        return usdHtml(plan?.totalUsd);
+    }
+
+    function usdCuotaHtml(plan) {
+        return Number(plan?.cantidadCuotas) > 1 ? usdHtml(plan?.valorCuotaUsd) : '';
     }
 
     document.querySelectorAll('[data-cotizacion-moneda-opcion]').forEach((opcion) => {
@@ -3285,7 +3295,7 @@
             <td><span class="rmedio"><span class="pay-ico pay-ico--${meta.tone}"><span class="material-symbols-outlined" style="font-size:16px">${meta.icon}</span></span><span><span class="rmedio-nombre">${esc(medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago))}</span>${mejorPrecioBadge(key, bestKey)}${fuenteTxt}</span></span></td>
             <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span>${usdOpcionHtml(plan)}</td>
             <td class="text-slate-400">${planLabelCuotas(plan)}</td>
-            <td class="rt-cuota r ${Number(plan.cantidadCuotas) > 1 ? 'font-semibold text-slate-200 total-display' : 'text-slate-500 is-empty'}">${cuotasTxt}</td>
+            <td class="rt-cuota r ${Number(plan.cantidadCuotas) > 1 ? 'font-semibold text-slate-200 total-display' : 'text-slate-500 is-empty'}">${cuotasTxt}${usdCuotaHtml(plan)}</td>
             <td class="r font-semibold ${recargoClass(r)}">${r > 0 ? '+' : ''}${pct(r)}</td>
             <td>${estadoCellHtml(row)}</td>
             <td class="r rt-accion">${accionCellHtml(row, null)}</td>${aptitudNota ? `<td class="rt-nota">${aptitudNota}</td>` : ''}`;
@@ -3311,7 +3321,7 @@
             <td><span class="plan-medio"><span class="plan-nombre text-slate-200">${esc(planName)}</span>${mejorPrecioBadge(key, bestKey)}</span></td>
             <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span>${usdOpcionHtml(plan)}</td>
             <td class="rt-plan text-slate-400">${planLabelCuotas(plan)}</td>
-            <td class="rt-cuota r font-semibold total-display text-slate-200${Number(plan.cantidadCuotas) > 1 ? '' : ' is-empty'}">${Number(plan.cantidadCuotas) > 1 ? formatCurrency(plan.valorCuota) : '—'}</td>
+            <td class="rt-cuota r font-semibold total-display text-slate-200${Number(plan.cantidadCuotas) > 1 ? '' : ' is-empty'}">${Number(plan.cantidadCuotas) > 1 ? formatCurrency(plan.valorCuota) : '—'}${usdCuotaHtml(plan)}</td>
             <td class="r font-semibold ${recargoClass(r)}">${r > 0 ? '+' : ''}${pct(r)}</td>
             <td></td>
             <td class="r rt-accion">${accionCellHtml(row, null)}</td>`;

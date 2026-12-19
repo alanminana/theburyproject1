@@ -9,6 +9,9 @@
 *@
 @{
     var motivo = PermisosDolares.MotivoSinPactarDolares();
+    // Tanda de permisos de dólares (L5): sin ventas.pactardolares no se ofrece la opción de pactar (ni deshabilitada); el presupuesto es en pesos
+    // y los equivalentes en US$ siguen siendo informativos.
+    var puedePactar = motivo is null;
     var vigente = motivo is null ? await CotizacionesPacto.ObtenerVigenteAsync() : null;
     if (motivo is null && vigente is null)
         motivo = "No hay una cotización del dólar vigente.";
@@ -20,18 +23,25 @@
         : TimeZoneInfo.TryConvertWindowsIdToIanaId(Reloj.ZonaComercial.Id, out var iana) ? iana : null;
 }
 <div class="moneda-presupuesto" data-cotizacion-moneda data-moneda-fija data-disponible="@disponible.ToString().ToLowerInvariant()" data-zona-comercial="@zona">
-    <div class="moneda-presupuesto__opciones" role="radiogroup" aria-label="Moneda del presupuesto" aria-describedby="cotizacion-moneda-ayuda">
-        <span class="seg-label">Moneda del presupuesto</span>
-        <label class="medio-chip">
-            <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.ARS)" checked="@(!inicialUsd)" data-cotizacion-moneda-opcion /> Pesos
-        </label>
-        <label class="medio-chip" @(disponible ? "" : "aria-disabled=true")>
-            <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.USD)" checked="@inicialUsd" disabled="@(!disponible)"
-                   data-cotizacion-moneda-opcion /> Dólares
-        </label>
-    </div>
+    @if (puedePactar)
+    {
+        <div class="moneda-presupuesto__opciones" role="radiogroup" aria-label="Moneda del presupuesto" aria-describedby="cotizacion-moneda-ayuda">
+            <span class="seg-label">Moneda del presupuesto</span>
+            <label class="medio-chip">
+                <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.ARS)" checked="@(!inicialUsd)" data-cotizacion-moneda-opcion /> Pesos
+            </label>
+            <label class="medio-chip" @(disponible ? "" : "aria-disabled=true")>
+                <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.USD)" checked="@inicialUsd" disabled="@(!disponible)"
+                       data-cotizacion-moneda-opcion /> Dólares
+            </label>
+        </div>
+    }
+    else
+    {
+        <p class="moneda-presupuesto__opciones"><span class="seg-label">Moneda del presupuesto</span> Pesos</p>
+    }
     <p id="cotizacion-moneda-ayuda" class="moneda-presupuesto__ayuda" data-cotizacion-moneda-resumen aria-live="polite">
-        @if (!disponible)
+        @if (!disponible && puedePactar)
         {
             @:Presupuestos en dólares no disponibles: @motivo
         }

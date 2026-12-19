@@ -24,6 +24,7 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
     {
         await _factory.SeedTestUserAsync();
         await _factory.SeedUsuariosPermisosDolaresAsync();
+        await _factory.SeedUserWithVentaSinDescuentoAsync();
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -183,5 +184,48 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
             : await client.GetAsync(url);
 
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    // ------------------------------------------------------------------ L5: monedas de la venta y del presupuesto
+
+    [Fact]
+    public async Task SinPermisoDePactar_NoSeOfreceLaOpcionDeDolares_YLaVentaInformaSusTresMonedas()
+    {
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
+
+        var cotizador = await client.GetStringAsync("/Cotizacion");
+        Assert.DoesNotContain("data-cotizacion-moneda-opcion", cotizador);
+        Assert.Contains("data-cotizacion-moneda-resumen", cotizador);
+
+        // TestAuthHandler: el nombre de usuario de cualquier cliente de prueba es «testuser».
+        await AbrirCajaAsync("testuser");
+        var venta = await client.GetStringAsync("/Venta/Create");
+        Assert.DoesNotContain($"name=\"MonedaComercial\" value=\"{(int)TheBuryProject.Models.Enums.CodigoMoneda.USD}\"", venta);
+        Assert.Contains("data-venta-monedas", venta);
+        Assert.Contains("<dt>Moneda de la venta</dt><dd>Pesos (ARS)</dd>", venta);
+        Assert.Contains("se elige al confirmar, en pesos.", venta);
+    }
+
+    private async Task AbrirCajaAsync(string usuario)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await context.AperturasCaja.AnyAsync(a => !a.Cerrada && a.UsuarioApertura == usuario))
+            return;
+        var caja = new Caja { Codigo = "CAJA-L5-" + Guid.NewGuid().ToString("N")[..6], Nombre = "Caja monedas de la venta", RowVersion = new byte[8] };
+        context.Cajas.Add(caja);
+        await context.SaveChangesAsync();
+        context.AperturasCaja.Add(new AperturaCaja { CajaId = caja.Id, UsuarioApertura = usuario, MontoInicial = 0m, RowVersion = new byte[8] });
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task ConPermisoDePactar_ElCotizadorOfreceLaMonedaDelPresupuesto()
+    {
+        var client = _factory.CreateAuthenticatedClient();
+
+        var cotizador = await client.GetStringAsync("/Cotizacion");
+
+        Assert.Contains("data-cotizacion-moneda-opcion", cotizador);
     }
 }
