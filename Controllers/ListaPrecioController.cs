@@ -27,12 +27,15 @@ namespace TheBuryProject.Controllers
         private readonly IPrecioService _precioService;
         private readonly IProductoService _productoService;
         private readonly ISeguridadAuditoriaService _auditoria;
+        private readonly TheBuryProject.Services.Moneda.IMonedaVisualizacion? _monedaVisualizacion;
 
         public ListaPrecioController(
             IPrecioService precioService,
             IProductoService productoService,
-            ISeguridadAuditoriaService auditoria)
+            ISeguridadAuditoriaService auditoria,
+            TheBuryProject.Services.Moneda.IMonedaVisualizacion? monedaVisualizacion = null)
         {
+            _monedaVisualizacion = monedaVisualizacion;
             _precioService = precioService;
             _productoService = productoService;
             _auditoria = auditoria;
@@ -189,6 +192,7 @@ namespace TheBuryProject.Controllers
             ViewBag.Sugeridos = datos.Items.ToDictionary(
                 i => i.ProductoId,
                 i => i.CostoProducto > 0 ? _precioService.CalcularPrecioSugerido(lista, i.CostoProducto) : (decimal?)null);
+            await CargarCotizacionEquivalentesAsync();
             return View("Precios_tw", datos);
         }
 
@@ -236,8 +240,16 @@ namespace TheBuryProject.Controllers
 
         // ---------- helpers ----------
 
+        /// <summary>L4 (D-5): cotización de los equivalentes en US$ que las vistas muestran como dato secundario. Nunca cambia un precio.</summary>
+        private async Task CargarCotizacionEquivalentesAsync()
+        {
+            if (_monedaVisualizacion is not null)
+                ViewBag.CotizacionEquivalentes = await _monedaVisualizacion.ObtenerCotizacionEquivalentesAsync(HttpContext.RequestAborted);
+        }
+
         private async Task<FijarPrecioViewModel?> ArmarFijarPrecioAsync(int listaId, int productoId)
         {
+            await CargarCotizacionEquivalentesAsync();
             var lista = await _precioService.GetListaByIdAsync(listaId);
             var producto = await _productoService.GetByIdAsync(productoId);
             if (lista is null || producto is null)

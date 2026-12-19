@@ -14,5 +14,9 @@ namespace TheBuryProject.Helpers
         "US$ " + valor.ToString(Math.Abs(valor) >= 1m ? "#,##0.00" : "0.00##", Cultura);
 
         public static string TextoOGuion(decimal? valor) => valor is { } v ? Texto(v) : "—";
+
+        /// <summary>L4: equivalente informativo de un importe en pesos («≈ US$ 1,41») con la cotización de los equivalentes (D-5).</summary>
+        public static string Equivalente(decimal pesos, TheBuryProject.Services.Moneda.CotizacionEquivalentes cotizacion) =>
+            "≈ " + Texto(cotizacion.EquivalenteUsd(pesos));
     }
 }

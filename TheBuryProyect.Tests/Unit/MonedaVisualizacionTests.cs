@@ -128,4 +128,55 @@ public sealed class MonedaVisualizacionTests : IDisposable
         Assert.Empty(ctx.Ventas);
         Assert.Empty(ctx.MovimientosCaja);
     }
+
+    // ------------------------------------------------------------------ L4: cotización de los equivalentes (D-5)
+
+    [Fact]
+    public async Task Equivalentes_ConPreciosEnPesos_UsanElOficialEfectivo_AunqueElUsuarioPrefieraPesos()
+    {
+        using var ctx = Ctx();
+        var cot = new Cotizacion(1_415.5m, EstadoCotizacionDolar.Desactualizada);
+        var s = Servicio(ctx, cot);
+
+        var equivalentes = await s.ObtenerCotizacionEquivalentesAsync();
+
+        Assert.NotNull(equivalentes);
+        Assert.Equal((1_415.5m, EstadoCotizacionDolar.Desactualizada, false), (equivalentes!.Compra, equivalentes.Estado, equivalentes.Aplicada));
+        Assert.Equal(ConversionPrecios.AUsd(2_831m, 1_415.5m), equivalentes.EquivalenteUsd(2_831m, referenciaUsd: 9m));
+        Assert.Equal(CodigoMoneda.ARS, (await s.ObtenerAsync()).Efectiva);
+    }
+
+    [Fact]
+    public async Task Equivalentes_SinCotizacionPublicada_SonNull()
+    {
+        using var ctx = Ctx();
+
+        Assert.Null(await Servicio(ctx, new Cotizacion(null)).ObtenerCotizacionEquivalentesAsync());
+    }
+
+    [Fact]
+    public async Task Equivalentes_ConPreciosDolarizados_UsanLaCotizacionAplicada_YLaReferenciaDeCadaPrecio()
+    {
+        using var ctx = Ctx();
+        var configuracion = await ctx.ConfiguracionesMoneda.FindAsync(ConfiguracionMoneda.IdUnico);
+        if (configuracion is null)
+        {
+            configuracion = new ConfiguracionMoneda { Id = ConfiguracionMoneda.IdUnico };
+            ctx.ConfiguracionesMoneda.Add(configuracion);
+        }
+        configuracion.Modo = ModoMonetario.Dolarizado;
+        configuracion.CompraAplicada = 1_200m;
+        configuracion.AplicadaUtc = DateTime.UtcNow.AddDays(-1);
+        await ctx.SaveChangesAsync();
+        var cot = new Cotizacion(1_415.5m);
+
+        var equivalentes = await Servicio(ctx, cot).ObtenerCotizacionEquivalentesAsync();
+
+        Assert.NotNull(equivalentes);
+        Assert.True(equivalentes!.Aplicada);
+        Assert.Equal(1_200m, equivalentes.Compra);
+        Assert.Equal(0, cot.Consultas);
+        Assert.Equal(12.5m, equivalentes.EquivalenteUsd(15_000m, referenciaUsd: 12.5m));
+        Assert.Equal(ConversionPrecios.AUsd(15_000m, 1_200m), equivalentes.EquivalenteUsd(15_000m));
+    }
 }

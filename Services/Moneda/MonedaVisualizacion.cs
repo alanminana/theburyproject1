@@ -29,9 +29,25 @@ namespace TheBuryProject.Services.Moneda
         public bool CotizacionVigente => Cotizacion?.Estado == EstadoCotizacionDolar.Vigente;
     }
 
+    /// <summary>
+    /// Tanda de permisos de dólares (L4, D-5): cotización de los equivalentes en US$ que se muestran junto a los importes en pesos, para todo usuario
+    /// y cualquiera sea su preferencia. Con el catálogo en pesos es el oficial comprador efectivo (vigente o el último publicado, marcado como
+    /// desactualizado); con el catálogo dolarizado, la cotización APLICADA a los precios, así el equivalente coincide con la referencia en dólares
+    /// de cada producto. Es solo presentación: nunca se guarda ni cambia un precio.
+    /// </summary>
+    public sealed record CotizacionEquivalentes(decimal Compra, DateTime? FechaUtc, EstadoCotizacionDolar Estado, bool Aplicada)
+    {
+        /// <summary>Equivalente en US$ de un importe en pesos: la referencia guardada si los precios están dolarizados y la hay; si no, la conversión única.</summary>
+        public decimal EquivalenteUsd(decimal pesos, decimal? referenciaUsd = null) =>
+            Aplicada && referenciaUsd is { } usd ? usd : ConversionPrecios.AUsd(pesos, Compra);
+    }
+
     public interface IMonedaVisualizacion
     {
         Task<ContextoMonedaVisualizacion> ObtenerAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Cotización de los equivalentes en US$ (D-5), o null si nunca se publicó una cotización del dólar.</summary>
+        Task<CotizacionEquivalentes?> ObtenerCotizacionEquivalentesAsync(CancellationToken cancellationToken = default);
 
         /// <summary>Guarda la preferencia del usuario. Devuelve true al guardar (la visualización siempre está disponible).</summary>
         Task<bool> GuardarAsync(string usuarioId, CodigoMoneda moneda, CancellationToken cancellationToken = default);
@@ -78,6 +94,21 @@ namespace TheBuryProject.Services.Moneda
                 .Select(c => c.CompraAplicada)
                 .FirstOrDefaultAsync(cancellationToken);
             return _cache = new ContextoMonedaVisualizacion(true, preferida, CodigoMoneda.USD, cotizacion, aviso, precios);
+        }
+
+        public async Task<CotizacionEquivalentes?> ObtenerCotizacionEquivalentesAsync(CancellationToken cancellationToken = default)
+        {
+            var aplicada = await context.ConfiguracionesMoneda.AsNoTracking()
+                .Where(c => c.Id == ConfiguracionMoneda.IdUnico && c.Modo == ModoMonetario.Dolarizado && c.CompraAplicada > 0)
+                .Select(c => new { c.CompraAplicada, c.AplicadaUtc })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (aplicada is { CompraAplicada: { } compraAplicada })
+                return new CotizacionEquivalentes(compraAplicada, aplicada.AplicadaUtc, EstadoCotizacionDolar.Vigente, Aplicada: true);
+
+            var cotizacion = await cotizaciones.ObtenerAsync(cancellationToken);
+            return cotizacion is null || cotizacion.Compra <= 0
+                ? null
+                : new CotizacionEquivalentes(cotizacion.Compra, cotizacion.FechaDatoUtc, cotizacion.Estado, Aplicada: false);
         }
 
         public async Task<bool> GuardarAsync(string usuarioId, CodigoMoneda moneda, CancellationToken cancellationToken = default)

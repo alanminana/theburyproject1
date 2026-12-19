@@ -100,6 +100,17 @@ namespace TheBuryProject.ViewModels
             Productos = filas.Skip((Pagina - 1) * ProductosPorPagina).Take(ProductosPorPagina).ToList();
         }
 
+        /// <summary>Cotización con la que se muestran los equivalentes en US$ (L4, D-5); null sin cotización publicada.</summary>
+        public TheBuryProject.Services.Moneda.CotizacionEquivalentes? CotizacionEquivalentes { get; private set; }
+
+        /// <summary>Completa el equivalente en US$ de las filas de la página (después de <see cref="Paginar"/>). No cambia ningún precio.</summary>
+        public void CompletarEquivalentesUsd(TheBuryProject.Services.Moneda.CotizacionEquivalentes? cotizacion)
+        {
+            CotizacionEquivalentes = cotizacion;
+            foreach (var fila in Productos)
+                fila.EquivalenteUsd = cotizacion?.EquivalenteUsd(fila.PrecioActual, fila.PrecioActualUsd);
+        }
+
         /// <summary>Alertas de stock pendientes (contador de la pestaña).</summary>
         public int AlertasPendientes { get; set; }
 

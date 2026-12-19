@@ -7,6 +7,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Controllers
@@ -36,6 +37,7 @@ namespace TheBuryProject.Controllers
         private readonly IMovimientoStockReferenciaResolver _movimientoReferenciaResolver;
         private readonly ILogger<CatalogoController> _logger;
         private readonly IMapper _mapper;
+        private readonly IMonedaVisualizacion? _monedaVisualizacion;
 
         public CatalogoController(
             ICatalogoService catalogoService,
@@ -45,8 +47,10 @@ namespace TheBuryProject.Controllers
             IProductoService productoService,
             IMovimientoStockReferenciaResolver movimientoReferenciaResolver,
             ILogger<CatalogoController> logger,
-            IMapper mapper)
+            IMapper mapper,
+            IMonedaVisualizacion? monedaVisualizacion = null)
         {
+            _monedaVisualizacion = monedaVisualizacion;
             _catalogoService = catalogoService;
             _catalogLookupService = catalogLookupService;
             _alertaStockService = alertaStockService;
@@ -99,6 +103,9 @@ namespace TheBuryProject.Controllers
                 // Convertir a ViewModel para la vista
                 var viewModel = CatalogoUnificadoViewModel.Desde(resultado, filtros);
                 viewModel.Paginar(pagina);
+                // L4: equivalente en US$ de la página visible (también en la respuesta parcial de búsqueda y filtro por categoría).
+                if (_monedaVisualizacion is not null)
+                    viewModel.CompletarEquivalentesUsd(await _monedaVisualizacion.ObtenerCotizacionEquivalentesAsync(HttpContext.RequestAborted));
 
                 // Búsqueda, orden y paginado sin recarga: solo se devuelve la región de resultados.
                 if (parcial)

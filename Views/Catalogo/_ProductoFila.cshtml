@@ -3,6 +3,7 @@
     var puedeVerProducto = User.TienePermiso("productos", "view");
     var puedeEditar = User.TienePermiso("productos", "update");
     var listaPredeterminadaId = ViewData["ListaPredeterminadaId"] as int?;
+    var conEquivalenteUsd = ViewData["ConEquivalenteUsd"] is true;
 
     var (stockClase, stockTexto) = Model.EstadoStock switch
     {
@@ -65,9 +66,10 @@
         </div>
     </th>
     <td data-label="Stock"><span class="@stockClase">@stockTexto</span></td>
-    <td data-label="Precio vigente" class="inv-col-num">
+    @* L4: los pesos quedan fijos (el equivalente tiene su columna) y la referencia en dólares del precio se muestra allí, sin repetirla acá. *@
+    <td data-label="Precio vigente" class="inv-col-num" @(conEquivalenteUsd ? "data-moneda-fija" : null)>
         <p class="inv-importe">$ @Model.PrecioActual.ToString("N2")</p>
-        @if (Model.PrecioActualUsd.HasValue)
+        @if (Model.PrecioActualUsd.HasValue && !conEquivalenteUsd)
         {
             <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.PrecioActualUsd.Value)</p>
         }
@@ -94,6 +96,12 @@
             <p class="inv-sub" data-ref-usd>Costo $ @Model.Costo.ToString("N2") · ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoUsd.Value)</p>
         }
     </td>
+    @if (conEquivalenteUsd)
+    {
+        <td data-label="Equivalente US$" class="inv-col-num inv-col-equivalente" data-moneda-fija>
+            <p class="inv-importe">@TheBuryProject.Helpers.FormatoUsd.TextoOGuion(Model.EquivalenteUsd)</p>
+        </td>
+    }
     <td data-label="Comisión" class="inv-col-num">
         @if (puedeEditar)
         {

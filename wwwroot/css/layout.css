@@ -675,3 +675,108 @@ body.app-layout {
 #notificacionesPanel .notif-item[data-leida="true"] .notif-item-title { font-weight: 500; color: var(--pal-neutral-200); }
 #notificacionesPanel .notif-item .notif-msg { display: block; font-size: 0.75rem; margin-top: 0.125rem; color: var(--pal-neutral-300); overflow-wrap: anywhere; }
 #notificacionesPanel .notif-item .notif-time { display: block; font-size: 0.6875rem; margin-top: 0.25rem; color: var(--pal-neutral-400); }
+
+/* Cotizaciones del encabezado (tanda de permisos de dólares, L3). Disclosure nativo con el cierre compartido de
+   details[data-modulo-mas]. Ancho del resumen según el espacio del header: icono (< 640), oficial comprador (640–1279),
+   oficial compra/venta (1280–1535) y además el blue (≥ 1536). El detalle completo está siempre en el panel. */
+.cot-enc { position: relative; }
+.cot-enc > summary { list-style: none; }
+.cot-enc > summary::-webkit-details-marker { display: none; }
+.cot-enc__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 999px;
+    color: var(--pal-neutral-200);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+.cot-enc__chip:hover,
+.cot-enc[open] > .cot-enc__chip { background-color: var(--pal-neutral-875); border-color: var(--pal-neutral-700); }
+.cot-enc__chip:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.cot-enc__icono { font-size: 1.125rem; color: var(--pal-neutral-300); }
+.cot-enc__serie { display: none; align-items: baseline; gap: 0.35rem; }
+.cot-enc__serie + .cot-enc__serie { padding-inline-start: 0.6rem; border-inline-start: 1px solid var(--pal-neutral-700); }
+.cot-enc__rotulo { color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.cot-enc__par { color: var(--pal-white); font-weight: 600; }
+.cot-enc__cv { margin-inline-end: 0.2rem; color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 600; }
+.cot-enc__par--venta { display: none; }
+/* Con solo el comprador visible (640–1279) la «C» sobra: el rótulo «Oficial» y el nombre accesible lo dicen. */
+.cot-enc__serie--oficial .cot-enc__par:not(.cot-enc__par--venta) .cot-enc__cv { display: none; }
+.cot-enc__aviso {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-start: -0.85rem;
+    align-self: flex-start;
+    margin-top: 0.05rem;
+    border-radius: 999px;
+    background-color: var(--pal-warning-400);
+    box-shadow: 0 0 0 2px var(--pal-neutral-950);
+}
+.cot-enc__aviso + * { margin-inline-start: -0.15rem; }
+@media (max-width: 639.98px) {
+    .cot-enc__chip { gap: 0.25rem; min-height: 2.5rem; padding: 0.3rem; border-color: transparent; }
+    .cot-enc__aviso { margin-inline-start: -0.6rem; margin-top: 0.15rem; }
+}
+@media (min-width: 640px) {
+    .cot-enc__serie--oficial { display: inline-flex; }
+    /* Con el título de la pantalla al límite, el resumen no queda pegado a él. */
+    .header-actions { margin-inline-start: 0.75rem; }
+}
+/* Entre 640 y 1023 el botón del menú lateral también ocupa el header: las acciones se acercan para que el título no se corte. */
+@media (min-width: 640px) and (max-width: 1023.98px) { .header-actions { gap: 0.75rem; } }
+@media (min-width: 1280px) {
+    .cot-enc__par--venta { display: inline; }
+    .cot-enc__serie--oficial .cot-enc__par:not(.cot-enc__par--venta) .cot-enc__cv { display: inline; }
+}
+@media (min-width: 1536px) { .cot-enc__serie--blue { display: inline-flex; } }
+/* Con «¿Cómo funciona?» en el header el título pierde ~150 px: el resumen cede primero (icono hasta 1279, sin el blue hasta
+   1919); el detalle completo sigue en el panel y en el nombre accesible. */
+@media (max-width: 1279.98px) {
+    .header-actions:has(> [data-ayuda-encabezado]:not([hidden])) .cot-enc__serie { display: none; }
+}
+@media (max-width: 1919.98px) {
+    .header-actions:has(> [data-ayuda-encabezado]:not([hidden])) .cot-enc__serie--blue { display: none; }
+}
+
+.cot-enc__panel {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 0.5rem);
+    z-index: 50;
+    width: 21rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.75rem;
+    background-color: var(--pal-neutral-900);
+    box-shadow: 0 10px 25px color-mix(in srgb, var(--pal-black) 50%, transparent);
+    color: var(--pal-neutral-200);
+    font-size: 0.8125rem;
+}
+/* En móvil el resumen queda en medio del header: el panel se fija debajo del header, con margen a los dos lados. */
+@media (max-width: 639.98px) {
+    .cot-enc__panel { position: fixed; top: 4.25rem; left: 0.75rem; right: 0.75rem; width: auto; }
+}
+.cot-enc__titulo { margin: 0 0 0.4rem; color: var(--pal-white); font-size: 0.875rem; font-weight: 700; }
+.cot-enc__tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cot-enc__tabla thead th { padding: 0 0 0.25rem; color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-align: end; text-transform: uppercase; }
+.cot-enc__tabla tbody th { padding: 0.45rem 0.5rem 0 0; text-align: start; font-weight: 600; color: var(--pal-white); }
+.cot-enc__tabla tbody tr:not(:first-child) > th { border-top: 1px solid var(--pal-neutral-800); }
+.cot-enc__tabla tbody tr:not(:first-child) > th ~ td { border-top: 1px solid var(--pal-neutral-800); }
+.cot-enc__serie-nombre { display: block; }
+.cot-enc__meta { display: block; color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 500; }
+.cot-enc__importe { padding: 0.45rem 0 0 0.5rem; color: var(--pal-white); font-weight: 600; text-align: end; white-space: nowrap; vertical-align: top; }
+.cot-enc__detalle td { padding: 0.3rem 0 0.5rem; color: var(--pal-neutral-300); font-size: 0.75rem; }
+.cot-enc__detalle td > * + * { margin-inline-start: 0.35rem; }
+.cot-enc__nota { margin: 0.25rem 0 0; color: var(--pal-neutral-400); font-size: 0.75rem; line-height: 1.4; }
+.cot-enc__enlace { display: inline-flex; align-items: center; min-height: 2.25rem; margin-top: 0.25rem; color: var(--pal-info-300); font-weight: 600; text-decoration: none; }
+.cot-enc__enlace:hover { text-decoration: underline; }
+.cot-enc__enlace:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; border-radius: 0.25rem; }
+@media print { .cot-enc { display: none; } }

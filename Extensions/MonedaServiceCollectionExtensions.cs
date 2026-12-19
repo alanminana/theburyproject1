@@ -12,6 +12,8 @@ namespace TheBuryProject.Extensions
             AgregarProveedor<BluelyticsProveedor>(services, BluelyticsProveedor.BaseUri);
 
             services.AddSingleton<DolarActualizacionCandado>();
+            // Caché corto de las cotizaciones del encabezado (L3): lo descarta cada escritura de DolarCotizacionService.
+            services.AddMemoryCache();
             services.AddScoped<IDolarCotizacionService, DolarCotizacionService>();
             // Las operaciones en dólares se habilitan por permiso de usuario (Seguridad → Roles); los criterios fiscales,
             // contables y legales pendientes siguen cerrando su superficie fuera del laboratorio.

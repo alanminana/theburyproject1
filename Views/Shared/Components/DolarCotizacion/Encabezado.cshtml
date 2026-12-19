@@ -1,0 +1,110 @@
+@model TheBuryProject.Services.Moneda.CotizacionesEncabezado
+@using System.Globalization
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Moneda
+@*
+    Cotizaciones del encabezado global (tanda de permisos de dólares, L3; D-4: todo usuario autenticado). Disclosure nativo: el cierre con clic
+    afuera y Escape lo da el patrón compartido details[data-modulo-mas] (modulo-tabs.js). Solo lectura: no consulta al proveedor ni cambia
+    ninguna operación; el blue es informativo.
+*@
+@{
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    string Importe(decimal? v) => v is { } x ? x.ToString("#,##0.00", ar) : "—";
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", ar);
+    string Iso(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    string Fuente(SerieCotizacionEncabezado s) => s.Manual ? "Carga manual" : s.Fuente switch
+    {
+        FuenteCotizacionDolar.DolarApi => "DolarApi",
+        FuenteCotizacionDolar.Bluelytics => "Bluelytics",
+        _ => "Carga manual"
+    };
+    (string Clase, string Texto) Estado(EstadoCotizacionDolar e) => e switch
+    {
+        EstadoCotizacionDolar.Vigente => ("badge-erp-success", "Vigente"),
+        EstadoCotizacionDolar.Desactualizada => ("badge-erp-warning", "Desactualizada"),
+        _ => ("badge-erp-neutral", "Sin cotización")
+    };
+    string Accesible(string nombre, SerieCotizacionEncabezado s) => s.TieneDato
+        ? $"{nombre}: compra $ {Importe(s.Compra)}, venta {(s.Venta is null ? "sin dato" : "$ " + Importe(s.Venta))}{(s.Estado == EstadoCotizacionDolar.Desactualizada ? ", desactualizada" : "")}"
+        : $"{nombre}: sin cotización";
+    var oficial = Model.Oficial;
+    var blue = Model.Blue;
+    var puedeVerMoneda = User.TienePermiso("moneda", "view");
+}
+
+<details class="cot-enc" data-modulo-mas data-cotizaciones-encabezado data-moneda-fija
+         data-estado-oficial="@oficial.Estado.ToString().ToLowerInvariant()">
+    <summary class="cot-enc__chip">
+        <span class="sr-only">Cotizaciones del dólar. @Accesible("Oficial", oficial). @Accesible("Blue, solo informativo", blue).</span>
+        <span class="material-symbols-outlined cot-enc__icono" aria-hidden="true">currency_exchange</span>
+        @if (Model.HayDesactualizada || !oficial.TieneDato)
+        {
+            @* Marca sobre el icono, como la de notificaciones: el detalle está en el nombre accesible y en el panel. *@
+            <span class="cot-enc__aviso" aria-hidden="true" title="@(oficial.TieneDato ? "Hay una cotización desactualizada" : "Sin cotización oficial")"></span>
+        }
+        @if (oficial.TieneDato)
+        {
+            <span class="cot-enc__serie cot-enc__serie--oficial" aria-hidden="true">
+                <span class="cot-enc__rotulo">Oficial</span>
+                <span class="cot-enc__par"><span class="cot-enc__cv">C</span>@Importe(oficial.Compra)</span>
+                <span class="cot-enc__par cot-enc__par--venta"><span class="cot-enc__cv">V</span>@Importe(oficial.Venta)</span>
+            </span>
+        }
+        else
+        {
+            <span class="cot-enc__serie cot-enc__serie--oficial" aria-hidden="true"><span class="cot-enc__rotulo">Dólar</span> sin cotización</span>
+        }
+        @if (blue.TieneDato)
+        {
+            <span class="cot-enc__serie cot-enc__serie--blue" aria-hidden="true">
+                <span class="cot-enc__rotulo">Blue</span>
+                <span class="cot-enc__par"><span class="cot-enc__cv">C</span>@Importe(blue.Compra)</span>
+                <span class="cot-enc__par"><span class="cot-enc__cv">V</span>@Importe(blue.Venta)</span>
+            </span>
+        }
+    </summary>
+    <div class="cot-enc__panel">
+        <p class="cot-enc__titulo" aria-hidden="true">Cotizaciones del dólar</p>
+        <table class="cot-enc__tabla">
+            <caption class="sr-only">Cotizaciones del dólar: compra y venta de cada serie</caption>
+            <thead>
+                <tr><th scope="col"><span class="sr-only">Serie</span></th><th scope="col">Compra</th><th scope="col">Venta</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var (nombre, serie, informativo) in new[] { ("Oficial", oficial, false), ("Blue", blue, true) })
+                {
+                    var estado = Estado(serie.Estado);
+                    <tr data-serie="@nombre.ToLowerInvariant()">
+                        <th scope="row">
+                            <span class="cot-enc__serie-nombre">@nombre</span>
+                            @if (informativo)
+                            {
+                                <span class="cot-enc__meta">solo informativo</span>
+                            }
+                            else if (serie.Manual)
+                            {
+                                <span class="cot-enc__meta">manual</span>
+                            }
+                        </th>
+                        <td class="cot-enc__importe">@(serie.TieneDato ? "$ " + Importe(serie.Compra) : "—")</td>
+                        <td class="cot-enc__importe">@(serie.Venta is null ? "—" : "$ " + Importe(serie.Venta))</td>
+                    </tr>
+                    <tr class="cot-enc__detalle">
+                        <td colspan="3">
+                            <span class="badge-erp @estado.Clase">@estado.Texto</span>
+                            @if (serie.FechaDatoUtc is { } fecha)
+                            {
+                                <span>dato del <time datetime="@Iso(fecha)">@Fecha(fecha)</time> · @Fuente(serie)</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="cot-enc__nota">El ERP usa el oficial comprador. El blue es solo informativo: no se usa en ninguna operación.</p>
+        @if (puedeVerMoneda)
+        {
+            <a asp-controller="ConfiguracionMoneda" asp-action="Index" class="cot-enc__enlace">Moneda y cotizaciones</a>
+        }
+    </div>
+</details>
