@@ -475,28 +475,6 @@ body:has(.cotz-standalone) #main-content {
    gap: 16px;
 }
 
-.cotz-app .prod-search__row {
-   display: flex;
-   align-items: center;
-   gap: 12px;
-   min-width: 0;
-}
-
-.cotz-app .prod-search__pick {
-   flex: 1 1 0;
-   min-width: 0;
-   font-size: 12.5px;
-   color: var(--cz-text-4);
-   display: flex;
-   align-items: center;
-   gap: 6px;
-   line-height: 1.3;
-}
-
-.cotz-app .prod-search__pick.italic {
-   font-style: italic;
-}
-
 /* ---------- Cart rows (producto agregado) ----------
    Una sola fila con nombre, cantidad, descuento y precio; el subtotal va debajo,
    separado por un divisor. */
@@ -827,24 +805,6 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    margin: 0;
 }
 
-/* Stepper grande (buscador): 36 + 38 + 36 × 40 de alto, como el mockup. */
-.cotz-app .qty-step--lg {
-   flex: 0 0 auto;
-   background: var(--cz-s2);
-   border-radius: 10px;
-}
-
-.cotz-app .qty-step--lg button {
-   width: 36px;
-   height: 40px;
-   font-size: 16px;
-}
-
-.cotz-app .qty-step--lg input {
-   width: 38px !important;
-   font-size: 14px !important;
-}
-
 /* ---------- Cliente: identidad ---------- */
 .cotz-app .cliente-row {
    display: flex;
@@ -1056,17 +1016,6 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    gap: 4px;
 }
 
-.cotz-app .contacto-libre__title {
-   margin: 0;
-
-   font-size: 15px;
-   font-weight: 850;
-   line-height: 1.3;
-
-   color: var(--cz-text);
-   letter-spacing: .1px;
-}
-
 .cotz-app .contacto-libre__description {
    margin: 0;
 
@@ -1137,21 +1086,6 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    color: var(--cz-text-3);
 
    opacity: 1;
-}
-
-
-/* Texto explicativo debajo de los 3 campos */
-
-.cotz-app .contacto-libre__help {
-   grid-column: 1 / -1;
-
-   margin: 2px 0 0;
-
-   font-size: 13.5px;
-   font-weight: 500;
-   line-height: 1.55;
-
-   color: var(--cz-text-2);
 }
 
 
@@ -1362,12 +1296,6 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 .cotz-app .cond-facturar .cond-check {
    font-weight: 700;
    color: var(--cz-text);
-}
-
-.cotz-app .cond-checks {
-   display: flex;
-   flex-direction: column;
-   gap: 10px;
 }
 
 /* Aviso puntual: acento en texto + ícono, sin caja teñida. */
@@ -3198,19 +3126,6 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 
    .cotz-app .cond-pair--anticipo .cond-pair__a {
       flex: 0 0 40%;
-   }
-
-   /* Buscador: el mensaje "producto seleccionado" baja a su propia línea. */
-   .cotz-app .prod-search__row {
-      flex-wrap: wrap;
-   }
-
-   .cotz-app .prod-search__pick {
-      flex-basis: 100%;
-   }
-
-   .cotz-app .prod-search__row .btn-primary {
-      flex: 1 1 auto;
    }
 
    /* Campos a 16px: iOS Safari no hace zoom al enfocar. */

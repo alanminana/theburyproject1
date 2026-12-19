@@ -161,23 +161,6 @@
     background-color: var(--pal-neutral-900);
 }
 
-/* Acciones aún no disponibles: visibles pero explícitamente inactivas. */
-.mc-pending-action {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px dashed var(--pal-neutral-700);
-    border-radius: 0.75rem;
-    color: var(--pal-neutral-400);
-    font-size: 0.875rem;
-    cursor: not-allowed;
-}
-
-.mc-pending-action > span:first-child { display: inline-flex; align-items: center; gap: 0.5rem; }
-
 .mc-credit-table { min-width: 40rem; }
 
 /* En telefono las tablas pasan a tarjetas (erp-table-cards.css). Estos <thead> no tienen controles

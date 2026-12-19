@@ -271,10 +271,6 @@
    que ya trae el mismo box-shadow (color-mix(in srgb, var(--pal-accent) 22%, transparent)). Verificado sin otros
    consumidores en Views/Cliente antes de borrarla. */
 
-.cliente-admin-action {
-    color: var(--pal-neutral-300);
-}
-
 /* .cliente-section sin margin-top propio (ERP-UI-STANDARD §4, patrón sin hero):
    el espaciado bajo la barra superior global ya lo aporta el padding-top de
    .cliente-index; sumar otro acá duplicaba el gap una vez retirado el header
@@ -1146,77 +1142,12 @@ select.field {
 
 /* ============================================================
    Horizontal scroll affordance
+   Las reglas compartidas viven en horizontal-scroll-affordance.css, que
+   _ClienteModuleStyles carga después de esta hoja. Acá queda lo propio.
    ============================================================ */
 
-[data-oc-scroll-hint][hidden],
-[data-oc-scroll-fade][hidden] {
-    display: none !important;
-}
-
-[data-oc-scroll],
-[data-oc-scroll-shell] {
+[data-oc-scroll] {
     position: relative;
-}
-
-[data-oc-scroll-region] {
-    overflow-x: auto;
-    overflow-y: hidden;
-    scroll-behavior: smooth;
-    scrollbar-gutter: var(--oc-scrollbar-gutter, stable);
-    scrollbar-width: thin;
-    scrollbar-color: var(--oc-scroll-thumb, var(--pal-neutral-600)) var(--oc-scroll-track, color-mix(in srgb, var(--pal-neutral-925) 35%, transparent));
-}
-
-[data-oc-scroll-region]:focus-visible {
-    outline: 2px solid var(--oc-scroll-focus, color-mix(in srgb, var(--pal-info-400) 85%, transparent));
-    outline-offset: 3px;
-}
-
-[data-oc-scroll-region]::-webkit-scrollbar {
-    height: var(--oc-scrollbar-height, 0.65rem);
-}
-
-[data-oc-scroll-region]::-webkit-scrollbar-track {
-    background: var(--oc-scroll-track, color-mix(in srgb, var(--pal-neutral-925) 35%, transparent));
-    border-radius: 999px;
-}
-
-[data-oc-scroll-region]::-webkit-scrollbar-thumb {
-    background: var(--oc-scroll-thumb, var(--pal-neutral-600));
-    border-radius: 999px;
-}
-
-[data-oc-scroll-region]::-webkit-scrollbar-thumb:hover {
-    background: var(--oc-scroll-thumb-hover, var(--pal-neutral-500));
-}
-
-/* [data-oc-scroll-table]{min-width:var(--cliente-table-min)} eliminada: esta regla
-   nunca se aplicaba. horizontal-scroll-affordance.css define el MISMO selector con
-   min-width:var(--oc-scroll-min-width, auto) y se carga después (mismo archivo
-   _ClienteModuleStyles.cshtml), con idéntica especificidad — siempre ganaba esa,
-   y como Cliente nunca seteaba --oc-scroll-min-width, resolvía a "auto" (piso 0,
-   confirmado con getComputedStyle en vivo). Fix real: setear --oc-scroll-min-width
-   en el contenedor [data-oc-scroll] del Index (mismo mecanismo que ya usa
-   Proveedor/Index_tw.cshtml), referenciando --cliente-table-min como única fuente
-   de verdad en vez de duplicar el valor. */
-
-[data-oc-scroll-fade] {
-    position: absolute;
-    top: 0;
-    bottom: var(--oc-scroll-fade-bottom, 0);
-    width: var(--oc-scroll-fade-width, 2rem);
-    pointer-events: none;
-    z-index: 1;
-}
-
-[data-oc-scroll-fade="left"] {
-    left: 0;
-    background: linear-gradient(to right, var(--oc-scroll-fade-dark), transparent);
-}
-
-[data-oc-scroll-fade="right"] {
-    right: 0;
-    background: linear-gradient(to left, var(--oc-scroll-fade-dark), transparent);
 }
 
 .scroll-hint {
@@ -1564,21 +1495,6 @@ select.field {
     color: var(--pal-danger-300);
 }
 
-/* Menú "Más" del header: a diferencia de los menús de fila (que abren hacia
-   arriba para no salirse de la tabla), este vive arriba de la página y debe
-   abrir hacia abajo. Mismo componente visual (.cliente-row-menu__content),
-   solo cambia el punto de anclaje. */
-.cliente-more-menu {
-    display: inline-block;
-}
-
-.cliente-more-menu__content.cliente-row-menu__content {
-    top: calc(100% + 0.25rem);
-    bottom: auto;
-    right: 0;
-    min-width: 11rem;
-}
-
 /* ============================================================
    Progress bars
    ============================================================ */
@@ -1696,14 +1612,6 @@ select.field {
     font-size: 1.05rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-}
-
-.cliente-card-credit {
-    margin-top: 0.85rem;
-}
-
-.cliente-card-bar {
-    margin-top: 0.55rem;
 }
 
 .cliente-card-actions {
@@ -2387,16 +2295,6 @@ select.field {
     background: var(--pal-success-500);
 }
 
-.pips .pip.on-warn {
-    border-color: transparent;
-    background: var(--pal-warning-500);
-}
-
-.pips .pip.on-bad {
-    border-color: transparent;
-    background: var(--pal-danger-500);
-}
-
 /* ============================================================
    Documents / help / placeholder
    ============================================================ */
@@ -2815,11 +2713,6 @@ select.field {
         text-align: center;
     }
 
-    .head-actions .cliente-primary-action,
-    .head-actions .cliente-admin-action {
-        grid-column: 1 / -1;
-    }
-
     .cliente-list-head {
         align-items: stretch;
         flex-direction: column;
@@ -2991,11 +2884,6 @@ select.field {
         grid-template-columns: 1fr;
     }
 
-    .head-actions .cliente-primary-action,
-    .head-actions .cliente-admin-action {
-        grid-column: auto;
-    }
-
     .cliente-card-actions {
         grid-template-columns: 1fr;
     }
@@ -3039,25 +2927,6 @@ select.field {
 
     .btn {
         padding-inline: 0.75rem;
-    }
-}
-
-/* ============================================================
-   Reduced motion
-   ============================================================ */
-
-@media (prefers-reduced-motion: reduce) {
-    [data-oc-scroll-region] {
-        scroll-behavior: auto;
-    }
-
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.001ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: 0.001ms !important;
     }
 }
 

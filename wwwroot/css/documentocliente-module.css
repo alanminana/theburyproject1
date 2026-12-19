@@ -61,19 +61,6 @@
    INDEX HEADER / ACTIONS
    ───────────────────────────────────────────────────────────── */
 
-.documento-index-header-actions {
-    display: flex;
-    width: 100%;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.documento-index-header-action {
-    width: 100%;
-    min-height: 2.75rem;
-    justify-content: center;
-}
-
 .documento-index-filter-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -932,15 +919,6 @@
    ───────────────────────────────────────────────────────────── */
 
 @media (min-width: 640px) {
-    .documento-index-header-actions {
-        width: auto;
-        flex-direction: row;
-        align-items: center;
-    }
-
-    .documento-index-header-action {
-        width: auto;
-    }
 
     .documento-index-row-action {
         width: 2.25rem;

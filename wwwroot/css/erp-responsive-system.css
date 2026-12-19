@@ -5,7 +5,6 @@
 
    Alcance de este archivo (capa de ESTRUCTURA de página):
      · shells / anchos máximos centrados
-     · tipografía base de tabla (.erp-table)
      · ajustes mobile transversales (alto del shell, inputs, targets táctiles)
 
    NO duplica la capa de COMPONENTES de shared-components.css (cards, filtros,
@@ -18,11 +17,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 :root {
-    /* Anchos de shell. -md (1120) replica el .shell legacy de
-       cliente/credito/caja → futura migración 1:1. */
-    --erp-shell-sm: 960px;
-    --erp-shell-md: 1120px;
-    --erp-shell-lg: 1280px;
+    /* Ancho del shell -xl (.erp-page-shell-xl). */
     --erp-shell-xl: 1480px;
 }
 
@@ -38,27 +33,7 @@
     width: 100%;
     margin-inline: auto;
 }
-
-.erp-page-shell-sm { max-width: var(--erp-shell-sm); }
-.erp-page-shell-md { max-width: var(--erp-shell-md); }
-.erp-page-shell-lg { max-width: var(--erp-shell-lg); }
 .erp-page-shell-xl { max-width: var(--erp-shell-xl); }
-
-/* Fluido: ocupa todo el ancho disponible, sin tope.
-   Útil para tableros muy densos que sí quieren los 1920/2560. */
-.erp-page-shell-fluid { max-width: 100%; }
-
-/* ══════════════════════════════════════════════════════════════
-   2. TABLA — helper complementario
-   Superficie = .table-erp-wrapper · Scroll = [data-oc-scroll-*].
-   ══════════════════════════════════════════════════════════════ */
-
-.erp-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.875rem;
-    color: var(--pal-neutral-200);
-}
 
 /* ==========================================================================
    MOBILE-DEBT-01 — deuda mobile transversal (auditoria 2026-09-20)

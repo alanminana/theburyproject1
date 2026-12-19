@@ -33,10 +33,9 @@
 
    GLOBAL-UI-01.1: el scope anterior (main.shell .hidden + .cp-shell .hidden + IDs de
    ConfiguracionPago) era más amplio de lo necesario y parte de él era código muerto:
-   ConfiguracionPago/CreditoPersonal_tw referencia <partial name="_CreditoModuleStyles" /> sin
-   calificar, que en Razor resuelve contra Views/Shared/_CreditoModuleStyles.cshtml (un <style>
-   inline distinto, sin relación con este archivo) y NO contra Views/Credito/_CreditoModuleStyles;
-   confirmado en vivo: credito-module.css no aparece en document.styleSheets en esa página, así
+   ConfiguracionPago/CreditoPersonal_tw no carga esta hoja (su parcial homónimo de Views/Shared, sin
+   relación con este archivo, se retiró el 2026-12-19 por no tener reglas en uso); confirmado en vivo:
+   credito-module.css no aparece en document.styleSheets en esa página, así
    que ".cp-shell .hidden" y "#m-perfil.hidden, #m-cuota.hidden" nunca podían matchear nada. Esos
    modales (class="hidden fixed inset-0 z-50 cp-modal-bg flex ...") ya quedan en display:none con
    el .hidden normal de Tailwind (confirmado con getComputedStyle).
@@ -124,13 +123,6 @@ header.topbar input[type="checkbox"],
   z-index: 40;
 }
 
-.topbar-inner {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  height: 56px;
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -138,16 +130,6 @@ header.topbar input[type="checkbox"],
   font-weight: 600;
   color: var(--pal-white);
   font-size: .95rem;
-}
-
-.brand-badge {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--pal-accent-800), var(--pal-accent));
-  display: grid;
-  place-items: center;
-  color: var(--pal-on-accent);
 }
 
 .breadcrumb {
@@ -777,29 +759,6 @@ select.field {
   border-radius: 6px;
 }
 
-/* ---------- Detalles colapsables nuevos del fragmento embebido (VENTA-CREDITO-
-   ARQUITECTURA-VISUAL-01) — mini-resumen "Ver detalle financiero" y semáforo "Ver
-   evaluación". Sólo existen en el fragmento inyectado dentro del wizard de Venta
-   ([data-credito-config-embedded]): la página standalone no los tiene, así que no se
-   generaliza a la raíz [data-credito-config] compartida. Mismo tratamiento visual que
-   [data-plan-cuotas-detalle] de arriba. */
-[data-credito-config-embedded] [data-plan-detalle-financiero] summary,
-[data-credito-config-embedded] [data-semaforo-detalle] summary {
-  cursor: pointer;
-}
-
-[data-credito-config-embedded] [data-plan-detalle-financiero] summary::marker,
-[data-credito-config-embedded] [data-semaforo-detalle] summary::marker {
-  color: var(--muted-2);
-}
-
-[data-credito-config-embedded] [data-plan-detalle-financiero] summary:focus-visible,
-[data-credito-config-embedded] [data-semaforo-detalle] summary:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
 /* ---------- Empty state ---------- */
 .empty {
   text-align: center;
@@ -1402,16 +1361,6 @@ select.field {
   border-color: transparent;
 }
 
-.pips .pip.on-warn {
-  background: var(--pal-warning-500);
-  border-color: transparent;
-}
-
-.pips .pip.on-bad {
-  background: var(--pal-danger-500);
-  border-color: transparent;
-}
-
 /* ---------- Aptitud hero state ---------- */
 .apt-card {
   border-radius: 14px;
@@ -1602,17 +1551,6 @@ select.field {
 .filters .field-icon {
   flex: 1;
   min-width: 200px;
-}
-
-.credito-index-head {
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.credito-index-head .head-actions {
-  width: 100%;
-  justify-content: flex-end;
-  align-items: center;
 }
 
 .credito-filterbar {
@@ -1827,13 +1765,6 @@ select.field {
 }
 
 @media(max-width:760px) {
-  .credito-index-head .head-actions {
-    justify-content: stretch;
-  }
-
-  .credito-index-head .head-actions .btn {
-    flex: 1;
-  }
 
   .credito-filterbar__main,
   .credito-filterbar__advanced {
@@ -2235,21 +2166,9 @@ select.field {
   white-space: nowrap;
 }
 
-.credit-amount {
-  min-width: 0;
-  text-align: right;
-}
-
 .credit-panel-amount {
   min-width: 96px;
   text-align: right;
-}
-
-.credit-action {
-  width: 36px;
-  min-width: 36px;
-  padding: .35rem;
-  justify-self: end;
 }
 
 .credit-cuotas {
@@ -2345,10 +2264,6 @@ select.field {
   padding: .5rem .7rem;
   border-top: 1px solid var(--line);
   vertical-align: middle;
-}
-
-.cuota-tbl tbody tr.is-sel {
-  background: color-mix(in srgb, var(--pal-accent) 8%, transparent);
 }
 
 .cuota-tbl tbody tr.is-venc {
@@ -2500,116 +2415,6 @@ select.field {
   margin: 0;
 }
 
-/* ---------- Plan de cuotas (simulador) ---------- */
-.plan-tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: .84rem;
-}
-
-.plan-tbl thead th {
-  background: color-mix(in srgb, var(--pal-neutral-925) 60%, transparent);
-  color: var(--muted);
-  font-size: var(--erp-fs-min, 0.75rem);
-  text-transform: uppercase;
-  letter-spacing: .05em;
-  font-weight: 600;
-  padding: .6rem .9rem;
-  text-align: right;
-}
-
-.plan-tbl thead th:first-child {
-  text-align: left;
-}
-
-.plan-tbl tbody td {
-  padding: .55rem .9rem;
-  border-top: 1px solid var(--line);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.plan-tbl tbody td:first-child {
-  text-align: left;
-}
-
-.plan-tbl tfoot td {
-  padding: .65rem .9rem;
-  border-top: 2px solid var(--line-2);
-  font-weight: 600;
-  color: var(--pal-white);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.plan-tbl tfoot td:first-child {
-  text-align: left;
-  color: var(--muted);
-}
-
-/* ---------- Selector de método (cards radio) ---------- */
-.radio-cards {
-  display: grid;
-  gap: .6rem;
-}
-
-.radio-card {
-  display: flex;
-  gap: .75rem;
-  align-items: flex-start;
-  padding: .85rem 1rem;
-  border-radius: 11px;
-  border: 1px solid var(--line-2);
-  background: var(--bg-elev);
-  cursor: pointer;
-  transition: all .15s;
-}
-
-.radio-card:hover {
-  border-color: var(--pal-neutral-700);
-}
-
-.radio-card.is-sel {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--pal-accent) 7%, transparent);
-}
-
-.radio-card .rc-dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  border: 2px solid var(--line-2);
-  flex-shrink: 0;
-  margin-top: .1rem;
-  display: grid;
-  place-items: center;
-}
-
-.radio-card.is-sel .rc-dot {
-  border-color: var(--primary);
-}
-
-.radio-card.is-sel .rc-dot::after {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--primary);
-}
-
-.radio-card .rc-title {
-  font-weight: 600;
-  color: var(--pal-white);
-  font-size: .88rem;
-}
-
-.radio-card .rc-sub {
-  font-size: var(--erp-fs-min, 0.75rem);
-  color: var(--muted-2);
-  margin-top: .15rem;
-  line-height: 1.4;
-}
-
 /* ---------- Mini fila de cuota vencida (tab moras / lista) ---------- */
 .mora-row {
   display: flex;
@@ -2712,39 +2517,6 @@ select.field {
 
 .credito-cliente-panel-slide-in {
   animation: creditoSlideInRight .24s cubic-bezier(.16, 1, .3, 1) both;
-}
-
-.credito-input,
-.credito-select {
-  width: 100%;
-  padding: .6rem .8rem;
-  background: var(--bg-elev);
-  border: 1px solid var(--line-2);
-  border-radius: 9px;
-  font-size: .9rem;
-  color: var(--text);
-  font-family: inherit;
-  transition: border .15s, box-shadow .15s;
-}
-
-.credito-input:focus,
-.credito-select:focus {
-  border-color: var(--primary);
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 20%, transparent);
-}
-
-.credito-input::placeholder {
-  color: var(--erp-fg-4, var(--pal-neutral-450));
-}
-
-.credito-select {
-  appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right .65rem center;
-  padding-right: 2.25rem;
-  cursor: pointer;
 }
 
 [data-credito-header-actions],

@@ -29,7 +29,6 @@
 
 [data-notas-root] [data-notas-status] { min-height: 1rem; font-size: 11px; }
 [data-notas-root] .notas-meta { font-size: 10px; }
-[data-notas-root] .notas-hechas-label { font-size: 11px; }
 [data-notas-root] .notas-texto { white-space: pre-wrap; }
 
 [data-notas-root] .notas-tipo-btn {
