@@ -512,6 +512,26 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Equal(25m, enBd.CostoEnvio);
     }
 
+    [Theory]
+    [InlineData("-79228162514264337593543950335")]
+    [InlineData("79228162514264337593543950335")]
+    public async Task CreateAjax_OcultoEnElExtremoDeDecimal_GuardaElCostoResueltoSinDesbordar(string oculto)
+    {
+        // Segunda revisión Codex: el oculto solo se compara; restarlo del costo resuelto desbordaba (HTTP 500).
+        ConcederPermisoCostoEnvio();
+        var vm = await CrearProductoViewModelParaCrearAsync();
+        vm.PrecioCompra = decimal.Parse(oculto, System.Globalization.CultureInfo.InvariantCulture);
+        vm.PrecioCompraTotalConIva = 1000m;
+        vm.PrecioVenta = 1500m;
+
+        var result = await _controller.CreateAjax(vm) as JsonResult;
+
+        var doc = ParseJson(result!.Value);
+        Assert.True(doc.RootElement.GetProperty("success").GetBoolean(), doc.RootElement.ToString());
+        var id = doc.RootElement.GetProperty("entity").GetProperty("id").GetInt32();
+        Assert.Equal(1000m, (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == id)).PrecioCompra);
+    }
+
     [Fact]
     public async Task CreateAjax_SinPermisoCostoEnvio_ElEnvioIgnoradoNoEntraAlCosto()
     {

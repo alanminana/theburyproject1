@@ -3522,7 +3522,8 @@ acotada de pantallas cerradas: se conservó el diseño aprobado y solo cambió l
 calculados antes y después en 15 pantallas y 5 viewports (1440, 1280, 768, 390 y 360): solo aparecieron los cambios buscados.
 Recorridos dirigidos de H-QA02 en los 5 viewports y avisos flotantes a 1920, 1440, 1280, 768, 390 y 360. Sin desborde horizontal
 ni errores de consola. Revisión independiente de Codex: dos hallazgos medios, corregidos (margen negativo y validación del
-costo enviado).
+costo enviado). La segunda revisión, sobre el delta, encontró que un oculto manipulado en el extremo de `decimal` desbordaba
+la comparación con el costo resuelto (HTTP 500); corregido.
 
 **Estados validados:** edición del producto sin cambiar precios, con un gasto agregado, guardada otra vez sin cambios y con el
 gasto quitado (costo verificado en la base en cada paso); venta bajo el costo con gastos mayores al costo guardado; aviso de

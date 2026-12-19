@@ -651,7 +651,10 @@ namespace TheBuryProject.Controllers
                 return "El costo real (compra con IVA, envío, percepciones y otros costos) no puede superar " +
                        MontoArgentinoAttribute.Maximo.ToString("N0", CultureInfo.GetCultureInfo("es-AR")) + ".";
 
-            if (Math.Abs(costoReal - vm.PrecioCompra) >= 0.01m)
+            // El oculto ya no se valida (IgnorarValidacionDelCostoEnviado): fuera de rango solo se registra, sin
+            // restarlo del costo resuelto, porque un extremo de decimal desborda la resta.
+            var ocultoFueraDeRango = vm.PrecioCompra < 0m || vm.PrecioCompra > MontoArgentinoAttribute.Maximo;
+            if (ocultoFueraDeRango || Math.Abs(costoReal - vm.PrecioCompra) >= 0.01m)
             {
                 _logger.LogWarning(
                     "Producto {Id}: el costo real enviado ({Enviado}) no coincide con sus componentes; se guarda {Resuelto}",

@@ -134,6 +134,9 @@ public class ProductoCostoRealHttpTests : IClassFixture<CustomWebApplicationFact
     [Theory]
     [InlineData("21000000")] // supera el máximo: con gastos históricos mayores al costo, el JS suma más que lo guardado
     [InlineData("abc")]
+    // Segunda revisión Codex: los extremos de decimal no pueden desbordar la comparación con el costo resuelto (antes, 500).
+    [InlineData("-79228162514264337593543950335")]
+    [InlineData("79228162514264337593543950335")]
     public async Task SinPreciosApply_OcultoInvalidoConComponentesSinCambios_GuardaYConservaElCosto(string oculto)
     {
         // Revisión Codex: el oculto PrecioCompra solo se compara cuando llega la compra con IVA. Antes, su validación
