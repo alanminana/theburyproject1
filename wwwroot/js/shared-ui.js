@@ -78,19 +78,33 @@ TheBury.autoDismissToasts = function (delay) {
         warning: { cls: 'alert-erp-warning', icon: 'warning',      role: 'alert'  }
     };
 
+    // Los avisos se apilan en una región fija, abajo a la derecha: guardar un producto bajo el costo emite el
+    // éxito y la advertencia seguidos y, cada uno con su propia posición fija, se superponían. El id no empieza
+    // con "toast-" para que autoDismissToasts no la descarte junto con los avisos.
+    function region() {
+        var r = document.getElementById('avisos-flotantes');
+        if (!r) {
+            r = document.createElement('div');
+            r.id = 'avisos-flotantes';
+            r.className = 'fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2';
+            document.body.appendChild(r);
+        }
+        return r;
+    }
+
     document.addEventListener('catalogo:toast', function (e) {
         var detail = e.detail || {};
         var v = TIPOS[detail.type] || TIPOS.success;
 
         var div = document.createElement('div');
-        div.className = 'toast-msg alert-erp ' + v.cls + ' fixed bottom-4 right-4 z-[60] shadow-lg';
+        div.className = 'toast-msg alert-erp ' + v.cls + ' shadow-lg';
         div.setAttribute('role', v.role);
         var icono = document.createElement('span');
         icono.className = 'material-symbols-outlined';
         icono.textContent = v.icon;
         div.appendChild(icono);
         div.appendChild(document.createTextNode(detail.message || ''));
-        document.body.appendChild(div);
+        region().appendChild(div);
 
         TheBury.autoDismissToasts(4000);
     });

@@ -3,6 +3,8 @@
  * P0-4 y P0-6 (auditoría frontend 2026-12-18), con los JS reales en una página sintética:
  *   - P0-4: el aviso del evento 'catalogo:toast' lo muestra shared-ui.js (cargado en todo el layout), no solo
  *     Catálogo. ticket-panel.js (también global) lo usa para sus errores, que antes no se veían en /Ticket.
+ *     Los avisos se apilan en una región fija (#avisos-flotantes): el éxito y la advertencia de un guardado bajo el
+ *     costo llegan seguidos y, con una posición fija cada uno, se superponían.
  *   - P0-6: el panel de filtros colapsable de module-index.js mantiene aria-expanded igual al estado visible.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js avisos-y-filtros-compartidos
@@ -13,13 +15,15 @@ const path = require('path');
 
 const ORIGIN = 'http://harness.test';
 const JS_DIR = path.join(__dirname, '..', 'wwwroot', 'js');
+const CSS_DIR = path.join(__dirname, '..', 'wwwroot', 'css');
 
 /** @param {import('playwright/test').Page} page @param {string} body @param {string[]} scripts */
 async function preparar(page, body, scripts) {
     const tags = scripts.map(s => `<script src="${ORIGIN}/${s}"></script>`).join('\n');
     await page.route(ORIGIN + '/**', route => {
         const p = new URL(route.request().url()).pathname;
-        if (p === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html><head><meta charset="utf-8"></head><body>${body}${tags}</body></html>` });
+        if (p === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${ORIGIN}/css/tailwind.css"></head><body>${body}${tags}</body></html>` });
+        if (p.startsWith('/css/')) return route.fulfill({ contentType: 'text/css; charset=utf-8', body: fs.readFileSync(path.join(CSS_DIR, p.slice(5)), 'utf8') });
         return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(JS_DIR, p.slice(1)), 'utf8') });
     });
     await page.goto(ORIGIN + '/');
@@ -62,6 +66,29 @@ test.describe('P0-4: avisos del evento catalogo:toast fuera de Catálogo', () =>
         await preparar(page, '', ['shared-ui.js', 'catalogo-index.js']);
         await avisar(page, { message: 'Producto actualizado', type: 'success' });
         await expect(page.locator('.toast-msg')).toHaveCount(1);
+    });
+
+    test('dos avisos seguidos se apilan en la región sin superponerse', async ({ page }) => {
+        await preparar(page, '', ['shared-ui.js']);
+        await avisar(page, { message: 'Producto actualizado exitosamente', type: 'success' });
+        await avisar(page, { message: 'El precio de venta quedó por debajo del costo: se vende con pérdida.', type: 'warning' });
+        const avisos = page.locator('#avisos-flotantes > .toast-msg');
+        await expect(avisos).toHaveCount(2);
+        const [a, b] = await avisos.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
+        expect(a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+        const r = await page.locator('#avisos-flotantes').evaluate(el => ({ pos: getComputedStyle(el).position, right: innerWidth - el.getBoundingClientRect().right }));
+        expect(r).toEqual({ pos: 'fixed', right: 16 });
+    });
+
+    test('la región sobrevive al cierre automático y el aviso siguiente se vuelve a ver', async ({ page }) => {
+        await preparar(page, '', ['shared-ui.js']);
+        await page.clock.install();
+        await avisar(page, { message: 'Primero', type: 'success' });
+        await page.clock.runFor(6000);
+        await expect(page.locator('.toast-msg')).toHaveCount(0);
+        await expect(page.locator('#avisos-flotantes')).toHaveCount(1);
+        await avisar(page, { message: 'Segundo', type: 'error' });
+        await expect(page.locator('#avisos-flotantes > .toast-msg')).toHaveText(/Segundo/);
     });
 
     test('ticket-panel.js emite sus errores por el evento compartido', async () => {
