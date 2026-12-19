@@ -101,6 +101,7 @@ propietario; tabla inicial y `ERP-UI-STANDARD.md` §15 bis) reabrió solo navega
   (`## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)`) y la baja de proveedor bloqueada por cheques se validó en navegador en la previsualización de aceptación. Queda
   la observación O-1 (cheques a proveedores) de `docs/agentes/STATE.md` §3; O-2 (advertencia del asistente de venta) se corrigió
   el 2026-12-19 (`## Simplificación de frontend, O-2 y sin-internet (2026-12-19)`).
+- Cambio transversal de color y bordes de campos (no cambia estados de pantalla): `## Paleta y bordes de campos en toda la web (2026-12-19)`.
 - Abiertos en el último registro: recargo de `Venta/Details` contra el comprobante (`### Correcciones finales`), Excel de
   Movimientos valorizados (`## Cierre de integridad`), Dashboard y unidades con serie (`## Integridad de datos`).
 

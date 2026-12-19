@@ -728,7 +728,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    border-radius: 7px !important;
    font-size: 12.5px !important;
    background-color: var(--cz-field-bg) !important;
-   border-color: var(--cz-line) !important;
+   border-color: var(--pal-field-border) !important;
 }
 
 .cotz-app input.mini[type="number"]:focus {
@@ -1075,7 +1075,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 
    color: var(--cz-text) !important;
 
-   border-color: var(--cz-line-2) !important;
+   border-color: var(--pal-field-border) !important;
    border-radius: 9px !important;
 }
 
@@ -1375,7 +1375,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    padding-bottom: 9px !important;
    border-radius: 8px !important;
    background-color: var(--cz-field-bg) !important;
-   border-color: var(--cz-line) !important;
+   border-color: var(--pal-field-border) !important;
    font-size: 13.5px !important;
    color: var(--cz-text) !important;
 }

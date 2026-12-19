@@ -72,6 +72,19 @@ body {
 }
 input::placeholder, textarea::placeholder { color: var(--erp-fg-4); opacity: 1; }
 
+/* Borde de campos visible (>= 3:1). Sin capa, para ganar a las utilidades border-* de Tailwind;
+   foco, error y deshabilitado conservan su propio color. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="submit"], [type="button"]):not(:focus, :disabled, [aria-invalid="true"], .input-validation-error, .border-red-500, .border-transparent),
+select:not(:focus, :disabled, [aria-invalid="true"], .input-validation-error, .border-red-500, .border-transparent),
+textarea:not(:focus, :disabled, [aria-invalid="true"], .input-validation-error, .border-red-500, .border-transparent) {
+    border-color: var(--pal-field-border);
+}
+/* Campos rellenos sin borde propio (border-none + fondo en el mismo campo): se les dibuja uno.
+   Los que están dentro de una caja con borde no llevan fondo propio y quedan igual. */
+:is(input, select, textarea).border-none:is(.bg-slate-800, .bg-slate-900, .bg-slate-950):not(:focus, :disabled, [aria-invalid="true"], .input-validation-error) {
+    border: 1px solid var(--pal-field-border);
+}
+
 /* Texto sobre fondo dorado sólido: el blanco daba 1.6:1. Se usa la misma tinta oscura de .btn-erp-primary. */
 @layer utilities {
     .bg-primary.text-white,
@@ -86,6 +99,6 @@ input::placeholder, textarea::placeholder { color: var(--erp-fg-4); opacity: 1; 
    (amber-500 2.1, orange-500 2.8, emerald-500 2.5, amber-600 3.2, emerald-600 3.8). */
 @layer utilities {
     .bg-amber-500.text-white, .bg-amber-600.text-white,
-    .bg-orange-500.text-white, .bg-emerald-500.text-white { color: var(--pal-on-accent); }
-    .bg-emerald-600.text-white { background-color: var(--pal-success-700); }
+    .bg-orange-500.text-white, .bg-emerald-500.text-white,
+    .bg-emerald-600.text-white { color: var(--pal-on-accent); }
 }

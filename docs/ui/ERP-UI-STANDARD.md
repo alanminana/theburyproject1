@@ -187,6 +187,9 @@ Mínimo exigible en toda pantalla:
 - nombres accesibles en botones con solo ícono (`aria-label` o `title`);
 - paginación y modales accesibles según §9 y §10;
 - no crear controles falsamente interactivos o deshabilitados sin motivo comunicado.
+- borde de campos con `--pal-field-border` (>= 3:1); la regla global está en `theme-ml.css` y `standalone-tokens.css`, no
+  redeclarar un borde más tenue en el CSS de módulo;
+- acento (lima), éxito (esmeralda) e info (celeste) son colores distintos: no usar uno en lugar de otro.
 
 ## 12. CSS
 
