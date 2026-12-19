@@ -3530,7 +3530,9 @@ error en Tickets y en Catálogo; éxito y advertencia juntos; panel de filtros p
 desplegado; venta con unidad y serie; unidad vendida con su número de venta enlazado; asistente sin unidad elegida, con unidad
 elegida y al quitar la elección.
 
-**No validada en navegador:** el alta de producto desde el modal (cubierta por pruebas de controlador y HTTP).
+**Alta de producto desde el modal:** la valida en navegador la spec `e2e/producto-alta-modal.spec.js`, que corre en el job
+Playwright del CI contra la app real con SQL Server. El modal calcula el costo real, el servidor guarda ese costo, el aviso de
+éxito sale en la región compartida y editar después solo la descripción conserva el costo.
 
 **Observaciones preexistentes, sin corregir:**
 - A 1280 y 768 px la columna del producto de `Venta/Details` ya era angosta: el código de la unidad corta en los guiones.
