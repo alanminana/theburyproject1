@@ -169,13 +169,16 @@ append_release_record() { # append_release_record "campo1=valor1" "campo2=valor2
 # (anterior a A10, o de antes de la dolarizacion) NO la declara: si la base ya tiene operaciones en dolares, volver a ella dejaria datos que no
 # sabe leer (creditos, cobros, ventas, cajas) y que podria mostrar o cobrar mal. El script no ofrece forma de saltearse esta guarda.
 DP_LABEL_DOLARES="com.theburyproject.dolares.soporte"
+# Soporte minimo (tanda de permisos de dolares, 2026-12-19): una imagen con soporte 1 (A10) cerraria la caja en dolares de una base con operaciones
+# creadas por permisos (sin la autorizacion general): un cobro pendiente no se podria resolver y la caja no cerraria. Solo se sube, nunca se baja.
+DP_SOPORTE_DOLARES_MINIMO=2
 DP_DETECTAR_DOLARES_SQL="${REPO_DIR:-.}/scripts/sql/dolarizacion-detectar-operaciones.sql"
 
-# imagen_soporta_dolares <imagen> -> 0 si la imagen declara soporte de dolares (etiqueta numerica >= 1)
+# imagen_soporta_dolares <imagen> -> 0 si la imagen declara soporte de dolares suficiente (etiqueta numerica >= DP_SOPORTE_DOLARES_MINIMO)
 imagen_soporta_dolares() {
   local v
   v=$(docker image inspect --format "{{ index .Config.Labels \"$DP_LABEL_DOLARES\" }}" "$1" 2>/dev/null || true)
-  [[ "$v" =~ ^[0-9]+$ ]] && (( 10#$v >= 1 ))
+  [[ "$v" =~ ^[0-9]+$ ]] && (( 10#$v >= DP_SOPORTE_DOLARES_MINIMO ))
 }
 
 # dp_env_value <clave> -> valor de DP_ENV_FILE sin comillas
@@ -203,7 +206,7 @@ decidir_rollback_dolares() {
   fi
   (( 10#$total == 0 )) && return 0
   (( soporta == 1 )) && return 0
-  echo "la base ya tiene $total registro(s) en dolares (creditos, cobros, ventas, caja o precios) y la imagen destino no declara soporte de dolares ($DP_LABEL_DOLARES)"
+  echo "la base ya tiene $total registro(s) en dolares (creditos, cobros, ventas, caja o precios) y la imagen destino no declara soporte de dolares suficiente ($DP_LABEL_DOLARES >= $DP_SOPORTE_DOLARES_MINIMO)"
   return 1
 }
 

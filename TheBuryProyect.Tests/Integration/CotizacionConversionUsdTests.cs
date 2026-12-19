@@ -34,19 +34,17 @@ public sealed class CotizacionConversionUsdTests : IDisposable
             Task.FromResult<CotizacionDeuda?>(new CotizacionDeuda(Compra, Id, DateTime.UtcNow, EstadoCotizacionDolar.Vigente));
     }
 
-    private sealed class Compuerta : ICompuertaDolarizacion
-    {
-        public string? MotivoDeBloqueo(AppDbContext context) => null;
-    }
+    private Usuario _usuario = new();
+    private ICriteriosDolares _criterios = new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba(laboratorio: true);
 
-    private sealed class Usuario : ICurrentUserService
+    private sealed class Usuario(bool pactar = true) : ICurrentUserService
     {
         public string GetUsername() => "vendedor";
         public string GetUserId() => "u-vendedor";
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
         public bool IsInRole(string role) => false;
-        public bool HasPermission(string modulo, string accion) => true;
+        public bool HasPermission(string modulo, string accion) => pactar || $"{modulo}.{accion}" != "ventas.pactardolares";
         public string? GetIpAddress() => "127.0.0.1";
     }
 
@@ -85,10 +83,9 @@ public sealed class CotizacionConversionUsdTests : IDisposable
     private CotizacionConversionService Servicio()
     {
         var numeros = new VentaNumberGenerator(_ctx, NullLogger<VentaNumberGenerator>.Instance);
-        var caja = new CajaDolaresService(_ctx, new Compuerta(), new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance, _cotizacion);
         return new CotizacionConversionService(
-            _ctx, numeros, new PrecioVigenteResolver(_ctx), null!, null!, new Usuario(), new VentaValidator(), null!, null!, null!,
-            NullLogger<CotizacionConversionService>.Instance, new CotizacionPactoProvider(_ctx, _cotizacion), caja);
+            _ctx, numeros, new PrecioVigenteResolver(_ctx), null!, null!, _usuario, new VentaValidator(), null!, null!, null!,
+            NullLogger<CotizacionConversionService>.Instance, new CotizacionPactoProvider(_ctx, _cotizacion), _criterios);
     }
 
     /// <summary>Presupuesto en USD guardado a $ 1.000: 2 × US$ 95,50 (publicado) = $ 191.000.</summary>

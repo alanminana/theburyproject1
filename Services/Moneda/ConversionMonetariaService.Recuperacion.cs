@@ -23,8 +23,9 @@ namespace TheBuryProject.Services.Moneda
             var motivo = (pedido.Motivo ?? string.Empty).Trim();
             if (motivo.Length is < 5 or > 500)
                 return Task.FromResult(ResultadoConversion.Falla("Indicá el motivo de la operación (entre 5 y 500 caracteres)."));
-            if (!actor.EsSuperAdmin || actor.Automatica)
-                return Task.FromResult(ResultadoConversion.Falla("Solo un SuperAdmin puede recuperar una conversión."));
+            if (!actor.TienePermiso || actor.Automatica)
+                return Task.FromResult(ResultadoConversion.Falla(
+                    "Hace falta el permiso de Moneda para recuperar una conversión (moneda.activate)."));
 
             return EnTransaccionExclusivaAsync(pedido.ClaveOperacion, async () =>
             {
@@ -65,8 +66,6 @@ namespace TheBuryProject.Services.Moneda
             if (await _context.ConversionesMonetarias.AsNoTracking().AnyAsync(c => c.Id > original.Id, cancellationToken))
                 bloqueos.Add("Hay conversiones posteriores: solo se puede recuperar la última.");
 
-            if (vuelveADolarizado && _compuerta.MotivoDeBloqueo(_context) is { } compuerta)
-                bloqueos.Add(compuerta);
             await BloquearPorMercadoLibreAsync(bloqueos, cancellationToken);
 
             var estadoActual = new StringBuilder();

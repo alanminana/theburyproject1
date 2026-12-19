@@ -56,21 +56,19 @@ namespace TheBuryProject.Models.Entities
         public decimal VueltoMaximoUsd { get; set; } = 100m;
 
         /// <summary>
-        /// A10 (T1): autorización EXPLÍCITA de ESTA instalación para operar en dólares. Nace en false (cerrada). Solo la cambia
-        /// <c>IInstalacionDolares</c>, un SuperAdmin, con motivo y auditoría; <c>CreditosDolaresSaveGuard</c> rechaza cualquier otro camino de escritura.
-        /// Nunca se deduce del entorno (<c>Environment</c>) ni de una variable de configuración.
+        /// LEGADO (A10, retirada en la tanda de permisos de dólares 2026-12-19): autorización general de la instalación para operar en dólares.
+        /// Ningún código la lee ni la escribe: las operaciones en dólares las gobiernan los permisos de cada módulo (docs/dolarizacion/permisos-y-configuracion.md).
+        /// Las cuatro columnas se conservan sin migración como historial (junto con su auditoría); su retiro físico queda para una tanda de esquema.
         /// </summary>
         public bool InstalacionDolaresAutorizada { get; set; }
 
-        /// <summary>Usuario que dejó la autorización en su estado actual (autorizó o revocó).</summary>
+        /// <summary>LEGADO (A10): usuario que dejó la autorización en su último estado. Solo historial.</summary>
         public string? InstalacionDolaresCambiadaPor { get; set; }
 
+        /// <summary>LEGADO (A10): fecha del último cambio de la autorización. Solo historial.</summary>
         public DateTime? InstalacionDolaresCambiadaUtc { get; set; }
 
-        /// <summary>
-        /// Primera vez que se autorizó (no se borra al revocar). Si no es null, la instalación puede tener operaciones en dólares: revocar cierra lo nuevo
-        /// (precios, otorgar, caja) pero NO impide cobrar lo ya otorgado, igual que deshabilitar el otorgamiento (C-15).
-        /// </summary>
+        /// <summary>LEGADO (A10): primera vez que se autorizó la instalación. Solo historial.</summary>
         public DateTime? InstalacionDolaresPrimeraAutorizacionUtc { get; set; }
     }
 }

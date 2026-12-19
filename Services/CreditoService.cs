@@ -623,12 +623,13 @@ namespace TheBuryProject.Services
                 if (credito == null)
                     return false;
 
-                // Fase 4: modificar un crédito en dólares exige la compuerta abierta; las restricciones de abajo son las mismas que en pesos.
+                // Fase 4: cancelar un crédito en dólares pasa por la compuerta con la operación «anular» (no depende de C-12, de la habilitación ni de
+                // la cotización); las restricciones de abajo son las mismas que en pesos (C-11).
                 if (credito.Modalidad == ModalidadCredito.Dolares)
                 {
                     if (_compuertaDolares is null)
-                        throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
-                    await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
+                        throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
+                    await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Anular);
                 }
 
                 // Mismo gate que la UI: un crédito terminal no se cancela (evita pisar la fecha de
@@ -2879,11 +2880,11 @@ namespace TheBuryProject.Services
         {
             // C-15: permiso específico del usuario autenticado (nunca un campo del formulario), habilitación global de un SuperAdmin y plan habilitado.
             if (_habilitacionDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
             if (await _habilitacionDolares.MotivoParaOtorgarAsync(cmd.CantidadCuotas) is { } motivoHabilitacion)
                 throw new CreditoDolarizadoNoHabilitadoException(motivoHabilitacion);
             if (_compuertaDolares is null || _cotizacionesDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
 
             await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
 
@@ -2932,7 +2933,7 @@ namespace TheBuryProject.Services
             if (venta.CotizacionPactada is not { } cotizacion || venta.CotizacionPactadaId is not { } cotizacionId || venta.TotalPactadoUsd is not { } totalUsd)
                 throw RechazoPactoUsd("La venta en dólares no tiene su pacto completo: abrila y guardala otra vez antes de financiarla.");
             if (_cotizacionesDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
 
             // Ninguna carga manual de cotización se intercala entre esta comprobación y el guardado.
             await MonedaBloqueo.TomarAsync(_context, MonedaBloqueo.CargaManual);

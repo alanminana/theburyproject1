@@ -75,7 +75,7 @@ namespace TheBuryProject.Controllers
             {
                 var resultado = await _conversiones.RecuperarAsync(
                     new PedidoRecuperacion(id, pedido.Huella!, pedido.ClaveOperacion, pedido.Motivo!),
-                    Actor(), cancellationToken);
+                    Actor(TipoConversionMonetaria.Reversion), cancellationToken);
 
                 if (resultado.Exitoso)
                 {
@@ -124,11 +124,11 @@ namespace TheBuryProject.Controllers
                     conversion, items, total, pagina, FilasPorPagina));
         }
 
+        // D-13 integrado a permisos (2026-12): activar, revertir y recuperar exigen moneda.activate; revaluar, moneda.revalue. Sin chequeo de rol fijo.
         private bool PuedeEjecutar(TipoConversionMonetaria tipo) =>
-            User.IsInRole(Roles.SuperAdmin)
-            && User.TienePermiso("moneda", tipo == TipoConversionMonetaria.Revaluacion ? "revalue" : "activate");
+            User.TienePermiso("moneda", tipo == TipoConversionMonetaria.Revaluacion ? "revalue" : "activate");
 
-        private ActorConversion Actor() => new(User.Identity?.Name ?? "Desconocido", User.IsInRole(Roles.SuperAdmin));
+        private ActorConversion Actor(TipoConversionMonetaria tipo) => new(User.Identity?.Name ?? "Desconocido", PuedeEjecutar(tipo));
 
         private async Task<VistaPreviaRecuperacionViewModel?> ArmarRecuperacionAsync(
             int id, int pagina, CancellationToken cancellationToken)
@@ -173,7 +173,7 @@ namespace TheBuryProject.Controllers
             {
                 var resultado = await _conversiones.EjecutarAsync(
                     new PedidoConversion(tipo, pedido.Huella!, pedido.ClaveOperacion, pedido.Motivo!, pedido.AceptaDesactualizada),
-                    Actor(),
+                    Actor(tipo),
                     cancellationToken);
 
                 if (resultado.Exitoso)

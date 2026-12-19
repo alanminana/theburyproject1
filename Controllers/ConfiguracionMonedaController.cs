@@ -36,14 +36,14 @@ namespace TheBuryProject.Controllers
 
         /// <summary>
         /// Fase 4.8 (D48-02): tope del vuelto en pesos al recibir dólares billete. Permiso moneda.configure, motivo obligatorio y auditoría.
-        /// Solo con la caja en dólares disponible (hoy, el laboratorio). El valor definitivo queda sujeto a la aprobación comercial.
+        /// Es configuración (no operar dólares): no depende del permiso de la caja en dólares. El valor definitivo queda sujeto a la aprobación comercial.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "configure")]
         public async Task<IActionResult> GuardarVueltoDolares([TheBuryProject.Validation.MontoSinAmbiguedad] decimal? vueltoMaximoUsd, string? motivo, CancellationToken cancellationToken)
         {
-            if (_vueltoDolares is null || _cajaDolares?.MotivoNoDisponible() is not null)
+            if (_vueltoDolares is null)
                 return Volver(ResultadoOperacionDolar.Falla("La caja en dólares no está disponible en esta instalación."));
             if (vueltoMaximoUsd is not { } valor)
                 return Volver(ResultadoOperacionDolar.Falla("Ingresá el tope del vuelto en dólares."));
@@ -194,7 +194,7 @@ namespace TheBuryProject.Controllers
             var estado = await _dolar.ObtenerEstadoAsync(cancellationToken);
             var configuracion = estado.Configuracion;
 
-            var vueltoDolares = _vueltoDolares is not null && _cajaDolares?.MotivoNoDisponible() is null
+            var vueltoDolares = _vueltoDolares is not null
                 ? await _vueltoDolares.ObtenerAsync(cancellationToken)
                 : null;
 

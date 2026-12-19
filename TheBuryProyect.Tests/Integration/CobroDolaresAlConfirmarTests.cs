@@ -54,10 +54,11 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
 
     // ------------------------------------------------------------------ dobles
 
-    private sealed class CompuertaCobro : ICompuertaDolarizacion
+    private sealed class CompuertaCobro : IPermisosDolares
     {
         public bool Abierta { get; set; } = true;
-        public string? MotivoDeBloqueo(AppDbContext context) => Abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinCajaDolares() => Abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinPactarDolares() => Abierta ? null : "cerrada por la prueba";
     }
 
     private sealed class CotizacionFija : ICotizacionDeudaProvider
@@ -69,6 +70,8 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
     private sealed class UsuarioCobro : ICurrentUserService
     {
         public bool PermisoMovimientos { get; set; } = true;
+        /// <summary>Tanda de permisos de dólares: elegir la moneda comercial en dólares (ventas.pactardolares).</summary>
+        public bool PermisoPactar { get; set; } = true;
         /// <summary>Fase 4.9: las altas por CreateAsync exigen el padrón de la caja salvo a los supervisores.</summary>
         public bool Supervisor { get; set; }
         /// <summary>Fase 4.9 (circuito vendedor / cajero): la prueba puede actuar como otro usuario.</summary>
@@ -79,7 +82,9 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
         public bool IsInRole(string role) => Supervisor && role == TheBuryProject.Models.Constants.Roles.Administrador;
-        public bool HasPermission(string modulo, string accion) => PermisoMovimientos && modulo == "caja" && accion == "movements";
+        public bool HasPermission(string modulo, string accion) =>
+            (PermisoMovimientos && modulo == "caja" && accion == "movements")
+            || (PermisoPactar && modulo == PermisosDolares.ModuloVentas && accion == PermisosDolares.AccionPactarDolares);
         public string? GetIpAddress() => "127.0.0.1";
     }
 
@@ -127,7 +132,7 @@ public sealed partial class CobroDolaresAlConfirmarTests : IDisposable
             new FinancialCalculationService(), new VentaValidator(),
             new VentaNumberGenerator(_context, NullLogger<VentaNumberGenerator>.Instance), new PrecioVigenteResolver(_context),
             _usuario, new ValidacionOk(), _caja, new CreditoDisponibleNulo(), new StubContratoVentaCreditoService(),
-            new StubConfiguracionPagoServiceVenta(), cajaDolares: conCajaDolares ? Dolares() : null, instalacionDolares: new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba());
+            new StubConfiguracionPagoServiceVenta(), cajaDolares: conCajaDolares ? Dolares() : null, criteriosDolares: new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba());
 
     // ------------------------------------------------------------------ datos
 

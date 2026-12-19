@@ -20,12 +20,12 @@ namespace TheBuryProject.Tests.Integration;
 /// </summary>
 public sealed partial class OtorgamientoDolaresTests
 {
-    private DocumentoService MotorDocumental(IInstalacionDolares instalacion) =>
+    private DocumentoService MotorDocumental(ICriteriosDolares instalacion) =>
         new(_ctx, new DocumentoContextoBuilder(_ctx, null, null, instalacion),
             new DocumentoNumeracionService(_ctx, NullLogger<DocumentoNumeracionService>.Instance),
             new DocumentoPdfService(), _usuario, _auditoria, RelojComercial.Sistema, NullLogger<DocumentoService>.Instance, null, instalacion);
 
-    private ContratoVentaCreditoService ServicioContratos(IInstalacionDolares instalacion, Microsoft.AspNetCore.Hosting.IWebHostEnvironment? entorno = null) =>
+    private ContratoVentaCreditoService ServicioContratos(ICriteriosDolares instalacion, Microsoft.AspNetCore.Hosting.IWebHostEnvironment? entorno = null) =>
         new(_ctx, new FinancialCalculationService(), new StubConfiguracionPagoServiceVenta(), entorno!, NullLogger<ContratoVentaCreditoService>.Instance,
             MotorDocumental(instalacion), new DocumentoNumeracionService(_ctx, NullLogger<DocumentoNumeracionService>.Instance), RelojComercial.Sistema,
             null, instalacion);
@@ -67,7 +67,7 @@ public sealed partial class OtorgamientoDolaresTests
         var v = await ConfiguradaEnDolaresAsync(anticipo: 1_000m, cuotas: 3);
         await SembrarDocumentosAsync();
 
-        var contrato = await ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab");
+        var contrato = await ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab");
 
         _ctx.ChangeTracker.Clear();
         var docs = await _ctx.DocumentosGenerados.AsNoTracking().Include(d => d.TipoDocumento).Where(d => d.VentaId == v.VentaId).ToListAsync();
@@ -108,7 +108,7 @@ public sealed partial class OtorgamientoDolaresTests
         var dir = Directory.CreateTempSubdirectory("contrato-usd-");
         try
         {
-            var servicio = ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true), new EntornoTemporal(dir.FullName));
+            var servicio = ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: true), new EntornoTemporal(dir.FullName));
 
             var contrato = await servicio.GenerarPdfAsync(v.VentaId, "lab");
 
@@ -145,7 +145,7 @@ public sealed partial class OtorgamientoDolaresTests
         var dir = Directory.CreateTempSubdirectory("contrato-reconf-");
         try
         {
-            var servicio = ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true), new EntornoTemporal(dir.FullName));
+            var servicio = ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: true), new EntornoTemporal(dir.FullName));
             await servicio.GenerarPdfAsync(v.VentaId, "lab");
             var antes = await TextosVigentesAsync(v.VentaId);
 
@@ -178,7 +178,7 @@ public sealed partial class OtorgamientoDolaresTests
         var dir = Directory.CreateTempSubdirectory("contrato-usd-cancelado-");
         try
         {
-            var instalacion = new InstalacionDolaresDePrueba(laboratorio: true);
+            var instalacion = new CriteriosDolaresDePrueba(laboratorio: true);
             var servicio = ServicioContratos(instalacion, new EntornoTemporal(dir.FullName));
             var anterior = await servicio.GenerarPdfAsync(v.VentaId, "lab");
             Assert.True(await servicio.ExisteContratoGeneradoAsync(v.VentaId));
@@ -237,7 +237,7 @@ public sealed partial class OtorgamientoDolaresTests
         await SembrarDocumentosAsync(textoContratoLegado: "CONTRATO {{documento.numero}} por $ {{credito.saldoFinanciadoFormato}} del crédito {{credito.numero}}");
 
         var ex = await Assert.ThrowsAsync<ContratoVentaCreditoValidacionException>(() =>
-            ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab"));
+            ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab"));
 
         Assert.Contains(ContratoVentaCreditoService.MotivoContratoDolaresSinDocumentos, ex.Errores);
         Assert.Contains(ex.Errores, e => e.Contains("no tiene la sección de créditos en dólares"));
@@ -264,7 +264,7 @@ public sealed partial class OtorgamientoDolaresTests
         _ctx.ChangeTracker.Clear();
 
         var ex = await Assert.ThrowsAsync<ContratoVentaCreditoValidacionException>(() =>
-            ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab"));
+            ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab"));
 
         Assert.Contains(ContratoVentaCreditoService.MotivoContratoDolaresSinDocumentos, ex.Errores);
         _ctx.ChangeTracker.Clear();
@@ -278,10 +278,10 @@ public sealed partial class OtorgamientoDolaresTests
         var v = await ConfiguradaEnDolaresAsync();
         await SembrarDocumentosAsync();
 
-        var validacion = await ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: false)).ValidarDatosParaGenerarAsync(v.VentaId);
+        var validacion = await ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: false)).ValidarDatosParaGenerarAsync(v.VentaId);
 
         Assert.Contains(ContratoVentaCreditoService.MotivoContratoDolares, validacion.Errores);
-        var motor = MotorDocumental(new InstalacionDolaresDePrueba(laboratorio: false));
+        var motor = MotorDocumental(new CriteriosDolaresDePrueba(laboratorio: false));
         var resultado = await motor.ProcesarEventoAsync(new DocumentoEventoRequest
         {
             Evento = EventosDocumentales.ContratoCreditoSolicitado, Origen = new DocumentoOrigen { VentaId = v.VentaId }
@@ -297,7 +297,7 @@ public sealed partial class OtorgamientoDolaresTests
         var v = await ConfiguradaEnDolaresAsync(anticipo: 1_000m, cuotas: 2);
         await SembrarDocumentosAsync();
 
-        await ServicioContratos(new InstalacionDolaresDePrueba(false, false, CriterioPendienteDolares.ContratosYPagares)).GenerarAsync(v.VentaId, "lab");
+        await ServicioContratos(new CriteriosDolaresDePrueba(false, CriterioPendienteDolares.ContratosYPagares)).GenerarAsync(v.VentaId, "lab");
 
         var texto = (await _ctx.DocumentosGenerados.AsNoTracking().Include(d => d.TipoDocumento)
             .SingleAsync(d => d.VentaId == v.VentaId && d.TipoDocumento.Codigo == "CONTRATO")).ContenidoRenderizado;
@@ -315,7 +315,7 @@ public sealed partial class OtorgamientoDolaresTests
         await SembrarDocumentosAsync();
         var pagoId = await _ctx.PagosCuota.ConCreditosEnDolares().AsNoTracking().Where(p => p.CuotaId == cuotas[0]).Select(p => p.Id).SingleAsync();
 
-        var resultado = await MotorDocumental(new InstalacionDolaresDePrueba(laboratorio: true)).ProcesarEventoAsync(new DocumentoEventoRequest
+        var resultado = await MotorDocumental(new CriteriosDolaresDePrueba(laboratorio: true)).ProcesarEventoAsync(new DocumentoEventoRequest
         {
             Evento = EventosDocumentales.PagoRegistrado, Origen = new DocumentoOrigen { PagoCuotaId = pagoId }
         });

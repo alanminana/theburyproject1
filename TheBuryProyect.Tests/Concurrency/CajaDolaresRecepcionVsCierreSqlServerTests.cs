@@ -26,9 +26,10 @@ namespace TheBuryProject.Tests.Concurrency;
 // ---------------------------------------------------------------------------------------------
 
 /// <summary>Caja en dólares abierta en el arnés (fuera del laboratorio la compuerta real la cierra por código).</summary>
-internal sealed class CompuertaDolarizacionAbierta : ICompuertaDolarizacion
+internal sealed class CompuertaDolarizacionAbierta : IPermisosDolares
 {
-    public string? MotivoDeBloqueo(AppDbContext context) => null;
+    public string? MotivoSinCajaDolares() => null;
+    public string? MotivoSinPactarDolares() => null;
 }
 
 public sealed class CajaDolaresRecepcionSqlHostFixture : ConcSqlHostFixture
@@ -37,8 +38,8 @@ public sealed class CajaDolaresRecepcionSqlHostFixture : ConcSqlHostFixture
 
     protected override void ConfigurarServicios(IServiceCollection services)
     {
-        services.RemoveAll<ICompuertaDolarizacion>();
-        services.AddSingleton<ICompuertaDolarizacion, CompuertaDolarizacionAbierta>();
+        services.RemoveAll<IPermisosDolares>();
+        services.AddSingleton<IPermisosDolares, CompuertaDolarizacionAbierta>();
     }
 }
 

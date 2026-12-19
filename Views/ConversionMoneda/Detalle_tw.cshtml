@@ -18,7 +18,7 @@
     };
     var operacion = NombreImporte.Operacion(conversion.Tipo);
     var puedeRecuperar = conversion.Tipo != TipoConversionMonetaria.Recuperacion
-        && User.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) && User.TienePermiso("moneda", "activate");
+        && User.TienePermiso("moneda", "activate");
 }
 
 @section Styles {

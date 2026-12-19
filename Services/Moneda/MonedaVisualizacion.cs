@@ -9,7 +9,7 @@ namespace TheBuryProject.Services.Moneda
     /// Fase 4.8: contexto de VISUALIZACIÓN de importes del usuario actual. Solo decide cómo se muestran los importes en pesos
     /// de las pantallas de consulta; nunca cambia la moneda comercial de una operación, la moneda cobrada ni ningún dato guardado.
     /// </summary>
-    /// <param name="Disponible">El selector existe (compuerta de dolarización abierta: hoy, solo el laboratorio).</param>
+    /// <param name="Disponible">El selector existe. La visualización es informativa: la ve todo usuario autenticado, sin permiso propio.</param>
     /// <param name="Preferida">Lo que eligió el usuario.</param>
     /// <param name="Efectiva">Lo que se muestra: USD solo si además hay una cotización del dólar publicada.</param>
     /// <param name="Cotizacion">Oficial comprador efectivo (vigente o, si no hay, el último publicado marcado como desactualizado).</param>
@@ -33,13 +33,12 @@ namespace TheBuryProject.Services.Moneda
     {
         Task<ContextoMonedaVisualizacion> ObtenerAsync(CancellationToken cancellationToken = default);
 
-        /// <summary>Guarda la preferencia del usuario. Devuelve false si la visualización en dólares no está disponible.</summary>
+        /// <summary>Guarda la preferencia del usuario. Devuelve true al guardar (la visualización siempre está disponible).</summary>
         Task<bool> GuardarAsync(string usuarioId, CodigoMoneda moneda, CancellationToken cancellationToken = default);
     }
 
     public sealed class MonedaVisualizacionService(
         AppDbContext context,
-        ICompuertaDolarizacion compuerta,
         ICotizacionDeudaProvider cotizaciones,
         IHttpContextAccessor httpContextAccessor) : IMonedaVisualizacion
     {
@@ -55,9 +54,6 @@ namespace TheBuryProject.Services.Moneda
         {
             if (_cache is not null)
                 return _cache;
-
-            if (compuerta.MotivoDeBloqueo(context) is not null)
-                return _cache = ContextoMonedaVisualizacion.NoDisponible;
 
             var usuarioId = httpContextAccessor.HttpContext?.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var preferida = usuarioId is null
@@ -89,9 +85,6 @@ namespace TheBuryProject.Services.Moneda
             ArgumentException.ThrowIfNullOrWhiteSpace(usuarioId);
             if (!Enum.IsDefined(moneda))
                 throw new ArgumentOutOfRangeException(nameof(moneda));
-            if (compuerta.MotivoDeBloqueo(context) is not null)
-                return false;
-
             var preferencia = await context.PreferenciasMonedaUsuario.FirstOrDefaultAsync(p => p.UsuarioId == usuarioId, cancellationToken);
             if (preferencia is null)
             {

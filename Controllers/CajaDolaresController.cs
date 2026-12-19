@@ -9,8 +9,9 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Controllers
 {
     /// <summary>
-    /// Fase 4.8: movimientos manuales de DÓLARES BILLETE de una apertura (depósito, extracción, gasto, ajuste). Mismos permisos y
-    /// padrón que los movimientos en pesos; el libro en dólares es independiente. Solo con la compuerta de dolarización abierta.
+    /// Fase 4.8: DÓLARES BILLETE de una apertura (movimientos manuales, recepción por una venta o cuota, cobros declarados y traslados). Mismos
+    /// permisos y padrón que los movimientos en pesos más el permiso caja.dolares (atributo y servicio). Descartar un cobro declarado no lo exige:
+    /// resolver un pendiente que bloquea el cierre nunca depende del permiso de operar dólares.
     /// </summary>
     [Authorize]
     [PermisoRequerido(Modulo = "caja", Accion = "view")]
@@ -24,6 +25,7 @@ namespace TheBuryProject.Controllers
     {
         [HttpGet]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> RegistrarMovimiento(int aperturaId)
         {
             var rechazo = await ValidarAccesoAsync(aperturaId);
@@ -38,6 +40,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> RegistrarMovimiento(MovimientoCajaDolaresViewModel model, CancellationToken cancellationToken)
         {
             var rechazo = await ValidarAccesoAsync(model.AperturaCajaId);
@@ -74,11 +77,12 @@ namespace TheBuryProject.Controllers
         /// </summary>
         [HttpGet]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> Recibir(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken)
         {
             if (ventaId.HasValue == pagoCuotaId.HasValue)
                 return BadRequest();
-            if ((pagoCuotaId.HasValue ? cajaDolares.MotivoNoDisponibleParaCobroCredito() : cajaDolares.MotivoNoDisponible()) is { } motivo)
+            if (cajaDolares.MotivoNoDisponible() is { } motivo)
             {
                 TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
                 return VolverAOperacion(ventaId, pagoCuotaId);
@@ -91,7 +95,7 @@ namespace TheBuryProject.Controllers
                 return VolverAOperacion(ventaId, pagoCuotaId);
             }
 
-            var rechazo = await ValidarAccesoAsync(aperturaId.Value, pagoCuotaId.HasValue);
+            var rechazo = await ValidarAccesoAsync(aperturaId.Value);
             if (rechazo is not null)
                 return rechazo;
 
@@ -107,11 +111,12 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> Recibir(RecepcionDolaresViewModel model, CancellationToken cancellationToken)
         {
             if (model.VentaId.HasValue == model.PagoCuotaId.HasValue)
                 return BadRequest();
-            var rechazo = await ValidarAccesoAsync(model.AperturaCajaId, model.PagoCuotaId.HasValue);
+            var rechazo = await ValidarAccesoAsync(model.AperturaCajaId);
             if (rechazo is not null)
                 return rechazo;
 
@@ -151,11 +156,12 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> Declarar(int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken)
         {
             if (ventaId.HasValue == pagoCuotaId.HasValue)
                 return BadRequest();
-            if ((pagoCuotaId.HasValue ? cajaDolares.MotivoNoDisponibleParaCobroCredito() : cajaDolares.MotivoNoDisponible()) is { } motivo)
+            if (cajaDolares.MotivoNoDisponible() is { } motivo)
             {
                 TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
                 return VolverAOperacion(ventaId, pagoCuotaId);
@@ -168,7 +174,7 @@ namespace TheBuryProject.Controllers
                 return VolverAOperacion(ventaId, pagoCuotaId);
             }
 
-            var rechazo = await ValidarAccesoAsync(aperturaId.Value, pagoCuotaId.HasValue);
+            var rechazo = await ValidarAccesoAsync(aperturaId.Value);
             if (rechazo is not null)
                 return rechazo;
 
@@ -201,7 +207,9 @@ namespace TheBuryProject.Controllers
                 return VolverAOperacion(ventaId, pagoCuotaId);
             }
 
-            var rechazo = await ValidarAccesoAsync(declaracion.AperturaCajaId, pagoCuotaId.HasValue);
+            // V-2: descartar resuelve un pendiente que bloquea el cierre; no exige el permiso de operar dólares billete (solo caja.movements y
+            // el padrón de la caja), así quien cierra la caja siempre puede resolverlo.
+            var rechazo = await ValidarAccesoAsync(declaracion.AperturaCajaId, exigirPermisoDolares: false);
             if (rechazo is not null)
                 return rechazo;
 
@@ -223,6 +231,7 @@ namespace TheBuryProject.Controllers
         /// <summary>Fase 4.8: enviar dólares billete del turno a otra caja. Quedan en tránsito hasta que la caja destino los recibe.</summary>
         [HttpGet]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> Trasladar(int aperturaId, CancellationToken cancellationToken)
         {
             var rechazo = await ValidarAccesoAsync(aperturaId);
@@ -237,6 +246,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> Trasladar(TrasladoDolaresViewModel model, CancellationToken cancellationToken)
         {
             var rechazo = await ValidarAccesoAsync(model.AperturaOrigenId);
@@ -270,6 +280,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> RecibirTraslado(int id, int aperturaId, CancellationToken cancellationToken)
         {
             var rechazo = await ValidarAccesoAsync(aperturaId);
@@ -296,6 +307,7 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "caja", Accion = "movements")]
+        [PermisoRequerido(Modulo = PermisosDolares.ModuloCaja, Accion = PermisosDolares.AccionCajaDolares)]
         public async Task<IActionResult> AnularTraslado(int id, int aperturaId, string? motivo, CancellationToken cancellationToken)
         {
             if (cajaDolares.MotivoNoDisponible() is { } bloqueo)
@@ -373,10 +385,10 @@ namespace TheBuryProject.Controllers
             return true;
         }
 
-        /// <summary>Compuerta, apertura existente y padrón de la caja (igual que los movimientos en pesos).</summary>
-        private async Task<IActionResult?> ValidarAccesoAsync(int aperturaId, bool paraCobroCuota = false)
+        /// <summary>Permiso de operar dólares billete (salvo para resolver pendientes), apertura existente y padrón de la caja (igual que en pesos).</summary>
+        private async Task<IActionResult?> ValidarAccesoAsync(int aperturaId, bool exigirPermisoDolares = true)
         {
-            if ((paraCobroCuota ? cajaDolares.MotivoNoDisponibleParaCobroCredito() : cajaDolares.MotivoNoDisponible()) is { } motivo)
+            if (exigirPermisoDolares && cajaDolares.MotivoNoDisponible() is { } motivo)
             {
                 TempData["Error"] = "La caja en dólares no está disponible: " + motivo;
                 return RedirectToAction("Index", "Caja");

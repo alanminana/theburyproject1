@@ -13,7 +13,13 @@ namespace TheBuryProject.Services.Moneda
         Otorgar = 1,
 
         /// <summary>Cobrar una cuota de un crédito en dólares: admite una cotización vencida si un SuperAdmin la autoriza con motivo (C-01 B).</summary>
-        Cobrar = 2
+        Cobrar = 2,
+
+        /// <summary>
+        /// Cancelar un crédito en dólares ya otorgado (o la venta que lo originó), con las mismas restricciones que uno en pesos (C-11). No depende
+        /// de C-12, de la habilitación ni de la cotización: deshacer nunca queda bloqueado por lo que hace falta para otorgar. Nunca da de alta nada.
+        /// </summary>
+        Anular = 4
     }
 
     /// <summary>
@@ -26,11 +32,11 @@ namespace TheBuryProject.Services.Moneda
     }
 
     /// <summary>
-    /// Compuerta de los créditos referenciados en dólares (fase 4, C-15). Todo camino que otorgue o cobre uno debe pasar por
+    /// Compuerta de los créditos referenciados en dólares (fase 4, C-15). Todo camino que otorgue, cobre o cancele uno debe pasar por
     /// <see cref="AutorizarAsync"/> antes de guardar; además <see cref="CreditosDolaresSaveGuard"/> rechaza en el guardado cualquier
-    /// intento que no haya pasado por acá. A10 (T2): abre en el laboratorio de la fase 4 (Development + bases de laboratorio de LocalDB) o en
-    /// una instalación que un SuperAdmin autorizó explícitamente (<see cref="IInstalacionDolares"/>; cerrada por defecto, auditada). Ninguna
-    /// variable, entorno ni permiso la habilita. Cobrar lo ya otorgado sobrevive a una revocación (<see cref="ReglaInstalacionDolares"/>).
+    /// intento que no haya pasado por acá. Otorgar exige el criterio legal C-12 resuelto (o el laboratorio), la habilitación (global y por plan)
+    /// y una cotización vigente; el permiso del usuario (<c>creditos.otorgardolarizado</c>) lo controla quien llama. Cobrar lo ya otorgado y
+    /// cancelarlo no dependen de C-12 ni de la habilitación.
     /// </summary>
     public interface ICompuertaCreditosDolarizados
     {
@@ -48,22 +54,21 @@ namespace TheBuryProject.Services.Moneda
     public sealed class CompuertaCreditosDolarizados(
         IHostEnvironment entorno, IDolarCotizacionService cotizaciones, AppDbContext context) : ICompuertaCreditosDolarizados
     {
-        public const string MotivoNoHabilitados = "Un SuperAdmin todavía no habilitó los créditos en dólares.";
+        public const string MotivoNoHabilitados = "Los créditos en dólares todavía no están habilitados (" + PermisosDolares.UbicacionConfiguracionCreditos + ").";
         public const string MotivoLectoresPendientes =
             "Todavía hay código que lee deuda de créditos y no sabe manejar dólares (ver LectoresDeDeudaEnDolares).";
         public const string MotivoSinCotizacionVigente = "No hay una cotización oficial vigente del dólar.";
         public const string MotivoSinCotizacion = "Nunca hubo una cotización oficial válida del dólar: no se puede cobrar.";
 
-        /// <summary>
-        /// Regla pura de la compuerta (sin base de datos), para probarla sin infraestructura. <paramref name="motivoInstalacion"/> es el resultado de
-        /// <see cref="ReglaInstalacionDolares.Evaluar"/> (null si la instalación puede operar en dólares).
-        /// </summary>
+        /// <summary>Regla pura de la compuerta (sin base de datos), para probarla sin infraestructura.</summary>
         public static string? Evaluar(
-            string? motivoInstalacion, bool habilitadosPorSuperAdmin, EstadoCotizacionDolar estadoCotizacion, int lectoresPendientes,
+            bool habilitadosPorSuperAdmin, EstadoCotizacionDolar estadoCotizacion, int lectoresPendientes,
             OperacionCreditoDolares operacion = OperacionCreditoDolares.Otorgar, bool autorizacionVencidaValida = false,
             string? motivoCriterioContratos = null)
         {
-            if (motivoInstalacion != null) return motivoInstalacion;
+            // C-11: cancelar uno ya otorgado tiene las restricciones de pesos (las verifica quien cancela); solo exige que la deuda se lea bien.
+            if (operacion == OperacionCreditoDolares.Anular)
+                return lectoresPendientes > 0 ? MotivoLectoresPendientes : null;
             // A10 (T7): sin cláusulas aprobadas (C-12) no se otorga ni se configura un crédito en dólares fuera del laboratorio. Cobrar lo ya otorgado no depende de eso.
             if (operacion == OperacionCreditoDolares.Otorgar && motivoCriterioContratos != null) return motivoCriterioContratos;
             if (lectoresPendientes > 0) return MotivoLectoresPendientes;
@@ -101,13 +106,12 @@ namespace TheBuryProject.Services.Moneda
             OperacionCreditoDolares operacion,
             AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default)
         {
+            if (operacion is not (OperacionCreditoDolares.Otorgar or OperacionCreditoDolares.Cobrar or OperacionCreditoDolares.Anular))
+                throw new ArgumentOutOfRangeException(nameof(operacion), "Indicá una sola operación.");
+            if (operacion == OperacionCreditoDolares.Anular)
+                return Evaluar(false, EstadoCotizacionDolar.SinCotizacion, LectoresDeDeudaEnDolares.Pendientes, operacion);
+
             var laboratorio = EsLaboratorioFase4(entorno.EnvironmentName, context.Database.IsSqlServer(), context.Database.GetConnectionString());
-            var capacidad = operacion == OperacionCreditoDolares.Cobrar ? CapacidadDolares.CobrarCredito : CapacidadDolares.OtorgarCredito;
-            var motivoInstalacion = laboratorio
-                ? null
-                : ReglaInstalacionDolares.Evaluar(false, await InstalacionDolares.LeerEstadoAsync(context, cancellationToken), capacidad);
-            if (motivoInstalacion != null)
-                return Evaluar(motivoInstalacion, false, EstadoCotizacionDolar.SinCotizacion, LectoresDeDeudaEnDolares.Pendientes, operacion);
             // A10 (T7): el criterio de contratos y pagarés (C-12) no depende de la base ni de la cotización: se decide antes de consultarlas.
             var motivoContratos = CriteriosPendientesDolares.Motivo(CriterioPendienteDolares.ContratosYPagares, laboratorio);
             if (operacion == OperacionCreditoDolares.Otorgar && motivoContratos != null)
@@ -119,7 +123,7 @@ namespace TheBuryProject.Services.Moneda
                 .FirstOrDefaultAsync(cancellationToken);
 
             var estado = (await cotizaciones.ObtenerEstadoAsync(cancellationToken)).Efectiva.Estado;
-            return Evaluar(null, habilitado, estado, LectoresDeDeudaEnDolares.Pendientes, operacion, autorizacionVencida?.EsValida == true, motivoContratos);
+            return Evaluar(habilitado, estado, LectoresDeDeudaEnDolares.Pendientes, operacion, autorizacionVencida?.EsValida == true, motivoContratos);
         }
 
         public async Task AutorizarAsync(

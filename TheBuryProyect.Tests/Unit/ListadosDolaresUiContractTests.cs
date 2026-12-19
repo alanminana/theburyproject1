@@ -85,7 +85,7 @@ public class ListadosDolaresUiContractTests
         Assert.DoesNotContain("data-contrato-dolares-laboratorio", vista);
         Assert.DoesNotContain("creditoDolaresLab", vista);
         Assert.Contains("@(contratoGenerado ? \"\" : \"hidden\")\" data-contrato-confirmar-form", vista);   // Confirmar solo con el contrato generado
-        Assert.Contains("DocumentosEnDolaresHabilitados(_instalacion)", servicio);   // fuera del laboratorio queda el motivo C-12 hasta que se resuelva
+        Assert.Contains("DocumentosEnDolaresHabilitados(_criterios)", servicio);   // fuera del laboratorio queda el motivo C-12 hasta que se resuelva
     }
 
     [Fact]
@@ -101,20 +101,33 @@ public class ListadosDolaresUiContractTests
     }
 
     [Fact]
-    public void HabilitacionDeDolares_FormulariosConEtiquetasYMotivoObligatorio_SoloParaSuperAdmin()
+    public void CreditosEnDolares_ViveEnCreditoPersonal_ConEtiquetasMotivoObligatorioYElPermisoDeConfiguracion()
     {
-        var vista = Leer("Views", "CreditosDolares", "Index_tw.cshtml");
-        var controlador = Leer("Controllers", "CreditosDolaresController.cs");
+        // Tanda de permisos de dólares (D-2): la sección s8 de Crédito personal reemplaza a la página retirada; sin autorización de instalación.
+        var parcial = Leer("Views", "ConfiguracionPago", "_CreditosDolares.cshtml");
+        var vista = Leer("Views", "ConfiguracionPago", "CreditoPersonal_tw.cshtml");
+        var controlador = Leer("Controllers", "ConfiguracionPagoController.cs");
 
-        Assert.Contains("<label for=\"motivo-global\">", vista);
-        Assert.Contains("for=\"motivo-plan-@plan.Id\"", vista);
-        Assert.Contains("required minlength=\"5\"", vista);
-        Assert.Contains("@if (esSuperAdmin)", vista);
-        Assert.Contains("<caption class=\"sr-only\">", vista);
-        // Global, plan, (4.7) condiciones en dólares del plan y (A10) autorizar/revocar la instalación: las cinco acciones de escritura son solo de SuperAdmin.
-        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(controlador, @"\[Authorize\(Roles = Roles\.SuperAdmin\)\]").Count);
-        Assert.Contains("for=\"motivo-cond-@plan.Id\"", vista);
-        Assert.Contains("[ValidateAntiForgeryToken]", controlador);
+        Assert.Contains("<partial name=\"_CreditosDolares\"", vista);
+        Assert.Contains("data-target=\"s8\"", vista);
+        Assert.Contains("'s8'", vista);
+        Assert.Contains("for=\"usd-motivo-global\"", parcial);
+        Assert.Contains("for=\"usd-motivo-plan-@plan.Id\"", parcial);
+        Assert.Contains("for=\"usd-motivo-cond-@plan.Id\"", parcial);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(parcial, "name=\"motivo\" required minlength=\"5\" maxlength=\"300\"").Count);
+        Assert.Contains("User.TienePermiso(\"configuracion\", \"update\")", parcial);
+        Assert.DoesNotContain("AUTORIZAR", parcial);
+        Assert.DoesNotContain("SuperAdmin", parcial);
+
+        // Las tres acciones de escritura exigen configuracion.update en el atributo (el servicio lo vuelve a verificar) y antiforgery.
+        foreach (var accion in new[] { "CreditosDolaresGlobal", "CreditosDolaresPlan", "CreditosDolaresCondiciones" })
+        {
+            var i = controlador.IndexOf($"public Task<IActionResult> {accion}(", StringComparison.Ordinal);
+            Assert.True(i > 0, accion);
+            var atributos = controlador[controlador.LastIndexOf("[HttpPost]", i, StringComparison.Ordinal)..i];
+            Assert.Contains("[ValidateAntiForgeryToken]", atributos);
+            Assert.Contains("[PermisoRequerido(Modulo = PermisoCreditosDolares.ModuloConfigurar, Accion = PermisoCreditosDolares.AccionConfigurar)]", atributos);
+        }
     }
 
     [Fact]

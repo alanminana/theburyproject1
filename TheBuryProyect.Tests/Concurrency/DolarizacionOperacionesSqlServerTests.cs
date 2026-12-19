@@ -155,7 +155,7 @@ public abstract class DolarizacionOperacionesBase
         var vista = await motor.PrevisualizarAsync(TipoConversionMonetaria.Activacion);
         var resultado = await motor.EjecutarAsync(
             new PedidoConversion(vista.Tipo, vista.Huella, Guid.NewGuid(), "Prueba de concurrencia", false),
-            new ActorConversion("qaconc", EsSuperAdmin: true));
+            new ActorConversion("qaconc", TienePermiso: true));
         Assert.True(resultado.Exitoso, resultado.Mensaje);
     }
 

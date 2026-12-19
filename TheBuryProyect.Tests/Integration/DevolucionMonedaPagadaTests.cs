@@ -39,7 +39,7 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
         _context.Database.EnsureCreated();
         var mapper = new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>(), NullLoggerFactory.Instance).CreateMapper();
         _caja = new CajaService(_context, mapper, NullLogger<CajaService>.Instance, new StubNotificacionService());
-        _dolares = new CajaDolaresService(_context, new CompuertaAbierta(), new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance,
+        _dolares = new CajaDolaresService(_context, _permisos, new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance,
             new CotizacionFija());
         _devoluciones = new DevolucionService(_context, new MovimientoStockService(_context, NullLogger<MovimientoStockService>.Instance),
             new UsuarioCajero(), NullLogger<DevolucionService>.Instance, _caja, null, _dolares);
@@ -73,6 +73,22 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
         Assert.Equal(venta.Id, egreso.VentaId);
         Assert.Equal(devolucion.NumeroDevolucion, egreso.Referencia);
         Assert.Equal(ReembolsoDolares.Clave(devolucion.Id), egreso.IdempotencyKey);
+        Assert.Equal(0m, (await _dolares.ObtenerResumenAsync(apertura.Id)).Esperado);
+    }
+
+    [Fact]
+    public async Task ReembolsoEnDolares_NoExigeElPermisoDeOperarDolaresBillete()
+    {
+        // V-2: devolver es la consecuencia de una venta ya cobrada; lo gobierna devoluciones.complete, no caja.dolares.
+        var apertura = await AbrirAsync(pesos: 200_000m);
+        var venta = await VentaCobradaAsync(apertura.Id, 150_000m);
+        await RecibirAsync(apertura.Id, venta.Id, 100m);
+        _permisos.CajaDolares = false;
+
+        var devolucion = await CompletarAsync(venta, 150_000m);
+
+        Assert.Equal(EstadoDevolucion.Completada, devolucion.Estado);
+        Assert.Equal(100m, Assert.Single(await EgresosDolaresAsync()).MontoUsd);
         Assert.Equal(0m, (await _dolares.ObtenerResumenAsync(apertura.Id)).Esperado);
     }
 
@@ -362,9 +378,14 @@ public sealed class DevolucionMonedaPagadaTests : IDisposable
 
     // ---------------------------------------------------------------- dobles
 
-    private sealed class CompuertaAbierta : ICompuertaDolarizacion
+    private readonly PermisosVariables _permisos = new();
+
+    /// <summary>Permiso de operar dólares billete del usuario actual; la prueba lo retira para comprobar que el reembolso no lo exige.</summary>
+    private sealed class PermisosVariables : IPermisosDolares
     {
-        public string? MotivoDeBloqueo(AppDbContext context) => null;
+        public bool CajaDolares { get; set; } = true;
+        public string? MotivoSinCajaDolares() => CajaDolares ? null : PermisosDolares.MotivoSinCajaDolares;
+        public string? MotivoSinPactarDolares() => null;
     }
 
     private sealed class CotizacionFija : ICotizacionDeudaProvider

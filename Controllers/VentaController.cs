@@ -177,7 +177,7 @@ namespace TheBuryProject.Controllers
                 return null;
 
             return _compuertaDolares is null
-                ? ReglaInstalacionDolares.MotivoNoAutorizada
+                ? PermisosDolares.MotivoNoDisponible
                 : await _compuertaDolares.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar);
         }
 
@@ -1032,7 +1032,7 @@ namespace TheBuryProject.Controllers
                         if (creditoActual.Modalidad == ModalidadCredito.Dolares)
                         {
                             if (_compuertaDolares is null)
-                                throw new TheBuryProject.Data.CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                                throw new TheBuryProject.Data.CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
                             await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
                         }
                         creditoActual.Estado = EstadoCredito.PendienteConfiguracion;

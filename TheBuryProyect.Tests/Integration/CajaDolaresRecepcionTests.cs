@@ -43,9 +43,10 @@ public sealed class CajaDolaresRecepcionTests : IDisposable
         _connection.Dispose();
     }
 
-    private sealed class Compuerta(bool abierta) : ICompuertaDolarizacion
+    private sealed class Compuerta(bool abierta) : IPermisosDolares
     {
-        public string? MotivoDeBloqueo(AppDbContext context) => abierta ? null : "cerrada";
+        public string? MotivoSinCajaDolares() => abierta ? null : "cerrada";
+        public string? MotivoSinPactarDolares() => abierta ? null : "cerrada";
     }
 
     private sealed class CotizacionFija(CotizacionDeuda? valor) : ICotizacionDeudaProvider

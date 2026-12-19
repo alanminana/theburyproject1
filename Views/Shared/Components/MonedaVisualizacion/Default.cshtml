@@ -4,7 +4,7 @@
 @using TheBuryProject.Services.Moneda
 @{
     var ar = CultureInfo.GetCultureInfo("es-AR");
-    var volver = Context.Request.Path + Context.Request.QueryString;
+    var volver = ViewData["MonedaVisVolver"] as string ?? Context.Request.Path.ToString();
     var cot = Model.Cotizacion;
     var enMenu = ViewData["MonedaVisEnMenu"] is true;
     var fecha = cot is null ? null : ReferenciaCotizacion.FechaComercial(cot.FechaDatoUtc);

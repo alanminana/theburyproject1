@@ -96,7 +96,8 @@ namespace TheBuryProject.Services.Moneda
         string Motivo,
         bool AceptaDesactualizada);
 
-    public sealed record ActorConversion(string Usuario, bool EsSuperAdmin, bool Automatica = false)
+    /// <summary>Quien ejecuta: <paramref name="TienePermiso"/> = tiene el permiso de Moneda de la operación (moneda.activate o moneda.revalue).</summary>
+    public sealed record ActorConversion(string Usuario, bool TienePermiso, bool Automatica = false)
     {
         public static readonly ActorConversion Sistema = new("Sistema", false, true);
     }

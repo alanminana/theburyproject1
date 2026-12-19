@@ -44,9 +44,9 @@ namespace TheBuryProject.Services
             IDocumentoNumeracionService? numeracion = null,
             IRelojComercial? reloj = null,
             VentaNumberGenerator? generadorNumerosVenta = null,
-            TheBuryProject.Services.Moneda.IInstalacionDolares? instalacion = null)
+            TheBuryProject.Services.Moneda.ICriteriosDolares? criterios = null)
         {
-            _instalacion = instalacion;
+            _criterios = criterios;
             _generadorNumerosVenta = generadorNumerosVenta;
             _context = context;
             _financialService = financialService;
@@ -67,7 +67,7 @@ namespace TheBuryProject.Services
         public const string MotivoContratoDolaresSinDocumentos =
             "No se emitió el contrato ni el pagaré de este crédito en dólares: las reglas de «contrato de crédito» deben aplicar a créditos en dólares y sus plantillas tener la sección {{#credito.enDolares}} (Configuración → Documentos).";
 
-        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _instalacion;
+        private readonly TheBuryProject.Services.Moneda.ICriteriosDolares? _criterios;
 
         public async Task<ContratoVentaCreditoValidacionResult> ValidarDatosParaGenerarAsync(int ventaId)
         {
@@ -357,7 +357,7 @@ namespace TheBuryProject.Services
             var creditoIdVenta = await _context.Ventas.AsNoTracking().Where(v => v.Id == ventaId && !v.IsDeleted).Select(v => v.CreditoId).FirstOrDefaultAsync();
             var enDolares = creditoIdVenta is int idCreditoVenta && await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
                 .AnyAsync(c => c.Id == idCreditoVenta && c.Modalidad == ModalidadCredito.Dolares);
-            if (enDolares && !DocumentoContextoBuilder.DocumentosEnDolaresHabilitados(_instalacion))
+            if (enDolares && !DocumentoContextoBuilder.DocumentosEnDolaresHabilitados(_criterios))
             {
                 // Fase 4.5: sin esta comprobación el filtro SoloPesosFijos ocultaría el crédito y el motivo sería un engañoso «la venta no tiene crédito».
                 result.Errores.Add(MotivoContratoDolares);
@@ -867,7 +867,7 @@ namespace TheBuryProject.Services
 
             // Etapa 2 (C-12): datos en dólares con el plan del snapshot (el documento muestra lo que el contrato registró).
             if (snapshot.Credito.EnDolares)
-                await new DocumentoContextoBuilder(_context, null, _reloj, _instalacion).AplicarCreditoEnDolaresAsync(ctx, credito.Id,
+                await new DocumentoContextoBuilder(_context, null, _reloj, _criterios).AplicarCreditoEnDolaresAsync(ctx, credito.Id,
                     snapshot.Credito.PlanCuotas.Select(c => new PlanCuotaProyectada(c.NumeroCuota, c.MontoCapital, c.MontoInteres, c.MontoTotal,
                         c.FechaVencimiento, Moneda: ModalidadCredito.Dolares, Gastos: c.MontoGastos)).ToList());
 

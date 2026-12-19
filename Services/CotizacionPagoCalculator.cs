@@ -22,7 +22,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
     // Fase 4.9: presupuesto en USD (opcionales: sin ellos el presupuesto solo puede ser en pesos).
     private readonly TheBuryProject.Data.AppDbContext? _context;
     private readonly Moneda.ICotizacionPactoProvider? _cotizacionPacto;
-    private readonly Moneda.ICajaDolaresService? _cajaDolares;
+    private readonly Moneda.IPermisosDolares? _permisosDolares;
 
     public CotizacionPagoCalculator(
         IProductoService productoService,
@@ -34,11 +34,11 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         IProductoUnidadService productoUnidadService,
         TheBuryProject.Data.AppDbContext? context = null,
         Moneda.ICotizacionPactoProvider? cotizacionPacto = null,
-        Moneda.ICajaDolaresService? cajaDolares = null)
+        Moneda.IPermisosDolares? permisosDolares = null)
     {
         _context = context;
         _cotizacionPacto = cotizacionPacto;
-        _cajaDolares = cajaDolares;
+        _permisosDolares = permisosDolares;
         _productoService = productoService;
         _configuracionPagoGlobalQueryService = configuracionPagoGlobalQueryService;
         _creditoSimulacionVentaService = creditoSimulacionVentaService;
@@ -293,8 +293,8 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         bool Disponible, string? Motivo, decimal? Cotizacion, int? CotizacionId, string? Fuente, DateTime? FechaUtc, bool CatalogoDolarizado);
 
     /// <summary>
-    /// Fase 4.9: cotización con la que se calcula. En USD exige la caja en dólares disponible y una cotización VIGENTE (si no, error: el
-    /// presupuesto no se puede calcular en dólares). En pesos solo agrega el equivalente informativo cuando hay cotización vigente.
+    /// Fase 4.9: cotización con la que se calcula. En USD exige el permiso de pactar en dólares (ventas.pactardolares) y una cotización VIGENTE
+    /// (si no, error: el presupuesto no se puede calcular en dólares). En pesos solo agrega el equivalente informativo cuando hay cotización vigente.
     /// </summary>
     private async Task<MonedaSimulacion?> ResolverMonedaAsync(CodigoMoneda monedaPedida, List<string> errores, CancellationToken cancellationToken)
     {
@@ -305,7 +305,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
             return null;
         }
         var motivo = monedaPedida == CodigoMoneda.USD
-            ? (_cajaDolares is null ? "la caja en dólares no está configurada." : _cajaDolares.MotivoNoDisponible())
+            ? (_permisosDolares is null ? Moneda.PermisosDolares.MotivoNoDisponible : _permisosDolares.MotivoSinPactarDolares())
             : null;
         var vigente = motivo is null ? await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken) : null;
         if (motivo is null && vigente is null)

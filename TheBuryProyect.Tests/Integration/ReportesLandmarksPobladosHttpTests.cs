@@ -38,7 +38,7 @@ public class ReportesLandmarksPobladosHttpTests : IClassFixture<ReportesLandmark
             builder.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IReporteService>(new ReportesPoblados());
-                s.AddSingleton<IInstalacionDolares>(new InstalacionDolaresDePrueba(laboratorio: true));
+                s.AddSingleton<ICriteriosDolares>(new CriteriosDolaresDePrueba(laboratorio: true));
                 s.AddSingleton<IDiferenciasCambioService>(new DiferenciasCambioHttpTests.DiferenciasCambioFijas());
             });
         }

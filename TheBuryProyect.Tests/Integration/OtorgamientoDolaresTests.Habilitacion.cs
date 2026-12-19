@@ -98,7 +98,7 @@ public sealed partial class OtorgamientoDolaresTests
     }
 
     [Fact]
-    public async Task Habilitacion_SoloLaCambiaUnSuperAdmin_ConMotivo_YQuedaAuditada()
+    public async Task Habilitacion_LaCambiaQuienTieneConfiguracionUpdate_ConMotivo_YQuedaAuditada()
     {
         var config = _ctx.ConfiguracionesMoneda.Single(c => c.Id == ConfiguracionMoneda.IdUnico);
         config.CreditosEnDolaresHabilitados = false;
@@ -111,7 +111,9 @@ public sealed partial class OtorgamientoDolaresTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _habilitacion.CambiarGlobalAsync(true, "Prueba de laboratorio"));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _habilitacion.CambiarPlanAsync(planId, false, "Prueba de laboratorio"));
 
-        ComoUsuario("super.admin", superAdmin: true);
+        // D-2 (tanda de permisos de dólares): la gobierna configuracion.update, el mismo permiso de Crédito personal; no hace falta el rol SuperAdmin.
+        ComoUsuario("gerente", superAdmin: false);
+        _usuario.Permisos.Add("configuracion.update");
         await Assert.ThrowsAsync<ArgumentException>(() => _habilitacion.CambiarGlobalAsync(true, "  "));
         await _habilitacion.CambiarGlobalAsync(true, "Habilitación del laboratorio 4.6");
         await _habilitacion.CambiarPlanAsync(planId, false, "Plan de 12 cuotas fuera de la prueba");
@@ -192,7 +194,7 @@ public sealed partial class OtorgamientoDolaresTests
         Assert.True(ctx.Valores.ContainsKey("credito.entregaInicial"));          // el anticipo, en pesos
     }
 
-    private static IInstalacionDolares Laboratorio(bool es) => new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(es);
+    private static ICriteriosDolares Laboratorio(bool es) => new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba(es);
 
     [Theory]
     [InlineData(true)]

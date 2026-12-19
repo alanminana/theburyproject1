@@ -1,5 +1,5 @@
 @using TheBuryProject.Models.Enums
-@inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
+@inject TheBuryProject.Services.Moneda.IPermisosDolares PermisosDolares
 @inject TheBuryProject.Services.Moneda.ICotizacionPactoProvider CotizacionesPacto
 @inject TheBuryProject.Services.Moneda.IMonedaVisualizacion MonedaVisualizacion
 @*
@@ -8,7 +8,7 @@
     equivalentes, total en US$) y exige reconfirmar si la cotización cambia antes de guardar o convertir. cotizacion-simulador.js solo muestra.
 *@
 @{
-    var motivo = CajaDolares.MotivoNoDisponible();
+    var motivo = PermisosDolares.MotivoSinPactarDolares();
     var vigente = motivo is null ? await CotizacionesPacto.ObtenerVigenteAsync() : null;
     if (motivo is null && vigente is null)
         motivo = "No hay una cotización del dólar vigente.";

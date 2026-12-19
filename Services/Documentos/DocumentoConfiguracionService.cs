@@ -22,7 +22,7 @@ namespace TheBuryProject.Services.Documentos
         private readonly ISeguridadAuditoriaService _auditoria;
         private readonly ILogger<DocumentoConfiguracionService> _logger;
         private readonly IDocumentoPruebaDolaresBuilder? _pruebaDolares;
-        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _laboratorio;
+        private readonly TheBuryProject.Services.Moneda.ICriteriosDolares? _laboratorio;
 
         public DocumentoConfiguracionService(
             AppDbContext context,
@@ -30,7 +30,7 @@ namespace TheBuryProject.Services.Documentos
             ISeguridadAuditoriaService auditoria,
             ILogger<DocumentoConfiguracionService> logger,
             IDocumentoPruebaDolaresBuilder? pruebaDolares = null,
-            TheBuryProject.Services.Moneda.IInstalacionDolares? laboratorio = null)
+            TheBuryProject.Services.Moneda.ICriteriosDolares? laboratorio = null)
         {
             _pruebaDolares = pruebaDolares;
             _laboratorio = laboratorio;

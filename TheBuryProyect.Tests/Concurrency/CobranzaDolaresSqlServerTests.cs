@@ -33,7 +33,7 @@ internal sealed class CompuertaLaboratorioSimulada(IDolarCotizacionService cotiz
         OperacionCreditoDolares operacion, AutorizacionCotizacionVencida? autorizacionVencida = null, CancellationToken cancellationToken = default)
     {
         var estado = (await cotizaciones.ObtenerEstadoAsync(cancellationToken)).Efectiva.Estado;
-        return CompuertaCreditosDolarizados.Evaluar(null, true, estado, 0, operacion, autorizacionVencida?.EsValida == true);
+        return CompuertaCreditosDolarizados.Evaluar(true, estado, 0, operacion, autorizacionVencida?.EsValida == true);
     }
 
     public async Task AutorizarAsync(

@@ -982,6 +982,22 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             "ventas.view", "ventas.create", "ventas.update", "ventas.confirm", "ventas.invoice", "creditos.view", "creditos.configure", "clientes.view");
     }
 
+    // Tanda de permisos de dólares (2026-12-19): cajero con y sin el permiso de operar dólares billete (caja.dolares) y vendedor con pacto en dólares.
+    public const string DolaresCajeroSinPermisoUserId = "test-dolares-cajero-sin-permiso-id";
+    public const string DolaresCajeroConPermisoUserId = "test-dolares-cajero-con-permiso-id";
+    public const string DolaresConfiguraCreditosUserId = "test-dolares-configura-creditos-id";
+
+    public async Task SeedUsuariosPermisosDolaresAsync()
+    {
+        string[] cajero = ["caja.view", "caja.open", "caja.close", "caja.movements", "ventas.view", "ventas.confirm", "cobranzas.view", "cobranzas.payinstallment"];
+        await SeedPermissionUserAsync(DolaresCajeroSinPermisoUserId, "test-dolares-cajero-sin-role-id", "TestDolaresCajeroSinRole", 10300, cajero);
+        await SeedPermissionUserAsync(DolaresCajeroConPermisoUserId, "test-dolares-cajero-con-role-id", "TestDolaresCajeroConRole", 10400,
+            [.. cajero, "caja.dolares"]);
+        // configuracion.update (sin ser SuperAdmin) gobierna ahora la habilitación y las condiciones de los créditos en dólares (D-2).
+        await SeedPermissionUserAsync(DolaresConfiguraCreditosUserId, "test-dolares-configura-creditos-role-id", "TestDolaresConfiguraCreditosRole", 10500,
+            "configuracion.view", "configuracion.update");
+    }
+
     public const string VentaSoloActualizarUserId = "test-venta-solo-actualizar-id";
 
     /// <summary>FIN-S-005: edita ventas (ventas.update) pero NO puede confirmarlas (sin ventas.create).</summary>

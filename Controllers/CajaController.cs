@@ -374,10 +374,13 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Fase 4.8: sin la caja en dólares disponible (compuerta del laboratorio) no se acepta fondo en dólares, venga lo que venga.
-            if (!CajaDolaresDisponible())
+            // Fase 4.8: sin el permiso de operar dólares billete (caja.dolares) no se acepta fondo en dólares: un POST que lo trae se
+            // rechaza sin abrir la caja (el formulario no ofrece el campo sin el permiso).
+            if (model.MontoInicialUsd != 0m && !CajaDolaresDisponible())
             {
-                model.MontoInicialUsd = 0m;
+                ModelState.AddModelError(nameof(model.MontoInicialUsd), Services.Moneda.PermisosDolares.MotivoSinCajaDolares);
+                _ = await SetCajasActivasSelectListAsync(model.CajaId);
+                return View("Abrir_tw", model);
             }
 
             try
@@ -410,10 +413,10 @@ namespace TheBuryProject.Controllers
 
         #endregion
 
-        /// <summary>Fase 4.8: la caja en dólares billete solo existe con la compuerta de dolarización abierta (laboratorio o instalación autorizada por un SuperAdmin).</summary>
+        /// <summary>Fase 4.8: el fondo en dólares billete exige el permiso de operar dólares en la caja (caja.dolares). Sin el servicio, cerrado.</summary>
         private bool CajaDolaresDisponible() =>
-            HttpContext?.RequestServices?.GetService(typeof(Services.Moneda.ICompuertaDolarizacion)) is Services.Moneda.ICompuertaDolarizacion compuerta
-            && compuerta.MotivoDeBloqueo(_context) is null;
+            HttpContext?.RequestServices?.GetService(typeof(Services.Moneda.IPermisosDolares)) is Services.Moneda.IPermisosDolares permisos
+            && permisos.MotivoSinCajaDolares() is null;
 
         #region Movimientos
 

@@ -26,13 +26,15 @@ namespace TheBuryProject.Services.Moneda
         public const string TituloAvisoRevaluacion = "La cotización no se aplicó a los precios";
 
         private const string ModuloAuditoria = "Moneda";
+
+        public const string MotivoSinPermiso =
+            "Hace falta el permiso de Moneda para activar, revertir o revaluar la dolarización (moneda.activate o moneda.revalue).";
         private const int EjemplosEnMensaje = 3;
         private const int MuestraVentas = 20;
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
 
         private readonly AppDbContext _context;
         private readonly IDolarCotizacionService _dolar;
-        private readonly ICompuertaDolarizacion _compuerta;
         private readonly IRelojComercial _reloj;
         private readonly ISeguridadAuditoriaService _auditoria;
         private readonly INotificacionService _notificaciones;
@@ -41,7 +43,6 @@ namespace TheBuryProject.Services.Moneda
         public ConversionMonetariaService(
             AppDbContext context,
             IDolarCotizacionService dolar,
-            ICompuertaDolarizacion compuerta,
             IRelojComercial reloj,
             ISeguridadAuditoriaService auditoria,
             INotificacionService notificaciones,
@@ -49,7 +50,6 @@ namespace TheBuryProject.Services.Moneda
         {
             _context = context;
             _dolar = dolar;
-            _compuerta = compuerta;
             _reloj = reloj;
             _auditoria = auditoria;
             _notificaciones = notificaciones;
@@ -69,11 +69,10 @@ namespace TheBuryProject.Services.Moneda
                 return Task.FromResult(ResultadoConversion.Falla("Operación inválida."));
             if (motivo.Length is < 5 or > 500)
                 return Task.FromResult(ResultadoConversion.Falla("Indicá el motivo de la operación (entre 5 y 500 caracteres)."));
-            // Activar, revertir y revaluar a mano lo hace solo un SuperAdmin; la revaluación automática la habilita él.
-            if (!actor.Automatica && !actor.EsSuperAdmin
+            // Activar, revertir y revaluar a mano exige el permiso de Moneda de la operación; la revaluación automática la habilita quien lo tiene.
+            if (!actor.Automatica && !actor.TienePermiso
                 || actor.Automatica && pedido.Tipo != TipoConversionMonetaria.Revaluacion)
-                return Task.FromResult(ResultadoConversion.Falla(
-                    "Solo un SuperAdmin puede activar, revertir o revaluar la dolarización."));
+                return Task.FromResult(ResultadoConversion.Falla(MotivoSinPermiso));
 
             return EnTransaccionExclusivaAsync(pedido.ClaveOperacion, async () =>
             {
@@ -413,9 +412,6 @@ namespace TheBuryProject.Services.Moneda
 
             if (tipo == TipoConversionMonetaria.Revaluacion && cotizacion != null && cotizacion.Compra == referencia.Compra)
                 bloqueos.Add("Esa cotización ya es la aplicada a los precios.");
-
-            if (tipo != TipoConversionMonetaria.Reversion && _compuerta.MotivoDeBloqueo(_context) is { } compuerta)
-                bloqueos.Add(compuerta);
 
             await BloquearPorMercadoLibreAsync(bloqueos, cancellationToken);
 

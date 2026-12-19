@@ -1,4 +1,4 @@
-@inject TheBuryProject.Services.Moneda.IInstalacionDolares InstalacionDolares
+@inject TheBuryProject.Services.Moneda.ICriteriosDolares CriteriosDolares
 @{
     ViewData["Title"] = "Reportes";
 
@@ -23,7 +23,7 @@
         ("Stock", new())
     };
     // Fase 4.7 (C-13 B): diferencias de cambio de los cobros en dólares, mientras el contador no defina su criterio (C-13) solo en el laboratorio.
-    if (InstalacionDolares.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.DiferenciaDeCambio) is null)
+    if (CriteriosDolares.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.DiferenciaDeCambio) is null)
     {
         grupos[1].Reportes.Add(("DiferenciasCambio", "Index", "currency_exchange", "Diferencias de cambio",
             "Cobros de créditos en dólares: diferencia contra la cotización de origen, separada de intereses, gastos, punitorios y ajustes."));

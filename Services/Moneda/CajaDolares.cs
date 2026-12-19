@@ -162,11 +162,11 @@ namespace TheBuryProject.Services.Moneda
 
     public interface ICajaDolaresService
     {
-        /// <summary>Null si la caja en dólares está disponible; si no, el motivo (compuerta de dolarización: hoy, solo el laboratorio).</summary>
+        /// <summary>
+        /// Null si el usuario actual puede operar dólares billete en la caja (permiso <c>caja.dolares</c>); si no, el motivo. Abrir con fondo en dólares,
+        /// recibir, declarar, movimientos y traslados lo exigen; el arqueo del cierre, descartar un cobro pendiente y devolver dólares ya recibidos no.
+        /// </summary>
         string? MotivoNoDisponible();
-
-        /// <summary>A10: como <see cref="MotivoNoDisponible"/> pero para cobrar cuotas de créditos en dólares ya existentes: sigue abierto si la instalación fue autorizada alguna vez.</summary>
-        string? MotivoNoDisponibleParaCobroCredito() => MotivoNoDisponible();
 
         Task<ResumenCajaDolares> ObtenerResumenAsync(int aperturaId, CancellationToken cancellationToken = default);
 
@@ -219,7 +219,7 @@ namespace TheBuryProject.Services.Moneda
 
     public sealed class CajaDolaresService(
         AppDbContext context,
-        ICompuertaDolarizacion compuerta,
+        IPermisosDolares permisos,
         IRelojComercial reloj,
         ILogger<CajaDolaresService> logger,
         ICotizacionDeudaProvider? cotizaciones = null,
@@ -262,9 +262,7 @@ namespace TheBuryProject.Services.Moneda
             _ => "Otro"
         };
 
-        public string? MotivoNoDisponible() => compuerta.MotivoDeBloqueo(context);
-
-        public string? MotivoNoDisponibleParaCobroCredito() => compuerta.MotivoDeBloqueoCobroCredito(context);
+        public string? MotivoNoDisponible() => permisos.MotivoSinCajaDolares();
 
         public Task<ResumenCajaDolares> ObtenerResumenAsync(int aperturaId, CancellationToken cancellationToken = default) =>
             CajaDolaresCalculo.CalcularAsync(context, aperturaId, cancellationToken);
@@ -277,7 +275,7 @@ namespace TheBuryProject.Services.Moneda
 
         public async Task<PendienteRecepcion> ObtenerPendienteAsync(int aperturaId, int? ventaId, int? pagoCuotaId, CancellationToken cancellationToken = default)
         {
-            if ((pagoCuotaId.HasValue ? MotivoNoDisponibleParaCobroCredito() : MotivoNoDisponible()) is { } motivo)
+            if (MotivoNoDisponible() is { } motivo)
                 throw new InvalidOperationException("La caja en dólares no está disponible: " + motivo);
             if (ventaId.HasValue == pagoCuotaId.HasValue)
                 throw new InvalidOperationException("Indicá una venta o un cobro de cuota.");
@@ -371,6 +369,9 @@ namespace TheBuryProject.Services.Moneda
         {
             ArgumentNullException.ThrowIfNull(pedido);
             ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            // Defensa en profundidad: recibir dólares billete exige caja.dolares también en el servicio (no solo en el controlador).
+            if (MotivoNoDisponible() is { } sinPermiso)
+                throw new InvalidOperationException(sinPermiso);
             if (pedido.IdempotencyKey == Guid.Empty)
                 throw new InvalidOperationException("La clave de la operación no es válida. Recargá el formulario.");
             if (pedido.MontoUsd <= 0m || pedido.MontoUsd > MaximoUsd || decimal.Round(pedido.MontoUsd, 2) != pedido.MontoUsd)
@@ -676,6 +677,8 @@ namespace TheBuryProject.Services.Moneda
         public async Task<CobroDolaresPendiente> DeclararAsync(int aperturaId, int? ventaId, int? pagoCuotaId, string usuario, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
+            if (MotivoNoDisponible() is { } sinPermiso)
+                throw new InvalidOperationException(sinPermiso);
             var propia = context.Database.CurrentTransaction is null;
             await using var transaccion = propia ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
             // Mismo lock que la recepción y el cierre: un cierre en curso ve la declaración o la rechaza.
@@ -843,9 +846,8 @@ namespace TheBuryProject.Services.Moneda
             ArgumentException.ThrowIfNullOrWhiteSpace(usuario);
             if (context.Database.CurrentTransaction is null)
                 throw new InvalidOperationException("El reembolso en dólares de una devolución va en la transacción de la devolución.");
-            // Devolver dólares ya recibidos nunca queda bloqueado por revocar la autorización (misma capacidad que cobrar cuotas existentes).
-            if (MotivoNoDisponibleParaCobroCredito() is { } motivo)
-                throw new InvalidOperationException("La venta se cobró en dólares billete y la caja en dólares no está disponible para devolverlos: " + motivo);
+            // Devolver dólares ya recibidos no exige el permiso de operar dólares billete: es la consecuencia de una operación ya hecha
+            // y lo autoriza el permiso de completar la devolución. La caja sigue sin poder quedar en negativo.
             if (reembolso.MontoUsd <= 0m || decimal.Round(reembolso.MontoUsd, 2) != reembolso.MontoUsd || reembolso.TipoCambio <= 0m
                 || reembolso.EquivalentePesos < 0m)
                 throw new InvalidOperationException("El reembolso en dólares no es válido.");

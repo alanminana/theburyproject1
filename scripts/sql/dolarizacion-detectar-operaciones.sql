@@ -17,6 +17,9 @@ INSERT @s VALUES
  (N'ventas-en-dolares',          N'Ventas',                 N'MonedaComercial',       N'[MonedaComercial] = 1'),
  (N'presupuestos-en-dolares',    N'Cotizaciones',           N'MonedaComercial',       N'[MonedaComercial] = 1'),
  (N'movimientos-caja-dolares',   N'MovimientosCajaDolares', N'Id',                    N'1 = 1'),
+ (N'fondos-caja-dolares',        N'AperturasCaja',          N'MontoInicialUsd',       N'[MontoInicialUsd] <> 0'),
+ (N'cobros-dolares-pendientes',  N'CobrosDolaresPendientes', N'Id',                   N'1 = 1'),
+ (N'arqueos-caja-dolares',       N'CierresCaja',            N'ArqueoDolaresContado',  N'[ArqueoDolaresContado] IS NOT NULL'),
  (N'traslados-dolares',          N'TrasladosDolares',       N'Id',                    N'1 = 1');
 
 DECLARE @clave nvarchar(60), @tabla nvarchar(128), @col nvarchar(128), @cond nvarchar(400);

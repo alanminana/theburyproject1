@@ -42,10 +42,11 @@ public sealed class TrasladosDolaresTests : IDisposable
         _connection.Dispose();
     }
 
-    private sealed class Compuerta : ICompuertaDolarizacion
+    private sealed class Compuerta : IPermisosDolares
     {
         public bool Abierta { get; set; } = true;
-        public string? MotivoDeBloqueo(AppDbContext context) => Abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinCajaDolares() => Abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinPactarDolares() => Abierta ? null : "cerrada por la prueba";
     }
 
     private sealed class Auditoria : ISeguridadAuditoriaService

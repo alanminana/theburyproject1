@@ -10,6 +10,7 @@ using TheBuryProject.Services;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 using TheBuryProject.ViewModels.Punitorio;
 using PunitorioEntity = TheBuryProject.Models.Entities.ConfiguracionPunitorio;
@@ -29,6 +30,7 @@ namespace TheBuryProject.Controllers
         private readonly IPunitorioCalculator _punitorioCalculator;
         private readonly IRelojComercial _reloj;
         private readonly ILogger<ConfiguracionPagoController> _logger;
+        private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
 
         public ConfiguracionPagoController(
             IConfiguracionPagoService configuracionPagoService,
@@ -39,8 +41,10 @@ namespace TheBuryProject.Controllers
             IPunitorioCalculator punitorioCalculator,
             IRelojComercial reloj,
             ILogger<ConfiguracionPagoController> logger,
-            IFinancialCalculationService? financialService = null)
+            IFinancialCalculationService? financialService = null,
+            IHabilitacionCreditosDolares? habilitacionDolares = null)
         {
+            _habilitacionDolares = habilitacionDolares;
             _configuracionPagoService = configuracionPagoService;
             _configuracionPagoGlobalAdminService = configuracionPagoGlobalAdminService;
             _aptitudService = aptitudService;
@@ -893,9 +897,7 @@ namespace TheBuryProject.Controllers
                     ModelState.AddModelError(nameof(form.VigenteDesde), "La fecha elegida es retroactiva y requiere permiso administrativo específico.");
             }
 
-            // 4.7 / A10: la configuración de punitorios en dólares solo existe en el laboratorio o en una instalación autorizada por un SuperAdmin.
-            if (form.Moneda == ModalidadCredito.Dolares && !DolaresDisponibles())
-                ModelState.AddModelError(nameof(form.Moneda), "Los punitorios de créditos en dólares se configuran cuando la instalación está autorizada para operar en dólares.");
+            // 4.7: la configuración de punitorios en dólares la gobierna el mismo permiso que la de pesos (configuracion.managepunitorio).
 
             if (ModelState.IsValid)
             {
@@ -1005,16 +1007,10 @@ namespace TheBuryProject.Controllers
             return Json(new PunitorioPreviewViewModel { MontoReferencia = montoReferencia, Puntos = puntos });
         }
 
-        private bool DolaresDisponibles() =>
-            HttpContext?.RequestServices?.GetService(typeof(TheBuryProject.Services.Moneda.IInstalacionDolares))
-                is TheBuryProject.Services.Moneda.IInstalacionDolares instalacion
-            && instalacion.MotivoDeBloqueo(TheBuryProject.Services.Moneda.CapacidadDolares.OperarEnDolares) is null;
-
         private async Task<ConfiguracionPunitorioPageViewModel> ConstruirPunitorioPageAsync()
         {
             var pesos = await ConstruirPunitorioPageAsync(ModalidadCredito.PesosFijos);
-            if (DolaresDisponibles())
-                pesos.Dolares = await ConstruirPunitorioPageAsync(ModalidadCredito.Dolares);
+            pesos.Dolares = await ConstruirPunitorioPageAsync(ModalidadCredito.Dolares);
             return pesos;
         }
 
@@ -1102,6 +1098,91 @@ namespace TheBuryProject.Controllers
 
         #endregion
 
+        #region Crédito personal — Créditos en dólares (sección s8)
+
+        // Tanda de permisos de dólares (D-2): la habilitación global, la de cada plan y las condiciones en dólares viven en Crédito personal y
+        // las gobierna configuracion.update, el mismo permiso que el resto de la pantalla. El servicio vuelve a verificarlo, pide motivo y audita.
+        // Reemplaza a la página retirada /Configuracion/CreditosDolares (A10).
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = PermisoCreditosDolares.ModuloConfigurar, Accion = PermisoCreditosDolares.AccionConfigurar)]
+        public Task<IActionResult> CreditosDolaresGlobal(bool habilitar, string? motivo, string? returnUrl, CancellationToken cancellationToken) =>
+            EjecutarCreditosDolaresAsync(h => h.CambiarGlobalAsync(habilitar, motivo ?? string.Empty, cancellationToken),
+                habilitar ? "Créditos en dólares habilitados para otorgar." : "Créditos en dólares deshabilitados para otorgar: los ya otorgados se siguen cobrando.",
+                returnUrl);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = PermisoCreditosDolares.ModuloConfigurar, Accion = PermisoCreditosDolares.AccionConfigurar)]
+        public Task<IActionResult> CreditosDolaresPlan(int id, bool permiteDolares, string? motivo, string? returnUrl, CancellationToken cancellationToken) =>
+            EjecutarCreditosDolaresAsync(h => h.CambiarPlanAsync(id, permiteDolares, motivo ?? string.Empty, cancellationToken),
+                permiteDolares ? "El plan ahora admite créditos en dólares." : "El plan ya no admite créditos en dólares nuevos.",
+                returnUrl);
+
+        /// <summary>
+        /// Tasa y gastos de los créditos en dólares de un plan. Los importes llegan como texto (punto o coma decimal) y se interpretan acá,
+        /// sin depender de la cultura del pedido. Vacío = sin configurar (tasa) o sin gastos.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = PermisoCreditosDolares.ModuloConfigurar, Accion = PermisoCreditosDolares.AccionConfigurar)]
+        public Task<IActionResult> CreditosDolaresCondiciones(int id, string? tasaMensualUsd, string? gastosAdministrativosDolares, bool financiarGastos,
+            string? motivo, string? returnUrl, CancellationToken cancellationToken)
+        {
+            if (!IntentarLeerImporte(tasaMensualUsd, out var tasa) || !IntentarLeerImporte(gastosAdministrativosDolares, out var gastos))
+            {
+                TempData["Error"] = "Revisá los importes: usá números con hasta 4 decimales en la tasa y 2 en los gastos.";
+                return Task.FromResult(VolverACreditosDolares(returnUrl));
+            }
+            return EjecutarCreditosDolaresAsync(h => h.CambiarCondicionesPlanAsync(id, tasa, gastos, financiarGastos, motivo ?? string.Empty, cancellationToken),
+                "Condiciones en dólares del plan guardadas. Los créditos ya otorgados conservan las suyas.", returnUrl);
+        }
+
+        /// <summary>Vacío = null (sin configurar). Mismo contrato de separadores que el resto del ERP (<see cref="DecimalParsingHelper"/>).</summary>
+        internal static bool IntentarLeerImporte(string? texto, out decimal? valor)
+        {
+            valor = null;
+            if (string.IsNullOrWhiteSpace(texto))
+                return true;
+            if (!DecimalParsingHelper.TryParseFlexibleDecimal(texto.Replace(" ", string.Empty), out var leido, allowMixedSeparators: true))
+                return false;
+            valor = leido;
+            return true;
+        }
+
+        private async Task<IActionResult> EjecutarCreditosDolaresAsync(Func<IHabilitacionCreditosDolares, Task> cambio, string exito, string? returnUrl)
+        {
+            if (_habilitacionDolares is null)
+            {
+                TempData["Error"] = PermisosDolares.MotivoNoDisponible;
+                return VolverACreditosDolares(returnUrl);
+            }
+            try
+            {
+                await cambio(_habilitacionDolares);
+                TempData["Success"] = exito;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or InvalidOperationException)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return VolverACreditosDolares(returnUrl);
+        }
+
+        private IActionResult VolverACreditosDolares(string? returnUrl)
+        {
+            var seguro = Url.GetSafeReturnUrl(returnUrl);
+            var destino = Url.Action(nameof(CreditoPersonal), string.IsNullOrWhiteSpace(seguro) ? null : new { returnUrl = seguro }) ?? "/ConfiguracionPago/CreditoPersonal";
+            return Redirect($"{destino}#s8");
+        }
+
+        #endregion
+
         private async Task<CreditoPersonalConfigViewModel> ConstruirCreditoPersonalConfigAsync()
         {
             var configuraciones = await _configuracionPagoService.GetAllAsync();
@@ -1128,9 +1209,13 @@ namespace TheBuryProject.Controllers
                 ReferenciasCredito = referenciasCredito,
                 LimitesPorPuntaje = limites,
                 CuotasCreditoPersonal = cuotas,
-                Punitorios = await ConstruirPunitorioPageAsync()
+                Punitorios = await ConstruirPunitorioPageAsync(),
+                CreditosDolares = await ConstruirCreditosDolaresAsync()
             };
         }
+
+        private async Task<EstadoHabilitacionDolares?> ConstruirCreditosDolaresAsync() =>
+            _habilitacionDolares is null ? null : await _habilitacionDolares.ObtenerEstadoAsync(HttpContext?.RequestAborted ?? default);
 
         private async Task PrepararCreditoPersonalConfigParaVistaAsync(CreditoPersonalConfigViewModel config)
         {
@@ -1139,6 +1224,7 @@ namespace TheBuryProject.Controllers
             config.ReferenciasCredito ??= await _aptitudService.GetReferenciasCreditoAsync();
             config.CuotasCreditoPersonal ??= await _configuracionPagoService.GetCuotasCreditoPersonalAsync();
             config.Punitorios ??= await ConstruirPunitorioPageAsync();
+            config.CreditosDolares ??= await ConstruirCreditosDolaresAsync();
 
             if (config.LimitesPorPuntaje.Count == 0)
                 config.LimitesPorPuntaje = await ConstruirLimitesPorPuntajeAsync();

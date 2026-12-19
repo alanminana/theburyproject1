@@ -200,24 +200,23 @@ public class CreditosDolarizadosArquitecturaTests
     }
 
     [Fact]
-    public void LaAutorizacionDeLaInstalacion_SoloLaEscribeElServicioDeInstalacion()
+    public void LaAutorizacionGeneralDeLaInstalacion_YaNoLaLeeNiLaEscribeNadie()
     {
-        // A10 (T1): los campos de autorización y la llave que habilita su escritura solo los toca InstalacionDolares (y la barrera/modelo que los definen).
+        // Tanda de permisos de dólares (2026-12-19): las cuatro columnas A10 quedan como legado (sin migración). Solo las declaran la entidad, su
+        // configuración de modelo y las migraciones; ningún servicio, controlador ni vista las lee o escribe (las operaciones las gobiernan permisos).
         var permitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Data/AppDbContext.cs", "Data/CreditosDolaresSaveGuard.cs", "Data/MonedaModelConfiguration.cs",
-            "Models/Entities/ConfiguracionMoneda.cs", "Services/Moneda/InstalacionDolares.cs"
+            "Data/MonedaModelConfiguration.cs", "Models/Entities/ConfiguracionMoneda.cs"
         };
-        var escritura = new Regex(
-            @"(CambioAutorizacionInstalacionDolaresPermitido|InstalacionDolares(Autorizada|CambiadaPor|CambiadaUtc|PrimeraAutorizacionUtc))\s*(=|\?\?=)[^=]",
+        var uso = new Regex(@"InstalacionDolares(Autorizada|CambiadaPor|CambiadaUtc|PrimeraAutorizacionUtc)|CambioAutorizacionInstalacionDolaresPermitido",
             RegexOptions.Compiled);
         var infractores = ArchivosCs()
             .Where(a => !a.Relativa.StartsWith("Migrations/") && !permitidos.Contains(a.Relativa))
-            .Where(a => escritura.IsMatch(File.ReadAllText(a.Ruta)))
+            .Where(a => uso.IsMatch(File.ReadAllText(a.Ruta)))
             .Select(a => a.Relativa).ToList();
 
         Assert.True(infractores.Count == 0,
-            "Solo InstalacionDolares puede escribir la autorización de la instalación para operar en dólares: " + string.Join(", ", infractores));
+            "Nadie lee ni escribe la autorización general de la instalación (legado A10): " + string.Join(", ", infractores));
     }
 
     [Fact]
@@ -236,7 +235,7 @@ public class CreditosDolarizadosArquitecturaTests
             .Select(a => a.Relativa).ToList();
 
         Assert.True(infractores.Count == 0,
-            "Usan el laboratorio directamente en vez de IInstalacionDolares/CriteriosPendientesDolares: " + string.Join(", ", infractores));
+            "Usan el laboratorio directamente en vez de ICriteriosDolares/CriteriosPendientesDolares: " + string.Join(", ", infractores));
     }
 
     [Fact]
@@ -246,10 +245,14 @@ public class CreditosDolarizadosArquitecturaTests
         Assert.Equal(0, LectoresDeDeudaEnDolares.Pendientes);
         Assert.DoesNotContain(LectoresDeDeudaEnDolares.Todos, l => l.Estado == EstadoLectorDeuda.PendienteUsd);
 
-        // Aun sin lectores pendientes, con la habilitación y con cotización vigente, fuera del laboratorio no abre para nada.
-        foreach (var operacion in new[] { OperacionCreditoDolares.Otorgar, OperacionCreditoDolares.Cobrar })
-            Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada,
-                CompuertaCreditosDolarizados.Evaluar(ReglaInstalacionDolares.MotivoNoAutorizada, true, TheBuryProject.Models.Enums.EstadoCotizacionDolar.Vigente, 0, operacion, true));
+        // Aun sin lectores pendientes, con la habilitación y con cotización vigente, fuera del laboratorio no se OTORGA: el criterio C-12 sigue
+        // pendiente y ningún permiso lo abre. Cobrar lo ya otorgado no depende de ese criterio.
+        var c12 = CriteriosPendientesDolares.Motivo(CriterioPendienteDolares.ContratosYPagares, laboratorio: false);
+        Assert.NotNull(c12);
+        Assert.Equal(c12, CompuertaCreditosDolarizados.Evaluar(true, TheBuryProject.Models.Enums.EstadoCotizacionDolar.Vigente, 0,
+            OperacionCreditoDolares.Otorgar, true, c12));
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, TheBuryProject.Models.Enums.EstadoCotizacionDolar.Vigente, 0,
+            OperacionCreditoDolares.Cobrar, true, c12));
         Assert.False(CompuertaCreditosDolarizados.EsLaboratorioFase4("Production", true,
             @"Server=(localdb)\MSSQLLocalDB;Database=" + TheBuryProject.Data.LaboratorioGuard.BaseFase4 + ";Trusted_Connection=True"));
     }

@@ -21,13 +21,14 @@ public class DolarizacionSqlHostFixture : ConcSqlHostFixture
     protected override void ConfigurarServicios(IServiceCollection services)
     {
         // La compuerta real solo admite la base del laboratorio; acá se prueba la concurrencia.
-        services.RemoveAll<ICompuertaDolarizacion>();
-        services.AddSingleton<ICompuertaDolarizacion, CompuertaAbierta>();
+        services.RemoveAll<IPermisosDolares>();
+        services.AddSingleton<IPermisosDolares, CompuertaAbierta>();
     }
 
-    private sealed class CompuertaAbierta : ICompuertaDolarizacion
+    private sealed class CompuertaAbierta : IPermisosDolares
     {
-        public string? MotivoDeBloqueo(AppDbContext context) => null;
+        public string? MotivoSinCajaDolares() => null;
+        public string? MotivoSinPactarDolares() => null;
     }
 }
 
@@ -81,7 +82,7 @@ public class DolarizacionSqlServerTests : IClassFixture<DolarizacionSqlHostFixtu
         Assert.True(recuperacion!.PuedeEjecutarse, string.Join(" ", recuperacion.Bloqueos));
         var recuperada = await motor.RecuperarAsync(
             new PedidoRecuperacion(conversionId, recuperacion.Huella, Guid.NewGuid(), "Prueba de recuperación"),
-            new ActorConversion("qaconc", EsSuperAdmin: true));
+            new ActorConversion("qaconc", TienePermiso: true));
         Assert.True(recuperada.Exitoso, recuperada.Mensaje);
         var restaurado = await contexto.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Id == servicioId);
         Assert.Equal((5_000m, (decimal?)null), (restaurado.Precio, restaurado.PrecioUsd));
@@ -176,7 +177,7 @@ public class DolarizacionSqlServerTests : IClassFixture<DolarizacionSqlHostFixtu
             using var scope = _fx.Services.CreateScope();
             return await scope.ServiceProvider.GetRequiredService<IConversionMonetariaService>().EjecutarAsync(
                 new PedidoConversion(vista.Tipo, vista.Huella, Guid.NewGuid(), "Prueba de concurrencia", false),
-                new ActorConversion("qaconc", EsSuperAdmin: true));
+                new ActorConversion("qaconc", TienePermiso: true));
         }
         finally
         {

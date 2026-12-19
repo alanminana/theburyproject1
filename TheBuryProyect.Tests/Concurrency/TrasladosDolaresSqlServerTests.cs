@@ -31,8 +31,8 @@ public sealed class TrasladosDolaresSqlHostFixture : ConcSqlHostFixture
 
     protected override void ConfigurarServicios(IServiceCollection services)
     {
-        services.RemoveAll<ICompuertaDolarizacion>();
-        services.AddSingleton<ICompuertaDolarizacion, CompuertaDolarizacionAbierta>();
+        services.RemoveAll<IPermisosDolares>();
+        services.AddSingleton<IPermisosDolares, CompuertaDolarizacionAbierta>();
     }
 }
 

@@ -312,6 +312,7 @@
     "verbo": "POST",
     "ruta": "/CajaDolares/AnularTraslado",
     "permisos": [
+      "caja.dolares",
       "caja.movements",
       "caja.view"
     ],
@@ -348,6 +349,7 @@
     "verbo": "POST",
     "ruta": "/CajaDolares/Declarar",
     "permisos": [
+      "caja.dolares",
       "caja.movements",
       "caja.view"
     ],
@@ -420,6 +422,7 @@
     "verbo": "POST",
     "ruta": "/CajaDolares/Recibir",
     "permisos": [
+      "caja.dolares",
       "caja.movements",
       "caja.view"
     ],
@@ -446,6 +449,7 @@
     "verbo": "POST",
     "ruta": "/CajaDolares/RecibirTraslado",
     "permisos": [
+      "caja.dolares",
       "caja.movements",
       "caja.view"
     ],
@@ -477,6 +481,7 @@
     "verbo": "POST",
     "ruta": "/CajaDolares/RegistrarMovimiento",
     "permisos": [
+      "caja.dolares",
       "caja.movements",
       "caja.view"
     ],
@@ -503,6 +508,7 @@
     "verbo": "POST",
     "ruta": "/CajaDolares/Trasladar",
     "permisos": [
+      "caja.dolares",
       "caja.movements",
       "caja.view"
     ],
@@ -1978,6 +1984,134 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "ConfiguracionPago.CreditosDolaresCondiciones:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "CreditosDolaresCondiciones",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/CreditosDolaresCondiciones",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "financiarGastos",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "gastosAdministrativosDolares",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "tasaMensualUsd",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionPago.CreditosDolaresGlobal:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "CreditosDolaresGlobal",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/CreditosDolaresGlobal",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "habilitar",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionPago.CreditosDolaresPlan:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "CreditosDolaresPlan",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/CreditosDolaresPlan",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "motivo",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "permiteDolares",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "ConfiguracionPago.EditarMedioPagoGlobal:POST",
     "controller": "ConfiguracionPago",
     "accion": "EditarMedioPagoGlobal",
@@ -2904,196 +3038,6 @@
         "nombre": "request",
         "tipo": "PagoMultipleCuotasRequest",
         "fuente": "Body"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
-    "id": "CreditosDolares.AutorizarInstalacion:POST",
-    "controller": "CreditosDolares",
-    "accion": "AutorizarInstalacion",
-    "verbo": "POST",
-    "ruta": "/Configuracion/CreditosDolares/Instalacion/Autorizar",
-    "permisos": [
-      "creditos.configure"
-    ],
-    "rolesRequeridos": [
-      [
-        "SuperAdmin"
-      ]
-    ],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "cancellationToken",
-        "tipo": "CancellationToken",
-        "fuente": "Special"
-      },
-      {
-        "nombre": "confirmacion",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "declaraAprobaciones",
-        "tipo": "Boolean",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "motivo",
-        "tipo": "String",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
-    "id": "CreditosDolares.Condiciones:POST",
-    "controller": "CreditosDolares",
-    "accion": "Condiciones",
-    "verbo": "POST",
-    "ruta": "/Configuracion/CreditosDolares/Condiciones/{id:int}",
-    "permisos": [
-      "creditos.configure"
-    ],
-    "rolesRequeridos": [
-      [
-        "SuperAdmin"
-      ]
-    ],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "cancellationToken",
-        "tipo": "CancellationToken",
-        "fuente": "Special"
-      },
-      {
-        "nombre": "financiarGastos",
-        "tipo": "Boolean",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "gastosAdministrativosDolares",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "id",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "motivo",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "tasaMensualUsd",
-        "tipo": "String",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
-    "id": "CreditosDolares.Global:POST",
-    "controller": "CreditosDolares",
-    "accion": "Global",
-    "verbo": "POST",
-    "ruta": "/Configuracion/CreditosDolares/Global",
-    "permisos": [
-      "creditos.configure"
-    ],
-    "rolesRequeridos": [
-      [
-        "SuperAdmin"
-      ]
-    ],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "cancellationToken",
-        "tipo": "CancellationToken",
-        "fuente": "Special"
-      },
-      {
-        "nombre": "habilitar",
-        "tipo": "Boolean",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "motivo",
-        "tipo": "String",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
-    "id": "CreditosDolares.Plan:POST",
-    "controller": "CreditosDolares",
-    "accion": "Plan",
-    "verbo": "POST",
-    "ruta": "/Configuracion/CreditosDolares/Plan/{id:int}",
-    "permisos": [
-      "creditos.configure"
-    ],
-    "rolesRequeridos": [
-      [
-        "SuperAdmin"
-      ]
-    ],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "cancellationToken",
-        "tipo": "CancellationToken",
-        "fuente": "Special"
-      },
-      {
-        "nombre": "id",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "motivo",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "permiteDolares",
-        "tipo": "Boolean",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
-    "id": "CreditosDolares.RevocarInstalacion:POST",
-    "controller": "CreditosDolares",
-    "accion": "RevocarInstalacion",
-    "verbo": "POST",
-    "ruta": "/Configuracion/CreditosDolares/Instalacion/Revocar",
-    "permisos": [
-      "creditos.configure"
-    ],
-    "rolesRequeridos": [
-      [
-        "SuperAdmin"
-      ]
-    ],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "cancellationToken",
-        "tipo": "CancellationToken",
-        "fuente": "Special"
-      },
-      {
-        "nombre": "motivo",
-        "tipo": "String",
-        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false

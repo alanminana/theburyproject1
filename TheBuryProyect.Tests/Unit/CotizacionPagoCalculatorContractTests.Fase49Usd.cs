@@ -18,9 +18,10 @@ namespace TheBuryProject.Tests.Unit;
 /// </summary>
 public sealed partial class CotizacionPagoCalculatorContractTests
 {
-    private sealed class CompuertaUsd(bool abierta) : ICompuertaDolarizacion
+    private sealed class CompuertaUsd(bool abierta) : IPermisosDolares
     {
-        public string? MotivoDeBloqueo(AppDbContext context) => abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinCajaDolares() => abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinPactarDolares() => abierta ? null : "cerrada por la prueba";
     }
 
     private sealed class CotizacionUsd(decimal compra, int id) : ICotizacionDeudaProvider
@@ -57,7 +58,6 @@ public sealed partial class CotizacionPagoCalculatorContractTests
             StockActual = p.StockActual, PrecioUsdPublicado = usdPublicado
         };
         var cotizaciones = new CotizacionUsd(cotizacion, 7);
-        var caja = new CajaDolaresService(ctx, new CompuertaUsd(cajaAbierta), new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance, cotizaciones);
         var calculator = new CotizacionPagoCalculator(
             new FakeProductoService(precios),
             new FakeConfiguracionPagoGlobalQueryService(DefaultConfiguracion()),
@@ -66,7 +66,7 @@ public sealed partial class CotizacionPagoCalculatorContractTests
             new FakeConfiguracionPagoService(),
             new FakeServicioVentaPrecioService(),
             new FakeProductoUnidadService(),
-            ctx, new CotizacionPactoProvider(ctx, cotizaciones), caja);
+            ctx, new CotizacionPactoProvider(ctx, cotizaciones), new CompuertaUsd(cajaAbierta));
         return (calculator, conexion);
     }
 

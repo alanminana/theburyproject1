@@ -41,6 +41,19 @@ namespace TheBuryProject.Data
             nameof(PagoCuota.TipoCambioVencidoAutorizadoPor), nameof(PagoCuota.TipoCambioVencidoMotivo), nameof(PagoCuota.TipoCambioVencidoAutorizadoUtc)
         };
 
+        // «Anular» (cancelar un crédito ya existente) solo autoriza la transición de cancelación: estas propiedades y nada más (V-2, Codex #5).
+        private static readonly HashSet<string> PropiedadesCancelacionCredito = new(StringComparer.Ordinal)
+        {
+            nameof(Credito.Estado), nameof(Credito.FechaFinalizacion), nameof(Credito.Observaciones),
+            nameof(Credito.SaldoPendiente), nameof(Credito.SaldoPendienteUsd),
+            nameof(Credito.UpdatedAt), nameof(Credito.UpdatedBy)
+        };
+
+        private static readonly HashSet<string> PropiedadesCancelacionCuota = new(StringComparer.Ordinal)
+        {
+            nameof(Cuota.Estado), nameof(Cuota.UpdatedAt), nameof(Cuota.UpdatedBy)
+        };
+
         public static void Verificar(AppDbContext context)
         {
             if (!context.ChangeTracker.HasChanges())
@@ -50,8 +63,6 @@ namespace TheBuryProject.Data
             var entradas = context.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified).ToList();
 
             var modalidades = ResolverModalidades(context, entradas);
-
-            VerificarAutorizacionInstalacion(context, entradas);
 
             foreach (var entry in entradas)
             {
@@ -67,35 +78,6 @@ namespace TheBuryProject.Data
                         VerificarPago(entry, pago, autorizado, modalidades.DePago(pago));
                         break;
                 }
-            }
-        }
-
-        private static readonly string[] PropiedadesAutorizacionInstalacion =
-        {
-            nameof(ConfiguracionMoneda.InstalacionDolaresAutorizada), nameof(ConfiguracionMoneda.InstalacionDolaresCambiadaPor),
-            nameof(ConfiguracionMoneda.InstalacionDolaresCambiadaUtc), nameof(ConfiguracionMoneda.InstalacionDolaresPrimeraAutorizacionUtc)
-        };
-
-        /// <summary>
-        /// A10 (T1): la autorización de la instalación para operar en dólares solo se escribe desde <c>InstalacionDolares</c> (SuperAdmin, motivo,
-        /// auditoría). Cualquier otro guardado que la toque —por error, un formulario genérico o código nuevo— se rechaza.
-        /// </summary>
-        private static void VerificarAutorizacionInstalacion(AppDbContext context, List<EntityEntry> entradas)
-        {
-            if (context.CambioAutorizacionInstalacionDolaresPermitido)
-                return;
-            foreach (var entry in entradas.Where(e => e.Entity is ConfiguracionMoneda))
-            {
-                var cambia = entry.State == EntityState.Added
-                    ? PropiedadesAutorizacionInstalacion.Any(p => entry.Property(p).CurrentValue is true or string or DateTime)
-                    : PropiedadesAutorizacionInstalacion.Any(p =>
-                    {
-                        var propiedad = entry.Property(p);
-                        return propiedad.IsModified && !Equals(propiedad.OriginalValue, propiedad.CurrentValue);
-                    });
-                if (cambia)
-                    throw new CreditoDolarizadoNoHabilitadoException(
-                        "La autorización de la instalación para operar en dólares solo la cambia un SuperAdmin desde Configuración → Créditos en dólares.");
             }
         }
 
@@ -174,10 +156,15 @@ namespace TheBuryProject.Data
             // Todo cambio de un crédito en dólares (también un estado) pasa por la compuerta.
             var tocaDolares = credito.Modalidad == ModalidadCredito.Dolares
                 || (entry.State == EntityState.Modified && TocaUsd(entry, PropiedadesUsdCredito));
-            // Un crédito nuevo solo lo da de alta la operación «otorgar»; cambiarlo (saldo, estado) también lo hace un cobro.
-            var necesaria = entry.State == EntityState.Added ? OperacionCreditoDolares.Otorgar : OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar;
+            // Un crédito nuevo solo lo da de alta la operación «otorgar»; cambiarlo (saldo, estado) también lo hace un cobro o una cancelación.
+            var necesaria = entry.State == EntityState.Added
+                ? OperacionCreditoDolares.Otorgar
+                : OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar | OperacionCreditoDolares.Anular;
             if (tocaDolares && (autorizado & necesaria) == 0)
                 throw NoHabilitado(entry.State == EntityState.Added ? "otorgar un crédito en dólares" : "modificar un crédito en dólares");
+            if (tocaDolares && entry.State == EntityState.Modified && SoloAnular(autorizado)
+                && !EsCancelacion(entry, EstadoCredito.Cancelado, PropiedadesCancelacionCredito))
+                throw NoHabilitado("modificar un crédito en dólares fuera de su cancelación");
 
             var tieneDatosUsd = credito.MontoFinanciadoUsd != null || credito.TipoCambioOrigen != null || credito.SaldoPendienteUsd != null;
             if (credito.Modalidad == ModalidadCredito.PesosFijos && tieneDatosUsd)
@@ -195,12 +182,17 @@ namespace TheBuryProject.Data
                 : TocaUsd(entry, PropiedadesUsdCuota);
 
             // Cualquier alta o modificación de una cuota de un crédito en dólares —estado, campos en pesos o en dólares— necesita autorización:
-            // las cuotas nuevas las crea «otorgar»; modificarlas (cobros, estado) puede ser «otorgar» o «cobrar».
-            var necesaria = entry.State == EntityState.Added ? OperacionCreditoDolares.Otorgar : OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar;
+            // las cuotas nuevas las crea «otorgar»; modificarlas (cobros, estado) puede ser «otorgar», «cobrar» o «anular» (cancelación).
+            var necesaria = entry.State == EntityState.Added
+                ? OperacionCreditoDolares.Otorgar
+                : OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar | OperacionCreditoDolares.Anular;
             if ((tocaUsd || modalidad == ModalidadCredito.Dolares) && (autorizado & necesaria) == 0)
                 throw NoHabilitado(modalidad == ModalidadCredito.Dolares && !tocaUsd
                     ? "modificar una cuota de un crédito en dólares"
                     : "registrar importes en dólares en una cuota");
+            if ((tocaUsd || modalidad == ModalidadCredito.Dolares) && entry.State == EntityState.Modified && SoloAnular(autorizado)
+                && !EsCancelacion(entry, EstadoCuota.Cancelada, PropiedadesCancelacionCuota))
+                throw NoHabilitado("modificar una cuota de un crédito en dólares fuera de su cancelación");
 
             if (modalidad == ModalidadCredito.PesosFijos && tieneUsd)
                 throw new MezclaDeMonedasException($"La cuota {cuota.NumeroCuota} tiene importes en dólares pero su crédito es en pesos fijos.");
@@ -229,6 +221,23 @@ namespace TheBuryProject.Data
                     : "Un cobro en dólares necesita la cotización del cobro y los dólares acreditados.");
         }
 
+        /// <summary>La única operación autorizada es «anular» (sin otorgar ni cobrar en la misma unidad de trabajo).</summary>
+        private static bool SoloAnular(OperacionCreditoDolares autorizado) =>
+            (autorizado & OperacionCreditoDolares.Anular) != 0
+            && (autorizado & (OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar)) == 0;
+
+        /// <summary>
+        /// La fila queda en el estado cancelado y solo cambian las propiedades de la cancelación. Una propiedad marcada como modificada sin cambio
+        /// real de valor (un <c>Update()</c> completo) no cuenta.
+        /// </summary>
+        private static bool EsCancelacion(EntityEntry entry, object estadoCancelado, HashSet<string> permitidas) =>
+            Equals(entry.Property("Estado").CurrentValue, estadoCancelado)
+            && entry.Properties.Where(p => p.IsModified && !MismoValor(p.OriginalValue, p.CurrentValue))
+                .All(p => permitidas.Contains(p.Metadata.Name));
+
+        private static bool MismoValor(object? original, object? actual) =>
+            original is byte[] a && actual is byte[] b ? a.AsSpan().SequenceEqual(b) : Equals(original, actual);
+
         /// <summary>
         /// ¿Se está escribiendo algún dato en dólares? Una propiedad marcada como modificada solo cuenta si tiene o tenía un valor: un <c>Update()</c>
         /// completo de una entidad en pesos marca todas las columnas pero las de dólares siguen en null y no es un cambio.
@@ -241,7 +250,7 @@ namespace TheBuryProject.Data
             });
 
         private static CreditoDolarizadoNoHabilitadoException NoHabilitado(string accion) =>
-            new($"No se puede {accion}: los créditos en dólares no están habilitados en esta instalación " +
-                "(solo el laboratorio o una instalación autorizada explícitamente por un SuperAdmin, con la compuerta abierta).");
+            new($"No se puede {accion}: la operación no pasó por la compuerta de créditos en dólares " +
+                "(criterios pendientes, habilitación y cotización).");
     }
 }

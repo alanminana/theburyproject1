@@ -5,11 +5,13 @@ using TheBuryProject.Services.Moneda;
 namespace TheBuryProject.ViewComponents
 {
     /// <summary>
-    /// Fase 4.9 (VP-02): «Moneda de la venta» en el asistente. El selector solo aparece con las ventas en dólares disponibles (compuerta de la
-    /// caja en dólares); sin él la moneda actual se conserva en un campo oculto, para que guardar nunca cambie la moneda de una venta.
+    /// Fase 4.9 (VP-02): «Moneda de la venta» en el asistente. El selector solo aparece con las ventas en dólares disponibles (permiso
+    /// ventas.pactardolares y criterio fiscal VP-05 resuelto o laboratorio); sin él la moneda actual se conserva en un campo oculto, para que
+    /// guardar nunca cambie la moneda de una venta.
     /// El servidor vuelve a exigir todo (medio, cotización vigente, reconfirmación) al guardar y al confirmar.
     /// </summary>
-    public class MonedaComercialVentaViewComponent(ICajaDolaresService cajaDolares, ICotizacionPactoProvider cotizaciones) : ViewComponent
+    public class MonedaComercialVentaViewComponent(
+        IPermisosDolares permisos, ICriteriosDolares criterios, ICotizacionPactoProvider cotizaciones) : ViewComponent
     {
         public sealed record Modelo(
             CodigoMoneda Moneda,
@@ -35,7 +37,7 @@ namespace TheBuryProject.ViewComponents
             string? cotizacionPactadaFuente = null,
             DateTime? cotizacionPactadaFechaUtc = null)
         {
-            var motivo = cajaDolares.MotivoNoDisponible();
+            var motivo = criterios.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) ?? permisos.MotivoSinPactarDolares();
             var vigente = motivo is null ? await cotizaciones.ObtenerVigenteAsync(HttpContext.RequestAborted) : null;
             if (motivo is null && vigente is null)
                 motivo = "No hay una cotización del dólar vigente.";

@@ -42,9 +42,12 @@ RUN dotnet publish TheBuryProyect.csproj -c Release -o /app/publish --no-restore
 
 # ---------- Final ----------
 FROM base AS final
-# A10 (T5): esta imagen entiende el esquema y las reglas de dolares (creditos, cobros, ventas, caja, autorizacion de la instalacion). scripts/deploy/rollback.sh
-# rechaza volver a una imagen SIN esta etiqueta si la base ya tiene operaciones en dolares. Subir el numero solo si cambia el esquema de dolares de forma incompatible.
-LABEL com.theburyproject.dolares.soporte="1"
+# A10 (T5): esta imagen entiende el esquema y las reglas de dolares (creditos, cobros, ventas, caja). scripts/deploy/rollback.sh rechaza volver a una
+# imagen con soporte MENOR al minimo de scripts/deploy/lib.sh si la base ya tiene operaciones en dolares. Subir el numero cuando una imagen anterior
+# dejaria de operar bien los dolares que esta permite crear.
+# 2 (tanda de permisos de dolares, 2026-12-19): las operaciones las gobiernan los permisos de cada modulo, sin la autorizacion general de la instalacion.
+# Una imagen con soporte 1 veria la instalacion como no autorizada y cerraria la caja en dolares: un cobro pendiente impediria cerrar la caja.
+LABEL com.theburyproject.dolares.soporte="2"
 WORKDIR /app
 COPY --from=build --chown=$APP_UID:$APP_UID /app/publish .
 

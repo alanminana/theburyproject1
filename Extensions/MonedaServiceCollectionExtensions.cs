@@ -13,8 +13,10 @@ namespace TheBuryProject.Extensions
 
             services.AddSingleton<DolarActualizacionCandado>();
             services.AddScoped<IDolarCotizacionService, DolarCotizacionService>();
-            services.AddSingleton<ICompuertaDolarizacion, CompuertaInstalacionDolares>();
-            services.AddScoped<IInstalacionDolares, InstalacionDolares>();
+            // Las operaciones en dólares se habilitan por permiso de usuario (Seguridad → Roles); los criterios fiscales,
+            // contables y legales pendientes siguen cerrando su superficie fuera del laboratorio.
+            services.AddScoped<IPermisosDolares, PermisosDolaresUsuario>();
+            services.AddScoped<ICriteriosDolares, CriteriosDolares>();
             services.AddScoped<ICompuertaCreditosDolarizados, CompuertaCreditosDolarizados>();
             services.AddScoped<ICotizacionDeudaProvider, CotizacionDeudaProvider>();
             // Fase 4.9: cotización con la que se pacta una venta en USD.
