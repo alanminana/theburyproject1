@@ -71,6 +71,13 @@ repositorio, en `D:\git\QA-AUDITORIA\instalacion-definitiva-20261218\qa02\`.
 - **H-QA02-3 (menor).** A 390 px, el asistente de venta recorta en los controles nativos el producto elegido y la unidad
   («QA-HEL-360-U-0002 - Serie: SN…»).
 
+Las tres se corrigieron el 2026-12-18 en la rama `task/frontend-p0-hqa02` (historial de STATUS, `## Corrección de defectos de
+frontend P0-1 a P0-6 y H-QA02 (2026-12-18)`).
+
+**Prueba de la fila 10, hecha el 2026-12-18:** en la previsualización de aceptación, con un cheque sintético vigente de un proveedor,
+la baja se bloquea con el aviso «…tiene cheques vigentes asociados»; con el cheque anulado, la baja procede. Queda la observación O-1:
+la interfaz no permite registrar cheques de proveedor (`docs/agentes/STATE.md` §3). Antecedente:
+
 **Prueba pendiente (fila 10):** la baja de proveedor bloqueada por **cheques** vigentes no se vio en navegador, porque la pila
 sintética no tenía un cheque vigente de un proveedor. La regla («…tiene cheques vigentes asociados») la cubre
 `BajaProveedorYOrdenMlSqlServerTests` contra SQL Server. Para cerrarla: registrar un cheque vigente de un proveedor sintético, intentar

@@ -3488,3 +3488,54 @@ Sin desborde horizontal ni errores de consola.
 - H-QA02-1: `Venta/Details` no muestra la unidad física vendida.
 - H-QA02-2: la columna «Cliente / venta» de Unidades del producto muestra el id de la línea (`#<VentaDetalleId>`) como si fuera el número de venta.
 - H-QA02-3 (menor): recorte de textos largos en los controles nativos del asistente de venta a 390 px.
+
+## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)
+
+Rama `task/frontend-p0-hqa02`, sobre `main` 9066c797. Corrige los defectos confirmados por la auditoría de frontend
+(P0-1 a P0-6) y las observaciones H-QA02-1 a H-QA02-3 de `## QA-02 filas 9 y 10 — pasada visual (2026-12-18)`. Reapertura
+acotada de pantallas cerradas: se conservó el diseño aprobado y solo cambió lo necesario para cada defecto.
+
+**Cambios por superficie:**
+- Catálogo, modal de edición del producto (P0-1): el costo real ya no se guarda en 0 al editar sin tocar los precios. El cálculo
+  se rehace al abrir el `<dialog>` y, además, el servidor decide el costo: conserva el guardado si no cambió ningún componente
+  (compra, envío, percepciones, otros) y, si cambió alguno, lo recompone; el valor del navegador solo se compara y no frena
+  la edición. Los campos de margen (alta y edición) admiten valores negativos: con venta bajo el costo, el margen calculado
+  bloqueaba el guardado en silencio, y la política vigente advierte sin impedir.
+- Cliente (P0-2): `cliente-module.css` redefinía sin capa utilidades de Tailwind y le ganaba a `.hidden` y a las variantes
+  responsive (el «Enviando…» del modal de incidentes quedaba a la vista). Quedan solo las reglas con valor propio.
+- Global (P0-3): el bloque `@layer utilities` manual de `tailwind-input.css` anulaba variantes `lg:`/`xl:`. Se quitó y, para no
+  cambiar el aspecto aprobado, se quitaron las variantes que nunca tuvieron efecto en `Venta/Details`, el asistente de venta,
+  `OrdenCompra/Index` y las tarjetas de crédito del producto.
+- Inventario (P0-5): `.inv-opciones` existía en las dos hojas del módulo con significados distintos. El diálogo de entidad
+  conserva el nombre y declara su aspecto; los filtros de Unidades usan `.inv-filtro-opciones` (pierden el borde superior ajeno).
+- Tickets y layout (P0-4): los avisos del evento `catalogo:toast` se ven en todo el ERP (antes solo en Catálogo) y se apilan en
+  una región fija: el éxito y la advertencia de venta bajo el costo llegaban juntos y se superponían. Con el botón flotante de
+  reporte a la vista (más de 1400 px), la región sube sobre su franja: antes el botón tapaba el final del mensaje.
+- Índices con filtros plegables (P0-6): `aria-expanded` acompaña al estado del panel (Caja/Historial no lo traía).
+- `Venta/Details` (H-QA02-1): cada línea con unidad física muestra «Unidad <código>» y «Serie <número>» en dos renglones, para no
+  ensanchar la columna del producto.
+- Unidades del producto (H-QA02-2): «Cliente / venta» muestra el número de la venta, enlazado a su detalle con `ventas.view`.
+- Asistente de venta a 390 px (H-QA02-3): el producto elegido ocupa el ancho completo y, debajo de `md`, la unidad elegida se
+  repite completa bajo el select (el control nativo la corta).
+
+**QA visual real:** instancia propia de la rama contra una copia sintética de la base de aceptación. Comparación de estilos
+calculados antes y después en 15 pantallas y 5 viewports (1440, 1280, 768, 390 y 360): solo aparecieron los cambios buscados.
+Recorridos dirigidos de H-QA02 en los 5 viewports y avisos flotantes a 1920, 1440, 1280, 768, 390 y 360. Sin desborde horizontal
+ni errores de consola. Revisión independiente de Codex: dos hallazgos medios, corregidos (margen negativo y validación del
+costo enviado). La segunda revisión, sobre el delta, encontró que un oculto manipulado en el extremo de `decimal` desbordaba
+la comparación con el costo resuelto (HTTP 500); corregido.
+
+**Estados validados:** edición del producto sin cambiar precios, con un gasto agregado, guardada otra vez sin cambios y con el
+gasto quitado (costo verificado en la base en cada paso); venta bajo el costo con gastos mayores al costo guardado; aviso de
+error en Tickets y en Catálogo; éxito y advertencia juntos; panel de filtros plegado y
+desplegado; venta con unidad y serie; unidad vendida con su número de venta enlazado; asistente sin unidad elegida, con unidad
+elegida y al quitar la elección.
+
+**Alta de producto desde el modal:** la valida en navegador la spec `e2e/producto-alta-modal.spec.js`, que corre en el job
+Playwright del CI contra la app real con SQL Server. El modal calcula el costo real, el servidor guarda ese costo, el aviso de
+éxito sale en la región compartida y editar después solo la descripción conserva el costo.
+
+**Observaciones preexistentes, sin corregir:**
+- A 1280 y 768 px la columna del producto de `Venta/Details` ya era angosta: el código de la unidad corta en los guiones.
+- Asistente de venta: con stock no trazado en 0 y la unidad física elegida, sigue a la vista la advertencia «la cantidad supera
+  el stock no trazado disponible» (pasa igual en `main`).

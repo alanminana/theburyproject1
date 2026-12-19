@@ -474,6 +474,23 @@ public class VentaServiceProductoUnidadTrazabilidadTests : IDisposable
         Assert.Equal(cliente.Id, unidadActualizada.ClienteId);
     }
 
+    // H-QA02-1: el detalle de la venta muestra la unidad física vendida (código y número de serie).
+    [Fact]
+    public async Task GetById_DetalleConUnidad_ExponeCodigoYNumeroDeSerie()
+    {
+        var (producto, cliente) = await SeedBaseAsync(requiereNumeroSerie: true, stock: 5);
+        var unidad = await SeedUnidadEnStockAsync(producto, "SN-DET-001");
+        var venta = await SeedVentaConDetalle(producto, cliente, productoUnidadId: unidad.Id);
+        await _service.ConfirmarVentaAsync(venta.Id);
+
+        var vm = await _service.GetByIdAsync(venta.Id);
+
+        var detalle = Assert.Single(vm!.Detalles);
+        Assert.Equal(unidad.Id, detalle.ProductoUnidadId);
+        Assert.Equal(unidad.CodigoInternoUnidad, detalle.ProductoUnidadCodigoInterno);
+        Assert.Equal("SN-DET-001", detalle.ProductoUnidadNumeroSerie);
+    }
+
     // -------------------------------------------------------------------------
     // 9. ConfirmarVentaAsync crea historial EnStock → Vendida
     // -------------------------------------------------------------------------

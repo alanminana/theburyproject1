@@ -125,22 +125,34 @@
         if (cfg.modalId) {
             var modal = document.getElementById(cfg.modalId);
             if (modal) {
+                // El modal es un <dialog> abierto con showModal(), que no toca la clase 'hidden':
+                // está oculto si tiene esa clase o si es un <dialog> cerrado (atributo open).
+                var estaOculto = function () {
+                    return modal.classList.contains('hidden') || (modal.tagName === 'DIALOG' && !modal.open);
+                };
+                var recalcular = function () {
+                    syncIvaHidden();
+                    calcular(cfg.initOrigen || 'costo');
+                };
                 // Solo al pasar de oculto a visible: si se re-disparara con el modal ya
                 // abierto, recalcular desde el margen redondeado pisaría un precio manual.
-                var estabaOculto = modal.classList.contains('hidden');
+                var estabaOculto = estaOculto();
                 new MutationObserver(function () {
-                    var ocultoAhora = modal.classList.contains('hidden');
+                    var ocultoAhora = estaOculto();
                     if (estabaOculto && !ocultoAhora) {
+                        // populate() ya cargó los valores antes de abrir: se calcula enseguida
+                        // (un guardado inmediato no debe enviar el costo sin calcular) y se
+                        // repite para tomar lo que llegue después (alícuota, selects).
+                        recalcular();
                         var attempts = 0;
                         var timer = window.setInterval(function () {
-                            syncIvaHidden();
-                            calcular(cfg.initOrigen || 'costo');
+                            recalcular();
                             attempts += 1;
                             if (attempts >= 8) window.clearInterval(timer);
                         }, 150);
                     }
                     estabaOculto = ocultoAhora;
-                }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+                }).observe(modal, { attributes: true, attributeFilter: ['class', 'open'] });
             }
         }
     }

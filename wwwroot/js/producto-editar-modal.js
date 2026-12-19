@@ -79,6 +79,10 @@
         el('prod-edit-percepcionesCompra').value  = percepciones;
         el('prod-edit-otrosCostosCompra').value   = otrosCostos;
         el('prod-edit-precioCompra').value = compraConIva.toFixed(2);
+        // El oculto que viaja como PrecioCompra arranca en el costo guardado: no depende de que
+        // producto-precio-calculo.js llegue a recalcular antes de un guardado.
+        var costoRealHidden = el('prod-edit-precioCompraRealFinal');
+        if (costoRealHidden) costoRealHidden.value = (Number(data.precioCompra) || 0).toFixed(2);
         // Alícuota de compra informada por el proveedor; si el producto no la tiene, 21%.
         var ivaCompraEl = el('prod-edit-porcentajeIVACompra');
         if (ivaCompraEl) {

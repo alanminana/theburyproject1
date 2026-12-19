@@ -354,6 +354,203 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Equal(25m, enBd.CostoEnvio);
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // P0-1: el costo real (PrecioCompra) se resuelve en el servidor desde sus componentes
+    // cuando el formulario envía la compra con IVA (PrecioCompraTotalConIva).
+    // ─────────────────────────────────────────────────────────────
+
+    private async Task<Producto> SeedProductoConGastosAsync(decimal precioCompra, decimal envio, decimal percepciones, decimal otros)
+    {
+        var producto = await SeedProductoAsync(precioVenta: 2000m);
+        producto.PrecioCompra = precioCompra;
+        producto.CostoEnvio = envio;
+        producto.PercepcionesCompra = percepciones;
+        producto.OtrosCostosCompra = otros;
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        return (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id));
+    }
+
+    private static ProductoViewModel VmConComponentes(Producto producto, decimal compraConIva, decimal ocultoPrecioCompra)
+    {
+        var vm = CrearProductoViewModelParaEditar(producto);
+        vm.PrecioVenta = producto.PrecioVenta;
+        vm.PrecioCompra = ocultoPrecioCompra;
+        vm.PrecioCompraTotalConIva = compraConIva;
+        vm.CostoEnvio = producto.CostoEnvio;
+        vm.PercepcionesCompra = producto.PercepcionesCompra;
+        vm.OtrosCostosCompra = producto.OtrosCostosCompra;
+        return vm;
+    }
+
+    [Fact]
+    public async Task EditAjax_OcultoDelCostoEnCero_SinCambiarComponentes_ConservaElCostoGuardado()
+    {
+        ConcederPermisoCostoEnvio();
+        var producto = await SeedProductoConGastosAsync(1240m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 1200m, ocultoPrecioCompra: 0m); // el oculto del JS llegó sin calcular
+        vm.Descripcion = "solo cambia la descripción";
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        Assert.True(ParseJson(result!.Value).RootElement.GetProperty("success").GetBoolean());
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(1240m, enBd.PrecioCompra);
+        Assert.Equal("solo cambia la descripción", enBd.Descripcion);
+    }
+
+    [Fact]
+    public async Task EditAjax_CambiaLaCompraConIva_GuardaLaSumaDeLosComponentesAunqueElOcultoEsteViejo()
+    {
+        ConcederPermisoCostoEnvio();
+        var producto = await SeedProductoConGastosAsync(1240m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 2000m, ocultoPrecioCompra: 0m);
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        Assert.True(ParseJson(result!.Value).RootElement.GetProperty("success").GetBoolean());
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(2040m, enBd.PrecioCompra);
+    }
+
+    [Fact]
+    public async Task EditAjax_CambiaUnGasto_RecalculaElCostoReal()
+    {
+        ConcederPermisoCostoEnvio();
+        var producto = await SeedProductoConGastosAsync(1240m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 1200m, ocultoPrecioCompra: 1250m);
+        vm.CostoEnvio = 25m;
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        Assert.True(ParseJson(result!.Value).RootElement.GetProperty("success").GetBoolean());
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(1250m, enBd.PrecioCompra);
+        Assert.Equal(25m, enBd.CostoEnvio);
+    }
+
+    [Fact]
+    public async Task EditAjax_GastosHistoricosMayoresAlCosto_GuardarSinCambios_NoAlteraElCosto()
+    {
+        // Dato histórico inconsistente: los gastos (40) superan el costo guardado (30). El formulario muestra
+        // compra 0 y su JS suma 40; guardar sin tocar importes no debe "corregir" el costo en silencio.
+        ConcederPermisoCostoEnvio();
+        var producto = await SeedProductoConGastosAsync(30m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 0m, ocultoPrecioCompra: 40m);
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        Assert.True(ParseJson(result!.Value).RootElement.GetProperty("success").GetBoolean());
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(30m, enBd.PrecioCompra);
+    }
+
+    [Fact]
+    public async Task EditAjax_SinPermisoCostoEnvio_ResuelveElCostoConElEnvioGuardado()
+    {
+        // Tiene precios.apply pero no productos.editshippingcost: el envío manipulado no entra al costo.
+        var producto = await SeedProductoConGastosAsync(1240m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 1300m, ocultoPrecioCompra: 2324m);
+        vm.CostoEnvio = 999m;
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        Assert.True(ParseJson(result!.Value).RootElement.GetProperty("success").GetBoolean());
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(15m, enBd.CostoEnvio);
+        Assert.Equal(1340m, enBd.PrecioCompra); // 1300 + 15 + 10 + 15
+    }
+
+    [Fact]
+    public async Task EditAjax_CostoRealPorEncimaDelMaximo_DevuelveErrorYNoPersiste()
+    {
+        ConcederPermisoCostoEnvio();
+        var producto = await SeedProductoConGastosAsync(1240m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 20_000_000m, ocultoPrecioCompra: 20_000_000m);
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        var doc = ParseJson(result!.Value);
+        Assert.False(doc.RootElement.GetProperty("success").GetBoolean());
+        Assert.True(doc.RootElement.GetProperty("errors").TryGetProperty(nameof(ProductoViewModel.PrecioCompraTotalConIva), out _));
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(1240m, enBd.PrecioCompra);
+    }
+
+    [Fact]
+    public async Task EditAjax_SinCompraConIva_ConservaElContratoAnterior()
+    {
+        var producto = await SeedProductoConGastosAsync(1240m, envio: 15m, percepciones: 10m, otros: 15m);
+        var vm = VmConComponentes(producto, compraConIva: 0m, ocultoPrecioCompra: 1500m);
+        vm.PrecioCompraTotalConIva = null; // cliente que no envía el campo
+
+        var result = await _controller.EditAjax(producto.Id, vm) as JsonResult;
+
+        Assert.True(ParseJson(result!.Value).RootElement.GetProperty("success").GetBoolean());
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == producto.Id);
+        Assert.Equal(1500m, enBd.PrecioCompra);
+    }
+
+    [Fact]
+    public async Task CreateAjax_ConCompraConIva_GuardaLaSumaDeLosComponentes()
+    {
+        ConcederPermisoCostoEnvio();
+        var vm = await CrearProductoViewModelParaCrearAsync();
+        vm.PrecioCompra = 0m; // oculto sin calcular
+        vm.PrecioCompraTotalConIva = 1000m;
+        vm.CostoEnvio = 25m;
+        vm.PercepcionesCompra = 5m;
+        vm.PrecioVenta = 1500m;
+
+        var result = await _controller.CreateAjax(vm) as JsonResult;
+
+        var doc = ParseJson(result!.Value);
+        Assert.True(doc.RootElement.GetProperty("success").GetBoolean());
+        var id = doc.RootElement.GetProperty("entity").GetProperty("id").GetInt32();
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == id);
+        Assert.Equal(1030m, enBd.PrecioCompra);
+        Assert.Equal(25m, enBd.CostoEnvio);
+    }
+
+    [Theory]
+    [InlineData("-79228162514264337593543950335")]
+    [InlineData("79228162514264337593543950335")]
+    public async Task CreateAjax_OcultoEnElExtremoDeDecimal_GuardaElCostoResueltoSinDesbordar(string oculto)
+    {
+        // Segunda revisión Codex: el oculto solo se compara; restarlo del costo resuelto desbordaba (HTTP 500).
+        ConcederPermisoCostoEnvio();
+        var vm = await CrearProductoViewModelParaCrearAsync();
+        vm.PrecioCompra = decimal.Parse(oculto, System.Globalization.CultureInfo.InvariantCulture);
+        vm.PrecioCompraTotalConIva = 1000m;
+        vm.PrecioVenta = 1500m;
+
+        var result = await _controller.CreateAjax(vm) as JsonResult;
+
+        var doc = ParseJson(result!.Value);
+        Assert.True(doc.RootElement.GetProperty("success").GetBoolean(), doc.RootElement.ToString());
+        var id = doc.RootElement.GetProperty("entity").GetProperty("id").GetInt32();
+        Assert.Equal(1000m, (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == id)).PrecioCompra);
+    }
+
+    [Fact]
+    public async Task CreateAjax_SinPermisoCostoEnvio_ElEnvioIgnoradoNoEntraAlCosto()
+    {
+        var vm = await CrearProductoViewModelParaCrearAsync();
+        vm.PrecioCompra = 1025m;
+        vm.PrecioCompraTotalConIva = 1000m;
+        vm.CostoEnvio = 25m;
+        vm.PrecioVenta = 1500m;
+
+        var result = await _controller.CreateAjax(vm) as JsonResult;
+
+        var doc = ParseJson(result!.Value);
+        Assert.True(doc.RootElement.GetProperty("success").GetBoolean());
+        var id = doc.RootElement.GetProperty("entity").GetProperty("id").GetInt32();
+        var enBd = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == id);
+        Assert.Equal(0m, enBd.CostoEnvio);
+        Assert.Equal(1000m, enBd.PrecioCompra);
+    }
+
     private void ConcederPermisoCostoEnvio()
     {
         _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
@@ -1338,6 +1535,43 @@ public class ProductoControllerPrecioTests : IDisposable
         var unidad = Assert.Single(model.Unidades);
         Assert.Equal(EstadoUnidad.Vendida, unidad.Estado);
         Assert.Equal("UNI-VENDIDA", unidad.CodigoInternoUnidad);
+    }
+
+    [Fact]
+    public async Task Unidades_UnidadVendida_ExponeIdYNumeroDeLaVenta()
+    {
+        // H-QA02-2: la columna "Cliente / venta" mostraba el id interno del detalle (#<VentaDetalleId>).
+        var producto = await SeedProductoAsync(requiereNumeroSerie: true);
+        var code = Guid.NewGuid().ToString("N")[..8];
+        var cliente = new Cliente { Nombre = "Ana", Apellido = "Vendida" + code, NumeroDocumento = code, NivelRiesgo = NivelRiesgoCredito.AprobadoTotal };
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        var unidad = await SeedProductoUnidadAsync(producto.Id, "UNI-VTA", "SN-VTA", EstadoUnidad.Vendida);
+        var venta = new Venta
+        {
+            ClienteId = cliente.Id, Numero = "VTA-202612-000077", Estado = EstadoVenta.Confirmada,
+            TipoPago = TipoPago.Efectivo, Total = 500m, FechaVenta = DateTime.UtcNow
+        };
+        _context.Ventas.Add(venta);
+        await _context.SaveChangesAsync();
+        var detalle = new VentaDetalle
+        {
+            VentaId = venta.Id, ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 500m, Subtotal = 500m,
+            CostoUnitarioAlMomento = 60m, CostoTotalAlMomento = 60m, ProductoUnidadId = unidad.Id
+        };
+        _context.VentaDetalles.Add(detalle);
+        await _context.SaveChangesAsync();
+        unidad.VentaDetalleId = detalle.Id;
+        unidad.ClienteId = cliente.Id;
+        await _context.SaveChangesAsync();
+
+        var result = await _controller.Unidades(producto.Id);
+
+        var model = Assert.IsType<ProductoUnidadesViewModel>(Assert.IsType<ViewResult>(result).Model);
+        var item = Assert.Single(model.Unidades);
+        Assert.Equal(detalle.Id, item.VentaDetalleId);
+        Assert.Equal(venta.Id, item.VentaId);
+        Assert.Equal("VTA-202612-000077", item.VentaNumero);
     }
 
     [Fact]

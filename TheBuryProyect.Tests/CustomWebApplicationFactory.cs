@@ -857,6 +857,18 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             "productos.update",
             "productos.editshippingcost");
 
+    public const string ProductoVerConVentasUserId = "test-producto-ver-con-ventas-id";
+
+    /// <summary>H-QA02-2: ve productos y ventas; en Unidades del producto, el número de venta se enlaza a su detalle.</summary>
+    public Task SeedUserWithProductoVerConVentasAsync() =>
+        SeedPermissionUserAsync(
+            ProductoVerConVentasUserId,
+            "test-producto-ver-con-ventas-role-id",
+            "TestProductoVerConVentasRole",
+            9950,
+            "productos.view",
+            "ventas.view");
+
     public const string VentaSinDescuentoUserId = "test-venta-sin-descuento-id";
     public const string VentaConDescuentoUserId = "test-venta-con-descuento-id";
     public const string VentaDescuentoRetiradoUserId = "test-venta-descuento-retirado-id";

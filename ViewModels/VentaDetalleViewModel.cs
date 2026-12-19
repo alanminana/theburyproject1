@@ -131,5 +131,8 @@ namespace TheBuryProject.ViewModels
         // Trazabilidad individual — metadatos del producto para seed de edición (Fase 8.2.S)
         public bool RequiereNumeroSerie { get; set; }
         public string? ProductoUnidadCodigoInterno { get; set; }
+
+        // Número de serie de la unidad vendida, para mostrarla en el detalle de la venta (H-QA02-1).
+        public string? ProductoUnidadNumeroSerie { get; set; }
     }
 }

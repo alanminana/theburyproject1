@@ -74,7 +74,7 @@ def preparar():
     r, _ = adm.submit("/Cliente/Create", cli, action_contains="/Cliente/Create", follow=False)
     assert r.status == 302, "cliente no creado (%s)" % r.status
     prod = {"Codigo": "ENS-001", "Nombre": "Producto Ensayo", "Descripcion": "sintetico", "CategoriaId": "2", "MarcaId": "2",
-            "PrecioCompraTotalConIva": "100000", "PrecioCompra": "82644.63", "MargenPorcentaje": "50", "PrecioVenta": "1000.51",
+            "PrecioCompraTotalConIva": "100000", "PrecioCompra": "100000", "MargenPorcentaje": "50", "PrecioVenta": "1000.51",
             "AlicuotaIVAId": "1", "PorcentajeIVA": "21", "StockActual": "0", "StockMinimo": "1"}
     r, _ = adm.submit("/Catalogo", prod, action_contains="/Producto/CreateAjax", follow=False)
     assert '"success":true' in r.text, "producto no creado: " + r.text[:160]

@@ -211,6 +211,7 @@ namespace TheBuryProject.Services
                 .AsNoTracking()
                 .Include(u => u.Cliente)
                 .Include(u => u.VentaDetalle)
+                    .ThenInclude(d => d!.Venta)
                 .Where(u => u.ProductoId == productoId && !u.IsDeleted);
 
             if (filtros.SoloDisponibles)

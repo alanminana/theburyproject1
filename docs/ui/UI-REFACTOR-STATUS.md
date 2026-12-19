@@ -28,10 +28,10 @@ acotada («acotada» en la tabla) no cambia el estado.
 
 | Área | Pantalla(s) | Estado | Sección del historial |
 |---|---|---|---|
-| Global | `_Layout` / Foundation | ✅ Cerrado; acotada hasta 2026-12-15 | `## Cierre residual — res-ui (2026-12-15)` |
+| Global | `_Layout` / Foundation | ✅ Cerrado; acotada hasta 2026-12-18 | `## Cierre residual — res-ui (2026-12-15)`; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
 | Venta | `Index` | ✅ Cerrado (2026-09-25); acotada hasta 2026-12-10 | `## Venta / Index — cerrado` |
-| Venta | `Create`, `Edit` (wizard) | ✅ Cerrado (2026-09-25); diálogo de importes: ✅ Cerrado técnico (2026-11-28) | `## Venta / Create + Edit — cerrados conjuntamente` |
-| Venta | `Details` | ✅ Cerrado (2026-09-25); acotada hasta 2026-12-12 | `## Venta / Details — cerrado` |
+| Venta | `Create`, `Edit` (wizard) | ✅ Cerrado (2026-09-25); diálogo de importes: ✅ Cerrado técnico (2026-11-28); acotada 2026-12-18 | `## Venta / Create + Edit — cerrados conjuntamente`; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
+| Venta | `Details` | ✅ Cerrado (2026-09-25); acotada hasta 2026-12-18 | `## Venta / Details — cerrado`; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
 | Venta + Cotización | Envío a domicilio | ✅ Cerrado | `## Venta + Cotización / Envío a domicilio — cerrado (serie ENVIO-ML)` |
 | Venta | `Autorizar`, `Cancelar`, `Rechazar`, `Delete`, `Facturar` | REQUIERE AJUSTE (2026-12-12) | `## Tercera tanda modular — UI 3: Crédito, Venta y Cotización (2026-12-12)` |
 | Venta | `Confirmacion`, `ComprobanteFactura` | REQUIERE AJUSTE (UI 3); retoques del 2026-12-16 | `## Consolidación final — Confirmación con cobro mixto (2026-12-16)`; `## Cierre funcional y seguridad local — comprobante (2026-12-16)` |
@@ -41,19 +41,19 @@ acotada («acotada» en la tabla) no cambia el estado.
 | Crédito | `ConfigurarVenta` y asistente embebido | ✅ Cerrado; acotada hasta 2026-12-17 | `## Estabilización residual — Reportes y Configurar crédito (2026-12-17)` |
 | Crédito | `Details`, `CuotasVencidas`, `Delete`, `PagarCuota`, `AdelantarCuota` | REQUIERE AJUSTE (UI 3; correcciones hasta 2026-12-14) | `## Tercera tanda modular — UI 3: Crédito, Venta y Cotización (2026-12-12)` |
 | Crédito | Vistas en dólares | ver historial (sin cierre registrado) | `## Tercera tanda modular — UI 3: Crédito, Venta y Cotización (2026-12-12)` |
-| Cliente | `Index` | ✅ Cerrado (2026-09-25) | `## Cliente / Index — cerrado (CLIENTE-INDEX-SIN-HERO-01)` |
+| Cliente | `Index` | ✅ Cerrado (2026-09-25); acotada 2026-12-18 (cascada de `cliente-module.css`, sin cambio visual) | `## Cliente / Index — cerrado (CLIENTE-INDEX-SIN-HERO-01)`; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
 | Cliente | Drawer «Nuevo cliente» | ✅ Cerrado (2026-09-25) | `## Cliente / Nuevo cliente (drawer Create) — cerrado` |
-| Cliente | `Details` | ✅ Cerrado (2026-09-25); acotada 2026-12-10 | `## Cliente / Details — cerrado (serie CLIENTE-DETAILS-TABS)` |
-| Cliente | `Create`, `Edit`, drawer de edición, `Delete` | ver historial (auditadas) | `` ### Cliente / cierre de módulo — barrido `/ui-module` (2026-09-25) `` |
-| Inventario | Catálogo, diálogos, ficha, unidades, movimientos, Kardex, alertas, lotes | ✅ Cerrado (aprobado el 2026-11-28; reemplaza Catálogo y Stock de 2026-09-25) | `` ## Inventario — modernización integral (2026-11-27, rama `task/inventario-modernizacion-20261127`; aprobada visualmente el 2026-11-28) `` |
+| Cliente | `Details` | ✅ Cerrado (2026-09-25); acotada hasta 2026-12-18 | `## Cliente / Details — cerrado (serie CLIENTE-DETAILS-TABS)`; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
+| Cliente | `Create`, `Edit`, drawer de edición, `Delete` | ver historial (auditadas; cascada de `cliente-module.css` 2026-12-18) | `` ### Cliente / cierre de módulo — barrido `/ui-module` (2026-09-25) ``; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
+| Inventario | Catálogo, diálogos, ficha, unidades, movimientos, Kardex, alertas, lotes | ✅ Cerrado (aprobado el 2026-11-28; reemplaza Catálogo y Stock de 2026-09-25); acotada 2026-12-18 (modal de edición, avisos y Unidades) | `` ## Inventario — modernización integral (2026-11-27, rama `task/inventario-modernizacion-20261127`; aprobada visualmente el 2026-11-28) `` |
 | Listas de precio | `Index`, `Create`, `Edit`, `Precios`, Fijar precio | ✅ Cerrado (aprobado el 2026-11-28 con la modernización de Inventario, #384; reemplaza el cierre técnico de `Index` del 2026-11-24); ayuda 2026-11-27 | `` ## Inventario — modernización integral (2026-11-27, rama `task/inventario-modernizacion-20261127`; aprobada visualmente el 2026-11-28) ``; ayuda: Tabla inicial |
 | Proveedor | `Index`, `Details`, drawers, eliminar | ✅ Cerrado (2026-09-25; pasadas 2026-10-13); acotada 2026-12-15 | `` ## Proveedor — cierre de módulo `/ui-module proveedores` (2026-09-25, sin commit) `` |
-| Órdenes de compra | `Index`, `Create`/`Edit`, `Delete` | REQUIERE AJUSTE (2026-12-11) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)` |
+| Órdenes de compra | `Index`, `Create`/`Edit`, `Delete` | REQUIERE AJUSTE (2026-12-11); `Index` sin variantes muertas 2026-12-18 | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)`; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
 | Órdenes de compra | `Details` con recepción | ver historial | `### OrdenCompra/Details + Recepcionar unificados (2026-09-25)`; `### Integración final de la segunda tanda (2026-12-11)` |
 | Cuentas por pagar | `Index` | ✅ Cerrado técnico (2026-11-24) | Tabla inicial |
 | Cuentas por pagar | Vistas secundarias | REQUIERE AJUSTE (2026-12-10; DEF-03 y DEF-11, 2026-12-13) | `## Primera tanda modular — I-1, I-2, I-3 (2026-12-10)` |
 | Mercado Libre | `MercadoLibre1` | REQUIERE AJUSTE (sin cuenta real; 2026-12-14). Control del modo real validado con datos sintéticos (2026-12-17) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)`; `## Mercado Libre — control del modo real (2026-12-17)` |
-| Caja | Todas (`Index`, alta, apertura, movimientos, cierre, detalles, `Historial`) | ✅ Cerrado (2026-09-25; acotada 2026-09-26) | `` ## Caja — cierre de módulo `/ui-module caja` (2026-09-25, sin commit) `` |
+| Caja | Todas (`Index`, alta, apertura, movimientos, cierre, detalles, `Historial`) | ✅ Cerrado (2026-09-25; acotada 2026-09-26; `Historial`, `aria-expanded` de filtros, 2026-12-18) | `` ## Caja — cierre de módulo `/ui-module caja` (2026-09-25, sin commit) `` |
 | Caja / Dólares | `Caja/Cheques`, `CajaDolares`, `CreditosDolares` | REQUIERE AJUSTE (2026-12-11; `CajaDolares` 2026-12-15) | `## Segunda tanda modular — UI 2: Órdenes de compra, Mercado Libre, dólares y cheques (2026-12-11)` |
 | Dólares | `DiferenciasCambio` | REQUIERE AJUSTE (404 fuera del laboratorio: C-13/VP-06; 2026-12-17) | `### Integración final de la segunda tanda (2026-12-11)` |
 | Tesorería | `Index` (`Form` sin cierre propio) | ✅ Cerrado técnico (2026-11-24) | Tabla inicial |
@@ -71,7 +71,7 @@ acotada («acotada» en la tabla) no cambia el estado.
 | Reportes | Ventas, Márgenes, Comisiones, Morosidad, IVA, Movimientos valorizados, Valoración de stock | REQUIERE AJUSTE (2026-12-12; landmarks 2026-12-17) | `## Cuarta tanda modular — UI 4: Configuración general, Reportes y Usuarios (2026-12-12)` |
 | Seguridad | `Index` y sus pestañas, `RolDetails`, `EditUsuario`, modales | ✅ Cerrado (2026-11-24, por evidencia); cierre formal sin `impeccable polish` (2026-12-14) | `` ## Seguridad — `/ui-module seguridad` (2026-09-30, sin commit) — REQUIERE AJUSTE (cierre formal pendiente) ``; `## Cierre de integridad y QA residual (2026-12-14)` |
 | Usuarios | `Details`, baja, modales de alta, bloqueo y contraseña | REQUIERE AJUSTE (2026-12-12; filtros 2026-12-14) | `## Cierre conjunto de las tandas 3 y 4 (2026-12-12)` |
-| Tickets | `Index`, `Details`, panel, modales | ✅ Cerrado (2026-09-25); acotada 2026-12-13 | `` ## Tickets — cierre de módulo `/ui-module tickets` (2026-09-25, sin commit) `` |
+| Tickets | `Index`, `Details`, panel, modales | ✅ Cerrado (2026-09-25); acotada hasta 2026-12-18 (avisos del panel) | `` ## Tickets — cierre de módulo `/ui-module tickets` (2026-09-25, sin commit) ``; `## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)` |
 | Documentos | `Documento/Index` | Sin pendientes propios (2026-10-05) | `## Documento/Index (Documentos emitidos) — corrección visual y UX, 2026-10-05 (sin commit)` |
 | Documentos | `DocumentosConfig` | Sin pendientes propios (2026-10-05) | `## Documentos (configuración) — corrección visual y UX, fases 2 y 3, 2026-10-05 (sin commit)` |
 | Documentos | Panel de la operación, firma manuscrita, `DocumentosConfig/Empresa` | REQUIERE AJUSTE (2026-10-04: firma con el dedo) | `### Documentos — seguimiento de pendientes (2026-10-04, sin commit)` |
@@ -97,8 +97,9 @@ propietario; tabla inicial y `ERP-UI-STANDARD.md` §15 bis) reabrió solo navega
 - `## Backlog transversal`: sin pendientes (P2 resuelto el 2026-12-10). `## Backlog residual (2026-12-13)`: DEF-03 y DEF-09
   resueltos en `## Estabilización integral (2026-12-13)`.
 - Brechas de evidencia vigentes: QA-02 de [cierre-residual-operativo.md](../cierre-final/cierre-residual-operativo.md). Las filas 9 y 10
-  se vieron el 2026-12-18 (`## QA-02 filas 9 y 10 — pasada visual (2026-12-18)`): quedan abiertas H-QA02-1 a H-QA02-3 y la
-  baja de proveedor bloqueada por cheques, sin validar en navegador (pendientes en `docs/agentes/STATE.md` §3).
+  se vieron el 2026-12-18 (`## QA-02 filas 9 y 10 — pasada visual (2026-12-18)`). H-QA02-1 a H-QA02-3 se corrigieron el mismo día
+  (`## Corrección de defectos de frontend P0-1 a P0-6 y H-QA02 (2026-12-18)`) y la baja de proveedor bloqueada por cheques se validó en navegador en la previsualización de aceptación. Quedan
+  las observaciones O-1 (cheques a proveedores) y O-2 (advertencia del asistente de venta) de `docs/agentes/STATE.md` §3.
 - Abiertos en el último registro: recargo de `Venta/Details` contra el comprobante (`### Correcciones finales`), Excel de
   Movimientos valorizados (`## Cierre de integridad`), Dashboard y unidades con serie (`## Integridad de datos`).
 

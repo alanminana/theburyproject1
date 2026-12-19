@@ -1,4 +1,5 @@
 {
+  "avisos-y-filtros-compartidos.spec.js": 10,
   "boton-flotante-reporte.spec.js": 5,
   "cantidades-porcentajes-number.spec.js": 18,
   "com-xss-render.spec.js": 15,
@@ -38,6 +39,7 @@
   "ordencompra-recepcion-enteros.spec.js": 3,
   "ordencompra-ui2.spec.js": 6,
   "pestanas-teclado.spec.js": 6,
+  "producto-editar-costo-real.spec.js": 7,
   "producto-editar-modal-dependientes.spec.js": 13,
   "reportes-ui4.spec.js": 7,
   "scroll-affordance-fade.spec.js": 4,

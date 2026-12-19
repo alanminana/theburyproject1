@@ -170,6 +170,11 @@ CSS de componentes fuera de `@layer` y la utilidad `.hidden` de Tailwind: la cla
 a `.hidden`. Un elemento que se oculta por script no lleva en el mismo nodo una clase con `display`
 (envolverlo, usar el atributo `hidden` o declarar `.componente.hidden`).
 
+Las utilidades de Tailwind no se redefinen: ni en el CSS de un módulo (`.flex`, `.grid`, `.gap-2`…) ni en un
+`@layer utilities` escrito a mano en `tailwind-input.css`. Lo que está fuera de capa le gana a toda utilidad, y el
+bloque manual se emite después de las generadas: en los dos casos `.hidden` y las variantes responsive (`sm:`, `lg:`,
+`xl:`) dejan de aplicarse. Un valor propio lleva un nombre de clase propio.
+
 ## 11. Accesibilidad
 
 Mínimo exigible en toda pantalla:

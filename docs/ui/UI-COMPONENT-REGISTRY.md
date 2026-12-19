@@ -65,7 +65,7 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Configuración general | `configuracion-general.{css,js}`, `ConfiguracionCliente/_EncabezadoConfiguracion` | Encabezado común y ayudas de esas pantallas. | local |
 | Contrato pendiente sin permiso | `ContratoVentaCredito/_QuienPuedeGenerar` | Texto único para quien ve el contrato pendiente y no puede generarlo; refleja la autorización de `Generar`. Lo usan Venta, Crédito y Preparar. | local |
 | Reportes | `reportes-ui.{css,js}` (`rep-*`), `valoracion-stock.css`, `Reporte/_ReporteNav` | Navegación bajo `_ModuloTabs`, filtros e indicadores. | local |
-| Componentes de Inventario | `inventario-ui.css`, `inventario-pantallas.css` (`inv-*`) | Solo se cargan en controllers del módulo inventario. 38 vistas con `inv-`. | local (candidato a promover) |
+| Componentes de Inventario | `inventario-ui.css`, `inventario-pantallas.css` (`inv-*`) | `_Layout` carga las dos hojas juntas en el módulo inventario. 38 vistas con `inv-`. Un nombre no se repite entre ellas con otro significado: se mezclan (`.inv-opciones` es del diálogo de entidad; los filtros de Unidades usan `.inv-filtro-opciones`). | local (candidato a promover) |
 | Standalone | `standalone-tokens.css` | Páginas sin `_Layout` (login, imprimibles). | canónico |
 
 El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local`, STANDARD §12.1).
@@ -81,7 +81,8 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `venta-submit-guard.js` | propio (`data-vm-submitting`) | Anti doble envío de Venta sin deshabilitar el submitter. 5 vistas. | local |
 | `TheBury.formatCurrency(n)` | `shared-ui.js` | ARS. Solo 6 archivos lo usan; hay formateadores propios en más de 20 scripts. | canónico, adopción baja |
 | `TheBury.escapeHtml(valor)` | `shared-ui.js` | Escapa `& < > " '`: sirve en texto y dentro de atributos. No usar `textContent` → `innerHTML` para armar atributos: no escapa comillas. | canónico |
-| `TheBury.normalizeText`, `show`, `hide`, `autoDismissToasts` (`.toast-msg`) | `shared-ui.js` | Helpers y cierre automático de toasts. | canónico |
+| `TheBury.normalizeText`, `show`, `hide`, `autoDismissToasts` (`.toast-msg`) | `shared-ui.js` | Helpers y cierre automático de toasts. Descarta `.toast-msg` y los ids que empiezan con `toast-`. | canónico |
+| Evento `catalogo:toast` (`detail: { message, type: 'success' \| 'error' \| 'warning' }`) | `shared-ui.js` (región `#avisos-flotantes`) + `layout.css` | Aviso flotante, abajo a la derecha, para todo el ERP. Los avisos se apilan en la región; con el botón flotante de reporte a la vista, la región sube sobre su franja. El mensaje va como texto. Registro único: una pantalla no vuelve a escuchar el evento. Lo emiten los modales de Catálogo y `ticket-panel.js`. | canónico |
 | `<div role="tablist" data-tabs-teclado>` | `shared-ui.js` | Flechas, Inicio y Fin; tabindex itinerante que sigue a `aria-selected`. Activa con `click()`: la pantalla conserva su lógica. Solo tablists presentes al cargar la página. Créditos, Conciliación de caja y Plantillas de contrato. | canónico |
 | `data-action`, `data-toggle`, `data-hide`, `data-fn`… | `csp-actions.js` | Reemplaza handlers inline (CSP sin `unsafe-inline`). | canónico |
 | CSRF automático | `csrf-fetch.js` | Agrega `RequestVerificationToken` a `fetch`/XHR mutantes del mismo origen. No añadirlo a mano. | canónico |
@@ -94,7 +95,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 
 | API | Archivo | Uso | Estado |
 |---|---|---|---|
-| Índices: limpiar filtros, panel colapsable, borrar | `module-index.js` | Ids `filterForm`, `btnLimpiar`, `btn-toggle-filtros`, `filtros-body`; `data-delete-url`. | canónico |
+| Índices: limpiar filtros, panel colapsable, borrar | `module-index.js` | Ids `filterForm`, `btnLimpiar`, `btn-toggle-filtros`, `filtros-body`; `data-delete-url`. El estado del panel vive en `data-expanded`; el script mantiene `aria-expanded` igual (lo fija al cargar). | canónico |
 | `TheBury.createProveedorModal` | `proveedor-modal-base.js` | Drawer con foco atrapado, aviso de cambios y errores del servidor. Solo Proveedor. | local (candidato) |
 | Diálogo de entidad | `catalogo-entidad-modal.js` + `_EntidadDialogo.cshtml` | Alta y edición de Categoría y Marca. | local |
 | `VentaModule.{bindModal, initSharedUi, initScrollAffordance, requiereCredito}` | `venta-module.js` | Comportamiento compartido de Venta. | local |
@@ -142,7 +143,7 @@ Ninguna se corrige en GLOB-00.
 | Pestañas en la página | lógica `tablist` propia en unos 17 scripts; el teclado ya tiene helper (`data-tabs-teclado`, GLOB-04A) | migrar el teclado propio al intervenir cada pantalla |
 | Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD) |
 | Escape de HTML | `esc`, `escHtml`, `escapeHtml` propios en varios scripts (3 ya delegan) | delegar en `TheBury.escapeHtml` al intervenir cada pantalla |
-| Toasts | `.toast-msg` + `toast()`/`showToast()` propios | un emisor compartido |
+| Toasts | `.toast-msg` + `toast()`/`showToast()` propios; el evento `catalogo:toast` ya tiene receptor compartido | emitir `catalogo:toast` en lugar de un toast propio |
 | Campos y botones | variantes por módulo y `btn btn-*` | clases `*-erp` |
 | Estilos en vistas | `<style>` en 18 vistas, `<script>` inline en 23 | mover a assets al intervenir cada pantalla |
 
