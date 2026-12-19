@@ -3539,3 +3539,53 @@ Playwright del CI contra la app real con SQL Server. El modal calcula el costo r
 - A 1280 y 768 px la columna del producto de `Venta/Details` ya era angosta: el código de la unidad corta en los guiones.
 - Asistente de venta: con stock no trazado en 0 y la unidad física elegida, sigue a la vista la advertencia «la cantidad supera
   el stock no trazado disponible» (pasa igual en `main`).
+
+## Simplificación de frontend, O-2 y sin-internet (2026-12-19)
+
+Rama `task/frontend-simplificacion`, sobre `main` 2c37ad83. Toma las optimizaciones opcionales de la auditoría de frontend del
+2026-12-18 (sección A y B-2) que no cambian el aspecto aprobado, más la observación O-2 y la intermitencia de
+`e2e-js/sin-internet.spec.js`. Reapertura acotada de pantallas cerradas sin cambio visual: el árbitro fue la comparación de
+estilos calculados antes y después.
+
+**Cambios:**
+- JavaScript muerto: `caja-detalles-apertura.js` y `site.js` (sin consumidores); ramas y exports sin uso en `caja-abrir.js`,
+  `credito-module.js`, `modulo-tabs.js`, `module-index.js` (quedan solo el panel de filtros), `catalogo-module.js`,
+  `cotizacion-simulador-ui.js`, `horizontal-scroll-affordance.js`, `seguridad-module.js` y `movimientos-inventario-modal.js`.
+- `csp-actions.js`: menos superficie invocable desde HTML. Se retiran `remove-closest`, `click-id`, `data-input-fn`,
+  `data-key-fn`/`data-keys`, `data-change-next-opacity` y funciones de la lista cerrada sin uso; un test impide volver a usarlos.
+- `shared-ui.js`: fuera el guard `[id$="Menu"]` (ningún id lo usa); `formatCurrency` reutiliza un único formateador.
+  `Venta/Autorizar`, `Cancelar`, `Delete` y `Rechazar` ya no cargan `shared-ui.js` por segunda vez.
+- CSS muerto: 122 reglas sin consumidores en 15 hojas (las inciertas y las de prefijo armado en JS quedan). Cliente y Venta dejan de
+  duplicar el reset global de movimiento reducido, y Cliente la hoja canónica de scroll horizontal.
+- `panel-borders.css` (sin reglas) deja de pedirse en cada página; `Views/Shared/_CreditoModuleStyles.cshtml` (sin reglas en uso)
+  se retira con su único consumidor, `ConfiguracionPago/CreditoPersonal`.
+- Recursos: copias sin uso de `wwwroot/lib` (jQuery sin minificar y slim, additional-methods, validación sin minificar) y la
+  fuente completa de Material Symbols (3,9 MB) salen de la publicación; `venta-page-wizard.css` se enlaza solo en Create y Edit.
+- Razor: los mapeos de estado repetidos de Mora, Devolución, Cotización y Documentos pasan a `Helpers/*Ui.cs` (`@using static`).
+- Modal de devolución rápida: nombre accesible (`aria-labelledby`).
+- O-2: la advertencia «la cantidad supera el stock no trazado» se calcula después de configurar el origen de stock y al elegir
+  la unidad física.
+- `sin-internet.spec.js`: la app local se abre en una pestaña nueva (en CI el `goto` se interrumpía por la página de error).
+
+**QA visual real:** dos instancias, una con `main` y otra con la rama, sobre la misma copia sintética de la base de aceptación.
+Comparación de estilos calculados de cada nodo, cajas, capturas y HTML normalizado en 36 pantallas de los módulos tocados, a
+390, 768 y 1440: sin diferencias de estilo ni de caja. El HTML solo difiere en los `<link>` retirados y en el nombre accesible
+del modal de devolución, y los helpers de Razor generan el mismo HTML. Las capturas difieren en unos pocos píxeles de
+antialiasing: el mismo ruido que da capturar dos veces la misma instancia. La interacción es igual antes y después: menú de usuario,
+notificaciones, panel y modal de incidentes, filtros plegables de Órdenes de compra y `Caja/Historial`, y menús «Más» de
+Catálogo y de Cliente (1440 y 390). Envío real de `Cancelar`, `Delete`, `Autorizar` y `Rechazar` en la copia: el motivo vacío
+se bloquea, sale un solo envío y aparece el aviso. O-2 se reprodujo en el asistente real con un producto con unidades físicas
+y stock no trazado en 0: con la corrección, la advertencia aparece solo con el origen no trazado. Sin errores de consola.
+Revisión independiente de Codex sin hallazgos.
+
+**Estados sin datos en la copia:** cotizaciones guardadas, notas de crédito y documentos generados. Sus mapeos de estado
+quedan fijados por un test unitario que recorre cada valor de los enums.
+
+**Notas:** bajo movimiento reducido, Cliente y Venta pasan a usar el reset global (0.01ms en lugar de 0.001ms; imperceptible).
+El asistente de venta y el cotizador conservan su propio escape de HTML, porque hay specs del arnés que los cargan sin
+`shared-ui.js`.
+
+**Pendiente o fuera de alcance:** O-1 (sin desarrollo, por decisión del usuario). De la auditoría de frontend del
+2026-12-18 quedan A-14, A-17 y A-18 (beneficio marginal) y B-3 a B-14; cada uno pide su propia tanda con pruebas de
+igualdad, y B-13/B-14 una decisión del propietario. La sustitución por CSS nativo (`:has()`, `<details>`, `hidden`) cae en
+pantallas cerradas: se propone al reabrir cada una.
