@@ -17,6 +17,8 @@
 
 @section Styles {
     <partial name="_VentaModuleStyles" />
+    @* Solo el asistente (Create y Edit) usa esta hoja: todas sus reglas exigen #venta-create-page o #venta-edit-page. *@
+    <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
     @* Ruta calificada: esta vista vive en Views/Venta y el parcial, que trae credito-module.css
        (peina .card/.kv/.result-card/etc. del configurador embebido), está en Views/Credito
        (mismo patrón que usa la vista de ConfiguracionContratoCredito). *@
