@@ -94,6 +94,7 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "productos", Accion = "create")]
         public async Task<IActionResult> CreateAjax(ProductoViewModel viewModel)
         {
+            IgnorarValidacionDelCostoEnviado(viewModel);
             if (!ModelState.IsValid)
             {
                 var errors = ModelState
@@ -322,6 +323,7 @@ namespace TheBuryProject.Controllers
             if (id != viewModel.Id)
                 return Json(new { success = false, errors = new Dictionary<string, string[]> { { "", new[] { "Id inválido." } } } });
 
+            IgnorarValidacionDelCostoEnviado(viewModel);
             if (!ModelState.IsValid)
             {
                 var errors = ModelState
@@ -658,6 +660,16 @@ namespace TheBuryProject.Controllers
 
             vm.PrecioCompra = costoReal;
             return null;
+        }
+
+        // Con la compra con IVA, el costo lo resuelve ResolverCostoReal y el oculto PrecioCompra solo se compara: un
+        // valor inválido o fuera de rango en él no debe frenar la edición antes de resolverlo (con gastos históricos
+        // mayores al costo, el oculto puede superar el máximo aunque el costo guardado no cambie). El costo resuelto
+        // se valida igual contra el máximo. Sin compra con IVA (cliente anterior) PrecioCompra se valida como siempre.
+        private void IgnorarValidacionDelCostoEnviado(ProductoViewModel vm)
+        {
+            if (vm.PrecioCompraTotalConIva.HasValue)
+                ModelState.Remove(nameof(ProductoViewModel.PrecioCompra));
         }
 
         // Misma descomposición que hace el formulario al abrir (producto-editar-modal.js, populate): la compra con

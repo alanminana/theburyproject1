@@ -131,6 +131,46 @@ public class ProductoCostoRealHttpTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal(0, await ContarHistoricosAsync());
     }
 
+    [Theory]
+    [InlineData("21000000")] // supera el máximo: con gastos históricos mayores al costo, el JS suma más que lo guardado
+    [InlineData("abc")]
+    public async Task SinPreciosApply_OcultoInvalidoConComponentesSinCambios_GuardaYConservaElCosto(string oculto)
+    {
+        // Revisión Codex: el oculto PrecioCompra solo se compara cuando llega la compra con IVA. Antes, su validación
+        // ([MontoArgentino]) cortaba la edición en ModelState aunque el costo resuelto fuera el guardado.
+        await SeedProductoAsync();
+        await FijarCostoAsync(costo: 19_000_000m, envio: 11_000_000m, percepciones: 10_000_000m);
+        await _factory.SeedUserWithProductoEditSinCostoEnvioAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.ProductoEditSinCostoEnvioUserId);
+
+        // Lo que muestra el formulario: compra = max(0, costo - gastos) = 0 y los gastos guardados.
+        var (status, json) = await EditAjaxAsync(client, nombre: "Nombre nuevo", ocultoPrecioCompra: oculto, compraConIva: "0",
+            costoEnvio: "11000000", percepciones: "10000000");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.True(json.RootElement.GetProperty("success").GetBoolean(), json.RootElement.ToString());
+        var p = await ProductoAsync();
+        Assert.Equal("Nombre nuevo", p.Nombre);
+        Assert.Equal(19_000_000m, p.PrecioCompra);
+        Assert.Equal(0, await ContarHistoricosAsync());
+    }
+
+    [Fact]
+    public async Task ConPreciosApply_SinCompraConIva_ElOcultoFueraDeRangoSigueRechazado()
+    {
+        // Contrato anterior (sin compra con IVA): el oculto es el costo y conserva su validación.
+        await SeedProductoAsync();
+        await _factory.SeedUserWithProductoEditConPreciosAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.ProductoEditConPreciosUserId);
+
+        var (status, json) = await EditAjaxAsync(client, nombre: "Nombre nuevo", ocultoPrecioCompra: "21000000", compraConIva: "");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.False(json.RootElement.GetProperty("success").GetBoolean());
+        Assert.True(json.RootElement.GetProperty("errors").TryGetProperty("PrecioCompra", out _), json.RootElement.ToString());
+        Assert.Equal(1000m, (await ProductoAsync()).PrecioCompra);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────
 
     private async Task<(HttpStatusCode, JsonDocument)> EditAjaxAsync(
@@ -218,6 +258,16 @@ public class ProductoCostoRealHttpTests : IClassFixture<CustomWebApplicationFact
         producto.OtrosCostosCompra = 0m;
         producto.StockActual = 10m;
         db.PreciosHistoricos.RemoveRange(db.PreciosHistoricos.Where(h => h.ProductoId == ProductoId));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task FijarCostoAsync(decimal costo, decimal envio, decimal percepciones)
+    {
+        await using var db = await NewContextAsync();
+        var producto = await db.Productos.FirstAsync(p => p.Id == ProductoId);
+        producto.PrecioCompra = costo;
+        producto.CostoEnvio = envio;
+        producto.PercepcionesCompra = percepciones;
         await db.SaveChangesAsync();
     }
 

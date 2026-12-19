@@ -10,7 +10,9 @@
  *   - guardar sin tocar importes envía PrecioCompra = costo guardado y la compra con IVA descompuesta;
  *   - cambiar un gasto recalcula el costo enviado;
  *   - reabrir con otro producto no arrastra el costo del anterior;
- *   - el precio final cargado no se pisa al abrir.
+ *   - el precio final cargado no se pisa al abrir;
+ *   - con venta bajo el costo, el margen negativo calculado al abrir no bloquea el guardado (B8: se advierte, no se
+ *     impide; revisión Codex): los campos de margen de la vista no llevan min="0".
  * El servidor además resuelve el costo desde sus componentes (ProductoController.ResolverCostoReal).
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js producto-editar-costo-real
@@ -38,7 +40,7 @@ const PRECIOS = `
 <input id="prod-edit-otrosCostosCompra" name="OtrosCostosCompra" type="number" step="0.01" min="0" value="0">
 <input id="prod-edit-costoRealFinal" type="text" readonly>
 <input type="hidden" id="prod-edit-precioCompraRealFinal" name="PrecioCompra" value="0">
-<input id="prod-edit-margenPorcentaje" name="MargenPorcentaje" type="number" step="0.01" min="0" value="0">
+<input id="prod-edit-margenPorcentaje" name="MargenPorcentaje" type="number" step="0.01" value="0">
 <input id="prod-edit-montoGanancia" type="number" step="0.01">
 <input id="prod-edit-precioFinal" name="PrecioVenta" type="number" step="0.01" min="0">
 <select id="prod-edit-alicuotaIVAId" name="AlicuotaIVAId"><option value="">—</option><option value="1" data-porcentaje="21">21%</option></select>
@@ -70,6 +72,7 @@ function html() {
     return `<!doctype html><html><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>
 <button type="button" data-prod-edit-id="7">Editar 7</button>
 <button type="button" data-prod-edit-id="8">Editar 8</button>
+<button type="button" data-prod-edit-id="9">Editar 9</button>
 <dialog id="modal-editar-producto">
   <div id="prod-edit-validation-summary" class="hidden"><span id="prod-edit-validation-text"></span></div>
   <form id="form-editar-producto" method="post" action="/Producto/EditAjax/0">
@@ -101,6 +104,9 @@ const PRODUCTOS = {
     // Con gastos: costo real 1240 = compra 1200 + envío 15 + percepciones 10 + otros 15.
     8: { ...BASE_PRODUCTO, id: 8, rowVersion: 'BBBB', codigo: 'P8', nombre: 'Producto 8', precioCompra: 1240, precioVenta: 1860,
          costoEnvio: 15, percepcionesCompra: 10, otrosCostosCompra: 15 },
+    // Venta bajo el costo (permitida con advertencia): el margen calculado al abrir es negativo.
+    9: { ...BASE_PRODUCTO, id: 9, rowVersion: 'CCCC', codigo: 'P9', nombre: 'Producto 9', precioCompra: 1000, precioVenta: 900,
+         costoEnvio: 0, percepcionesCompra: 0, otrosCostosCompra: 0 },
 };
 
 /** @param {import('playwright/test').Page} page */
@@ -203,5 +209,26 @@ test.describe('Editar producto: el costo real no se pierde (P0-1)', () => {
         await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('1860');
         await expect(page.locator('#prod-edit-montoGanancia')).toHaveValue('620.00');
         await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('50.00');
+    });
+
+    test('venta bajo el costo: el margen negativo calculado al abrir no bloquea el guardado', async ({ page }) => {
+        const posts = await preparar(page);
+        await abrir(page, 9);
+        await expect.poll(async () => Number(await page.locator('#prod-edit-margenPorcentaje').inputValue())).toBeLessThan(0);
+        expect(await page.locator('#form-editar-producto').evaluate(f => /** @type {HTMLFormElement} */ (f).checkValidity())).toBe(true);
+        await page.fill('#prod-edit-descripcion', 'Solo cambia la descripción');
+        await guardar(page);
+        expect(posts).toHaveLength(1);
+        expect(campo(posts[0].body, 'PrecioCompra')).toBe('1000.00');
+        expect(campo(posts[0].body, 'PrecioVenta')).toBe('900');
+    });
+
+    test('la vista no limita el margen a 0, ni en el alta ni en la edición', () => {
+        const vista = fs.readFileSync(path.join(__dirname, '..', 'Views', 'Catalogo', '_ProductoDialogos.cshtml'), 'utf8');
+        for (const id of ['modal-margenPorcentaje', 'prod-edit-margenPorcentaje']) {
+            const tag = vista.match(new RegExp('<input[^>]*\\sid="' + id + '"[^>]*>'));
+            expect(tag, id).not.toBeNull();
+            expect(/** @type {RegExpMatchArray} */ (tag)[0], id).not.toMatch(/\smin=/);
+        }
     });
 });
