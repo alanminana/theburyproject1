@@ -16,6 +16,12 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>Fase 4.8 (D48-02): tope del vuelto al recibir dólares billete. Null si la caja en dólares no está disponible.</summary>
         public EstadoVueltoDolares? VueltoDolares { get; set; }
+
+        /// <summary>Formulario que volvió con errores y se muestra desplegado: <see cref="FormularioManual"/> o <see cref="FormularioConfiguracion"/>.</summary>
+        public string? FormularioConErrores { get; set; }
+
+        public const string FormularioManual = "manual";
+        public const string FormularioConfiguracion = "configuracion";
     }
 
     public class CargaManualDolarViewModel
@@ -48,6 +54,20 @@ namespace TheBuryProject.ViewModels
 
         [Display(Name = "Confirmo que el valor es correcto aunque difiera mucho de la cotización actual")]
         public bool ConfirmaVariacion { get; set; }
+
+        /// <summary>
+        /// Valor comprador que el servidor rechazó por variación excesiva, leído de <see cref="TokenVariacion"/>; nunca del
+        /// formulario. La confirmación solo vale para ese mismo valor: marcada de antemano, o después de cambiar el valor,
+        /// no saltea el control.
+        /// </summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        public decimal? CompraConfirmada { get; set; }
+
+        /// <summary>Constancia protegida por el servidor (usuario, valor y vencimiento) del rechazo por variación.</summary>
+        public string? TokenVariacion { get; set; }
+
+        /// <summary>Hay una variación excesiva detectada para el valor actual: la vista muestra la confirmación.</summary>
+        public bool PideConfirmarVariacion => CompraConfirmada is { } marcada && marcada == Compra;
     }
 
     public class ConfiguracionCotizacionViewModel

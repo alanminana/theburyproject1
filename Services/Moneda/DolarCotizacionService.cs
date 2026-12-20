@@ -374,7 +374,7 @@ namespace TheBuryProject.Services.Moneda
             {
                 var variacion = DolarReglas.VariacionPorcentaje(actual.Compra, compra);
                 if (variacion > estado.Configuracion.VariacionMaximaPorcentaje)
-                    return ResultadoOperacionDolar.Falla(
+                    return ResultadoOperacionDolar.FallaPorVariacion(
                         $"El valor cargado varía {variacion.ToString("0.##", Cultura)} % respecto de {Pesos(actual.Compra)}. " +
                         "Revisalo y, si es correcto, marcá la confirmación de variación.");
             }

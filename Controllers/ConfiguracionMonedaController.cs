@@ -1,4 +1,8 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using TheBuryProject.Filters;
@@ -16,20 +20,25 @@ namespace TheBuryProject.Controllers
     public class ConfiguracionMonedaController : Controller
     {
         private const int CantidadIntentos = 10;
+        private const string PropositoConfirmacionVariacion = "TheBuryProject.ConfiguracionMoneda.ConfirmacionVariacion.v1";
+        private static readonly TimeSpan VigenciaConfirmacionVariacion = TimeSpan.FromMinutes(30);
 
         private readonly IDolarCotizacionService _dolar;
         private readonly IRelojComercial _reloj;
         private readonly IConversionMonetariaService _conversiones;
+        private readonly ITimeLimitedDataProtector _confirmacionVariacion;
         private readonly ICajaDolaresService? _cajaDolares;
         private readonly IVueltoDolaresConfiguracion? _vueltoDolares;
 
         public ConfiguracionMonedaController(
             IDolarCotizacionService dolar, IRelojComercial reloj, IConversionMonetariaService conversiones,
+            IDataProtectionProvider dataProtection,
             ICajaDolaresService? cajaDolares = null, IVueltoDolaresConfiguracion? vueltoDolares = null)
         {
             _dolar = dolar;
             _reloj = reloj;
             _conversiones = conversiones;
+            _confirmacionVariacion = dataProtection.CreateProtector(PropositoConfirmacionVariacion).ToTimeLimitedDataProtector();
             _cajaDolares = cajaDolares;
             _vueltoDolares = vueltoDolares;
         }
@@ -95,20 +104,39 @@ namespace TheBuryProject.Controllers
                 ModelState.AddModelError("Manual.Vigencia", "Elegí la vigencia de la carga manual.");
             }
 
+            // La confirmación de variación solo vale para el valor que este servidor ya rechazó por variación excesiva, y la
+            // constancia es un token protegido (usuario, valor y vencimiento), no un dato del formulario. Marcada de antemano,
+            // con otro valor o con un token ajeno, vencido o alterado, el servicio vuelve a controlar.
+            manual.CompraConfirmada = LeerConfirmacionVariacion(manual.TokenVariacion);
+            var pideConfirmar = manual.PideConfirmarVariacion;
+            var confirmaVariacion = manual.ConfirmaVariacion && pideConfirmar;
+
             if (ModelState.IsValid)
             {
                 var resultado = await _dolar.CargarManualAsync(
-                    new CargaManualDolar(manual.Compra!.Value, manual.Venta, hastaUtc, manual.Motivo!, manual.ConfirmaVariacion),
+                    new CargaManualDolar(manual.Compra!.Value, manual.Venta, hastaUtc, manual.Motivo!, confirmaVariacion),
                     Usuario, cancellationToken);
 
                 if (resultado.Exitoso)
                     return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken);
 
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);
+                if (resultado.RequiereConfirmarVariacion)
+                {
+                    pideConfirmar = true;
+                    confirmaVariacion = false;
+                }
             }
 
             var modelo = await ArmarModeloAsync(null, 1, cancellationToken);
+            manual.CompraConfirmada = pideConfirmar ? manual.Compra : null;
+            manual.TokenVariacion = pideConfirmar && manual.Compra is { } rechazada ? ProtegerConfirmacionVariacion(rechazada) : null;
+            manual.ConfirmaVariacion = pideConfirmar && confirmaVariacion;
+            // La casilla y el token se dibujan con estos valores, no con los recibidos.
+            ModelState.Remove("Manual.TokenVariacion");
+            ModelState.Remove("Manual.ConfirmaVariacion");
             modelo.Manual = manual;
+            modelo.FormularioConErrores = ConfiguracionMonedaViewModel.FormularioManual;
             return View("Index_tw", modelo);
         }
 
@@ -155,10 +183,42 @@ namespace TheBuryProject.Controllers
             config.RowVersion = modelo.Config.RowVersion;
             ModelState.Remove("Config.RowVersion");
             modelo.Config = config;
+            modelo.FormularioConErrores = ConfiguracionMonedaViewModel.FormularioConfiguracion;
             return View("Index_tw", modelo);
         }
 
         private string Usuario => User.Identity?.Name ?? "Desconocido";
+
+        /// <summary>Id del usuario autenticado: la constancia de una variación no sirve a otro usuario.</summary>
+        private string? UsuarioId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        private string? ProtegerConfirmacionVariacion(decimal compra) =>
+            UsuarioId is { Length: > 0 } id
+                ? _confirmacionVariacion.Protect($"{id}|{compra.ToString(CultureInfo.InvariantCulture)}", VigenciaConfirmacionVariacion)
+                : null;
+
+        /// <summary>Valor rechazado por variación que acredita el token, o null si falta, venció, fue alterado o es de otro usuario.</summary>
+        private decimal? LeerConfirmacionVariacion(string? token)
+        {
+            if (string.IsNullOrEmpty(token) || UsuarioId is not { Length: > 0 } id)
+                return null;
+            try
+            {
+                var contenido = _confirmacionVariacion.Unprotect(token);
+                var separador = contenido.LastIndexOf('|');
+                if (separador > 0
+                    && contenido[..separador] == id
+                    && decimal.TryParse(contenido[(separador + 1)..], NumberStyles.Number, CultureInfo.InvariantCulture, out var compra))
+                    return compra;
+            }
+            catch (CryptographicException)
+            {
+            }
+            catch (FormatException)
+            {
+            }
+            return null;
+        }
 
         /// <summary>
         /// Con la aplicación automática habilitada, una cotización nueva se aplica en el momento y se informa junto con

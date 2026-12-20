@@ -5,8 +5,12 @@ namespace TheBuryProject.Services.Moneda
 {
     public sealed record ResultadoOperacionDolar(bool Exitoso, string Mensaje)
     {
+        /// <summary>La carga manual se rechazó solo porque supera la variación máxima: se puede repetir confirmándola.</summary>
+        public bool RequiereConfirmarVariacion { get; init; }
+
         public static ResultadoOperacionDolar Ok(string mensaje) => new(true, mensaje);
         public static ResultadoOperacionDolar Falla(string mensaje) => new(false, mensaje);
+        public static ResultadoOperacionDolar FallaPorVariacion(string mensaje) => new(false, mensaje) { RequiereConfirmarVariacion = true };
     }
 
     /// <summary>Foto del estado cambiario para el Dashboard y la pantalla de configuración. Solo lee la base.</summary>

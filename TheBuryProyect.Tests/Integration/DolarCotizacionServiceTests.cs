@@ -267,6 +267,7 @@ public sealed class DolarCotizacionServiceTests : IDisposable
         var errorDeTipeo = await CargarManualAsync(15750m);
 
         Assert.False(errorDeTipeo.Exitoso);
+        Assert.True(errorDeTipeo.RequiereConfirmarVariacion);
         Assert.Equal(1575m, (await _servicio.ObtenerEstadoAsync()).Efectiva.Cotizacion!.Compra);
         Assert.True((await CargarManualAsync(15750m, confirma: true)).Exitoso);
     }
