@@ -100,6 +100,30 @@ test('venta pactada en dólares: el mixto se mide contra el total pactado', asyn
     expect(await leerCobro(page)).toMatchObject({ moneda: 'MIX', montoUsd: 100 });
 });
 
+test('la ayuda sigue a la moneda de la venta: en pesos «sigue en pesos», pactada en dólares no', async ({ page }) => {
+    const errores = await montar(page);
+    const grupo = page.getByRole('radiogroup');
+
+    await configurar(page, { total: 145500 });
+    await expect(page.locator('[data-moneda-cobro-ayuda="ARS"]')).toBeVisible();
+    await expect(page.locator('[data-moneda-cobro-ayuda="USD"]')).toBeHidden();
+    await expect(grupo).toHaveAccessibleDescription('La venta sigue en pesos y se factura en pesos; elegí cómo paga el cliente.');
+
+    await configurar(page, { total: 145500, totalUsd: '145.5' });
+    await expect(page.locator('[data-moneda-cobro-ayuda="USD"]')).toBeVisible();
+    await expect(page.locator('[data-moneda-cobro-ayuda="ARS"]')).toBeHidden();
+    await expect(grupo).toHaveAccessibleDescription('La venta está pactada en dólares y se factura su equivalente en pesos; elegí cómo paga el cliente.');
+
+    // El asistente puede volver a pesos (quita el total pactado y avisa con «input»).
+    await page.locator('[data-moneda-cobro]').evaluate((root) => {
+        delete root.dataset.totalUsd;
+        root.dispatchEvent(new Event('input'));
+    });
+    await expect(page.locator('[data-moneda-cobro-ayuda="ARS"]')).toBeVisible();
+    await expect(page.locator('[data-moneda-cobro-ayuda="USD"]')).toBeHidden();
+    expect(errores).toEqual([]);
+});
+
 test('«Dólares billete» sigue exigiendo cubrir todo y manda USD', async ({ page }) => {
     await montar(page);
     await configurar(page, { total: 145500 });

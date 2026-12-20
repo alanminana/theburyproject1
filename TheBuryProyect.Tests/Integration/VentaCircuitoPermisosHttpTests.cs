@@ -290,6 +290,45 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/Venta/Confirmacion/{venta.VentaId}")).StatusCode);
     }
 
+    // ---------------------------------------------------------------- VP-05: venta en dólares de cobro inmediato
+
+    [Fact]
+    public async Task Confirmacion_VentaEnDolaresDeCobroInmediato_NoOfreceConfirmarSinFacturar()
+    {
+        await PrepararAsync();
+        var enDolares = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId, enDolares: true);
+        var enPesos = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoCajeroUserId);
+
+        // El servidor rechaza confirmar sin facturar una venta en dólares: la pantalla solo ofrece confirmar y facturar, y dice por qué.
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Confirmacion/{enDolares.VentaId}"));
+        Assert.DoesNotContain("name=\"accionConfirmacion\" value=\"confirmar\"", html);
+        Assert.DoesNotContain("Confirmar sin facturar", html);
+        Assert.Contains("name=\"accionConfirmacion\" value=\"confirmar-facturar\"", html);
+        Assert.Contains("Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.", html);
+
+        // Una venta en pesos conserva las dos opciones.
+        var pesos = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Confirmacion/{enPesos.VentaId}"));
+        Assert.Contains("name=\"accionConfirmacion\" value=\"confirmar\"", pesos);
+        Assert.Contains("name=\"accionConfirmacion\" value=\"confirmar-facturar\"", pesos);
+        Assert.DoesNotContain("id=\"confirmacion-factura-obligatoria\"", pesos);
+    }
+
+    [Fact]
+    public async Task Confirmacion_VentaEnDolares_SinPermisoDeFacturar_MuestraElBloqueo_YNoOfreceConfirmar()
+    {
+        await PrepararAsync();
+        var venta = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId, enDolares: true);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoCajeroSinFacturarUserId);
+
+        // Sin ventas.invoice, «Confirmar y cobrar» sería confirmar sin facturar, que el servidor rechaza: no se ofrece ningún envío.
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Confirmacion/{venta.VentaId}"));
+        Assert.Contains("id=\"confirmacion-bloqueos\"", html);
+        Assert.Contains("Una venta en dólares se confirma y se factura en el mismo paso: la confirma un usuario con permiso para facturar.", html);
+        Assert.DoesNotContain("name=\"accionConfirmacion\"", html);
+        Assert.Equal(EstadoVenta.Presupuesto, await EstadoAsync(venta.VentaId));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private async Task PrepararAsync()
@@ -313,8 +352,12 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
 
     private sealed record VentaSembrada(int VentaId, int ProductoId, int ClienteId, int? CreditoId);
 
-    /// <summary>Presupuesto en efectivo de 2 × 1.000 (sin IVA ni descuentos), del vendedor indicado (null = histórico sin vendedor).</summary>
-    private Task<VentaSembrada> SeedVentaAsync(string? vendedorUserId, EstadoVenta estado = EstadoVenta.Presupuesto, bool conCredito = false) =>
+    /// <summary>
+    /// Presupuesto en efectivo de 2 × 1.000 (sin IVA ni descuentos), del vendedor indicado (null = histórico sin vendedor). Con
+    /// <paramref name="enDolares"/>, pactado en US$ 2 a $ 1.000 (solo lo que lee la pantalla de confirmación).
+    /// </summary>
+    private Task<VentaSembrada> SeedVentaAsync(
+        string? vendedorUserId, EstadoVenta estado = EstadoVenta.Presupuesto, bool conCredito = false, bool enDolares = false) =>
         ConContextoAsync(async context =>
         {
             var suffix = Interlocked.Increment(ref _counter);
@@ -358,6 +401,21 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
                 EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere, VendedorUserId = vendedorUserId, VendedorNombre = "vendedor",
                 CreditoId = credito?.Id
             };
+            if (enDolares)
+            {
+                // CK_Ventas_PactoUsdCompleto: la cotización pactada va con su registro.
+                var cotizacion = new DolarCotizacion
+                {
+                    Tipo = TipoDolar.Oficial, Fuente = FuenteCotizacionDolar.DolarApi, Origen = OrigenCotizacionDolar.Automatica,
+                    Compra = 1000m, Venta = 1040m, FechaDatoUtc = DateTime.UtcNow, RegistradaUtc = DateTime.UtcNow, UltimaVerificacionUtc = DateTime.UtcNow
+                };
+                context.CotizacionesDolar.Add(cotizacion);
+                await context.SaveChangesAsync();
+                venta.MonedaComercial = CodigoMoneda.USD;
+                venta.TotalPactadoUsd = 2m;
+                venta.CotizacionPactada = 1000m;
+                venta.CotizacionPactadaId = cotizacion.Id;
+            }
             venta.Detalles.Add(new VentaDetalle
             {
                 ProductoId = producto.Id, Cantidad = 2, PrecioUnitario = 1000m, Subtotal = 2000m, PorcentajeIVA = 0m,

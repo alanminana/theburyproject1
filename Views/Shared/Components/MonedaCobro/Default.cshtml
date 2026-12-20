@@ -29,7 +29,11 @@
             <input type="radio" name="@(p).Moneda" value="@CobroDolaresFormulario.PesosYDolares" data-moneda-cobro-opcion /> Pesos y dólares
         </label>
     </div>
-    <p id="@(id)-ayuda" class="mt-1 text-xs text-slate-400">La venta sigue en pesos y se factura en pesos; elegí cómo paga el cliente.</p>
+    @* La ayuda sigue a la moneda de la venta: moneda-cobro.js muestra la de dólares cuando el bloque recibe el total pactado (data-total-usd). *@
+    <p id="@(id)-ayuda" class="mt-1 text-xs text-slate-400">
+        <span data-moneda-cobro-ayuda="ARS">La venta sigue en pesos y se factura en pesos; elegí cómo paga el cliente.</span>
+        <span data-moneda-cobro-ayuda="USD" hidden>La venta está pactada en dólares y se factura su equivalente en pesos; elegí cómo paga el cliente.</span>
+    </p>
     <input type="hidden" name="@(p).CotizacionId" value="@Model.Condiciones.CotizacionId" data-moneda-cobro-cotizacion />
     <input type="hidden" name="@(p).Clave" value="@Model.Clave" data-moneda-cobro-clave />
     <div class="mt-3 space-y-2" data-moneda-cobro-dolares hidden>

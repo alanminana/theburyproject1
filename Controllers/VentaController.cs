@@ -1427,6 +1427,10 @@ namespace TheBuryProject.Controllers
             if (venta.RequiereAutorizacion && venta.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada)
                 bloqueos.Add("La venta espera autorización: la autoriza un gerente desde el detalle de la venta.");
 
+            // VP-05: sin el permiso de facturar no hay cómo confirmarla (el servidor rechaza confirmar sin facturar una venta en dólares).
+            if (VentaConfirmacionViewModel.SeFacturaAlConfirmar(venta) && !usuario.TienePermiso(ModuloVentas, AccionFacturar))
+                bloqueos.Add("Una venta en dólares se confirma y se factura en el mismo paso: la confirma un usuario con permiso para facturar.");
+
             if (venta.TipoPago != TipoPago.CreditoPersonal)
                 return bloqueos;
 

@@ -134,8 +134,18 @@
         }
     }
 
+    // Venta pactada en dólares: quien arma el bloque fija su total pactado (data-total-usd); sin él, la venta es en pesos.
+    function ventaEnDolares(root) {
+        const totalUsd = Number.parseFloat(root.dataset.totalUsd || '');
+        return Number.isFinite(totalUsd) && totalUsd > 0;
+    }
+
     function refrescar(root) {
         sincronizarMedio(root);
+        const enDolares = ventaEnDolares(root);
+        root.querySelectorAll('[data-moneda-cobro-ayuda]').forEach((s) => {
+            s.hidden = (s.dataset.monedaCobroAyuda === 'USD') !== enDolares;
+        });
         const moneda = estado(root);
         const dolares = recibeDolares(moneda);
         const panel = root.querySelector('[data-moneda-cobro-dolares]');
