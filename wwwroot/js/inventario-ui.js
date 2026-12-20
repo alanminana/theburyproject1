@@ -10,6 +10,12 @@
  *   - datos admite { "etiqueta": "Vigencia", "campo": "fechaVigencia", "vacio": "Al confirmar" }: toma el valor al enviar.
  *   - motivo.nombre: el texto escrito en la confirmación se envía con ese nombre de campo.
  * Corre después de la validación HTML (el evento submit no se dispara si el formulario es inválido).
+ *
+ * InvUI.anclar(popover, disparador: () => Element | null)
+ *   Ubica un popover (fixed) junto a su disparador: debajo y alineado a su borde derecho, arriba si no entra abajo, y
+ *   apoyado en el borde inferior de la ventana si no entra en ninguno de los dos lados.
+ *   Se reubica al abrir, al cambiar el tamaño de la ventana y al desplazar mientras está abierto. El anclaje por CSS
+ *   todavía no está disponible en todos los navegadores.
  */
 (function () {
     'use strict';
@@ -289,7 +295,29 @@
         };
     }
 
+    function anclar(popover, disparador) {
+        function ubicar() {
+            var origen = disparador();
+            if (!origen || !origen.isConnected) return;
+            var r = origen.getBoundingClientRect();
+            var alto = popover.offsetHeight;
+            var ancho = popover.offsetWidth;
+            var arriba = r.bottom + 4 + alto <= window.innerHeight ? r.bottom + 4
+                : r.top - alto - 4 >= 8 ? r.top - alto - 4
+                    : Math.max(8, window.innerHeight - alto - 8);
+            popover.style.top = arriba + 'px';
+            popover.style.left = Math.min(Math.max(8, r.right - ancho), window.innerWidth - ancho - 8) + 'px';
+        }
+        popover.addEventListener('toggle', function (e) {
+            if (e.newState === 'open') ubicar();
+        });
+        window.addEventListener('resize', function () { if (popover.matches(':popover-open')) ubicar(); });
+        window.addEventListener('scroll', function () { if (popover.matches(':popover-open')) ubicar(); }, true);
+        return ubicar;
+    }
+
     window.InvUI = Object.assign(window.InvUI || {}, {
+        anclar: anclar,
         panelFormulario: panelFormulario,
         confirmar: confirmar,
         hayDialogoNativoAbierto: hayDialogoNativoAbierto

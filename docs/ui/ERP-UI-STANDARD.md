@@ -98,6 +98,12 @@ centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocu
   recorrer filas.
 - Métricas que son a la vez filtros (conteo por estado) van como pestañas con contador y `aria-current`,
   no como tarjetas KPI aparte (§5); cada pestaña conserva el resto de los filtros.
+- Columnas configurables por el usuario (mostrar, ordenar, ancho): una sola lista en el servidor arma encabezado, celdas y panel
+  (`data-col` en cada una); lo oculto por defecto sale marcado del servidor para que la página sin JavaScript ya muestre lo de siempre.
+  Solo en la tabla de escritorio: la tarjeta angosta conserva su composición. El ancho elegido es un mínimo (nunca recorta un importe).
+  Mover y cambiar el ancho tienen alternativa con botones (no solo arrastre). La preferencia es del navegador, por usuario, con clave
+  versionada; las columnas de datos sensibles se filtran por permiso en el servidor, no se ocultan en el cliente. Referencia: Inventario ›
+  Productos (`inventario-productos-columnas.js`).
 
 ## 7. Mobile
 

@@ -227,6 +227,7 @@ else if (seccion == "movimientos" && User.TienePermiso("movimientos", "create") 
                 Model.MarcasRaiz?.Select(m => new { id = m.Id, nombre = m.Nombre }) ?? Enumerable.Empty<object>()));
         </script>
         <script src="~/js/inventario-productos.js" asp-append-version="true"></script>
+        <script src="~/js/inventario-productos-columnas.js" asp-append-version="true"></script>
         <script src="~/js/producto-credito-personal-ui.js" asp-append-version="true"></script>
         <script src="~/js/producto-modal-validacion.js" asp-append-version="true"></script>
         <script src="~/js/producto-modal-tabs.js" asp-append-version="true"></script>

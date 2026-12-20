@@ -84,6 +84,52 @@
     </div>
 </div>
 
+@* Panel «Columnas» (solo tabla de escritorio): mostrar, ordenar y ajustar el ancho de cada columna. Queda fuera de la región de
+   resultados, que se reemplaza al buscar; la preferencia la guarda inventario-productos-columnas.js en este navegador, por usuario. *@
+@{
+    var columnasPanel = Model.ColumnasTabla(puedeVerCosto: User.TienePermiso("productos", "update"));
+}
+<div id="catalogo-columnas" class="inv-menu inv-columnas" popover="auto" aria-labelledby="catalogo-columnas-titulo"
+     data-columnas-usuario="@(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)">
+    <p id="catalogo-columnas-titulo" class="inv-columnas__titulo">Columnas de la tabla</p>
+    <p class="inv-columnas__ayuda">
+        Elegí cuáles ver, en qué orden y con qué ancho. Producto, la selección y las acciones están siempre.
+        @if (Model.CotizacionEquivalentes is not null)
+        {
+            <text>En cada importe con su equivalente, va primero la moneda elegida en «Ver en».</text>
+        }
+    </p>
+    <ol class="inv-columnas__lista" data-columnas-lista>
+        @foreach (var c in columnasPanel)
+        {
+            <li class="inv-columnas__item" data-col="@c.Clave" data-titulo="@c.Titulo" data-defecto="@(c.VisiblePorDefecto ? "visible" : "oculta")" data-par="@c.ParEnPesos">
+                <label class="inv-columnas__nombre">
+                    <input type="checkbox" class="inv-check" data-columna-ver checked="@c.VisiblePorDefecto" />
+                    <span>@c.Titulo</span>
+                </label>
+                <span class="inv-columnas__botones">
+                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-mover="-1" aria-label="Subir @c.Titulo" title="Subir">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
+                    </button>
+                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-mover="1" aria-label="Bajar @c.Titulo" title="Bajar">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+                    </button>
+                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-ancho="-1" aria-label="Achicar @c.Titulo" title="Achicar">
+                        <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+                    </button>
+                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-ancho="1" aria-label="Agrandar @c.Titulo" title="Agrandar">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    </button>
+                </span>
+            </li>
+        }
+    </ol>
+    <p class="sr-only" role="status" data-columnas-estado></p>
+    <div class="inv-columnas__pie">
+        <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-columnas-restablecer>Restablecer</button>
+    </div>
+</div>
+
 @* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador. *@
 <div id="catalogo-row-actions-menu" class="inv-menu" popover="auto" aria-labelledby="catalogo-row-actions-title">
     <p id="catalogo-row-actions-title" class="inv-menu__titulo"></p>

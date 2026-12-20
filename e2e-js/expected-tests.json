@@ -31,6 +31,7 @@
   "glob03b-handlers.spec.js": 8,
   "identity-ui.spec.js": 6,
   "importes-number.spec.js": 49,
+  "inventario-productos-columnas.spec.js": 9,
   "mercadolibre-borrador.spec.js": 3,
   "mercadolibre-imagenes.spec.js": 4,
   "mercadolibre-modo-real.spec.js": 4,

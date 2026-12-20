@@ -87,8 +87,13 @@ namespace TheBuryProject.ViewModels
             var ascendente = !string.Equals(OrderDirection, "desc", StringComparison.OrdinalIgnoreCase);
             Func<FilaCatalogo, decimal>? clave = OrderBy?.ToLowerInvariant() switch
             {
-                "precio" => f => f.PrecioActual,
+                // Las columnas en dólares ordenan igual que su par en pesos (el equivalente sigue al importe), cada una con su propia
+                // clave para que solo el encabezado elegido lleve aria-sort.
+                "precio" or "precio-usd" => f => f.PrecioActual,
+                "base-usd" => f => f.PrecioBase,
+                "costo-usd" => f => f.Costo,
                 "comision" => f => f.ComisionPorcentaje,
+                "margen" => f => f.MargenPorcentaje,
                 _ => null
             };
             if (clave is not null)
@@ -103,13 +108,29 @@ namespace TheBuryProject.ViewModels
         /// <summary>Cotización con la que se muestran los equivalentes en US$ (L4, D-5); null sin cotización publicada.</summary>
         public TheBuryProject.Services.Moneda.CotizacionEquivalentes? CotizacionEquivalentes { get; private set; }
 
-        /// <summary>Completa el equivalente en US$ de las filas de la página (después de <see cref="Paginar"/>). No cambia ningún precio.</summary>
+        /// <summary>
+        /// Completa los equivalentes en US$ de las filas de la página (después de <see cref="Paginar"/>): precio vigente, precio base y
+        /// costo (sin costo registrado no hay equivalente). No cambia ningún precio.
+        /// </summary>
         public void CompletarEquivalentesUsd(TheBuryProject.Services.Moneda.CotizacionEquivalentes? cotizacion)
         {
             CotizacionEquivalentes = cotizacion;
             foreach (var fila in Productos)
+            {
                 fila.EquivalenteUsd = cotizacion?.EquivalenteUsd(fila.PrecioActual, fila.PrecioActualUsd);
+                fila.PrecioBaseEquivalenteUsd = cotizacion?.EquivalenteUsd(fila.PrecioBase, fila.PrecioBaseUsd);
+                fila.CostoEquivalenteUsd = fila.Costo > 0m ? cotizacion?.EquivalenteUsd(fila.Costo, fila.CostoUsd) : null;
+            }
         }
+
+        /// <summary>
+        /// La moneda visible del usuario es USD y hay equivalentes: en la tabla, cada importe en dólares va antes que su par en pesos.
+        /// </summary>
+        public bool UsdPrimero { get; set; }
+
+        /// <summary>Columnas configurables de la tabla, en su orden por defecto (ver <see cref="ColumnasCatalogo.Para"/>).</summary>
+        public IReadOnlyList<ColumnaCatalogo> ColumnasTabla(bool puedeVerCosto) =>
+            ColumnasCatalogo.Para(CotizacionEquivalentes is not null, UsdPrimero, puedeVerCosto);
 
         /// <summary>Alertas de stock pendientes (contador de la pestaña).</summary>
         public int AlertasPendientes { get; set; }
