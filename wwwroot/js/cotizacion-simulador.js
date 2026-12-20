@@ -1004,8 +1004,37 @@
     // El cliente afecta el resultado real (RequiereCliente, Crédito personal): un
     // cambio de cliente invalida la simulación vigente igual que producto/
     // descuento/anticipo/medios (item 30 del lote).
+    // L7 (tanda de dólares): el aviso de «falta cliente» salía solo en el topbar, a una pantalla del botón que lo
+    // pedía. Además del aviso, se marca el buscador, se lo lleva a la vista con el foco y su ayuda pasa a decir qué falta.
+    function marcarClienteRequerido(mensaje) {
+        const input = els.clienteBuscar;
+        if (!input || state.clienteSeleccionado) return;
+        input.setAttribute('aria-invalid', 'true');
+        const ayuda = els.clienteVacioHint;
+        if (ayuda) {
+            if (!ayuda.dataset.textoOriginal) ayuda.dataset.textoOriginal = ayuda.textContent.trim();
+            ayuda.textContent = mensaje;
+            ayuda.classList.add('cliente-buscador__help--alerta');
+            if (!ayuda.id) ayuda.id = 'cotizacion-cliente-ayuda';
+            input.setAttribute('aria-describedby', ayuda.id);
+        }
+        const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        input.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+        input.focus({ preventScroll: true });
+    }
+
+    function limpiarClienteRequerido() {
+        els.clienteBuscar?.removeAttribute('aria-invalid');
+        const ayuda = els.clienteVacioHint;
+        if (ayuda?.dataset.textoOriginal) {
+            ayuda.textContent = ayuda.dataset.textoOriginal;
+            ayuda.classList.remove('cliente-buscador__help--alerta');
+        }
+    }
+
     function setCliente(cliente) {
         state.clienteSeleccionado = cliente;
+        limpiarClienteRequerido();
         if (els.clienteId) els.clienteId.value = cliente?.id || '';
         if (els.clienteBuscar) {
             els.clienteBuscar.value = cliente?.display || '';
@@ -1184,7 +1213,7 @@
                 showFeedback('La simulacion devolvio observaciones que requieren revision.', 'warning');
             } else {
                 setState('simulated');
-                if (!auto) showFeedback('Cotizacion simulada correctamente.', 'ok');
+                if (!auto) showFeedback('Cotización simulada correctamente.', 'ok');
             }
         } catch (error) {
             if (seq !== state.simSeq) return;
@@ -1940,6 +1969,7 @@
         // una cotización nueva escrita cuando la continuación igual va a fallar.
         if (!state.clienteSeleccionado?.id) {
             showFeedback('Seleccioná un cliente del sistema para continuar con el wizard.', 'warning');
+            marcarClienteRequerido('Elegí un cliente registrado para seguir con la venta.');
             return;
         }
         state.continuandoWizard = true;

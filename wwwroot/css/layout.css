@@ -703,9 +703,9 @@ body.app-layout {
 .cot-enc__icono { font-size: 1.125rem; color: var(--pal-neutral-300); }
 .cot-enc__serie { display: none; align-items: baseline; gap: 0.35rem; }
 .cot-enc__serie + .cot-enc__serie { padding-inline-start: 0.6rem; border-inline-start: 1px solid var(--pal-neutral-700); }
-.cot-enc__rotulo { color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.cot-enc__rotulo { color: var(--pal-neutral-400); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .cot-enc__par { color: var(--pal-white); font-weight: 600; }
-.cot-enc__cv { margin-inline-end: 0.2rem; color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 600; }
+.cot-enc__cv { margin-inline-end: 0.2rem; color: var(--pal-neutral-400); font-size: var(--erp-fs-min, 0.75rem); font-weight: 600; }
 .cot-enc__par--venta { display: none; }
 /* Con solo el comprador visible (640–1279) la «C» sobra: el rótulo «Oficial» y el nombre accesible lo dicen. */
 .cot-enc__serie--oficial .cot-enc__par:not(.cot-enc__par--venta) .cot-enc__cv { display: none; }
@@ -766,12 +766,12 @@ body.app-layout {
 }
 .cot-enc__titulo { margin: 0 0 0.4rem; color: var(--pal-white); font-size: 0.875rem; font-weight: 700; }
 .cot-enc__tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.cot-enc__tabla thead th { padding: 0 0 0.25rem; color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-align: end; text-transform: uppercase; }
+.cot-enc__tabla thead th { padding: 0 0 0.25rem; color: var(--pal-neutral-400); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; letter-spacing: 0.04em; text-align: end; text-transform: uppercase; }
 .cot-enc__tabla tbody th { padding: 0.45rem 0.5rem 0 0; text-align: start; font-weight: 600; color: var(--pal-white); }
 .cot-enc__tabla tbody tr:not(:first-child) > th { border-top: 1px solid var(--pal-neutral-800); }
 .cot-enc__tabla tbody tr:not(:first-child) > th ~ td { border-top: 1px solid var(--pal-neutral-800); }
 .cot-enc__serie-nombre { display: block; }
-.cot-enc__meta { display: block; color: var(--pal-neutral-400); font-size: 0.6875rem; font-weight: 500; }
+.cot-enc__meta { display: block; color: var(--pal-neutral-400); font-size: var(--erp-fs-min, 0.75rem); font-weight: 500; }
 .cot-enc__importe { padding: 0.45rem 0 0 0.5rem; color: var(--pal-white); font-weight: 600; text-align: end; white-space: nowrap; vertical-align: top; }
 .cot-enc__detalle td { padding: 0.3rem 0 0.5rem; color: var(--pal-neutral-300); font-size: 0.75rem; }
 .cot-enc__detalle td > * + * { margin-inline-start: 0.35rem; }

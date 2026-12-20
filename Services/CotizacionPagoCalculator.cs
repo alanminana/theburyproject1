@@ -471,7 +471,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         var medio = BuscarMedio(configuracion, TipoPago.MercadoPago);
         if (medio == null)
         {
-            advertencias.Add("MercadoPago pendiente de mapeo en configuracion de pagos.");
+            advertencias.Add("MercadoPago pendiente de mapeo en configuración de pagos.");
             return;
         }
 
@@ -528,7 +528,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
                 NombreMedioPago = "Credito personal",
                 Disponible = false,
                 Estado = CotizacionOpcionPagoEstado.RequiereCliente,
-                MotivoNoDisponible = "Credito personal requiere cliente para evaluacion."
+                MotivoNoDisponible = "Crédito personal requiere cliente para evaluación."
             });
             return;
         }
@@ -682,7 +682,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         if (parametros.PerfilPreferidoId.HasValue)
             return $"Perfil de credito: {parametros.PerfilPreferidoNombre}";
 
-        return "Configuracion global";
+        return "Configuración global";
     }
 
     private static CotizacionMedioPagoResultado CrearOpcionUnPago(
@@ -696,7 +696,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
     {
         if (medio == null && !mostrarDisponibleSinConfiguracion)
         {
-            return CrearNoDisponible(tipo, nombre, "No hay configuracion activa para este medio de pago.");
+            return CrearNoDisponible(tipo, nombre, "No hay configuración activa para este medio de pago.");
         }
 
         var plan = medio?.Planes.FirstOrDefault(p => p.EsPlanGeneral && p.CantidadCuotas == 1)
@@ -740,7 +740,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         decimal totalBase)
     {
         if (medio == null)
-            return CrearNoDisponible(tipo, nombre, "No hay configuracion activa para este medio de pago.");
+            return CrearNoDisponible(tipo, nombre, "No hay configuración activa para este medio de pago.");
 
         var tarjetas = medio.Tarjetas
             .Where(t => t.TipoTarjeta == tipoTarjeta)

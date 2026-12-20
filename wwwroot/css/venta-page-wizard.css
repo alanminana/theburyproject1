@@ -903,10 +903,6 @@
     #venta-create-page .hero-erp>.flex {
         gap: 0.75rem;
     }
-
-    #venta-create-page .hero-erp p {
-        margin-top: 0.25rem;
-    }
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -957,14 +953,41 @@
     margin-bottom: 0.25rem;
 }
 
-/* COTIZACION-MOBILE-01: la barra "Total base + Simular" del cotizador es sticky abajo en
-   la banda angosta (cotizacion-simulador.css). Embebida acá, el contenedor de scroll de
-   _Layout trae `padding-bottom: 6rem` inline y un sticky se ancla a la caja de contenido
-   (sin ese padding): con `bottom: .5rem` a secas la barra flotaba ~104px por encima del
-   borde visible (medido a 390×844). Standalone (/Cotizacion) no tiene ese padding y ya
-   quedaba a 8px. En bandas donde no es sticky, `bottom` no tiene efecto. */
+/* L7 (tanda de dólares): el avance del paso Cotizar («Siguiente: Cliente») queda fijo al pie
+   mientras se cotiza; antes estaba a 500–1600 px bajo el pliegue. Una sola fila y una sola barra
+   fija: embebida, la franja de totales del cotizador (sticky en la banda angosta, ver
+   cotizacion-simulador.css) vuelve al flujo para no apilar dos barras.
+   El contenedor de scroll de _Layout trae `padding-bottom: 6rem` inline y un sticky se ancla a
+   la caja de contenido (sin ese padding): de ahí el `- 6rem` (mismo criterio que Cerrar caja). */
+#venta-create-page .vm-cotizar-nav {
+    position: sticky;
+    bottom: calc(0.75rem - 6rem);
+    z-index: 26;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 14px;
+    background: var(--pal-neutral-925);
+    box-shadow: 0 -6px 18px color-mix(in srgb, var(--pal-black) 35%, transparent);
+}
+
+#venta-create-page .vm-cotizar-nav__paso {
+    min-width: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--pal-neutral-400);
+}
+
+#venta-create-page .vm-cotizar-nav > [data-wizard-next] {
+    flex: 0 0 auto;
+}
+
+/* El foco que el navegador lleva a un campo no queda debajo de la barra fija. */
+#main-content:has(#venta-create-page[data-paso-activo="cotizar"]) {
+    scroll-padding-bottom: 5rem;
+}
+
 #venta-create-page .venta-cotizar-panel .cotz-app .workspace > [data-zone="totales"] {
-    bottom: calc(0.5rem - 6rem);
+    position: static;
 }
 
 /* COTIZACION-MOCKUP-01: el apilado en 1 columna del cotizador embebido (antes acá, <46rem) pasó a
@@ -999,26 +1022,8 @@
         line-height: 1.15;
     }
 
-    #venta-create-page[data-paso-activo="cotizar"] .hero-erp p {
-        margin-top: .15rem;
-        font-size: var(--erp-fs-min, 0.75rem);
-        line-height: 1.25;
-    }
-
     #venta-create-page[data-paso-activo="cotizar"] .hero-erp .flex.w-full.flex-col.gap-3 {
         gap: .4rem;
-    }
-
-    /* Fila de pills (breadcrumb "Ventas / Cotización en curso") — un solo renglón
-       compacto, no aporta jerarquía de dato. Las pills en sí (no son importes/
-       datos de negocio, son navegación) bajan de py-1 a un padding menor. */
-    #venta-create-page[data-paso-activo="cotizar"] .hero-erp .flex.flex-wrap.items-center.gap-2.text-xs {
-        margin-bottom: 0;
-    }
-
-    #venta-create-page[data-paso-activo="cotizar"] .hero-erp .flex.flex-wrap.items-center.gap-2.text-xs > * {
-        padding-top: .15rem;
-        padding-bottom: .15rem;
     }
 
     /* Stepper: mismo alto de toque (accesibilidad), menos aire vertical alrededor. */
@@ -1063,8 +1068,8 @@
         border-bottom: 1px solid var(--pal-neutral-800);
         border-radius: 0;
         box-shadow: none;
-        padding: 0 0 18px;
-        margin-bottom: 20px;
+        padding: 0 0 12px;
+        margin-bottom: 14px;
         overflow: visible;
     }
 
@@ -1075,58 +1080,22 @@
         gap: 20px 16px;
     }
 
-    /* El bloque crumbs+título se aplana para poder poner el breadcrumb en la fila de
-       Cancelar y el título en la siguiente, sin tocar el DOM compartido con Edit. */
+    /* L7 (tanda de dólares): sin migas ni descripción, el título comparte la fila con las acciones. */
     :is(#venta-create-page, #venta-edit-page) .hero-erp > .vm-hero__row > .space-y-3 { display: contents; }
 
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__crumbs {
+    :is(#venta-create-page, #venta-edit-page) .hero-erp > .vm-hero__row > .space-y-3 > div {
         grid-row: 1;
         grid-column: 1;
-        gap: 8px;
-        font-size: 12.5px;
-        font-weight: 600;
-    }
-
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__crumbs > :is(span, a).bg-slate-800 {
-        background: transparent;
-        padding: 0;
-        color: var(--pal-neutral-500);
-    }
-
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__crumbs > a.bg-slate-800:hover {
-        background: transparent;
-        color: var(--pal-neutral-350);
-    }
-
-    /* Edit: el pill de la venta ("COT-…") es un enlace al detalle; sólo el último tramo
-       (Editar / "Venta en curso") lleva el acento. */
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__crumbs > .text-slate-600 { color: var(--pal-neutral-500); }
-
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__crumbs > span.bg-primary\/10 {
-        padding: 4px 10px;
-        font-weight: 700;
-    }
-
-    :is(#venta-create-page, #venta-edit-page) .hero-erp > .vm-hero__row > .space-y-3 > div:not(.vm-hero__crumbs) {
-        grid-row: 2;
-        grid-column: 1 / -1;
         margin-top: 0;
+        min-width: 0;
     }
 
     :is(#venta-create-page, #venta-edit-page) .hero-erp h1 {
-        font-size: 22px;
+        font-size: 20px;
         font-weight: 800;
         line-height: 1.2;
         letter-spacing: 0;
         color: var(--pal-neutral-100);
-    }
-
-    :is(#venta-create-page, #venta-edit-page) .hero-erp p.vm-hero__desc {
-        margin-top: 4px;
-        max-width: none;
-        font-size: 13px;
-        line-height: 1.4;
-        color: var(--pal-neutral-450);
     }
 
     :is(#venta-create-page, #venta-edit-page) .vm-hero__actions {
@@ -1375,10 +1344,8 @@
 /* ── 1) Wizard apilado (≤1279px): tablet + teléfono ─────────────────────────── */
 @media (max-width: 1279px) {
 
-    /* Hero: título + Cancelar en una fila; sin breadcrumb ni descripción.
-       El breadcrumb repite el nombre del módulo (ya en la sidebar del ERP) y la
-       descripción explica lo que el stepper ya muestra. El CTA del hero se retira: es el
-       mismo [data-wizard-primary] que la barra de resumen. */
+    /* Hero: título + Cancelar en una fila (desde L7 el markup ya no trae migas ni descripción).
+       El CTA del hero se retira: es el mismo [data-wizard-primary] que la barra de resumen. */
     :is(#venta-create-page, #venta-edit-page) .hero-erp {
         padding: 0.9rem 1.1rem;
         margin-bottom: 0.75rem;
@@ -1391,8 +1358,6 @@
         gap: 0.5rem;
     }
 
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__crumbs,
-    :is(#venta-create-page, #venta-edit-page) .vm-hero__desc,
     :is(#venta-create-page, #venta-edit-page) .vm-hero__primary {
         display: none;
     }
@@ -1889,7 +1854,7 @@
 :is(#venta-create-page, #venta-edit-page) .label,
 :is(#venta-create-page, #venta-edit-page) .venta-label {
     color: var(--pal-neutral-450);
-    font-size: 11px;
+    font-size: var(--erp-fs-min, 0.75rem);
     font-weight: 700;
     letter-spacing: 0.06em;
 }
@@ -1948,7 +1913,7 @@
 
     :is(#venta-create-page, #venta-edit-page) .badge-erp-neutral {
         padding: 4px 10px;
-        font-size: 10.5px;
+        font-size: var(--erp-fs-min, 0.75rem);
         letter-spacing: 0.06em;
     }
 

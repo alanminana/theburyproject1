@@ -108,7 +108,8 @@
                                                                      style="font-size:16px">receipt_long</span></span>
             @* h2: el parcial se embebe bajo el h1 de Venta/Create ("Nueva Venta"). *@
             <h2 class="cotz-topbar__title">Cotización</h2>
-            <span class="cotz-topbar__hint truncate-1">Solo simulación. No modifica venta, stock ni caja.</span>
+            @* L7: lo que no modifica es la simulación; «Confirmar Mi Venta» sí crea la venta. *@
+            <span class="cotz-topbar__hint truncate-1">La simulación no modifica ventas, stock ni caja.</span>
             @* Único indicador ambiental del estado de simulación (COTIZACION-SIMULAR-REDESIGN-VISUAL-IMPLEMENTACION-01:
            antes se repetía en esta pill + una pill propia del panel Resultados + el hint del CTA). *@
             <span id="estado-banner" class="pill pill-slate shrink-0"><span class="material-symbols-outlined"
@@ -212,64 +213,9 @@
                             <div id="cotizacion-config-body" class="panel-body tight">
 
                                 <!-- Cliente: identidad -->
-                                @* El buscador se oculta mientras hay cliente seleccionado (la ficha de
-                       abajo pasa a ser la única representación); "Cambiar" lo vuelve a mostrar. *@
-                                <!-- =================== DATOS DE CONTACTO LIBRES =================== -->
-                                <div id="cotizacion-contacto-libre" class="contacto-libre contacto-libre--fijo">
-
-                                    <div class="contacto-libre__head">
-                                   
-
-                                        <p class="contacto-libre__description">
-                                            Completá estos datos si la persona no está registrada como cliente - no valido para
-                                            creditos.
-                                        </p>
-                                    </div>
-
-                                    <div class="contacto-libre__grid">
-
-                                        <div class="contacto-libre__field">
-                                            <label for="cotizacion-nombre-libre" class="contacto-libre__label">
-                                                Nombre o empresa
-                                            </label>
-
-                                            <input id="cotizacion-nombre-libre" type="text" class="field"
-                                                   placeholder="Ej.: Juan Pérez" maxlength="200"
-                                                   aria-describedby="cotizacion-contacto-ayuda">
-                                        </div>
-
-                                        <div class="contacto-libre__field">
-                                            <label for="cotizacion-dni-libre" class="contacto-libre__label">
-                                                DNI
-                                            </label>
-
-                                            <input id="cotizacion-dni-libre" type="text" inputmode="numeric" class="field"
-                                                   placeholder="Ej.: 30123456" maxlength="8"
-                                                   aria-describedby="cotizacion-contacto-ayuda">
-                                        </div>
-
-                                        <div class="contacto-libre__field">
-                                            <label for="cotizacion-telefono-libre" class="contacto-libre__label">
-                                                Teléfono / WhatsApp
-                                            </label>
-
-                                            <input id="cotizacion-telefono-libre" type="tel" class="field"
-                                                   placeholder="Ej.: 11 1234 5678" maxlength="30"
-                                                   aria-describedby="cotizacion-contacto-ayuda">
-                                        </div>
-
-                                       
-
-                                    </div>
-                                </div>
-
-
-                                <!-- =================== BUSCAR CLIENTE REGISTRADO =================== -->
-                                <div class="cliente-separador">
-                                    <span>o buscá un cliente registrado válido para ventas</span>
-                                </div>
-
-
+                                @* L7 (tanda de dólares): primero el cliente registrado, que es el que habilita crédito personal y el
+                       asistente de venta; los datos de contacto sin registro quedan plegados debajo. El buscador se oculta
+                       mientras hay cliente seleccionado (la ficha pasa a ser la única representación); "Cambiar" lo vuelve a mostrar. *@
                                 <div id="cotizacion-cliente-buscador">
 
                                     <label for="cotizacion-cliente-buscar" class="cliente-buscador__label">
@@ -329,6 +275,49 @@
                                     </div>
 
                                 </div>
+
+                                <!-- =================== CLIENTE NO REGISTRADO (contacto libre) =================== -->
+                                @* Mismo disclosure que «Condiciones de cotización». setCliente() lo oculta con un cliente elegido;
+                       el JS lee los campos aunque esté plegado. *@
+                                <details id="cotizacion-contacto-libre" class="contacto-libre condiciones-zone">
+                                    <summary class="condiciones-divider">
+                                        <span>Cliente no registrado</span>
+                                        <span class="material-symbols-outlined chev" style="font-size:16px" aria-hidden="true">expand_more</span>
+                                    </summary>
+                                    <p id="cotizacion-contacto-ayuda" class="contacto-libre__description">
+                                        Solo datos de contacto para la cotización: no sirven para crédito personal.
+                                    </p>
+                                    <div class="contacto-libre__grid">
+                                        <div class="contacto-libre__field">
+                                            <label for="cotizacion-nombre-libre" class="contacto-libre__label">
+                                                Nombre o empresa
+                                            </label>
+
+                                            <input id="cotizacion-nombre-libre" type="text" class="field"
+                                                   placeholder="Ej.: Juan Pérez" maxlength="200"
+                                                   aria-describedby="cotizacion-contacto-ayuda">
+                                        </div>
+                                        <div class="contacto-libre__field">
+                                            <label for="cotizacion-dni-libre" class="contacto-libre__label">
+                                                DNI
+                                            </label>
+
+                                            <input id="cotizacion-dni-libre" type="text" inputmode="numeric" class="field"
+                                                   placeholder="Ej.: 30123456" maxlength="8"
+                                                   aria-describedby="cotizacion-contacto-ayuda">
+                                        </div>
+                                        <div class="contacto-libre__field">
+                                            <label for="cotizacion-telefono-libre" class="contacto-libre__label">
+                                                Teléfono / WhatsApp
+                                            </label>
+
+                                            <input id="cotizacion-telefono-libre" type="tel" class="field"
+                                                   placeholder="Ej.: 11 1234 5678" maxlength="30"
+                                                   aria-describedby="cotizacion-contacto-ayuda">
+                                        </div>
+
+                                    </div>
+                                </details>
 
                                 <div class="cliente-separador">
                                     <span>configuraciones</span>

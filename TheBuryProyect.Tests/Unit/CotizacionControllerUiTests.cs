@@ -186,7 +186,7 @@ public sealed class CotizacionControllerUiTests
         Assert.DoesNotContain("No crea venta", partial);
         Assert.DoesNotContain("No toca stock", partial);
         Assert.DoesNotContain("No registra caja", partial);
-        Assert.Contains("No modifica venta, stock ni caja", partial);
+        Assert.Contains("La simulación no modifica ventas, stock ni caja", partial);
     }
 
     [Fact]
