@@ -201,6 +201,18 @@
             color: var(--pal-info-300); font-size: .8125rem; font-weight: 600;
         }
         .cp-usd-historial > summary { color: var(--pal-neutral-100); font-size: .875rem; }
+        /* L8: con display:inline-flex el summary pierde el triángulo nativo y parecía un enlace; marcador propio junto al rótulo
+           (cerrado: hacia el costado; abierto: hacia abajo) y gap para que «(n)» no quede pegado al texto. */
+        .cp-usd-editar > summary, .cp-usd-historial > summary { list-style: none; gap: .5ch; }
+        .cp-usd-editar > summary::-webkit-details-marker, .cp-usd-historial > summary::-webkit-details-marker { display: none; }
+        .cp-usd-editar > summary::before, .cp-usd-historial > summary::before {
+            content: ""; flex: none; inline-size: .45em; block-size: .45em; margin-inline: .2em .15em;
+            border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; rotate: -45deg;
+        }
+        .cp-usd-editar[open] > summary::before, .cp-usd-historial[open] > summary::before { rotate: 45deg; }
+        @@media (prefers-reduced-motion: no-preference) {
+            .cp-usd-editar > summary::before, .cp-usd-historial > summary::before { transition: rotate .2s; }
+        }
         .cp-usd-editar > summary:focus-visible, .cp-usd-historial > summary:focus-visible { outline: 2px solid var(--pal-info-500); outline-offset: 2px; }
         .cp-usd-forms { display: grid; gap: .75rem; margin-top: .5rem; }
         @@media (min-width: 1024px) { .cp-usd-forms { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }

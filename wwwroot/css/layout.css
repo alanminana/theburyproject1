@@ -745,6 +745,20 @@ body.app-layout {
 @media (max-width: 1919.98px) {
     .header-actions:has(> [data-ayuda-encabezado]:not([hidden])) .cot-enc__serie--blue { display: none; }
 }
+/* L8: aun así, los títulos largos («Precios de <lista>», «Confirmar <venta>») se cortaban con «…» entre 640 y 1535 px por el
+   resumen de cotizaciones. Como en móvil, el título ocupa hasta dos renglones (entran en el header de 4rem) antes de cortarse. */
+@media (min-width: 640px) and (max-width: 1535.98px) {
+    .header-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+}
 
 .cot-enc__panel {
     position: absolute;
