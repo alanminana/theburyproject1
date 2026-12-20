@@ -67,7 +67,8 @@ Los permisos se asignan por rol (no por usuario). Reutilizar permisos existentes
 con esos permisos. Si lista filas (código de salida 1), el propietario decide antes del despliegue si esos roles los conservan; el script no cambia nada.
 
 Resultado local del 2026-12-19: `TheBuryProjectDb` → GO; copia QA → REVISAR (el rol Administrador tiene `configuracion.managepunitorio`
-asignado en esa base; el seeder actual no se lo da). La base del servidor no se consultó desde este equipo.
+asignado en esa base; el seeder actual no se lo da). La base del servidor no se consultó desde este equipo. 2026-12-20, antes de
+actualizar la previsualización de aceptación: `TheBuryAceptacion_Preview` → GO.
 
 ## 4. Compatibilidad, respaldo y rollback
 
@@ -80,8 +81,11 @@ asignado en esa base; el seeder actual no se lo da). La base del servidor no se 
 
 ## 5. Caja en dólares: cierre por moneda
 
-- Tolerancias por moneda (D-6): `CajaConstants.TOLERANCIA_DIFERENCIA` (pesos) y `TOLERANCIA_DIFERENCIA_DOLARES` (dólares), ambas en 0,01. Cambiar
-  el valor es decisión del propietario.
+- Tolerancias por moneda (D-6): `CajaConstants.TOLERANCIA_DIFERENCIA` (pesos) y `TOLERANCIA_DIFERENCIA_DOLARES` (dólares), ambas en 0,01
+  (el propietario las mantuvo el 2026-12-20).
+- Desde el 2026-12-20 también el cierre exacto pide confirmar el cierre irreversible (con lo contado en cada moneda), y Cerrar caja ofrece
+  «Contar por denominación» plegado bajo el efectivo: la calculadora compartida con el detalle de la caja; «Usar como efectivo contado»
+  copia el total. No se envía ni se guarda: vale el importe que queda en el campo.
 - Sin dólares esperados, contar billetes (> 0) es un **sobrante** que hay que justificar (esperado 0); contado 0 o vacío no arquea dólares.
 - Con dólares esperados, el contado es obligatorio; contado 0 es un faltante total.
 - El servidor informa a la vez todos los errores (efectivo, dólares contados, justificación en pesos, justificación en dólares), cada uno pegado a
@@ -103,7 +107,15 @@ dólares, C-06, C-09. Los textos de C-12 no cambian. Ninguna fórmula monetaria 
 
 - Sin la autorización general, al desplegar queda disponible la visualización en dólares y lo que cada rol tenga asignado: correr el preflight (§3).
 - Un cierre con un cobro en dólares pendiente lo **declara o recibe** quien tenga `caja.dolares` (por defecto SuperAdmin); **descartarlo** no lo exige.
-- QA del pacto en dólares (VP-05) y de créditos en dólares (C-12): solo en una copia del laboratorio.
+- QA del pacto en dólares (VP-05) y de créditos en dólares (C-12): hecha el 2026-12-20 en una copia descartable del laboratorio
+  (`TheBuryDolar_f5`, restaurada después). Pasan el catálogo dolarizado, la venta y el presupuesto pactados en dólares (cobro en billetes y
+  mixto), los rechazos sin `ventas.pactardolares` o sin `caja.dolares` (también por POST manipulado, sin efectos), la configuración de
+  créditos en dólares con y sin `configuracion.update` y el otorgamiento. Fuera del laboratorio VP-05 y C-12 siguen cerrados.
+  Preexistentes (iguales en `main`, fuera del alcance): la Confirmación de una venta en dólares de cobro inmediato ofrece «Confirmar sin
+  facturar», que el servidor rechaza; la ayuda del cobro dice «la venta sigue en pesos» en una venta pactada en dólares.
+- Decisiones del propietario del 2026-12-20: se conservan los dos caminos del paso Cotizar, la tolerancia de 0,01 en cada moneda y la
+  asignación por defecto (D-1); se implementaron la franja del paso Cotizar sin superposición, la estética del ERP en el Cotizador,
+  «Contar por denominación» dentro de Cerrar caja y la confirmación del cierre exacto (§5).
 
 ### Revisión independiente de seguridad, permisos e integridad monetaria (2026-12-19)
 

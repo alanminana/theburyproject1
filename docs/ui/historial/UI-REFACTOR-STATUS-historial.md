@@ -3660,8 +3660,8 @@ Guidance, QA, pulido y QA final; se aplicaron P1-1, P1-2 y los P2/P3 salvo los q
   propietario).
 Evidencia y medidas: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\`.
 
-**No validadas:** pacto en dólares (VP-05) y créditos en dólares (C-12), que siguen cerrados fuera del laboratorio; catálogo en modo
-dolarizado; `e2e/cotizacion-conversion.spec.js` (sin las cotizaciones sembradas).
+**No validadas en esta corrida (validadas el 2026-12-20, ver abajo):** pacto en dólares (VP-05) y créditos en dólares (C-12), que siguen
+cerrados fuera del laboratorio; catálogo en modo dolarizado; `e2e/cotizacion-conversion.spec.js` (sin las cotizaciones sembradas).
 
 **Limitaciones conocidas:**
 - Cerrar caja sin JavaScript no muestra la justificación en pesos (igual que en `main`).
@@ -3673,8 +3673,39 @@ dolarizado; `e2e/cotizacion-conversion.spec.js` (sin las cotizaciones sembradas)
 - Pruebas e2e frágiles a 390 px, preexistentes (el CI corre a 1366): T9 de `cotizacion-simulador.spec.js` (el grupo de planes sin el mejor
   precio arranca plegado) y el filtro por categoría de `venta-create-nombres-accesibles.spec.js` (en móvil los filtros arrancan plegados).
 
-**Decisiones del propietario pendientes:** dos caminos para terminar desde el paso Cotizar («Confirmar Mi Venta» y «Siguiente: Cliente»);
-unificar acento y fuente del Cotizador con el resto del ERP; objetivos táctiles que la barra fija tapa en parte en algunas posiciones de
-desplazamiento (el foco nunca queda tapado); valores de tolerancia del arqueo (hoy 0,01 en cada moneda); confirmación de un cierre exacto;
-«Contar por denominación» dentro de Cerrar caja; asignación de `caja.dolares` y `ventas.pactardolares` a otros roles y revisión de
-`scripts/sql/permisos-dolares-preflight.sql` antes de desplegar.
+**Decisiones del propietario (resueltas el 2026-12-20):** se conservan los dos caminos para terminar desde el paso Cotizar y la tolerancia
+de 0,01 en cada moneda; `caja.dolares` y `ventas.pactardolares` siguen solo en SuperAdmin (D-1: se delegan desde Seguridad → Roles); el
+preflight se corre antes de cada despliegue (previsualización de aceptación: GO). Se implementaron las otras cuatro (abajo).
+
+### Ajustes del 2026-12-20 (decisiones del propietario)
+
+- **Franja del paso Cotizar:** la barra «Paso 1 · Cotizar / Siguiente: Cliente» era sticky dentro del panel y en posiciones intermedias de
+  desplazamiento tapaba en parte campos y botones (hasta el 99 % de un control a 1366 y 1920). Ahora es una franja al pie de la columna
+  del layout (que no se desplaza) y `<main>` le reserva su alto: medido a 390, 768, 1366 y 1920, ninguna posición deja un control debajo y
+  el foco nunca queda tapado. Va después de `#step-panel-cotizar` (contenedor de consultas) y solo existe en Create; se oculta en los demás
+  pasos y le deja su esquina al botón flotante de incidencias por encima de 1400 px.
+- **Cotizador con la estética del ERP:** Hanken Grotesk, acento lima con tinta oscura y botones de 44 px como `.btn-erp-*` (antes Inter,
+  menta y 40 px del mockup). El lima queda para la acción principal, el foco y la selección; lo informativo usa el azul de estado; el avatar
+  del cliente y el rótulo «Total a cobrar» pasan a neutros. Contraste de los textos tocados ≥ 6,5:1. Solo CSS.
+- **«Contar por denominación» dentro de Cerrar caja:** la calculadora del detalle de la caja pasa a un parcial y un script compartidos
+  (`_ConteoDenominaciones`, `caja-conteo-denominaciones.js`; sin código duplicado). En Cerrar caja va plegada bajo el efectivo;
+  «Usar como efectivo contado» copia el total, recalcula la diferencia, se pliega y devuelve el foco al campo, y deja el desglose en
+  «Detalle del arqueo» solo si está vacío o conserva el suyo. Sus campos no pertenecen al formulario de cierre (`form=` a uno vacío):
+  no se envían ni lo validan, y Enter pasa al campo siguiente.
+- **Confirmación del cierre exacto:** también el cierre sin diferencias pide confirmar el cierre irreversible, con lo contado en cada moneda.
+
+Fases formales: evaluación y crítica con el procedimiento de `impeccable` ejecutado a mano (la herramienta no permite invocar la skill),
+pulido (tras la crítica: azul informativo y avatar neutro, que tomaban el lima) y QA final. QA en Chromium a 390, 768, 1366 y 1920 sobre
+una copia propia: sondeo de superposición antes/después, medidas del paso Cotizar y del Cotizador (mismas alturas que antes del ajuste),
+contraste, axe sin violaciones nuevas (solo `aria-conditional-attr` de `tr.parent`, igual que en `main`), consola limpia, sin desborde. En
+Cerrar caja la confirmación del cierre exacto se abrió y se canceló (no se cerró ninguna caja). Harness: `caja-conteo-denominaciones` (4) y
+`caja-cerrar-centavos` (5); e2e de Venta y Cotizador en la base sembrada como el CI, con el código de la rama (detalle en
+`docs/e2e-omitidos-clasificacion.md` §4).
+
+**Validación en laboratorio (copia descartable de `TheBuryDolar_f5`, código de la tanda):** catálogo dolarizado en 4 anchos (con filtro por
+categoría, precios intactos); venta pactada en dólares con cobro en billetes y mixto, y presupuesto en dólares; sin `ventas.pactardolares` o
+sin `caja.dolares` la opción no se ofrece y el POST manipulado se rechaza sin efectos; configuración de créditos en dólares con y sin
+`configuracion.update` y otorgamiento de un crédito en dólares (cuotas = capital + interés). Todo pasa; la base original se restauró con
+los conteos iniciales. Defectos preexistentes registrados (no de la tanda, iguales en `main`): la Confirmación de una venta en dólares de
+cobro inmediato ofrece «Confirmar sin facturar», que el servidor rechaza; la ayuda del cobro dice «la venta sigue en pesos» en una venta
+pactada en dólares. Informe: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\LAB-VALIDACION.md`.

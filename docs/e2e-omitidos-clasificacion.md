@@ -107,3 +107,21 @@ Se midió: no existe ruta HTTP/UI que edite `ConfiguracionCredito` (`UpdateConfi
 **Cruce UI vs SQL Server** (cliente `90000502`, id 17): SQL: un crédito con 1 cuota, vencida hace **90 días**, `Estado=2` (pendiente), `MontoTotal=1000`, `MontoPagado=0`; `ConfiguracionesCredito.ValidarMora=1`. UI (`Cliente/Details/17`): «No apto · No puede operar a crédito» y «Mora crítica: 90 días, $ 1.000». Coinciden. Nota: `Clientes.MotivoNoApto` está en NULL porque la aptitud se calcula al vuelo y solo se persiste al recalcular; la UI no depende de ese campo.
 
 **Clasificación vigente de omitidos (4):** 1 negativo por diseño (cubierto por xUnit), 3 de evidencia visual con workflow propio. Ninguno ejecutable con datos sintéticos adicionales sin cambiar su intención. Sin defectos de producto nuevos en C-03.
+
+## 9. Corrida local de la tanda de dólares por permisos (2026-12-20): 4 fallos y 12 omisiones
+
+La corrida local de la tanda (2026-12-19, copia de desarrollo, proyectos 390x844, 768x1024 y 1366x768) dio 4 fallos y 12 omisiones.
+Se repitieron sobre una base migrada y sembrada como el CI, primero con `main` addea9cb y después con el código de la rama. **Ninguno es
+una regresión de la tanda.**
+
+| Prueba | Proyectos | Causa (evidencia) | Clase |
+|---|---|---|---|
+| `cotizacion-simulador.spec.js:380` T9 (3 fallos) | los tres (el test fuerza 390 px) | En la banda angosta, el grupo de planes que no tiene el mejor precio arranca plegado (`cotizacion-simulador.js`, `colapsarGrupo`, desde 3bb3a79d, 2026-09-21); el test, anterior (6aad23fb), espera el grupo abierto (`spec:450`). Solo se ejecuta si hay un medio con varios planes: la copia de desarrollo lo tenía y el dataset del CI no. Con `ConfiguracionAisladaE2ESeedRunner.Activar`, `main` falla igual en los tres proyectos; sobre la base sembrada pasa en `main` y en la rama | Preexistente, depende de los datos |
+| `venta-create-nombres-accesibles.spec.js:185` (1 fallo) | 390x844 | En ≤ 767 px `venta-page-wizard.js` pliega `details[data-collapse-mobile]` de los filtros y el combobox «Filtrar por categoría» sale del árbol de accesibilidad (`spec:193`). El `<details>` es de 3bb3a79d; el test (05407eaa) nunca corrió en móvil. Falla igual en `main` y en la rama | Preexistente, determinista en móvil |
+| `cotizacion-conversion.spec.js` T9–T12 (12 omisiones) | los tres | Faltaba `E2E_COTIZACION_CONV_IDS`: la copia de desarrollo no tenía la siembra de `OmitidosE2ESeeder`. Con la base sembrada pasan 12/12 en `main` (restaurando entre proyectos) y 5/5 en la rama a 1366 | Entorno (fixture consumible) |
+
+En el CI (solo 1366x768) estas pruebas pasan: corrida 50548347318 de `main`. Con el código de la rama y los ajustes del 2026-12-20,
+sobre la misma base: Venta y Cotizador (7 specs) 45/45 en 1366 y 44/44 en 768; en 390, 43 y el fallo preexistente de arriba;
+`@config-aislada` con la configuración activada como en el CI: T5 pasa y la excepción documental se omite por su propia condición (sin
+BCRA en una red aislada). Evidencia: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\E2E-PREEXISTENTES.md` (corridas de `main`, trazas y
+receta) y `e2e-rama-ajustes\` (corridas de la rama).
