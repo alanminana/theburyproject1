@@ -85,7 +85,8 @@ test.describe('PUN-ML9-D.1 — returnUrl', () => {
         const origen = detailsHref(CREDITO_ID);
 
         await page.goto(urlPago(CUOTA_ID, origen), { waitUntil: 'domcontentloaded' });
-        await expect(page.locator('input[name="returnUrl"]')).toHaveValue(origen);
+        // Acotado al formulario de pago: el selector «Ver en» del layout lleva su propio returnUrl (la pantalla actual).
+        await expect(page.locator('#pago-cuota-form-proxy input[name="returnUrl"]')).toHaveValue(origen);
         await expect(page.locator('a[href="' + origen + '"]').first()).toBeVisible();
 
         await page.locator('a[href="' + origen + '"]').first().click();
@@ -100,7 +101,7 @@ test.describe('PUN-ML9-D.1 — returnUrl', () => {
 
         await page.goto(urlPago(CUOTA_ID, externa), { waitUntil: 'domcontentloaded' });
 
-        await expect(page.locator('input[name="returnUrl"]')).toHaveCount(0);
+        await expect(page.locator('#pago-cuota-form-proxy input[name="returnUrl"]')).toHaveCount(0);
         const html = await page.content();
         expect(html).not.toContain('evil.example.com');
         await expect(page.locator('a[href="' + detailsHref(CREDITO_ID) + '"]').first()).toBeVisible();

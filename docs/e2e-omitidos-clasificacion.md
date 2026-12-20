@@ -125,3 +125,5 @@ sobre la misma base: Venta y Cotizador (7 specs) 45/45 en 1366 y 44/44 en 768; e
 `@config-aislada` con la configuración activada como en el CI: T5 pasa y la excepción documental se omite por su propia condición (sin
 BCRA en una red aislada). Evidencia: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\E2E-PREEXISTENTES.md` (corridas de `main`, trazas y
 receta) y `e2e-rama-ajustes\` (corridas de la rama).
+
+En el CI de la PR de la tanda (#425) fallaron tres pruebas que sí eran de la tanda: dos de `credito-pago-cuota-returnurl.spec.js` y una de `cuentas-por-pagar-flujo.spec.js`. Sus locators genéricos chocaban con elementos globales que la tanda deja siempre visibles: el selector «Ver en» (encabezado y menú de usuario, cada uno con su `returnUrl`) y la tabla del panel de cotizaciones del encabezado. Se acotaron al formulario de pago (`#pago-cuota-form-proxy`) y a `#main-content`. El producto no cambia: el selector ya descarta un `returnUrl` externo, y la prueba de que `evil.example.com` no se refleja sigue pasando. Localmente, sobre la base sembrada como el CI: los dos specs pasan 9/9, `@config-aislada` 4/4 y `@config-referencias` 6/6 (`e2e-rama-ajustes\r3-*`).
