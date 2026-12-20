@@ -3828,6 +3828,10 @@ ventas, cotizaciones ni intentos. Pruebas: `AyudaCatalogoTests` (permisos, panta
 retención del simulador contra `DolarCotizacionService`, harness `ayuda-buscador-recorrido` y `encabezado-titulo-ayuda`. Dos corridas
 de capturas dan los mismos archivos.
 
+**Revisión independiente (Codex, solo lectura):** tres hallazgos P2 confirmados y corregidos. El recorrido exige todos los permisos
+de la pantalla (los de la clase y la acción). Los diálogos de Venta y Moneda se arman con `Ayuda/_DialogoGuias`, que solo muestra
+las guías permitidas. El buscador ya no falla con emojis.
+
 **No validado:** lector de pantalla real (sí `role=dialog`, descripción y foco); Firefox y WebKit (solo en el CI); el workflow de
 capturas en GitHub (se puede lanzar cuando esté en `main`); aceptación visual del propietario.
 

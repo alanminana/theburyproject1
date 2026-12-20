@@ -56,7 +56,7 @@ public class AyudaCatalogoTests
     public void CadaPermiso_ExisteEnElCatalogoDePermisos()
     {
         var catalogo = PermisosDelSeeder();
-        var permisos = CatalogoAyuda.Guias.SelectMany(g => g.Permisos).Concat(CatalogoAyuda.Recorridos.Select(r => r.PermisoPantalla)).Distinct();
+        var permisos = CatalogoAyuda.Guias.SelectMany(g => g.Permisos).Concat(CatalogoAyuda.Recorridos.SelectMany(r => r.PermisosPantalla)).Distinct();
         Assert.All(permisos, p => Assert.True(catalogo.Contains(p.Clave), $"El permiso {p.Clave} no está en RolesPermisosSeeder"));
     }
 
@@ -75,18 +75,21 @@ public class AyudaCatalogoTests
     }
 
     [Fact]
-    public void CadaRecorrido_ExigeElMismoPermisoQueSuPantalla()
+    public void CadaRecorrido_ExigeLosMismosPermisosQueSuPantalla()
     {
         foreach (var recorrido in CatalogoAyuda.Recorridos)
         {
             var controller = typeof(PermisoRequeridoAttribute).Assembly.GetTypes().Single(t => t.Name == recorrido.Pantalla.Controlador + "Controller");
             var accion = controller.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .First(m => m.Name == recorrido.Pantalla.Accion && m.GetCustomAttribute<HttpPostAttribute>() is null);
-            var exigidos = controller.GetCustomAttributes<PermisoRequeridoAttribute>(true).Concat(accion.GetCustomAttributes<PermisoRequeridoAttribute>(true))
-                .Select(p => $"{p.Modulo}.{p.Accion}").ToList();
-            var propio = exigidos.LastOrDefault();
-            Assert.True(propio == recorrido.PermisoPantalla.Clave,
-                $"{recorrido.Clave}: la pantalla exige {string.Join(" y ", exigidos)} y el recorrido declara {recorrido.PermisoPantalla.Clave}");
+            // El filtro corre una vez por atributo (controller y acción): hacen falta todos.
+            var atributos = controller.GetCustomAttributes<PermisoRequeridoAttribute>(true).Concat(accion.GetCustomAttributes<PermisoRequeridoAttribute>(true)).ToList();
+            Assert.All(atributos, a => Assert.True(string.IsNullOrEmpty(a.AccionAlternativa),
+                $"{recorrido.Clave}: la pantalla acepta {a.Modulo}.{a.Accion} o {a.AccionAlternativa}; el catálogo no modela permisos alternativos"));
+            var exigidos = atributos.Select(a => $"{a.Modulo}.{a.Accion}").ToHashSet();
+            var declarados = recorrido.PermisosPantalla.Select(p => p.Clave).ToHashSet();
+            Assert.True(exigidos.SetEquals(declarados),
+                $"{recorrido.Clave}: la pantalla exige {string.Join(" y ", exigidos)} y el recorrido declara {string.Join(" y ", declarados)}");
         }
     }
 
@@ -133,12 +136,27 @@ public class AyudaCatalogoTests
     public void ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio(string dialogo, string modulo, string controlador, string accion)
     {
         var marcado = File.ReadAllText(Ruta(dialogo));
-        var guias = CatalogoAyuda.Guias.Where(g => g.Modulo == modulo && g.Pantallas.Contains(new PantallaAyuda(controlador, accion))).ToList();
+        var esperadas = CatalogoAyuda.Guias.Where(g => g.Modulo == modulo && g.Pantallas.Contains(new PantallaAyuda(controlador, accion)))
+            .Select(g => g.Clave).ToHashSet();
+        var pestanas = Regex.Matches(marcado, "new\\(\"(?<clave>[a-z0-9-]+)\", \"").Select(m => m.Groups["clave"].Value).ToList();
 
-        Assert.NotEmpty(guias);
-        Assert.All(guias, g => Assert.Contains($"<partial name=\"{g.Parcial}\" />", marcado));
-        var paneles = Regex.Matches(marcado, "<section[^>]*role=\"tabpanel\"[^>]*>(?<cuerpo>[\\s\\S]*?)</section>");
-        Assert.All(paneles, p => Assert.Matches("^\\s*<partial name=\"~/Views/Ayuda/Guias/[^\"]+\" />\\s*$", p.Groups["cuerpo"].Value));
+        Assert.NotEmpty(esperadas);
+        Assert.Contains("~/Views/Ayuda/_DialogoGuias.cshtml", marcado);
+        Assert.True(esperadas.IsSubsetOf(pestanas), $"{dialogo}: faltan las guías {string.Join(", ", esperadas.Except(pestanas))}");
+        Assert.All(pestanas, c => Assert.Equal(modulo, CatalogoAyuda.Guia(c)?.Modulo));
+        Assert.DoesNotMatch("<(p|h3|table|ul|ol|section|div)[\\s>]", marcado);
+    }
+
+    [Fact]
+    public void ElDialogoDeVentas_MuestraSoloLasGuiasQueElUsuarioPuedeVer()
+    {
+        PestanaAyuda[] pestanas = [new("hacer-una-venta", "Hacer una venta"), new("confirmar-cobrar-facturar", "Confirmar y cobrar"), new("cotizacion-a-venta", "De cotización a venta")];
+
+        // Edita ventas pero no confirma, no factura ni crea: la guía de confirmar no se ve ni en el centro ni en el diálogo.
+        var editor = CatalogoAyuda.GuiasDelDialogo(Usuario("ventas.view", "ventas.update"), pestanas).Select(x => x.Guia.Clave).ToList();
+        Assert.Equal(["hacer-una-venta", "cotizacion-a-venta"], editor);
+        Assert.Empty(CatalogoAyuda.GuiasDelDialogo(Usuario(), pestanas));
+        Assert.Equal(3, CatalogoAyuda.GuiasDelDialogo(Usuario("ventas.view", "ventas.create"), pestanas).Count);
     }
 
     // ───────────────────────── Permisos ─────────────────────────
@@ -166,7 +184,9 @@ public class AyudaCatalogoTests
     [Fact]
     public void ElRecorridoDeNuevaVenta_ExigePoderCrearVentas()
     {
-        Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.create"), "Venta", "Create"));
+        Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.view", "ventas.create"), "Venta", "Create"));
+        // VentaController exige ventas.view en la clase: sin él, el enlace del recorrido daría acceso denegado.
+        Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.create"), "Venta", "Create"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.editdraft"), "Venta", "Create"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.create"), "Venta", "Index"));
     }
@@ -221,6 +241,21 @@ public class AyudaCatalogoTests
     public void Normalizar_ConservaElLargo()
     {
         Assert.Equal("cotizacion del dolar n", AyudaBuscador.Normalizar("Cotización del DÓLAR ñ"));
+        Assert.Equal("dolar 💵", AyudaBuscador.Normalizar("Dólar 💵"));
+    }
+
+    [Theory]
+    [InlineData("dólar 💵")]
+    [InlineData("💵💵💵")]
+    public void Buscar_ConEmojis_NoFalla(string consulta)
+    {
+        var resultados = AyudaBuscador.Buscar(CatalogoAyuda.Guias, consulta);
+        if (consulta.StartsWith('d'))
+            Assert.NotEmpty(resultados);
+
+        // El recorte a LargoMaximoConsulta puede partir un emoji por la mitad.
+        var larga = new string('a', AyudaBuscador.LargoMaximoConsulta - 1) + "💵";
+        Assert.Empty(AyudaBuscador.Buscar(CatalogoAyuda.Guias, larga));
     }
 
     // ───────────────────────── Simulador de conversión ─────────────────────────

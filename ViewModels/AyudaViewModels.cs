@@ -4,6 +4,12 @@ namespace TheBuryProject.ViewModels
 {
     public sealed record GrupoGuiasAyuda(ModuloAyuda Modulo, IReadOnlyList<GuiaAyuda> Guias);
 
+    /// <summary>
+    /// Diálogo «¿Cómo funciona?» de una pantalla armado con guías del centro (<c>Views/Ayuda/_DialogoGuias.cshtml</c>). Muestra solo las
+    /// pestañas cuya guía el usuario puede ver; sin ninguna, no se dibuja y el botón de ayuda abre el panel general.
+    /// </summary>
+    public sealed record AyudaDialogoViewModel(string Id, string Titulo, IReadOnlyList<PestanaAyuda> Pestanas);
+
     /// <summary>Centro de ayuda: buscador, filtro por rol y guías por módulo (solo las que el usuario puede ver).</summary>
     public sealed class AyudaIndexViewModel
     {

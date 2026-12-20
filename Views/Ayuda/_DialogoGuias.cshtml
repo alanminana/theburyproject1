@@ -1,0 +1,53 @@
+@using TheBuryProject.Helpers.Ayuda
+@model AyudaDialogoViewModel
+@* Diálogo «¿Cómo funciona?» de una pantalla armado con guías del centro de ayuda. No tiene texto propio: cada pestaña muestra el parcial de
+   su guía, y solo las guías que el usuario puede ver (CatalogoAyuda.GuiasDelDialogo). Sin ninguna no se dibuja: el botón de ayuda abre el
+   panel general. «Recorrer esta pantalla» y «Centro de ayuda» los agrega erp-ayuda.js desde el layout. No lee ni guarda datos. *@
+@{
+    var guias = CatalogoAyuda.GuiasDelDialogo(User, Model.Pestanas);
+    var conPestanas = guias.Count > 1;
+}
+@if (guias.Count > 0)
+{
+    <dialog id="@Model.Id" class="lp-ayuda" data-erp-ayuda aria-labelledby="@(Model.Id)-titulo">
+        <div class="lp-ayuda__panel">
+            <div class="lp-ayuda__cabecera">
+                <h2 id="@(Model.Id)-titulo">@Model.Titulo</h2>
+                <button type="button" class="lp-ayuda__cerrar" data-erp-ayuda-cerrar aria-label="Cerrar ayuda">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+            </div>
+
+            @if (conPestanas)
+            {
+                <div class="lp-tabs" role="tablist" aria-label="Secciones de la ayuda">
+                    @for (var i = 0; i < guias.Count; i++)
+                    {
+                        var clave = guias[i].Guia.Clave;
+                        <button type="button" role="tab" id="@(Model.Id)-tab-@clave" aria-controls="@(Model.Id)-pane-@clave"
+                                aria-selected="@(i == 0 ? "true" : "false")" tabindex="@(i == 0 ? "0" : "-1")">@guias[i].Pestana.Etiqueta</button>
+                    }
+                </div>
+            }
+
+            <div class="lp-ayuda__cuerpo">
+                @for (var i = 0; i < guias.Count; i++)
+                {
+                    var clave = guias[i].Guia.Clave;
+                    if (conPestanas)
+                    {
+                        <section id="@(Model.Id)-pane-@clave" role="tabpanel" aria-labelledby="@(Model.Id)-tab-@clave" tabindex="0" hidden="@(i > 0)">
+                            <partial name="@guias[i].Guia.Parcial" />
+                        </section>
+                    }
+                    else
+                    {
+                        <section aria-label="@guias[i].Pestana.Etiqueta">
+                            <partial name="@guias[i].Guia.Parcial" />
+                        </section>
+                    }
+                }
+            </div>
+        </div>
+    </dialog>
+}

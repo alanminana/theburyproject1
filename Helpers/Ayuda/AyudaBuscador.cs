@@ -47,6 +47,13 @@ namespace TheBuryProject.Helpers.Ayuda
             var resultado = new StringBuilder(texto.Length);
             foreach (var caracter in texto)
             {
+                // Las dos mitades de un carácter fuera del plano básico (un emoji) no se normalizan por separado: Normalize las rechaza.
+                if (char.IsSurrogate(caracter))
+                {
+                    resultado.Append(caracter);
+                    continue;
+                }
+
                 var descompuesto = caracter.ToString().Normalize(NormalizationForm.FormD);
                 var baseChar = descompuesto.FirstOrDefault(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
                 resultado.Append(char.ToLowerInvariant(baseChar == default ? caracter : baseChar));

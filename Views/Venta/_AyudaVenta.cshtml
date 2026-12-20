@@ -1,31 +1,3 @@
-@* Ayuda «¿Cómo funciona?» de Nueva venta y Editar venta. No tiene texto propio: muestra los parciales de las guías del centro de ayuda
-   (CatalogoAyuda: hacer-una-venta, confirmar-cobrar-facturar, cotizacion-a-venta). «Recorrer esta pantalla» y «Centro de ayuda» los agrega
-   erp-ayuda.js desde el layout. No lee ni guarda datos. *@
-<dialog id="ayuda-venta" class="lp-ayuda" data-erp-ayuda aria-labelledby="ayuda-venta-titulo">
-    <div class="lp-ayuda__panel">
-        <div class="lp-ayuda__cabecera">
-            <h2 id="ayuda-venta-titulo">¿Cómo funciona una venta?</h2>
-            <button type="button" class="lp-ayuda__cerrar" data-erp-ayuda-cerrar aria-label="Cerrar ayuda">
-                <span class="material-symbols-outlined" aria-hidden="true">close</span>
-            </button>
-        </div>
-
-        <div class="lp-tabs" role="tablist" aria-label="Secciones de la ayuda">
-            <button type="button" role="tab" id="avt-tab-venta" aria-controls="avt-pane-venta" aria-selected="true">Hacer una venta</button>
-            <button type="button" role="tab" id="avt-tab-confirmar" aria-controls="avt-pane-confirmar" aria-selected="false" tabindex="-1">Confirmar y cobrar</button>
-            <button type="button" role="tab" id="avt-tab-cotizacion" aria-controls="avt-pane-cotizacion" aria-selected="false" tabindex="-1">De cotización a venta</button>
-        </div>
-
-        <div class="lp-ayuda__cuerpo">
-            <section id="avt-pane-venta" role="tabpanel" aria-labelledby="avt-tab-venta" tabindex="0">
-                <partial name="~/Views/Ayuda/Guias/Ventas/_HacerUnaVenta.cshtml" />
-            </section>
-            <section id="avt-pane-confirmar" role="tabpanel" aria-labelledby="avt-tab-confirmar" tabindex="0" hidden>
-                <partial name="~/Views/Ayuda/Guias/Ventas/_ConfirmarCobrarFacturar.cshtml" />
-            </section>
-            <section id="avt-pane-cotizacion" role="tabpanel" aria-labelledby="avt-tab-cotizacion" tabindex="0" hidden>
-                <partial name="~/Views/Ayuda/Guias/Ventas/_CotizacionAVenta.cshtml" />
-            </section>
-        </div>
-    </div>
-</dialog>
+@* Ayuda «¿Cómo funciona?» de Nueva venta y Editar venta: las guías de Ventas del centro de ayuda que el usuario puede ver. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-venta", "¿Cómo funciona una venta?",
+    [new("hacer-una-venta", "Hacer una venta"), new("confirmar-cobrar-facturar", "Confirmar y cobrar"), new("cotizacion-a-venta", "De cotización a venta")]))" />

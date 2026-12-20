@@ -18,14 +18,15 @@ namespace TheBuryProject.Helpers.Ayuda
     public sealed record PasoRecorrido(string Ancla, string Titulo, string Texto);
 
     /// <summary>Recorrido guiado de una pantalla. Solo resalta y explica: nunca completa campos ni envía formularios.</summary>
-    /// <param name="PermisoPantalla">Permiso que exige abrir la pantalla (el del controller): el centro solo ofrece el recorrido a quien lo tiene.</param>
+    /// <param name="PermisosPantalla">Permisos que exige abrir la pantalla: el del controller y el de la acción, todos (el filtro los evalúa por
+    /// separado). El centro solo ofrece el recorrido a quien los tiene; <c>AyudaCatalogoTests</c> los compara con los atributos.</param>
     /// <param name="Vistas">Vistas (rutas desde la raíz del repo) donde viven las anclas.</param>
     public sealed record RecorridoAyuda(
         string Clave,
         string Titulo,
         string Introduccion,
         PantallaAyuda Pantalla,
-        PermisoAyuda PermisoPantalla,
+        IReadOnlyList<PermisoAyuda> PermisosPantalla,
         IReadOnlyList<string> Vistas,
         IReadOnlyList<PasoRecorrido> Pasos);
 
@@ -53,6 +54,9 @@ namespace TheBuryProject.Helpers.Ayuda
         IReadOnlyList<string> Fuentes);
 
     public sealed record ModuloAyuda(string Clave, string Titulo, string Icono, string Descripcion);
+
+    /// <summary>Pestaña de un diálogo «¿Cómo funciona?»: la clave de una guía y su nombre corto.</summary>
+    public sealed record PestanaAyuda(string Clave, string Etiqueta);
 
     /// <summary>
     /// Catálogo del centro de ayuda: una sola fuente para el centro (<c>/Ayuda</c>), el buscador, el panel «¿Cómo funciona?» y los recorridos.
@@ -89,7 +93,7 @@ namespace TheBuryProject.Helpers.Ayuda
         [
             new("venta-asistente", "Recorrido por Nueva venta",
                 "Te mostramos las partes de la pantalla. El recorrido no completa datos ni guarda nada: podés salir con Esc cuando quieras.",
-                VentaCreate, VentasCrear,
+                VentaCreate, [VentasVer, VentasCrear],
                 ["Views/Venta/Create_tw.cshtml", "Views/Venta/_VentaWizardForm.cshtml", "Views/Cotizacion/_CotizadorForm.cshtml",
                  "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml", "Views/Shared/_Layout.cshtml"],
                 [
@@ -110,7 +114,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ]),
             new("moneda-cotizaciones", "Recorrido por Moneda y cotizaciones",
                 "Te mostramos dónde se ve la cotización, cómo se actualiza y qué queda registrado. El recorrido no consulta la fuente ni guarda nada.",
-                MonedaIndex, MonedaVer,
+                MonedaIndex, [MonedaVer],
                 ["Views/ConfiguracionMoneda/Index_tw.cshtml", "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
                  "Views/Shared/Components/MonedaVisualizacion/Default.cshtml", "Views/Shared/_Layout.cshtml"],
                 [
@@ -229,9 +233,20 @@ namespace TheBuryProject.Helpers.Ayuda
                 .ToList();
         }
 
+        /// <summary>
+        /// Guías de un diálogo «¿Cómo funciona?» que el usuario puede ver, en el orden de sus pestañas. El diálogo no muestra las demás aunque
+        /// el usuario pueda abrir la pantalla: la guía no permitida tampoco se ve en el centro.
+        /// </summary>
+        public static IReadOnlyList<(PestanaAyuda Pestana, GuiaAyuda Guia)> GuiasDelDialogo(ClaimsPrincipal user, IEnumerable<PestanaAyuda> pestanas) =>
+            pestanas
+                .Select(p => (Pestana: p, Guia: Guia(p.Clave)))
+                .Where(x => x.Guia is not null && PuedeVer(user, x.Guia))
+                .Select(x => (x.Pestana, x.Guia!))
+                .ToList();
+
         /// <summary>true si el usuario puede abrir la pantalla del recorrido y ver su guía.</summary>
         public static bool PuedeRecorrer(ClaimsPrincipal user, RecorridoAyuda recorrido) =>
-            user.TienePermiso(recorrido.PermisoPantalla.Modulo, recorrido.PermisoPantalla.Accion)
+            recorrido.PermisosPantalla.All(p => user.TienePermiso(p.Modulo, p.Accion))
             && GuiasVisibles(user).Any(g => g.Recorrido == recorrido.Clave);
 
         /// <summary>Recorridos de la pantalla actual que el usuario puede hacer.</summary>
