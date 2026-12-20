@@ -3793,5 +3793,10 @@ descartables de bases locales (código de la rama; actualización automática ap
 y Administrador a 1920, 1440, 1280, 768, 390 y 360: carga manual con variación excesiva, confirmación y registro; error de configuración
 con el plegable abierto; ayuda; estado vacío; sin desborde horizontal; consola sin errores ni advertencias con CSP en modo Enforce.
 
-**No validado con el código nuevo:** modo dolarizado (aviso de cotización pendiente y botones de aplicar o revertir) y la sección
-«Cotización retenida por variación», cuyo marcado no cambió. La aceptación visual del propietario sigue pendiente.
+**Modo dolarizado y retenida por variación (2026-12-20, copia descartable de `TheBuryDolar_f5`):** con un rechazo por variación
+sembrado solo en la copia, SuperAdmin aceptó el valor retenido (diálogo primario, éxito, la sección desaparece y el oficial pasa a
+$ 1.900 con la aplicada en $ 1.590, por la aplicación «Con vista previa»); el modo dolarizado mostró el aviso de cotización
+pendiente, «Revisar aplicación», «Revisar reversión» y «Precios en dólares» (los cuatro enlaces responden 200). Administrador a
+390 ve la retenida con «Aceptar este valor», la aplicación como valor, sin enlaces de aplicar ni revertir y con «Solo un SuperAdmin
+puede activar o revertir la dolarización». 1440, 768 y 390 sin desborde; consola y log sin errores. La aceptación visual del
+propietario sigue pendiente.
