@@ -132,6 +132,10 @@ Si algo falla en el paso 5: no reintentar a ciegas; la secuencia no es atómica.
 
 ## 7. Permisos: el despliegue ya los cambia
 
+> 2026-12-19 (tanda de permisos de dólares): el seeder agrega además `caja.dolares` y `ventas.pactardolares`, solo para SuperAdmin, y varios
+> permisos existentes amplían su efecto. Antes de desplegar, correr `scripts/sql/permisos-dolares-preflight.sql` (solo lectura) y decidir sobre los
+> roles que liste. Ver [permisos-y-configuracion.md](permisos-y-configuracion.md) §3.
+
 `migrate` ejecuta el *seeder*, que **agrega** permisos (no quita ninguno). Medido en el ensayo 145 → 163:
 
 | Rol | Gana al desplegar |

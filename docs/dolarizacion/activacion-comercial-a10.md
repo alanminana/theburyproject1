@@ -1,5 +1,10 @@
 # A10 — Preparación técnica de la activación comercial de la dolarización
 
+> **Reemplazado el 2026-12-19** por [permisos-y-configuracion.md](permisos-y-configuracion.md): la autorización general de la instalación, su página
+> (`/Configuracion/CreditosDolares`) y la palabra `AUTORIZAR` se retiraron; las operaciones en dólares dependen de los permisos de cada módulo
+> (`caja.dolares`, `ventas.pactardolares` y permisos existentes). Las columnas `InstalacionDolares*` quedan como historial, sin migración. Los
+> criterios pendientes (§3) siguen igual. Este documento queda como registro de A10.
+
 **Estado: preparada y DESACTIVADA.** Esta rama no activa nada, no toca producción ni la notebook y no resuelve ningún criterio fiscal, contable ni legal.
 Parte de [activacion-comercial-pendientes-tecnicos.md](activacion-comercial-pendientes-tecnicos.md) (T1 a T7).
 
