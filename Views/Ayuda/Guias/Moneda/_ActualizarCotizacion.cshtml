@@ -1,16 +1,23 @@
 @* Guía «Actualizar o cargar a mano la cotización» (CatalogoAyuda: actualizar-cotizacion). Única fuente del texto. Describe
-   DolarCotizacionService (prioridad de la carga manual, retención por variación) y la pantalla ConfiguracionMoneda/Index. El simulador llama a
+   DolarCotizacionService (prioridad de la carga manual, retención por variación y su confirmación) y la pantalla ConfiguracionMoneda/Index;
+   también la muestra el diálogo de esa pantalla (_AyudaMoneda). El simulador llama a
    DolarReglas.VariacionPorcentaje por /Ayuda/Simular/Variacion con datos que escribe el usuario: no lee ni guarda nada. *@
 <p class="lp-lead">El ERP usa una sola cotización de referencia: el <strong>dólar oficial comprador</strong>. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.</p>
+
+<div class="lp-tarjetas">
+    <article><h4>Qué hace el ERP solo</h4><p>Con la actualización automática activada, consulta la fuente elegida con la frecuencia configurada. Un salto mayor a la variación máxima queda retenido hasta que alguien lo confirme.</p></article>
+    <article><h4>Qué hacés vos</h4><p>«Actualizar ahora» cuando necesitás un dato nuevo o, si la fuente no responde, cargar la cotización a mano con un motivo.</p></article>
+    <article><h4>Qué no cambia</h4><p>Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.</p></article>
+</div>
 
 <div class="lp-scroll">
     <table class="lp-tabla">
         <caption class="sr-only">Cotizaciones que muestra el ERP</caption>
         <thead><tr><th scope="col">Cotización</th><th scope="col">Qué es</th></tr></thead>
         <tbody>
-            <tr><th scope="row"><strong>Oficial del ERP</strong></th><td>La carga manual vigente o, si no hay, la última automática. Es la que usan los cálculos.</td></tr>
+            <tr><th scope="row"><strong>Efectiva del ERP</strong></th><td>El dólar oficial comprador que usa el sistema: la carga manual vigente o, si no hay, la última automática.</td></tr>
             <tr><th scope="row"><strong>Blue</strong></th><td>Solo informativa: no entra en ningún cálculo.</td></tr>
-            <tr><th scope="row"><strong>Aplicada a los precios</strong></th><td>Con los precios en dólares, la que se usó para calcular los precios en pesos. Hasta que se aplica otra, los precios no cambian.</td></tr>
+            <tr><th scope="row"><strong>Aplicada a los precios</strong></th><td>Con la dolarización activa, la que se usó para calcular los precios en pesos. Hasta que se aplica otra, los precios no cambian.</td></tr>
         </tbody>
     </table>
 </div>
@@ -20,7 +27,8 @@
 
 <h3>Cargar la cotización a mano</h3>
 <ol class="lp-pasos">
-    <li>Escribí el valor comprador (y, si querés, el vendedor) y el <strong>motivo</strong>.</li>
+    <li>Desplegá «Cargar una cotización manual», escribí el valor comprador (y, si querés, el vendedor) y el <strong>motivo</strong>.</li>
+    <li>Si el valor se aleja de la cotización actual más que la variación máxima, el ERP te pide confirmarlo antes de registrarlo.</li>
     <li>Elegí hasta cuándo tiene prioridad: hasta una fecha y hora, o hasta que alguien la quite.</li>
     <li>Mientras tenga prioridad, las consultas automáticas se siguen registrando pero <strong>no cambian</strong> la cotización del ERP.</li>
     <li>«Quitar carga manual» vuelve a la última cotización automática.</li>

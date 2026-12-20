@@ -79,7 +79,8 @@
             overlayClickBehavior: 'none',
             focus: 'popover',
             animate: !reducido,
-            smoothScroll: !reducido,
+            // Desplazamiento inmediato: con el suave, una flecha pulsada mientras la pantalla se mueve se perdía (Driver.js la descarta).
+            smoothScroll: false,
             stagePadding: 6,
             stageRadius: 10,
             onPopoverRender: function (popover) {

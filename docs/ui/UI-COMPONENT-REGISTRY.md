@@ -135,7 +135,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |
 | `Credito/_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS). El homónimo de `Views/Shared` se retiró el 2026-12-19; `Venta/_VentaModuleStyles` ya no incluye `venta-page-wizard.css`, que enlazan solo Create y Edit. |
 | `CambiosPrecios/_LoteAvisos`, `ConfiguracionPago/_ConfiguracionPagoTabs`, `ConfiguracionPago/_CreditosDolares`, `CuentaPorPagar/_AyudaCuentasPorPagar` | dentro de su módulo (`_CreditosDolares`: sección «Créditos en dólares» de Crédito personal) | local |
-| `Venta/_AyudaVenta` | Venta Create y Edit: diálogo «¿Cómo funciona?» armado con los parciales de las guías de Ventas (`Views/Ayuda/Guias/Ventas/`) | local |
+| `Venta/_AyudaVenta`, `ConfiguracionMoneda/_AyudaMoneda` | Venta Create y Edit; Moneda y cotizaciones: diálogo «¿Cómo funciona?» armado solo con los parciales de las guías de su módulo (`Views/Ayuda/Guias/<Modulo>/`), sin texto propio (`AyudaCatalogoTests`) | local |
 | `Views/Ayuda/Guias/<Modulo>/_<Guia>` | centro de ayuda y diálogo de la pantalla (una sola fuente del texto) | canónico |
 | `Venta/_VentaWizardForm` | Venta Create y Edit | canónico (con tests de paridad) |
 | `Caja/_ConteoDenominaciones` | Caja: pestaña Conciliación del detalle (apertura y cierre) y Cerrar caja | local compartido (2026-12-20) |

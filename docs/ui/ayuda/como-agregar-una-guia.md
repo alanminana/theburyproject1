@@ -24,15 +24,17 @@ en el centro, en el buscador y en el diálogo de su pantalla. Regla general: ERP
    Frases cortas y en voseo; los nombres de botones y pantallas, tal como se ven.
 3. Registrarla en `CatalogoAyuda.Guias`: permisos con los que se ve (alcanza con uno), pantallas (`controller`/`action`) donde aplica,
    palabras clave con las que la buscaría alguien que no conoce el nombre técnico, y las fuentes (código y documentos).
-4. Mostrarla en el diálogo de su pantalla: agregar una pestaña que incluya el parcial. Si la pantalla no tiene diálogo propio, el panel
-   general ya la lista por pantalla y por módulo.
+4. Mostrarla en el diálogo de su pantalla: agregar una pestaña que incluya el parcial, sin texto propio en el diálogo (lo que haga falta
+   va al parcial, así el centro y la pantalla dicen lo mismo). Si la pantalla no tiene diálogo propio, el panel general ya la lista por
+   pantalla y por módulo.
 5. Si tiene un ejemplo con importes, agregar la prueba que lo verifica contra el servicio real (patrón `AyudaModulosEjemplosTests`).
 6. Correr `AyudaCatalogoTests` y revisar la guía en el centro y en el diálogo, en 390, 768, 1366 y 1920 px.
 
 ## Agregar un recorrido
 
 1. Elegir anclas estables y visibles al entrar a la pantalla: un `id` existente (los protegen las pruebas) o, si no hay, un
-   `data-ayuda-ancla="<nombre>"` en el elemento. Nunca una clase de estilo.
+   `data-ayuda-ancla="<nombre>"` en el elemento. Nunca una clase de estilo. Resaltar la tarjeta o sección entera, no solo su título
+   o un campo: el globo debe señalar lo que explica.
 2. Registrar el recorrido en `CatalogoAyuda.Recorridos` con la pantalla, **el mismo permiso que exige la acción** del controller y las
    vistas donde están las anclas. `AyudaCatalogoTests` comprueba las tres cosas.
 3. Asociarlo a la guía (`Recorrido: "<clave>"`): el centro muestra «Recorrer la pantalla» y el diálogo, «Recorrer esta pantalla».

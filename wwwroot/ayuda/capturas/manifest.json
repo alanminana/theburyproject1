@@ -15,7 +15,7 @@
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
-          "hash": "edaedb553f38109a"
+          "hash": "2ff68c5024c626e4"
         }
       ]
     },
@@ -34,7 +34,7 @@
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
-          "hash": "edaedb553f38109a"
+          "hash": "2ff68c5024c626e4"
         }
       ]
     },
@@ -45,7 +45,7 @@
       "origen": [
         {
           "vista": "Views/ConfiguracionMoneda/Index_tw.cshtml",
-          "hash": "b417653fa7303ae5"
+          "hash": "22f023a677f51857"
         },
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
@@ -60,7 +60,7 @@
       "origen": [
         {
           "vista": "Views/ConfiguracionMoneda/Index_tw.cshtml",
-          "hash": "b417653fa7303ae5"
+          "hash": "22f023a677f51857"
         },
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",

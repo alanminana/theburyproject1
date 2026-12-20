@@ -3800,3 +3800,36 @@ pendiente, «Revisar aplicación», «Revisar reversión» y «Precios en dólar
 390 ve la retenida con «Aceptar este valor», la aplicación como valor, sin enlaces de aplicar ni revertir y con «Solo un SuperAdmin
 puede activar o revertir la dolarización». 1440, 768 y 390 sin desborde; consola y log sin errores. La aceptación visual del
 propietario sigue pendiente.
+
+## Ayuda / Centro de ayuda — prototipo Ventas y Moneda (2026-12-20)
+
+**Pedido:** centro de ayuda y manual interactivo dentro del ERP, sin servicios externos, que reutilice «¿Cómo funciona?». Se evaluaron
+Starlight (descartado: segunda cadena de herramientas, CSP con `wasm-unsafe-eval` y manual público sin permisos), recorridos nativos con
+posicionamiento por ancla (sin soporte en Firefox) y Driver.js 1.14.0 sobre la ayuda existente (elegido; copiado en `wwwroot/lib`).
+
+**Qué hay:** catálogo en C# (`Helpers/Ayuda/CatalogoAyuda.cs`) con seis guías (Ventas: hacer una venta, confirmar/cobrar/facturar, de
+cotización a venta; Moneda: tres monedas, actualizar la cotización, automática y vuelto) y dos recorridos. El texto vive una sola vez, en
+parciales `Views/Ayuda/Guias/<Modulo>/`; el centro (`/Ayuda`) y los diálogos de Nueva venta y de Moneda los incluyen sin texto propio
+(la ayuda de Moneda de #427 se movió a los parciales). `AyudaController` filtra por permisos (404 si no se puede ver la guía). Buscador
+local con tildes y sinónimos. Botón «¿Cómo funciona?» siempre visible con sesión: abre el diálogo de la pantalla o el panel general
+(buscador y guías de la pantalla y del módulo). Las cuatro ayudas anteriores (Cuentas por pagar, Listas de precios, Tesorería,
+Valoración de stock) conservan su contenido y suman «Centro de ayuda» al pie. Simuladores de conversión y de retención por variación
+con la regla real, por GET sin datos. Capturas reales con Playwright sobre datos sintéticos (`npm run ayuda:capturas`, workflow manual
+«Capturas del centro de ayuda»), versionadas en `wwwroot/ayuda/capturas` con manifiesto de vistas de origen.
+
+**Decisiones:** botón siempre visible (D1); Driver.js en `wwwroot/lib` (D2); capturas versionadas (D3); entorno de práctica fuera del
+prototipo (D4). Los recorridos solo resaltan: no completan campos, no envían ni cambian de paso; el desplazamiento es inmediato porque
+Driver.js descarta una tecla pulsada mientras la pantalla se mueve. Nueva venta exige caja abierta: la guía lo avisa.
+
+**Validado:** centro, módulo, guía, buscador (con y sin resultados), panel general, estados vacíos (rol sin guías), diálogos de Nueva
+venta y de Moneda, las cuatro ayudas anteriores con el pie nuevo y los dos recorridos de punta a punta con teclado, en Chromium a 390,
+768, 1366 y 1920 px; sin desborde horizontal; consola sin errores. Roles: cada uno ve solo sus guías. Ningún recorrido creó ni modificó
+ventas, cotizaciones ni intentos. Pruebas: `AyudaCatalogoTests` (permisos, pantallas, anclas, capturas y diálogos sin texto propio),
+retención del simulador contra `DolarCotizacionService`, harness `ayuda-buscador-recorrido` y `encabezado-titulo-ayuda`. Dos corridas
+de capturas dan los mismos archivos.
+
+**No validado:** lector de pantalla real (sí `role=dialog`, descripción y foco); Firefox y WebKit (solo en el CI); el workflow de
+capturas en GitHub (se puede lanzar cuando esté en `main`); aceptación visual del propietario.
+
+**Pendiente:** pasar las cuatro ayudas anteriores al catálogo moviendo su contenido y sumar módulos por tanda (Caja, Clientes/Crédito,
+Inventario…). Guía de mantenimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.

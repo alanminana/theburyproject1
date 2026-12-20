@@ -127,6 +127,20 @@ public class AyudaCatalogoTests
         Assert.All(CatalogoAyuda.Guias.SelectMany(g => g.Capturas), c => Assert.False(string.IsNullOrWhiteSpace(c.Descripcion)));
     }
 
+    [Theory]
+    [InlineData("Views/Venta/_AyudaVenta.cshtml", "ventas", "Venta", "Create")]
+    [InlineData("Views/ConfiguracionMoneda/_AyudaMoneda.cshtml", "moneda", "ConfiguracionMoneda", "Index")]
+    public void ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio(string dialogo, string modulo, string controlador, string accion)
+    {
+        var marcado = File.ReadAllText(Ruta(dialogo));
+        var guias = CatalogoAyuda.Guias.Where(g => g.Modulo == modulo && g.Pantallas.Contains(new PantallaAyuda(controlador, accion))).ToList();
+
+        Assert.NotEmpty(guias);
+        Assert.All(guias, g => Assert.Contains($"<partial name=\"{g.Parcial}\" />", marcado));
+        var paneles = Regex.Matches(marcado, "<section[^>]*role=\"tabpanel\"[^>]*>(?<cuerpo>[\\s\\S]*?)</section>");
+        Assert.All(paneles, p => Assert.Matches("^\\s*<partial name=\"~/Views/Ayuda/Guias/[^\"]+\" />\\s*$", p.Groups["cuerpo"].Value));
+    }
+
     // ───────────────────────── Permisos ─────────────────────────
 
     [Fact]
