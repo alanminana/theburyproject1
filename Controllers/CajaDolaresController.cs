@@ -222,7 +222,12 @@ namespace TheBuryProject.Controllers
             {
                 logger.LogWarning(ex, "Descarte de cobro en dólares rechazado");
                 TempData["Error"] = ex.Message;
-                return RedirectToAction(nameof(Recibir), new { ventaId, pagoCuotaId });
+                // Quien opera dólares billete vuelve a Recibir (ahí está su formulario de descarte). Sin caja.dolares, Recibir lo rechazaría:
+                // vuelve a la caja donde descartó (revisión de Codex de la tanda de dólares), para corregir el motivo mientras el pendiente
+                // sigue bloqueando el cierre.
+                return cajaDolares.MotivoNoDisponible() is null
+                    ? RedirectToAction(nameof(Recibir), new { ventaId, pagoCuotaId })
+                    : RedirectToAction("DetallesApertura", "Caja", new { id = declaracion.AperturaCajaId });
             }
 
             return VolverAOperacion(ventaId, pagoCuotaId);

@@ -2,7 +2,7 @@
 target: Cotizador y asistente de Nueva Venta (tanda dólares L7)
 total_score: 21
 max_score: 40
-na_heuristics: 
+na_heuristics: ""
 p0_count: 0
 p1_count: 3
 target_identity: "file:D:\\git\\theburyproject1-t-dolar-permisos\\Views\\Cotizacion\\_CotizadorForm.cshtml"

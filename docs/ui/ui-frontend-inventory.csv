@@ -356,7 +356,7 @@ css,propio,wwwroot/css,wwwroot/css/venta-secundarias.css,424
 css,propio,wwwroot/css,wwwroot/css/ventas-index.css,1344
 js,propio,wwwroot/js,wwwroot/js/ajuste-stock-modal.js,183
 js,propio,wwwroot/js,wwwroot/js/caja-abrir.js,72
-js,propio,wwwroot/js,wwwroot/js/caja-cerrar.js,334
+js,propio,wwwroot/js,wwwroot/js/caja-cerrar.js,340
 js,propio,wwwroot/js,wwwroot/js/caja-conciliacion.js,255
 js,propio,wwwroot/js,wwwroot/js/caja-form.js,58
 js,propio,wwwroot/js,wwwroot/js/caja-historial.js,14

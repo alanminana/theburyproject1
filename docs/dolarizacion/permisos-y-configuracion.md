@@ -120,3 +120,11 @@ equivalentes no se guardan. Se corrigieron (commit «Revisión de la tanda: pact
 
 No se agregó el control «los saldos no aumentan al anular»: el recálculo del saldo en dólares de `CancelarCreditoAsync` podría rechazar una
 cancelación legítima por redondeo; los llamadores actuales ya rechazan estados terminales.
+
+Revisión final de Codex (N2, `xhigh`, sobre el diff consolidado; sin escrituras: el hash del worktree no cambió). Dos hallazgos P2,
+confirmados y corregidos con pruebas que fallan sin la corrección:
+
+| Severidad | Hallazgo | Corrección |
+|---|---|---|
+| P2 | Cerrar caja: en coma flotante, un centavo de diferencia (99,99 contra 100) superaba la tolerancia y el script pedía justificar y confirmar un cierre que el servidor acepta | La diferencia se calcula en centavos en las dos monedas (`caja-cerrar.js`); `e2e-js/caja-cerrar-centavos.spec.js` |
+| P2 | Un descarte rechazado (motivo corto con espacios) volvía a Recibir, que exige `caja.dolares`: quien no lo tiene terminaba en acceso denegado con el pendiente bloqueando el cierre | Sin `caja.dolares` vuelve al detalle de la caja; prueba HTTP `DescartarRechazado_SinCajaDolares_VuelveALaCaja_NoARecibir` |

@@ -26,6 +26,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${centavos > 0 ? '+' : centavos < 0 ? '−' : ''}${formato(Math.abs(valor))}`;
     }
 
+    // Diferencia en centavos, como la calcula el servidor (decimal): en coma flotante 99,99 − 100 da 0,0100000000000051, que superaba la
+    // tolerancia de un centavo y pedía justificar un cierre que el servidor acepta (revisión de Codex de la tanda de dólares).
+    function restarEnCentavos(contado, esperado) {
+        return (Math.round(contado * 100) - Math.round(esperado * 100)) / 100;
+    }
+
     // El chip es la región viva: dice la moneda al lector de pantalla (dos «Faltante» seguidos no dicen cuál es cuál).
     function escribirEstado(chip, texto, moneda) {
         const contexto = document.createElement('span');
@@ -85,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
             totalReal += parseFloat(input.value) || 0;
         });
 
-        const diferencia = totalReal - montoEsperado;
+        const diferencia = restarEnCentavos(totalReal, montoEsperado);
         diferenciaActual = diferencia;
         const tieneDiferencia = Math.abs(diferencia) > TOLERANCIA;
 
@@ -160,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const vacio = usdInput.value.trim() === '';
         // Sin dólares esperados, un campo vacío o en cero no es un arqueo: no hay nada que justificar.
         const sinArqueo = vacio || (!usdObligatorio && (Number.parseFloat(usdInput.value) || 0) === 0);
-        diferenciaUsd = sinArqueo ? 0 : (Number.parseFloat(usdInput.value) || 0) - usdEsperado;
+        diferenciaUsd = sinArqueo ? 0 : restarEnCentavos(Number.parseFloat(usdInput.value) || 0, usdEsperado);
         const conDiferencia = Math.abs(diferenciaUsd) > TOLERANCIA_USD;
         usdResultadoEl?.classList.remove('is-ok', 'is-warn', 'is-bad');
         if (vacio) {

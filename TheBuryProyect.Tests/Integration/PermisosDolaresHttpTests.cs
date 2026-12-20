@@ -6,6 +6,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Moneda;
+using TheBuryProject.Tests.Concurrency;
 using TheBuryProject.Tests.Infrastructure;
 
 namespace TheBuryProject.Tests.Integration;
@@ -90,6 +91,46 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
         var destino = respuesta.Headers.Location?.ToString() ?? string.Empty;
         Assert.DoesNotContain("AccessDenied", destino, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("/Venta/Details/999999", destino, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task DescartarRechazado_SinCajaDolares_VuelveALaCaja_NoARecibir()
+    {
+        // Revisión de Codex (tanda de dólares): un motivo que pasa el minlength del formulario pero no el del servicio (con espacios) hacía
+        // volver a Recibir, que exige caja.dolares: el cajero terminaba en acceso denegado con el pendiente bloqueando el cierre.
+        const string usuario = CustomWebApplicationFactory.DolaresCajeroSinPermisoUserId;
+        int aperturaId, pendienteId, ventaId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            aperturaId = await ConcSeed.SembrarAperturaAsync(ctx, usuario);
+            var apertura = await ctx.AperturasCaja.FirstAsync(a => a.Id == aperturaId);
+            ctx.CajaVendedores.Add(new CajaVendedor { CajaId = apertura.CajaId, VendedorUserId = usuario });
+            ventaId = 800000 + aperturaId;
+            var pendiente = new CobroDolaresPendiente { AperturaCajaId = aperturaId, VentaId = ventaId, Operacion = "Venta QA descarte", Usuario = "cajero" };
+            ctx.CobrosDolaresPendientes.Add(pendiente);
+            await ctx.SaveChangesAsync();
+            pendienteId = pendiente.Id;
+        }
+
+        using var client = _factory.CreateClientWithUserId(usuario);
+        var token = Token(await (await client.GetAsync("/Caja")).Content.ReadAsStringAsync());
+        Assert.False(string.IsNullOrEmpty(token), "La página de Caja no trajo el token antiforgery.");
+
+        var respuesta = await client.PostAsync("/CajaDolares/Descartar", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token, ["id"] = pendienteId.ToString(), ["ventaId"] = ventaId.ToString(), ["motivo"] = "  abc  "
+        }));
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        var destino = respuesta.Headers.Location?.ToString() ?? string.Empty;
+        Assert.Contains($"/Caja/DetallesApertura/{aperturaId}", destino, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(destino)).StatusCode);
+
+        using var verificacion = _factory.Services.CreateScope();
+        var estado = await verificacion.ServiceProvider.GetRequiredService<AppDbContext>().CobrosDolaresPendientes.AsNoTracking()
+            .Where(p => p.Id == pendienteId).Select(p => p.Estado).SingleAsync();
+        Assert.Equal(EstadoCobroDolaresPendiente.Pendiente, estado);
     }
 
     [Fact]
