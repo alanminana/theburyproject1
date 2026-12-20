@@ -214,8 +214,9 @@
             .cp-usd-editar > summary::before, .cp-usd-historial > summary::before { transition: rotate .2s; }
         }
         .cp-usd-editar > summary:focus-visible, .cp-usd-historial > summary:focus-visible { outline: 2px solid var(--pal-info-500); outline-offset: 2px; }
-        .cp-usd-forms { display: grid; gap: .75rem; margin-top: .5rem; }
-        @@media (min-width: 1024px) { .cp-usd-forms { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
+        /* L8: las tarjetas no se estiran a la altura de la vecina ni a todo el ancho (a 1920 quedaban campos de 1000 px). */
+        .cp-usd-forms { display: grid; gap: .75rem; margin-top: .5rem; align-items: start; }
+        @@media (min-width: 1024px) { .cp-usd-forms { grid-template-columns: minmax(0, 24rem) minmax(0, 44rem); } }
         .cp-usd-form { display: grid; gap: .6rem; align-content: start; border: 1px solid var(--pal-neutral-800); border-radius: 10px; padding: .75rem; background: color-mix(in srgb, var(--pal-neutral-950) 35%, transparent); }
         .cp-usd-form-titulo { margin: 0; font-size: .8125rem; font-weight: 700; color: var(--pal-neutral-100); }
         .cp-usd-form > .cp-usd-accion { justify-self: start; }
