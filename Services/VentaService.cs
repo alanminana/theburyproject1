@@ -4003,7 +4003,8 @@ namespace TheBuryProject.Services
         {
             // Fase 4.9: con moneda comercial USD, los precios publicados en USD se llevan a pesos con la cotización del pacto ANTES de
             // calcular (mismo criterio que el guardado), así lo que se muestra es lo que se guarda.
-            var (cotizacion, motivo, publicados) = await PrepararPreviewMonedaAsync(request.MonedaComercial, request.TipoPago, request.Detalles);
+            var (cotizacion, motivo, publicados) = await PrepararPreviewMonedaAsync(
+                request.MonedaComercial, request.TipoPago, request.Detalles, request.VentaId);
             var response = await CalcularTotalesPreviewCoreAsync(
                 request.Detalles, request.DescuentoGeneral, request.DescuentoEsPorcentaje, request.TipoPago,
                 request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId);
@@ -4016,7 +4017,7 @@ namespace TheBuryProject.Services
             precioVigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } usdLista } ? usdLista : producto?.PrecioVentaUsd;
 
         private async Task<(CotizacionPacto? Cotizacion, string? Motivo, HashSet<int> Publicados)> PrepararPreviewMonedaAsync(
-            CodigoMoneda moneda, TipoPago tipoPago, List<DetalleCalculoVentaRequest> detalles)
+            CodigoMoneda moneda, TipoPago tipoPago, List<DetalleCalculoVentaRequest> detalles, int? ventaId = null)
         {
             var publicados = new HashSet<int>();
             if (_cajaDolares is null || ProveedorPacto() is null)
@@ -4024,8 +4025,10 @@ namespace TheBuryProject.Services
             // En pesos la cotización solo alimenta equivalentes informativos: no depende de ningún permiso.
             if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is { } criterio)
                 return (null, "Las ventas en dólares no están disponibles: " + criterio, publicados);
+            // Igual que al guardar (ExigirPermisoPactarSiSeElige): editar una venta que ya estaba pactada en dólares no exige el permiso.
             if (moneda == CodigoMoneda.USD
-                && !_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares))
+                && !_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares)
+                && !(ventaId is { } id && await _context.Ventas.AsNoTracking().AnyAsync(v => v.Id == id && v.MonedaComercial == CodigoMoneda.USD)))
                 return (null, PermisosDolares.MotivoSinPactarDolares, publicados);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync();
             if (cotizacion is null)

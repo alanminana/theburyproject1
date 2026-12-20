@@ -43,7 +43,10 @@ namespace TheBuryProject.ViewComponents
             DateTime? cotizacionPactadaFechaUtc = null)
         {
             var puedePactar = permisos.MotivoSinPactarDolares() is null;
-            var motivo = criterios.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) ?? permisos.MotivoSinPactarDolares();
+            // Igual que al guardar (VentaService.ExigirPermisoPactarSiSeElige): una venta que ya está en dólares se sigue editando sin el permiso.
+            // Sin el permiso, la opción USD solo se ve si la moneda ya es USD (una venta pactada que se edita): elegirla de cero no se ofrece.
+            var motivo = criterios.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares)
+                ?? (moneda == CodigoMoneda.USD ? null : permisos.MotivoSinPactarDolares());
             // L5: la cotización vigente también alimenta los equivalentes informativos de una venta en pesos (sin permiso propio).
             var referencia = await cotizaciones.ObtenerVigenteAsync(HttpContext.RequestAborted);
             var vigente = motivo is null ? referencia : null;

@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Moneda;
+using TheBuryProject.Tests.Infrastructure;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -71,16 +73,23 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
     public async Task DescartarUnCobroDeclarado_NoExigeCajaDolares_LlegaALaAccion()
     {
         // Sin cobro declarado la acción responde «ya se resolvió» (redirección a la operación), no acceso denegado: el permiso de dólares
-        // no la bloquea, así quien cierra la caja siempre puede resolver el pendiente.
+        // no la bloquea, así quien cierra la caja siempre puede resolver el pendiente. Va con el token antiforgery de una página real, para que
+        // la respuesta salga de la acción y no del filtro antiforgery (que respondería 400 sin llegar a ella).
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.DolaresCajeroSinPermisoUserId);
+        var pagina = await client.GetAsync("/Caja");
+        Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
+        var token = Token(await pagina.Content.ReadAsStringAsync());
+        Assert.False(string.IsNullOrEmpty(token), "La página de Caja no trajo el token antiforgery.");
 
         var respuesta = await client.PostAsync("/CajaDolares/Descartar", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["id"] = "999999", ["ventaId"] = "999999", ["motivo"] = "se cobró en pesos"
+            ["__RequestVerificationToken"] = token, ["id"] = "999999", ["ventaId"] = "999999", ["motivo"] = "se cobró en pesos"
         }));
 
-        Assert.NotEqual(HttpStatusCode.Forbidden, respuesta.StatusCode);
-        Assert.DoesNotContain("AccessDenied", respuesta.Headers.Location?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        var destino = respuesta.Headers.Location?.ToString() ?? string.Empty;
+        Assert.DoesNotContain("AccessDenied", destino, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/Venta/Details/999999", destino, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -204,6 +213,49 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Contains("data-venta-monedas", venta);
         Assert.Contains("<dt>Moneda de la venta</dt><dd>Pesos (ARS)</dd>", venta);
         Assert.Contains("se elige al confirmar, en pesos.", venta);
+    }
+
+    [Fact]
+    public async Task PreferenciaUsd_ConVp05Pendiente_LaVentaNuevaArrancaEnPesos()
+    {
+        // Hallazgo de la revisión: la preferencia de visualización USD sugería pactar en dólares aunque el servidor lo rechazara al guardar.
+        // Fuera del laboratorio (estas pruebas) VP-05 está pendiente: aun con el permiso de pactar, el alta arranca en pesos y sin selector.
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var ahora = DateTime.UtcNow;
+        var cotizacion = new DolarCotizacion
+        {
+            Tipo = TipoDolar.Oficial, Fuente = FuenteCotizacionDolar.DolarApi, Origen = OrigenCotizacionDolar.Automatica,
+            Compra = 1_200m, Venta = 1_250m, FechaDatoUtc = ahora.AddMinutes(-5), RegistradaUtc = ahora, UltimaVerificacionUtc = ahora
+        };
+        context.CotizacionesDolar.Add(cotizacion);
+        var preferenciaPrevia = await context.PreferenciasMonedaUsuario.FindAsync(TestAuthHandler.UserId);
+        var monedaPrevia = preferenciaPrevia?.MonedaVisualizacion;
+        if (preferenciaPrevia is null)
+            context.PreferenciasMonedaUsuario.Add(new PreferenciaMonedaUsuario { UsuarioId = TestAuthHandler.UserId, MonedaVisualizacion = CodigoMoneda.USD });
+        else
+            preferenciaPrevia.MonedaVisualizacion = CodigoMoneda.USD;
+        await context.SaveChangesAsync();
+        try
+        {
+            await AbrirCajaAsync("testuser");
+            var client = _factory.CreateAuthenticatedClient();
+
+            var venta = await client.GetStringAsync("/Venta/Create");
+
+            Assert.Contains($"name=\"MonedaComercial\" value=\"{(int)CodigoMoneda.ARS}\" data-moneda-comercial-oculta", venta);
+            Assert.DoesNotContain($"value=\"{(int)CodigoMoneda.USD}\" checked", venta);
+        }
+        finally
+        {
+            cotizacion.IsDeleted = true;
+            var preferencia = await context.PreferenciasMonedaUsuario.FindAsync(TestAuthHandler.UserId);
+            if (monedaPrevia is { } previa)
+                preferencia!.MonedaVisualizacion = previa;
+            else if (preferencia is not null)
+                context.PreferenciasMonedaUsuario.Remove(preferencia);
+            await context.SaveChangesAsync();
+        }
     }
 
     private async Task AbrirCajaAsync(string usuario)

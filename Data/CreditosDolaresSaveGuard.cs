@@ -227,11 +227,12 @@ namespace TheBuryProject.Data
             && (autorizado & (OperacionCreditoDolares.Otorgar | OperacionCreditoDolares.Cobrar)) == 0;
 
         /// <summary>
-        /// La fila queda en el estado cancelado y solo cambian las propiedades de la cancelación. Una propiedad marcada como modificada sin cambio
-        /// real de valor (un <c>Update()</c> completo) no cuenta.
+        /// La fila PASA al estado cancelado (no lo estaba: «anular» no reescribe una fila ya cancelada) y solo cambian las propiedades de la
+        /// cancelación. Una propiedad marcada como modificada sin cambio real de valor (un <c>Update()</c> completo) no cuenta.
         /// </summary>
         private static bool EsCancelacion(EntityEntry entry, object estadoCancelado, HashSet<string> permitidas) =>
             Equals(entry.Property("Estado").CurrentValue, estadoCancelado)
+            && !Equals(entry.Property("Estado").OriginalValue, estadoCancelado)
             && entry.Properties.Where(p => p.IsModified && !MismoValor(p.OriginalValue, p.CurrentValue))
                 .All(p => permitidas.Contains(p.Metadata.Name));
 

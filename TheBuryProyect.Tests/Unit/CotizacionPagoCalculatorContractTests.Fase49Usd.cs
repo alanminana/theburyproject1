@@ -31,7 +31,8 @@ public sealed partial class CotizacionPagoCalculatorContractTests
     }
 
     private static (CotizacionPagoCalculator Calculator, SqliteConnection Conexion) CalculadorUsd(
-        decimal? usdPublicado, bool dolarizado = true, bool cajaAbierta = true, decimal cotizacion = 1_000m, decimal? precioPesos = null)
+        decimal? usdPublicado, bool dolarizado = true, bool cajaAbierta = true, decimal cotizacion = 1_000m, decimal? precioPesos = null,
+        bool laboratorio = true)
     {
         var conexion = new SqliteConnection("DataSource=:memory:");
         conexion.Open();
@@ -66,7 +67,7 @@ public sealed partial class CotizacionPagoCalculatorContractTests
             new FakeConfiguracionPagoService(),
             new FakeServicioVentaPrecioService(),
             new FakeProductoUnidadService(),
-            ctx, new CotizacionPactoProvider(ctx, cotizaciones), new CompuertaUsd(cajaAbierta));
+            ctx, new CotizacionPactoProvider(ctx, cotizaciones), new CompuertaUsd(cajaAbierta), new CriteriosDolaresDePrueba(laboratorio));
         return (calculator, conexion);
     }
 
@@ -136,6 +137,43 @@ public sealed partial class CotizacionPagoCalculatorContractTests
         using var _ = conexion;
 
         var r = await calculator.SimularAsync(RequestUsd(CodigoMoneda.USD));
+
+        Assert.False(r.Exitoso);
+        Assert.Contains(r.Errores, e => e.Contains("dólares", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Usd_ConElPermiso_PeroConVp05Pendiente_NoSeCalculaEnDolares()
+    {
+        // Tanda de permisos de dólares (hallazgo de la revisión): fuera del laboratorio el criterio VP-05 cierra el presupuesto en dólares,
+        // igual que la venta y la conversión; el permiso ventas.pactardolares solo no alcanza.
+        var (calculator, conexion) = CalculadorUsd(usdPublicado: 95.50m, laboratorio: false);
+        using var _ = conexion;
+
+        var r = await calculator.SimularAsync(RequestUsd(CodigoMoneda.USD));
+
+        Assert.False(r.Exitoso);
+        Assert.Contains(r.Errores, e => e.Contains("No se puede calcular el presupuesto en dólares", StringComparison.Ordinal));
+        Assert.False(r.Moneda?.Disponible ?? false);
+    }
+
+    [Fact]
+    public async Task Usd_SinElServicioDeCriterios_FallaCerrado()
+    {
+        var (_, conexion) = CalculadorUsd(usdPublicado: 95.50m);
+        using var _ = conexion;
+        using var ctx = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conexion).Options);
+        var sinCriterios = new CotizacionPagoCalculator(
+            new FakeProductoService(DefaultPrecios()),
+            new FakeConfiguracionPagoGlobalQueryService(DefaultConfiguracion()),
+            new FakeCreditoSimulacionVentaService(),
+            new FakeProductoCreditoRestriccionService(),
+            new FakeConfiguracionPagoService(),
+            new FakeServicioVentaPrecioService(),
+            new FakeProductoUnidadService(),
+            ctx, new CotizacionPactoProvider(ctx, new CotizacionUsd(1_000m, 7)), new CompuertaUsd(true));
+
+        var r = await sinCriterios.SimularAsync(RequestUsd(CodigoMoneda.USD));
 
         Assert.False(r.Exitoso);
         Assert.Contains(r.Errores, e => e.Contains("dólares", StringComparison.OrdinalIgnoreCase));

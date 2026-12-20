@@ -1,5 +1,6 @@
 @using TheBuryProject.Models.Enums
 @inject TheBuryProject.Services.Moneda.IPermisosDolares PermisosDolares
+@inject TheBuryProject.Services.Moneda.ICriteriosDolares CriteriosDolares
 @inject TheBuryProject.Services.Moneda.ICotizacionPactoProvider CotizacionesPacto
 @inject TheBuryProject.Services.Moneda.IMonedaVisualizacion MonedaVisualizacion
 @*
@@ -8,10 +9,13 @@
     equivalentes, total en US$) y exige reconfirmar si la cotización cambia antes de guardar o convertir. cotizacion-simulador.js solo muestra.
 *@
 @{
-    var motivo = PermisosDolares.MotivoSinPactarDolares();
     // Tanda de permisos de dólares (L5): sin ventas.pactardolares no se ofrece la opción de pactar (ni deshabilitada); el presupuesto es en pesos
-    // y los equivalentes en US$ siguen siendo informativos.
-    var puedePactar = motivo is null;
+    // y los equivalentes en US$ siguen siendo informativos. Con el permiso, el criterio VP-05 (igual que la venta y la conversión) la deja
+    // deshabilitada con su motivo: un presupuesto en dólares que no se puede convertir en venta no se emite.
+    var puedePactar = PermisosDolares.MotivoSinPactarDolares() is null;
+    var motivo = puedePactar
+        ? CriteriosDolares.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.FacturacionDeVentasEnDolares)
+        : PermisosDolares.MotivoSinPactarDolares();
     var vigente = motivo is null ? await CotizacionesPacto.ObtenerVigenteAsync() : null;
     if (motivo is null && vigente is null)
         motivo = "No hay una cotización del dólar vigente.";

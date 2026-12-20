@@ -23,6 +23,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
     private readonly TheBuryProject.Data.AppDbContext? _context;
     private readonly Moneda.ICotizacionPactoProvider? _cotizacionPacto;
     private readonly Moneda.IPermisosDolares? _permisosDolares;
+    private readonly Moneda.ICriteriosDolares? _criteriosDolares;
 
     public CotizacionPagoCalculator(
         IProductoService productoService,
@@ -34,8 +35,10 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         IProductoUnidadService productoUnidadService,
         TheBuryProject.Data.AppDbContext? context = null,
         Moneda.ICotizacionPactoProvider? cotizacionPacto = null,
-        Moneda.IPermisosDolares? permisosDolares = null)
+        Moneda.IPermisosDolares? permisosDolares = null,
+        Moneda.ICriteriosDolares? criteriosDolares = null)
     {
+        _criteriosDolares = criteriosDolares;
         _context = context;
         _cotizacionPacto = cotizacionPacto;
         _permisosDolares = permisosDolares;
@@ -293,7 +296,8 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         bool Disponible, string? Motivo, decimal? Cotizacion, int? CotizacionId, string? Fuente, DateTime? FechaUtc, bool CatalogoDolarizado);
 
     /// <summary>
-    /// Fase 4.9: cotización con la que se calcula. En USD exige el permiso de pactar en dólares (ventas.pactardolares) y una cotización VIGENTE
+    /// Fase 4.9: cotización con la que se calcula. En USD exige el criterio VP-05 (el mismo que la venta y la conversión: un presupuesto en dólares
+    /// que no se puede convertir en venta no se emite), el permiso de pactar en dólares (ventas.pactardolares) y una cotización VIGENTE
     /// (si no, error: el presupuesto no se puede calcular en dólares). En pesos solo agrega el equivalente informativo cuando hay cotización vigente.
     /// </summary>
     private async Task<MonedaSimulacion?> ResolverMonedaAsync(CodigoMoneda monedaPedida, List<string> errores, CancellationToken cancellationToken)
@@ -305,7 +309,10 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
             return null;
         }
         var motivo = monedaPedida == CodigoMoneda.USD
-            ? (_permisosDolares is null ? Moneda.PermisosDolares.MotivoNoDisponible : _permisosDolares.MotivoSinPactarDolares())
+            ? (_permisosDolares is null || _criteriosDolares is null
+                ? Moneda.PermisosDolares.MotivoNoDisponible
+                : _criteriosDolares.MotivoCriterioPendiente(Moneda.CriterioPendienteDolares.FacturacionDeVentasEnDolares)
+                  ?? _permisosDolares.MotivoSinPactarDolares())
             : null;
         var vigente = motivo is null ? await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken) : null;
         if (motivo is null && vigente is null)

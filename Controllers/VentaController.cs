@@ -126,6 +126,8 @@ namespace TheBuryProject.Controllers
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
         private readonly IMonedaVisualizacion? _monedaVisualizacion;
+        private readonly IPermisosDolares? _permisosDolares;
+        private readonly ICriteriosDolares? _criteriosDolares;
 
         public VentaController(
             IVentaService ventaService,
@@ -144,9 +146,13 @@ namespace TheBuryProject.Controllers
             IChequeRecibidoService? chequeService = null,
             ICompuertaCreditosDolarizados? compuertaDolares = null,
             ICreditoLecturaConfiguracion? lecturaConfiguracion = null,
-            IMonedaVisualizacion? monedaVisualizacion = null)
+            IMonedaVisualizacion? monedaVisualizacion = null,
+            IPermisosDolares? permisosDolares = null,
+            ICriteriosDolares? criteriosDolares = null)
         {
             _monedaVisualizacion = monedaVisualizacion;
+            _permisosDolares = permisosDolares;
+            _criteriosDolares = criteriosDolares;
             _compuertaDolares = compuertaDolares;
             _lecturaConfiguracion = lecturaConfiguracion;
             _chequeService = chequeService;
@@ -517,11 +523,19 @@ namespace TheBuryProject.Controllers
             await CargarViewBags();
             var inicial = CrearVentaInicial();
             // Fase 4.9 (VP-02): la preferencia de visualización solo SUGIERE la moneda de una operación nueva; el vendedor la cambia en el asistente.
-            if (_monedaVisualizacion is not null
+            // Tanda de permisos de dólares: se sugiere USD solo si el usuario puede pactarla (ventas.pactardolares) y el criterio VP-05 lo
+            // permite; si no, el asistente arrancaría con una moneda que el servidor rechaza al guardar.
+            if (_monedaVisualizacion is not null && PuedePactarVentaEnDolares()
                 && await _monedaVisualizacion.ObtenerAsync(HttpContext.RequestAborted) is { Preferida: CodigoMoneda.USD, CotizacionVigente: true })
                 inicial.MonedaComercial = CodigoMoneda.USD;
             return View("Create_tw", inicial);
         }
+
+        /// <summary>Sin los servicios de dólares registrados falla cerrado (no se sugiere USD).</summary>
+        private bool PuedePactarVentaEnDolares() =>
+            _permisosDolares is not null && _criteriosDolares is not null
+            && _permisosDolares.MotivoSinPactarDolares() is null
+            && _criteriosDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) is null;
 
         // POST: Venta/CreateAjax — version AJAX para el modal del Index
         [HttpPost]

@@ -418,4 +418,29 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
             await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
         }
     }
+
+    [Fact]
+    public async Task Anular_NoReescribeUnCreditoYaCancelado()
+    {
+        // Revisión de la tanda (defensa en profundidad): «anular» autoriza la TRANSICIÓN a cancelado; con el crédito ya cancelado no deja
+        // reescribir su saldo en dólares ni sus observaciones.
+        var id = await SembrarCreditoUsdAsync("U-44");
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id);
+            c.Estado = EstadoCredito.Cancelado;
+            c.SaldoPendienteUsd = 0m;
+            await ctx.SaveChangesAsync();
+        }
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id);
+            c.SaldoPendienteUsd = 900m;
+            c.Observaciones = "reescrito";
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
+    }
 }
