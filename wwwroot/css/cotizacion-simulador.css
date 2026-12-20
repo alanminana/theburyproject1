@@ -18,8 +18,10 @@
        --cz-s3 (hover). Un input toma el tono de la superficie OPUESTA a la que lo
        contiene (--cz-field-bg): sobre una card (s1) es s2; dentro de un bloque s2 vuelve
        a s1 — así siempre se lee como hueco editable.
-     · Acento propio del cotizador --cz-accent (var(--pal-info-400), el del mockup). El chrome del
-       wizard (breadcrumb/stepper) conserva el acento oro del ERP; ver venta-page-wizard.css.
+     · Acento: el del ERP (lima, --pal-accent), con tinta oscura encima (--pal-on-accent). Hasta el
+       2026-12-20 el cotizador tenía acento menta e Inter propios del mockup; por decisión del
+       propietario adopta la fuente, el acento y los botones del resto del ERP (DESIGN.md). El lima
+       queda para la acción principal, el foco y la selección; lo informativo usa --cz-info.
      · Semántica de color: verde = disponible/seleccionado/recargo 0%, ámbar = recargo
        y advertencias, rojo = no apto/bloqueo, violeta/teal sólo identifican el medio.
    ========================================================================== */
@@ -47,12 +49,18 @@ body:has(.cotz-standalone) #main-content {
    --cz-line-3: var(--pal-neutral-850);
    --cz-text: var(--pal-neutral-100);
    --cz-text-2: var(--pal-neutral-350);
-   --cz-text-3: var(--pal-neutral-450);
-   --cz-text-4: var(--pal-neutral-500);
-   --cz-accent: var(--pal-info-400);
-   --cz-accent-hover: var(--pal-info-500);
-   --cz-accent-soft: color-mix(in srgb, var(--pal-info-400) 10%, transparent);
-   --cz-sel: color-mix(in srgb, var(--pal-info-400) 8%, transparent);
+   /* L7 (tanda de dólares): un escalón más claros. neutral-500 daba 5,4:1 sobre los paneles y DESIGN.md pide ≥ 6,4:1
+      (piso de contraste): rótulos de la franja de totales y cabeceras del comparador. */
+   --cz-text-3: var(--pal-neutral-400);
+   --cz-text-4: var(--pal-neutral-450);
+   --cz-accent: var(--pal-accent);
+   --cz-accent-hover: var(--pal-accent-400);
+   --cz-accent-soft: color-mix(in srgb, var(--pal-accent) 13%, transparent);
+   --cz-sel: color-mix(in srgb, var(--pal-accent) 8%, transparent);
+   --cz-on-accent: var(--pal-on-accent);
+   /* Informativo (notas, identidad de un medio de pago): estado «info» del ERP, no el acento. */
+   --cz-info: var(--pal-info-400);
+   --cz-info-soft: color-mix(in srgb, var(--pal-info-400) 10%, transparent);
    --cz-green: var(--pal-success-400);
    --cz-green-bg: var(--pal-success-950);
    --cz-green-bar: var(--pal-success-500);
@@ -80,7 +88,7 @@ body:has(.cotz-standalone) #main-content {
    gap: 20px;
    background: var(--cz-bg);
    color: var(--cz-text-2);
-   font-family: 'Inter', system-ui, sans-serif;
+   font-family: var(--font-display);
    /* La pantalla crece con su contenido y scrollea como el resto del ERP. */
    height: auto;
    overflow: visible;
@@ -144,7 +152,7 @@ body:has(.cotz-standalone) #main-content {
 }
 
 .cotz-app .text-blue-400 {
-   color: var(--cz-accent);
+   color: var(--cz-info);
 }
 
 /* Neutraliza un leak cruzado de módulo: wwwroot/css/venta-page-wizard.css estiliza
@@ -194,7 +202,7 @@ body:has(.cotz-standalone) #main-content {
 
 .cotz-app :focus-visible {
    outline: 2px solid var(--cz-accent);
-   outline-offset: 1px;
+   outline-offset: 2px;
    border-radius: 6px;
 }
 
@@ -229,8 +237,8 @@ body:has(.cotz-standalone) #main-content {
    display: inline-flex;
    align-items: center;
    justify-content: center;
-   background: var(--cz-accent-soft);
-   color: var(--cz-accent);
+   background: var(--cz-s2);
+   color: var(--cz-text-2);
 }
 
 .cotz-app .cotz-topbar__title {
@@ -313,16 +321,64 @@ body:has(.cotz-standalone) #main-content {
    overflow-y: visible;
 }
 
-/* Banda ≥60rem de contenedor: Productos + Cliente en 2 columnas iguales (mockup),
-   Totales y Resultados a todo el ancho debajo. La comparativa de medios es el núcleo
-   comercial de la pantalla y se lee a todo el ancho SIEMPRE. */
+/* Banda ≥60rem de contenedor: Productos + Cliente en 2 columnas iguales (mockup) y
+   Resultados a todo el ancho debajo: la comparativa de medios es el núcleo comercial de la
+   pantalla y se lee a todo el ancho SIEMPRE.
+   L7 (tanda de dólares): Totales pasa a la columna de Productos, en el hueco que dejaba el
+   panel de Cliente (más alto), y el comparador sube ~100 px. Cliente ocupa las dos filas; la
+   fila flexible absorbe la diferencia de altura debajo de Totales (no entre Productos y Totales). */
 @container (min-width: 60rem) {
    .cotz-app .workspace {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
       grid-template-areas:
          "productos  config"
-         "totales    totales"
+         "totales    config"
          "resultados resultados";
+      gap: 16px 20px;
+   }
+
+   /* Media columna: los datos de la franja en una grilla de tres por fila. */
+   .cotz-app .workspace>[data-zone="totales"] .totales-bar {
+      flex-wrap: wrap;
+      row-gap: 8px;
+      padding: 12px 16px;
+   }
+
+   .cotz-app .workspace>[data-zone="totales"] .totales-bar__stats {
+      flex: 1 1 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 8px;
+   }
+
+   .cotz-app .workspace>[data-zone="totales"] .seg-value {
+      margin-top: 2px;
+      font-size: 16px;
+   }
+
+   .cotz-app .workspace>[data-zone="totales"] .seg,
+   .cotz-app .workspace>[data-zone="totales"] .seg:first-child {
+      padding: 0 12px;
+      border-right: 1px solid var(--cz-line-3);
+   }
+
+   .cotz-app .workspace>[data-zone="totales"] .seg:nth-child(3n + 1) {
+      padding-left: 0;
+   }
+
+   .cotz-app .workspace>[data-zone="totales"] .seg:nth-child(3n),
+   .cotz-app .workspace>[data-zone="totales"] .seg:last-child {
+      border-right: 0;
+   }
+
+   .cotz-app .workspace>[data-zone="totales"] .totales-bar__cta {
+      margin-left: auto;
+   }
+
+   /* Con prefijo .workspace: la base de .panel (22px 24px) está más abajo en el archivo. */
+   .cotz-app .workspace .panel {
+      padding: 18px 20px;
    }
 }
 
@@ -437,12 +493,15 @@ body:has(.cotz-standalone) #main-content {
 }
 
 .cotz-app .link-sub--accent {
-   color: var(--cz-accent);
+   color: var(--cz-text);
+   text-decoration: underline;
+   text-underline-offset: 2px;
+   text-decoration-color: var(--cz-text-3);
 }
 
 .cotz-app .link-sub--accent:hover {
    color: var(--cz-accent);
-   filter: brightness(1.15);
+   text-decoration-color: var(--cz-accent);
 }
 
 /* ---------- Empty states: compactos, una línea con el ícono ---------- */
@@ -574,7 +633,8 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    font-size: var(--erp-fs-min, 0.75rem);
    font-weight: 700;
    letter-spacing: .4px;
-   color: var(--cz-text-4);
+   /* L7: --cz-text-4 daba 6,1:1 sobre la línea (--cz-s2); el piso de DESIGN.md es 6,4:1. */
+   color: var(--cz-text-3);
    text-transform: uppercase;
    line-height: 1;
 }
@@ -684,7 +744,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 
 .cotz-app .dto-toggle button[aria-pressed="true"] {
    background: var(--cz-accent);
-   color: var(--pal-neutral-950);
+   color: var(--cz-on-accent);
 }
 
 /* Punto: el modo inactivo también tiene un descuento cargado. */
@@ -777,6 +837,12 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    outline: none;
 }
 
+/* El input no muestra contorno propio (es parte del stepper): el foco se ve en el grupo entero. */
+.cotz-app .qty-step:has(input:focus) {
+   border-color: var(--cz-accent);
+   box-shadow: 0 0 0 2px color-mix(in srgb, var(--cz-accent) 45%, transparent);
+}
+
 /* Mismo leak cruzado ya documentado: `#venta-create-page input[type="number"]` (ID +
    atributo) le gana por especificidad a `.cotz-app .qty-step input` y fuerza
    width:100% + padding/border/background propios en el input de cantidad. */
@@ -828,8 +894,10 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    height: 44px;
    border-radius: 999px;
    flex-shrink: 0;
-   background: var(--cz-accent);
-   color: var(--pal-neutral-950);
+   /* Neutro, como el avatar del encabezado del ERP: el lima queda para la acción, el foco y la selección. */
+   background: var(--cz-s3);
+   border: 1px solid var(--cz-line-2);
+   color: var(--cz-text);
    display: inline-flex;
    align-items: center;
    justify-content: center;
@@ -998,7 +1066,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 
 /* ==========================================================================
    Cliente · datos de contacto libres
-   Siempre visible. Mejor contraste y legibilidad.
+   L7: plegado en «Cliente no registrado» (details.condiciones-zone), debajo del buscador.
    ========================================================================== */
 
 .cotz-app .contacto-libre {
@@ -1030,14 +1098,40 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 /* ---------- Campos ---------- */
 
 .cotz-app .contacto-libre__grid {
-   display: grid;
-
-   grid-template-columns:
-      minmax(0, 2fr) minmax(120px, 1fr) minmax(170px, 1.5fr);
+   /* L7: plegado en la media columna de Cliente, la grilla fija de tres columnas partía «Nombre o empresa» en
+      dos renglones y desalineaba los campos. Con flex-wrap cada bloque pide su ancho mínimo: los tres campos en
+      una fila si entran (1920), el nombre arriba y DNI + teléfono debajo (1366, 1440, tablet) o uno por fila
+      (teléfono), sin cortes por ancho de ventana. Alineados al pie: un rótulo de dos renglones no corre su campo. */
+   display: flex;
+   flex-wrap: wrap;
+   align-items: flex-end;
 
    gap: 12px 10px;
 
-   margin-top: 2px;
+   /* El contenido del <details> no es parte de su flex (va en ::details-content): el aire va acá. */
+   margin-top: 12px;
+}
+
+.cotz-app .contacto-libre__grid > .contacto-libre__field {
+   flex: 2 1 20rem;
+}
+
+/* DNI + teléfono: base = la suma de los dos campos y su separación, así bajan juntos. */
+.cotz-app .contacto-libre__par {
+   flex: 3 1 calc(19rem + 10px);
+   display: flex;
+   flex-wrap: wrap;
+   align-items: flex-end;
+   gap: 12px 10px;
+   min-width: 0;
+}
+
+.cotz-app .contacto-libre__par > .contacto-libre__field:first-child {
+   flex: 1 1 8rem;
+}
+
+.cotz-app .contacto-libre__par > .contacto-libre__field:last-child {
+   flex: 1.5 1 11rem;
 }
 
 .cotz-app .contacto-libre__field {
@@ -1159,16 +1253,22 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    pointer-events: none;
 }
 
+/* L7: «Siguiente» sin cliente registrado marca el buscador (marcarClienteRequerido en cotizacion-simulador.js). */
+.cotz-app .cliente-buscador__help--alerta {
+   color: var(--pal-warning-300);
+   font-weight: 600;
+}
+
+.cotz-app #cotizacion-cliente-buscar[aria-invalid="true"] {
+   border-color: var(--pal-warning-400);
+}
+
 
 /* ==========================================================================
    Responsive
    ========================================================================== */
 
 @media (max-width: 768px) {
-
-   .cotz-app .contacto-libre__grid {
-      grid-template-columns: minmax(0, 1fr);
-   }
 
    .cotz-app .contacto-libre .field {
       height: 42px;
@@ -1313,11 +1413,11 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    align-items: center;
    gap: .4rem;
    font-size: 12.5px;
-   color: var(--cz-accent);
+   color: var(--cz-info);
 }
 
 .cotz-app .note-info button.link-sub {
-   color: var(--cz-accent);
+   color: var(--cz-info);
    text-decoration: underline;
    font-size: 12.5px;
 }
@@ -1342,7 +1442,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 .cotz-app .field:focus {
    border-color: var(--cz-accent);
    outline: none;
-   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-info-400) 16%, transparent);
+   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 18%, transparent);
 }
 
 .cotz-app .field:disabled {
@@ -1384,7 +1484,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 .cotz-app select.field:focus,
 .cotz-app textarea.field:focus {
    border-color: var(--cz-accent) !important;
-   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-info-400) 16%, transparent) !important;
+   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 18%, transparent) !important;
 }
 
 /* Buscadores: 14px y radio 10 (mockup). */
@@ -1447,14 +1547,15 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    align-items: center;
    justify-content: center;
    gap: 8px;
-   padding: 0 18px;
-   border-radius: 10px !important;
-   font-size: 13px;
+   padding: 0 20px;
+   border-radius: 12px !important;
+   font-size: 14px;
    font-weight: 700;
    font-family: inherit;
    transition: background .15s, border-color .15s, color .15s, filter .15s;
-   height: 40px;
-   min-height: 40px !important;
+   /* Mismo alto que los botones del ERP (.btn-erp-*, 44 px). */
+   height: 44px;
+   min-height: 44px !important;
    cursor: pointer;
    border: 1px solid transparent;
    white-space: nowrap;
@@ -1471,8 +1572,10 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 /* Primaria (Simular/Actualizar · Agregar · Confirmar). */
 .cotz-app .btn-primary {
    background: var(--cz-accent);
-   color: var(--pal-neutral-950);
-   font-weight: 800;
+   color: var(--cz-on-accent);
+   font-weight: 700;
+   /* Halo del botón primario del ERP (DESIGN.md): la única sombra de reposo. */
+   box-shadow: 0 4px 14px color-mix(in srgb, var(--pal-accent) 22%, transparent);
 }
 
 .cotz-app .btn-primary:hover:not(:disabled) {
@@ -1482,6 +1585,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 /* Deshabilitada = neutra, nunca una versión atenuada del acento: un sólido al 40% de
    opacidad sigue leyéndose como "acción disponible". */
 .cotz-app .btn-primary:disabled {
+   box-shadow: none;
    background: var(--cz-s2);
    color: var(--cz-text-4);
    border-color: var(--cz-line);
@@ -1579,8 +1683,8 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 .cotz-app .pill-blue {
-   background: var(--cz-accent-soft);
-   color: var(--cz-accent);
+   background: var(--cz-info-soft);
+   color: var(--cz-info);
 }
 
 .cotz-app .pill-slate {
@@ -1664,7 +1768,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 
 .cotz-app .medio-chip:has(input:checked) {
    background: var(--cz-accent-soft);
-   border-color: color-mix(in srgb, var(--pal-info-400) 45%, transparent);
+   border-color: color-mix(in srgb, var(--pal-accent) 45%, transparent);
    color: var(--cz-text);
 }
 
@@ -1793,7 +1897,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 .cotz-app .seg.seg-accent .seg-label {
-   color: var(--cz-accent);
+   color: var(--cz-text);
 }
 
 .cotz-app .seg.seg-accent .seg-value {
@@ -2078,14 +2182,14 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 .cotz-app .rt-btn--on {
    background: var(--cz-accent);
    border-color: var(--cz-accent);
-   color: var(--pal-neutral-950);
+   color: var(--cz-on-accent);
    font-weight: 800;
    cursor: default;
 }
 
 .cotz-app .rt-btn--on:hover {
    background: var(--cz-accent);
-   color: var(--pal-neutral-950);
+   color: var(--cz-on-accent);
 }
 
 /* Cabecera de grupo ("Ver planes", "Ver situación"): fondo de la card, no del bloque. */
@@ -2256,11 +2360,11 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 }
 
 .cotz-app .pay-ico--blue {
-   background: var(--cz-accent-soft);
+   background: var(--cz-info-soft);
 }
 
 .cotz-app .pay-ico--blue .material-symbols-outlined {
-   color: var(--cz-accent);
+   color: var(--cz-info);
 }
 
 .cotz-app .pay-ico--purple {
@@ -2572,7 +2676,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    .cotz-app .rtable thead tr {
       padding: 0 16px 8px;
       border-bottom: 1px solid var(--cz-line-3);
-      margin-bottom: 14px;
+      margin-bottom: 10px;
    }
 
    .cotz-app .rtable thead th {
@@ -2588,15 +2692,16 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
       border: 1px solid var(--cz-line-3);
       border-top-width: 0;
       border-bottom-width: 0;
-      padding: 12px 16px 12px 54px;
+      /* L7: filas más bajas (12 → 8 px) para que entren más alternativas en pantalla. */
+      padding: 8px 16px 8px 54px;
    }
 
    /* Primera fila del grupo: tope redondeado + separación del grupo anterior. */
    .cotz-app .rtable tbody tr:not(.detail) {
-      margin-top: 12px;
+      margin-top: 8px;
       border-top-width: 1px;
       border-radius: 12px 12px 0 0;
-      padding: 13px 16px;
+      padding: 9px 16px;
    }
 
    .cotz-app .rtable tbody tr:not(.detail):first-child {
@@ -3017,6 +3122,39 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 @container (max-width: 37.9375rem) {
    .cotz-standalone .cotz-app {
       padding: 12px 12px 24px;
+   }
+
+   /* L7: la barra superior se apilaba en cinco renglones (título, nota, estado, aviso y «Ver guardadas»).
+       Ahora: ícono, título, estado y guardadas en una fila; la nota y el aviso debajo, a todo el ancho. */
+   .cotz-app .cotz-topbar {
+      row-gap: 8px;
+   }
+
+   .cotz-app .cotz-topbar__hint {
+      order: 2;
+      flex: 1 1 100%;
+   }
+
+   .cotz-app .cotz-topbar #cotizacion-feedback:not(.hidden) {
+      order: 3;
+      flex: 1 1 100%;
+   }
+
+   .cotz-app .cotz-topbar .cotz-topbar__guardadas {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      justify-content: center;
+   }
+
+   .cotz-app .cotz-topbar__guardadas-texto {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
    }
 
    .cotz-app .workspace {

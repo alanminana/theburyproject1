@@ -33,6 +33,12 @@
     var puedeVerEditar = User.TienePermiso("productos", "view") && User.TienePermiso("productos", "update");
     var puedeEditar = User.TienePermiso("productos", "update");
     var puedeEliminar = User.TienePermiso("productos", "delete");
+
+    // L4 (D-5): equivalentes en US$ con la cotización indicada en la barra. Sin cotización publicada no hay columna.
+    var cotizacionUsd = Model.CotizacionEquivalentes;
+    var conEquivalente = cotizacionUsd is not null;
+    var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    string? fechaCotizacion = cotizacionUsd?.FechaUtc is { } fechaUtc ? TheBuryProject.Services.Moneda.ReferenciaCotizacion.FechaComercial(fechaUtc) : null;
 }
 
 <div id="productos-resultados" class="inv-results"
@@ -50,6 +56,25 @@
                 <text><strong>@desde–@hasta</strong> de <strong>@Model.TotalResultados</strong> @(Model.TotalResultados == 1 ? "producto" : "productos")</text>
             }
         </p>
+        <p class="inv-results__cotizacion" data-moneda-fija data-cotizacion-equivalentes="@(cotizacionUsd is null ? "sin" : cotizacionUsd.Estado.ToString().ToLowerInvariant())">
+            <span class="material-symbols-outlined" aria-hidden="true">currency_exchange</span>
+            @if (cotizacionUsd is null)
+            {
+                <span class="inv-results__cotizacion-texto">Sin cotización del dólar publicada: no se muestran equivalentes en US$.</span>
+            }
+            else if (cotizacionUsd.Aplicada)
+            {
+                <span class="inv-results__cotizacion-texto">Equivalente US$: referencia en dólares de cada precio (cotización aplicada $ @cotizacionUsd.Compra.ToString("N2", ar)@(fechaCotizacion is null ? "" : $", {fechaCotizacion}")).</span>
+            }
+            else
+            {
+                <span class="inv-results__cotizacion-texto">Equivalente US$ al oficial comprador $ @cotizacionUsd.Compra.ToString("N2", ar)@(fechaCotizacion is null ? "" : $" (dato del {fechaCotizacion})").</span>
+                @if (cotizacionUsd.Estado == TheBuryProject.Models.Enums.EstadoCotizacionDolar.Desactualizada)
+                {
+                    <span class="inv-pill inv-pill--warning">Desactualizada</span>
+                }
+            }
+        </p>
         <div class="inv-results__tools">
             @if (User.TienePermiso("precios", "simulate") && Model.TotalResultados > productos.Count)
             {
@@ -63,7 +88,7 @@
     </div>
 
     <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de productos">
-        <table class="inv-table inv-table--productos">
+        <table class="inv-table inv-table--productos@(conEquivalente ? " inv-table--con-equivalente" : "")">
             <thead>
                 <tr>
                     <th scope="col" class="inv-col-check">
@@ -76,6 +101,10 @@
                     <th scope="col" class="inv-col-num" aria-sort="@AriaOrden("precio")">
                         <a class="inv-sort" href="@EnlaceOrden("precio")" data-resultados-link>Precio vigente <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("precio")</span></a>
                     </th>
+                    @if (conEquivalente)
+                    {
+                        <th scope="col" class="inv-col-num inv-col-equivalente">Equivalente US$</th>
+                    }
                     <th scope="col" class="inv-col-num" aria-sort="@AriaOrden("comision")">
                         <a class="inv-sort" href="@EnlaceOrden("comision")" data-resultados-link>Comisión <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("comision")</span></a>
                     </th>
@@ -88,7 +117,7 @@
                    data-can-comision="@(puedeEditar ? "true" : "false")">
                 @foreach (var fila in productos)
                 {
-                    <partial name="_ProductoFila" model="fila" view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { { "ListaPredeterminadaId", Model.ListaPredeterminadaId } }' />
+                    <partial name="_ProductoFila" model="fila" view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { { "ListaPredeterminadaId", Model.ListaPredeterminadaId }, { "ConEquivalenteUsd", conEquivalente } }' />
                 }
             </tbody>
         </table>

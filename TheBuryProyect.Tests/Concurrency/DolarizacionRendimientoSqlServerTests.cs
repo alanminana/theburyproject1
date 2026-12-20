@@ -91,7 +91,7 @@ public class DolarizacionRendimientoSqlServerTests
         using (var scope = _fx.Services.CreateScope())
             resultado = await scope.ServiceProvider.GetRequiredService<IConversionMonetariaService>().EjecutarAsync(
                 new PedidoConversion(tipo, vista.Huella, Guid.NewGuid(), "Medición de rendimiento", false),
-                new ActorConversion("qaconc", EsSuperAdmin: true));
+                new ActorConversion("qaconc", TienePermiso: true));
         var ejecucion = reloj.Elapsed;
         Assert.True(resultado.Exitoso, resultado.Mensaje);
 

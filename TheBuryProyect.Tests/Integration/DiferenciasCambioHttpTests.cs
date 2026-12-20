@@ -58,7 +58,7 @@ public class DiferenciasCambioHttpTests :
             base.ConfigureWebHost(builder);
             builder.ConfigureTestServices(s =>
             {
-                s.AddSingleton<IInstalacionDolares>(new InstalacionDolaresDePrueba(laboratorio: true));
+                s.AddSingleton<ICriteriosDolares>(new CriteriosDolaresDePrueba(laboratorio: true));
                 s.AddSingleton<IDiferenciasCambioService>(Servicio);
             });
         }
@@ -74,7 +74,7 @@ public class DiferenciasCambioHttpTests :
             base.ConfigureWebHost(builder);
             builder.ConfigureTestServices(s =>
             {
-                s.AddSingleton<IInstalacionDolares>(new InstalacionDolaresDePrueba(laboratorio: false));
+                s.AddSingleton<ICriteriosDolares>(new CriteriosDolaresDePrueba(laboratorio: false));
                 s.AddSingleton<IDiferenciasCambioService>(Servicio);
             });
         }

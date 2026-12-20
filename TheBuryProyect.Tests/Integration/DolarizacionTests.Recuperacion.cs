@@ -172,7 +172,7 @@ public sealed partial class DolarizacionTests
         Assert.Contains("solo se puede recuperar la última",
             string.Join(" ", (await Conversiones().PrevisualizarRecuperacionAsync(activacion))!.Bloqueos),
             StringComparison.Ordinal);
-        var sinRol = await RecuperarAsync(revaluacion, actor: new ActorConversion("admin", EsSuperAdmin: false));
+        var sinRol = await RecuperarAsync(revaluacion, actor: new ActorConversion("admin", TienePermiso: false));
         Assert.False(sinRol.Exitoso);
 
         var primera = await RecuperarAsync(revaluacion);
@@ -183,23 +183,22 @@ public sealed partial class DolarizacionTests
     }
 
     [Fact]
-    public async Task Recuperar_FueraDelLaboratorio_PermiteVolverAPesosPeroNoRedolarizar()
+    public async Task Recuperar_LaGobiernaElPermisoDeMoneda_VolverAPesosYRedolarizar()
     {
+        // Sin la autorización de la instalación (A10, retirada), recuperar en ambos sentidos depende solo de moneda.activate.
         await CotizarAsync(1000m);
         var activacion = await EjecutarVistaAsync(TipoConversionMonetaria.Activacion);
-        _compuerta.Motivo = "Solo en el laboratorio.";
         Assert.True((await RecuperarAsync(activacion)).Exitoso);
 
-        _compuerta.Motivo = null;
         await ActivarAsync(1000m);
         var reversion = await EjecutarVistaAsync(TipoConversionMonetaria.Reversion);
-        _compuerta.Motivo = "Solo en el laboratorio.";
-
-        var resultado = await RecuperarAsync(reversion);
-
-        Assert.False(resultado.Exitoso);
-        Assert.Contains("Solo en el laboratorio.", resultado.Mensaje, StringComparison.Ordinal);
+        var sinPermiso = await RecuperarAsync(reversion, actor: new ActorConversion("vendedor", TienePermiso: false));
+        Assert.False(sinPermiso.Exitoso);
+        Assert.Contains("moneda.activate", sinPermiso.Mensaje, StringComparison.Ordinal);
         Assert.Equal(ModoMonetario.Pesos, (await ConfiguracionAsync()).Modo);
+
+        Assert.True((await RecuperarAsync(reversion)).Exitoso);
+        Assert.Equal(ModoMonetario.Dolarizado, (await ConfiguracionAsync()).Modo);
     }
 
     [Fact]

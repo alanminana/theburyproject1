@@ -28,13 +28,11 @@
     var saldoTurnos = aperturasMostradas.Sum(a =>
         Model.ResumenFisicoPorApertura.TryGetValue(a.Id, out var r) ? r.CajaFisicaEsperada : 0m);
 
-    // Fase 4.8: dólares billete de los turnos mostrados (libro aparte; nunca se suman al efectivo en pesos).
+    // Fase 4.8: dólares billete de los turnos mostrados (libro aparte; nunca se suman al efectivo en pesos). Mostrar lo que existe no
+    // depende del permiso de operar dólares (caja.dolares): solo de ver la caja.
     var dolaresTurnos = 0m;
-    if (CajaDolares.MotivoNoDisponible() is null)
-    {
-        foreach (var a in aperturasMostradas)
-            dolaresTurnos += (await CajaDolares.ObtenerResumenAsync(a.Id)).Esperado;
-    }
+    foreach (var a in aperturasMostradas)
+        dolaresTurnos += (await CajaDolares.ObtenerResumenAsync(a.Id)).Esperado;
 
     // Aperturas de un día comercial anterior: no se puede operar con ellas hasta cerrarlas.
     var sinCajasConfiguradas = !activas.Any() && !inactivas.Any();

@@ -3747,12 +3747,6 @@ namespace TheBuryProject.Data
         public TheBuryProject.Services.Moneda.OperacionCreditoDolares OperacionAutorizada { get; set; }
 
         /// <summary>
-        /// A10 (T1): lo fija únicamente <c>InstalacionDolares</c> (SuperAdmin verificado) mientras guarda un cambio de la autorización de la instalación para
-        /// operar en dólares (lo verifica una prueba de arquitectura). Sin esto <see cref="CreditosDolaresSaveGuard"/> rechaza escribir esos campos.
-        /// </summary>
-        public bool CambioAutorizacionInstalacionDolaresPermitido { get; set; }
-
-        /// <summary>
         /// Lo fija únicamente <c>MercadoLibreModoService</c> mientras guarda un cambio del modo de operación de Mercado Libre (lo verifica una
         /// prueba de arquitectura). Sin esto <see cref="MercadoLibreModoSaveGuard"/> rechaza cambiar <c>ModoSimulacion</c>.
         /// </summary>

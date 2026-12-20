@@ -78,9 +78,32 @@
                 @foreach (var p in Model.CobrosPendientes)
                 {
                     <li>
-                        <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@p.VentaId" asp-route-pagoCuotaId="@p.PagoCuotaId"
-                           class="underline text-amber-100">@p.Operacion</a>
+                        @if (Model.PuedeRegistrar)
+                        {
+                            <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@p.VentaId" asp-route-pagoCuotaId="@p.PagoCuotaId"
+                               class="underline text-amber-100">@p.Operacion</a>
+                        }
+                        else
+                        {
+                            <span class="text-amber-100">@p.Operacion</span>
+                        }
                         <span class="muted"> · declarado por @p.Usuario</span>
+                        @if (!Model.PuedeRegistrar && Model.PuedeDescartar)
+                        {
+                            @* Sin permiso de operar dólares billete: igual se puede resolver el pendiente (lo que faltaba se cobró en pesos). *@
+                            <form asp-controller="CajaDolares" asp-action="Descartar" method="post" data-prevent-double-submit
+                                  class="mt-2 flex flex-wrap items-end gap-2" data-cobro-dolares-descartar>
+                                <input type="hidden" name="id" value="@p.Id" />
+                                <input type="hidden" name="ventaId" value="@p.VentaId" />
+                                <input type="hidden" name="pagoCuotaId" value="@p.PagoCuotaId" />
+                                <label class="flex min-w-[14rem] flex-1 flex-col gap-1 text-xs">
+                                    <span>Motivo del descarte <span class="req">*</span></span>
+                                    <input type="text" name="motivo" minlength="5" maxlength="300" required class="field"
+                                           placeholder="Ej.: el cliente pagó lo que faltaba en pesos" />
+                                </label>
+                                <button type="submit" class="btn btn-ghost">Se cobró en pesos: descartar</button>
+                            </form>
+                        }
                     </li>
                 }
             </ul>
@@ -107,10 +130,10 @@
         </div>
         @if (cierre?.ArqueoDolaresContado is { } contado)
         {
-            <div class="result-card @(difUsd is { } d && d != 0m ? (d > 0 ? "is-warn" : "is-bad") : "is-ok")">
+            <div class="result-card @(TheBuryProject.ViewModels.CajaConstants.HayDiferenciaDolares(difUsd) ? (difUsd > 0 ? "is-warn" : "is-bad") : "is-ok")">
                 <div class="result-label">Arqueo en dólares</div>
                 <div class="result-value">@Usd(contado)</div>
-                <div class="cc-card-foot">@(difUsd is { } dd && dd != 0m ? (dd < 0 ? "faltan " : "sobran ") + Usd(Math.Abs(dd)) : "sin diferencia")@(string.IsNullOrWhiteSpace(cierre.ArqueoDolaresJustificacion) ? "" : " · " + cierre.ArqueoDolaresJustificacion)</div>
+                <div class="cc-card-foot">@(TheBuryProject.ViewModels.CajaConstants.HayDiferenciaDolares(difUsd) ? (difUsd < 0 ? "faltan " : "sobran ") + Usd(Math.Abs(difUsd!.Value)) : "sin diferencia")@(string.IsNullOrWhiteSpace(cierre.ArqueoDolaresJustificacion) ? "" : " · " + cierre.ArqueoDolaresJustificacion)</div>
             </div>
         }
     </div>

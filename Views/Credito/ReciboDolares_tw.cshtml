@@ -5,9 +5,9 @@
     ViewData["Title"] = "Comprobante informativo de cobro en dólares";
     var volverHref = Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
     // Fase 4.8, lote 3: moneda cobrada. Los dólares billete entregados por este cobro (si los hubo) y el acceso para recibirlos.
-    var dolaresDisponibles = CajaDolares.MotivoNoDisponible() is null;
-    var recepciones = dolaresDisponibles ? await CajaDolares.ObtenerRecepcionesAsync(null, Model.PagoCuotaId) : new();
-    var puedeRecibirDolares = dolaresDisponibles && Model.MovimientoCajaId.HasValue && User.TienePermiso("caja", "movements")
+    // Los billetes ya recibidos se muestran siempre; recibir más exige el permiso de operar dólares (caja.dolares).
+    var recepciones = await CajaDolares.ObtenerRecepcionesAsync(null, Model.PagoCuotaId);
+    var puedeRecibirDolares = CajaDolares.MotivoNoDisponible() is null && Model.MovimientoCajaId.HasValue && User.TienePermiso("caja", "movements")
         && string.Equals(Model.MedioPago, "Efectivo", StringComparison.OrdinalIgnoreCase)
         && recepciones.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) < Model.TotalCobrado;
     // D48-04: cobro en dólares declarado y sin completar (bloquea el cierre de la caja).

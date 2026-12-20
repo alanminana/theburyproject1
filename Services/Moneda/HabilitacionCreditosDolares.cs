@@ -12,11 +12,17 @@ namespace TheBuryProject.Services.Moneda
         public const string Modulo = "creditos";
         public const string Accion = "otorgardolarizado";
         public const string MotivoSinPermiso = "No tenés el permiso para otorgar créditos en dólares (creditos.otorgardolarizado).";
-        public const string MotivoGlobalDeshabilitado = "Los créditos en dólares no están habilitados: solo un SuperAdmin puede habilitarlos.";
-        public const string MotivoSoloSuperAdmin = "Solo un SuperAdmin puede habilitar o deshabilitar los créditos en dólares.";
+        public const string MotivoGlobalDeshabilitado =
+            "Los créditos en dólares no están habilitados (" + PermisosDolares.UbicacionConfiguracionCreditos + ").";
+
+        /// <summary>D-2 (2026-12): habilitar y configurar los créditos en dólares exige el mismo permiso que el resto de Crédito personal.</summary>
+        public const string ModuloConfigurar = "configuracion";
+        public const string AccionConfigurar = "update";
+        public const string MotivoSinPermisoConfiguracion =
+            "Hace falta el permiso de Configuración para habilitar o configurar los créditos en dólares (configuracion.update).";
 
         public static string MotivoPlanSinTasa(int cuotas) =>
-            $"El plan de {cuotas} cuota{(cuotas == 1 ? "" : "s")} no tiene configurada la tasa para créditos en dólares: un SuperAdmin debe cargarla (no se usa la de pesos).";
+            $"El plan de {cuotas} cuota{(cuotas == 1 ? "" : "s")} no tiene configurada la tasa para créditos en dólares: hay que cargarla en {PermisosDolares.UbicacionConfiguracionCreditos} (no se usa la de pesos).";
 
         public static string MotivoPlanNoHabilitado(int cuotas) =>
             $"El plan de {cuotas} cuota{(cuotas == 1 ? "" : "s")} no admite créditos en dólares (habilitación por plan, C-15).";
@@ -33,19 +39,12 @@ namespace TheBuryProject.Services.Moneda
 
     public sealed record EstadoHabilitacionDolares(
         bool GlobalHabilitado, bool EsLaboratorio, string? MotivoCompuertaOtorgar, IReadOnlyList<PlanCreditoDolares> Planes,
-        IReadOnlyList<EventoHabilitacionDolares> Historial,
-        EstadoAutorizacionDolares? Instalacion = null, IReadOnlyList<EventoAutorizacionDolares>? HistorialInstalacion = null)
-    {
-        /// <summary>A10: autorización de la instalación (cerrada si no se informó).</summary>
-        public EstadoAutorizacionDolares AutorizacionInstalacion => Instalacion ?? EstadoAutorizacionDolares.Cerrada;
-
-        public IReadOnlyList<EventoAutorizacionDolares> EventosInstalacion => HistorialInstalacion ?? [];
-    }
+        IReadOnlyList<EventoHabilitacionDolares> Historial);
 
     /// <summary>
-    /// Fase 4.5 (C-15): habilitación de los créditos en dólares. Todo nace desactivado. La habilitación global y la de cada plan solo la cambia un SuperAdmin
-    /// (rol verificado en el servidor), con motivo y auditoría. La habilitación controla OTORGAR créditos nuevos; nunca impide cobrar los ya otorgados.
-    /// Esta habilitación no alcanza sola: la instalación además debe estar autorizada (<see cref="IInstalacionDolares"/>) o ser el laboratorio.
+    /// Fase 4.5 (C-15): habilitación de los créditos en dólares. Todo nace desactivado. La habilitación global, la de cada plan y sus condiciones las cambia
+    /// quien tiene el permiso <c>configuracion.update</c> (verificado en el servidor), con motivo y auditoría. La habilitación controla OTORGAR créditos
+    /// nuevos; nunca impide cobrar los ya otorgados. No alcanza sola: otorgar además exige el criterio legal C-12 resuelto (o el laboratorio).
     /// </summary>
     public interface IHabilitacionCreditosDolares
     {
@@ -67,14 +66,14 @@ namespace TheBuryProject.Services.Moneda
         /// <summary>Fase 4.7: condiciones en dólares del plan de <paramref name="cantidadCuotas"/> cuotas, o null si no está habilitado o no tiene tasa.</summary>
         Task<CondicionesPlanDolares?> ObtenerCondicionesAsync(int cantidadCuotas, CancellationToken cancellationToken = default);
 
-        /// <summary>Fase 4.7: cambia tasa, gastos y financiación de gastos en dólares de un plan. Solo SuperAdmin, con motivo, auditado. No altera créditos otorgados.</summary>
+        /// <summary>Fase 4.7: cambia tasa, gastos y financiación de gastos en dólares de un plan. Exige configuracion.update y motivo, auditado. No altera créditos otorgados.</summary>
         Task CambiarCondicionesPlanAsync(int planId, decimal? tasaMensualUsd, decimal? gastosAdministrativosDolares, bool financiarGastos, string motivo,
             CancellationToken cancellationToken = default);
     }
 
     public sealed class HabilitacionCreditosDolares(
         AppDbContext context, ICurrentUserService usuario, ISeguridadAuditoriaService auditoria, ICompuertaCreditosDolarizados? compuerta = null,
-        IInstalacionDolares? instalacion = null) : IHabilitacionCreditosDolares
+        ICriteriosDolares? criterios = null) : IHabilitacionCreditosDolares
     {
         public const string ModuloAuditoria = "creditos";
         public const string AccionGlobal = "HabilitacionCreditosDolares";
@@ -128,16 +127,14 @@ namespace TheBuryProject.Services.Moneda
                 .OrderByDescending(e => e.FechaEvento).Take(20)
                 .Select(e => new EventoHabilitacionDolares(e.FechaEvento, e.UsuarioNombre, e.Accion, e.Detalle))
                 .ToListAsync(cancellationToken);
-            var motivo = compuerta is null ? ReglaInstalacionDolares.MotivoNoAutorizada
+            var motivo = compuerta is null ? PermisosDolares.MotivoNoDisponible
                 : await compuerta.MotivoDeBloqueoAsync(OperacionCreditoDolares.Otorgar, null, cancellationToken);
-            return new EstadoHabilitacionDolares(await GlobalHabilitadoAsync(cancellationToken), instalacion?.EsLaboratorio() == true, motivo, planes, historial,
-                instalacion is null ? null : await instalacion.ObtenerEstadoAsync(cancellationToken),
-                instalacion is null ? null : await instalacion.ListarHistorialAsync(20, cancellationToken));
+            return new EstadoHabilitacionDolares(await GlobalHabilitadoAsync(cancellationToken), criterios?.EsLaboratorio() == true, motivo, planes, historial);
         }
 
         public async Task CambiarGlobalAsync(bool habilitar, string motivo, CancellationToken cancellationToken = default)
         {
-            ExigirSuperAdminYMotivo(motivo);
+            ExigirPermisoYMotivo(motivo);
             var config = await context.ConfiguracionesMoneda.FirstOrDefaultAsync(c => c.Id == ConfiguracionMoneda.IdUnico, cancellationToken)
                 ?? throw new InvalidOperationException("No existe la configuración monetaria.");
             if (config.CreditosEnDolaresHabilitados == habilitar)
@@ -152,7 +149,7 @@ namespace TheBuryProject.Services.Moneda
 
         public async Task CambiarPlanAsync(int planId, bool permiteDolares, string motivo, CancellationToken cancellationToken = default)
         {
-            ExigirSuperAdminYMotivo(motivo);
+            ExigirPermisoYMotivo(motivo);
             var plan = await context.ConfiguracionCreditoPersonalCuotas.FirstOrDefaultAsync(p => p.Id == planId, cancellationToken)
                 ?? throw new KeyNotFoundException("No existe el plan indicado.");
             if (plan.PermiteDolares == permiteDolares)
@@ -179,7 +176,7 @@ namespace TheBuryProject.Services.Moneda
         public async Task CambiarCondicionesPlanAsync(int planId, decimal? tasaMensualUsd, decimal? gastosAdministrativosDolares, bool financiarGastos,
             string motivo, CancellationToken cancellationToken = default)
         {
-            ExigirSuperAdminYMotivo(motivo);
+            ExigirPermisoYMotivo(motivo);
             if (tasaMensualUsd is < 0m or > 1000m)
                 throw new ArgumentException("La tasa en dólares debe estar entre 0 y 1000 %.");
             if (gastosAdministrativosDolares is < 0m)
@@ -213,10 +210,10 @@ namespace TheBuryProject.Services.Moneda
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        private void ExigirSuperAdminYMotivo(string motivo)
+        private void ExigirPermisoYMotivo(string motivo)
         {
-            if (!usuario.IsInRole(Roles.SuperAdmin))
-                throw new UnauthorizedAccessException(PermisoCreditosDolares.MotivoSoloSuperAdmin);
+            if (!usuario.HasPermission(PermisoCreditosDolares.ModuloConfigurar, PermisoCreditosDolares.AccionConfigurar))
+                throw new UnauthorizedAccessException(PermisoCreditosDolares.MotivoSinPermisoConfiguracion);
             if (string.IsNullOrWhiteSpace(motivo) || motivo.Trim().Length < 5)
                 throw new ArgumentException("Indicá el motivo del cambio (al menos 5 caracteres).");
             if (motivo.Trim().Length > 300)

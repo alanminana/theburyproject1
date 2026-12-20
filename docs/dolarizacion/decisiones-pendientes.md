@@ -3,6 +3,15 @@
 D-01 a D-14 fueron **aprobadas por el propietario el 2026-11-28**. C-01 a C-12 y C-14/C-15 fueron **seleccionadas el 2026-12-02** (ver abajo). C-13 quedó seleccionada el 2026-12-03 (opción B: registro, reporte y vinculación
 manual; ver «Fase 4.7»); su tratamiento fiscal y contable (notas, IVA, asientos) sigue con el contador. **C-00 sigue pendiente** del asesor legal.
 
+## Tanda de permisos de dólares (2026-12-19)
+
+Aprobadas por el propietario: D-1 (permisos nuevos `caja.dolares` y `ventas.pactardolares` solo para SuperAdmin; la visualización usa el permiso
+de consulta de cada módulo), D-2 (`moneda.activate`/`moneda.revalue` y `configuracion.update` reemplazan los chequeos de rol de D-13 y C-15;
+C-01 sigue con SuperAdmin), D-3 (sin migración; columnas `InstalacionDolares*` como historial), D-4 (cotizaciones visibles para todo usuario
+autenticado), D-5 (equivalentes con el oficial comprador efectivo; con catálogo dolarizado, la cotización aplicada) y D-6 (tolerancia de arqueo
+separada por moneda, ambas en 0,01). Se mantienen todas las restricciones fiscales, contables y legales pendientes y no cambia ninguna fórmula
+monetaria. Detalle: [permisos-y-configuracion.md](permisos-y-configuracion.md).
+
 ## Confirmado por el propietario el 2026-12-14
 
 No se vuelve a consultar. La dolarización sigue desactivada.

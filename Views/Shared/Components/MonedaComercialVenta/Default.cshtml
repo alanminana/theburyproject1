@@ -8,12 +8,26 @@
     // Con las ventas en dólares no disponibles, una venta que ya está en USD se sigue mostrando (y el servidor no la deja avanzar);
     // una en pesos no muestra nada: la moneda queda en el campo oculto.
     var mostrar = Model.Disponible || enUsd || Model.PactoFijado;
+    // L5: la moneda de cobro se elige al confirmar; con «Caja → Operar dólares billete» también en dólares o mixta.
+    var cobro = Model.PuedeCobrarDolares
+        ? "se elige al confirmar: pesos, dólares billete o una combinación."
+        : "se elige al confirmar, en pesos.";
+    var referencia = Model.Referencia;
 }
 @* Fase 4.9 (VP-02): moneda en la que se pacta la venta. La preferencia de visualización solo la SUGIERE para un alta;
    cambiarla acá es explícito y recalcula los importes con la cotización vigente (VP-04). *@
 @if (!mostrar)
 {
     <input type="hidden" name="MonedaComercial" value="@((int)Model.Moneda)" data-moneda-comercial-oculta />
+    @* Monedas de la operación, sin selector: la venta es en pesos. *@
+    <dl class="venta-monedas" data-venta-monedas data-moneda-fija>
+        <div><dt>Moneda de la venta</dt><dd>Pesos (ARS)</dd></div>
+        <div><dt>Cobro</dt><dd>@cobro</dd></div>
+        <div>
+            <dt>Equivalentes en US$</dt>
+            <dd>@(referencia is { } r ? $"informativos, a $ {r.Valor.ToString("N2", ar)} ({r.Fuente}); se ven en la revisión." : "sin cotización vigente.")</dd>
+        </div>
+    </dl>
     return;
 }
 <fieldset class="rounded-xl border border-white/10 bg-white/5 p-3 text-sm" data-moneda-comercial data-moneda-fija
@@ -32,10 +46,13 @@
             <label class="inline-flex items-center gap-2 text-white">
                 <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.ARS)" @(enUsd ? "" : "checked") data-moneda-comercial-opcion /> Pesos (ARS)
             </label>
-            <label class="inline-flex items-center gap-2 @(Model.Disponible ? "text-white" : "text-slate-500")">
-                <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.USD)" @(enUsd ? "checked" : "")
-                       @(Model.Disponible || enUsd ? "" : "disabled") data-moneda-comercial-opcion /> Dólares (USD)
-            </label>
+            @if (Model.PuedePactar || enUsd)
+            {
+                <label class="inline-flex items-center gap-2 @(Model.Disponible ? "text-white" : "text-slate-500")">
+                    <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.USD)" @(enUsd ? "checked" : "")
+                           @(Model.Disponible || enUsd ? "" : "disabled") data-moneda-comercial-opcion /> Dólares (USD)
+                </label>
+            }
         </div>
     }
     <input type="hidden" name="CotizacionPactoMostradaId" value="@Model.CotizacionMostradaId" data-moneda-comercial-cotizacion-id />
@@ -53,6 +70,7 @@
             <text>@motivo</text>
         }
     </p>
+    <p class="mt-1 text-xs text-slate-400" data-venta-monedas-cobro><span class="text-slate-300">Cobro:</span> @cobro</p>
     @* Resumen en las dos monedas: lo completa venta-moneda-comercial.js con el cálculo del servidor (evento venta:totales). *@
     <div class="mt-3 space-y-1 text-xs" data-moneda-resumen aria-live="polite" hidden></div>
 </fieldset>

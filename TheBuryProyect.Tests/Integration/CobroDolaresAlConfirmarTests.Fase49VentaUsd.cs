@@ -34,7 +34,7 @@ public sealed partial class CobroDolaresAlConfirmarTests
     private readonly CotizacionVariable _cotizacionUsd = new();
 
     /// <summary>A10: por defecto el laboratorio (todo abierto); las pruebas de criterios pendientes la reemplazan.</summary>
-    private IInstalacionDolares? _instalacionUsd = new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba();
+    private ICriteriosDolares? _instalacionUsd = new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba();
 
     private VentaService VentasUsd() =>
         new(_context, Mapper, NullLogger<VentaService>.Instance, new AlertaStockNula(), new StubMovimientoStockEfectivo(),
@@ -43,7 +43,7 @@ public sealed partial class CobroDolaresAlConfirmarTests
             _usuario, new ValidacionOk(), _caja, new CreditoDisponibleNulo(), new StubContratoVentaCreditoService(),
             new StubConfiguracionPagoServiceVenta(), cotizacionesDolares: _cotizacionUsd,
             cajaDolares: new CajaDolaresService(_context, _compuerta, new RelojComercialFake(), NullLogger<CajaDolaresService>.Instance, _cotizacionUsd),
-            instalacionDolares: _instalacionUsd);
+            criteriosDolares: _instalacionUsd);
 
     private async Task SembrarCotizacionesAsync()
     {
@@ -109,12 +109,12 @@ public sealed partial class CobroDolaresAlConfirmarTests
         Assert.All(venta.Detalles, d => Assert.Equal(ConversionPrecios.AUsd(d.PrecioUnitario, Cotizacion), d.PrecioUnitarioUsd));
     }
 
-    // ===== A10 (T7): criterio fiscal de la factura de una venta en dólares (C-13/VP-05) =====
+    // ===== Criterio fiscal de la factura de una venta en dólares (C-13/VP-05): ningún permiso lo abre =====
 
     [Fact]
-    public async Task A10_VentaEnUsd_FueraDelLaboratorio_AunConLaInstalacionAutorizada_SigueCerradaPorElCriterioFiscal()
+    public async Task VentaEnUsd_FueraDelLaboratorio_AunConElPermisoDePactar_SigueCerradaPorElCriterioFiscal()
     {
-        _instalacionUsd = new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(laboratorio: false, autorizada: true);
+        _instalacionUsd = new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba(laboratorio: false);
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CrearAsync(CodigoMoneda.USD));
 
         Assert.Contains("C-13/VP-05", ex.Message);
@@ -122,20 +122,20 @@ public sealed partial class CobroDolaresAlConfirmarTests
     }
 
     [Fact]
-    public async Task A10_VentaEnUsd_SinElServicioDeInstalacion_FallaCerrada()
+    public async Task VentaEnUsd_SinElServicioDeCriterios_FallaCerrada()
     {
         _instalacionUsd = null;
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CrearAsync(CodigoMoneda.USD));
 
-        Assert.Contains("no está autorizada", ex.Message);
+        Assert.Contains(PermisosDolares.MotivoNoDisponible, ex.Message);
     }
 
     [Fact]
-    public async Task A10_VentaEnUsd_ConElCriterioResuelto_SeCreaComoSiempre()
+    public async Task VentaEnUsd_ConElCriterioResuelto_SeCreaComoSiempre()
     {
-        _instalacionUsd = new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(
-            laboratorio: false, autorizada: true, CriterioPendienteDolares.FacturacionDeVentasEnDolares);
+        _instalacionUsd = new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba(
+            laboratorio: false, CriterioPendienteDolares.FacturacionDeVentasEnDolares);
 
         var venta = await CrearAsync(CodigoMoneda.USD);
 
@@ -186,6 +186,46 @@ public sealed partial class CobroDolaresAlConfirmarTests
     {
         var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => CrearAsync(CodigoMoneda.USD, tipoPago: tipoPago));
         Assert.Contains("dólares", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ===== Tanda de permisos de dólares (V-4): pactar exige ventas.pactardolares al ELEGIR la moneda, no al confirmar =====
+
+    [Fact]
+    public async Task VentaEnUsd_SinPermisoDePactar_NoSeCrea_YNoQuedaNingunaVentaEnDolares()
+    {
+        _usuario.PermisoPactar = false;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CrearAsync(CodigoMoneda.USD));
+
+        Assert.Contains(PermisosDolares.MotivoSinPactarDolares, ex.Message);
+        Assert.False(await _context.Ventas.AnyAsync(v => v.MonedaComercial == CodigoMoneda.USD));
+    }
+
+    [Fact]
+    public async Task VentaEnPesos_SinPermisoDePactar_SeCreaComoSiempre()
+    {
+        _usuario.PermisoPactar = false;
+
+        var venta = await CrearAsync(CodigoMoneda.ARS);
+
+        Assert.Equal(CodigoMoneda.ARS, venta.MonedaComercial);
+        Assert.Null(venta.TotalPactadoUsd);
+    }
+
+    [Fact]
+    public async Task VentaYaPactadaEnUsd_ElCajeroSinPermisoDePactar_LaConfirmaYFactura()
+    {
+        // Circuito Vendedor → Cajero → Gerente: quien pactó tenía el permiso; quien confirma usa sus permisos de siempre.
+        await AbrirAsync(pesos: 10_000m);
+        var venta = await CrearAsync(CodigoMoneda.USD, tipoPago: TipoPago.Transferencia);
+        _usuario.PermisoPactar = false;
+
+        var r = await VentasUsd().ConfirmarYFacturarAsync(venta.Id, null, Factura(venta.Id), Guid.NewGuid());
+
+        Assert.True(r.Facturada);
+        _context.ChangeTracker.Clear();
+        var guardada = await _context.Ventas.AsNoTracking().SingleAsync(v => v.Id == venta.Id);
+        Assert.Equal((EstadoVenta.Facturada, venta.TotalPactadoUsd), (guardada.Estado, guardada.TotalPactadoUsd));
     }
 
     [Fact]

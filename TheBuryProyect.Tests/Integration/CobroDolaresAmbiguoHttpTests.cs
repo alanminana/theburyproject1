@@ -38,15 +38,16 @@ public class CobroDolaresAmbiguoHttpTests : IClassFixture<CobroDolaresAmbiguoHtt
             base.ConfigureWebHost(builder);
             builder.ConfigureTestServices(s =>
             {
-                s.AddSingleton<ICompuertaDolarizacion, CompuertaAbierta>();
+                s.AddSingleton<IPermisosDolares, CompuertaAbierta>();
                 s.AddScoped<ICotizacionDeudaProvider, CotizacionFija>();
             });
         }
     }
 
-    private sealed class CompuertaAbierta : ICompuertaDolarizacion
+    private sealed class CompuertaAbierta : IPermisosDolares
     {
-        public string? MotivoDeBloqueo(AppDbContext context) => null;
+        public string? MotivoSinCajaDolares() => null;
+        public string? MotivoSinPactarDolares() => null;
     }
 
     private sealed class CotizacionFija : ICotizacionDeudaProvider

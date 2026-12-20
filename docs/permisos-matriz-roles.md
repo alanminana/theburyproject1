@@ -11,6 +11,8 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 - Conciliación H9-M6 (barrido dinámico contra la app real en un clon, 10 identidades): la sección 5 se genera por **nombre de método**, pero 13 acciones se enrutan por `[ActionName]` (`*Controller.DeleteConfirmed` -> `/X/Delete` en 9 controllers; `Venta.AutorizarConfirmed/CancelarConfirmed/RechazarConfirmed` -> `Autorizar/Cancelar/Rechazar`; `Catalogo.AplicarCambioPrecioDirectoJson` comparte nombre `AplicarCambioPrecioDirecto` con la variante de formulario y se distingue por `[Consumes]`). Un parser que arme `/{Controller}/{Método}` no las resuelve (404) y las deja "no cubiertas". `VentaApi.NotasCreditoCliente` (GET) es posterior a la generación y falta en la sección 5. El test `AutorizacionMatrizPorRolHttpTests` parte de los descriptores del runtime y sí las cubre (test `ElDescubrimiento_IncluyeLasAccionesConActionNameDistintoDelMetodo`). Resultado del barrido: 0 defectos Medios o superiores.
 
+- Tanda de permisos de dólares (2026-12-19, `task/dolar-permisos-integral`): se retiró `CreditosDolaresController` (la configuración de créditos en dólares pasó a `ConfiguracionPago/CreditosDolares{Global,Plan,Condiciones}`, con `configuracion.update`) y se agregaron `caja.dolares` (operar dólares billete) y `ventas.pactardolares` (pactar venta o presupuesto en dólares), sembrados solo en SuperAdmin. `CajaDolares/Descartar` no exige `caja.dolares`: quien cierra la caja siempre puede resolver un cobro pendiente. Las filas de `CajaDolares` y `ConfiguracionPago` de la sección 5 salen del generador sobre esa rama. Detalle: `docs/dolarizacion/permisos-y-configuracion.md`.
+
 ## 2. Roles de sistema (permisos sembrados)
 
 Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo agrega: una base anterior puede conservar permisos que acá ya no figuran (por ejemplo `ventas.invoice` en Vendedor). `clientes.edit` y `clientes.update` valen lo mismo (`PermissionAliasHelper`). La sección 5 sigue siendo la de `81ca0839`: le faltan las acciones agregadas después y `Venta/Confirmar` hoy exige `ventas.confirm`.
@@ -19,7 +21,7 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 |---|---|---|---|---|---|---|---|---|
 | `acciones` (4) | todo | todo | - | - | - | - | - | - |
 | `autorizaciones` (4) | todo | todo | todo | - | - | - | - | - |
-| `caja` (8) | todo | todo | - | - | close, history, movements, open, view | - | - | - |
+| `caja` (9) | todo | todo salvo `dolares` | - | - | close, history, movements, open, view | - | - | - |
 | `categorias` (4) | todo | todo | - | view | - | - | - | - |
 | `cheques` (6) | todo | todo | - | - | - | - | - | - |
 | `clientes` (13) | todo | todo | configurecredit, consultbcra, create, deletedocs, export, managecreditlimits, rejectdocs, update, uploaddocs, verifydocs, view, viewdocs | create, deletedocs, rejectdocs, update, uploaddocs, verifydocs, view, viewdocs | view | - | - | view |
@@ -53,7 +55,7 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `tickets` (6) | todo | todo | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view | changestatus, create, update, view |
 | `usuarios` (6) | todo | assignroles, create, resetpassword, update, view | - | - | - | - | - | - |
 | `valoracionstock` (1) | todo | todo | - | - | - | - | - | todo |
-| `ventas` (13) | todo | todo | authorize, cancel, confirm, create, delete, editdraft, export, invoice, reject, requestexception, update, view | create, editdraft, requestexception, view | confirm, invoice, view | - | - | view |
+| `ventas` (14) | todo | todo salvo `pactardolares` | authorize, cancel, confirm, create, delete, editdraft, export, invoice, reject, requestexception, update, view | create, editdraft, requestexception, view | confirm, invoice, view | - | - | view |
 
 Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.update, configuracion.managepunitorio, configuracion.retroactivepunitorio, configuracion.recalcularscoringglobal, moneda.configure/activate/revalue, creditos.otorgardolarizado, mercadolibre.realmode`. Gerente, en los módulos que recibe en bloque, no recibe `ventas.discount`, `mora.config`, `precios.create/update/delete`, `clientes.delete`, `notascredito.linkfiscal`, `creditos.otorgardolarizado`. Resolver y eliminar tickets: solo SuperAdmin y Administrador. `ventas.discount` solo SuperAdmin hasta que se asigne a mano (decisión previa).
 
@@ -148,16 +150,16 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
-| AnularTraslado | POST | C:caja.view & M:caja.movements | Authorize() |
-| Declarar | POST | C:caja.view & M:caja.movements | Authorize() |
+| AnularTraslado | POST | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| Declarar | POST | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
 | Descartar | POST | C:caja.view & M:caja.movements | Authorize() |
-| Recibir | GET | C:caja.view & M:caja.movements | Authorize() |
-| Recibir | POST | C:caja.view & M:caja.movements | Authorize() |
-| RecibirTraslado | POST | C:caja.view & M:caja.movements | Authorize() |
-| RegistrarMovimiento | GET | C:caja.view & M:caja.movements | Authorize() |
-| RegistrarMovimiento | POST | C:caja.view & M:caja.movements | Authorize() |
-| Trasladar | GET | C:caja.view & M:caja.movements | Authorize() |
-| Trasladar | POST | C:caja.view & M:caja.movements | Authorize() |
+| Recibir | GET | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| Recibir | POST | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| RecibirTraslado | POST | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| RegistrarMovimiento | GET | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| RegistrarMovimiento | POST | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| Trasladar | GET | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
+| Trasladar | POST | C:caja.view & M:caja.movements & M:caja.dolares | Authorize() |
 
 ### CambiosPreciosController
 
@@ -302,6 +304,9 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | CrearVersionPunitorio | POST | C:configuracion.view & M:configuracion.managepunitorio & M:configuracion.viewpunitorio | Authorize() |
 | CreditoPersonal | GET | C:configuracion.view | Authorize() |
 | CreditoPersonal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
+| CreditosDolaresCondiciones | POST | C:configuracion.view & M:configuracion.update | Authorize() |
+| CreditosDolaresGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
+| CreditosDolaresPlan | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EditarMedioPagoGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EditarPlanGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EditarTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
@@ -404,17 +409,6 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | RegistrarPagoMultiple | POST | C:creditos.view & M:cobranzas.payinstallment | Authorize() |
 | Simular | GET | C:creditos.view | Authorize() |
 | SimularPlanVenta | GET | C:creditos.view | Authorize() |
-
-### CreditosDolaresController
-
-| Acción | HTTP | Permisos | Auth |
-|---|---|---|---|
-| AutorizarInstalacion | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
-| Condiciones | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
-| Global | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
-| Index | GET | C:creditos.configure | Authorize() |
-| Plan | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
-| RevocarInstalacion | POST | C:creditos.configure | Authorize(),Authorize(SuperAdmin) |
 
 ### CuentaPorPagarController
 

@@ -15,6 +15,15 @@ public static class CajaConstants
     /// Tolerancia para diferencias de arqueo (en pesos)
     /// </summary>
     public const decimal TOLERANCIA_DIFERENCIA = 0.01m;
+
+    /// <summary>Tolerancia del arqueo de dólares billete (D-6: separada de la de pesos; mismo valor por ahora, lo decide el propietario).</summary>
+    public const decimal TOLERANCIA_DIFERENCIA_DOLARES = 0.01m;
+
+    /// <summary>El arqueo en pesos tiene una diferencia que exige justificación.</summary>
+    public static bool HayDiferenciaPesos(decimal diferencia) => Math.Abs(diferencia) > TOLERANCIA_DIFERENCIA;
+
+    /// <summary>El arqueo en dólares tiene una diferencia que exige justificación (null = el cierre no arqueó dólares).</summary>
+    public static bool HayDiferenciaDolares(decimal? diferencia) => diferencia is { } d && Math.Abs(d) > TOLERANCIA_DIFERENCIA_DOLARES;
 }
 
 /// <summary>
@@ -205,7 +214,7 @@ public class CerrarCajaViewModel
     [Display(Name = "Diferencia")]
     public decimal Diferencia => MontoTotalReal - MontoEsperadoSistema;
 
-    public bool TieneDiferencia => Math.Abs(Diferencia) > CajaConstants.TOLERANCIA_DIFERENCIA;
+    public bool TieneDiferencia => CajaConstants.HayDiferenciaPesos(Diferencia);
 
     [StringLength(1000)]
     [Display(Name = "Justificación de Diferencia")]
@@ -219,7 +228,8 @@ public class CerrarCajaViewModel
     [Display(Name = "Detalle de Arqueo (billetes/monedas)")]
     public string? DetalleArqueo { get; set; }
 
-    // Fase 4.8: arqueo de DÓLARES BILLETE, independiente del de pesos. Obligatorio si la apertura tuvo dólares.
+    // Fase 4.8: arqueo de DÓLARES BILLETE, independiente del de pesos. Obligatorio si la apertura tuvo dólares; sin dólares esperados, un
+    // contado mayor que cero se registra como sobrante (L6).
     [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Los dólares contados deben estar entre 0 y 1.000.000")]
     [Display(Name = "Dólares contados (US$)")]
     [TheBuryProject.Validation.MontoSinAmbiguedad]

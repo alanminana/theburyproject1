@@ -29,7 +29,7 @@ namespace TheBuryProject.Services.Documentos
         private readonly IRelojComercial _reloj;
         private readonly ILogger<DocumentoService> _logger;
         private readonly IDocumentosEmitidosTracker? _tracker;
-        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _instalacion;
+        private readonly TheBuryProject.Services.Moneda.ICriteriosDolares? _criterios;
 
         public DocumentoService(
             AppDbContext context,
@@ -41,9 +41,9 @@ namespace TheBuryProject.Services.Documentos
             IRelojComercial reloj,
             ILogger<DocumentoService> logger,
             IDocumentosEmitidosTracker? tracker = null,
-            TheBuryProject.Services.Moneda.IInstalacionDolares? instalacion = null)
+            TheBuryProject.Services.Moneda.ICriteriosDolares? criterios = null)
         {
-            _instalacion = instalacion;
+            _criterios = criterios;
             _tracker = tracker;
             _context = context;
             _contextoBuilder = contextoBuilder;
@@ -91,7 +91,7 @@ namespace TheBuryProject.Services.Documentos
             // Fase 4.5 (C-12): un crédito en dólares no tiene textos legales aprobados. No se emite NINGÚN documento definitivo (contrato, pagaré, recibo):
             // queda registrado como no emitido, nunca obligatorio, y el flujo que disparó el evento (cobro u otorgamiento) no se revierte por esto.
             // Etapa 2: donde el criterio está abierto (laboratorio, o resuelto) sí se emiten, con su contexto en dólares y texto provisorio.
-            if (request.Contexto is null && !DocumentoContextoBuilder.DocumentosEnDolaresHabilitados(_instalacion)
+            if (request.Contexto is null && !DocumentoContextoBuilder.DocumentosEnDolaresHabilitados(_criterios)
                 && await EsOperacionDeCreditoEnDolaresAsync(request.Origen, ct))
             {
                 _logger.LogWarning("Evento documental {Evento}: operación de un crédito en dólares; no se emiten documentos (C-12).", evento);

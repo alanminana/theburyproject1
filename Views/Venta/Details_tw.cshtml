@@ -931,9 +931,8 @@
 
                 @* Fase 4.8: moneda COBRADA. Dólares billete que el cliente entregó por esta venta (la venta sigue en pesos). *@
                 @{
-                    var recepcionesDolares = CajaDolares.MotivoNoDisponible() is null
-                        ? await CajaDolares.ObtenerRecepcionesAsync(Model.Id, null)
-                        : new List<TheBuryProject.Models.Entities.MovimientoCajaDolares>();
+                    // Lo ya recibido se muestra siempre (consulta de la venta); recibir más exige caja.dolares (bloque de acciones).
+                    var recepcionesDolares = await CajaDolares.ObtenerRecepcionesAsync(Model.Id, null);
                 }
                 @if (recepcionesDolares.Count > 0)
                 {

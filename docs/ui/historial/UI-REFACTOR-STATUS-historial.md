@@ -3597,3 +3597,115 @@ pantallas cerradas: se propone al reabrir cada una.
 - `.bg-emerald-600.text-white` usa texto oscuro.
 - Medido en escritorio 1440 y celular 390 sobre las pantallas principales. NO VALIDADAS: modales, drawers, pestañas
   internas, Venta/Create (sin caja abierta), detalles y ediciones, vistas de impresión.
+
+## Dólares por permisos de módulo, cotizaciones, catálogo, venta/cotizador y caja (2026-12-19)
+
+Rama `task/dolar-permisos-integral`, sobre `main` 681a5393 (con `main` addea9cb, #424, incorporado). Retira la autorización general de la
+instalación (A10): las operaciones en dólares pasan a los permisos de cada módulo (`caja.dolares` y `ventas.pactardolares` son los únicos
+nuevos y nacen solo en SuperAdmin). Reabre por pedido explícito del propietario pantallas cerradas (Layout, Inventario, Listas de precio,
+Venta `Create`/`Edit`, Cotizador, Caja). Fuente funcional única: `docs/dolarizacion/permisos-y-configuracion.md`. No cambia ninguna
+fórmula monetaria; los equivalentes en dólares son de presentación y los calcula el servidor.
+
+**Cambios por superficie:**
+- Encabezado global (`_Layout`): cotizaciones oficial (la efectiva; «manual» si corresponde) y blue «informativo», compra y venta, fecha y
+  hora e indicador de desactualizada; «Sin cotización» si falta. `<details>` nativo sin JavaScript: chip con los valores desde 1280 px,
+  resumen con panel entre 640 y 1279 px, icono con panel por debajo de 640 px. Lee de la base con caché corta; nunca consulta a los
+  proveedores. El selector «Ver en» pasa al menú de usuario por debajo de 1536 px. Entre 640 y 1535 px el título de la pantalla ocupa
+  hasta dos renglones antes de cortarse.
+- Catálogo (también con filtro por categoría): columna «Equivalente US$» después del precio vigente, con un rótulo de la cotización usada;
+  sin cotización no hay columna y un aviso lo explica; con cotización vencida se marca «Desactualizada». En modo dolarizado reemplaza la
+  línea `Ref. US$` de la celda.
+- Listas de precio (`Precios`) y Fijar precio: equivalente `≈ US$` como dato secundario; los términos del glosario no se parten. El modal
+  de edición de producto no lo muestra a propósito (es carga de precio).
+- Configuración de pago › Crédito personal: sección «Créditos en dólares» en la subnavegación existente (habilitación global con motivo,
+  «admite dólares» por plan, tasa, gastos y financiación, historial); solo lectura sin `configuracion.update`. Los desplegables tienen
+  marcador de abierto/cerrado y las tarjetas de cada plan, el ancho de su contenido. Se retiró `/Configuracion/CreditosDolares`, su
+  pestaña y su entrada del menú.
+- Nueva Venta (`Create`/`Edit`): franja de monedas en el paso Pago (moneda de la venta, de cobro y de visualización); equivalentes `≈ US$`
+  por línea, total, descuento, recargo, armados y envío, que calcula el servidor. Pactar en dólares solo se ofrece con
+  `ventas.pactardolares` (y la preferencia de ver en dólares solo lo sugiere si está permitido); cobrar en dólares, solo con `caja.dolares`.
+- Ergonomía del asistente: encabezado en una fila (sin migas ni descripción fija); en el paso Cotizar, barra de avance fija de una fila
+  con el paso actual y el aviso junto al botón, que queda a la vista en todos los anchos; los totales embebidos vuelven al flujo.
+- Cotizador: `≈ US$` del total y de la cuota de cada plan; sin `ventas.pactardolares` no se ofrece la moneda del presupuesto. Cliente
+  registrado primero y contacto libre plegado (DNI y teléfono juntos), totales en el hueco de la columna de Productos, comparador más
+  denso; en angosto, «Ver guardadas» como botón de icono de 44 px con nombre accesible y el aviso y el mensaje en renglones propios.
+  Contraste de los textos secundarios, foco visible en la cantidad, texto de al menos 12 px y tildes.
+- Paso Cotizar y Cotizador: entre un 11 % y un 23 % más cortos en los anchos donde no entraban enteros, sin bajar el tamaño de texto
+  (medidas en la evidencia).
+- Cerrar caja (rediseño): indicadores por moneda, tarjetas de arqueo pesos | dólares, declaración opcional de dólares encontrados cuando no
+  se esperaban (`<details>`), barra de acción fija con el aviso de cierre irreversible. Diferencia en dólares en vivo con signo y tono por
+  moneda, todos los errores a la vez con foco en el primero y confirmación con ambas diferencias. El servidor exige y pega a su campo cada
+  error (también por POST directo), con el mismo texto que el cliente. Botones de 44 px en pantallas táctiles.
+- Historial, detalle del cierre y componente de dólares de Caja: clasifican con la tolerancia de cada moneda (chip por moneda en el
+  detalle). La apertura menciona la diferencia en dólares del último cierre.
+
+**Fases formales:** Nueva Venta y Cotizador: capturas «antes», evaluación heurística (Krug/Nielsen), crítica con el procedimiento de
+`impeccable critique` ejecutado a mano (la herramienta no permite invocar la skill), implementación con `modulo-ui-refactor` y Modern Web
+Guidance, QA, pulido y QA final; se aplicaron P1-1, P1-2 y los P2/P3 salvo los que son decisión del propietario. Cerrar caja: crítica
+(evaluación única, declarada), pulido de P2/P3 y QA final.
+
+**QA visual real:** copia propia de la base local, instancia aparte; cotización vigente, ausente y vencida (restaurada después).
+- Encabezado y catálogo: Chromium, Firefox y WebKit a 360, 390, 768, 1024, 1366, 1440 y 1920; después de incorporar #424, Chromium a 390,
+  768, 1366 y 1920 (encabezado en Venta y Producto con el panel abierto, sin cotización y vencida; títulos largos a 768, 1024 y 1366).
+- Cerrar caja: Chromium, Firefox y WebKit en los siete anchos tras el rediseño (sin dólares esperados con sobrante, con dólares esperados
+  con faltante, errores del cliente, confirmación y rechazo del servidor; Chromium también sin JavaScript); tras el pulido, Chromium a 390,
+  768, 1366 y 1920. El botón de cierre queda a la vista sin desplazar en todos los anchos.
+- Nueva Venta y Cotizador: Chromium a 390, 768, 1366 y 1920: sin desborde, consola limpia, foco nunca tapado por la barra fija, flujo con
+  cliente obligatorio y contacto libre.
+- Crédito personal «Créditos en dólares» (Administrador de solo lectura y SuperAdmin con formularios), Listas de precio, Fijar precio y
+  Confirmación con cobro en dólares y mixto (importes correctos, sin guardar): Chromium a 390, 768, 1366 y 1920.
+- axe (WCAG 2.2 AA): sin violaciones en Cerrar caja, Crédito personal, Confirmación con cobro en dólares, catálogo y encabezado con el
+  panel; en Venta y Cotizador solo `aria-conditional-attr` de `tr.parent`, preexistente.
+- Firefox y WebKit de lo cambiado después de incorporar #424 quedan para la corrida única de CI (pruebas proporcionales, pedido del
+  propietario).
+Evidencia y medidas: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\`.
+
+**No validadas en esta corrida (validadas el 2026-12-20, ver abajo):** pacto en dólares (VP-05) y créditos en dólares (C-12), que siguen
+cerrados fuera del laboratorio; catálogo en modo dolarizado; `e2e/cotizacion-conversion.spec.js` (sin las cotizaciones sembradas).
+
+**Limitaciones conocidas:**
+- Cerrar caja sin JavaScript no muestra la justificación en pesos (igual que en `main`).
+- A 768 px un título con un código largo sin espacios (por ejemplo «Confirmar E2EDESCPERM-0001») todavía se corta.
+- Radios de «Moneda de cobro» con el acento del navegador y contador de notificaciones del layout a 10 px (componentes sin cambios en la
+  tanda).
+- `floating-ticket-action.js` no reacciona a cambios de layout sin desplazamiento (preexistente; la barra del paso Cotizar le deja lugar).
+- Cinco formateadores de dólares locales sin migrar a `TheBury.formatUsd` (se migran al intervenir cada pantalla).
+- Pruebas e2e frágiles a 390 px, preexistentes (el CI corre a 1366): T9 de `cotizacion-simulador.spec.js` (el grupo de planes sin el mejor
+  precio arranca plegado) y el filtro por categoría de `venta-create-nombres-accesibles.spec.js` (en móvil los filtros arrancan plegados).
+
+**Decisiones del propietario (resueltas el 2026-12-20):** se conservan los dos caminos para terminar desde el paso Cotizar y la tolerancia
+de 0,01 en cada moneda; `caja.dolares` y `ventas.pactardolares` siguen solo en SuperAdmin (D-1: se delegan desde Seguridad → Roles); el
+preflight se corre antes de cada despliegue (previsualización de aceptación: GO). Se implementaron las otras cuatro (abajo).
+
+### Ajustes del 2026-12-20 (decisiones del propietario)
+
+- **Franja del paso Cotizar:** la barra «Paso 1 · Cotizar / Siguiente: Cliente» era sticky dentro del panel y en posiciones intermedias de
+  desplazamiento tapaba en parte campos y botones (hasta el 99 % de un control a 1366 y 1920). Ahora es una franja al pie de la columna
+  del layout (que no se desplaza) y `<main>` le reserva su alto: medido a 390, 768, 1366 y 1920, ninguna posición deja un control debajo y
+  el foco nunca queda tapado. Va después de `#step-panel-cotizar` (contenedor de consultas) y solo existe en Create; se oculta en los demás
+  pasos y le deja su esquina al botón flotante de incidencias por encima de 1400 px.
+- **Cotizador con la estética del ERP:** Hanken Grotesk, acento lima con tinta oscura y botones de 44 px como `.btn-erp-*` (antes Inter,
+  menta y 40 px del mockup). El lima queda para la acción principal, el foco y la selección; lo informativo usa el azul de estado; el avatar
+  del cliente y el rótulo «Total a cobrar» pasan a neutros. Contraste de los textos tocados ≥ 6,5:1. Solo CSS.
+- **«Contar por denominación» dentro de Cerrar caja:** la calculadora del detalle de la caja pasa a un parcial y un script compartidos
+  (`_ConteoDenominaciones`, `caja-conteo-denominaciones.js`; sin código duplicado). En Cerrar caja va plegada bajo el efectivo;
+  «Usar como efectivo contado» copia el total, recalcula la diferencia, se pliega y devuelve el foco al campo, y deja el desglose en
+  «Detalle del arqueo» solo si está vacío o conserva el suyo. Sus campos no pertenecen al formulario de cierre (`form=` a uno vacío):
+  no se envían ni lo validan, y Enter pasa al campo siguiente.
+- **Confirmación del cierre exacto:** también el cierre sin diferencias pide confirmar el cierre irreversible, con lo contado en cada moneda.
+
+Fases formales: evaluación y crítica con el procedimiento de `impeccable` ejecutado a mano (la herramienta no permite invocar la skill),
+pulido (tras la crítica: azul informativo y avatar neutro, que tomaban el lima) y QA final. QA en Chromium a 390, 768, 1366 y 1920 sobre
+una copia propia: sondeo de superposición antes/después, medidas del paso Cotizar y del Cotizador (mismas alturas que antes del ajuste),
+contraste, axe sin violaciones nuevas (solo `aria-conditional-attr` de `tr.parent`, igual que en `main`), consola limpia, sin desborde. En
+Cerrar caja la confirmación del cierre exacto se abrió y se canceló (no se cerró ninguna caja). Harness: `caja-conteo-denominaciones` (4) y
+`caja-cerrar-centavos` (5); e2e de Venta y Cotizador en la base sembrada como el CI, con el código de la rama (detalle en
+`docs/e2e-omitidos-clasificacion.md` §4).
+
+**Validación en laboratorio (copia descartable de `TheBuryDolar_f5`, código de la tanda):** catálogo dolarizado en 4 anchos (con filtro por
+categoría, precios intactos); venta pactada en dólares con cobro en billetes y mixto, y presupuesto en dólares; sin `ventas.pactardolares` o
+sin `caja.dolares` la opción no se ofrece y el POST manipulado se rechaza sin efectos; configuración de créditos en dólares con y sin
+`configuracion.update` y otorgamiento de un crédito en dólares (cuotas = capital + interés). Todo pasa; la base original se restauró con
+los conteos iniciales. Defectos preexistentes registrados (no de la tanda, iguales en `main`): la Confirmación de una venta en dólares de
+cobro inmediato ofrece «Confirmar sin facturar», que el servidor rechaza; la ayuda del cobro dice «la venta sigue en pesos» en una venta
+pactada en dólares. Informe: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\LAB-VALIDACION.md`.

@@ -12,18 +12,12 @@ namespace TheBuryProject.ViewComponents
         private const int CantidadConversiones = 10;
 
         private readonly IConversionMonetariaService _conversiones;
-        private readonly ICompuertaDolarizacion _compuerta;
-        private readonly AppDbContext _context;
         private readonly ICapacidadAuditoriaService _capacidad;
 
-        public DolarizacionViewComponent(
-            IConversionMonetariaService conversiones, ICompuertaDolarizacion compuerta, AppDbContext context,
-            ICapacidadAuditoriaService capacidad)
+        public DolarizacionViewComponent(IConversionMonetariaService conversiones, ICapacidadAuditoriaService capacidad)
         {
             _capacidad = capacidad;
             _conversiones = conversiones;
-            _compuerta = compuerta;
-            _context = context;
         }
 
         public async Task<IViewComponentResult> InvokeAsync(EstadoDolar estado) =>
@@ -31,7 +25,6 @@ namespace TheBuryProject.ViewComponents
                 estado.Configuracion,
                 estado.Efectiva,
                 await _conversiones.ObtenerHistorialAsync(CantidadConversiones, HttpContext.RequestAborted),
-                _compuerta.MotivoDeBloqueo(_context),
                 await _capacidad.ComprobarAsync(HttpContext.RequestAborted)));
     }
 

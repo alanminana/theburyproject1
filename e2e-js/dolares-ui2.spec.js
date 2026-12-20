@@ -33,7 +33,8 @@ const VISTAS = [
     ['Views/CajaDolares/Recibir_tw.cshtml', 2],
     ['Views/CajaDolares/RegistrarMovimiento_tw.cshtml', 1],
     ['Views/CajaDolares/Trasladar_tw.cshtml', 1],
-    ['Views/CreditosDolares/Index_tw.cshtml', 5],
+    // Tanda de permisos de dólares: la configuración de créditos en dólares vive en Crédito personal (sección s8); sin la autorización A10.
+    ['Views/ConfiguracionPago/_CreditosDolares.cshtml', 3],
     ['Views/DiferenciasCambio/Index_tw.cshtml', 2],
 ];
 

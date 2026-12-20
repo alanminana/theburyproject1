@@ -20,15 +20,18 @@ namespace TheBuryProject.Tests.Concurrency;
 // La recepción, la declaración del cobro en dólares (D48-04) y el cierre toman el MISMO bloqueo de la apertura. Se verifica que:
 //  * con el cierre en curso, la recepción espera y se rechaza sin dejar nada (ni egreso en pesos ni dólares);
 //  * con la recepción en vuelo, el cierre espera e incorpora el cambio en pesos y los dólares;
-//  * con una declaración en vuelo, el cierre espera y se rechaza: no se cierra con un cobro en dólares pendiente.
+//  * con una declaración en vuelo, el cierre espera y se rechaza: no se cierra con un cobro en dólares pendiente;
+//  * con un movimiento manual en dólares en vuelo, el cierre espera e incorpora esos dólares al arqueo (L6);
+//  * un sobrante de dólares sin dólares esperados cierra con el arqueo completo (CK_CierresCaja_ArqueoDolares en SQL Server real, L6).
 // Mismo gate que el resto del harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL con catálogo «qa_fin_conc*». Catálogo propio «<base>_usdrec».
 // Un deadlock, un timeout o una operación colgada nunca cuentan como rechazo ni como PASS.
 // ---------------------------------------------------------------------------------------------
 
 /// <summary>Caja en dólares abierta en el arnés (fuera del laboratorio la compuerta real la cierra por código).</summary>
-internal sealed class CompuertaDolarizacionAbierta : ICompuertaDolarizacion
+internal sealed class CompuertaDolarizacionAbierta : IPermisosDolares
 {
-    public string? MotivoDeBloqueo(AppDbContext context) => null;
+    public string? MotivoSinCajaDolares() => null;
+    public string? MotivoSinPactarDolares() => null;
 }
 
 public sealed class CajaDolaresRecepcionSqlHostFixture : ConcSqlHostFixture
@@ -37,8 +40,8 @@ public sealed class CajaDolaresRecepcionSqlHostFixture : ConcSqlHostFixture
 
     protected override void ConfigurarServicios(IServiceCollection services)
     {
-        services.RemoveAll<ICompuertaDolarizacion>();
-        services.AddSingleton<ICompuertaDolarizacion, CompuertaDolarizacionAbierta>();
+        services.RemoveAll<IPermisosDolares>();
+        services.AddSingleton<IPermisosDolares, CompuertaDolarizacionAbierta>();
     }
 }
 
@@ -317,5 +320,63 @@ public class CajaDolaresRecepcionVsCierreSqlServerTests : IClassFixture<CajaDola
         Assert.Contains("cobros en dólares billete sin completar", resCierre);
         Assert.False(foto.Cerrada);
         Assert.Equal(1, foto.Declaraciones);
+    }
+
+    [SqlServerConcFact(DisplayName = "SQL SERVER EFIMERO [USD-REC-04]: CierreDuranteUnMovimientoManualEnDolaresEnVuelo_EsperaEIncorporaLosDolares")]
+    [Trait("Categoria", "SqlServerRegresion")]
+    public async Task CierreDuranteUnMovimientoManualEnDolaresEnVuelo_EsperaEIncorporaLosDolares()
+    {
+        var e = await SembrarAsync();
+        var plan = Compuerta("manual-usd/en-vuelo", "INSERT INTO [MovimientosCajaDolares]");
+        Task<string>? cierre = null, manual = null;
+        bool bloqueado;
+        try
+        {
+            manual = Task.Run(() => EjecutarAsync(plan, async sp =>
+                (await sp.GetRequiredService<ICajaDolaresService>().RegistrarManualAsync(new MovimientoDolaresManual(e.AperturaId,
+                    TipoMovimientoCaja.Ingreso, ConceptoMovimientoCaja.DepositoEfectivo, 20m, "QA conc", null, null, Guid.NewGuid()),
+                    ConcCurrentUser.Usuario)).Id));
+            Assert.True(await LlegoALaCompuertaAsync(plan, manual), "El movimiento manual en dólares no llegó a la compuerta.");
+            cierre = CerrarAsync(e.AperturaId, efectivo: Fondo + TotalVenta, dolares: 20m);
+            bloqueado = await QuedaBloqueadaAsync(cierre);
+        }
+        finally
+        {
+            plan.Release.TrySetResult();
+        }
+
+        var resManual = await ResultadoAsync("manual", manual!, plan);
+        var resCierre = await ResultadoAsync("cierre", cierre!, plan);
+        var foto = await FotoAsync(e);
+        _out.WriteLine($"[USD-REC-04] bloqueado={bloqueado} manual={resManual} cierre={resCierre} foto={foto}");
+
+        Assert.True(bloqueado, "El cierre no esperó al movimiento manual en dólares en vuelo.");
+        NoEsFalloDeInfraestructura("manual", resManual);
+        NoEsFalloDeInfraestructura("cierre", resCierre);
+        Assert.StartsWith("OK(", resManual);
+        Assert.StartsWith("OK(", resCierre);
+        Assert.True(foto.Cerrada);
+        Assert.Equal((0m, 20m, 0m, 20m, 20m, 0m), (foto.Cierre!.ArqueoDolaresInicial, foto.Cierre.ArqueoDolaresIngresos, foto.Cierre.ArqueoDolaresEgresos,
+            foto.Cierre.ArqueoDolaresEsperado, foto.Cierre.ArqueoDolaresContado, foto.Cierre.ArqueoDolaresDiferencia));
+        Assert.Null(foto.Cierre.ArqueoDolaresJustificacion);
+    }
+
+    [SqlServerConcFact(DisplayName = "SQL SERVER EFIMERO [USD-REC-05]: Cierre_SobranteDeDolaresSinDolaresEsperados_CumpleElCheckDelArqueo")]
+    [Trait("Categoria", "SqlServerRegresion")]
+    public async Task Cierre_SobranteDeDolaresSinDolaresEsperados_CumpleElCheckDelArqueo()
+    {
+        var e = await SembrarAsync();
+
+        var resCierre = await ResultadoAsync("cierre", CerrarAsync(e.AperturaId, efectivo: Fondo + TotalVenta, dolares: 50m));
+        var foto = await FotoAsync(e);
+        _out.WriteLine($"[USD-REC-05] cierre={resCierre} foto={foto}");
+
+        NoEsFalloDeInfraestructura("cierre", resCierre);
+        Assert.StartsWith("OK(", resCierre);
+        Assert.True(foto.Cerrada);
+        Assert.Equal((0m, 0m, 0m, 0m, 50m, 50m), (foto.Cierre!.ArqueoDolaresInicial, foto.Cierre.ArqueoDolaresIngresos, foto.Cierre.ArqueoDolaresEgresos,
+            foto.Cierre.ArqueoDolaresEsperado, foto.Cierre.ArqueoDolaresContado, foto.Cierre.ArqueoDolaresDiferencia));
+        Assert.Equal("QA conc (diferencia esperada por la carrera)", foto.Cierre.ArqueoDolaresJustificacion);
+        Assert.False(foto.Cierre.TieneDiferencia);
     }
 }

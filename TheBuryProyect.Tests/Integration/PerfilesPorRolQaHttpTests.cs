@@ -165,6 +165,9 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
         new object[] { "creditos.otorgardolarizado", Array.Empty<string>() },
         // Control del modo real de Mercado Libre (D2): activar o desactivar el modo real es solo de SuperAdmin; se asigna a mano.
         new object[] { "mercadolibre.realmode", Array.Empty<string>() },
+        // Tanda de permisos de dólares (D-1): operar dólares billete y pactar en dólares nacen solo en SuperAdmin; se asignan a mano.
+        new object[] { "caja.dolares", Array.Empty<string>() },
+        new object[] { "ventas.pactardolares", Array.Empty<string>() },
     };
 
     [Theory]
@@ -206,8 +209,10 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
             "configuracion.retroactivepunitorio", "configuracion.recalcularscoringglobal",
             // Dolarización fase 1: valor restrictivo por defecto, pendiente de aprobación del propietario (D-12).
             "moneda.configure",
-            // D-13: activar y revertir es solo de SuperAdmin; aplicar la cotización nace igual de restringido.
+            // D-13: activar y revertir nace solo en SuperAdmin (desde la tanda de permisos de dólares lo gobierna el permiso, sin rol extra).
             "moneda.activate", "moneda.revalue",
+            // Tanda de permisos de dólares (D-1): operar dólares billete y pactar en dólares se asignan a mano.
+            "caja.dolares", "ventas.pactardolares",
             // Fase 4.5 (C-15): otorgar créditos en dólares es un permiso específico que se asigna a mano.
             "creditos.otorgardolarizado",
             // Control del modo real de Mercado Libre (D2): solo SuperAdmin; Administrador vuelve a simulación con mercadolibre.config (D1).

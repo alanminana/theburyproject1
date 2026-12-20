@@ -66,7 +66,6 @@ namespace TheBuryProject.ViewModels
         ConfiguracionMoneda Configuracion,
         CotizacionEfectiva Consultada,
         IReadOnlyList<ConversionMonetaria> Conversiones,
-        string? BloqueoDeInstalacion,
         TheBuryProject.Services.Moneda.CapacidadAuditoria? Capacidad = null);
 
     public sealed class PreciosDolaresViewModel

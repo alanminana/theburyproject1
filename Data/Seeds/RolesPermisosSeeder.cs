@@ -129,7 +129,11 @@ public static class RolesPermisosSeeder
                 ("Editar borradores propios", "editdraft", 12),
                 // Fase 4.9: confirmar y cobrar una venta preparada desde la pantalla de confirmación de solo lectura, con turno propio, sin crear ni
                 // editar ventas (facturar sigue exigiendo ventas.invoice). ventas.create conserva la facultad de confirmar.
-                ("Confirmar y cobrar", "confirm", 13)
+                ("Confirmar y cobrar", "confirm", 13),
+                // Tanda de permisos de dólares (2026-12-19): elegir la moneda comercial en dólares en una venta o un presupuesto (pacto USD). Solo
+                // SuperAdmin por defecto (ni Administrador ni Gerente lo reciben en bloque). Confirmar una venta ya pactada no lo exige (sigue
+                // ventas.confirm, circuito Vendedor → Cajero → Gerente). El criterio fiscal VP-05 sigue cerrando fuera del laboratorio.
+                ("Pactar en dólares", "pactardolares", 14)
             }),
             ("Cotizaciones", "cotizaciones", "Ventas", "bi-file-text", 21, new List<(string, string, int)>
             {
@@ -288,7 +292,11 @@ public static class RolesPermisosSeeder
                 ("Ver Historial", "history", 5),
                 ("Crear", "create", 6),
                 ("Editar", "update", 7),
-                ("Eliminar", "delete", 8)
+                ("Eliminar", "delete", 8),
+                // Tanda de permisos de dólares (2026-12-19): operar DÓLARES BILLETE (fondo inicial, recibir, cobro USD/mixto, movimientos, traslados,
+                // declarar un cobro). Solo SuperAdmin por defecto. El arqueo en dólares del cierre (caja.close), descartar un cobro declarado
+                // (caja.movements) y el reembolso de una devolución (devoluciones.complete) NO lo exigen: nunca bloquea cerrar ni devolver.
+                ("Operar dólares billete", "dolares", 9)
             }),
 
             // AUTORIZACIONES
@@ -372,7 +380,8 @@ public static class RolesPermisosSeeder
                 ("Actualizar cotización", "updaterate", 2),
                 // Fuente, frecuencia y límites de la actualización: solo SuperAdmin por defecto (como configuracion.update).
                 ("Configurar", "configure", 3),
-                // D-13: activar y revertir la dolarización exige además el rol SuperAdmin.
+                // D-13 (ajustada 2026-12-19): activar y revertir la dolarización exige este permiso (antes, además, el rol SuperAdmin). Solo
+                // SuperAdmin lo tiene por defecto; se delega desde Seguridad > Roles. Motivo y auditoría obligatorios.
                 ("Activar o revertir dolarización", "activate", 4),
                 ("Aplicar cotización a precios", "revalue", 5)
             }),
@@ -544,6 +553,8 @@ public static class RolesPermisosSeeder
                 "moneda.configure", "moneda.activate", "moneda.revalue",
                 // Fase 4.5 (C-15): otorgar créditos en dólares se asigna a mano; nadie más que SuperAdmin lo tiene por defecto.
                 "creditos.otorgardolarizado",
+                // Tanda de permisos de dólares: operar dólares billete y pactar en dólares se asignan a mano (D-1).
+                "caja.dolares", "ventas.pactardolares",
                 // D2: el modo real de Mercado Libre lo cambia solo SuperAdmin por defecto; se asigna a mano desde Seguridad > Roles.
                 "mercadolibre.realmode"
             });
@@ -575,7 +586,9 @@ public static class RolesPermisosSeeder
                     // P-02 / P3: el vínculo con la NC fiscal externa no entra en el grant en bloque del módulo «notascredito».
                     "notascredito.linkfiscal",
                     // Fase 4.5 (C-15): otorgar créditos en dólares no entra en el grant en bloque de «creditos».
-                    "creditos.otorgardolarizado"
+                    "creditos.otorgardolarizado",
+                    // Tanda de permisos de dólares (D-1): pactar en dólares no entra en el grant en bloque de «ventas».
+                    "ventas.pactardolares"
                 });
 
             // Documentos: gestiona plantillas y reglas, pero no los tipos documentales (alta/baja de clases de documento).

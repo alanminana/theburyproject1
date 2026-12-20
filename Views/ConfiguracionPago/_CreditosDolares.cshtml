@@ -1,0 +1,169 @@
+@model TheBuryProject.Services.Moneda.EstadoHabilitacionDolares
+@using System.Globalization
+@*
+    Sección «Créditos en dólares» (s8) de Crédito personal. Tanda de permisos de dólares (D-2): reemplaza a la página retirada
+    /Configuracion/CreditosDolares. Ver es parte de Configuración (configuracion.view); cambiar exige configuracion.update, que el servidor
+    vuelve a verificar, con motivo y auditoría. Habilitar el otorgamiento no abre lo que tiene un criterio legal pendiente (C-12): la compuerta
+    lo informa abajo. Deshabilitar nunca impide cobrar los créditos en dólares ya otorgados.
+*@
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    var puedeEditar = User.TienePermiso("configuracion", "update");
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", cultura);
+    string Cuotas(int n) => $"{n} cuota{(n == 1 ? "" : "s")}";
+    var listos = Model.Planes.Count(p => p.Activo && p.PermiteDolares && p.TasaMensualUsd != null);
+    var activos = Model.Planes.Count(p => p.Activo);
+}
+
+<section id="s8" class="cp-section" data-creditos-dolares aria-labelledby="s8-titulo">
+    <div class="cp-head">
+        <div class="min-w-0">
+            <h2 id="s8-titulo" class="text-lg font-semibold text-white">Créditos en dólares</h2>
+            <p class="text-sm text-slate-400 mt-0.5">
+                Otorgamiento de créditos nuevos referenciados en dólares: la deuda queda en US$ y se cobra en pesos al dólar oficial comprador del día.
+                Deshabilitar nunca impide cobrar los ya otorgados. Cada cambio pide un motivo y queda auditado.
+            </p>
+        </div>
+    </div>
+
+    <div class="cp-usd-estado">
+        <div class="cp-card">
+            <p class="cp-label">Otorgamiento</p>
+            <span class="cp-pill @(Model.GlobalHabilitado ? "cp-pill-green" : "cp-pill-amber")" data-global="@Model.GlobalHabilitado.ToString().ToLowerInvariant()">
+                @(Model.GlobalHabilitado ? "Habilitado" : "Deshabilitado")
+            </span>
+        </div>
+        <div class="cp-card">
+            <p class="cp-label">Planes listos</p>
+            <p class="text-sm font-semibold text-white" data-planes-listos="@listos">@listos de @activos @(activos == 1 ? "plan activo admite" : "planes activos admiten") dólares con tasa</p>
+        </div>
+        <div class="cp-card cp-usd-compuerta @(Model.MotivoCompuertaOtorgar is null ? "is-ok" : "is-aviso")">
+            <p class="cp-label">Para otorgar hoy</p>
+            <p class="text-sm font-semibold @(Model.MotivoCompuertaOtorgar is null ? "text-emerald-300" : "text-amber-200")" data-compuerta>
+                @(Model.MotivoCompuertaOtorgar ?? "Disponible")
+            </p>
+        </div>
+    </div>
+    <p class="cp-hint mb-4">
+        Quien otorga necesita además el permiso «Créditos → Otorgar en dólares» (Seguridad → Roles) y un plan activo que admita dólares con su tasa cargada.
+    </p>
+
+    @if (puedeEditar)
+    {
+        <div class="cp-card mb-4">
+            <form method="post" data-prevent-double-submit asp-action="CreditosDolaresGlobal" asp-controller="ConfiguracionPago" class="cp-usd-global" data-form-global>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="habilitar" value="@((!Model.GlobalHabilitado).ToString().ToLowerInvariant())" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div class="cp-usd-motivo">
+                    <label class="cp-label" for="usd-motivo-global">Motivo para @(Model.GlobalHabilitado ? "deshabilitar" : "habilitar") el otorgamiento</label>
+                    <input id="usd-motivo-global" name="motivo" required minlength="5" maxlength="300" autocomplete="off" class="cp-field" aria-describedby="usd-motivo-global-ayuda" />
+                    <p id="usd-motivo-global-ayuda" class="cp-hint">Queda registrado con tu usuario y la fecha.</p>
+                </div>
+                <button type="submit" class="@(Model.GlobalHabilitado ? "btn-erp-warning" : "btn-erp-primary") cp-usd-accion">
+                    @(Model.GlobalHabilitado ? "Deshabilitar el otorgamiento" : "Habilitar el otorgamiento")
+                </button>
+            </form>
+        </div>
+    }
+
+    <div class="cp-card mb-4">
+        <h3 class="text-sm font-semibold text-white">Planes y condiciones en dólares</h3>
+        <p class="cp-hint mb-3">
+            Independientes de las de pesos, que no cambian. La tasa es el recargo total del plan sobre el capital en US$ (la misma fórmula que en pesos);
+            sin tasa el plan no otorga en dólares. Los gastos se cargan en pesos y, si se financian, se convierten una sola vez a la cotización de origen.
+            Un cambio no altera los créditos ya otorgados.
+        </p>
+        @if (Model.Planes.Count == 0)
+        {
+            <p class="text-sm text-slate-400">No hay planes de crédito personal configurados.</p>
+        }
+        else
+        {
+            <ul class="cp-usd-planes" role="list" data-planes>
+                @foreach (var plan in Model.Planes)
+                {
+                    <li class="cp-usd-plan" data-plan-id="@plan.Id" data-plan-condiciones="@plan.Id">
+                        <div class="cp-usd-plan-fila">
+                            <span class="cp-usd-plan-nombre">@Cuotas(plan.CantidadCuotas)</span>
+                            <span class="cp-pill @(plan.Activo ? "cp-pill-green" : "")">@(plan.Activo ? "Activo" : "Inactivo")</span>
+                            <span class="cp-pill @(plan.PermiteDolares ? "" : "cp-pill-amber")" data-permite="@plan.PermiteDolares.ToString().ToLowerInvariant()">@(plan.PermiteDolares ? "Admite US$" : "Sin US$")</span>
+                            <span class="cp-usd-dato" data-tasa-usd><span class="cp-usd-dato-rotulo">Tasa</span> @(plan.TasaMensualUsd is { } tasaUsd ? tasaUsd.ToString("0.####", cultura) + " %" : "sin configurar")</span>
+                            <span class="cp-usd-dato" data-gastos-usd>
+                                <span class="cp-usd-dato-rotulo">Gastos</span>
+                                @if (plan.GastosAdministrativosDolares is { } gastosPlan)
+                                {
+                                    <span class="whitespace-nowrap">$&nbsp;@gastosPlan.ToString("N2", cultura)</span>
+                                    <span class="text-slate-400">@(plan.FinanciarGastosDolares ? "· financiados" : "· solo declarados")</span>
+                                }
+                                else
+                                {
+                                    <span>sin gastos</span>
+                                }
+                            </span>
+                        </div>
+                        @if (puedeEditar)
+                        {
+                            <details class="cp-usd-editar">
+                                <summary>Cambiar el plan de @Cuotas(plan.CantidadCuotas)</summary>
+                                <div class="cp-usd-forms">
+                                    <form method="post" data-prevent-double-submit asp-action="CreditosDolaresPlan" asp-controller="ConfiguracionPago" asp-route-id="@plan.Id" class="cp-usd-form" data-form-plan>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="permiteDolares" value="@((!plan.PermiteDolares).ToString().ToLowerInvariant())" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <p class="cp-usd-form-titulo">@(plan.PermiteDolares ? "Dejar de admitir dólares" : "Admitir dólares")</p>
+                                        <div>
+                                            <label class="cp-label" for="usd-motivo-plan-@plan.Id">Motivo</label>
+                                            <input id="usd-motivo-plan-@plan.Id" name="motivo" required minlength="5" maxlength="300" autocomplete="off" class="cp-field" />
+                                        </div>
+                                        <button type="submit" class="btn-erp-secondary btn-erp-sm cp-usd-accion">@(plan.PermiteDolares ? "Quitar dólares" : "Admitir dólares")</button>
+                                    </form>
+                                    <form method="post" data-prevent-double-submit asp-action="CreditosDolaresCondiciones" asp-controller="ConfiguracionPago" asp-route-id="@plan.Id" class="cp-usd-form cp-usd-cond" data-form-condiciones>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <p class="cp-usd-form-titulo">Condiciones en dólares</p>
+                                        <div>
+                                            <label class="cp-label" for="usd-tasa-@plan.Id">Tasa en US$ (%)</label>
+                                            <input id="usd-tasa-@plan.Id" name="tasaMensualUsd" inputmode="decimal" autocomplete="off" class="cp-field" value="@(plan.TasaMensualUsd?.ToString("0.####", cultura))" />
+                                        </div>
+                                        <div>
+                                            <label class="cp-label" for="usd-gastos-@plan.Id">Gastos (ARS $)</label>
+                                            <input id="usd-gastos-@plan.Id" name="gastosAdministrativosDolares" inputmode="decimal" autocomplete="off" class="cp-field" value="@(plan.GastosAdministrativosDolares?.ToString("0.00", cultura))" />
+                                        </div>
+                                        <label class="cp-usd-check">
+                                            <input type="checkbox" name="financiarGastos" value="true" @(plan.FinanciarGastosDolares ? "checked" : "") />
+                                            Financiar los gastos
+                                        </label>
+                                        <div class="cp-usd-cond-motivo">
+                                            <label class="cp-label" for="usd-motivo-cond-@plan.Id">Motivo</label>
+                                            <input id="usd-motivo-cond-@plan.Id" name="motivo" required minlength="5" maxlength="300" autocomplete="off" class="cp-field" />
+                                        </div>
+                                        <button type="submit" class="btn-erp-secondary btn-erp-sm cp-usd-accion">Guardar condiciones</button>
+                                    </form>
+                                </div>
+                            </details>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <details class="cp-card cp-usd-historial">
+        <summary>Últimos cambios <span class="text-slate-400">(@Model.Historial.Count)</span></summary>
+        @if (Model.Historial.Count == 0)
+        {
+            <p class="mt-2 text-sm text-slate-400">Todavía no hubo cambios.</p>
+        }
+        else
+        {
+            <ul class="mt-2 space-y-1.5 text-sm text-slate-300" role="list" data-historial>
+                @foreach (var e in Model.Historial)
+                {
+                    <li><span class="text-slate-400">@Fecha(e.FechaUtc) · @e.Usuario:</span> @e.Detalle</li>
+                }
+            </ul>
+        }
+    </details>
+</section>

@@ -31,7 +31,8 @@
     background: var(--pal-neutral-800);
 }
 
-.moneda-vis__opcion[aria-pressed="true"] {
+.moneda-vis__opcion[aria-pressed="true"],
+.moneda-vis__opcion[aria-checked="true"] {
     color: var(--pal-on-accent);
     background: var(--pal-accent-600);
 }
@@ -60,10 +61,13 @@
     cursor: help;
 }
 
-/* Hasta 640px (breakpoint sm) el selector va en el menú de usuario; desde ahí, en el encabezado. */
+/* Por debajo de 1536px el selector va en el menú de usuario; desde ahí, en el encabezado. */
 .moneda-vis--menu {
+    margin-top: 0.375rem;
+}
+
+.moneda-vis--menu > .moneda-vis {
     display: flex;
-    margin-top: 0.5rem;
     width: 100%;
 }
 
@@ -83,25 +87,34 @@
     background: transparent;
 }
 
-[data-user-menu] #user-menu-panel form.moneda-vis--menu .moneda-vis__opcion[aria-pressed="true"] {
+[data-user-menu] #user-menu-panel form.moneda-vis--menu .moneda-vis__opcion[aria-checked="true"] {
     color: var(--pal-on-accent);
     background: var(--pal-accent-600);
 }
 
-@media (max-width: 639.98px) {
+/* Desde la tanda de permisos de dólares el selector está siempre disponible y comparte el header con las cotizaciones:
+   por debajo de 1536 px (con el menú lateral fijo y el botón «¿Cómo funciona?» el título quedaba sin espacio) vive en el
+   menú de usuario. */
+@media (max-width: 1535.98px) {
     .moneda-vis--encabezado {
         display: none;
     }
 }
 
-@media (min-width: 640px) {
-    .moneda-vis--menu {
+@media (min-width: 1536px) {
+    .moneda-vis-menu {
         display: none;
     }
 }
 
+/* Sin selector disponible no queda el rótulo suelto en el menú. */
+.moneda-vis-menu:not(:has(form)) {
+    display: none;
+}
+
 @media print {
-    .moneda-vis {
+    .moneda-vis--encabezado,
+    .moneda-vis--menu {
         display: none;
     }
 }

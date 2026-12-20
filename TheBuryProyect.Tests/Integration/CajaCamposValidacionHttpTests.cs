@@ -310,4 +310,43 @@ public class CajaCamposValidacionHttpTests : IClassFixture<CustomWebApplicationF
 
         Assert.True(await CerrarAsync(aperturaId, f => { }));
     }
+
+    // L6: sin dólares en el turno, declarar dólares contados es un sobrante. Por POST directo y sin justificar, las dos diferencias
+    // (pesos y dólares) vuelven pegadas a su campo en la misma respuesta y la caja sigue abierta; justificadas, cierra con el arqueo completo.
+    [Fact]
+    public async Task Cerrar_DolaresEncontradosSinJustificar_InformaCadaErrorEnSuCampo_YNoCierra()
+    {
+        var aperturaId = await SembrarAperturaAbiertaAsync();
+        var client = _factory.CreateAuthenticatedClient();
+        var campos = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await TokenAsync(client),
+            ["AperturaCajaId"] = aperturaId.ToString(),
+            ["EfectivoContado"] = "900",
+            ["ChequesContados"] = "0",
+            ["ValesContados"] = "0",
+            ["DolaresContados"] = "40",
+        };
+
+        var resp = await client.PostAsync("/Caja/Cerrar", new FormUrlEncodedContent(campos));
+        var html = await resp.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Matches("data-valmsg-for=\"JustificacionDiferencia\"[^>]*>[^<]*Justific[^<]*la diferencia en pesos", html);
+        Assert.Matches("data-valmsg-for=\"JustificacionDiferenciaDolares\"[^>]*>[^<]*Sobran US\\$", html);
+        Assert.Contains("data-caja-dolares-encontrados open", html);
+        await using (var ctx = await NuevoContextoAsync())
+            Assert.False((await ctx.AperturasCaja.AsNoTracking().SingleAsync(a => a.Id == aperturaId)).Cerrada);
+
+        Assert.True(await CerrarAsync(aperturaId, f =>
+        {
+            f["EfectivoContado"] = "900";
+            f["JustificacionDiferencia"] = "faltante de cambio";
+            f["DolaresContados"] = "40";
+            f["JustificacionDiferenciaDolares"] = "billetes de un cliente";
+        }));
+        await using var ctxFinal = await NuevoContextoAsync();
+        var cierre = await ctxFinal.CierresCaja.AsNoTracking().SingleAsync(c => c.AperturaCajaId == aperturaId);
+        Assert.Equal((0m, 40m, 40m), (cierre.ArqueoDolaresEsperado, cierre.ArqueoDolaresContado, cierre.ArqueoDolaresDiferencia));
+    }
 }

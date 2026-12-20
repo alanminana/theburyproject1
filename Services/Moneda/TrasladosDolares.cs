@@ -54,7 +54,7 @@ namespace TheBuryProject.Services.Moneda
 
     public sealed class TrasladoDolaresService(
         AppDbContext context,
-        ICompuertaDolarizacion compuerta,
+        IPermisosDolares permisos,
         IRelojComercial reloj,
         ILogger<TrasladoDolaresService> logger,
         ISeguridadAuditoriaService? auditoria = null) : ITrasladoDolaresService
@@ -312,7 +312,7 @@ namespace TheBuryProject.Services.Moneda
 
         private void ExigirDisponible()
         {
-            if (compuerta.MotivoDeBloqueo(context) is { } motivo)
+            if (permisos.MotivoSinCajaDolares() is { } motivo)
                 throw new InvalidOperationException("La caja en dólares no está disponible: " + motivo);
         }
 

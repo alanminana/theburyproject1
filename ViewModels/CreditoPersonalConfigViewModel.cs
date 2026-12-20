@@ -24,6 +24,13 @@ public class CreditoPersonalConfigViewModel
     /// (<c>CrearVersionPunitorio</c>), con permisos distintos de <c>configuracion.update</c>.
     /// </summary>
     public ConfiguracionPunitorioPageViewModel? Punitorios { get; set; }
+
+    /// <summary>
+    /// Sección «Créditos en dólares» (s8, tanda de permisos de dólares): habilitación global, por plan y condiciones en dólares. Solo lectura
+    /// en este ViewModel: cada cambio tiene su propio formulario y su acción (<c>CreditosDolares*</c>), con motivo y auditoría.
+    /// </summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public TheBuryProject.Services.Moneda.EstadoHabilitacionDolares? CreditosDolares { get; set; }
 }
 
 /// <summary>

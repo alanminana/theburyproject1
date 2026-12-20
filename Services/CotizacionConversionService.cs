@@ -40,7 +40,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     private readonly ILogger<CotizacionConversionService> _logger;
     // Fase 4.9: presupuestos en USD (opcionales: sin ellos un presupuesto en USD no se convierte).
     private readonly ICotizacionPactoProvider? _cotizacionPacto;
-    private readonly ICajaDolaresService? _cajaDolares;
+    private readonly ICriteriosDolares? _criteriosDolares;
 
     /// <summary>
     /// Fase 4.9: cotización con la que se convierte un presupuesto en USD. La del presupuesto si sigue vigente; si cambió, la vigente solo si se
@@ -49,10 +49,13 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     private async Task<(CotizacionPacto? Pacto, CotizacionConversionResultado? Rechazo)> ResolverPactoConversionAsync(
         Cotizacion cotizacion, CotizacionConversionRequest request, CancellationToken cancellationToken)
     {
-        if (_cotizacionPacto is null || _cajaDolares is null)
+        if (_cotizacionPacto is null || _criteriosDolares is null)
             return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, ["Las ventas en dólares no están disponibles en esta instalación."]));
-        if (_cajaDolares.MotivoNoDisponible() is { } motivo)
-            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, ["Las ventas en dólares no están disponibles: " + motivo]));
+        // Convertir un presupuesto en dólares crea una venta pactada en dólares: mismo criterio fiscal (VP-05) y mismo permiso que elegir la moneda.
+        if (_criteriosDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) is { } criterio)
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, ["Las ventas en dólares no están disponibles: " + criterio]));
+        if (!_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares))
+            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, [PermisosDolares.MotivoSinPactarDolares]));
         if (request.ConfirmarVenta)
             return (null, CotizacionConversionResultado.Fallido(cotizacion.Id,
                 ["Un presupuesto en dólares se convierte en una venta sin confirmar: confirmala y facturala desde la venta, donde se elige el cobro."]));
@@ -92,10 +95,10 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         IProductoUnidadService productoUnidadService,
         ILogger<CotizacionConversionService> logger,
         ICotizacionPactoProvider? cotizacionPacto = null,
-        ICajaDolaresService? cajaDolares = null)
+        ICriteriosDolares? criteriosDolares = null)
     {
         _cotizacionPacto = cotizacionPacto;
-        _cajaDolares = cajaDolares;
+        _criteriosDolares = criteriosDolares;
         _context = context;
         _numberGenerator = numberGenerator;
         _precioResolver = precioResolver;

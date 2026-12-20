@@ -28,11 +28,6 @@ public sealed class MonedaVisualizacionTests : IDisposable
         return ctx;
     }
 
-    private sealed class Compuerta(bool abierta) : ICompuertaDolarizacion
-    {
-        public string? MotivoDeBloqueo(AppDbContext context) => abierta ? null : "cerrada";
-    }
-
     private sealed class Cotizacion(decimal? compra, EstadoCotizacionDolar estado = EstadoCotizacionDolar.Vigente) : ICotizacionDeudaProvider
     {
         public int Consultas { get; private set; }
@@ -52,20 +47,19 @@ public sealed class MonedaVisualizacionTests : IDisposable
         return new HttpContextAccessor { HttpContext = http };
     }
 
-    private static MonedaVisualizacionService Servicio(AppDbContext ctx, bool compuerta, ICotizacionDeudaProvider cot, string? usuario = "u1") =>
-        new(ctx, new Compuerta(compuerta), cot, Usuario(usuario));
+    private static MonedaVisualizacionService Servicio(AppDbContext ctx, ICotizacionDeudaProvider cot, string? usuario = "u1") =>
+        new(ctx, cot, Usuario(usuario));
 
     [Fact]
-    public async Task CompuertaCerrada_NoDisponible_YNoGuarda()
+    public async Task LaVisualizacion_NoDependeDeNingunPermisoNiDeLaInstalacion_YSiempreGuardaLaPreferencia()
     {
+        // Tanda de permisos de dólares: ver importes en dólares es informativo; no usa caja.dolares ni ventas.pactardolares.
         using var ctx = Ctx();
-        var s = Servicio(ctx, compuerta: false, new Cotizacion(1_900m));
+        var s = Servicio(ctx, new Cotizacion(1_900m));
 
-        var contexto = await s.ObtenerAsync();
-        Assert.False(contexto.Disponible);
-        Assert.Equal(CodigoMoneda.ARS, contexto.Efectiva);
-        Assert.False(await s.GuardarAsync("u1", CodigoMoneda.USD));
-        Assert.Empty(ctx.PreferenciasMonedaUsuario);
+        Assert.True((await s.ObtenerAsync()).Disponible);
+        Assert.True(await s.GuardarAsync("u1", CodigoMoneda.USD));
+        Assert.Equal(CodigoMoneda.USD, (await s.ObtenerAsync()).Efectiva);
     }
 
     [Fact]
@@ -73,7 +67,7 @@ public sealed class MonedaVisualizacionTests : IDisposable
     {
         using var ctx = Ctx();
         var cot = new Cotizacion(1_900m);
-        var contexto = await Servicio(ctx, true, cot).ObtenerAsync();
+        var contexto = await Servicio(ctx, cot).ObtenerAsync();
 
         Assert.True(contexto.Disponible);
         Assert.Equal(CodigoMoneda.ARS, contexto.Preferida);
@@ -85,10 +79,10 @@ public sealed class MonedaVisualizacionTests : IDisposable
     public async Task PreferenciaUsd_EsPorUsuario_YUsaLaCotizacionEfectiva()
     {
         using var ctx = Ctx();
-        Assert.True(await Servicio(ctx, true, new Cotizacion(1_900m)).GuardarAsync("u1", CodigoMoneda.USD));
+        Assert.True(await Servicio(ctx, new Cotizacion(1_900m)).GuardarAsync("u1", CodigoMoneda.USD));
 
-        var u1 = await Servicio(ctx, true, new Cotizacion(1_900m), "u1").ObtenerAsync();
-        var u2 = await Servicio(ctx, true, new Cotizacion(1_900m), "u2").ObtenerAsync();
+        var u1 = await Servicio(ctx, new Cotizacion(1_900m), "u1").ObtenerAsync();
+        var u2 = await Servicio(ctx, new Cotizacion(1_900m), "u2").ObtenerAsync();
 
         Assert.Equal(CodigoMoneda.USD, u1.Efectiva);
         Assert.Equal(1_900m, u1.Cotizacion!.Compra);
@@ -100,9 +94,9 @@ public sealed class MonedaVisualizacionTests : IDisposable
     public async Task PreferenciaUsd_SinCotizacion_SeMuestraEnPesosConAviso()
     {
         using var ctx = Ctx();
-        await Servicio(ctx, true, new Cotizacion(null)).GuardarAsync("u1", CodigoMoneda.USD);
+        await Servicio(ctx, new Cotizacion(null)).GuardarAsync("u1", CodigoMoneda.USD);
 
-        var contexto = await Servicio(ctx, true, new Cotizacion(null)).ObtenerAsync();
+        var contexto = await Servicio(ctx, new Cotizacion(null)).ObtenerAsync();
         Assert.Equal(CodigoMoneda.USD, contexto.Preferida);
         Assert.Equal(CodigoMoneda.ARS, contexto.Efectiva);
         Assert.Equal(MonedaVisualizacionService.AvisoSinCotizacion, contexto.Aviso);
@@ -112,9 +106,9 @@ public sealed class MonedaVisualizacionTests : IDisposable
     public async Task PreferenciaUsd_ConCotizacionDesactualizada_LoAvisa()
     {
         using var ctx = Ctx();
-        await Servicio(ctx, true, new Cotizacion(1_900m)).GuardarAsync("u1", CodigoMoneda.USD);
+        await Servicio(ctx, new Cotizacion(1_900m)).GuardarAsync("u1", CodigoMoneda.USD);
 
-        var contexto = await Servicio(ctx, true, new Cotizacion(1_900m, EstadoCotizacionDolar.Desactualizada)).ObtenerAsync();
+        var contexto = await Servicio(ctx, new Cotizacion(1_900m, EstadoCotizacionDolar.Desactualizada)).ObtenerAsync();
         Assert.Equal(CodigoMoneda.USD, contexto.Efectiva);
         Assert.False(contexto.CotizacionVigente);
         Assert.Equal(MonedaVisualizacionService.AvisoDesactualizada, contexto.Aviso);
@@ -124,7 +118,7 @@ public sealed class MonedaVisualizacionTests : IDisposable
     public async Task CambiarPreferencia_ActualizaLaMismaFila_YNoTocaOtrasTablas()
     {
         using var ctx = Ctx();
-        var s = Servicio(ctx, true, new Cotizacion(1_900m));
+        var s = Servicio(ctx, new Cotizacion(1_900m));
         await s.GuardarAsync("u1", CodigoMoneda.USD);
         await s.GuardarAsync("u1", CodigoMoneda.ARS);
 
@@ -133,5 +127,56 @@ public sealed class MonedaVisualizacionTests : IDisposable
         Assert.Equal(CodigoMoneda.ARS, (await s.ObtenerAsync()).Efectiva);
         Assert.Empty(ctx.Ventas);
         Assert.Empty(ctx.MovimientosCaja);
+    }
+
+    // ------------------------------------------------------------------ L4: cotización de los equivalentes (D-5)
+
+    [Fact]
+    public async Task Equivalentes_ConPreciosEnPesos_UsanElOficialEfectivo_AunqueElUsuarioPrefieraPesos()
+    {
+        using var ctx = Ctx();
+        var cot = new Cotizacion(1_415.5m, EstadoCotizacionDolar.Desactualizada);
+        var s = Servicio(ctx, cot);
+
+        var equivalentes = await s.ObtenerCotizacionEquivalentesAsync();
+
+        Assert.NotNull(equivalentes);
+        Assert.Equal((1_415.5m, EstadoCotizacionDolar.Desactualizada, false), (equivalentes!.Compra, equivalentes.Estado, equivalentes.Aplicada));
+        Assert.Equal(ConversionPrecios.AUsd(2_831m, 1_415.5m), equivalentes.EquivalenteUsd(2_831m, referenciaUsd: 9m));
+        Assert.Equal(CodigoMoneda.ARS, (await s.ObtenerAsync()).Efectiva);
+    }
+
+    [Fact]
+    public async Task Equivalentes_SinCotizacionPublicada_SonNull()
+    {
+        using var ctx = Ctx();
+
+        Assert.Null(await Servicio(ctx, new Cotizacion(null)).ObtenerCotizacionEquivalentesAsync());
+    }
+
+    [Fact]
+    public async Task Equivalentes_ConPreciosDolarizados_UsanLaCotizacionAplicada_YLaReferenciaDeCadaPrecio()
+    {
+        using var ctx = Ctx();
+        var configuracion = await ctx.ConfiguracionesMoneda.FindAsync(ConfiguracionMoneda.IdUnico);
+        if (configuracion is null)
+        {
+            configuracion = new ConfiguracionMoneda { Id = ConfiguracionMoneda.IdUnico };
+            ctx.ConfiguracionesMoneda.Add(configuracion);
+        }
+        configuracion.Modo = ModoMonetario.Dolarizado;
+        configuracion.CompraAplicada = 1_200m;
+        configuracion.AplicadaUtc = DateTime.UtcNow.AddDays(-1);
+        await ctx.SaveChangesAsync();
+        var cot = new Cotizacion(1_415.5m);
+
+        var equivalentes = await Servicio(ctx, cot).ObtenerCotizacionEquivalentesAsync();
+
+        Assert.NotNull(equivalentes);
+        Assert.True(equivalentes!.Aplicada);
+        Assert.Equal(1_200m, equivalentes.Compra);
+        Assert.Equal(0, cot.Consultas);
+        Assert.Equal(12.5m, equivalentes.EquivalenteUsd(15_000m, referenciaUsd: 12.5m));
+        Assert.Equal(ConversionPrecios.AUsd(15_000m, 1_200m), equivalentes.EquivalenteUsd(15_000m));
     }
 }

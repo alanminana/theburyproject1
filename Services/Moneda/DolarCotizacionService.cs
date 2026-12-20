@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
@@ -55,6 +56,7 @@ namespace TheBuryProject.Services.Moneda
         private readonly INotificacionService _notificaciones;
         private readonly DolarActualizacionCandado _candado;
         private readonly ILogger<DolarCotizacionService> _logger;
+        private readonly IMemoryCache? _cache;
 
         public DolarCotizacionService(
             AppDbContext context,
@@ -63,8 +65,10 @@ namespace TheBuryProject.Services.Moneda
             ISeguridadAuditoriaService auditoria,
             INotificacionService notificaciones,
             DolarActualizacionCandado candado,
-            ILogger<DolarCotizacionService> logger)
+            ILogger<DolarCotizacionService> logger,
+            IMemoryCache? cache = null)
         {
+            _cache = cache;
             _context = context;
             _proveedores = proveedores.ToDictionary(p => p.Fuente);
             _reloj = reloj;
@@ -410,6 +414,7 @@ namespace TheBuryProject.Services.Moneda
 
             await _context.SaveChangesAsync(cancellationToken);
             await transaccion.CommitAsync(cancellationToken);
+            InvalidarEncabezado();
             return ResultadoOperacionDolar.Ok($"Cotización manual registrada ({Pesos(compra)}), vigente {vigencia}.");
         }
 
@@ -464,6 +469,7 @@ namespace TheBuryProject.Services.Moneda
 
             await _context.SaveChangesAsync(cancellationToken);
             await transaccion.CommitAsync(cancellationToken);
+            InvalidarEncabezado();
             return ResultadoOperacionDolar.Ok("Se quitó la cotización manual. Vuelve a regir la última automática.");
         }
 
@@ -478,7 +484,14 @@ namespace TheBuryProject.Services.Moneda
             _context.IntentosActualizacionDolar.Add(intento);
             await _context.SaveChangesAsync(cancellationToken);
             await transaccion.CommitAsync(cancellationToken);
+            InvalidarEncabezado();
         }
+
+        /// <summary>
+        /// Tanda de permisos de dólares (L3): el encabezado lee las cotizaciones de un caché de <see cref="CotizacionesEncabezado.Duracion"/>; cada
+        /// escritura de este servicio lo descarta para que el próximo pedido lea la base. Nunca se consulta al proveedor para pintar una pantalla.
+        /// </summary>
+        private void InvalidarEncabezado() => _cache?.Remove(CotizacionesEncabezado.ClaveCache);
 
         public async Task<ResultadoOperacionDolar> ConfirmarRechazadaAsync(
             int intentoId, string usuario, CancellationToken cancellationToken = default)
@@ -521,6 +534,7 @@ namespace TheBuryProject.Services.Moneda
 
                 await _context.SaveChangesAsync(cancellationToken);
                 await transaccion.CommitAsync(cancellationToken);
+                InvalidarEncabezado();
                 return ResultadoOperacionDolar.Ok($"Se aceptó el dólar oficial comprador {Pesos(lectura.Compra)}.");
             }
             finally
@@ -563,6 +577,7 @@ namespace TheBuryProject.Services.Moneda
             {
                 return ResultadoOperacionDolar.Falla("Otro usuario modificó la configuración. Recargá la página y volvé a intentar.");
             }
+            InvalidarEncabezado();
 
             return ResultadoOperacionDolar.Ok("Configuración de cotizaciones guardada.");
         }

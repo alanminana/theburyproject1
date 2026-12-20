@@ -67,6 +67,9 @@ public class CajaConciliacionViewModel
     public bool TieneDiferencia { get; set; }
     public string? JustificacionDiferencia { get; set; }
     public string? DetalleArqueo { get; set; }
+    /// <summary>L6: diferencia del arqueo de dólares billete (null = el cierre no arqueó dólares).</summary>
+    public decimal? DiferenciaDolares { get; set; }
+    public bool TieneDiferenciaDolares => CajaConstants.HayDiferenciaDolares(DiferenciaDolares);
 
     /// <summary>
     /// IVA a depositar del turno: suma del IVA solo de las ventas que discriminan IVA

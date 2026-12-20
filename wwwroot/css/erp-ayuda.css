@@ -15,7 +15,7 @@
 
 .lp-glosario { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--pal-neutral-400); }
 .lp-glosario div { display: flex; gap: 0.35rem; }
-.lp-glosario dt { font-weight: 800; color: var(--pal-neutral-250); }
+.lp-glosario dt { flex: none; font-weight: 800; color: var(--pal-neutral-250); white-space: nowrap; } /* L8: «≈ US$» no se parte en 390 */
 .lp-glosario dd { margin: 0; }
 
 /* ── Modal ── */

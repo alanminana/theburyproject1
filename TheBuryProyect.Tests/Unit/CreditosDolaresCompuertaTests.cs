@@ -26,38 +26,42 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
     // ===== Regla de la compuerta =====
 
     [Theory]
-    [InlineData(false, true, EstadoCotizacionDolar.Vigente, 0, ReglaInstalacionDolares.MotivoNoAutorizada)]
-    [InlineData(false, false, EstadoCotizacionDolar.SinCotizacion, 3, ReglaInstalacionDolares.MotivoNoAutorizada)]
-    [InlineData(true, true, EstadoCotizacionDolar.Vigente, 1, CompuertaCreditosDolarizados.MotivoLectoresPendientes)]
-    [InlineData(true, false, EstadoCotizacionDolar.Vigente, 0, CompuertaCreditosDolarizados.MotivoNoHabilitados)]
-    [InlineData(true, true, EstadoCotizacionDolar.Desactualizada, 0, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
-    [InlineData(true, true, EstadoCotizacionDolar.SinCotizacion, 0, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
-    public void Compuerta_CerradaSalvoLaboratorioLectoresAdaptadosHabilitadoYCotizacionVigente(
-        bool laboratorio, bool habilitado, EstadoCotizacionDolar estado, int pendientes, string motivo) =>
-        Assert.Equal(motivo, CompuertaCreditosDolarizados.Evaluar(laboratorio ? null : ReglaInstalacionDolares.MotivoNoAutorizada, habilitado, estado, pendientes));
+    [InlineData(true, EstadoCotizacionDolar.Vigente, 1, CompuertaCreditosDolarizados.MotivoLectoresPendientes)]
+    [InlineData(false, EstadoCotizacionDolar.Vigente, 0, CompuertaCreditosDolarizados.MotivoNoHabilitados)]
+    [InlineData(true, EstadoCotizacionDolar.Desactualizada, 0, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
+    [InlineData(true, EstadoCotizacionDolar.SinCotizacion, 0, CompuertaCreditosDolarizados.MotivoSinCotizacionVigente)]
+    public void Compuerta_CerradaSalvoLectoresAdaptadosHabilitadoYCotizacionVigente(
+        bool habilitado, EstadoCotizacionDolar estado, int pendientes, string motivo) =>
+        Assert.Equal(motivo, CompuertaCreditosDolarizados.Evaluar(habilitado, estado, pendientes));
 
     [Fact]
-    public void Compuerta_AbreSoloConLasCuatroCondiciones() =>
-        Assert.Null(CompuertaCreditosDolarizados.Evaluar(null, true, EstadoCotizacionDolar.Vigente, 0));
+    public void Compuerta_AbreSoloConLasCondiciones() =>
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, EstadoCotizacionDolar.Vigente, 0));
 
     [Fact]
-    public void Compuerta_ConElInventarioActual_SinLectoresPendientes_SoloAbreEnElLaboratorioYConLasDemasCondiciones()
+    public void Compuerta_Otorgar_ElCriterioDeContratosPendiente_CierraAntesQueTodo()
     {
-        // Etapa 4.5: el inventario real ya no tiene pendientes. La compuerta solo abre en el laboratorio, habilitada y con cotización vigente.
-        Assert.Null(CompuertaCreditosDolarizados.Evaluar(null, true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
-        Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada,
-            CompuertaCreditosDolarizados.Evaluar(ReglaInstalacionDolares.MotivoNoAutorizada, true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
+        // C-12 (contratos y pagarés) sigue pendiente fuera del laboratorio: ningún permiso ni habilitación lo abre.
+        Assert.Equal("C-12 pendiente",
+            CompuertaCreditosDolarizados.Evaluar(true, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Otorgar, motivoCriterioContratos: "C-12 pendiente"));
+    }
+
+    [Fact]
+    public void Compuerta_ConElInventarioActual_SinLectoresPendientes()
+    {
+        // Etapa 4.5: el inventario real ya no tiene pendientes.
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(true, EstadoCotizacionDolar.Vigente, LectoresDeDeudaEnDolares.Pendientes));
     }
 
     [Fact]
     public void Compuerta_C15_DeshabilitarImpideOtorgarPeroNoCobrarLosCreditosYaOtorgados()
     {
         Assert.Equal(CompuertaCreditosDolarizados.MotivoNoHabilitados,
-            CompuertaCreditosDolarizados.Evaluar(null, false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Otorgar));
-        Assert.Null(CompuertaCreditosDolarizados.Evaluar(null, false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Cobrar));
-        // Fuera del laboratorio tampoco se cobra: la restricción de laboratorio no la quita ninguna habilitación.
-        Assert.Equal(ReglaInstalacionDolares.MotivoNoAutorizada,
-            CompuertaCreditosDolarizados.Evaluar(ReglaInstalacionDolares.MotivoNoAutorizada, false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Cobrar));
+            CompuertaCreditosDolarizados.Evaluar(false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Otorgar));
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Cobrar));
+        // Lo ya otorgado se cobra aunque el criterio de contratos siga pendiente (no se otorgan nuevos).
+        Assert.Null(CompuertaCreditosDolarizados.Evaluar(false, EstadoCotizacionDolar.Vigente, 0, OperacionCreditoDolares.Cobrar,
+            motivoCriterioContratos: "C-12 pendiente"));
     }
 
     [Theory]
@@ -313,5 +317,130 @@ public sealed class CreditosDolaresCompuertaTests : IDisposable
         await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
         ctx.CreditosEnDolaresAutorizados = true;
         await Assert.ThrowsAsync<MezclaDeMonedasException>(() => ctx.SaveChangesAsync());
+    }
+
+    // ===== «Anular»: solo la transición de cancelación (V-2) =====
+
+    private static Credito CreditoUsdConCuota(string numero)
+    {
+        var credito = CreditoUsd(numero);
+        credito.Estado = EstadoCredito.Activo;
+        credito.SaldoPendienteUsd = 500m;
+        credito.Cuotas.Add(new Cuota
+        {
+            NumeroCuota = 1, FechaVencimiento = DateTime.UtcNow.AddMonths(1), MontoTotal = 800_000m,
+            MontoCapitalUsd = 450m, MontoInteresUsd = 50m, MontoTotalUsd = 500m, MontoPagadoUsd = 0m
+        });
+        return credito;
+    }
+
+    private async Task<int> SembrarCreditoUsdAsync(string numero)
+    {
+        await using var alta = Ctx();
+        alta.CreditosEnDolaresAutorizados = true;
+        var c = CreditoUsdConCuota(numero);
+        alta.Creditos.Add(c);
+        await alta.SaveChangesAsync();
+        return c.Id;
+    }
+
+    [Fact]
+    public async Task Anular_CancelaElCreditoYSusCuotas_SinOtorgarNiCobrar()
+    {
+        var id = await SembrarCreditoUsdAsync("U-40");
+        await using var ctx = Ctx();
+        ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+        var c = await ctx.Creditos.ConCreditosEnDolares().Include(x => x.Cuotas).SingleAsync(x => x.Id == id);
+
+        c.Estado = EstadoCredito.Cancelado;
+        c.FechaFinalizacion = DateTime.UtcNow;
+        c.Observaciones = "Cancelado: prueba";
+        c.SaldoPendiente = 0m;
+        c.SaldoPendienteUsd = 0m;
+        c.Cuotas.Single().Estado = EstadoCuota.Cancelada;
+        await ctx.SaveChangesAsync();
+        ctx.ChangeTracker.Clear();
+
+        Assert.Equal(EstadoCredito.Cancelado, (await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id)).Estado);
+    }
+
+    [Fact]
+    public async Task Anular_NoAutorizaCambiarCapitalCotizacionNiImportesEnDolares()
+    {
+        var id = await SembrarCreditoUsdAsync("U-41");
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id);
+            c.Estado = EstadoCredito.Cancelado;
+            c.MontoFinanciadoUsd = 1m;
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().Include(x => x.Cuotas).SingleAsync(x => x.Id == id);
+            c.Estado = EstadoCredito.Cancelado;
+            var cuota = c.Cuotas.Single();
+            cuota.Estado = EstadoCuota.Cancelada;
+            cuota.MontoPagadoUsd = 500m;
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
+    }
+
+    [Fact]
+    public async Task Anular_NoAutorizaModificarSinCancelar_NiAltas_NiCobros()
+    {
+        var id = await SembrarCreditoUsdAsync("U-42");
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id);
+            c.SaldoPendienteUsd = 10m;   // el crédito sigue activo: no es una cancelación
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            ctx.Creditos.Add(CreditoUsd("U-43"));
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var cuotaId = (await ctx.Cuotas.ConCreditosEnDolares().SingleAsync(x => x.CreditoId == id)).Id;
+            ctx.PagosCuota.Add(new PagoCuota { CuotaId = cuotaId, ImporteTotal = 16_000m, TipoCambioCobro = 1_600m, ImporteUsdAcreditado = 10m });
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
+    }
+
+    [Fact]
+    public async Task Anular_NoReescribeUnCreditoYaCancelado()
+    {
+        // Revisión de la tanda (defensa en profundidad): «anular» autoriza la TRANSICIÓN a cancelado; con el crédito ya cancelado no deja
+        // reescribir su saldo en dólares ni sus observaciones.
+        var id = await SembrarCreditoUsdAsync("U-44");
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id);
+            c.Estado = EstadoCredito.Cancelado;
+            c.SaldoPendienteUsd = 0m;
+            await ctx.SaveChangesAsync();
+        }
+
+        await using (var ctx = Ctx())
+        {
+            ctx.OperacionAutorizada = OperacionCreditoDolares.Anular;
+            var c = await ctx.Creditos.ConCreditosEnDolares().SingleAsync(x => x.Id == id);
+            c.SaldoPendienteUsd = 900m;
+            c.Observaciones = "reescrito";
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => ctx.SaveChangesAsync());
+        }
     }
 }

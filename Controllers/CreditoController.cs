@@ -70,7 +70,7 @@ namespace TheBuryProject.Controllers
             IOfertaCreditoDolaresService? ofertaDolares = null,
             ICreditoLecturaConfiguracion? lecturaConfiguracion = null,
             IDocumentoPruebaDolaresBuilder? pruebaDolares = null,
-            TheBuryProject.Services.Moneda.IInstalacionDolares? laboratorio = null)
+            TheBuryProject.Services.Moneda.ICriteriosDolares? laboratorio = null)
         {
             _pruebaDolares = pruebaDolares;
             _laboratorio = laboratorio;
@@ -1874,7 +1874,7 @@ namespace TheBuryProject.Controllers
             _currentUser.IsInRole(TheBuryProject.Models.Constants.Roles.SuperAdmin) || _currentUser.HasPermission(TheBuryProject.Services.Moneda.PermisoCreditosDolares.Modulo, TheBuryProject.Services.Moneda.PermisoCreditosDolares.Accion);
 
         private readonly IDocumentoPruebaDolaresBuilder? _pruebaDolares;
-        private readonly TheBuryProject.Services.Moneda.IInstalacionDolares? _laboratorio;
+        private readonly TheBuryProject.Services.Moneda.ICriteriosDolares? _laboratorio;
 
         // Fase 4.5 (C-12): vista previa INFORMATIVA de los datos que llevaría el contrato de un crédito en dólares. Solo existe en el laboratorio
         // (en cualquier otra instalación responde 404) y se identifica como documento de prueba. No numera, no guarda ni emite nada.

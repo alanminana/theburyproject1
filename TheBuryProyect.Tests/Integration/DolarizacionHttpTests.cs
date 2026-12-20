@@ -11,8 +11,9 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Dolarización por HTTP con la compuerta de producción: permisos, antiforgery, pantallas y la declaración de la
-/// cotización que viaja con los formularios.
+/// Dolarización por HTTP fuera del laboratorio: permisos, antiforgery, pantallas y la declaración de la cotización que viaja con los
+/// formularios. Desde la tanda de permisos de dólares (2026-12-19) activar la gobierna el permiso moneda.activate (sin autorización de la
+/// instalación); las precondiciones del servicio (cotización válida, huella de la vista previa) siguen siendo las mismas.
 /// </summary>
 [Collection("HttpIntegration.4")]
 public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
@@ -56,18 +57,18 @@ public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationF
     }
 
     [Fact]
-    public async Task FueraDelLaboratorio_LaActivacionSeMuestraBloqueadaYElPostNoCambiaNada()
+    public async Task SinCotizacionValida_LaActivacionSeMuestraBloqueadaYElPostNoCambiaNada()
     {
         using var client = _factory.CreateClient();
 
         var configuracion = await TextoAsync(client, "/ConfiguracionMoneda");
         Assert.Contains("Dolarización de precios y costos", configuracion);
-        Assert.Contains("no está autorizada para operar en dólares", configuracion);
-        Assert.DoesNotContain("name=\"token-monetario\"", configuracion);
+        Assert.DoesNotContain("no está autorizada para operar en dólares", configuracion);
 
         var vista = await TextoAsync(client, "/ConversionMoneda/VistaPrevia?tipo=Activacion");
         Assert.Contains("No se puede ejecutar todavía", vista);
-        Assert.Contains("no está autorizada para operar en dólares", vista);
+        Assert.Contains("No hay una cotización oficial válida.", vista);
+        Assert.DoesNotContain("no está autorizada para operar en dólares", vista);
         Assert.DoesNotContain("name=\"ClaveOperacion\"", vista);
 
         var token = Antiforgery(await client.GetStringAsync("/ConfiguracionMoneda"));
@@ -75,7 +76,7 @@ public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationF
             new Dictionary<string, string>
             {
                 ["__RequestVerificationToken"] = token, ["Huella"] = "ABC", ["ClaveOperacion"] = Guid.NewGuid().ToString(),
-                ["Motivo"] = "Intento fuera del laboratorio", ["Confirmo"] = "true"
+                ["Motivo"] = "Intento sin cotización válida", ["Confirmo"] = "true"
             }));
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);

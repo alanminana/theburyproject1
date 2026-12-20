@@ -555,7 +555,7 @@ public sealed partial class CotizacionPagoCalculatorContractTests
         Assert.Equal(5m, plan.TasaMensual);
         Assert.Equal("CreditoPersonalReadOnly", plan.TipoCalculo);
         Assert.Equal(1, creditoService.CallCount);
-        Assert.Equal("Configuracion global", credito.FuenteTasaDescripcion);
+        Assert.Equal("Configuración global", credito.FuenteTasaDescripcion);
     }
 
     [Fact]

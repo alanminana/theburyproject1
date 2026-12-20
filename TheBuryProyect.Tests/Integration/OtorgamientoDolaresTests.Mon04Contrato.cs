@@ -28,7 +28,7 @@ public sealed partial class OtorgamientoDolaresTests
         _ctx.ChangeTracker.Clear();
         await SembrarDocumentosAsync();
 
-        await ServicioContratos(new InstalacionDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab");
+        await ServicioContratos(new CriteriosDolaresDePrueba(laboratorio: true)).GenerarAsync(v.VentaId, "lab");
 
         _ctx.ChangeTracker.Clear();
         var docs = await _ctx.DocumentosGenerados.AsNoTracking().Include(d => d.TipoDocumento).Where(d => d.VentaId == v.VentaId).ToListAsync();

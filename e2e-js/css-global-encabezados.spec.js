@@ -98,6 +98,32 @@ for (const ancho of [320, 390]) {
     });
 }
 
+// Tanda de permisos de dólares (L4): con la columna «Equivalente US$», el equivalente comparte la fila del precio en la tarjeta.
+const FILA_CON_EQUIVALENTE = FILA_PRODUCTO.replace('<td data-label="Comisión"',
+    '<td data-label="Equivalente US$" class="inv-col-num inv-col-equivalente"><p class="inv-importe">US$ 8.724,68</p></td><td data-label="Comisión"');
+
+for (const ancho of [320, 390, 600]) {
+    test(`Inventario a ${ancho} px con equivalente US$: precio, equivalente y comisión no se pisan`, async ({ page }) => {
+        await page.setViewportSize({ width: ancho, height: 800 });
+        await page.setContent(`<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>${leer('wwwroot/css/tailwind.css')}${leer('wwwroot/css/inventario-pantallas.css')}</style></head>
+            <body style="margin:0;font-family:Arial,sans-serif"><main style="padding:16px"><div class="inv-table-wrap"><table class="inv-table inv-table--productos inv-table--con-equivalente"><thead><tr><th>Producto</th></tr></thead>
+            <tbody>${FILA_CON_EQUIVALENTE}</tbody></table></div></main></body></html>`);
+
+        const lineas = await page.locator('.inv-importe').evaluateAll((es) => es.map((e) => {
+            const texto = document.createRange();
+            texto.selectNodeContents(e);
+            return texto.getClientRects().length;
+        }));
+        expect(lineas).toEqual([1, 1]);
+
+        const cajas = await Promise.all(['Precio vigente', 'Equivalente US$', 'Comisión'].map((r) => page.locator(`[data-label="${r}"]`).boundingBox()));
+        const seTocan = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+        expect([seTocan(cajas[0], cajas[1]), seTocan(cajas[0], cajas[2]), seTocan(cajas[1], cajas[2])]).toEqual([false, false, false]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+}
+
 test('Inventario: el texto para lectores de una tabla que se desplaza no ensancha la página', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent(`<!doctype html><html lang="es"><head><style>${leer('wwwroot/css/tailwind.css')}${leer('wwwroot/css/inventario-pantallas.css')}</style></head>

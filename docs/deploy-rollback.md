@@ -328,6 +328,11 @@ solo lectura). Si no puede consultar la base, también rechaza salvo que la imag
 Las imágenes anteriores a A10 no tienen la etiqueta. Una vez que existan operaciones en dólares, la salida es un *forward-fix* o restaurar un respaldo anterior
 a la primera operación (se pierde lo posterior). Probado sin Docker: `bash scripts/deploy/test-rollback-dolares.sh`. Detalle: [dolarizacion/activacion-comercial-a10.md](dolarizacion/activacion-comercial-a10.md) §4.
 
+Desde la tanda de permisos de dólares (2026-12-19) el soporte mínimo es **2** (`DP_SOPORTE_DOLARES_MINIMO` en `scripts/deploy/lib.sh`; el `Dockerfile`
+declara `"2"`): una imagen de A10 (soporte 1) consultaría la autorización general ya retirada, vería la instalación como no autorizada y cerraría la
+caja en dólares, así que tampoco se vuelve a ella si la base tiene operaciones en dólares. Sin operaciones en dólares el rollback no cambia. Detalle:
+[dolarizacion/permisos-y-configuracion.md](dolarizacion/permisos-y-configuracion.md) §4.
+
 ### 18.2 Compatibilidad de esquema
 
 Una imagen que incluya el control de esquema queda bloqueada (`/health/ready` 503) sobre una base con migraciones posteriores, también en

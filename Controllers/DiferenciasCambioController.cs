@@ -16,7 +16,7 @@ namespace TheBuryProject.Controllers
     [Authorize]
     [PermisoRequerido(Modulo = "reportes", Accion = "view")]
     [Route("Reporte/DiferenciasCambio")]
-    public class DiferenciasCambioController(IDiferenciasCambioService diferencias, IInstalacionDolares laboratorio) : Controller
+    public class DiferenciasCambioController(IDiferenciasCambioService diferencias, ICriteriosDolares laboratorio) : Controller
     {
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
 

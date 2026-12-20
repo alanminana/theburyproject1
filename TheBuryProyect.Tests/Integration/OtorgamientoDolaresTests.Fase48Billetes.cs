@@ -18,10 +18,11 @@ namespace TheBuryProject.Tests.Integration;
 /// </summary>
 public sealed partial class OtorgamientoDolaresTests
 {
-    private sealed class CompuertaCajaDolares : ICompuertaDolarizacion
+    private sealed class CompuertaCajaDolares : IPermisosDolares
     {
         public bool Abierta { get; set; } = true;
-        public string? MotivoDeBloqueo(AppDbContext context) => Abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinCajaDolares() => Abierta ? null : "cerrada por la prueba";
+        public string? MotivoSinPactarDolares() => Abierta ? null : "cerrada por la prueba";
     }
 
     private readonly CompuertaCajaDolares _compuertaCaja = new();

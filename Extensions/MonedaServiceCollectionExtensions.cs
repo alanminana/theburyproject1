@@ -12,9 +12,13 @@ namespace TheBuryProject.Extensions
             AgregarProveedor<BluelyticsProveedor>(services, BluelyticsProveedor.BaseUri);
 
             services.AddSingleton<DolarActualizacionCandado>();
+            // Caché corto de las cotizaciones del encabezado (L3): lo descarta cada escritura de DolarCotizacionService.
+            services.AddMemoryCache();
             services.AddScoped<IDolarCotizacionService, DolarCotizacionService>();
-            services.AddSingleton<ICompuertaDolarizacion, CompuertaInstalacionDolares>();
-            services.AddScoped<IInstalacionDolares, InstalacionDolares>();
+            // Las operaciones en dólares se habilitan por permiso de usuario (Seguridad → Roles); los criterios fiscales,
+            // contables y legales pendientes siguen cerrando su superficie fuera del laboratorio.
+            services.AddScoped<IPermisosDolares, PermisosDolaresUsuario>();
+            services.AddScoped<ICriteriosDolares, CriteriosDolares>();
             services.AddScoped<ICompuertaCreditosDolarizados, CompuertaCreditosDolarizados>();
             services.AddScoped<ICotizacionDeudaProvider, CotizacionDeudaProvider>();
             // Fase 4.9: cotización con la que se pacta una venta en USD.

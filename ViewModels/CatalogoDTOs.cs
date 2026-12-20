@@ -53,6 +53,12 @@ namespace TheBuryProject.ViewModels
     {
         /// <summary>Referencias en USD (solo con la dolarización activa; en pesos quedan en null).</summary>
         public decimal? PrecioActualUsd { get; set; }
+
+        /// <summary>
+        /// Tanda de permisos de dólares (L4): equivalente en US$ del precio vigente con la cotización de los equivalentes (D-5). Solo presentación:
+        /// se calcula al mostrar la página y nunca se guarda. Null sin cotización publicada.
+        /// </summary>
+        public decimal? EquivalenteUsd { get; set; }
         public decimal? PrecioBaseUsd { get; set; }
         public decimal? CostoUsd { get; set; }
 

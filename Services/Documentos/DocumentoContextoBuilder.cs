@@ -24,7 +24,7 @@ namespace TheBuryProject.Services.Documentos
 
         /// <summary>Solo mientras se arma el contexto de un crédito en dólares: las consultas ven los créditos en dólares.</summary>
         private bool _pruebaDolares;
-        private readonly IInstalacionDolares? _instalacion;
+        private readonly ICriteriosDolares? _criterios;
 
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
         private readonly AppDbContext _context;
@@ -32,20 +32,20 @@ namespace TheBuryProject.Services.Documentos
         private readonly IRelojComercial _reloj;
 
         public DocumentoContextoBuilder(AppDbContext context, IPlanCuotasProyector? proyector = null, IRelojComercial? reloj = null,
-            IInstalacionDolares? instalacion = null)
+            ICriteriosDolares? criterios = null)
         {
             _context = context;
             _proyector = proyector;
             _reloj = reloj ?? RelojComercial.Sistema;
-            _instalacion = instalacion;
+            _criterios = criterios;
         }
 
         /// <summary>
         /// Etapa 2 (C-12): los documentos de un crédito en dólares se emiten donde su criterio está abierto (laboratorio, o resuelto por el asesor
         /// legal). Sin instalación conocida, cerrado: es lo seguro.
         /// </summary>
-        public static bool DocumentosEnDolaresHabilitados(IInstalacionDolares? instalacion)
-            => instalacion is not null && instalacion.MotivoCriterioPendiente(CriterioPendienteDolares.ContratosYPagares) is null;
+        public static bool DocumentosEnDolaresHabilitados(ICriteriosDolares? criterios)
+            => criterios is not null && criterios.MotivoCriterioPendiente(CriterioPendienteDolares.ContratosYPagares) is null;
 
         public async Task<DocumentoContexto> ConstruirAsync(string evento, DocumentoOrigen origen)
         {
@@ -56,7 +56,7 @@ namespace TheBuryProject.Services.Documentos
             // saliera como si fuera una venta sin crédito. Etapa 2: donde el criterio está abierto se arma el contexto en dólares; si no, se rechaza.
             if (!_pruebaDolares && await EsOperacionEnDolaresAsync(origen))
             {
-                if (!DocumentosEnDolaresHabilitados(_instalacion))
+                if (!DocumentosEnDolaresHabilitados(_criterios))
                     throw new DocumentoException(DocumentoErrores.CreditoEnDolares, MotivoC12);
                 return await ConstruirConDolaresAsync(evento, origen, prueba: false);
             }

@@ -31,8 +31,9 @@ docker() { # docker image inspect --format <fmt> <imagen>
   [[ "$1 $2" == "image inspect" ]] || return 1
   printf '%s\n' "$ETIQUETA"
 }
-ETIQUETA="1";            espera "etiqueta 1: la imagen soporta dolares"                    0 imagen_soporta_dolares img:nueva
-ETIQUETA="2";            espera "etiqueta 2 (versiones futuras): soporta"                  0 imagen_soporta_dolares img:nueva
+ETIQUETA="2";            espera "etiqueta 2 (permisos de dolares): la imagen soporta dolares" 0 imagen_soporta_dolares img:nueva
+ETIQUETA="3";            espera "etiqueta 3 (versiones futuras): soporta"                  0 imagen_soporta_dolares img:nueva
+ETIQUETA="1";            espera "etiqueta 1 (A10, autorizacion general): ya no alcanza"     1 imagen_soporta_dolares img:a10
 ETIQUETA="0";            espera "etiqueta 0: no soporta"                                   1 imagen_soporta_dolares img:vieja
 ETIQUETA="<no value>";   espera "sin etiqueta: no soporta"                                 1 imagen_soporta_dolares img:vieja
 ETIQUETA="";             espera "etiqueta vacia: no soporta"                               1 imagen_soporta_dolares img:vieja
@@ -47,19 +48,27 @@ dc() { # dc exec -T db bash -c '...' <base>   (la entrada es el SQL)
 }
 CON_DOLARES='creditos-en-dolares|4\nventas-en-dolares|5\ncobros-en-dolares|0\nTOTAL|9\n'
 SIN_DOLARES='creditos-en-dolares|0\nventas-en-dolares|0\nTOTAL|0\n'
+CAJA_USD='fondos-caja-dolares|1\nmovimientos-caja-dolares|2\ncobros-dolares-pendientes|1\nTOTAL|4\n'
 log() { :; }   # silencia el registro: lo que importa es el codigo de salida
 
 ETIQUETA="<no value>"; HUELLA="$CON_DOLARES"; espera "guarda: base con dolares + imagen vieja -> rechaza"            1 guarda_rollback_dolares img:vieja TheBuryProjectDb
-ETIQUETA="1";          HUELLA="$CON_DOLARES"; espera "guarda: base con dolares + imagen nueva -> permite"           0 guarda_rollback_dolares img:nueva TheBuryProjectDb
+ETIQUETA="2";          HUELLA="$CON_DOLARES"; espera "guarda: base con dolares + imagen nueva -> permite"           0 guarda_rollback_dolares img:nueva TheBuryProjectDb
+ETIQUETA="1";          HUELLA="$CON_DOLARES"; espera "guarda: base con dolares + imagen A10 (soporte 1) -> rechaza"  1 guarda_rollback_dolares img:a10 TheBuryProjectDb
+ETIQUETA="1";          HUELLA="$CAJA_USD";    espera "guarda: solo fondo y movimientos de caja en dolares + imagen A10 -> rechaza" 1 guarda_rollback_dolares img:a10 TheBuryProjectDb
+ETIQUETA="1";          HUELLA="$SIN_DOLARES"; espera "guarda: base sin dolares + imagen A10 -> permite (rollback normal)" 0 guarda_rollback_dolares img:a10 TheBuryProjectDb
+ETIQUETA="1";          HUELLA="";             espera "guarda: no se pudo consultar + imagen A10 -> rechaza"          1 guarda_rollback_dolares img:a10 TheBuryProjectDb
 ETIQUETA="<no value>"; HUELLA="$SIN_DOLARES"; espera "guarda: base sin dolares + imagen vieja -> permite"           0 guarda_rollback_dolares img:vieja TheBuryProjectDb
 ETIQUETA="<no value>"; HUELLA="";             espera "guarda: no se pudo consultar + imagen vieja -> rechaza"        1 guarda_rollback_dolares img:vieja TheBuryProjectDb
-ETIQUETA="1";          HUELLA="";             espera "guarda: no se pudo consultar + imagen nueva -> permite"        0 guarda_rollback_dolares img:nueva TheBuryProjectDb
+ETIQUETA="2";          HUELLA="";             espera "guarda: no se pudo consultar + imagen nueva -> permite"        0 guarda_rollback_dolares img:nueva TheBuryProjectDb
 ETIQUETA="<no value>"; HUELLA='basura|x\n';   espera "guarda: respuesta sin TOTAL numerico + imagen vieja -> rechaza" 1 guarda_rollback_dolares img:vieja TheBuryProjectDb
 ETIQUETA="<no value>"; HUELLA="$SIN_DOLARES"; espera "guarda: nombre de base invalido -> rechaza (no se interpola en SQL)" 1 guarda_rollback_dolares img:vieja 'x; DROP DATABASE y'
 
 # ---------------------------------------------------------------- contrato del repositorio
 raiz="$REPO_DIR"
-grep -q 'com.theburyproject.dolares.soporte="1"' "$raiz/Dockerfile" && ok "el Dockerfile declara la etiqueta de soporte de dolares" || falla "el Dockerfile no declara la etiqueta"
+grep -q "com.theburyproject.dolares.soporte=\"$DP_SOPORTE_DOLARES_MINIMO\"" "$raiz/Dockerfile" && ok "el Dockerfile declara la etiqueta de soporte de dolares con el minimo vigente" || falla "el Dockerfile no declara la etiqueta con el minimo vigente"
+for senal in fondos-caja-dolares cobros-dolares-pendientes arqueos-caja-dolares movimientos-caja-dolares; do
+  grep -q "N'$senal'" "$raiz/scripts/sql/dolarizacion-detectar-operaciones.sql" && ok "el SQL de deteccion cuenta $senal" || falla "el SQL de deteccion no cuenta $senal"
+done
 grep -q 'guarda_rollback_dolares' "$raiz/scripts/deploy/rollback.sh" && ok "rollback.sh invoca la guarda" || falla "rollback.sh no invoca la guarda"
 # La guarda va DESPUES de tomar el lock y de detener app (nadie escribe mientras se cuenta) y ANTES de sustituir la imagen; si rechaza, se
 # restaura la app actual. No hay bandera que la saltee.

@@ -5,6 +5,7 @@
     var busqueda = ViewBag.Busqueda as string;
     var puedeFijar = (bool)ViewBag.PuedeFijar;
     var sugeridos = (Dictionary<int, decimal?>)ViewBag.Sugeridos;
+    var cotizacionUsd = ViewBag.CotizacionEquivalentes as TheBuryProject.Services.Moneda.CotizacionEquivalentes;
     ViewData["Title"] = $"Precios de {lista.Nombre}";
 
     Dictionary<string, string> Ruta(int pagina) => new Dictionary<string, string?>
@@ -59,6 +60,10 @@
             <div><dt>Costo</dt><dd>El costo real del producto en Inventario.</dd></div>
             <div><dt>Precio en la lista</dt><dd>El importe guardado (fijado) para el producto.</dd></div>
             <div><dt>Sugerido</dt><dd>Cálculo con las reglas de la lista. No se cobra hasta fijarlo.</dd></div>
+            @if (cotizacionUsd is { Aplicada: false })
+            {
+                <div data-moneda-fija><dt>≈ US$</dt><dd>Equivalente al oficial comprador @ListaPrecioUiHelper.Moneda(cotizacionUsd.Compra)@(cotizacionUsd.Estado == TheBuryProject.Models.Enums.EstadoCotizacionDolar.Desactualizada ? " (desactualizada)" : ""). Solo informativo.</dd></div>
+            }
         </dl>
 
         @if (Model.Items.Any())
@@ -97,6 +102,10 @@
                                         {
                                             <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(p.PrecioEnListaUsd.Value)</p>
                                         }
+                                        else if (cotizacionUsd is not null)
+                                        {
+                                            <p class="inv-sub" data-ref-usd data-moneda-fija>@TheBuryProject.Helpers.FormatoUsd.Equivalente(p.PrecioEnLista.Value, cotizacionUsd)</p>
+                                        }
                                         <p class="inv-sub">margen @ListaPrecioUiHelper.Porcentaje(p.MargenPorcentaje) · desde @ListaPrecioUiHelper.Fecha(p.VigenciaDesde)</p>
                                     }
                                     else
@@ -105,6 +114,10 @@
                                         @if (p.PrecioBaseUsd.HasValue)
                                         {
                                             <p class="inv-sub" data-ref-usd>Ref. del precio base @TheBuryProject.Helpers.FormatoUsd.Texto(p.PrecioBaseUsd.Value)</p>
+                                        }
+                                        else if (cotizacionUsd is not null)
+                                        {
+                                            <p class="inv-sub" data-ref-usd data-moneda-fija>Precio base @TheBuryProject.Helpers.FormatoUsd.Equivalente(p.PrecioBase, cotizacionUsd)</p>
                                         }
                                     }
                                 </td>

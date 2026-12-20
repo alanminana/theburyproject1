@@ -4,9 +4,12 @@
     var returnUrl = ViewBag.ReturnUrl as string;
     var volverUrl = !string.IsNullOrEmpty(returnUrl) ? returnUrl : Url.Action("Historial");
 
-    var difClass = Model.DiferenciaCaja > 0 ? "chip-warn" : (Model.DiferenciaCaja < 0 ? "chip-bad" : "chip-ok");
-    var difIcon = Model.DiferenciaCaja > 0 ? "add_circle" : (Model.DiferenciaCaja < 0 ? "remove_circle" : "check_circle");
-    var difLabel = Model.DiferenciaCaja > 0 ? "Sobrante" : (Model.DiferenciaCaja < 0 ? "Faltante" : "Exacto");
+    // L6: cada moneda con su tolerancia; el chip de dólares solo aparece si el cierre arqueó dólares.
+    var difPesos = Model.TieneDiferencia ? Model.DiferenciaCaja : 0m;
+    var difClass = difPesos > 0 ? "chip-warn" : (difPesos < 0 ? "chip-bad" : "chip-ok");
+    var difIcon = difPesos > 0 ? "add_circle" : (difPesos < 0 ? "remove_circle" : "check_circle");
+    var difLabel = difPesos > 0 ? "Sobrante" : (difPesos < 0 ? "Faltante" : "Exacto");
+    var difUsd = Model.TieneDiferenciaDolares ? Model.DiferenciaDolares!.Value : 0m;
 }
 
 <div class="caja-page-shell cc-shell space-y-4" data-caja-detalle>
@@ -24,7 +27,13 @@
                     <span class="chip chip-neutral mono">@Model.CodigoCaja</span>
                 }
                 <span class="chip chip-neutral"><span class="material-symbols-outlined">lock</span>Cerrada</span>
-                <span class="chip @difClass"><span class="material-symbols-outlined">@difIcon</span>@difLabel</span>
+                <span class="chip @difClass"><span class="material-symbols-outlined">@difIcon</span>@(Model.DiferenciaDolares is null ? difLabel : difLabel + " en pesos")</span>
+                @if (Model.DiferenciaDolares is not null)
+                {
+                    <span class="chip @(difUsd > 0 ? "chip-warn" : (difUsd < 0 ? "chip-bad" : "chip-ok"))" data-cierre-chip-dolares>
+                        <span class="material-symbols-outlined">@(difUsd > 0 ? "add_circle" : (difUsd < 0 ? "remove_circle" : "check_circle"))</span>@(difUsd > 0 ? "Sobrante" : (difUsd < 0 ? "Faltante" : "Exacto")) en dólares
+                    </span>
+                }
             </div>
             <p class="page-sub">
                 Turno del @Model.FechaApertura.ToString("dd/MM/yyyy")
@@ -81,4 +90,5 @@
 
 @section Scripts {
     <script src="~/js/caja-conciliacion.js" asp-append-version="true"></script>
+    <script src="~/js/caja-conteo-denominaciones.js" asp-append-version="true"></script>
 }

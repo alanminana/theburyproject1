@@ -36,7 +36,6 @@
     var categorias = ViewBag.CategoriasFiltro as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
     var marcas = ViewBag.MarcasFiltro as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
     var esCotizacion = Model.Estado == EstadoVenta.Cotizacion;
-    var estadoLabel = esCotizacion ? "Cotización" : "Venta";
     var formAction = esEdicion ? "Edit" : "Create";
     // Cotizar es el paso 1 sólo en creación: en edición la operación ya existe y el
     // simulador no aplica. Desplaza la numeración estática del resto de los pasos
@@ -252,22 +251,9 @@
         <section class="hero-erp mb-5">
             <div class="vm-hero__row flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
                 <div class="space-y-3">
-                    <div class="vm-hero__crumbs flex flex-wrap items-center gap-2 text-xs font-semibold">
-                        @if (esEdicion)
-                        {
-                            <a asp-action="Index" class="inline-flex items-center rounded-full bg-slate-800 px-3 py-1 text-slate-400 no-underline hover:bg-slate-700 transition-colors">Ventas</a>
-                            <span class="text-slate-600">/</span>
-                            <a asp-action="Details" asp-route-id="@Model.Id" class="inline-flex items-center rounded-full bg-slate-800 px-3 py-1 text-slate-400 no-underline hover:bg-slate-700 transition-colors">@Model.Numero</a>
-                            <span class="text-slate-600">/</span>
-                            <span class="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-primary">Editar</span>
-                        }
-                        else
-                        {
-                            <span class="inline-flex items-center rounded-full bg-slate-800 px-3 py-1 text-slate-400">Ventas</span>
-                            <span class="text-slate-600">/</span>
-                            <span class="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-primary">@estadoLabel en curso</span>
-                        }
-                        </div>
+                    @* L7 (tanda de dólares): sin migas ni descripción fija. El nombre del módulo ya está en la barra
+                       lateral y el título de la página en la barra superior; la descripción repetía lo que hace cada
+                       paso y empujaba el contenido ~100 px. El h1 queda (único encabezado de nivel 1) en la fila de acciones. *@
                         <div>
                             <h1 class="vm-hero__title text-2xl font-black tracking-tight text-white sm:text-3xl">
                                 @if (esEdicion)
@@ -279,18 +265,6 @@
                                     @(esCotizacion ? "Nueva Cotización" : "Nueva Venta")
                                 }
                             </h1>
-                            <p class="vm-hero__desc mt-2 text-sm text-slate-400 sm:text-base max-w-2xl">
-                                @if (esEdicion)
-                                {
-                                    <text>Modificá los datos de la operación. Solo se pueden editar ventas en estado Cotización, Presupuesto, Pendiente Requisitos o Pendiente Financiación.</text>
-                                }
-                                else
-                                {
-                                    @(esCotizacion
-                                        ? "Prepará el presupuesto, validá crédito si hace falta y dejá la operación lista para seguimiento."
-                                        : "Armá la venta, verificá elegibilidad crediticia y cerrá la operación sin salir de la pantalla.")
-                                }
-                            </p>
                         </div>
                     </div>
 
@@ -396,15 +370,20 @@
                 <section id="step-panel-cotizar" role="tabpanel" aria-labelledby="step-btn-cotizar"
                          class="venta-cotizar-panel">
                     <partial name="~/Views/Cotizacion/_CotizadorForm.cshtml" />
-                    @* Con la barra de pasos oculta y el CTA global apagado en Cotizar, éste es el modo visible
-                       de seguir armando la venta en este mismo wizard (la otra salida, "Continuar con wizard",
-                       guarda la cotización y abre Venta/Edit). *@
-                    <div class="vm-cotizar-nav mt-4 flex justify-end">
-                        <button type="button" data-wizard-next id="btn-cotizar-siguiente" class="btn-erp-ghost h-11">
-                            Siguiente: Cliente <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
-                        </button>
-                    </div>
                 </section>
+                @* Con la barra de pasos oculta y el CTA global apagado en Cotizar, éste es el modo visible
+                   de seguir armando la venta en este mismo wizard (la otra salida, "Continuar con wizard",
+                   guarda la cotización y abre Venta/Edit).
+                   L7 (tanda de dólares) y ajuste del 2026-12-20: franja fija al pie de la columna mientras se cotiza
+                   (venta-page-wizard.css), con su alto reservado para no tapar el contenido. Va después del panel y no
+                   adentro: el panel es contenedor de consultas y la anclaría a sí mismo. Se oculta en los demás pasos
+                   (data-paso-activo). Muestra el paso actual porque la barra de pasos está oculta. *@
+                <div class="vm-cotizar-nav flex items-center justify-between gap-3">
+                    <span class="vm-cotizar-nav__paso">Paso 1 · Cotizar</span>
+                    <button type="button" data-wizard-next id="btn-cotizar-siguiente" class="btn-erp-ghost h-11">
+                        Siguiente: Cliente <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
+                    </button>
+                </div>
             }
 
             @* La barra de resumen (Total + CTA, .vm-mobile-summary-bar) vive al final del
@@ -1596,10 +1575,11 @@
 
                                                                                             </div>
 
+            @* data-moneda-total-usd: con la venta pactada en dólares, el total en US$ junto al de pesos (venta-moneda-comercial.js; oculto en pesos). *@
             <div class="vm-mobile-summary-bar" data-venta-workspace role="region" aria-label="Resumen de compra">
                 <div class="vm-mobile-summary-bar__info">
                     <span class="material-symbols-outlined vm-mobile-summary-bar__icon">receipt_long</span>
-                    <span><span data-mobile-total-label>Total</span>: <strong id="vm-modal-sticky-total" data-mobile-total>$0,00</strong></span>
+                    <span><span data-mobile-total-label>Total</span>: <strong id="vm-modal-sticky-total" data-mobile-total>$0,00</strong><span class="vm-mobile-summary-bar__usd" data-moneda-total-usd data-moneda-fija hidden></span></span>
                 </div>
                 <button type="button" class="vm-btn-confirm-sm" data-wizard-primary>
                     <span class="material-symbols-outlined vm-btn-confirm-sm__icon">point_of_sale</span>

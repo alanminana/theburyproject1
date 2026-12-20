@@ -177,6 +177,53 @@
             .cp-savebar { justify-content: flex-end; }
             .cp-savebar-hint { display: none; }
         }
+        /* s8 · Créditos en dólares: estado arriba, un renglón por plan y sus formularios en un disclosure nativo. */
+        .cp-usd-estado { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin-bottom: .5rem; }
+        .cp-usd-compuerta.is-aviso { border-color: color-mix(in srgb, var(--pal-warning-500) 32%, transparent); background: color-mix(in srgb, var(--pal-warning-500) 6%, transparent); }
+        .cp-usd-compuerta.is-ok { border-color: color-mix(in srgb, var(--pal-success-500) 28%, transparent); }
+        @@media (min-width: 1024px) { .cp-usd-estado { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); } }
+        .cp-usd-global { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .75rem; }
+        .cp-usd-motivo { flex: 1 1 18rem; min-width: 0; max-width: 40rem; }
+        .cp-usd-global .cp-hint { margin-bottom: 0; }
+        .cp-usd-global > .cp-usd-accion { margin-bottom: 1.4rem; }
+        .cp-usd-planes { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+        .cp-usd-plan { border: 1px solid var(--pal-neutral-800); border-radius: 10px; padding: .6rem .8rem; }
+        .cp-usd-plan-fila { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+        .cp-usd-plan-nombre { min-width: 6.5rem; font-weight: 700; color: var(--pal-neutral-100); }
+        .cp-usd-dato { font-size: .8125rem; color: var(--pal-neutral-200); font-variant-numeric: tabular-nums; }
+        .cp-usd-dato-rotulo { color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-inline-end: .2rem; }
+        @@media (min-width: 1024px) {
+            .cp-usd-plan-fila { display: grid; grid-template-columns: 7rem 6.5rem 7rem minmax(9rem, 1fr) minmax(14rem, 2fr); }
+        }
+        .cp-usd-editar { margin-top: .5rem; }
+        .cp-usd-editar > summary, .cp-usd-historial > summary {
+            display: inline-flex; align-items: center; min-height: 2.25rem; cursor: pointer; border-radius: 8px;
+            color: var(--pal-info-300); font-size: .8125rem; font-weight: 600;
+        }
+        .cp-usd-historial > summary { color: var(--pal-neutral-100); font-size: .875rem; }
+        /* L8: con display:inline-flex el summary pierde el triángulo nativo y parecía un enlace; marcador propio junto al rótulo
+           (cerrado: hacia el costado; abierto: hacia abajo) y gap para que «(n)» no quede pegado al texto. */
+        .cp-usd-editar > summary, .cp-usd-historial > summary { list-style: none; gap: .5ch; }
+        .cp-usd-editar > summary::-webkit-details-marker, .cp-usd-historial > summary::-webkit-details-marker { display: none; }
+        .cp-usd-editar > summary::before, .cp-usd-historial > summary::before {
+            content: ""; flex: none; inline-size: .45em; block-size: .45em; margin-inline: .2em .15em;
+            border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; rotate: -45deg;
+        }
+        .cp-usd-editar[open] > summary::before, .cp-usd-historial[open] > summary::before { rotate: 45deg; }
+        @@media (prefers-reduced-motion: no-preference) {
+            .cp-usd-editar > summary::before, .cp-usd-historial > summary::before { transition: rotate .2s; }
+        }
+        .cp-usd-editar > summary:focus-visible, .cp-usd-historial > summary:focus-visible { outline: 2px solid var(--pal-info-500); outline-offset: 2px; }
+        /* L8: las tarjetas no se estiran a la altura de la vecina ni a todo el ancho (a 1920 quedaban campos de 1000 px). */
+        .cp-usd-forms { display: grid; gap: .75rem; margin-top: .5rem; align-items: start; }
+        @@media (min-width: 1024px) { .cp-usd-forms { grid-template-columns: minmax(0, 24rem) minmax(0, 44rem); } }
+        .cp-usd-form { display: grid; gap: .6rem; align-content: start; border: 1px solid var(--pal-neutral-800); border-radius: 10px; padding: .75rem; background: color-mix(in srgb, var(--pal-neutral-950) 35%, transparent); }
+        .cp-usd-form-titulo { margin: 0; font-size: .8125rem; font-weight: 700; color: var(--pal-neutral-100); }
+        .cp-usd-form > .cp-usd-accion { justify-self: start; }
+        .cp-usd-cond { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .cp-usd-cond > .cp-usd-form-titulo, .cp-usd-cond > .cp-usd-cond-motivo, .cp-usd-cond > .cp-usd-check, .cp-usd-cond > .cp-usd-accion { grid-column: 1 / -1; }
+        .cp-usd-check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: .8125rem; color: var(--pal-neutral-200); }
+        @@media (max-width: 479px) { .cp-usd-cond { grid-template-columns: minmax(0, 1fr); } }
     </style>
 }
 
@@ -184,7 +231,7 @@
     <div class="cfgpago-head-row">
         <div class="cfgpago-head-main">
             <h1 class="cfgpago-title">Configuración</h1>
-            <p class="cfgpago-sub">Crédito personal: recargos por cuotas, límites por puntaje, perfiles y punitorios.</p>
+            <p class="cfgpago-sub">Crédito personal: recargos por cuotas, límites por puntaje, perfiles, punitorios y créditos en dólares.</p>
         </div>
         <div class="cp-hero-actions flex items-center gap-2 flex-wrap max-w-full">
             <a asp-controller="ConfiguracionContratoCredito" asp-action="Index"
@@ -230,6 +277,10 @@
             @if (puedeVerPunitorio)
             {
                 <button type="button" class="cp-nav-link" data-target="s7"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">gavel</span> Punitorios por mora</button>
+            }
+            @if (Model.CreditosDolares is not null)
+            {
+                <button type="button" class="cp-nav-link" data-target="s8"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">currency_exchange</span> Créditos en dólares</button>
             }
         </nav>
 
@@ -931,6 +982,11 @@
                 </div>
             </section>
         }
+
+        @if (Model.CreditosDolares is { } creditosDolares)
+        {
+            <partial name="_CreditosDolares" model="creditosDolares" />
+        }
     </div>
     </div>
 
@@ -1070,7 +1126,7 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
     (function () {
-        var CREDIT_SECTIONS = ['s1', 's2', 's3', 's4', 's7'];
+        var CREDIT_SECTIONS = ['s1', 's2', 's3', 's4', 's7', 's8'];
 
         function money(value) {
             var number = parseFloat(value || '0');
@@ -1346,10 +1402,10 @@
                 if (btn.dataset.target === id) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
             });
 
-            // s7 (Punitorios) tiene su propio form/boton de guardado: la barra sticky de
+            // s7 (Punitorios) y s8 (Creditos en dolares) tienen sus propios forms: la barra sticky de
             // "Guardar configuracion" (ligada a credito-config-form) no aplica ahi.
             var savebar = document.getElementById('cp-savebar');
-            if (savebar) savebar.classList.toggle('hidden', id === 's7' || id === 's1');
+            if (savebar) savebar.classList.toggle('hidden', id === 's7' || id === 's8' || id === 's1');
 
             try { history.replaceState(null, '', '#' + id); } catch (e) { }
         }
@@ -1651,7 +1707,7 @@
         var initSection = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(activeSection));
         var initHash = window.location.hash.replace('#', '');
         showSection(initSection || (CREDIT_SECTIONS.indexOf(initHash) !== -1 ? initHash : 's1'));
-        // El hash (#s1..#s7) hace que el navegador desplace el scroller del layout hasta la seccion y
+        // El hash (#s1..#s8) hace que el navegador desplace el scroller del layout hasta la seccion y
         // deje afuera el encabezado con las pestañas Medios de pago / Credito personal: se vuelve al tope.
         if (window.location.hash) {
             var volverAlTope = function () {

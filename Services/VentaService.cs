@@ -61,7 +61,7 @@ namespace TheBuryProject.Services
         private readonly ISeguridadAuditoriaService? _auditoria;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICotizacionDeudaProvider? _cotizacionesDolares;
-        private readonly IInstalacionDolares? _instalacionDolares;
+        private readonly ICriteriosDolares? _criteriosDolares;
 
         public VentaService(
             AppDbContext context,
@@ -89,9 +89,9 @@ namespace TheBuryProject.Services
             IHabilitacionCreditosDolares? habilitacionDolares = null,
             ICajaDolaresService? cajaDolares = null,
             ConfirmacionEsperada? confirmacionEsperada = null,
-            IInstalacionDolares? instalacionDolares = null)
+            ICriteriosDolares? criteriosDolares = null)
         {
-            _instalacionDolares = instalacionDolares;
+            _criteriosDolares = criteriosDolares;
             _confirmacionEsperada = confirmacionEsperada;
             _cajaDolares = cajaDolares;
             _habilitacionDolares = habilitacionDolares;
@@ -1949,7 +1949,7 @@ namespace TheBuryProject.Services
         private async Task AutorizarOtorgamientoEnDolaresAsync(Credito credito, Venta venta)
         {
             if (_habilitacionDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
 
             // C-15 ajustada (fase 4.9): si quien configuró el crédito (con creditos.otorgardolarizado) dejó registrada su autorización, quien confirma
             // no necesita el permiso: alcanza con la habilitación global y del plan. Sin ningún registro (créditos configurados antes de esta regla)
@@ -1969,7 +1969,7 @@ namespace TheBuryProject.Services
             if (motivoHabilitacion is not null)
                 throw new CreditoDolarizadoNoHabilitadoException(motivoHabilitacion);
             if (_compuertaDolares is null || _cotizacionesDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
 
             await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
 
@@ -2064,7 +2064,8 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Cancelar la venta de un crédito en dólares: modificarlo exige la compuerta abierta. Las restricciones son EXACTAMENTE las de pesos (C-11 original):
+        /// Cancelar la venta de un crédito en dólares: pasa por la compuerta con la operación «anular», que no depende de C-12, de la habilitación ni de
+        /// la cotización (deshacer nunca queda bloqueado por lo que hace falta para otorgar). Las restricciones son EXACTAMENTE las de pesos (C-11 original):
         /// devoluciones vivas, anticipo cobrado y pagos aplicados rechazan la cancelación (no hay reverso aprobado) y esas guardias ya ven los cobros en dólares;
         /// un crédito otorgado sin ningún cobro no tiene nada que revertir en dólares, así que no necesita una definición financiera nueva.
         /// </summary>
@@ -2077,9 +2078,9 @@ namespace TheBuryProject.Services
                 return;
 
             if (_compuertaDolares is null)
-                throw new CreditoDolarizadoNoHabilitadoException(ReglaInstalacionDolares.MotivoNoAutorizada);
+                throw new CreditoDolarizadoNoHabilitadoException(PermisosDolares.MotivoNoDisponible);
 
-            await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Otorgar);
+            await _compuertaDolares.AutorizarAsync(OperacionCreditoDolares.Anular);
         }
 
         public async Task AsociarCreditoAVentaAsync(int ventaId, int creditoId)
@@ -4002,7 +4003,8 @@ namespace TheBuryProject.Services
         {
             // Fase 4.9: con moneda comercial USD, los precios publicados en USD se llevan a pesos con la cotización del pacto ANTES de
             // calcular (mismo criterio que el guardado), así lo que se muestra es lo que se guarda.
-            var (cotizacion, motivo, publicados) = await PrepararPreviewMonedaAsync(request.MonedaComercial, request.TipoPago, request.Detalles);
+            var (cotizacion, motivo, publicados) = await PrepararPreviewMonedaAsync(
+                request.MonedaComercial, request.TipoPago, request.Detalles, request.VentaId);
             var response = await CalcularTotalesPreviewCoreAsync(
                 request.Detalles, request.DescuentoGeneral, request.DescuentoEsPorcentaje, request.TipoPago,
                 request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId);
@@ -4015,15 +4017,19 @@ namespace TheBuryProject.Services
             precioVigente is { EsFallbackProductoBase: false, PrecioListaUsd: { } usdLista } ? usdLista : producto?.PrecioVentaUsd;
 
         private async Task<(CotizacionPacto? Cotizacion, string? Motivo, HashSet<int> Publicados)> PrepararPreviewMonedaAsync(
-            CodigoMoneda moneda, TipoPago tipoPago, List<DetalleCalculoVentaRequest> detalles)
+            CodigoMoneda moneda, TipoPago tipoPago, List<DetalleCalculoVentaRequest> detalles, int? ventaId = null)
         {
             var publicados = new HashSet<int>();
             if (_cajaDolares is null || ProveedorPacto() is null)
                 return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles en esta instalación." : null, publicados);
-            if (_cajaDolares.MotivoNoDisponible() is { } cerrada)
-                return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles: " + cerrada : null, publicados);
+            // En pesos la cotización solo alimenta equivalentes informativos: no depende de ningún permiso.
             if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is { } criterio)
                 return (null, "Las ventas en dólares no están disponibles: " + criterio, publicados);
+            // Igual que al guardar (ExigirPermisoPactarSiSeElige): editar una venta que ya estaba pactada en dólares no exige el permiso.
+            if (moneda == CodigoMoneda.USD
+                && !_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares)
+                && !(ventaId is { } id && await _context.Ventas.AsNoTracking().AnyAsync(v => v.Id == id && v.MonedaComercial == CodigoMoneda.USD)))
+                return (null, PermisosDolares.MotivoSinPactarDolares, publicados);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync();
             if (cotizacion is null)
                 return (null, "No hay una cotización del dólar vigente.", publicados);
@@ -5917,15 +5923,30 @@ namespace TheBuryProject.Services
         private ICotizacionPactoProvider? ProveedorPacto() =>
             _cotizacionesDolares is null ? null : new CotizacionPactoProvider(_context, _cotizacionesDolares);
 
-        /// <summary>Fase 4.9: las ventas en dólares exigen la caja en dólares disponible (compuerta del laboratorio, C-00).</summary>
+        /// <summary>
+        /// Fase 4.9: las ventas en dólares exigen los servicios del pacto y el criterio fiscal VP-05 resuelto (o el laboratorio). El permiso de pactar
+        /// (<see cref="ExigirPermisoPactarSiSeElige"/>) se exige al elegir la moneda, no al confirmar: así el circuito Vendedor → Cajero → Gerente
+        /// confirma una venta ya pactada con sus permisos de siempre. Cobrar en billetes exige, aparte, el permiso de la caja en dólares.
+        /// </summary>
         private void ExigirVentasEnDolaresDisponibles()
         {
             if (_cajaDolares is null || ProveedorPacto() is null)
                 throw new InvalidOperationException("Las ventas en dólares no están disponibles en esta instalación.");
-            if (_cajaDolares.MotivoNoDisponible() is { } motivo)
-                throw new InvalidOperationException("Las ventas en dólares no están disponibles: " + motivo);
             if (MotivoFacturacionUsdPendiente() is { } criterio)
                 throw new InvalidOperationException("Las ventas en dólares no están disponibles: " + criterio);
+        }
+
+        /// <summary>
+        /// Permiso <c>ventas.pactardolares</c>: lo exige ELEGIR la moneda comercial en dólares (una venta nueva o una en pesos que pasa a dólares).
+        /// Editar una venta que ya estaba pactada en dólares no lo vuelve a exigir.
+        /// </summary>
+        private void ExigirPermisoPactarSiSeElige(Venta venta)
+        {
+            var entrada = _context.Entry(venta);
+            var yaPactada = entrada.State is EntityState.Modified or EntityState.Unchanged
+                && Equals(entrada.Property(v => v.MonedaComercial).OriginalValue, CodigoMoneda.USD);
+            if (!yaPactada && !_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares))
+                throw new InvalidOperationException(PermisosDolares.MotivoSinPactarDolares);
         }
 
         /// <summary>
@@ -5933,9 +5954,9 @@ namespace TheBuryProject.Services
         /// laboratorio la venta en dólares sigue cerrada aunque la instalación esté autorizada. Sin el servicio de instalación se falla cerrado.
         /// </summary>
         private string? MotivoFacturacionUsdPendiente() =>
-            _instalacionDolares is null
-                ? ReglaInstalacionDolares.MotivoNoAutorizada
-                : _instalacionDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares);
+            _criteriosDolares is null
+                ? PermisosDolares.MotivoNoDisponible
+                : _criteriosDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares);
 
         /// <summary>
         /// Fase 4.9: en una venta en USD fija la cotización vigente con la que se calculan sus importes (VP-04). En una venta en pesos limpia
@@ -5949,6 +5970,7 @@ namespace TheBuryProject.Services
                 return null;
             }
             ExigirVentasEnDolaresDisponibles();
+            ExigirPermisoPactarSiSeElige(venta);
             if (PactoVentaUsd.MotivoMedioNoPermitido(venta.TipoPago) is { } motivo)
                 throw new InvalidOperationException(motivo);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync()

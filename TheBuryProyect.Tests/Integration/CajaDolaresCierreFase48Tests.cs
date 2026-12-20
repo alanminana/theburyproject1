@@ -56,9 +56,10 @@ public sealed class CajaDolaresCierreFase48Tests : IDisposable
         return new CajaService(context, mapper, NullLogger<CajaService>.Instance, new StubNotificacionService());
     }
 
-    private sealed class Compuerta(bool abierta) : ICompuertaDolarizacion
+    private sealed class Compuerta(bool abierta) : IPermisosDolares
     {
-        public string? MotivoDeBloqueo(AppDbContext context) => abierta ? null : "cerrada";
+        public string? MotivoSinCajaDolares() => abierta ? null : "cerrada";
+        public string? MotivoSinPactarDolares() => abierta ? null : "cerrada";
     }
 
     private sealed class CotizacionFija : ICotizacionDeudaProvider
@@ -292,6 +293,22 @@ public sealed class CajaDolaresCierreFase48Tests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => Dolares().DescartarAsync(pendiente.Id, "otra vez el motivo", "cajero"));
 
         // Pesos: 10.000 + 150.000 − 100.000 = 60.000; dólares: 100.
+        var cierre = await CerrarAsync(apertura.Id, 60_000m, 100m);
+        Assert.False(cierre.TieneDiferencia);
+    }
+
+    [Fact]
+    public async Task CobroPendiente_QuienNoTieneCajaDolares_LoDescarta_YLaCajaCierra()
+    {
+        // V-2: el pendiente bloquea el cierre; resolverlo nunca depende del permiso de operar dólares billete (caja.dolares).
+        var apertura = await AbrirAsync();
+        var venta = await VentaCobradaAsync(apertura.Id, 150_000m);
+        await Dolares().RecibirAsync(Pedido(apertura.Id, 100m, venta.Id), "cajero");   // cubre $ 100.000 de $ 150.000
+        var pendiente = await _context.CobrosDolaresPendientes.AsNoTracking().SingleAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Dolares(compuerta: false).RecibirAsync(Pedido(apertura.Id, 50m, venta.Id), "otro"));
+        await Dolares(compuerta: false).DescartarAsync(pendiente.Id, "El cliente pagó el resto en pesos", "otro");
+
         var cierre = await CerrarAsync(apertura.Id, 60_000m, 100m);
         Assert.False(cierre.TieneDiferencia);
     }

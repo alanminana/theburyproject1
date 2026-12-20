@@ -10,7 +10,7 @@ namespace TheBuryProject.Tests.Unit;
 /// <summary>Fase 4.5 (C-12): la vista previa de prueba de un crédito en dólares solo existe en el laboratorio; en cualquier otra instalación responde 404.</summary>
 public class CreditoControllerDocumentoPruebaDolaresTests
 {
-    private static IInstalacionDolares Laboratorio(bool es) => new TheBuryProject.Tests.Helpers.InstalacionDolaresDePrueba(es);
+    private static ICriteriosDolares Laboratorio(bool es) => new TheBuryProject.Tests.Helpers.CriteriosDolaresDePrueba(es);
 
     private sealed class Prueba : IDocumentoPruebaDolaresBuilder
     {

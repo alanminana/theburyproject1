@@ -59,7 +59,12 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Pestañas de módulo | `modulo-tabs.css` + `modulo-tabs.js` + `_ModuloTabs.cshtml` | Una URL por pestaña, `aria-current`; modelo `BarraModulo` desde `Helpers/NavegacionModulos.cs`. | canónico |
 | Resaltado de validación | `validation-motion.css` + `.js` | Automático; no valida. | canónico |
 | Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
-| Moneda visible | `moneda-visualizacion.css` + `.js` | Selector ARS/USD del header. | canónico |
+| Moneda visible | `moneda-visualizacion.css` + `.js` | Selector ARS/USD del header (`.moneda-vis--encabezado`; en angosto, dentro del menú de usuario como `.moneda-vis--menu`). | canónico |
+| Cotizaciones del encabezado | `layout.css` (`.cot-enc*`) + VC `DolarCotizacion` vista `Encabezado` | Oficial (efectiva) y blue informativo, compra/venta, fecha y desactualizada. `<details>` nativo, sin JS: chip con los cuatro valores ≥1280, resumen + panel 640–1279, icono + panel <640. Lee la base con caché de 60 s; nunca consulta proveedores. Solo `_Layout`. | canónico |
+| Equivalente en dólares del catálogo | `inventario-pantallas.css` (`.inv-col-equivalente`, `.inv-table--con-equivalente`, `.inv-results__cotizacion`) | Columna «Equivalente US$» y rótulo de la cotización usada; la calcula el servidor (`CotizacionEquivalentes`, `FormatoUsd.Equivalente`). La celda en pesos lleva `data-moneda-fija`. | local |
+| Monedas de la venta | `venta-module.css` (`.venta-monedas`, `.vm-mobile-summary-bar__usd`) | Franja del paso Pago: moneda comercial, de cobro y de visualización. Los equivalentes vienen de `CalcularTotalesVenta`. | local |
+| Calculadora de conteo por denominación | `Caja/_ConteoDenominaciones` (`ConteoDenominacionesViewModel`) + `caja-conteo-denominaciones.js` + `caja-module.css` (`.cc-conteo*`, `.cierre-conteo`) | Suma billetes y monedas en centavos; no se envía ni se guarda. En el detalle de la caja (pestaña Conciliación) compara contra la caja esperada; en Cerrar caja va plegada bajo el efectivo y «Usar como efectivo contado» copia el total (y el desglose a «Detalle del arqueo» si está vacío). Ahí sus campos se asocian con `form=` a un formulario vacío fuera del de cierre (mismo patrón que la acción masiva de Mercado Libre). Desde el 2026-12-20; antes, bloque propio de `caja-conciliacion.js`. | local compartido |
+| Cierre de caja por moneda | `caja-module.css` (`.cierre-moneda`, `.cierre-acciones`, `.grid-kpi--cierre`, `data-caja-*`) + `caja-cerrar.js` | Tarjetas de arqueo pesos/dólares, declaración opcional de dólares encontrados (`<details>`), barra de acción fija con aviso irreversible. Solo Cerrar caja. | local |
 | Foco de modales de Seguridad | `js/seguridad-module.js` (`bindModalFrame`) | Atributo `data-modal-foco` en la tarjeta: foco inicial, Tab contenido y retorno. Hoy solo los modales de Usuarios. | local |
 | Configuración general | `configuracion-general.{css,js}`, `ConfiguracionCliente/_EncabezadoConfiguracion` | Encabezado común y ayudas de esas pantallas. | local |
 | Contrato pendiente sin permiso | `ContratoVentaCredito/_QuienPuedeGenerar` | Texto único para quien ve el contrato pendiente y no puede generarlo; refleja la autorización de `Generar`. Lo usan Venta, Crédito y Preparar. | local |
@@ -79,6 +84,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `data-prevent-double-submit` | `shared-ui.js` | Obligatorio en formularios que mueven dinero o stock. Bloquea también los botones externos asociados con `form="id"`. Si el formulario tiene confirmación propia en JS, no volver a preguntar con `dataset.submitting === '1'`. 43 vistas. | canónico |
 | `venta-submit-guard.js` | propio (`data-vm-submitting`) | Anti doble envío de Venta sin deshabilitar el submitter. 5 vistas. | local |
 | `TheBury.formatCurrency(n)` | `shared-ui.js` | ARS. Solo 6 archivos lo usan; hay formateadores propios en más de 20 scripts. | canónico, adopción baja |
+| `TheBury.formatUsd(n)` | `shared-ui.js` | Dólares es-AR con dos decimales y espacio no separable (`US$ 1.234,50`). Lo usan `caja-cerrar.js` y `caja-abrir.js`; `configurar-venta-credito.js`, `cotizacion-conversion.js`, `credito-adelanto.js`, `credito-pagar-cuota.js` y `moneda-cobro.js` conservan el suyo (migrar al intervenir cada pantalla). Del lado servidor, `Helpers/FormatoUsd`. | canónico |
 | `TheBury.escapeHtml(valor)` | `shared-ui.js` | Escapa `& < > " '`: sirve en texto y dentro de atributos. No usar `textContent` → `innerHTML` para armar atributos: no escapa comillas. | canónico |
 | `TheBury.normalizeText`, `show`, `hide`, `autoDismissToasts` (`.toast-msg`) | `shared-ui.js` | Helpers y cierre automático de toasts. Descarta `.toast-msg` y los ids que empiezan con `toast-`. | canónico |
 | Evento `catalogo:toast` (`detail: { message, type: 'success' \| 'error' \| 'warning' }`) | `shared-ui.js` (región `#avisos-flotantes`) + `layout.css` | Aviso flotante, abajo a la derecha, para todo el ERP. Los avisos se apilan en la región; con el botón flotante de reporte a la vista, la región sube sobre su franja. El mensaje va como texto. Registro único: una pantalla no vuelve a escuchar el evento. Lo emiten los modales de Catálogo y `ticket-panel.js`. | canónico |
@@ -109,7 +115,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 
 | Componente | Fin | Estado |
 |---|---|---|
-| `MonedaVisualizacion`, `MonedaCobro`, `MonedaComercialVenta`, `DolarCotizacion`, `Dolarizacion`, `NotaCotizacionAplicada`, `TokenMonetario`, `CajaDolares` | Circuito de dólares. Reutilizar: no recalcular conversiones en vistas ni JS. | canónico |
+| `MonedaVisualizacion`, `MonedaCobro`, `MonedaComercialVenta`, `DolarCotizacion`, `Dolarizacion`, `NotaCotizacionAplicada`, `TokenMonetario`, `CajaDolares` | Circuito de dólares. Reutilizar: no recalcular conversiones en vistas ni JS. `DolarCotizacion` tiene dos vistas: la tarjeta (`Default`) y la del encabezado (`Encabezado`). Equivalentes informativos: `IMonedaVisualizacionService.ObtenerCotizacionEquivalentesAsync` (D-5) y `Helpers/FormatoUsd`. | canónico |
 | `DocumentosOperacion` | Documentos de una operación (Venta, Crédito, Cotización). | canónico |
 | `ClienteReferencias`, `VentaCostoServicios` | Bloques de Cliente y Venta. | local |
 
@@ -126,8 +132,9 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `_ProveedorContexto` | Proveedor, OrdenCompra, CuentaPorPagar | local compartido |
 | `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |
 | `Credito/_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS). El homónimo de `Views/Shared` se retiró el 2026-12-19; `Venta/_VentaModuleStyles` ya no incluye `venta-page-wizard.css`, que enlazan solo Create y Edit. |
-| `CambiosPrecios/_LoteAvisos`, `ConfiguracionPago/_ConfiguracionPagoTabs`, `CuentaPorPagar/_AyudaCuentasPorPagar` | dentro de su módulo | local |
+| `CambiosPrecios/_LoteAvisos`, `ConfiguracionPago/_ConfiguracionPagoTabs`, `ConfiguracionPago/_CreditosDolares`, `CuentaPorPagar/_AyudaCuentasPorPagar` | dentro de su módulo (`_CreditosDolares`: sección «Créditos en dólares» de Crédito personal) | local |
 | `Venta/_VentaWizardForm` | Venta Create y Edit | canónico (con tests de paridad) |
+| `Caja/_ConteoDenominaciones` | Caja: pestaña Conciliación del detalle (apertura y cierre) y Cerrar caja | local compartido (2026-12-20) |
 
 TagHelper propio: `CspNonceTagHelper` (`Security/Csp.cs`) agrega el nonce de la request a todo `<script>` y `<style>` en línea; los `<script src>` no lo llevan. Ninguna vista lo invoca a mano. Helpers de presentación de Razor (`Helpers/*Ui.cs`, `*UiHelper.cs`): las vistas los importan con `@using static` cuando varias comparten el mismo mapeo de estado a clase o texto (Mora, notas de crédito, estado de cotización, documentos generados).
 
@@ -140,7 +147,7 @@ Ninguna se corrige en GLOB-00.
 | Confirmación | `<dialog>` global (declarativo en GLOB-03A; imperativos y handlers propios en GLOB-03B; eliminar rol sigue en JS por su guarda previa), `InvUI.confirmar` | converger en `TheBury.confirmAction` o en `data-confirm` |
 | Modales y drawers | `<dialog>` en 14 vistas, `role="dialog"` manual en 17; trampa de foco repetida en 8 scripts | base única sobre `<dialog>` |
 | Pestañas en la página | lógica `tablist` propia en unos 17 scripts; el teclado ya tiene helper (`data-tabs-teclado`, GLOB-04A) | migrar el teclado propio al intervenir cada pantalla |
-| Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios | `TheBury.formatCurrency` (más variante USD); desde el 2026-12-19 reutiliza un único formateador |
+| Formato de moneda | `Intl.NumberFormat` y `formatMoney`/`formatCurrency` propios; cinco formateadores USD propios | `TheBury.formatCurrency` y `TheBury.formatUsd` (2026-12-19); desde esa fecha `formatCurrency` reutiliza un único formateador |
 | Escape de HTML | `esc`, `escHtml`, `escapeHtml` propios en varios scripts (5 ya delegan, incluidos los dos de Mercado Libre) | delegar en `TheBury.escapeHtml` al intervenir cada pantalla, salvo los scripts que funcionan sin `shared-ui.js` (`venta-create.js`, `cotizacion-simulador.js`), que conservan el suyo |
 | Toasts | `.toast-msg` + `toast()`/`showToast()` propios; el evento `catalogo:toast` ya tiene receptor compartido | emitir `catalogo:toast` en lugar de un toast propio |
 | Campos y botones | variantes por módulo y `btn btn-*` | clases `*-erp` |

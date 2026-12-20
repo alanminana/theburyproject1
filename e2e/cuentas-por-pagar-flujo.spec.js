@@ -201,7 +201,8 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
 
         // Antiguedad: el saldo de 710 esta en el tramo "Vencido +60 dias".
         await page.goto(`/CuentaPorPagar/Antiguedad?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
-        const fila = page.locator('tbody tr').first();
+        // Acotado al contenido: el panel de cotizaciones del encabezado también tiene una tabla.
+        const fila = page.locator('#main-content tbody tr').first();
         await expect(fila).toContainText(`E2E CxP ${sufijo}`);
         await expect(fila).toContainText(/710,00/);
         await expect(page.locator('tfoot')).toContainText(/710,00/);
