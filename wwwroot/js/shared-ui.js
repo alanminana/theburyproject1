@@ -21,6 +21,16 @@ TheBury.formatCurrency = (function () {
 })();
 
 /**
+ * Importe en dólares (es-AR) con dos decimales y espacio no separable: US$ 1.234,56. Para pantallas que no traen el texto ya formateado del servidor.
+ */
+TheBury.formatUsd = (function () {
+    var formato = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return function (value) {
+        return 'US$\u00a0' + formato.format(Number(value) || 0);
+    };
+})();
+
+/**
  * Escape de HTML para armar markup con datos: sirve en texto y dentro de atributos entre comillas.
  */
 TheBury.escapeHtml = function (value) {

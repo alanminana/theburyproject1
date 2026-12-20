@@ -26,8 +26,6 @@ namespace TheBuryProject.Services
 
         private readonly IRelojComercial _relojComercial;
 
-        private const decimal TOLERANCIA_DIFERENCIA = CajaConstants.TOLERANCIA_DIFERENCIA;
-
         private const string MensajeCajaVencida =
             "La caja quedó abierta desde el día anterior. Debés cerrarla (arqueo y justificación) antes de poder operar.";
 
@@ -1613,30 +1611,43 @@ namespace TheBuryProject.Services
                 var montoReal = model.EfectivoContado + model.ChequesContados + model.ValesContados;
                 var diferencia = montoReal - montoEsperado;
 
-                // Validar justificación si hay diferencia
-                if (Math.Abs(diferencia) > TOLERANCIA_DIFERENCIA && string.IsNullOrWhiteSpace(model.JustificacionDiferencia))
+                // L6: cada moneda con su tolerancia y su justificación; todos los problemas del arqueo se informan juntos, pegados a su campo.
+                var errores = new Dictionary<string, string>();
+                var tieneDiferencia = CajaConstants.HayDiferenciaPesos(diferencia);
+                if (tieneDiferencia && string.IsNullOrWhiteSpace(model.JustificacionDiferencia))
                 {
-                    throw new DiferenciaCajaSinJustificacionException();
+                    errores[nameof(CerrarCajaViewModel.JustificacionDiferencia)] = DiferenciaCajaSinJustificacionException.MensajePesos;
                 }
 
                 // Fase 4.8: arqueo de dólares billete, independiente del de pesos, bajo el mismo lock y la misma transacción.
+                // L6: sin dólares esperados, contar dólares (> 0) es un sobrante: se arquea igual, con esperado 0 y justificación.
                 var dolares = await Moneda.CajaDolaresCalculo.CalcularAsync(_context, model.AperturaCajaId);
+                var arqueaDolares = dolares.TieneDolares || model.DolaresContados is > 0m;
                 decimal? diferenciaDolares = null;
-                if (dolares.TieneDolares)
+                if (arqueaDolares)
                 {
                     if (model.DolaresContados is not { } contados || contados < 0m)
                     {
-                        throw new InvalidOperationException(
-                            $"La caja tuvo dólares billete (esperado US$ {dolares.Esperado:N2}): ingresá los dólares contados.");
+                        errores[nameof(CerrarCajaViewModel.DolaresContados)] =
+                            $"La caja tuvo dólares billete (esperado US$ {dolares.Esperado:N2}): ingresá los dólares contados.";
                     }
-
-                    diferenciaDolares = contados - dolares.Esperado;
-                    if (Math.Abs(diferenciaDolares.Value) > TOLERANCIA_DIFERENCIA && string.IsNullOrWhiteSpace(model.JustificacionDiferenciaDolares))
+                    else
                     {
-                        throw new DiferenciaCajaSinJustificacionException(
-                            $"{(diferenciaDolares.Value < 0 ? "Faltan" : "Sobran")} US$ {Math.Abs(diferenciaDolares.Value):N2} en los dólares: justificá la diferencia para cerrar la caja.");
+                        diferenciaDolares = contados - dolares.Esperado;
+                        if (CajaConstants.HayDiferenciaDolares(diferenciaDolares) && string.IsNullOrWhiteSpace(model.JustificacionDiferenciaDolares))
+                        {
+                            errores[nameof(CerrarCajaViewModel.JustificacionDiferenciaDolares)] =
+                                $"{(diferenciaDolares.Value < 0 ? "Faltan" : "Sobran")} US$ {Math.Abs(diferenciaDolares.Value):N2} en los dólares: justificá la diferencia para cerrar la caja.";
+                        }
                     }
                 }
+
+                if (errores.Count > 0)
+                {
+                    throw new DiferenciaCajaSinJustificacionException(errores);
+                }
+
+                var tieneDiferenciaDolares = CajaConstants.HayDiferenciaDolares(diferenciaDolares);
 
                 var cierre = new CierreCaja
                 {
@@ -1651,20 +1662,19 @@ namespace TheBuryProject.Services
                     ValesContados = model.ValesContados,
                     MontoTotalReal = montoReal,
                     Diferencia = diferencia,
-                    TieneDiferencia = Math.Abs(diferencia) > TOLERANCIA_DIFERENCIA,
-                    JustificacionDiferencia = model.JustificacionDiferencia,
+                    TieneDiferencia = tieneDiferencia,
+                    // D-CAJA-7: el mismo criterio en las dos monedas (sin espacios sobrantes y solo si hay diferencia).
+                    JustificacionDiferencia = tieneDiferencia ? model.JustificacionDiferencia?.Trim() : null,
                     UsuarioCierre = usuario,
                     ObservacionesCierre = model.ObservacionesCierre,
                     DetalleArqueo = model.DetalleArqueo,
-                    ArqueoDolaresInicial = dolares.TieneDolares ? dolares.Inicial : null,
-                    ArqueoDolaresIngresos = dolares.TieneDolares ? dolares.Ingresos : null,
-                    ArqueoDolaresEgresos = dolares.TieneDolares ? dolares.Egresos : null,
-                    ArqueoDolaresEsperado = dolares.TieneDolares ? dolares.Esperado : null,
-                    ArqueoDolaresContado = dolares.TieneDolares ? model.DolaresContados : null,
+                    ArqueoDolaresInicial = arqueaDolares ? dolares.Inicial : null,
+                    ArqueoDolaresIngresos = arqueaDolares ? dolares.Ingresos : null,
+                    ArqueoDolaresEgresos = arqueaDolares ? dolares.Egresos : null,
+                    ArqueoDolaresEsperado = arqueaDolares ? dolares.Esperado : null,
+                    ArqueoDolaresContado = arqueaDolares ? model.DolaresContados : null,
                     ArqueoDolaresDiferencia = diferenciaDolares,
-                    ArqueoDolaresJustificacion = diferenciaDolares is { } d && Math.Abs(d) > TOLERANCIA_DIFERENCIA
-                        ? model.JustificacionDiferenciaDolares?.Trim()
-                        : null,
+                    ArqueoDolaresJustificacion = tieneDiferenciaDolares ? model.JustificacionDiferenciaDolares?.Trim() : null,
                     CreatedAt = DateTime.UtcNow
                 };
 
@@ -1674,7 +1684,9 @@ namespace TheBuryProject.Services
                 // de clientes: solo caja, usuario y resultado del arqueo.
                 _auditoria?.AgregarEvento("Caja", "CerrarCaja", $"AperturaCaja:{model.AperturaCajaId}",
                     $"Caja={apertura.Caja.Codigo}; Esperado={montoEsperado:0.00}; Real={montoReal:0.00}; Diferencia={diferencia:0.00}; Usuario={usuario}"
-                    + (dolares.TieneDolares ? $"; EsperadoUsd={dolares.Esperado:0.00}; ContadoUsd={model.DolaresContados:0.00}; DiferenciaUsd={diferenciaDolares:0.00}" : ""));
+                    + (arqueaDolares ? $"; EsperadoUsd={dolares.Esperado:0.00}; ContadoUsd={model.DolaresContados:0.00}; DiferenciaUsd={diferenciaDolares:0.00}" : "")
+                    + $"; Justificada={(tieneDiferencia ? "si" : "no aplica")}"
+                    + (arqueaDolares ? $"; JustificadaUsd={(tieneDiferenciaDolares ? "si" : "no aplica")}" : ""));
 
                 // Marcar apertura como cerrada
                 apertura.Cerrada = true;
@@ -1692,8 +1704,8 @@ namespace TheBuryProject.Services
                 }
 
                 _logger.LogInformation(
-                    "Caja {Codigo} cerrada por {Usuario}. Diferencia: ${Diferencia:N2}",
-                    apertura.Caja.Codigo, usuario, diferencia);
+                    "Caja {Codigo} cerrada por {Usuario}. Diferencia: ${Diferencia:N2}. Diferencia en dólares: {DiferenciaUsd}",
+                    apertura.Caja.Codigo, usuario, diferencia, diferenciaDolares is { } du ? $"US$ {du:N2}" : "sin arqueo");
 
                 // Crear notificaciones según resultado
                 await CrearNotificacionesCierreAsync(cierre, apertura.Caja);
@@ -2209,13 +2221,19 @@ public static List<MercaderiaMovidaViewModel> CalcularMercaderiaMovida(IEnumerab
         {
             try
             {
-                if (cierre.TieneDiferencia)
+                // L6: una diferencia en dólares también es una diferencia (antes se notificaba «sin diferencias»).
+                var conDiferenciaUsd = CajaConstants.HayDiferenciaDolares(cierre.ArqueoDolaresDiferencia);
+                if (cierre.TieneDiferencia || conDiferenciaUsd)
                 {
-                    var tipoDiferencia = cierre.Diferencia > 0 ? "sobrante" : "faltante";
+                    var partes = new List<string>();
+                    if (cierre.TieneDiferencia)
+                        partes.Add($"${Math.Abs(cierre.Diferencia):N2} {(cierre.Diferencia > 0 ? "sobrante" : "faltante")}");
+                    if (conDiferenciaUsd)
+                        partes.Add($"US$ {Math.Abs(cierre.ArqueoDolaresDiferencia!.Value):N2} {(cierre.ArqueoDolaresDiferencia > 0 ? "sobrante" : "faltante")} en dólares");
                     await NotificarRolesAutorizantesAsync(
                         TipoNotificacion.CierreConDiferencia,
                         "Cierre de Caja con Diferencia",
-                        $"Caja {caja.Codigo} cerrada con ${Math.Abs(cierre.Diferencia):N2} {tipoDiferencia}. Usuario: {cierre.UsuarioCierre}",
+                        $"Caja {caja.Codigo} cerrada con {string.Join(" y ", partes)}. Usuario: {cierre.UsuarioCierre}",
                         $"/Caja/DetallesCierre/{cierre.Id}",
                         PrioridadNotificacion.Alta
                     );

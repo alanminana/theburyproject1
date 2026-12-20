@@ -7,17 +7,18 @@
     var fechaHasta = ViewBag.FechaHasta as DateTime?;
 
     var cierresExactos = Model.TotalCierres - Model.CierresConDiferencia;
-    var cierresSobrante = cierres.Count(c => c.Diferencia > 0);
-    var cierresFaltante = cierres.Count(c => c.Diferencia < 0);
+    // L6: sobrante/faltante con la tolerancia de cada moneda (la misma que usa el cierre), no con != 0.
+    var cierresSobrante = cierres.Count(c => c.TieneDiferencia && c.Diferencia > 0);
+    var cierresFaltante = cierres.Count(c => c.TieneDiferencia && c.Diferencia < 0);
 
-    var topSobrantes = cierres.Where(c => c.Diferencia > 0).OrderByDescending(c => c.Diferencia).Take(5).ToList();
-    var topFaltantes = cierres.Where(c => c.Diferencia < 0).OrderBy(c => c.Diferencia).Take(5).ToList();
+    var topSobrantes = cierres.Where(c => c.TieneDiferencia && c.Diferencia > 0).OrderByDescending(c => c.Diferencia).Take(5).ToList();
+    var topFaltantes = cierres.Where(c => c.TieneDiferencia && c.Diferencia < 0).OrderBy(c => c.Diferencia).Take(5).ToList();
 
     // Fase 4.8: arqueo de dólares billete, independiente del de pesos (solo si algún cierre del período tuvo dólares).
     var hayDolares = cierres.Any(c => c.ArqueoDolaresEsperado.HasValue);
-    var cierresDifUsd = cierres.Count(c => (c.ArqueoDolaresDiferencia ?? 0m) != 0m);
-    string ChipUsd(decimal d) => d > 0 ? "chip-warn" : (d < 0 ? "chip-bad" : "chip-ok");
-    string SignoUsd(decimal d) => d > 0 ? "+ " : (d < 0 ? "− " : "");
+    var cierresDifUsd = cierres.Count(c => CajaConstants.HayDiferenciaDolares(c.ArqueoDolaresDiferencia));
+    string ChipUsd(decimal d) => !CajaConstants.HayDiferenciaDolares(d) ? "chip-ok" : (d > 0 ? "chip-warn" : "chip-bad");
+    string SignoUsd(decimal d) => !CajaConstants.HayDiferenciaDolares(d) ? "" : (d > 0 ? "+ " : "− ");
 
     var filtroCajaActivo = ViewBag.CajaId != null || fechaDesde.HasValue || fechaHasta.HasValue;
     var filtroCajaExpanded = ((bool)filtroCajaActivo) ? "true" : "false";
@@ -179,8 +180,8 @@
                                 var userApertura = cierre.AperturaCaja?.UsuarioApertura ?? "—";
                                 var userCierre = cierre.UsuarioCierre ?? "—";
                                 var dif = cierre.Diferencia;
-                                var esSobrante = dif > 0;
-                                var esFaltante = dif < 0;
+                                var esSobrante = cierre.TieneDiferencia && dif > 0;
+                                var esFaltante = cierre.TieneDiferencia && dif < 0;
                                 var chipClass = esSobrante ? "chip-warn" : (esFaltante ? "chip-bad" : "chip-ok");
                                 var difSign = esSobrante ? "+ " : (esFaltante ? "− " : "");
                                 <tr>
@@ -198,7 +199,7 @@
                                     <td class="num" style="text-align:right">$ @cierre.MontoTotalReal.ToString("N2")</td>
                                     <td style="text-align:right">
                                         <span class="chip @chipClass num">@difSign$ @Math.Abs(dif).ToString("N2")</span>
-                                        @if (dif != 0 && cierre.MontoEsperadoSistema > 0)
+                                        @if (cierre.TieneDiferencia && cierre.MontoEsperadoSistema > 0)
                                         {
                                             <div class="muted-2" style="font-size:.7rem;margin-top:.15rem" title="Diferencia sobre el esperado del turno">@(Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m > 999m ? ">999" : (Math.Abs(dif) / cierre.MontoEsperadoSistema * 100m).ToString("F1")) % del esperado</div>
                                         }
@@ -211,7 +212,7 @@
                                                 var difUsd = cierre.ArqueoDolaresDiferencia ?? 0m;
                                                 <div class="num" style="color:var(--pal-neutral-200)">US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</div>
                                                 <div class="muted-2" style="font-size:.7rem">esperado US$ @espUsd.ToString("N2")</div>
-                                                @if (difUsd != 0m)
+                                                @if (CajaConstants.HayDiferenciaDolares(difUsd))
                                                 {
                                                     <span class="chip @ChipUsd(difUsd) num" style="margin-top:.15rem">@SignoUsd(difUsd)US$ @Math.Abs(difUsd).ToString("N2")</span>
                                                 }
@@ -258,8 +259,8 @@
             {
                 var cajaNombreM = cierre.AperturaCaja?.Caja?.Nombre ?? "—";
                 var difM = cierre.Diferencia;
-                var chipClassM = difM > 0 ? "chip-warn" : (difM < 0 ? "chip-bad" : "chip-ok");
-                var difSignM = difM > 0 ? "+ " : (difM < 0 ? "− " : "");
+                var chipClassM = !cierre.TieneDiferencia ? "chip-ok" : (difM > 0 ? "chip-warn" : "chip-bad");
+                var difSignM = !cierre.TieneDiferencia ? "" : (difM > 0 ? "+ " : "− ");
                 <a asp-action="DetallesCierre" asp-route-id="@cierre.Id"
                    class="card card-pad block" style="text-decoration:none;margin-bottom:.625rem">
                     <div class="flex items-center justify-between">
@@ -278,7 +279,7 @@
                         var difUsdM = cierre.ArqueoDolaresDiferencia ?? 0m;
                         <div class="flex justify-between items-center muted" style="margin-top:.35rem;font-size:.75rem" data-arqueo-dolares>
                             <span>Dólares: esperado US$ @espUsdM.ToString("N2") · contado US$ @((cierre.ArqueoDolaresContado ?? 0m).ToString("N2"))</span>
-                            @if (difUsdM != 0m)
+                            @if (CajaConstants.HayDiferenciaDolares(difUsdM))
                             {
                                 <span class="chip @ChipUsd(difUsdM) num">@SignoUsd(difUsdM)US$ @Math.Abs(difUsdM).ToString("N2")</span>
                             }

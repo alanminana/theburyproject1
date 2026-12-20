@@ -1,5 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const TOLERANCIA = 0.01;
+    // Tolerancias por moneda (D-6), las mismas que aplica el servidor (CajaConstants).
+    const formCierre = document.getElementById('form-cerrar');
+    const TOLERANCIA = Number.parseFloat(formCierre?.dataset.toleranciaPesos) || 0.01;
+    const TOLERANCIA_USD = Number.parseFloat(formCierre?.dataset.toleranciaDolares) || 0.01;
+    const usd = TheBury.formatUsd;
 
     const inputs = document.querySelectorAll('.arqueo-input');
     const montoEsperadoEl = document.getElementById('monto-esperado');
@@ -117,6 +121,65 @@ document.addEventListener('DOMContentLoaded', () => {
 
     inputs.forEach(input => input.addEventListener('input', recalcular));
 
+    // ── Arqueo de dólares billete (L6): diferencia en vivo contra el esperado del servidor, con su propia tolerancia. ──
+    const usdBloque = document.querySelector('[data-arqueo-usd]');
+    const usdInput = usdBloque?.querySelector('[data-arqueo-usd-input]');
+    const usdEsperado = Number.parseFloat(usdBloque?.dataset.esperado) || 0;
+    const usdObligatorio = !!usdInput?.required;
+    const usdValorEl = usdBloque?.querySelector('[data-arqueo-usd-valor]');
+    const usdStatusEl = usdBloque?.querySelector('[data-arqueo-usd-status]');
+    const usdHelpEl = usdBloque?.querySelector('[data-arqueo-usd-help]');
+    const usdResultadoEl = usdBloque?.querySelector('[data-arqueo-usd-resultado]');
+    const usdJustWrap = document.querySelector('[data-caja-justificacion-usd]');
+    const usdJust = usdJustWrap?.querySelector('textarea');
+    const usdJustError = document.querySelector('[data-caja-justificacion-usd-error]');
+    const usdContadoError = document.querySelector('[data-caja-dolares-error]');
+    let diferenciaUsd = 0;
+
+    function recalcularUsd() {
+        if (!usdInput) return;
+        const vacio = usdInput.value.trim() === '';
+        // Sin dólares esperados, un campo vacío o en cero no es un arqueo: no hay nada que justificar.
+        const sinArqueo = vacio || (!usdObligatorio && (Number.parseFloat(usdInput.value) || 0) === 0);
+        diferenciaUsd = sinArqueo ? 0 : (Number.parseFloat(usdInput.value) || 0) - usdEsperado;
+        const conDiferencia = Math.abs(diferenciaUsd) > TOLERANCIA_USD;
+        usdResultadoEl?.classList.remove('is-ok', 'is-warn', 'is-bad');
+        if (vacio) {
+            usdValorEl.textContent = '—';
+            usdStatusEl.style.visibility = 'hidden';
+            usdHelpEl.textContent = usdObligatorio ? 'Ingresá los dólares contados para ver la diferencia.' : 'Sin dólares declarados.';
+        } else {
+            usdValorEl.textContent = `${diferenciaUsd > 0 ? '+' : diferenciaUsd < 0 ? '−' : ''}${usd(Math.abs(diferenciaUsd))}`;
+            usdStatusEl.style.visibility = 'visible';
+            usdStatusEl.textContent = !conDiferencia ? 'Exacto' : (diferenciaUsd > 0 ? 'Sobrante' : 'Faltante');
+            usdStatusEl.className = `chip ${!conDiferencia ? 'chip-ok' : (diferenciaUsd > 0 ? 'chip-warn' : 'chip-bad')}`;
+            usdResultadoEl?.classList.add(!conDiferencia ? 'is-ok' : (diferenciaUsd > 0 ? 'is-warn' : 'is-bad'));
+            usdHelpEl.textContent = !conDiferencia
+                ? 'Los dólares coinciden con lo esperado.'
+                : `${diferenciaUsd > 0 ? 'Sobran' : 'Faltan'} ${usd(Math.abs(diferenciaUsd))}: justificá la diferencia en dólares.`;
+        }
+        usdJustWrap?.classList.toggle('hidden', !conDiferencia);
+    }
+
+    function setErrorCampo(campo, errorEl, mensaje) {
+        if (!campo) return;
+        if (errorEl) errorEl.textContent = mensaje;
+        if (mensaje === '') {
+            campo.classList.remove('input-validation-error');
+            document.querySelector(`[data-valmsg-for="${campo.name}"]`)?.replaceChildren();
+        }
+        campo.setAttribute('aria-invalid', mensaje ? 'true' : 'false');
+        if (mensaje) nudge(campo);
+    }
+
+    usdInput?.addEventListener('input', () => {
+        recalcularUsd();
+        if (usdInput.value.trim() !== '' && usdInput.getAttribute('aria-invalid') === 'true') setErrorCampo(usdInput, usdContadoError, '');
+    });
+    usdJust?.addEventListener('input', () => {
+        if (usdJust.value.trim()) setErrorCampo(usdJust, usdJustError, '');
+    });
+
     // La justificación es obligatoria cuando hay diferencia. El servidor sigue siendo la autoridad;
     // esto solo evita el viaje de ida y vuelta y deja el error pegado al campo.
     const form = document.getElementById('form-cerrar');
@@ -167,26 +230,46 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     form?.addEventListener('submit', event => {
+        // Todos los problemas a la vez (como el servidor); el foco va al primero.
+        const invalidos = [];
         if (efectivoEl && efectivoEl.value.trim() === '') {
-            event.preventDefault();
             setErrorEfectivo(MENSAJE_EFECTIVO);
-            efectivoEl.focus();
-            return;
+            invalidos.push(efectivoEl);
         }
 
         if (!justificacionEl.disabled && !justificacionEl.value.trim()) {
-            event.preventDefault();
             setErrorJustificacion(MENSAJE_JUSTIFICACION);
-            justificacionEl.focus();
+            invalidos.push(justificacionEl);
+        }
+
+        if (usdInput && usdObligatorio && usdInput.value.trim() === '') {
+            setErrorCampo(usdInput, usdContadoError, 'Ingresá los dólares contados para poder cerrar la caja.');
+            invalidos.push(usdInput);
+        }
+
+        if (usdJust && Math.abs(diferenciaUsd) > TOLERANCIA_USD && !usdJust.value.trim()) {
+            setErrorCampo(usdJust, usdJustError, 'Justificá la diferencia en dólares para cerrar la caja.');
+            invalidos.push(usdJust);
+        }
+
+        if (invalidos.length > 0) {
+            event.preventDefault();
+            invalidos[0].focus();
             return;
         }
 
-        // Cierre irreversible con diferencia: segunda confirmación explícita con el monto a la vista.
-        if (!cierreConfirmado && Math.abs(diferenciaActual) > TOLERANCIA) {
+        // Cierre irreversible con diferencia (en cualquier moneda): segunda confirmación explícita con los importes a la vista.
+        const partes = [];
+        if (Math.abs(diferenciaActual) > TOLERANCIA) {
+            partes.push(`${diferenciaActual > 0 ? 'un sobrante' : 'un faltante'} de ${TheBury.formatCurrency(Math.abs(diferenciaActual))}`);
+        }
+        if (Math.abs(diferenciaUsd) > TOLERANCIA_USD) {
+            partes.push(`${diferenciaUsd > 0 ? 'un sobrante' : 'un faltante'} de ${usd(Math.abs(diferenciaUsd))} en dólares`);
+        }
+        if (!cierreConfirmado && partes.length > 0) {
             event.preventDefault();
-            const tipo = diferenciaActual > 0 ? 'un sobrante' : 'un faltante';
             TheBury.confirmAction(
-                `Vas a cerrar la caja con ${tipo} de ${TheBury.formatCurrency(Math.abs(diferenciaActual))}. El cierre es irreversible. ¿Confirmás?`,
+                `Vas a cerrar la caja con ${partes.join(' y ')}. El cierre es irreversible. ¿Confirmás?`,
                 () => {
                     cierreConfirmado = true;
                     form.requestSubmit();
@@ -208,6 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initial calculation (e.g. on validation roundtrip)
     recalcular();
+    recalcularUsd();
 
     if (justificacionErrorServidorEl?.textContent.trim()) {
         justificacionEl.setAttribute('aria-invalid', 'true');
@@ -215,6 +299,15 @@ document.addEventListener('DOMContentLoaded', () => {
         justificacionEl.focus();
     } else if (efectivoEl?.classList.contains('input-validation-error')) {
         nudge(efectivoEl);
+    } else {
+        // Errores del servidor en el arqueo de dólares: el bloque visible y el foco en el primer campo con error.
+        const campoUsd = [usdInput, usdJust].find(c => c && document.querySelector(`[data-valmsg-for="${c.name}"]`)?.textContent.trim());
+        if (campoUsd) {
+            usdJustWrap?.classList.remove('hidden');
+            campoUsd.closest('details')?.setAttribute('open', '');
+            campoUsd.setAttribute('aria-invalid', 'true');
+            campoUsd.focus();
+        }
     }
 
     TheBury.autoDismissToasts();

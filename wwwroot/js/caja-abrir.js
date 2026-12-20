@@ -25,7 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const difTexto = dif === 0 ? 'sin diferencia' : `diferencia ${TheBury.formatCurrency(dif)}`;
         ultimoCierrePanel.querySelector('[data-ultimo-cierre-resumen]').textContent =
             `${cierre.fecha} · cerró ${cierre.usuario} · esperado ${TheBury.formatCurrency(Number(cierre.esperado) || 0)}, ` +
-            `contado ${TheBury.formatCurrency(Number(cierre.contado) || 0)} (${difTexto})`;
+            `contado ${TheBury.formatCurrency(Number(cierre.contado) || 0)} (${difTexto})` +
+            // Los dólares se arquean aparte: solo se mencionan si quedaron con diferencia.
+            (cierre.tieneDiferenciaUsd ? ` · dólares: ${Number(cierre.diferenciaUsd) < 0 ? 'faltaron' : 'sobraron'} ${TheBury.formatUsd(Math.abs(Number(cierre.diferenciaUsd) || 0))}` : '');
         ultimoCierrePanel.querySelector('[data-ultimo-cierre-link]').href = cierre.detalleUrl || '#';
         ultimoCierrePanel.classList.remove('hidden');
     }

@@ -348,6 +348,8 @@ namespace TheBuryProject.Controllers
                 contado = ultimo.EfectivoContado,
                 diferencia = ultimo.Diferencia,
                 tieneDiferencia = ultimo.TieneDiferencia,
+                diferenciaUsd = ultimo.ArqueoDolaresDiferencia,
+                tieneDiferenciaUsd = CajaConstants.HayDiferenciaDolares(ultimo.ArqueoDolaresDiferencia),
                 detalleUrl = Url.Action("DetallesCierre", "Caja", new { id = ultimo.Id })
             };
 
@@ -755,7 +757,7 @@ namespace TheBuryProject.Controllers
             {
                 var cierre = await _cajaService.CerrarCajaAsync(model, _currentUser.GetUsername());
 
-                var conDiferenciaUsd = cierre.ArqueoDolaresDiferencia is { } difUsd && Math.Abs(difUsd) > CajaConstants.TOLERANCIA_DIFERENCIA;
+                var conDiferenciaUsd = CajaConstants.HayDiferenciaDolares(cierre.ArqueoDolaresDiferencia);
                 if (cierre.TieneDiferencia || conDiferenciaUsd)
                 {
                     TempData["Warning"] = string.Join(" ", new[]
@@ -777,10 +779,9 @@ namespace TheBuryProject.Controllers
             }
             catch (DiferenciaCajaSinJustificacionException ex)
             {
-                // Rechazo de validación esperado (ya registrado por el servicio): error pegado al campo (pesos o dólares).
-                ModelState.AddModelError(
-                    ex.Message.Contains("US$", StringComparison.Ordinal) ? nameof(model.JustificacionDiferenciaDolares) : nameof(model.JustificacionDiferencia),
-                    ex.Message);
+                // Rechazo de validación esperado (ya registrado por el servicio): cada error pegado a su campo, todos a la vez (L6).
+                foreach (var (campo, mensaje) in ex.Errores)
+                    ModelState.AddModelError(campo, mensaje);
                 await TryPopulateCerrarModelAsync(model);
                 ViewBag.ReturnUrl = returnUrl;
                 return View("Cerrar_tw", model);

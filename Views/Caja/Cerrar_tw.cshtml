@@ -1,31 +1,109 @@
 @model TheBuryProject.ViewModels.CerrarCajaViewModel
 @inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
+@using System.Globalization
 @{
     ViewData["Title"] = "Cerrar Caja";
     var returnUrl = ViewBag.ReturnUrl as string;
     var movimientosCount = Model.Movimientos?.Count ?? 0;
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var inv = CultureInfo.InvariantCulture;
+    string Usd(decimal v) => "US$ " + v.ToString("N2", ar);
+
+    // Fase 4.8: arqueo de dólares billete, aparte del de pesos. Con dólares en el turno es obligatorio; sin ellos, se pueden declarar dólares
+    // encontrados (sobrante con esperado 0, L6).
+    var dolares = await CajaDolares.ObtenerResumenAsync(Model.AperturaCajaId);
+    var conDolares = dolares.TieneDolares;
+    var usdEnviado = Model.DolaresContados is > 0m
+        || ViewData.ModelState.ContainsKey(nameof(Model.DolaresContados)) && ViewData.ModelState[nameof(Model.DolaresContados)]!.Errors.Count > 0
+        || ViewData.ModelState.ContainsKey(nameof(Model.JustificacionDiferenciaDolares)) && ViewData.ModelState[nameof(Model.JustificacionDiferenciaDolares)]!.Errors.Count > 0;
 }
 
-<div class="caja-page-shell space-y-4">
+@{
+    // Arqueo en dólares billete: el mismo bloque para el turno con dólares (obligatorio) y para declarar dólares encontrados (opcional).
+    // caja-cerrar.js calcula la diferencia en vivo contra data-esperado; el servidor la vuelve a calcular y exige la justificación.
+    async Task ArqueoDolares(decimal esperado, bool obligatorio)
+    {
+        <div class="cierre-moneda__fila" data-arqueo-usd data-esperado="@esperado.ToString(inv)">
+            <div>
+                <label asp-for="DolaresContados" class="label">
+                    @(obligatorio ? "Dólares contados" : "Dólares encontrados")
+                    @if (obligatorio)
+                    {
+                        <span class="req">*</span>
+                    }
+                    else
+                    {
+                        <span class="muted-2 font-normal">(opcional)</span>
+                    }
+                </label>
+                <div class="field-money field-money--usd">
+                    <span class="cur" aria-hidden="true">US$</span>
+                    <input data-rule="monto" asp-for="DolaresContados" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" class="field"
+                           required="@obligatorio" data-arqueo-usd-input />
+                </div>
+                <span asp-validation-for="DolaresContados" class="text-rose-500 text-xs"></span>
+                <span data-caja-dolares-error role="alert" class="text-rose-500 text-xs"></span>
+            </div>
+            <div class="result-card" data-arqueo-usd-resultado>
+                <div class="flex items-center justify-between gap-3">
+                    <div class="result-label">Diferencia en dólares</div>
+                    <span class="chip" data-arqueo-usd-status style="visibility:hidden" aria-live="polite">Exacto</span>
+                </div>
+                <div class="result-value" data-arqueo-usd-valor>—</div>
+                <p class="text-xs mt-1 mb-0" data-arqueo-usd-help style="color:var(--muted)">Ingresá los dólares contados para ver la diferencia.</p>
+            </div>
+        </div>
+        @* Sin JS queda visible (el servidor la exige solo si hay diferencia); caja-cerrar.js la oculta mientras no haya diferencia. *@
+        <div class="cierre-moneda__justificacion" data-caja-justificacion-usd>
+            <label asp-for="JustificacionDiferenciaDolares" class="label">Justificación de la diferencia en dólares <span class="req">*</span></label>
+            <textarea asp-for="JustificacionDiferenciaDolares" rows="2" maxlength="1000" class="field" placeholder="Explicá el sobrante o faltante de dólares."></textarea>
+            <span asp-validation-for="JustificacionDiferenciaDolares" class="text-rose-500 text-xs"></span>
+            <span data-caja-justificacion-usd-error role="alert" class="text-rose-500 text-xs"></span>
+        </div>
+    }
+}
+
+<div class="caja-page-shell cierre-shell space-y-4">
     <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition no-underline">
-        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver al turno
+        <span class="material-symbols-outlined" style="font-size:18px" aria-hidden="true">arrow_back</span>Volver al turno
     </a>
 
-    <div class="page-head">
+    <div class="cierre-head">
         <div class="min-w-0">
             <h1 class="page-title">Cerrar caja · Arqueo</h1>
-            <p class="page-sub">Contá el efectivo físico en la caja y registralo. Vamos a comparar contra lo esperado por el sistema.</p>
+            <p class="page-sub">Contá lo que hay en la caja, en cada moneda, y comparalo con lo esperado por el sistema.</p>
         </div>
+        @* Datos de la apertura en una línea (antes, una tarjeta lateral que empujaba el arqueo). *@
+        <dl class="cierre-meta" aria-label="Datos de la apertura">
+            <div><dt>Caja</dt><dd>@Model.CajaNombre</dd></div>
+            <div><dt>Apertura</dt><dd class="num">@(Model.FechaApertura?.AHoraComercial().ToString("dd/MM · HH:mm") ?? "—")</dd></div>
+            <div><dt>Responsable</dt><dd>@Model.UsuarioApertura</dd></div>
+            <div>
+                <dt>Movimientos</dt>
+                <dd class="num">
+                    @if (movimientosCount > 0)
+                    {
+                        @* Pestaña nueva: no pierde el conteo que el usuario ya cargó en este formulario. *@
+                        <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" target="_blank" rel="noopener"
+                           class="cc-ref-link" title="Ver el detalle de movimientos en una pestaña nueva">@movimientosCount · ver detalle</a>
+                    }
+                    else
+                    {
+                        @movimientosCount
+                    }
+                </dd>
+            </div>
+        </dl>
     </div>
 
     @if (TempData["Error"] != null)
     {
         <div id="toast-error" class="flex items-center gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 px-5 py-3 rounded-xl text-sm font-medium" role="alert">
-            <span class="material-symbols-outlined text-lg">error</span>@TempData["Error"]
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">error</span>@TempData["Error"]
         </div>
     }
 
-    <div class="grid-kpi">
+    <div class="grid-kpi grid-kpi--cierre@(conDolares ? " grid-kpi--cierre-usd" : "")">
         <div class="kpi">
             <div class="kpi-label">Fondo inicial</div>
             <div class="kpi-value">$@Model.MontoInicialSistema.ToString("N2")</div>
@@ -40,14 +118,21 @@
         </div>
         <div class="kpi kpi--accent">
             <div class="kpi-label">Caja fisica esperada</div>
-            <div class="kpi-value" id="monto-esperado" data-value="@Model.MontoEsperadoSistema.ToString(System.Globalization.CultureInfo.InvariantCulture)">$@Model.MontoEsperadoSistema.ToString("N2")</div>
+            <div class="kpi-value" id="monto-esperado" data-value="@Model.MontoEsperadoSistema.ToString(inv)">$@Model.MontoEsperadoSistema.ToString("N2")</div>
         </div>
+        @if (conDolares)
+        {
+            <div class="kpi kpi--accent" data-kpi-dolares>
+                <div class="kpi-label">Dólares esperados</div>
+                <div class="kpi-value">@Usd(dolares.Esperado)</div>
+            </div>
+        }
     </div>
 
     @if (Model.ChequesPendientesCantidad > 0)
     {
         <div class="alert alert-warn" role="note" data-cierre-cheques-pendientes>
-            <span class="material-symbols-outlined">payments</span>
+            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
             <span>Cheques recibidos como pago pendiente en este turno: <strong>@Model.ChequesPendientesCantidad</strong> por <strong>$@Model.ChequesPendientesTotal.ToString("N2")</strong>.
             Es informativo: no suma al efectivo esperado ni al arqueo y el sistema no registra su acreditación. Consultalos en <a asp-action="Cheques">Cheques recibidos</a>.</span>
         </div>
@@ -55,7 +140,8 @@
 
     <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400 empty:hidden" role="alert"></div>
 
-    <form asp-action="Cerrar" method="post" id="form-cerrar" data-prevent-double-submit>
+    <form asp-action="Cerrar" method="post" id="form-cerrar" data-prevent-double-submit
+          data-tolerancia-pesos="@CajaConstants.TOLERANCIA_DIFERENCIA.ToString(inv)" data-tolerancia-dolares="@CajaConstants.TOLERANCIA_DIFERENCIA_DOLARES.ToString(inv)">
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="AperturaCajaId" />
         <input type="hidden" asp-for="ChequesContados" value="0" />
@@ -65,23 +151,26 @@
             <input type="hidden" name="returnUrl" value="@returnUrl" />
         }
 
-        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-            <section class="lg:col-span-3 card card-pad">
-                <h2 class="font-semibold text-white">Arqueo de cierre</h2>
-                <p class="text-sm muted mt-0.5 mb-4">Ingresá el efectivo real contado. La diferencia se calcula automáticamente.</p>
-
-                @* El monto esperado ya se muestra en el KPI "Caja fisica esperada" de arriba. *@
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="cierre-arqueos">
+            @* ── Pesos ── *@
+            <fieldset class="cierre-moneda" data-cierre-moneda="ARS">
+                <legend class="cierre-moneda__titulo">Efectivo en pesos</legend>
+                <p class="cierre-moneda__esperado">Esperado: <strong class="num">$@Model.MontoEsperadoSistema.ToString("N2")</strong></p>
+                <div class="cierre-moneda__fila">
                     <div>
                         <label asp-for="EfectivoContado" class="label">Efectivo real contado <span class="req">*</span></label>
                         <div class="field-money">
-                            <span class="cur">$</span>
+                            <span class="cur" aria-hidden="true">$</span>
                             @* Vacío en la primera carga: un 0 precargado se leía como faltante total antes de contar. *@
                             <input data-rule="monto" asp-for="EfectivoContado" type="number" step="0.01" placeholder="0.00" class="field arqueo-input" autofocus
-                                   value="@(Model.EfectivoContado == 0 && !ViewData.ModelState.ContainsKey("EfectivoContado") ? "" : Model.EfectivoContado.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                                   value="@(Model.EfectivoContado == 0 && !ViewData.ModelState.ContainsKey("EfectivoContado") ? "" : Model.EfectivoContado.ToString(inv))" />
                         </div>
                         <span asp-validation-for="EfectivoContado" class="text-rose-500 text-xs"></span>
                         <span data-caja-efectivo-error role="alert" class="text-rose-500 text-xs"></span>
+                        <p class="hint" style="margin:.35rem 0 0">
+                            <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" asp-fragment="conciliacion" target="_blank" rel="noopener" class="cc-ref-link">Contar por denominación</a>
+                            (pestaña nueva).
+                        </p>
                     </div>
                     <div class="result-card" id="result">
                         <div class="flex items-center justify-between gap-3">
@@ -95,106 +184,59 @@
                     </div>
                 </div>
 
-                <div data-caja-justificacion class="hidden" style="margin-top:1rem">
-                    <label asp-for="JustificacionDiferencia" class="label">Justificación de la diferencia <span class="req">*</span></label>
+                <div data-caja-justificacion class="hidden cierre-moneda__justificacion">
+                    @* El textarea conserva id="justificacion" (contrato de caja-cerrar.js y de los e2e): la etiqueta apunta a ese id. *@
+                    <label for="justificacion" class="label">Justificación de la diferencia <span class="req">*</span></label>
                     <textarea asp-for="JustificacionDiferencia" id="justificacion" rows="2" disabled placeholder="Explicá el origen del sobrante o faltante." class="field"></textarea>
                     <span asp-validation-for="JustificacionDiferencia" class="text-rose-500 text-xs"></span>
                     <span data-caja-justificacion-error role="alert" class="text-rose-500 text-xs"></span>
                 </div>
+            </fieldset>
 
-                @{
-                    // Fase 4.8: arqueo de dólares billete, aparte del de pesos. Solo si el turno tuvo dólares.
-                    var dolares = await CajaDolares.ObtenerResumenAsync(Model.AperturaCajaId);
-                }
-                @if (dolares.TieneDolares)
-                {
-                    <fieldset class="mt-4 pt-3" style="border-top:1px solid var(--line)" data-caja-arqueo-dolares>
-                        <legend class="font-semibold text-white">Arqueo de dólares billete</legend>
-                        <p class="text-sm muted mt-0.5 mb-3">
-                            Esperado: <strong class="mono">US$ @dolares.Esperado.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</strong>
-                            (fondo US$ @dolares.Inicial.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))
-                            + ingresos US$ @dolares.Ingresos.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))
-                            − egresos US$ @dolares.Egresos.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))). No se suma al efectivo en pesos.
-                        </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label asp-for="DolaresContados" class="label">Dólares contados <span class="req">*</span></label>
-                                <div class="field-money field-money--usd">
-                                    <span class="cur">US$</span>
-                                    <input data-rule="monto" asp-for="DolaresContados" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" class="field" required />
-                                </div>
-                                <span asp-validation-for="DolaresContados" class="text-rose-500 text-xs"></span>
-                            </div>
-                            <div>
-                                <label asp-for="JustificacionDiferenciaDolares" class="label">Justificación de la diferencia en dólares <span class="muted-2 font-normal">(obligatoria si no coincide)</span></label>
-                                <textarea asp-for="JustificacionDiferenciaDolares" rows="2" maxlength="1000" class="field" placeholder="Explicá el sobrante o faltante de dólares."></textarea>
-                                <span asp-validation-for="JustificacionDiferenciaDolares" class="text-rose-500 text-xs"></span>
-                            </div>
-                        </div>
-                    </fieldset>
-                }
+            @* ── Dólares billete ── *@
+            @if (conDolares)
+            {
+                <fieldset class="cierre-moneda" data-cierre-moneda="USD" data-caja-arqueo-dolares>
+                    <legend class="cierre-moneda__titulo">Dólares billete</legend>
+                    <p class="cierre-moneda__esperado">
+                        Esperado: <strong class="num">@Usd(dolares.Esperado)</strong>
+                        <span class="muted-2">(fondo @Usd(dolares.Inicial) + ingresos @Usd(dolares.Ingresos) − egresos @Usd(dolares.Egresos)). No se suma a los pesos.</span>
+                    </p>
+                    @{ await ArqueoDolares(dolares.Esperado, obligatorio: true); }
+                </fieldset>
+            }
+            else
+            {
+                @* L6: sin dólares en el turno no se exige el arqueo, pero si aparecen billetes se declaran: quedan como sobrante y se justifican. *@
+                <details class="cierre-moneda cierre-moneda--opcional" data-cierre-moneda="USD" data-caja-dolares-encontrados open="@usdEnviado">
+                    <summary class="cierre-moneda__titulo">¿Hay dólares billete en la caja?</summary>
+                    <p class="cierre-moneda__esperado">El turno no tuvo dólares: esperado <strong class="num">@Usd(0m)</strong>. Si contaste billetes, declaralos acá; quedan como sobrante en dólares y hay que justificarlo.</p>
+                    @{ await ArqueoDolares(0m, obligatorio: false); }
+                </details>
+            }
+        </div>
 
-                <div class="caja-cerrar-notes-grid" style="margin-top:1rem">
-                    <div>
-                        <label asp-for="DetalleArqueo" class="label">Detalle del arqueo <span class="muted-2 font-normal">(desglose de billetes, opcional)</span></label>
-                        <textarea asp-for="DetalleArqueo" rows="2" placeholder="Ej. 10 x $1000, 5 x $500..." class="field"></textarea>
-                    </div>
-                    <div>
-                        <label asp-for="ObservacionesCierre" class="label">Observaciones del cierre <span class="muted-2 font-normal">(opcional)</span></label>
-                        <textarea asp-for="ObservacionesCierre" rows="2" placeholder="Novedades del turno para el responsable del próximo." class="field"></textarea>
-                    </div>
-                </div>
-                <p class="hint" style="margin:.5rem 0 0">
-                    <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" asp-fragment="conciliacion" target="_blank" rel="noopener" class="cc-ref-link">Contar por denominación</a>
-                    (calculadora en el detalle del turno, pestaña nueva).
-                </p>
+        <div class="caja-cerrar-notes-grid" style="margin-top:1rem">
+            <div>
+                <label asp-for="DetalleArqueo" class="label">Detalle del arqueo <span class="muted-2 font-normal">(desglose de billetes, opcional)</span></label>
+                <textarea asp-for="DetalleArqueo" rows="2" placeholder="Ej. 10 x $1000, 5 x $500..." class="field"></textarea>
+            </div>
+            <div>
+                <label asp-for="ObservacionesCierre" class="label">Observaciones del cierre <span class="muted-2 font-normal">(opcional)</span></label>
+                <textarea asp-for="ObservacionesCierre" rows="2" placeholder="Novedades del turno para el responsable del próximo." class="field"></textarea>
+            </div>
+        </div>
 
-                <div class="mt-4 pt-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between" style="border-top:1px solid var(--line)">
-                    <div class="alert alert-bad lg:flex-1" style="margin:0">
-                        <span class="material-symbols-outlined">warning</span>
-                        <div><strong>El cierre es irreversible:</strong> no se podrán agregar ni editar movimientos.</div>
-                    </div>
-                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 shrink-0">
-                        <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="btn btn-ghost no-underline">Cancelar</a>
-                        <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined">lock</span>Cerrar caja</button>
-                    </div>
-                </div>
-            </section>
-
-            <aside class="lg:col-span-2 space-y-4">
-                <div class="card card-pad">
-                    <h3 class="font-semibold text-white mb-2">Datos de apertura</h3>
-                    <dl>
-                        <div class="defrow"><dt>Caja</dt><dd>@Model.CajaNombre</dd></div>
-                        <div class="defrow"><dt>Apertura</dt><dd class="num">@(Model.FechaApertura?.AHoraComercial().ToString("dd/MM · HH:mm") ?? "—")</dd></div>
-                        <div class="defrow"><dt>Responsable</dt><dd>@Model.UsuarioApertura</dd></div>
-                        <div class="defrow"><dt>Movimientos</dt><dd class="num">
-                            @if (movimientosCount > 0)
-                            {
-                                @* Pestaña nueva: no pierde el conteo que el usuario ya cargó en este formulario. *@
-                                <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" target="_blank" rel="noopener"
-                                   class="cc-ref-link" title="Ver el detalle de movimientos en una pestaña nueva">@movimientosCount · ver detalle</a>
-                            }
-                            else
-                            {
-                                @movimientosCount
-                            }
-                        </dd></div>
-                    </dl>
-                </div>
-
-                <div class="card card-pad">
-                    <div class="flex items-center gap-2 mb-3">
-                        <span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">balance</span>
-                        <h3 class="font-semibold text-white">Cómo leer el arqueo</h3>
-                    </div>
-                    <ul class="help-list">
-                        <li><span class="material-symbols-outlined" style="color:var(--pal-success-400)">add_circle</span><span><strong>Sobrante:</strong> contaste más de lo esperado.</span></li>
-                        <li><span class="material-symbols-outlined" style="color:var(--pal-danger-400)">remove_circle</span><span><strong>Faltante:</strong> contaste menos de lo esperado.</span></li>
-                        <li><span class="material-symbols-outlined" style="color:var(--pal-success-400)">check_circle</span><span><strong>Sin diferencia:</strong> el efectivo coincide exacto.</span></li>
-                    </ul>
-                </div>
-            </aside>
+        @* Barra de acción fija al pie: el aviso irreversible y el botón siempre a la vista, sin desplazarse hasta el final. *@
+        <div class="cierre-acciones">
+            <p class="cierre-acciones__aviso">
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                <span><strong>El cierre es irreversible<span class="cierre-acciones__detalle">:</span></strong><span class="cierre-acciones__detalle"> no se podrán agregar ni editar movimientos</span>.</span>
+            </p>
+            <div class="cierre-acciones__botones">
+                <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" class="btn btn-ghost no-underline">Cancelar</a>
+                <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Cerrar caja</button>
+            </div>
         </div>
     </form>
 </div>

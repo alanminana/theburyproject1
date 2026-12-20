@@ -143,6 +143,7 @@ public static class CajaConciliacionBuilder
             vm.TieneDiferencia = cierre.TieneDiferencia;
             vm.JustificacionDiferencia = cierre.JustificacionDiferencia;
             vm.DetalleArqueo = cierre.DetalleArqueo;
+            vm.DiferenciaDolares = cierre.ArqueoDolaresDiferencia;
         }
 
         return vm;

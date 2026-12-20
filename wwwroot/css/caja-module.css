@@ -96,6 +96,226 @@
     }
 }
 
+/* L6 (tanda de permisos de dólares): cierre con un arqueo por moneda, datos de apertura en la cabecera y acciones fijas al pie. */
+.cierre-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .5rem 1.5rem;
+}
+
+.cierre-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.25rem;
+    margin: 0;
+    font-size: .82rem;
+}
+
+.cierre-meta > div {
+    display: flex;
+    gap: .375rem;
+    min-width: 0;
+}
+
+.cierre-meta dt {
+    color: var(--erp-fg-3, var(--pal-neutral-400));
+}
+
+.cierre-meta dd {
+    margin: 0;
+    color: var(--pal-neutral-200);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+/* Una tarjeta por importe esperado (pesos y, si hubo, dólares): sin huecos vacíos en la fila. */
+@media (min-width: 900px) {
+    /* .grid-kpi (más abajo) fija 4 y 5 columnas: la doble clase gana sin depender del orden. */
+    .grid-kpi.grid-kpi--cierre { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+}
+
+/* Con dólares y sin ancho para cinco: la composición en pesos arriba y, abajo, lo que hay que contar en cada moneda. */
+@media (max-width: 639.98px) {
+    .grid-kpi--cierre-usd > [data-kpi-dolares] { grid-column: 1 / -1; }
+}
+
+@media (min-width: 640px) and (max-width: 1279.98px) {
+    .grid-kpi.grid-kpi--cierre-usd { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .grid-kpi--cierre-usd > * { grid-column: span 2; }
+    .grid-kpi--cierre-usd > :nth-child(n + 4) { grid-column: span 3; }
+}
+
+.cierre-arqueos {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .cierre-arqueos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.cierre-moneda {
+    container-type: inline-size;
+    min-width: 0;
+    margin: 0;
+    padding: 1rem 1.1rem 1.1rem;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 14px;
+    background: var(--pal-neutral-925);
+}
+
+.cierre-moneda__titulo {
+    padding: 0;
+    font-weight: 600;
+    color: var(--pal-white);
+}
+
+/* La leyenda adentro de la tarjeta, no montada sobre el borde (comportamiento por defecto de <legend>). */
+.cierre-moneda > legend {
+    float: left;
+    width: 100%;
+}
+
+.cierre-moneda > legend + * {
+    clear: both;
+}
+
+.cierre-moneda__esperado {
+    margin: .25rem 0 .75rem;
+    font-size: .82rem;
+    color: var(--erp-fg-2, var(--pal-neutral-350));
+}
+
+.cierre-moneda__esperado strong {
+    color: var(--pal-neutral-100);
+}
+
+.cierre-moneda__fila {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+}
+
+/* Campo y diferencia lado a lado cuando la tarjeta tiene ancho (no la ventana: en 1024–1279 las dos tarjetas comparten fila). */
+@container (min-width: 26rem) {
+    .cierre-moneda__fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.cierre-moneda__justificacion {
+    margin-top: .875rem;
+}
+
+/* Justificación en dólares: el mismo panel que la de pesos (caja-cerrar.js le da el tono a esa), con el tono del resultado. */
+#form-cerrar [data-caja-justificacion-usd] {
+    padding: 1.25rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 1rem;
+}
+
+#form-cerrar .cierre-moneda__fila:has(.is-warn) + [data-caja-justificacion-usd] {
+    border-color: color-mix(in srgb, var(--pal-warning-400) 30%, transparent);
+    background: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
+}
+
+#form-cerrar .cierre-moneda__fila:has(.is-bad) + [data-caja-justificacion-usd] {
+    border-color: color-mix(in srgb, var(--pal-danger-500) 20%, transparent);
+    background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
+}
+
+/* Dólares encontrados sin dólares esperados: plegado hasta que el cajero lo necesita. */
+.cierre-moneda--opcional > summary {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 8px;
+}
+
+.cierre-moneda--opcional > summary::-webkit-details-marker { display: none; }
+
+.cierre-moneda--opcional > summary::before {
+    content: "add_circle";
+    font-family: "Material Symbols Outlined";
+    font-size: 20px;
+    font-weight: normal;
+    color: var(--pal-accent);
+}
+
+.cierre-moneda--opcional[open] > summary::before { content: "remove_circle"; }
+
+.cierre-moneda--opcional > summary:focus-visible {
+    outline: 2px solid var(--pal-accent);
+    outline-offset: 3px;
+}
+
+.cierre-moneda--opcional:not([open]) { padding-bottom: 1rem; }
+
+.cierre-moneda--opcional[open] > summary { margin-bottom: .25rem; }
+
+.cierre-acciones {
+    position: sticky;
+    /* <main> reserva 6rem al pie (_Layout) y la posición sticky se mide desde su caja de contenido: así la barra queda pegada al borde
+       real de la ventana. El botón flotante de incidencias se aparta solo cuando la tapa (floating-ticket-action.js). */
+    bottom: calc(.75rem - 6rem);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    margin-top: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--pal-neutral-950) 94%, transparent);
+    box-shadow: 0 -8px 24px color-mix(in srgb, var(--pal-black, #000) 35%, transparent);
+}
+
+.cierre-acciones__aviso {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex: 1 1 18rem;
+    min-width: 0;
+    margin: 0;
+    font-size: .82rem;
+    color: var(--pal-danger-300);
+}
+
+.cierre-acciones__aviso strong { color: var(--pal-danger-300); }
+
+.cierre-acciones__botones {
+    display: flex;
+    flex: 0 0 auto;
+    gap: .5rem;
+    margin-inline-start: auto;
+}
+
+@media (max-width: 639.98px) {
+    .cierre-acciones { padding: .625rem .75rem; border-radius: 12px; gap: .5rem; }
+    .cierre-acciones__detalle { display: none; }
+    .cierre-acciones__botones { flex: 1 1 100%; }
+    .cierre-acciones__botones > * { flex: 1 1 0; justify-content: center; }
+}
+
+/* El foco por teclado y los errores (scrollIntoView) no quedan debajo de la barra fija (WCAG 2.4.11). */
+#main-content:has(.cierre-acciones) { scroll-padding-bottom: 5.75rem; }
+
+@media (max-width: 639.98px) {
+    #main-content:has(.cierre-acciones) { scroll-padding-bottom: 8.5rem; }
+}
+
+@media print {
+    .cierre-acciones { position: static; box-shadow: none; }
+}
+
 /* ══════════════════════════════════════════════════════════════
    HISTORIAL
    ══════════════════════════════════════════════════════════════ */
@@ -360,7 +580,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 /* --- Cerrar caja: remarcado de campos (lo generico vive en validation-motion.css) --- */
 /* Bloque de justificacion: el panel de tono (sobrante/faltante) cede ante el error. */
-#form-cerrar [data-caja-justificacion]:has(.field[aria-invalid="true"]) {
+#form-cerrar [data-caja-justificacion]:has(.field[aria-invalid="true"]),
+#form-cerrar .cierre-moneda__fila + [data-caja-justificacion-usd]:has(.field[aria-invalid="true"]) {
     border-color: color-mix(in srgb, var(--pal-danger-500) 55%, transparent);
     background: color-mix(in srgb, var(--pal-danger-500) 9%, transparent);
     transition: border-color .25s ease, background-color .25s ease;
@@ -368,6 +589,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 /* Mensaje de error: icono dibujado + entrada desde el campo. Vacio = no ocupa lugar. */
 #form-cerrar [data-caja-justificacion-error],
+#form-cerrar [data-caja-justificacion-usd-error],
+#form-cerrar [data-caja-dolares-error],
 #form-cerrar [data-caja-efectivo-error] {
     display: flex;
     align-items: center;
@@ -378,10 +601,16 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
     animation: caja-error-in 260ms cubic-bezier(.16, 1, .3, 1) both;
 }
 /* Si ya hay mensaje de servidor/jquery-validate para el mismo campo, no se duplica el propio. */
-#form-cerrar .field-validation-error:not(:empty) + [data-caja-efectivo-error],
+#form-cerrar .field-validation-error:not(:empty) + [role="alert"],
 #form-cerrar [data-caja-justificacion-error]:empty,
+#form-cerrar [data-caja-justificacion-usd-error]:empty,
+#form-cerrar [data-caja-dolares-error]:empty,
 #form-cerrar [data-caja-efectivo-error]:empty { display: none; }
+/* El renglón que reserva el mensaje de validación vacío lo ocupa el mensaje propio cuando aparece: sin hueco entre campo y error. */
+#form-cerrar [data-valmsg-for]:empty:has(+ [role="alert"]:not(:empty)) { display: none; }
 #form-cerrar [data-caja-justificacion-error]::before,
+#form-cerrar [data-caja-justificacion-usd-error]::before,
+#form-cerrar [data-caja-dolares-error]::before,
 #form-cerrar [data-caja-efectivo-error]::before {
     content: "";
     flex: none;
@@ -398,6 +627,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 @media (prefers-reduced-motion: reduce) {
     #form-cerrar [data-caja-justificacion-error],
+    #form-cerrar [data-caja-justificacion-usd-error],
+    #form-cerrar [data-caja-dolares-error],
     #form-cerrar [data-caja-efectivo-error] { animation: caja-error-fade 200ms linear both; }
     @keyframes caja-error-fade { from { opacity: 0; } to { opacity: 1; } }
 }

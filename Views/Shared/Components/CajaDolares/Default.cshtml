@@ -130,10 +130,10 @@
         </div>
         @if (cierre?.ArqueoDolaresContado is { } contado)
         {
-            <div class="result-card @(difUsd is { } d && d != 0m ? (d > 0 ? "is-warn" : "is-bad") : "is-ok")">
+            <div class="result-card @(TheBuryProject.ViewModels.CajaConstants.HayDiferenciaDolares(difUsd) ? (difUsd > 0 ? "is-warn" : "is-bad") : "is-ok")">
                 <div class="result-label">Arqueo en dólares</div>
                 <div class="result-value">@Usd(contado)</div>
-                <div class="cc-card-foot">@(difUsd is { } dd && dd != 0m ? (dd < 0 ? "faltan " : "sobran ") + Usd(Math.Abs(dd)) : "sin diferencia")@(string.IsNullOrWhiteSpace(cierre.ArqueoDolaresJustificacion) ? "" : " · " + cierre.ArqueoDolaresJustificacion)</div>
+                <div class="cc-card-foot">@(TheBuryProject.ViewModels.CajaConstants.HayDiferenciaDolares(difUsd) ? (difUsd < 0 ? "faltan " : "sobran ") + Usd(Math.Abs(difUsd!.Value)) : "sin diferencia")@(string.IsNullOrWhiteSpace(cierre.ArqueoDolaresJustificacion) ? "" : " · " + cierre.ArqueoDolaresJustificacion)</div>
             </div>
         }
     </div>
