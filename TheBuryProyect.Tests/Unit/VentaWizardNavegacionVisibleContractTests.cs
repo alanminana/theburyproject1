@@ -47,17 +47,26 @@ public class VentaWizardNavegacionVisibleContractTests
     }
 
     [Fact]
-    public void SiguienteDeCotizar_SoloExisteEnCreate_DentroDelPanelCotizar()
+    public void SiguienteDeCotizar_SoloExisteEnCreate_JuntoAlPanelCotizar()
     {
+        // Ajuste del 2026-12-20: la barra va después del panel (no adentro, porque el panel es contenedor de consultas y la
+        // anclaría a sí mismo), pero sigue dentro del mismo @if (pasoCotizar): solo existe en Create.
         var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
         var bloqueCotizar = Regex.Match(
             parcial,
-            @"@if \(pasoCotizar\)\s*\{\s*<section id=""step-panel-cotizar"".*?</section>\s*\}",
+            @"@if \(pasoCotizar\)\s*\{\s*<section id=""step-panel-cotizar"".*?</section>(?<despues>.*?)\n\s*\}",
             RegexOptions.Singleline);
         Assert.True(bloqueCotizar.Success, "No se encontró el panel Cotizar condicionado a Create.");
-        Assert.Contains("data-wizard-next", bloqueCotizar.Value);
-        Assert.Contains("Siguiente: Cliente", bloqueCotizar.Value);
+        var despues = bloqueCotizar.Groups["despues"].Value;
+        Assert.Contains("class=\"vm-cotizar-nav", despues);
+        Assert.Contains("data-wizard-next", despues);
+        Assert.Contains("Siguiente: Cliente", despues);
         Assert.Single(Regex.Matches(parcial, "data-wizard-next"));
+
+        // Franja fija al pie de la columna solo en Cotizar, con su alto reservado para no tapar el contenido.
+        var css = Read("wwwroot", "css", "venta-page-wizard.css");
+        Assert.Matches(new Regex(@"#main-content:has\(#venta-create-page\[data-paso-activo=""cotizar""\]\) \{\s*margin-bottom: var\(--vm-cotizar-nav-alto\);\s*\}", RegexOptions.CultureInvariant), css);
+        Assert.Matches(new Regex(@"#venta-create-page:not\(\[data-paso-activo=""cotizar""\]\) \.vm-cotizar-nav \{\s*display: none;\s*\}", RegexOptions.CultureInvariant), css);
     }
 
     [Fact]

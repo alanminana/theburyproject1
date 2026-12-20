@@ -953,34 +953,65 @@
     margin-bottom: 0.25rem;
 }
 
-/* L7 (tanda de dólares): el avance del paso Cotizar («Siguiente: Cliente») queda fijo al pie
-   mientras se cotiza; antes estaba a 500–1600 px bajo el pliegue. Una sola fila y una sola barra
-   fija: embebida, la franja de totales del cotizador (sticky en la banda angosta, ver
-   cotizacion-simulador.css) vuelve al flujo para no apilar dos barras.
-   El contenedor de scroll de _Layout trae `padding-bottom: 6rem` inline y un sticky se ancla a
-   la caja de contenido (sin ese padding): de ahí el `- 6rem` (mismo criterio que Cerrar caja). */
+/* L7 (tanda de dólares): el avance del paso Cotizar («Siguiente: Cliente») queda siempre al alcance mientras se
+   cotiza; antes estaba a 500–1600 px bajo el pliegue. Una sola barra: embebida, la franja de totales del cotizador
+   (sticky en la banda angosta, ver cotizacion-simulador.css) vuelve al flujo para no apilar dos barras.
+   Ajuste del 2026-12-20 (decisión del propietario): la barra ya no flota sobre el contenido. Es una franja al pie de
+   la columna del layout (#erp-columna no se desplaza) y <main> le reserva su alto con un margen inferior, así ningún
+   control queda debajo de ella en ninguna posición de desplazamiento. Vive fuera de #step-panel-cotizar (en el
+   parcial) porque ese panel es contenedor de consultas (container-type) y sería su bloque contenedor. */
+#erp-columna:has(#venta-create-page[data-paso-activo="cotizar"]) {
+    --vm-cotizar-nav-alto: 4.25rem;
+    position: relative;
+}
+
+#main-content:has(#venta-create-page[data-paso-activo="cotizar"]) {
+    margin-bottom: var(--vm-cotizar-nav-alto);
+}
+
+#venta-create-page:not([data-paso-activo="cotizar"]) .vm-cotizar-nav {
+    display: none;
+}
+
+/* Relleno lateral igual al de <main> (px-4, sm:px-6, lg:px-8): el texto y el botón alinean con el contenido. */
 #venta-create-page .vm-cotizar-nav {
-    position: sticky;
-    bottom: calc(0.75rem - 6rem);
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
     z-index: 26;
-    padding: 0.5rem 0.5rem 0.5rem 1rem;
-    border: 1px solid var(--pal-neutral-800);
-    border-radius: 16px;
+    box-sizing: border-box;
+    height: var(--vm-cotizar-nav-alto);
+    padding-inline: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
     background: var(--pal-neutral-925);
     box-shadow: 0 -6px 18px color-mix(in srgb, var(--pal-black) 35%, transparent);
 }
 
-/* Con el botón flotante de incidencias a la vista (_Layout, más de 1400 px: layout.css) la barra le deja libre su
-   esquina: anclada al pie, el flotante quedaba encima de «Siguiente: Cliente», y floating-ticket-action.js solo se
-   aparta al desplazar o enfocar, no cuando la barra baja porque el cotizador creció (al simular). */
+@media (min-width: 640px) {
+    #venta-create-page .vm-cotizar-nav {
+        padding-inline: 1.5rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    #venta-create-page .vm-cotizar-nav {
+        padding-inline: 2rem;
+    }
+}
+
+/* Con el botón flotante de incidencias a la vista (_Layout, más de 1400 px: layout.css, fijo a 1,5 rem del borde) la
+   franja le deja libre su esquina, para que no quede encima de «Siguiente: Cliente». */
 @media (width > 1400px) {
     body:has(.floating-ticket-action) #venta-create-page .vm-cotizar-nav {
-        padding-inline-end: 4.5rem;
+        padding-inline-end: 6.5rem;
     }
 }
 
 #venta-create-page .vm-cotizar-nav__paso {
     min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 0.8125rem;
     font-weight: 700;
     color: var(--pal-neutral-400);
@@ -988,11 +1019,6 @@
 
 #venta-create-page .vm-cotizar-nav > [data-wizard-next] {
     flex: 0 0 auto;
-}
-
-/* El foco que el navegador lleva a un campo no queda debajo de la barra fija. */
-#main-content:has(#venta-create-page[data-paso-activo="cotizar"]) {
-    scroll-padding-bottom: 5rem;
 }
 
 #venta-create-page .venta-cotizar-panel .cotz-app .workspace > [data-zone="totales"] {
