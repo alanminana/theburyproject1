@@ -3708,4 +3708,39 @@ sin `caja.dolares` la opción no se ofrece y el POST manipulado se rechaza sin e
 `configuracion.update` y otorgamiento de un crédito en dólares (cuotas = capital + interés). Todo pasa; la base original se restauró con
 los conteos iniciales. Defectos preexistentes registrados (no de la tanda, iguales en `main`): la Confirmación de una venta en dólares de
 cobro inmediato ofrece «Confirmar sin facturar», que el servidor rechaza; la ayuda del cobro dice «la venta sigue en pesos» en una venta
-pactada en dólares. Informe: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\LAB-VALIDACION.md`.
+pactada en dólares. Informe: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\LAB-VALIDACION.md`. Ambos se corrigieron el 2026-12-20
+(`## Venta / Confirmación en dólares y ayuda del cobro (2026-12-20)`).
+
+## Venta / Confirmación en dólares y ayuda del cobro (2026-12-20)
+
+Rama `task/usd-confirmacion-fiscal`, sobre `main` 2765edd1 (#425). Corrige los dos defectos preexistentes que registró la validación en
+laboratorio de la tanda de dólares. Reapertura acotada de `Venta/Confirmacion` y del paso de pago del asistente (`Create`/`Edit`); los
+estados de la tabla no cambian. Sin cambios de fórmulas, reglas del servidor, migraciones ni CSS (no hay utilidades nuevas).
+
+**Cambios por superficie:**
+- `Venta/Confirmacion`: una venta pactada en dólares de cobro inmediato (no crédito personal) se confirma y se factura en el mismo paso
+  (VP-05; el servidor ya rechazaba confirmarla sin facturar). Ya no se ofrece «Confirmar sin facturar»; queda solo «Confirmar, cobrar y
+  facturar» con la nota «Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.» junto a la acción. Sin `ventas.invoice`
+  el servidor degradaba la acción a «confirmar» y la rechazaba: ahora la pantalla muestra un bloqueo («la confirma un usuario con permiso
+  para facturar») en lugar de un botón que fallaría. Regla única en `VentaConfirmacionViewModel.SeFacturaAlConfirmar`, que usan la vista y
+  `BloqueosParaConfirmar`. Las ventas en pesos conservan los dos botones.
+- `MonedaCobro` (componente compartido; asistente de venta, Confirmación y Cotizador): la ayuda tiene dos textos y `moneda-cobro.js`
+  muestra el de dólares («La venta está pactada en dólares y se factura su equivalente en pesos; elegí cómo paga el cliente.») cuando el
+  bloque recibe el total pactado (`data-total-usd`, contrato existente); sin él, el de pesos. Es la descripción accesible del grupo
+  (`aria-describedby`); el texto oculto con `hidden` no se lee. En el Cotizador un presupuesto en dólares no se confirma ahí: conserva el
+  texto de pesos. El contrato público del componente no cambia (el catálogo no requiere cambios).
+
+**Validación:** pruebas HTTP nuevas en `VentaCircuitoPermisosHttpTests` (venta en dólares sin «Confirmar sin facturar» y con la nota; venta
+en pesos con los dos botones; sin permiso de facturar, bloqueo y sin acciones; la venta sigue en Presupuesto) que fallan con la regla
+mutada; harness `moneda-cobro-mixto` (5, con la ayuda según la moneda y su descripción accesible) y `venta-confirmacion`. Revisión de Codex
+N1 sin hallazgos. QA en Chromium sobre una copia descartable de `TheBuryDolar_f5` (código de la rama, restaurada después con los conteos
+iniciales): en el asistente la ayuda cambia al elegir «Dólares (USD)»; Confirmación de una venta en dólares a 390, 768, 1366 y 1920 (un
+solo botón de 44 px, nota visible, ayuda en dólares, sin desborde horizontal, consola limpia) y confirmación real con US$ 8 billete
+(«confirmada, cobrada en dólares billete y facturada en un solo paso»); Confirmación de una venta en pesos con los dos botones y la ayuda
+en pesos. Capturas: `D:\git\QA-AUDITORIA\usd-confirmacion-20261220\`.
+
+**No validado visualmente:** la variante con bloqueo (cajero sin `ventas.invoice`) se cubre solo con la prueba HTTP; no se creó un usuario
+sin ese permiso en la copia.
+
+**Observación (otra pantalla, sin corregir):** `CajaDolares/Recibir` dice «La venta sigue en pesos: la caja cambia los dólares por su
+equivalente» para todo cobro pendiente de una venta; no se verificó si una venta pactada en dólares puede llegar ahí.
