@@ -53,6 +53,15 @@
                 }
             </dd>
         </div>
+        <div>
+            <dt>Aplicación de una cotización nueva</dt>
+            <dd>@(Model.Configuracion.RevaluacionAutomatica ? "Automática" : "Con vista previa")</dd>
+            <dd class="moneda-ayuda">
+                @(Model.Configuracion.RevaluacionAutomatica
+                    ? "Sola, apenas haya una cotización vigente distinta"
+                    : "La aplica un usuario después de revisar la vista previa")
+            </dd>
+        </div>
     </dl>
 
     @if (pendiente)
@@ -89,29 +98,33 @@
         <p class="mt-2 moneda-ayuda">Solo un SuperAdmin puede activar o revertir la dolarización.</p>
     }
 
-    <form asp-controller="ConversionMoneda" asp-action="GuardarRevaluacion" method="post" class="mt-4">
-        <input type="hidden" name="rowVersion"
-               value="@(Model.Configuracion.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
-        <fieldset class="moneda-grupo" disabled="@(!puedeConfigurar)">
-            <legend>Cómo se aplica una cotización nueva a los precios</legend>
-            <label class="moneda-opcion">
-                <input type="radio" name="automatica" value="false" checked="@(!Model.Configuracion.RevaluacionAutomatica)" />
-                La aplica un usuario después de revisar la vista previa
-            </label>
-            <label class="moneda-opcion">
-                <input type="radio" name="automatica" value="true" checked="@Model.Configuracion.RevaluacionAutomatica" />
-                Sola, apenas haya una cotización vigente distinta
-            </label>
-            @if (puedeConfigurar)
-            {
-                <button type="submit" class="btn-erp-secondary">Guardar forma de aplicación</button>
-            }
-        </fieldset>
-    </form>
+    @* Sin moneda.configure se ve el valor en el resumen, no controles deshabilitados (STANDARD §6). *@
+    @if (puedeConfigurar)
+    {
+        <details class="moneda-plegable mt-3" data-moneda-aplicacion>
+            <summary>Cambiar la forma de aplicación</summary>
+            <form asp-controller="ConversionMoneda" asp-action="GuardarRevaluacion" method="post" class="mt-2">
+                <input type="hidden" name="rowVersion"
+                       value="@(Model.Configuracion.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
+                <fieldset class="moneda-grupo">
+                    <legend>Cómo se aplica una cotización nueva a los precios</legend>
+                    <label class="moneda-opcion">
+                        <input type="radio" name="automatica" value="false" checked="@(!Model.Configuracion.RevaluacionAutomatica)" />
+                        La aplica un usuario después de revisar la vista previa
+                    </label>
+                    <label class="moneda-opcion">
+                        <input type="radio" name="automatica" value="true" checked="@Model.Configuracion.RevaluacionAutomatica" />
+                        Sola, apenas haya una cotización vigente distinta
+                    </label>
+                    <button type="submit" class="btn-erp-secondary">Guardar forma de aplicación</button>
+                </fieldset>
+            </form>
+        </details>
+    }
 
     @await Html.PartialAsync("_CapacidadAuditoria", Model.Capacidad)
 
-    <h3 class="mt-5 text-sm font-semibold text-slate-100">Conversiones realizadas</h3>
+    <h3 class="mt-4 text-sm font-semibold text-slate-100">Conversiones realizadas</h3>
     @if (Model.Conversiones.Count == 0)
     {
         <p class="mt-1 text-sm text-slate-400">Todavía no se hizo ninguna conversión.</p>

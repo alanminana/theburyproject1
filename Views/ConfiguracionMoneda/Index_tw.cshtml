@@ -16,6 +16,9 @@
         FuenteCotizacionDolar.Bluelytics => "Bluelytics",
         _ => "Manual"
     };
+    string Frecuencia(int minutos) => minutos % 60 == 0
+        ? (minutos == 60 ? "Cada hora" : $"Cada {minutos / 60} horas")
+        : $"Cada {minutos} minutos";
     (string Clase, string Texto) InsigniaResultado(ResultadoActualizacionDolar resultado) => resultado switch
     {
         ResultadoActualizacionDolar.Exitosa => ("badge-erp-success", "Actualizada"),
@@ -27,22 +30,22 @@
         ? Model.Estado.Efectiva.Cotizacion
         : null;
     var rechazo = Model.Estado.RechazoConfirmable;
+    // Valores guardados: el resumen no muestra lo que se intentó guardar y volvió con errores.
+    var configuracion = Model.Estado.Configuracion;
+    var abrirManual = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioManual;
+    var abrirConfiguracion = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioConfiguracion;
+    var pideConfirmarVariacion = Model.Manual.PideConfirmarVariacion;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
 }
 
-<div class="space-y-6">
+<div class="space-y-5">
     <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "moneda" } }' />
 
-    <header>
-        <h1 class="cfgpago-title">Moneda y cotizaciones</h1>
-        <p class="cfgpago-sub">
-            Cotización de referencia del ERP. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.
-            Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.
-        </p>
-    </header>
+    @* El título visible ya está en la barra superior y en la pestaña activa (STANDARD §4). *@
+    <h1 class="sr-only">Moneda y cotizaciones</h1>
 
     @if (TempData["Success"] != null)
     {
@@ -91,34 +94,31 @@
         </section>
     }
 
-    @await Component.InvokeAsync("Dolarizacion", new { estado = Model.Estado })
-
     <div class="moneda-columnas">
         <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="manual-titulo">
-            <h2 id="manual-titulo" class="text-base font-semibold text-slate-100">Actualización y carga manual</h2>
+            <h2 id="manual-titulo" class="text-base font-semibold text-slate-100">Actualizar la cotización</h2>
 
             @if (!puedeActualizar)
             {
-                <p class="mt-2 text-sm text-amber-300">Tenés permiso de lectura. Para actualizar o cargar cotizaciones necesitás moneda:updaterate.</p>
+                <p class="mt-2 moneda-ayuda">Solo lectura: tu rol no permite actualizar ni cargar cotizaciones.</p>
             }
             else
             {
                 <div class="mt-3 flex flex-wrap items-center gap-3">
                     <form asp-action="Actualizar" method="post" data-moneda-envio-unico>
-                        <button type="submit" class="btn-erp-secondary">
+                        <button type="submit" class="btn-erp-primary">
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
                             Actualizar ahora
                         </button>
                     </form>
-                    <span class="moneda-ayuda">Consulta @NombreFuente(Model.Estado.Configuracion.FuenteAutomatica) una vez. Máximo una consulta por minuto.</span>
+                    <span class="moneda-ayuda">Consulta @NombreFuente(configuracion.FuenteAutomatica) una vez. Máximo una consulta por minuto.</span>
                 </div>
 
                 @if (manualVigente != null)
                 {
                     <div class="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
                         <p class="text-sm text-amber-200">
-                            Hay una carga manual vigente (@Pesos(manualVigente.Compra)). Las consultas automáticas se siguen
-                            registrando, pero no cambian la cotización efectiva.
+                            Rige una carga manual (@Pesos(manualVigente.Compra)): las consultas automáticas no cambian la cotización efectiva.
                         </p>
                         <p class="mt-1 text-xs text-slate-300">@manualVigente.CreatedBy · @manualVigente.Motivo</p>
                         <form asp-action="FinalizarManual" method="post" class="mt-2"
@@ -129,178 +129,149 @@
                     </div>
                 }
 
-                <form asp-action="CargarManual" method="post" class="mt-4 space-y-4" aria-labelledby="manual-titulo" data-moneda-envio-unico>
-                    <div class="moneda-campos">
-                        <div class="moneda-campo">
-                            <label asp-for="Manual.Compra"></label>
-                            <input data-rule="monto" asp-for="Manual.Compra" type="number" step="0.01" min="1" max="10000000" required
-                                   inputmode="decimal" autocomplete="off" class="moneda-input"
-                                   value="@Model.Manual.Compra?.ToString("0.####", CultureInfo.InvariantCulture)" />
-                        </div>
-                        <div class="moneda-campo">
-                            <label asp-for="Manual.Venta"></label>
-                            <input data-rule="monto" asp-for="Manual.Venta" type="number" step="0.01" min="1" max="10000000"
-                                   inputmode="decimal" autocomplete="off" class="moneda-input"
-                                   value="@Model.Manual.Venta?.ToString("0.####", CultureInfo.InvariantCulture)" />
-                        </div>
+                <details class="moneda-plegable mt-3" open="@abrirManual" data-moneda-manual>
+                    <summary>Cargar una cotización manual</summary>
+                    <form asp-action="CargarManual" method="post" class="moneda-manual mt-2 space-y-4" aria-label="Cargar una cotización manual" data-moneda-envio-unico>
+                        <div class="moneda-campos">
+                            <div class="moneda-campo">
+                                <label asp-for="Manual.Compra"></label>
+                                <input data-rule="monto" asp-for="Manual.Compra" type="number" step="0.01" min="1" max="10000000" required
+                                       inputmode="decimal" autocomplete="off" class="moneda-input"
+                                       value="@Model.Manual.Compra?.ToString("0.####", CultureInfo.InvariantCulture)" />
+                            </div>
+                            <div class="moneda-campo">
+                                <label asp-for="Manual.Venta"></label>
+                                <input data-rule="monto" asp-for="Manual.Venta" type="number" step="0.01" min="1" max="10000000"
+                                       inputmode="decimal" autocomplete="off" class="moneda-input"
+                                       value="@Model.Manual.Venta?.ToString("0.####", CultureInfo.InvariantCulture)" />
+                            </div>
 
-                        <fieldset class="moneda-grupo moneda-campo-ancho">
-                            <legend>Prioridad sobre las cotizaciones automáticas</legend>
-                            <label class="moneda-opcion">
-                                <input type="radio" asp-for="Manual.Vigencia" id="vigencia-fecha" value="@CargaManualDolarViewModel.VigenciaHastaFecha" />
-                                Hasta una fecha y hora
-                            </label>
-                            <label class="moneda-opcion">
-                                <input type="radio" asp-for="Manual.Vigencia" id="vigencia-indefinida" value="@CargaManualDolarViewModel.VigenciaIndefinida" />
-                                Hasta que un usuario la quite
-                            </label>
-                        </fieldset>
+                            <fieldset class="moneda-grupo moneda-campo-ancho">
+                                <legend>Prioridad sobre las cotizaciones automáticas</legend>
+                                <label class="moneda-opcion">
+                                    <input type="radio" asp-for="Manual.Vigencia" id="vigencia-fecha" value="@CargaManualDolarViewModel.VigenciaHastaFecha" />
+                                    Hasta una fecha y hora
+                                </label>
+                                <label class="moneda-opcion">
+                                    <input type="radio" asp-for="Manual.Vigencia" id="vigencia-indefinida" value="@CargaManualDolarViewModel.VigenciaIndefinida" />
+                                    Hasta que un usuario la quite
+                                </label>
+                            </fieldset>
 
-                        <div class="moneda-campo moneda-campo-ancho">
-                            <label asp-for="Manual.VigenteHasta"></label>
-                            <input asp-for="Manual.VigenteHasta" type="datetime-local" class="moneda-input"
-                                   value="@Model.Manual.VigenteHasta?.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)"
-                                   aria-describedby="vigente-hasta-ayuda" />
-                            <p id="vigente-hasta-ayuda" class="moneda-ayuda">Solo se usa con «Hasta una fecha y hora».</p>
+                            @* Se oculta con «Hasta que un usuario la quite» (CSS :has, dolar-cotizacion.css); el servidor lo ignora en ese caso. *@
+                            <div class="moneda-campo moneda-campo-ancho" data-vigente-hasta>
+                                <label asp-for="Manual.VigenteHasta"></label>
+                                <input asp-for="Manual.VigenteHasta" type="datetime-local" class="moneda-input"
+                                       value="@Model.Manual.VigenteHasta?.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
+                            </div>
+
+                            <div class="moneda-campo moneda-campo-ancho">
+                                <label asp-for="Manual.Motivo"></label>
+                                <textarea asp-for="Manual.Motivo" rows="2" required minlength="5" maxlength="500" class="moneda-input"></textarea>
+                            </div>
+
+                            @* La confirmación aparece solo después de que el servidor detectó una variación excesiva para este valor;
+                               la acredita un token protegido por el servidor (usuario, valor y vencimiento). *@
+                            @if (pideConfirmarVariacion)
+                            {
+                                <div class="moneda-campo-ancho rounded-lg border border-amber-500/20 bg-amber-500/10 px-3" data-confirmar-variacion>
+                                    <label class="moneda-opcion text-amber-200">
+                                        <input type="checkbox" asp-for="Manual.ConfirmaVariacion" />
+                                        Confirmo que @Pesos(Model.Manual.Compra) es correcto aunque difiera mucho de la cotización actual
+                                    </label>
+                                </div>
+                                <input type="hidden" name="Manual.TokenVariacion" value="@Model.Manual.TokenVariacion" />
+                            }
                         </div>
-
-                        <div class="moneda-campo moneda-campo-ancho">
-                            <label asp-for="Manual.Motivo"></label>
-                            <textarea asp-for="Manual.Motivo" rows="2" required minlength="5" maxlength="500" class="moneda-input"></textarea>
-                        </div>
-
-                        <label class="moneda-opcion moneda-campo-ancho">
-                            <input type="checkbox" asp-for="Manual.ConfirmaVariacion" />
-                            Confirmo que el valor es correcto aunque difiera mucho de la cotización actual
-                        </label>
-                    </div>
-                    <button type="submit" class="btn-erp-primary">Registrar cotización manual</button>
-                </form>
+                        <button type="submit" class="btn-erp-primary">Registrar cotización manual</button>
+                    </form>
+                </details>
             }
         </section>
 
         <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="config-titulo">
             <h2 id="config-titulo" class="text-base font-semibold text-slate-100">Actualización automática</h2>
-            @if (!puedeConfigurar)
+            <dl class="moneda-resumen moneda-resumen--config" data-config-resumen>
+                <div><dt>Estado</dt><dd>@(configuracion.ActualizacionAutomatica ? "Activada" : "Desactivada")</dd></div>
+                <div><dt>Fuente</dt><dd>@NombreFuente(configuracion.FuenteAutomatica)</dd></div>
+                <div><dt>Frecuencia</dt><dd>@Frecuencia(configuracion.FrecuenciaMinutos)</dd></div>
+                <div><dt>Antigüedad máxima del dato</dt><dd>@(configuracion.HorasVigenciaDato == 1 ? "1 hora" : $"{configuracion.HorasVigenciaDato} horas")</dd></div>
+                <div><dt>Variación máxima sin confirmación</dt><dd>@configuracion.VariacionMaximaPorcentaje.ToString("0.##", cultura) %</dd></div>
+            </dl>
+
+            @if (puedeConfigurar)
             {
-                <p class="mt-2 text-sm text-amber-300">Tenés permiso de lectura. Para cambiar esta configuración necesitás moneda:configure.</p>
+                <details class="moneda-plegable mt-3" open="@abrirConfiguracion" data-moneda-config>
+                    <summary>Cambiar la configuración</summary>
+                    <form asp-action="GuardarConfiguracion" method="post" class="mt-2 space-y-4" aria-label="Cambiar la actualización automática">
+                        <input type="hidden" name="Config.RowVersion" value="@(Model.Config.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
+                        <label class="moneda-opcion">
+                            <input type="checkbox" asp-for="Config.ActualizacionAutomatica" />
+                            Actualizar automáticamente
+                        </label>
+
+                        <div class="moneda-campos">
+                            <div class="moneda-campo">
+                                <label asp-for="Config.FuenteAutomatica"></label>
+                                <select asp-for="Config.FuenteAutomatica" class="moneda-input" aria-describedby="fuente-ayuda">
+                                    <option value="@FuenteCotizacionDolar.DolarApi">DolarApi (principal)</option>
+                                    <option value="@FuenteCotizacionDolar.Bluelytics">Bluelytics (alternativa)</option>
+                                </select>
+                                <p id="fuente-ayuda" class="moneda-ayuda">El ERP nunca cambia de fuente por su cuenta.</p>
+                            </div>
+                            <div class="moneda-campo">
+                                <label asp-for="Config.FrecuenciaMinutos"></label>
+                                <select asp-for="Config.FrecuenciaMinutos" class="moneda-input">
+                                    @foreach (var minutos in new[] { 60, 120, 180, 360, 720, 1440 }
+                                                 .Append(Model.Config.FrecuenciaMinutos).Distinct().OrderBy(m => m))
+                                    {
+                                        <option value="@minutos">@Frecuencia(minutos)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="moneda-campo">
+                                <label asp-for="Config.HorasVigenciaDato"></label>
+                                <input asp-for="Config.HorasVigenciaDato" type="number" min="1" max="720" step="1" required class="moneda-input" aria-describedby="vigencia-dato-ayuda" />
+                                <p id="vigencia-dato-ayuda" class="moneda-ayuda">El oficial no publica fines de semana ni feriados.</p>
+                            </div>
+                            <div class="moneda-campo">
+                                <label asp-for="Config.VariacionMaximaPorcentaje"></label>
+                                <input asp-for="Config.VariacionMaximaPorcentaje" type="number" min="1" max="100" step="0.01" required class="moneda-input" aria-describedby="variacion-ayuda"
+                                       value="@Model.Config.VariacionMaximaPorcentaje.ToString("0.##", CultureInfo.InvariantCulture)" />
+                                <p id="variacion-ayuda" class="moneda-ayuda">Un salto mayor queda retenido hasta que alguien lo confirme.</p>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-erp-primary">Guardar configuración</button>
+                    </form>
+                </details>
             }
-
-            <form asp-action="GuardarConfiguracion" method="post" class="mt-3 space-y-4" aria-labelledby="config-titulo">
-                <input type="hidden" name="Config.RowVersion" value="@(Model.Config.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
-                <fieldset disabled="@(!puedeConfigurar)" class="space-y-4">
-                    <legend class="sr-only">Configuración de la actualización automática</legend>
-                    <label class="moneda-opcion">
-                        <input type="checkbox" asp-for="Config.ActualizacionAutomatica" />
-                        Actualizar automáticamente
-                    </label>
-
-                    <div class="moneda-campos">
-                        <div class="moneda-campo">
-                            <label asp-for="Config.FuenteAutomatica"></label>
-                            <select asp-for="Config.FuenteAutomatica" class="moneda-input" aria-describedby="fuente-ayuda">
-                                <option value="@FuenteCotizacionDolar.DolarApi">DolarApi (principal)</option>
-                                <option value="@FuenteCotizacionDolar.Bluelytics">Bluelytics (alternativa)</option>
-                            </select>
-                            <p id="fuente-ayuda" class="moneda-ayuda">El ERP nunca cambia de fuente por su cuenta.</p>
-                        </div>
-                        <div class="moneda-campo">
-                            <label asp-for="Config.FrecuenciaMinutos"></label>
-                            <select asp-for="Config.FrecuenciaMinutos" class="moneda-input">
-                                @foreach (var minutos in new[] { 60, 120, 180, 360, 720, 1440 }
-                                             .Append(Model.Config.FrecuenciaMinutos).Distinct().OrderBy(m => m))
-                                {
-                                    <option value="@minutos">@(minutos % 60 == 0 ? (minutos == 60 ? "Cada hora" : $"Cada {minutos / 60} horas") : $"Cada {minutos} minutos")</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="moneda-campo">
-                            <label asp-for="Config.HorasVigenciaDato"></label>
-                            <input asp-for="Config.HorasVigenciaDato" type="number" min="1" max="720" step="1" required class="moneda-input" aria-describedby="vigencia-dato-ayuda" />
-                            <p id="vigencia-dato-ayuda" class="moneda-ayuda">El oficial no publica fines de semana ni feriados.</p>
-                        </div>
-                        <div class="moneda-campo">
-                            <label asp-for="Config.VariacionMaximaPorcentaje"></label>
-                            <input asp-for="Config.VariacionMaximaPorcentaje" type="number" min="1" max="100" step="0.01" required class="moneda-input" aria-describedby="variacion-ayuda"
-                                   value="@Model.Config.VariacionMaximaPorcentaje.ToString("0.##", CultureInfo.InvariantCulture)" />
-                            <p id="variacion-ayuda" class="moneda-ayuda">Un salto mayor queda retenido hasta que alguien lo confirme.</p>
-                        </div>
-                    </div>
-                </fieldset>
-                @if (puedeConfigurar)
-                {
-                    <button type="submit" class="btn-erp-primary">Guardar configuración</button>
-                }
-            </form>
+            else
+            {
+                <p class="mt-3 moneda-ayuda">Solo lectura: tu rol no permite cambiar esta configuración.</p>
+            }
         </section>
     </div>
 
-    @if (Model.VueltoDolares is { } vuelto)
-    {
-        @* Fase 4.8 (D48-02): tope del vuelto al recibir dólares billete. Solo con la caja en dólares disponible. *@
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares>
-            <h2 id="vuelto-usd-titulo" class="text-base font-semibold text-slate-100">Vuelto al recibir dólares billete</h2>
-            <p class="mt-1 text-sm text-slate-300">
-                Cuando el cliente paga con dólares, el vuelto se entrega en pesos y tiene que ser menor al equivalente de este tope.
-                Una entrega mayor sería una compra de dólares, que la caja no hace. Máximo US$ 100 (el billete más grande).
-            </p>
-            <p class="mt-1 text-xs text-amber-300">Valor inicial provisorio: pendiente de aprobación comercial (D48-02).</p>
-            <form asp-action="GuardarVueltoDolares" method="post" class="mt-3 space-y-4" data-moneda-envio-unico>
-                <fieldset disabled="@(!puedeConfigurar)" class="moneda-campos">
-                    <legend class="sr-only">Tope del vuelto en dólares</legend>
-                    <div class="moneda-campo">
-                        <label for="vuelto-maximo-usd">Tope del vuelto (US$)</label>
-                        <input id="vuelto-maximo-usd" data-rule="monto" name="vueltoMaximoUsd" type="number" min="1" max="100" step="0.01" required inputmode="decimal"
-                               class="moneda-input" value="@vuelto.VueltoMaximoUsd.ToString("0.##", CultureInfo.InvariantCulture)" />
-                    </div>
-                    <div class="moneda-campo moneda-campo-ancho">
-                        <label for="vuelto-motivo">Motivo del cambio</label>
-                        <textarea id="vuelto-motivo" name="motivo" rows="2" required minlength="5" maxlength="300" class="moneda-input"></textarea>
-                    </div>
-                </fieldset>
-                @if (puedeConfigurar)
-                {
-                    <button type="submit" class="btn-erp-primary">Guardar tope</button>
-                }
-                else
-                {
-                    <p class="text-sm text-amber-300">Tenés permiso de lectura. Para cambiar el tope necesitás moneda:configure.</p>
-                }
-            </form>
-            @if (vuelto.Historial.Count > 0)
-            {
-                <details class="mt-4">
-                    <summary class="cursor-pointer text-sm text-slate-300">Cambios anteriores (@vuelto.Historial.Count)</summary>
-                    <ul class="mt-2 space-y-1 text-xs text-slate-400">
-                        @foreach (var e in vuelto.Historial)
-                        {
-                            <li>@Fecha(e.FechaUtc) · @e.Usuario · @e.Detalle</li>
-                        }
-                    </ul>
-                </details>
-            }
-        </section>
-    }
-
     <section id="historial" class="card-erp-panel p-4 sm:p-5" aria-labelledby="historial-titulo">
-        <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="historial-titulo" class="text-base font-semibold text-slate-100">Historial de cotizaciones</h2>
-            <form asp-action="Index" method="get" class="flex flex-wrap items-end gap-2">
-                <div class="moneda-campo">
+            @if (Model.Historial.Total > 0 || Model.FiltroTipo != null)
+            {
+                <form asp-action="Index" method="get" class="moneda-filtro">
                     <label for="filtro-tipo">Serie</label>
                     <select id="filtro-tipo" name="tipo" class="moneda-input">
                         <option value="">Todas</option>
                         <option value="@TipoDolar.Oficial" selected="@(Model.FiltroTipo == TipoDolar.Oficial)">Oficial</option>
                         <option value="@TipoDolar.Blue" selected="@(Model.FiltroTipo == TipoDolar.Blue)">Blue</option>
                     </select>
-                </div>
-                <button type="submit" class="btn-erp-secondary">Filtrar</button>
-            </form>
+                    <button type="submit" class="btn-erp-secondary">Filtrar</button>
+                </form>
+            }
         </div>
 
         @if (Model.Historial.Total == 0)
         {
-            <p class="mt-4 text-sm text-slate-400">Todavía no hay cotizaciones registradas.</p>
+            <p class="mt-2 text-sm text-slate-400">Todavía no hay cotizaciones registradas.</p>
         }
         else
         {
@@ -372,49 +343,107 @@
         }
     </section>
 
+    @await Component.InvokeAsync("Dolarizacion", new { estado = Model.Estado })
+
+    @if (Model.VueltoDolares is { } vuelto)
+    {
+        @* Fase 4.8 (D48-02): tope del vuelto al recibir dólares billete. Solo con la caja en dólares disponible. *@
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares>
+            <h2 id="vuelto-usd-titulo" class="text-base font-semibold text-slate-100">Vuelto al recibir dólares billete</h2>
+            <dl class="moneda-resumen moneda-resumen--config">
+                <div>
+                    <dt>Tope del vuelto</dt>
+                    <dd>@FormatoUsd.Texto(vuelto.VueltoMaximoUsd)</dd>
+                    <dd class="moneda-ayuda">Valor inicial provisorio, pendiente de aprobación comercial. Máximo US$ 100.</dd>
+                </div>
+            </dl>
+            @if (puedeConfigurar)
+            {
+                <details class="moneda-plegable mt-3" data-moneda-vuelto>
+                    <summary>Cambiar el tope</summary>
+                    <form asp-action="GuardarVueltoDolares" method="post" class="mt-2 space-y-4" data-moneda-envio-unico>
+                        <div class="moneda-campos">
+                            <div class="moneda-campo">
+                                <label for="vuelto-maximo-usd">Tope del vuelto (US$)</label>
+                                <input id="vuelto-maximo-usd" data-rule="monto" name="vueltoMaximoUsd" type="number" min="1" max="100" step="0.01" required inputmode="decimal"
+                                       class="moneda-input" value="@vuelto.VueltoMaximoUsd.ToString("0.##", CultureInfo.InvariantCulture)" />
+                            </div>
+                            <div class="moneda-campo moneda-campo-ancho">
+                                <label for="vuelto-motivo">Motivo del cambio</label>
+                                <textarea id="vuelto-motivo" name="motivo" rows="2" required minlength="5" maxlength="300" class="moneda-input"></textarea>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-erp-primary">Guardar tope</button>
+                    </form>
+                </details>
+            }
+            else
+            {
+                <p class="mt-3 moneda-ayuda">Solo lectura: tu rol no permite cambiar el tope.</p>
+            }
+            @if (vuelto.Historial.Count > 0)
+            {
+                <details class="moneda-plegable mt-1">
+                    <summary>Cambios anteriores (@vuelto.Historial.Count)</summary>
+                    <ul class="mt-1 space-y-1 text-xs text-slate-400">
+                        @foreach (var e in vuelto.Historial)
+                        {
+                            <li>@Fecha(e.FechaUtc) · @e.Usuario · @e.Detalle</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+    }
+
     <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="consultas-titulo">
         <h2 id="consultas-titulo" class="text-base font-semibold text-slate-100">Últimas consultas a la fuente</h2>
         @if (Model.Intentos.Count == 0)
         {
-            <p class="mt-3 text-sm text-slate-400">Todavía no se consultó ninguna fuente.</p>
+            <p class="mt-2 text-sm text-slate-400">Todavía no se consultó ninguna fuente.</p>
         }
         else
         {
-            <div class="mt-3 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de las últimas consultas">
-                <table class="moneda-tabla" data-erp-cards>
-                    <thead>
-                        <tr>
-                            <th scope="col" data-card="title">Fecha</th>
-                            <th scope="col" data-card="half">Resultado</th>
-                            <th scope="col" data-card="half">Fuente</th>
-                            <th scope="col">Origen</th>
-                            <th scope="col">Detalle</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var intento in Model.Intentos)
-                        {
-                            var insignia = InsigniaResultado(intento.Resultado);
+            <details class="moneda-plegable mt-1" data-moneda-consultas>
+                <summary>@(Model.Intentos.Count == 1 ? "Ver la última consulta" : $"Ver las últimas {Model.Intentos.Count}")</summary>
+                <div class="mt-2 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de las últimas consultas">
+                    <table class="moneda-tabla" data-erp-cards>
+                        <thead>
                             <tr>
-                                <td>@Fecha(intento.FechaUtc)</td>
-                                <td><span class="badge-erp @insignia.Clase">@insignia.Texto</span></td>
-                                <td>@NombreFuente(intento.Fuente)</td>
-                                <td>@(intento.Disparador == DisparadorActualizacionDolar.Programada ? "Programada" : intento.Usuario)</td>
-                                <td class="motivo">
-                                    @intento.Mensaje
-                                    @if (intento.ConfirmadoUtc is { } confirmado)
-                                    {
-                                        <span class="moneda-ayuda block">Confirmada el @Fecha(confirmado) por @intento.ConfirmadoPor</span>
-                                    }
-                                </td>
+                                <th scope="col" data-card="title">Fecha</th>
+                                <th scope="col" data-card="half">Resultado</th>
+                                <th scope="col" data-card="half">Fuente</th>
+                                <th scope="col">Origen</th>
+                                <th scope="col">Detalle</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            @foreach (var intento in Model.Intentos)
+                            {
+                                var insignia = InsigniaResultado(intento.Resultado);
+                                <tr>
+                                    <td>@Fecha(intento.FechaUtc)</td>
+                                    <td><span class="badge-erp @insignia.Clase">@insignia.Texto</span></td>
+                                    <td>@NombreFuente(intento.Fuente)</td>
+                                    <td>@(intento.Disparador == DisparadorActualizacionDolar.Programada ? "Programada" : intento.Usuario)</td>
+                                    <td class="motivo">
+                                        @intento.Mensaje
+                                        @if (intento.ConfirmadoUtc is { } confirmado)
+                                        {
+                                            <span class="moneda-ayuda block">Confirmada el @Fecha(confirmado) por @intento.ConfirmadoPor</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
         }
     </section>
 </div>
+
+<partial name="_AyudaMoneda" model="Model.VueltoDolares is not null" />
 
 @section Scripts {
     <script src="~/js/moneda-cotizaciones.js" asp-append-version="true"></script>

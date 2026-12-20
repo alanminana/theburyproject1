@@ -90,6 +90,10 @@
 .moneda-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 640px) { .moneda-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .moneda-campo-ancho { grid-column: 1 / -1; }
+/* Filtro en línea del historial: rótulo, selector y botón en una fila. */
+.moneda-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.moneda-filtro > label { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
+.moneda-filtro .moneda-input { width: auto; }
 
 .moneda-campo { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .moneda-campo > label, .moneda-grupo > legend { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
@@ -110,6 +114,40 @@
 .moneda-opcion { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
 .moneda-opcion input { width: 1.125rem; height: 1.125rem; flex: none; accent-color: var(--pal-accent); }
 
+/* Secciones plegables de la pantalla: <details> nativo, sin JS; el marcador va junto al rótulo (patrón de
+   .cierre-conteo en caja-module.css). */
+.moneda-plegable > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--pal-neutral-100);
+}
+.moneda-plegable > summary::-webkit-details-marker { display: none; }
+.moneda-plegable > summary::before {
+    content: "expand_more";
+    content: "expand_more" / "";
+    font-family: "Material Symbols Outlined";
+    font-size: 1.25rem;
+    font-weight: normal;
+    line-height: 1;
+    color: var(--pal-neutral-400);
+    rotate: -90deg;
+}
+.moneda-plegable[open] > summary::before { rotate: 0deg; }
+.moneda-plegable > summary:hover { color: var(--pal-white); }
+.moneda-plegable > summary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) { .moneda-plegable > summary::before { transition: rotate 0.15s; } }
+
+/* La fecha de fin solo aplica a «Hasta una fecha y hora»; con :has() no hace falta JS. Sin soporte queda visible y el
+   servidor la ignora. */
+.moneda-manual:has(#vigencia-indefinida:checked) [data-vigente-hasta] { display: none; }
+
 .moneda-tabla { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8125rem; }
 .moneda-tabla th { padding: 0.5rem 0.75rem; font-size: 0.75rem; text-transform: uppercase; color: var(--pal-neutral-400); }
 .moneda-tabla td { padding: 0.625rem 0.75rem; border-block-start: 1px solid var(--pal-neutral-800); vertical-align: top; color: var(--pal-neutral-200, #e5e5e5); }
@@ -123,6 +161,9 @@
 .moneda-resumen dd { margin: 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; overflow-wrap: anywhere; }
 .moneda-resumen dd.moneda-ayuda { font-size: 0.75rem; font-weight: 400; color: var(--pal-neutral-400); }
 .moneda-resumen dd.moneda-identificador { font-size: 0.8125rem; font-weight: 500; }
+/* Resumen de una configuración: valores cortos, más compactos que los importes. */
+.moneda-resumen--config { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+.moneda-resumen--config dd:not(.moneda-ayuda) { font-size: 1rem; }
 .moneda-resumen-detalle { cursor: pointer; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
 .moneda-grupo { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .moneda-editor { min-width: 0; padding: 0.875rem; border: 1px solid var(--pal-neutral-800); border-radius: 0.75rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }

@@ -3754,3 +3754,49 @@ descartable de `TheBuryDolar_f5` (código de la rama; restaurada con los conteos
 copia, la Confirmación de una venta en dólares muestra el bloqueo y ningún botón de confirmar a 390, 768, 1366 y 1920; una venta en dólares
 confirmada y facturada con cobro en pesos no ofrece «Recibir dólares billete» en Details, y `CajaDolares/Recibir?ventaId=…` muestra la
 regla a 390, 768, 1366 y 1920 (sin desborde, consola limpia).
+
+## Configuración / ConfiguracionMoneda — UI/UX rehecha (2026-12-20)
+
+Pedido del propietario sobre la auditoría UI/UX del mismo día (cuatro hallazgos altos): priorizar las cotizaciones y las acciones
+frecuentes, reducir espacio y texto repetido, plegar lo avanzado, mostrar la configuración a quien solo puede leerla y pedir la
+confirmación de variación solo cuando hay una variación excesiva. Fórmulas, permisos y restricciones sin cambios.
+
+**Orden de la pantalla:** tarjeta de cotizaciones (componente compartido `DolarCotizacion`, sin cambios), retenida por variación (si
+corresponde), «Actualizar la cotización» y «Actualización automática» en dos columnas, historial, dolarización, vuelto en dólares y
+últimas consultas. El título visible queda en la barra superior y en la pestaña (`h1.sr-only`, STANDARD §4); el subtítulo permanente y
+las explicaciones largas pasan a la ayuda `<dialog data-erp-ayuda>` (`_AyudaMoneda.cshtml`, sin importes). «Actualizar ahora» pasa a
+botón primario.
+
+**Plegables (`<details>` nativo, `.moneda-plegable` en `dolar-cotizacion.css`):** carga manual (abierta si vuelve con errores),
+«Cambiar la configuración», «Cambiar la forma de aplicación», «Cambiar el tope», capacidad para la auditoría (abierta solo si el espacio
+no alcanza para un año) y últimas consultas. «Vigente hasta» se oculta con `:has()` al elegir «Hasta que un usuario la quite».
+
+**Solo lectura:** la actualización automática, la forma de aplicación y el tope del vuelto se muestran como valores (`dl`), no como
+controles deshabilitados (STANDARD §6); quien puede configurarlos los cambia desde el plegable. El aviso es neutro («Solo lectura: tu rol
+no permite…») y no nombra claves de permiso. Se quitó «(D48-02)» del texto visible.
+
+**Confirmación de variación:** la casilla ya no se muestra de antemano. El servicio marca el rechazo de una carga manual por variación
+excesiva (`ResultadoOperacionDolar.RequiereConfirmarVariacion`); el controller vuelve a mostrar el formulario con la casilla, sin
+marcar, y una constancia del rechazo protegida con Data Protection (`Manual.TokenVariacion`: id del usuario y valor rechazado, vence a
+los 30 minutos). La confirmación solo cuenta con esa constancia, para ese valor y ese usuario; el valor «confirmado» nunca se toma del
+formulario (`[BindNever]`). Marcada sin un rechazo previo, con otro valor o con una constancia alterada, vencida o ajena, el servidor
+vuelve a controlar la variación.
+
+**Microcopy:** capacidad en KB por debajo de 1 MB, «Según {límite}», filtro del historial en línea y oculto sin registros.
+
+**Validación:** pruebas nuevas en `MonedaConfiguracionPantallaHttpTests` (confirmación solo tras el rechazo; ignorada si se marca antes
+aun enviando el valor a mano, con la constancia alterada, con otro valor o con la constancia de otro usuario; registrada con la
+constancia propia y el mismo valor; falla si el servidor acepta la confirmación sin constancia; Administrador ve valores y no controles
+deshabilitados) y aserción del indicador en
+`DolarCotizacionServiceTests`; focalizadas de moneda, dolarización, conversión y permisos de dólares en verde. QA en Chromium sobre copias
+descartables de bases locales (código de la rama; actualización automática apagada en la copia; ninguna consulta externa) con SuperAdmin
+y Administrador a 1920, 1440, 1280, 768, 390 y 360: carga manual con variación excesiva, confirmación y registro; error de configuración
+con el plegable abierto; ayuda; estado vacío; sin desborde horizontal; consola sin errores ni advertencias con CSP en modo Enforce.
+
+**Modo dolarizado y retenida por variación (2026-12-20, copia descartable de `TheBuryDolar_f5`):** con un rechazo por variación
+sembrado solo en la copia, SuperAdmin aceptó el valor retenido (diálogo primario, éxito, la sección desaparece y el oficial pasa a
+$ 1.900 con la aplicada en $ 1.590, por la aplicación «Con vista previa»); el modo dolarizado mostró el aviso de cotización
+pendiente, «Revisar aplicación», «Revisar reversión» y «Precios en dólares» (los cuatro enlaces responden 200). Administrador a
+390 ve la retenida con «Aceptar este valor», la aplicación como valor, sin enlaces de aplicar ni revertir y con «Solo un SuperAdmin
+puede activar o revertir la dolarización». 1440, 768 y 390 sin desborde; consola y log sin errores. La aceptación visual del
+propietario sigue pendiente.

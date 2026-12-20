@@ -1,0 +1,52 @@
+@* Ayuda «¿Cómo funciona?» de Moneda y cotizaciones. Reúne las explicaciones que antes ocupaban la pantalla en forma
+   permanente. Describe DolarCotizacionService, la dolarización y el tope del vuelto; no lee ni guarda datos ni usa importes. *@
+@model bool
+@{
+    var conVuelto = Model;
+}
+<dialog id="ayuda-moneda" class="lp-ayuda" data-erp-ayuda aria-labelledby="ayuda-moneda-titulo">
+    <div class="lp-ayuda__panel">
+        <div class="lp-ayuda__cabecera">
+            <h2 id="ayuda-moneda-titulo">¿Cómo funcionan la moneda y las cotizaciones?</h2>
+            <button type="button" class="lp-ayuda__cerrar" data-erp-ayuda-cerrar aria-label="Cerrar ayuda">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
+
+        <div class="lp-ayuda__cuerpo">
+            <section aria-labelledby="ayuda-moneda-titulo" tabindex="0">
+                <p class="lp-lead">Define la <strong>cotización de referencia del dólar</strong> que usa el ERP. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.</p>
+
+                <div class="lp-tarjetas">
+                    <article><h4>Qué hace el ERP solo</h4><p>Con la actualización automática activada, consulta la fuente elegida con la frecuencia configurada. Un salto mayor a la variación máxima queda retenido hasta que alguien lo confirme.</p></article>
+                    <article><h4>Qué hacés vos</h4><p>«Actualizar ahora» cuando necesitás un dato nuevo o, si la fuente no responde, cargar la cotización a mano con un motivo.</p></article>
+                    <article><h4>Qué no cambia</h4><p>Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.</p></article>
+                </div>
+
+                <h3>Tres cotizaciones distintas</h3>
+                <div class="lp-scroll">
+                    <table class="lp-tabla">
+                        <thead><tr><th scope="col">Cotización</th><th scope="col">Qué es</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Efectiva del ERP</th><td>El dólar oficial comprador que usa el sistema: la carga manual vigente o, si no hay, la última automática.</td></tr>
+                            <tr><th scope="row">Dólar blue</th><td>Solo informativo: no entra en ningún cálculo.</td></tr>
+                            <tr><th scope="row">Aplicada a los precios</th><td>Con la dolarización activa, la que se usó para calcular los precios en pesos. Hasta que se aplica una nueva, los precios no cambian.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>Carga manual</h3>
+                <p>Tiene prioridad sobre las cotizaciones automáticas hasta la fecha que elijas o hasta que un usuario la quite. Las consultas automáticas se siguen registrando, pero no cambian la cotización efectiva. Si el valor difiere de la cotización actual más que la variación máxima, el ERP pide confirmarlo antes de registrarlo.</p>
+
+                @if (conVuelto)
+                {
+                    <h3>Vuelto al recibir dólares billete</h3>
+                    <p>Cuando el cliente paga con dólares, el vuelto se entrega en pesos y tiene que ser menor al equivalente del tope. Una entrega mayor sería una compra de dólares, que la caja no hace. El tope no puede superar US$ 100, el billete más grande.</p>
+                }
+
+                <h3>Capacidad para la auditoría de conversiones</h3>
+                <p>Cada vez que se aplica una cotización a los precios queda registrado cada importe que cambia. La estimación es orientativa: no considera lo que crece el resto de la base y no bloquea ninguna operación.</p>
+            </section>
+        </div>
+    </div>
+</dialog>
