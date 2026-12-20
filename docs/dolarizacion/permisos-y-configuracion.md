@@ -56,6 +56,8 @@ Todo equivalente en dólares nuevo es de **presentación**: lo calcula el servid
 
 C-01 (autorizar una cotización vencida en un cobro) **sigue** atado al rol SuperAdmin: es una autorización por operación, no un permiso de módulo.
 Circuito Vendedor → Cajero → Gerente sin cambios: `ventas.pactardolares` se exige al elegir o cambiar la moneda, no al confirmar.
+Editar una venta que ya estaba pactada en dólares no lo vuelve a exigir: el guardado, el selector de moneda y la vista previa siguen la misma regla.
+La preferencia de visualización en dólares solo sugiere pactar una venta nueva en dólares cuando el usuario puede hacerlo (permiso + VP-05).
 
 ## 3. Asignación por defecto y control previo al despliegue
 
@@ -102,3 +104,19 @@ dólares, C-06, C-09. Los textos de C-12 no cambian. Ninguna fórmula monetaria 
 - Sin la autorización general, al desplegar queda disponible la visualización en dólares y lo que cada rol tenga asignado: correr el preflight (§3).
 - Un cierre con un cobro en dólares pendiente lo **declara o recibe** quien tenga `caja.dolares` (por defecto SuperAdmin); **descartarlo** no lo exige.
 - QA del pacto en dólares (VP-05) y de créditos en dólares (C-12): solo en una copia del laboratorio.
+
+### Revisión independiente de seguridad, permisos e integridad monetaria (2026-12-19)
+
+Sin hallazgos críticos ni altos: ninguna operación en dólares se saltea el permiso en el servidor, ninguna fórmula monetaria cambió y los
+equivalentes no se guardan. Se corrigieron (commit «Revisión de la tanda: pacto en dólares coherente entre interfaz y servidor»):
+
+| Severidad | Hallazgo | Corrección |
+|---|---|---|
+| Media | Venta/Create sugería USD por la preferencia de visualización aunque el servidor lo rechazara al guardar | Solo con `ventas.pactardolares` y VP-05 |
+| Baja | Presupuesto en USD sin VP-05 (al revés de este mapa) | El cálculo y la vista exigen VP-05; sin el servicio de criterios falla cerrado |
+| Baja | Editar una venta ya en USD sin el permiso: la interfaz y la vista previa no coincidían con el guardado | Misma regla en los tres |
+| Baja | La prueba HTTP de Descartar respondía 400 por antiforgery sin llegar a la acción | Token de una página real; afirma la redirección |
+| Baja | «Anular» aceptaba reescribir un crédito o una cuota ya cancelados | Solo la transición a cancelado |
+
+No se agregó el control «los saldos no aumentan al anular»: el recálculo del saldo en dólares de `CancelarCreditoAsync` podría rechazar una
+cancelación legítima por redondeo; los llamadores actuales ya rechazan estados terminales.
