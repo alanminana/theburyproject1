@@ -268,14 +268,23 @@
                         </div>
                     }
 
+                    @if (puedeFacturarAhora && Model.FacturaObligatoria)
+                    {
+                        @* VP-05: el servidor rechaza confirmar sin facturar una venta en dólares; por eso no se ofrece. *@
+                        <p class="vs-card__hint" id="confirmacion-factura-obligatoria">Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.</p>
+                    }
+
                     <div class="vs-actions">
                         @if (Model.PuedeConfirmar)
                         {
                             @if (puedeFacturarAhora)
                             {
-                                <button type="submit" name="accionConfirmacion" value="confirmar" class="btn-erp-secondary">
-                                    Confirmar sin facturar
-                                </button>
+                                @if (!Model.FacturaObligatoria)
+                                {
+                                    <button type="submit" name="accionConfirmacion" value="confirmar" class="btn-erp-secondary">
+                                        Confirmar sin facturar
+                                    </button>
+                                }
                                 <button type="submit" name="accionConfirmacion" value="confirmar-facturar" class="btn-erp-primary" id="btn-confirmar-facturar">
                                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                                     <span>Confirmar, cobrar y facturar <span class="whitespace-nowrap">@importeBoton</span></span>

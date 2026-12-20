@@ -366,6 +366,7 @@ namespace TheBuryProject.Controllers
                 modelo.PendientePesos = pendiente.PendientePesos;
                 modelo.TipoCambio = pendiente.TipoCambio;
                 modelo.OrigenCotizacion = pendiente.OrigenCotizacion;
+                modelo.VentaPactadaEnDolares = pendiente.VentaPactadaEnDolares;
                 if (aceptarCotizacion || modelo.CotizacionAceptadaId == 0)
                 {
                     modelo.CotizacionAceptadaId = pendiente.CotizacionId;

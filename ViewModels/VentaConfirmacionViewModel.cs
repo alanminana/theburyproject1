@@ -21,6 +21,15 @@ public sealed class VentaConfirmacionViewModel
 
     public bool EsCredito => Venta.TipoPago == TipoPago.CreditoPersonal;
 
+    /// <summary>
+    /// VP-05: una venta pactada en dólares de cobro inmediato se confirma y se factura en el mismo paso; confirmarla sin facturar la rechaza el
+    /// servidor (<c>VentaService.ExigirPactoUsdVigenteAsync</c>), así que la pantalla no lo ofrece. El crédito personal sigue su propio circuito.
+    /// </summary>
+    public static bool SeFacturaAlConfirmar(VentaViewModel venta) =>
+        venta.MonedaComercial == CodigoMoneda.USD && venta.TipoPago != TipoPago.CreditoPersonal;
+
+    public bool FacturaObligatoria => SeFacturaAlConfirmar(Venta);
+
     public CreditoConfirmacionResumen? Credito { get; init; }
 
     /// <summary>Motivos por los que todavía no se puede confirmar (se muestran; el servidor los vuelve a exigir al confirmar).</summary>
