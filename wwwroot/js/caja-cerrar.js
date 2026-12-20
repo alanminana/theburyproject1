@@ -15,11 +15,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const justificacionEl = document.getElementById('justificacion');
     const justificacionWrapEl = document.querySelector('[data-caja-justificacion]');
 
+    const resultadoPesosEl = document.getElementById('result');
+    const TONOS_RESULTADO = ['is-ok', 'is-warn', 'is-bad'];
+
     const montoEsperado = parseFloat(montoEsperadoEl?.dataset.value) || 0;
 
-    function setStatus({ label, help, tone, icon }) {
+    // Importe con signo explícito, igual en las dos monedas: +sobrante, −faltante (por centavos: un resto de redondeo no lleva signo).
+    function conSigno(valor, formato) {
+        const centavos = Math.round(valor * 100);
+        return `${centavos > 0 ? '+' : centavos < 0 ? '−' : ''}${formato(Math.abs(valor))}`;
+    }
+
+    // El chip es la región viva: dice la moneda al lector de pantalla (dos «Faltante» seguidos no dicen cuál es cuál).
+    function escribirEstado(chip, texto, moneda) {
+        const contexto = document.createElement('span');
+        contexto.className = 'sr-only';
+        contexto.textContent = ` en ${moneda}`;
+        chip.replaceChildren(texto, contexto);
+    }
+
+    function setStatus({ label, help, tone, icon, resultado }) {
         if (diferenciaStatusEl) {
-            diferenciaStatusEl.textContent = label;
+            escribirEstado(diferenciaStatusEl, label, 'pesos');
             diferenciaStatusEl.className = `chip ${tone.badge}`;
             diferenciaStatusEl.style.visibility = 'visible';
         }
@@ -34,10 +51,8 @@ document.addEventListener('DOMContentLoaded', () => {
             diferenciaIconEl.classList.add(tone.icon);
         }
 
-        if (diferenciaValorEl) {
-            diferenciaValorEl.classList.remove('text-emerald-500', 'text-rose-500', 'text-amber-500');
-            diferenciaValorEl.classList.add(tone.icon);
-        }
+        resultadoPesosEl?.classList.remove(...TONOS_RESULTADO);
+        resultadoPesosEl?.classList.add(resultado);
 
         if (justificacionWrapEl) {
             justificacionWrapEl.className = `rounded-2xl border p-5 shadow-sm ${tone.panel}`;
@@ -52,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ([...inputs].every(input => input.value.trim() === '')) {
             totalRealEl.textContent = TheBury.formatCurrency(0);
             diferenciaValorEl.textContent = '—';
-            diferenciaValorEl.classList.remove('text-emerald-500', 'text-rose-500', 'text-amber-500');
+            resultadoPesosEl?.classList.remove(...TONOS_RESULTADO);
             if (diferenciaStatusEl) {
                 diferenciaStatusEl.style.visibility = 'hidden';
             }
@@ -75,13 +90,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const tieneDiferencia = Math.abs(diferencia) > TOLERANCIA;
 
         totalRealEl.textContent = TheBury.formatCurrency(totalReal);
-        diferenciaValorEl.textContent = TheBury.formatCurrency(diferencia);
+        diferenciaValorEl.textContent = conSigno(diferencia, TheBury.formatCurrency);
+        const importe = TheBury.formatCurrency(Math.abs(diferencia));
 
         if (!tieneDiferencia) {
             setStatus({
                 label: 'Exacto',
-                help: 'Cuando el total contado coincide con el sistema, no hace falta justificar diferencias.',
+                help: 'El efectivo contado coincide con lo esperado.',
                 icon: 'check_circle',
+                resultado: 'is-ok',
                 tone: {
                     badge: 'chip-ok',
                     icon: 'text-emerald-500',
@@ -91,8 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (diferencia > 0) {
             setStatus({
                 label: 'Sobrante',
-                help: 'Hay un excedente respecto del sistema. Documente el motivo antes de cerrar la caja.',
+                help: `Sobran ${importe}: justificá la diferencia en pesos.`,
                 icon: 'trending_up',
+                resultado: 'is-warn',
                 tone: {
                     badge: 'chip-warn',
                     icon: 'text-amber-500',
@@ -102,8 +120,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             setStatus({
                 label: 'Faltante',
-                help: 'El monto contado quedó por debajo del esperado. La justificación es obligatoria para continuar.',
+                help: `Faltan ${importe}: justificá la diferencia en pesos.`,
                 icon: 'trending_down',
+                resultado: 'is-bad',
                 tone: {
                     badge: 'chip-bad',
                     icon: 'text-rose-500',
@@ -149,9 +168,9 @@ document.addEventListener('DOMContentLoaded', () => {
             usdStatusEl.style.visibility = 'hidden';
             usdHelpEl.textContent = usdObligatorio ? 'Ingresá los dólares contados para ver la diferencia.' : 'Sin dólares declarados.';
         } else {
-            usdValorEl.textContent = `${diferenciaUsd > 0 ? '+' : diferenciaUsd < 0 ? '−' : ''}${usd(Math.abs(diferenciaUsd))}`;
+            usdValorEl.textContent = conSigno(diferenciaUsd, usd);
             usdStatusEl.style.visibility = 'visible';
-            usdStatusEl.textContent = !conDiferencia ? 'Exacto' : (diferenciaUsd > 0 ? 'Sobrante' : 'Faltante');
+            escribirEstado(usdStatusEl, !conDiferencia ? 'Exacto' : (diferenciaUsd > 0 ? 'Sobrante' : 'Faltante'), 'dólares');
             usdStatusEl.className = `chip ${!conDiferencia ? 'chip-ok' : (diferenciaUsd > 0 ? 'chip-warn' : 'chip-bad')}`;
             usdResultadoEl?.classList.add(!conDiferencia ? 'is-ok' : (diferenciaUsd > 0 ? 'is-warn' : 'is-bad'));
             usdHelpEl.textContent = !conDiferencia
@@ -186,7 +205,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Span propio: jquery.validate.unobtrusive vacía el de asp-validation-for al validar el formulario.
     const justificacionErrorEl = document.querySelector('[data-caja-justificacion-error]');
     const justificacionErrorServidorEl = document.querySelector('[data-valmsg-for="JustificacionDiferencia"]');
-    const MENSAJE_JUSTIFICACION = 'Debe proporcionar una justificación para la diferencia encontrada';
+    // Mismo texto que el servidor (DiferenciaCajaSinJustificacionException.MensajePesos) y la misma voz que el de dólares.
+    const MENSAJE_JUSTIFICACION = 'Justificá la diferencia en pesos para cerrar la caja.';
 
     const efectivoEl = inputs[0];
     const efectivoErrorEl = document.querySelector('[data-caja-efectivo-error]');
@@ -264,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
             partes.push(`${diferenciaActual > 0 ? 'un sobrante' : 'un faltante'} de ${TheBury.formatCurrency(Math.abs(diferenciaActual))}`);
         }
         if (Math.abs(diferenciaUsd) > TOLERANCIA_USD) {
-            partes.push(`${diferenciaUsd > 0 ? 'un sobrante' : 'un faltante'} de ${usd(Math.abs(diferenciaUsd))} en dólares`);
+            partes.push(`${diferenciaUsd > 0 ? 'un sobrante' : 'un faltante'} de ${usd(Math.abs(diferenciaUsd))}`);
         }
         if (!cierreConfirmado && partes.length > 0) {
             event.preventDefault();

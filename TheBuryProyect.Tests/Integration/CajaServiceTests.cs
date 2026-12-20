@@ -528,7 +528,7 @@ public class CajaServiceTests : IDisposable
         Assert.Same(model, view.Model);
         Assert.False(controller.ModelState.IsValid);
         var errores = controller.ModelState[nameof(CerrarCajaViewModel.JustificacionDiferencia)]!.Errors;
-        Assert.Contains(errores, e => e.ErrorMessage.Contains("justificación", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(errores, e => e.ErrorMessage == DiferenciaCajaSinJustificacionException.MensajePesos);
         // El modelo se repuebla con los datos vigentes del sistema para volver a mostrar el arqueo.
         Assert.Equal(1000m, model.MontoEsperadoSistema);
         // Ya no viaja como toast: el error vive en el campo.

@@ -7,7 +7,8 @@ namespace TheBuryProject.Services.Exceptions;
 /// </summary>
 public sealed class DiferenciaCajaSinJustificacionException : InvalidOperationException
 {
-    public const string MensajePesos = "Debe proporcionar una justificación para la diferencia encontrada";
+    // L8: misma voz que el mensaje de dólares y que la validación del cliente (caja-cerrar.js).
+    public const string MensajePesos = "Justificá la diferencia en pesos para cerrar la caja.";
     private const string CampoPesos = "JustificacionDiferencia";
     private const string CampoDolares = "JustificacionDiferenciaDolares";
 

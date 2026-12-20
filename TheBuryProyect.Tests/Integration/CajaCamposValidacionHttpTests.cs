@@ -332,7 +332,7 @@ public class CajaCamposValidacionHttpTests : IClassFixture<CustomWebApplicationF
         var html = await resp.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        Assert.Matches("data-valmsg-for=\"JustificacionDiferencia\"[^>]*>[^<]*justificaci", html);
+        Assert.Matches("data-valmsg-for=\"JustificacionDiferencia\"[^>]*>[^<]*Justific[^<]*la diferencia en pesos", html);
         Assert.Matches("data-valmsg-for=\"JustificacionDiferenciaDolares\"[^>]*>[^<]*Sobran US\\$", html);
         Assert.Contains("data-caja-dolares-encontrados open", html);
         await using (var ctx = await NuevoContextoAsync())

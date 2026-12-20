@@ -7,7 +7,7 @@
     var movimientosCount = Model.Movimientos?.Count ?? 0;
     var ar = CultureInfo.GetCultureInfo("es-AR");
     var inv = CultureInfo.InvariantCulture;
-    string Usd(decimal v) => "US$ " + v.ToString("N2", ar);
+    string Usd(decimal v) => "US$\u00A0" + v.ToString("N2", ar);
 
     // Fase 4.8: arqueo de dólares billete, aparte del de pesos. Con dólares en el turno es obligatorio; sin ellos, se pueden declarar dólares
     // encontrados (sobrante con esperado 0, L6).
@@ -39,14 +39,14 @@
                 <div class="field-money field-money--usd">
                     <span class="cur" aria-hidden="true">US$</span>
                     <input data-rule="monto" asp-for="DolaresContados" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" class="field"
-                           required="@obligatorio" data-arqueo-usd-input />
+                           required="@obligatorio" data-msg-required="Los dólares contados son obligatorios" data-arqueo-usd-input />
                 </div>
                 <span asp-validation-for="DolaresContados" class="text-rose-500 text-xs"></span>
                 <span data-caja-dolares-error role="alert" class="text-rose-500 text-xs"></span>
             </div>
             <div class="result-card" data-arqueo-usd-resultado>
                 <div class="flex items-center justify-between gap-3">
-                    <div class="result-label">Diferencia en dólares</div>
+                    <div class="result-label">Diferencia</div>
                     <span class="chip" data-arqueo-usd-status style="visibility:hidden" aria-live="polite">Exacto</span>
                 </div>
                 <div class="result-value" data-arqueo-usd-valor>—</div>
@@ -54,7 +54,7 @@
             </div>
         </div>
         @* Sin JS queda visible (el servidor la exige solo si hay diferencia); caja-cerrar.js la oculta mientras no haya diferencia. *@
-        <div class="cierre-moneda__justificacion" data-caja-justificacion-usd>
+        <div data-caja-justificacion-usd>
             <label asp-for="JustificacionDiferenciaDolares" class="label">Justificación de la diferencia en dólares <span class="req">*</span></label>
             <textarea asp-for="JustificacionDiferenciaDolares" rows="2" maxlength="1000" class="field" placeholder="Explicá el sobrante o faltante de dólares."></textarea>
             <span asp-validation-for="JustificacionDiferenciaDolares" class="text-rose-500 text-xs"></span>
@@ -117,7 +117,7 @@
             <div class="kpi-value">$@Model.TotalEgresosSistema.ToString("N2")</div>
         </div>
         <div class="kpi kpi--accent">
-            <div class="kpi-label">Caja fisica esperada</div>
+            <div class="kpi-label">Caja física esperada</div>
             <div class="kpi-value" id="monto-esperado" data-value="@Model.MontoEsperadoSistema.ToString(inv)">$@Model.MontoEsperadoSistema.ToString("N2")</div>
         </div>
         @if (conDolares)
@@ -184,7 +184,7 @@
                     </div>
                 </div>
 
-                <div data-caja-justificacion class="hidden cierre-moneda__justificacion">
+                <div data-caja-justificacion class="hidden">
                     @* El textarea conserva id="justificacion" (contrato de caja-cerrar.js y de los e2e): la etiqueta apunta a ese id. *@
                     <label for="justificacion" class="label">Justificación de la diferencia <span class="req">*</span></label>
                     <textarea asp-for="JustificacionDiferencia" id="justificacion" rows="2" disabled placeholder="Explicá el origen del sobrante o faltante." class="field"></textarea>

@@ -207,15 +207,10 @@
     .cierre-moneda__fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
-.cierre-moneda__justificacion {
-    margin-top: .875rem;
-}
-
-/* Justificación en dólares: el mismo panel que la de pesos (caja-cerrar.js le da el tono a esa), con el tono del resultado. */
+/* Justificación en dólares: el mismo panel que la de pesos (geometría abajo, en «Justificación en Cerrar»; caja-cerrar.js le da el
+   tono a la de pesos), con el tono del resultado. */
 #form-cerrar [data-caja-justificacion-usd] {
-    padding: 1.25rem;
     border: 1px solid var(--pal-neutral-700);
-    border-radius: 1rem;
 }
 
 #form-cerrar .cierre-moneda__fila:has(.is-warn) + [data-caja-justificacion-usd] {
@@ -275,7 +270,7 @@
     border: 1px solid var(--pal-neutral-800);
     border-radius: 14px;
     background: color-mix(in srgb, var(--pal-neutral-950) 94%, transparent);
-    box-shadow: 0 -8px 24px color-mix(in srgb, var(--pal-black, #000) 35%, transparent);
+    box-shadow: 0 -4px 12px color-mix(in srgb, var(--pal-black, #000) 28%, transparent);
 }
 
 .cierre-acciones__aviso {
@@ -286,10 +281,12 @@
     min-width: 0;
     margin: 0;
     font-size: .82rem;
-    color: var(--pal-danger-300);
+    color: var(--erp-fg-2, var(--pal-neutral-350));
 }
 
-.cierre-acciones__aviso strong { color: var(--pal-danger-300); }
+/* El riesgo lo marcan el icono y el rótulo; el detalle no es una alarma permanente. */
+.cierre-acciones__aviso strong,
+.cierre-acciones__aviso .material-symbols-outlined { color: var(--pal-danger-300); }
 
 .cierre-acciones__botones {
     display: flex;
@@ -303,6 +300,10 @@
     .cierre-acciones__detalle { display: none; }
     .cierre-acciones__botones { flex: 1 1 100%; }
     .cierre-acciones__botones > * { flex: 1 1 0; justify-content: center; }
+}
+
+@media (max-width: 639.98px), (pointer: coarse) {
+    .cierre-acciones__botones > .btn { min-height: 44px; }
 }
 
 /* El foco por teclado y los errores (scrollIntoView) no quedan debajo de la barra fija (WCAG 2.4.11). */
@@ -560,8 +561,15 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .caja-switch input:focus-visible + .caja-switch-track { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 
 /* --- Justificación en Cerrar ---
-   caja-cerrar.js reescribe className con p-5; el id (1,1,0) gana a la utility. */
-#form-cerrar [data-caja-justificacion] { padding: .65rem .85rem; }
+   Geometría común de los dos paneles. caja-cerrar.js reescribe el className del de pesos con utilidades (rounded-2xl, p-5, shadow-sm y el
+   tono): estas reglas sin capa ganan a las utilidades y los dos paneles quedan iguales. */
+#form-cerrar [data-caja-justificacion],
+#form-cerrar [data-caja-justificacion-usd] {
+    margin-top: .875rem;
+    padding: .75rem .875rem;
+    border-radius: 12px;
+    box-shadow: none;
+}
 
 /* --- Spans legacy de RegistrarMovimiento ---
    El JS reescribe className (p.ej. inline-flex) y podría pisar [hidden]. */
