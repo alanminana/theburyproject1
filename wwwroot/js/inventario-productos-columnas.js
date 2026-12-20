@@ -31,11 +31,17 @@
     var porClave = {};
     var titulos = {};
     var pares = {}; // clave en dólares -> clave en pesos
+    var socio = {}; // cada integrante de un par -> el otro
     items.forEach(function (li) {
         var clave = li.getAttribute('data-col');
         porClave[clave] = li;
         titulos[clave] = li.getAttribute('data-titulo') || clave;
         if (li.getAttribute('data-par')) pares[clave] = li.getAttribute('data-par');
+    });
+    Object.keys(pares).forEach(function (dolares) {
+        if (!Object.prototype.hasOwnProperty.call(porClave, pares[dolares])) return;
+        socio[dolares] = pares[dolares];
+        socio[pares[dolares]] = dolares;
     });
     var defecto = {
         orden: claves.slice(),
@@ -80,8 +86,8 @@
         var anchos = {};
         if (g.anchos && typeof g.anchos === 'object') {
             Object.keys(g.anchos).slice(0, MAX_CLAVES).forEach(function (k) {
-                var px = Number(g.anchos[k]);
-                if (textoValido(k) && isFinite(px)) anchos[k] = acotar(px);
+                var px = g.anchos[k];
+                if (textoValido(k) && typeof px === 'number' && isFinite(px)) anchos[k] = acotar(px);
             });
         }
         return { orden: orden, ocultas: ocultas, anchos: anchos };
@@ -93,7 +99,7 @@
             var crudo = window.localStorage.getItem(CLAVE);
             if (crudo) guardado = JSON.parse(crudo);
         } catch (e) { guardado = null; }
-        return normalizar(guardado);
+        try { return normalizar(guardado); } catch (e) { return normalizar(null); }
     }
 
     function guardar() {
@@ -113,52 +119,78 @@
         return t && t.getAttribute('data-moneda-principal') === 'USD' ? 'USD' : 'ARS';
     }
 
-    /** Orden de las columnas que existen hoy, con cada par pesos/dólares encabezado por la moneda elegida. */
+    /**
+     * Orden de las columnas que existen hoy. Cada par pesos/dólares va junto, en el lugar del primero de los dos, encabezado
+     * por la moneda elegida: un orden guardado que los separe (de otra versión o editado a mano) se muestra con el par unido.
+     */
     function ordenEfectivo(orden) {
-        var efectivo = (orden || estado.orden).filter(conocida);
+        var base = (orden || estado.orden).filter(conocida);
         var usd = monedaPrincipal() === 'USD';
-        Object.keys(pares).forEach(function (dolares) {
-            var pesos = pares[dolares];
-            var i = efectivo.indexOf(dolares);
-            var j = efectivo.indexOf(pesos);
-            if (i < 0 || j < 0) return;
-            if ((usd && i > j) || (!usd && i < j)) { efectivo[i] = pesos; efectivo[j] = dolares; }
+        var efectivo = [];
+        base.forEach(function (k) {
+            if (efectivo.indexOf(k) >= 0) return;
+            var otro = socio[k];
+            if (!otro || base.indexOf(otro) < 0) { efectivo.push(k); return; }
+            var dolares = pares[k] ? k : otro;
+            var pesos = pares[k] ? otro : k;
+            if (usd) efectivo.push(dolares, pesos);
+            else efectivo.push(pesos, dolares);
         });
         return efectivo;
     }
 
-    /** Escribe el orden efectivo sobre lo guardado (las claves que hoy no existen quedan en su lugar). */
-    function materializar() {
-        var efectivo = ordenEfectivo();
+    /** Agrupa el orden efectivo en bloques: un par es un bloque de dos; el resto, de uno. */
+    function bloques(efectivo) {
+        var res = [];
+        for (var i = 0; i < efectivo.length; i++) {
+            var otro = socio[efectivo[i]];
+            if (otro && otro === efectivo[i + 1]) { res.push([efectivo[i], otro]); i++; }
+            else res.push([efectivo[i]]);
+        }
+        return res;
+    }
+
+    function bloqueDe(lista, clave) {
+        for (var i = 0; i < lista.length; i++) if (lista[i].indexOf(clave) >= 0) return i;
+        return -1;
+    }
+
+    /** Escribe un orden efectivo nuevo sobre lo guardado (las claves que hoy no existen quedan en su lugar). */
+    function conOrden(bs) {
+        var efectivo = [].concat.apply([], bs);
         var n = 0;
         return estado.orden.map(function (k) { return conocida(k) ? efectivo[n++] : k; });
     }
 
-    /** Orden resultante de mover una columna un lugar (delta -1 o 1), o null si no cambia nada de lo que se ve. */
+    /** Orden resultante de mover una columna (con su par) un lugar (delta -1 o 1), o null si no cambia nada. */
     function ordenAlMover(clave, delta) {
         var antes = ordenEfectivo();
-        var i = antes.indexOf(clave);
-        var vecino = antes[i + delta];
-        if (i < 0 || vecino === undefined) return null;
-        var orden = materializar();
-        var a = orden.indexOf(clave);
-        var b = orden.indexOf(vecino);
-        orden[a] = vecino;
-        orden[b] = clave;
+        var bs = bloques(antes);
+        var i = bloqueDe(bs, clave);
+        var j = i + delta;
+        if (i < 0 || j < 0 || j >= bs.length) return null;
+        var propio = bs[i];
+        bs[i] = bs[j];
+        bs[j] = propio;
+        var orden = conOrden(bs);
         return iguales(ordenEfectivo(orden), antes) ? null : orden;
     }
 
-    /** Orden resultante de llevar una columna antes de otra (o al final si antes es ''), o null si no cambia nada. */
+    /** Orden resultante de llevar una columna (con su par) antes de otra (o al final si antesDe es ''), o null si no cambia nada. */
     function ordenAlLlevar(clave, antesDe) {
         var previo = ordenEfectivo();
-        var orden = materializar().filter(function (k) { return k !== clave; });
+        var bs = bloques(previo);
+        var i = bloqueDe(bs, clave);
+        if (i < 0) return null;
+        var propio = bs.splice(i, 1)[0];
         if (antesDe) {
-            orden.splice(orden.indexOf(antesDe), 0, clave);
+            var j = bloqueDe(bs, antesDe);
+            if (j < 0) return null;
+            bs.splice(j, 0, propio);
         } else {
-            var ultima = -1;
-            orden.forEach(function (k, i) { if (conocida(k)) ultima = i; });
-            orden.splice(ultima + 1, 0, clave);
+            bs.push(propio);
         }
+        var orden = conOrden(bs);
         return iguales(ordenEfectivo(orden), previo) ? null : orden;
     }
 
@@ -325,6 +357,9 @@
 
     // ── Arrastre con puntero (mouse y lápiz) ───────────────────
 
+    /** Cancela el arrastre en curso, si hay uno (p. ej. cuando una búsqueda reemplaza la tabla que se arrastraba). */
+    var cancelarSeguimiento = null;
+
     function seguir(elemento, idPuntero, alMover, alSoltar, alCancelar) {
         function propio(ev) { return ev.pointerId === idPuntero; }
         function mov(ev) { if (propio(ev)) alMover(ev); }
@@ -337,7 +372,10 @@
             elemento.removeEventListener('pointercancel', cancelar);
             elemento.removeEventListener('lostpointercapture', cancelar);
             document.removeEventListener('keydown', tecla, true);
+            if (cancelarSeguimiento === cancelar) cancelarSeguimiento = null;
         }
+        if (cancelarSeguimiento) cancelarSeguimiento();
+        cancelarSeguimiento = cancelar;
         elemento.setPointerCapture(idPuntero);
         elemento.addEventListener('pointermove', mov);
         elemento.addEventListener('pointerup', fin);
@@ -376,6 +414,7 @@
         var t = th.closest('table');
         var envoltorio = t.closest('.inv-table-wrap');
         var clave = th.getAttribute('data-col');
+        var compania = socio[clave] ? fila.querySelector(':scope > th[data-col="' + socio[clave] + '"]') : null;
         var x0 = e.clientX;
         var arrastrando = false;
         var destino; // clave antes de la cual queda, '' = al final, undefined = sin cambio
@@ -401,6 +440,7 @@
         function terminar() {
             t.classList.remove('inv-tabla--moviendo');
             th.classList.remove('inv-col--arrastrada');
+            if (compania) compania.classList.remove('inv-col--arrastrada');
             marcar(null);
         }
 
@@ -410,6 +450,7 @@
                 arrastrando = true;
                 t.classList.add('inv-tabla--moviendo');
                 th.classList.add('inv-col--arrastrada');
+                if (compania) compania.classList.add('inv-col--arrastrada');
             }
             var celdas = candidatos();
             var rFila = fila.getBoundingClientRect();
@@ -419,6 +460,9 @@
                 var r = celdas[i].getBoundingClientRect();
                 if (r.left + r.width / 2 > x) siguiente = celdas[i];
             }
+            // Entre los dos importes de un par no hay lugar: el destino pasa a ser el comienzo del par.
+            var previa = siguiente ? celdas[celdas.indexOf(siguiente) - 1] : null;
+            if (previa && previa !== th && socio[siguiente.getAttribute('data-col')] === previa.getAttribute('data-col')) siguiente = previa;
             var propio = celdas.indexOf(th);
             var sinCambio = siguiente === th || siguiente === celdas[propio + 1] || (siguiente === null && propio === celdas.length - 1);
             destino = sinCambio ? undefined : (siguiente ? siguiente.getAttribute('data-col') : '');
@@ -462,6 +506,9 @@
         anunciar(titulos[clave] + ': ancho automático.');
     });
 
-    document.addEventListener('inventario:resultados', aplicar);
+    document.addEventListener('inventario:resultados', function () {
+        if (cancelarSeguimiento) cancelarSeguimiento();
+        aplicar();
+    });
     aplicar();
 })();

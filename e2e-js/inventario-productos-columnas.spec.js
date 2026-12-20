@@ -122,16 +122,47 @@ const guardado = (page) => page.evaluate((clave) => JSON.parse(localStorage.getI
 const ancho = (page, clave) => page.locator(`.inv-table--productos thead th[data-col="${clave}"]`).evaluate((e) => e.getBoundingClientRect().width);
 const estado = (page) => page.locator('[data-columnas-estado]');
 
-test('por defecto: encabezado y filas muestran las mismas columnas, y el dólar no se separa de su par', async ({ page }) => {
+test('por defecto: encabezado y filas muestran las mismas columnas', async ({ page }) => {
     const errores = await preparar(page);
     expect(await encabezado(page)).toEqual(POR_DEFECTO);
     expect(await primeraFila(page)).toEqual(POR_DEFECTO);
     await page.getByRole('button', { name: 'Columnas' }).click();
     await expect(page.locator('#catalogo-columnas')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Subir Equivalente US$' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Bajar Precio vigente' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Subir Código' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Bajar Comisión' })).toBeDisabled();
     expect(errores).toEqual([]);
+});
+
+test('cada importe en dólares se mueve junto con su par en pesos: botones, arrastre y orden guardado', async ({ page }) => {
+    const errores = await preparar(page);
+    await page.getByRole('button', { name: 'Columnas' }).click();
+    await page.getByRole('button', { name: 'Subir Equivalente US$' }).click();
+    await expect(estado(page)).toHaveText('Equivalente US$: posición 5 de 10.');
+    expect(await encabezado(page)).toEqual(['seleccion', 'producto', 'precio', 'precio-usd', 'stock', 'margen', 'comision', 'acciones']);
+    await page.getByRole('button', { name: 'Bajar Precio vigente' }).click();
+    expect(await encabezado(page)).toEqual(POR_DEFECTO);
+    await page.keyboard.press('Escape');
+
+    // Soltar Comisión entre los dos importes del par la deja antes del par, y la marca de destino lo anticipa.
+    await page.hover('.inv-table--productos thead th[data-col="comision"]');
+    const asa = await page.locator('thead th[data-col="comision"] [data-col-asa]').boundingBox();
+    const usd = await page.locator('thead th[data-col="precio-usd"]').boundingBox();
+    const precio = await page.locator('thead th[data-col="precio"]').boundingBox();
+    await page.mouse.move(asa.x + asa.width / 2, asa.y + asa.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(usd.x + 4, asa.y + asa.height / 2, { steps: 10 });
+    const marca = await page.locator('.inv-table-wrap').evaluate((e) => parseFloat(e.style.getPropertyValue('--inv-destino-x')));
+    expect(Math.abs(marca - precio.x)).toBeLessThanOrEqual(1);
+    await page.mouse.up();
+    expect(await encabezado(page)).toEqual(['seleccion', 'producto', 'stock', 'comision', 'precio', 'precio-usd', 'margen', 'acciones']);
+    expect(errores).toEqual([]);
+});
+
+test('un orden guardado que separa un par se muestra con el par junto', async ({ page }) => {
+    await preparar(page, { guardado: { v: 1, orden: ['precio', 'stock', 'comision', 'precio-usd'], ocultas: [], anchos: {} } });
+    const esperado = ['seleccion', 'producto', 'precio', 'precio-usd', 'stock', 'comision', 'margen', 'acciones'];
+    expect(await encabezado(page)).toEqual(esperado);
+    expect(await primeraFila(page)).toEqual(esperado);
 });
 
 test('mostrar y ocultar se guarda por usuario, vuelve al recargar y no repite el código bajo el nombre', async ({ page }) => {
@@ -159,7 +190,8 @@ test('subir y bajar mueven el encabezado y las celdas juntos, sin perder el foco
     const subir = page.getByRole('button', { name: 'Subir Comisión' });
     await subir.click();
     await subir.click();
-    await expect(estado(page)).toHaveText('Comisión: posición 8 de 10.');
+    // El segundo paso cruza el par Precio base / Precio base US$ (ocultos) de una vez.
+    await expect(estado(page)).toHaveText('Comisión: posición 7 de 10.');
     await expect(subir).toBeFocused();
     const esperado = ['seleccion', 'producto', 'stock', 'precio', 'precio-usd', 'comision', 'margen', 'acciones'];
     expect(await encabezado(page)).toEqual(esperado);
@@ -254,5 +286,39 @@ test('en tarjetas la preferencia no cambia la composición y «Columnas» no se 
 test('una preferencia ilegible se descarta sin errores', async ({ page }) => {
     const errores = await preparar(page, { guardado: '{no es json' });
     expect(await encabezado(page)).toEqual(POR_DEFECTO);
+    expect(errores).toEqual([]);
+});
+
+test('un ancho guardado que no es un número se descarta sin romper la pantalla', async ({ page }) => {
+    const errores = await preparar(page, { guardado: '{"v":1,"anchos":{"margen":{"toString":null},"stock":"300","comision":180}}' });
+    expect(errores).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Columnas' })).toBeVisible();
+    expect(await encabezado(page)).toEqual(POR_DEFECTO);
+    expect(await ancho(page, 'comision')).toBeGreaterThanOrEqual(179);
+    expect(await ancho(page, 'stock')).toBeLessThan(299);
+});
+
+test('si los resultados se reemplazan durante un arrastre, el arrastre se cancela y Escape sigue libre', async ({ page }) => {
+    const errores = await preparar(page);
+    await page.hover('.inv-table--productos thead th[data-col="comision"]');
+    const asa = await page.locator('thead th[data-col="comision"] [data-col-asa]').boundingBox();
+    const stock = await page.locator('thead th[data-col="stock"]').boundingBox();
+    await page.mouse.move(asa.x + asa.width / 2, asa.y + asa.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(stock.x + 4, asa.y + asa.height / 2, { steps: 10 });
+    await expect(page.locator('.inv-table-wrap')).toHaveAttribute('data-destino', '');
+    await page.evaluate((html) => {
+        document.getElementById('productos-resultados').innerHTML = html;
+        document.dispatchEvent(new CustomEvent('inventario:resultados'));
+    }, resultados({ filas: 1 }));
+    await expect(estado(page)).toHaveText('Movimiento cancelado.');
+    await page.mouse.up();
+    expect(await encabezado(page)).toEqual(POR_DEFECTO);
+
+    const escapeBloqueado = await page.evaluate(() => new Promise((listo) => {
+        document.addEventListener('keydown', (ev) => listo(ev.defaultPrevented), { once: true });
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    }));
+    expect(escapeBloqueado).toBe(false);
     expect(errores).toEqual([]);
 });

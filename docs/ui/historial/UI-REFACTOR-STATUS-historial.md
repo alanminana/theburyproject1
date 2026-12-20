@@ -3820,7 +3820,8 @@ visible como antes).
 - Lo oculto por defecto sale marcado del servidor (`data-col-oculta`): sin JavaScript la tabla es la de siempre. `inventario-productos-columnas.js`
   aplica la preferencia (`localStorage`, clave versionada por usuario), la vuelve a aplicar tras cada búsqueda, orden o página
   (`inventario:resultados`) y reordena las celdas existentes. Mover: botones Subir/Bajar del panel o arrastre del encabezado con mouse
-  (umbral, marca de destino, Escape cancela). Ancho: botones o borde del encabezado (doble clic lo restablece); es un mínimo, nunca recorta
+  (umbral, marca de destino, Escape cancela; una búsqueda que reemplaza la tabla cancela el arrastre). Cada importe en pesos y su
+  equivalente en dólares se mueven juntos: un orden guardado que los separe se muestra con el par unido. Ancho: botones o borde del encabezado (doble clic lo restablece); es un mínimo, nunca recorta
   un importe. Anuncios en una región `role="status"`.
 - Dólar: «Equivalente US$» con el mismo peso que el precio en pesos. «Precio base US$» y «Costo US$» con la misma regla D-5 (referencia
   guardada si el catálogo está dolarizado; sin costo registrado, sin equivalente). Con «Ver en USD» la tabla lleva
@@ -3835,7 +3836,7 @@ visible como antes).
 costo, referencias del catálogo dolarizado, orden por margen y por las columnas en dólares); HTTP `CatalogoColumnasHttpTests` (encabezado,
 celdas y panel con la misma lista, marcas por defecto, pesos fijos, USD primero también en la respuesta parcial, sin costo para solo
 lectura, sin columnas en dólares sin cotización) y `CatalogoEquivalenteUsdHttpTests` actualizada; harness `inventario-productos-columnas`
-(9) y `css-global-encabezados` (11); `e2e/ui-4e-layout-visual` (Catálogo). QA en Chromium sobre una copia de la base de la
+(13, con preferencias manipuladas y arrastre interrumpido) y `css-global-encabezados` (11); `e2e/ui-4e-layout-visual` (Catálogo). QA en Chromium sobre una copia de la base de la
 previsualización (código de la rama), a 320, 390, 768, 1280, 1366 y 1920: valores por defecto, mostrar y ocultar, mover con botones y
 arrastre, ancho con botones, borde y doble clic, recarga, búsqueda y orden parciales, Restablecer, recorrido con teclado, «Ver en USD»,
 rol Vendedor (sin costo), sin cotización y catálogo dolarizado; sin desborde horizontal de la página y consola limpia.
