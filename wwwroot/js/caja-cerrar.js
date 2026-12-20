@@ -255,6 +255,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // «$ 1.000,00 contados y US$ 50,00»: los dólares solo si hubo arqueo (obligatorio o declarado).
+    function resumenContado() {
+        let pesos = 0;
+        inputs.forEach(input => { pesos += parseFloat(input.value) || 0; });
+        const texto = [`${TheBury.formatCurrency(pesos)} contados`];
+        const dolares = usdInput ? Number.parseFloat(usdInput.value) || 0 : 0;
+        if (usdInput && usdInput.value.trim() !== '' && (usdObligatorio || dolares > 0)) {
+            texto.push(usd(dolares));
+        }
+        return texto.join(' y ');
+    }
+
     form?.addEventListener('submit', event => {
         // Todos los problemas a la vez (como el servidor); el foco va al primero.
         const invalidos = [];
@@ -284,7 +296,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Cierre irreversible con diferencia (en cualquier moneda): segunda confirmación explícita con los importes a la vista.
+        // Cierre irreversible: segunda confirmación explícita, con la diferencia de cada moneda o, si no hay, con lo contado
+        // (decisión del propietario, 2026-12-20: también el cierre exacto se confirma).
         const partes = [];
         if (Math.abs(diferenciaActual) > TOLERANCIA) {
             partes.push(`${diferenciaActual > 0 ? 'un sobrante' : 'un faltante'} de ${TheBury.formatCurrency(Math.abs(diferenciaActual))}`);
@@ -292,10 +305,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (Math.abs(diferenciaUsd) > TOLERANCIA_USD) {
             partes.push(`${diferenciaUsd > 0 ? 'un sobrante' : 'un faltante'} de ${usd(Math.abs(diferenciaUsd))}`);
         }
-        if (!cierreConfirmado && partes.length > 0) {
+        if (!cierreConfirmado) {
             event.preventDefault();
+            const mensaje = partes.length > 0
+                ? `Vas a cerrar la caja con ${partes.join(' y ')}. El cierre es irreversible. ¿Confirmás?`
+                : `Vas a cerrar la caja sin diferencias (${resumenContado()}). El cierre es irreversible. ¿Confirmás?`;
             TheBury.confirmAction(
-                `Vas a cerrar la caja con ${partes.join(' y ')}. El cierre es irreversible. ¿Confirmás?`,
+                mensaje,
                 () => {
                     cierreConfirmado = true;
                     form.requestSubmit();

@@ -2,8 +2,6 @@
 @{
     var difClass = Model.DiferenciaCaja > 0 ? "text-amber-300" : (Model.DiferenciaCaja < 0 ? "text-rose-400" : "text-emerald-400");
     var difSign = Model.DiferenciaCaja > 0 ? "+ " : (Model.DiferenciaCaja < 0 ? "− " : "");
-    // Denominaciones de billetes/monedas para el conteo físico (calculadora en vivo, sin persistir).
-    var denominaciones = new[] { 20000m, 10000m, 2000m, 1000m, 500m, 200m, 100m, 50m, 20m, 10m };
 }
 
 <div class="space-y-4">
@@ -211,69 +209,12 @@
         </section>
     }
 
-    <!-- 4) Conteo físico (calculadora en vivo) -->
-    <section class="card" style="overflow:hidden" data-conteo
-             data-conteo-esperada="@Model.CajaFisicaEsperada.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+    <!-- 4) Conteo físico (calculadora en vivo: parcial compartido con Cerrar caja) -->
+    <section class="card" style="overflow:hidden">
         <div class="px-4 py-3" style="border-bottom:1px solid var(--line)">
             <h2 class="font-semibold text-white">Conteo físico de efectivo</h2>
             <p class="text-sm muted">Cargá las cantidades para contar la caja a mano. Es una calculadora: no se guarda (se persiste en el cierre).</p>
         </div>
-        <div class="cc-conteo">
-            <div class="cc-conteo-tabla">
-                <table class="tbl">
-                    <thead>
-                        <tr>
-                            <th>Denominación</th>
-                            <th style="text-align:center">Cantidad</th>
-                            <th style="text-align:right">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var d in denominaciones)
-                        {
-                            <tr>
-                                <td class="num text-white">$ @d.ToString("N0")</td>
-                                <td style="text-align:center">
-                                    <input type="number" min="0" step="1" inputmode="numeric"
-                                           class="field cc-conteo-qty" style="max-width:7rem;margin:0 auto"
-                                           data-conteo-qty data-conteo-valor="@d.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                           aria-label="Cantidad de billetes de @d.ToString("N0")" />
-                                </td>
-                                <td style="text-align:right" class="num" data-conteo-subtotal>$ 0,00</td>
-                            </tr>
-                        }
-                        <tr>
-                            <td class="num text-white">Monedas / otros</td>
-                            <td style="text-align:center">
-                                <div class="field-money" style="max-width:9rem;margin:0 auto">
-                                    <span class="cur">$</span>
-                                    <input data-rule="monto" type="number" min="0" step="0.01" inputmode="decimal"
-                                           class="field cc-conteo-otros" data-conteo-otros
-                                           aria-label="Monto en monedas u otros" />
-                                </div>
-                            </td>
-                            <td style="text-align:right" class="num" data-conteo-otros-out>$ 0,00</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="cc-conteo-resultado">
-                <div class="defrow">
-                    <dt>Caja esperada</dt>
-                    <dd class="num">$ @Model.CajaFisicaEsperada.ToString("N2")</dd>
-                </div>
-                <div class="defrow">
-                    <dt>Caja contada</dt>
-                    <dd class="num font-semibold text-white" data-conteo-total>$ 0,00</dd>
-                </div>
-                <div class="defrow">
-                    <dt class="font-medium">Diferencia</dt>
-                    <dd class="num font-semibold" data-conteo-diferencia>$ 0,00</dd>
-                </div>
-                <div class="cc-conteo-estado" data-conteo-estado>
-                    <span class="chip chip-neutral">Cargá el conteo para ver la diferencia</span>
-                </div>
-            </div>
-        </div>
+        <partial name="_ConteoDenominaciones" model="new TheBuryProject.ViewModels.ConteoDenominacionesViewModel(Model.CajaFisicaEsperada)" />
     </section>
 </div>

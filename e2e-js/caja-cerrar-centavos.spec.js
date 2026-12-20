@@ -3,6 +3,7 @@
  * Cerrar caja (revisión de Codex de la tanda de dólares, 2026-12-19): la diferencia del arqueo se compara en centavos, como el servidor
  * (decimal). En coma flotante 99,99 − 100 da 0,0100000000000051 y superaba la tolerancia de un centavo: el script pedía justificar y
  * confirmar un cierre que el servidor acepta sin diferencia.
+ * Desde el 2026-12-20 (decisión del propietario) también el cierre exacto pide confirmar, con lo contado a la vista.
  *
  * Sin app ni base: un formulario mínimo con los ids y data-* de Views/Caja/Cerrar_tw.cshtml que usa el caja-cerrar.js real, bajo CSP
  * estricta, con TheBury (formatos y confirmación) simulado.
@@ -16,11 +17,13 @@ const path = require('path');
 const ORIGIN = 'http://harness.test';
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
+// confirmAction acepta solo si la prueba lo pide (window.__aceptar): sin eso, la confirmación queda abierta (cancelada). Acepta en otra
+// tarea, como el diálogo real: requestSubmit() adentro del propio submit no envía (el formulario está disparando su envío).
 const STUB = `window.__confirmaciones = [];
 window.TheBury = {
     formatCurrency: (v) => '$ ' + Number(v).toFixed(2),
     formatUsd: (v) => 'US$ ' + Number(v).toFixed(2),
-    confirmAction: (mensaje) => { window.__confirmaciones.push(mensaje); },
+    confirmAction: (mensaje, alConfirmar) => { window.__confirmaciones.push(mensaje); console.info('[confirmacion] ' + mensaje); if (window.__aceptar) setTimeout(alConfirmar); },
     autoDismissToasts: () => {}
 };`;
 
@@ -48,7 +51,12 @@ const html = (esperadoPesos, esperadoUsd) => `<!doctype html><html lang="es"><he
 async function montar(page, { esperadoPesos = 100, esperadoUsd = 100 } = {}) {
     const errores = [];
     const envios = [];
-    page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+    // Las confirmaciones se leen de la consola: sobreviven a la navegación del envío (window.__confirmaciones no).
+    const confirmaciones = [];
+    page.on('console', (m) => {
+        if (m.type() === 'error') errores.push(m.text());
+        if (m.type() === 'info' && m.text().startsWith('[confirmacion] ')) confirmaciones.push(m.text().slice(15));
+    });
     page.on('pageerror', (e) => errores.push(e.message));
     await page.route(`${ORIGIN}/**`, async (route) => {
         const url = new URL(route.request().url());
@@ -64,12 +72,12 @@ async function montar(page, { esperadoPesos = 100, esperadoUsd = 100 } = {}) {
         });
     });
     await page.goto(`${ORIGIN}/`);
-    return { errores, envios };
+    return { errores, envios, confirmaciones };
 }
 
 for (const [contado, rotulo] of [['99.99', 'faltante'], ['100.01', 'sobrante']]) {
-    test(`un centavo de ${rotulo} en pesos y en dólares no pide justificar ni confirmar: se envía`, async ({ page }) => {
-        const { errores, envios } = await montar(page);
+    test(`un centavo de ${rotulo} en pesos y en dólares no pide justificar: confirma el cierre sin diferencias y se envía`, async ({ page }) => {
+        const { errores, envios, confirmaciones } = await montar(page);
         await page.fill('#efectivo', contado);
         await page.fill('#usd', contado);
 
@@ -78,13 +86,29 @@ for (const [contado, rotulo] of [['99.99', 'faltante'], ['100.01', 'sobrante']])
         await expect(page.locator('#justificacion')).toBeDisabled();
         await expect(page.locator('[data-caja-justificacion-usd]')).toHaveClass(/hidden/);
 
+        await page.evaluate(() => { window['__aceptar'] = true; });
         await page.click('button[type="submit"]');
-        await expect(page.locator('p')).toHaveText('enviado');
+        await expect(page).toHaveTitle('enviado');
         expect(envios).toHaveLength(1);
-        expect(await page.evaluate(() => window['__confirmaciones']?.length ?? 0)).toBe(0);
+        expect(confirmaciones).toHaveLength(1);
+        expect(confirmaciones[0]).toContain('sin diferencias');
+        expect(confirmaciones[0]).toContain(`$ ${contado} contados y US$ ${contado}`);
         expect(errores).toEqual([]);
     });
 }
+
+test('el cierre exacto no se envía si no se confirma', async ({ page }) => {
+    const { errores, envios } = await montar(page);
+    await page.fill('#efectivo', '100');
+    await page.fill('#usd', '100');
+
+    await page.click('button[type="submit"]');
+    await expect.poll(() => page.evaluate(() => window['__confirmaciones'].length)).toBe(1);
+    expect(await page.evaluate(() => window['__confirmaciones'][0])).toContain('sin diferencias ($ 100.00 contados y US$ 100.00)');
+    expect(envios).toHaveLength(0);
+    await expect(page.locator('#form-cerrar')).toBeVisible();
+    expect(errores).toEqual([]);
+});
 
 test('dos centavos sí son diferencia en las dos monedas: piden justificación y no se envía', async ({ page }) => {
     const { errores, envios } = await montar(page);

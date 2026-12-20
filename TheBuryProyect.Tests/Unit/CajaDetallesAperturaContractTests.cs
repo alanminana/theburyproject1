@@ -87,8 +87,30 @@ public class CajaDetallesAperturaContractTests
         Assert.Contains("Saldo esperado", conc);
         Assert.Contains("Ventas sin impacto en caja", conc);
         Assert.Contains("Conteo físico", conc);
-        Assert.Contains("Caja contada", conc);
-        Assert.Contains("data-conteo", conc);
+        Assert.Contains("_ConteoDenominaciones", conc);
+
+        // La calculadora es un parcial compartido con Cerrar caja (2026-12-20) y su script, uno solo para las dos pantallas.
+        var conteo = Read("Views/Caja/_ConteoDenominaciones.cshtml");
+        Assert.Contains("Caja contada", conteo);
+        Assert.Contains("data-conteo", conteo);
+        Assert.DoesNotContain("data-conteo", Read("wwwroot/js/caja-conciliacion.js"));
+        foreach (var vista in new[] { "DetallesApertura_tw", "DetallesCierre_tw", "Cerrar_tw" })
+        {
+            Assert.Contains("caja-conteo-denominaciones.js", Read($"Views/Caja/{vista}.cshtml"));
+        }
+    }
+
+    [Fact]
+    public void Cerrar_CalculadoraPorDenominacion_EnLaPantallaYFueraDelFormularioDeCierre()
+    {
+        var cerrar = Read("Views/Caja/Cerrar_tw.cshtml");
+        Assert.Contains("<partial name=\"_ConteoDenominaciones\"", cerrar);
+        Assert.Contains("nameof(Model.EfectivoContado), nameof(Model.DetalleArqueo), \"form-conteo-cierre\"", cerrar);
+        // El formulario vacío al que se asocian sus campos queda después del de cierre (un <form> anidado no existe en HTML).
+        Assert.True(cerrar.IndexOf("<form id=\"form-conteo-cierre\"", StringComparison.Ordinal) > cerrar.IndexOf("</form>", StringComparison.Ordinal));
+        // Ya no se manda a contar a otra pestaña.
+        Assert.DoesNotContain("asp-fragment=\"conciliacion\"", cerrar);
+        Assert.Contains("form=\"@Model.FormId\"", Read("Views/Caja/_ConteoDenominaciones.cshtml"));
     }
 
     [Fact]

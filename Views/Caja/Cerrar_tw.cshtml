@@ -167,10 +167,6 @@
                         </div>
                         <span asp-validation-for="EfectivoContado" class="text-rose-500 text-xs"></span>
                         <span data-caja-efectivo-error role="alert" class="text-rose-500 text-xs"></span>
-                        <p class="hint" style="margin:.35rem 0 0">
-                            <a asp-action="DetallesApertura" asp-route-id="@Model.AperturaCajaId" asp-fragment="conciliacion" target="_blank" rel="noopener" class="cc-ref-link">Contar por denominación</a>
-                            (pestaña nueva).
-                        </p>
                     </div>
                     <div class="result-card" id="result">
                         <div class="flex items-center justify-between gap-3">
@@ -183,6 +179,14 @@
                         <span class="hidden" id="total-real">$0,00</span>
                     </div>
                 </div>
+
+                @* Calculadora por denominación (parcial compartido con el detalle de la caja; antes, un enlace a otra pestaña). Sus campos
+                   pertenecen a #form-conteo-cierre, no a este formulario: el total vale recién al usarlo como efectivo contado. *@
+                <details class="cierre-conteo" data-cierre-conteo>
+                    <summary>Contar por denominación</summary>
+                    <partial name="_ConteoDenominaciones"
+                             model='new TheBuryProject.ViewModels.ConteoDenominacionesViewModel(null, nameof(Model.EfectivoContado), nameof(Model.DetalleArqueo), "form-conteo-cierre")' />
+                </details>
 
                 <div data-caja-justificacion class="hidden">
                     @* El textarea conserva id="justificacion" (contrato de caja-cerrar.js y de los e2e): la etiqueta apunta a ese id. *@
@@ -239,6 +243,8 @@
             </div>
         </div>
     </form>
+    @* Formulario vacío de la calculadora por denominación (atributo form de sus campos): no se envía. *@
+    <form id="form-conteo-cierre" data-conteo-formulario hidden></form>
 </div>
 
 @section Styles {
@@ -247,5 +253,6 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/caja-conteo-denominaciones.js" asp-append-version="true"></script>
     <script src="~/js/caja-cerrar.js" asp-append-version="true"></script>
 }

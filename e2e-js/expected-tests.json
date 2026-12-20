@@ -1,7 +1,8 @@
 {
   "avisos-y-filtros-compartidos.spec.js": 10,
   "boton-flotante-reporte.spec.js": 5,
-  "caja-cerrar-centavos.spec.js": 4,
+  "caja-cerrar-centavos.spec.js": 5,
+  "caja-conteo-denominaciones.spec.js": 4,
   "cantidades-porcentajes-number.spec.js": 18,
   "com-xss-render.spec.js": 15,
   "compras-caja-envio-involuntario.spec.js": 7,

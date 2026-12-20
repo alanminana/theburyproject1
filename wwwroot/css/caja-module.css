@@ -698,6 +698,25 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 .cc-conteo-resultado { background: var(--pal-neutral-900); border: 1px solid var(--pal-neutral-800); border-radius: 12px; padding: .75rem .9rem; }
 .cc-conteo-estado { margin-top: .75rem; }
 .cc-conteo-qty { text-align: center; }
+.cc-conteo-cifras { margin: 0; }
+.cc-conteo-usar { width: 100%; margin-top: .75rem; }
+
+/* La calculadora dentro de la tarjeta de pesos de Cerrar caja: plegada bajo el campo, a todo el ancho de la tarjeta. Tabla y
+   resultado lado a lado según el ancho de la tarjeta (.cierre-moneda es contenedor), no de la ventana. */
+.cierre-conteo { margin-top: .75rem; padding-top: .25rem; border-top: 1px solid var(--pal-neutral-800); }
+.cierre-conteo > summary { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; cursor: pointer; list-style: none; border-radius: 8px; font-size: .875rem; font-weight: 600; color: var(--pal-neutral-100); }
+.cierre-conteo > summary::-webkit-details-marker { display: none; }
+.cierre-conteo > summary::before,
+.cierre-conteo > summary::after { font-family: "Material Symbols Outlined"; font-size: 20px; font-weight: normal; color: var(--pal-neutral-400); }
+/* Íconos decorativos: el texto alternativo vacío los saca del nombre accesible; sin soporte queda la primera declaración. */
+.cierre-conteo > summary::before { content: "calculate"; content: "calculate" / ""; }
+.cierre-conteo > summary::after { content: "expand_more"; content: "expand_more" / ""; transition: rotate .15s; }
+.cierre-conteo[open] > summary::after { rotate: 180deg; }
+.cierre-conteo > summary:hover { color: var(--pal-white); }
+.cierre-conteo > summary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 3px; }
+.cierre-conteo .cc-conteo { padding: .25rem 0 .25rem; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 40rem) { .cierre-conteo .cc-conteo { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } }
+@media (prefers-reduced-motion: reduce) { .cierre-conteo > summary::after { transition: none; } }
 
 /* Pie de impresión (oculto en pantalla) */
 .cc-print-foot { display: none; }

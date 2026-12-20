@@ -1,0 +1,90 @@
+@model TheBuryProject.ViewModels.ConteoDenominacionesViewModel
+@*
+    Calculadora de conteo de efectivo por denominación (componente compartido, ver docs/ui/UI-COMPONENT-REGISTRY.md).
+    Detalle de la caja (pestaña Conciliación): con Esperada compara contra la caja física esperada.
+    Cerrar caja: con DestinoId, «Usar como efectivo contado» copia el total al campo del cierre (y el desglose a DetalleId);
+    con FormId sus campos quedan asociados a un formulario vacío, fuera del de cierre (ver ConteoDenominacionesViewModel).
+    Es una ayuda del navegador: los campos no tienen name, no se envían ni se guardan (wwwroot/js/caja-conteo-denominaciones.js).
+*@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    // Denominaciones de billetes para el conteo físico.
+    var denominaciones = new[] { 20000m, 10000m, 2000m, 1000m, 500m, 200m, 100m, 50m, 20m, 10m };
+}
+<div class="cc-conteo" data-conteo
+     data-conteo-esperada="@(Model.Esperada?.ToString(inv))"
+     data-conteo-destino="@Model.DestinoId"
+     data-conteo-detalle="@Model.DetalleId">
+    <div class="cc-conteo-tabla">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Denominación</th>
+                    <th style="text-align:center">Cantidad</th>
+                    <th style="text-align:right">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in denominaciones)
+                {
+                    <tr>
+                        <td class="num text-white">$ @d.ToString("N0")</td>
+                        <td style="text-align:center">
+                            <input type="number" min="0" step="1" inputmode="numeric" form="@Model.FormId"
+                                   class="field cc-conteo-qty" style="max-width:7rem;margin:0 auto"
+                                   data-conteo-qty data-conteo-valor="@d.ToString(inv)"
+                                   aria-label="Cantidad de billetes de @d.ToString("N0")" />
+                        </td>
+                        <td style="text-align:right" class="num" data-conteo-subtotal>$ 0,00</td>
+                    </tr>
+                }
+                <tr>
+                    <td class="num text-white">Monedas / otros</td>
+                    <td style="text-align:center">
+                        <div class="field-money" style="max-width:9rem;margin:0 auto">
+                            <span class="cur">$</span>
+                            <input data-rule="monto" type="number" min="0" step="0.01" inputmode="decimal" form="@Model.FormId"
+                                   class="field cc-conteo-otros" data-conteo-otros
+                                   aria-label="Monto en monedas u otros" />
+                        </div>
+                    </td>
+                    <td style="text-align:right" class="num" data-conteo-otros-out>$ 0,00</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="cc-conteo-resultado">
+        <dl class="cc-conteo-cifras">
+        @if (Model.Esperada is decimal esperada)
+        {
+            <div class="defrow">
+                <dt>Caja esperada</dt>
+                <dd class="num">$ @esperada.ToString("N2")</dd>
+            </div>
+        }
+        <div class="defrow">
+            <dt>Caja contada</dt>
+            <dd class="num font-semibold text-white" data-conteo-total>$ 0,00</dd>
+        </div>
+        @if (Model.Esperada is not null)
+        {
+            <div class="defrow">
+                <dt class="font-medium">Diferencia</dt>
+                <dd class="num font-semibold" data-conteo-diferencia>$ 0,00</dd>
+            </div>
+        }
+        </dl>
+        @if (Model.Esperada is not null)
+        {
+            <div class="cc-conteo-estado" data-conteo-estado>
+                <span class="chip chip-neutral">Cargá el conteo para ver la diferencia</span>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Model.DestinoId))
+        {
+            <button type="button" class="btn-erp-secondary cc-conteo-usar" data-conteo-usar disabled>
+                Usar como efectivo contado
+            </button>
+        }
+    </div>
+</div>

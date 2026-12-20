@@ -1,7 +1,7 @@
 /*
- * Detalle de caja (apertura live + cierre read-only): tabs, filtros internos por tab y
- * calculadora de conteo físico. Toda la aritmética sensible la resuelve el backend
- * (CajaConciliacionBuilder); acá solo hay interacción de UI y una calculadora de verificación.
+ * Detalle de caja (apertura live + cierre read-only): tabs y filtros internos por tab. Toda la
+ * aritmética sensible la resuelve el backend (CajaConciliacionBuilder); acá solo hay interacción de UI.
+ * La calculadora de conteo físico vive en caja-conteo-denominaciones.js (compartida con Cerrar caja).
  */
 (function () {
     'use strict';
@@ -196,60 +196,5 @@
         });
         if (refInput) { refInput.addEventListener('input', apply); }
         apply();
-    })();
-
-    // ── Calculadora de conteo físico ──
-    (function () {
-        var box = document.querySelector('[data-conteo]');
-        if (!box) return;
-        var esperada = parseNum(box.getAttribute('data-conteo-esperada'));
-        var qtyInputs = Array.prototype.slice.call(box.querySelectorAll('[data-conteo-qty]'));
-        var otrosInput = box.querySelector('[data-conteo-otros]');
-        var otrosOut = box.querySelector('[data-conteo-otros-out]');
-        var totalOut = box.querySelector('[data-conteo-total]');
-        var difOut = box.querySelector('[data-conteo-diferencia]');
-        var estadoOut = box.querySelector('[data-conteo-estado]');
-        var touched = false;
-
-        function recalc() {
-            var total = 0;
-            qtyInputs.forEach(function (input) {
-                var qty = Math.max(0, Math.floor(parseNum(input.value)));
-                var valor = parseNum(input.getAttribute('data-conteo-valor'));
-                var subtotal = qty * valor;
-                total += subtotal;
-                var cell = input.closest('tr') && input.closest('tr').querySelector('[data-conteo-subtotal]');
-                if (cell) { cell.textContent = money.format(subtotal); }
-            });
-            var otros = parseNum(otrosInput ? otrosInput.value : 0);
-            total += otros;
-            if (otrosOut) { otrosOut.textContent = money.format(otros); }
-            if (totalOut) { totalOut.textContent = money.format(total); }
-
-            var dif = total - esperada;
-            if (difOut) {
-                var sign = dif > 0 ? '+ ' : (dif < 0 ? '− ' : '');
-                difOut.textContent = sign + money.format(Math.abs(dif));
-                difOut.classList.toggle('text-emerald-400', touched && Math.abs(dif) < 0.005);
-                difOut.classList.toggle('text-amber-300', touched && dif > 0.005);
-                difOut.classList.toggle('text-rose-400', touched && dif < -0.005);
-            }
-            if (estadoOut) {
-                var chip, label;
-                if (!touched) { chip = 'chip-neutral'; label = 'Cargá el conteo para ver la diferencia'; }
-                else if (Math.abs(dif) < 0.005) { chip = 'chip-ok'; label = 'Caja correcta'; }
-                else if (dif < 0) { chip = 'chip-bad'; label = 'Falta efectivo'; }
-                else { chip = 'chip-warn'; label = 'Sobra efectivo'; }
-                var badge = document.createElement('span');
-                badge.className = 'chip ' + chip;
-                badge.textContent = label;
-                estadoOut.replaceChildren(badge);
-            }
-        }
-
-        function onInput() { touched = true; recalc(); }
-        qtyInputs.forEach(function (i) { i.addEventListener('input', onInput); });
-        if (otrosInput) { otrosInput.addEventListener('input', onInput); }
-        recalc();
     })();
 })();
