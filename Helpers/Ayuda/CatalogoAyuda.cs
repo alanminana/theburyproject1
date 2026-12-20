@@ -1,0 +1,241 @@
+using System.Security.Claims;
+
+namespace TheBuryProject.Helpers.Ayuda
+{
+    /// <summary>Permiso de módulo (<c>modulo.accion</c>) que habilita una guía: la guía se ve con cualquiera de los suyos.</summary>
+    public sealed record PermisoAyuda(string Modulo, string Accion)
+    {
+        public string Clave => $"{Modulo}.{Accion}";
+    }
+
+    /// <summary>Pantalla del ERP (controller y action) a la que pertenece una guía o un recorrido.</summary>
+    public sealed record PantallaAyuda(string Controlador, string Accion);
+
+    /// <summary>
+    /// Paso de un recorrido. <see cref="Ancla"/> es <c>#id</c> o <c>[data-atributo]</c> y debe existir en alguna de las vistas del recorrido
+    /// (lo verifica <c>AyudaCatalogoTests</c>). Si el elemento no está visible (permisos, paso del asistente oculto), el recorrido lo salta.
+    /// </summary>
+    public sealed record PasoRecorrido(string Ancla, string Titulo, string Texto);
+
+    /// <summary>Recorrido guiado de una pantalla. Solo resalta y explica: nunca completa campos ni envía formularios.</summary>
+    /// <param name="PermisoPantalla">Permiso que exige abrir la pantalla (el del controller): el centro solo ofrece el recorrido a quien lo tiene.</param>
+    /// <param name="Vistas">Vistas (rutas desde la raíz del repo) donde viven las anclas.</param>
+    public sealed record RecorridoAyuda(
+        string Clave,
+        string Titulo,
+        string Introduccion,
+        PantallaAyuda Pantalla,
+        PermisoAyuda PermisoPantalla,
+        IReadOnlyList<string> Vistas,
+        IReadOnlyList<PasoRecorrido> Pasos);
+
+    /// <summary>
+    /// Captura real de una pantalla, generada con Playwright (<c>npm run ayuda:capturas</c>). <see cref="Archivo"/> es la ruta bajo
+    /// <c>wwwroot/ayuda/capturas</c> sin el sufijo de ancho ni la extensión: se sirven <c>-1366.png</c> y <c>-390.png</c>.
+    /// </summary>
+    public sealed record CapturaAyuda(string Archivo, string Descripcion);
+
+    /// <summary>
+    /// Una guía del centro de ayuda. El contenido vive en un solo parcial Razor (<see cref="Parcial"/>), que se muestra en el centro y en la
+    /// ayuda «¿Cómo funciona?» de su pantalla. <see cref="Fuentes"/> son los documentos del repo de donde sale: no se muestran.
+    /// </summary>
+    public sealed record GuiaAyuda(
+        string Clave,
+        string Modulo,
+        string Titulo,
+        string Resumen,
+        IReadOnlyList<string> PalabrasClave,
+        IReadOnlyList<PermisoAyuda> Permisos,
+        IReadOnlyList<PantallaAyuda> Pantallas,
+        string Parcial,
+        string? Recorrido,
+        IReadOnlyList<CapturaAyuda> Capturas,
+        IReadOnlyList<string> Fuentes);
+
+    public sealed record ModuloAyuda(string Clave, string Titulo, string Icono, string Descripcion);
+
+    /// <summary>
+    /// Catálogo del centro de ayuda: una sola fuente para el centro (<c>/Ayuda</c>), el buscador, el panel «¿Cómo funciona?» y los recorridos.
+    /// Cómo agregar una guía: <c>docs/ui/ayuda/como-agregar-una-guia.md</c>.
+    /// </summary>
+    public static class CatalogoAyuda
+    {
+        private static readonly PermisoAyuda VentasVer = new("ventas", "view");
+        private static readonly PermisoAyuda VentasCrear = new("ventas", "create");
+        private static readonly PermisoAyuda VentasEditar = new("ventas", "update");
+        private static readonly PermisoAyuda VentasBorradores = new("ventas", "editdraft");
+        private static readonly PermisoAyuda VentasConfirmar = new("ventas", "confirm");
+        private static readonly PermisoAyuda VentasFacturar = new("ventas", "invoice");
+        private static readonly PermisoAyuda CotizacionesVer = new("cotizaciones", "view");
+        private static readonly PermisoAyuda MonedaVer = new("moneda", "view");
+        private static readonly PermisoAyuda MonedaActualizar = new("moneda", "updaterate");
+        private static readonly PermisoAyuda MonedaConfigurar = new("moneda", "configure");
+
+        private static readonly PantallaAyuda VentaCreate = new("Venta", "Create");
+        private static readonly PantallaAyuda VentaEdit = new("Venta", "Edit");
+        private static readonly PantallaAyuda VentaConfirmacion = new("Venta", "Confirmacion");
+        private static readonly PantallaAyuda VentaDetails = new("Venta", "Details");
+        private static readonly PantallaAyuda MonedaIndex = new("ConfiguracionMoneda", "Index");
+
+        public static readonly IReadOnlyList<ModuloAyuda> Modulos =
+        [
+            new("ventas", "Ventas", "point_of_sale",
+                "Cómo preparar una venta, cobrarla y facturarla, y cómo pasar de una cotización a una venta."),
+            new("moneda", "Moneda y cotizaciones", "currency_exchange",
+                "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes.")
+        ];
+
+        public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
+        [
+            new("venta-asistente", "Recorrido por Nueva venta",
+                "Te mostramos las partes de la pantalla. El recorrido no completa datos ni guarda nada: podés salir con Esc cuando quieras.",
+                VentaCreate, VentasCrear,
+                ["Views/Venta/Create_tw.cshtml", "Views/Venta/_VentaWizardForm.cshtml", "Views/Cotizacion/_CotizadorForm.cshtml",
+                 "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml", "Views/Shared/_Layout.cshtml"],
+                [
+                    new("#cotizacion-producto-buscar", "Productos",
+                        "Buscá por nombre, código o ID y agregá los productos. Acá mismo marcás si la entrega es a domicilio."),
+                    new("#cotizacion-cliente-buscar", "Cliente",
+                        "Buscá un cliente registrado por nombre, DNI o CUIT. Para opciones como el crédito personal hace falta uno registrado."),
+                    new("#cotizacion-totales-bar", "Totales",
+                        "Subtotal, descuento, envío y total a cobrar. Se completan al simular, con el recargo del medio de pago."),
+                    new("[data-ayuda-ancla=\"comparar-pagos\"]", "Comparar formas de pago",
+                        "Simulá los planes de cada medio de pago y guardá la cotización para el cliente. Simular no crea una venta."),
+                    new("#btn-cotizar-siguiente", "Seguir con la venta",
+                        "Cuando el cliente decide, pasá al paso Cliente. Después vienen Productos, Pago, Envío y Revisión, donde se crea la venta."),
+                    new("[data-cotizaciones-encabezado]", "La cotización del dólar",
+                        "El dólar oficial que usa el ERP, siempre a la vista. Si no hay cotización o el dato es viejo, lo indica."),
+                    new("#btn-ayuda", "Ayuda de esta pantalla",
+                        "Volvé a «¿Cómo funciona?» cuando quieras repasar un paso o buscar otra guía.")
+                ]),
+            new("moneda-cotizaciones", "Recorrido por Moneda y cotizaciones",
+                "Te mostramos dónde se ve la cotización, cómo se actualiza y qué queda registrado. El recorrido no consulta la fuente ni guarda nada.",
+                MonedaIndex, MonedaVer,
+                ["Views/ConfiguracionMoneda/Index_tw.cshtml", "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
+                 "Views/Shared/Components/MonedaVisualizacion/Default.cshtml", "Views/Shared/_Layout.cshtml"],
+                [
+                    new("[data-cotizaciones-encabezado]", "La cotización, siempre a la vista",
+                        "El encabezado muestra el dólar oficial que usa el ERP y el blue, solo informativo. Si el dato es viejo, lo marca como desactualizado."),
+                    new("#rechazo-titulo", "Una cotización retenida",
+                        "Si la fuente trajo un salto mayor a la variación máxima, el valor queda retenido acá hasta que alguien lo verifique y lo acepte."),
+                    new("#manual-titulo", "Actualizar o cargar a mano",
+                        "«Actualizar ahora» consulta la fuente una vez. Si la fuente no responde, podés cargar el valor a mano con un motivo."),
+                    new("#config-titulo", "Actualización automática",
+                        "Fuente, frecuencia, vigencia del dato y variación máxima. El ERP nunca cambia de fuente por su cuenta."),
+                    new("#vuelto-usd-titulo", "Vuelto al recibir dólares",
+                        "El tope del vuelto en pesos cuando un cliente paga con dólares billete."),
+                    new("#historial", "Historial",
+                        "Cada cotización registrada, con su fuente, quién la cargó y hasta cuándo tuvo prioridad."),
+                    new("#consultas-titulo", "Consultas a la fuente",
+                        "Cada consulta, con su resultado. Sirve para entender por qué una cotización no se actualizó."),
+                    new("[data-ayuda-ancla=\"moneda-visualizacion\"]", "Ver los importes en dólares",
+                        "Cada usuario elige en qué moneda ve los importes del ERP. No cambia ninguna operación.")
+                ])
+        ];
+
+        public static readonly IReadOnlyList<GuiaAyuda> Guias =
+        [
+            new("hacer-una-venta", "ventas", "Hacer una venta",
+                "El asistente de Nueva venta paso a paso: cotizar, cliente, productos, forma de pago, envío y revisión.",
+                ["vender", "nueva venta", "asistente", "cliente", "producto", "carrito", "forma de pago", "envio", "domicilio"],
+                [VentasCrear, VentasEditar, VentasBorradores],
+                [VentaCreate, VentaEdit],
+                "~/Views/Ayuda/Guias/Ventas/_HacerUnaVenta.cshtml",
+                "venta-asistente",
+                [new("ventas/hacer-una-venta/asistente", "Pantalla Nueva venta, con los pasos del asistente y el resumen")],
+                ["docs/cierre-final/aceptacion-propietario.md (F-1)", "docs/p07-recorridos-integrales.md", "Helpers/VentaMontos.cs"]),
+            new("confirmar-cobrar-facturar", "ventas", "Confirmar, cobrar y facturar",
+                "Cuándo una venta queda confirmada, quién la cobra, qué turno de caja hace falta y cómo se factura.",
+                ["confirmar", "cobrar", "cobro", "caja", "turno", "facturar", "factura", "comprobante", "cajero"],
+                [VentasConfirmar, VentasCrear, VentasFacturar],
+                [VentaEdit, VentaConfirmacion, VentaDetails],
+                "~/Views/Ayuda/Guias/Ventas/_ConfirmarCobrarFacturar.cshtml",
+                null,
+                [],
+                ["docs/dolarizacion/fase-4-9-venta-comercial-usd.md (Circuito de permisos definitivo)", "docs/numeracion-cotizacion-venta.md"]),
+            new("cotizacion-a-venta", "ventas", "De cotización a venta",
+                "Qué significa un número COT y uno VTA, cómo se convierte una cotización y quién puede aplicar descuentos.",
+                ["cotizacion", "presupuesto", "convertir", "numero", "cot", "vta", "descuento"],
+                [VentasVer, CotizacionesVer],
+                [VentaCreate, VentaDetails],
+                "~/Views/Ayuda/Guias/Ventas/_CotizacionAVenta.cshtml",
+                null,
+                [],
+                ["docs/numeracion-cotizacion-venta.md", "docs/cierre-final/aceptacion-propietario.md (F-4)"]),
+            new("tres-monedas", "moneda", "Las tres monedas de una operación",
+                "La moneda en que ves los importes, la moneda en que se pactó la operación y la moneda que entró a la caja.",
+                ["dolar", "pesos", "usd", "ars", "moneda", "visualizacion", "equivalente", "pactar", "cobrada", "comercial"],
+                [MonedaVer, VentasVer],
+                [MonedaIndex, VentaCreate, VentaEdit],
+                "~/Views/Ayuda/Guias/Moneda/_TresMonedas.cshtml",
+                null,
+                [],
+                ["docs/dolarizacion/fase-4-8-multimoneda.md (Tres monedas que no se mezclan)", "docs/dolarizacion/permisos-y-configuracion.md"]),
+            new("actualizar-cotizacion", "moneda", "Actualizar o cargar a mano la cotización",
+                "Cómo se actualiza el dólar oficial, qué pasa cuando la fuente no responde y por qué un salto grande queda retenido.",
+                ["cotizacion", "dolar", "actualizar", "manual", "cargar", "retenida", "variacion", "fuente", "oficial", "blue"],
+                [MonedaVer],
+                [MonedaIndex],
+                "~/Views/Ayuda/Guias/Moneda/_ActualizarCotizacion.cshtml",
+                "moneda-cotizaciones",
+                [new("moneda/actualizar-cotizacion/pantalla", "Pantalla Moneda y cotizaciones, con la actualización y la carga manual")],
+                ["docs/dolarizacion/permisos-y-configuracion.md", "Services/Moneda/DolarCotizacionService.cs", "Services/Moneda/DolarReglas.cs"]),
+            new("automatica-y-vuelto", "moneda", "Actualización automática y vuelto en dólares",
+                "Fuente, frecuencia y vigencia de la actualización automática, y el tope del vuelto al recibir dólares billete.",
+                ["automatica", "frecuencia", "vigencia", "fuente", "dolarapi", "bluelytics", "vuelto", "billete", "tope"],
+                [MonedaVer, MonedaActualizar, MonedaConfigurar],
+                [MonedaIndex],
+                "~/Views/Ayuda/Guias/Moneda/_AutomaticaYVuelto.cshtml",
+                null,
+                [],
+                ["docs/dolarizacion/permisos-y-configuracion.md", "Services/Moneda/VueltoDolares.cs", "Services/Moneda/ConversionPrecios.cs"])
+        ];
+
+        public static ModuloAyuda? Modulo(string? clave) =>
+            Modulos.FirstOrDefault(m => string.Equals(m.Clave, clave, StringComparison.OrdinalIgnoreCase));
+
+        public static GuiaAyuda? Guia(string? clave) =>
+            Guias.FirstOrDefault(g => string.Equals(g.Clave, clave, StringComparison.OrdinalIgnoreCase));
+
+        public static RecorridoAyuda? Recorrido(string? clave) =>
+            Recorridos.FirstOrDefault(r => string.Equals(r.Clave, clave, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>true si el usuario tiene alguno de los permisos de la guía (SuperAdmin ve todas).</summary>
+        public static bool PuedeVer(ClaimsPrincipal user, GuiaAyuda guia) =>
+            user.TieneCualquierPermiso(guia.Permisos.Select(p => (p.Modulo, p.Accion)).ToArray());
+
+        public static IReadOnlyList<GuiaAyuda> GuiasVisibles(ClaimsPrincipal user) =>
+            Guias.Where(g => PuedeVer(user, g)).ToList();
+
+        private static bool Es(PantallaAyuda pantalla, string? controlador, string? accion) =>
+            string.Equals(pantalla.Controlador, controlador, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(pantalla.Accion, accion, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Guías de la pantalla actual que el usuario puede ver.</summary>
+        public static IReadOnlyList<GuiaAyuda> GuiasDePantalla(ClaimsPrincipal user, string? controlador, string? accion) =>
+            GuiasVisibles(user).Where(g => g.Pantallas.Any(p => Es(p, controlador, accion))).ToList();
+
+        /// <summary>
+        /// Guías del módulo de la pantalla actual que no son de esta pantalla: un módulo de <see cref="NavegacionModulos"/> o el de las pantallas
+        /// del catálogo con el mismo controlador.
+        /// </summary>
+        public static IReadOnlyList<GuiaAyuda> GuiasDelModulo(ClaimsPrincipal user, string? controlador, string? accion)
+        {
+            var visibles = GuiasVisibles(user);
+            return visibles
+                .Where(g => !g.Pantallas.Any(p => Es(p, controlador, accion)))
+                .Where(g => NavegacionModulos.PerteneceA(g.Modulo, controlador)
+                    || g.Pantallas.Any(p => string.Equals(p.Controlador, controlador, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+
+        /// <summary>true si el usuario puede abrir la pantalla del recorrido y ver su guía.</summary>
+        public static bool PuedeRecorrer(ClaimsPrincipal user, RecorridoAyuda recorrido) =>
+            user.TienePermiso(recorrido.PermisoPantalla.Modulo, recorrido.PermisoPantalla.Accion)
+            && GuiasVisibles(user).Any(g => g.Recorrido == recorrido.Clave);
+
+        /// <summary>Recorridos de la pantalla actual que el usuario puede hacer.</summary>
+        public static IReadOnlyList<RecorridoAyuda> RecorridosDePantalla(ClaimsPrincipal user, string? controlador, string? accion) =>
+            Recorridos.Where(r => Es(r.Pantalla, controlador, accion) && PuedeRecorrer(user, r)).ToList();
+    }
+}

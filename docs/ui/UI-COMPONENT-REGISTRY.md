@@ -58,7 +58,9 @@ mencionan el símbolo (búsqueda textual) y sirven para dimensionar impacto, no 
 | Acción masiva sobre tabla con formularios por fila | `Views/MercadoLibre1/Listings.cshtml` | No envolver la tabla en el formulario masivo: dejarlo hermano y asociar sus controles con `form="id"`. | canónico |
 | Pestañas de módulo | `modulo-tabs.css` + `modulo-tabs.js` + `_ModuloTabs.cshtml` | Una URL por pestaña, `aria-current`; modelo `BarraModulo` desde `Helpers/NavegacionModulos.cs`. | canónico |
 | Resaltado de validación | `validation-motion.css` + `.js` | Automático; no valida. | canónico |
-| Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | `<dialog data-erp-ayuda>` en la vista; el header muestra el botón. Clases `lp-*`. | canónico |
+| Ayuda «¿Cómo funciona?» | `erp-ayuda.css` + `erp-ayuda.js` | Botón del header siempre visible con sesión: abre el `<dialog data-erp-ayuda>` de la vista o, si no hay, el panel general (`_AyudaGeneral`, `data-erp-ayuda-general`). Clases `lp-*`. Además: buscador del panel (`form[data-ayuda-buscador]`, `data-ayuda-buscador-{raiz,estado,resultados,defecto}`), simuladores de las guías (`[data-ayuda-sim]` + `data-ayuda-sim-out`/`-error`; el servidor calcula) y acciones comunes clonadas de `#erp-ayuda-acciones` (`data-erp-recorrido-iniciar`). Desde el 2026-12-20. | canónico |
+| Centro de ayuda | `ayuda-centro.css` (`ayuda-*`) + `AyudaController` + `Views/Ayuda/**` | `/Ayuda`: buscador, guías por módulo y rol, guía con capturas y «Quién puede hacerlo». Catálogo en `Helpers/Ayuda/CatalogoAyuda.cs`; texto en parciales `Views/Ayuda/Guias/<Modulo>/_<Guia>.cshtml` que también muestra el diálogo de la pantalla. Procedimiento: `docs/ui/ayuda/como-agregar-una-guia.md`. Desde el 2026-12-20. | canónico |
+| Recorridos guiados | `erp-recorrido.js` + Driver.js 1.14.0 (`wwwroot/lib/driver.js`, MIT) + tema `.erp-recorrido` en `erp-ayuda.css` | `_Layout` serializa los recorridos de la pantalla en `<script type="application/json" id="erp-recorridos">` y carga Driver.js solo si hay alguno. Inicio: `data-erp-recorrido-iniciar`, evento `erp-recorrido:iniciar` o `?recorrido=<clave>`. Solo resalta: bloquea la interacción y el envío de formularios; salta lo que no se ve. Anclas: `#id` existente o `data-ayuda-ancla`. Desde el 2026-12-20. | canónico |
 | Moneda visible | `moneda-visualizacion.css` + `.js` | Selector ARS/USD del header (`.moneda-vis--encabezado`; en angosto, dentro del menú de usuario como `.moneda-vis--menu`). | canónico |
 | Cotizaciones del encabezado | `layout.css` (`.cot-enc*`) + VC `DolarCotizacion` vista `Encabezado` | Oficial (efectiva) y blue informativo, compra/venta, fecha y desactualizada. `<details>` nativo, sin JS: chip con los cuatro valores ≥1280, resumen + panel 640–1279, icono + panel <640. Lee la base con caché de 60 s; nunca consulta proveedores. Solo `_Layout`. | canónico |
 | Equivalente en dólares del catálogo | `inventario-pantallas.css` (`.inv-col-equivalente`, `.inv-table--con-equivalente`, `.inv-results__cotizacion`) | Columna «Equivalente US$» y rótulo de la cotización usada; la calcula el servidor (`CotizacionEquivalentes`, `FormatoUsd.Equivalente`). La celda en pesos lleva `data-moneda-fija`. | local |
@@ -123,7 +125,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 
 | Parcial | Consumidores | Estado |
 |---|---|---|
-| `_Layout`, `_ConfirmModal`, `_ModuloTabs`, `_DocumentosAbrir`, `_NotasRapidasPanel`, `_TicketModal`, `_TicketPanel` | `_Layout` | canónico |
+| `_Layout`, `_ConfirmModal`, `_ModuloTabs`, `_DocumentosAbrir`, `_NotasRapidasPanel`, `_TicketModal`, `_TicketPanel`, `_AyudaGeneral` | `_Layout` | canónico |
 | `_ValidationScriptsPartial` | 21 vistas | canónico |
 | `_EstadoUnidadBadge` | Producto, Devolución (4) | canónico |
 | `_ActualizarDatosClienteModal`, `_CompletarDatosClienteModal` | Cliente, Venta, Crédito, Cotización | canónico |
@@ -133,6 +135,8 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |
 | `Credito/_CreditoModuleStyles`, `Caja/_CajaModuleStyles`, `*_ModuleStyles` | por módulo | local (solo inclusión de CSS). El homónimo de `Views/Shared` se retiró el 2026-12-19; `Venta/_VentaModuleStyles` ya no incluye `venta-page-wizard.css`, que enlazan solo Create y Edit. |
 | `CambiosPrecios/_LoteAvisos`, `ConfiguracionPago/_ConfiguracionPagoTabs`, `ConfiguracionPago/_CreditosDolares`, `CuentaPorPagar/_AyudaCuentasPorPagar` | dentro de su módulo (`_CreditosDolares`: sección «Créditos en dólares» de Crédito personal) | local |
+| `Venta/_AyudaVenta` | Venta Create y Edit: diálogo «¿Cómo funciona?» armado con los parciales de las guías de Ventas (`Views/Ayuda/Guias/Ventas/`) | local |
+| `Views/Ayuda/Guias/<Modulo>/_<Guia>` | centro de ayuda y diálogo de la pantalla (una sola fuente del texto) | canónico |
 | `Venta/_VentaWizardForm` | Venta Create y Edit | canónico (con tests de paridad) |
 | `Caja/_ConteoDenominaciones` | Caja: pestaña Conciliación del detalle (apertura y cierre) y Cerrar caja | local compartido (2026-12-20) |
 

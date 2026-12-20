@@ -1,0 +1,115 @@
+@* Ayuda general del layout (ERP-UI-STANDARD §15 bis). En una pantalla sin ayuda propia, «¿Cómo funciona?» abre este panel: buscador,
+   guías de la pantalla y del módulo (CatalogoAyuda, filtradas por permiso) y enlace al centro de ayuda. La plantilla #erp-ayuda-acciones
+   agrega «Recorrer esta pantalla» y «Centro de ayuda» a la ayuda propia de una pantalla, sin repetirlas en cada vista. El JSON de los
+   recorridos lo usa erp-recorrido.js. Nada de esto lee ni guarda datos del negocio. *@
+@using TheBuryProject.Helpers.Ayuda
+@model IReadOnlyList<RecorridoAyuda>
+@{
+    var controlador = ViewContext.RouteData.Values["controller"]?.ToString();
+    var accion = ViewContext.RouteData.Values["action"]?.ToString();
+    var dePantalla = CatalogoAyuda.GuiasDePantalla(User, controlador, accion);
+    var delModulo = CatalogoAyuda.GuiasDelModulo(User, controlador, accion);
+    var urlCentro = Url.Action("Index", "Ayuda");
+}
+
+<dialog id="ayuda-general" class="lp-ayuda lp-ayuda--general" data-erp-ayuda-general aria-labelledby="ayuda-general-titulo">
+    <div class="lp-ayuda__panel">
+        <div class="lp-ayuda__cabecera">
+            <h2 id="ayuda-general-titulo">Ayuda</h2>
+            <button type="button" class="lp-ayuda__cerrar" data-erp-ayuda-cerrar aria-label="Cerrar ayuda">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
+
+        <div class="lp-ayuda__cuerpo">
+            <search class="ayuda-buscador" data-ayuda-buscador-raiz>
+                <form method="get" action="@urlCentro" data-ayuda-buscador="@Url.Action("Buscar", "Ayuda")">
+                    <label for="ayuda-general-q" class="ayuda-buscador__etiqueta">¿Qué necesitás hacer?</label>
+                    <div class="ayuda-buscador__fila">
+                        <input id="ayuda-general-q" type="search" name="q" class="input-erp" maxlength="@AyudaBuscador.LargoMaximoConsulta"
+                               placeholder="Ej.: cobrar una venta, cotización del dólar" autocomplete="off" autofocus aria-describedby="ayuda-general-estado" />
+                        <button type="submit" class="btn-erp-secondary">Buscar</button>
+                    </div>
+                </form>
+                <p id="ayuda-general-estado" class="ayuda-buscador__estado" role="status" data-ayuda-buscador-estado></p>
+                <ul class="ayuda-resultados" data-ayuda-buscador-resultados hidden></ul>
+            </search>
+
+            <div data-ayuda-buscador-defecto>
+            @if (Model.Count > 0)
+            {
+                <div class="ayuda-recorrer">
+                    <p><strong>¿Primera vez en esta pantalla?</strong> Un recorrido corto te muestra cada parte, sin completar ni guardar nada.</p>
+                    <button type="button" class="btn-erp-primary btn-erp-sm" data-erp-recorrido-iniciar="@Model[0].Clave">
+                        <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer esta pantalla
+                    </button>
+                </div>
+            }
+
+            @if (dePantalla.Count > 0)
+            {
+                <h3>En esta pantalla</h3>
+                <ul class="ayuda-resultados">
+                    @foreach (var guia in dePantalla)
+                    {
+                        <li><a class="ayuda-resultado" asp-controller="Ayuda" asp-action="Guia" asp-route-clave="@guia.Clave">
+                            <strong class="ayuda-resultado__titulo">@guia.Titulo</strong>
+                            <span class="ayuda-resultado__resumen">@guia.Resumen</span>
+                        </a></li>
+                    }
+                </ul>
+            }
+
+            @if (delModulo.Count > 0)
+            {
+                <h3>Del mismo módulo</h3>
+                <ul class="ayuda-resultados">
+                    @foreach (var guia in delModulo)
+                    {
+                        <li><a class="ayuda-resultado" asp-controller="Ayuda" asp-action="Guia" asp-route-clave="@guia.Clave">
+                            <strong class="ayuda-resultado__titulo">@guia.Titulo</strong>
+                            <span class="ayuda-resultado__resumen">@guia.Resumen</span>
+                        </a></li>
+                    }
+                </ul>
+            }
+
+            @if (dePantalla.Count == 0 && delModulo.Count == 0)
+            {
+                <p class="lp-nota">Esta pantalla todavía no tiene guías. Buscá arriba o recorré el centro de ayuda por módulo.</p>
+            }
+            </div>
+        </div>
+
+        <div class="lp-ayuda__pie">
+            <a class="btn-erp-ghost btn-erp-sm no-underline" href="@urlCentro">
+                <span class="material-symbols-outlined icon-erp" aria-hidden="true">menu_book</span> Abrir el centro de ayuda
+            </a>
+        </div>
+    </div>
+</dialog>
+
+<template id="erp-ayuda-acciones">
+    <div class="lp-ayuda__pie" data-erp-ayuda-acciones>
+        @if (Model.Count > 0)
+        {
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-erp-recorrido-iniciar="@Model[0].Clave">
+                <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer esta pantalla
+            </button>
+        }
+        <a class="btn-erp-ghost btn-erp-sm no-underline" href="@urlCentro">
+            <span class="material-symbols-outlined icon-erp" aria-hidden="true">menu_book</span> Centro de ayuda
+        </a>
+    </div>
+</template>
+
+@if (Model.Count > 0)
+{
+    <script type="application/json" id="erp-recorridos">@Json.Serialize(Model.Select(r => new
+    {
+        clave = r.Clave,
+        titulo = r.Titulo,
+        introduccion = r.Introduccion,
+        pasos = r.Pasos.Select(p => new { ancla = p.Ancla, titulo = p.Titulo, texto = p.Texto })
+    }))</script>
+}

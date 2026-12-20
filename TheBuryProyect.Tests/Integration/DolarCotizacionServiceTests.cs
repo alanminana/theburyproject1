@@ -455,6 +455,30 @@ public sealed class DolarCotizacionServiceTests : IDisposable
         Assert.Equal(1509m, oficiales.Cotizaciones[0].Compra);
     }
 
+    /// <summary>
+    /// El simulador de la ayuda de Moneda («¿Se retiene esta cotización?») responde lo mismo que la actualización real con la variación máxima
+    /// por defecto (15 %): los ejemplos de la ayuda no pueden contradecir al servicio.
+    /// </summary>
+    [Theory]
+    [InlineData(1000, 1200, true)]
+    [InlineData(1000, 1150, false)]
+    [InlineData(1000, 900, false)]
+    [InlineData(1000, 1500, true)]
+    public async Task SimuladorDeLaAyuda_CoincideConLaRetencionReal(int anterior, int nueva, bool retenida)
+    {
+        var maxima = (await _servicio.ObtenerEstadoAsync()).Configuracion.VariacionMaximaPorcentaje;
+        Publicar(anterior, anterior + 50m);
+        await ActualizarAsync();
+        Publicar(nueva, nueva + 50m);
+
+        var resultado = await ActualizarAsync();
+        var simulacion = TheBuryProject.Helpers.Ayuda.AyudaMonedaSimulador.Variacion(anterior, nueva, maxima);
+
+        Assert.Equal(retenida, simulacion.Retenida);
+        Assert.Equal(retenida, (await _servicio.ObtenerEstadoAsync()).RechazoConfirmable is not null);
+        Assert.Equal(!retenida, resultado.Exitoso);
+    }
+
     private async Task ActivarAutomaticaAsync(FuenteCotizacionDolar fuente)
     {
         var configuracion = await _context.ConfiguracionesMoneda.SingleAsync();
