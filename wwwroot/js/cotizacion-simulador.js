@@ -867,7 +867,7 @@
 
     async function agregarProducto(producto, cantidad) {
         if (!producto?.id) {
-            showFeedback('Selecciona un producto valido.', 'warning');
+            showFeedback('Seleccioná un producto válido.', 'warning');
             return;
         }
 
@@ -1210,7 +1210,7 @@
             evaluarAptitudCredito();
             if (data.exitoso === false) {
                 setState('error');
-                showFeedback('La simulacion devolvio observaciones que requieren revision.', 'warning');
+                showFeedback('La simulación devolvió observaciones que requieren revisión.', 'warning');
             } else {
                 setState('simulated');
                 if (!auto) showFeedback('Cotización simulada correctamente.', 'ok');
@@ -1218,7 +1218,7 @@
         } catch (error) {
             if (seq !== state.simSeq) return;
             setState('error');
-            showFeedback(error.message || 'No se pudo simular la cotizacion.', 'error');
+            showFeedback(error.message || 'No se pudo simular la cotización.', 'error');
         } finally {
             setBusy(false);
             els.totalesBar?.removeAttribute('aria-busy');

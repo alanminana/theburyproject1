@@ -624,7 +624,8 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    font-size: var(--erp-fs-min, 0.75rem);
    font-weight: 700;
    letter-spacing: .4px;
-   color: var(--cz-text-4);
+   /* L7: --cz-text-4 daba 6,1:1 sobre la línea (--cz-s2); el piso de DESIGN.md es 6,4:1. */
+   color: var(--cz-text-3);
    text-transform: uppercase;
    line-height: 1;
 }
@@ -1054,7 +1055,7 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 
 /* ==========================================================================
    Cliente · datos de contacto libres
-   Siempre visible. Mejor contraste y legibilidad.
+   L7: plegado en «Cliente no registrado» (details.condiciones-zone), debajo del buscador.
    ========================================================================== */
 
 .cotz-app .contacto-libre {
@@ -1086,14 +1087,40 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 /* ---------- Campos ---------- */
 
 .cotz-app .contacto-libre__grid {
-   display: grid;
-
-   grid-template-columns:
-      minmax(0, 2fr) minmax(120px, 1fr) minmax(170px, 1.5fr);
+   /* L7: plegado en la media columna de Cliente, la grilla fija de tres columnas partía «Nombre o empresa» en
+      dos renglones y desalineaba los campos. Con flex-wrap cada bloque pide su ancho mínimo: los tres campos en
+      una fila si entran (1920), el nombre arriba y DNI + teléfono debajo (1366, 1440, tablet) o uno por fila
+      (teléfono), sin cortes por ancho de ventana. Alineados al pie: un rótulo de dos renglones no corre su campo. */
+   display: flex;
+   flex-wrap: wrap;
+   align-items: flex-end;
 
    gap: 12px 10px;
 
-   margin-top: 2px;
+   /* El contenido del <details> no es parte de su flex (va en ::details-content): el aire va acá. */
+   margin-top: 12px;
+}
+
+.cotz-app .contacto-libre__grid > .contacto-libre__field {
+   flex: 2 1 20rem;
+}
+
+/* DNI + teléfono: base = la suma de los dos campos y su separación, así bajan juntos. */
+.cotz-app .contacto-libre__par {
+   flex: 3 1 calc(19rem + 10px);
+   display: flex;
+   flex-wrap: wrap;
+   align-items: flex-end;
+   gap: 12px 10px;
+   min-width: 0;
+}
+
+.cotz-app .contacto-libre__par > .contacto-libre__field:first-child {
+   flex: 1 1 8rem;
+}
+
+.cotz-app .contacto-libre__par > .contacto-libre__field:last-child {
+   flex: 1.5 1 11rem;
 }
 
 .cotz-app .contacto-libre__field {
@@ -1231,10 +1258,6 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
    ========================================================================== */
 
 @media (max-width: 768px) {
-
-   .cotz-app .contacto-libre__grid {
-      grid-template-columns: minmax(0, 1fr);
-   }
 
    .cotz-app .contacto-libre .field {
       height: 42px;
@@ -3084,6 +3107,39 @@ body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
 @container (max-width: 37.9375rem) {
    .cotz-standalone .cotz-app {
       padding: 12px 12px 24px;
+   }
+
+   /* L7: la barra superior se apilaba en cinco renglones (título, nota, estado, aviso y «Ver guardadas»).
+       Ahora: ícono, título, estado y guardadas en una fila; la nota y el aviso debajo, a todo el ancho. */
+   .cotz-app .cotz-topbar {
+      row-gap: 8px;
+   }
+
+   .cotz-app .cotz-topbar__hint {
+      order: 2;
+      flex: 1 1 100%;
+   }
+
+   .cotz-app .cotz-topbar #cotizacion-feedback:not(.hidden) {
+      order: 3;
+      flex: 1 1 100%;
+   }
+
+   .cotz-app .cotz-topbar .cotz-topbar__guardadas {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      justify-content: center;
+   }
+
+   .cotz-app .cotz-topbar__guardadas-texto {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
    }
 
    .cotz-app .workspace {

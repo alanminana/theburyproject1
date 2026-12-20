@@ -965,9 +965,18 @@
     z-index: 26;
     padding: 0.5rem 0.5rem 0.5rem 1rem;
     border: 1px solid var(--pal-neutral-800);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--pal-neutral-925);
     box-shadow: 0 -6px 18px color-mix(in srgb, var(--pal-black) 35%, transparent);
+}
+
+/* Con el botón flotante de incidencias a la vista (_Layout, más de 1400 px: layout.css) la barra le deja libre su
+   esquina: anclada al pie, el flotante quedaba encima de «Siguiente: Cliente», y floating-ticket-action.js solo se
+   aparta al desplazar o enfocar, no cuando la barra baja porque el cotizador creció (al simular). */
+@media (width > 1400px) {
+    body:has(.floating-ticket-action) #venta-create-page .vm-cotizar-nav {
+        padding-inline-end: 4.5rem;
+    }
 }
 
 #venta-create-page .vm-cotizar-nav__paso {

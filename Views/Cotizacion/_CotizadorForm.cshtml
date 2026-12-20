@@ -122,8 +122,9 @@
              altura real del topbar — seguía tapando el encabezado de "Cliente"
              cuando ese cálculo no coincidía exacto (COTIZACION-SIMULAR-REDESIGN-VISUAL-POLISH-01). -->
                 <div id="cotizacion-feedback" class="hidden" aria-live="polite"></div>
-                <a href="@Url.Action("Listado", "Cotizacion")" class="btn btn-soft btn-sm ml-auto shrink-0">
-                    <span class="material-symbols-outlined" style="font-size:16px">folder_open</span> Ver guardadas
+                @* L7: en la banda angosta queda solo el ícono (el texto sigue como nombre accesible), en la fila del título. *@
+                <a href="@Url.Action("Listado", "Cotizacion")" class="cotz-topbar__guardadas btn btn-soft btn-sm ml-auto shrink-0">
+                    <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">folder_open</span> <span class="cotz-topbar__guardadas-texto">Ver guardadas</span>
                 </a>
             </header>
 
@@ -297,25 +298,27 @@
                                                    placeholder="Ej.: Juan Pérez" maxlength="200"
                                                    aria-describedby="cotizacion-contacto-ayuda">
                                         </div>
-                                        <div class="contacto-libre__field">
-                                            <label for="cotizacion-dni-libre" class="contacto-libre__label">
-                                                DNI
-                                            </label>
+                                        @* L7: DNI y teléfono van juntos; si los tres no entran en una fila, el nombre queda arriba y el par debajo. *@
+                                        <div class="contacto-libre__par">
+                                            <div class="contacto-libre__field">
+                                                <label for="cotizacion-dni-libre" class="contacto-libre__label">
+                                                    DNI
+                                                </label>
 
-                                            <input id="cotizacion-dni-libre" type="text" inputmode="numeric" class="field"
-                                                   placeholder="Ej.: 30123456" maxlength="8"
-                                                   aria-describedby="cotizacion-contacto-ayuda">
+                                                <input id="cotizacion-dni-libre" type="text" inputmode="numeric" class="field"
+                                                       placeholder="Ej.: 30123456" maxlength="8"
+                                                       aria-describedby="cotizacion-contacto-ayuda">
+                                            </div>
+                                            <div class="contacto-libre__field">
+                                                <label for="cotizacion-telefono-libre" class="contacto-libre__label">
+                                                    Teléfono / WhatsApp
+                                                </label>
+
+                                                <input id="cotizacion-telefono-libre" type="tel" class="field"
+                                                       placeholder="Ej.: 11 1234 5678" maxlength="30"
+                                                       aria-describedby="cotizacion-contacto-ayuda">
+                                            </div>
                                         </div>
-                                        <div class="contacto-libre__field">
-                                            <label for="cotizacion-telefono-libre" class="contacto-libre__label">
-                                                Teléfono / WhatsApp
-                                            </label>
-
-                                            <input id="cotizacion-telefono-libre" type="tel" class="field"
-                                                   placeholder="Ej.: 11 1234 5678" maxlength="30"
-                                                   aria-describedby="cotizacion-contacto-ayuda">
-                                        </div>
-
                                     </div>
                                 </details>
 
@@ -377,7 +380,7 @@
                                                     <div class="relative">
                                                         <span class="field-affix field-affix--left">$</span>
                                                         <input data-rule="monto" id="cotizacion-anticipo" type="number" min="0" step="0.01" value="0"
-                                                               class="field pl-6" aria-label="Anticipo para credito personal"
+                                                               class="field pl-6" aria-label="Anticipo para crédito personal"
                                                                title="Crédito personal: se resta del total antes del recargo. El porcentaje se agrega una sola vez sobre el saldo restante después del anticipo.">
                                                     </div>
                                                 </div>
