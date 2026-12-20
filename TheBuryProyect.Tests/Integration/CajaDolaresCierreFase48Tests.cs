@@ -104,9 +104,26 @@ public sealed class CajaDolaresCierreFase48Tests : IDisposable
         return await _caja.AbrirCajaAsync(new AbrirCajaViewModel { CajaId = caja.Id, MontoInicial = pesos }, usuario);
     }
 
-    private async Task<Venta> VentaCobradaAsync(int aperturaId, decimal total)
+    private async Task<Venta> VentaCobradaAsync(int aperturaId, decimal total, bool pactadaEnDolares = false)
     {
         var venta = new Venta { Numero = "V-" + Guid.NewGuid().ToString("N")[..6], Estado = EstadoVenta.Confirmada, TipoPago = TipoPago.Efectivo, Total = total };
+        if (pactadaEnDolares)
+        {
+            // CK_Ventas_PactoUsdCompleto: la cotización pactada va con su registro.
+            var cotizacion = new DolarCotizacion
+            {
+                Tipo = TipoDolar.Oficial, Fuente = FuenteCotizacionDolar.DolarApi, Origen = OrigenCotizacionDolar.Automatica,
+                Compra = Cotizacion, Venta = Cotizacion + 40m, FechaDatoUtc = DateTime.UtcNow, RegistradaUtc = DateTime.UtcNow,
+                UltimaVerificacionUtc = DateTime.UtcNow
+            };
+            _context.CotizacionesDolar.Add(cotizacion);
+            await _context.SaveChangesAsync();
+            venta.Estado = EstadoVenta.Facturada;   // VP-05: se confirma y se factura en el mismo paso.
+            venta.MonedaComercial = CodigoMoneda.USD;
+            venta.TotalPactadoUsd = total / Cotizacion;
+            venta.CotizacionPactada = Cotizacion;
+            venta.CotizacionPactadaId = cotizacion.Id;
+        }
         _context.Ventas.Add(venta);
         await _context.SaveChangesAsync();
         _context.MovimientosCaja.Add(new MovimientoCaja
@@ -326,6 +343,30 @@ public sealed class CajaDolaresCierreFase48Tests : IDisposable
         var otra = await VentaCobradaAsync(apertura.Id, 1_000m);
         await Assert.ThrowsAsync<InvalidOperationException>(() => Dolares(compuerta: false).DeclararAsync(apertura.Id, otra.Id, null, "cajero"));
         Assert.Empty(_context.CobrosDolaresPendientes);
+    }
+
+    [Fact]
+    public async Task VentaPactadaEnDolares_CobradaEnPesos_NoDeclaraNiRecibeDolaresDespues_YLaCajaCierra()
+    {
+        // Fase 4.9: los dólares de una venta pactada en USD se reciben al confirmarla. Declarar después dejaba un pendiente que bloqueaba el
+        // cierre y que la recepción siempre rechazaba.
+        var apertura = await AbrirAsync();
+        var venta = await VentaCobradaAsync(apertura.Id, 150_000m, pactadaEnDolares: true);
+
+        Assert.True((await Dolares().ObtenerPendienteAsync(apertura.Id, venta.Id, null)).VentaPactadaEnDolares);
+        var declarar = await Assert.ThrowsAsync<InvalidOperationException>(() => Dolares().DeclararAsync(apertura.Id, venta.Id, null, "cajero"));
+        Assert.Equal(CajaDolaresService.MotivoVentaPactadaUsd, declarar.Message);
+        Assert.Empty(_context.CobrosDolaresPendientes);
+        var recibir = await Assert.ThrowsAsync<InvalidOperationException>(() => Dolares().RecibirAsync(Pedido(apertura.Id, 150m, venta.Id), "cajero"));
+        Assert.Equal(CajaDolaresService.MotivoVentaPactadaUsd, recibir.Message);
+        Assert.Empty(_context.MovimientosCajaDolares);
+
+        // Una venta en pesos conserva la recepción posterior.
+        var enPesos = await VentaCobradaAsync(apertura.Id, 1_000m);
+        Assert.False((await Dolares().ObtenerPendienteAsync(apertura.Id, enPesos.Id, null)).VentaPactadaEnDolares);
+
+        var cierre = await CerrarAsync(apertura.Id, 161_000m, null);
+        Assert.False(cierre.TieneDiferencia);
     }
 
     [Fact]

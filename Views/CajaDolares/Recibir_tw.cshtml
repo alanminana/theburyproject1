@@ -16,15 +16,31 @@
     <div class="page-head">
         <div class="min-w-0">
             <h1 class="page-title">Recibir dólares billete</h1>
-            <p class="page-sub">@Model.Operacion · turno de <strong>@(Model.CajaNombre ?? "Caja")</strong>. @(Model.VentaId.HasValue
-                ? "La venta sigue en pesos: la caja cambia los dólares por su equivalente."
-                : "El cobro ya canceló la deuda en dólares a su cotización: la caja cambia los billetes por los pesos cobrados.")</p>
+            <p class="page-sub">@Model.Operacion · turno de <strong>@(Model.CajaNombre ?? "Caja")</strong>. @(!Model.VentaId.HasValue
+                ? "El cobro ya canceló la deuda en dólares a su cotización: la caja cambia los billetes por los pesos cobrados."
+                : Model.VentaPactadaEnDolares
+                    ? "La venta está pactada en dólares."
+                    : "La venta sigue en pesos: la caja cambia los dólares por su equivalente.")</p>
         </div>
     </div>
 
     <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400 empty:hidden" role="alert"></div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        @if (Model.VentaPactadaEnDolares)
+        {
+            @* Fase 4.9: el servidor rechaza recibirlos después de confirmar; si quedó un cobro declarado, se descarta desde el resumen. *@
+            <div class="lg:col-span-2 card card-pad space-y-4" data-recepcion-venta-usd>
+                <p class="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200" role="status">
+                    @TheBuryProject.Services.Moneda.CajaDolaresService.MotivoVentaPactadaUsd
+                </p>
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <a href="@volverHref" class="btn btn-ghost no-underline">Volver a la venta</a>
+                </div>
+            </div>
+        }
+        else
+        {
         <form asp-action="Recibir" method="post" data-prevent-double-submit class="lg:col-span-2 card card-pad space-y-4"
               data-recepcion-dolares data-tipo-cambio="@Model.TipoCambio.ToString(inv)" data-pendiente="@Model.PendientePesos.ToString(inv)"
               data-vuelto-maximo="@((Model.VueltoMaximoUsd * Model.TipoCambio).ToString(inv))">
@@ -81,6 +97,7 @@
                 </div>
             }
         </form>
+        }
 
         <aside class="card card-pad space-y-3" aria-label="Resumen de la operación">
             <div>

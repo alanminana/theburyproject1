@@ -110,7 +110,9 @@ namespace TheBuryProject.Services.Moneda
         decimal PendientePesos,
         decimal TipoCambio,
         int CotizacionId,
-        string OrigenCotizacion);
+        string OrigenCotizacion,
+        // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse; después no se ofrece ni se declara (MotivoVentaPactadaUsd).
+        bool VentaPactadaEnDolares = false);
 
     /// <summary>
     /// Fase 4.8 (D48-04): cobros en dólares declarados y no completados. El cierre de caja los verifica bajo su propio lock y en su transacción.
@@ -235,6 +237,10 @@ namespace TheBuryProject.Services.Moneda
         public const string ModuloAuditoria = "caja";
         public const string AccionDescarte = "DescarteCobroDolares";
 
+        /// <summary>Fase 4.9: por qué una venta pactada en USD no recibe dólares billete después de confirmarse.</summary>
+        public const string MotivoVentaPactadaUsd =
+            "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla, todos o una parte con «Pesos y dólares». Recibirlos después usaría otra cotización que la del pacto.";
+
         internal static readonly EstadoVenta[] EstadosCobrados = { EstadoVenta.Confirmada, EstadoVenta.Facturada, EstadoVenta.Entregada };
 
         /// <summary>Conceptos admitidos para un movimiento manual de dólares, por sentido.</summary>
@@ -284,7 +290,7 @@ namespace TheBuryProject.Services.Moneda
             {
                 var venta = await context.Ventas.AsNoTracking()
                     .Where(v => v.Id == idVenta && !v.IsDeleted)
-                    .Select(v => new { v.Numero, v.Estado, v.TipoPago })
+                    .Select(v => new { v.Numero, v.Estado, v.TipoPago, v.MonedaComercial })
                     .FirstOrDefaultAsync(cancellationToken)
                     ?? throw new InvalidOperationException("La venta no existe.");
                 if (!EstadosCobrados.Contains(venta.Estado) || venta.TipoPago != TipoPago.Efectivo)
@@ -305,7 +311,7 @@ namespace TheBuryProject.Services.Moneda
                 // El equivalente de la recepción que completa la operación incluye el vuelto: lo cubierto nunca pasa del total.
                 var recibido = Math.Min(ingreso.Monto, await RecibidoPesosAsync(m => m.VentaId == idVenta, cancellationToken));
                 return new PendienteRecepcion($"Venta {venta.Numero}", ingreso.Monto, recibido, ingreso.Monto - recibido,
-                    cotizacion.Compra, cotizacion.Id, "dólar oficial comprador vigente");
+                    cotizacion.Compra, cotizacion.Id, "dólar oficial comprador vigente", venta.MonedaComercial == CodigoMoneda.USD);
             }
 
             var idPago = pagoCuotaId!.Value;
@@ -429,10 +435,8 @@ namespace TheBuryProject.Services.Moneda
 
             // Fase 4.9: una venta pactada en USD solo recibe dólares al confirmarse (por su total pactado o, desde la etapa 2, una parte con el resto en
             // pesos, a la cotización del pacto). Recibirlos después tendría otra cotización que la del pacto.
-            if (pedido.VentaId is { } ventaUsdId && pedido.TotalPactadoUsd is null
-                && await context.Ventas.AsNoTracking().AnyAsync(v => v.Id == ventaUsdId && v.MonedaComercial == CodigoMoneda.USD, cancellationToken))
-                throw new InvalidOperationException(
-                    "Esta venta está pactada en dólares: los dólares billete se reciben al confirmarla, todos o una parte con «Pesos y dólares». Recibirlos después usaría otra cotización que la del pacto.");
+            if (pedido.TotalPactadoUsd is null && pendiente.VentaPactadaEnDolares)
+                throw new InvalidOperationException(MotivoVentaPactadaUsd);
 
             decimal equivalente, vuelto, aplicado;
             if (pedido.TotalPactadoUsd is { } pactadoUsdMixto && pedido.RestoEnPesos)
@@ -700,6 +704,9 @@ namespace TheBuryProject.Services.Moneda
             }
 
             var pendiente = await ObtenerPendienteAsync(aperturaId, ventaId, pagoCuotaId, cancellationToken);
+            // Fase 4.9: la recepción posterior se rechaza; declararla solo dejaría un pendiente que bloquea el cierre sin poder completarse.
+            if (pendiente.VentaPactadaEnDolares)
+                throw new InvalidOperationException(MotivoVentaPactadaUsd);
             if (pendiente.PendientePesos <= 0m)
                 throw new InvalidOperationException("Esta operación ya está cubierta: no queda importe en pesos por recibir en dólares.");
 

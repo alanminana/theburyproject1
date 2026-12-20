@@ -1211,8 +1211,9 @@
                     var hayAccionActualizarEnvio = puedeOperarVentas && puedeActualizarVentas && Model.PuedeCambiarEstadoEnvio;
 
                     // Fase 4.8, lote 3: recibir dólares billete por una venta en efectivo ya cobrada (solo con la caja en dólares disponible).
+                    // Fase 4.9: una venta pactada en dólares los recibe solo al confirmarse (CajaDolaresService.MotivoVentaPactadaUsd).
                     var hayAccionRecibirDolares = CajaDolares.MotivoNoDisponible() is null && User.TienePermiso("caja", "movements")
-                        && Model.TipoPago == TipoPago.Efectivo
+                        && Model.TipoPago == TipoPago.Efectivo && Model.MonedaComercial != TheBuryProject.Models.Enums.CodigoMoneda.USD
                         && Model.Estado is EstadoVenta.Confirmada or EstadoVenta.Facturada or EstadoVenta.Entregada
                         && recepcionesDolares.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) < Model.TotalACobrar;
                     // D48-04: cobro en dólares declarado y sin completar (bloquea el cierre de la caja).

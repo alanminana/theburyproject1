@@ -134,6 +134,80 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
+    public async Task VentaPactadaEnDolares_YaCobrada_NoOfreceRecibirDolares_YRecibirMuestraLaRegla()
+    {
+        // Fase 4.9: los dólares de una venta pactada en USD se reciben al confirmarla. Details ofrecía «Recibir dólares billete» (que declaraba un
+        // pendiente que bloquea el cierre) y Recibir decía «la venta sigue en pesos», para una recepción que el servidor siempre rechaza.
+        int usd, pesos;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var aperturaId = await ConcSeed.SembrarAperturaAsync(ctx, "testuser");
+            var cliente = new Cliente
+            {
+                Nombre = "Pactada", Apellido = "DOLARES", NumeroDocumento = $"48{aperturaId:D6}", Telefono = "1111-2222", Domicilio = "Calle 49"
+            };
+            var cotizacion = new DolarCotizacion
+            {
+                Tipo = TipoDolar.Oficial, Fuente = FuenteCotizacionDolar.DolarApi, Origen = OrigenCotizacionDolar.Automatica,
+                Compra = 1000m, Venta = 1040m, FechaDatoUtc = DateTime.UtcNow, RegistradaUtc = DateTime.UtcNow, UltimaVerificacionUtc = DateTime.UtcNow
+            };
+            ctx.Clientes.Add(cliente);
+            ctx.CotizacionesDolar.Add(cotizacion);
+            await ctx.SaveChangesAsync();
+
+            async Task<int> CobradaAsync(bool enDolares)
+            {
+                var venta = new Venta
+                {
+                    ClienteId = cliente.Id, Numero = $"VQA49-{aperturaId}-{(enDolares ? "USD" : "ARS")}", FechaVenta = DateTime.UtcNow,
+                    Estado = enDolares ? EstadoVenta.Facturada : EstadoVenta.Confirmada, TipoPago = TipoPago.Efectivo,
+                    Subtotal = 2000m, Descuento = 0m, IVA = 0m, Total = 2000m, EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere,
+                    VendedorNombre = "vendedor"
+                };
+                if (enDolares)
+                {
+                    venta.MonedaComercial = CodigoMoneda.USD;
+                    venta.TotalPactadoUsd = 2m;
+                    venta.CotizacionPactada = 1000m;
+                    venta.CotizacionPactadaId = cotizacion.Id;
+                }
+                ctx.Ventas.Add(venta);
+                await ctx.SaveChangesAsync();
+                ctx.MovimientosCaja.Add(new MovimientoCaja
+                {
+                    AperturaCajaId = aperturaId, Tipo = TipoMovimientoCaja.Ingreso, Concepto = ConceptoMovimientoCaja.VentaEfectivo, Monto = 2000m,
+                    Descripcion = "Venta", Referencia = venta.Numero, VentaId = venta.Id, TipoPago = TipoPago.Efectivo, Usuario = "testuser",
+                    FechaMovimiento = DateTime.UtcNow
+                });
+                await ctx.SaveChangesAsync();
+                return venta.Id;
+            }
+
+            usd = await CobradaAsync(enDolares: true);
+            pesos = await CobradaAsync(enDolares: false);
+        }
+
+        using var client = _factory.CreateClient();
+        var detalleUsd = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Details/{usd}"));
+        Assert.DoesNotContain("Recibir dólares billete", detalleUsd);
+        Assert.DoesNotContain($"/CajaDolares/Declarar?ventaId={usd}", detalleUsd);
+        // Control: la venta en pesos conserva la recepción posterior.
+        var detallePesos = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Details/{pesos}"));
+        Assert.Contains($"/CajaDolares/Declarar?ventaId={pesos}", detallePesos);
+        Assert.Contains("Recibir dólares billete", detallePesos);
+
+        var recibir = await client.GetAsync($"/CajaDolares/Recibir?ventaId={usd}");
+        Assert.Equal(HttpStatusCode.OK, recibir.StatusCode);
+        var html = WebUtility.HtmlDecode(await recibir.Content.ReadAsStringAsync());
+        Assert.Contains("La venta está pactada en dólares.", html);
+        Assert.Contains(CajaDolaresService.MotivoVentaPactadaUsd, html);
+        Assert.DoesNotContain("La venta sigue en pesos", html);
+        Assert.DoesNotContain("name=\"MontoUsd\"", html);
+        Assert.Contains("La venta sigue en pesos", WebUtility.HtmlDecode(await client.GetStringAsync($"/CajaDolares/Recibir?ventaId={pesos}")));
+    }
+
+    [Fact]
     public async Task CajeroConCajaDolares_PasaElAtributo()
     {
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.DolaresCajeroConPermisoUserId);

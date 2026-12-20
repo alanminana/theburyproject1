@@ -42,6 +42,9 @@ public class RecepcionDolaresViewModel
     public string? DeclaradoPor { get; set; }
     public decimal SaldoUsd { get; set; }
 
+    /// <summary>Fase 4.9: venta pactada en USD; los dólares se recibieron (o no) al confirmarla y la pantalla no ofrece recibirlos después.</summary>
+    public bool VentaPactadaEnDolares { get; set; }
+
     /// <summary>Dólares que cubren exactamente lo pendiente (redondeado hacia arriba a centavos).</summary>
     public decimal SugeridoUsd => TipoCambio <= 0m ? 0m : Math.Ceiling(PendientePesos / TipoCambio * 100m) / 100m;
 }
