@@ -3714,8 +3714,10 @@ pactada en dólares. Informe: `D:\git\QA-AUDITORIA\dolar-permisos-20261219\LAB-V
 ## Venta / Confirmación en dólares y ayuda del cobro (2026-12-20)
 
 Rama `task/usd-confirmacion-fiscal`, sobre `main` 2765edd1 (#425). Corrige los dos defectos preexistentes que registró la validación en
-laboratorio de la tanda de dólares. Reapertura acotada de `Venta/Confirmacion` y del paso de pago del asistente (`Create`/`Edit`); los
-estados de la tabla no cambian. Sin cambios de fórmulas, reglas del servidor, migraciones ni CSS (no hay utilidades nuevas).
+laboratorio de la tanda de dólares y el mensaje de `CajaDolares/Recibir` que quedó como observación. Reapertura acotada de
+`Venta/Confirmacion`, del paso de pago del asistente (`Create`/`Edit`), de `Venta/Details` (acción «Recibir dólares billete») y de
+`CajaDolares/Recibir`; los estados de la tabla no cambian. Sin cambios de fórmulas, migraciones ni CSS (no hay utilidades nuevas); la
+única regla del servidor que se toca reutiliza la de la Fase 4.9 al declarar un cobro pendiente (abajo).
 
 **Cambios por superficie:**
 - `Venta/Confirmacion`: una venta pactada en dólares de cobro inmediato (no crédito personal) se confirma y se factura en el mismo paso
@@ -3729,6 +3731,12 @@ estados de la tabla no cambian. Sin cambios de fórmulas, reglas del servidor, m
   bloque recibe el total pactado (`data-total-usd`, contrato existente); sin él, el de pesos. Es la descripción accesible del grupo
   (`aria-describedby`); el texto oculto con `hidden` no se lee. En el Cotizador un presupuesto en dólares no se confirma ahí: conserva el
   texto de pesos. El contrato público del componente no cambia (el catálogo no requiere cambios).
+- `Venta/Details` y `CajaDolares/Recibir`: una venta pactada en dólares cobrada en pesos o mixto ofrecía «Recibir dólares billete». El
+  botón declaraba un cobro pendiente que bloquea el cierre de la caja y abría Recibir con «La venta sigue en pesos», para una recepción
+  que el servidor siempre rechaza (Fase 4.9: los dólares se reciben al confirmarla). Se reutiliza esa regla: `ObtenerPendienteAsync`
+  informa si la venta está pactada en dólares; Declarar la rechaza con el mismo mensaje que Recibir (`MotivoVentaPactadaUsd`); Details no
+  ofrece la acción y Recibir dice «La venta está pactada en dólares.» y muestra la regla y «Volver a la venta» en lugar del formulario. El
+  descarte de un pendiente anterior sigue disponible. Las ventas en pesos no cambian.
 
 **Validación:** pruebas HTTP nuevas en `VentaCircuitoPermisosHttpTests` (venta en dólares sin «Confirmar sin facturar» y con la nota; venta
 en pesos con los dos botones; sin permiso de facturar, bloqueo y sin acciones; la venta sigue en Presupuesto) que fallan con la regla
@@ -3739,8 +3747,10 @@ solo botón de 44 px, nota visible, ayuda en dólares, sin desborde horizontal, 
 («confirmada, cobrada en dólares billete y facturada en un solo paso»); Confirmación de una venta en pesos con los dos botones y la ayuda
 en pesos. Capturas: `D:\git\QA-AUDITORIA\usd-confirmacion-20261220\`.
 
-**No validado visualmente:** la variante con bloqueo (cajero sin `ventas.invoice`) se cubre solo con la prueba HTTP; no se creó un usuario
-sin ese permiso en la copia.
-
-**Observación (otra pantalla, sin corregir):** `CajaDolares/Recibir` dice «La venta sigue en pesos: la caja cambia los dólares por su
-equivalente» para todo cobro pendiente de una venta; no se verificó si una venta pactada en dólares puede llegar ahí.
+**Validación de la segunda pasada (2026-12-20):** pruebas nuevas en `CajaDolaresCierreFase48Tests` (venta pactada en dólares cobrada en
+pesos: Declarar y Recibir la rechazan y la caja cierra) y `PermisosDolaresHttpTests` (Details sin la acción y Recibir con la regla; la
+venta en pesos conserva ambas), que fallan con la regla mutada. Revisión de Codex N1 sin hallazgos. QA en Chromium sobre otra copia
+descartable de `TheBuryDolar_f5` (código de la rama; restaurada con los conteos iniciales): con el rol Cajero sin `ventas.invoice` en la
+copia, la Confirmación de una venta en dólares muestra el bloqueo y ningún botón de confirmar a 390, 768, 1366 y 1920; una venta en dólares
+confirmada y facturada con cobro en pesos no ofrece «Recibir dólares billete» en Details, y `CajaDolares/Recibir?ventaId=…` muestra la
+regla a 390, 768, 1366 y 1920 (sin desborde, consola limpia).

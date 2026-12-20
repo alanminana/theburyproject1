@@ -115,6 +115,9 @@ dólares, C-06, C-09. Los textos de C-12 no cambian. Ninguna fórmula monetaria 
   la Confirmación de una venta en dólares de cobro inmediato ya no ofrece «Confirmar sin facturar» (VP-05 exige confirmar y facturar en el
   mismo paso; sin `ventas.invoice` se muestra un bloqueo), y la ayuda del cobro dice que la venta está pactada en dólares y se factura su
   equivalente en pesos. Sin cambios de fórmulas ni de reglas del servidor.
+- Una venta pactada en dólares solo recibe dólares billete al confirmarse (Fase 4.9). Desde el 2026-12-20, si se cobró en pesos o mixto,
+  Details no ofrece «Recibir dólares billete», Declarar rechaza el pendiente con el mismo mensaje que Recibir y Recibir muestra la regla en
+  lugar del formulario. Antes se podía declarar un pendiente que bloqueaba el cierre y que no se podía recibir.
 - Decisiones del propietario del 2026-12-20: se conservan los dos caminos del paso Cotizar, la tolerancia de 0,01 en cada moneda y la
   asignación por defecto (D-1); se implementaron la franja del paso Cotizar sin superposición, la estética del ERP en el Cotizador,
   «Contar por denominación» dentro de Cerrar caja y la confirmación del cierre exacto (§5).

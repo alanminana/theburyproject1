@@ -15,10 +15,13 @@ Guía única, de punta a punta. Las secciones C0 a C6 tienen el detalle de cada 
 
    ```powershell
    scripts\previsualizacion-erp.ps1 -Accion Preparar -Ref origin/main -Worktree D:\git\theburyproject1-previsualizacion-acept -Base TheBuryAceptacion_Preview -Puerto 5289
+   $env:Fiscal__CriterioV2Desde = '2026-12-15T18:05:41Z'
    scripts\previsualizacion-erp.ps1 -Accion Iniciar  -Worktree D:\git\theburyproject1-previsualizacion-acept -Base TheBuryAceptacion_Preview -Puerto 5289
    ```
 
-   y abrir `http://preview.localhost:5289`. `-Accion Estado` con los mismos parámetros dice qué commit corre.
+   y abrir `http://preview.localhost:5289`. `-Accion Estado` con los mismos parámetros dice qué commit corre. La variable fija el
+   criterio fiscal aprobado (V2 desde la instalación, sin retroactividad; fecha de [previsualizacion.md](previsualizacion.md)): sin ella el
+   proceso corre con V1. El log debe decir `[FISCAL] … CriterioFiscal vigente en este proceso = V2.`
 2. **Usuarios por rol** (solo en la previsualización, nunca en el servidor): `administrador` para recorrer todo; `vendedor`, `cajero`,
    `gerente` y `contador` para comprobar que cada rol ve y hace solo lo suyo (contraseñas en C0).
 3. **Orden.** C0 → C1-a (flujos F-1 a F-7, prioridad 1) → C1-b por prioridad (1, después 2 y 3) → C3 (lector de pantalla) → C4 (impresión)
