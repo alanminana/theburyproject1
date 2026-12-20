@@ -3589,3 +3589,11 @@ El asistente de venta y el cotizador conservan su propio escape de HTML, porque 
 2026-12-18 quedan A-14, A-17 y A-18 (beneficio marginal) y B-3 a B-14; cada uno pide su propia tanda con pruebas de
 igualdad, y B-13/B-14 una decisión del propietario. La sustitución por CSS nativo (`:has()`, `<details>`, `hidden`) cae en
 pantallas cerradas: se propone al reabrir cada una.
+
+## Paleta y bordes de campos en toda la web (2026-12-19)
+
+- `palette.css`: éxito `#34d399`, info `#38bdf8`, violeta `#c084fc`; token nuevo `--pal-field-border` `#736991`.
+- Campos con borde >= 3:1 (regla global; ajustes en Cotización, y en campos rellenos sin borde de Tickets y Seguridad).
+- `.bg-emerald-600.text-white` usa texto oscuro.
+- Medido en escritorio 1440 y celular 390 sobre las pantallas principales. NO VALIDADAS: modales, drawers, pestañas
+  internas, Venta/Create (sin caja abierta), detalles y ediciones, vistas de impresión.
