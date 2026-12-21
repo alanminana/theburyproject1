@@ -235,8 +235,10 @@ public sealed class CotizacionControllerUiTests
     {
         var barra = BarraDeAccion();
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(barra, "erp-total__importe"));
-        Assert.Contains("id=\"cotizacion-seleccion-total-a-cobrar\" class=\"erp-total__importe\"", barra);
+        // Manda una sola moneda: el importe en dólares nace oculto y, al mostrarse, los pesos pasan abajo (theBury.mostrarTotalUsd).
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(barra, "class=\"erp-total\""));
+        Assert.Contains("<span class=\"erp-total__importe\" data-total-usd hidden></span>", barra);
+        Assert.Contains("<span class=\"erp-total__importe\" data-total-pesos><span data-total-factura hidden>Se factura en pesos: </span><span id=\"cotizacion-seleccion-total-a-cobrar\"></span></span>", barra);
         Assert.Contains("<details id=\"cotizacion-desglose\" class=\"cotz-plegado\">", barra);
     }
 

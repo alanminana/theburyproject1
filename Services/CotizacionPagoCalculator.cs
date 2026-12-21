@@ -205,6 +205,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
                 PrecioUnitario = precioUnitario,
                 PrecioUnitarioUsd = precioUnitarioUsd,
                 Subtotal = subtotalProducto,
+                SubtotalUsd = pactoUsd is { } cotizacionLinea ? Moneda.PactoVentaUsd.TotalUsd(subtotalProducto, cotizacionLinea) : null,
                 TipoArmado = producto.TipoArmado,
                 EntregaCajaCerrada = producto.EntregaCajaCerrada,
                 ArmadoPrecioUnitario = armadoUnitario,
