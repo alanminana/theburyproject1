@@ -1,3 +1,5 @@
+// Cotizador de «Nueva venta» (Venta/Create) y de «Cotización»: arma el pedido, muestra lo que calcula /api/cotizacion/* y lo guarda, lo cobra
+// o lo deja para completar. Los importes salen siempre del servidor: acá no se suma ni se recalcula ningún total.
 (function () {
     'use strict';
 
@@ -12,9 +14,7 @@
             minimumFractionDigits: 2
         }).format(value || 0);
     };
-    // COTIZACION-MOCKUP-01: el mockup muestra los importes pegados al símbolo
-    // ("$180.758,90"), igual que el resto del ERP en listados; Intl es-AR intercala un
-    // espacio (a veces no separable) tras el "$". Sólo cambia la presentación, no el valor.
+    // Intl es-AR separa el símbolo con un espacio; en el ERP los importes van pegados al signo.
     const formatCurrency = function (value) {
         return String(formatCurrencyBase(value)).replace(/^(-?)\$[\s\u00a0\u202f]+/, '$1$');
     };
@@ -35,87 +35,54 @@
 
     const state = {
         productos: [],
-        productoSeleccionado: null,
-        // Unidades físicas EnStock por producto (mismo endpoint que Venta/Create): { [productoId]:
-        // 'cargando' | Array<{id, codigoInternoUnidad, numeroSerie, ...}> }. Sólo referencia — la
-        // cotización no reserva stock, se revalida recién al convertir a Venta.
+        // Unidades físicas en stock por producto: { [productoId]: 'cargando' | 'error' | Array }. La cotización no reserva stock: se
+        // vuelve a validar al crear la venta.
         unidadesCache: {},
         simSeq: 0,
+        errorCalculo: false,
         clienteSeleccionado: null,
         ultimaSimulacion: null,
         opcionSeleccionada: null,
-        // Fila completa de la alternativa elegida (opcion + plan): la barra de
-        // selección y el drawer necesitan el medio/plan/total, no sólo las claves
-        // que viajan al backend en opcionSeleccionada.
+        // Fila elegida completa (opcion + plan): la barra necesita nombre, cuotas y total, no sólo las claves de opcionSeleccionada.
         seleccionRow: null,
         planAbiertoKey: null,
-        // VENTA-COTIZACION-EXCEPCION-01: "plan objetivo para excepción" — deliberadamente
-        // separado de opcionSeleccionada/seleccionRow (§6 del pedido del usuario): un plan de
-        // Crédito personal No apto nunca debe volverse una selección válida sólo por haber
-        // pedido la excepción; se vuelve real (o se rechaza) recién cuando el backend la
-        // autoriza, al convertir (ver continuarConExcepcion). Shape: { key, medioPago, plan,
-        // cantidadCuotas, motivo }. Se descarta en cualquier invalidarSimulacion() (cambio de
-        // cliente/producto/monto/plan) — nunca sobrevive a un contexto distinto al que se pidió.
+        // VENTA-COTIZACION-EXCEPCION-01: plan de crédito personal con una excepción documental pedida: { key, medioPago, plan,
+        // cantidadCuotas, motivo }. Nunca es una selección válida: la autoriza el servidor al crear la venta. Cualquier cambio de
+        // contexto la descarta (invalidarSimulacion).
         excepcion: null,
-        // Modo del botón único del pie del drawer ('elegir' | 'excepcion' | 'bloqueado') — ver
-        // openPlanDrawer/el listener de [data-cotizacion-elegir-drawer].
+        // Botón del pie del detalle del plan: 'elegir' | 'excepcion' | 'excepcion-vigente' | 'bloqueado'.
         planDrawerMode: 'elegir',
-        // COTIZACION-MIVENTA-01 (POC "Mi Venta"): datos reales de envío guardados desde el
-        // modal (mismos campos que VentaEnvio) — null hasta que se guarda el modal al menos
-        // una vez. Igual que excepcion, deliberadamente separado de lo que se persiste en
-        // Cotizacion.TieneEnvio (sólo bool): la intención puede guardarse, el detalle recién
-        // se manda al backend al confirmar la venta (mismo criterio que ya se usó para
-        // excepcion — ver [[cotizador-excepcion-documental-estado]]).
-        envio: null,
-        // COTIZACION-MIVENTA-02: mismo patrón que `envio` — null hasta que se guarda el modal
-        // real de facturación (#modal-facturar-config, mismo partial que Venta/Details) al
-        // menos una vez. Shape: { tipo, puntoVenta, fechaEmision }. La factura NUNCA se emite
-        // acá — sólo se guarda la intención/configuración para el momento de confirmar.
+        // Datos de la factura elegidos en #modal-facturar-config: { tipo, puntoVenta, fechaEmision }. La factura se emite al cobrar.
         facturarConfig: null,
-        // Cache del último preview de IVA/alícuotas pedido a /conversion/factura-preview (mismo
-        // cálculo que usará la Venta real) — evita repetir el fetch si el modal se reabre sin
-        // haber cambiado productos/cliente.
         facturaPreview: null,
         facturaPreviewCotizacionId: null,
-        // Reentrancia real de "Confirmar Mi Venta" (§DOBLE SUBMIT) — ver continuarConOpcion().
-        confirmando: false,
-        // COTIZACION-MIVENTA-02: reentrancia del click EXTERNO "Confirmar Mi Venta" (que corre
-        // el preflight antes de abrir el modal de confirmación) — distinta de `confirmando`,
-        // que guarda el click de aceptar DENTRO del modal (crear/confirmar la Venta).
+        // Reentrancia de los tres caminos que escriben: verificar antes de cobrar, cobrar y completar después.
         verificando: false,
-        // COTIZACION-MIVENTA-02: reentrancia de "Continuar con wizard" — camino totalmente
-        // separado de Confirmar Mi Venta, con su propia protección de doble-submit.
-        continuandoWizard: false,
-        bestKey: null,
+        confirmando: false,
+        completando: false,
         pendingDeleteIndex: null,
         cotizacionGuardadaId: null,
-        // Cotización que guardó el último intento de pasar a venta ({ data, huella, convertida }): ver guardarParaContinuar().
+        cotizacionGuardadaClienteId: null,
+        // Última cotización guardada: { data, huella, convertida, aPedido }. Ver guardarParaContinuar().
         intentoGuardado: null,
         huellaUltimoGuardado: null,
-        cotizacionGuardadaClienteId: null,
         busy: false,
-        // Aptitud crediticia (preview, Crédito personal): cache por clienteId+monto
-        // para no repetir la consulta en cada render (ver evaluarAptitudCredito).
+        // Formas de pago con todos sus planes a la vista y orden en el que quedaron en la tabla.
+        gruposAbiertos: new Set(),
+        ordenEnTabla: [],
+        // Aptitud para crédito personal: se consulta una vez por cliente y monto (evaluarAptitudCredito).
         aptitud: null,
         aptitudClienteId: null,
         aptitudMonto: null,
         aptitudToken: 0
     };
 
-    // VENTA-COTIZACION-EXCEPCION-01: mismo gate de permiso que ya usa Venta/Create para
-    // renderizar el bloque de excepción documental (@if (User.TienePermiso("ventas",
-    // "authorize")) en _VentaWizardForm.cshtml) — ver el mismo data-* en _CotizadorForm.cshtml.
-    // El backend (IVentaService.AplicarExcepcionDocumentalSiCorresponde) revalida este permiso
-    // igual: esto sólo evita ofrecer una acción que el servidor va a rechazar.
+    // Los permisos sólo evitan ofrecer lo que el servidor va a rechazar: él los vuelve a exigir.
     const puedeExcepcionDocumental = root.dataset.puedeExcepcionDocumental === 'true';
-    // COTIZACION-MIVENTA-01: mismo criterio — sólo evita ofrecer "Facturar" a quien el
-    // backend igual rechazaría (VentaController.Facturar/ConfirmarYFacturar exigen
-    // ventas/invoice); CotizacionConversionService revalida este permiso de nuevo.
     const puedeFacturar = root.dataset.puedeFacturar === 'true';
-    // Fase 4.9: Venta/Confirmar exige ventas.confirm y ventas.create (el vendedor prepara y deja el contrato listo; el cajero confirma).
-    // Solo evita ofrecer un botón que el servidor rechazaría; Venta/Confirmar lo exige igual.
+    // Venta/Confirmar exige ventas.confirm y ventas.create: el vendedor deja el contrato listo y el cajero confirma.
     const puedeConfirmarCredito = root.dataset.puedeConfirmarCredito === 'true';
-    // DESCUENTO-PERMISO-01: fail-closed; sólo 'true' muestra/envía descuentos (el servidor decide igual).
+    // DESCUENTO-PERMISO-01: sólo 'true' muestra y envía descuentos.
     const puedeDescuentos = root.dataset.puedeDescuentos === 'true';
 
     const urls = {
@@ -139,53 +106,41 @@
         feedback: $('#cotizacion-feedback'),
         productoBuscar: $('#cotizacion-producto-buscar'),
         productosDropdown: $('#cotizacion-productos-dropdown'),
-        productoSeleccionado: $('#cotizacion-producto-seleccionado'),
-        cantidad: $('#cotizacion-cantidad'),
-        agregarProducto: $('#cotizacion-agregar-producto'),
         productosTbody: $('#cotizacion-productos-tbody'),
         productosVacio: $('#cotizacion-productos-vacio'),
-        headerProdCount: $('#header-prod-count'),
-        sideTotal: $('[data-side-total]'),
         clienteBuscador: $('#cotizacion-cliente-buscador'),
-        clienteVacioHint: $('[data-cliente-vacio]'),
         clienteBuscar: $('#cotizacion-cliente-buscar'),
         clientesDropdown: $('#cotizacion-clientes-dropdown'),
         clienteId: $('#cotizacion-cliente-id'),
         clienteSeleccionado: $('#cotizacion-cliente-seleccionado'),
         clienteNombre: $('#cotizacion-cliente-nombre'),
         clienteDoc: $('#cotizacion-cliente-doc'),
-        clienteAvatar: $('#cotizacion-cliente-avatar'),
         aptitudCredito: $('#cotizacion-aptitud-credito'),
         contactoLibre: $('#cotizacion-contacto-libre'),
         limpiarCliente: $('#cotizacion-limpiar-cliente'),
         nombreLibre: $('#cotizacion-nombre-libre'),
         telefonoLibre: $('#cotizacion-telefono-libre'),
         dniLibre: $('#cotizacion-dni-libre'),
+        condicionesResumen: $('[data-cotizacion-condiciones-resumen]'),
         descuentoGralPct: $('#cotizacion-descuento-gral-pct'),
         descuentoGralImporte: $('#cotizacion-descuento-gral-importe'),
-        anticipoBloque: $('#cotizacion-anticipo-bloque'),
-        incluirCreditoPersonal: $('[data-cotizacion-medio="incluirCreditoPersonal"]'),
+        descuentosAmbos: $('[data-descuentos-ambos]'),
         anticipo: $('#cotizacion-anticipo'),
         fechaVencimiento: $('#cotizacion-fecha-vencimiento'),
         observaciones: $('#cotizacion-observaciones'),
+        retiraLocal: $('#cotizacion-retira-local'),
         tieneEnvio: $('#cotizacion-tiene-envio'),
-        envioResumen: $('#cotizacion-envio-resumen'),
-        envioResumenTexto: $('#cotizacion-envio-resumen-texto'),
-        envioEditar: $('#cotizacion-envio-editar'),
+        envio: $('#cotizacion-envio'),
+        envioTipo: $('#cotizacion-envio-tipo'),
         envioDestinatario: $('#cotizacion-envio-destinatario'),
-        envioDestinatarioError: $('#cotizacion-envio-destinatario-error'),
         envioDomicilio: $('#cotizacion-envio-domicilio'),
-        envioDomicilioError: $('#cotizacion-envio-domicilio-error'),
         envioTelefono: $('#cotizacion-envio-telefono'),
         envioLocalidad: $('#cotizacion-envio-localidad'),
         envioProvincia: $('#cotizacion-envio-provincia'),
         envioCp: $('#cotizacion-envio-cp'),
         envioTransportista: $('#cotizacion-envio-transportista'),
-        envioCosto: $('#cotizacion-envio-costo'),
         envioFecha: $('#cotizacion-envio-fecha'),
         envioObservaciones: $('#cotizacion-envio-observaciones'),
-        envioGuardar: $('#cotizacion-envio-guardar'),
-        envioCancelar: $('#cotizacion-envio-cancelar'),
         facturarBloque: $('[data-puede-facturar-bloque]'),
         facturarCheckbox: $('#cotizacion-facturar'),
         facturarResumen: $('#cotizacion-facturar-resumen'),
@@ -193,8 +148,7 @@
         facturarEditar: $('#cotizacion-facturar-editar'),
         facturarCancelar: $('#cotizacion-facturar-cancelar'),
         facturarGuardar: $('#cotizacion-facturar-guardar'),
-        // Modal de facturación (COTIZACION-MIVENTA-02): campos del partial compartido
-        // Views/Venta/_FacturaCamposEmision.cshtml, con idPrefix "cotizacion-factura-".
+        // Campos del parcial compartido Views/Venta/_FacturaCamposEmision.cshtml, con el prefijo «cotizacion-factura-».
         facturaSubtotal: $('#cotizacion-factura-subtotal'),
         facturaIva: $('#cotizacion-factura-iva'),
         facturaTotal: $('#cotizacion-factura-total'),
@@ -203,65 +157,52 @@
         facturaTipo: $('#cotizacion-factura-tipo-factura'),
         facturaPuntoVenta: $('#cotizacion-factura-punto-venta'),
         facturaFecha: $('#cotizacion-factura-fecha-emision'),
+        facturaResumenComercial: $('#cotizacion-factura-resumen-comercial'),
         confirmarResumen: $('#cotizacion-confirmar-resumen'),
         confirmarAceptarLabel: $('[data-confirmar-aceptar-label]'),
         confirmarAceptar: $('#cotizacion-confirmar-aceptar'),
         confirmarCancelar: $('#cotizacion-confirmar-cancelar'),
         simular: $('#cotizacion-simular'),
-        simularLabel: $('[data-simular-label]'),
-        simularIcono: $('[data-simular-icon]'),
         guardar: $('#cotizacion-guardar'),
-        // COTIZACION-WORKSTATION-01 (§16/§17): "Continuar con esta opción" es la
-        // acción primaria del cierre; Guardar queda como secundaria y sólo persiste.
+        completar: $('#btn-cotizar-siguiente'),
         continuar: $('#cotizacion-continuar'),
         continuarLabel: $('[data-continuar-label]'),
-        // COTIZACION-MIVENTA-02: segundo camino explícito — crea la Venta sin confirmar y va
-        // siempre al wizard tradicional (Venta/Edit).
-        continuarWizard: $('#cotizacion-continuar-wizard'),
         bloqueos: $('#cotizacion-bloqueos'),
         bloqueosTitulo: $('#cotizacion-bloqueos-titulo'),
         bloqueosLista: $('#cotizacion-bloqueos-lista'),
         seleccionResumen: $('#cotizacion-seleccion-resumen'),
-        accionesPre: $('#cotizacion-acciones-pre'),
-        accionesPost: $('#cotizacion-acciones-post'),
-        pasarVenta: $('#cotizacion-pasar-venta'),
-        verGuardada: $('#cotizacion-ver-guardada'),
-        nuevaCotizacion: $('#cotizacion-nueva'),
+        seleccionTotal: $('#cotizacion-seleccion-total-a-cobrar'),
+        quitarNombre: $('#cotizacion-quitar-nombre'),
         quitarConfirm: $('#cotizacion-quitar-confirm'),
-        simularEstado: $('#cotizacion-simular-estado'),
+        pagosError: $('#cotizacion-pagos-error'),
         resultadosVacio: $('#cotizacion-resultados-vacio'),
         resultados: $('#cotizacion-resultados'),
+        resultadosTbody: $('#cotizacion-resultados-tbody'),
+        avisos: $('#cotizacion-avisos'),
+        medios: $('#cotizacion-medios'),
+        resultadosOrdenReset: $('#cotizacion-orden-reset'),
         totalesBar: $('#cotizacion-totales-bar'),
+        // Desglose del total
+        desglose: $('#cotizacion-desglose'),
         subtotal: $('#cotizacion-subtotal'),
+        segDescuento: $('#cotizacion-seg-descuento'),
         descuento: $('#cotizacion-descuento'),
-        totalBase: $('#cotizacion-total-base'),
-        // VENTA-ENVIO-TOTAL-01: con envío cargado la franja separa Total productos / Envío / Total a cobrar.
-        totalBaseLabel: $('#cotizacion-total-base-label'),
         segTotalBase: $('#cotizacion-seg-total-base'),
+        totalBase: $('#cotizacion-total-base'),
+        segArmados: $('#cotizacion-seg-armados'),
+        armadosImporte: $('#cotizacion-armados-importe'),
         segEnvio: $('#cotizacion-seg-envio'),
         envioImporte: $('#cotizacion-envio-importe'),
         segTotalACobrar: $('#cotizacion-seg-total-a-cobrar'),
         totalACobrar: $('#cotizacion-total-a-cobrar'),
-        armadosImporte: $('#cotizacion-armados-importe'),
-        envioTipo: $('#cotizacion-envio-tipo'),
-        envioTipoError: $('#cotizacion-envio-tipo-error'),
-        totalesStats: $('#cotizacion-totales-stats'),
-        facturaResumenComercial: $('#cotizacion-factura-resumen-comercial'),
-        facturaComercialProductos: $('#cotizacion-factura-comercial-productos'),
-        facturaComercialEnvio: $('#cotizacion-factura-comercial-envio'),
-        facturaComercialTotal: $('#cotizacion-factura-comercial-total'),
-        resultadosTbody: $('#cotizacion-resultados-tbody'),
-        resultadosOrdenReset: $('#cotizacion-orden-reset'),
-        // plan drawer
-        planMedio: $('#plan-medio'),
-        planCuotas: $('#plan-cuotas'),
+        segRecargo: $('#cotizacion-seg-recargo'),
+        recargoEtiqueta: $('#cotizacion-recargo-etiqueta'),
+        recargo: $('#cotizacion-recargo'),
+        // Detalle del plan
+        planTitulo: $('#plan-title'),
         planTotal: $('#plan-total'),
-        planDetalleCuotas: $('#plan-detalle-cuotas'),
-        planValorCuota: $('#plan-valor-cuota'),
         planRecargo: $('#plan-recargo'),
         planRecargoLabel: $('#plan-recargo-label'),
-        // desglose exclusivo de credito personal
-        planCreditoDesglose: $('#plan-credito-desglose'),
         planCreditoFuente: $('#plan-credito-fuente'),
         planCreditoPrecio: $('#plan-credito-precio'),
         planCreditoAnticipo: $('#plan-credito-anticipo'),
@@ -269,19 +210,13 @@
         planCreditoImporteRecargo: $('#plan-credito-importe-recargo'),
         planCreditoTotalFinanciado: $('#plan-credito-total-financiado'),
         planCreditoVector: $('#plan-credito-vector'),
-        // CSR-ML6: metadata del plan + tabla completa por cuota.
         planCreditoCuotasSinRecargo: $('#plan-credito-cuotas-sin-recargo'),
         planCreditoCuotasTablaBody: $('#plan-credito-cuotas-tabla-body'),
-        planCreditoCuotasDetalle: $('#plan-credito-cuotas-detalle'),
         planElegibilidad: $('#plan-elegibilidad'),
         planElegirDrawer: $('[data-cotizacion-elegir-drawer]'),
-        // VENTA-COTIZACION-EXCEPCION-01: formulario de excepción documental dentro del drawer
-        // de Crédito personal (§4 del pedido: "dentro del drawer de detalle de Crédito
-        // personal") — mismo copy que Venta/Create (#panel-excepcion-activa), ids propios.
         planExcepcionPanel: $('#plan-excepcion-panel'),
         planExcepcionFormulario: $('#plan-excepcion-formulario'),
         planExcepcionMotivo: $('#plan-excepcion-motivo'),
-        planExcepcionMotivoError: $('#plan-excepcion-motivo-error'),
         planExcepcionConfirmar: $('[data-cotizacion-excepcion-confirmar]'),
         planExcepcionCancelar: $('[data-cotizacion-excepcion-cancelar]'),
         planExcepcionResumenWrap: $('#plan-excepcion-resumen-wrap'),
@@ -290,7 +225,8 @@
 
     const show = theBury.show || function (el) { el?.classList.remove('hidden'); };
     const hide = theBury.hide || function (el) { el?.classList.add('hidden'); };
-    function setState(s) { if (typeof window.setQuoteState === 'function') window.setQuoteState(s); }
+    const mostrarSi = (el, visible) => (visible ? show(el) : hide(el));
+    const texto = (el, valor) => { if (el) el.textContent = valor; };
 
     function esc(value) {
         return String(value ?? '')
@@ -316,23 +252,11 @@
         return String(value || '').toLowerCase();
     }
 
-    // Separadores de miles para la card de cliente ("35.996.614" en vez de
-    // "35996614") — sólo si el documento es puramente numérico (DNI); un CUIT u
-    // otro formato ya vendría con su propio separador del backend y se deja tal
-    // cual (COTIZACION-SIMULAR-REDESIGN-VISUAL-POLISH-01).
+    // El DNI con separador de miles; un CUIT ya viene con el suyo.
     function formatDocumento(value) {
         const raw = String(value ?? '').trim();
         if (!raw) return '-';
         return /^\d+$/.test(raw) ? raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : raw;
-    }
-
-    // Iniciales para el avatar de la ficha de Cliente (2 letras, sin acentos raros
-    // por la fuente monoespaciada — sólo texto, sin lógica de negocio).
-    function initialsFrom(nombre, apellido) {
-        const a = String(nombre || '').trim().charAt(0);
-        const b = String(apellido || '').trim().charAt(0);
-        const initials = `${a}${b}`.toUpperCase();
-        return initials || '—';
     }
 
     function debounce(fn, ms) {
@@ -362,61 +286,37 @@
         return response.json();
     }
 
+    // Mientras se calcula o se guarda, ninguna acción se puede repetir.
+    function actualizarBotones() {
+        const ocupado = state.busy || state.verificando || state.confirmando || state.completando;
+        [els.simular, els.guardar, els.completar, els.continuar].forEach(boton => { if (boton) boton.disabled = ocupado; });
+    }
+
     function setBusy(value) {
         state.busy = value;
-        if (els.simular) {
-            els.simular.disabled = value;
-            const ico = els.simular.querySelector('.material-symbols-outlined');
-            if (ico) ico.textContent = value ? 'progress_activity' : simularIcono();
-        }
-        if (els.guardar) {
-            els.guardar.disabled = value || !state.ultimaSimulacion?.exitoso;
-            const ico = els.guardar.querySelector('.material-symbols-outlined');
-            if (ico) ico.textContent = value ? 'progress_activity' : 'save';
-        }
-        // Continuar exige además una alternativa elegida (§16): sin selección no hay
-        // "esta opción" con la que seguir. Envío/Facturar pendientes de completar el modal
-        // también bloquean sólo el camino de Mi Venta — ver actualizarDisabledContinuar().
-        const sinSeleccion = !state.ultimaSimulacion?.exitoso || (!state.seleccionRow?.plan && !state.excepcion);
-        if (els.continuar) {
-            els.continuar.disabled = value || sinSeleccion || tieneAlgunPendienteDeModal();
-            const ico = els.continuar.querySelector('.material-symbols-outlined');
-            if (ico) ico.textContent = value ? 'progress_activity' : 'check';
-        }
-        // COTIZACION-MIVENTA-02: "Continuar con wizard" comparte la misma base (simulación +
-        // selección) pero NUNCA exige envío/facturar completos — el wizard tradicional recolecta
-        // esos datos paso a paso, por eso existen dos caminos.
-        if (els.continuarWizard) {
-            els.continuarWizard.disabled = value || sinSeleccion;
-            els.continuarWizard.hidden = sinSeleccion && !value;
-            const ico = els.continuarWizard.querySelector('.material-symbols-outlined');
-            if (ico) ico.textContent = value ? 'progress_activity' : 'arrow_forward';
-        }
+        actualizarBotones();
     }
 
-    // COTIZACION-MIVENTA-02: Envío activado sin modal guardado, o Facturar activado sin
-    // configuración guardada, bloquean "Confirmar Mi Venta" (nunca "Continuar con wizard") —
-    // mismo criterio para ambos checkboxes (§PRE-FLIGHT del pedido: nunca dejar llegar a un
-    // botón habilitado que falla recién después).
-    function tieneAlgunPendienteDeModal() {
-        const envioPendiente = !!(els.tieneEnvio?.checked) && !state.envio;
-        const facturarPendiente = !!(els.facturarCheckbox?.checked) && !state.facturarConfig;
-        return envioPendiente || facturarPendiente;
+    // Un botón deshabilitado mientras trabajaba pierde el foco: vuelve a él si nadie más lo tomó.
+    function devolverFoco(boton) {
+        if (document.activeElement === document.body) boton?.focus({ preventScroll: true });
     }
 
-    function showFeedback(message, tone) {
+    // Aviso sobre la barra. Queda hasta la próxima acción: hay que tener tiempo de leerlo. acciones: [{ id, texto, href | alPulsar }].
+    function showFeedback(message, tone, acciones = []) {
         if (!els.feedback || !message) return;
-        const variant = {
-            error: 'cotz-feedback--error',
-            warning: 'cotz-feedback--warning',
-            ok: 'cotz-feedback--ok',
-            info: 'cotz-feedback--info'
-        }[tone] || 'cotz-feedback--info';
-        const icon = tone === 'error' ? 'error' : tone === 'warning' ? 'warning' : tone === 'ok' ? 'check_circle' : 'info';
-        els.feedback.className = `cotz-feedback ${variant} z-[60] max-w-sm`;
-        els.feedback.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px">${icon}</span><span>${esc(message)}</span>`;
-        clearTimeout(showFeedback._t);
-        showFeedback._t = setTimeout(clearFeedback, 4000);
+        els.feedback.className = `alert-erp alert-erp-${{ error: 'error', warning: 'warning', ok: 'success' }[tone] || 'info'}`;
+        const mensaje = document.createElement('span');
+        mensaje.textContent = message;
+        els.feedback.replaceChildren(mensaje, ...acciones.map(({ id, texto: rotulo, href, alPulsar }) => {
+            const accion = document.createElement(href ? 'a' : 'button');
+            if (id) accion.id = id;
+            if (href) accion.href = href; else accion.type = 'button';
+            accion.className = 'erp-enlace';
+            accion.textContent = rotulo;
+            if (alPulsar) accion.addEventListener('click', alPulsar);
+            return accion;
+        }));
     }
 
     function clearFeedback() {
@@ -426,16 +326,98 @@
     }
 
     /* ---------------------------------------------------------------------
-       Productos (cart-rows)
+       Lo que falta para seguir: el mensaje va junto a su control (#<id>-error) y el foco, al primero
     --------------------------------------------------------------------- */
-    // Modo de descuento visible de una línea: el explícito si el usuario ya alternó; si no, "$"
-    // sólo cuando la línea trae importe y no porcentaje (p. ej. hidratada desde una cotización).
+    function ponerError(control, mensaje) {
+        texto(document.getElementById(`${control.id}-error`), mensaje);
+        control.setAttribute('aria-invalid', 'true');
+    }
+
+    function quitarError(control) {
+        if (!control?.hasAttribute('aria-invalid')) return;
+        control.removeAttribute('aria-invalid');
+        texto(document.getElementById(`${control.id}-error`), '');
+    }
+
+    function contactoFaltante() {
+        const faltan = [];
+        if (!els.nombreLibre?.value.trim()) faltan.push([els.nombreLibre, 'Escribí el nombre.']);
+        if (!/^\d{7,8}$/.test((els.dniLibre?.value || '').replace(/\D/g, ''))) faltan.push([els.dniLibre, 'Escribí el DNI: son 7 u 8 números.']);
+        if (!/\d/.test(els.telefonoLibre?.value || '')) faltan.push([els.telefonoLibre, 'Escribí un teléfono.']);
+        return faltan;
+    }
+
+    // cliente: 'registrado' | 'contacto' (registrado o con nombre, DNI y teléfono) | null (no hace falta).
+    // Devuelve true si faltaba algo.
+    function reclamarFaltantes({ cliente = null, envioCompleto = false, formaDePago = false } = {}) {
+        const faltan = [];
+        const pedir = (control, mensaje) => {
+            if (!control) return;
+            ponerError(control, mensaje);
+            faltan.push(control);
+        };
+
+        if (state.productos.length === 0) pedir(els.productoBuscar, 'Agregá un producto.');
+
+        if (cliente && !state.clienteSeleccionado?.id) {
+            const datos = contactoFaltante();
+            const empezado = datos.length < 3 || els.contactoLibre?.open;
+            if (cliente === 'registrado') {
+                pedir(els.clienteBuscar, empezado
+                    ? 'Para esto el cliente tiene que estar registrado. Buscalo acá.'
+                    : 'Elegí un cliente registrado.');
+            } else if (!empezado) {
+                pedir(els.clienteBuscar, 'Elegí un cliente. Si no está registrado, cargá sus datos más abajo.');
+            } else {
+                if (datos.length && els.contactoLibre) els.contactoLibre.open = true;
+                datos.forEach(([control, mensaje]) => pedir(control, mensaje));
+            }
+        }
+
+        if (els.tieneEnvio?.checked) {
+            if (!els.envioTipo?.value) pedir(els.envioTipo, 'Elegí el tipo de envío.');
+            if (envioCompleto && !els.envioDestinatario?.value.trim()) pedir(els.envioDestinatario, 'Escribí quién recibe.');
+            if (envioCompleto && !els.envioDomicilio?.value.trim()) pedir(els.envioDomicilio, 'Escribí el domicilio.');
+        }
+
+        if (formaDePago && state.productos.length > 0 && !state.seleccionRow?.plan && !state.excepcion) {
+            texto(els.pagosError, 'Elegí una forma de pago.');
+            faltan.push(els.resultadosTbody?.querySelector('[data-cotizacion-elegir]') || els.pagosError);
+        }
+
+        const primero = faltan.find(Boolean);
+        if (!primero) return false;
+        const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        primero.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+        primero.focus({ preventScroll: true });
+        return true;
+    }
+
+    // Paso previo de todo lo que guarda: importes calculados con lo que se ve y nada pendiente en pantalla.
+    async function listoPara(requisitos) {
+        clearFeedback();
+        renderBloqueos([]);
+        if (state.productos.length > 0) {
+            if (!state.ultimaSimulacion) await simular();
+            if (!state.ultimaSimulacion) return false;
+            if (!state.ultimaSimulacion.exitoso) {
+                mostrarErroresDeCalculo(state.ultimaSimulacion);
+                return false;
+            }
+        }
+        return !reclamarFaltantes(requisitos);
+    }
+
+    /* ---------------------------------------------------------------------
+       Productos
+    --------------------------------------------------------------------- */
+    // Descuento de una línea: el modo que se ve es el elegido o, sin elegir, «$» sólo si trae importe y no porcentaje.
     function descModoDe(producto) {
         if (producto.descModo === 'pct' || producto.descModo === 'importe') return producto.descModo;
         return (Number(producto.descuentoImporte) > 0 && !(Number(producto.descuentoPorcentaje) > 0)) ? 'importe' : 'pct';
     }
 
-    // Punto "tiene descuento" en el botón del selector (visible sólo cuando ese modo está inactivo).
+    // Marca el modo que tiene un descuento cargado y no se está viendo.
     function marcarDescuentoCargado(input, modo, valor) {
         input.closest('.dto-control')
             ?.querySelector(`[data-cotizacion-dto-modo="${modo}"]`)
@@ -443,7 +425,6 @@
     }
 
     function renderProductos() {
-        updateHeaderCounts();
         if (!els.productosTbody) return;
         // Un importe todavía sin aclarar («1.500») conserva su campo: del estado saldría 1,5, sin el aviso que frena el guardado.
         const sinAclarar = new Map();
@@ -451,55 +432,43 @@
             if (window.montoSinCorregir?.(input)) sinAclarar.set(input.productoDeLaLinea, input);
         });
         els.productosTbody.replaceChildren();
+        mostrarSi(els.productosVacio, state.productos.length === 0);
 
-        if (state.productos.length === 0) {
-            show(els.productosVacio);
-            return;
-        }
-
-        hide(els.productosVacio);
         state.productos.forEach((producto, index) => {
-            const subtotal = Number(producto.precioUnitario) * Number(producto.cantidad);
+            const nombre = producto.nombre || `Producto ${producto.productoId}`;
             const article = document.createElement('article');
             article.className = 'cart-row';
-            // COTIZACION-MOCKUP-01: nombre, cantidad, descuento y precio en UNA fila; el
-            // Subtotal va debajo con su divisor. El descuento por línea es un solo campo con
-            // selector % / $ (mockup): los dos <input> reales (mismos data-cotizacion-desc-*-index)
-            // siguen en el DOM y el selector sólo decide cuál se ve — un descuento ya cargado en
-            // el otro modo no se pierde al alternar (queda marcado con un punto en su botón).
+            article.setAttribute('aria-label', nombre);
+            // Los dos campos de descuento (% y $) están siempre en la página; el selector sólo decide cuál se ve.
             const modo = descModoDe(producto);
-            const tienePct = Number(producto.descuentoPorcentaje) > 0;
-            const tieneImporte = Number(producto.descuentoImporte) > 0;
+            const fijo = producto.productoUnidadId;
             article.innerHTML = `
                 <div class="cart-row__main">
                     <div class="cart-row__info">
-                        <div class="cart-row__nombre truncate-1">${esc(producto.nombre || `Producto ${producto.productoId}`)}</div>
-                        <div class="cart-row__meta truncate-1">ID ${producto.productoId}${producto.codigo ? ' · ' + esc(producto.codigo) : ''}</div>
+                        <p class="cart-row__nombre">${esc(nombre)}</p>
+                        ${producto.codigo ? `<p class="cotz-nota">${esc(producto.codigo)}</p>` : ''}
                     </div>
-                    <div class="cart-row__field cart-row__field--qty">
-                        <span class="cart-row__label">Cant.</span>
-                        <div class="qty-step">
-                            <button type="button" aria-label="Restar" data-action="call" data-fn="stepRow" data-args='["$el",-1]'${producto.productoUnidadId ? ' disabled' : ''}>−</button>
-                            <input type="number" min="1"${producto.productoUnidadId ? ' max="1" readonly' : ''} value="${producto.cantidad}" data-cotizacion-cantidad-index="${index}" aria-label="Cantidad">
-                            <button type="button" aria-label="Sumar" data-action="call" data-fn="stepRow" data-args='["$el",1]'${producto.productoUnidadId ? ' disabled' : ''}>+</button>
-                        </div>
+                    <div class="qty-step">
+                        <button type="button" aria-label="Restar" data-action="call" data-fn="stepRow" data-args='["$el",-1]'${fijo ? ' disabled' : ''}>−</button>
+                        <input type="number" class="input-erp" min="1"${fijo ? ' max="1" readonly' : ''} value="${producto.cantidad}" data-cotizacion-cantidad-index="${index}" aria-label="Cantidad">
+                        <button type="button" aria-label="Sumar" data-action="call" data-fn="stepRow" data-args='["$el",1]'${fijo ? ' disabled' : ''}>+</button>
                     </div>
-                    ${!puedeDescuentos ? '' : `<div class="cart-row__field">
+                    <div class="cart-row__precio" data-cotizacion-precio-index="${index}">${precioLineaHtml(producto)}</div>
+                    <button type="button" data-cotizacion-eliminar-index="${index}" class="btn-erp-ghost btn-erp-sm" aria-label="Quitar ${esc(nombre)}">Quitar</button>
+                </div>
+                <div class="cart-row__extra">${renderArmadoLinea(producto, index)}${renderUnidadLinea(producto, index)}${!puedeDescuentos ? '' : `
+                    <div class="cart-row__campo">
                         <span class="cart-row__label">Descuento</span>
                         <div class="dto-control">
                             <div class="dto-toggle" role="group" aria-label="Tipo de descuento">
-                                <button type="button" data-cotizacion-dto-modo="pct" data-index="${index}" aria-pressed="${modo === 'pct'}" class="${tienePct ? 'has-value' : ''}" aria-label="Descuento en porcentaje">%</button>
-                                <button type="button" data-cotizacion-dto-modo="importe" data-index="${index}" aria-controls="cotizacion-desc-importe-${index}" aria-pressed="${modo === 'importe'}" class="${tieneImporte ? 'has-value' : ''}" aria-label="Descuento en pesos">$</button>
+                                <button type="button" data-cotizacion-dto-modo="pct" data-index="${index}" aria-pressed="${modo === 'pct'}" class="${Number(producto.descuentoPorcentaje) > 0 ? 'has-value' : ''}" aria-label="Descuento en porcentaje">%</button>
+                                <button type="button" data-cotizacion-dto-modo="importe" data-index="${index}" aria-controls="cotizacion-desc-importe-${index}" aria-pressed="${modo === 'importe'}" class="${Number(producto.descuentoImporte) > 0 ? 'has-value' : ''}" aria-label="Descuento en pesos">$</button>
                             </div>
-                            <input type="number" value="${producto.descuentoPorcentaje ?? ''}" min="0" max="100" step="0.01" placeholder="0" data-cotizacion-desc-pct-index="${index}" aria-label="Descuento porcentaje producto" class="mini${modo === 'pct' ? '' : ' hidden'}">
-                            <input type="number" value="${producto.descuentoImporte ?? ''}" min="0" step="0.01" placeholder="0" id="cotizacion-desc-importe-${index}" data-cotizacion-desc-importe-index="${index}" aria-label="Descuento importe producto" class="mini${modo === 'importe' ? '' : ' hidden'}">
+                            <input type="number" value="${producto.descuentoPorcentaje ?? ''}" min="0" max="100" step="0.01" placeholder="0" data-cotizacion-desc-pct-index="${index}" aria-label="Descuento porcentaje producto" class="input-erp${modo === 'pct' ? '' : ' hidden'}">
+                            <input type="number" value="${producto.descuentoImporte ?? ''}" min="0" step="0.01" placeholder="0" id="cotizacion-desc-importe-${index}" data-cotizacion-desc-importe-index="${index}" aria-label="Descuento importe producto" class="input-erp${modo === 'importe' ? '' : ' hidden'}">
                         </div>
                     </div>`}
-                    <div class="cart-row__precio" data-cotizacion-precio-index="${index}">${precioLineaHtml(producto)}</div>
-                    <button type="button" data-cotizacion-eliminar-index="${index}" class="cart-row__quitar" aria-label="Quitar">
-                        <span class="material-symbols-outlined" style="font-size:15px">close</span>
-                    </button>
-                </div>${renderArmadoLinea(producto, index)}${renderUnidadLinea(producto, index)}`;
+                </div>`;
             els.productosTbody.appendChild(article);
 
             const campo = article.querySelector('[data-cotizacion-desc-importe-index]');
@@ -528,22 +497,21 @@
     function renderArmadoLinea(p, index) {
         if (armadosDisponibles.length === 0) return '';
         const valor = valorArmadoSeleccionado(p);
-        const precioCorto = (n) => formatCurrency(n).replace(/,00$/, '');
         const opciones = armadosDisponibles.map(a =>
-            `<option value="${a.tipo}"${valor === String(a.tipo) ? ' selected' : ''}>${esc(a.nombre.replace('Armado ', '').replace(' — Domiciliario', ' dom.'))}${a.precio > 0 ? ' · ' + esc(precioCorto(a.precio)) : ''}</option>`
+            `<option value="${a.tipo}"${valor === String(a.tipo) ? ' selected' : ''}>${esc(a.nombre)}${a.precio > 0 ? ' · ' + esc(precioCorto(a.precio)) : ''}</option>`
         ).join('');
         const elegido = armadosDisponibles.find(a => String(a.tipo) === valor);
-        const costo = elegido ? `<span class="cart-row__armado-costo">${esc(costoArmado(elegido, p.cantidad))}</span>` : '';
+        const costo = elegido ? `<span class="cart-row__armado-costo cotz-nota">${esc(costoArmado(elegido, p.cantidad))}</span>` : '';
         return `
-                <div class="cart-row__armado">
-                    <label class="cart-row__label" for="cotizacion-armado-${index}">Armado</label>
-                    <select id="cotizacion-armado-${index}" class="field mini" data-cotizacion-armado-index="${index}">
-                        <option value=""${valor === '' ? ' selected' : ''}>Sin armado</option>
-                        <option value="${ARMADO_CAJA_CERRADA}"${valor === ARMADO_CAJA_CERRADA ? ' selected' : ''}>Caja cerrada · entrega sin armar</option>
-                        ${opciones}
-                    </select>
-                    ${costo}
-                </div>`;
+                    <div class="cart-row__campo">
+                        <label class="cart-row__label" for="cotizacion-armado-${index}">Armado</label>
+                        <select id="cotizacion-armado-${index}" class="select-erp" data-cotizacion-armado-index="${index}">
+                            <option value=""${valor === '' ? ' selected' : ''}>Sin armado</option>
+                            <option value="${ARMADO_CAJA_CERRADA}"${valor === ARMADO_CAJA_CERRADA ? ' selected' : ''}>Se entrega en caja cerrada</option>
+                            ${opciones}
+                        </select>
+                        ${costo}
+                    </div>`;
     }
 
     // Unidad física por línea: mismo endpoint y misma regla que Venta/Create (RequiereNumeroSerie
@@ -591,7 +559,7 @@
                 opcionesHtml = '<option value="">Sin unidades disponibles</option>';
                 disabled = true;
             } else {
-                const placeholder = p.requiereNumeroSerie ? 'Seleccioná una unidad…' : 'Sin especificar (stock no trazado)';
+                const placeholder = p.requiereNumeroSerie ? 'Elegí la unidad' : 'Cualquiera';
                 opcionesHtml = `<option value=""${!p.productoUnidadId ? ' selected' : ''}>${esc(placeholder)}</option>` +
                     disponibles.map(u =>
                         `<option value="${u.id}"${Number(p.productoUnidadId) === Number(u.id) ? ' selected' : ''}>${esc(formatearUnidad(u))}</option>`
@@ -600,196 +568,85 @@
         }
 
         return `
-                <div class="cart-row__armado">
-                    <label class="cart-row__label" for="cotizacion-unidad-${index}">Unidad física${p.requiereNumeroSerie ? ' (obligatoria)' : ''}</label>
-                    <select id="cotizacion-unidad-${index}" class="field mini" data-cotizacion-unidad-index="${index}"${disabled ? ' disabled' : ''}>
-                        ${opcionesHtml}
-                    </select>
-                </div>`;
+                    <div class="cart-row__campo">
+                        <label class="cart-row__label" for="cotizacion-unidad-${index}">Número de serie${p.requiereNumeroSerie ? '' : ' (opcional)'}</label>
+                        <select id="cotizacion-unidad-${index}" class="select-erp" data-cotizacion-unidad-index="${index}"${disabled ? ' disabled' : ''}>
+                            ${opcionesHtml}
+                        </select>
+                    </div>`;
     }
 
     function previewBase() {
         return state.productos.reduce((acc, p) => acc + Number(p.precioUnitario) * Number(p.cantidad), 0);
     }
 
-    function updateHeaderCounts() {
-        const items = state.productos.length;
-        if (els.headerProdCount) els.headerProdCount.textContent = String(items);
-        // Resumen del carrito en el encabezado de Productos (§4): si hay simulación
-        // vigente usamos la base real, si no, el preview bruto de precios de lista.
-        const base = state.ultimaSimulacion?.totalBase ?? previewBase();
-        if (els.sideTotal) els.sideTotal.textContent = formatCurrency(base);
-    }
-
-    function setProductoSeleccionado(producto) {
-        state.productoSeleccionado = producto;
-        if (els.productoBuscar) {
-            els.productoBuscar.value = producto ? `${producto.codigo || producto.id} - ${producto.nombre}` : '';
-            els.productoBuscar.setAttribute('aria-expanded', 'false');
-        }
-        if (els.productoSeleccionado) {
-            if (producto) {
-                els.productoSeleccionado.classList.remove('italic');
-                const marcaSel = [producto.marca, producto.submarca].filter(Boolean).join(' ');
-                els.productoSeleccionado.innerHTML = `<span class="material-symbols-outlined text-blue-400 shrink-0" style="font-size:14px">check_circle</span><span class="min-w-0">${esc(producto.nombre)}${marcaSel ? ' · ' + esc(marcaSel) : ''} · ${esc(formatCurrency(producto.precioVenta))} · Stock ${esc(producto.stockActual ?? '-')}</span>`;
-            } else {
-                els.productoSeleccionado.classList.add('italic');
-                els.productoSeleccionado.textContent = 'Sin producto seleccionado';
-            }
-        }
-        hide(els.productosDropdown);
-    }
-
+    // Cualquier cambio de producto, cliente, entrega o condición deja viejo lo calculado: se descarta y se vuelve a pedir solo.
     function invalidarSimulacion() {
-        const hadResults = !!state.ultimaSimulacion;
         state.ultimaSimulacion = null;
+        state.errorCalculo = false;
         state.opcionSeleccionada = null;
         state.seleccionRow = null;
-        state.bestKey = null;
-        // §13 del pedido: cualquier cambio de contexto (cliente/producto/monto/plan — todo lo
-        // que ya invalida acá la simulación vigente) revalida la excepción: nunca se arrastra
-        // silenciosamente a un contexto distinto al que se pidió.
         resetExcepcion();
-        // COTIZACION-MIVENTA-02: el preview de IVA/alícuotas está atado a la última cotización
-        // guardada (mismos productos/precios) — cualquier cambio que invalide la simulación
-        // también invalida ese cache; se vuelve a pedir la próxima vez que se abra el modal.
+        // El IVA mostrado es de la última cotización guardada: se pide de nuevo al abrir los datos de la factura.
         state.facturaPreview = null;
         state.facturaPreviewCotizacionId = null;
-        if (els.guardar) els.guardar.disabled = true;
         resetGuardado();
-        resetTotalesBar();
-        // Cualquier cambio de contexto invalida un preflight previo — nunca se deja un
-        // bloqueo desactualizado visible tras cambiar algo (no se limpia desde
-        // renderSeleccionBar(): ese mismo método corre en el `finally` de
-        // iniciarConfirmarMiVenta() justo después de mostrar un bloqueo real, y borrarlo ahí
-        // sería un auto-borrado inmediato).
         renderBloqueos([]);
-        // §9: una única acción primaria contextual. "Actualizar cotización" sólo
-        // cuando hubo un resultado que quedó desactualizado por un cambio; en frío
-        // (nunca se simuló) sigue siendo "Simular cotización".
-        setSimularLabel(hadResults ? 'Actualizar cotización' : 'Simular cotización');
+        texto(els.pagosError, '');
+        const hayProductos = state.productos.length > 0;
+        els.totalesBar?.setAttribute('aria-busy', String(hayProductos));
+        els.resultados?.setAttribute('aria-busy', String(hayProductos));
+        if (!hayProductos) {
+            hide(els.resultados);
+            show(els.resultadosVacio);
+        }
         renderSeleccionBar();
-        if (hadResults) setState('pending');
         state.simSeq++;
         programarAutoSimular();
     }
 
-    // Simulación automática: cualquier cambio de contexto que invalida la simulación
-    // (producto, cantidad, descuentos, anticipo, cliente, envío, medios…) vuelve a simular
-    // tras una pausa corta, sin botón. Las ráfagas (tipear un importe) se agrupan.
+    // Las ráfagas (escribir un importe, tocar + varias veces) se agrupan en un solo cálculo.
     let autoSimularTimer = null;
     function programarAutoSimular() {
         clearTimeout(autoSimularTimer);
         if (state.productos.length === 0) return;
         autoSimularTimer = setTimeout(() => {
             if (state.busy) { programarAutoSimular(); return; }
-            simular({ auto: true });
+            simular();
         }, 500);
     }
 
-    // El CTA lleva el ícono del mockup: "sync" cuando actualiza una simulación vigente,
-    // "calculate" cuando simula por primera vez.
-    function simularIcono() {
-        return els.simularLabel?.textContent?.trim().startsWith('Actualizar') ? 'sync' : 'calculate';
-    }
-
-    function setSimularLabel(texto) {
-        if (els.simularLabel) els.simularLabel.textContent = texto;
-        const ico = els.simularIcono;
-        if (ico && !state.busy) ico.textContent = simularIcono();
-    }
-
-    // §16: el cierre del comparador dice qué se eligió y habilita las dos acciones
-    // que siguen. Sin selección válida, Continuar queda deshabilitado — la regla real
-    // no cambia (guardarYPasarAVenta ya exigía simulación válida): sólo se hace
-    // visible en el botón en vez de fallar recién al clickear.
+    /* ---------------------------------------------------------------------
+       Barra: forma elegida y total a cobrar, tal cual los calculó el servidor
+    --------------------------------------------------------------------- */
     function renderSeleccionBar() {
-        renderTotalesEnvio();
-        const row = state.seleccionRow;
-        const hayOpcion = !!(row && row.plan);
-        // VENTA-COTIZACION-EXCEPCION-01: sin selección normal vigente, un plan objetivo para
-        // excepción (§6: nunca reemplaza a una selección válida real) pasa a ofrecer su propia
-        // acción primaria — "Continuar con excepción" en vez de "Continuar con esta opción" —
-        // para no confundir ambos caminos bajo el mismo copy.
-        const excepcion = !hayOpcion ? state.excepcion : null;
-        const sinOpcion = !hayOpcion && !excepcion;
-        // COTIZACION-MIVENTA-01/02: envío ON o facturar ON sin sus modales guardados exigen
-        // completarlos antes de habilitar "Confirmar Mi Venta" (§PRE-FLIGHT: nunca dejar
-        // llegar a un botón habilitado que falla recién después) — "Continuar con wizard"
-        // nunca exige esto, el wizard tradicional recolecta esos datos paso a paso.
-        const envioPendiente = !!(els.tieneEnvio?.checked) && !state.envio;
-        const facturarPendiente = !!(els.facturarCheckbox?.checked) && !state.facturarConfig;
-        if (els.continuar) els.continuar.disabled = sinOpcion || envioPendiente || facturarPendiente;
-        if (els.continuarWizard) {
-            els.continuarWizard.disabled = sinOpcion;
-            els.continuarWizard.hidden = sinOpcion;
-        }
-        if (els.continuarLabel) {
-            els.continuarLabel.textContent = excepcion
-                ? 'Continuar con excepción'
-                : (state.facturarConfig ? 'Confirmar y facturar' : 'Confirmar Mi Venta');
-        }
-        if (!els.seleccionResumen) return;
+        actualizarBotones();
+        renderDesglose();
+        const row = state.seleccionRow?.plan ? state.seleccionRow : null;
+        const excepcion = row ? null : state.excepcion;
+        const plan = row?.plan || (excepcion ? findRowByKey(excepcion.key)?.plan : null);
 
-        if ((envioPendiente || facturarPendiente) && (hayOpcion || excepcion)) {
-            const falta = [envioPendiente && 'el envío', facturarPendiente && 'la facturación'].filter(Boolean).join(' y ');
-            els.seleccionResumen.innerHTML = `
-                <span class="seleccion-resumen__label">Falta completar ${esc(falta)}</span>
-                <span class="seleccion-resumen__valor">Guardá la configuración pendiente para poder confirmar la venta. "Continuar con wizard" sigue disponible.</span>`;
-            return;
-        }
+        texto(els.continuarLabel, esFlujoCreditoPersonal() ? 'Seguir con el crédito'
+            : state.facturarConfig ? 'Cobrar y facturar' : 'Cobrar ahora');
+        // El total del plan ya incluye armado, envío y el recargo o descuento de la forma de pago.
+        texto(els.seleccionTotal, plan ? formatCurrency(plan.total) : '—');
 
-        if (!hayOpcion) {
-            if (excepcion) {
-                els.seleccionResumen.innerHTML = `
-                    <span class="seleccion-resumen__label">Excepción solicitada</span>
-                    <span class="seleccion-resumen__valor">Crédito personal · pendiente de autorización al continuar · Motivo: ${esc(excepcion.motivo)}</span>`;
-                return;
-            }
-            els.seleccionResumen.innerHTML = `
-                <span class="seleccion-resumen__label">Sin opción elegida</span>
-                <span class="seleccion-resumen__valor">Simulá y elegí una alternativa para continuar.</span>`;
-            return;
+        const enUsd = monedaPresupuesto() === 1 && plan?.totalUsd != null ? ` · ${formatUsd(plan.totalUsd)}` : '';
+        if (excepcion) {
+            texto(els.seleccionResumen, `Crédito personal · excepción solicitada${enUsd}`);
+        } else if (row) {
+            const autoriza = esCreditoPersonalMedio(row.opcion.medioPago) && aptitudTone(state.aptitud) === 'requiere-autorizacion';
+            texto(els.seleccionResumen, `${nombreParaResumen(row)} · ${cuotasConValorTexto(plan)}${enUsd}${autoriza ? ' · requiere autorización' : ''}`);
+        } else {
+            texto(els.seleccionResumen, state.productos.length === 0 ? 'Agregá un producto'
+                : state.ultimaSimulacion ? 'Elegí una forma de pago'
+                    : state.errorCalculo ? 'No se pudo calcular' : 'Calculando…');
         }
-
-        // Prioridad absoluta (auditoría UX del usuario, 2026-09-16): antes este resumen
-        // repetía "Medio · N cuotas · Total" sin decir cuánto vale cada cuota ni el
-        // recargo — para entenderlo había que volver a mirar la tabla. Ahora trae los
-        // mismos 4 datos que sostienen la decisión (medio/marca, cuotas y su valor,
-        // total, recargo) sin abrir nada más.
-        const nombre = nombreParaResumen(row);
-        const cuotasTxt = cuotasConValorTexto(row.plan);
-        const r = recargoValor(row.plan);
-        const recargoTxt = `${r > 0 ? '+' : ''}${pct(r)}`;
-        // Crédito personal con autorización pendiente: el resumen lo dice acá también
-        // (§16) — el botón sigue habilitado porque Venta SÍ deja continuar pidiendo
-        // autorización de supervisor; NoApto es el único caso que Venta rechaza.
-        const tone = esCreditoPersonalMedio(row.opcion.medioPago) ? aptitudTone(state.aptitud) : null;
-        const nota = tone === 'requiere-autorizacion'
-            ? ` <span class="rmedio-aptitud rmedio-aptitud--requiere-autorizacion">· Requiere autorización</span>`
-            : tone === 'no-apto'
-                ? ` <span class="rmedio-aptitud rmedio-aptitud--no-apto">· Cliente no apto</span>`
-                : '';
-        // VENTA-ENVIO-TOTAL-01 / COTIZACION-MOCKUP-01: el total de la opción (que ya incluye el
-        // recargo del plan) y el envío (sin recargo) se muestran por separado y se suman en TOTAL A
-        // COBRAR; sin envío guardado el envío es $0,00 y el total a cobrar es el de la opción.
-        const envioSel = importeEnvioActual();
-        els.seleccionResumen.innerHTML = `
-            <span class="seleccion-resumen__label seleccion-resumen__label--ok">Opción seleccionada</span>
-            <span class="seleccion-resumen__valor"><span class="cap-first">${esc(nombre)}</span> · ${esc(cuotasTxt)} · Total <span class="total-display">${formatCurrency(row.plan.total)}</span> · <span class="${r > 0 ? recargoClass(r) : ''}">${esc(recargoTxt)}</span> · Envío <span class="total-display">${formatCurrency(envioSel)}</span> · <strong>Total a cobrar <span id="cotizacion-seleccion-total-a-cobrar" class="total-display">${formatCurrency(Number(row.plan.total) + envioSel)}</span></strong>${nota}</span>`;
     }
 
-    // Para tarjetas, `medioLabel` sólo da el nombre genérico del medio ("Tarjeta
-    // crédito"): la marca real (Visa, Mastercard...) viaja en `plan.plan`, que
-    // CotizacionPagoCalculator arma como "<marca> · <cuotas>". Se reusa el mismo
-    // separador para extraer sólo la marca acá, sin duplicar esa lista en el front.
+    // De la tarjeta interesa la marca: el servidor la manda en plan.plan como «Visa · 3 cuotas».
     function nombreParaResumen(row) {
-        const medio = medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago);
-        if (esTarjetaMedio(row.opcion.medioPago) && row.plan.plan) {
-            const marca = row.plan.plan.split(' · ')[0].trim();
-            if (marca) return marca;
-        }
-        return medio;
+        return (esTarjetaMedio(row.opcion.medioPago) && nombrePlan(row)) || nombreMedio(row.opcion);
     }
 
     function cuotasConValorTexto(plan) {
@@ -798,84 +655,46 @@
             : '1 pago';
     }
 
-    // VENTA-ENVIO-TOTAL-01: importe de envío vigente (0 si no hay envío guardado o no tiene costo;
-    // un envío nunca resta). El backend normaliza igual (VentaMontos.NormalizarImporteEnvio) y es
-    // la fuente persistida: Cotizacion.CostoEnvio → VentaEnvio.CostoEnvio → Venta.TotalACobrar.
-    function importeEnvioActual() {
-        // VENTA-SERVICIOS-01: el envío ya viene resuelto por el servidor y está DENTRO del total.
-        const costo = Number(state.ultimaSimulacion?.importeEnvio);
-        return els.tieneEnvio?.checked && state.envio && Number.isFinite(costo) && costo > 0 ? costo : 0;
-    }
-
+    // El envío se cotiza con su tipo (Ciudad o Rural); el importe lo pone el servidor.
     function hayEnvioGuardado() {
-        return !!(els.tieneEnvio?.checked && state.envio);
+        return !!(els.tieneEnvio?.checked && els.envioTipo?.value);
     }
 
-    // Franja de totales (COTIZACION-MOCKUP-01): SIEMPRE los cinco datos del mockup —
-    // Subtotal · Descuento · Total productos · Envío · TOTAL A COBRAR. Sin envío guardado, Envío es
-    // $0,00 y Total a cobrar coincide con Total productos. El total a cobrar de la franja es antes
-    // de recargos/ajustes del medio de pago elegido (el envío no los recibe); con una opción elegida,
-    // el resumen de selección muestra el total a cobrar final. Sin simulación vigente quedan en "—".
-    function renderTotalesEnvio() {
-        if (!state.ultimaSimulacion) {
-            if (els.armadosImporte) els.armadosImporte.textContent = '—';
-            if (els.envioImporte) els.envioImporte.textContent = '—';
-            if (els.totalACobrar) els.totalACobrar.textContent = '—';
-            return;
-        }
+    // «Ver desglose»: sólo los renglones con importe, de lo que devolvió el servidor.
+    function renderDesglose() {
+        const s = state.ultimaSimulacion;
+        mostrarSi(els.desglose, !!s);
+        if (!s) return;
 
-        // totalBase ya incluye armados y envío; el recargo del medio de pago los alcanza.
-        const base = Number(state.ultimaSimulacion.totalBase) || 0;
-        if (els.armadosImporte) els.armadosImporte.textContent = formatCurrency(Number(state.ultimaSimulacion.totalArmados) || 0);
-        if (els.envioImporte) els.envioImporte.textContent = formatCurrency(importeEnvioActual());
-        if (els.totalACobrar) els.totalACobrar.textContent = formatCurrency(base);
+        texto(els.subtotal, formatCurrency(s.subtotal));
+        const hayDescuento = Number(s.descuentoTotal) > 0;
+        texto(els.descuento, `−${formatCurrency(s.descuentoTotal)}`);
+        texto(els.totalBase, formatCurrency(s.totalProductos ?? s.totalBase));
+        mostrarSi(els.segDescuento, hayDescuento);
+        mostrarSi(els.segTotalBase, hayDescuento);
+        texto(els.armadosImporte, formatCurrency(s.totalArmados));
+        mostrarSi(els.segArmados, Number(s.totalArmados) > 0);
+        texto(els.envioImporte, formatCurrency(s.importeEnvio));
+        mostrarSi(els.segEnvio, hayEnvioGuardado());
+        const ajuste = recargoValor(state.seleccionRow?.plan);
+        texto(els.totalACobrar, formatCurrency(s.totalBase));
+        mostrarSi(els.segTotalACobrar, ajuste !== 0 && Number(s.totalBase) !== Number(s.subtotal));
+        mostrarSi(els.segRecargo, ajuste !== 0);
+        texto(els.recargoEtiqueta, ajuste > 0 ? 'Recargo de la forma de pago' : 'Descuento de la forma de pago');
+        texto(els.recargo, pct(Math.abs(ajuste)));
     }
 
-    // Prioridad 2 (auditoría en vivo, 2026-09-15): vuelve la franja Subtotal/
-    // Descuento/Total base a su estado neutral ("—", sin acento) cada vez que la
-    // simulación vigente deja de ser válida — antes quedaba con el último valor
-    // simulado (o "$0,00" inicial) aunque Productos ya mostrara un subtotal
-    // distinto. No cambia ningún cálculo, sólo la representación.
-    function resetTotalesBar() {
-        if (els.subtotal) els.subtotal.textContent = '—';
-        if (els.descuento) {
-            els.descuento.textContent = '—';
-            els.descuento.classList.remove('text-emerald-400');
-            els.descuento.classList.add('text-white');
-        }
-        if (els.totalBase) els.totalBase.textContent = '—';
-        els.totalesBar?.classList.add('is-pendiente');
-        renderTotalesEnvio();
-    }
-
-    // Vuelve a las acciones de pre-guardado (Simular/Guardar) y descarta el
-    // vínculo con la cotización persistida: tras editar, hay que re-simular y
-    // re-guardar para que "Pasar a venta" refleje los cambios.
+    // Lo guardado ya no es lo que se ve: hay que guardar otra vez.
     function resetGuardado() {
         if (state.cotizacionGuardadaId === null) return;
         state.cotizacionGuardadaId = null;
         state.cotizacionGuardadaClienteId = null;
-        hide(els.accionesPost);
-        show(els.accionesPre);
-    }
-
-    function mostrarAccionesPostGuardado(data) {
-        if (els.verGuardada && data?.detalleUrl) els.verGuardada.href = data.detalleUrl;
-        hide(els.accionesPre);
-        show(els.accionesPost);
+        clearFeedback();
     }
 
     async function agregarProducto(producto, cantidad) {
-        if (!producto?.id) {
-            showFeedback('Seleccioná un producto válido.', 'warning');
-            return;
-        }
-
-        const qty = parsePositiveInt(cantidad);
-        if (!qty) {
-            showFeedback('La cantidad debe ser mayor a cero.', 'warning');
-            return;
-        }
+        if (!producto?.id) return;
+        const qty = parsePositiveInt(cantidad) || 1;
 
         const requiereNumeroSerie = !!producto.requiereNumeroSerie;
         const unidadesEnStock = Number(producto.unidadesEnStock) || 0;
@@ -901,10 +720,39 @@
 
         if (requiereNumeroSerie || unidadesEnStock > 0) cargarUnidadesParaProducto(Number(producto.id));
 
+        if (els.productoBuscar) {
+            els.productoBuscar.value = '';
+            quitarError(els.productoBuscar);
+            cerrarLista(els.productoBuscar, els.productosDropdown);
+        }
         invalidarSimulacion();
-        setProductoSeleccionado(null);
-        clearFeedback();
         renderProductos();
+    }
+
+    function cerrarLista(input, lista) {
+        hide(lista);
+        input?.setAttribute('aria-expanded', 'false');
+    }
+
+    function abrirLista(input, lista, opciones, vacio) {
+        if (!opciones.length) {
+            const aviso = document.createElement('p');
+            aviso.className = 'cotz-nota';
+            aviso.textContent = vacio;
+            opciones = [aviso];
+        }
+        lista.replaceChildren(...opciones);
+        show(lista);
+        input?.setAttribute('aria-expanded', 'true');
+    }
+
+    function opcionDeLista(html, alElegir) {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'dropdown-item';
+        boton.innerHTML = html;
+        boton.addEventListener('click', alElegir);
+        return boton;
     }
 
     async function buscarProductos() {
@@ -922,9 +770,7 @@
         }
     }
 
-    // Semáforo de stock del buscador: mismo criterio que la venta y que Dashboard
-    // (sin stock en rojo, en o por debajo del mínimo en ámbar). Acá importa más que
-    // en la venta porque el cotizador lista también productos sin stock.
+    // Mismo criterio de stock que la venta: sin stock, o en el mínimo o por debajo. El cotizador también lista lo que no tiene stock.
     const UMBRAL_STOCK_BAJO_SIN_MINIMO = 3;
 
     function calcularEstadoStock(producto) {
@@ -941,44 +787,28 @@
         return { estado: 'ok', etiqueta: '' };
     }
 
-    function renderDropdownProductos(productos, emptyMessage) {
+    function renderDropdownProductos(productos, vacio) {
         if (!els.productosDropdown) return;
-        els.productosDropdown.replaceChildren();
-
-        if (!productos.length) {
-            const item = document.createElement('div');
-            item.className = 'dropdown-item text-sm text-slate-500';
-            item.textContent = emptyMessage || 'Sin resultados.';
-            els.productosDropdown.appendChild(item);
-            show(els.productosDropdown);
-            els.productoBuscar?.setAttribute('aria-expanded', 'true');
-            return;
-        }
-
-        productos
+        const opciones = productos
             .sort((a, b) => Number(b.codigoExacto) - Number(a.codigoExacto) || normalize(a.nombre).localeCompare(normalize(b.nombre)))
-            .forEach(producto => {
-                const marcaTexto = [producto.marca, producto.submarca].filter(Boolean).join(' ');
-                const estadoStock = calcularEstadoStock(producto);
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'dropdown-item cotz-producto-opcion flex w-full items-start justify-between gap-3 text-left';
-                button.dataset.estadoStock = estadoStock.estado;
-                button.innerHTML = `
-                    <span class="min-w-0">
-                        <span class="block text-sm font-medium text-white truncate-1">${esc(producto.nombre)}</span>
-                        <span class="block text-[11px] text-slate-500">${esc(producto.codigo || `ID ${producto.id}`)} · ${esc(marcaTexto || 'Sin marca')} · ${esc(producto.categoria || 'Sin categoría')}</span>
-                        ${estadoStock.etiqueta ? `<span class="cotz-producto-opcion__badge">${esc(estadoStock.etiqueta)}</span>` : ''}
-                        ${producto.descripcion ? `<span class="block text-[11px] text-slate-400 truncate-1">${esc(producto.descripcion)}</span>` : ''}
-                        ${producto.caracteristicasResumen ? `<span class="block text-[11px] text-slate-500 truncate-1">${esc(producto.caracteristicasResumen)}</span>` : ''}
-                    </span>
-                    <span class="shrink-0 text-right text-xs font-semibold text-slate-300 total-display">${formatCurrency(producto.precioVenta)}</span>`;
-                button.addEventListener('click', () => agregarProducto(producto, 1));
-                els.productosDropdown.appendChild(button);
+            .map(producto => {
+                const stock = calcularEstadoStock(producto);
+                const detalle = [producto.codigo || `ID ${producto.id}`, [producto.marca, producto.submarca].filter(Boolean).join(' '), producto.categoria]
+                    .filter(Boolean).join(' · ');
+                const boton = opcionDeLista(`
+                    <span><strong>${esc(producto.nombre)}</strong>
+                        <span class="cotz-nota">${esc(detalle)}</span>
+                        ${producto.caracteristicasResumen ? `<span class="cotz-nota">${esc(producto.caracteristicasResumen)}</span>` : ''}
+                        ${stock.etiqueta ? `<span class="badge-erp ${stock.estado === 'sin-stock' ? 'badge-erp-danger' : 'badge-erp-warning'}">${esc(stock.etiqueta)}</span>` : ''}</span>
+                    <span class="total-display">${formatCurrency(producto.precioVenta)}</span>`, () => {
+                    agregarProducto(producto, 1);
+                    // En una pantalla táctil volver al buscador abriría otra vez el teclado.
+                    if (!window.matchMedia?.('(pointer: coarse)').matches) els.productoBuscar?.focus();
+                });
+                boton.dataset.estadoStock = stock.estado;
+                return boton;
             });
-
-        show(els.productosDropdown);
-        els.productoBuscar?.setAttribute('aria-expanded', 'true');
+        abrirLista(els.productoBuscar, els.productosDropdown, opciones, vacio || 'No encontramos productos con ese texto.');
     }
 
     // Aviso periódico "actualizar datos del cliente": el servidor decide (configuración global);
@@ -1001,92 +831,38 @@
         } catch { /* aviso accesorio */ }
     }
 
-    // El cliente afecta el resultado real (RequiereCliente, Crédito personal): un
-    // cambio de cliente invalida la simulación vigente igual que producto/
-    // descuento/anticipo/medios (item 30 del lote).
-    // L7 (tanda de dólares): el aviso de «falta cliente» salía solo en el topbar, a una pantalla del botón que lo
-    // pedía. Además del aviso, se marca el buscador, se lo lleva a la vista con el foco y su ayuda pasa a decir qué falta.
-    function marcarClienteRequerido(mensaje) {
-        const input = els.clienteBuscar;
-        if (!input || state.clienteSeleccionado) return;
-        input.setAttribute('aria-invalid', 'true');
-        const ayuda = els.clienteVacioHint;
-        if (ayuda) {
-            if (!ayuda.dataset.textoOriginal) ayuda.dataset.textoOriginal = ayuda.textContent.trim();
-            ayuda.textContent = mensaje;
-            ayuda.classList.add('cliente-buscador__help--alerta');
-            if (!ayuda.id) ayuda.id = 'cotizacion-cliente-ayuda';
-            input.setAttribute('aria-describedby', ayuda.id);
-        }
-        const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        input.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
-        input.focus({ preventScroll: true });
+    /* ---------------------------------------------------------------------
+       Cliente
+    --------------------------------------------------------------------- */
+    function nombreCompleto(cliente) {
+        return cliente.apellido && cliente.nombre
+            ? `${cliente.apellido}, ${cliente.nombre}`
+            : (cliente.display || cliente.apellido || cliente.nombre || '');
     }
 
-    function limpiarClienteRequerido() {
-        els.clienteBuscar?.removeAttribute('aria-invalid');
-        const ayuda = els.clienteVacioHint;
-        if (ayuda?.dataset.textoOriginal) {
-            ayuda.textContent = ayuda.dataset.textoOriginal;
-            ayuda.classList.remove('cliente-buscador__help--alerta');
-        }
-    }
-
+    // El cliente cambia el resultado (crédito personal), así que elegirlo o sacarlo vuelve a calcular.
     function setCliente(cliente) {
         state.clienteSeleccionado = cliente;
-        limpiarClienteRequerido();
+        [els.clienteBuscar, els.nombreLibre, els.dniLibre, els.telefonoLibre].forEach(quitarError);
         if (els.clienteId) els.clienteId.value = cliente?.id || '';
-        if (els.clienteBuscar) {
-            els.clienteBuscar.value = cliente?.display || '';
-            els.clienteBuscar.setAttribute('aria-expanded', 'false');
-        }
-        hide(els.clientesDropdown);
+        if (els.clienteBuscar) els.clienteBuscar.value = '';
+        cerrarLista(els.clienteBuscar, els.clientesDropdown);
+        // Los datos de entrega eran del cliente anterior: pasan a ser los del nuevo.
+        completarEnvioConCliente({ reemplazar: true });
         invalidarSimulacion();
         avisarActualizacionDatosCliente(cliente);
 
-        // COTIZACION-MIVENTA-01 (§CAMBIOS DE CONTEXTO del pedido): los datos de envío
-        // guardados están atados al cliente que estaba seleccionado (destinatario/domicilio
-        // salían de ahí) — un cambio de cliente nunca debe arrastrarlos silenciosamente a
-        // otro contexto. El checkbox vuelve a OFF; si el usuario todavía quiere envío,
-        // reabre el modal con los datos del nuevo cliente.
-        if (state.envio) {
-            state.envio = null;
-            if (els.tieneEnvio) els.tieneEnvio.checked = false;
-            renderResumenEnvio();
+        if (cliente) {
+            texto(els.clienteNombre, nombreCompleto(cliente));
+            texto(els.clienteDoc, `${cliente.tipoDocumento || 'DNI'} ${formatDocumento(cliente.numeroDocumento)}`);
         }
-
-        if (!cliente) {
-            hide(els.clienteSeleccionado);
-            // "Cambiar" sólo tiene sentido con un cliente elegido (§5): con el buscador
-            // visible sería una segunda forma de hacer lo mismo.
-            hide(els.limpiarCliente);
-            show(els.clienteBuscador);
-            show(els.clienteVacioHint);
-            show(els.contactoLibre);
-            evaluarAptitudCredito();
-            return;
-        }
-
-        // Nombre sin el sufijo "- DNI: ..." que ya trae cliente.display (pensado para
-        // desambiguar en el buscador/dropdown, no para la card dedicada de abajo, que
-        // ya muestra el documento en su propia línea): antes el DNI aparecía dos
-        // veces y era lo que más empujaba el truncamiento del nombre a "miñana,
-        // alan - DNI: 35…" (COTIZACION-SIMULAR-REDESIGN-VISUAL-POLISH-01).
-        if (els.clienteNombre) {
-            els.clienteNombre.textContent = (cliente.apellido && cliente.nombre)
-                ? `${cliente.apellido}, ${cliente.nombre}`
-                : (cliente.display || `${cliente.nombre} ${cliente.apellido}`);
-        }
-        if (els.clienteDoc) els.clienteDoc.textContent = `${cliente.tipoDocumento || 'DNI'} ${formatDocumento(cliente.numeroDocumento)}`;
-        if (els.clienteAvatar) els.clienteAvatar.textContent = initialsFrom(cliente.nombre, cliente.apellido);
-        // Con cliente seleccionado la card de abajo es la única representación
-        // (antes nombre/DNI se repetían en el buscador y en la card) — item 23.
-        hide(els.clienteBuscador);
-        hide(els.clienteVacioHint);
-        hide(els.contactoLibre);
-        show(els.clienteSeleccionado);
-        show(els.limpiarCliente);
+        mostrarSi(els.clienteSeleccionado, cliente);
+        mostrarSi(els.limpiarCliente, cliente);
+        mostrarSi(els.clienteBuscador, !cliente);
+        mostrarSi(els.contactoLibre, !cliente);
         evaluarAptitudCredito();
+        // El control que se tocó dejó de estar: el foco sigue en su reemplazo.
+        if (document.activeElement === document.body) (cliente ? els.limpiarCliente : els.clienteBuscar)?.focus({ preventScroll: true });
     }
 
     async function buscarClientes() {
@@ -1104,40 +880,13 @@
         }
     }
 
-    function renderDropdownClientes(clientes, emptyMessage) {
+    function renderDropdownClientes(clientes, vacio) {
         if (!els.clientesDropdown) return;
-        els.clientesDropdown.replaceChildren();
-
-        if (!clientes.length) {
-            const item = document.createElement('div');
-            item.className = 'dropdown-item text-sm text-slate-500';
-            item.textContent = emptyMessage || 'Sin resultados.';
-            els.clientesDropdown.appendChild(item);
-            show(els.clientesDropdown);
-            els.clienteBuscar?.setAttribute('aria-expanded', 'true');
-            return;
-        }
-
-        clientes.forEach(cliente => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'dropdown-item block w-full text-left';
-            // Nombre + documento en líneas separadas (mismo criterio que la ficha de
-            // Cliente ya seleccionado, item 10 del rework): cliente.display trae
-            // "Apellido, Nombre - DNI: ..." pensado para exportar/listar, no para una
-            // fila de dropdown que ya separa el documento en su propia línea.
-            const nombreDropdown = (cliente.nombre || cliente.apellido)
-                ? `${cliente.nombre} ${cliente.apellido}`.trim()
-                : (cliente.display || 'Cliente');
-            button.innerHTML = `
-                <span class="block text-sm font-medium text-white truncate-1">${esc(nombreDropdown)}</span>
-                <span class="block text-[11px] text-slate-500 font-mono">${esc(cliente.tipoDocumento || 'DNI')} ${esc(formatDocumento(cliente.numeroDocumento))}</span>`;
-            button.addEventListener('click', () => setCliente(cliente));
-            els.clientesDropdown.appendChild(button);
-        });
-
-        show(els.clientesDropdown);
-        els.clienteBuscar?.setAttribute('aria-expanded', 'true');
+        const opciones = clientes.map(cliente => opcionDeLista(`
+                <span><strong>${esc(nombreCompleto(cliente) || 'Cliente')}</strong>
+                    <span class="cotz-nota">${esc(cliente.tipoDocumento || 'DNI')} ${esc(formatDocumento(cliente.numeroDocumento))}</span></span>`,
+            () => setCliente(cliente)));
+        abrirLista(els.clienteBuscar, els.clientesDropdown, opciones, vacio || 'No encontramos clientes con ese texto.');
     }
 
     function buildRequest() {
@@ -1164,7 +913,7 @@
                 productoUnidadId: p.productoUnidadId || null
             })),
             // Envío Ciudad/Rural: el importe sale de la tabla global en el servidor, no de acá.
-            tipoEnvio: hayEnvioGuardado() ? (state.envio.tipoEnvio || null) : null,
+            tipoEnvio: hayEnvioGuardado() ? parseInt(els.envioTipo.value, 10) : null,
             // Fase 4.9: moneda del presupuesto (0 = pesos, 1 = dólares). El servidor calcula con la cotización vigente.
             monedaComercial: monedaPresupuesto()
         };
@@ -1176,19 +925,18 @@
         return request;
     }
 
-    async function simular(opts) {
-        const auto = opts?.auto === true;
+    function mostrarErroresDeCalculo(data) {
+        showFeedback((data.errores || []).join(' ') || 'No se pudo calcular con estos datos. Revisalos.', 'error');
+    }
+
+    async function simular() {
         clearTimeout(autoSimularTimer);
         clearFeedback();
-        if (state.productos.length === 0) {
-            if (!auto) showFeedback('Agrega al menos un producto para simular.', 'warning');
-            return;
-        }
+        if (state.productos.length === 0) return;
 
         const seq = state.simSeq;
+        state.errorCalculo = false;
         setBusy(true);
-        els.totalesBar?.setAttribute('aria-busy', 'true');
-        els.resultados?.setAttribute('aria-busy', 'true');
         try {
             const data = await fetchJson(urls.simular, {
                 method: 'POST',
@@ -1198,241 +946,153 @@
                 },
                 body: JSON.stringify(buildRequest())
             });
-            // El contexto cambió mientras se calculaba: el resultado ya no aplica; la
-            // invalidación que lo causó ya programó una nueva simulación.
+            // Algo cambió mientras se calculaba: ese cambio ya programó otro cálculo.
             if (seq !== state.simSeq) return;
             state.ultimaSimulacion = data;
             state.opcionSeleccionada = null;
             renderResultado(data);
-            // El monto financiable recién es real después de simular (antes es sólo un
-            // preview bruto de precios de lista) — re-evalúa aptitud con el total base
-            // definitivo cuando ya hay cliente seleccionado (no dispara si no lo hay).
             evaluarAptitudCredito();
-            if (data.exitoso === false) {
-                setState('error');
-                showFeedback('La simulación devolvió observaciones que requieren revisión.', 'warning');
-            } else {
-                setState('simulated');
-                if (!auto) showFeedback('Cotización simulada correctamente.', 'ok');
-            }
+            if (data.exitoso === false) mostrarErroresDeCalculo(data);
         } catch (error) {
             if (seq !== state.simSeq) return;
-            setState('error');
-            showFeedback(error.message || 'No se pudo simular la cotización.', 'error');
+            state.errorCalculo = true;
+            showFeedback(esErrorTecnico(error) ? 'No se pudo calcular el total. Revisá la conexión.' : error.message, 'error',
+                [{ texto: 'Volver a intentar', alPulsar: () => simular() }]);
         } finally {
             setBusy(false);
-            els.totalesBar?.removeAttribute('aria-busy');
-            els.resultados?.removeAttribute('aria-busy');
-        }
-    }
-
-    /* ---------------------------------------------------------------------
-       COTIZACION-MIVENTA-01 (POC "Mi Venta"): Envío a domicilio (modal real) y
-       Facturar. Mismos campos reales de VentaEnvio/VentaEnvioViewModel que ya usa el
-       paso Envío de Venta/Create — nada inventado. El detalle sólo viaja al backend
-       al confirmar la venta (CotizacionConversionRequest.Envio*), igual que motivo de
-       excepción: la Cotización sólo persiste la intención (TieneEnvio bool).
-    --------------------------------------------------------------------- */
-    const ENVIO_CAMPOS = ['envioDestinatario', 'envioDomicilio', 'envioTelefono', 'envioLocalidad',
-        'envioProvincia', 'envioCp', 'envioTransportista', 'envioTipo', 'envioFecha', 'envioObservaciones'];
-
-    function renderResumenEnvio() {
-        if (state.envio) {
-            show(els.envioResumen);
-            if (els.envioResumenTexto) {
-                const tipo = enviosDisponibles.find(e => e.tipo === state.envio.tipoEnvio);
-                const precio = tipo ? ` ${formatCurrency(tipo.precio).replace(/,00$/, '')}` : '';
-                els.envioResumenTexto.textContent = `${tipo ? tipo.nombre + ' ·' + precio + ' · ' : ''}${state.envio.destinatario} · ${state.envio.domicilio}`;
+            if (seq === state.simSeq) {
+                els.totalesBar?.removeAttribute('aria-busy');
+                els.resultados?.removeAttribute('aria-busy');
+                renderSeleccionBar();
             }
-        } else {
-            hide(els.envioResumen);
         }
     }
 
-    // Sólo completa lo que el operador todavía no tocó (mismo criterio que
-    // venta-envio.js en Venta/Create: no pisa lo ya tipeado).
-    function precargarEnvioDesdeCliente() {
-        const c = state.clienteSeleccionado;
-        if (!c) return;
-        if (els.envioDestinatario && !els.envioDestinatario.value.trim()) {
-            const nombre = `${c.apellido || ''}, ${c.nombre || ''}`.replace(/^,\s*/, '').replace(/,\s*$/, '').trim();
-            els.envioDestinatario.value = nombre || c.display || '';
-        }
-        if (els.envioDomicilio && !els.envioDomicilio.value.trim()) els.envioDomicilio.value = c.domicilio || '';
-        if (els.envioTelefono && !els.envioTelefono.value.trim()) els.envioTelefono.value = c.telefono || '';
-        if (els.envioLocalidad && !els.envioLocalidad.value.trim()) els.envioLocalidad.value = c.localidad || '';
-        if (els.envioProvincia && !els.envioProvincia.value.trim()) els.envioProvincia.value = c.provincia || '';
-        if (els.envioCp && !els.envioCp.value.trim()) els.envioCp.value = c.codigoPostal || '';
-    }
-
-    // Ciudad/Rural con su precio global fijo; el operador no tipea importes.
-    function poblarTiposEnvio() {
-        if (!els.envioTipo || els.envioTipo.dataset.poblado === '1') return;
-        const precioCorto = (n) => formatCurrency(n).replace(/,00$/, '');
-        enviosDisponibles.forEach(e => {
-            const opt = document.createElement('option');
-            opt.value = String(e.tipo);
-            opt.textContent = `${e.nombre} · ${precioCorto(e.precio)}`;
-            els.envioTipo.appendChild(opt);
-        });
-        els.envioTipo.dataset.poblado = '1';
-    }
-
-    function abrirModalEnvio() {
-        poblarTiposEnvio();
-        hide(els.envioDestinatarioError);
-        hide(els.envioDomicilioError);
-        hide(els.envioTipoError);
-        if (state.envio) {
-            if (els.envioDestinatario) els.envioDestinatario.value = state.envio.destinatario || '';
-            if (els.envioDomicilio) els.envioDomicilio.value = state.envio.domicilio || '';
-            if (els.envioTelefono) els.envioTelefono.value = state.envio.telefono || '';
-            if (els.envioLocalidad) els.envioLocalidad.value = state.envio.localidad || '';
-            if (els.envioProvincia) els.envioProvincia.value = state.envio.provincia || '';
-            if (els.envioCp) els.envioCp.value = state.envio.codigoPostal || '';
-            if (els.envioTransportista) els.envioTransportista.value = state.envio.transportista || '';
-            if (els.envioTipo) els.envioTipo.value = state.envio.tipoEnvio ? String(state.envio.tipoEnvio) : '';
-            if (els.envioFecha) els.envioFecha.value = state.envio.fechaProgramada || '';
-            if (els.envioObservaciones) els.envioObservaciones.value = state.envio.observaciones || '';
-        } else {
-            ENVIO_CAMPOS.forEach(k => { if (els[k]) els[k].value = ''; });
-            precargarEnvioDesdeCliente();
-        }
-        window.openModal?.('modal-envio');
-    }
-
-    function guardarModalEnvio() {
-        const destinatario = els.envioDestinatario?.value.trim() || '';
-        const domicilio = els.envioDomicilio?.value.trim() || '';
-        let valido = true;
-        if (!destinatario) {
-            if (els.envioDestinatarioError) { els.envioDestinatarioError.textContent = 'El destinatario es obligatorio.'; show(els.envioDestinatarioError); }
-            valido = false;
-        } else {
-            hide(els.envioDestinatarioError);
-        }
-        if (!domicilio) {
-            if (els.envioDomicilioError) { els.envioDomicilioError.textContent = 'El domicilio es obligatorio.'; show(els.envioDomicilioError); }
-            valido = false;
-        } else {
-            hide(els.envioDomicilioError);
-        }
-        const tipoEnvio = els.envioTipo?.value ? parseInt(els.envioTipo.value, 10) : null;
-        if (!tipoEnvio) {
-            if (els.envioTipoError) { els.envioTipoError.textContent = 'Seleccioná el tipo de envío (Ciudad o Rural).'; show(els.envioTipoError); }
-            valido = false;
-        } else {
-            hide(els.envioTipoError);
-        }
-        if (!valido) return;
-
-        state.envio = {
-            destinatario,
-            domicilio,
-            telefono: els.envioTelefono?.value.trim() || null,
-            localidad: els.envioLocalidad?.value.trim() || null,
-            provincia: els.envioProvincia?.value.trim() || null,
-            codigoPostal: els.envioCp?.value.trim() || null,
-            transportista: els.envioTransportista?.value.trim() || null,
-            tipoEnvio,
-            fechaProgramada: els.envioFecha?.value || null,
-            observaciones: els.envioObservaciones?.value.trim() || null
-        };
-        if (els.tieneEnvio) els.tieneEnvio.checked = true;
-        renderResumenEnvio();
-        window.closeModal?.('modal-envio');
-        // El envío cambia el total (y el recargo del plan): hay que volver a simular.
-        invalidarSimulacion();
-    }
-
-    // Si cancela sin haber guardado nunca una configuración válida, el checkbox
-    // vuelve a OFF (comportamiento pedido explícitamente) — con una ya guardada,
-    // cancelar sólo descarta la edición en curso.
-    function cancelarModalEnvio() {
-        window.closeModal?.('modal-envio');
-        if (!state.envio && els.tieneEnvio) els.tieneEnvio.checked = false;
+    // Sin red el mensaje es del navegador («Failed to fetch») y sin cuerpo JSON es «HTTP 500»: ninguno sirve para seguir.
+    function esErrorTecnico(error) {
+        return !error.message || error instanceof TypeError || /^HTTP \d+$/.test(error.message);
     }
 
     /* ---------------------------------------------------------------------
-       COTIZACION-MIVENTA-02: "Facturar al confirmar" — mismo patrón que Envío
-       (checkbox → modal real → guardar config → resumen compacto → Editar), pero el
-       modal reutiliza EXACTAMENTE el partial de Venta/Details (_FacturaCamposEmision) y
-       el preview de Subtotal/IVA/alícuotas se pide al backend (mismo cálculo que
-       ConvertirAVentaAsync) — nunca se recalcula IVA en este archivo. La factura NUNCA
-       se emite acá: sólo se guarda la intención (state.facturarConfig) hasta que
-       "Confirmar Mi Venta"/"Confirmar y facturar" la use al convertir.
+       Entrega: los datos del envío se completan en la página y viajan al crear la venta (VentaEnvio); la cotización sólo guarda el tipo
+    --------------------------------------------------------------------- */
+    function precioCorto(n) { return formatCurrency(n).replace(/,00$/, ''); }
+
+    function poblarTiposEnvio() {
+        if (!els.envioTipo) return;
+        enviosDisponibles.forEach(e => els.envioTipo.add(new Option(`${e.nombre} · ${precioCorto(e.precio)}`, String(e.tipo))));
+        if (enviosDisponibles.length === 1) els.envioTipo.value = String(enviosDisponibles[0].tipo);
+    }
+
+    // Completa los datos de entrega con los del cliente. Sin «reemplazar» no pisa lo que ya se escribió.
+    function completarEnvioConCliente({ reemplazar = false } = {}) {
+        const c = state.clienteSeleccionado;
+        [
+            [els.envioDestinatario, c && nombreCompleto(c)],
+            [els.envioDomicilio, c?.domicilio],
+            [els.envioTelefono, c?.telefono],
+            [els.envioLocalidad, c?.localidad],
+            [els.envioProvincia, c?.provincia],
+            [els.envioCp, c?.codigoPostal]
+        ].forEach(([campo, valor]) => {
+            if (!campo || (!reemplazar && campo.value.trim())) return;
+            campo.value = valor || '';
+            if (campo.value) quitarError(campo);
+        });
+    }
+
+    function alCambiarEntrega() {
+        const conEnvio = els.tieneEnvio.checked;
+        mostrarSi(els.envio, conEnvio);
+        if (conEnvio) completarEnvioConCliente();
+        else [els.envioTipo, els.envioDestinatario, els.envioDomicilio].forEach(quitarError);
+        // Sin el tipo todavía no hay nada nuevo que calcular.
+        if (els.envioTipo?.value) invalidarSimulacion();
+    }
+
+    function datosDeEnvio() {
+        const valor = (campo) => campo?.value.trim() || null;
+        return hayEnvioGuardado() ? {
+            envioDestinatario: valor(els.envioDestinatario),
+            envioDomicilio: valor(els.envioDomicilio),
+            envioTelefono: valor(els.envioTelefono),
+            envioLocalidad: valor(els.envioLocalidad),
+            envioProvincia: valor(els.envioProvincia),
+            envioCodigoPostal: valor(els.envioCp),
+            envioTransportista: valor(els.envioTransportista),
+            envioFechaProgramada: els.envioFecha?.value || null,
+            envioObservaciones: valor(els.envioObservaciones)
+        } : {};
+    }
+
+    // «Más opciones» cerrado dice qué tiene cargado.
+    function renderResumenCondiciones() {
+        const numero = (campo) => parseNonNegativeDecimal(campo?.value) || 0;
+        const partes = [];
+        const pctGral = numero(els.descuentoGralPct), importeGral = numero(els.descuentoGralImporte);
+        if (pctGral > 0) partes.push(`Descuento ${pct(pctGral)}`);
+        if (importeGral > 0) partes.push(`Descuento ${precioCorto(importeGral)}`);
+        if (numero(els.anticipo) > 0) partes.push(`Anticipo ${precioCorto(numero(els.anticipo))}`);
+        if (els.fechaVencimiento?.value) partes.push(`Vence el ${els.fechaVencimiento.value.split('-').reverse().join('/')}`);
+        if (els.observaciones?.value.trim()) partes.push('Con notas');
+        if (monedaPresupuesto() === 1) partes.push('En dólares');
+        texto(els.condicionesResumen, partes.join(' · '));
+        mostrarSi(els.descuentosAmbos, pctGral > 0 && importeGral > 0);
+    }
+
+    /* ---------------------------------------------------------------------
+       Facturar al cobrar: tildar abre los datos de la factura (mismo parcial que Venta/Details). El IVA lo calcula el servidor con la
+       cotización guardada (/conversion/factura-preview) y la factura se emite recién al cobrar.
     --------------------------------------------------------------------- */
     function renderResumenFacturar() {
-        if (state.facturarConfig) {
-            show(els.facturarResumen);
-            if (els.facturarResumenTexto) {
-                const partes = [`Factura ${state.facturarConfig.tipo}`];
-                if (state.facturarConfig.puntoVenta) partes.push(`PV ${state.facturarConfig.puntoVenta}`);
-                els.facturarResumenTexto.textContent = partes.join(' · ');
-            }
-        } else {
-            hide(els.facturarResumen);
-        }
+        mostrarSi(els.facturarResumen, state.facturarConfig);
+        if (!state.facturarConfig) return;
+        const { tipo, puntoVenta } = state.facturarConfig;
+        texto(els.facturarResumenTexto, `Factura ${tipo}${puntoVenta ? ` · Punto de venta ${puntoVenta}` : ''}`);
     }
 
     function renderPreviewFactura(preview) {
-        if (els.facturaSubtotal) els.facturaSubtotal.textContent = formatCurrency(preview.subtotal);
-        if (els.facturaIva) els.facturaIva.textContent = formatCurrency(preview.iva);
-        if (els.facturaTotal) els.facturaTotal.textContent = formatCurrency(preview.total);
-        // VENTA-SERVICIOS-01: armados y envío integran el total del comprobante (el preview los trae);
-        // ya no hay un "cobro aparte" que explicar.
-        els.facturaResumenComercial?.classList.add('hidden');
+        texto(els.facturaSubtotal, formatCurrency(preview.subtotal));
+        texto(els.facturaIva, formatCurrency(preview.iva));
+        texto(els.facturaTotal, formatCurrency(preview.total));
+        // Armados y envío integran el total del comprobante: no hay un cobro aparte que explicar.
+        hide(els.facturaResumenComercial);
         const alicuotas = preview.resumenAlicuotas || [];
-        if (els.facturaAlicuotasSection) els.facturaAlicuotasSection.classList.toggle('hidden', alicuotas.length === 0);
-        if (els.facturaAlicuotasTbody) {
-            els.facturaAlicuotasTbody.replaceChildren();
-            alicuotas.forEach(item => {
-                const tr = document.createElement('tr');
-                tr.className = 'text-slate-300';
-                tr.innerHTML = `
-                    <td class="py-2 pr-3">
-                        <p class="font-bold text-white">${esc(item.alicuotaIVANombre)}</p>
-                        <p class="text-[10px] text-slate-500">${esc(Number(item.porcentajeIVA).toFixed(2))}%</p>
-                    </td>
-                    <td class="px-2 py-2 text-right font-semibold">${formatCurrency(item.baseImponible)}</td>
-                    <td class="px-2 py-2 text-right font-semibold">${formatCurrency(item.iva)}</td>
-                    <td class="py-2 pl-3 text-right font-black text-white">${formatCurrency(item.total)}</td>`;
-                els.facturaAlicuotasTbody.appendChild(tr);
-            });
-        }
+        mostrarSi(els.facturaAlicuotasSection, alicuotas.length > 0);
+        els.facturaAlicuotasTbody?.replaceChildren(...alicuotas.map(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="py-2 pr-3">${esc(item.alicuotaIVANombre)} (${esc(pct(Number(item.porcentajeIVA)))})</td>
+                <td class="px-2 py-2 text-right">${formatCurrency(item.baseImponible)}</td>
+                <td class="px-2 py-2 text-right">${formatCurrency(item.iva)}</td>
+                <td class="py-2 pl-3 text-right">${formatCurrency(item.total)}</td>`;
+            return tr;
+        }));
     }
 
-    // El preview de IVA/alícuotas (GET /conversion/factura-preview) necesita una cotización
-    // persistida con los mismos snapshots que usará la Venta real — se guarda primero si
-    // todavía no existe (igual criterio que ya usa "Confirmar Mi Venta" antes de convertir).
     async function abrirModalFacturar() {
-        clearFeedback();
-        if (!state.cotizacionGuardadaId) {
-            // La misma cotización que después usa «Confirmar Mi Venta» (no una segunda).
-            const data = await guardarParaContinuar();
-            if (!data) {
-                if (els.facturarCheckbox) els.facturarCheckbox.checked = false;
-                return;
-            }
+        const listo = await listoPara({}) && (state.cotizacionGuardadaId || await guardarParaContinuar());
+        if (!listo) {
+            if (els.facturarCheckbox) els.facturarCheckbox.checked = !!state.facturarConfig;
+            return;
         }
 
         if (els.facturaTipo) els.facturaTipo.value = state.facturarConfig?.tipo || 'B';
         if (els.facturaPuntoVenta) els.facturaPuntoVenta.value = state.facturarConfig?.puntoVenta || '';
         if (els.facturaFecha) els.facturaFecha.value = state.facturarConfig?.fechaEmision || hoyComercialIso();
 
-        if (state.facturaPreview && state.facturaPreviewCotizacionId === state.cotizacionGuardadaId) {
-            renderPreviewFactura(state.facturaPreview);
-        } else {
+        if (!state.facturaPreview || state.facturaPreviewCotizacionId !== state.cotizacionGuardadaId) {
             try {
-                const preview = await fetchJson(`${urls.convertirBase}/${state.cotizacionGuardadaId}/conversion/factura-preview`);
-                state.facturaPreview = preview;
+                state.facturaPreview = await fetchJson(`${urls.convertirBase}/${state.cotizacionGuardadaId}/conversion/factura-preview`);
                 state.facturaPreviewCotizacionId = state.cotizacionGuardadaId;
-                renderPreviewFactura(preview);
             } catch (error) {
-                showFeedback(error.message || 'No se pudo calcular el preview de facturación.', 'error');
+                state.facturaPreview = null;
+                showFeedback(esErrorTecnico(error) ? 'No se pudo calcular el IVA de la factura.' : error.message, 'error');
             }
         }
-
+        if (state.facturaPreview) renderPreviewFactura(state.facturaPreview);
+        // Mientras guardaba, la casilla perdió el foco si se la tocó con el teclado: el diálogo lo devuelve ahí.
+        devolverFoco(els.facturarCheckbox);
         window.openModal?.('modal-facturar-config');
     }
 
@@ -1448,82 +1108,61 @@
         renderSeleccionBar();
     }
 
-    // Mismo criterio que Envío: sin configuración guardada nunca, cancelar apaga el checkbox;
-    // con una ya guardada, cancelar sólo descarta la edición en curso (§14 del pedido).
+    // Sin datos elegidos antes, cancelar destilda la casilla; con datos, sólo descarta el cambio en curso.
     function cancelarModalFacturar() {
         window.closeModal?.('modal-facturar-config');
         if (!state.facturarConfig && els.facturarCheckbox) els.facturarCheckbox.checked = false;
     }
 
     /* ---------------------------------------------------------------------
-       COTIZACION-MIVENTA-02: bloque de bloqueo del preflight (§4/§NUEVA REGLA
-       FUNDAMENTAL del pedido) — "Confirmar Mi Venta" nunca crea la Venta a ciegas ni
-       navega sola al wizard cuando ya sabe que no puede terminar. Reutilizado también
-       para los dos casos residuales post-creación (rarísimos tras un preflight Listo,
-       pero posibles por una condición de carrera: caja cerrada entre el preflight y la
-       conversión, o falla de facturación después de confirmar) — mismo panel, título y
-       acciones distintas, nunca un redirect automático.
+       Lo que impide cobrar: lo informa el servidor antes de crear la venta (o, si algo cambió en el medio, después)
     --------------------------------------------------------------------- */
+    const TEXTOS_BLOQUEO = {
+        presupuesto_usd: 'Un presupuesto en dólares se cobra y se factura desde la venta.',
+        credito_personal_requiere_wizard: 'El crédito personal se completa en la venta: plan, primera cuota y contrato.',
+        sin_caja: 'No tenés una caja abierta. Abrila para poder cobrar.'
+    };
     const ACCIONES_BLOQUEO = {
-        'sin_caja': () => window.open(urls.caja, '_blank', 'noopener'),
-        'credito_personal_requiere_wizard': () => continuarConWizard()
+        sin_caja: { texto: 'Abrir caja', alPulsar: () => window.open(urls.caja, '_blank', 'noopener') },
+        presupuesto_usd: { texto: 'Completar después', alPulsar: () => completarDespues() },
+        credito_personal_requiere_wizard: { texto: 'Completar después', alPulsar: () => completarDespues() }
     };
 
-    function renderBloqueos(bloqueos, titulo) {
-        if (els.bloqueosTitulo) els.bloqueosTitulo.textContent = titulo || 'No se puede confirmar todavía';
-        if (!els.bloqueosLista) return;
-        els.bloqueosLista.replaceChildren();
-
-        if (!bloqueos || bloqueos.length === 0) {
-            hide(els.bloqueos);
-            return;
-        }
-
-        bloqueos.forEach(b => {
+    // items: [{ mensaje, acciones: [{ texto, href | alPulsar }] }]
+    function pintarBloqueos(titulo, items) {
+        texto(els.bloqueosTitulo, titulo);
+        els.bloqueosLista?.replaceChildren(...items.map(({ mensaje, acciones }) => {
             const li = document.createElement('li');
-            li.className = 'cotz-bloqueos__item';
             const span = document.createElement('span');
-            span.textContent = b.mensaje;
-            li.appendChild(span);
-            if (b.accionSugerida) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'btn btn-soft btn-xs';
-                btn.textContent = b.accionSugerida;
-                btn.addEventListener('click', () => (ACCIONES_BLOQUEO[b.codigo] || (() => {}))());
-                li.appendChild(btn);
-            }
-            els.bloqueosLista.appendChild(li);
-        });
-        show(els.bloqueos);
+            span.textContent = mensaje;
+            li.append(span, ...acciones.map(a => {
+                const el = document.createElement(a.href ? 'a' : 'button');
+                el.className = 'btn-erp-secondary btn-erp-sm';
+                el.textContent = a.texto;
+                if (a.href) el.href = a.href;
+                else {
+                    el.type = 'button';
+                    el.addEventListener('click', a.alPulsar);
+                }
+                return el;
+            }));
+            return li;
+        }));
+        mostrarSi(els.bloqueos, items.length > 0);
+        if (items.length > 0) els.bloqueos?.focus({ preventScroll: true });
     }
 
-    // Renderiza el caso residual "Venta creada pero no confirmada" / "confirmada pero sin
-    // facturar" (condición de carrera post-preflight) reutilizando el mismo panel, con
-    // enlaces reales en vez de botones (nunca navega sola).
-    function renderResultadoParcial(titulo, mensaje, acciones) {
-        if (els.bloqueosTitulo) els.bloqueosTitulo.textContent = titulo;
-        if (!els.bloqueosLista) return;
-        els.bloqueosLista.replaceChildren();
-
-        const li = document.createElement('li');
-        li.className = 'cotz-bloqueos__item';
-        const span = document.createElement('span');
-        span.textContent = mensaje;
-        li.appendChild(span);
-        acciones.forEach(a => {
-            const link = document.createElement('a');
-            link.href = a.href;
-            link.className = 'btn btn-soft btn-xs no-underline';
-            link.textContent = a.label;
-            li.appendChild(link);
-        });
-        els.bloqueosLista.appendChild(li);
-        show(els.bloqueos);
+    function renderBloqueos(bloqueos) {
+        pintarBloqueos('Todavía no se puede cobrar', (bloqueos || []).map(b => ({
+            mensaje: TEXTOS_BLOQUEO[b.codigo] || b.mensaje,
+            acciones: ACCIONES_BLOQUEO[b.codigo] ? [ACCIONES_BLOQUEO[b.codigo]] : []
+        })));
     }
 
-    // Payload de «guardar»: una sola fuente para guardarCotizacion() y para la huella con la que se decide si la
-    // cotización guardada sigue vigente antes de confirmar (H-13).
+    /* ---------------------------------------------------------------------
+       Guardar la cotización
+    --------------------------------------------------------------------- */
+    // Una sola fuente para lo que se guarda y para la huella que dice si lo guardado sigue siendo lo que se ve (H-13).
     function construirPayloadGuardado() {
         const payload = {
             simulacion: buildRequest(),
@@ -1538,12 +1177,8 @@
             // Fase 4.9: en dólares, la cotización con la que se mostraron los importes (si cambió, el servidor no guarda y se recalcula).
             cotizacionPactoMostradaId: monedaPresupuesto() === 1 ? (state.ultimaSimulacion?.moneda?.cotizacionId ?? null) : null
         };
-        // VENTA-COTIZACION-EXCEPCION-01: sin selección normal vigente, el plan objetivo
-        // para excepción (state.excepcion) es lo que se guarda como elegido — así
-        // Cotizacion.MedioPagoSeleccionado queda en CreditoPersonal y la conversión
-        // (pasarAVenta) intenta esa alternativa en vez de caer al medio por defecto. El
-        // motivo/permiso de la excepción viajan aparte, sólo en pasarAVenta — guardar la
-        // cotización nunca autoriza nada por sí solo.
+        // Con una excepción pedida se guarda ese plan como elegido, para que la conversión lo intente. El motivo y el permiso viajan
+        // aparte, al convertir: guardar nunca autoriza nada.
         if (!payload.opcionSeleccionada && state.excepcion) {
             payload.opcionSeleccionada = {
                 medioPago: state.excepcion.medioPago,
@@ -1554,34 +1189,10 @@
         return payload;
     }
 
-    // Persiste la cotización con la alternativa elegida y deja la UI en el estado
-    // "guardado" real (mostrarAccionesPostGuardado). Devuelve el payload guardado, o
-    // null si falló — así el caller decide si sigue (continuarConOpcion) o no
-    // (Guardar cotización a secas).
-    //
-    // COTIZACION-WORKSTATION-01 (§10/§16/§17): antes esto era un único
-    // guardarYPasarAVenta() detrás de un solo botón verde a ancho completo que hacía
-    // las dos cosas. Se separan las DOS intenciones distintas —persistir y convertir—
-    // en dos botones con jerarquía explícita, sin cambiar endpoints, payload ni orden
-    // de llamadas: "Continuar con esta opción" encadena exactamente la misma
-    // secuencia que hacía el botón único.
-    // COTIZACION-MIVENTA-02: `silencioso` evita el cambio de UI a "post-guardado"
-    // (mostrarAccionesPostGuardado oculta #cotizacion-acciones-pre — Confirmar Mi Venta/
-    // Continuar con wizard/Guardar — y muestra Pasar a venta/Ver cotización/Nueva). Antes de
-    // esta iteración, guardarCotizacion() siempre terminaba en una navegación inmediata
-    // (pasarAVenta) así que ese flip nunca se veía; ahora "Facturar al confirmar" necesita
-    // guardar internamente para pedir el preview de IVA (abrirModalFacturar) SIN abandonar la
-    // pantalla, y el preflight de "Confirmar Mi Venta"/"Continuar con wizard" tampoco debe
-    // esconder sus propios botones mientras decide qué mostrar — sólo "Guardar cotización"
-    // (guardarSolo, la única acción cuyo propósito ES persistir y quedarse) usa el modo normal.
-    async function guardarCotizacion({ silencioso = false, reemplazaCotizacionId = null } = {}) {
+    async function guardarCotizacion({ reemplazaCotizacionId = null } = {}) {
         clearFeedback();
-        if (!state.ultimaSimulacion?.exitoso) {
-            showFeedback('Primero simulá una cotización válida.', 'warning');
-            return null;
-        }
-        // Todos los caminos que guardan pasan por acá, también «Facturar al confirmar»: con un importe sin aclarar no se guarda.
-        if (window.reclamarMontosSinCorregir?.(root)) return null;
+        // Con un importe sin aclarar no se guarda, venga de donde venga.
+        if (!state.ultimaSimulacion?.exitoso || window.reclamarMontosSinCorregir?.(root)) return null;
 
         setBusy(true);
         let data;
@@ -1605,9 +1216,8 @@
         } catch (error) {
             setBusy(false);
             if (error.preciosCambiaron) {
-                // El dólar cambió mientras se preparaba: se vuelve a calcular para que se vean los importes nuevos, y
-                // el aviso queda en pantalla hasta la próxima acción.
-                await simular({ auto: true });
+                // El dólar cambió mientras se preparaba: se vuelve a calcular para que se vean los importes nuevos.
+                await simular();
                 // Las tarjetas guardan el precio de cuando se buscó el producto: se actualiza con lo recién calculado.
                 (state.ultimaSimulacion?.productos || []).forEach((vigente) => {
                     state.productos
@@ -1616,61 +1226,70 @@
                 });
                 renderProductos();
                 showFeedback(error.message, 'warning');
-                clearTimeout(showFeedback._t);
-                els.feedback?.scrollIntoView({ block: 'nearest' });
                 return null;
             }
-            showFeedback(error.message || 'No se pudo guardar la cotización.', 'error');
+            showFeedback(esErrorTecnico(error) ? 'No se pudo guardar la cotización. Revisá la conexión.' : error.message, 'error');
             return null;
         }
 
         state.cotizacionGuardadaId = data.id;
         state.huellaUltimoGuardado = huellaEnviada;
         state.cotizacionGuardadaClienteId = state.clienteSeleccionado?.id || null;
-        if (!silencioso) {
-            setState('saved');
-            mostrarAccionesPostGuardado(data);
-        }
         setBusy(false);
         return data;
     }
 
-    // Acción secundaria "Guardar cotización" (§10): sólo persiste. El pie pasa al
-    // estado post-guardado, donde "Pasar a venta" sigue disponible para continuar más
-    // tarde — ese botón no cambió.
-    async function guardarSolo() {
-        const data = await guardarCotizacion();
-        if (!data) return;
-        showFeedback(`Cotización ${data.numero} guardada.`, 'ok');
+    // ¿La última cotización guardada sigue siendo exactamente lo que hay en pantalla?
+    function intentoVigente() {
+        const previa = state.intentoGuardado;
+        return !!previa
+            && state.cotizacionGuardadaId === previa.data.id
+            && previa.huella === JSON.stringify(construirPayloadGuardado());
     }
 
-    // Payload compartido por preflight/convertir (confirmar) y convertir (wizard, sin
-    // confirmar) — una sola fuente para los campos reales, cada caller sólo agrega
-    // confirmarVenta/facturar según su camino (§9 del pedido: nunca confundir ambos).
+    // Todos los caminos guardan por acá. Un reintento sin cambios reutiliza la cotización guardada; si algo cambió se guarda otra y la
+    // del intento anterior queda reemplazada en el servidor (nunca se borra), salvo que ya sea venta o la haya guardado el operador con
+    // «Guardar cotización» (aPedido).
+    async function guardarParaContinuar({ aPedido = false } = {}) {
+        const previa = state.intentoGuardado;
+        if (intentoVigente()) {
+            previa.aPedido = previa.aPedido || aPedido;
+            return previa.data;
+        }
+        const reemplaza = previa && !previa.convertida && !previa.aPedido ? previa.data.id : null;
+        const data = await guardarCotizacion({ reemplazaCotizacionId: reemplaza });
+        if (!data) return null;
+        state.intentoGuardado = { data, huella: state.huellaUltimoGuardado, convertida: false, aPedido };
+        return data;
+    }
+
+    async function guardarSolo() {
+        if (!await listoPara({})) return;
+        const data = await guardarParaContinuar({ aPedido: true });
+        if (!data) return;
+        showFeedback(`Cotización ${data.numero} guardada.`, 'ok', [
+            ...(data.detalleUrl ? [{ id: 'cotizacion-ver-guardada', texto: 'Ver cotización', href: data.detalleUrl }] : []),
+            { id: 'cotizacion-nueva', texto: 'Empezar otra', alPulsar: () => window.location.reload() }
+        ]);
+        devolverFoco(els.guardar);
+    }
+
+    /* ---------------------------------------------------------------------
+       Pasar a venta
+    --------------------------------------------------------------------- */
+    // Cada camino agrega si confirma y si factura.
     function construirPayloadConversion(overrides) {
         return {
             usarPrecioCotizado: true,
             confirmarAdvertencias: true,
             clienteIdOverride: null,
             observacionesAdicionales: null,
-            // VENTA-COTIZACION-EXCEPCION-01: mismo mecanismo de excepción documental que
-            // ya existe en Venta/Create — el backend (IVentaService.
-            // AplicarExcepcionDocumentalSiCorresponde) vuelve a decidir esto de forma
-            // independiente y authoritative; nunca se asume aprobada del lado cliente.
             aplicarExcepcionDocumental: !!state.excepcion,
             motivoExcepcionDocumental: state.excepcion?.motivo || null,
             confirmarVenta: false,
             facturar: false,
             tipoFactura: state.facturarConfig?.tipo || 'B',
-            envioDestinatario: state.envio?.destinatario || null,
-            envioDomicilio: state.envio?.domicilio || null,
-            envioTelefono: state.envio?.telefono || null,
-            envioLocalidad: state.envio?.localidad || null,
-            envioProvincia: state.envio?.provincia || null,
-            envioCodigoPostal: state.envio?.codigoPostal || null,
-            envioTransportista: state.envio?.transportista || null,
-            envioFechaProgramada: state.envio?.fechaProgramada || null,
-            envioObservaciones: state.envio?.observaciones || null,
+            ...datosDeEnvio(),
             // Fase 4.9: presupuesto en dólares cuya cotización cambió: solo después de que el servidor mostró la vigente.
             cotizacionPactoMostradaId: state.cotizacionPactoReconfirmada || null,
             ...overrides
@@ -1687,8 +1306,7 @@
             body: JSON.stringify(construirPayloadConversion(overrides))
         });
         const data = await resp.json().catch(() => ({}));
-        // Ya es una venta: no se reemplaza ni se cancela; otro intento sin cambios la reutiliza y el servidor rechaza
-        // convertirla dos veces (guardarParaContinuar).
+        // Ya es una venta: otro intento sin cambios la reutiliza y el servidor rechaza convertirla dos veces.
         if (path === 'convertir' && resp.ok && data?.exitoso && data?.ventaId
             && state.intentoGuardado?.data.id === state.cotizacionGuardadaId) {
             state.intentoGuardado.convertida = true;
@@ -1702,63 +1320,37 @@
         return { resp, data };
     }
 
-    // COTIZACION-MIVENTA-02 (§NUEVA REGLA FUNDAMENTAL/§3 del pedido): chequeo de sólo
-    // lectura ANTES de crear la Venta — reutiliza las MISMAS reglas reales que
-    // ConfirmarVentaAsync exige después de crear (stock, caja, permisos; Crédito personal
-    // siempre se reporta como bloqueo real, nunca oculto). Nunca crea nada.
+    // Chequeo de sólo lectura con las mismas reglas que confirmar la venta (stock, caja, permisos). No crea nada.
     async function ejecutarPreflight() {
         const { resp, data } = await postConversion('preflight', { facturar: !!state.facturarConfig });
         if (!resp.ok) return null;
         return data;
     }
 
-    // COTIZACION-MIVENTA-01 (§CONFIRMACIÓN FINAL): resumen antes de disparar la conversión
-    // real — se abre SÓLO cuando el preflight (iniciarConfirmarMiVenta) ya confirmó que
-    // puede terminar; nunca decide nada por sí solo.
+    const renglon = (rotulo, valor, clase = '') => `<div${clase && ` class="${clase}"`}><dt>${esc(rotulo)}</dt><dd>${esc(valor)}</dd></div>`;
+
     function abrirModalConfirmarVenta() {
         const row = state.seleccionRow;
-        const hayOpcion = !!(row && row.plan);
-        const excepcion = !hayOpcion ? state.excepcion : null;
-        if (!hayOpcion && !excepcion) return;
-
+        if (!row?.plan) return;
         const c = state.clienteSeleccionado;
-        const clienteTxt = c ? `${c.apellido || ''}, ${c.nombre || ''}`.replace(/^,\s*/, '').replace(/,\s*$/, '').trim() || c.display : (els.nombreLibre?.value.trim() || '—');
-        const medioTxt = hayOpcion
-            ? `${nombreParaResumen(row)} · ${cuotasConValorTexto(row.plan)}`
-            : 'Crédito personal · excepción solicitada';
-        const totalTxt = (hayOpcion && row.plan) ? formatCurrency(row.plan.total) : (els.totalBase?.textContent || '—');
-        const envioTxt = state.envio ? `Sí · ${state.envio.domicilio}` : 'No';
-        // VENTA-SERVICIOS-01: el total de la opción ya incluye armados y envío (y el recargo sobre ambos).
-        const conEnvio = hayEnvioGuardado();
-        const envioImp = importeEnvioActual();
-        // COTIZACION-MIVENTA-02: refleja la configuración real guardada en el modal de
-        // facturación (tipo + punto de venta), no un select simplificado.
-        const facturarTxt = state.facturarConfig
-            ? `Sí · Factura ${state.facturarConfig.tipo}${state.facturarConfig.puntoVenta ? ' · PV ' + state.facturarConfig.puntoVenta : ''}`
-            : 'No';
+        const factura = state.facturarConfig;
 
         if (els.confirmarResumen) {
-            const fila = (label, valor) => `<div class="flex justify-between gap-3"><dt class="text-slate-400">${esc(label)}</dt><dd class="text-white text-right">${esc(valor)}</dd></div>`;
             els.confirmarResumen.innerHTML =
-                fila('Cliente', clienteTxt) +
-                (!c ? fila('DNI', els.dniLibre?.value.trim() || '—') + fila('Teléfono', els.telefonoLibre?.value.trim() || '—') : '') +
-                fila('Medio de pago', medioTxt) +
-                fila('Total a cobrar', totalTxt) +
-                fila('Envío', conEnvio ? `${formatCurrency(envioImp)} (incluido) · ${state.envio.domicilio}` : envioTxt) +
-                fila('Facturación', facturarTxt);
+                (c ? renglon('Cliente', nombreCompleto(c))
+                    : renglon('Cliente', els.nombreLibre?.value.trim() || '—')
+                        + renglon('DNI', els.dniLibre?.value.trim() || '—')
+                        + renglon('Teléfono', els.telefonoLibre?.value.trim() || '—')) +
+                renglon('Forma de pago', `${nombreParaResumen(row)} · ${cuotasConValorTexto(row.plan)}`) +
+                renglon('Entrega', hayEnvioGuardado() ? `Envío a domicilio: ${els.envioDomicilio?.value.trim()}` : 'Retira en el local') +
+                renglon('Factura', factura ? `Factura ${factura.tipo}${factura.puntoVenta ? ` · Punto de venta ${factura.puntoVenta}` : ''}` : 'Sin factura') +
+                renglon('Total a cobrar', formatCurrency(row.plan.total), 'cotz-renglon-total');
         }
-        // §23 del pedido: el CTA anticipa el resultado — Facturar OFF dice "Confirmar Mi
-        // Venta", Facturar ON dice "Confirmar y facturar"; excepción de Crédito personal
-        // sigue con su propio copy (nunca se trata como una selección normal).
-        if (els.confirmarAceptarLabel) {
-            els.confirmarAceptarLabel.textContent = excepcion
-                ? 'Continuar con excepción'
-                : (state.facturarConfig ? 'Confirmar y facturar' : 'Confirmar Mi Venta');
-        }
+        texto(els.confirmarAceptarLabel, factura ? 'Cobrar y facturar' : 'Confirmar y cobrar');
         // Fase 4.8: moneda de cobro (pesos o dólares billete), solo para efectivo en un pago.
         window.MonedaCobro?.configurar(monedaCobroRoot(), {
-            total: hayOpcion && row.plan ? Number(row.plan.total) : Number.NaN,
-            esEfectivo: hayOpcion && esEfectivoMedio(row.opcion.medioPago) && Number(row.plan.cantidadCuotas || 1) <= 1
+            total: Number(row.plan.total),
+            esEfectivo: esEfectivoMedio(row.opcion.medioPago) && Number(row.plan.cantidadCuotas || 1) <= 1
         });
         window.openModal?.('modal-confirmar-venta');
     }
@@ -1771,124 +1363,63 @@
         return medio === 0 || medio === '0' || medio === 'Efectivo';
     }
 
-    // COTIZACION-MIVENTA-02 (§CAMINO A del pedido): click en "Confirmar Mi Venta" — corre
-    // el preflight ANTES de abrir el modal de confirmación. Si no puede terminar, se queda
-    // en esta pantalla mostrando #cotizacion-bloqueos (nunca crea la Venta, nunca navega
-    // sola al wizard); si puede, abre el resumen y continuarConOpcion() recién crea/confirma
-    // cuando el operador acepta ahí.
-    async function iniciarConfirmarMiVenta() {
-        if (state.verificando || state.confirmando) return;
-        state.verificando = true;
-        if (els.continuar) els.continuar.disabled = true;
-        clearFeedback();
-        try {
-            // Auditoría funcional (H-13): el modal de confirmación reutiliza ESTA cotización, y un nuevo
-            // intento sin cambios (p. ej. después de un bloqueo) también: no se guarda otra.
-            const data = await guardarParaContinuar();
-            if (!data) return;
+    // «Cobrar ahora»: pide lo que falta, guarda, verifica que se pueda cobrar y recién entonces abre el resumen.
+    async function cobrarAhora() {
+        if (state.verificando || state.confirmando || state.completando) return;
+        const credito = esFlujoCreditoPersonal();
+        if (!await listoPara({ cliente: credito ? 'registrado' : 'contacto', envioCompleto: true, formaDePago: true })) return;
+        // El crédito personal tiene su propio cierre: primera cuota, contrato y confirmación.
+        if (esFlujoCreditoPersonal()) {
+            if (!credito && reclamarFaltantes({ cliente: 'registrado' })) return;
+            abrirModalCreditoPersonal();
+            return;
+        }
 
+        state.verificando = true;
+        actualizarBotones();
+        let bloqueos = null;
+        try {
+            if (!await guardarParaContinuar()) return;
             const preflight = await ejecutarPreflight();
             if (!preflight) {
-                showFeedback('No se pudo verificar la venta. Reintentá.', 'error');
+                showFeedback('No se pudo verificar la venta. Volvé a intentar.', 'error');
                 return;
             }
-
-            if (!preflight.listo) {
-                renderBloqueos(preflight.bloqueos, 'No se puede confirmar todavía');
-                return;
-            }
-
-            renderBloqueos([]);
-            abrirModalConfirmarVenta();
+            if (preflight.listo) abrirModalConfirmarVenta();
+            else bloqueos = preflight.bloqueos;
+        } catch {
+            showFeedback('No se pudo verificar la venta. Revisá la conexión.', 'error');
         } finally {
             state.verificando = false;
             renderSeleccionBar();
+            if (bloqueos) renderBloqueos(bloqueos);
+            devolverFoco(els.continuar);
         }
     }
 
-    // ¿La cotización del último intento sigue siendo exactamente lo que hay en pantalla? Misma huella que H-13 (todo lo que
-    // se guarda: productos, cliente, opción de pago, observaciones, envío…); resetGuardado la descarta al cambiar el contexto.
-    function intentoVigente() {
-        const previa = state.intentoGuardado;
-        return !!previa
-            && state.cotizacionGuardadaId === previa.data.id
-            && previa.huella === JSON.stringify(construirPayloadGuardado());
-    }
-
-    // Cierre residual (punto 3): los caminos que guardan para convertir enseguida («Siguiente»/«Continuar con wizard»,
-    // «Confirmar Mi Venta», el crédito desde Mi Venta y el preview de factura) guardaban una cotización NUEVA en cada intento:
-    // si la conversión fallaba, cada reintento dejaba otra Emitida. Ahora un reintento sin cambios reutiliza la del intento
-    // anterior; si algo cambió se guarda otra y la anterior queda cancelada con motivo (nunca se borra), salvo que ya sea venta.
-    // R-D2: el reemplazo lo hace el servidor en el mismo guardado (solo si la anterior sigue emitida y es del mismo usuario),
-    // así que no hace falta el permiso de cancelar cotizaciones y nadie lo recibe.
-    async function guardarParaContinuar() {
-        if (intentoVigente()) return state.intentoGuardado.data;
-        const previa = state.intentoGuardado;
-        const reemplaza = previa && !previa.convertida ? previa.data.id : null;
-        const data = await guardarCotizacion({ silencioso: true, reemplazaCotizacionId: reemplaza });
-        if (!data) return null;
-        state.intentoGuardado = { data, huella: state.huellaUltimoGuardado, convertida: false };
-        return data;
-    }
-
-    // Acción primaria dentro del modal de confirmación: crea/confirma/factura vía
-    // /conversion/convertir — sólo se llama después de un preflight Listo=true.
-    //
-    // §DOBLE SUBMIT del pedido: Venta/Create no tiene ninguna protección contra
-    // doble-submit hoy (auditado antes de implementar — ni disabled-on-click en el
-    // formulario clásico, ni idempotencia en el backend), así que acá no hay nada
-    // existente que "reutilizar" — esto es una protección nueva, mínima y necesaria: el
-    // botón queda disabled durante TODA la secuencia.
+    // Aceptar el resumen: crea la venta, la confirma y, si se pidió, la factura. La marca se fija antes del primer await: un segundo
+    // clic en el mismo instante no llega a la red.
     async function continuarConOpcion() {
-        // Reentrancia real (no sólo "disabled" visual): un segundo disparo sincrónico —
-        // doble click físico antes de que el modal termine de ocultarse, o el propio
-        // listener de #cotizacion-confirmar-aceptar reentrando — pasaría igual si sólo
-        // chequeáramos els.continuar.disabled, porque ese botón no es el que dispara la
-        // confirmación. state.confirmando se fija ANTES de cualquier await, así que un
-        // segundo llamado sincrónico ve el flag ya en true y corta acá, sin tocar la red.
         if (state.confirmando) return;
         state.confirmando = true;
-        if (els.continuar) els.continuar.disabled = true;
+        actualizarBotones();
         try {
-            // Reusa la cotización guardada por iniciarConfirmarMiVenta() si NADA de lo que se guarda cambió desde la
-            // verificación; si cambió, guarda otra y cancela la anterior con motivo (guardarParaContinuar).
-            const data = await guardarParaContinuar();
-            if (!data) return;
-
-            showFeedback(`Cotización ${data.numero} guardada. Confirmando venta…`, 'ok');
+            if (!await guardarParaContinuar()) return;
+            showFeedback('Registrando el cobro…', 'info');
             await pasarAVenta();
         } finally {
             state.confirmando = false;
-            // Si pasarAVenta() tuvo éxito la página ya está navegando (window.location.assign);
-            // si falló o no se llegó a intentar, renderSeleccionBar() vuelve a habilitar según
-            // el estado real (nunca a mano) para permitir reintentar.
             renderSeleccionBar();
+            devolverFoco(els.continuar);
         }
     }
 
-    // COTIZACION-MIVENTA-02 (§CAMINO A/§NUEVA REGLA FUNDAMENTAL/§20 del pedido): Confirmar +
-    // Facturar (si corresponde) — llamada sólo tras un preflight Listo=true, así que el
-    // camino esperado es siempre Venta/Details. El único caso en que puede NO confirmarse
-    // (condición de carrera real: p. ej. la caja se cerró entre el preflight y esta llamada)
-    // nunca redirige sola al wizard — se explica en #cotizacion-bloqueos con "Ver venta" y
-    // "Continuar con wizard" como elecciones explícitas (§NO HACER del pedido).
+    // Se llama después de una verificación sin bloqueos. Si igual no se pudo confirmar o facturar (por ejemplo, se cerró la caja en el
+    // medio), la venta ya existe: se explica y se ofrecen sus enlaces, sin navegar solo.
     async function pasarAVenta() {
         if (!state.cotizacionGuardadaId) return;
-
-        // COTIZACION-MIVENTA-01: además de llamarse desde continuarConOpcion() (donde
-        // #cotizacion-continuar ya está disabled), esta función es el handler directo del
-        // botón secundario "Pasar a venta" del estado post-guardado — ese botón sigue
-        // gestionando su propio spinner acá.
-        const btn = els.pasarVenta;
-        if (btn) {
-            btn.disabled = true;
-            const ico = btn.querySelector('.material-symbols-outlined');
-            if (ico) ico.textContent = 'progress_activity';
-        }
-
         try {
-            // Fase 4.9 (D49): un presupuesto en dólares se convierte en una venta SIN confirmar (el servidor rechaza confirmar en
-            // el mismo paso); el cobro y la factura se eligen en la venta. Se abre la venta (edición o detalle, según permisos).
+            // Fase 4.9 (D49): un presupuesto en dólares se convierte sin confirmar; el cobro y la factura se eligen en la venta.
             const enDolares = monedaPresupuesto() === 1;
             const { resp, data } = await postConversion('convertir', enDolares
                 ? { confirmarVenta: false, facturar: false }
@@ -1900,120 +1431,81 @@
                 });
 
             if (enDolares && resp.ok && data.exitoso && data.ventaId) {
-                showFeedback(`Venta ${data.numeroVenta || ''} creada sin confirmar: confirmala y facturala desde la venta. Abriendo…`, 'ok');
+                showFeedback(`Venta ${data.numeroVenta || ''} creada. Falta cobrarla. Abriendo…`, 'ok');
                 window.location.assign(`${urls.ventaEdit}${data.ventaId}`);
                 return;
             }
 
             if (!resp.ok || !data.exitoso || !data.ventaId) {
-                const mensaje = (data.errores && data.errores.length)
-                    ? data.errores.join(' ')
-                    : (data.error || 'No se pudo pasar la cotización a venta.');
-                showFeedback(mensaje, 'error');
+                showFeedback(erroresDeConversion(data, 'No se pudo crear la venta.'), 'error');
                 return;
             }
 
-            if (data.ventaConfirmada) {
-                const partes = [`Venta ${data.numeroVenta || ''} ${data.facturada ? 'facturada' : 'confirmada'}`];
-                if (data.excepcionDocumentalAplicada) partes.push('con excepción documental autorizada');
-                showFeedback(`${partes.join(' ')}. Abriendo…`, 'ok');
-
-                // §20 del pedido: Confirmar y Facturar no son una única transacción (arquitectura
-                // real preexistente, no se cambia acá) — si se pidió facturar y la venta quedó
-                // Confirmada SIN facturar, se explica en vez de asumir que todo salió bien.
-                if (state.facturarConfig && !data.facturada) {
-                    renderResultadoParcial(
-                        'Venta confirmada — no se pudo facturar',
-                        data.mensajeConfirmacion || 'La venta se confirmó pero no se pudo generar la factura.',
-                        [
-                            { label: 'Reintentar facturación', href: `${urls.ventaFacturar}${data.ventaId}` },
-                            { label: 'Ver venta', href: `${urls.ventaDetails}${data.ventaId}` }
-                        ]);
-                    return;
-                }
-
-                window.location.assign(`${urls.ventaDetails}${data.ventaId}`);
+            const verVenta = { texto: 'Ver venta', href: `${urls.ventaDetails}${data.ventaId}` };
+            if (!data.ventaConfirmada) {
+                clearFeedback();
+                pintarBloqueos('La venta quedó guardada, pero sin cobrar', [{
+                    mensaje: data.mensajeConfirmacion || 'No se pudo cobrar. Podés terminarla desde la venta.',
+                    acciones: [{ texto: 'Completar venta', href: `${urls.ventaEdit}${data.ventaId}` }, verVenta]
+                }]);
                 return;
             }
 
-            // Residual: la Venta se creó pero no se pudo confirmar a pesar de un preflight
-            // Listo=true (condición de carrera). Nunca se navega sola al wizard — se ofrecen
-            // las dos salidas explícitas.
-            renderResultadoParcial(
-                'Venta creada — no se pudo confirmar',
-                data.mensajeConfirmacion || 'La venta se creó pero no se pudo confirmar. Podés reintentar desde el wizard.',
-                [
-                    { label: 'Continuar con wizard', href: `${urls.ventaEdit}${data.ventaId}` },
-                    { label: 'Ver venta', href: `${urls.ventaDetails}${data.ventaId}` }
-                ]);
+            // Cobrar y facturar son dos operaciones: la venta pudo quedar cobrada y sin factura.
+            if (state.facturarConfig && !data.facturada) {
+                clearFeedback();
+                pintarBloqueos('La venta se cobró, pero falta la factura', [{
+                    mensaje: data.mensajeConfirmacion || 'No se pudo emitir la factura.',
+                    acciones: [{ texto: 'Facturar', href: `${urls.ventaFacturar}${data.ventaId}` }, verVenta]
+                }]);
+                return;
+            }
+
+            showFeedback(`Venta ${data.numeroVenta || ''} ${data.facturada ? 'cobrada y facturada' : 'cobrada'}. Abriendo…`, 'ok');
+            window.location.assign(verVenta.href);
         } catch (error) {
-            showFeedback(error.message || 'No se pudo pasar la cotización a venta.', 'error');
-        } finally {
-            if (btn) {
-                btn.disabled = false;
-                const ico = btn.querySelector('.material-symbols-outlined');
-                if (ico) ico.textContent = 'point_of_sale';
-            }
+            showFeedback(esErrorTecnico(error)
+                ? 'No pudimos saber si la venta se registró. Revisá la lista de ventas antes de volver a intentar.' : error.message, 'error');
         }
     }
 
-    // COTIZACION-MIVENTA-02 (§CAMINO B/§7/§8/§26 del pedido): "Continuar con wizard" — crea
-    // la Venta SIN confirmar (mismo ConvertirAVentaAsync existente, ConfirmarVenta=false) y
-    // va siempre a Venta/Edit, que ya reconstituye el wizard completo desde la Venta
-    // persistida (cliente, productos, medio, plan, envío, observaciones) — no hace falta
-    // ningún DTO ni mecanismo nuevo (confirmado en la auditoría antes de implementar).
-    async function continuarConWizard() {
-        if (state.continuandoWizard || state.confirmando || state.verificando) return;
-        clearFeedback();
-        // El wizard necesita un cliente del sistema: se avisa antes de guardar, para no dejar
-        // una cotización nueva escrita cuando la continuación igual va a fallar.
-        if (!state.clienteSeleccionado?.id) {
-            showFeedback('Seleccioná un cliente del sistema para continuar con el wizard.', 'warning');
-            marcarClienteRequerido('Elegí un cliente registrado para seguir con la venta.');
-            return;
-        }
-        state.continuandoWizard = true;
-        if (els.continuarWizard) els.continuarWizard.disabled = true;
+    function erroresDeConversion(data, porDefecto) {
+        return data.errores?.length ? data.errores.join(' ') : (data.error || porDefecto);
+    }
+
+    // «Completar después»: guarda, crea la venta sin confirmar y la abre en el paso del pago. Necesita un cliente registrado.
+    async function completarDespues() {
+        if (state.completando || state.confirmando || state.verificando) return;
+        if (!await listoPara({ cliente: 'registrado', formaDePago: true })) return;
+        state.completando = true;
+        actualizarBotones();
         try {
-            // Un reintento después de una conversión fallida no deja otra cotización guardada (guardarParaContinuar).
             const data = await guardarParaContinuar();
             if (!data) return;
-
-            if (!state.cotizacionGuardadaClienteId) {
-                showFeedback('Seleccioná un cliente del sistema para continuar con el wizard.', 'warning');
-                return;
-            }
-
-            showFeedback(`Cotización ${data.numero} guardada. Abriendo el wizard…`, 'ok');
+            showFeedback('Guardando la venta…', 'info');
 
             const { resp, data: conversion } = await postConversion('convertir', {
                 confirmarVenta: false,
                 facturar: false
             });
-
             if (!resp.ok || !conversion.exitoso || !conversion.ventaId) {
-                const mensaje = (conversion.errores && conversion.errores.length)
-                    ? conversion.errores.join(' ')
-                    : (conversion.error || 'No se pudo continuar con el wizard.');
-                showFeedback(mensaje, 'error');
+                showFeedback(erroresDeConversion(conversion, 'No se pudo guardar la venta.'), 'error');
                 return;
             }
-
-            // Siempre Venta/Edit — "Continuar con wizard" nunca decide por resultado, a
-            // diferencia de "Confirmar Mi Venta" (§9 del pedido: no confundir los caminos).
-            window.location.assign(`${urls.ventaEdit}${conversion.ventaId}`);
+            window.location.assign(`${urls.ventaEdit}${conversion.ventaId}?paso=pago`);
         } catch (error) {
-            showFeedback(error.message || 'No se pudo continuar con el wizard.', 'error');
+            showFeedback(esErrorTecnico(error)
+                ? 'No pudimos saber si la venta se guardó. Revisá la lista de ventas antes de volver a intentar.' : error.message, 'error');
         } finally {
-            state.continuandoWizard = false;
+            state.completando = false;
             renderSeleccionBar();
+            devolverFoco(els.completar);
         }
     }
 
     /* ---------------------------------------------------------------------
-       Crédito personal desde "Mi Venta": fecha de 1ª cuota → contrato → confirmar
-       Reutiliza los endpoints server-authoritative del paso Crédito del wizard
-       (Credito/ConfigurarVenta, ContratoVentaCredito/Generar, Venta/Confirmar); no calcula nada.
+       Crédito personal: primera cuota → contrato → confirmar la venta, con los mismos endpoints que el paso Crédito
+       (Credito/ConfigurarVenta, ContratoVentaCredito/Generar, Venta/Confirmar); no calcula nada
     --------------------------------------------------------------------- */
     const credito = { ventaId: null, creditoId: null, numero: null, contratoUrl: null };
 
@@ -2033,7 +1525,8 @@
             generar: $('#cotizacion-credito-generar'),
             confirmar: $('#cotizacion-credito-confirmar'),
             cancelar: $('#cotizacion-credito-cancelar'),
-            subtitulo: $('#cotizacion-credito-subtitulo')
+            subtitulo: $('#cotizacion-credito-subtitulo'),
+            verVenta: $('#cotizacion-credito-ver-venta')
         };
     }
 
@@ -2060,74 +1553,56 @@
     }
 
     function abrirModalCreditoPersonal() {
-        if (!state.clienteSeleccionado?.id) {
-            showFeedback('Seleccioná un cliente del sistema para continuar con el crédito.', 'warning');
-            return;
-        }
-        const c = state.clienteSeleccionado;
-        const clienteTxt = `${c.apellido || ''}, ${c.nombre || ''}`.replace(/^,\s*/, '').replace(/,\s*$/, '').trim() || c.display || '—';
-        const row = state.seleccionRow;
-        const plan = row?.plan;
-        const cuotas = plan ? plan.cantidadCuotas : state.excepcion?.cantidadCuotas;
-        const detallePlan = plan
-            ? cuotasConValorTexto(plan)
-            : `${cuotas} ${Number(cuotas) === 1 ? 'cuota' : 'cuotas'}`;
-        const total = plan ? formatCurrency(plan.totalFinanciado ?? plan.total) : null;
+        const plan = state.seleccionRow?.plan;
+        const cuotas = Number(plan ? plan.cantidadCuotas : state.excepcion?.cantidadCuotas);
         const els2 = creditoEls();
-        const fila = (label, valor) => `<div class="flex justify-between gap-3"><dt class="text-slate-400">${esc(label)}</dt><dd class="text-white text-right">${esc(valor)}</dd></div>`;
         els2.resumen.innerHTML =
-            fila('Cliente', clienteTxt) +
-            fila('Plan', `Crédito personal · ${detallePlan}`) +
-            (total ? fila('Total financiado', total) : '') +
-            (state.excepcion ? fila('Excepción', 'Documental — se aplica al confirmar') : '');
+            renglon('Cliente', nombreCompleto(state.clienteSeleccionado)) +
+            renglon('Forma de pago', `Crédito personal · ${plan ? cuotasConValorTexto(plan) : `${cuotas} ${cuotas === 1 ? 'cuota' : 'cuotas'}`}`) +
+            (plan ? renglon('Total financiado', formatCurrency(plan.totalFinanciado ?? plan.total)) : '') +
+            (state.excepcion ? renglon('Excepción', 'Se autoriza al confirmar') : '');
 
         const yaGenerado = !!credito.contratoUrl;
         if (els2.fecha) {
             if (!els2.fecha.value) els2.fecha.value = fechaPorDefectoPrimeraCuota();
             els2.fecha.disabled = yaGenerado;
         }
-        els2.generar.classList.toggle('hidden', yaGenerado);
-        els2.confirmar.classList.toggle('hidden', !yaGenerado || !puedeConfirmarCredito);
-        const verVenta = document.getElementById('cotizacion-credito-ver-venta');
-        if (verVenta) {
-            verVenta.classList.toggle('hidden', !yaGenerado || puedeConfirmarCredito);
-            if (credito.ventaId) verVenta.href = `${urls.ventaDetails}${credito.ventaId}`;
+        mostrarSi(els2.generar, !yaGenerado);
+        mostrarSi(els2.confirmar, yaGenerado && puedeConfirmarCredito);
+        mostrarSi(els2.verVenta, yaGenerado && !puedeConfirmarCredito);
+        if (els2.verVenta && credito.ventaId) els2.verVenta.href = `${urls.ventaDetails}${credito.ventaId}`;
+        mostrarSi(els2.contratoWrap, yaGenerado);
+        if (yaGenerado) {
+            els2.contratoLink.href = credito.contratoUrl;
+            els2.contratoLink.textContent = 'Ver o imprimir el contrato';
         }
-        els2.contratoWrap.classList.toggle('hidden', !yaGenerado);
-        if (yaGenerado) els2.contratoLink.href = credito.contratoUrl;
-        els2.subtitulo.textContent = yaGenerado
-            ? (puedeConfirmarCredito
-                ? 'Contrato generado. Revisalo y confirmá la venta.'
-                : 'Contrato generado. La venta queda lista: la confirma el cajero desde su detalle.')
-            : 'Elegí la fecha de la primera cuota y generá el contrato.';
+        texto(els2.subtitulo, !yaGenerado ? 'Elegí cuándo vence la primera cuota y generá el contrato.'
+            : puedeConfirmarCredito ? 'El contrato está listo. Revisalo y confirmá la venta.'
+                : 'El contrato está listo. La venta la confirma el cajero.');
         creditoMostrarError('');
         window.openModal?.('modal-confirmar-credito');
     }
 
-    // Quedó pendiente de autorización (sin excepción aplicable): sólo se puede seguir en el wizard de esa venta.
+    // La venta existe y espera autorización: el crédito se arma después, desde la venta.
     function mostrarVentaPendienteDeAutorizacion(ventaId) {
-        creditoMostrarError('La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.');
-        const w = creditoEls().contratoLink;
-        w.href = `${urls.ventaEdit}${ventaId}`;
-        w.lastChild.textContent = ' Abrir en el wizard';
-        creditoEls().contratoWrap.classList.remove('hidden');
+        creditoMostrarError('La venta quedó guardada, pero necesita autorización antes de armar el crédito. Seguí desde la venta.');
+        const { contratoLink, contratoWrap } = creditoEls();
+        contratoLink.href = `${urls.ventaEdit}${ventaId}`;
+        contratoLink.textContent = 'Abrir la venta';
+        show(contratoWrap);
     }
 
     // Crea la venta (una sola vez por cotización) y devuelve el crédito pendiente.
     async function asegurarVentaCredito() {
         if (credito.ventaId && credito.creditoId) return true;
         // Cierre residual (R1): la venta de este intento ya existe y espera autorización. Mientras no cambie nada de lo
-        // cotizado, «Generar» otra vez creaba otra cotización y una segunda venta pendiente: se vuelve a indicar el wizard.
+        // cotizado, «Generar» otra vez no crea otra: se vuelve a indicar la venta.
         if (credito.ventaId && state.intentoGuardado?.convertida && intentoVigente()) {
             mostrarVentaPendienteDeAutorizacion(credito.ventaId);
             return false;
         }
         const data = await guardarParaContinuar();
         if (!data) return false;
-        if (!state.cotizacionGuardadaClienteId) {
-            creditoMostrarError('Seleccioná un cliente del sistema para continuar.');
-            return false;
-        }
         const { resp, data: conv } = await postConversion('convertir', { confirmarVenta: false, facturar: false });
         if (!resp.ok || !conv.exitoso || !conv.ventaId) {
             creditoMostrarError((conv.errores && conv.errores.length) ? conv.errores.join(' ') : (conv.error || 'No se pudo crear la venta.'));
@@ -2219,9 +1694,7 @@
             try { if (ventana && !ventana.closed) { ventana.location.href = data.verUrl; ventana = null; } } catch { /* queda el link manual */ }
             abrirModalCreditoPersonal();
         } catch (error) {
-            // Sin red, el mensaje es del navegador («Failed to fetch») y sin cuerpo JSON es «HTTP 500»: ninguno le sirve al operador.
-            const tecnico = !error.message || error instanceof TypeError || /^HTTP \d+$/.test(error.message);
-            creditoMostrarError(tecnico ? 'No se pudo continuar con el crédito. Revisá la conexión e intentá nuevamente.' : error.message);
+            creditoMostrarError(esErrorTecnico(error) ? 'No se pudo continuar con el crédito. Revisá la conexión e intentá nuevamente.' : error.message);
         } finally {
             els2.generar.disabled = false;
             if (els2.cancelar) els2.cancelar.disabled = false;
@@ -2309,9 +1782,8 @@
         5: 'Crédito personal'
     };
 
-    // `nombre` viene de la configuración real de la base (editable) y suele estar en minúscula
-    // y sin tildes ("tarjeta credito"). Si sólo difiere del nombre canónico del medio en
-    // mayúsculas/tildes, se muestra el canónico; cualquier otro nombre configurado se respeta.
+    // `nombre` viene de la configuración y suele estar en minúscula y sin tildes ("tarjeta credito"): si sólo difiere del canónico en
+    // eso, se usa el canónico; cualquier otro nombre configurado se respeta.
     function medioLabel(medio, nombre) {
         const canonico = typeof medio === 'string' ? medio : MEDIO_LABELS[medio];
         if (nombre) return canonico && normalize(nombre) === normalize(canonico) ? canonico : nombre;
@@ -2319,20 +1791,19 @@
         return canonico || 'Medio';
     }
 
-    function medioMeta(medio) {
-        const key = typeof medio === 'string' ? medio : {
-            0: 'Efectivo', 1: 'Transferencia', 2: 'Tarjeta crédito',
-            3: 'Tarjeta débito', 4: 'MercadoPago', 5: 'Crédito personal'
-        }[medio];
-        const map = {
-            'Efectivo': { icon: 'payments', tone: 'emerald' },
-            'Transferencia': { icon: 'account_balance', tone: 'blue' },
-            'Tarjeta crédito': { icon: 'credit_card', tone: 'purple' },
-            'Tarjeta débito': { icon: 'credit_card', tone: 'blue' },
-            'MercadoPago': { icon: 'smartphone', tone: 'cyan' },
-            'Crédito personal': { icon: 'percent', tone: 'amber' }
-        };
-        return map[key] || { icon: 'payments', tone: 'slate' };
+    const NOMBRE_VISIBLE = { 'Tarjeta crédito': 'Tarjeta de crédito', 'Tarjeta débito': 'Tarjeta de débito', 'MercadoPago': 'Mercado Pago' };
+
+    function nombreMedio(opcion) {
+        const label = medioLabel(opcion.medioPago, opcion.nombreMedioPago);
+        return NOMBRE_VISIBLE[label] || label;
+    }
+
+    // Lo que el plan agrega al nombre del medio (la tarjeta, un plan propio): sin repetir el medio ni las cuotas, que van en su columna.
+    function nombrePlan(row) {
+        const medio = normalize(medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago));
+        return (row.plan?.plan || '').split(' · ').map(p => p.trim())
+            .filter(p => p && normalize(p) !== medio && !/^\d+\s+(cuotas?|pagos?)$/i.test(p))
+            .join(' · ');
     }
 
     function esCreditoPersonalMedio(medio) {
@@ -2345,30 +1816,20 @@
     }
 
     /* ---------------------------------------------------------------------
-       Excepción documental de Crédito personal (VENTA-COTIZACION-EXCEPCION-01)
-       Mismo mecanismo que ya existe en Venta/Create (ver esPrevalidacionExceptuable/
-       tieneOtrasCondicionesPendientes en su JS del wizard y
-       IVentaService.AplicarExcepcionDocumentalSiCorresponde en el backend, la ÚNICA
-       autoridad real): documentación incompleta o cupo insuficiente pueden exceptuarse
-       con motivo + permiso ventas.authorize; mora NUNCA se exceptúa. Esta pantalla no
-       tiene el desglose por categoría que sí expone PrevalidacionResultViewModel
-       (Motivos[].Categoria) — /api/cotizacion/aptitud-credito expone mora.tiene y
-       documentacion.completa directamente (misma fuente, IClienteAptitudService) — así
-       que la condición se deriva de esos dos campos. Es sólo una AFFORDANCE de UI: el
-       backend vuelve a decidir esto mismo, de forma independiente, al convertir.
+       Excepción documental de crédito personal (VENTA-COTIZACION-EXCEPCION-01). La decide el servidor al crear la venta
+       (IVentaService.AplicarExcepcionDocumentalSiCorresponde): documentación incompleta o cupo insuficiente se pueden exceptuar con
+       motivo y permiso ventas.authorize; la mora, nunca. Acá sólo se evita ofrecer lo que va a rechazar.
     --------------------------------------------------------------------- */
     function esExcepcionDisponible(aptitud) {
         if (!aptitud) return false;
         if (aptitudTone(aptitud) !== 'no-apto') return false;
-        if (aptitud.mora?.tiene) return false; // mora: nunca exceptuable (igual que Venta/Create)
+        if (aptitud.mora?.tiene) return false;
         const documentacionIncompleta = aptitud.documentacion?.completa === false;
         const cupoInsuficiente = Number(aptitud.faltante || 0) > 0;
         return documentacionIncompleta || cupoInsuficiente;
     }
 
-    // "Plan objetivo para excepción" vigente para esta fila puntual, o null. Se usa para
-    // decidir si la fila muestra "Solicitar excepción" o "Excepción solicitada" — nunca para
-    // tratarla como una selección válida (ver comentario de state.excepcion).
+    // Excepción ya pedida para esta fila, o null.
     function excepcionParaRow(row) {
         return state.excepcion && state.excepcion.key === optionKey(row) ? state.excepcion : null;
     }
@@ -2377,18 +1838,9 @@
         state.excepcion = null;
     }
 
-    // Prioridad 1 (auditoría en vivo del usuario, 2026-09-15 → rework funcional):
-    // EstadoCrediticioCliente (backend) tiene 3 estados reales no-"Apto": NoApto (bloqueo
-    // duro) y RequiereAutorizacion (mora moderada/BCRA situación 2/excepción documental —
-    // Venta NO lo rechaza, le pide autorización de supervisor y continúa). Antes esta
-    // pantalla sólo leía el booleano `apto` y trataba ambos casos como "No apto", ocultando
-    // que uno de los dos SÍ tiene un camino real para seguir. Clasifica con el mismo campo
-    // `estado` que ya devuelve /api/cotizacion/aptitud-credito (CotizacionApiController —
-    // AptitudCredito ya expone aptitud.Estado.ToString(), no se tocó el backend).
-    // Texto del cupo: con la validación de cupo desactivada el cupo no se calculó (llega 0 por defecto): es «sin validar»,
-    // no «$0». Vale para cualquier estado crediticio (Apto / Requiere autorización / No apto).
+    // Con la validación de cupo desactivada el cupo no se calculó (llega 0): es «sin validar», no «$0».
     function cupoTexto(data) {
-        return data && data.cupoEvaluado === false ? 'sin validar' : formatCurrency(data.cupoDisponible);
+        return data && data.cupoEvaluado === false ? 'Sin validar' : formatCurrency(data.cupoDisponible);
     }
 
     // D-02: el backend (IClienteAptitudService) decide si las referencias verificadas alcanzan; acá sólo se muestra
@@ -2401,8 +1853,8 @@
         if (!referenciasFaltan(data)) return '';
         const r = data.referencias;
         const url = typeof r.url === 'string' && r.url.startsWith('/') ? r.url : '';
-        const enlace = url ? ` <a href="${esc(url)}" class="aptitud-card__enlace">Ver referencias del cliente</a>` : '';
-        return `<p class="aptitud-card__resumen" data-cotizacion-referencias>Referencias verificadas: ${esc(String(r.verificadas))} de ${esc(String(r.requeridas))} requeridas. La venta va a requerir la autorización de un segundo usuario.${enlace}</p>`;
+        const enlace = url ? ` <a href="${esc(url)}" class="erp-enlace">Ver referencias del cliente</a>` : '';
+        return `<p data-cotizacion-referencias>Referencias verificadas: ${esc(String(r.verificadas))} de ${esc(String(r.requeridas))}. La venta va a necesitar la autorización de otra persona.${enlace}</p>`;
     }
 
     // Aptitud del cliente tal como la devuelve IClienteAptitudService (sin la validación de venta).
@@ -2430,209 +1882,82 @@
         return Array.isArray(data.venta.motivos) ? data.venta.motivos.filter(Boolean) : [];
     }
 
-    // Nota inline de aptitud para cuando Crédito personal SÍ trae planes (el cálculo
-    // de cuotas no depende de la aptitud real del cliente — son dos cosas separadas,
-    // ver CotizacionPagoCalculator/CreditoSimulacionVentaService): sin esto, un
-    // cliente No apto veía los mismos planes "Elegir" que uno apto, sin ninguna señal
-    // de que Venta va a pedirle autorización o rechazar la operación más adelante
-    // (item 19/23 del pedido — Venta no bloquea de plano, pasa a autorización, así
-    // que Cotización tampoco deshabilita "Elegir": sólo lo advierte).
-    function aptitudNotaHtml() {
-        if (!state.aptitud || state.aptitudClienteId !== state.clienteSeleccionado?.id) return '';
-        const tone = aptitudTone(state.aptitud);
-        if (tone === 'apto' && state.aptitud.excedeCupo === true) {
-            return `<span class="rmedio-aptitud rmedio-aptitud--no-apto">Supera el cupo · cupo ${formatCurrency(state.aptitud.cupoDisponible)} · solicitado ${formatCurrency(state.aptitud.montoSolicitado)} · faltante ${formatCurrency(state.aptitud.faltante)}</span>`;
-        }
-        if (tone === 'apto' || !tone) return '';
-        // §14: bajo el nombre del medio va el DATO que explica el estado (cupo vs.
-        // monto solicitado), no una segunda copia del estado — ese ya vive en la
-        // columna Estado de la misma fila. Antes acá decía "No apto para crédito" y
-        // la pill de al lado decía "No apto": la misma fila repetía el veredicto dos
-        // veces y no aportaba el número que permite decidir qué hacer.
-        const clsTone = tone === 'requiere-autorizacion' ? 'rmedio-aptitud--requiere-autorizacion' : 'rmedio-aptitud--no-apto';
-        // La restricción viene de la validación de venta (no del cupo): el dato que explica el estado es su motivo.
-        const motivoVenta = state.aptitud.excedeCupo === true ? null : motivosVenta(state.aptitud)[0];
-        if (motivoVenta) return `<span class="rmedio-aptitud ${clsTone}">${esc(motivoVenta)}</span>`;
-        const excede = state.aptitud.excedeCupo === true ? ' · supera el cupo' : '';
-        return `<span class="rmedio-aptitud ${clsTone}">Cupo ${cupoTexto(state.aptitud)} · solicitado ${formatCurrency(state.aptitud.montoSolicitado)}${excede}</span>`;
+    // Motivo por el que el crédito tiene condiciones, para la fila de la tabla. El estado (no apto, requiere autorización) ya se ve al lado.
+    function aptitudNota() {
+        const data = state.aptitud;
+        if (!data || state.aptitudClienteId !== state.clienteSeleccionado?.id) return '';
+        const tone = aptitudTone(data);
+        if (!tone || (tone === 'apto' && data.excedeCupo !== true)) return '';
+        if (data.excedeCupo === true) return `Supera el cupo por ${formatCurrency(data.faltante)}`;
+        return motivosVenta(data)[0] || resumenAptitud(data);
+    }
+
+    // «Mora 85 días · Faltan 3 documentos»: en una línea, lo que informó el servidor.
+    function resumenAptitud(data) {
+        const partes = [];
+        const dias = Number(data.mora?.dias);
+        if (data.mora?.tiene && dias > 0) partes.push(`Mora de ${dias} ${dias === 1 ? 'día' : 'días'}`);
+        const faltantes = Array.isArray(data.documentacion?.faltantes) ? data.documentacion.faltantes.length : 0;
+        if (faltantes > 0) partes.push(faltantes === 1 ? 'Falta 1 documento' : `Faltan ${faltantes} documentos`);
+        if (referenciasFaltan(data)) partes.push(`Referencias verificadas ${data.referencias.verificadas} de ${data.referencias.requeridas}`);
+        return partes.join(' · ') || (Array.isArray(data.motivos) && data.motivos.find(Boolean)) || '';
     }
 
     /* ---------------------------------------------------------------------
-       Aptitud crediticia (Crédito personal) — preview no transaccional.
-       Reutiliza /api/cotizacion/aptitud-credito (CotizacionApiController), que a su
-       vez llama a IClienteAptitudService.EvaluarAptitudSinGuardarAsync — MISMA fuente
-       de verdad que ya usa Venta (ValidacionVentaService) y Cliente/Details. Esta
-       pantalla no recalcula aptitud ni inventa un criterio propio, sólo consulta y
-       muestra el resultado real.
+       Aptitud para crédito personal del cliente elegido. La evalúa el servidor (/api/cotizacion/aptitud-credito, la misma fuente que
+       usan la venta y la ficha del cliente); acá sólo se muestra. La tarjeta nombra el crédito para que no se lea como un veredicto
+       sobre toda la venta.
     --------------------------------------------------------------------- */
     function renderAptitudCredito(view) {
         if (!els.aptitudCredito) return;
-        if (!view) { hide(els.aptitudCredito); els.aptitudCredito.innerHTML = ''; return; }
+        mostrarSi(els.aptitudCredito, view);
+        els.aptitudCredito.innerHTML = view ? aptitudHtml(view) : '';
+    }
 
-        show(els.aptitudCredito);
+    function tarjetaAptitud(tono, titulo, resumen, detalle) {
+        return `<div class="aptitud-card aptitud-card--${tono}">
+                <p class="aptitud-card__head">Crédito personal: <strong>${titulo}</strong></p>
+                ${resumen ? `<p class="aptitud-card__resumen">${resumen}</p>` : ''}
+                ${detalle ? `<details class="cotz-plegado aptitud-card__detalle"><summary>Ver por qué</summary><div class="cotz-plegado__cuerpo">${detalle}</div></details>` : ''}
+            </div>`;
+    }
 
-        // §6: el eyebrow nombra el alcance real del estado. Sin él, "No apto"/"Requiere
-        // autorización" a secas se lee como un veredicto sobre TODA la cotización,
-        // cuando sólo condiciona una de las seis alternativas de pago.
-        const eyebrow = '<div class="aptitud-card__eyebrow">Crédito personal</div>';
-
-        if (view.tone === 'evaluando') {
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card aptitud-card--evaluando">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">progress_activity</span> Evaluando…</span></div>
-                </div>`;
-            return;
-        }
-
+    function aptitudHtml(view) {
+        if (view.tone === 'evaluando') return tarjetaAptitud('evaluando', 'consultando…');
+        // Un fallo de la consulta no es un rechazo del cliente.
         if (view.tone === 'error') {
-            // Un fallo técnico de la consulta NO es una falta de aptitud: el copy lo
-            // dice explícitamente y ofrece reintentar, en vez de dejar al operador
-            // creyendo que el cliente fue rechazado.
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card aptitud-card--error">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">error</span> No se pudo evaluar</span></div>
-                    <p class="aptitud-card__resumen">Error al consultar la evaluación — no es un rechazo del cliente.</p>
-                    <button type="button" class="btn btn-soft btn-xs" data-cotizacion-reintentar-aptitud>
-                        <span class="material-symbols-outlined" style="font-size:14px">refresh</span> Reintentar
-                    </button>
-                </div>`;
-            return;
+            return tarjetaAptitud('error', 'no se pudo consultar',
+                '<button type="button" class="btn-erp-ghost btn-erp-sm" data-cotizacion-reintentar-aptitud>Volver a consultar</button>');
         }
 
         const data = view.data;
         const tone = aptitudTone(data);
+        const excede = data.excedeCupo === true;
+        const cupo = renglon('Cupo disponible', cupoTexto(data)) + renglon('Esta venta', formatCurrency(data.montoSolicitado));
+        const datos = `<dl class="erp-datos erp-datos--renglones">${cupo}${excede || (tone === 'no-apto' && data.cupoEvaluado !== false)
+            ? renglon('Faltante', formatCurrency(data.faltante)) : ''}</dl>`;
+        const lista = (motivos) => motivos.length ? `<ul>${motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : '';
         const motivos = Array.isArray(data.motivos) ? data.motivos.filter(Boolean) : [];
-        const motivosHtml = motivos.length
-            ? `<ul>${motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`
-            : '';
 
-        const toneCliente = aptitudToneCliente(data);
-        if (toneCliente === 'apto' && data.excedeCupo === true) {
-            // H11: «Apto» describe al cliente, no a este monto: si supera el cupo disponible se dice claramente
-            // (la confirmación de la venta rechaza una financiación que exceda el límite).
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card aptitud-card--no-apto">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">cancel</span> Supera el cupo disponible</span></div>
-                    <p class="aptitud-card__resumen">Cupo disponible: ${formatCurrency(data.cupoDisponible)} · solicitado ${formatCurrency(data.montoSolicitado)}</p>
-                    <details class="aptitud-card__detalle">
-                        <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
-                        <dl>
-                            <dt>Cupo disponible</dt><dd>${formatCurrency(data.cupoDisponible)}</dd>
-                            <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
-                            <dt>Faltante</dt><dd>${formatCurrency(data.faltante)}</dd>
-                        </dl>
-                        <p class="aptitud-card__resumen">No se puede financiar este monto: reducí el monto, elegí otro medio de pago o ampliá el límite del cliente.</p>
-                    </details>
-                </div>`;
-            return;
+        // «Apto» describe al cliente, no a este monto (H11).
+        if (tone === 'apto' && excede) {
+            return tarjetaAptitud('no-apto', 'supera el cupo disponible', '',
+                `${datos}<p>No se puede financiar este monto: bajalo, elegí otra forma de pago o ampliá el límite del cliente.</p>`);
         }
-
-        if (tone !== toneCliente) {
-            // Cierre residual (punto 2): la aptitud del cliente no lo impide, pero la validación de venta que corre la
-            // conversión sí (ver aptitudTone): se muestra ese estado con el motivo tal como lo da el servidor.
-            const noApto = tone === 'no-apto';
-            const lista = motivosVenta(data);
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card ${noApto ? 'aptitud-card--no-apto' : 'aptitud-card--requiere-autorizacion'}">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">${noApto ? 'cancel' : 'gpp_maybe'}</span> ${noApto ? 'No apto' : 'Requiere autorización'}</span></div>
-                    ${lista.length ? `<p class="aptitud-card__resumen">${esc(lista[0])}</p>` : ''}
-                    <details class="aptitud-card__detalle">
-                        <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
-                        <p class="aptitud-card__resumen">${noApto
-                            ? 'Con Crédito personal la venta no se puede crear: elegí otro medio de pago o resolvé la situación crediticia del cliente.'
-                            : 'Podés continuar: la venta va a pedir autorización de un supervisor.'}</p>
-                        <dl>
-                            <dt>Cupo disponible</dt><dd>${cupoTexto(data)}</dd>
-                            <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
-                        </dl>
-                        ${lista.length ? `<ul>${lista.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-                    </details>
-                </div>`;
-            return;
-        }
-
-        if (tone === 'apto' && data.cupoEvaluado === false) {
-            // Validación de cupo desactivada en la configuración: el cupo no se calculó (no es «$0»).
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card aptitud-card--apto">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">check_circle</span> Apto</span></div>
-                    <p class="aptitud-card__resumen">Cupo: sin validar (la validación de cupo está desactivada en la configuración).</p>
-                </div>`;
-            return;
-        }
-
         if (tone === 'apto') {
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card aptitud-card--apto">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">check_circle</span> Apto</span></div>
-                    <p class="aptitud-card__resumen">Cupo disponible: ${formatCurrency(data.cupoDisponible)}</p>
-                    <details class="aptitud-card__detalle">
-                        <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
-                        <dl>
-                            <dt>Cupo disponible</dt><dd>${formatCurrency(data.cupoDisponible)}</dd>
-                            <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
-                            <dt>Disponible restante</dt><dd>${formatCurrency(Math.max(0, Number(data.cupoDisponible) - Number(data.montoSolicitado)))}</dd>
-                        </dl>
-                    </details>
-                </div>`;
-            return;
+            return tarjetaAptitud('apto', 'Apto', data.cupoEvaluado === false ? '' : `Cupo disponible: ${formatCurrency(data.cupoDisponible)}`);
         }
 
-        // VENTA-COTIZACION-REWORK-02 (§6, "elegibilidad compacta"): la línea de
-        // resumen reproduce el patrón de la referencia visual ("Mora 106 días · 3
-        // documentos faltantes") a partir de los mismos campos reales que ya trae
-        // el endpoint (mora/documentacion) — sin inventar un criterio nuevo, sólo
-        // formatea lo que EvaluarAptitudSinGuardarAsync ya devuelve. El detalle
-        // completo (dl + motivos) pasa a un <details> plegado — antes quedaba
-        // siempre expandido y era lo que más empujaba Resultados fuera del fold.
-        const resumenPartes = [];
-        if (data.mora?.tiene && Number(data.mora.dias) > 0) resumenPartes.push(`Mora ${data.mora.dias} ${Number(data.mora.dias) === 1 ? 'día' : 'días'}`);
-        const faltantesCount = Array.isArray(data.documentacion?.faltantes) ? data.documentacion.faltantes.length : 0;
-        if (faltantesCount > 0) resumenPartes.push(`${faltantesCount} documento${faltantesCount === 1 ? '' : 's'} faltante${faltantesCount === 1 ? '' : 's'}`);
-        if (referenciasFaltan(data)) resumenPartes.push(`Referencias verificadas ${data.referencias.verificadas} de ${data.referencias.requeridas}`);
-        const resumenLinea = resumenPartes.length ? resumenPartes.join(' · ') : (motivos[0] || '');
-
-        // Prioridad 1: RequiereAutorizacion NO es un bloqueo — Venta va a pedir autorización
-        // de supervisor y puede continuar (a diferencia de NoApto, que Venta sí rechaza sin
-        // excepción). Copy e ícono honestos con esa diferencia real, no "No apto" genérico.
+        // La restricción puede ser del cliente o de la validación de venta (motivosVenta), que corre también al convertir.
+        const deLaVenta = motivosVenta(data);
+        const resumen = esc(deLaVenta[0] || resumenAptitud(data));
+        const detalle = `${datos}${lista([...motivos, ...deLaVenta])}${referenciasHtml(data)}`;
         if (tone === 'requiere-autorizacion') {
-            els.aptitudCredito.innerHTML = `
-                <div class="aptitud-card aptitud-card--requiere-autorizacion">
-                    <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">gpp_maybe</span> Requiere autorización</span></div>
-                    ${resumenLinea ? `<p class="aptitud-card__resumen">${esc(resumenLinea)}</p>` : ''}
-                    ${data.excedeCupo === true ? '<p class="aptitud-card__resumen">Supera el cupo disponible.</p>' : ''}
-                    <details class="aptitud-card__detalle">
-                        <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
-                        ${data.excedeCupo === true
-                            ? '<p class="aptitud-card__resumen">El monto supera el cupo disponible: la venta no se podrá confirmar con este monto aunque se autorice.</p>'
-                            : '<p class="aptitud-card__resumen">Podés continuar: la venta va a pedir autorización de un supervisor.</p>'}
-                        <dl>
-                            <dt>Cupo disponible</dt><dd>${cupoTexto(data)}</dd>
-                            <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
-                            ${data.excedeCupo === true ? `<dt>Faltante</dt><dd>${formatCurrency(data.faltante)}</dd>` : ''}
-                        </dl>
-                        ${motivosHtml}
-                        ${referenciasHtml(data)}
-                    </details>
-                </div>`;
-            return;
+            return tarjetaAptitud('requiere-autorizacion', 'Requiere autorización', resumen, `<p>${excede
+                ? 'Supera el cupo: con este monto la venta no se va a poder confirmar, aunque la autoricen.'
+                : 'Podés seguir: un supervisor tiene que autorizar la venta.'}</p>${detalle}`);
         }
-
-        els.aptitudCredito.innerHTML = `
-            <div class="aptitud-card aptitud-card--no-apto">
-                <div class="aptitud-card__top">${eyebrow}<span class="aptitud-card__head"><span class="material-symbols-outlined" style="font-size:15px">cancel</span> No apto</span></div>
-                ${resumenLinea ? `<p class="aptitud-card__resumen">${esc(resumenLinea)}</p>` : ''}
-                <details class="aptitud-card__detalle">
-                    <summary><span class="material-symbols-outlined chev" style="font-size:13px">expand_more</span> Ver situación</summary>
-                    <dl>
-                        <dt>Cupo disponible</dt><dd>${cupoTexto(data)}</dd>
-                        <dt>Monto solicitado</dt><dd>${formatCurrency(data.montoSolicitado)}</dd>
-                        ${data.cupoEvaluado === false ? '' : `<dt>Faltante</dt><dd>${formatCurrency(data.faltante)}</dd>`}
-                    </dl>
-                    ${motivosHtml}
-                    ${referenciasHtml(data)}
-                </details>
-            </div>`;
+        return tarjetaAptitud('no-apto', 'No apto', resumen, detalle);
     }
 
     // Sólo evalúa con cliente + monto cotizado real (nunca al tipear, nunca sin
@@ -2686,29 +2011,12 @@
         }
     }
 
-    // Bug crítico (reporte del usuario, 2026-09-17): simular() pinta la tabla de
-    // comparación ANTES de que esta consulta resuelva (dispara en paralelo, después
-    // del render) — con cliente elegido antes de agregar productos, state.aptitud
-    // todavía es null en ese primer pintado (evaluarAptitudCredito no llega a
-    // consultar sin monto > 0). El resultado: la card de Cliente ya muestra "No
-    // apto" con la evaluación fresca, pero la tabla quedó pintada con la aptitud
-    // vieja/nula y sigue mostrando Crédito personal "Disponible" con "Elegir" — la
-    // misma fila se contradice con la card, a metros de distancia. Repintar la
-    // tabla acá, en cuanto esta consulta trae un resultado nuevo, es la única forma
-    // de que ambas superficies queden de acuerdo (renderResultado ya preserva la
-    // selección vigente si sigue siendo válida, ver optionKey en su tail).
+    // La aptitud llega después de pintar la tabla: se repinta para que las dos digan lo mismo.
     function refrescarTablaPorAptitud() {
         if (state.ultimaSimulacion?.exitoso) renderResultado(state.ultimaSimulacion);
     }
 
-    // % a mostrar en la columna "Recargo" de la comparativa. Ojo: costoFinancieroTotal es un
-    // IMPORTE en pesos (informativo, se usa aparte en el desglose de Credito personal), no un
-    // porcentaje — mezclarlo acá en el Math.max inflaba el recargo mostrado a miles de "%".
-    // Ajuste firmado: un plan con ajuste negativo configurado (ej. descuento por pago en
-    // Efectivo) llega del servidor como recargoPorcentaje = 0 + descuentoPorcentaje > 0
-    // (ver CotizacionPagoCalculator.CrearPlanResultado). Se devuelve como negativo para que
-    // la comparativa muestre el descuento real en vez de un "0%" que oculta que el total
-    // ya viene rebajado. Recargo y descuento son excluyentes en un mismo plan.
+    // Recargo del plan en %, o negativo si es un descuento (p. ej. efectivo). costoFinancieroTotal es un importe, no un porcentaje.
     function recargoValor(plan) {
         if (!plan) return 0;
         const descuento = Number(plan.descuentoPorcentaje || 0);
@@ -2716,19 +2024,8 @@
         return Math.max(Number(plan.recargoPorcentaje || 0), Number(plan.interesPorcentaje || 0));
     }
 
-    function recargoTexto(r) {
-        return `${r > 0 ? '+' : ''}${pct(r)}`;
-    }
-
     function pct(n) {
         return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(n)}%`;
-    }
-
-    // Mockup: > 0 es ámbar (recargo); 0% y < 0 (descuento real del plan, ej. Efectivo) son
-    // verdes — "sin recargo" es la buena noticia de la comparación.
-    function recargoClass(r) {
-        if (r > 0) return 'text-amber-300';
-        return 'text-emerald-400';
     }
 
     function groupByMedioPago(rows) {
@@ -2746,19 +2043,6 @@
         return groups;
     }
 
-    function estadoPill(estadoStr) {
-        if (estadoStr === 'RequiereCliente') {
-            return { cls: 'pill-amber', label: 'Req. cliente' };
-        }
-        if (estadoStr === 'RequiereEvaluacion') {
-            return { cls: 'pill-amber', label: 'Sin planes' };
-        }
-        if (estadoStr === 'AnticipoInvalido') {
-            return { cls: 'pill-red', label: 'Anticipo inválido' };
-        }
-        return { cls: 'pill-red', label: 'Sin planes' };
-    }
-
     // ------------------------------------------------------------------ Fase 4.9: moneda del presupuesto
     function monedaPresupuesto() {
         const opcion = document.querySelector('[data-cotizacion-moneda-opcion]:checked');
@@ -2774,18 +2058,17 @@
     })();
     function formatUsd(valor) { return `US$ ${formatoUsd.format(Number(valor) || 0)}`; }
 
-    // Solo muestra lo que calculó el servidor: total en la otra moneda, cotización con fuente y fecha.
-    // Precio de una tarjeta: el de la búsqueda hasta que el servidor calcula; en un presupuesto en USD, con su precio en US$ (fijo al guardar).
+    // Total de la línea: el de la búsqueda hasta que el servidor calcula (con su descuento). En un presupuesto en dólares, el precio en US$.
     function precioLineaHtml(producto) {
-        const subtotal = Number(producto.precioUnitario) * Number(producto.cantidad);
+        const cantidad = Number(producto.cantidad);
+        const subtotal = producto.subtotal ?? Number(producto.precioUnitario) * cantidad;
         const usd = producto.precioUnitarioUsd != null
-            ? `<span class="cart-row__usd" data-moneda-fija>${esc(formatUsd(producto.precioUnitarioUsd))} c/u</span>` : '';
-        return `<span class="total-display">${formatCurrency(producto.precioUnitario)}</span>${usd}
-                        <span class="cart-row__subtotal" title="Subtotal de la línea"><span class="cart-row__label">Subtotal</span> <span class="total-display">${formatCurrency(subtotal)}</span></span>`;
+            ? `<span class="cart-row__usd cotz-nota" data-moneda-fija>${esc(formatUsd(producto.precioUnitarioUsd))} c/u</span>` : '';
+        return `<span class="cart-row__subtotal"><span class="total-display">${formatCurrency(subtotal)}</span></span>
+                        ${cantidad > 1 ? `<span class="cotz-nota">${formatCurrency(producto.precioUnitario)} c/u</span>` : ''}${usd}`;
     }
 
-    // Fase 4.9: las tarjetas toman el precio que calculó el servidor (en USD, el equivalente del precio en US$), sin volver a dibujar la
-    // fila (no se pierde el foco de la cantidad ni de los descuentos).
+    // Las líneas toman lo que calculó el servidor sin volver a dibujarse: no se pierde el foco de la cantidad ni de los descuentos.
     function sincronizarPreciosLineas(productosCalculados) {
         const enUsd = monedaPresupuesto() === 1;
         state.productos.forEach((producto, index) => {
@@ -2793,11 +2076,11 @@
                 && (v.productoUnidadId || null) === (producto.productoUnidadId || null));
             if (!calculado) return;
             producto.precioUnitario = Number(calculado.precioUnitario);
+            producto.subtotal = calculado.subtotal != null ? Number(calculado.subtotal) : null;
             producto.precioUnitarioUsd = enUsd && calculado.precioUnitarioUsd != null ? Number(calculado.precioUnitarioUsd) : null;
             const celda = els.productosTbody?.querySelector(`[data-cotizacion-precio-index="${index}"]`);
             if (celda) celda.innerHTML = precioLineaHtml(producto);
         });
-        updateHeaderCounts();
     }
 
     // Cantidad tecleada: se aplica sin volver a dibujar la fila (no se pierde el foco ni lo escrito). Mientras no es una
@@ -2807,8 +2090,8 @@
         const cantidad = Number(campo.value);
         const entera = Number.isInteger(cantidad) && cantidad > 0;
         if (entera) producto.cantidad = cantidad;
+        producto.subtotal = null;
         invalidarSimulacion();
-        updateHeaderCounts();
 
         const fila = campo.closest('.cart-row');
         fila.querySelector('[data-cotizacion-precio-index]').innerHTML = precioLineaHtml(producto);
@@ -2817,7 +2100,8 @@
         if (armado) costo.textContent = costoArmado(armado, producto.cantidad);
         if (!entera) {
             clearTimeout(autoSimularTimer);
-            [fila.querySelector('.cart-row__subtotal .total-display'), armado && costo, els.sideTotal].forEach(el => { if (el) el.textContent = '—'; });
+            texto(fila.querySelector('.cart-row__subtotal .total-display'), '—');
+            if (armado) costo.textContent = '—';
         }
     }
 
@@ -2832,85 +2116,50 @@
         const enUsd = monedaPresupuesto() === 1;
         const total = document.createElement('strong');
         total.textContent = formatUsd(moneda.totalBaseUsd);
-        const fecha = moneda.fechaUtc ? ` · ${formatoFecha.format(new Date(moneda.fechaUtc))}` : '';
-        const cotizacion = ` · cotización $ ${formatoUsd.format(Number(moneda.cotizacion))} (${moneda.fuente || 'oficial comprador'}${fecha})`;
-        destino.append(enUsd ? 'Total en dólares ' : 'Equivalente en dólares (informativo) ≈ ', total, cotizacion + (enUsd
-            ? '. Los pesos son el equivalente; los precios en dólares quedan fijos al guardar el presupuesto.'
-            : '.'));
+        const fecha = moneda.fechaUtc ? `, ${formatoFecha.format(new Date(moneda.fechaUtc))}` : '';
+        destino.append(enUsd ? 'Total en dólares: ' : 'En dólares serían ', total,
+            `. Dólar a $ ${formatoUsd.format(Number(moneda.cotizacion))} (${moneda.fuente || 'oficial comprador'}${fecha}).${enUsd ? ' Los precios en dólares quedan fijos al guardar.' : ''}`);
     }
 
     // Equivalente en US$ de una opción, calculado por el servidor: el importe pactado en un presupuesto en dólares y, en uno en pesos, un
-    // equivalente informativo («≈») a la cotización vigente (tanda de permisos de dólares, L5).
+    // equivalente informativo («≈»).
     function usdHtml(importeUsd) {
         if (importeUsd == null) return '';
         const prefijo = monedaPresupuesto() === 1 ? '' : '≈ ';
-        return `<div class="rmedio-sub" data-moneda-fija>${prefijo}${esc(formatUsd(importeUsd))}</div>`;
-    }
-
-    function usdOpcionHtml(plan) {
-        return usdHtml(plan?.totalUsd);
-    }
-
-    function usdCuotaHtml(plan) {
-        return Number(plan?.cantidadCuotas) > 1 ? usdHtml(plan?.valorCuotaUsd) : '';
+        return `<span class="cotz-nota" data-moneda-fija>${prefijo}${esc(formatUsd(importeUsd))}</span>`;
     }
 
     document.querySelectorAll('[data-cotizacion-moneda-opcion]').forEach((opcion) => {
         opcion.addEventListener('change', () => {
             state.cotizacionPactoReconfirmada = null;
+            renderResumenCondiciones();
             invalidarSimulacion();
         });
     });
+
+    /* ---------------------------------------------------------------------
+       Tabla de formas de pago
+    --------------------------------------------------------------------- */
+    // Un plan de crédito personal «No apto» no se puede elegir ni cuenta como el mejor precio: la venta lo rechaza.
+    const bloqueada = r => esCreditoPersonalMedio(r.opcion.medioPago) && aptitudTone(state.aptitud) === 'no-apto';
 
     function renderResultado(data) {
         if (!data || !els.resultadosTbody) return;
         renderMonedaPresupuesto(data.moneda);
         sincronizarPreciosLineas(data.productos);
 
-        if (els.subtotal) els.subtotal.textContent = formatCurrency(data.subtotal);
-        if (els.descuento) {
-            els.descuento.textContent = formatCurrency(data.descuentoTotal);
-            // $0,00 en verde no comunica nada (mismo criterio que recargoClass() con
-            // 0%): sólo se destaca cuando hay un descuento real aplicado.
-            const hayDescuento = Number(data.descuentoTotal) > 0;
-            els.descuento.classList.toggle('text-emerald-400', hayDescuento);
-            els.descuento.classList.toggle('text-white', !hayDescuento);
-        }
-        if (els.totalBase) els.totalBase.textContent = formatCurrency(data.totalProductos ?? data.totalBase);
-        els.totalesBar?.classList.remove('is-pendiente');
-        renderTotalesEnvio();
-        updateHeaderCounts();
-
-        els.resultadosTbody.replaceChildren();
+        const conFoco = els.resultadosTbody.contains(document.activeElement)
+            ? document.activeElement.closest('[data-cotizacion-row-key]')?.dataset.cotizacionRowKey : null;
         const rows = flattenOpciones(data.opcionesPago || []);
-
         if (!rows.length) {
-            const tr = document.createElement('tr');
-            tr.className = 'off';
-            tr.innerHTML = `<td colspan="7" class="text-center text-sm text-slate-500" style="padding:1.5rem">No hay medios disponibles para los filtros seleccionados.</td>`;
-            els.resultadosTbody.appendChild(tr);
+            els.resultadosTbody.innerHTML = '<tr class="off"><td colspan="4">No hay formas de pago para mostrar.</td></tr>';
         } else {
-            // mejor global: menor total con plan disponible. Un plan de Crédito
-            // personal No apto queda afuera de la comparación — coronarlo "Mejor
-            // precio" o auto-seleccionarlo sería ofrecer como ganadora una alternativa
-            // que Venta va a rechazar en el paso Crédito (mismo criterio que
-            // accionCellHtml/openPlanDrawer más abajo).
-            const bloqueada = r => esCreditoPersonalMedio(r.opcion.medioPago) && aptitudTone(state.aptitud) === 'no-apto';
             let bestKey = null, bestTotal = Infinity;
             rows.forEach(r => {
                 if (r.plan && !bloqueada(r) && Number(r.plan.total) < bestTotal) { bestTotal = Number(r.plan.total); bestKey = optionKey(r); }
             });
-            state.bestKey = bestKey;
 
-            // COTIZACION-SIMULAR-ORDEN-01 (reapertura, reporte directo del usuario: "está
-            // ordenado de forma horrible"): antes el orden de las filas era el orden fijo en
-            // que el backend devuelve los medios (enum), no un orden pensado para comparar —
-            // un medio "Sin planes"/"Req. cliente" en el medio de la lista interrumpía la
-            // comparación de precios entre los medios sí disponibles. Ahora los grupos con
-            // planes disponibles van primero, ordenados por su plan más barato (coincide con
-            // el criterio que ya usa la pill "Mejor precio"); los grupos sin planes quedan al
-            // final, en su orden relativo original (sort estable). Sin cambiar bestKey,
-            // opcionSeleccionada ni ningún dato: sólo el orden de pintado.
+            // Primero lo disponible, de menor a mayor precio; al final, lo que no se puede usar. El orden propio, si existe, manda.
             const groups = groupByMedioPago(rows)
                 .map(group => {
                     const totales = group.rows.filter(r => r.plan).map(r => Number(r.plan.total));
@@ -2918,156 +2167,69 @@
                 })
                 .sort((a, b) => (a.tienePlanes === b.tienePlanes) ? (a.minTotal - b.minTotal) : (a.tienePlanes ? -1 : 1))
                 .map(x => x.group);
-            // Orden propio del usuario (arrastrado): si existe, manda sobre el orden automático;
-            // los medios que no figuran en él (nuevos) quedan al final en el orden automático.
             const ordenGuardado = cargarOrdenMedios();
             if (ordenGuardado.length) {
                 const pos = g => { const i = ordenGuardado.indexOf(String(g.medioPago)); return i < 0 ? Infinity : i; };
                 groups.sort((a, b) => pos(a) - pos(b));
             }
-            els.resultadosOrdenReset?.classList.toggle('hidden', ordenGuardado.length === 0);
-            const frag = document.createDocumentFragment();
-            groups.forEach(group => {
-                const inicio = frag.childNodes.length;
-                appendGroup(frag, group, bestKey);
-                const primera = frag.childNodes[inicio];
-                if (primera) marcarArrastrable(primera, group);
-            });
-            els.resultadosTbody.appendChild(frag);
+            state.ordenEnTabla = groups.map(g => String(g.medioPago));
 
-            // auto-seleccionar recomendado (o el mejor) para habilitar guardar — nunca
-            // una alternativa bloqueada (ver `bloqueada` arriba). Si esta es una
-            // repintada por aptitud llegada tarde (ver refrescarTablaPorAptitud) y la
-            // selección vigente sigue siendo válida, se preserva en vez de saltar al
-            // "mejor precio": sólo se descarta cuando la fila elegida quedó bloqueada
-            // por la aptitud recién resuelta.
-            const seleccionPrevia = state.seleccionRow
-                ? rows.find(r => r.plan && optionKey(r) === optionKey(state.seleccionRow) && !bloqueada(r))
-                : null;
-            // Con una excepción vigente (Crédito personal pedido a propósito) no se
-            // autoselecciona otra alternativa: pisaría la elección del operador.
-            const recomendado = state.excepcion ? null : (seleccionPrevia
+            // Se conserva la elección vigente; si no, la recomendada o la más barata. Con una excepción pedida no se elige otra.
+            const vigente = state.seleccionRow && rows.find(r => r.plan && optionKey(r) === optionKey(state.seleccionRow) && !bloqueada(r));
+            const elegida = state.excepcion ? null : (vigente
                 || rows.find(r => r.plan?.recomendado && !bloqueada(r))
-                || rows.find(r => r.plan && optionKey(r) === bestKey && !bloqueada(r))
-                || rows.find(r => r.plan && !bloqueada(r)));
-            if (state.excepcion) {
-                state.seleccionRow = null;
-                state.opcionSeleccionada = null;
-                updateSelectedRowHighlight(state.excepcion.key);
-                renderSeleccionBar();
-            } else if (recomendado) {
-                seleccionarRow(recomendado, { abrirDrawer: false });
-            } else {
-                state.seleccionRow = null;
-                renderSeleccionBar();
-            }
+                || rows.find(r => r.plan && optionKey(r) === bestKey)
+                || null);
+            state.seleccionRow = elegida;
+            state.opcionSeleccionada = elegida && toSeleccion(elegida);
+
+            const frag = document.createDocumentFragment();
+            groups.forEach(group => appendGroup(frag, group, bestKey));
+            els.resultadosTbody.replaceChildren(frag);
+            updateSelectedRowHighlight(elegida ? optionKey(elegida) : state.excepcion?.key);
         }
 
         hide(els.resultadosVacio);
         show(els.resultados);
-
-        // §9: con una simulación vigente el CTA pasa a "Actualizar cotización" —
-        // volver a apretarlo re-simula con los mismos datos, no arranca de cero.
-        setSimularLabel('Actualizar cotización');
-
-        const mensajes = [...(data.errores || []), ...(data.advertencias || [])];
-        if (mensajes.length) {
-            showFeedback(mensajes.join(' '), data.errores?.length ? 'error' : 'warning');
-        }
-
-        if (els.guardar) els.guardar.disabled = data.exitoso === false;
+        ordenarFilasDeMedios();
+        // El motivo de una forma de pago no disponible ya está en su fila.
+        const motivos = (data.opcionesPago || []).map(o => o.motivoNoDisponible);
+        const pideCliente = (data.opcionesPago || []).some(o => estadoLabel(o.estado) === 'RequiereCliente');
+        texto(els.avisos, (data.advertencias || [])
+            .filter(a => !motivos.includes(a) && !(pideCliente && /requiere cliente/i.test(a))).join(' '));
+        if (conFoco) els.resultadosTbody.querySelector(`[data-cotizacion-row-key="${CSS.escape(conFoco)}"] .rt-accion button`)?.focus({ preventScroll: true });
         renderSeleccionBar();
     }
 
-    // Punto único de selección: la usan el botón "Elegir" de la fila, el click sobre
-    // la fila (que además abre el detalle) y el pie del drawer. Mantiene sincronizados
-    // state.opcionSeleccionada (lo que viaja al backend al guardar), state.seleccionRow
-    // (lo que muestra la barra de cierre) y el resaltado de la tabla.
-    function seleccionarRow(row, options) {
+    // Único punto de elección: lo usan la fila y el detalle del plan. Elegir descarta una excepción pedida.
+    function seleccionarRow(row) {
         if (!row?.plan) return;
-        // Elegir otra alternativa descarta la excepción pendiente (simétrico a
-        // confirmarExcepcionEnDrawer): nunca conviven selección normal y excepción.
         resetExcepcion();
         state.opcionSeleccionada = toSeleccion(row);
         state.seleccionRow = row;
+        texto(els.pagosError, '');
         updateSelectedRowHighlight(optionKey(row));
         renderSeleccionBar();
-        if (options?.abrirDrawer) openPlanDrawer(row);
     }
 
-    // ---- Celdas Estado / Acción -------------------------------------------------
-    // §11/§15: "Estado" dice si la alternativa está disponible (y con qué condición
-    // para Crédito personal); "Acción" es la affordance explícita para elegirla.
-    // Antes ambas cosas compartían una sola pill que alternaba entre "Mejor precio",
-    // "Elegir" y "Seleccionado" — mezclaba una etiqueta de estado con un botón y no
-    // había forma visible de saber que la fila era clickeable.
-    // Prioridad absoluta (auditoría UX del usuario, 2026-09-16): "Disponible" repetido
-    // en cada fila (Efectivo, Transferencia, Tarjeta, MercadoPago, Cheque...) nunca
-    // cambia de valor — todo lo que llega a esta tabla YA está disponible, así que la
-    // pill sólo competía visualmente con Total/Cuota/Recargo sin aportar nada. Ahora la
-    // columna queda vacía en el caso trivial y sólo habla cuando hay algo real que
-    // advertir (Crédito personal con autorización u observación pendiente).
-    const PILL_NO_APTO = '<span class="pill pill-red"><span class="material-symbols-outlined">cancel</span> No apto</span>';
-
-    function estadoCellHtml(row) {
-        if (esCreditoPersonalMedio(row.opcion.medioPago)) {
-            const tone = aptitudTone(state.aptitud);
-            if (tone === 'no-apto') return PILL_NO_APTO;
-            if (tone === 'requiere-autorizacion') return '<span class="pill pill-amber">Requiere autorización</span>';
-        }
-        return '';
-    }
-
-    // Prioridad absoluta (auditoría UX del usuario, 2026-09-16): la Acción tiene que
-    // ser coherente con la Estado de la misma fila/grupo. Antes esta función ignoraba
-    // la aptitud e imprimía "Elegir" para cualquier plan, incluso uno de Crédito
-    // personal ya marcado "No apto" en la columna de al lado — la fila entera se
-    // contradecía a sí misma. Ahora la acción sigue el mismo tri-estado que ya usan
-    // estadoCellHtml/pillOpciones: No apto no ofrece ninguna acción de selección,
-    // Requiere autorización lo dice en el propio botón en vez de sonar igual que un
-    // medio sin condiciones.
+    // La acción acompaña al estado del crédito: «No apto» no ofrece elegir (a lo sumo una excepción, con permiso) y «Requiere
+    // autorización» lo dice en el botón.
     function accionCellHtml(row, selectedKey) {
         const key = optionKey(row);
-        const selected = Boolean(selectedKey && key === selectedKey);
-        if (esCreditoPersonalMedio(row.opcion.medioPago)) {
-            const tone = aptitudTone(state.aptitud);
-            if (tone === 'no-apto') {
-                // VENTA-COTIZACION-EXCEPCION-01: "No apto" sigue siendo "No apto" (§5 del
-                // pedido) — la excepción es una vía extraordinaria separada, nunca lo
-                // reemplaza. Un plan con la excepción ya solicitada (state.excepcion, ver
-                // openPlanDrawer/confirmarExcepcionEnDrawer) lo dice explícitamente en vez de
-                // volver a ofrecer "Solicitar excepción"; nunca se ofrece la acción cuando no
-                // corresponde según la misma regla que ya usa Venta/Create (esExcepcionDisponible)
-                // o cuando el usuario actual no tiene el permiso (puedeExcepcionDocumental, mismo
-                // gate server-side que @if (User.TienePermiso("ventas","authorize")) en el wizard).
-                const excepcion = excepcionParaRow(row);
-                if (excepcion) {
-                    return `<button type="button" class="rt-btn rt-btn--warn" data-cotizacion-ver-excepcion="${esc(key)}" aria-pressed="true"><span class="material-symbols-outlined" style="font-size:13px">warning</span> Excepción solicitada</button>`;
-                }
-                if (puedeExcepcionDocumental && esExcepcionDisponible(state.aptitud)) {
-                    return `<button type="button" class="rt-btn rt-btn--warn" data-cotizacion-excepcion="${esc(key)}" aria-pressed="false"><span class="material-symbols-outlined" style="font-size:13px">warning</span> Solicitar excepción</button>`;
-                }
-                return '<span class="rt-accion-bloqueada" aria-disabled="true">No disponible</span>';
-            }
-            if (tone === 'requiere-autorizacion') {
-                if (selected) {
-                    return `<button type="button" class="rt-btn rt-btn--on" data-cotizacion-elegir="${esc(key)}" aria-pressed="true"><span class="material-symbols-outlined" style="font-size:13px">check</span> Seleccionado</button>`;
-                }
-                return `<button type="button" class="rt-btn rt-btn--warn" data-cotizacion-elegir="${esc(key)}" aria-pressed="false">Solicitar autorización</button>`;
-            }
+        const boton = (atributo, rotulo, elegida, clase = 'btn-erp-secondary') =>
+            `<button type="button" class="${clase} btn-erp-sm" ${atributo}="${esc(key)}" aria-pressed="${elegida}" aria-label="${esc(`${rotulo}: ${nombreParaResumen(row)}, ${planLabelCuotas(row.plan)}`)}">${rotulo}</button>`;
+        const tone = esCreditoPersonalMedio(row.opcion.medioPago) ? aptitudTone(state.aptitud) : null;
+        if (tone === 'no-apto') {
+            if (excepcionParaRow(row)) return boton('data-cotizacion-ver-excepcion', 'Excepción solicitada', true, 'btn-erp-warning');
+            return puedeExcepcionDocumental && esExcepcionDisponible(state.aptitud)
+                ? boton('data-cotizacion-excepcion', 'Solicitar excepción', false)
+                : '<span class="rt-accion-bloqueada">No disponible</span>';
         }
-        if (selected) {
-            return `<button type="button" class="rt-btn rt-btn--on" data-cotizacion-elegir="${esc(key)}" aria-pressed="true"><span class="material-symbols-outlined" style="font-size:13px">check</span> Seleccionado</button>`;
-        }
-        return `<button type="button" class="rt-btn" data-cotizacion-elegir="${esc(key)}" aria-pressed="false">Elegir</button>`;
+        if (selectedKey && key === selectedKey) return boton('data-cotizacion-elegir', 'Elegida', true, 'btn-erp-secondary rt-elegida');
+        return boton('data-cotizacion-elegir', tone === 'requiere-autorizacion' ? 'Solicitar autorización' : 'Elegir', false);
     }
 
-    /* ---------------------------------------------------------------------
-       Orden de medios de pago arrastrable. El orden elegido se guarda como predeterminado
-       (localStorage, por navegador) y se aplica en cada simulación. Sólo cambia el orden de
-       pintado: ningún dato, selección ni cálculo. Sin orden guardado rige el automático
-       (planes disponibles primero, por plan más barato).
-       --------------------------------------------------------------------- */
+    // Orden propio de las formas de pago: se guarda en este navegador y sólo cambia cómo se listan.
     const ORDEN_MEDIOS_STORAGE_ID = 'cotizacion.ordenMedios.v1';
 
     function cargarOrdenMedios() {
@@ -3084,290 +2246,139 @@
         } catch { /* sin almacenamiento: no se persiste */ }
     }
 
-    function ordenActualDeMedios() {
-        return Array.from(els.resultadosTbody.querySelectorAll('[data-orden-medio]')).map(tr => tr.dataset.ordenMedio);
+    const filasDeMedios = () => $$('[data-cotizacion-medio-fila]');
+
+    // El guardado o el de la tabla y, detrás, los medios que no figuran.
+    function ordenDeMedios() {
+        const guardado = cargarOrdenMedios();
+        const base = guardado.length ? guardado : state.ordenEnTabla;
+        const todos = filasDeMedios().map(f => f.dataset.cotizacionMedioFila);
+        return [...base.filter(k => todos.includes(k)), ...todos.filter(k => !base.includes(k))];
     }
 
-    function marcarArrastrable(tr, group) {
-        tr.dataset.ordenMedio = String(group.medioPago);
-        tr.draggable = true;
-        const td = tr.querySelector('td');
-        if (!td) return;
-        const handle = document.createElement('span');
-        handle.className = 'orden-handle material-symbols-outlined';
-        handle.dataset.ordenHandle = '';
-        handle.tabIndex = 0;
-        handle.setAttribute('role', 'button');
-        handle.setAttribute('aria-label', `Mover ${group.label}: arrastrá o usá Alt + flechas arriba/abajo`);
-        handle.title = 'Arrastrá para reordenar';
-        handle.textContent = 'drag_indicator';
-        (td.querySelector('.rmedio') || td).insertBefore(handle, (td.querySelector('.rmedio') || td).firstChild);
+    function ordenarFilasDeMedios() {
+        const filas = new Map(filasDeMedios().map(f => [f.dataset.cotizacionMedioFila, f]));
+        const orden = ordenDeMedios();
+        orden.forEach((clave, i) => {
+            const fila = filas.get(clave);
+            fila.parentElement.append(fila);
+            fila.querySelector('[data-cotizacion-medio-mover="-1"]').disabled = i === 0;
+            fila.querySelector('[data-cotizacion-medio-mover="1"]').disabled = i === orden.length - 1;
+        });
+        mostrarSi(els.resultadosOrdenReset, cargarOrdenMedios().length > 0);
     }
 
-    function moverMedio(clave, haciaClave, despues) {
-        const orden = ordenActualDeMedios().filter(k => k !== clave);
-        const i = orden.indexOf(haciaClave);
-        if (i < 0) return;
-        orden.splice(despues ? i + 1 : i, 0, clave);
+    function moverMedio(boton) {
+        const fila = boton.closest('[data-cotizacion-medio-fila]');
+        const clave = fila.dataset.cotizacionMedioFila;
+        const orden = ordenDeMedios();
+        const i = orden.indexOf(clave), j = i + Number(boton.dataset.cotizacionMedioMover);
+        if (j < 0 || j >= orden.length) return;
+        [orden[i], orden[j]] = [orden[j], orden[i]];
         guardarOrdenMedios(orden);
+        repintarOrden();
+        // En una punta el botón usado se deshabilita: el foco pasa al otro.
+        (boton.disabled ? fila.querySelector('[data-cotizacion-medio-mover]:not(:disabled)') : boton)?.focus();
+    }
+
+    function repintarOrden() {
         if (state.ultimaSimulacion) renderResultado(state.ultimaSimulacion);
-    }
-
-    function initOrdenMedios() {
-        const tbody = els.resultadosTbody;
-        if (!tbody) return;
-        let arrastrando = null;
-        const limpiar = () => tbody.querySelectorAll('.orden-over-antes, .orden-over-despues, .orden-arrastrando')
-            .forEach(n => n.classList.remove('orden-over-antes', 'orden-over-despues', 'orden-arrastrando'));
-
-        tbody.addEventListener('dragstart', e => {
-            const tr = e.target.closest?.('[data-orden-medio]');
-            if (!tr) return;
-            arrastrando = tr.dataset.ordenMedio;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', arrastrando);
-            tr.classList.add('orden-arrastrando');
-        });
-        tbody.addEventListener('dragover', e => {
-            if (arrastrando === null) return;
-            const tr = e.target.closest?.('[data-orden-medio]');
-            if (!tr || tr.dataset.ordenMedio === arrastrando) return;
-            e.preventDefault();
-            const orden = ordenActualDeMedios();
-            const despues = orden.indexOf(arrastrando) < orden.indexOf(tr.dataset.ordenMedio);
-            tbody.querySelectorAll('.orden-over-antes, .orden-over-despues').forEach(n => n.classList.remove('orden-over-antes', 'orden-over-despues'));
-            tr.classList.add(despues ? 'orden-over-despues' : 'orden-over-antes');
-        });
-        tbody.addEventListener('drop', e => {
-            if (arrastrando === null) return;
-            const tr = e.target.closest?.('[data-orden-medio]');
-            if (!tr || tr.dataset.ordenMedio === arrastrando) { limpiar(); arrastrando = null; return; }
-            e.preventDefault();
-            const orden = ordenActualDeMedios();
-            const despues = orden.indexOf(arrastrando) < orden.indexOf(tr.dataset.ordenMedio);
-            const clave = arrastrando;
-            arrastrando = null;
-            moverMedio(clave, tr.dataset.ordenMedio, despues);
-        });
-        tbody.addEventListener('dragend', () => { arrastrando = null; limpiar(); });
-
-        // Teclado: Alt+flecha arriba/abajo sobre el asa mueve el medio una posición.
-        tbody.addEventListener('keydown', e => {
-            const handle = e.target.closest?.('[data-orden-handle]');
-            if (!handle || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-            e.preventDefault();
-            const clave = handle.closest('[data-orden-medio]').dataset.ordenMedio;
-            const orden = ordenActualDeMedios();
-            const i = orden.indexOf(clave);
-            const j = e.key === 'ArrowUp' ? i - 1 : i + 1;
-            if (j < 0 || j >= orden.length) return;
-            moverMedio(clave, orden[j], e.key === 'ArrowDown');
-            tbody.querySelector(`[data-orden-medio="${CSS.escape(clave)}"] [data-orden-handle]`)?.focus();
-        });
-        // El asa no expande ni elige la fila.
-        tbody.addEventListener('click', e => {
-            if (e.target.closest?.('[data-orden-handle]')) e.stopImmediatePropagation();
-        });
-
-        els.resultadosOrdenReset?.addEventListener('click', () => {
-            guardarOrdenMedios([]);
-            if (state.ultimaSimulacion) renderResultado(state.ultimaSimulacion);
-        });
-    }
-
-    function appendGroup(frag, group, bestKey) {
-        const meta = medioMeta(group.medioPago);
-        const planRows = group.rows.filter(r => r.plan);
-        const estadoStr = estadoLabel(group.opcion.estado);
-
-        // Sin planes disponibles -> fila off
-        if (!planRows.length) {
-            const tr = document.createElement('tr');
-            tr.className = 'off';
-
-            // Crédito personal + aptitud ya evaluada (mismo dato de la ficha de Cliente,
-            // sin segunda consulta): reemplaza el motivo genérico por la razón real de
-            // negocio (cupo/mora/documentación) en vez de "No hay planes activos" —
-            // item 18/19 del pedido de rework.
-            if (esCreditoPersonalMedio(group.medioPago) && state.aptitud && state.aptitudClienteId === state.clienteSeleccionado?.id) {
-                // Prioridad 1: 3 estados reales, no 2 — ver aptitudTone().
-                const tone = aptitudTone(state.aptitud);
-                const pillCls = tone === 'apto' ? 'pill-green' : (tone === 'requiere-autorizacion' ? 'pill-amber' : 'pill-red');
-                const pillLabel = tone === 'apto' ? 'Apto' : (tone === 'requiere-autorizacion' ? 'Requiere autorización' : 'No apto');
-                const resumen = tone === 'apto'
-                    ? 'Cliente apto — sin planes configurados para este monto.'
-                    : tone === 'requiere-autorizacion'
-                        ? (state.aptitud.motivo || 'Requiere autorización de un supervisor — sin planes configurados para este monto.')
-                        : (state.aptitud.cupoEvaluado === false
-                            ? `Cupo sin validar · solicitado ${formatCurrency(state.aptitud.montoSolicitado)}`
-                            : `Cupo ${formatCurrency(state.aptitud.cupoDisponible)} · solicitado ${formatCurrency(state.aptitud.montoSolicitado)} · faltante ${formatCurrency(state.aptitud.faltante)}`);
-                const rmedioCls = tone === 'apto' ? 'rmedio-aptitud--apto' : (tone === 'requiere-autorizacion' ? 'rmedio-aptitud--requiere-autorizacion' : 'rmedio-aptitud--no-apto');
-                tr.innerHTML = `
-                    <td><span class="rmedio"><span class="pay-ico pay-ico--slate"><span class="material-symbols-outlined" style="font-size:16px">${meta.icon}</span></span><span class="rmedio-nombre font-medium text-slate-300">${esc(group.label)}</span></span></td>
-                    <td class="r text-slate-500">—</td>
-                    <td colspan="3" class="rmedio-aptitud ${rmedioCls}">${esc(resumen)}</td>
-                    <td><span class="pill ${pillCls}">${esc(pillLabel)}</span></td>
-                    <td class="r rt-accion"><button type="button" class="rt-btn rt-btn--ghost" data-cotizacion-ver-situacion>Ver situación</button></td>`;
-                frag.appendChild(tr);
-                return;
-            }
-
-            const pill = estadoPill(estadoStr);
-            const motivo = group.opcion.motivoNoDisponible
-                || (pill.label === 'Req. cliente' ? 'Seleccioná un cliente para evaluar el crédito.' : 'No hay planes activos para el medio solicitado.');
-            const motivoIcon = pill.label === 'Req. cliente' ? 'person_alert' : 'warning';
-            tr.innerHTML = `
-                <td><span class="rmedio"><span class="pay-ico pay-ico--slate"><span class="material-symbols-outlined" style="font-size:16px">${meta.icon}</span></span><span class="rmedio-nombre font-medium text-slate-300">${esc(group.label)}</span></span></td>
-                <td class="r text-slate-500">—</td>
-                <td colspan="3" class="rt-motivo"><span class="material-symbols-outlined text-amber-300" style="font-size:14px">${motivoIcon}</span> ${esc(motivo)}</td>
-                <td><span class="pill ${pill.cls}">${esc(pill.label)}</span></td>
-                <td class="r rt-accion text-slate-600">—</td>`;
-            frag.appendChild(tr);
-            return;
-        }
-
-        // Un solo plan -> fila simple
-        if (planRows.length === 1) {
-            frag.appendChild(buildSingleRow(planRows[0], meta, bestKey));
-            return;
-        }
-
-        // Varios planes -> parent + detail
-        const gkey = `g${typeof group.medioPago === 'string' ? group.medioPago : group.medioPago}`;
-        const totals = planRows.map(r => Number(r.plan.total));
-        const minTotal = Math.min(...totals);
-        const recargos = planRows.map(r => recargoValor(r.plan));
-        const minR = Math.min(...recargos), maxR = Math.max(...recargos);
-        const recargoTxt = minR === maxR ? recargoTexto(minR) : `${recargoTexto(minR)} a ${recargoTexto(maxR)}`;
-
-        const fuenteTxt = group.opcion.fuenteTasaDescripcion
-            ? `<div class="rmedio-sub">${esc(group.opcion.fuenteTasaDescripcion)}</div>`
-            : '';
-        // La pill de la fila-padre distingue NoApto (bloqueo real, Venta rechaza) de
-        // RequiereAutorizacion (Venta sigue, pide autorización de supervisor).
-        const aptitudNota = esCreditoPersonalMedio(group.medioPago) ? aptitudNotaHtml() : '';
-        const toneGrupo = esCreditoPersonalMedio(group.medioPago) ? aptitudTone(state.aptitud) : null;
-        const pillOpciones = toneGrupo === 'no-apto'
-            ? PILL_NO_APTO
-            : toneGrupo === 'requiere-autorizacion'
-                ? '<span class="pill pill-amber">Requiere autorización</span>'
-                : '<span class="pill pill-green">Disponible</span>';
-
-        // §13: la fila padre resume el medio (identidad + rango de precio + estado) y
-        // su acción es EXPANDIR, no elegir — elegir es una decisión por plan, que vive
-        // en las filas hijas. Por eso no lleva data-cotizacion-opcion-key.
-        // Banda angosta (mobile): los medios con planes arrancan colapsados para poder
-        // comparar medios de un vistazo (eran ~1400px de filas de plan) y se abren al
-        // tocar. Nunca se colapsa el grupo que contiene la opción elegida o la de mejor
-        // precio: la selección tiene que seguir a la vista. Ancho/desktop: sin cambios.
-        const seleccionKey = state.seleccionRow ? optionKey(state.seleccionRow) : null;
-        const colapsarGrupo = esBandaAngosta()
-            && !planRows.some(r => { const k = optionKey(r); return k === bestKey || k === seleccionKey; });
-
-        const parent = document.createElement('tr');
-        parent.className = 'parent';
-        parent.setAttribute('aria-expanded', colapsarGrupo ? 'false' : 'true');
-        parent.dataset.group = gkey;
-        parent.innerHTML = `
-            <td><span class="rmedio"><span class="pay-ico pay-ico--${meta.tone}"><span class="material-symbols-outlined" style="font-size:16px">${meta.icon}</span></span><span><span class="rmedio-nombre">${esc(group.label)}</span>${fuenteTxt}</span><span class="material-symbols-outlined twist">expand_more</span></span></td>
-            <td class="r rt-desde"><span class="text-slate-300">desde </span><span class="total-display font-semibold text-white">${formatCurrency(minTotal)}</span></td>
-            <td class="text-slate-400">${planRows.length} planes</td>
-            <td class="r text-slate-500">—</td>
-            <td class="r font-semibold ${recargoClass(maxR)}">${recargoTxt}</td>
-            <td>${pillOpciones}</td>
-            <td class="r rt-accion"><span class="rt-btn rt-btn--ghost" aria-hidden="true">Ver planes</span></td>${aptitudNota ? `<td class="rt-nota">${aptitudNota}</td>` : ''}`;
-        frag.appendChild(parent);
-
-        // detalle más barato
-        let cheapKey = null, cheapTotal = Infinity;
-        planRows.forEach(r => { if (Number(r.plan.total) < cheapTotal) { cheapTotal = Number(r.plan.total); cheapKey = optionKey(r); } });
-
-        planRows.forEach(row => {
-            const detalle = buildDetailRow(row, gkey, bestKey, cheapKey);
-            if (colapsarGrupo) detalle.hidden = true;
-            frag.appendChild(detalle);
-        });
-    }
-
-    // Misma banda que los @container (max-width: 37.9375rem) de cotizacion-simulador.css:
-    // se mide el ancho REAL del host (standalone o panel embebido en Venta/Create), no el
-    // viewport — a 700px de viewport el cotizador ya está en 2 columnas.
-    function esBandaAngosta() {
-        const app = document.querySelector('[data-cotizacion-simulador]');
-        const host = app && (app.closest('.venta-cotizar-panel, .cotz-standalone') || app.parentElement);
-        return !!host && host.clientWidth > 0 && host.clientWidth < 38 * 16;
+        else ordenarFilasDeMedios();
     }
 
     function planLabelCuotas(plan) {
         return Number(plan.cantidadCuotas) > 1 ? `${plan.cantidadCuotas} cuotas` : '1 pago';
     }
 
-    // "Mejor precio" es una propiedad del PRECIO, así que vive junto al medio/plan en
-    // la primera columna (§12), no mezclada con el estado ni con la acción.
-    function mejorPrecioBadge(key, bestKey) {
-        return key === bestKey ? ' <span class="pill pill-green">Mejor precio</span>' : '';
+    // Una forma de pago ocupa una fila: su plan más barato, con «Elegir». Los demás planes quedan detrás de «Ver más planes».
+    function appendGroup(frag, group, bestKey) {
+        const planes = group.rows.filter(r => r.plan);
+        if (!planes.length) {
+            const tr = document.createElement('tr');
+            tr.className = 'off';
+            const motivo = (esCreditoPersonalMedio(group.medioPago) && aptitudNota())
+                || group.opcion.motivoNoDisponible
+                || (estadoLabel(group.opcion.estado) === 'RequiereCliente' ? 'Elegí un cliente para ver las cuotas.' : 'No tiene planes activos.');
+            tr.innerHTML = `<td class="rt-medio">${esc(nombreMedio(group.opcion))}</td><td colspan="3" class="rt-motivo">${esc(motivo)}</td>`;
+            frag.appendChild(tr);
+            return;
+        }
+
+        const principal = planes.reduce((a, b) => Number(b.plan.total) < Number(a.plan.total) ? b : a);
+        const resto = planes.filter(r => r !== principal);
+        const gkey = `g${group.medioPago}`;
+        const elegidaKey = state.seleccionRow ? optionKey(state.seleccionRow) : state.excepcion?.key;
+        if (resto.some(r => optionKey(r) === elegidaKey)) state.gruposAbiertos.add(gkey);
+        const abierto = state.gruposAbiertos.has(gkey);
+
+        const parent = buildRow(principal, bestKey, resto.length ? { gkey, cantidad: resto.length, abierto } : null);
+        parent.classList.add('parent');
+        parent.dataset.group = gkey;
+        frag.appendChild(parent);
+        resto.forEach(row => {
+            const detail = buildRow(row, bestKey);
+            detail.classList.add('detail');
+            detail.dataset.g = gkey;
+            detail.hidden = !abierto;
+            frag.appendChild(detail);
+        });
     }
 
-    function buildSingleRow(row, meta, bestKey) {
-        const plan = row.plan;
+    function textoVerPlanes({ cantidad, abierto }) {
+        return abierto ? 'Ver menos planes' : `Ver ${cantidad} ${cantidad === 1 ? 'plan' : 'planes'} más`;
+    }
+
+    // masPlanes: { gkey, cantidad, abierto } en una forma de pago con más planes, null si tiene uno solo y sin definir en los
+    // planes desplegados.
+    function buildRow(row, bestKey, masPlanes) {
+        const { plan, opcion } = row;
         const key = optionKey(row);
-        const r = recargoValor(plan);
+        const esCredito = esCreditoPersonalMedio(opcion.medioPago);
+        const tone = esCredito ? aptitudTone(state.aptitud) : null;
+        const ajuste = recargoValor(plan);
+        const estado = tone === 'no-apto' ? '<span class="badge-erp badge-erp-danger">No apto</span>'
+            : tone === 'requiere-autorizacion' ? '<span class="badge-erp badge-erp-warning">Requiere autorización</span>' : '';
+        const mejor = key === bestKey ? '<span class="badge-erp badge-erp-success">Mejor precio</span>' : '';
+        // Los planes desplegados van debajo de su forma de pago: alcanza con lo que los distingue.
+        const deGrupo = masPlanes === undefined;
+        const nombre = (deGrupo && nombrePlan(row)) || nombreMedio(opcion);
+        const notas = (deGrupo ? [] : [nombrePlan(row), esCredito && aptitudNota()]).filter(Boolean).map(n => `<span class="cotz-nota plan-nombre">${esc(n)}</span>`).join('');
+
         const tr = document.createElement('tr');
         tr.dataset.cotizacionRowKey = key;
         tr.dataset.cotizacionOpcionKey = key;
-        if (key === bestKey) tr.className = 'best';
-        const cuotasTxt = Number(plan.cantidadCuotas) > 1 ? formatCurrency(plan.valorCuota) : '—';
-        const fuenteTxt = row.opcion.fuenteTasaDescripcion
-            ? `<div class="rmedio-sub">${esc(row.opcion.fuenteTasaDescripcion)}</div>`
-            : '';
-        const aptitudNota = esCreditoPersonalMedio(row.opcion.medioPago) ? aptitudNotaHtml() : '';
         tr.innerHTML = `
-            <td><span class="rmedio"><span class="pay-ico pay-ico--${meta.tone}"><span class="material-symbols-outlined" style="font-size:16px">${meta.icon}</span></span><span><span class="rmedio-nombre">${esc(medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago))}</span>${mejorPrecioBadge(key, bestKey)}${fuenteTxt}</span></span></td>
-            <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span>${usdOpcionHtml(plan)}</td>
-            <td class="text-slate-400">${planLabelCuotas(plan)}</td>
-            <td class="rt-cuota r ${Number(plan.cantidadCuotas) > 1 ? 'font-semibold text-slate-200 total-display' : 'text-slate-500 is-empty'}">${cuotasTxt}${usdCuotaHtml(plan)}</td>
-            <td class="r font-semibold ${recargoClass(r)}">${r > 0 ? '+' : ''}${pct(r)}</td>
-            <td>${estadoCellHtml(row)}</td>
-            <td class="r rt-accion">${accionCellHtml(row, null)}</td>${aptitudNota ? `<td class="rt-nota">${aptitudNota}</td>` : ''}`;
+            <td class="rt-medio">${esc(nombre)} ${mejor}${deGrupo ? '' : estado}${notas}</td>
+            <td class="rt-cuotas">${esc(cuotasConValorTexto(plan))}${Number(plan.cantidadCuotas) > 1 ? usdHtml(plan.valorCuotaUsd) : ''}
+                ${masPlanes ? `<button type="button" class="cotz-enlace" data-cotizacion-ver-planes="${esc(masPlanes.gkey)}" aria-expanded="${masPlanes.abierto}">${textoVerPlanes(masPlanes)}</button>` : ''}
+                ${plan.saldoAFinanciar != null ? `<button type="button" class="cotz-enlace" data-cotizacion-ver-plan="${esc(key)}">Ver cuotas</button>` : ''}</td>
+            <td class="rt-total erp-tabla__num"><span class="total-display">${formatCurrency(plan.total)}</span>${usdHtml(plan.totalUsd)}
+                ${ajuste ? `<span class="cotz-nota">${ajuste > 0 ? `${pct(ajuste)} de recargo` : `${pct(-ajuste)} de descuento`}</span>` : ''}</td>
+            <td class="rt-accion">${accionCellHtml(row, null)}</td>`;
         return tr;
     }
 
-    function buildDetailRow(row, gkey, bestKey, cheapKey) {
-        const plan = row.plan;
-        const key = optionKey(row);
-        const r = recargoValor(plan);
-        const tr = document.createElement('tr');
-        tr.className = 'detail' + (key === cheapKey ? ' cheap' : '');
-        tr.dataset.g = gkey;
-        tr.dataset.cotizacionRowKey = key;
-        tr.dataset.cotizacionOpcionKey = key;
-        // §13: la fila hija no repite el ícono del medio (ya lo trae el padre) ni su
-        // peso tipográfico — sólo el plan y sus números. Tampoco repite el ESTADO: es
-        // el mismo para todos los planes del medio y ya lo declara la fila padre (con
-        // Crédito personal no apto, antes "No apto" aparecía una vez por plan además
-        // de en el padre — 3 copias del mismo veredicto en un solo grupo).
-        const planName = plan.plan || medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago);
-        tr.innerHTML = `
-            <td><span class="plan-medio"><span class="plan-nombre text-slate-200">${esc(planName)}</span>${mejorPrecioBadge(key, bestKey)}</span></td>
-            <td class="r"><span class="total-display font-semibold text-white">${formatCurrency(plan.total)}</span>${usdOpcionHtml(plan)}</td>
-            <td class="rt-plan text-slate-400">${planLabelCuotas(plan)}</td>
-            <td class="rt-cuota r font-semibold total-display text-slate-200${Number(plan.cantidadCuotas) > 1 ? '' : ' is-empty'}">${Number(plan.cantidadCuotas) > 1 ? formatCurrency(plan.valorCuota) : '—'}${usdCuotaHtml(plan)}</td>
-            <td class="r font-semibold ${recargoClass(r)}">${r > 0 ? '+' : ''}${pct(r)}</td>
-            <td></td>
-            <td class="r rt-accion">${accionCellHtml(row, null)}</td>`;
-        return tr;
+    function alternarPlanes(boton) {
+        const gkey = boton.dataset.cotizacionVerPlanes;
+        const abierto = boton.getAttribute('aria-expanded') !== 'true';
+        state.gruposAbiertos[abierto ? 'add' : 'delete'](gkey);
+        boton.setAttribute('aria-expanded', String(abierto));
+        const filas = $$(`#cotizacion-resultados-tbody tr.detail[data-g="${CSS.escape(gkey)}"]`);
+        filas.forEach(tr => { tr.hidden = !abierto; });
+        boton.textContent = textoVerPlanes({ cantidad: filas.length, abierto });
     }
 
-    // Actualiza el resaltado de fila Y el botón de la columna Acción: "Seleccionado"
-    // tiene que seguir a la selección real y no depender sólo del color de fondo
-    // (§15). state.bestKey lo fija renderResultado().
+    // Marca la fila elegida y actualiza su botón, sin sacarle el foco.
     function updateSelectedRowHighlight(selectedKey) {
         $$('#cotizacion-resultados-tbody tr[data-cotizacion-row-key]').forEach(tr => {
             const key = tr.dataset.cotizacionRowKey;
             tr.classList.toggle('selected', key === selectedKey);
             const row = findRowByKey(key);
-            const accionCell = tr.querySelector('td.rt-accion');
-            if (row && accionCell) accionCell.innerHTML = accionCellHtml(row, selectedKey);
+            const celda = tr.querySelector('td.rt-accion');
+            if (!row || !celda) return;
+            const teniaFoco = celda.contains(document.activeElement);
+            celda.innerHTML = accionCellHtml(row, selectedKey);
+            if (teniaFoco) celda.querySelector('button')?.focus({ preventScroll: true });
         });
     }
 
@@ -3376,11 +2387,7 @@
         return rows.find(r => optionKey(r) === key) || null;
     }
 
-    // Resumen corto del vector de cuotas tal cual lo devuelve el servidor
-    // (FinancialCalculationService via CreditoSimulacionVentaService): "N cuotas de $X" cuando
-    // son todas iguales; con importes distintos (residuo de redondeo Y/O cuotas sin recargo,
-    // CSR-ML6) → "Ver detalle por cuota" — la tabla completa (#plan-credito-cuotas-tabla) es la
-    // fuente visual final, nunca se resume comparando sólo primera vs última. Nunca se recalcula acá.
+    // «N cuotas de $X» cuando son todas iguales; si alguna difiere (redondeo o cuotas sin recargo, CSR-ML6), la tabla por cuota.
     function formatearVectorCuotas(cuotas) {
         if (!Array.isArray(cuotas) || cuotas.length === 0) return '';
         if (cuotas.length === 1) {
@@ -3393,192 +2400,89 @@
             : 'Ver detalle por cuota';
     }
 
-    // CSR-ML6: "N°, N°, …" a partir de la metadata del plan (plan.cuotasSinRecargo), nunca inferido
-    // de interes === 0 (con un plan 0% todas las cuotas tendrían interés 0 sin estar necesariamente
-    // marcadas como "sin recargo").
+    // Las cuotas sin recargo salen del plan (plan.cuotasSinRecargo), no de interés = 0: con un plan al 0 % todas lo tendrían.
     function formatearCuotasSinRecargo(lista) {
         if (!Array.isArray(lista) || lista.length === 0) return 'Ninguna';
         return lista.slice().sort((a, b) => a - b).join(', ');
     }
 
-    // Pinta la tabla completa por cuota tal cual el vector del servidor: no recalcula capital,
-    // recargo ni total. El badge "Sin recargo" se pinta por el propio interes de la fila (0), así
-    // que con un plan 0% aparece en todas las filas sin sugerir que las demás sí cobran recargo.
+    // Tal cual el vector del servidor: no recalcula capital, recargo ni total.
     function renderTablaCuotasCredito(cuotas) {
-        if (!els.planCreditoCuotasTablaBody) return;
-        els.planCreditoCuotasTablaBody.innerHTML = '';
-        if (!Array.isArray(cuotas)) return;
-
-        cuotas.forEach(c => {
-            const sinRecargo = Number(c.interes) === 0;
-            const badge = sinRecargo
-                ? '<span class="pill pill-slate ml-1.5">Sin recargo</span>'
-                : '';
+        els.planCreditoCuotasTablaBody?.replaceChildren(...(Array.isArray(cuotas) ? cuotas : []).map(c => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-2 py-1 border-t border-slate-800/70 text-slate-300">${esc(c.numeroCuota)}</td>
-                <td class="px-2 py-1 border-t border-slate-800/70 text-right text-slate-300 font-mono">${formatCurrency(c.capital)}</td>
-                <td class="px-2 py-1 border-t border-slate-800/70 text-right text-slate-300 font-mono">${formatCurrency(c.interes)}${badge}</td>
-                <td class="px-2 py-1 border-t border-slate-800/70 text-right text-white font-mono font-semibold">${formatCurrency(c.total)}</td>`;
-            els.planCreditoCuotasTablaBody.appendChild(tr);
-        });
+                <td>${esc(c.numeroCuota)}</td>
+                <td class="erp-tabla__num">${formatCurrency(c.capital)}</td>
+                <td class="erp-tabla__num">${Number(c.interes) === 0 ? '<span class="badge-erp badge-erp-neutral">Sin recargo</span>' : formatCurrency(c.interes)}</td>
+                <td class="erp-tabla__num">${formatCurrency(c.total)}</td>`;
+            return tr;
+        }));
     }
 
+    // Detalle del plan de crédito personal, con la misma acción que ofrece su fila.
     function openPlanDrawer(row) {
         if (!row?.plan) return;
-        // El pie del drawer ("Elegir esta opción") necesita saber qué plan está
-        // abierto: se llega ahí explorando el detalle, no necesariamente desde la
-        // fila ya seleccionada.
         state.planAbiertoKey = optionKey(row);
-        // El detalle cuota por cuota no debe competir con Total/cuotas/valor de
-        // cuota/recargo al ABRIR el drawer — si quedó expandido de una consulta
-        // anterior (mismo <details>, el drawer no se recrea), se repliega acá.
-        els.planCreditoCuotasDetalle?.removeAttribute('open');
         const plan = row.plan;
-        const medio = medioLabel(row.opcion.medioPago, row.opcion.nombreMedioPago);
-        const planName = plan.plan && plan.plan !== medio ? `${medio} · ${plan.plan}` : medio;
-        const cuotasTxt = Number(plan.cantidadCuotas) > 1 ? `${plan.cantidadCuotas} cuotas` : 'Pago único';
-        const r = recargoValor(plan);
-        if (els.planMedio) els.planMedio.textContent = planName;
-        if (els.planCuotas) els.planCuotas.textContent = cuotasTxt;
-        if (els.planTotal) els.planTotal.textContent = formatCurrency(plan.total);
-        if (els.planDetalleCuotas) els.planDetalleCuotas.textContent = cuotasTxt;
-        if (els.planValorCuota) els.planValorCuota.textContent = Number(plan.cantidadCuotas) > 1 ? formatCurrency(plan.valorCuota) : '—';
-        if (els.planRecargo) {
-            els.planRecargo.textContent = recargoTexto(r);
-            els.planRecargo.className = recargoClass(r) + ' font-mono';
+        const ajuste = recargoValor(plan);
+        texto(els.planTitulo, [nombreMedio(row.opcion), nombrePlan(row), planLabelCuotas(plan)].filter(Boolean).join(' · '));
+        texto(els.planTotal, formatCurrency(plan.total));
+
+        const tone = esCreditoPersonalMedio(row.opcion.medioPago) && state.aptitudClienteId === state.clienteSeleccionado?.id
+            ? aptitudTone(state.aptitud) : null;
+        const conCondiciones = !!tone && tone !== 'apto';
+        mostrarSi(els.planElegibilidad, conCondiciones);
+        if (els.planElegibilidad) els.planElegibilidad.innerHTML = conCondiciones ? aptitudHtml({ data: state.aptitud }) : '';
+
+        state.planDrawerMode = tone !== 'no-apto' ? 'elegir'
+            : excepcionParaRow(row) ? 'excepcion-vigente'
+                : puedeExcepcionDocumental && esExcepcionDisponible(state.aptitud) ? 'excepcion' : 'bloqueado';
+        if (els.planElegirDrawer) {
+            els.planElegirDrawer.disabled = state.planDrawerMode === 'excepcion-vigente' || state.planDrawerMode === 'bloqueado';
+            els.planElegirDrawer.textContent = {
+                elegir: tone === 'requiere-autorizacion' ? 'Solicitar autorización' : 'Elegir',
+                excepcion: 'Solicitar excepción',
+                'excepcion-vigente': 'Excepción solicitada',
+                bloqueado: 'No disponible'
+            }[state.planDrawerMode];
         }
-        if (els.planRecargoLabel) els.planRecargoLabel.textContent = r < 0 ? 'Descuento por plan' : 'Recargo total';
-
-        // Item 24 del rework: estado de elegibilidad arriba del resto del drawer,
-        // sólo para Crédito personal y sólo si ya hay una evaluación (misma que la
-        // ficha de Cliente — no se dispara una segunda consulta acá).
-        if (els.planElegibilidad) {
-            const mostrarElegibilidad = esCreditoPersonalMedio(row.opcion.medioPago)
-                && state.aptitud && state.aptitudClienteId === state.clienteSeleccionado?.id;
-            if (mostrarElegibilidad) {
-                // Prioridad 1: mismo tri-estado que el resto de la pantalla — un plan de
-                // Crédito personal con RequiereAutorizacion no es "No apto" (Venta lo deja
-                // continuar pidiendo autorización de supervisor).
-                const tone = aptitudTone(state.aptitud);
-                const cardCls = tone === 'apto' ? 'aptitud-card--apto' : (tone === 'requiere-autorizacion' ? 'aptitud-card--requiere-autorizacion' : 'aptitud-card--no-apto');
-                const icon = tone === 'apto' ? 'check_circle' : (tone === 'requiere-autorizacion' ? 'gpp_maybe' : 'cancel');
-                const titulo = tone === 'apto' ? 'Apto para crédito' : (tone === 'requiere-autorizacion' ? 'Requiere autorización' : 'No apto para crédito');
-                // Motivos de la aptitud más, si es ella la que restringe, los de la validación de venta (cierre residual, punto 2).
-                const motivosDrawer = [...(Array.isArray(state.aptitud.motivos) ? state.aptitud.motivos : []), ...motivosVenta(state.aptitud)];
-                els.planElegibilidad.innerHTML = `
-                    <div class="aptitud-card ${cardCls}">
-                        <div class="aptitud-card__head">
-                            <span class="material-symbols-outlined" style="font-size:16px">${icon}</span>
-                            ${esc(titulo)}
-                        </div>
-                        ${tone === 'requiere-autorizacion' ? `<p class="aptitud-card__resumen">Podés continuar: la venta va a pedir autorización de un supervisor.</p>` : ''}
-                        ${tone === 'no-apto' && state.aptitud.cupoEvaluado !== false ? `<dl><dt>Faltante</dt><dd>${formatCurrency(state.aptitud.faltante)}</dd></dl>` : ''}
-                        ${motivosDrawer.length
-                            ? `<ul>${motivosDrawer.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-                    </div>`;
-                show(els.planElegibilidad);
-
-                // El pie del drawer tiene que ofrecer la misma acción que la fila
-                // (accionCellHtml): un plan No apto no se puede "elegir" desde acá
-                // tampoco — sería la misma contradicción con otra puerta de entrada.
-                // VENTA-COTIZACION-EXCEPCION-01: cuando SÍ corresponde ofrecer la excepción
-                // (mismo criterio que accionCellHtml), este botón abre el formulario en vez de
-                // quedar deshabilitado — nunca selecciona la fila (ver el listener de
-                // [data-cotizacion-elegir-drawer], que branchea por state.planDrawerMode).
-                if (els.planElegirDrawer) {
-                    if (tone === 'no-apto') {
-                        const excepcionVigente = excepcionParaRow(row);
-                        const puedeExceptuar = puedeExcepcionDocumental && esExcepcionDisponible(state.aptitud);
-                        if (excepcionVigente) {
-                            state.planDrawerMode = 'excepcion-vigente';
-                            els.planElegirDrawer.disabled = true;
-                            els.planElegirDrawer.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">shield_question</span> Excepción solicitada';
-                        } else if (puedeExceptuar) {
-                            state.planDrawerMode = 'excepcion';
-                            els.planElegirDrawer.disabled = false;
-                            els.planElegirDrawer.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">shield_question</span> Solicitar excepción';
-                        } else {
-                            state.planDrawerMode = 'bloqueado';
-                            els.planElegirDrawer.disabled = true;
-                            els.planElegirDrawer.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">block</span> No disponible';
-                        }
-                    } else if (tone === 'requiere-autorizacion') {
-                        state.planDrawerMode = 'elegir';
-                        els.planElegirDrawer.disabled = false;
-                        els.planElegirDrawer.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">gpp_maybe</span> Solicitar autorización';
-                    } else {
-                        state.planDrawerMode = 'elegir';
-                        els.planElegirDrawer.disabled = false;
-                        els.planElegirDrawer.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">check</span> Elegir esta opción';
-                    }
-                }
-            } else {
-                hide(els.planElegibilidad);
-                els.planElegibilidad.innerHTML = '';
-                state.planDrawerMode = 'elegir';
-                if (els.planElegirDrawer) {
-                    els.planElegirDrawer.disabled = false;
-                    els.planElegirDrawer.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">check</span> Elegir esta opción';
-                }
-            }
-        }
-
         renderFormularioExcepcionEnDrawer(row);
 
-        // Desglose de Credito personal: solo estos planes traen saldoAFinanciar/totalFinanciado
-        // (server-authoritative, via CreditoSimulacionVentaService). El resto de los medios no
-        // financian en cuotas con recargo total y no muestran este bloque.
-        const esCreditoPersonal = plan.saldoAFinanciar !== undefined && plan.saldoAFinanciar !== null;
-        if (esCreditoPersonal) {
-            if (els.planCreditoFuente) els.planCreditoFuente.textContent = plan.fuentePorcentaje || '—';
-            if (els.planCreditoPrecio) els.planCreditoPrecio.textContent = formatCurrency(Number(plan.saldoAFinanciar) + Number(plan.anticipo || 0));
-            if (els.planCreditoAnticipo) els.planCreditoAnticipo.textContent = formatCurrency(plan.anticipo || 0);
-            if (els.planCreditoSaldo) els.planCreditoSaldo.textContent = formatCurrency(plan.saldoAFinanciar);
-            if (els.planCreditoImporteRecargo) els.planCreditoImporteRecargo.textContent = formatCurrency(plan.costoFinancieroTotal || 0);
-            if (els.planCreditoTotalFinanciado) els.planCreditoTotalFinanciado.textContent = formatCurrency(plan.totalFinanciado);
-            if (els.planCreditoVector) els.planCreditoVector.textContent = formatearVectorCuotas(plan.cuotas);
-            // CSR-ML6: metadata del plan + tabla completa, pintadas tal cual las manda el servidor.
-            if (els.planCreditoCuotasSinRecargo) els.planCreditoCuotasSinRecargo.textContent = formatearCuotasSinRecargo(plan.cuotasSinRecargo);
-            renderTablaCuotasCredito(plan.cuotas);
-            show(els.planCreditoDesglose);
-        } else {
-            hide(els.planCreditoDesglose);
-        }
+        const anticipo = Number(plan.anticipo || 0);
+        $$('#modal-plan [data-plan-con-anticipo]').forEach(fila => mostrarSi(fila, anticipo > 0));
+        texto(els.planCreditoPrecio, formatCurrency(Number(plan.saldoAFinanciar) + anticipo));
+        texto(els.planCreditoAnticipo, formatCurrency(anticipo));
+        texto(els.planCreditoSaldo, formatCurrency(plan.saldoAFinanciar));
+        texto(els.planRecargoLabel, ajuste < 0 ? 'Descuento' : 'Recargo');
+        texto(els.planCreditoImporteRecargo, formatCurrency(Math.abs(Number(plan.costoFinancieroTotal || 0))));
+        texto(els.planRecargo, pct(Math.abs(ajuste)));
+        texto(els.planCreditoTotalFinanciado, formatCurrency(plan.totalFinanciado));
+        // Si alguna cuota difiere no hay un importe que resumir: está en la tabla.
+        const vector = formatearVectorCuotas(plan.cuotas);
+        texto(els.planCreditoVector, vector);
+        mostrarSi(els.planCreditoVector?.parentElement, vector !== 'Ver detalle por cuota');
+        texto(els.planCreditoCuotasSinRecargo, formatearCuotasSinRecargo(plan.cuotasSinRecargo));
+        mostrarSi(els.planCreditoCuotasSinRecargo?.parentElement, plan.cuotasSinRecargo?.length);
+        texto(els.planCreditoFuente, plan.fuentePorcentaje || '—');
+        renderTablaCuotasCredito(plan.cuotas);
 
         window.openModal?.('modal-plan');
     }
 
-    // VENTA-COTIZACION-EXCEPCION-01: formulario de excepción documental dentro del drawer.
-    // Pinta según state.planDrawerMode, ya decidido por openPlanDrawer para esta fila:
-    // 'excepcion-vigente' muestra el resumen de lo ya solicitado (nunca "aplicada" — eso
-    // sólo lo confirma el backend al convertir, ver continuarConExcepcion); 'excepcion'
-    // deja el formulario listo pero PLEGADO (se abre con abrirFormularioExcepcionEnDrawer,
-    // desde el botón del pie o el "Solicitar excepción" de la fila); cualquier otro modo
-    // oculta todo el panel.
+    // Formulario de la excepción dentro del detalle: plegado hasta que se toca «Solicitar excepción»; ya pedida, muestra el motivo.
     function renderFormularioExcepcionEnDrawer(row) {
-        if (!els.planExcepcionPanel) return;
+        const vigente = state.planDrawerMode === 'excepcion-vigente';
+        mostrarSi(els.planExcepcionPanel, vigente);
+        mostrarSi(els.planExcepcionFormulario, !vigente);
+        mostrarSi(els.planExcepcionResumenWrap, vigente);
+        if (vigente) texto(els.planExcepcionResumen, excepcionParaRow(row)?.motivo || '');
+        else limpiarMotivoExcepcion();
+    }
 
-        if (state.planDrawerMode === 'excepcion-vigente') {
-            const excepcion = excepcionParaRow(row);
-            show(els.planExcepcionPanel);
-            hide(els.planExcepcionFormulario);
-            show(els.planExcepcionResumenWrap);
-            if (els.planExcepcionResumen) els.planExcepcionResumen.textContent = excepcion?.motivo || '';
-            return;
-        }
-
-        if (state.planDrawerMode !== 'excepcion') {
-            hide(els.planExcepcionPanel);
-            return;
-        }
-
-        hide(els.planExcepcionPanel);
-        show(els.planExcepcionFormulario);
-        hide(els.planExcepcionResumenWrap);
-        if (els.planExcepcionMotivo) els.planExcepcionMotivo.value = '';
-        els.planExcepcionMotivo?.classList.remove('border-red-500');
-        hide(els.planExcepcionMotivoError);
+    function limpiarMotivoExcepcion() {
+        if (!els.planExcepcionMotivo) return;
+        els.planExcepcionMotivo.value = '';
+        quitarError(els.planExcepcionMotivo);
     }
 
     function abrirFormularioExcepcionEnDrawer() {
@@ -3589,23 +2493,19 @@
 
     function cancelarFormularioExcepcionEnDrawer() {
         hide(els.planExcepcionPanel);
-        if (els.planExcepcionMotivo) els.planExcepcionMotivo.value = '';
-        els.planExcepcionMotivo?.classList.remove('border-red-500');
-        hide(els.planExcepcionMotivoError);
+        limpiarMotivoExcepcion();
+        els.planElegirDrawer?.focus();
     }
 
-    // "Aplicar y continuar" del drawer: fija el PLAN OBJETIVO PARA EXCEPCIÓN (state.excepcion)
-    // — deliberadamente no llama seleccionarRow (§6: nunca se vuelve una selección válida acá).
-    // El backend recién decide de verdad al convertir (continuarConExcepcion/pasarAVenta), con
-    // el mismo criterio (IVentaService.AplicarExcepcionDocumentalSiCorresponde).
+    // Fija el plan para el que se pide la excepción, sin elegirlo: recién el servidor decide, al crear la venta. Reemplaza a la forma
+    // elegida antes, que si no se impondría y la venta saldría con otro medio.
     function confirmarExcepcionEnDrawer() {
         const row = findRowByKey(state.planAbiertoKey);
         if (!row) return;
         const motivo = (els.planExcepcionMotivo?.value || '').trim();
         if (!motivo) {
-            show(els.planExcepcionMotivoError);
-            els.planExcepcionMotivo?.classList.add('border-red-500');
-            els.planExcepcionMotivo?.focus();
+            ponerError(els.planExcepcionMotivo, 'Escribí el motivo.');
+            els.planExcepcionMotivo.focus();
             return;
         }
         state.excepcion = {
@@ -3615,25 +2515,10 @@
             cantidadCuotas: row.plan.cantidadCuotas,
             motivo
         };
-        // La excepción pasa a ser la alternativa elegida: una selección previa (p.ej. una
-        // tarjeta) tenía prioridad en el payload y en el modal de confirmación, así que la
-        // excepción se ignoraba y la venta salía con el otro medio.
         state.opcionSeleccionada = null;
         state.seleccionRow = null;
         window.closeModal?.('modal-plan');
         refrescarTablaPorAptitud();
-        updateSelectedRowHighlight(state.excepcion.key);
-        renderSeleccionBar();
-    }
-
-    // Item 25 del lote: Anticipo sólo importa mientras Crédito personal está
-    // incluido en la comparativa. No oculta el input (el valor sigue viajando en
-    // el payload igual, ver buildRequest) ni cambia el cálculo — sólo baja la
-    // prioridad visual cuando ese medio está destildado.
-    function actualizarPrioridadAnticipo() {
-        if (!els.anticipoBloque) return;
-        const activo = els.incluirCreditoPersonal ? !!els.incluirCreditoPersonal.checked : true;
-        els.anticipoBloque.dataset.anticipoActivo = String(activo);
     }
 
     /* ---------------------------------------------------------------------
@@ -3686,32 +2571,12 @@
 
         els.simular?.addEventListener('click', () => simular());
         els.guardar?.addEventListener('click', guardarSolo);
-        // COTIZACION-MIVENTA-02: "Confirmar Mi Venta" corre primero el preflight
-        // (§NUEVA REGLA FUNDAMENTAL); el modal de confirmación sólo se abre si puede
-        // terminar — continuarConOpcion() recién crea/confirma si el operador acepta ahí.
-        // Crédito personal (elegido o exceptuado): el preflight siempre lo bloquea porque el plan
-        // y el contrato son propios de este medio, así que la acción primaria abre el modal que
-        // pide la fecha de la 1ª cuota, genera el contrato y confirma (ver abrirModalCreditoPersonal).
-        els.continuar?.addEventListener('click', () => {
-            if (esFlujoCreditoPersonal()) {
-                abrirModalCreditoPersonal();
-                return;
-            }
-            iniciarConfirmarMiVenta();
-        });
+        els.continuar?.addEventListener('click', cobrarAhora);
+        els.completar?.addEventListener('click', completarDespues);
+
         $('#cotizacion-credito-cancelar')?.addEventListener('click', () => window.closeModal?.('modal-confirmar-credito'));
         $('#cotizacion-credito-generar')?.addEventListener('click', generarContratoCredito);
         $('#cotizacion-credito-confirmar')?.addEventListener('click', confirmarVentaCredito);
-        els.continuarWizard?.addEventListener('click', continuarConWizard);
-        // Venta/Create: "Siguiente: Cliente" (venta-page-wizard.js) con productos ya cargados no debe abrir
-        // el wizard vacío: continúa con esta misma cotización (guarda, convierte sin confirmar y abre
-        // Venta/Edit, que reconstruye el wizard desde la venta). Con el cotizador vacío no hace nada y el
-        // wizard avanza como siempre. Si falta cliente u opción, continuarConWizard avisa y no navega.
-        root.addEventListener('cotizador:continuar-wizard', (event) => {
-            if (state.productos.length === 0) return;
-            event.preventDefault();
-            continuarConWizard();
-        });
         els.confirmarAceptar?.addEventListener('click', () => {
             // Fase 4.8: con dólares billete inválidos el modal queda abierto (el bloque muestra el motivo).
             const cobro = window.MonedaCobro?.leer(monedaCobroRoot()) || null;
@@ -3724,28 +2589,26 @@
             continuarConOpcion().finally(() => { state.cobroDolares = null; });
         });
         els.confirmarCancelar?.addEventListener('click', () => window.closeModal?.('modal-confirmar-venta'));
-        els.pasarVenta?.addEventListener('click', pasarAVenta);
-        els.nuevaCotizacion?.addEventListener('click', () => window.location.reload());
 
-        // Envío: el checkbox abre/cierra el modal real de datos (§CHECKBOX "CONSIDERAR
-        // ENVÍO A DOMICILIO" del pedido) en vez de sólo declarar intención.
-        els.tieneEnvio?.addEventListener('change', () => {
-            if (els.tieneEnvio.checked) {
-                abrirModalEnvio();
-            } else {
-                state.envio = null;
-                renderResumenEnvio();
-                invalidarSimulacion();
-            }
+        // Los errores se van al corregir; los datos del contacto son parte de lo guardado.
+        [els.clienteBuscar, els.productoBuscar, els.envioTipo, els.envioDestinatario, els.envioDomicilio, els.planExcepcionMotivo].forEach(campo => {
+            campo?.addEventListener('input', () => quitarError(campo));
         });
-        els.envioEditar?.addEventListener('click', abrirModalEnvio);
-        els.envioGuardar?.addEventListener('click', guardarModalEnvio);
-        els.envioCancelar?.addEventListener('click', cancelarModalEnvio);
+        [els.nombreLibre, els.dniLibre, els.telefonoLibre].forEach(campo => {
+            campo?.addEventListener('input', () => {
+                quitarError(campo);
+                quitarError(els.clienteBuscar);
+                resetGuardado();
+                renderBloqueos([]);
+            });
+        });
 
-        // COTIZACION-MIVENTA-02: Facturar sólo visible con permiso ventas/invoice
-        // (data-puede-facturar-bloque, gate server-side idéntico al de
-        // VentaController.Facturar/ConfirmarYFacturar) — mismo patrón checkbox → modal →
-        // resumen → Editar que ya usa Envío (§21 del pedido: alinear ambos visualmente).
+        // Entrega
+        poblarTiposEnvio();
+        [els.retiraLocal, els.tieneEnvio].forEach(radio => radio?.addEventListener('change', alCambiarEntrega));
+        els.envioTipo?.addEventListener('change', () => invalidarSimulacion());
+
+        // Facturar: sólo con permiso ventas.invoice (el servidor lo exige igual).
         if (puedeFacturar) show(els.facturarBloque);
         els.facturarCheckbox?.addEventListener('change', () => {
             if (els.facturarCheckbox.checked) {
@@ -3760,10 +2623,7 @@
         els.facturarGuardar?.addEventListener('click', guardarModalFacturar);
         els.facturarCancelar?.addEventListener('click', cancelarModalFacturar);
 
-        els.limpiarCliente?.addEventListener('click', () => {
-            setCliente(null);
-            if (els.clienteBuscar) els.clienteBuscar.value = '';
-        });
+        els.limpiarCliente?.addEventListener('click', () => setCliente(null));
 
         els.aptitudCredito?.addEventListener('click', event => {
             if (!event.target.closest('[data-cotizacion-reintentar-aptitud]')) return;
@@ -3771,35 +2631,20 @@
             evaluarAptitudCredito();
         });
 
-        // medios filter -> marca pendiente si ya había simulación
+        // Más opciones y formas de pago que se muestran
         $$('[data-cotizacion-medio]').forEach(input => {
             input.addEventListener('change', () => invalidarSimulacion());
         });
-        els.incluirCreditoPersonal?.addEventListener('change', actualizarPrioridadAnticipo);
-        actualizarPrioridadAnticipo();
-
-        // Fecha "Válida hasta": vacía se ve como placeholder apagado (mockup); el input nativo de
-        // fecha no tiene placeholder, así que CSS lo atenúa vía data-vacio.
-        if (els.fechaVencimiento) {
-            const marcarVacio = () => { els.fechaVencimiento.dataset.vacio = String(!els.fechaVencimiento.value); };
-            els.fechaVencimiento.addEventListener('input', marcarVacio);
-            els.fechaVencimiento.addEventListener('change', marcarVacio);
-            marcarVacio();
-        }
-
-        [els.nombreLibre, els.dniLibre, els.telefonoLibre].forEach(el => {
-            el?.addEventListener('input', () => { resetGuardado(); renderBloqueos([]); });
-        });
-
-        // descuentos generales + anticipo -> pendiente
         [els.descuentoGralPct, els.descuentoGralImporte, els.anticipo].forEach(el => {
-            el?.addEventListener('input', () => invalidarSimulacion());
+            el?.addEventListener('input', () => { renderResumenCondiciones(); invalidarSimulacion(); });
+        });
+        [els.fechaVencimiento, els.observaciones].forEach(el => {
+            el?.addEventListener('input', () => { renderResumenCondiciones(); resetGuardado(); });
         });
 
-        // carrito: abrir confirmación de quitar
+        // Productos: tipo de descuento por línea y quitar
         els.productosTbody?.addEventListener('click', event => {
-            // Selector % / $ del descuento por línea (COTIZACION-MOCKUP-01): sólo alterna cuál de
-            // los dos <input> se ve; ningún valor cargado se modifica ni se descarta.
+            // Sólo cambia cuál de los dos campos se ve: el valor cargado en el otro no se pierde.
             const modoBtn = event.target.closest('[data-cotizacion-dto-modo]');
             if (modoBtn) {
                 const index = Number(modoBtn.dataset.index);
@@ -3819,7 +2664,9 @@
 
             const deleteButton = event.target.closest('[data-cotizacion-eliminar-index]');
             if (!deleteButton) return;
-            state.pendingDeleteIndex = Number(deleteButton.dataset.cotizacionEliminarIndex);
+            const index = Number(deleteButton.dataset.cotizacionEliminarIndex);
+            state.pendingDeleteIndex = index;
+            texto(els.quitarNombre, state.productos[index]?.nombre || '');
             window.openModal?.('modal-quitar-producto');
         });
 
@@ -3878,9 +2725,9 @@
             campo.cantidadAnterior = producto.cantidad;
             if (!rechazada) return;
             aplicarCantidad(campo);
-            const aviso = document.createElement('span');
+            const aviso = document.createElement('p');
             aviso.id = `cotizacion-cantidad-error-${campo.dataset.cotizacionCantidadIndex}`;
-            aviso.className = 'block text-rose-500 text-xs';
+            aviso.className = 'erp-campo__error';
             aviso.setAttribute('role', 'alert');
             aviso.textContent = 'Ingresá una cantidad entera mayor que cero.';
             campo.closest('.cart-row__main').after(aviso);
@@ -3916,110 +2763,55 @@
             }
         });
 
-        // resultados: expandir grupos / elegir alternativa / ver detalle
-        initOrdenMedios();
-
+        // Formas de pago: elegir, ver más planes, detalle del crédito y excepción
         els.resultadosTbody?.addEventListener('click', event => {
-            // "Ver situación" (fila de Crédito personal sin planes): lleva la atención
-            // a la evaluación ya hecha en Cliente, sin abrir el drawer de plan (no hay
-            // plan que mostrar) ni repetir la consulta.
-            if (event.target.closest('[data-cotizacion-ver-situacion]')) {
-                els.aptitudCredito?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                els.aptitudCredito?.querySelector('.aptitud-card__detalle')?.setAttribute('open', '');
+            const boton = event.target.closest('button');
+            if (!boton) return;
+            const { cotizacionElegir, cotizacionVerPlanes, cotizacionVerPlan, cotizacionExcepcion, cotizacionVerExcepcion } = boton.dataset;
+            if (cotizacionVerPlanes) {
+                alternarPlanes(boton);
                 return;
             }
-
-            // §15: "Elegir" es la acción explícita de selección y NO abre el drawer —
-            // elegir y explorar el detalle son dos intenciones distintas. Antes ambas
-            // estaban pegadas al mismo click sobre la fila, así que elegir siempre
-            // forzaba un drawer que había que cerrar a mano.
-            const elegirBtn = event.target.closest('[data-cotizacion-elegir]');
-            if (elegirBtn && els.resultadosTbody.contains(elegirBtn)) {
-                event.stopPropagation();
-                const row = findRowByKey(elegirBtn.dataset.cotizacionElegir);
-                if (row) seleccionarRow(row, { abrirDrawer: false });
+            const row = findRowByKey(cotizacionElegir || cotizacionVerPlan || cotizacionExcepcion || cotizacionVerExcepcion);
+            if (!row) return;
+            if (cotizacionElegir) {
+                seleccionarRow(row);
                 return;
             }
-
-            // VENTA-COTIZACION-EXCEPCION-01: "Solicitar excepción"/"Excepción solicitada" abren
-            // el mismo drawer que ya usa esta fila para su detalle — el formulario de motivo
-            // vive ahí (§4 del pedido), nunca seleccionan la fila (openPlanDrawer, no
-            // seleccionarRow).
-            const excepcionBtn = event.target.closest('[data-cotizacion-excepcion]');
-            if (excepcionBtn && els.resultadosTbody.contains(excepcionBtn)) {
-                event.stopPropagation();
-                const row = findRowByKey(excepcionBtn.dataset.cotizacionExcepcion);
-                if (row) { openPlanDrawer(row); abrirFormularioExcepcionEnDrawer(); }
-                return;
-            }
-            const verExcepcionBtn = event.target.closest('[data-cotizacion-ver-excepcion]');
-            if (verExcepcionBtn && els.resultadosTbody.contains(verExcepcionBtn)) {
-                event.stopPropagation();
-                const row = findRowByKey(verExcepcionBtn.dataset.cotizacionVerExcepcion);
-                if (row) openPlanDrawer(row);
-                return;
-            }
-
-            const parent = event.target.closest('tr.parent');
-            if (parent && els.resultadosTbody.contains(parent)) {
-                const open = parent.getAttribute('aria-expanded') === 'true';
-                parent.setAttribute('aria-expanded', open ? 'false' : 'true');
-                $$(`#cotizacion-resultados-tbody tr.detail[data-g="${parent.dataset.group}"]`).forEach(r => { r.hidden = open; });
-                return;
-            }
-
-            // Click en el resto de la fila: abre el detalle del plan. Sigue marcándola
-            // como seleccionada (mismo comportamiento que antes, y la barra de cierre
-            // necesita una opción vigente para habilitar Continuar) — salvo un plan de
-            // Crédito personal No apto: ahí el click sólo abre el detalle (para ver por
-            // qué), nunca lo selecciona, porque el botón Elegir de esa fila tampoco
-            // existe (accionCellHtml).
-            const selectable = event.target.closest('tr[data-cotizacion-opcion-key]');
-            if (selectable && els.resultadosTbody.contains(selectable)) {
-                const row = findRowByKey(selectable.dataset.cotizacionOpcionKey);
-                if (row) {
-                    const bloqueada = esCreditoPersonalMedio(row.opcion.medioPago) && aptitudTone(state.aptitud) === 'no-apto';
-                    if (bloqueada) openPlanDrawer(row);
-                    else seleccionarRow(row, { abrirDrawer: true });
-                }
-            }
+            openPlanDrawer(row);
+            if (cotizacionExcepcion) abrirFormularioExcepcionEnDrawer();
         });
 
-        // Pie del drawer: elegir la alternativa que se estaba mirando y cerrar — sin
-        // esto, llegar al detalle explorando dejaba al operador sin salida hacia la
-        // decisión (tenía que cerrar y buscar la fila de nuevo).
-        root.querySelector('[data-cotizacion-elegir-drawer]')?.addEventListener('click', () => {
-            // VENTA-COTIZACION-EXCEPCION-01: en modo 'excepcion' este botón abre el formulario
-            // de motivo en vez de seleccionar la fila (§6 — ver confirmarExcepcionEnDrawer).
-            // En 'excepcion-vigente'/'bloqueado' el botón está disabled, así que nunca dispara
-            // este click.
+        els.medios?.addEventListener('click', event => {
+            const boton = event.target.closest('[data-cotizacion-medio-mover]');
+            if (boton) moverMedio(boton);
+        });
+        els.resultadosOrdenReset?.addEventListener('click', () => {
+            guardarOrdenMedios([]);
+            repintarOrden();
+            els.medios?.querySelector('summary')?.focus();
+        });
+
+        els.planElegirDrawer?.addEventListener('click', () => {
             if (state.planDrawerMode === 'excepcion') {
                 abrirFormularioExcepcionEnDrawer();
                 return;
             }
-            const row = findRowByKey(state.planAbiertoKey);
-            if (row) seleccionarRow(row, { abrirDrawer: false });
+            seleccionarRow(findRowByKey(state.planAbiertoKey));
             window.closeModal?.('modal-plan');
         });
-
         els.planExcepcionConfirmar?.addEventListener('click', confirmarExcepcionEnDrawer);
         els.planExcepcionCancelar?.addEventListener('click', cancelarFormularioExcepcionEnDrawer);
 
         document.addEventListener('click', event => {
-            if (!event.target.closest('#cotizacion-producto-buscar') && !event.target.closest('#cotizacion-productos-dropdown')) {
-                hide(els.productosDropdown);
-                els.productoBuscar?.setAttribute('aria-expanded', 'false');
-            }
-            if (!event.target.closest('#cotizacion-cliente-buscar') && !event.target.closest('#cotizacion-clientes-dropdown')) {
-                hide(els.clientesDropdown);
-                els.clienteBuscar?.setAttribute('aria-expanded', 'false');
-            }
+            if (!event.target.closest('#cotizacion-producto-buscar, #cotizacion-productos-dropdown')) cerrarLista(els.productoBuscar, els.productosDropdown);
+            if (!event.target.closest('#cotizacion-cliente-buscar, #cotizacion-clientes-dropdown')) cerrarLista(els.clienteBuscar, els.clientesDropdown);
         });
     }
 
     bindEvents();
     renderProductos();
-    // Estado inicial del cierre: sin simulación no hay opción elegida, así que
-    // Continuar arranca deshabilitado con el resumen explicando qué falta (§16/§26).
+    ordenarFilasDeMedios();
+    renderResumenCondiciones();
     renderSeleccionBar();
 })();
