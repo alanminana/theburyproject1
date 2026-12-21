@@ -208,7 +208,7 @@
 
     .ventas-tabla > tbody > tr {
         display: grid !important;
-        grid-template-columns: 1fr auto;
+        grid-template-columns: minmax(min-content, 1fr) auto;
         align-items: center;
         gap: .375rem .75rem;
         padding: 1rem !important;
@@ -230,6 +230,12 @@
 
     .ventas-tabla > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
         grid-row: 1;
+    }
+
+    /* Un estado largo baja de línea en lugar de tapar el número. */
+    .ventas-tabla [data-col="estado"] .badge-erp {
+        white-space: normal;
+        text-align: center;
     }
 
     .ventas-tabla > tbody > tr > td[data-col="cliente"] {
