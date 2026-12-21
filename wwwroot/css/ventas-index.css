@@ -9,6 +9,17 @@
     color: var(--erp-text);
 }
 
+/* Notebook: que entren también las columnas que vienen ocultas (Entrega y Vendedor) sin desplazar la tabla ni tapar el total. */
+@media (1280px <= width < 1536px) {
+    .erp-tabla.erp-listado__tabla:has([data-col="vendedor"]:not([data-col-oculta])) :is(thead, tbody) :is(td, th) {
+        padding-inline: .5rem;
+    }
+
+    .erp-listado__tabla th[data-col="pago"] {
+        white-space: normal;
+    }
+}
+
 /* ---------- Entregas cerradas --------------------------------------------- */
 .ventas-mes {
     display: flex;

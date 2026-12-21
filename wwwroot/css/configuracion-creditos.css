@@ -274,13 +274,6 @@
     border-top: 1px solid var(--erp-linea);
 }
 
-.credito-historial__cabeza {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-}
-
 .credito-historial__tabla {
     overflow-x: auto;
 }

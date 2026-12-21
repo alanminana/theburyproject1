@@ -134,6 +134,44 @@
 }
 
 /* ---------- Botón y panel «Columnas» ------------------------------------ */
+/* En el encabezado, sobre los botones de cada fila (_TablaColumnasBoton): del tamaño de los demás títulos y sin recuadro. Queda
+   a la vista aunque la tabla se desplace: con muchas columnas elegidas, es por donde se vuelve atrás. */
+.erp-tabla thead .erp-columnas-celda {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    width: 1%;
+    padding-block: .125rem;
+}
+
+.erp-columnas-abrir--encabezado {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 2.25rem;
+    margin-inline-start: -.5rem;
+    padding: 0 .5rem;
+    border-radius: .5rem;
+    font: inherit;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+}
+
+.erp-columnas-abrir--encabezado:hover {
+    color: var(--erp-text);
+    background: var(--erp-surface-high);
+}
+
+.erp-columnas-abrir--encabezado:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+.erp-columnas-abrir--encabezado .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
 .erp-columnas-abrir[hidden] {
     display: none;
 }

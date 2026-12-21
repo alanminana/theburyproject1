@@ -106,12 +106,7 @@
         @if (pun.Historial.Count > 0)
         {
             <div class="credito-historial">
-                <div class="credito-historial__cabeza">
-                    <p id="atraso-historial-titulo"><strong>Historial</strong></p>
-                    <button type="button" class="btn-erp-ghost btn-erp-sm erp-columnas-abrir" popovertarget="atraso-columnas" data-columnas-abrir hidden>
-                        <span class="material-symbols-outlined" aria-hidden="true">view_column</span> Columnas
-                    </button>
-                </div>
+                <p id="atraso-historial-titulo"><strong>Historial</strong></p>
                 <div class="credito-historial__tabla" role="region" aria-labelledby="atraso-historial-titulo" tabindex="0">
                     <table class="erp-tabla" id="atraso-historial" data-erp-cards>
                         <thead>
@@ -120,6 +115,7 @@
                                 {
                                     <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, null, null, c.Numerica ? "erp-tabla__num" : null)' />
                                 }
+                                <partial name="_TablaColumnasBoton" model='new BotonColumnas("atraso-columnas", ConAcciones: false)' />
                             </tr>
                         </thead>
                         <tbody>

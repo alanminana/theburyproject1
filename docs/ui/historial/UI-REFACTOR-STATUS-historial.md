@@ -3991,6 +3991,9 @@ devolución completa por pantalla, pruebas focalizadas .NET, del harness y e2e a
   producto, solo; por otro, se elige en el diálogo, con su unidad si tiene número. Sin stock no se completa y se dice qué hacer. La diferencia
   de precio no se registra: es una decisión comercial pendiente. **Antes de actualizar una base con datos:** revisar los cambios aprobados y
   sin completar; si su salida ya se cargó a mano en Inventario, al completarlos saldría otra vez.
+- **Botón «Columnas» (pedido del propietario):** competía con «Nueva venta» y estaba lejos de la tabla. Pasó al último encabezado, sobre
+  «Ver / Más», sin recuadro (`_TablaColumnasBoton`), en Ventas, Cotizaciones, Devoluciones y Garantías; queda a la vista aunque la tabla se
+  desplace. De paso, Ventas entre 1024 y 1279 px ya no deja «Ver / Más» fuera de la vista. Inventario conserva el suyo.
 - **Vencimiento de cotizaciones.** Se comparaba con la hora UTC: vencían a las 21:00 del día anterior. Sirven hasta las 23:59 de su día en
   Argentina, igual en la conversión, la corrida diaria, los filtros y los contadores. El filtro por fecha y el número `COT-aaaammdd` usan el
   día argentino.
@@ -4066,7 +4069,11 @@ dólar, comparación por SQL (guardar sin cambios no altera nada; un cambio alte
   una lista de renglones que se despliegan (`.erp-plegables`), y lo que se deja desplegado sigue así al guardar o al volver. Se probó antes una tabla
   única con todos los medios y el propietario la descartó: no volver a proponerla.
 
-**Aceptación:** el propietario aprobó el módulo completo el 2026-12-21, sobre la previsualización de `a4fbd871`.
+- El botón «Columnas» pasó al último encabezado de la tabla (`Shared/_TablaColumnasBoton`) en Historial del dólar, Recargo por atraso y Plantillas,
+  igual que en los listados de Ventas, donde lo pidió el propietario.
+
+**Aceptación:** el propietario aprobó el módulo completo el 2026-12-21, sobre la previsualización de `a4fbd871`; el cambio del botón «Columnas» es
+posterior.
 
 **Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
 con una venta real.

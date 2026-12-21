@@ -31,17 +31,6 @@
     }
 }
 
-/* También en ventana chica la fecha pasa debajo del número y la forma de pago queda para el detalle. */
-@media (1024px <= width < 1280px) {
-    .cotizaciones-tabla :is([data-col="fecha"], [data-col="pago"]) {
-        display: none;
-    }
-
-    .cotizaciones-tabla .erp-listado__solo-tablet {
-        display: block;
-    }
-}
-
 @media (width < 640px) {
     .cotizaciones-tabla > tbody > tr > td[data-col="total"] {
         grid-row: 3 / span 3;

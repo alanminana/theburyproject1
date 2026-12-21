@@ -37,6 +37,11 @@ namespace TheBuryProject.ViewModels
         string? Clase = null,
         bool ResultadosParciales = false);
 
+    /// <summary>Botón «Columnas» en el último encabezado de la tabla (<c>Shared/_TablaColumnasBoton</c>).</summary>
+    /// <param name="PanelId"><see cref="PanelColumnas.Id"/> del panel que abre.</param>
+    /// <param name="ConAcciones">Si esa columna lleva los botones de cada fila.</param>
+    public sealed record BotonColumnas(string PanelId, bool ConAcciones = true);
+
     /// <summary>Panel «Columnas» de una tabla configurable (<c>Shared/_TablaColumnasPanel</c>).</summary>
     /// <param name="Id">Id del panel; el botón «Columnas» lo abre con <c>popovertarget</c>.</param>
     /// <param name="Pantalla">Identifica la preferencia guardada (<c>erp:&lt;pantalla&gt;:columnas:v1:&lt;usuario&gt;</c>). No cambiarla: se perdería lo guardado.</param>

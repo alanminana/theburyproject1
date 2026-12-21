@@ -30,22 +30,13 @@
 }
 
 <section class="erp-seccion dolar-historial" id="historial" aria-label="Cotizaciones registradas">
-    <div class="dolar-cabeza">
-        <nav class="erp-filtros-rapidos" aria-label="Qué dólar ver">
-            @foreach (var (tipo, texto) in new (TipoDolar?, string)[] { (null, "Todas"), (TipoDolar.Oficial, "Oficial"), (TipoDolar.Blue, "Blue") })
-            {
-                <a asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHistorial" asp-route-tipo="@tipo"
-                   aria-current="@(Model.FiltroTipo == tipo ? "true" : null)">@texto</a>
-            }
-        </nav>
-        @if (historial.Total > 0)
+    <nav class="erp-filtros-rapidos" aria-label="Qué dólar ver">
+        @foreach (var (tipo, texto) in new (TipoDolar?, string)[] { (null, "Todas"), (TipoDolar.Oficial, "Oficial"), (TipoDolar.Blue, "Blue") })
         {
-            <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="dolar-columnas" data-columnas-abrir hidden>
-                <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-                Columnas
-            </button>
+            <a asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHistorial" asp-route-tipo="@tipo"
+               aria-current="@(Model.FiltroTipo == tipo ? "true" : null)">@texto</a>
         }
-    </div>
+    </nav>
 
     @if (historial.Total == 0)
     {
@@ -64,6 +55,7 @@
                         {
                             <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, null, null, c.Numerica ? "erp-tabla__num" : null)' />
                         }
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("dolar-columnas", ConAcciones: false)' />
                     </tr>
                 </thead>
                 <tbody>

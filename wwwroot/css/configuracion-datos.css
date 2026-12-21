@@ -144,21 +144,13 @@
     padding-block: .5rem;
 }
 
-.doc-lista__barra {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem 1.5rem;
-    margin-bottom: 1rem;
-}
-
 .doc-lista__filtro {
-    flex: 0 1 26rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem .75rem;
+    max-width: 26rem;
+    margin-bottom: 1rem;
 }
 
 .doc-lista__filtro label {

@@ -82,10 +82,6 @@
                     Descargar planilla
                 </a>
             }
-            <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="devoluciones-columnas" data-columnas-abrir hidden>
-                <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-                Columnas
-            </button>
         </div>
     </div>
 
@@ -139,10 +135,7 @@
                         {
                             <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, EnlaceOrden(c), Model.OrdenadoPor == c.Orden && c.Orden != null ? Model.Descendente : null, c.Numerica ? "erp-tabla__num" : null)' />
                         }
-                        @if (!Model.EnGarantias)
-                        {
-                            <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
-                        }
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("devoluciones-columnas", ConAcciones: !Model.EnGarantias)' />
                     </tr>
                 </thead>
                 <tbody>
