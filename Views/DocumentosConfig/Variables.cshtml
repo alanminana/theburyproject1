@@ -1,112 +1,101 @@
 @using TheBuryProject.Services.Documentos
 @{
-    ViewData["Title"] = "Variables disponibles";
-    ViewData["DocTab"] = "variables";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Variables";
+    ViewData["CfgSubtitulo"] = "Los datos que una plantilla completa sola. Al editar una plantilla los insertás por su nombre.";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["DocSeccion"] = "Variables";
     var eventos = (IReadOnlyList<EventoDocumentalInfo>)ViewBag.Eventos;
-    string TipoTexto(TipoCampoDocumento t) => t switch
+    // Cuándo existe un dato que no existe siempre. Si vale para todo el grupo, se dice una sola vez.
+    string Cuando(AnclaDocumento[] anclas) => "Solo cuando " + DocumentosConfigUi.Unir(eventos.Where(e => anclas.Contains(e.Ancla)).Select(e => DocumentosConfigUi.Momento(e.Codigo)).ToList(), "o") + ".";
+    string? Comun(IEnumerable<CampoDocumento> campos)
     {
-        TipoCampoDocumento.Numero => "número", TipoCampoDocumento.Fecha => "fecha", TipoCampoDocumento.Booleano => "verdadero/falso", _ => "texto"
-    };
-    string Disponible(AnclaDocumento[]? anclas) => anclas == null
-        ? "Todos los eventos"
-        : string.Join(", ", eventos.Where(e => anclas.Contains(e.Ancla)).Select(e => e.Nombre));
+        var textos = campos.Select(c => c.Anclas is null ? null : Cuando(c.Anclas)).Distinct().ToList();
+        return textos.Count == 1 ? textos[0] : null;
+    }
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <partial name="_DocEyebrow" />
-        <h1 class="doc-title">@ViewData["Title"]</h1>
-        <p class="doc-sub">Variables que podés usar en las plantillas (<span class="doc-mono">{{variable}}</span>) y en las condiciones de las reglas. Cada evento ofrece solo las que corresponden a su operación.</p>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page" data-doc-page="variables">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+    <partial name="_Secciones" />
 
-    <section class="doc-card doc-vars-buscador">
-        <div class="doc-field">
-            <label for="doc-vars-filtro">Buscar variable</label>
-            <input id="doc-vars-filtro" type="search" class="doc-input" placeholder="Ej.: saldo, dni, cuota" autocomplete="off" data-doc-ref-buscar />
-            <span class="doc-hint doc-hint-flush" data-doc-ref-estado role="status" aria-live="polite"></span>
+    <div class="cfg-angosto cfg-formulario">
+        <div class="erp-campo" role="search">
+            <label for="doc-vars-filtro">Buscar un dato</label>
+            <input id="doc-vars-filtro" type="search" class="input-erp" placeholder="Ej.: saldo, documento, cuota" autocomplete="off" data-doc-ref-buscar />
+            <p class="erp-campo__ayuda" data-doc-ref-estado role="status"></p>
         </div>
-    </section>
 
-    @{ var primero = true; }
-    @foreach (var grupo in CatalogoDocumento.Campos.GroupBy(c => c.Grupo))
-    {
-        <details class="doc-card doc-ref-grupo" open="@primero" data-doc-ref-grupo>
-            <summary><h2>@grupo.Key</h2><span class="doc-muted">@grupo.Count() variables</span></summary>
-            <div class="doc-table-wrap">
-                <table class="doc-table doc-table-ref">
-                    <thead><tr><th>Variable</th><th>Descripción</th><th>Tipo</th></tr></thead>
-                    <tbody>
-                    @foreach (var c in grupo)
-                    {
-                        <tr data-doc-ref-fila>
-                            <td class="doc-mono">{{@c.Ruta}}</td>
-                            <td>
-                                @c.Etiqueta@(c.Valores != null ? $" ({string.Join(", ", c.Valores)})" : "")
-                                @if (c.Anclas != null)
-                                {
-                                    <div class="doc-muted">Solo en: @Disponible(c.Anclas)</div>
-                                }
-                            </td>
-                            <td class="doc-ref-tipo">@TipoTexto(c.Tipo)</td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
+        <details class="erp-seccion" data-doc-ref-ayuda>
+            <summary>Textos que se repiten o que salen a veces</summary>
+            <div class="erp-seccion__cuerpo doc-ejemplos">
+                <p>Un renglón por cada cuota:</p>
+                <pre class="doc-codigo">{{#cuotas}}
+Cuota {{numero}}: vence {{vencimiento}} — {{importe}}
+{{/cuotas}}</pre>
+                <p>Un texto que sale solo si se cumple algo, y otro para cuando no:</p>
+                <pre class="doc-codigo">{{#credito.requiereFiador}}Fiador: {{fiador.nombreCompleto}}{{/credito.requiereFiador}}
+{{^credito.requiereFiador}}Sin fiador{{/credito.requiereFiador}}</pre>
             </div>
         </details>
-        primero = false;
-    }
 
-    <details class="doc-card doc-ref-grupo" data-doc-ref-grupo>
-        <summary><h2>Colecciones (se repiten por ítem)</h2><span class="doc-muted">@CatalogoDocumento.Colecciones.Count() secciones</span></summary>
-        <div class="doc-table-wrap">
-            <table class="doc-table doc-table-ref">
-                <thead><tr><th>Sección</th><th>Descripción</th><th>Campos dentro de la sección</th></tr></thead>
-                <tbody>
-                @foreach (var col in CatalogoDocumento.Colecciones)
-                {
-                    <tr data-doc-ref-fila>
-                        <td class="doc-mono">{{#@col.Nombre}} … {{/@col.Nombre}}</td>
-                        <td>@col.Etiqueta</td>
-                        <td class="doc-mono">@string.Join(", ", col.Campos.Select(f => "{{" + f + "}}"))</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-    </details>
+        @foreach (var grupo in CatalogoDocumento.Campos.GroupBy(c => c.Grupo))
+        {
+            var comun = Comun(grupo);
+            <details class="erp-seccion" data-doc-ref-grupo>
+                <summary>
+                    @grupo.Key
+                    <span class="erp-seccion__resumen">@grupo.Count() datos</span>
+                </summary>
+                <div class="erp-seccion__cuerpo">
+                    @if (comun != null)
+                    {
+                        <p class="erp-campo__ayuda">@comun</p>
+                    }
+                    <dl class="doc-variables">
+                        @foreach (var c in grupo)
+                        {
+                            <div data-doc-ref-fila>
+                                <dt>
+                                    @DocumentosConfigUi.NombreDato(c)
+                                    @if (comun == null && c.Anclas != null)
+                                    {
+                                        <span class="cfg-reglas__nota">@Cuando(c.Anclas)</span>
+                                    }
+                                </dt>
+                                <dd class="doc-codigo">{{@c.Ruta}}</dd>
+                            </div>
+                        }
+                    </dl>
+                </div>
+            </details>
+        }
+
+        <details class="erp-seccion" data-doc-ref-grupo>
+            <summary>
+                Listas
+                <span class="erp-seccion__resumen">@CatalogoDocumento.Colecciones.Count listas</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <dl class="doc-variables">
+                    @foreach (var col in CatalogoDocumento.Colecciones)
+                    {
+                        <div data-doc-ref-fila>
+                            <dt>@col.Etiqueta <span class="cfg-reglas__nota">Adentro: @string.Join(", ", col.Campos.Select(f => "{{" + f + "}}"))</span></dt>
+                            <dd class="doc-codigo">{{#@col.Nombre}} … {{/@col.Nombre}}</dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+        </details>
+    </div>
 </div>
 
 @section Scripts {
-    <script>
-        // Buscador de la referencia: filtra filas y grupos; con texto abre los grupos que coinciden.
-        (function () {
-            var input = document.querySelector('[data-doc-ref-buscar]');
-            var estado = document.querySelector('[data-doc-ref-estado]');
-            var grupos = document.querySelectorAll('[data-doc-ref-grupo]');
-            if (!input) return;
-            var abiertoInicial = Array.prototype.map.call(grupos, function (g) { return g.open; });
-            input.addEventListener('input', function () {
-                var q = input.value.trim().toLowerCase();
-                var total = 0;
-                grupos.forEach(function (g, i) {
-                    var hay = 0;
-                    g.querySelectorAll('[data-doc-ref-fila]').forEach(function (f) {
-                        var ok = !q || f.textContent.toLowerCase().indexOf(q) !== -1;
-                        f.hidden = !ok;
-                        if (ok) hay++;
-                    });
-                    g.hidden = hay === 0;
-                    g.open = q ? hay > 0 : abiertoInicial[i];
-                    total += hay;
-                });
-                estado.textContent = q ? (total === 0 ? 'Ninguna variable coincide.' : total + ' resultado(s).') : '';
-            });
-        })();
-    </script>
+    <script src="~/js/documentos-config.js" asp-append-version="true"></script>
 }

@@ -1,107 +1,131 @@
 @using TheBuryProject.Services.Documentos
 @model List<TheBuryProject.Models.Entities.ReglaDocumento>
 @{
-    ViewData["Title"] = "Reglas de documentos";
-    ViewData["DocTab"] = "reglas";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Reglas de documentos";
+    ViewData["CfgSubtitulo"] = "Qué documento se genera solo, y cuándo.";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["DocSeccion"] = "Reglas";
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocNuevo"] = ("ReglaEdit", "Nueva regla");
     var eventos = (IReadOnlyList<EventoDocumentalInfo>)ViewBag.Eventos;
+    var orden = eventos.Select((e, i) => (e.Codigo, i)).ToDictionary(x => x.Codigo, x => x.i);
+    var reglas = Model.OrderBy(r => orden.GetValueOrDefault(r.EventoCodigo, int.MaxValue)).ToList();
+    var sinDocumento = eventos.Where(e => !Model.Any(r => r.Activa && r.EventoCodigo == e.Codigo)).ToList();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <div class="doc-head-text">
-            <partial name="_DocEyebrow" />
-            <h1 class="doc-title">@ViewData["Title"]</h1>
-            <p class="doc-sub">
-                Una regla dice <strong>cuándo</strong> (evento), <strong>bajo qué condiciones</strong> y <strong>qué documento</strong> se genera.
-                Con mayor prioridad se evalúa primero; reglas del mismo grupo de exclusión son excluyentes (gana la de mayor prioridad que coincida).
-            </p>
-        </div>
-        <a asp-action="ReglaEdit" class="doc-btn doc-btn-primary">
-            <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Nueva regla</span>
-        </a>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+    <partial name="_Secciones" />
 
-    <partial name="_Flash" />
-
-    @foreach (var grupo in eventos)
-    {
-        var reglas = Model.Where(r => r.EventoCodigo == grupo.Codigo).ToList();
-        if (reglas.Count == 0)
+    <section class="erp-seccion" aria-label="Reglas">
+        @if (reglas.Count == 0)
         {
-            <section class="doc-card doc-evento-vacio" aria-label="@grupo.Nombre">
-                <div class="doc-evento-vacio-info">
-                    <h2>@grupo.Nombre <span class="doc-muted doc-mono doc-codigo">@grupo.Codigo</span></h2>
-                    <p class="doc-muted">Sin reglas: este evento no genera documentos. @grupo.Descripcion</p>
-                </div>
-                <a asp-action="ReglaEdit" asp-route-evento="@grupo.Codigo" class="doc-btn">
-                    <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Agregar regla</span>
-                </a>
-            </section>
-            continue;
+            <div class="erp-vacio">
+                <p class="erp-vacio__titulo">Todavía no hay reglas</p>
+                <p>Sin reglas no se genera ningún documento solo. Creá la primera con «Nueva regla».</p>
+            </div>
         }
-        <section class="doc-card">
-            <h2>@grupo.Nombre <span class="doc-muted doc-mono doc-codigo">@grupo.Codigo</span></h2>
-            <p class="doc-hint">@grupo.Descripcion</p>
+        else
+        {
+            <ul class="cfg-reglas">
+                @foreach (var r in reglas)
+                {
+                    var condicion = DocumentosConfigUi.Condicion(r.CondicionJson);
+                    <li>
+                        <div class="cfg-reglas__texto">
+                            <p>
+                                Cuando @DocumentosConfigUi.Momento(r.EventoCodigo), se genera <strong>@DocumentosConfigUi.Genera(r)</strong>.
+                                @if (!r.Activa) { <span class="badge-erp badge-erp-neutral">Inactiva</span> }
+                            </p>
+                            @if (r.Activa && (r.PlantillaDocumento is { Activa: false } || r.PaqueteDocumental is { Activo: false }))
+                            {
+                                <p class="cfg-reglas__nota">Hoy no se genera: @(r.PaqueteDocumentalId != null ? "el paquete está inactivo" : "la plantilla está inactiva").</p>
+                            }
+                            @if (condicion != null)
+                            {
+                                <p class="cfg-reglas__nota">Solo si @condicion.</p>
+                            }
+                            @if (r.Obligatoria)
+                            {
+                                <p class="cfg-reglas__nota">Obligatoria: si no se puede generar, la operación no se completa.</p>
+                            }
+                        </div>
+                        <div class="doc-acciones">
+                            <a class="btn-erp-secondary btn-erp-sm" asp-action="ReglaEdit" asp-route-id="@r.Id" aria-label="Editar la regla @r.Nombre">Editar</a>
+                            <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="doc-regla-@r.Id" aria-label="Más acciones de la regla @r.Nombre">
+                                Más
+                                <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                            </button>
+                            <div id="doc-regla-@r.Id" class="erp-menu" popover="auto">
+                                <p class="erp-menu__titulo">@r.Nombre</p>
+                                @if (r.PaqueteDocumentalId != null || r.PlantillaDocumentoId != null)
+                                {
+                                    <button type="button" class="erp-menu__item" data-doc-preview-url="@Url.Action("ReglaVistaPreviaPdf", new { id = r.Id })" data-doc-preview-title="@DocumentosConfigUi.Genera(r)">Vista previa</button>
+                                }
+                                @if (r.Activa)
+                                {
+                                    <form method="post" asp-action="ReglaActivar" data-prevent-double-submit
+                                          data-confirm-title="Desactivar la regla" data-confirm-label="Desactivar" data-confirm-message="@DocumentosConfigUi.AlQuitarRegla(r, Model)">
+                                        <input type="hidden" name="id" value="@r.Id" />
+                                        <input type="hidden" name="activa" value="false" />
+                                        <button type="submit" class="erp-menu__item">Desactivar</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form method="post" asp-action="ReglaActivar" data-prevent-double-submit>
+                                        <input type="hidden" name="id" value="@r.Id" />
+                                        <input type="hidden" name="activa" value="true" />
+                                        <button type="submit" class="erp-menu__item">Activar</button>
+                                    </form>
+                                }
+                                <hr />
+                                <form method="post" asp-action="ReglaEliminar" data-prevent-double-submit
+                                      data-confirm-title="Eliminar la regla" data-confirm-label="Eliminar" data-confirm-message="No se puede deshacer. @DocumentosConfigUi.AlQuitarRegla(r, Model)">
+                                    <input type="hidden" name="id" value="@r.Id" />
+                                    <button type="submit" class="erp-menu__item erp-menu__item--danger">Eliminar</button>
+                                </form>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
 
-            <div class="doc-table-wrap">
-                <table class="doc-table" data-erp-cards>
-                    <thead><tr><th data-card="half">Prioridad</th><th data-card="title">Regla</th><th>Genera</th><th>Opciones</th><th data-card="half">Estado</th><th data-card="actions"><span class="sr-only">Acciones</span></th></tr></thead>
-                    <tbody>
-                    @foreach (var r in reglas)
+    @if (sinDocumento.Count > 0)
+    {
+        <details class="erp-seccion">
+            <summary>
+                Momentos en que no se genera nada
+                <span class="erp-seccion__resumen">@sinDocumento.Count</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <ul class="cfg-reglas">
+                    @foreach (var e in sinDocumento)
                     {
-                        <tr>
-                            <td>@r.Prioridad</td>
-                            <td>
-                                <strong>@r.Nombre</strong>
-                                <div class="doc-muted">@(string.IsNullOrWhiteSpace(r.CondicionJson) ? "Siempre" : "Con condiciones")</div>
-                            </td>
-                            <td>
-                                @if (r.PaqueteDocumental != null) { <text>Paquete: @r.PaqueteDocumental.Nombre</text> }
-                                else if (r.PlantillaDocumento != null) { <text>@r.PlantillaDocumento.Nombre</text> }
-                            </td>
-                            <td>
-                                @if (r.Obligatoria) { <span class="doc-chip doc-chip-warn">Obligatoria</span> }
-                                @if (!string.IsNullOrWhiteSpace(r.GrupoExclusion)) { <span class="doc-chip">Grupo: @r.GrupoExclusion</span> }
-                                @if (r.ExigeFirmaParaContinuar) { <span class="doc-chip">Exige firma</span> }
-                            </td>
-                            <td>@if (r.Activa) { <span class="doc-chip doc-chip-ok">Activa</span> } else { <span class="doc-chip doc-chip-off">Inactiva</span> }</td>
-                            <td>
-                                <div class="doc-actions">
-                                    @if (r.PaqueteDocumentalId != null || r.PlantillaDocumentoId != null)
-                                    {
-                                        <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("ReglaVistaPreviaPdf", new { id = r.Id })" data-doc-preview-title="Regla: @r.Nombre">
-                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Vista previa
-                                        </button>
-                                    }
-                                    <a asp-action="ReglaEdit" asp-route-id="@r.Id" class="doc-btn">Editar</a>
-                                    <form method="post" asp-action="ReglaActivar">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@r.Id" />
-                                        <input type="hidden" name="activa" value="@((!r.Activa).ToString().ToLowerInvariant())" />
-                                        <button type="submit" class="doc-btn">@(r.Activa ? "Desactivar" : "Activar")</button>
-                                    </form>
-                                    <form method="post" asp-action="ReglaEliminar" data-confirm-message="Los documentos ya emitidos no se modifican, pero la regla deja de aplicarse." data-confirm-title="Eliminar regla" data-confirm-label="Eliminar">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@r.Id" />
-                                        <button type="submit" class="doc-btn doc-btn-danger">Eliminar</button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
+                        <li>
+                            <p class="cfg-reglas__texto">Cuando @DocumentosConfigUi.Momento(e.Codigo).</p>
+                            <a class="btn-erp-ghost btn-erp-sm" asp-action="ReglaEdit" asp-route-evento="@e.Codigo" aria-label="Agregar una regla para cuando @DocumentosConfigUi.Momento(e.Codigo)">Agregar regla</a>
+                        </li>
                     }
-                    </tbody>
-                </table>
+                </ul>
             </div>
-            <div class="doc-card-foot">
-                <a asp-action="ReglaEdit" asp-route-evento="@grupo.Codigo" class="doc-btn">
-                    <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Agregar regla a este evento</span>
-                </a>
-            </div>
-        </section>
+        </details>
     }
 </div>
+
+@if (reglas.Count > 0)
+{
+    <partial name="_VistaPrevia" />
+}
+
+@section Scripts {
+    <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
+}

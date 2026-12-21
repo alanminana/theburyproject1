@@ -1,0 +1,42 @@
+@* Secciones de la configuración de documentos: las tres de uso diario a la vista y el resto en «Más». Cada una se ofrece solo con el
+   permiso que exige su pantalla. La actual llega en ViewData["DocSeccion"]. *@
+@{
+    var actual = ViewData["DocSeccion"] as string;
+    var plantillas = User.TienePermiso("documentos", "managetemplates");
+    var reglas = User.TienePermiso("documentos", "managerules");
+    var principales = new List<(string Accion, string Texto)>();
+    var otras = new List<(string Accion, string Texto)>();
+    if (plantillas) { principales.Add(("Plantillas", "Plantillas")); }
+    if (reglas) { principales.Add(("Reglas", "Reglas")); principales.Add(("Paquetes", "Paquetes")); }
+    if (User.TienePermiso("documentos", "managetypes")) { otras.Add(("Tipos", "Tipos de documento")); }
+    if (plantillas) { otras.Add(("Empresa", "Datos de la empresa")); otras.Add(("Variables", "Variables")); }
+    var actualEnMas = otras.FirstOrDefault(o => o.Accion == actual).Texto;
+}
+<div class="doc-secciones">
+    @if (principales.Count + otras.Count > 1)
+    {
+        <nav class="erp-filtros-rapidos" aria-label="Secciones de Documentos">
+            @foreach (var s in principales)
+            {
+                <a asp-controller="DocumentosConfig" asp-action="@s.Accion" aria-current="@(s.Accion == actual ? "page" : null)">@s.Texto</a>
+            }
+            @if (otras.Count > 0)
+            {
+                <button type="button" class="doc-secciones__mas @(actualEnMas is null ? null : "es-actual")" popovertarget="doc-secciones-mas">
+                    @(actualEnMas is null ? "Más" : $"Más: {actualEnMas}")
+                    <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="doc-secciones-mas" class="erp-menu" popover="auto">
+                    @foreach (var s in otras)
+                    {
+                        <a class="erp-menu__item" asp-controller="DocumentosConfig" asp-action="@s.Accion" aria-current="@(s.Accion == actual ? "page" : null)">@s.Texto</a>
+                    }
+                </div>
+            }
+        </nav>
+    }
+    @if (User.TienePermiso("documentos", "view"))
+    {
+        <a class="erp-enlace" asp-controller="Documento" asp-action="Index">Ver documentos emitidos</a>
+    }
+</div>
