@@ -122,9 +122,13 @@ test.describe('Nueva venta — una sola pantalla', () => {
 
         await envio.check();
         const calculo = page.waitForResponse((r) => r.url().includes('/api/cotizacion/simular') && r.request().postDataJSON()?.tipoEnvio != null);
-        await page.locator('#cotizacion-envio-tipo').selectOption({ index: 1 });
+        const tipo = page.locator('#cotizacion-envio-tipo');
+        await tipo.selectOption({ index: 1 });
+        // El servidor cobra el envío que ofrece la lista. Sin precio cargado (CI) vale $ 0: la suma doble con un precio la cubre el arnés
+        // (e2e-js/cotizacion-residual.spec.js, «el total a cobrar es el del servidor»).
+        const ofrecido = (await tipo.locator('option').nth(1).innerText()).split('·').pop();
         const respuesta = await (await calculo).json();
-        expect(respuesta.importeEnvio).toBeGreaterThan(0);
+        expect(respuesta.importeEnvio).toBe(Number(ofrecido.replace(/[^\d,]/g, '').replace(',', '.')));
         await esperarTotal(page);
 
         const key = await page.locator('#cotizacion-resultados-tbody tr.selected').getAttribute('data-cotizacion-row-key');
