@@ -78,7 +78,7 @@ def main():
     r = ven.get("/Venta/Autorizar/%d" % vc, follow=False)
     chk("V4.3", "el vendedor NO puede autorizar", denied(r) and aut() == antes, "%s %s" % (r.status, r.location))
     pg = ger.get("/Venta/Autorizar/%d" % vc)
-    chk("V4.4", "el gerente abre la autorizacion", pg.status == 200 and "/Venta/Autorizar" in pg.url, pg.url)
+    chk("V4.4", "el gerente abre la autorizacion", pg.status == 200 and "accion=autorizar" in pg.url and 'id="modal-autorizar-venta"' in pg.text, pg.url)
     razones = re.findall(r'name="razones" value="(\d+)"', pg.text)
     ger.submit("/Venta/Autorizar/%d" % vc, {"motivo": "autorizacion sintetica del circuito"}, action_contains="/Venta/Autorizar", follow=False)
     chk("V4.5a", "sin marcar la razon, la excepcion no se autoriza", aut() == antes, aut())
