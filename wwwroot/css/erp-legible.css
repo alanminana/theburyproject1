@@ -347,7 +347,7 @@ details.erp-seccion[open] > summary::before {
     cursor: pointer;
 }
 
-/* Moneda de la venta y de cobro (componentes MonedaComercialVenta y MonedaCobro): la misma pieza en todas las pantallas de Ventas. */
+/* Moneda de la venta y de cobro (_CotizadorMoneda, MonedaComercialVenta y MonedaCobro): la misma pieza en todas las pantallas de Ventas. */
 .erp-moneda {
     padding: .75rem 1rem;
     border: 1px solid var(--pal-neutral-750);
@@ -367,8 +367,40 @@ details.erp-seccion[open] > summary::before {
     gap: 0 1.5rem;
 }
 
-.erp-moneda :is(.erp-campo, [data-moneda-resumen]) {
+.erp-moneda :is(.erp-campo, .erp-datos) {
     margin-block-start: .5rem;
+}
+
+/* Cuenta en renglones (venta-moneda-comercial.js y moneda-cobro.js): el resultado, que es lo que se cobra o se entrega, va destacado. */
+.erp-cuenta > div {
+    padding-block: .375rem;
+}
+
+.erp-cuenta dt {
+    min-width: 0;
+}
+
+.erp-cuenta small {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 400;
+    white-space: normal;
+    color: var(--erp-fg-2);
+}
+
+.erp-cuenta small::first-letter {
+    text-transform: uppercase;
+}
+
+.erp-cuenta__resultado :is(dt, dd) {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+    color: var(--erp-text);
+}
+
+.erp-cuenta__titulo {
+    font-weight: 600;
+    color: var(--erp-fg-1);
 }
 
 .erp-moneda .input-erp {

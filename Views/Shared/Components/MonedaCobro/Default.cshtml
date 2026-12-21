@@ -12,7 +12,7 @@
 @* Fase 4.8: moneda de cobro elegida ANTES de confirmar. Con dólares billete, la recepción va en la misma transacción que la confirmación. *@
 <fieldset class="erp-moneda" data-moneda-cobro data-moneda-fija
           data-tipo-cambio="@Model.Condiciones.TipoCambio.ToString(inv)" data-vuelto-maximo="@vueltoMaximoPesos.ToString(inv)"
-          data-vuelto-maximo-usd="@Model.Condiciones.VueltoMaximoUsd.ToString(inv)"
+          data-vuelto-maximo-usd="@Model.Condiciones.VueltoMaximoUsd.ToString(inv)" data-origen-cotizacion="@Model.Condiciones.OrigenCotizacion"
           @(esVenta ? Html.Raw("data-medio-fuente=\"#select-tipo-pago\" data-medio-efectivo=\"0\" data-total-fuente=\"[data-mobile-total]\"") : Html.Raw(""))
           hidden>
     <legend>Moneda de cobro</legend>
@@ -29,8 +29,8 @@
     </div>
     @* La ayuda sigue a la moneda de la venta: moneda-cobro.js muestra la de dólares cuando el bloque recibe el total pactado (data-total-usd). *@
     <p id="@(id)-ayuda" class="erp-campo__ayuda">
-        <span data-moneda-cobro-ayuda="ARS">La venta sigue en pesos y se factura en pesos; elegí cómo paga el cliente.</span>
-        <span data-moneda-cobro-ayuda="USD" hidden>La venta está pactada en dólares y se factura su equivalente en pesos; elegí cómo paga el cliente.</span>
+        <span data-moneda-cobro-ayuda="ARS">Es la moneda que entrega el cliente. La venta sigue en pesos.</span>
+        <span data-moneda-cobro-ayuda="USD" hidden>Es la moneda que entrega el cliente. La venta sigue en dólares.</span>
     </p>
     <input type="hidden" name="@(p).CotizacionId" value="@Model.Condiciones.CotizacionId" data-moneda-cobro-cotizacion />
     <input type="hidden" name="@(p).Clave" value="@Model.Clave" data-moneda-cobro-clave />
@@ -38,15 +38,12 @@
         <label for="@(id)-usd">Dólares que entrega el cliente (US$)</label>
         <input id="@(id)-usd" name="@(p).MontoUsd" type="number" inputmode="decimal" min="0.01" step="0.01"
                class="input-erp" aria-describedby="@(id)-calculo" data-moneda-cobro-usd />
-        <p id="@(id)-calculo" class="erp-campo__ayuda" aria-live="polite" data-moneda-cobro-calculo>
-            Cotización $&nbsp;@Model.Condiciones.TipoCambio.ToString("N2", ar) (@Model.Condiciones.OrigenCotizacion).
-        </p>
         <p class="erp-campo__ayuda" data-moneda-cobro-condiciones="USD">
-            Los dólares tienen que cubrir todo el total; el vuelto se entrega en pesos y debe ser menor a US$&nbsp;@Model.Condiciones.VueltoMaximoUsd.ToString("N2", ar)
+            Los dólares pagan toda la venta. El vuelto se da en pesos y tiene que ser menor a US$&nbsp;@Model.Condiciones.VueltoMaximoUsd.ToString("N2", ar)
             ($&nbsp;@vueltoMaximoPesos.ToString("N2", ar)).
         </p>
-        <p class="erp-campo__ayuda" data-moneda-cobro-condiciones="MIX" hidden>
-            Los dólares cubren una parte, sin vuelto, y el resto se cobra en pesos en efectivo en esta misma confirmación.
-        </p>
+        <p class="erp-campo__ayuda" data-moneda-cobro-condiciones="MIX" hidden>Los dólares pagan una parte, sin vuelto. El resto se cobra en pesos ahora.</p>
+        @* La cuenta (dólar aplicado, equivalente, vuelto o resto en pesos) o lo que falta: la escribe moneda-cobro.js. *@
+        <div id="@(id)-calculo" aria-live="polite" data-moneda-cobro-calculo></div>
     </div>
 </fieldset>

@@ -4172,8 +4172,8 @@ namespace TheBuryProject.Services
             if (_cajaDolares is null || ProveedorPacto() is null)
                 return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles en esta instalación." : null, publicados);
             // En pesos la cotización solo alimenta equivalentes informativos: no depende de ningún permiso.
-            if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is { } criterio)
-                return (null, "Las ventas en dólares no están disponibles: " + criterio, publicados);
+            if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is not null)
+                return (null, CriteriosPendientesDolares.VentaEnDolaresPendiente, publicados);
             // Igual que al guardar (ExigirPermisoPactarSiSeElige): editar una venta que ya estaba pactada en dólares no exige el permiso.
             if (moneda == CodigoMoneda.USD
                 && !_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares)
@@ -4181,7 +4181,7 @@ namespace TheBuryProject.Services
                 return (null, PermisosDolares.MotivoSinPactarDolares, publicados);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync();
             if (cotizacion is null)
-                return (null, "No hay una cotización del dólar vigente.", publicados);
+                return (null, CriteriosPendientesDolares.SinCotizacionAlDia, publicados);
             if (moneda != CodigoMoneda.USD)
                 return (cotizacion, null, publicados);
             if (PactoVentaUsd.MotivoMedioNoPermitido(tipoPago) is { } medio)

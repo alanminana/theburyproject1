@@ -212,6 +212,9 @@
             // Cobro en dólares billete: moneda-cobro.js ya dice al lado del campo qué falta; sin eso no se puede confirmar.
             const dolares = window.MonedaCobro?.leer?.(root.querySelector('[data-moneda-cobro]'));
             if (dolares?.error) lista.push({ campo: root.querySelector('[data-moneda-cobro-usd]'), mensaje: dolares.error, suelto: true });
+            // Venta en dólares con una forma de pago que no la admite: el servidor la rechaza; el motivo está al lado del selector.
+            const moneda = root.querySelector('[data-moneda-comercial] [data-moneda-motivo]');
+            if (moneda) lista.push({ campo: root.querySelector('[data-moneda-comercial-opcion]:checked'), mensaje: moneda.textContent, suelto: true });
             const credito = faltaDelCredito();
             if (credito) lista.push({ ...credito, suelto: true });
             return lista;

@@ -50,7 +50,7 @@
                     <span class="ventas-detalle ventas-solo-tablet">@pago</span>
                     if (Model.MonedaComercial == CodigoMoneda.USD)
                     {
-                        <span class="ventas-detalle" data-moneda-fija>@(Model.TotalPactadoUsd is { } usd ? $"US$ {usd.ToString("N2", ar)} pactados" : "Venta en US$")</span>
+                        <span class="ventas-detalle" data-moneda-fija>@(Model.TotalPactadoUsd is { } usd ? $"Venta de US$ {usd.ToString("N2", ar)}" : "Venta en dólares")</span>
                     }
                     break;
             }

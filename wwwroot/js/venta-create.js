@@ -416,8 +416,8 @@
         else if (tipo === TIPO_PAGO.MercadoPago && plan) partes = [formatearEtiquetaPlan(plan)];
         else if (tipo === TIPO_PAGO.Cheque && texto('#txt-num-cheque')) partes = [`N.º ${texto('#txt-num-cheque')}`, texto('#txt-banco-cheque'), texto('#txt-titular-cheque')];
         else if (tipo === TIPO_PAGO.NotaCredito) partes = [elegida(selectNotaCredito)];
-        // Efectivo con dólares billete: la cuenta (equivalente y vuelto, o resto en pesos) la escribe moneda-cobro.js.
-        else if (window.MonedaCobro?.leer?.($('[data-moneda-cobro]'))?.montoUsd) partes = [$('[data-moneda-cobro-calculo]')?.textContent.trim()];
+        // Efectivo con dólares billete: cuánto entrega y el vuelto o el resto en pesos.
+        else partes = [window.MonedaCobro?.resumen($('[data-moneda-cobro]'))];
         return partes.filter(Boolean).join(' · ');
     }
 
@@ -1506,11 +1506,12 @@
                 d.descuento > 0 ? `${formatPercent(d.descuento)}% de descuento` : '',
                 d.entregaCajaCerrada ? 'En caja cerrada' : (armado ? armado.nombre : '')
             ].filter(Boolean).map(esc).join(' · ');
-            return `<div><dt>${d.cantidad} × ${esc(d.nombre)}${datos ? `<span class="erp-campo__ayuda">${datos}</span>` : ''}</dt><dd>${formatCurrency(d.subtotal)}</dd></div>`;
+            return `<div><dt>${d.cantidad} × ${esc(d.nombre)}${datos ? `<span class="erp-campo__ayuda">${datos}</span>` : ''}</dt><dd>${renderSubtotalLinea(d)}</dd></div>`;
         }).join('');
         const descuento = descuentoGeneralALaVista();
         if (detalles.length > 0 && descuento > 0) {
-            lista.insertAdjacentHTML('beforeend', `<div><dt>Descuento sobre el total</dt><dd>-${formatCurrency(descuento)}</dd></div>`);
+            const descuentoUsd = leerMonedaComercial() === 1 ? ultimoResultadoTotales?.moneda?.descuentoUsd : null;
+            lista.insertAdjacentHTML('beforeend', `<div><dt>Descuento sobre el total</dt><dd>${renderImporte(formatCurrency(descuento), descuentoUsd, '-')}</dd></div>`);
         }
     }
 
@@ -1554,7 +1555,7 @@
                 </td>
                 <td role="cell" class="erp-tabla__num venta-detalle__precio" data-line-precio="${i}">${renderPrecioLinea(d)}</td>
                 ${muestraColumnaDescuento ? `<td role="cell" class="erp-tabla__num venta-detalle__descuento" data-col="descuento"${d.descuento > 0 ? '' : ' data-sin-descuento'}>${d.descuento}%</td>` : ''}
-                <td role="cell" class="erp-tabla__num venta-detalle__importe" data-line-subtotal="${i}">${formatCurrency(d.subtotal)}</td>
+                <td role="cell" class="erp-tabla__num venta-detalle__importe" data-line-subtotal="${i}">${renderSubtotalLinea(d)}</td>
                 <td role="cell" class="venta-detalle__quitar">
                     <button type="button" class="btn-erp-ghost btn-erp-sm btn-eliminar-detalle" data-index="${i}" aria-label="Quitar ${esc(d.nombre)}">Quitar</button>
                 </td>
@@ -1833,14 +1834,15 @@
                 detalle.precioUnitario = detalle.precioBaseArs;
                 delete detalle.precioBaseArs;
             }
-            detalle.precioUnitarioUsd = linea && Number.isFinite(Number(linea.precioUnitarioUsd)) ? Number(linea.precioUnitarioUsd) : null;
+            detalle.precioUnitarioUsd = linea?.precioUnitarioUsd ?? null;
+            detalle.subtotalUsd = linea?.subtotalUsd ?? null;
             const calculado = result?.detalles?.[i];
             if (Number.isFinite(Number(calculado?.subtotal))) detalle.subtotal = Number(calculado.subtotal);
 
             const celdaPrecio = tbodyDetalles?.querySelector(`[data-line-precio="${i}"]`);
             if (celdaPrecio) celdaPrecio.innerHTML = renderPrecioLinea(detalle);
             const celdaSubtotal = tbodyDetalles?.querySelector(`[data-line-subtotal="${i}"]`);
-            if (celdaSubtotal) celdaSubtotal.textContent = formatCurrency(detalle.subtotal);
+            if (celdaSubtotal) celdaSubtotal.innerHTML = renderSubtotalLinea(detalle);
             const precioOculto = detallesHiddenInputs?.querySelector(`[name="Detalles[${i}].PrecioUnitario"]`);
             if (precioOculto) precioOculto.value = detalle.precioUnitario;
             const subtotalOculto = detallesHiddenInputs?.querySelector(`[name="Detalles[${i}].Subtotal"]`);
@@ -1848,14 +1850,21 @@
         });
     }
 
-    // En una venta pactada en dólares, el precio en US$ de la línea; en una en pesos, su equivalente informativo («≈», tanda de permisos de
-    // dólares L5). Los dos los calculó el servidor (venta:totales).
+    // Manda la moneda de la venta y la otra va debajo; en una venta en pesos, «≈» marca el equivalente informativo en dólares. Los dos
+    // importes los calculó el servidor (venta:totales).
+    function renderImporte(pesos, usd, signo = '') {
+        if (usd == null) return `${signo}${pesos}`;
+        const enUsd = leerMonedaComercial() === 1;
+        return `${signo}${enUsd ? theBury.formatUsd(usd) : pesos}<div class="venta-linea__dato">${enUsd ? `${signo}${pesos}` : `≈ ${signo}${theBury.formatUsd(usd)}`}</div>`;
+    }
+
     function renderPrecioLinea(detalle) {
-        const prefijo = leerMonedaComercial() === 1 ? '' : '≈ ';
-        const usd = Number.isFinite(detalle.precioUnitarioUsd)
-            ? `<div class="venta-linea__dato" data-moneda-fija>${prefijo}US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(detalle.precioUnitarioUsd)}</div>`
-            : '';
-        return `${formatCurrency(detalle.precioUnitario)}<span class="venta-detalle__cada-uno"> c/u</span>${usd}`;
+        return renderImporte(`${formatCurrency(detalle.precioUnitario)}<span class="venta-detalle__cada-uno"> c/u</span>`, detalle.precioUnitarioUsd);
+    }
+
+    // En una venta en pesos alcanza con el equivalente del precio.
+    function renderSubtotalLinea(detalle) {
+        return renderImporte(formatCurrency(detalle.subtotal), leerMonedaComercial() === 1 ? detalle.subtotalUsd : null);
     }
 
     document.addEventListener('change', (event) => {
@@ -2962,6 +2971,7 @@
 
         detalle.cantidad = cantidad;
         detalle.subtotal = calcularSubtotalLinea(detalle.precioUnitario, cantidad, detalle.descuento);
+        detalle.subtotalUsd = null; // hasta que responda el servidor
         if (input) {
             input.value = String(cantidad);
             input.setAttribute('aria-invalid', 'false');
