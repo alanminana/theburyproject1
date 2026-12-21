@@ -4041,5 +4041,7 @@ dólar, comparación por SQL (guardar sin cambios no altera nada; un cambio alte
   una lista de renglones que se despliegan (`.erp-plegables`), y lo que se deja desplegado sigue así al guardar o al volver. Se probó antes una tabla
   única con todos los medios y el propietario la descartó: no volver a proponerla.
 
+**Aceptación:** el propietario aprobó el módulo completo el 2026-12-21, sobre la previsualización de `a4fbd871`.
+
 **Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
 con una venta real.
