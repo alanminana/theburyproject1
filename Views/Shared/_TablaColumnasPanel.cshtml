@@ -1,0 +1,39 @@
+@model PanelColumnas
+@* Panel «Columnas» de una tabla configurable: mostrar, ordenar y ajustar el ancho de cada columna. Contrato y preferencia:
+   erp-tabla-columnas.js. Va fuera de la región que se reemplaza al buscar. *@
+@using System.Security.Claims
+<div id="@Model.Id" class="erp-menu erp-columnas" popover="auto" aria-labelledby="@(Model.Id)-titulo"
+     data-erp-columnas data-columnas-pantalla="@Model.Pantalla" data-columnas-tabla="@Model.Tabla" data-columnas-evento="@Model.Evento"
+     data-columnas-usuario="@User.FindFirst(ClaimTypes.NameIdentifier)?.Value">
+    <p id="@(Model.Id)-titulo" class="erp-columnas__titulo">Columnas de la tabla</p>
+    <p class="erp-columnas__ayuda">@Model.Ayuda</p>
+    <ol class="erp-columnas__lista" data-columnas-lista>
+        @foreach (var c in Model.Columnas)
+        {
+            <li class="erp-columnas__item" data-col="@c.Clave" data-titulo="@c.Titulo" data-defecto="@(c.VisiblePorDefecto ? "visible" : "oculta")" data-par="@c.ParEnPesos" data-protegida="@(c.Protegida ? "" : null)">
+                <label class="erp-columnas__nombre" title="@(c.Protegida ? "Siempre visible" : null)">
+                    <input type="checkbox" data-columna-ver checked="@c.VisiblePorDefecto" disabled="@c.Protegida" />
+                    <span>@c.Titulo</span>
+                </label>
+                <span class="erp-columnas__botones">
+                    <button type="button" class="btn-erp-icon" data-columna-mover="-1" aria-label="Subir @c.Titulo" title="Subir">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
+                    </button>
+                    <button type="button" class="btn-erp-icon" data-columna-mover="1" aria-label="Bajar @c.Titulo" title="Bajar">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+                    </button>
+                    <button type="button" class="btn-erp-icon" data-columna-ancho="-1" aria-label="Achicar @c.Titulo" title="Achicar">
+                        <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+                    </button>
+                    <button type="button" class="btn-erp-icon" data-columna-ancho="1" aria-label="Agrandar @c.Titulo" title="Agrandar">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    </button>
+                </span>
+            </li>
+        }
+    </ol>
+    <p class="sr-only" role="status" data-columnas-estado></p>
+    <div class="erp-columnas__pie">
+        <button type="button" class="btn-erp-ghost btn-erp-sm" data-columnas-restablecer>Restablecer</button>
+    </div>
+</div>

@@ -4336,6 +4336,15 @@ namespace TheBuryProject.Services
             if (!string.IsNullOrEmpty(filter.Numero))
                 query = query.Where(v => v.Numero.Contains(filter.Numero));
 
+            // «Pérez Juan» y «Juan Pérez» encuentran al mismo cliente: cada palabra tiene que estar en algún campo.
+            foreach (var palabra in (filter.Buscar ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(6))
+            {
+                query = query.Where(v => v.Numero.Contains(palabra)
+                    || (v.Cliente != null && (v.Cliente.Nombre.Contains(palabra)
+                        || v.Cliente.Apellido.Contains(palabra)
+                        || v.Cliente.NumeroDocumento.Contains(palabra))));
+            }
+
             // P-02 / C15: el filtro son DÍAS comerciales argentinos; FechaVenta es un instante UTC. «Hasta» incluye el día completo.
             if (filter.FechaDesde.HasValue)
             {

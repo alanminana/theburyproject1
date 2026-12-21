@@ -1154,3 +1154,79 @@ input[data-submit-locked] {
 input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
     accent-color: auto !important;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   MENÚ DE ACCIONES — .erp-menu
+   <button popovertarget="id">Más</button>
+   <div id="id" class="erp-menu" popover="auto"> … .erp-menu__item … </div>
+   Escape, clic afuera y retorno del foco los resuelve el navegador; shared-ui.js lo ubica junto a su botón.
+   ══════════════════════════════════════════════════════════════ */
+
+.erp-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(18rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    padding: .375rem;
+    color: var(--erp-text);
+    background: var(--pal-neutral-925);
+    border: 1px solid var(--pal-neutral-750);
+    border-radius: .75rem;
+    box-shadow: 0 18px 44px color-mix(in srgb, var(--pal-black) 50%, transparent);
+}
+
+.erp-menu__titulo {
+    padding: .35rem .625rem .5rem;
+    font-size: .75rem;
+    color: var(--erp-fg-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.erp-menu__item {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: .4rem .625rem;
+    font-size: .875rem;
+    text-align: left;
+    color: var(--erp-fg-1);
+    text-decoration: none;
+    border-radius: .5rem;
+    cursor: pointer;
+}
+
+.erp-menu__item[hidden] {
+    display: none;
+}
+
+.erp-menu__item:hover {
+    color: var(--erp-text);
+    background: var(--erp-surface-high);
+}
+
+.erp-menu__item .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+.erp-menu__item:focus-visible {
+    outline: 2px solid var(--pal-accent);
+    outline-offset: -2px;
+}
+
+/* Acción que deshace o anula: se separa con <hr> y se distingue por color y por texto. */
+.erp-menu__item--danger,
+.erp-menu__item--danger:hover {
+    color: var(--pal-danger-300);
+}
+
+.erp-menu hr {
+    margin: .25rem 0;
+    border: 0;
+    border-top: 1px solid var(--pal-neutral-800);
+}

@@ -84,95 +84,56 @@
     </div>
 </div>
 
-@* Panel «Columnas» (solo tabla de escritorio): mostrar, ordenar y ajustar el ancho de cada columna. Queda fuera de la región de
-   resultados, que se reemplaza al buscar; la preferencia la guarda inventario-productos-columnas.js en este navegador, por usuario. *@
-@{
-    var columnasPanel = Model.ColumnasTabla(puedeVerCosto: User.TienePermiso("productos", "update"));
-}
-<div id="catalogo-columnas" class="inv-menu inv-columnas" popover="auto" aria-labelledby="catalogo-columnas-titulo"
-     data-columnas-usuario="@(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)">
-    <p id="catalogo-columnas-titulo" class="inv-columnas__titulo">Columnas de la tabla</p>
-    <p class="inv-columnas__ayuda">
-        Elegí cuáles ver, en qué orden y con qué ancho. Producto, la selección y las acciones están siempre.
-        @if (Model.CotizacionEquivalentes is not null)
-        {
-            <text>Cada importe se mueve junto con su equivalente en dólares; va primero la moneda elegida en «Ver en».</text>
-        }
-    </p>
-    <ol class="inv-columnas__lista" data-columnas-lista>
-        @foreach (var c in columnasPanel)
-        {
-            <li class="inv-columnas__item" data-col="@c.Clave" data-titulo="@c.Titulo" data-defecto="@(c.VisiblePorDefecto ? "visible" : "oculta")" data-par="@c.ParEnPesos">
-                <label class="inv-columnas__nombre">
-                    <input type="checkbox" class="inv-check" data-columna-ver checked="@c.VisiblePorDefecto" />
-                    <span>@c.Titulo</span>
-                </label>
-                <span class="inv-columnas__botones">
-                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-mover="-1" aria-label="Subir @c.Titulo" title="Subir">
-                        <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
-                    </button>
-                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-mover="1" aria-label="Bajar @c.Titulo" title="Bajar">
-                        <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
-                    </button>
-                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-ancho="-1" aria-label="Achicar @c.Titulo" title="Achicar">
-                        <span class="material-symbols-outlined" aria-hidden="true">remove</span>
-                    </button>
-                    <button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-ancho="1" aria-label="Agrandar @c.Titulo" title="Agrandar">
-                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                    </button>
-                </span>
-            </li>
-        }
-    </ol>
-    <p class="sr-only" role="status" data-columnas-estado></p>
-    <div class="inv-columnas__pie">
-        <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-columnas-restablecer>Restablecer</button>
-    </div>
-</div>
+@* Panel «Columnas»: queda fuera de la región de resultados, que se reemplaza al buscar. *@
+<partial name="_TablaColumnasPanel" model='new PanelColumnas("catalogo-columnas", "inventario:productos", "#productos-resultados .inv-table--productos",
+    Model.ColumnasTabla(puedeVerCosto: User.TienePermiso("productos", "update")),
+    "Elegí cuáles ver, en qué orden y con qué ancho. Producto, la selección y las acciones están siempre."
+        + (Model.CotizacionEquivalentes is not null ? " Cada importe se mueve junto con su equivalente en dólares; va primero la moneda elegida en «Ver en»." : ""),
+    Evento: "inventario:resultados")' />
 
 @* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador. *@
-<div id="catalogo-row-actions-menu" class="inv-menu" popover="auto" aria-labelledby="catalogo-row-actions-title">
-    <p id="catalogo-row-actions-title" class="inv-menu__titulo"></p>
+<div id="catalogo-row-actions-menu" class="erp-menu" popover="auto" aria-labelledby="catalogo-row-actions-title">
+    <p id="catalogo-row-actions-title" class="erp-menu__titulo"></p>
     @if (User.TienePermiso("productos", "view"))
     {
-        <a id="catalogo-menu-inventario" href="#" class="inv-menu__item">
+        <a id="catalogo-menu-inventario" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Ficha de inventario
         </a>
     }
-    <button type="button" id="catalogo-menu-historial" data-catalogo-modal-open="historial-precio" class="inv-menu__item">
+    <button type="button" id="catalogo-menu-historial" data-catalogo-modal-open="historial-precio" class="erp-menu__item">
         <span class="material-symbols-outlined" aria-hidden="true">history</span> Historial de precios
     </button>
     @if (User.TienePermiso("movimientos", "view"))
     {
-        <a id="catalogo-menu-movimientos" href="#" class="inv-menu__item">
+        <a id="catalogo-menu-movimientos" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Kardex de stock
         </a>
-        <button type="button" id="catalogo-menu-costos" class="inv-menu__item">
+        <button type="button" id="catalogo-menu-costos" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Movimientos y costos
         </button>
     }
     @if (User.TienePermiso("precios", "view") && Model.ListaPredeterminadaId.HasValue)
     {
-        <a id="catalogo-menu-precio-lista" href="#" class="inv-menu__item">
+        <a id="catalogo-menu-precio-lista" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">sell</span> Precio en «@Model.ListaPredeterminadaNombre»
         </a>
     }
     @if (User.TienePermiso("ordenescompra", "create"))
     {
-        <a id="catalogo-menu-compra" href="#" class="inv-menu__item">
+        <a id="catalogo-menu-compra" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span> Generar orden de compra
         </a>
     }
     @if (User.TienePermiso("mercadolibre", "sync"))
     {
-        <button type="button" id="catalogo-menu-mercadolibre" class="inv-menu__item">
+        <button type="button" id="catalogo-menu-mercadolibre" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">storefront</span> Publicar en Mercado Libre
         </button>
     }
     @if (User.TienePermiso("productos", "delete"))
     {
         <hr />
-        <button type="button" id="catalogo-menu-eliminar" class="inv-menu__item inv-menu__item--danger">
+        <button type="button" id="catalogo-menu-eliminar" class="erp-menu__item erp-menu__item--danger">
             <span class="material-symbols-outlined" aria-hidden="true">delete</span> Eliminar producto
         </button>
     }

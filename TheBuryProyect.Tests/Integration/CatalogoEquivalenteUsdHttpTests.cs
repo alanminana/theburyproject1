@@ -87,8 +87,8 @@ public sealed class CatalogoEquivalenteUsdHttpTests : IClassFixture<CustomWebApp
                 Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
                 var html = await respuesta.Content.ReadAsStringAsync();
                 // Columnas configurables (2026-12-20): el encabezado lleva clave, enlace de orden y asas.
-                Assert.Matches("data-col=\"precio-usd\"\\s+class=\"inv-col-config inv-col-num inv-col-equivalente\"", html);
-                Assert.Contains("data-resultados-link>Equivalente US$ <span", html);
+                Assert.Matches("data-col=\"precio-usd\"\\s+class=\"erp-col-config inv-col-num inv-col-equivalente\"", html);
+                Assert.Matches("data-resultados-link(=\"\")?>Equivalente US\\$ <span", html);
                 Assert.Contains("US$ 2,00", html);
                 Assert.Contains("Equivalente US$ al oficial comprador $ 1.415,00", html);
                 Assert.Contains(codigo, html);

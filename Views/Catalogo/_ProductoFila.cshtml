@@ -5,7 +5,7 @@
     var listaPredeterminadaId = ViewData["ListaPredeterminadaId"] as int?;
     var conEquivalenteUsd = ViewData["ConEquivalenteUsd"] is true;
     // Columnas configurables, en el orden del encabezado (_ProductosResultados); el script las reordena según la preferencia guardada.
-    var columnas = ViewData["Columnas"] as IReadOnlyList<ColumnaCatalogo> ?? ColumnasCatalogo.Para(conEquivalenteUsd, usdPrimero: false, puedeVerCosto: puedeEditar);
+    var columnas = ViewData["Columnas"] as IReadOnlyList<ColumnaTabla> ?? ColumnasCatalogo.Para(conEquivalenteUsd, usdPrimero: false, puedeVerCosto: puedeEditar);
     // El costo se muestra con la misma regla en la tabla y en la tarjeta (teléfono y tablet): solo si la lista trae la columna Costo.
     var puedeVerCosto = columnas.Any(c => c.Clave == ColumnasCatalogo.Costo);
 
@@ -29,9 +29,9 @@
     // Los importes en pesos quedan fijos cuando hay columnas en dólares: el equivalente tiene su propia columna.
     // Razor no omite un atributo data-* con valor null: los atributos condicionales se escriben enteros o no se escriben.
     var fijaEnPesos = conEquivalenteUsd ? "data-moneda-fija" : null;
-    string ClaseCelda(ColumnaCatalogo c) => $"{(c.Numerica ? "inv-col-num" : "")}{(c.EnDolares ? " inv-col-equivalente" : "")}".Trim();
+    string ClaseCelda(ColumnaTabla c) => $"{(c.Numerica ? "inv-col-num" : "")}{(c.EnDolares ? " inv-col-equivalente" : "")}".Trim();
     // Oculta por defecto (sin preferencia guardada) y fuera de la tarjeta de pantallas angostas.
-    Microsoft.AspNetCore.Html.IHtmlContent Marcas(ColumnaCatalogo c) =>
+    Microsoft.AspNetCore.Html.IHtmlContent Marcas(ColumnaTabla c) =>
         Html.Raw($"{(c.VisiblePorDefecto ? "" : "data-col-oculta")} {(c.EnTarjeta ? "" : "data-col-extra")}".Trim());
 }
 

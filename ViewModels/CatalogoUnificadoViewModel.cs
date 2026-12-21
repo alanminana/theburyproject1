@@ -129,7 +129,7 @@ namespace TheBuryProject.ViewModels
         public bool UsdPrimero { get; set; }
 
         /// <summary>Columnas configurables de la tabla, en su orden por defecto (ver <see cref="ColumnasCatalogo.Para"/>).</summary>
-        public IReadOnlyList<ColumnaCatalogo> ColumnasTabla(bool puedeVerCosto) =>
+        public IReadOnlyList<ColumnaTabla> ColumnasTabla(bool puedeVerCosto) =>
             ColumnasCatalogo.Para(CotizacionEquivalentes is not null, UsdPrimero, puedeVerCosto);
 
         /// <summary>Alertas de stock pendientes (contador de la pestaña).</summary>

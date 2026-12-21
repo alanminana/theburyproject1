@@ -122,6 +122,12 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(actionName, routeValues);
         }
 
+        /// <summary>
+        /// Autorizar, rechazar y cancelar se resuelven en un diálogo del detalle (2026-12-21): sus direcciones propias siguen
+        /// valiendo y abren ese diálogo.
+        /// </summary>
+        private IActionResult AbrirEnDetalle(int id, string accion) => RedirectToAction(nameof(Details), new { id, accion });
+
         private readonly IChequeRecibidoService? _chequeService;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
@@ -209,13 +215,15 @@ namespace TheBuryProject.Controllers
 
                 // Ejecutar secuencialmente: el DbContext compartido no soporta operaciones concurrentes.
                 var ventas = await _ventaService.GetAllAsync(filter);
-                ViewBag.Clientes = await _clienteLookup.GetClientesSelectListAsync();
+                // Conteos de los filtros rápidos antes de aplicar el elegido.
+                ViewBag.Conteos = ListadoVentas.Contar(ventas);
+                ventas = ListadoVentas.Preparar(ventas, filter);
                 var aperturaActiva = !string.IsNullOrWhiteSpace(userName)
                     ? await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(userName)
                     : null;
 
-                // Historial de la pestaña Logística: mes en curso por defecto (completo, desde el día 1),
-                // o el mes elegido con el buscador (yyyy-MM). No depende de los filtros de Operaciones.
+                // Envíos cerrados (vista «Por entregar»): mes en curso por defecto (completo, desde el día 1),
+                // o el mes elegido con el buscador (yyyy-MM). No depende de los demás filtros.
                 var mesHistorial = DateTime.TryParseExact(enviosMes, "yyyy-MM",
                         System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.None, out var mesElegido)
@@ -224,32 +232,19 @@ namespace TheBuryProject.Controllers
                 ViewBag.EnviosMes = mesHistorial;
                 ViewBag.EnviosHistorial = await _ventaEnvioService.GetCerradosPorMesAsync(mesHistorial.Year, mesHistorial.Month);
 
-                ViewBag.Estados = new SelectList(Enum.GetValues(typeof(EstadoVenta)));
-                ViewBag.TiposPago = EnumHelper.GetSelectList<TipoPago>();
-                ViewBag.EstadosAutorizacion = new SelectList(Enum.GetValues(typeof(EstadoAutorizacionVenta)));
                 ViewBag.Filter = filter;
 
                 // Circuito vendedor / cajero: crear (preparar) admite la caja del padrón; operar (confirmar, cobrar) exige el turno propio.
                 ViewBag.PuedeCrearVenta = aperturaActiva != null || await UsuarioPuedePrepararVentasAsync();
                 ViewBag.PuedeOperarVentas = aperturaActiva != null;
-                ViewBag.UserNameCaja = userName;
                 if (aperturaActiva == null)
                 {
                     ViewBag.TurnoVencido = await ObtenerTurnoVencidoDescripcionAsync(userName);
                     ViewBag.CajaDisponibilidad = await ResolverDisponibilidadCajasAsync();
                 }
 
-                // Cargar datos del formulario de creación solo cuando hay caja abierta
-                if (ViewBag.PuedeCrearVenta == true)
-                {
-                    await CargarViewBags();
-                }
-
-                // VENTA-UI-04B: paginación server-rendered en memoria, solo para la
-                // pestaña Operaciones. "ventas" sigue siendo el conjunto filtrado completo:
-                // KPIs, Pendientes, Cotizaciones y Devoluciones lo necesitan íntegro.
-                // GetAllAsync y su contrato no cambian; el recorte ocurre acá, después de
-                // traer todo.
+                // VENTA-UI-04B: paginación server-rendered en memoria. El modelo es el conjunto filtrado completo; el recorte ocurre
+                // acá, después de traer todo.
                 var totalRegistros = ventas.Count;
                 var totalPaginas = totalRegistros == 0
                     ? 0
@@ -1809,7 +1804,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
-                return View("Cancelar_tw", venta);
+                return AbrirEnDetalle(id, "cancelar");
             }
             catch (Exception ex)
             {
@@ -1926,7 +1921,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                return View("Autorizar_tw", venta);
+                return AbrirEnDetalle(id, "autorizar");
             }
             catch (Exception ex)
             {
@@ -2014,7 +2009,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                return View("Rechazar_tw", venta);
+                return AbrirEnDetalle(id, "rechazar");
             }
             catch (Exception ex)
             {

@@ -24,7 +24,7 @@
     var ordenActual = (Model.OrderBy ?? "nombre").ToLowerInvariant();
     var descendente = string.Equals(Model.OrderDirection, "desc", StringComparison.OrdinalIgnoreCase);
     // aria-sort solo en la columna ordenada (las demás no lo llevan).
-    string? AriaOrden(string? clave) => clave is not null && ordenActual == clave ? (descendente ? "descending" : "ascending") : null;
+    string? AriaOrden(string clave) => ordenActual == clave ? (descendente ? "descending" : "ascending") : null;
     string EnlaceOrden(string clave) => Enlace(("orderBy", clave), ("orderDirection", ordenActual == clave && !descendente ? "desc" : "asc"));
     string IconoOrden(string clave) => ordenActual != clave ? "unfold_more" : (descendente ? "arrow_downward" : "arrow_upward");
 
@@ -80,7 +80,7 @@
         </p>
         <div class="inv-results__tools">
             @* Sin JavaScript el panel no hace nada: el script lo muestra. En tarjetas se oculta (su composición es fija). *@
-            <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm inv-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>
+            <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>
                 <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
                 Columnas
             </button>
@@ -104,26 +104,13 @@
                         <input type="checkbox" id="chk-select-all" class="inv-check" aria-label="Seleccionar todos los productos de esta página" />
                     </th>
                     <th scope="col" data-col="producto" aria-sort="@AriaOrden("nombre")">
-                        <a class="inv-sort" href="@EnlaceOrden("nombre")" data-resultados-link>Producto <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("nombre")</span></a>
+                        <a class="erp-col-orden" href="@EnlaceOrden("nombre")" data-resultados-link>Producto <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("nombre")</span></a>
                     </th>
                     @foreach (var c in columnas)
                     {
-                        <th scope="col" data-col="@c.Clave"
-                            class="inv-col-config@(c.Numerica ? " inv-col-num" : null)@(c.EnDolares ? " inv-col-equivalente" : null)"
-                            aria-sort="@AriaOrden(c.Orden)"
-                            @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
-                            @* Asa para mover y borde para el ancho: solo puntero (mouse o lápiz); el teclado usa el panel «Columnas». *@
-                            <span class="inv-col-asa" data-col-asa aria-hidden="true"><span class="material-symbols-outlined">drag_indicator</span></span>
-                            @if (c.Orden is not null)
-                            {
-                                <a class="inv-sort" href="@EnlaceOrden(c.Orden)" data-resultados-link>@c.Titulo <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden(c.Orden)</span></a>
-                            }
-                            else
-                            {
-                                @c.Titulo
-                            }
-                            <span class="inv-col-borde" data-col-borde aria-hidden="true"></span>
-                        </th>
+                        <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, c.Orden is null ? null : EnlaceOrden(c.Orden),
+                            c.Orden is not null && ordenActual == c.Orden ? descendente : null,
+                            $"{(c.Numerica ? "inv-col-num" : null)}{(c.EnDolares ? " inv-col-equivalente" : null)}".Trim(), ResultadosParciales: true)' />
                     }
                     <th scope="col" class="inv-col-actions" data-col="acciones"><span class="sr-only">Acciones</span></th>
                 </tr>

@@ -333,6 +333,79 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
 })();
 
 /**
+ * Diálogos nativos declarativos (.erp-dialogo, erp-legible.css):
+ *   <button data-dialogo-abrir="id">       abre <dialog id="id"> con showModal()
+ *   <button data-dialogo-cerrar>           cierra el diálogo que lo contiene
+ *   <dialog data-dialogo-al-cargar>        se abre solo al cargar la página (enlaces directos a una acción)
+ * Foco inicial: el elemento con autofocus. Foco, Escape y retorno al botón los resuelve el navegador. No se cierran con un clic
+ * afuera: se perdería lo escrito.
+ */
+(function () {
+    'use strict';
+    function abrir(dialogo) {
+        if (dialogo instanceof HTMLDialogElement && !dialogo.open) dialogo.showModal();
+    }
+    document.addEventListener('click', function (e) {
+        if (!(e.target instanceof Element)) return;
+        var abre = e.target.closest('[data-dialogo-abrir]');
+        if (abre) {
+            abrir(document.getElementById(abre.getAttribute('data-dialogo-abrir')));
+            return;
+        }
+        var cierra = e.target.closest('[data-dialogo-cerrar]');
+        if (cierra && cierra.closest('dialog')) cierra.closest('dialog').close();
+    });
+    document.addEventListener('DOMContentLoaded', function () {
+        abrir(document.querySelector('dialog[data-dialogo-al-cargar]'));
+    });
+})();
+
+/**
+ * TheBury.anclarPopover(popover, disparador: () => Element | null)
+ * Ubica un popover (fixed) junto a su disparador: debajo y alineado a su borde derecho, arriba si no entra abajo, y apoyado en
+ * el borde inferior de la ventana si no entra en ninguno de los dos lados. Se reubica al abrir, al cambiar el tamaño de la
+ * ventana y al desplazar mientras está abierto. El anclaje por CSS todavía no está disponible en todos los navegadores.
+ *
+ * Un .erp-menu con su botón [popovertarget] no necesita llamarla: se ancla solo la primera vez que se abre. Sirve cuando un
+ * mismo menú tiene varios disparadores.
+ */
+(function () {
+    'use strict';
+    var anclados = new WeakSet();
+
+    TheBury.anclarPopover = function (popover, disparador) {
+        anclados.add(popover);
+        function ubicar() {
+            var origen = disparador();
+            if (!origen || !origen.isConnected) return;
+            var r = origen.getBoundingClientRect();
+            var alto = popover.offsetHeight;
+            var ancho = popover.offsetWidth;
+            var arriba = r.bottom + 4 + alto <= window.innerHeight ? r.bottom + 4
+                : r.top - alto - 4 >= 8 ? r.top - alto - 4
+                    : Math.max(8, window.innerHeight - alto - 8);
+            popover.style.top = arriba + 'px';
+            popover.style.left = Math.min(Math.max(8, r.right - ancho), window.innerWidth - ancho - 8) + 'px';
+        }
+        popover.addEventListener('toggle', function (e) {
+            if (e.newState === 'open') ubicar();
+        });
+        window.addEventListener('resize', function () { if (popover.matches(':popover-open')) ubicar(); });
+        window.addEventListener('scroll', function () { if (popover.matches(':popover-open')) ubicar(); }, true);
+        return ubicar;
+    };
+
+    // toggle no burbujea: se escucha en la fase de captura.
+    document.addEventListener('toggle', function (e) {
+        var menu = e.target;
+        if (e.newState !== 'open' || !(menu instanceof HTMLElement) || !menu.matches('.erp-menu[popover]') || anclados.has(menu)) return;
+        TheBury.anclarPopover(menu, function () {
+            return document.querySelector('[popovertarget="' + CSS.escape(menu.id) + '"]');
+        })();
+    }, true);
+})();
+
+/**
  * Normalize a string for accent-insensitive search (NFD + lowercase).
  */
 TheBury.normalizeText = function (value) {

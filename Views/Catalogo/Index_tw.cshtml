@@ -22,6 +22,7 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalogo-module.css" asp-append-version="true" />
 }
@@ -227,7 +228,7 @@ else if (seccion == "movimientos" && User.TienePermiso("movimientos", "create") 
                 Model.MarcasRaiz?.Select(m => new { id = m.Id, nombre = m.Nombre }) ?? Enumerable.Empty<object>()));
         </script>
         <script src="~/js/inventario-productos.js" asp-append-version="true"></script>
-        <script src="~/js/inventario-productos-columnas.js" asp-append-version="true"></script>
+        <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
         <script src="~/js/producto-credito-personal-ui.js" asp-append-version="true"></script>
         <script src="~/js/producto-modal-validacion.js" asp-append-version="true"></script>
         <script src="~/js/producto-modal-tabs.js" asp-append-version="true"></script>
