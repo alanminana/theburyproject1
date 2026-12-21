@@ -333,8 +333,8 @@
             <p id="cotizacion-seleccion-resumen" aria-live="polite"></p>
             <details id="cotizacion-desglose" class="cotz-plegado">
                 <summary>Ver desglose</summary>
-                <p class="cotz-nota hidden" data-solo-en-dolares>En pesos, como sale en la factura.</p>
                 <dl class="erp-datos erp-datos--renglones">
+                    <div class="hidden" data-solo-en-dolares><dt>Importes</dt><dd>En pesos, como en la factura</dd></div>
                     <div><dt>Productos</dt><dd id="cotizacion-subtotal"></dd></div>
                     @if (puedeDescuentos)
                     {
