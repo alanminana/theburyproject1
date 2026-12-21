@@ -1084,57 +1084,6 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
     border-color: var(--pal-neutral-700);
 }
 
-/* FACTURA-TOTALES
-    Tarjetas Subtotal / IVA / Total a facturar de Views/Shared/_FacturaCamposEmision.cshtml.
-    El partial vive en hosts de ancho muy distinto (modal "Emitir factura" de Venta/Details y
-    modal "Facturar al confirmar" del Cotizador, ~10rem más angosto), por eso la grilla responde
-    al ancho REAL del contenedor y no al viewport: en angosto el Total ocupa su propia fila y el
-    importe nunca se sale de la tarjeta; en ancho vuelven las 3 columnas. */
-
-.factura-totales-host {
-    container-type: inline-size;
-    container-name: factura-totales;
-}
-
-.factura-totales {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
-.factura-totales__card {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between; /* importes alineados abajo aunque la etiqueta ocupe 2 líneas */
-    gap: 0.5rem;
-    min-width: 0;
-}
-
-.factura-totales__card--total {
-    grid-column: 1 / -1;
-}
-
-.factura-totales__value {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-@container factura-totales (min-width: 34rem) {
-    .factura-totales {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .factura-totales__card--total {
-        grid-column: auto;
-    }
-}
-
-@container factura-totales (max-width: 17rem) {
-    .factura-totales {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
 /* Inputs con ícono a la izquierda: los .field/.catalogo-input de cada módulo (CSS sin layer)
    pisan los utilitarios pl-* de Tailwind (dentro de @layer) y el texto queda sobre el ícono. */
 input.pl-8, select.pl-8, textarea.pl-8 { padding-left: calc(var(--spacing, .25rem) * 8) !important; }

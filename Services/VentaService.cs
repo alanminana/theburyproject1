@@ -4009,7 +4009,7 @@ namespace TheBuryProject.Services
                 request.MonedaComercial, request.TipoPago, request.Detalles, request.VentaId);
             var response = await CalcularTotalesPreviewCoreAsync(
                 request.Detalles, request.DescuentoGeneral, request.DescuentoEsPorcentaje, request.TipoPago,
-                request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId);
+                request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId, request.DescuentosNoMostrados);
             response.Moneda = ResumirMoneda(response, request.MonedaComercial, request.Detalles, cotizacion, motivo, publicados);
             return response;
         }
@@ -4109,9 +4109,10 @@ namespace TheBuryProject.Services
             int? configuracionTarjetaId,
             int? configuracionPagoPlanId,
             TipoServicioVenta? tipoEnvio,
-            int? ventaId)
+            int? ventaId,
+            bool descuentosNoMostrados = false)
         {
-            var response = await CalcularTotalesInternoAsync(detalles, descuentoGeneral, descuentoEsPorcentaje, tipoEnvio, ventaId);
+            var response = await CalcularTotalesInternoAsync(detalles, descuentoGeneral, descuentoEsPorcentaje, tipoEnvio, ventaId, descuentosNoMostrados);
             var plan = await ValidarYObtenerPlanPagoGlobalAsync(configuracionPagoPlanId, tipoPago, configuracionTarjetaId);
 
             if (plan == null)
@@ -5338,14 +5339,15 @@ namespace TheBuryProject.Services
             decimal descuentoGeneral,
             bool descuentoEsPorcentaje,
             TipoServicioVenta? tipoEnvio = null,
-            int? ventaId = null)
+            int? ventaId = null,
+            bool descuentosNoMostrados = false)
         {
             var detallesList = detalles.ToList();
 
             // DESCUENTO-PERMISO-01: sin ventas.discount el preview no acepta descuentos del cliente;
             // para una venta existente (ventaId) usa los persistidos, de modo que los totales
-            // mostrados coincidan con los que guardará UpdateAsync sin revelar el desglose.
-            var puedeDescuentos = PuedeAplicarDescuentos();
+            // mostrados coincidan con los que guardará UpdateAsync sin revelar el desglose. Lo mismo si la pantalla no los mostró.
+            var puedeDescuentos = PuedeAplicarDescuentos() && !descuentosNoMostrados;
             var descuentosLinea = detallesList.Select(d => d.Descuento).ToList();
             if (!puedeDescuentos)
             {

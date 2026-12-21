@@ -24,7 +24,7 @@ async function abrirVenta(page, { conPermiso }) {
     const pedidos = [];
     const campo = conPermiso
         ? '<label for="txt-descuento-general">Descuento sobre el total ($)</label><input id="txt-descuento-general" name="Descuento" type="number" min="0" step="0.01" value="500.00"><p id="txt-descuento-general-error"></p>'
-        : '<input type="hidden" id="hdn-descuento" name="Descuento" value="0">';
+        : '<input type="hidden" id="hdn-descuento" name="Descuento" value="0"><input type="hidden" name="DescuentosNoMostrados" value="true">';
     await page.route(`${ORIGIN}/**`, async (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/') {
@@ -59,7 +59,7 @@ const ultimo = (/** @type {any[]} */ pedidos) => pedidos[pedidos.length - 1];
 test('al abrir la venta se calcula con el descuento guardado y el campo queda como estaba', async ({ page }) => {
     const pedidos = await abrirVenta(page, { conPermiso: true });
 
-    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 500, descuentoEsPorcentaje: false });
+    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 500, descuentoEsPorcentaje: false, descuentosNoMostrados: false });
     await expect(page.locator('#hdn-total')).toHaveValue(/^1500/);
     await expect(page.locator('#txt-descuento-general')).toHaveValue('500.00');
 });
@@ -109,6 +109,7 @@ test('un descuento mayor que los productos se avisa junto al campo, sin cambiar 
 test('sin permiso de descuentos no se envía ninguno: lo repone el servidor', async ({ page }) => {
     const pedidos = await abrirVenta(page, { conPermiso: false });
 
-    expect(ultimo(pedidos).descuentoGeneral).toBe(0);
+    // La marca hace que se calcule con los guardados aunque el permiso se haya otorgado con la pantalla ya abierta.
+    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 0, descuentosNoMostrados: true });
     await expect(page.locator('#hdn-descuento')).toHaveValue('0');
 });

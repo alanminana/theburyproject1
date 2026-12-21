@@ -16,6 +16,9 @@ namespace TheBuryProject.ViewModels.Requests
         /// </summary>
         public int? VentaId { get; set; }
 
+        /// <summary>La pantalla no mostró los descuentos (VentaViewModel.DescuentosNoMostrados): se calcula con los guardados, como al guardar.</summary>
+        public bool DescuentosNoMostrados { get; set; }
+
         [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal DescuentoGeneral { get; set; }
 

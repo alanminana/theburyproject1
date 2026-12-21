@@ -3885,3 +3885,43 @@ capturas en GitHub (se puede lanzar cuando esté en `main`); aceptación visual 
 
 **Pendiente:** pasar las cuatro ayudas anteriores al catálogo moviendo su contenido y sumar módulos por tanda (Caja, Clientes/Crédito,
 Inventario…). Guía de mantenimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
+
+## Venta / Rediseño UX/UI, entrega 1 (2026-12-21)
+
+**Pedido del propietario:** rehacer el ERP módulo por módulo para un usuario de 60 años que lee con dificultad el texto chico. Ventas es el
+primero. Entrega 1: nueva venta y cotizador, completar o editar, listado, detalle, confirmar, facturar, comprobante, autorizar, rechazar y
+cancelar. Entrega 2, sin empezar: cotizaciones guardadas, devoluciones, notas de crédito y contrato. Sin migraciones ni dependencias nuevas.
+
+**Cambios de pantalla:**
+- **Escala de lectura** (`erp-legible.css`, tokens de `theme-ml.css`): 16 px, 15 en tablas, contraste 7:1, controles de 40 y 44 px.
+- **Nueva venta** es el cotizador en una sola pantalla, con dos finales: «Cobrar ahora» y «Completar después». Se retiró el formulario vacío.
+  Quien crea ventas sin permisos de Cotizaciones entra al formulario por pasos.
+- **Completar o editar**: cuatro pasos (Productos y cliente, Forma de pago, Entrega, Revisar y confirmar), con «Volver» y «Continuar» en el
+  mismo lugar, el total siempre a la vista y los errores junto al campo.
+- **Listado**: búsqueda por número o cliente, filtros rápidos con contador, orden por columna, columnas configurables, «Ver» y «Más».
+- **Detalle**: una acción principal por estado (`VentaAccionesUi`), secciones plegables, y Autorizar, Rechazar y Cancelar en `<dialog>`.
+  Una venta facturada ofrece «Anular factura» y recién después «Cancelar venta»; el servidor no cambió.
+- Barra del módulo: Ventas, Cotizaciones y Devoluciones, cada una con su permiso.
+
+**Ajustes posteriores, con autorización del propietario:**
+- **Descuento general.** Editar una venta lo borraba: la pantalla recalculaba con descuento 0 y guardaba ese valor. Ahora es un campo
+  visible que solo cambia quien tiene `ventas.discount`. Sin el permiso no se muestra y el servidor conserva el guardado, también si el
+  permiso se otorga con la pantalla abierta (`DescuentosNoMostrados`, en el guardado y en el cálculo previo).
+- **Cobrar** se ofrece solo con permiso, turno de caja, autorización resuelta y un estado válido; si no, se dice qué falta. El servidor ya lo exigía.
+- **Primera cuota:** no había regla definida. Se propone un mes calendario desde el día comercial (`PrimerVencimientoPropuesto`), editable.
+  Una fecha guardada se respeta; los créditos existentes no cambian.
+- **«Por confirmar»** reemplaza a «Presupuesto» como nombre del estado: en el resto del ERP, presupuesto es el documento para el cliente.
+  Alcanza también a Reportes › Comisiones.
+- La observación automática dice «Plan cotizado, de referencia»; el detalle enlaza la cotización de origen.
+
+**Validado:** Chromium a 390, 768, 1366 y 1920; Firefox y WebKit a 390 y 1366 (axe y ventas completas); teclado de punta a punta; roles
+administrador, gerente, vendedor y cajero; venta en dólares en una base de laboratorio (pactada, con descuento, cobro mixto y en billetes,
+crédito en dólares con contrato), sin habilitar nada en producción. Revisión de Codex en dos rondas: tres hallazgos confirmados y corregidos,
+uno descartado (un nombre de filtro que nunca se publicó).
+
+**No validado:** lector de pantalla real, impresión en papel del comprobante, envío de una devolución (entrega 2).
+
+**Decisiones pendientes del propietario:** (1) una venta de crédito personal que pasa a otro medio deja su crédito sin confirmar enganchado:
+no se puede cobrar y, si se cancela, el crédito sigue ocupando cupo (defecto anterior; la pantalla ahora avisa y no ofrece cobrar); (2) la
+autorización de crédito pendiente no se limpia al cambiar de medio; (3) las ventas a crédito abandonadas retienen cupo sin límite de tiempo;
+(4) quien no tiene permiso de descuento ve un total que no coincide con la suma de los productos, sin explicación.

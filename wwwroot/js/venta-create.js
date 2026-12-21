@@ -1727,6 +1727,7 @@
                 // El descuento guardado se conserva: lo cambia solo quien edita el campo. Sin el permiso no se envía y lo repone el servidor.
                 descuentoGeneral: descuentoGeneralPedido(),
                 descuentoEsPorcentaje: false,
+                descuentosNoMostrados: !!document.querySelector('#venta-form [name="DescuentosNoMostrados"]'),
                 // Venta en edición: sin ventas.discount el servidor aplica los descuentos persistidos
                 // de esta venta para que los totales coincidan con lo que va a guardar Edit.
                 ventaId: window.ventaInicial?.id ?? null,

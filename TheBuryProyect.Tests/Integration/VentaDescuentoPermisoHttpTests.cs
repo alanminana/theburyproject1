@@ -242,6 +242,12 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
             rowVersion: await RowVersionAsync(ventaId), ventaId: ventaId, lineaId: lineaId);
         form["accionConfirmacion"] = "guardar";
         form["DescuentosNoMostrados"] = "true";
+        // El total a la vista se calcula igual que lo que se guarda: con el descuento de la venta.
+        var preview = await client.PostAsJsonAsync("/api/ventas/CalcularTotalesVenta",
+            Preview(descuentoLinea: 0m, ventaId: ventaId, productoId: productoId, descuentosNoMostrados: true));
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Equal(1300m, JsonDocument.Parse(await preview.Content.ReadAsStringAsync()).RootElement.GetProperty("total").GetDecimal());
+
         var response = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));
 
         Assert.True(response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found, $"Esperaba redirect y fue {(int)response.StatusCode}.");
@@ -336,9 +342,11 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     // APIs JSON
     // =====================================================================
 
-    private static object Preview(decimal descuentoLinea, decimal descuentoGeneral = 0m, int? ventaId = null, int productoId = 0) => new
+    private static object Preview(decimal descuentoLinea, decimal descuentoGeneral = 0m, int? ventaId = null, int productoId = 0,
+        bool descuentosNoMostrados = false) => new
     {
         ventaId,
+        descuentosNoMostrados,
         detalles = new[]
         {
             new { productoId, cantidad = 2, precioUnitario = 1000m, descuento = descuentoLinea }
