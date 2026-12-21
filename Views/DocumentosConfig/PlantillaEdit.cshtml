@@ -1,259 +1,331 @@
+@using System.Globalization
+@using TheBuryProject.Models.Entities
 @using TheBuryProject.Services.Documentos
-@model TheBuryProject.Services.Interfaces.PlantillaDocumentoInput
+@using TheBuryProject.Services.Interfaces
+@model PlantillaDocumentoInput
 @{
+    var guardada = ViewBag.Guardada as PlantillaDocumento;
     var esNueva = Model.Id == 0;
-    ViewData["Title"] = esNueva ? "Nueva plantilla" : "Editar plantilla";
-    ViewData["DocTab"] = "plantillas";
-    var tipos = (List<TheBuryProject.Models.Entities.TipoDocumento>)ViewBag.Tipos;
+    var reglas = (List<ReglaDocumento>)ViewBag.Reglas;
+    var tipos = (List<TipoDocumento>)ViewBag.Tipos;
     var eventos = (IReadOnlyList<EventoDocumentalInfo>)ViewBag.Eventos;
-    var versiones = ViewBag.Versiones as List<TheBuryProject.Models.Entities.PlantillaDocumentoVersion>;
-    var versionActual = ViewBag.VersionActual as int?;
-    var operaciones = ViewBag.Operaciones as TheBuryProject.Services.Interfaces.OperacionesParaVistaPrevia ?? new TheBuryProject.Services.Interfaces.OperacionesParaVistaPrevia();
+    var eventoPrevio = (string)ViewBag.EventoVistaPrevia;
+    var operaciones = ViewBag.Operaciones as OperacionesParaVistaPrevia ?? new OperacionesParaVistaPrevia();
+    var versiones = guardada?.Versiones.OrderByDescending(v => v.Numero).ToList() ?? new List<PlantillaDocumentoVersion>();
+
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = guardada?.Nombre ?? "Nueva plantilla";
+    ViewData["CfgSubtitulo"] = guardada is null ? null : DocumentosConfigUi.CuandoSale(reglas) + ".";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocVolver"] = ("Plantillas", "Volver a plantillas");
+
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var firma = Model.RequiereFirma ? $"Firma: {(DocumentosConfigUi.Firmantes(Model.FirmantesRequeridos) is { } quienes ? DocumentosConfigUi.Minuscula(quienes) : "sí")}" : "Sin firma";
+    var resumenEmision = $"{firma} · {Model.Copias} {(Model.Copias == 1 ? "copia" : "copias")} · desde el {Model.VigenteDesde.ToString("dd/MM/yyyy", ar)}"
+        + (Model.VigenteHasta is { } fin ? $" hasta el {fin.ToString("dd/MM/yyyy", ar)}" : "");
+    var obligatorios = (Model.VariablesRequeridas ?? "").Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    var grupos = new[] { "Cliente", "Venta", "Operación", "Crédito", "Crédito en dólares", "Fiador", "Pagaré", "Pago", "Entrega", "Cotización", "Empresa", "Documento" };
+    var datos = CatalogoDocumento.Campos.GroupBy(c => c.Grupo).OrderBy(g => Array.IndexOf(grupos, g.Key) is var i && i < 0 ? grupos.Length : i).ToList();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module" data-doc-page="plantilla">
-    <header class="doc-head">
-        <partial name="_DocEyebrow" />
-        <h1 class="doc-title">@ViewData["Title"]</h1>
-        <p class="doc-sub">
-            @if (esNueva) { <text>Se crea con la versión 1.</text> }
-            else { <text>Versión vigente: <strong>@versionActual</strong>. Si cambia el contenido o las variables requeridas se guarda como una versión nueva; las anteriores no se modifican.</text> }
-        </p>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page" data-doc-page="plantilla">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <partial name="_Flash" />
-
-    <form method="post" asp-action="PlantillaEdit" class="doc-form">
-        @Html.AntiForgeryToken()
+    <form method="post" asp-action="PlantillaEdit" class="cfg-formulario" data-cfg-form data-prevent-double-submit
+          data-confirm-title="Desactivar la plantilla" data-confirm-label="Guardar y desactivar" data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="doc-card">
-            <h2>Datos</h2>
-            <div class="doc-grid-3">
-                <div class="doc-field">
-                    <label asp-for="TipoDocumentoId">Tipo de documento</label>
-                    <select asp-for="TipoDocumentoId" class="doc-select" required disabled="@(!esNueva)">
-                        <option value="">Elegí un tipo…</option>
-                        @foreach (var t in tipos)
-                        {
-                            <option value="@t.Id" selected="@(Model.TipoDocumentoId == t.Id)">@t.Nombre</option>
-                        }
-                    </select>
-                    @if (!esNueva) { <input type="hidden" asp-for="TipoDocumentoId" /> }
-                </div>
-                <div class="doc-field">
-                    <label asp-for="Codigo">Código</label>
-                    <input asp-for="Codigo" class="doc-input doc-mono" maxlength="50" readonly="@(!esNueva)" placeholder="CONTRATO_FIADOR" />
-                </div>
-                <div class="doc-field">
+        <section class="erp-seccion" aria-label="Datos de la plantilla">
+            <div class="erp-campos">
+                <div class="erp-campo">
                     <label asp-for="Nombre">Nombre</label>
-                    <input asp-for="Nombre" class="doc-input" maxlength="150" required />
+                    <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
+                    <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
+                </div>
+                @if (esNueva)
+                {
+                    <div class="erp-campo">
+                        <label asp-for="TipoDocumentoId">Tipo de documento</label>
+                        <select asp-for="TipoDocumentoId" class="select-erp" required data-cfg-validar aria-describedby="TipoDocumentoId-error">
+                            <option value="">Elegí un tipo</option>
+                            @foreach (var t in tipos)
+                            {
+                                <option value="@t.Id">@t.Nombre</option>
+                            }
+                        </select>
+                        <span asp-validation-for="TipoDocumentoId" id="TipoDocumentoId-error" class="erp-campo__error"></span>
+                    </div>
+                }
+                <div class="doc-activa">
+                    <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Activa" /> Activa</label>
+                    <div aria-live="polite">
+                        @if (guardada is { Activa: true })
+                        {
+                            <p class="doc-aviso" data-doc-al-desactivar="Activa" hidden>@DocumentosConfigUi.AlDesactivar(guardada.Nombre, reglas)</p>
+                        }
+                    </div>
                 </div>
             </div>
-            <div class="doc-field doc-mt-md">
-                <label asp-for="Descripcion">Descripción</label>
-                <input asp-for="Descripcion" class="doc-input" maxlength="500" />
-            </div>
-            <div class="doc-grid-3 doc-mt-md">
-                <div class="doc-field">
-                    <label asp-for="VigenteDesde">Vigente desde</label>
-                    <input asp-for="VigenteDesde" type="date" class="doc-input" value="@Model.VigenteDesde.ToString("yyyy-MM-dd")" required />
-                </div>
-                <div class="doc-field">
-                    <label asp-for="VigenteHasta">Vigente hasta (opcional)</label>
-                    <input asp-for="VigenteHasta" type="date" class="doc-input" value="@(Model.VigenteHasta?.ToString("yyyy-MM-dd"))" />
-                </div>
-                <div class="doc-field">
-                    <label asp-for="Copias">Copias al imprimir</label>
-                    <input asp-for="Copias" type="number" min="1" max="5" class="doc-input" />
-                </div>
-            </div>
-            <div class="doc-grid-3 doc-mt-md">
-                <label class="doc-check"><input type="checkbox" asp-for="Activa" /> Activa</label>
-                <label class="doc-check"><input type="checkbox" asp-for="RequiereFirma" /> Requiere firma</label>
-                <div class="doc-field">
-                    <label asp-for="FirmantesRequeridos">Firmantes (separados por coma)</label>
-                    <input asp-for="FirmantesRequeridos" class="doc-input" maxlength="200" placeholder="vendedor,comprador,fiador" />
-                </div>
-            </div>
+            @if (!esNueva)
+            {
+                <input type="hidden" asp-for="TipoDocumentoId" />
+            }
         </section>
 
-        <section class="doc-card">
-            <h2>Contenido</h2>
-            <p class="doc-hint">
-                Usá <span class="doc-mono">{{variable}}</span> para insertar datos, y
-                <span class="doc-mono">{{#cuotas}} … {{/cuotas}}</span> o <span class="doc-mono">{{#productos}} … {{/productos}}</span> para repetir por cuota o producto
-                (<span class="doc-mono">{{^x}}</span> invierte la condición).
-                Las líneas que empiezan con <span class="doc-mono">&#64;&#64;</span> (por ejemplo <span class="doc-mono">&#64;&#64;admin</span>)
-                son directivas de formato de impresión: ordenan el documento y no se imprimen (las encontrás en «Formato de impresión», al final del panel de variables).
-            </p>
-
-            <div class="doc-editor">
-                <div class="doc-editor-main">
-                    <div class="doc-field">
-                        <label for="doc-contenido">Texto del documento</label>
-                        <textarea asp-for="Contenido" id="doc-contenido" class="doc-textarea" required spellcheck="false"></textarea>
-                        <span asp-validation-for="Contenido" class="doc-error"></span>
+        <div class="doc-mesa">
+            <section class="erp-seccion doc-mesa__texto">
+                <h2 class="erp-seccion__titulo"><label for="doc-contenido">Texto del documento</label></h2>
+                <div class="doc-mesa__herramientas">
+                    <button type="button" class="btn-erp-secondary btn-erp-sm" popovertarget="doc-datos">
+                        Insertar dato
+                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="doc-datos" class="erp-menu doc-datos" popover="auto" data-doc-datos>
+                        <label class="erp-menu__titulo" for="doc-datos-buscar">Buscar un dato</label>
+                        <input id="doc-datos-buscar" type="search" class="input-erp" placeholder="Ej.: nombre, cuota, total" autocomplete="off" form="doc-previa" />
+                        <p class="erp-menu__titulo" role="status" data-doc-datos-vacio></p>
+                        @foreach (var grupo in datos)
+                        {
+                            <details class="doc-datos__grupo">
+                                <summary>@grupo.Key</summary>
+                                @foreach (var c in grupo)
+                                {
+                                    <button type="button" class="erp-menu__item" data-doc-insertar="{{@c.Ruta}}">@DocumentosConfigUi.NombreDato(c)</button>
+                                }
+                            </details>
+                        }
+                        <details class="doc-datos__grupo">
+                            <summary>Listas</summary>
+                            @foreach (var col in CatalogoDocumento.Colecciones)
+                            {
+                                <button type="button" class="erp-menu__item" data-doc-insertar="{{#@col.Nombre}}&#10;@string.Join(" ", col.Campos.Select(f => "{{" + f + "}}"))&#10;{{/@col.Nombre}}">@col.Etiqueta</button>
+                            }
+                        </details>
                     </div>
-
-                    <div class="doc-grid-2">
-                        <div class="doc-field">
-                            <label for="doc-requeridas">Datos requeridos (separados por coma)</label>
-                            <input asp-for="VariablesRequeridas" id="doc-requeridas" class="doc-input doc-mono" maxlength="1000" placeholder="cliente.dni,credito.cantidadCuotas" />
-                            <span class="doc-hint doc-hint-flush">Si alguno está vacío al emitir, el documento no se genera.</span>
-                        </div>
-                        <div class="doc-field">
-                            <label asp-for="ComentarioVersion">Comentario de la versión (opcional)</label>
-                            <input asp-for="ComentarioVersion" class="doc-input" maxlength="300" />
-                        </div>
+                    <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="doc-formato">
+                        Formato
+                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="doc-formato" class="erp-menu" popover="auto">
+                        <button type="button" class="erp-menu__item" data-doc-insertar="** ">Renglón en negrita</button>
+                        <button type="button" class="erp-menu__item" data-doc-insertar="^^ ">Renglón centrado</button>
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&gt;&gt; ">Renglón a la derecha</button>
+                        <hr />
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&#64;&#64;linea&#10;">Línea horizontal</button>
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&#64;&#64;salto&#10;">Página nueva</button>
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&#64;&#64;firmas&#10;">Lugar para las firmas</button>
+                        <hr />
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&#64;&#64;cols 60/40&#10;Columna izquierda&#10;&#64;&#64;col&#10;Columna derecha&#10;&#64;&#64;fincols&#10;">Dos columnas</button>
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&#64;&#64;tabla 10,30,12;I,I,D&#10;Código¦Detalle¦Importe&#10;&#64;&#64;fintabla&#10;">Tabla</button>
+                        <button type="button" class="erp-menu__item" data-doc-insertar="&#64;&#64;admin&#10;">Hoja simple, sin membrete</button>
                     </div>
                 </div>
-                <details class="doc-vars-panel" open data-doc-vars-panel>
-                    <summary>Variables <span class="doc-muted">(tocá una para insertarla)</span></summary>
-                    <div class="doc-vars-body">
-                        <label class="sr-only" for="doc-vars-buscar">Buscar variable</label>
-                        <input id="doc-vars-buscar" type="search" class="doc-input" placeholder="Buscar variable…" autocomplete="off" data-doc-vars-buscar />
-                        <p class="doc-hint" data-doc-vars-vacio hidden>Ninguna variable coincide.</p>
-                        @foreach (var grupo in CatalogoDocumento.Campos.GroupBy(c => c.Grupo))
-                        {
-                            <div class="doc-vars-grupo" data-doc-vars-grupo>
-                                <div class="doc-label">@grupo.Key</div>
-                                <div class="doc-vars">
-                                    @foreach (var c in grupo)
-                                    {
-                                        <button type="button" class="doc-var" data-doc-var="{{@c.Ruta}}" title="@c.Etiqueta">@c.Ruta</button>
-                                    }
-                                </div>
-                            </div>
-                        }
-                        <div class="doc-vars-grupo" data-doc-vars-grupo>
-                            <div class="doc-label">Colecciones</div>
-                            <div class="doc-vars">
-                                @foreach (var col in CatalogoDocumento.Colecciones)
-                                {
-                                    <button type="button" class="doc-var" data-doc-var="{{#@col.Nombre}}&#10;@string.Join(" ", col.Campos.Select(f => "{{" + f + "}}"))&#10;{{/@col.Nombre}}" title="@col.Etiqueta">#@col.Nombre</button>
-                                }
-                            </div>
-                        </div>
+                <textarea asp-for="Contenido" id="doc-contenido" class="input-erp doc-mesa__editor" required spellcheck="false"
+                          data-cfg-validar aria-describedby="doc-contenido-ayuda doc-contenido-error"></textarea>
+                <span asp-validation-for="Contenido" id="doc-contenido-error" class="erp-campo__error"></span>
+                <p id="doc-contenido-ayuda" class="erp-campo__ayuda">
+                    Lo que está entre llaves se completa solo al generar el documento.
+                    <a class="erp-enlace" asp-action="Variables" target="_blank" rel="noopener">Ver cómo se usan<span class="sr-only"> (se abre en otra pestaña)</span></a>
+                </p>
+                @if (!esNueva)
+                {
+                    <div class="erp-campo doc-comentario" data-doc-comentario hidden>
+                        <label asp-for="ComentarioVersion">Qué cambiaste (opcional)</label>
+                        <input asp-for="ComentarioVersion" class="input-erp" maxlength="300" aria-describedby="ComentarioVersion-ayuda ComentarioVersion-error" />
+                        <p id="ComentarioVersion-ayuda" class="erp-campo__ayuda">Se guarda como versión nueva. Los documentos ya emitidos no cambian.</p>
+                        <span asp-validation-for="ComentarioVersion" id="ComentarioVersion-error" class="erp-campo__error"></span>
+                    </div>
+                }
+            </section>
 
-                        <div class="doc-vars-grupo" data-doc-vars-grupo>
-                            <div class="doc-label">Formato de impresión</div>
-                            <div class="doc-vars">
-                                <button type="button" class="doc-var" data-doc-var="&#64;&#64;admin&#10;" title="Primera línea del documento: A4 blanco y negro, tipografía monoespaciada, sin cabecera ni pie decorativos">&#64;&#64;admin</button>
-                                <button type="button" class="doc-var" data-doc-var="&#64;&#64;linea&#10;" title="Línea horizontal">&#64;&#64;linea</button>
-                                <button type="button" class="doc-var" data-doc-var="&#64;&#64;salto&#10;" title="Salto de página">&#64;&#64;salto</button>
-                                <button type="button" class="doc-var" data-doc-var="&#64;&#64;firmas&#10;" title="Dónde van los espacios de firma">&#64;&#64;firmas</button>
-                                <button type="button" class="doc-var" data-doc-var="&#64;&#64;cols 60/40&#10;Columna izquierda&#10;&#64;&#64;col&#10;Columna derecha&#10;&#64;&#64;fincols&#10;" title="Columnas con ese ancho relativo (60/40); &#64;&#64;col separa una columna de otra">&#64;&#64;cols…</button>
-                                <button type="button" class="doc-var" data-doc-var="&#64;&#64;tabla 10,30,12;I,I,D&#10;Código¦Detalle¦Importe&#10;&#64;&#64;fintabla&#10;" title="Tabla: anchos relativos y alineación (I izquierda, D derecha, C centro); la primera fila es el encabezado y las celdas se separan con ¦">&#64;&#64;tabla…</button>
-                                <button type="button" class="doc-var" data-doc-var="** " title="Al inicio de una línea: la imprime en negrita">** negrita</button>
-                                <button type="button" class="doc-var" data-doc-var="^^ " title="Al inicio de una línea: la centra">^^ centrar</button>
-                                <button type="button" class="doc-var" data-doc-var="&gt;&gt; " title="Al inicio de una línea: la alinea a la derecha">&gt;&gt; derecha</button>
-                            </div>
+            <section class="erp-seccion doc-mesa__previa" aria-labelledby="doc-previa-titulo" data-doc-previa data-url="@Url.Action("PlantillaPreview")">
+                <div class="doc-mesa__cabeza">
+                    <h2 id="doc-previa-titulo" class="erp-seccion__titulo">Así queda</h2>
+                    <button type="button" id="doc-preview-pdf-btn" class="btn-erp-ghost btn-erp-sm" data-url="@Url.Action("PlantillaPreviewPdf")">Ver como se imprime</button>
+                </div>
+                <details class="doc-previa__datos">
+                    <summary><span data-doc-previa-origen role="status">Con datos de ejemplo</span> · <span class="erp-enlace">Cambiar</span></summary>
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="doc-prev-evento">Como cuando</label>
+                            <select id="doc-prev-evento" class="select-erp" form="doc-previa">
+                                @foreach (var e in eventos)
+                                {
+                                    <option value="@e.Codigo" data-ancla="@((int)e.Ancla)" selected="@(e.Codigo == eventoPrevio)">@DocumentosConfigUi.Momento(e.Codigo)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="doc-prev-operacion">Con los datos de</label>
+                            <select id="doc-prev-operacion" class="select-erp" form="doc-previa">
+                                <option value="">Un ejemplo</option>
+                                @foreach (var o in operaciones.Ventas)
+                                {
+                                    <option value="@o.Id" data-ancla="@((int)AnclaDocumento.Venta)">@o.Descripcion</option>
+                                }
+                                @foreach (var o in operaciones.Cobros)
+                                {
+                                    <option value="@o.Id" data-ancla="@((int)AnclaDocumento.Pago)">@o.Descripcion</option>
+                                }
+                                <option value="otra">Otra, por su número interno</option>
+                            </select>
+                        </div>
+                        <div class="erp-campo cfg-afijo" data-doc-previa-otra hidden>
+                            <label for="doc-prev-numero">Número interno</label>
+                            <input id="doc-prev-numero" type="number" min="1" inputmode="numeric" class="input-erp" form="doc-previa" />
                         </div>
                     </div>
                 </details>
-            </div>
-        </section>
-
-        <div class="doc-actions">
-            <button type="submit" class="doc-btn doc-btn-primary">
-                <span class="material-symbols-outlined" aria-hidden="true">save</span>Guardar
-            </button>
-            <a asp-action="Plantillas" class="doc-btn">Volver</a>
+                <div class="doc-previa__avisos" data-doc-previa-avisos aria-live="polite"></div>
+                <div class="doc-previa__hoja" data-doc-previa-hoja role="region" aria-label="Texto de la vista previa" tabindex="0"></div>
+            </section>
         </div>
+
+        <details class="erp-seccion">
+            <summary>
+                Datos obligatorios
+                <span class="erp-seccion__resumen">@(obligatorios.Length == 0 ? "Ninguno" : obligatorios.Length == 1 ? DocumentosConfigUi.NombreDato(obligatorios[0]) : $"{obligatorios.Length} datos")</span>
+            </summary>
+            <div class="erp-seccion__cuerpo" data-doc-obligatorios>
+                <p class="erp-campo__ayuda">Si alguno falta, el documento no se genera.</p>
+                <input asp-for="VariablesRequeridas" type="text" id="doc-requeridas" hidden />
+                <ul class="doc-fichas" data-doc-fichas>
+                    @foreach (var ruta in obligatorios)
+                    {
+                        <li data-ruta="@ruta"><span>@DocumentosConfigUi.NombreDato(ruta)</span> <button type="button" class="btn-erp-ghost btn-erp-sm" data-doc-quitar aria-label="Quitar @DocumentosConfigUi.NombreDato(ruta)">Quitar</button></li>
+                    }
+                </ul>
+                <div class="doc-agregar">
+                    <div class="erp-campo">
+                        <label for="doc-dato">Agregar un dato</label>
+                        <select id="doc-dato" class="select-erp" form="doc-previa">
+                            <option value="">Elegí un dato</option>
+                            @foreach (var grupo in datos)
+                            {
+                                <optgroup label="@grupo.Key">
+                                    @foreach (var c in grupo)
+                                    {
+                                        <option value="@c.Ruta">@DocumentosConfigUi.NombreDato(c)</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                    </div>
+                    <button type="button" class="btn-erp-secondary" data-doc-agregar>Agregar</button>
+                </div>
+                <span asp-validation-for="VariablesRequeridas" class="erp-campo__error"></span>
+            </div>
+        </details>
+
+        <details class="erp-seccion">
+            <summary>
+                Firma, copias y fechas
+                <span class="erp-seccion__resumen">@resumenEmision</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="RequiereFirma" /> Se firma</label>
+                <div class="erp-campos doc-separado">
+                    <div class="erp-campo" data-doc-si="RequiereFirma">
+                        <label asp-for="FirmantesRequeridos">Quiénes firman</label>
+                        <input asp-for="FirmantesRequeridos" id="FirmantesRequeridos" class="input-erp" maxlength="200" aria-describedby="FirmantesRequeridos-ayuda FirmantesRequeridos-error" />
+                        <p id="FirmantesRequeridos-ayuda" class="erp-campo__ayuda">Separados por comas: vendedor, comprador, fiador.</p>
+                        <span asp-validation-for="FirmantesRequeridos" id="FirmantesRequeridos-error" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Copias">Copias al imprimir</label>
+                        <input asp-for="Copias" type="number" inputmode="numeric" min="1" max="5" required class="input-erp doc-corto" data-cfg-validar
+                               data-msg-minimo="Ingresá al menos 1." data-msg-maximo="Ingresá 5 como máximo." aria-describedby="Copias-error" />
+                        <span asp-validation-for="Copias" id="Copias-error" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="VigenteDesde">Se usa desde</label>
+                        <input asp-for="VigenteDesde" type="date" class="input-erp doc-fecha" value="@Model.VigenteDesde.ToString("yyyy-MM-dd")" required data-cfg-validar aria-describedby="VigenteDesde-error" />
+                        <span asp-validation-for="VigenteDesde" id="VigenteDesde-error" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="VigenteHasta">Hasta (opcional)</label>
+                        <input asp-for="VigenteHasta" type="date" class="input-erp doc-fecha" value="@(Model.VigenteHasta?.ToString("yyyy-MM-dd"))" aria-describedby="VigenteHasta-error" />
+                        <span asp-validation-for="VigenteHasta" id="VigenteHasta-error" class="erp-campo__error"></span>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details class="erp-seccion">
+            <summary>
+                Descripción y código interno
+                <span class="erp-seccion__resumen">@(tipos.FirstOrDefault(t => t.Id == guardada?.TipoDocumentoId)?.Nombre)</span>
+            </summary>
+            <div class="erp-seccion__cuerpo erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="Descripcion">Descripción (opcional)</label>
+                    <input asp-for="Descripcion" class="input-erp" maxlength="500" aria-describedby="Descripcion-error" />
+                    <span asp-validation-for="Descripcion" id="Descripcion-error" class="erp-campo__error"></span>
+                </div>
+                <partial name="_Codigo" model="(Model.Codigo, esNueva)" />
+            </div>
+        </details>
+
+        @if (versiones.Count > 1)
+        {
+            <details class="erp-seccion">
+                <summary>
+                    Versiones anteriores
+                    <span class="erp-seccion__resumen">@(versiones.Count - 1)</span>
+                </summary>
+                <div class="erp-seccion__cuerpo">
+                    <ul class="cfg-reglas">
+                        @foreach (var v in versiones)
+                        {
+                            <li>
+                                <div class="cfg-reglas__texto">
+                                    <p>
+                                        <strong>Versión @v.Numero</strong> · @v.CreatedAt.AHoraComercial().ToString("dd/MM/yyyy HH:mm") · @v.CreatedBy
+                                        @if (v.Numero == guardada!.VersionActual) { <span class="badge-erp badge-erp-success">En uso</span> }
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(v.Comentario))
+                                    {
+                                        <p class="cfg-reglas__nota">@v.Comentario</p>
+                                    }
+                                </div>
+                                @if (v.Numero != guardada!.VersionActual)
+                                {
+                                    <button type="submit" class="btn-erp-ghost btn-erp-sm" form="restaurar-@v.Numero">Volver a este texto</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </details>
+        }
+
+        <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar plantilla"' />
     </form>
 
-    <section class="doc-card">
-        <h2>Vista previa</h2>
-        <p class="doc-hint">Renderiza el texto actual del editor (sin guardar). Con datos de ejemplo, o con una operación real si indicás su número interno.</p>
-        <div class="doc-grid-3">
-            <div class="doc-field">
-                <label for="doc-prev-evento">Evento</label>
-                <select id="doc-prev-evento" class="doc-select">
-                    @foreach (var e in eventos)
-                    {
-                        <option value="@e.Codigo">@e.Nombre</option>
-                    }
-                </select>
-            </div>
-            <div class="doc-field">
-                <label for="doc-prev-ventaId">Venta a crédito (id, opcional)</label>
-                <input id="doc-prev-ventaId" type="number" min="1" class="doc-input" list="doc-prev-ventas" />
-                <datalist id="doc-prev-ventas">
-                    @foreach (var o in operaciones.Ventas)
-                    {
-                        <option value="@o.Id">@o.Descripcion</option>
-                    }
-                </datalist>
-            </div>
-            <div class="doc-field">
-                <label for="doc-prev-pagoCuotaId">Cobranza (id de pago, opcional)</label>
-                <input id="doc-prev-pagoCuotaId" type="number" min="1" class="doc-input" list="doc-prev-cobros" />
-                <datalist id="doc-prev-cobros">
-                    @foreach (var o in operaciones.Cobros)
-                    {
-                        <option value="@o.Id">@o.Descripcion</option>
-                    }
-                </datalist>
-            </div>
-        </div>
-        <div class="doc-field doc-maxw-20 doc-mt-sm">
-            <label for="doc-prev-cotizacionId">Cotización (id, opcional)</label>
-            <input id="doc-prev-cotizacionId" type="number" min="1" class="doc-input" />
-        </div>
-        <div class="doc-my-md">
-            <button type="button" id="doc-preview-btn" class="doc-btn" data-url="@Url.Action("PlantillaPreview")">
-                <span class="material-symbols-outlined" aria-hidden="true">preview</span>Actualizar vista previa
-            </button>
-            <button type="button" id="doc-preview-pdf-btn" class="doc-btn" data-url="@Url.Action("PlantillaPreviewPdf")"
-                    title="Muestra el documento con su formato de impresión (A4), con el texto actual del editor">
-                <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>Ver resultado final (PDF)
-            </button>
-        </div>
-        <div id="doc-preview-out" aria-live="polite"></div>
-    </section>
-
-    @if (versiones != null && versiones.Count > 0)
+    @* Los controles de la vista previa no son datos de la plantilla: pertenecen a este formulario, que no se envía. *@
+    <form id="doc-previa" hidden></form>
+    @foreach (var v in versiones.Where(v => v.Numero != guardada!.VersionActual))
     {
-        <section class="doc-card">
-            <h2>Historial de versiones</h2>
-            <div class="doc-table-wrap">
-                <table class="doc-table" data-erp-cards>
-                    <thead><tr><th data-card="title">Versión</th><th data-card="half">Fecha</th><th data-card="half">Usuario</th><th>Comentario</th><th data-card="actions"><span class="sr-only">Acciones</span></th></tr></thead>
-                    <tbody>
-                    @foreach (var v in versiones)
-                    {
-                        <tr>
-                            <td>v@(v.Numero) @if (v.Numero == versionActual) { <span class="doc-chip doc-chip-ok">Vigente</span> }</td>
-                            <td>@v.CreatedAt.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
-                            <td>@v.CreatedBy</td>
-                            <td>@v.Comentario</td>
-                            <td>
-                                @if (v.Numero != versionActual)
-                                {
-                                    <form method="post" asp-action="PlantillaRestaurar"
-                                          data-confirm-message="Se creará una versión nueva con el contenido de la v@(v.Numero). Las versiones anteriores no se modifican." data-confirm-title="Restaurar versión" data-confirm-label="Restaurar" data-confirm-tone="primary">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@Model.Id" />
-                                        <input type="hidden" name="version" value="@v.Numero" />
-                                        <button type="submit" class="doc-btn">Restaurar como nueva versión</button>
-                                    </form>
-                                }
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-        </section>
+        <form id="restaurar-@v.Numero" method="post" asp-action="PlantillaRestaurar" data-prevent-double-submit hidden
+              data-confirm-title="Volver al texto de la versión @v.Numero" data-confirm-label="Volver a este texto" data-confirm-tone="primary"
+              data-confirm-message="Los próximos documentos van a salir con ese texto. Queda guardado como una versión nueva: la actual no se pierde.">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="version" value="@v.Numero" />
+        </form>
     }
 </div>
 
+<partial name="_VistaPrevia" />
+
 @section Scripts {
+    <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
     <script src="~/js/documentos-config.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
 }

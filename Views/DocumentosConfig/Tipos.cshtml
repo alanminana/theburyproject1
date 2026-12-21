@@ -1,47 +1,57 @@
 @model List<TheBuryProject.Models.Entities.TipoDocumento>
 @{
-    ViewData["Title"] = "Tipos de documento";
-    ViewData["DocTab"] = "tipos";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Tipos de documento";
+    ViewData["CfgSubtitulo"] = "Cada tipo lleva su propia numeración.";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["DocSeccion"] = "Tipos";
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocNuevo"] = ("TipoEdit", "Nuevo tipo");
+    var periodo = Reloj.HoyComercial().ToString("yyyyMM");
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <div class="doc-head-text">
-            <partial name="_DocEyebrow" />
-            <h1 class="doc-title">@ViewData["Title"]</h1>
-            <p class="doc-sub">Cada tipo de documento (contrato, pagaré, recibo, constancia…) tiene su propia numeración. Para sumar un documento nuevo: creá el tipo, una plantilla y una regla.</p>
-        </div>
-        <a asp-action="TipoEdit" class="doc-btn doc-btn-primary">
-            <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Nuevo tipo</span>
-        </a>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+    <partial name="_Secciones" />
 
-    <partial name="_Flash" />
-
-    <section class="doc-card">
-        <div class="doc-table-wrap">
-            <table class="doc-table" data-erp-cards>
-                <thead><tr><th data-card="title">Tipo</th><th data-card="half">Categoría</th><th>Numeración</th><th data-card="half">Varios por operación</th><th data-card="half">Firma</th><th data-card="half">Estado</th><th data-card="actions"><span class="sr-only">Acciones</span></th></tr></thead>
-                <tbody>
-                @foreach (var t in Model)
-                {
+    <section class="erp-seccion" aria-label="Tipos de documento">
+        @if (Model.Count == 0)
+        {
+            <div class="erp-vacio">
+                <p class="erp-vacio__titulo">Todavía no hay tipos de documento</p>
+                <p>Creá el primero con «Nuevo tipo».</p>
+            </div>
+        }
+        else
+        {
+            <table class="erp-tabla" data-erp-cards>
+                <thead>
                     <tr>
-                        <td><strong>@t.Nombre</strong><div class="doc-muted doc-mono">@t.Codigo</div></td>
-                        <td>@t.Categoria</td>
-                        <td class="doc-mono">@t.Prefijo-AAAAMM-@((t.UltimoNumero + 1).ToString("D6"))<div class="doc-muted">próximo número</div></td>
-                        <td>@(t.PermiteMultiples ? "Sí" : "No")</td>
-                        <td>@(t.RequiereFirma ? "Sí" : "Según plantilla")</td>
-                        <td>@if (t.Activo) { <span class="doc-chip doc-chip-ok">Activo</span> } else { <span class="doc-chip doc-chip-off">Inactivo</span> }</td>
-                        <td><a asp-action="TipoEdit" asp-route-id="@t.Id" class="doc-btn">Editar</a></td>
+                        <th scope="col" data-card="title">Tipo</th>
+                        <th scope="col">Próximo número</th>
+                        <th scope="col">Por operación</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                     </tr>
-                }
+                </thead>
+                <tbody>
+                    @foreach (var t in Model)
+                    {
+                        <tr>
+                            <td><strong>@t.Nombre</strong></td>
+                            <td class="doc-numero">@t.Prefijo-@periodo-@((t.UltimoNumero + 1).ToString("D6"))</td>
+                            <td>@(t.PermiteMultiples ? "Varios" : "Uno solo")</td>
+                            <td><span class="badge-erp @(t.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(t.Activo ? "Activo" : "Inactivo")</span></td>
+                            <td class="doc-acciones"><a class="btn-erp-secondary btn-erp-sm" asp-action="TipoEdit" asp-route-id="@t.Id" aria-label="Editar @t.Nombre">Editar</a></td>
+                        </tr>
+                    }
                 </tbody>
             </table>
-        </div>
+        }
     </section>
 </div>

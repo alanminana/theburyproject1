@@ -1,0 +1,13 @@
+@model (List<TheBuryProject.Models.Entities.PlantillaDocumento> Plantillas, int Elegida)
+@* Un documento del paquete. La misma fila es el molde con el que documentos-config.js agrega otra. *@
+<li data-doc-fila>
+    <select name="PlantillaIds" class="select-erp" aria-label="Documento">
+        <option value="">Elegí un documento</option>
+        @foreach (var p in Model.Plantillas)
+        {
+            <option value="@p.Id" selected="@(p.Id == Model.Elegida)">@p.Nombre@(p.Activa ? "" : " (inactiva)")</option>
+        }
+    </select>
+    <button type="button" class="btn-erp-ghost btn-erp-sm" data-doc-subir>Subir</button>
+    <button type="button" class="btn-erp-ghost btn-erp-sm" data-doc-quitar>Quitar</button>
+</li>

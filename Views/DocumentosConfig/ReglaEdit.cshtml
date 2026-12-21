@@ -1,13 +1,18 @@
 @using System.Text.Json
+@using TheBuryProject.Models.Entities
 @using TheBuryProject.Services.Documentos
-@model TheBuryProject.Services.Interfaces.ReglaDocumentoInput
+@using TheBuryProject.Services.Interfaces
+@model ReglaDocumentoInput
 @{
     var esNueva = Model.Id == 0;
-    ViewData["Title"] = esNueva ? "Nueva regla" : "Editar regla";
-    ViewData["DocTab"] = "reglas";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = esNueva ? "Nueva regla" : "Editar regla";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocVolver"] = ("Reglas", "Volver a reglas");
     var eventos = (IReadOnlyList<EventoDocumentalInfo>)ViewBag.Eventos;
-    var plantillas = (List<TheBuryProject.Models.Entities.PlantillaDocumento>)ViewBag.Plantillas;
-    var paquetes = (List<TheBuryProject.Models.Entities.PaqueteDocumental>)ViewBag.Paquetes;
+    var plantillas = (List<PlantillaDocumento>)ViewBag.Plantillas;
+    var paquetes = (List<PaqueteDocumental>)ViewBag.Paquetes;
 
     var catalogo = JsonSerializer.Serialize(new
     {
@@ -15,163 +20,160 @@
         campos = CatalogoDocumento.Campos.Select(c => new
         {
             ruta = c.Ruta,
-            etiqueta = c.Etiqueta,
+            nombre = DocumentosConfigUi.NombreDato(c),
             tipo = (int)c.Tipo,
             grupo = c.Grupo,
-            valores = c.Valores,
+            valores = c.Valores?.Select(v => new { valor = v, texto = DocumentosConfigUi.Valor(c, v) }),
             anclas = c.Anclas?.Select(a => (int)a)
         })
     });
-    var destino = Model.PaqueteDocumentalId != null ? "paquete" : "plantilla";
+    var condicionLeida = DocumentosConfigUi.Condicion(Model.CondicionJson);
+    var avanzadas = new List<string>();
+    if (Model.Obligatoria) { avanzadas.Add("obligatoria"); }
+    if (Model.ExigeFirmaParaContinuar) { avanzadas.Add("exige firma"); }
+    if (!string.IsNullOrWhiteSpace(Model.GrupoExclusion)) { avanzadas.Add($"grupo {Model.GrupoExclusion}"); }
+    var hayGuardado = !esNueva && (Model.PaqueteDocumentalId != null || Model.PlantillaDocumentoId != null);
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module" data-doc-page="regla">
-    <header class="doc-head">
-        <partial name="_DocEyebrow" />
-        <h1 class="doc-title">@ViewData["Title"]</h1>
-        <p class="doc-sub">Cuando ocurre el evento y se cumplen las condiciones, se genera la plantilla o el paquete elegido. Las condiciones no ejecutan código: solo comparan datos de la operación.</p>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page" data-doc-page="regla">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <partial name="_Flash" />
-
-    <form method="post" asp-action="ReglaEdit" class="doc-form">
-        @Html.AntiForgeryToken()
+    <form method="post" asp-action="ReglaEdit" class="cfg-angosto cfg-formulario" data-cfg-form data-prevent-double-submit
+          data-confirm-title="Desactivar la regla" data-confirm-label="Guardar y desactivar" data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="doc-card">
-            <h2>Regla</h2>
-            <div class="doc-grid-2">
-                <div class="doc-field">
-                    <label asp-for="Nombre">Nombre</label>
-                    <input asp-for="Nombre" class="doc-input" maxlength="150" required placeholder="Contrato crédito estándar" />
-                </div>
-                <div class="doc-field">
-                    <label for="doc-evento">Evento (cuándo)</label>
-                    <select asp-for="EventoCodigo" id="doc-evento" class="doc-select">
-                        @foreach (var e in eventos)
-                        {
-                            <option value="@e.Codigo" selected="@(Model.EventoCodigo == e.Codigo)">@e.Nombre</option>
-                        }
-                    </select>
-                </div>
+        <section class="erp-seccion doc-regla" aria-label="Qué se genera y cuándo">
+            <div class="erp-campo">
+                <label for="doc-evento">Cuando</label>
+                <select asp-for="EventoCodigo" id="doc-evento" class="select-erp" aria-describedby="doc-evento-error">
+                    @foreach (var e in eventos)
+                    {
+                        <option value="@e.Codigo">@DocumentosConfigUi.Momento(e.Codigo)</option>
+                    }
+                </select>
+                <span asp-validation-for="EventoCodigo" id="doc-evento-error" class="erp-campo__error"></span>
             </div>
-        </section>
 
-        <section class="doc-card">
-            <h2>Condiciones (cuando…)</h2>
-            <p class="doc-hint" id="doc-cond-advanced-note" hidden>
-                Esta regla usa grupos anidados: se edita como JSON. Solo se aceptan campos y operadores del catálogo.
-            </p>
-            <input type="hidden" asp-for="CondicionJson" id="doc-condicion-json" />
-            <div id="doc-cond-builder">
-                <div class="doc-field doc-maxw-24 doc-mb-md">
-                    <label for="doc-grupo-op">Debe cumplirse</label>
-                    <select id="doc-grupo-op" class="doc-select">
-                        <option value="todas">TODAS las condiciones</option>
-                        <option value="cualquiera">CUALQUIERA de las condiciones</option>
-                    </select>
-                </div>
-                <div id="doc-cond-rows"></div>
-                <button type="button" id="doc-cond-add" class="doc-btn doc-mt-sm">
-                    <span class="material-symbols-outlined" aria-hidden="true">add</span>Agregar condición
-                </button>
-                <p class="doc-hint doc-mt-sm">Sin condiciones, la regla se aplica siempre que ocurra el evento.</p>
-            </div>
-            <textarea id="doc-cond-raw" class="doc-textarea doc-textarea-short" hidden aria-label="Condiciones en JSON" spellcheck="false"></textarea>
-        </section>
-
-        <section class="doc-card">
-            <h2>Resultado (generar…)</h2>
-            <div class="doc-grid-2">
-                <div class="doc-field">
-                    <label for="doc-destino">Qué genera</label>
-                    <select id="doc-destino" class="doc-select">
-                        <option value="plantilla" selected="@(destino == "plantilla")">Una plantilla</option>
-                        <option value="paquete" selected="@(destino == "paquete")">Un paquete de documentos</option>
-                    </select>
-                </div>
-                <div class="doc-field" id="doc-destino-plantilla" hidden="@(destino != "plantilla")">
-                    <label asp-for="PlantillaDocumentoId">Plantilla</label>
-                    <select asp-for="PlantillaDocumentoId" class="doc-select">
-                        <option value="">Elegí una plantilla…</option>
+            <div class="erp-campo">
+                <label for="doc-destino">Se genera</label>
+                @* Una regla genera una plantilla O un paquete: se elige en una sola lista y documentos-config.js completa el campo que corresponde. *@
+                <select id="doc-destino" class="select-erp" required data-cfg-validar aria-describedby="doc-destino-error">
+                    <option value="">Elegí un documento</option>
+                    <optgroup label="Un documento">
                         @foreach (var p in plantillas)
                         {
-                            <option value="@p.Id" selected="@(Model.PlantillaDocumentoId == p.Id)">@p.TipoDocumento.Nombre — @p.Nombre@(p.Activa ? "" : " (inactiva)")</option>
+                            <option value="plantilla:@p.Id" selected="@(Model.PlantillaDocumentoId == p.Id)">@p.Nombre@(p.Activa ? "" : " (inactiva)")</option>
                         }
-                    </select>
-                </div>
-                <div class="doc-field" id="doc-destino-paquete" hidden="@(destino != "paquete")">
-                    <label asp-for="PaqueteDocumentalId">Paquete</label>
-                    <select asp-for="PaqueteDocumentalId" class="doc-select">
-                        <option value="">Elegí un paquete…</option>
+                    </optgroup>
+                    <optgroup label="Varios juntos">
                         @foreach (var q in paquetes)
                         {
-                            <option value="@q.Id" selected="@(Model.PaqueteDocumentalId == q.Id)">@q.Nombre@(q.Activo ? "" : " (inactivo)")</option>
+                            <option value="paquete:@q.Id" selected="@(Model.PaqueteDocumentalId == q.Id)">@q.Nombre@(q.Activo ? "" : " (inactivo)")</option>
                         }
-                    </select>
+                    </optgroup>
+                </select>
+                <input asp-for="PlantillaDocumentoId" type="text" hidden />
+                <input asp-for="PaqueteDocumentalId" type="text" hidden />
+                <span asp-validation-for="PlantillaDocumentoId" id="doc-destino-error" class="erp-campo__error"></span>
+                @if (hayGuardado)
+                {
+                    <button type="button" class="btn-erp-ghost btn-erp-sm doc-regla__ver" data-doc-preview-url="@Url.Action("ReglaVistaPreviaPdf", new { id = Model.Id })" data-doc-preview-title="Lo que genera hoy esta regla">Ver lo que genera hoy</button>
+                }
+            </div>
+
+            <fieldset class="doc-condiciones">
+                <legend>Solo si</legend>
+                <input asp-for="CondicionJson" type="text" id="doc-condicion-json" hidden />
+                <div id="doc-cond-builder">
+                    <div class="cfg-frase doc-condiciones__union" id="doc-cond-union" hidden>
+                        <label for="doc-grupo-op">Se cumple</label>
+                        <select id="doc-grupo-op" class="select-erp">
+                            <option value="todas">todo esto</option>
+                            <option value="cualquiera">al menos una de estas</option>
+                        </select>
+                    </div>
+                    <ul id="doc-cond-rows" class="doc-condiciones__filas"></ul>
+                    <p id="doc-cond-vacia" class="erp-campo__ayuda" hidden>Sin condiciones: se genera siempre.</p>
+                    <button type="button" id="doc-cond-add" class="btn-erp-secondary btn-erp-sm">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                        Agregar condición
+                    </button>
+                </div>
+                <div id="doc-cond-avanzada" hidden>
+                    <p>@DocumentosConfigUi.Mayuscula(condicionLeida ?? "")</p>
+                    <details class="doc-plegable">
+                        <summary>Cambiar estas condiciones combinadas</summary>
+                        <p class="erp-campo__ayuda">Tienen grupos dentro de grupos: solo se pueden cambiar en su formato interno.</p>
+                        <textarea id="doc-cond-raw" class="input-erp doc-codigo" aria-label="Condiciones en su formato interno" spellcheck="false"></textarea>
+                    </details>
+                </div>
+                <span asp-validation-for="CondicionJson" class="erp-campo__error"></span>
+                <p class="erp-campo__ayuda" id="doc-cond-aviso" role="status"></p>
+            </fieldset>
+        </section>
+
+        <section class="erp-seccion" aria-label="Nombre y estado">
+            <div class="erp-campo">
+                <label asp-for="Nombre">Nombre de la regla</label>
+                <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
+                <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
+            </div>
+            <div class="doc-activa doc-separado">
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Activa" /> Activa</label>
+                <div aria-live="polite">
+                    @if (ViewBag.AlDesactivar is string consecuencia)
+                    {
+                        <p class="doc-aviso" data-doc-al-desactivar="Activa" hidden>@consecuencia</p>
+                    }
                 </div>
             </div>
         </section>
 
-        <section class="doc-card">
-            <h2>Comportamiento</h2>
-            <div class="doc-grid-3">
-                <div class="doc-field">
-                    <label asp-for="Prioridad">Prioridad</label>
-                    <input asp-for="Prioridad" type="number" min="0" max="10000" class="doc-input" />
-                    <span class="doc-hint doc-hint-flush">Mayor número = se evalúa primero.</span>
-                </div>
-                <div class="doc-field">
-                    <label asp-for="GrupoExclusion">Grupo de exclusión (opcional)</label>
-                    <input asp-for="GrupoExclusion" class="doc-input" maxlength="50" placeholder="contrato-credito" />
-                    <span class="doc-hint doc-hint-flush">Reglas del mismo grupo: solo se aplica la de mayor prioridad que coincida.</span>
-                </div>
-                <div>
-                    <label class="doc-check"><input type="checkbox" asp-for="Activa" /> Activa</label>
-                    <label class="doc-check"><input type="checkbox" asp-for="Obligatoria" /> Obligatoria (si falla, no se completa el paso)</label>
-                    <label class="doc-check"><input type="checkbox" asp-for="ExigeFirmaParaContinuar" /> Exige firma para continuar</label>
+        <details class="erp-seccion">
+            <summary>
+                Opciones avanzadas
+                <span class="erp-seccion__resumen">@DocumentosConfigUi.Mayuscula(string.Join(" · ", avanzadas))</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Obligatoria" aria-describedby="Obligatoria-ayuda" /> Es obligatoria</label>
+                <p id="Obligatoria-ayuda" class="erp-campo__ayuda">Si el documento no se puede generar, la operación (el pago, la venta, la entrega) no se completa.</p>
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="ExigeFirmaParaContinuar" /> Hay que firmarlo para poder continuar</label>
+                <div class="erp-campos doc-separado">
+                    <div class="erp-campo">
+                        <label asp-for="GrupoExclusion">Grupo (opcional)</label>
+                        <input asp-for="GrupoExclusion" class="input-erp" maxlength="50" aria-describedby="GrupoExclusion-ayuda GrupoExclusion-error" />
+                        <p id="GrupoExclusion-ayuda" class="erp-campo__ayuda">Entre las reglas del mismo grupo se aplica una sola.</p>
+                        <span asp-validation-for="GrupoExclusion" id="GrupoExclusion-error" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Prioridad">Prioridad</label>
+                        <input asp-for="Prioridad" type="number" inputmode="numeric" min="0" max="10000" required class="input-erp doc-corto" data-cfg-validar
+                               data-msg-minimo="Ingresá 0 o más." data-msg-maximo="Ingresá 10000 como máximo." aria-describedby="Prioridad-ayuda Prioridad-error" />
+                        <p id="Prioridad-ayuda" class="erp-campo__ayuda">Se prueba primero la del número más alto.</p>
+                        <span asp-validation-for="Prioridad" id="Prioridad-error" class="erp-campo__error"></span>
+                    </div>
                 </div>
             </div>
-        </section>
+        </details>
 
-        <div class="doc-actions">
-            <button type="submit" class="doc-btn doc-btn-primary">
-                <span class="material-symbols-outlined" aria-hidden="true">save</span>Guardar
-            </button>
-            @if (Model.Id != 0 && (Model.PaqueteDocumentalId != null || Model.PlantillaDocumentoId != null))
-            {
-                <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("ReglaVistaPreviaPdf", new { id = Model.Id })" data-doc-preview-title="Regla: @Model.Nombre"
-                        title="Muestra lo que genera la regla guardada">
-                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Vista previa de lo que genera
-                </button>
-            }
-            <a asp-action="Reglas" class="doc-btn">Volver</a>
-        </div>
+        <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar regla"' />
     </form>
 </div>
 
 <script type="application/json" id="doc-catalog">@Html.Raw(catalogo)</script>
+@if (hayGuardado)
+{
+    <partial name="_VistaPrevia" />
+}
 
 @section Scripts {
+    <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
     <script src="~/js/documentos-config.js" asp-append-version="true"></script>
-    <script>
-        // Una regla genera una plantilla O un paquete: se muestra solo el selector elegido y se limpia el otro.
-        (function () {
-            var destino = document.getElementById('doc-destino');
-            var pl = document.getElementById('doc-destino-plantilla');
-            var pq = document.getElementById('doc-destino-paquete');
-            function aplicar() {
-                var esPlantilla = destino.value === 'plantilla';
-                pl.hidden = !esPlantilla;
-                pq.hidden = esPlantilla;
-                (esPlantilla ? pq : pl).querySelector('select').value = '';
-            }
-            destino.addEventListener('change', aplicar);
-        }());
-    </script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
 }

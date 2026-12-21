@@ -46,6 +46,8 @@ namespace TheBuryProject.Controllers
         {
             ViewBag.Tipos = await _config.ListarTiposAsync();
             ViewBag.TipoId = tipoId;
+            ViewBag.Reglas = await _config.ListarReglasAsync();
+            ViewBag.Paquetes = await _config.ListarPaquetesAsync();
             return View(await _config.ListarPlantillasAsync(tipoId));
         }
 
@@ -77,11 +79,9 @@ namespace TheBuryProject.Controllers
                     Contenido = version?.Contenido ?? string.Empty,
                     VariablesRequeridas = version?.VariablesRequeridas
                 };
-                ViewBag.Versiones = plantilla.Versiones.OrderByDescending(v => v.Numero).ToList();
-                ViewBag.VersionActual = plantilla.VersionActual;
             }
 
-            await CargarListasPlantillaAsync();
+            await CargarListasPlantillaAsync(input.Id);
             return View(input);
         }
 
@@ -93,22 +93,15 @@ namespace TheBuryProject.Controllers
             try
             {
                 var plantilla = await _config.GuardarPlantillaAsync(input);
-                TempData["Success"] = $"Plantilla \"{plantilla.Nombre}\" guardada (versión {plantilla.VersionActual}).";
+                TempData["Success"] = $"Se guardó «{plantilla.Nombre}».";
                 return RedirectToAction(nameof(PlantillaEdit), new { id = plantilla.Id });
             }
             catch (DocumentoException ex)
             {
-                ModelState.AddModelError(string.Empty, ex.Message);
+                Rechazar(ex);
             }
 
-            await CargarListasPlantillaAsync();
-            if (input.Id != 0)
-            {
-                var existente = await _config.ObtenerPlantillaAsync(input.Id);
-                ViewBag.Versiones = existente?.Versiones.OrderByDescending(v => v.Numero).ToList();
-                ViewBag.VersionActual = existente?.VersionActual;
-            }
-
+            await CargarListasPlantillaAsync(input.Id);
             return View(input);
         }
 
@@ -117,7 +110,7 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "documentos", Accion = "managetemplates")]
         public Task<IActionResult> PlantillaActivar(int id, bool activa)
             => EjecutarAsync(() => _config.SetPlantillaActivaAsync(id, activa),
-                activa ? "Plantilla activada." : "Plantilla desactivada.", nameof(Plantillas));
+                activa ? "La plantilla quedó activa." : "La plantilla quedó inactiva.", nameof(Plantillas));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -127,7 +120,7 @@ namespace TheBuryProject.Controllers
             try
             {
                 var plantilla = await _config.RestaurarVersionAsync(id, version);
-                TempData["Success"] = $"Se creó la versión {plantilla.VersionActual} a partir de la versión {version}.";
+                TempData["Success"] = $"Volvió el texto de la versión {version}. Quedó guardado como versión {plantilla.VersionActual}.";
             }
             catch (DocumentoException ex)
             {
@@ -171,11 +164,20 @@ namespace TheBuryProject.Controllers
             }
         }
 
-        private async Task CargarListasPlantillaAsync()
+        // Lo que la pantalla muestra además de lo que se edita: con lo guardado, aunque lo escrito se haya rechazado.
+        private async Task CargarListasPlantillaAsync(int plantillaId)
         {
             ViewBag.Tipos = await _config.ListarTiposAsync();
             ViewBag.Eventos = EventosDocumentales.Todos;
             ViewBag.Operaciones = await _config.ListarOperacionesRecientesAsync();
+            ViewBag.Guardada = plantillaId == 0 ? null : await _config.ObtenerPlantillaAsync(plantillaId);
+
+            var paquetes = await _config.ListarPaquetesAsync();
+            var reglas = plantillaId == 0
+                ? new List<ReglaDocumento>()
+                : DocumentosConfigUi.ReglasDePlantilla(plantillaId, await _config.ListarReglasAsync(), paquetes).ToList();
+            ViewBag.Reglas = reglas;
+            ViewBag.EventoVistaPrevia = EventoDe(reglas, plantillaId, paquetes.Select(p => p.Id));
         }
 
         /// <summary>
@@ -365,7 +367,7 @@ namespace TheBuryProject.Controllers
                 };
             }
 
-            await CargarListasReglaAsync();
+            await CargarListasReglaAsync(input.Id);
             return View(input);
         }
 
@@ -377,15 +379,15 @@ namespace TheBuryProject.Controllers
             try
             {
                 var regla = await _config.GuardarReglaAsync(input);
-                TempData["Success"] = $"Regla \"{regla.Nombre}\" guardada.";
+                TempData["Success"] = $"Se guardó la regla «{regla.Nombre}».";
                 return RedirectToAction(nameof(Reglas));
             }
             catch (DocumentoException ex)
             {
-                ModelState.AddModelError(string.Empty, ex.Message);
+                Rechazar(ex);
             }
 
-            await CargarListasReglaAsync();
+            await CargarListasReglaAsync(input.Id);
             return View(input);
         }
 
@@ -394,21 +396,23 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "documentos", Accion = "managerules")]
         public Task<IActionResult> ReglaActivar(int id, bool activa)
             => EjecutarAsync(() => _config.SetReglaActivaAsync(id, activa),
-                activa ? "Regla activada." : "Regla desactivada.", nameof(Reglas));
+                activa ? "La regla quedó activa." : "La regla quedó inactiva.", nameof(Reglas));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "documentos", Accion = "managerules")]
         public Task<IActionResult> ReglaEliminar(int id)
-            => EjecutarAsync(() => _config.EliminarReglaAsync(id), "Regla eliminada.", nameof(Reglas));
+            => EjecutarAsync(() => _config.EliminarReglaAsync(id), "Se eliminó la regla.", nameof(Reglas));
 
-        private async Task CargarListasReglaAsync()
+        private async Task CargarListasReglaAsync(int reglaId)
         {
             ViewBag.Eventos = EventosDocumentales.Todos;
             ViewBag.Plantillas = await _config.ListarPlantillasAsync();
             ViewBag.Paquetes = await _config.ListarPaquetesAsync();
-            ViewBag.Campos = CatalogoDocumento.Campos;
-            ViewBag.Operadores = OperadoresDocumento.Todos;
+
+            var reglas = await _config.ListarReglasAsync();
+            var guardada = reglas.FirstOrDefault(r => r.Id == reglaId);
+            ViewBag.AlDesactivar = guardada is { Activa: true } ? DocumentosConfigUi.AlQuitarRegla(guardada, reglas) : null;
         }
 
         // ------------------------------------------------------------------ Paquetes
@@ -440,7 +444,7 @@ namespace TheBuryProject.Controllers
                 };
             }
 
-            ViewBag.Plantillas = await _config.ListarPlantillasAsync();
+            await CargarListasPaqueteAsync(input.Id);
             return View(input);
         }
 
@@ -452,16 +456,28 @@ namespace TheBuryProject.Controllers
             try
             {
                 var paquete = await _config.GuardarPaqueteAsync(input);
-                TempData["Success"] = $"Paquete \"{paquete.Nombre}\" guardado.";
+                TempData["Success"] = $"Se guardó el paquete «{paquete.Nombre}».";
                 return RedirectToAction(nameof(Paquetes));
             }
             catch (DocumentoException ex)
             {
-                ModelState.AddModelError(string.Empty, ex.Message);
+                Rechazar(ex);
             }
 
-            ViewBag.Plantillas = await _config.ListarPlantillasAsync();
+            // Un renglón vacío no es un error de conversión: el único mensaje del campo es el del servicio.
+            if (ModelState[nameof(input.PlantillaIds)] is { } documentos && documentos.Errors.Count > 1)
+                documentos.Errors.RemoveAt(0);
+            await CargarListasPaqueteAsync(input.Id);
             return View(input);
+        }
+
+        private async Task CargarListasPaqueteAsync(int paqueteId)
+        {
+            ViewBag.Plantillas = await _config.ListarPlantillasAsync();
+            var guardado = paqueteId == 0 ? null : await _config.ObtenerPaqueteAsync(paqueteId);
+            ViewBag.AlDesactivar = guardado is { Activo: true }
+                ? DocumentosConfigUi.AlDesactivar(guardado.Nombre, (await _config.ListarReglasAsync()).Where(r => r.PaqueteDocumentalId == paqueteId))
+                : null;
         }
 
         // ------------------------------------------------------------------ Tipos
@@ -496,6 +512,7 @@ namespace TheBuryProject.Controllers
                 };
             }
 
+            await CargarConsecuenciaTipoAsync(input.Id);
             return View(input);
         }
 
@@ -507,15 +524,29 @@ namespace TheBuryProject.Controllers
             try
             {
                 var tipo = await _config.GuardarTipoAsync(input);
-                TempData["Success"] = $"Tipo \"{tipo.Nombre}\" guardado.";
+                TempData["Success"] = $"Se guardó el tipo «{tipo.Nombre}».";
                 return RedirectToAction(nameof(Tipos));
             }
             catch (DocumentoException ex)
             {
-                ModelState.AddModelError(string.Empty, ex.Message);
+                Rechazar(ex);
             }
 
+            await CargarConsecuenciaTipoAsync(input.Id);
             return View(input);
+        }
+
+        // Un tipo inactivo frena todas sus plantillas: la consecuencia es la de las reglas que las usan.
+        private async Task CargarConsecuenciaTipoAsync(int tipoId)
+        {
+            var guardado = tipoId == 0 ? null : (await _config.ListarTiposAsync()).FirstOrDefault(t => t.Id == tipoId);
+            if (guardado is not { Activo: true })
+                return;
+
+            var reglas = await _config.ListarReglasAsync();
+            var paquetes = await _config.ListarPaquetesAsync();
+            ViewBag.AlDesactivar = DocumentosConfigUi.AlDesactivar(guardado.Nombre, (await _config.ListarPlantillasAsync(tipoId))
+                .SelectMany(p => DocumentosConfigUi.ReglasDePlantilla(p.Id, reglas, paquetes)).DistinctBy(r => r.Id));
         }
 
         // ------------------------------------------------------------------ Empresa
@@ -543,12 +574,12 @@ namespace TheBuryProject.Controllers
             try
             {
                 await _config.GuardarEmpresaAsync(input);
-                TempData["Success"] = "Datos de la empresa guardados.";
+                TempData["Success"] = "Se guardaron los datos de la empresa.";
                 return RedirectToAction(nameof(Empresa));
             }
             catch (DocumentoException ex)
             {
-                ModelState.AddModelError(string.Empty, ex.Message);
+                Rechazar(ex);
             }
 
             // El interés por mora no es un dato de la empresa: viene de los punitorios vigentes.
@@ -564,6 +595,13 @@ namespace TheBuryProject.Controllers
         {
             ViewBag.Eventos = EventosDocumentales.Todos;
             return View();
+        }
+
+        // El rechazo del servicio, junto al campo al que se refiere; lo que no es de un campo va arriba del formulario.
+        private void Rechazar(DocumentoException ex)
+        {
+            var (campo, texto) = DocumentosConfigUi.Rechazo(ex.Message);
+            ModelState.AddModelError(campo, texto);
         }
 
         private async Task<IActionResult> EjecutarAsync(Func<Task> accion, string mensajeOk, string redirect)

@@ -1,82 +1,97 @@
+@using TheBuryProject.Models.Entities
 @model TheBuryProject.Services.Interfaces.PaqueteDocumentalInput
 @{
     var esNuevo = Model.Id == 0;
-    ViewData["Title"] = esNuevo ? "Nuevo paquete" : "Editar paquete";
-    ViewData["DocTab"] = "paquetes";
-    var plantillas = (List<TheBuryProject.Models.Entities.PlantillaDocumento>)ViewBag.Plantillas;
-    // Slots de orden: las plantillas ya elegidas primero (en su orden), luego un par de espacios libres.
-    var seleccion = Model.PlantillaIds.ToList();
-    var slots = Math.Max(4, seleccion.Count + 1);
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = esNuevo ? "Nuevo paquete" : "Editar paquete";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocVolver"] = ("Paquetes", "Volver a paquetes");
+    var plantillas = (List<PlantillaDocumento>)ViewBag.Plantillas;
+    var elegidas = Model.PlantillaIds.Where(id => id > 0).ToList();
     // El PDF del paquete exige documentos.managetemplates (PaqueteVistaPreviaPdf): sin ese permiso no se ofrece la vista previa.
-    var puedeVerPdfPaquete = User.TienePermiso("documentos", "managetemplates");
+    var puedeVerPdf = !esNuevo && elegidas.Count > 0 && User.TienePermiso("documentos", "managetemplates");
+    if (elegidas.Count == 0) { elegidas.Add(0); }
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <partial name="_DocEyebrow" />
-        <h1 class="doc-title">@ViewData["Title"]</h1>
-        <p class="doc-sub">Elegí las plantillas del paquete en el orden en que deben imprimirse. Dejá en blanco los espacios que no uses.</p>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page" data-doc-page="paquete">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <partial name="_Flash" />
-
-    <form method="post" asp-action="PaqueteEdit" class="doc-form">
-        @Html.AntiForgeryToken()
+    <form method="post" asp-action="PaqueteEdit" class="cfg-angosto cfg-formulario" data-cfg-form data-prevent-double-submit
+          data-confirm-title="Desactivar el paquete" data-confirm-label="Guardar y desactivar" data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="doc-card">
-            <div class="doc-grid-2">
-                <div class="doc-field">
-                    <label asp-for="Codigo">Código</label>
-                    <input asp-for="Codigo" class="doc-input doc-mono" maxlength="50" readonly="@(!esNuevo)" placeholder="CREDITO_FIADOR" />
-                </div>
-                <div class="doc-field">
-                    <label asp-for="Nombre">Nombre</label>
-                    <input asp-for="Nombre" class="doc-input" maxlength="150" required />
+        <section class="erp-seccion" aria-label="Nombre y estado">
+            <div class="erp-campo">
+                <label asp-for="Nombre">Nombre</label>
+                <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
+                <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
+            </div>
+            <div class="doc-activa doc-separado">
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Activo" /> Activo</label>
+                <div aria-live="polite">
+                    @if (ViewBag.AlDesactivar is string consecuencia)
+                    {
+                        <p class="doc-aviso" data-doc-al-desactivar="Activo" hidden>@consecuencia</p>
+                    }
                 </div>
             </div>
-            <div class="doc-field doc-mt-md">
-                <label asp-for="Descripcion">Descripción</label>
-                <input asp-for="Descripcion" class="doc-input" maxlength="500" />
+        </section>
+
+        <section class="erp-seccion" aria-labelledby="doc-paquete-titulo">
+            <div class="doc-mesa__cabeza">
+                <h2 id="doc-paquete-titulo" class="erp-seccion__titulo">Documentos, en el orden en que se imprimen</h2>
+                @if (puedeVerPdf)
+                {
+                    <button type="button" class="btn-erp-ghost btn-erp-sm" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = Model.Id })" data-doc-preview-title="El paquete como está guardado">Ver lo guardado</button>
+                }
             </div>
-            <label class="doc-check doc-mt-sm"><input type="checkbox" asp-for="Activo" /> Activo</label>
-        </section>
-
-        <section class="doc-card">
-            <h2>Documentos del paquete</h2>
-            @for (var i = 0; i < slots; i++)
-            {
-                var actual = i < seleccion.Count ? seleccion[i] : (int?)null;
-                <div class="doc-field doc-mb-sm">
-                    <label for="plantilla-@i">Documento @(i + 1)</label>
-                    <select id="plantilla-@i" name="PlantillaIds" class="doc-select">
-                        <option value="">—</option>
-                        @foreach (var p in plantillas)
-                        {
-                            <option value="@p.Id" selected="@(actual == p.Id)">@p.TipoDocumento.Nombre — @p.Nombre@(p.Activa ? "" : " (inactiva)")</option>
-                        }
-                    </select>
-                </div>
-            }
-        </section>
-
-        <div class="doc-actions">
-            <button type="submit" class="doc-btn doc-btn-primary">
-                <span class="material-symbols-outlined" aria-hidden="true">save</span>Guardar
+            <ol class="doc-paquete" data-doc-filas>
+                @foreach (var id in elegidas)
+                {
+                    <partial name="_PaqueteFila" model="(plantillas, id)" />
+                }
+            </ol>
+            <template data-doc-molde><partial name="_PaqueteFila" model="(plantillas, 0)" /></template>
+            @* El orden también es un cambio sin guardar: los mismos documentos en otro orden no se distinguirían. El servidor ignora este campo. *@
+            <input type="text" name="OrdenEnPantalla" value="@string.Join(",", elegidas)" data-doc-orden hidden />
+            @Html.ValidationMessage("PlantillaIds", null, new { @class = "erp-campo__error" })
+            <button type="button" class="btn-erp-secondary btn-erp-sm doc-paquete__agregar" data-doc-agregar>
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Agregar documento
             </button>
-            @if (!esNuevo && seleccion.Count > 0 && puedeVerPdfPaquete)
-            {
-                <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = Model.Id })" data-doc-preview-title="Paquete: @Model.Nombre"
-                        title="Muestra el paquete guardado; guardá antes para ver los cambios">
-                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Vista previa del paquete guardado
-                </button>
-            }
-            <a asp-action="Paquetes" class="doc-btn">Volver</a>
-        </div>
+            <p class="sr-only" role="status" data-doc-paquete-estado></p>
+        </section>
+
+        <details class="erp-seccion">
+            <summary>Descripción y código interno</summary>
+            <div class="erp-seccion__cuerpo erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="Descripcion">Descripción (opcional)</label>
+                    <input asp-for="Descripcion" class="input-erp" maxlength="500" aria-describedby="Descripcion-error" />
+                    <span asp-validation-for="Descripcion" id="Descripcion-error" class="erp-campo__error"></span>
+                </div>
+                <partial name="_Codigo" model="(Model.Codigo, esNuevo)" />
+            </div>
+        </details>
+
+        <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar paquete"' />
     </form>
 </div>
+
+@if (puedeVerPdf)
+{
+    <partial name="_VistaPrevia" />
+}
+
+@section Scripts {
+    <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
+    <script src="~/js/documentos-config.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+}
