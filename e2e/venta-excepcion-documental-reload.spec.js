@@ -135,7 +135,6 @@ test('excepción documental hidratada al recargar Edit: no vuelve a bloquear el 
     // excepción hidratada no debe reaparecer el panel de "aplicar excepción" vacío.
     await expect(page.locator('#panel-excepcion-inactiva')).toBeHidden();
 
-    
     const postSubmit = page.waitForRequest(
         (req) => req.method() === 'POST' && new RegExp(`${editUrl}$`).test(new URL(req.url()).pathname),
         { timeout: 10_000 }
@@ -165,7 +164,7 @@ test('sin excepción documental registrada: el submit sigue bloqueado si la prev
     await irAlPaso(page, 'pago');
     await expect(page.locator('#panel-resultado-verificacion')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('#excepcion-aplicada-badge')).toHaveCount(0);
-    
+
     let posteo = false;
     const onRequest = (req) => {
         if (req.method() === 'POST' && new RegExp(`${editUrl}$`).test(new URL(req.url()).pathname)) posteo = true;
