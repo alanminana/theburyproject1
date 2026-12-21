@@ -119,8 +119,8 @@ public class AccesibilidadEstructuraContractTests
     {
         var vista = Leer("Views", "ConfiguracionPago", "MediosPago_tw.cshtml");
 
-        Assert.DoesNotContain("<aside class=\"methods-sidebar\"", vista);
-        Assert.Contains("class=\"methods-sidebar\" role=\"group\"", vista);
+        Assert.DoesNotContain("<aside", vista);
+        Assert.Contains("<nav class=\"medios__lista\" aria-label=\"Medios de pago\"", vista);
     }
 
     [Fact]

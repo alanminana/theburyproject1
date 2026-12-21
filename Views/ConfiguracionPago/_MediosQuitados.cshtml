@@ -1,0 +1,57 @@
+@model MedioPagoGlobalAdminViewModel
+@* Tarjetas y planes quitados: no se ofrecen en ventas nuevas y se pueden volver a usar. *@
+@{
+    var tarjetas = MediosPagoUi.TarjetasQuitadas(Model);
+    var planes = MediosPagoUi.PlanesQuitados(Model);
+    var puedeEditar = ViewData["PuedeEditarMedio"] is true;
+    var resumen = string.Join(" y ", new[]
+    {
+        tarjetas.Count > 0 ? MediosPagoUi.Cantidad(tarjetas.Count, "tarjeta") : null,
+        planes.Count > 0 ? MediosPagoUi.Cantidad(planes.Count, "plan", "planes") : null
+    }.Where(t => t != null));
+}
+@if (tarjetas.Count + planes.Count > 0)
+{
+    <details class="erp-seccion" id="medios-quitados" open="@(ViewData["Abierto"] is true)">
+        <summary>Quitado <span class="erp-seccion__resumen">@resumen</span></summary>
+        <div class="erp-seccion__cuerpo">
+            <p class="medios__nota">No se ofrece en ventas nuevas.</p>
+            <ul class="cfg-reglas">
+                @foreach (var tarjeta in tarjetas)
+                {
+                    var cuotas = Model.Planes.Where(p => p.Activo && p.ConfiguracionTarjetaId == tarjeta.Id).OrderBy(p => p.CantidadCuotas).Select(p => MediosPagoUi.Cuotas(p.CantidadCuotas)).ToList();
+                    <li>
+                        <p class="cfg-reglas__texto">Tarjeta <strong>@tarjeta.Nombre</strong>@(cuotas.Count > 0 ? $": {string.Join(", ", cuotas)}" : null)</p>
+                        @if (puedeEditar)
+                        {
+                            <form asp-action="CambiarEstadoTarjetaGlobal" asp-route-id="@tarjeta.Id" asp-route-medioId="@Model.Id" method="post"
+                                  data-prevent-double-submit data-medios-clave="tarjeta-@tarjeta.Nombre">
+                                <input type="hidden" name="activa" value="true" />
+                                <button type="submit" class="btn-erp-secondary btn-erp-sm" aria-label="Volver a usar la tarjeta @tarjeta.Nombre">Volver a usar</button>
+                            </form>
+                        }
+                    </li>
+                }
+                @foreach (var plan in planes)
+                {
+                    var nombre = MediosPagoUi.NombrePlan(Model, plan);
+                    <li>
+                        <p class="cfg-reglas__texto"><strong>@nombre</strong>: @MediosPagoUi.Ajuste(plan.AjustePorcentaje).ToLowerInvariant()</p>
+                        @if (puedeEditar)
+                        {
+                            <div class="medios__acciones">
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Cambiar @nombre"
+                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model, plan)">Cambiar</button>
+                                <form asp-action="CambiarEstadoPlanGlobal" asp-route-id="@plan.Id" asp-route-medioId="@Model.Id" method="post"
+                                      data-prevent-double-submit data-medios-clave="plan-@(plan.ConfiguracionTarjetaId ?? 0)-@plan.CantidadCuotas">
+                                    <input type="hidden" name="activo" value="true" />
+                                    <button type="submit" class="btn-erp-secondary btn-erp-sm" aria-label="Volver a usar @nombre">Volver a usar</button>
+                                </form>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    </details>
+}
