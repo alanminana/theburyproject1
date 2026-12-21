@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using TheBuryProject.Models.Entities;
 
 namespace TheBuryProject.ViewModels;
@@ -14,19 +15,19 @@ public class CrearDevolucionRapidaViewModel
     [Required]
     public int ClienteId { get; set; }
 
-    [Required(ErrorMessage = "Debe seleccionar un motivo")]
+    [Required(ErrorMessage = "Elegí un motivo.")]
     [Display(Name = "Motivo")]
     public MotivoDevolucion Motivo { get; set; }
 
-    [Required(ErrorMessage = "Debe seleccionar cómo se resuelve la devolución")]
+    [Required(ErrorMessage = "Elegí cómo se resuelve.")]
     [Display(Name = "Resolución")]
     public TipoResolucionDevolucion TipoResolucion { get; set; } = TipoResolucionDevolucion.NotaCredito;
 
     [Display(Name = "Registrar egreso en caja")]
     public bool RegistrarEgresoCaja { get; set; }
 
-    [Required(ErrorMessage = "La descripción es obligatoria")]
-    [StringLength(1000, MinimumLength = 20, ErrorMessage = "La descripción debe tener entre 20 y 1000 caracteres")]
+    [Required(ErrorMessage = "Contá qué pasó.")]
+    [StringLength(1000, MinimumLength = 20, ErrorMessage = "Contá qué pasó con al menos 20 letras (hasta 1000).")]
     [Display(Name = "Descripción")]
     public string Descripcion { get; set; } = string.Empty;
 
@@ -65,15 +66,23 @@ public class DevolucionDetallesViewModel
     /// <summary>Etapa 2 (decisión 5): parte del reembolso que se devuelve (o se devolvió) en dólares billete, si la venta se cobró así.</summary>
     public TheBuryProject.Services.Moneda.ReembolsoEnDolares? ReembolsoEnDolares { get; set; }
 
-    [Display(Name = "Observaciones Internas")]
-    [StringLength(500)]
-    public string? ObservacionesInternas { get; set; }
+    /// <summary>La venta se cobró por caja: admite reembolso en efectivo.</summary>
+    public bool VentaCobradaPorCaja { get; set; } = true;
 
-    [Display(Name = "Requiere RMA")]
-    public bool RequiereRMA { get; set; }
+    /// <summary>La venta tiene un crédito personal vigente: no se puede aprobar ni completar.</summary>
+    public bool CreditoVigente { get; set; }
 
-    [Display(Name = "Proveedor para RMA")]
-    public int? ProveedorId { get; set; }
+    /// <summary>Quien mira tiene su turno de caja abierto: lo necesita para completar un reembolso.</summary>
+    public bool CajaAbierta { get; set; } = true;
+
+    /// <summary>Sin turno vigente, pero con uno de otro día sin cerrar.</summary>
+    public bool TurnoAnteriorAbierto { get; set; }
+
+    /// <summary>Observaciones internas que no repiten lo que ya muestra la pantalla.</summary>
+    public string? NotaInterna { get; set; }
+
+    /// <summary>Proveedores para el reclamo; null si ahora no se puede crear (estado, permiso o reclamo ya hecho).</summary>
+    public List<SelectListItem>? Proveedores { get; set; }
 }
 
 /// <summary>
@@ -177,6 +186,7 @@ public class NotasCreditoClienteViewModel
 {
     public int ClienteId { get; set; }
     public string ClienteNombre { get; set; } = string.Empty;
+    public string ClienteDocumento { get; set; } = string.Empty;
     public List<NotaCredito> NotasVigentes { get; set; } = new();
     public List<NotaCredito> NotasUtilizadas { get; set; } = new();
     public decimal CreditoTotalDisponible { get; set; }
