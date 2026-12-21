@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * XSS-A-001 — Stored XSS (CWE-79) en el buscador de clientes del wizard de Venta (wwwroot/js/venta-create.js).
+ * XSS-A-001 — Stored XSS (CWE-79) en el buscador de clientes de la venta (wwwroot/js/venta-create.js).
  *
  * Los datos del cliente (Nombre, Apellido, TipoDocumento, NumeroDocumento, Telefono, Domicilio, Localidad,
  * Provincia, CodigoPostal, display) son texto libre persistido (el servidor no restringe caracteres). El dropdown
@@ -35,7 +35,8 @@ const BODY = `
 <div><input id="input-buscar-cliente"></div>
 <div id="dropdown-clientes" class="hidden"></div>
 <input id="hdn-cliente-id" type="hidden">
-<div id="info-cliente" class="hidden"><span id="info-cliente-nombre"></span><span id="info-cliente-doc"></span></div>`;
+<div id="info-cliente" class="hidden"><span id="info-cliente-nombre"></span><span id="info-cliente-doc"></span></div>
+<table><tbody id="tbody-detalles"></tbody></table><div id="detalles-hidden-inputs"></div>`;
 
 function cliente(over) {
     return {
@@ -85,7 +86,7 @@ test.describe('XSS-A-001 buscador de clientes de Venta', () => {
 
     test('el texto legítimo con caracteres especiales se muestra literal y llega intacto a la selección', async ({ page }) => {
         await abrirBuscador(page, [cliente({ nombre: LEGIT, apellido: LEGIT, display: LEGIT, domicilio: LEGIT })]);
-        await expect(page.locator('#dropdown-clientes [data-id] p').first()).toHaveText(LEGIT);
+        await expect(page.locator('#dropdown-clientes [data-id] .venta-buscador__nombre')).toHaveText(LEGIT);
         await page.locator('#dropdown-clientes [data-id]').click();
         await expect(page.locator('#info-cliente-nombre')).toHaveText(`${LEGIT} ${LEGIT}`);
     });

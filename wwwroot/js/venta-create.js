@@ -1131,7 +1131,7 @@
         if (!productoId) return;
         if (!Number.isInteger(cantidad) || cantidad < 1) {
             if (stockError) {
-                stockError.textContent = 'Escribí una cantidad entera, de 1 en adelante.';
+                stockError.textContent = 'Ingresá una cantidad entera mayor que cero.';
                 show(stockError);
             }
             txtCantidad.focus();
@@ -2881,7 +2881,7 @@
         const cantidad = Number(value);
         let mensaje = '';
 
-        if (!Number.isInteger(cantidad) || cantidad < 1) mensaje = 'Escribí una cantidad entera, de 1 en adelante.';
+        if (!Number.isInteger(cantidad) || cantidad < 1) mensaje = 'Ingresá una cantidad entera mayor que cero.';
         else if (detalle.productoUnidadId && cantidad !== 1) mensaje = 'Cada unidad se vende de a una.';
         else if (!puedeDescuentos && detalle.lineaId && cantidad > (detalle.cantidadInicial || 0)) {
             // El navegador no conoce los descuentos (no se los envía): por seguridad una línea ya guardada
