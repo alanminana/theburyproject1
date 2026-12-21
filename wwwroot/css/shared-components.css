@@ -1032,58 +1032,6 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
     color: var(--pal-danger-400);
 }
 
-/* ══════════════════════════════════════════════════════════════
-   QUOTE-STATE-BADGE
-   Badge de estado para Cotización (presupuesto/simulación).
-   Uso previsto: columna "Estado" en Cotizacion/Index, cabecera de Detalles.
-   Estados: Emitida (acción pendiente) / Convertida (éxito) /
-            Cancelada (error) / Vencida (expirada/neutral).
-   ────────────────────────────────────────────────────────────── */
-
-.quote-state-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    border-radius: 9999px;
-    padding: 0.1875rem 0.625rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    border: 1px solid transparent;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.quote-state-badge .material-symbols-outlined {
-    font-size: 14px;
-    line-height: 1;
-}
-
-.quote-state-badge--emitida {
-    background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-    color: var(--pal-warning-400);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 20%, transparent);
-}
-
-.quote-state-badge--convertida {
-    background-color: color-mix(in srgb, var(--pal-success-500) 10%, transparent);
-    color: var(--pal-success-400);
-    border-color: color-mix(in srgb, var(--pal-success-500) 20%, transparent);
-}
-
-.quote-state-badge--cancelada {
-    background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
-    color: var(--pal-danger-400);
-    border-color: transparent;
-}
-
-.quote-state-badge--vencida {
-    background-color: var(--pal-neutral-800);
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-    border-color: var(--pal-neutral-700);
-}
-
 /* Inputs con ícono a la izquierda: los .field/.catalogo-input de cada módulo (CSS sin layer)
    pisan los utilitarios pl-* de Tailwind (dentro de @layer) y el texto queda sobre el ícono. */
 input.pl-8, select.pl-8, textarea.pl-8 { padding-left: calc(var(--spacing, .25rem) * 8) !important; }
@@ -1138,6 +1086,7 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
 .erp-menu__item {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: .625rem;
     width: 100%;
     min-height: 2.5rem;
