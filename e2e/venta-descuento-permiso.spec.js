@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * DESCUENTO-PERMISO-01 (PROMPT 76) — el permiso independiente ventas.discount decide qué ve y qué envía
- * el wizard de Venta y el Cotizador.
+ * el formulario de la venta (/Venta/Edit/{id}) y el Cotizador.
  *
  * Con permiso  : usuario por defecto de la suite (E2E_USER/E2E_PASS, debe tener ventas.discount: SuperAdmin
  *                y Administrador lo reciben por el seeder).
@@ -13,7 +13,7 @@
  * Búsqueda sintética (opcional): E2E_CLIENTE_TERM / E2E_PRODUCTO_TERM (por defecto "an").
  */
 const { test, expect } = require('playwright/test');
-const { searchAndSelectClient, activarFiltroStock, irAlPaso } = require('./helpers');
+const { crearVenta, abrirVenta, activarFiltroStock, irAlPaso } = require('./helpers');
 
 const SIN_USER = process.env.E2E_SIN_DESCUENTO_USER;
 const SIN_PASS = process.env.E2E_SIN_DESCUENTO_PASS;
@@ -87,18 +87,19 @@ async function agregarProducto(page, term, { descuento, captura } = {}) {
     return { id };
 }
 
+/** Venta propia del usuario de la página, abierta en «Productos y cliente» y con el detalle vacío. */
 async function prepararProductos(page) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
-    expect(await searchAndSelectClient(page, TERM_CLIENTE), 'cliente sintético disponible').toBeTruthy();
-    await irAlPaso(page, 'productos');
+    const id = await crearVenta(page, { cliente: TERM_CLIENTE, producto: TERM_PRODUCTO });
+    expect(id, 'cliente y producto sintéticos disponibles').toBeTruthy();
+    await abrirVenta(page, String(id), 'productos');
     await activarFiltroStock(page);
+    await page.locator('.btn-eliminar-detalle').click();
+    await expect(page.locator('#detalles-vacio')).toBeVisible();
 }
 
-/** Agrega un producto al Cotizador (partial dentro de Venta/Create) y devuelve la tarjeta del carrito. */
+/** Agrega un producto al Cotizador y devuelve la tarjeta del carrito. */
 async function agregarAlCotizador(page, term) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
+    await page.goto('/Cotizacion', { waitUntil: 'domcontentloaded' });
     await page.locator('#cotizacion-producto-buscar').fill(term);
     const item = page.locator('#cotizacion-productos-dropdown button').first();
     await expect(item).toBeVisible({ timeout: 10_000 });
@@ -114,7 +115,7 @@ async function descuentoDeLaPrimeraLinea(page, ventaId) {
 }
 
 test.describe('Con ventas.discount (usuario por defecto de la suite)', () => {
-    test('Create: el wizard ofrece el descuento por producto y lo refleja en la tabla y en el preview', async ({ page }, testInfo) => {
+    test('Formulario: ofrece el descuento por producto y lo refleja en la tabla y en el preview', async ({ page }, testInfo) => {
         const issues = vigilar(page);
         await prepararProductos(page);
         await expect(page.locator('#venta-form')).toHaveAttribute('data-puede-descuentos', 'true');
@@ -124,8 +125,7 @@ test.describe('Con ventas.discount (usuario por defecto de la suite)', () => {
         expect(await agregarProducto(page, TERM_PRODUCTO, { descuento: 10, captura: testInfo.outputPath('con-permiso-panel-agregar.png') })).toBeTruthy();
 
         await expect(page.locator('#tbody-detalles tr').first().locator('td[data-col="descuento"]')).toContainText('10%');
-        await expect(page.locator('#tbody-detalles tr').first().locator('td')).toHaveCount(7);
-        await expect(page.locator('#venta-detalles-scroll thead th', { hasText: 'Desc.' })).toHaveCount(1);
+        await expect(page.locator('.venta-detalle thead th', { hasText: 'Descuento' })).toHaveCount(1);
         await expect.poll(() => previews.some((p) => p.detalles?.[0]?.descuento === 10)).toBeTruthy();
         await page.screenshot({ path: testInfo.outputPath('con-permiso-productos.png'), fullPage: true });
 
@@ -147,7 +147,7 @@ test.describe('Con ventas.discount (usuario por defecto de la suite)', () => {
 test.describe('Sin ventas.discount', () => {
     test.beforeEach(() => exigirOOmitir(!SIN_USER || !SIN_PASS, 'Definí E2E_SIN_DESCUENTO_USER / E2E_SIN_DESCUENTO_PASS (usuario sin ventas.discount).'));
 
-    test('Create: no hay control de descuento, la tabla no lo muestra y el wizard envía descuento 0', async ({ browser, baseURL, viewport }, testInfo) => {
+    test('Formulario: no hay control de descuento, la tabla no lo muestra y se envía descuento 0', async ({ browser, baseURL, viewport }, testInfo) => {
         const { context, page } = await contextoSinPermiso(browser, baseURL, viewport);
         try {
             const issues = vigilar(page);
@@ -162,9 +162,8 @@ test.describe('Sin ventas.discount', () => {
             await expect(page.locator('#venta-form')).toHaveAttribute('data-puede-descuentos', 'false');
             await expect(page.locator('#txt-descuento-item')).toHaveCount(0);
             await expect(page.locator('[data-rev-descuento]')).toHaveCount(0);
-            await expect(page.locator('#venta-detalles-scroll thead th', { hasText: 'Desc.' })).toHaveCount(0);
-            // La celda de descuento existe (display:none) sólo para no romper el layout mobile de la fila.
-            await expect(page.locator('#tbody-detalles tr').first().locator('td[data-col="descuento"]')).toBeHidden();
+            await expect(page.locator('.venta-detalle thead th', { hasText: 'Descuento' })).toHaveCount(0);
+            await expect(page.locator('#tbody-detalles td[data-col="descuento"]')).toHaveCount(0);
             await expect(page.locator('#tbody-detalles')).not.toContainText('%');
 
             await expect.poll(() => previews.length).toBeGreaterThan(0);
@@ -238,10 +237,10 @@ test.describe('Sin ventas.discount', () => {
             expect(seed.id).toBe(Number(VENTA_ID));
 
             // El preview (con ventaId + lineaId) devuelve el total real aunque el navegador no conozca el descuento.
-            await irAlPaso(page, 'revision');
+            await irAlPaso(page, 'revisar');
             const entero = Math.trunc(Number(VENTA_TOTAL)).toString();
             const miles = entero.length > 3 ? `${entero.slice(0, -3)}[.\\s]?${entero.slice(-3)}` : entero;
-            await expect(page.locator('#total-final')).toHaveText(new RegExp(`\\$\\s?${miles},00`), { timeout: 15_000 });
+            await expect(page.locator('#venta-resumen-total')).toHaveText(new RegExp(`\\$\\s?${miles},00`), { timeout: 15_000 });
             await expect(page.locator('[data-rev-descuento]')).toHaveCount(0);
             await page.screenshot({ path: testInfo.outputPath('sin-permiso-edit-revision.png'), fullPage: true });
 
@@ -267,13 +266,13 @@ test.describe('Sin ventas.discount', () => {
             const cantidad = page.locator('[data-quantity-input][data-index="0"]');
             const valorOriginal = await cantidad.inputValue();
             await page.locator('[data-quantity-change="1"][data-index="0"]').click();
-            await expect(page.locator('#detalle-cantidad-error-0')).toContainText('línea nueva');
+            await expect(page.locator('#detalle-cantidad-error-0')).toContainText('agregá el producto otra vez');
             await expect(cantidad).toHaveValue(valorOriginal);
 
             // Guardar sin confirmar: el POST no trae descuentos y el servidor conserva los persistidos.
             const posts = [];
             page.on('request', (r) => { if (r.method() === 'POST' && /\/Venta\/Edit\//i.test(r.url())) posts.push(r.postData() ?? ''); });
-            await irAlPaso(page, 'revision');
+            await irAlPaso(page, 'revisar');
             await page.locator('#btn-guardar-sin-confirmar').click();
 
             // D-06: la línea se guardó a $1.000 y el producto vale hoy otro precio. No se guarda sin confirmarlo, y la
@@ -284,7 +283,7 @@ test.describe('Sin ventas.discount', () => {
             expect(await page.evaluate(() => window.ventaInicial.detalles.every((d) => d.descuento === 0))).toBeTruthy();
             expect(Number(await page.locator('#hdn-descuento').inputValue())).toBe(0);
             await dialogo.getByRole('button', { name: 'Aceptar los importes nuevos' }).click();
-            await irAlPaso(page, 'revision');
+            await irAlPaso(page, 'revisar');
             await page.locator('#btn-guardar-sin-confirmar').click();
 
             await page.waitForURL(/\/Venta\/Details\/\d+/, { timeout: 20_000 });

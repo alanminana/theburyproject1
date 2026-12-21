@@ -17,13 +17,7 @@
  * /api/ventas/PrevalidarCredito mockeado con documentación faltante controlada.
  */
 const { test, expect } = require('playwright/test');
-const {
-    searchAndSelectClient,
-    activarFiltroStock,
-    addProduct,
-    irAlPaso,
-    CTA_PRIMARIO_VISIBLE,
-} = require('./helpers');
+const { crearVenta, irAlPaso } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
@@ -34,34 +28,11 @@ const DOCUMENTACION_FALTANTE = {
     motivos: [{ categoria: 1, titulo: 'Documentación', descripcion: 'Faltan documentos: DNI', esBloqueante: true }],
 };
 
-/** Crea una venta descartable real (cliente + producto de QA, Efectivo) y devuelve su Id. */
-async function crearVentaThrowaway(page) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
-
-    const client = await searchAndSelectClient(page);
-    test.skip(!client, 'El entorno no expone cliente de QA para el autocompletado.');
-
-    await irAlPaso(page, 'productos');
-    await activarFiltroStock(page);
-    const product = await addProduct(page, 'an');
-    test.skip(!product, 'El entorno no expone producto con stock para QA.');
-
-    await irAlPaso(page, 'pago');
-    await page.locator('#select-tipo-pago').selectOption('0'); // Efectivo
-    await irAlPaso(page, 'revision');
-
-    const vendedor = page.locator('#VendedorUserId');
-    if (await vendedor.isVisible().catch(() => false) && !(await vendedor.inputValue())) {
-        await vendedor.selectOption({ index: 1 });
-    }
-
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-    await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-    const id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1];
-    expect(id).toBeTruthy();
-    return id;
+/** Venta descartable real (Efectivo, cliente y producto de QA). */
+async function crearVentaDescartable(page) {
+    const id = await crearVenta(page);
+    test.skip(!id, 'El entorno no expone cliente o producto con stock para QA.');
+    return String(id);
 }
 
 /** Preselecciona Crédito Personal en el GET de Edit (mismo patrón que los specs hermanos). */
@@ -79,9 +50,9 @@ function mockEditConCreditoPersonal(page, editUrl) {
     });
 }
 
-/** Deja el wizard en el paso Crédito con documentación faltante + excepción disponible. */
+/** Deja la venta en «Forma de pago» con documentación faltante y la excepción disponible. */
 async function irAPasoCreditoConDocumentacionFaltante(page) {
-    const id = await crearVentaThrowaway(page);
+    const id = await crearVentaDescartable(page);
     const editUrl = `/Venta/Edit/${id}`;
 
     await mockEditConCreditoPersonal(page, editUrl);
@@ -92,7 +63,7 @@ async function irAPasoCreditoConDocumentacionFaltante(page) {
 
     await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'credito');
+    await irAlPaso(page, 'pago');
     await expect(page.locator('#panel-documentacion-faltante')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('#btn-aplicar-excepcion')).toBeVisible();
 }
@@ -171,7 +142,7 @@ test.describe('CREDITO-VISUAL-03 — excepción documental junto al bloqueante',
         await page.locator('#btn-confirmar-excepcion').click();
 
         await expect(page.locator('#excepcion-motivo-error')).toBeVisible();
-        await expect(page.locator('#excepcion-motivo-error')).toContainText('El motivo es obligatorio');
+        await expect(page.locator('#excepcion-motivo-error')).toContainText('Escribí el motivo');
         await expect(page.locator('#txt-excepcion-documental')).toBeFocused();
         // No se cierra ni se confirma sin motivo.
         await expect(page.locator('#panel-excepcion-activa')).toBeVisible();
@@ -187,9 +158,9 @@ test.describe('CREDITO-VISUAL-03 — excepción documental junto al bloqueante',
 
         await expect(page.locator('#hdn-aplicar-excepcion')).toHaveValue('true');
         // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01 retiró #excepcion-aplicada-badge:
-        // la fila "Documentación — exceptuada" de Otros motivos (mostrarMotivos(), categoría 1
+        // la fila «Documentación: se sigue con excepción» de Otros motivos (mostrarMotivos(), categoría 1
         // emerald) es ahora la única confirmación visible del hecho, sin duplicarla.
-        const confirmacion = page.getByText('Documentación — exceptuada');
+        const confirmacion = page.getByText('Documentación: se sigue con excepción');
         await expect(confirmacion).toBeVisible();
         await expect(confirmacion).toHaveCount(1);
         await expect(page.locator('#panel-excepcion-crediticia')).toHaveCount(1);

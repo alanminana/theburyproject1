@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * VENTA-CREATE-ACCESIBILIDAD — nombre accesible de los controles de /Venta/Create.
+ * VENTA-CREATE-ACCESIBILIDAD — nombre accesible de los controles del formulario de la venta (/Venta/Edit/{id}).
  *
  * El nombre se lee del árbol de accesibilidad REAL del navegador (CDP Accessibility.getPartialAXTree),
  * es decir lo que consumen los lectores de pantalla; no se busca `aria-label` en el código fuente.
@@ -9,7 +9,7 @@
  * ya renderizado. Los controles `type=hidden` no son controles de usuario y no se auditan.
  */
 const { test, expect } = require('playwright/test');
-const { searchAndSelectClient, CTA_PRIMARIO_VISIBLE, addTwoDistinctProducts } = require('./helpers');
+const { crearVenta, abrirVenta } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
@@ -18,24 +18,24 @@ const SELECTOR_CONTROLES = 'input:not([type="hidden"]), select, textarea';
 /** Controles con nombre accesible esperado (id → patrón): defectos documentados en el informe del PROMPT 44. */
 const NOMBRES_ESPERADOS = {
     'txt-cantidad': /cantidad/i,
-    'select-producto-unidad': /unidad f[ií]sica/i,
+    'select-producto-unidad': /unidad/i,
     'txt-descuento-item': /descuento/i,
     'txt-num-cheque': /n[uú]mero.*cheque/i,
     'txt-banco-cheque': /banco/i,
     'txt-titular-cheque': /titular/i,
     'txt-cuit-cheque': /cuit/i,
     'txt-fecha-emision-cheque': /emisi[oó]n/i,
-    'txt-fecha-vencimiento-cheque': /vencimiento/i,
-    'txt-monto-cheque': /monto/i,
-    'txt-excepcion-documental': /motivo/i,
+    'txt-fecha-vencimiento-cheque': /cobro|vencimiento/i,
+    'txt-monto-cheque': /importe|monto/i,
+    'txt-excepcion-documental': /por qu[eé].*documentaci[oó]n/i,
     'filtro-categoria': /categor[ií]a/i,
     'filtro-marca': /marca/i,
-    'filtro-precio-min': /m[ií]nimo/i,
-    'filtro-precio-max': /m[aá]ximo/i,
-    'input-buscar-producto': /buscar/i,
-    'txt-producto-seleccionado': /producto seleccionado/i,
-    'select-tipo-documento': /tipo de documento/i,
-    'plan-excepcion-motivo': /motivo/i,
+    'filtro-precio-min': /precio desde/i,
+    'filtro-precio-max': /precio hasta/i,
+    'input-buscar-producto': /producto/i,
+    'select-tipo-documento': /documento/i,
+    'select-tipo-factura': /factura/i,
+    'envio-domicilio': /domicilio/i,
     'confirmModalNote': /observaci[oó]n|nota/i,
 };
 
@@ -56,8 +56,7 @@ async function nombresDelNavegador(page, { mostrarOcultos = true } = {}) {
                 /** @type {HTMLElement} */ (el).style.display = '';
             });
             document.querySelectorAll('details').forEach((d) => (d.open = true));
-            // Con Cotizar activo el CSS oculta todo el workspace (Cliente..Revisión).
-            document.querySelectorAll('[data-paso-activo]').forEach((el) => el.removeAttribute('data-paso-activo'));
+            document.querySelectorAll('dialog').forEach((d) => { if (!d.open) d.show(); });
         });
     }
     const total = await page.evaluate(({ sel, mostrar }) => {
@@ -108,14 +107,19 @@ async function nombresDelNavegador(page, { mostrarOcultos = true } = {}) {
     return resultado;
 }
 
-async function abrirCreate(page) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible();
+/** @type {string|null|undefined} Una venta de dos productos para todo el archivo: ningún caso la guarda. */
+let ventaId;
+
+async function abrirFormulario(page, paso = 'productos') {
+    if (ventaId === undefined) ventaId = await crearVenta(page, { productos: 2 });
+    test.skip(!ventaId, 'El entorno no expone cliente o dos productos con stock para QA.');
+    await abrirVenta(page, String(ventaId), paso);
+    await expect(page.locator('#tbody-detalles tr')).toHaveCount(2);
 }
 
-test.describe('Venta/Create — nombre accesible de los controles (árbol de accesibilidad real)', () => {
+test.describe('Formulario de la venta — nombre accesible de los controles (árbol de accesibilidad real)', () => {
     test('ningún control de usuario queda sin nombre accesible', async ({ page }) => {
-        await abrirCreate(page);
+        await abrirFormulario(page);
         const controles = await nombresDelNavegador(page);
         const sinNombre = controles.filter((c) => !c.name).map((c) => `${c.id} [${c.role || c.type}]`);
         const soloPlaceholder = controles
@@ -127,19 +131,26 @@ test.describe('Venta/Create — nombre accesible de los controles (árbol de acc
         expect(soloPlaceholder, `Controles cuyo nombre es solo placeholder/title: ${soloPlaceholder.join(', ')}`).toEqual([]);
     });
 
+    test('Nueva venta: ningún control queda sin nombre accesible', async ({ page }) => {
+        await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('main h1, main h2').first()).toBeVisible();
+        const sinNombre = (await nombresDelNavegador(page)).filter((c) => !c.name).map((c) => `${c.id} [${c.role || c.type}]`);
+        expect(sinNombre, `Controles sin nombre accesible: ${sinNombre.join(', ')}`).toEqual([]);
+    });
+
     test('los controles documentados exponen un nombre descriptivo y específico', async ({ page }) => {
-        await abrirCreate(page);
+        await abrirFormulario(page);
         const controles = await nombresDelNavegador(page);
         const porId = new Map(controles.map((c) => [c.id, c]));
         for (const [id, patron] of Object.entries(NOMBRES_ESPERADOS)) {
             const c = porId.get(id);
-            expect(c, `El control #${id} debe existir en /Venta/Create`).toBeTruthy();
+            expect(c, `El control #${id} debe existir en el formulario de la venta`).toBeTruthy();
             expect(c && c.name, `nombre de #${id}`).toMatch(patron);
         }
     });
 
     test('cada <label for> apunta a un control existente y no hay ids duplicados', async ({ page }) => {
-        await abrirCreate(page);
+        await abrirFormulario(page);
         const { duplicados, huerfanas } = await page.evaluate(() => {
             /** @type {Map<string, number>} */
             const ids = new Map();
@@ -158,14 +169,13 @@ test.describe('Venta/Create — nombre accesible de los controles (árbol de acc
     });
 
     test('la etiqueta de cada control documentado pertenece al propio control (clic en la etiqueta lo enfoca)', async ({ page }) => {
-        await abrirCreate(page);
+        await abrirFormulario(page);
         await page.evaluate(() => {
             document.querySelectorAll('.hidden, [hidden]').forEach((el) => {
                 el.classList.remove('hidden');
                 el.removeAttribute('hidden');
             });
             document.querySelectorAll('details').forEach((d) => (d.open = true));
-            document.querySelectorAll('[data-paso-activo]').forEach((el) => el.removeAttribute('data-paso-activo'));
         });
         for (const id of Object.keys(NOMBRES_ESPERADOS)) {
             // Controles cuya etiqueta es visualmente oculta (sr-only) no son clicables: se validan por nombre.
@@ -182,73 +192,63 @@ test.describe('Venta/Create — nombre accesible de los controles (árbol de acc
         }
     });
 
-    test('el alta de una línea funciona con teclado y con los controles ubicados por su nombre accesible', async ({ page }) => {
-        await abrirCreate(page);
-        const cliente = await searchAndSelectClient(page);
-        test.skip(!cliente, 'El entorno no expone cliente de QA.');
-        await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-        await expect(page.locator('#step-panel-productos')).toBeVisible();
+    test('agregar un producto funciona con teclado y con los controles ubicados por su nombre accesible', async ({ page }) => {
+        await abrirFormulario(page);
+        const quitar = page.getByRole('button', { name: /^Quitar/ });
+        await quitar.first().press('Enter');
+        await quitar.first().press('Enter');
+        await expect(page.locator('#detalles-vacio')).toBeVisible();
 
         // Los filtros se ubican por rol + nombre (no por id): lo que usaría un lector de pantalla.
-        await expect(page.getByRole('combobox', { name: 'Filtrar por categoría' })).toBeVisible();
-        await expect(page.getByRole('combobox', { name: 'Filtrar por marca' })).toBeVisible();
-        await expect(page.getByRole('spinbutton', { name: 'Precio mínimo' })).toBeVisible();
-        await expect(page.getByRole('spinbutton', { name: 'Precio máximo' })).toBeVisible();
+        await page.getByText('Filtrar la búsqueda').click();
+        await expect(page.getByRole('combobox', { name: 'Categoría', exact: true })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Marca', exact: true })).toBeVisible();
+        await expect(page.getByRole('spinbutton', { name: 'Precio desde' })).toBeVisible();
+        await expect(page.getByRole('spinbutton', { name: 'Precio hasta' })).toBeVisible();
 
-        const buscador = page.getByRole('textbox', { name: /Buscar producto/ });
-        await buscador.fill('an');
-        const primero = page.locator('#dropdown-productos [data-id]').first();
-        await expect(primero).toBeVisible();
-        await primero.click();
-        await expect(page.locator('#panel-agregar-producto')).toBeVisible();
-        await expect(page.getByRole('textbox', { name: /Producto Seleccionado/i })).not.toHaveValue('');
+        // Buscar y elegir sin mouse: flechas y Enter sobre la lista.
+        await page.getByRole('combobox', { name: 'Agregar un producto' }).fill('an');
+        const lista = page.getByRole('listbox', { name: 'Productos encontrados' });
+        await expect(lista.getByRole('option').first()).toBeVisible();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        const elegido = page.getByRole('group', { name: 'Producto elegido' });
+        await expect(elegido).toBeVisible();
+        await expect(elegido.locator('#txt-producto-seleccionado')).not.toBeEmpty();
+        test.skip(await elegido.getByRole('combobox', { name: '¿Qué unidad se lleva?' }).isVisible(), 'El primer producto exige elegir una unidad.');
 
         const precio = Number(await page.locator('#hdn-producto-precio').inputValue());
         expect(precio).toBeGreaterThan(0);
 
-        // Teclado: Tab desde Cantidad llega a Desc. %; Espacio sobre "Agregar" agrega la línea.
-        const cantidad = page.getByRole('spinbutton', { name: /^Cantidad/ });
-        const descuento = page.getByRole('spinbutton', { name: /^Desc\./ });
+        // Tab desde Cantidad llega a Descuento y de ahí a «Agregar a la venta».
+        const cantidad = elegido.getByRole('spinbutton', { name: 'Cantidad' });
         await cantidad.focus();
         await page.keyboard.press('Control+A');
         await page.keyboard.type('2');
         await page.keyboard.press('Tab');
-        await expect(descuento).toBeFocused();
+        await expect(elegido.getByRole('spinbutton', { name: 'Descuento %' })).toBeFocused();
         await page.keyboard.press('Control+A');
         await page.keyboard.type('10');
         await page.keyboard.press('Tab');
-        const agregar = page.getByRole('button', { name: /Agregar/ });
-        await expect(agregar).toBeFocused();
-        // Espacio activa un <button>; Enter dentro del formulario lo toma el wizard para avanzar de paso.
-        await page.keyboard.press('Space');
+        await expect(elegido.getByRole('button', { name: 'Agregar a la venta' })).toBeFocused();
 
+        await page.keyboard.press('Enter');
         await expect(page.locator('#tbody-detalles tr')).toHaveCount(1);
         await expect(page.locator('#tbody-detalles [data-quantity-input]')).toHaveValue('2');
-        // Valores sin cambios respecto de la regla comercial: subtotal = precio × cantidad × (1 − desc%).
-        const subtotal = (await page.locator('#tbody-detalles [data-line-subtotal]').first().textContent()) ?? '';
-        const digitos = subtotal.replace(/[^0-9,]/g, '').replace(',', '.');
-        expect(Number(digitos)).toBeCloseTo(precio * 2 * 0.9, 0);
+        // Regla comercial sin cambios: importe = precio × cantidad × (1 − descuento).
+        const importe = (await page.locator('#tbody-detalles [data-line-subtotal]').textContent()) ?? '';
+        expect(Number(importe.replace(/[^0-9,]/g, '').replace(',', '.'))).toBeCloseTo(precio * 2 * 0.9, 0);
     });
 
-    test('los controles dinámicos de las líneas agregadas conservan su nombre accesible', async ({ page }) => {
-        await abrirCreate(page);
-        const cliente = await searchAndSelectClient(page);
-        test.skip(!cliente, 'El entorno no expone cliente de QA.');
-        await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-        await expect(page.locator('#step-panel-productos')).toBeVisible();
-        const productos = await addTwoDistinctProducts(page);
-        test.skip(!productos, 'El entorno no expone dos productos distintos con stock.');
-        await expect(page.locator('#tbody-detalles tr')).toHaveCount(2);
-
-        // Controles que genera el JS por fila (cantidad, unidad física, armado, envío por producto).
-        // El panel de envío está oculto hasta activarlo: se muestra para leer su nombre ya renderizado.
+    test('los controles de cada renglón tienen un nombre propio', async ({ page }) => {
+        await abrirFormulario(page);
+        // Controles que genera el JS por renglón (cantidad, armado, envío). Se muestran para leer el nombre ya renderizado.
         const controles = await nombresDelNavegador(page);
         const dinamicos = controles.filter((c) => /^(detalle-|envio-producto-)/.test(c.id));
         expect(dinamicos.filter((c) => /^detalle-cantidad-/.test(c.id))).toHaveLength(2);
-        expect(dinamicos.filter((c) => /^envio-producto-/.test(c.id))).toHaveLength(2);
         const sinNombre = dinamicos.filter((c) => !c.name).map((c) => c.id);
         expect(sinNombre, `controles dinámicos sin nombre: ${sinNombre.join(', ')}`).toEqual([]);
-        // Cada fila tiene un nombre propio (incluye el producto), no uno genérico repetido.
+        // El nombre incluye el producto: no es uno genérico repetido.
         const cantidades = dinamicos.filter((c) => /^detalle-cantidad-/.test(c.id)).map((c) => c.name);
         expect(new Set(cantidades).size).toBe(cantidades.length);
     });

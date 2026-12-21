@@ -1,9 +1,12 @@
 // @ts-check
 const { expect } = require('playwright/test');
+const { randomUUID } = require('crypto');
 /**
- * Helpers compartidos para la suite E2E de pago por ítem — Fase 16.7.
+ * Helpers compartidos de la suite E2E de Ventas.
  *
- * Selectores basados en venta-create.js y Create_tw.cshtml.
+ * Una venta nueva se arma en el cotizador (/Venta/Create). El formulario de cuatro pasos (_VentaWizardForm.cshtml,
+ * venta-page-wizard.js, venta-create.js) se abre sobre una venta ya guardada, en /Venta/Edit/{id}: crearVenta() la crea
+ * por la API y abrirVenta() la abre en el paso pedido.
  */
 
 /** Valores enteros del enum TipoPago (deben coincidir con TipoPago.cs) */
@@ -40,12 +43,10 @@ const TIPO_PAGO_BADGE = {
  * @returns {Promise<string|null>} Nombre del cliente seleccionado, o null si no hay resultados
  */
 async function searchAndSelectClient(page, term = 'an') {
-    // El wizard de Venta/Create abre en el paso "Cotizar" (COTIZACION-MOCKUP-02); el
-    // buscador de cliente vive en el paso "Cliente", a un clic. Sin este paso el input
-    // queda oculto y el fill() de abajo cuelga hasta el timeout. Venta/Edit no tiene
-    // paso "Cotizar" y ya abre en Cliente, así que el tab no existe ahí — no-op seguro.
-    // La barra de pasos está oculta por diseño: se llega a Cliente con los controles visibles.
-    await irAlPaso(page, 'cliente');
+    await irAlPaso(page, 'productos');
+    // Con un cliente ya elegido el buscador está oculto: se toca «Cambiar cliente».
+    const cambiar = page.locator('#btn-limpiar-cliente');
+    if (await cambiar.isVisible()) await cambiar.click();
 
     const input = page.locator('#input-buscar-cliente');
     await input.fill(term);
@@ -61,7 +62,7 @@ async function searchAndSelectClient(page, term = 'an') {
     const itemVisible = await firstItem.isVisible({ timeout: 3_000 }).catch(() => false);
     if (!itemVisible) return null;
 
-    const nombre = await firstItem.locator('p').first().textContent();
+    const nombre = await firstItem.locator('.venta-buscador__nombre').textContent();
     await firstItem.click();
 
     // Esperar que el panel de info del cliente sea visible
@@ -76,17 +77,12 @@ async function searchAndSelectClient(page, term = 'an') {
  * @param {import('playwright/test').Page} page
  */
 async function activarFiltroStock(page) {
-    const productosTab = page.locator('#step-btn-productos');
-    if (await productosTab.count() && await productosTab.getAttribute('aria-selected') !== 'true') {
-        await productosTab.click();
-    }
-
+    await irAlPaso(page, 'productos');
     const checkbox = page.locator('#filtro-solo-stock');
-    const exists = await checkbox.count();
-    if (exists && !(await checkbox.isChecked())) {
-        await checkbox.check();
-        await page.waitForTimeout(200);
-    }
+    if (await checkbox.isChecked()) return; // viene marcado
+    await page.locator('details', { has: checkbox }).evaluate((d) => { d.setAttribute('open', ''); });
+    await checkbox.check();
+    await page.waitForTimeout(200);
 }
 
 /**
@@ -97,12 +93,7 @@ async function activarFiltroStock(page) {
  * @returns {Promise<{id:string, nombre:string}|null>}
  */
 async function addProduct(page, term) {
-    // Mismo motivo que en searchAndSelectClient: el buscador de producto vive en el
-    // paso "Productos", a un clic desde donde arranca el wizard (Cotizar en Create).
-    const productosTab = page.locator('#step-btn-productos');
-    if (await productosTab.count() && await productosTab.getAttribute('aria-selected') !== 'true') {
-        await productosTab.click();
-    }
+    await irAlPaso(page, 'productos');
 
     const inputBuscar = page.locator('#input-buscar-producto');
     await inputBuscar.fill(term);
@@ -117,7 +108,7 @@ async function addProduct(page, term) {
     if (!itemVisible) return null;
 
     const productId = await firstItem.getAttribute('data-id');
-    const nombre = (await firstItem.locator('p').first().textContent())?.trim() ?? '';
+    const nombre = (await firstItem.locator('.venta-buscador__nombre').textContent())?.trim() ?? '';
 
     await firstItem.click();
     await page.locator('#panel-agregar-producto').waitFor({ state: 'visible', timeout: 3_000 });
@@ -125,7 +116,6 @@ async function addProduct(page, term) {
     // Cantidad = 1 (ya tiene valor por defecto, pero lo asignamos explícitamente)
     await page.fill('#txt-cantidad', '1');
 
-    const prevCount = await page.locator('#tbody-detalles tr').count();
     await page.click('#btn-agregar-producto');
 
     // Esperar que el panel se oculte (producto agregado exitosamente)
@@ -167,7 +157,7 @@ async function addTwoDistinctProducts(page) {
             const item = items.nth(j);
             const candidateId = await item.getAttribute('data-id');
             if (candidateId && candidateId !== prod1.id) {
-                const nombre = (await item.locator('p').first().textContent())?.trim() ?? '';
+                const nombre = (await item.locator('.venta-buscador__nombre').textContent())?.trim() ?? '';
                 await item.click();
                 await page.locator('#panel-agregar-producto').waitFor({ state: 'visible', timeout: 3_000 });
                 await page.fill('#txt-cantidad', '1');
@@ -237,9 +227,7 @@ async function configurePagoItem(page, tipoPagoValue, intentarSeleccionarPlan = 
  * @param {string} tipoPagoValue
  */
 async function setGlobalTipoPago(page, tipoPagoValue) {
-    // Asume que el paso "Pago" ya está activo (todos los callers actuales navegan ahí antes de
-    // llamar esta función). No navega por su cuenta: ensureConfirmarHabilitado la reutiliza como
-    // fallback estando en "Revisión", donde saltar a Pago rompería esa navegación en curso.
+    // Asume que «Forma de pago» ya está abierto: no navega por su cuenta.
     await page.selectOption('#select-tipo-pago', tipoPagoValue);
     await waitForDiagnostico(page);
 }
@@ -251,15 +239,14 @@ async function setGlobalTipoPago(page, tipoPagoValue) {
  * @returns {Promise<boolean>} true si quedó habilitado
  */
 async function ensureConfirmarHabilitado(page) {
-    // Asume que el wizard ya está en el paso "Revisión" (llegar ahí es progresivo — cada paso
-    // previo se cierra con su propio CTA contextual, ver venta-functional-audit.spec.js — un
-    // click directo sobre el tab sin pasar por ese CTA puede dejar la transición a medio hacer).
+    // Asume que «Revisar y confirmar» ya está abierto.
     const btn = page.locator('#btn-confirmar');
 
     const disabled = await btn.isDisabled();
     if (disabled) {
+        await irAlPaso(page, 'pago');
         await setGlobalTipoPago(page, TIPO_PAGO.Efectivo);
-        await page.waitForTimeout(500);
+        await irAlPaso(page, 'revisar');
         return !(await btn.isDisabled());
     }
     return true;
@@ -271,8 +258,7 @@ async function ensureConfirmarHabilitado(page) {
  * @param {import('playwright/test').Page} page
  */
 async function ensureVendedorSeleccionado(page) {
-    // Mismo supuesto que ensureConfirmarHabilitado: se llama ya parado en "Revisión".
-
+    // Mismo supuesto que ensureConfirmarHabilitado: «Revisar y confirmar» ya está abierto.
     const select = page.locator('#VendedorUserId');
     const visible = await select.isVisible().catch(() => false);
     if (!visible) return;
@@ -281,44 +267,27 @@ async function ensureVendedorSeleccionado(page) {
     await select.selectOption({ index: 1 });
 }
 
-/**
- * CTA primario del wizard de Venta. Hay tres presentaciones de la misma acción (botón del header
- * `.vm-hero__primary`, botón del sidebar `#btn-confirmar` y barra sticky mobile
- * `.vm-btn-confirm-sm`) y el layout deja visible exactamente una según el viewport: a ≥1280px la
- * del sidebar (el header se oculta para no duplicarla), por debajo la del header/barra sticky.
- * Este selector apunta siempre al que la persona puede operar y las specs afirman que es único.
- */
-/**
- * Orden de los pasos del wizard de Venta. Cotizar sólo existe en Create; Crédito sólo con Crédito
- * Personal; Envío está siempre entre Pago/Crédito y Revisión (la barra permitía saltearlo, los CTAs no).
- */
-const ORDEN_PASOS = ['cotizar', 'cliente', 'productos', 'pago', 'credito', 'envio', 'revision'];
+/** Pasos de una venta, en orden. */
+const ORDEN_PASOS = ['productos', 'pago', 'entrega', 'revisar'];
+
+/** Nombres anteriores de los pasos: cada uno es hoy un bloque dentro de un paso. */
+const PASO_DEL_BLOQUE = { cotizar: 'productos', cliente: 'productos', credito: 'pago', envio: 'entrega', revision: 'revisar' };
+
+/** «Continuar» en los tres primeros pasos y la acción de «Revisar y confirmar» en el último: siempre hay una sola a la vista. */
+const CTA_PRIMARIO_VISIBLE = '[data-wizard-next]:visible, #btn-confirmar:visible';
 
 /**
- * Paso del wizard cuyo panel está visible. Se lee del panel (lo que ve el usuario), no de la barra
- * de pasos, que está oculta.
+ * Paso que está a la vista.
  * @param {import('playwright/test').Page} page
  * @returns {Promise<string|null>}
  */
 async function pasoActual(page) {
     for (const paso of ORDEN_PASOS) {
-        const panel = page.locator(`#step-panel-${paso}`);
-        if (await panel.count() && await panel.isVisible()) return paso;
+        if (await page.locator(`[data-paso="${paso}"]`).isVisible()) return paso;
     }
     return null;
 }
 
-/**
- * Navega el wizard de Venta hasta `destino` usando sólo los controles que ve el usuario:
- * "Siguiente: Cliente" (Cotizar), el CTA contextual (Siguiente / Revisar operación / Continuar a
- * crédito) y "Paso anterior". La barra de pasos está oculta a propósito y NO se usa.
- *
- * Es navegación pura: cada paso exige sus precondiciones reales (cliente, productos, pago); si el
- * wizard bloquea el avance, falla con el mensaje que el propio wizard muestra. No sirve para pasar
- * de Crédito a Revisión (ahí el CTA verifica/guarda el crédito: lo maneja cada test).
- * @param {import('playwright/test').Page} page
- * @param {'cotizar'|'cliente'|'productos'|'pago'|'credito'|'envio'|'revision'} destino
- */
 /**
  * Cierra con "Más tarde" el aviso "Actualizar datos del cliente" si está abierto: aparece cuando los datos del
  * cliente tienen varios días y, al ser un <dialog> modal, tapa los botones del wizard. Depende de la fecha de
@@ -333,33 +302,99 @@ async function cerrarAvisoDatosClienteSiAbierto(page) {
     }
 }
 
+/**
+ * Va a `destino` con «Continuar» y «Volver», como el operador. Cada paso exige lo suyo (cliente, productos, forma de pago,
+ * cuotas del crédito): si el avance está frenado, falla con el aviso que se ve en la pantalla. Acepta también los nombres
+ * anteriores (PASO_DEL_BLOQUE).
+ * @param {import('playwright/test').Page} page
+ * @param {string} destino
+ */
 async function irAlPaso(page, destino) {
-    const destinoIdx = ORDEN_PASOS.indexOf(destino);
-    for (let intento = 0; intento < ORDEN_PASOS.length + 2; intento++) {
+    const paso = PASO_DEL_BLOQUE[destino] ?? destino;
+    const destinoIdx = ORDEN_PASOS.indexOf(paso);
+    if (destinoIdx < 0) throw new Error(`irAlPaso('${destino}'): ese paso no existe.`);
+    for (let intento = 0; intento <= ORDEN_PASOS.length; intento++) {
         await cerrarAvisoDatosClienteSiAbierto(page);
         const actual = await pasoActual(page);
-        if (actual === destino) return;
-        if (!actual) throw new Error(`irAlPaso('${destino}'): no hay ningún panel del wizard visible.`);
+        if (actual === paso) return;
+        if (!actual) throw new Error(`irAlPaso('${destino}'): esta pantalla no tiene los pasos de una venta. Se abren en /Venta/Edit/{id} (ver crearVenta y abrirVenta).`);
 
-        if (destinoIdx > ORDEN_PASOS.indexOf(actual)) {
-            await page.locator('[data-wizard-next]:visible, .vm-hero__primary:visible, #btn-confirmar:visible, .vm-btn-confirm-sm:visible').first().click();
-        } else {
-            await page.locator('[data-wizard-back]:visible').first().click();
-        }
+        const boton = destinoIdx > ORDEN_PASOS.indexOf(actual) ? '[data-wizard-next]' : '[data-wizard-back]';
+        await page.locator(boton).click();
 
-        // Cada clic debe mover el wizard; si no, el paso siguiente está bloqueado y el wizard dice por qué.
         const cambio = await expect.poll(() => pasoActual(page), { timeout: 5_000 }).not.toBe(actual).then(() => true, () => false);
         if (!cambio) {
-            const aviso = (await page.locator('#wizard-feedback:visible').textContent().catch(() => ''))?.trim();
-            throw new Error(`irAlPaso('${destino}'): el wizard no salió de '${actual}'. ${aviso ? `Mensaje: "${aviso}"` : 'Sin mensaje visible.'}`);
+            const aviso = (await page.locator('#wizard-feedback:visible').textContent({ timeout: 1_000 }).catch(() => ''))?.trim();
+            throw new Error(`irAlPaso('${destino}'): no salió de '${actual}'. ${aviso ? `Aviso: "${aviso}"` : 'Sin aviso visible.'}`);
         }
     }
     throw new Error(`irAlPaso('${destino}'): no se alcanzó el paso.`);
 }
 
-const CTA_PRIMARIO_VISIBLE = '.vm-hero__primary:visible, #btn-confirmar:visible, .vm-btn-confirm-sm:visible';
+/**
+ * Guarda una venta en Presupuesto por la misma API que usa el formulario (/Venta/CreateAjax), con el primer cliente y los
+ * primeros productos con stock que devuelven los buscadores. Devuelve null si el entorno no tiene esos datos.
+ * @param {import('playwright/test').Page} page
+ * @param {{ cliente?: string, producto?: string, productos?: number, cantidad?: number, descuento?: number, tipoPago?: string }} [opciones]
+ * @returns {Promise<string|null>} Id de la venta
+ */
+async function crearVenta(page, { cliente = 'an', producto = 'an', productos = 1, cantidad = 1, descuento = 0, tipoPago = TIPO_PAGO.Efectivo } = {}) {
+    // Cualquier pantalla autenticada trae el token antifalsificación.
+    const inicio = await (await page.request.get('/Venta')).text();
+    const token = inicio.match(/<meta name="csrf-token" content="([^"]+)"/)?.[1];
+    if (!token) throw new Error('crearVenta: la pantalla de Ventas no trajo el token antifalsificación.');
+
+    const buscar = async (/** @type {string} */ url) => {
+        const resp = await page.request.get(url);
+        expect(resp.ok(), `${url} respondió ${resp.status()}`).toBeTruthy();
+        return resp.json();
+    };
+    const [clienteElegido] = await buscar(`/api/ventas/BuscarClientes?term=${encodeURIComponent(cliente)}`);
+    /** @type {any[]} */
+    const elegidos = [];
+    for (const termino of [producto, 'el', 'or', 'is', 'ar', 'ro', 'al']) {
+        for (const p of await buscar(`/api/ventas/BuscarProductos?term=${encodeURIComponent(termino)}&soloConStock=true`)) {
+            // Uno con unidades identificadas exige elegir cuál se lleva: no sirve para una venta de paso.
+            if (elegidos.length < productos && !p.requiereNumeroSerie && !elegidos.some((e) => e.id === p.id)) elegidos.push(p);
+        }
+        if (elegidos.length === productos) break;
+    }
+    if (!clienteElegido || elegidos.length < productos) return null;
+
+    /** @type {Record<string, string>} */
+    const form = {
+        ClienteId: String(clienteElegido.id),
+        FechaVenta: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }),
+        Estado: 'Presupuesto', TipoPago: tipoPago, TieneEnvio: 'false', IdempotencyKey: randomUUID(),
+    };
+    elegidos.forEach((p, i) => {
+        form[`Detalles[${i}].ProductoId`] = String(p.id);
+        form[`Detalles[${i}].Cantidad`] = String(cantidad);
+        form[`Detalles[${i}].PrecioUnitario`] = String(p.precioVenta);
+        form[`Detalles[${i}].Descuento`] = String(descuento);
+    });
+    const resp = await page.request.post('/Venta/CreateAjax', { form, headers: { RequestVerificationToken: token } });
+    const cuerpo = await resp.json();
+    if (!cuerpo.success) throw new Error(`crearVenta: ${resp.status()} ${JSON.stringify(cuerpo).slice(0, 400)}`);
+    // Con crédito personal responde ventaId; en las demás formas de pago, la dirección del detalle.
+    return String(cuerpo.ventaId ?? cuerpo.redirectUrl.match(/\/Details\/(\d+)/)?.[1]);
+}
+
+/**
+ * Abre la venta para completarla. Sin `paso`, se abre en el primero que falte o en «Revisar y confirmar».
+ * @param {import('playwright/test').Page} page
+ * @param {string|number} id
+ * @param {string} [paso]
+ */
+async function abrirVenta(page, id, paso) {
+    await page.goto(`/Venta/Edit/${id}${paso ? `?paso=${PASO_DEL_BLOQUE[paso] ?? paso}` : ''}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
+    await cerrarAvisoDatosClienteSiAbierto(page);
+}
 
 module.exports = {
+    crearVenta,
+    abrirVenta,
     cerrarAvisoDatosClienteSiAbierto,
     CTA_PRIMARIO_VISIBLE,
     ORDEN_PASOS,

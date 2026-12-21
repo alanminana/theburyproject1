@@ -767,6 +767,12 @@
         input?.removeAttribute('aria-activedescendant');
     }
 
+    // Sin este aviso, una búsqueda que falló parece «no existe».
+    function avisarBusquedaFallida(input, lista) {
+        lista.innerHTML = '<p class="venta-buscador__vacio">No se pudo buscar. Escribí de nuevo para reintentar.</p>';
+        abrirLista(input, lista);
+    }
+
     inputBuscarCliente?.addEventListener('input', debounce(async function () {
         const term = this.value.trim();
         if (term.length < 2) { cerrarLista(inputBuscarCliente, dropdownClientes); return; }
@@ -791,7 +797,7 @@
                 </div>
             `).join('');
             abrirLista(inputBuscarCliente, dropdownClientes);
-        } catch { cerrarLista(inputBuscarCliente, dropdownClientes); }
+        } catch { avisarBusquedaFallida(inputBuscarCliente, dropdownClientes); }
     }, 300));
 
     // Teclado de los buscadores (cliente / producto): las flechas mueven la opción resaltada y Enter elige la resaltada (o la
@@ -1018,7 +1024,7 @@
             `;
             }).join('');
             abrirLista(inputBuscarProducto, dropdownProductos);
-        } catch { cerrarLista(inputBuscarProducto, dropdownProductos); }
+        } catch { avisarBusquedaFallida(inputBuscarProducto, dropdownProductos); }
     }, 300));
 
     dropdownProductos?.addEventListener('click', async function (e) {

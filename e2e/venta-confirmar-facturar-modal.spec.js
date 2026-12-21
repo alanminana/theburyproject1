@@ -1,109 +1,51 @@
 // @ts-check
 /**
- * Regresión: el checkbox "Facturar al confirmar" (paso Revisión, Venta/Edit) abre el modal
- * "Confirmar y facturar" en vez de enviar el form directo. Bug reportado en staging
- * (2026-09-23): venta-page-wizard.js está registrado ANTES que venta-create.js y cancela el
- * submit con event.preventDefault() para abrir el modal — pero preventDefault() no detiene a
- * los demás listeners del mismo evento, así que el submit handler de venta-create.js seguía
- * de largo y deshabilitaba TODOS los button[type="submit"] del form (guarda anti-doble-envío),
- * incluido el propio botón del modal recién abierto, que quedaba inutilizable para siempre.
- *
- * Fix: venta-create.js ahora respeta `e.defaultPrevented` al principio de su handler de
- * submit — si otro listener ya canceló este submit puntual, no corre su lógica de "envío
- * final" (incluida la que deshabilita los botones).
- *
- * Nota: verificado en vivo contra el staging de esta sesión con Playwright MCP (no vía este
- * spec, que no se ejecutó en esta sesión — el storageState de e2e/.auth/user.json apunta a
- * otro entorno). El segundo hallazgo (accionConfirmacion=confirmar-facturar no viajaba en el POST
- * final) se corrigió después en venta-create.js (excluir e.submitter de la deshabilitación) y lo
- * cubre el segundo test de este spec.
+ * «Facturar ahora» en «Revisar y confirmar»: el tipo de factura se elige en la página y «Confirmar y cobrar» confirma y
+ * factura con un solo envío. Hasta diciembre de 2026 el tipo se pedía en un modal, y ese modal quedó inutilizable una vez
+ * (staging, 2026-09-23): venta-create.js deshabilitaba también el botón que enviaba y su accionConfirmacion no viajaba. Se
+ * protege lo mismo: el botón sigue habilitado y la acción y el tipo elegido llegan al servidor.
  */
 const { test, expect } = require('playwright/test');
-const {
-    searchAndSelectClient,
-    activarFiltroStock,
-    addProduct,
-    ensureVendedorSeleccionado,
-    TIPO_PAGO,
-    irAlPaso,
-    CTA_PRIMARIO_VISIBLE,
-} = require('./helpers');
+const { crearVenta, abrirVenta, CTA_PRIMARIO_VISIBLE } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
-test('checkbox Facturar al confirmar + Confirmar venta deja el botón del modal habilitado', async ({ page }) => {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
+async function abrirParaConfirmar(page) {
+    const id = await crearVenta(page);
+    test.skip(!id, 'El entorno no expone cliente o producto con stock para QA.');
+    await abrirVenta(page, String(id));
+    await expect(page.locator('[data-paso="revisar"]')).toBeVisible(); // completa: abre directo en el último paso
+    const facturar = page.locator('#chk-facturar');
+    test.skip(await facturar.count() === 0, 'Sin permiso ventas.invoice en este entorno: la opción de facturar no se muestra.');
+    return { id: String(id), facturar };
+}
 
-    const client = await searchAndSelectClient(page);
-    test.skip(!client, 'El entorno no expone cliente de QA para el autocompletado.');
+test('«Facturar ahora» viene marcado y el tipo de factura se elige en la página, sin diálogo', async ({ page }) => {
+    const { facturar } = await abrirParaConfirmar(page);
 
-    await irAlPaso(page, 'productos');
-    await activarFiltroStock(page);
-    const product = await addProduct(page, 'an');
-    test.skip(!product, 'El entorno no expone producto con stock para QA.');
+    await expect(facturar).toBeChecked();
+    await expect(page.getByLabel('Tipo de factura')).toHaveValue('B');
+    await expect(page.locator('#modal-confirmar-facturar')).toHaveCount(0);
 
-    await irAlPaso(page, 'pago');
-    await page.locator('#select-tipo-pago').selectOption(TIPO_PAGO.Efectivo);
-    await irAlPaso(page, 'revision');
-    await ensureVendedorSeleccionado(page);
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-    await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-    const id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1];
-    expect(id).toBeTruthy();
-
-    await page.goto(`/Venta/Edit/${id}`, { waitUntil: 'domcontentloaded' });
-    await irAlPaso(page, 'revision');
-
-    const chkFacturar = page.locator('#chk-facturar');
-    test.skip(await chkFacturar.count() === 0, 'Sin permiso ventas.invoice en este entorno: el checkbox no se renderiza.');
-
-    await chkFacturar.check();
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-
-    const modalBtn = page.locator('#modal-confirmar-facturar button[name="accionConfirmacion"][value="confirmar-facturar"]');
-    await expect(modalBtn).toBeVisible({ timeout: 5_000 });
-    // El bug real: este botón quedaba [disabled] para siempre apenas se abría el modal.
-    await expect(modalBtn).toBeEnabled();
+    await facturar.uncheck();
+    await expect(page.getByLabel('Tipo de factura')).toBeHidden();
+    await expect(page.locator('#rev-facturar-despues')).toBeVisible();
+    await facturar.check();
+    await expect(page.getByLabel('Tipo de factura')).toBeVisible();
+    await expect(page.locator(CTA_PRIMARIO_VISIBLE)).toBeEnabled();
 });
 
-test('"Confirmar y facturar" del modal envía accionConfirmacion=confirmar-facturar y factura la venta', async ({ page }) => {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
-    const client = await searchAndSelectClient(page);
-    test.skip(!client, 'El entorno no expone cliente de QA para el autocompletado.');
-    await irAlPaso(page, 'productos');
-    await activarFiltroStock(page);
-    const product = await addProduct(page, 'an');
-    test.skip(!product, 'El entorno no expone producto con stock para QA.');
-    await irAlPaso(page, 'pago');
-    await page.locator('#select-tipo-pago').selectOption(TIPO_PAGO.Efectivo);
-    await irAlPaso(page, 'revision');
-    await ensureVendedorSeleccionado(page);
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-    await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-    const id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1];
-    expect(id).toBeTruthy();
+test('confirmar con «Facturar ahora» envía accionConfirmacion=confirmar-facturar con el tipo elegido y factura la venta', async ({ page }) => {
+    const { id } = await abrirParaConfirmar(page);
+    await page.getByLabel('Tipo de factura').selectOption({ label: 'C' });
+    const tipoElegido = await page.getByLabel('Tipo de factura').inputValue();
 
-    await page.goto(`/Venta/Edit/${id}`, { waitUntil: 'domcontentloaded' });
-    await irAlPaso(page, 'revision');
-    const chkFacturar = page.locator('#chk-facturar');
-    test.skip(await chkFacturar.count() === 0, 'Sin permiso ventas.invoice en este entorno: el checkbox no se renderiza.');
-    await chkFacturar.check();
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-
-    const modalBtn = page.locator('#modal-confirmar-facturar button[name="accionConfirmacion"][value="confirmar-facturar"]');
-    await expect(modalBtn).toBeEnabled({ timeout: 5_000 });
-
-    const postRequest = page.waitForRequest((req) =>
-        req.url().includes(`/Venta/Edit/${id}`) && req.method() === 'POST');
-    await modalBtn.click();
-    const body = (await postRequest).postData() || '';
-    expect(body).toMatch(/accionConfirmacion=confirmar-facturar/);
+    const envio = page.waitForRequest((req) => req.url().includes(`/Venta/Edit/${id}`) && req.method() === 'POST');
+    await page.locator(CTA_PRIMARIO_VISIBLE).click();
+    const datos = new URLSearchParams((await envio).postData() || '');
+    expect(datos.getAll('accionConfirmacion')).toEqual(['confirmar-facturar']);
+    expect(datos.getAll('tipoFactura')).toEqual([tipoElegido]);
 
     await page.waitForURL(/\/Venta\/Details\/\d+/, { timeout: 20_000 });
-    console.log('SMOKE facturar: venta', id, '->', page.url());
-    console.log((await page.locator('body').innerText()).match(/(Venta confirmada|Factura[^\n]*|Estado[^\n]*)/g)?.slice(0, 6));
+    await expect(page.locator('main')).toContainText('Facturada');
 });

@@ -1,6 +1,7 @@
 // @ts-check
+/** Completar o editar una venta: los cuatro pasos entran en cada ancho y se recorren con el teclado. */
 const { test, expect } = require('playwright/test');
-const { searchAndSelectClient, irAlPaso, CTA_PRIMARIO_VISIBLE } = require('./helpers');
+const { crearVenta, abrirVenta, irAlPaso, ORDEN_PASOS, CTA_PRIMARIO_VISIBLE } = require('./helpers');
 
 const VIEWPORTS = [
     { name: '360x800', width: 360, height: 800 },
@@ -16,68 +17,76 @@ const VIEWPORTS = [
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
-test.describe('Venta/Create — accesibilidad y responsive', () => {
+/** Una sola venta para todo el archivo: ningún caso la guarda. @type {string|null|undefined} */
+let ventaId;
+
+test.describe('Completar o editar una venta: accesibilidad y anchos', () => {
+    test.beforeEach(async ({ page }) => {
+        if (ventaId === undefined) ventaId = await crearVenta(page);
+        test.skip(!ventaId, 'El entorno no expone cliente o producto con stock para QA.');
+    });
+
     for (const viewport of VIEWPORTS) {
-        test(`abre el wizard sin overflow en ${viewport.name}`, async ({ page }) => {
+        test(`los cuatro pasos entran sin desborde en ${viewport.name}`, async ({ page }) => {
             await page.setViewportSize({ width: viewport.width, height: viewport.height });
-            await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
+            await abrirVenta(page, String(ventaId), 'productos');
 
-            await expect(page).not.toHaveURL(/Identity\/Account\/Login/);
-            await expect(page.locator('#venta-form')).toBeVisible();
-            // El paso inicial de Create es Cotizar; Cliente queda a un clic de "Siguiente: Cliente".
-            await expect(page.locator('#step-panel-cotizar')).toBeVisible();
-            await expect(page.locator('.vm-hero__steps')).toBeHidden();
-            await expect(page.getByRole('button', { name: /Siguiente: Cliente/ })).toBeVisible();
-            await irAlPaso(page, 'cliente');
-            await expect(page.locator('#step-panel-cliente')).toBeVisible();
-            // En Cliente ya hay "Paso anterior" y un CTA para seguir, ambos utilizables.
-            await expect(page.getByRole('button', { name: /Paso anterior/ })).toBeVisible();
-            await expect(page.locator(CTA_PRIMARIO_VISIBLE).first()).toBeVisible();
+            for (const paso of ORDEN_PASOS) {
+                await irAlPaso(page, paso);
+                // La acción principal, el total y el indicador se ven siempre, sin desplazar la página.
+                const principal = page.locator(CTA_PRIMARIO_VISIBLE);
+                await expect(principal, `una sola acción principal en ${paso}`).toHaveCount(1);
+                await expect(principal).toBeInViewport({ ratio: 1 });
+                await expect(page.locator('#venta-resumen-total')).toBeInViewport({ ratio: 1 });
+                await expect(page.locator('[data-step][aria-current="step"]')).toHaveAttribute('data-step', paso);
 
-            const hasHorizontalOverflow = await page.evaluate(
-                () => document.documentElement.scrollWidth > window.innerWidth
-            );
-            expect(hasHorizontalOverflow).toBeFalsy();
+                const desborde = await page.evaluate(() => {
+                    const main = /** @type {HTMLElement} */ (document.getElementById('main-content'));
+                    return Math.max(document.documentElement.scrollWidth - window.innerWidth, main.scrollWidth - main.clientWidth);
+                });
+                expect(desborde, `desborde horizontal en ${paso}`).toBeLessThanOrEqual(1);
+            }
         });
     }
 
-    test('el estado de los pasos sigue sincronizado (roving tabindex) y el modal declara semántica de diálogo', async ({ page }) => {
-        await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-
-        const selectedTab = page.locator('#venta-form [role="tab"][aria-selected="true"]');
-        await expect(selectedTab).toHaveCount(1);
-        await expect(selectedTab).toHaveAttribute('tabindex', '0');
-        await expect(page.locator('#modal-documentacion')).toHaveAttribute('role', 'dialog');
-        await expect(page.locator('#modal-documentacion')).toHaveAttribute('aria-modal', 'true');
+    test('el indicador marca el paso abierto y la documentación del crédito es un diálogo con nombre', async ({ page }) => {
+        await abrirVenta(page, String(ventaId), 'pago');
+        await expect(page.locator('[data-step][aria-current="step"]')).toHaveCount(1);
+        await expect(page.getByRole('navigation', { name: 'Pasos de la venta' }).getByRole('button')).toHaveCount(4);
+        const documentacion = page.locator('dialog#modal-documentacion');
+        await expect(documentacion).toHaveAttribute('aria-labelledby', 'modal-documentacion-titulo');
+        await expect(page.locator('#modal-documentacion-titulo')).toHaveCount(1);
     });
 
-    test('el teclado recorre Cotizar, Cliente y Productos con los controles visibles', async ({ page }) => {
-        await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-        await expect(page.locator('#venta-form')).toBeVisible();
+    test('«Continuar» y «Volver» recorren los pasos con el teclado y el foco va al título de cada uno', async ({ page }) => {
+        await abrirVenta(page, String(ventaId), 'productos');
+        const tituloEnfocado = (/** @type {string} */ paso) => expect(page.locator(`#paso-${paso}-titulo`)).toBeFocused();
 
-        // Cotizar -> Cliente con el teclado; el foco acompaña al panel.
-        await page.getByRole('button', { name: /Siguiente: Cliente/ }).focus();
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#step-panel-cliente')).toBeVisible();
-        await expect(page.locator('#step-panel-cliente').locator('h2, h3').first()).toBeFocused();
+        for (const paso of ORDEN_PASOS.slice(1)) {
+            await page.getByRole('button', { name: 'Continuar', exact: true }).focus();
+            await page.keyboard.press('Enter');
+            await expect(page.locator(`[data-paso="${paso}"]`)).toBeVisible();
+            await tituloEnfocado(paso);
+        }
+        for (const paso of ORDEN_PASOS.slice(0, -1).reverse()) {
+            await page.getByRole('button', { name: 'Volver', exact: true }).focus();
+            await page.keyboard.press('Enter');
+            await expect(page.locator(`[data-paso="${paso}"]`)).toBeVisible();
+            await tituloEnfocado(paso);
+        }
+        await expect(page.getByRole('button', { name: 'Volver', exact: true })).toBeHidden();
+    });
 
-        const selectedClient = await searchAndSelectClient(page);
-        test.skip(!selectedClient, 'El entorno no expone cliente de QA para habilitar el segundo paso.');
-
-        // Cliente -> Productos con el CTA del paso (Enter), ya con cliente seleccionado.
-        await page.locator(CTA_PRIMARIO_VISIBLE).first().focus();
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#step-panel-productos')).toBeVisible();
-        await expect(page.locator('#step-panel-productos').locator('h2, h3').first()).toBeFocused();
-
-        // Productos -> Cliente -> Cotizar con "Paso anterior" por teclado, conservando el cliente elegido.
-        await page.getByRole('button', { name: /Paso anterior/ }).focus();
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#step-panel-cliente')).toBeVisible();
-        await expect(page.locator('#hdn-cliente-id')).not.toHaveValue('');
-        await page.getByRole('button', { name: /Paso anterior/ }).focus();
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#step-panel-cotizar')).toBeVisible();
-        await expect(page.locator('[data-wizard-back]')).toBeHidden();
+    test('Enter en un campo no cambia de paso ni envía la venta', async ({ page }) => {
+        const envios = [];
+        page.on('request', (r) => { if (r.method() === 'POST' && /\/Venta\/Edit\//.test(r.url())) envios.push(r.url()); });
+        for (const [paso, campo] of [['productos', '#FechaVenta'], ['revisar', '#chk-facturar']]) {
+            await abrirVenta(page, String(ventaId), paso);
+            if (!(await page.locator(campo).count())) continue; // sin permiso de facturar no hay casilla
+            await page.locator(campo).focus();
+            await page.keyboard.press('Enter');
+            await expect(page.locator(`[data-paso="${paso}"]`)).toBeVisible();
+        }
+        expect(envios).toEqual([]);
     });
 });

@@ -1,121 +1,69 @@
 // @ts-check
 /**
- * Regresión BLOCKER staging 2026-09-23: `accionConfirmacion` no viajaba en el POST final de
- * Venta/Edit sin importar qué botón lo disparara ("Confirmar venta" simple o "Confirmar y
- * facturar" del modal). El servidor caía siempre al branch `default` de
- * ProcesarAccionPostGuardadoAsync ("Venta actualizada exitosamente", sin cambiar Estado) —
- * ninguna venta podía confirmarse, facturarse ni descontar stock desde el wizard.
+ * Regresión BLOCKER staging 2026-09-23: `accionConfirmacion` no viajaba en el envío final de Venta/Edit y el servidor caía en
+ * «sólo guardar»: ninguna venta podía confirmarse, facturarse ni descontar stock desde el formulario.
  *
- * Causa real: venta-create.js deshabilitaba TODOS los button[type="submit"] del form dentro de
- * su propio handler de "submit" (guarda anti-doble-envío), incluido el botón que disparó ese
- * mismo submit (event.submitter). Deshabilitar el submitter dentro del handler de "submit" hace
- * que el navegador lo excluya del form-data al serializar la petición real — el campo
- * `name="accionConfirmacion"` de ese botón nunca llegaba al servidor.
- *
- * Fix: venta-create.js excluye a e.submitter de la deshabilitación.
- *
- * Este spec intercepta el POST real a /Venta/Edit/{id} y verifica que el body incluya
- * accionConfirmacion, y que el servidor efectivamente confirme la venta (no el branch
- * default de "sólo guardado").
+ * Causa: venta-create.js deshabilitaba todos los button[type="submit"] dentro de su propio handler de "submit", incluido el
+ * que lo había disparado (event.submitter), y el navegador lo excluye del form-data al serializar. Desde entonces el botón
+ * que envía nunca se deshabilita. Se verifica el cuerpo real del POST y lo que hace el servidor con él.
  */
 const { test, expect } = require('playwright/test');
-const {
-    searchAndSelectClient,
-    activarFiltroStock,
-    addProduct,
-    ensureVendedorSeleccionado,
-    TIPO_PAGO,
-    irAlPaso,
-    CTA_PRIMARIO_VISIBLE,
-} = require('./helpers');
+const { crearVenta, abrirVenta, CTA_PRIMARIO_VISIBLE } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
-async function crearVentaBorrador(page) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
-
-    const client = await searchAndSelectClient(page);
-    test.skip(!client, 'El entorno no expone cliente de QA para el autocompletado.');
-
-    await irAlPaso(page, 'productos');
-    await activarFiltroStock(page);
-    const product = await addProduct(page, 'an');
-    test.skip(!product, 'El entorno no expone producto con stock para QA.');
-
-    await irAlPaso(page, 'pago');
-    await page.locator('#select-tipo-pago').selectOption(TIPO_PAGO.Efectivo);
-    await irAlPaso(page, 'revision');
-    await ensureVendedorSeleccionado(page);
-
-    // Create no tiene accionConfirmacion: "Confirmar Transacción" crea la venta directo
-    // en Presupuesto (nunca confirmada desde acá), que es justo el estado de partida que
-    // necesitamos para reproducir el POST de Edit.
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-    await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-    const id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1];
-    expect(id).toBeTruthy();
-    return id;
+async function abrirPresupuesto(page) {
+    const id = await crearVenta(page);
+    test.skip(!id, 'El entorno no expone cliente o producto con stock para QA.');
+    await abrirVenta(page, String(id));
+    return String(id);
 }
 
-async function desmarcarFacturarAlConfirmar(page) {
-    const chk = page.locator('#chk-facturar');
-    if (await chk.count() && await chk.isChecked()) {
-        await chk.uncheck();
-    }
+/** «Facturar ahora» viene marcado; estos casos son los de confirmar o guardar SIN facturar. */
+async function noFacturar(page) {
+    const facturar = page.locator('#chk-facturar');
+    if (await facturar.count()) await facturar.uncheck();
 }
 
-test('Venta/Edit "Confirmar venta" envía accionConfirmacion y la venta queda confirmada', async ({ page }) => {
-    const id = await crearVentaBorrador(page);
-
-    await page.goto(`/Venta/Edit/${id}`, { waitUntil: 'domcontentloaded' });
-    await irAlPaso(page, 'revision');
-
-    // "Facturar al confirmar" viene tildado por defecto (ticket 14) y abre el modal de tipo de
-    // factura en vez de enviar. Este test protege el contrato de "confirmar SIN facturar".
-    await desmarcarFacturarAlConfirmar(page);
-
-    const postRequest = page.waitForRequest((req) =>
-        req.url().includes(`/Venta/Edit/${id}`) && req.method() === 'POST');
-
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-
-    const request = await postRequest;
-    const body = request.postData() || '';
-    // El bug real: este campo faltaba en el body sin importar qué botón se clickeara.
-    expect(body).toMatch(/accionConfirmacion=confirmar(?!-)/);
-
+/** Toca `boton`, espera la redirección al detalle y devuelve los envíos a /Venta/Edit/{id}. */
+async function enviar(page, id, tocar) {
+    /** @type {URLSearchParams[]} */
+    const envios = [];
+    page.on('request', (req) => {
+        if (req.url().includes(`/Venta/Edit/${id}`) && req.method() === 'POST') envios.push(new URLSearchParams(req.postData() || ''));
+    });
+    await tocar();
     await page.waitForURL(/\/Venta\/Details\/\d+/, { timeout: 20_000 });
-    // exact:true: la página muestra toast + título + descripción con este texto (strict mode).
-    await expect(page.getByText('Venta confirmada', { exact: true })).toBeVisible({ timeout: 10_000 });
+    return envios;
+}
 
-    // Idempotencia: una venta ya Confirmada no es editable (ValidarEstadoParaEdicion),
-    // así que no hay forma de volver a disparar accionConfirmacion=confirmar sobre ella
-    // ni de descontar stock una segunda vez por este camino.
+test('«Confirmar y cobrar» envía accionConfirmacion y la venta queda confirmada', async ({ page }) => {
+    const id = await abrirPresupuesto(page);
+    await noFacturar(page);
+
+    const envios = await enviar(page, id, () => page.locator(CTA_PRIMARIO_VISIBLE).click());
+    expect(envios.map((e) => e.getAll('accionConfirmacion'))).toEqual([['confirmar']]);
+    await expect(page.locator('main')).toContainText('Confirmada');
+
+    // Una venta confirmada ya no se edita: no hay forma de volver a confirmarla ni de descontar stock dos veces por acá.
     await page.goto(`/Venta/Edit/${id}`, { waitUntil: 'domcontentloaded' });
     await page.waitForURL(/\/Venta\/Details\/\d+/, { timeout: 10_000 });
 });
 
-test('Venta/Edit "Facturar al confirmar" viene tildado y "Confirmar venta" abre el modal sin enviar', async ({ page }) => {
-    const id = await crearVentaBorrador(page);
+test('dos clics seguidos en «Confirmar y cobrar» hacen un solo envío', async ({ page }) => {
+    const id = await abrirPresupuesto(page);
+    await noFacturar(page);
 
-    await page.goto(`/Venta/Edit/${id}`, { waitUntil: 'domcontentloaded' });
-    await irAlPaso(page, 'revision');
+    const envios = await enviar(page, id, () => page.locator(CTA_PRIMARIO_VISIBLE).dblclick());
+    expect(envios).toHaveLength(1);
+});
 
-    const chk = page.locator('#chk-facturar');
-    test.skip(!(await chk.count()), 'El usuario de QA no tiene permiso de facturación.');
-    await expect(chk).toBeChecked();
+test('«Guardar sin confirmar» guarda y la venta sigue sin confirmar', async ({ page }) => {
+    const id = await abrirPresupuesto(page);
 
-    let huboPost = false;
-    page.on('request', (req) => {
-        if (req.url().includes(`/Venta/Edit/${id}`) && req.method() === 'POST') huboPost = true;
-    });
+    const envios = await enviar(page, id, () => page.locator('#btn-guardar-sin-confirmar').click());
+    expect(envios.map((e) => e.getAll('accionConfirmacion'))).toEqual([['guardar']]);
 
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-
-    // El modal de tipo de factura es el paso de control: la venta NO se confirma todavía.
-    await expect(page.locator('#modal-confirmar-facturar')).toBeVisible({ timeout: 5_000 });
-    await page.waitForTimeout(500);
-    expect(huboPost).toBe(false);
+    await abrirVenta(page, id); // sigue siendo editable
+    await expect(page.locator('#btn-confirmar')).toBeVisible();
 });
