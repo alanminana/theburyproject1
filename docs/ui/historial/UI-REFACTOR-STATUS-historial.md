@@ -3931,3 +3931,16 @@ uno descartado (un nombre de filtro que nunca se publicó).
 **Pendiente del propietario:** (1) activar o no el vencimiento automático de ventas a crédito abandonadas (existe y está apagado:
 `docs/credito-borradores-vencimiento.md`); (2) los créditos que ya habían quedado reservados no se modificaron: los lista, sin escribir,
 `scripts/sql/creditos-reservados-sin-venta-consulta.sql`. «Cobrar ahora» en dólares sigue con las restricciones de siempre, por su decisión.
+
+**Aceptada por el propietario el 2026-12-21.** Antes de cerrarla pidió un último pulido de dólares, solo de presentación (sin cambios de
+fórmulas, reglas, permisos ni restricciones):
+- Una regla para todo el módulo: manda, en grande, la moneda de la venta; debajo, en chico, la otra. En dólares, «US$ 8,53» y «Se factura en
+  pesos: $ 13.564,10»; en pesos, el equivalente lleva «≈» y es informativo.
+- «Moneda de la venta» y «Moneda de cobro» se llaman igual en Completar, Confirmar, Detalle y la ayuda. La cotización se lee «Dólar a $ …»
+  con su origen debajo.
+- Cotización, resto en pesos y vuelto se muestran como una cuenta en renglones, con el resultado destacado. Si falta un dato o el cobro no se
+  puede hacer, el mensaje dice qué hacer.
+- El detalle distingue cobro en dólares billete, en pesos y dólares, y anticipo; muestra lo recibido y el vuelto real.
+- Las cuotas en dólares muestran primero la primera cuota y el total, con su equivalente de hoy.
+- **Sin aplicar:** la misma regla en Nueva venta y el cotizador (total en dólares como importe principal, y «Moneda de la venta» fuera de «Más
+  opciones»). Queda a decisión del propietario.
