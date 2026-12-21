@@ -71,6 +71,7 @@
         if (v.rangeUnderflow) return campo.dataset.msgMinimo;
         if (v.rangeOverflow) return campo.dataset.msgMaximo;
         if (v.badInput) return 'Ingresá un número.';
+        if (v.valueMissing) return 'Completá este dato.';
         return campo.validationMessage;
     }
 
