@@ -71,14 +71,15 @@ function fragmento({ configurado, contrato = false, rowVersion = 'rv-1' }) {
 </div>`;
 }
 
-function pagina({ configurado = true } = {}) {
-    const seed = JSON.stringify({ id: 1, creditoId: 5, creditoConfigurado: configurado });
+function pagina({ configurado = true, sinCredito = false } = {}) {
+    const seed = JSON.stringify({ id: 1, creditoId: sinCredito ? null : 5, creditoConfigurado: configurado });
     return `<!doctype html><html><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>
 <div id="venta-edit-page" data-venta-pasos data-paso-activo="entrega">
-  <form id="venta-form" data-credito-configurado="${configurado}">
+  <form id="venta-form" data-credito-configurado="${configurado}" data-credito-reservado="${!sinCredito}">
     <input type="hidden" name="RowVersion" value="rv-0">
     <input type="hidden" id="hdn-cliente-id" value="1">
-    <select id="select-tipo-pago" data-credito-personal-value="CP"><option value="CP" selected>Crédito Personal</option></select>
+    <select id="select-tipo-pago" data-credito-personal-value="CP"><option value="CP" selected>Crédito Personal</option><option value="0">Efectivo</option></select>
+    <p id="venta-credito-reservado" class="hidden"></p>
     <table><tbody id="tbody-detalles"><tr><td>producto</td></tr></tbody></table>
     <nav>
       <button type="button" data-step="productos">Productos y cliente</button>
@@ -122,7 +123,7 @@ function gate() {
  * Monta la página y el "servidor". `servidor` es mutable: cada test decide qué responde cada endpoint.
  * Registra las solicitudes en `calls`.
  */
-async function montar(page, { configurado = true, servidor = {} } = {}) {
+async function montar(page, { configurado = true, sinCredito = false, servidor = {} } = {}) {
     const calls = [];
     const s = {
         fragmentos: [fragmento({ configurado })],           // se consumen en orden; el último se repite
@@ -136,7 +137,7 @@ async function montar(page, { configurado = true, servidor = {} } = {}) {
     await page.route(`${ORIGIN}/**`, async (route) => {
         const url = new URL(route.request().url());
         const p = url.pathname;
-        if (p === '/') return route.fulfill({ contentType: 'text/html', body: pagina({ configurado }) });
+        if (p === '/') return route.fulfill({ contentType: 'text/html', body: pagina({ configurado, sinCredito }) });
         if (p.startsWith('/js/')) {
             return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(JS_DIR, p.slice(4)), 'utf8') });
         }
@@ -147,6 +148,7 @@ async function montar(page, { configurado = true, servidor = {} } = {}) {
             return route.fulfill({ contentType: 'text/html', body: typeof html === 'function' ? await html() : html });
         }
         if (p === '/Credito/ConfigurarVenta') return json(await s.confirmar(url));
+        if (p === '/Venta/EditAjax/1') return json({ success: true, ventaId: 1, creditoId: 5, rowVersion: 'rv-1' });
         if (p === '/Credito/SimularPlanVenta') return json(await s.simular(url));
         if (p === '/ContratoVentaCredito/Generar') return json(await s.generar());
         return route.fulfill({ status: 404, body: '' });
@@ -262,6 +264,26 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
         await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
         expect(await pasoDeshabilitado(page, 'revisar')).toBe(true);
         expect(await eventos()).not.toContain(true);
+    });
+
+    test('volver a otra forma de pago avisa que se libera el crédito reservado, también el que se reservó recién', async ({ page }) => {
+        const { calls } = await montar(page, { configurado: false, sinCredito: true, servidor: { fragmentos: [fragmento({ configurado: false })] } });
+        const medio = page.locator('#select-tipo-pago');
+        const aviso = page.locator('#venta-credito-reservado');
+        await irA(page, 'pago');
+        await medio.selectOption('0');
+        await expect(aviso, 'todavía no hay crédito').toBeHidden();
+
+        await medio.selectOption('CP');
+        await page.click('#btn-elegir-cuotas');
+        await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
+        expect(calls.map((c) => c.path)).toContain('/Venta/EditAjax/1');
+        await expect(aviso).toBeHidden();
+
+        await medio.selectOption('0');
+        await expect(aviso).toHaveText('Al guardar con esta forma de pago se libera el crédito reservado para esta venta.');
+        await medio.selectOption('CP');
+        await expect(aviso).toBeHidden();
     });
 
     test('"Confirmar crédito" solo marca configurado si el servidor lo confirma', async ({ page }) => {

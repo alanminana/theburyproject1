@@ -49,7 +49,7 @@
     let pasoActivo = root.dataset.pasoActivo || PASOS[0];
     let creditoConfigurado = ventaForm.dataset.creditoConfigurado === 'true';
     // La venta tiene un crédito reservado: con otra forma de pago, el servidor lo libera al guardar.
-    let creditoReservado = ventaForm.dataset.creditoReservado === 'true';
+    const creditoReservado = () => ventaForm.dataset.creditoReservado === 'true';
     const esperaAutorizacion = ventaForm.dataset.esperaAutorizacion === 'true';
     const avisoCreditoReservado = document.getElementById('venta-credito-reservado');
     // Las cuotas estaban guardadas y un cambio de productos, cliente o entrega las dejó sin efecto.
@@ -303,7 +303,7 @@
 
     function sincronizarConfirmacion() {
         const credito = requiereCredito();
-        const sueltaCredito = creditoReservado && !credito;
+        const sueltaCredito = creditoReservado() && !credito;
         if (avisoCreditoReservado && avisoCreditoReservado.classList.contains('hidden') === sueltaCredito) {
             avisoCreditoReservado.textContent = !sueltaCredito ? ''
                 : esperaAutorizacion ? 'Al guardar con esta forma de pago se libera el crédito reservado y ya no hace falta la autorización.'
@@ -514,7 +514,6 @@
         if (typeof event.detail?.configurado === 'boolean') {
             cuotasSinEfecto = !event.detail.configurado && !event.detail.origenEmbebido && (creditoConfigurado || cuotasSinEfecto);
             creditoConfigurado = event.detail.configurado;
-            creditoReservado ||= creditoConfigurado;
         }
         refreshCredito();
         refreshStepGating();

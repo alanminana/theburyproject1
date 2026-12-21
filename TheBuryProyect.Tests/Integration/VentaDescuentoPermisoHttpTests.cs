@@ -722,13 +722,15 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
 
     // D-06 + DESCUENTO-PERMISO-01: al volver a mostrar la venta para confirmar precios nuevos, el descuento guardado se sigue viendo
     // (el formulario lo había enviado en 0) y sigue sin poder cambiarse.
-    [Fact]
-    public async Task EditPost_SinPermisoDescuento_ConPrecioCambiado_PideConfirmacionConElDescuentoALaVista_YDespuesGuarda()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // «Elegir las cuotas» guardó la venta y renovó los Id de las líneas con la pantalla abierta
+    public async Task EditPost_SinPermisoDescuento_ConPrecioCambiado_PideConfirmacionConElDescuentoALaVista_YDespuesGuarda(bool lineaRenovada)
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await SeedCajaAbiertaAsync();
         var (ventaId, productoId, clienteId) = await SeedVentaConDescuentosConProductoAsync();
-        var lineaId = await LineaIdAsync(ventaId);
+        var lineaId = lineaRenovada ? int.MaxValue : await LineaIdAsync(ventaId);
         await ConContextoAsync(c => c.Productos.Where(p => p.Id == productoId)
             .ExecuteUpdateAsync(p => p.SetProperty(x => x.PrecioVenta, 2000m)));
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);

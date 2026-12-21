@@ -2570,13 +2570,22 @@ namespace TheBuryProject.Controllers
                 // Quien no puede cambiar los descuentos los envía en 0: se vuelven a mostrar los guardados.
                 if (viewModel.DescuentosSoloLectura || User?.PuedeAplicarDescuentos() != true)
                 {
-                    var descuentosPorLinea = await _context.VentaDetalles.AsNoTracking()
+                    var lineas = await _context.VentaDetalles.AsNoTracking()
                         .Where(d => d.VentaId == viewModel.Id && !d.IsDeleted)
-                        .ToDictionaryAsync(d => d.Id, d => d.Descuento);
+                        .OrderBy(d => d.Id)
+                        .Select(d => new { d.Id, d.ProductoId, d.Descuento })
+                        .ToListAsync();
+                    var usadas = viewModel.Detalles?.Select(d => d.Id).ToHashSet() ?? [];
                     viewModel.Descuento = guardada.Descuento;
                     ModelState.Remove(nameof(VentaViewModel.Descuento));
                     foreach (var detalle in viewModel.Detalles ?? [])
-                        detalle.Descuento = descuentosPorLinea.GetValueOrDefault(detalle.Id);
+                    {
+                        // Elegir las cuotas del crédito guarda la venta y renueva los Id de sus líneas: la que ya no está se reconoce
+                        // por el producto. Una línea nueva (Id 0) no tiene descuento.
+                        var linea = lineas.FirstOrDefault(l => l.Id == detalle.Id)
+                            ?? lineas.FirstOrDefault(l => detalle.Id > 0 && l.ProductoId == detalle.ProductoId && usadas.Add(l.Id));
+                        detalle.Descuento = linea?.Descuento ?? 0m;
+                    }
                 }
             }
 

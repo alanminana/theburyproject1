@@ -172,6 +172,7 @@
 
         ventaId = data.ventaId;
         creditoId = data.creditoId;
+        ventaForm.dataset.creditoReservado = 'true';   // venta-page-wizard.js avisa que se libera si se vuelve a otra forma de pago
 
         if (!esActualizacion) {
             // Recién se creó: a partir de acá el wizard sigue como si estuviera editando
