@@ -638,13 +638,6 @@
                                 <button type="button" id="btn-cargar-documentacion" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="modal-documentacion">Cargar documentación</button>
                             </div>
 
-                            <div id="panel-alerta-mora" role="alert" class="venta-credito__aviso hidden">
-                                <p id="alerta-mora-titulo" class="venta-credito__titulo">Tiene pagos atrasados</p>
-                                <p id="alerta-mora-texto"></p>
-                            </div>
-
-                            <div id="panel-motivos" class="hidden"><div id="lista-motivos" class="venta-credito"></div></div>
-
                             @* Excepción documental: solo con ventas.authorize; el servidor la vuelve a exigir con su motivo. *@
                             @if (User.TienePermiso("ventas", "authorize"))
                             {
@@ -658,7 +651,7 @@
                                             <label for="txt-excepcion-documental">¿Por qué se sigue sin la documentación?</label>
                                             <textarea asp-for="MotivoExcepcionDocumentalCreate" id="txt-excepcion-documental" class="input-erp" maxlength="500"
                                                       placeholder="Ej.: legajo en trámite, aprobado por gerencia"></textarea>
-                                            <p id="excepcion-alcance-nota" class="erp-campo__ayuda hidden">Vale solo para la documentación: lo demás que está marcado arriba sigue sin resolver.</p>
+                                            <p id="excepcion-alcance-nota" class="erp-campo__ayuda hidden">Vale solo para la documentación: lo demás sigue sin resolver.</p>
                                             <div class="venta-botones">
                                                 <button type="button" id="btn-confirmar-excepcion" class="btn-erp-primary btn-erp-sm">Aplicar la excepción</button>
                                                 <button type="button" id="btn-cancelar-excepcion" class="btn-erp-ghost btn-erp-sm">No aplicarla</button>
@@ -668,6 +661,13 @@
                                     </div>
                                 </div>
                             }
+
+                            <div id="panel-alerta-mora" role="alert" class="venta-credito__aviso hidden">
+                                <p id="alerta-mora-titulo" class="venta-credito__titulo">Tiene pagos atrasados</p>
+                                <p id="alerta-mora-texto"></p>
+                            </div>
+
+                            <div id="panel-motivos" class="hidden"><div id="lista-motivos" class="venta-credito"></div></div>
                         </div>
 
                         <div id="venta-credito-plan" class="venta-plan">
@@ -964,7 +964,6 @@
         @* Totales y resumen de origen: los escribe venta-create.js; venta-page-wizard.js los copia a los lugares visibles. *@
         <div class="hidden" aria-hidden="true">
             <span id="hero-cliente"></span>
-            <span id="hero-detalles-count">0 productos</span>
             <span id="hero-tipo-pago"></span>
             <span id="total-subtotal" data-side-subtotal>$0,00</span>
             <span id="total-descuento" data-side-descuento>-$0,00</span>

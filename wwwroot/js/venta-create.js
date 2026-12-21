@@ -162,7 +162,6 @@
     const btnImprimirBorrador = $('#btn-imprimir-borrador');
     const btnIrDocumentacion = $('#btn-ir-documentacion');
     const heroCliente = $('#hero-cliente');
-    const heroDetallesCount = $('#hero-detalles-count');
     const heroTipoPago = $('#hero-tipo-pago');
 
     // Totals
@@ -418,14 +417,8 @@
     }
 
     function actualizarResumenOperacion() {
-        const cantidadItems = detalles.reduce((acc, d) => acc + d.cantidad, 0);
-        const detalleTexto = cantidadItems === 1 ? '1 producto' : `${cantidadItems} productos`;
         const tipoPagoTexto = selectTipoPago?.selectedOptions?.[0]?.textContent?.trim() || 'Sin definir';
         if (selectTipoPago?.value === TIPO_PAGO.NotaCredito) actualizarAvisoNotaCredito();
-
-        if (heroDetallesCount) {
-            heroDetallesCount.textContent = detalleTexto;
-        }
 
         if (heroTipoPago) {
             heroTipoPago.textContent = tipoPagoTexto;

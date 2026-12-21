@@ -3,101 +3,97 @@ using System.Text.RegularExpressions;
 namespace TheBuryProject.Tests.Unit;
 
 /// <summary>
-/// Decisión del dueño (PR #73): la barra superior de pasos del wizard de Venta permanece OCULTA y el usuario
-/// navega con controles visibles. Estos contratos fijan las dos mitades: la barra sigue oculta (el DOM se conserva
-/// porque el JS sincroniza estado sobre los tabs) y existen los controles que la reemplazan, sin los cuales
-/// Cotizar -> Cliente (Create) y volver a un paso completado quedaban inaccesibles.
+/// Navegación de «Completar o editar una venta»: indicador de cuatro pasos a la vista, «Volver» y «Continuar» siempre en el mismo
+/// lugar y con el mismo significado, foco en el título del paso y avisos sobre los botones.
 /// </summary>
 public class VentaWizardNavegacionVisibleContractTests
 {
     [Fact]
-    public void BarraDePasos_PermaneceOcultaPorCss_PeroConservaSuDom()
-    {
-        var css = Read("wwwroot", "css", "venta-page-wizard.css");
-        Assert.Matches(
-            new Regex(@":is\(#venta-create-page, #venta-edit-page\) \.vm-hero__steps \{\s*display: none !important;\s*\}", RegexOptions.CultureInvariant),
-            css);
-
-        var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
-        Assert.Contains("class=\"vm-hero__steps", parcial);
-        Assert.Contains("role=\"tablist\"", parcial);
-        Assert.Contains("id=\"step-btn-cliente\"", parcial);
-    }
-
-    [Fact]
-    public void PasoAnterior_ExisteEnElHero_ComienzaOcultoYSeApagaEnElPrimerPaso()
+    public void IndicadorDePasos_EstaALaVista_YNoQuedaNadaDeLaBarraVieja()
     {
         var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
-        var boton = Regex.Match(parcial, @"<button[^>]*data-wizard-back[^>]*>", RegexOptions.Singleline);
-        Assert.True(boton.Success, "Falta el botón 'Paso anterior' (data-wizard-back).");
-        Assert.Contains("hidden", boton.Value);
-        Assert.Contains("Paso anterior", parcial);
-
         var css = Read("wwwroot", "css", "venta-page-wizard.css");
-        Assert.Contains("[data-wizard-back][hidden]", css);
-
         var js = Read("wwwroot", "js", "venta-page-wizard.js");
-        Assert.Contains("function retroceder()", js);
-        Assert.Contains("querySelectorAll('[data-wizard-back]')", js);
-        // El primer paso visible (Cotizar en Create, Cliente en Edit) no tiene "anterior".
-        Assert.Contains("const esPrimerPaso = pasosVisibles()[0]?.getAttribute('data-step') === step;", js);
-        // El hero no es sticky: el botón se coloca al comienzo del panel activo para que quede a la vista.
-        Assert.Contains("panelActivo.prepend(button);", js);
-        Assert.DoesNotContain("vm-hero__back", parcial);
+
+        Assert.Contains("<nav class=\"venta-pasos\" aria-label=\"Pasos de la venta\">", parcial);
+        Assert.DoesNotMatch(@"\.venta-pasos\s*\{[^}]*display:\s*none", css);
+        foreach (var archivo in new[] { parcial, css, js })
+        {
+            Assert.DoesNotContain("vm-hero__steps", archivo);
+            Assert.DoesNotContain("step-btn-", archivo);
+            Assert.DoesNotContain("role=\"tab", archivo);
+        }
     }
 
     [Fact]
-    public void SiguienteDeCotizar_SoloExisteEnCreate_JuntoAlPanelCotizar()
+    public void Volver_TieneSuBotonEnLaBarra_YSeApagaEnElPrimerPaso()
     {
-        // Ajuste del 2026-12-20: la barra va después del panel (no adentro, porque el panel es contenedor de consultas y la
-        // anclaría a sí mismo), pero sigue dentro del mismo @if (pasoCotizar): solo existe en Create.
         var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
-        var bloqueCotizar = Regex.Match(
-            parcial,
-            @"@if \(pasoCotizar\)\s*\{\s*<section id=""step-panel-cotizar"".*?</section>(?<despues>.*?)\n\s*\}",
-            RegexOptions.Singleline);
-        Assert.True(bloqueCotizar.Success, "No se encontró el panel Cotizar condicionado a Create.");
-        var despues = bloqueCotizar.Groups["despues"].Value;
-        Assert.Contains("class=\"vm-cotizar-nav", despues);
-        Assert.Contains("data-wizard-next", despues);
-        Assert.Contains("Siguiente: Cliente", despues);
+        var js = Read("wwwroot", "js", "venta-page-wizard.js");
+
+        Assert.Matches(@"<button type=""button""[^>]*data-wizard-back>Volver</button>", parcial);
+        Assert.Contains("btnVolver.hidden = pasoActivo === PASOS[0];", js);
+        Assert.Contains("const anterior = PASOS[PASOS.indexOf(pasoActivo) - 1];", js);
+    }
+
+    [Fact]
+    public void Continuar_NoCambiaDeTexto_YEnRevisarDejaSuLugarALaAccionFinal()
+    {
+        var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
+        var js = Read("wwwroot", "js", "venta-page-wizard.js");
+
+        Assert.Matches(@"<button type=""button""[^>]*data-wizard-next>Continuar</button>", parcial);
         Assert.Single(Regex.Matches(parcial, "data-wizard-next"));
-
-        // Franja fija al pie de la columna solo en Cotizar, con su alto reservado para no tapar el contenido.
-        var css = Read("wwwroot", "css", "venta-page-wizard.css");
-        Assert.Matches(new Regex(@"#main-content:has\(#venta-create-page\[data-paso-activo=""cotizar""\]\) \{\s*margin-bottom: var\(--vm-cotizar-nav-alto\);\s*\}", RegexOptions.CultureInvariant), css);
-        Assert.Matches(new Regex(@"#venta-create-page:not\(\[data-paso-activo=""cotizar""\]\) \.vm-cotizar-nav \{\s*display: none;\s*\}", RegexOptions.CultureInvariant), css);
+        Assert.DoesNotContain("btnContinuar.textContent", js);
+        Assert.Contains("btnContinuar.hidden = enRevisar;", js);
+        Assert.Contains("btnConfirmar.hidden = !enRevisar;", js);
     }
 
     [Fact]
-    public void ElFoco_AcompañaAlPanel_PorqueLosTabsOcultosNoPuedenRecibirlo()
+    public void ElFoco_VaAlTituloDelPaso_AlCambiar_YNoAlCargar()
     {
         var js = Read("wwwroot", "js", "venta-page-wizard.js");
-        Assert.Contains("function enfocarPaso(step)", js);
-        Assert.Contains("tab.offsetParent !== null", js);
-        Assert.Contains("setAttribute('tabindex', '-1')", js);
-        // avanzar() y retroceder() pasan por enfocarPaso en lugar de enfocar el tab oculto.
-        Assert.DoesNotContain("siguiente.focus({ preventScroll: true })", js);
-        Assert.Equal(2, Regex.Matches(js, @"enfocarPaso\(step\);").Count);
+
+        Assert.Contains("document.getElementById(`paso-${paso}-titulo`)?.focus({ preventScroll: true });", js);
+        // El paso inicial se anuncia sin mover el foco ni el desplazamiento.
+        Assert.Matches(@"if \(inicial\) return;\s*const enfocar", js);
+        Assert.Contains("setActiveStep(pasoActivo, { inicial: true });", js);
     }
 
     [Fact]
-    public void EnterSobreLosControlesDePaso_NoLoCapturaElAtajoGlobalDeAvance()
+    public void Continuar_ConDatosPendientes_NoAvanza_LosMarcaYLlevaElFoco()
     {
-        // Sin esta exclusión, Enter sobre "Paso anterior" ejecutaba avanzar() (el atajo global del formulario).
         var js = Read("wwwroot", "js", "venta-page-wizard.js");
-        Assert.Contains("closest('[data-wizard-back], [data-wizard-next]')", js);
-        var atajo = js.IndexOf("ventaForm?.addEventListener('keydown'", StringComparison.Ordinal);
-        var exclusion = js.IndexOf("closest('[data-wizard-back], [data-wizard-next]')", StringComparison.Ordinal);
-        var avance = js.IndexOf("avanzar();", atajo, StringComparison.Ordinal);
-        Assert.True(atajo >= 0 && exclusion > atajo && exclusion < avance, "La exclusión debe estar dentro del atajo, antes de avanzar().");
+
+        Assert.Contains("if (llevarALoQueFalta(PASOS.slice(0, indice + 1).reverse()) || !PASOS[indice + 1]) return;", js);
+        Assert.Contains("lista.filter((f) => !f.suelto).forEach((f) => marcarCampo(f.campo, f.mensaje));", js);
+        Assert.Contains("irAlCampo(lista[0].campo);", js);
+        // El mensaje del campo queda enlazado para lectores de pantalla.
+        Assert.Contains("campo.setAttribute('aria-invalid', 'true');", js);
+        Assert.Contains("aria-describedby", js);
     }
 
     [Fact]
-    public void AvanceBloqueadoSinCampoDestino_TraeElAvisoALaVista()
+    public void UnPasoSoloSeAbreSiLosAnterioresEstanCompletos_YVolverSiempreSePuede()
     {
         var js = Read("wwwroot", "js", "venta-page-wizard.js");
-        Assert.Contains("if (!requisito) alerta?.scrollIntoView({ behavior: 'smooth', block: 'center' });", js);
+
+        Assert.Contains("boton.disabled = i > indiceActivo && !anterioresCompletos;", js);
+        Assert.Contains("boton.setAttribute('aria-current', 'step');", js);
+        Assert.Contains("boton.toggleAttribute('data-completo', hecho);", js);
+    }
+
+    [Fact]
+    public void RechazoDelServidor_LlevaCadaMensajeAlCampoConElQueSeCorrige()
+    {
+        var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
+        var js = Read("wwwroot", "js", "venta-page-wizard.js");
+
+        Assert.Matches(@"id=""banner-errores""[^>]*role=""alert"" tabindex=""-1""", parcial);
+        Assert.Contains("<li data-campo=\"@error.Campo\">@error.Mensaje</li>", parcial);
+        Assert.Contains("function enlazarErroresDelServidor()", js);
+        Assert.Contains("ClienteId: 'input-buscar-cliente'", js);
+        Assert.Contains("banner.focus();", js);
     }
 
     private static string Read(params string[] parts) =>

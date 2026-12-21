@@ -55,7 +55,7 @@ public class VentaEditUiContractTests
 
         Assert.Contains("id=\"revision-credito-personal\"", view);
         Assert.Contains("id=\"revision-credito-contrato-slot\"", view);
-        Assert.Contains("data-rev-credito-elegibilidad", view);
+        Assert.Contains("id=\"rev-credito-cuota\"", view);
     }
 
     [Fact]

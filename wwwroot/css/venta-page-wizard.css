@@ -391,9 +391,16 @@
     white-space: nowrap;
 }
 
-.venta-producto-opcion__stock[data-estado-stock="sin"] {
+.venta-producto-opcion__badge {
     font-weight: 600;
+}
+
+[data-estado-stock="sin-stock"] .venta-producto-opcion__badge {
     color: var(--pal-danger-300);
+}
+
+[data-estado-stock="stock-bajo"] .venta-producto-opcion__badge {
+    color: var(--pal-warning-300);
 }
 
 .venta-elegido {

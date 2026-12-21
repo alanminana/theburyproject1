@@ -382,23 +382,33 @@ public class VentaIdempotenciaHttpTests : IClassFixture<CustomWebApplicationFact
     }
 
     [Fact]
-    public async Task FormularioDeAlta_EmiteUnaClaveNuevaPorCadaApertura()
+    public async Task AltaDevueltaConErrores_ConservaSuClave_YCorregidaCreaUnaSolaVenta()
     {
+        // El alta por formulario vuelve a la pantalla cuando el servidor la rechaza: la clave es la misma que se envió, así que
+        // corregir y reenviar (aun dos veces) sigue siendo una sola operación.
+        var (clienteId, productoId) = await SeedAsync();
         var client = _factory.CreateAuthenticatedClient();
-        string Clave(string html)
-        {
-            var m = Regex.Match(html, "name=\"IdempotencyKey\"[^>]*value=\"([0-9a-fA-F-]{36})\"");
-            if (!m.Success)
-                m = Regex.Match(html, "value=\"([0-9a-fA-F-]{36})\"[^>]*name=\"IdempotencyKey\"");
-            Assert.True(m.Success, "El formulario de alta no trae el campo IdempotencyKey.");
-            return m.Groups[1].Value;
-        }
+        var token = await TokenAsync(client);
+        var clave = Guid.NewGuid();
+        var form = Form(clienteId, productoId, clave);
+        form["__RequestVerificationToken"] = token;
+        form["Estado"] = ((int)EstadoVenta.Presupuesto).ToString();
+        var sinProductos = form.Where(c => !c.Key.StartsWith("Detalles", StringComparison.Ordinal)).ToDictionary(c => c.Key, c => c.Value);
 
-        var uno = Clave(await (await client.GetAsync("/Venta/Create")).Content.ReadAsStringAsync());
-        var dos = Clave(await (await client.GetAsync("/Venta/Create")).Content.ReadAsStringAsync());
+        var rechazo = await client.PostAsync("/Venta/Create", new FormUrlEncodedContent(sinProductos));
+        var html = await rechazo.Content.ReadAsStringAsync();
 
-        Assert.NotEqual(Guid.Empty, Guid.Parse(uno));
-        Assert.NotEqual(uno, dos);
+        Assert.Equal(HttpStatusCode.OK, rechazo.StatusCode);
+        Assert.Empty(await VentasDeAsync(clienteId));
+        var campo = Regex.Match(html, "<input[^>]*name=\"IdempotencyKey\"[^>]*>").Value;
+        Assert.Contains($"value=\"{clave}\"", campo, StringComparison.OrdinalIgnoreCase);
+
+        var creada = await client.PostAsync("/Venta/Create", new FormUrlEncodedContent(form));
+        var repetida = await client.PostAsync("/Venta/Create", new FormUrlEncodedContent(form));
+
+        Assert.Equal(HttpStatusCode.Redirect, creada.StatusCode);
+        Assert.Equal(creada.Headers.Location, repetida.Headers.Location);
+        Assert.Equal(clave, Assert.Single(await VentasDeAsync(clienteId)).IdempotencyKey);
     }
 
     [Fact]
