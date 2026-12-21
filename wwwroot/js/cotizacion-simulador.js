@@ -397,6 +397,12 @@
     async function listoPara(requisitos) {
         clearFeedback();
         renderBloqueos([]);
+        // Una cantidad mal escrita se rechaza al salir del campo, o sea, al tocar este botón: se vuelve a ella en vez de seguir con la anterior.
+        const rechazada = !state.ultimaSimulacion && els.productosTbody?.querySelector('[data-cotizacion-cantidad-index][aria-describedby]');
+        if (rechazada) {
+            rechazada.focus();
+            return false;
+        }
         if (state.productos.length > 0) {
             if (!state.ultimaSimulacion) await simular();
             if (!state.ultimaSimulacion) return false;
@@ -736,6 +742,8 @@
         if (!opciones.length) {
             const aviso = document.createElement('p');
             aviso.className = 'cotz-nota';
+            aviso.setAttribute('role', 'option');
+            aviso.setAttribute('aria-disabled', 'true');
             aviso.textContent = vacio;
             opciones = [aviso];
         }
@@ -748,6 +756,7 @@
         const boton = document.createElement('button');
         boton.type = 'button';
         boton.className = 'dropdown-item';
+        boton.setAttribute('role', 'option');
         boton.innerHTML = html;
         boton.addEventListener('click', alElegir);
         return boton;
@@ -756,7 +765,7 @@
     async function buscarProductos() {
         const term = els.productoBuscar?.value?.trim() || '';
         if (term.length < 2) {
-            hide(els.productosDropdown);
+            cerrarLista(els.productoBuscar, els.productosDropdown);
             return;
         }
 
@@ -867,7 +876,7 @@
     async function buscarClientes() {
         const term = els.clienteBuscar?.value?.trim() || '';
         if (term.length < 2) {
-            hide(els.clientesDropdown);
+            cerrarLista(els.clienteBuscar, els.clientesDropdown);
             return;
         }
 

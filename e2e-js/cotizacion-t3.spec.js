@@ -181,7 +181,7 @@ test('cancelar cotización: motivo vacío marcado; con respuesta demorada un sol
     expect(contar('/api/cancelar')).toBe(1);
 });
 
-// Cotizador: modal «Confirmar venta a crédito» (marcado real de _CotizadorForm) con cotizacion-simulador-ui.js.
+// Cotizador: diálogo «Venta con crédito personal» (marcado real de _CotizadorForm) con cotizacion-simulador-ui.js.
 const COTIZADOR = leer('Views/Cotizacion/_CotizadorForm.cshtml');
 const MODAL_CREDITO = (/<div id="modal-confirmar-credito"[\s\S]*?(?=<!-- =+ MODAL: QUITAR PRODUCTO)/.exec(COTIZADOR)?.[0] ?? '')
     .replace(/@\*[\s\S]*?\*@/g, '').replace(/\s*else\s*\{[\s\S]*?<\/span>\s*\}/, '')
@@ -195,7 +195,7 @@ async function montarCredito(page) {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/cotizacion-simulador-ui.js') });
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><style>.hidden{display:none}</style></head><body>
-<div data-cotizacion-simulador><button type="button" id="cotizacion-continuar">Confirmar Mi Venta</button></div>${MODAL_CREDITO}
+<div data-cotizacion-simulador><button type="button" id="cotizacion-continuar">Cobrar ahora</button></div>${MODAL_CREDITO}
 <dialog id="encima"><button type="button">Cancelar datos</button></dialog><script src="/ui.js"></script></body></html>` });
     });
     await page.goto(`${ORIGIN}/cotizador`);
@@ -266,7 +266,7 @@ async function montarCarrito(page) {
         if (pathname === '/api/cotizacion/simular') return route.fulfill({ json: { exitoso: true, subtotal: 180000, totalBase: 179998.5, productos: [], opcionesPago: [] } });
         if (pathname === '/api/cotizacion/guardar') guardadas.push(route.request().postDataJSON());
         if (pathname !== '/cotizador') return route.fulfill({ json: {} });
-        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/css/cotizacion-simulador.css"><style>.hidden{display:none!important}</style></head><body>
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/css/cotizacion-simulador.css"><style>.hidden{display:none!important}#cotizacion-guardar{position:fixed;right:0;bottom:0}</style></head><body>
 <div class="cotz-app" data-cotizacion-simulador data-puede-descuentos="true" data-puede-facturar="true"><label><input type="checkbox" id="cotizacion-facturar"> Facturar al confirmar</label>
 <details><summary>Condiciones</summary><input data-rule="monto" id="cotizacion-anticipo" aria-label="Anticipo" type="number" min="0" step="0.01" value="0"></details><input id="cotizacion-servicios-json" type="hidden" value='[{"tipo":11,"nombre":"Armado N.º 1","precio":8500,"envio":false}]'>
 <input id="cotizacion-producto-buscar"><div id="cotizacion-productos-dropdown" class="hidden"></div>
@@ -281,7 +281,7 @@ async function montarCarrito(page) {
     });
     const agregar = async (n) => {
         await page.fill('#cotizacion-producto-buscar', `Producto ${n}`);
-        await page.locator('.cotz-producto-opcion').filter({ hasText: `Producto ${n}` }).click();
+        await page.getByRole('option', { name: `Producto ${n}` }).click();
     };
     await agregar(1);
     const fila = (nombre) => page.locator('.cart-row').filter({ hasText: nombre });
@@ -424,7 +424,7 @@ for (const idioma of ['es-AR', 'en-US']) {
         test.afterEach(() => navegador.close());
 
         test('"9,5" unidades se rechaza al salir y vuelve la cantidad anterior', async () => {
-            const { errores, simuladas, fila, cantidad, teclear, subtotal } = await montarCantidad(page);
+            const { errores, guardadas, simuladas, fila, cantidad, teclear, subtotal } = await montarCantidad(page);
             await teclear('2');
             await page.keyboard.press('Tab');
             await expect.poll(() => simuladas.at(-1)).toBe(2);
@@ -435,7 +435,10 @@ for (const idioma of ['es-AR', 'en-US']) {
             expect(Number(await cantidad.inputValue())).toBe(9.5);
             await expect(cantidad).toBeFocused();
             await expect(subtotal).toHaveText('—');
-            await expect(page.locator('#cotizacion-guardar')).toBeDisabled();
+
+            // Guardar sin salir antes del campo no sigue con la cantidad anterior: vuelve a la que se rechazó.
+            await page.locator('#cotizacion-guardar').click();
+            await expect(cantidad).toBeFocused();
 
             await page.keyboard.press('Tab');
             await expect(fila.getByRole('alert')).toHaveText('Ingresá una cantidad entera mayor que cero.');
@@ -444,6 +447,7 @@ for (const idioma of ['es-AR', 'en-US']) {
             await expect(subtotal).toContainText('180.000,00');
             await expect(fila.getByRole('button', { name: 'Sumar' })).toBeFocused();
             await expect.poll(() => simuladas).toEqual([2]);
+            expect(guardadas).toEqual([]);
 
             await teclear('3');
             await expect(fila.getByRole('alert')).toHaveCount(0);
@@ -465,7 +469,7 @@ test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al 
         if (pathname === '/ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/cotizacion-simulador-ui.js') });
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>
 <div data-cotizacion-simulador><input id="cotizacion-producto-buscar"><button type="button" data-cotizacion-eliminar-index="0">Quitar A</button>
-<button type="button" data-cotizacion-eliminar-index="1">Quitar B</button><button type="button" id="cotizacion-continuar">Confirmar Mi Venta</button></div>${MODAL_QUITAR}
+<button type="button" data-cotizacion-eliminar-index="1">Quitar B</button><button type="button" id="cotizacion-continuar">Cobrar ahora</button></div>${MODAL_QUITAR}
 <div id="modal-confirmar-venta" class="hidden" role="dialog"><button type="button" id="cotizacion-confirmar-cancelar">Cancelar</button></div>
 <div id="modal-facturar-config" class="hidden" role="dialog">${REGION_ALICUOTAS}IVA</div><select id="tipo-factura"><option>B</option></select><button type="button" id="cotizacion-facturar-guardar">Guardar configuración</button></div><a href="#fuera">Después</a><script src="/ui.js"></script></body></html>` });
     });
@@ -477,7 +481,7 @@ test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al 
         document.getElementById('cotizacion-quitar-confirm')?.addEventListener('click', () => { w.__fila.remove(); w.closeModal('modal-quitar-producto'); });
     });
     const modal = page.locator('#modal-quitar-producto');
-    const cancelar = modal.getByRole('button', { name: 'Cancelar' });
+    const cancelar = modal.getByRole('button', { name: 'Dejarlo' });
     const confirmarQuitar = page.locator('#cotizacion-quitar-confirm');
     const quitar = (n) => page.getByRole('button', { name: `Quitar ${n}` });
 
@@ -504,7 +508,7 @@ test('diálogos del cotizador: el foco entra, Tab no sale y al cerrar vuelve al 
     await confirmarQuitar.press('Enter');
     await expect(page.locator('#cotizacion-producto-buscar')).toBeFocused();
 
-    // «Confirmar Mi Venta» se deshabilita durante la consulta previa: al abrir el diálogo ya no tiene el foco, pero ahí vuelve.
+    // «Cobrar ahora» se deshabilita durante la consulta previa: al abrir el diálogo ya no tiene el foco, pero ahí vuelve.
     await page.evaluate(() => { /** @type {HTMLElement} */ (document.activeElement).blur(); /** @type {any} */ (window).openModal('modal-confirmar-venta'); });
     await expect(page.locator('#cotizacion-confirmar-cancelar')).toBeFocused();
     await page.keyboard.press('Escape');
