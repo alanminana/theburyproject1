@@ -161,7 +161,7 @@ test.describe('Sin ventas.discount', () => {
 
             await expect(page.locator('#venta-form')).toHaveAttribute('data-puede-descuentos', 'false');
             await expect(page.locator('#txt-descuento-item')).toHaveCount(0);
-            await expect(page.locator('[data-rev-descuento]')).toHaveCount(0);
+            await expect(page.locator('[data-rev-descuento]')).toBeHidden();
             await expect(page.locator('.venta-detalle thead th', { hasText: 'Descuento' })).toHaveCount(0);
             await expect(page.locator('#tbody-detalles td[data-col="descuento"]')).toHaveCount(0);
             await expect(page.locator('#tbody-detalles')).not.toContainText('%');
@@ -221,7 +221,7 @@ test.describe('Sin ventas.discount', () => {
         }
     });
 
-    test('Edit de una venta con descuentos: totales reales, sin controles ni porcentaje en el navegador', async ({ browser, baseURL, viewport }, testInfo) => {
+    test('Edit de una venta con descuentos: se ven en solo lectura, sin controles, y los totales son los reales', async ({ browser, baseURL, viewport }, testInfo) => {
         exigirOOmitir(!VENTA_ID || !VENTA_TOTAL, 'Definí E2E_VENTA_CON_DESCUENTO_ID y E2E_VENTA_CON_DESCUENTO_TOTAL.');
         const { context, page } = await contextoSinPermiso(browser, baseURL, viewport);
         try {
@@ -229,19 +229,26 @@ test.describe('Sin ventas.discount', () => {
             await page.goto(`/Venta/Edit/${VENTA_ID}`, { waitUntil: 'domcontentloaded' });
             await expect(page.locator('#venta-form')).toHaveAttribute('data-puede-descuentos', 'false');
             await expect(page.locator('#txt-descuento-item')).toHaveCount(0);
-            expect(Number(await page.locator('#hdn-descuento').inputValue())).toBe(0);   // el general persistido no viaja en el HTML (el JS lo reescribe como 0.00)
+            await expect(page.locator('#txt-descuento-general')).toHaveCount(0);
+            expect(Number(await page.locator('#hdn-descuento').inputValue())).toBe(0);   // 0 = «sin cambios»: lo repone el servidor
 
             const seed = await page.evaluate(() => window.ventaInicial);
-            expect(seed.detalles.every((d) => d.descuento === 0)).toBeTruthy();           // el porcentaje persistido no llega al navegador
+            expect(seed.detalles[0].descuento).toBeGreaterThan(0);
             expect(seed.detalles.every((d) => Number.isInteger(d.lineaId) && d.lineaId > 0)).toBeTruthy();
             expect(seed.id).toBe(Number(VENTA_ID));
 
-            // El preview (con ventaId + lineaId) devuelve el total real aunque el navegador no conozca el descuento.
+            // El descuento de la línea se ve en la tabla, sin campo para cambiarlo.
+            await irAlPaso(page, 'productos');
+            const descuentoDeLinea = page.locator('#tbody-detalles td[data-col="descuento"]').first();
+            await expect(descuentoDeLinea).toHaveText(`${seed.detalles[0].descuento}%`);
+            await expect(descuentoDeLinea.locator('input, button, select')).toHaveCount(0);
+            await expect(page.locator('[data-descuentos-solo-lectura]')).toContainText('tu usuario no puede cambiarlos');
+
             await irAlPaso(page, 'revisar');
             const entero = Math.trunc(Number(VENTA_TOTAL)).toString();
             const miles = entero.length > 3 ? `${entero.slice(0, -3)}[.\\s]?${entero.slice(-3)}` : entero;
             await expect(page.locator('#venta-resumen-total')).toHaveText(new RegExp(`\\$\\s?${miles},00`), { timeout: 15_000 });
-            await expect(page.locator('[data-rev-descuento]')).toHaveCount(0);
+            await expect(page.locator('[data-rev-items]')).toContainText('% de descuento');
             await page.screenshot({ path: testInfo.outputPath('sin-permiso-edit-revision.png'), fullPage: true });
 
             expect(issues.pageerror).toEqual([]);
@@ -269,18 +276,18 @@ test.describe('Sin ventas.discount', () => {
             await expect(page.locator('#detalle-cantidad-error-0')).toContainText('agregá el producto otra vez');
             await expect(cantidad).toHaveValue(valorOriginal);
 
-            // Guardar sin confirmar: el POST no trae descuentos y el servidor conserva los persistidos.
+            // Guardar sin confirmar: el POST no envía los descuentos y el servidor conserva los persistidos.
             const posts = [];
             page.on('request', (r) => { if (r.method() === 'POST' && /\/Venta\/Edit\//i.test(r.url())) posts.push(r.postData() ?? ''); });
             await irAlPaso(page, 'revisar');
             await page.locator('#btn-guardar-sin-confirmar').click();
 
             // D-06: la línea se guardó a $1.000 y el producto vale hoy otro precio. No se guarda sin confirmarlo, y la
-            // pantalla que vuelve a mostrarse sigue sin recibir el descuento guardado.
+            // pantalla que vuelve a mostrarse sigue mostrando el descuento guardado.
             const dialogo = page.locator('#venta-importes-dialog');
             await expect(dialogo).toBeVisible({ timeout: 20_000 });
             await expect(dialogo.locator('tbody')).toContainText('1.000,00');
-            expect(await page.evaluate(() => window.ventaInicial.detalles.every((d) => d.descuento === 0))).toBeTruthy();
+            expect(await page.evaluate(() => window.ventaInicial.detalles[0].descuento)).toBe(descuentoAntes);
             expect(Number(await page.locator('#hdn-descuento').inputValue())).toBe(0);
             await dialogo.getByRole('button', { name: 'Aceptar los importes nuevos' }).click();
             await irAlPaso(page, 'revisar');

@@ -44,6 +44,13 @@ public class ListadoVentasTests
     public void PorConfirmar_ReuneTodoLoEmpezadoSinConfirmar(EstadoVenta estado, bool esperado) =>
         Assert.Equal(esperado, ListadoVentas.Pertenece(new VentaViewModel { Estado = estado }, VistaVentas.PorConfirmar));
 
+    // Las canceladas antes de que la cancelación cerrara su autorización conservan el estado pendiente en la base.
+    [Fact]
+    public void PorAutorizar_NoIncluyeUnaVentaCancelada() =>
+        Assert.False(ListadoVentas.Pertenece(
+            new VentaViewModel { Estado = EstadoVenta.Cancelada, EstadoAutorizacion = EstadoAutorizacionVenta.PendienteAutorizacion },
+            VistaVentas.PorAutorizar));
+
     [Theory]
     [InlineData(VistaVentas.PorAutorizar, new[] { 2 })]
     [InlineData(VistaVentas.PorConfirmar, new[] { 2 })]

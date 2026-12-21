@@ -22,8 +22,6 @@
         preparar: (bool?)ViewBag.PuedePrepararVentas ?? puedeOperarVentas,
         // Fase 4.9: editar ESTA venta (ventas.update, o ventas.editdraft si es un borrador propio) lo decide el servidor.
         editarEsta: (bool?)ViewBag.PuedeEditarEstaVenta ?? User.TienePermiso("ventas", "update"));
-    // DESCUENTO-PERMISO-01: sin ventas.discount no se muestran los descuentos; los importes finales siguen reales.
-    var puedeDescuentos = permisos.Descuentos;
 
     // Lo ya recibido en dólares se muestra siempre; recibir más exige la caja en dólares disponible.
     var recepcionesDolares = await CajaDolares.ObtenerRecepcionesAsync(Model.Id, null);
@@ -81,7 +79,7 @@
 
     // ---------------------------------------------------------------- Importes (los calcula el servidor)
     // Columnas de descuento: solo si alguna línea lo tiene.
-    var hayDescuentosEnDetalle = puedeDescuentos && detalles.Any(d => d.Descuento > 0 || d.DescuentoGeneralProrrateado > 0);
+    var hayDescuentosEnDetalle = detalles.Any(d => d.Descuento > 0 || d.DescuentoGeneralProrrateado > 0);
     var hayPagosPorProducto = detalles.Any(d => d.TipoPago.HasValue);
     var recargoDebitoAplicado = Model.RecargoDebitoAplicado;
     var datosTarjeta = Model.DatosTarjeta;
@@ -105,7 +103,7 @@
     // Con servicios, el recargo va una sola vez con su importe; el renglón del plan indica solo el porcentaje.
     var recargoYaEnDesglose = hayServiciosIncluidos && Model.RecargoFormaPago > 0m;
     // El descuento general prorrateado ya está restado en el importe de cada producto: se informa, no se vuelve a restar.
-    var descuentoGeneral = puedeDescuentos ? Model.Descuento : 0m;
+    var descuentoGeneral = Model.Descuento;
     // Sin nada que sume o reste, los productos ya dicen el total: no se agrega un desglose de un solo renglón.
     var hayDesglose = hayServiciosIncluidos || tieneEnvioACobrar || (descuentoGeneral > 0 && !descuentoYaRestado)
         || recargoDebitoAplicado > 0 || ajustePlanMonto.HasValue;
@@ -991,6 +989,17 @@
                     <li>
                         <strong>Crédito configurado</strong>
                         <span>@Model.FechaConfiguracionCredito.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</span>
+                    </li>
+                }
+                @if (Model.FechaSolicitudAutorizacion.HasValue && Model.EstadoAutorizacion == EstadoAutorizacionVenta.NoRequiere)
+                {
+                    <li>
+                        <strong>Se pidió autorización y ya no hizo falta</strong>
+                        <span>@Model.FechaSolicitudAutorizacion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</span>
+                        @if (Model.RazonesAutorizacion.Any())
+                        {
+                            <p>@string.Join(" · ", Model.RazonesAutorizacion.Select(r => r.TipoDisplay))</p>
+                        }
                     </li>
                 }
                 @if (Model.FechaConfirmacion.HasValue)

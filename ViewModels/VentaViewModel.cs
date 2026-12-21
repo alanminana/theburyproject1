@@ -120,8 +120,8 @@ namespace TheBuryProject.ViewModels
         [DisplayFormat(DataFormatString = "{0:C2}")]
         public decimal Descuento { get; set; }
 
-        /// <summary>El formulario se dibujó sin los descuentos (sin ventas.discount): los que tenga la venta se conservan al guardar.</summary>
-        public bool DescuentosNoMostrados { get; set; }
+        /// <summary>El formulario mostró los descuentos en solo lectura (sin ventas.discount): los que tenga la venta se conservan al guardar.</summary>
+        public bool DescuentosSoloLectura { get; set; }
 
         [Display(Name = "IVA")]
         [DisplayFormat(DataFormatString = "{0:C2}")]
@@ -396,7 +396,8 @@ namespace TheBuryProject.ViewModels
 
         public bool PuedeCancelar => Estado != EstadoVenta.Cancelada;
 
-        public bool PuedeAutorizar => EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion;
+        // Una venta cancelada antes de que la cancelación cerrara su autorización conserva el estado pendiente: ya no hay qué autorizar.
+        public bool PuedeAutorizar => EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion && Estado != EstadoVenta.Cancelada;
 
         public bool PuedeCrearDevolucion =>
             Estado == EstadoVenta.Confirmada || Estado == EstadoVenta.Facturada || Estado == EstadoVenta.Entregada;

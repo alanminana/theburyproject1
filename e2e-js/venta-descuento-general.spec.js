@@ -17,23 +17,23 @@ const js = (/** @type {string} */ nombre) => path.join(__dirname, '..', 'wwwroot
 /**
  * Venta de 2 × $ 1.000 con el descuento general guardado. El «servidor» recorta el descuento a los productos, como el real.
  * @param {import('playwright/test').Page} page
- * @param {{ conPermiso: boolean }} opciones
+ * @param {{ conPermiso: boolean, descuentoDeLinea?: number }} opciones
  */
-async function abrirVenta(page, { conPermiso }) {
+async function abrirVenta(page, { conPermiso, descuentoDeLinea = 0 }) {
     /** @type {any[]} */
     const pedidos = [];
     const campo = conPermiso
         ? '<label for="txt-descuento-general">Descuento sobre el total ($)</label><input id="txt-descuento-general" name="Descuento" type="number" min="0" step="0.01" value="500.00"><p id="txt-descuento-general-error"></p>'
-        : '<input type="hidden" id="hdn-descuento" name="Descuento" value="0"><input type="hidden" name="DescuentosNoMostrados" value="true">';
+        : '<p id="venta-descuento-general-aplicado" data-valor="500.00">$500</p><input type="hidden" id="hdn-descuento" name="Descuento" value="0"><input type="hidden" name="DescuentosSoloLectura" value="true">';
     await page.route(`${ORIGIN}/**`, async (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/') {
             return route.fulfill({
                 contentType: 'text/html',
                 body: `<!doctype html><html><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>
-<form id="venta-form" data-puede-descuentos="${conPermiso}" novalidate><table><tbody id="tbody-detalles"></tbody></table><div id="detalles-hidden-inputs"></div>${campo}
+<form id="venta-form" data-puede-descuentos="${conPermiso}" data-muestra-columna-descuento="${conPermiso || descuentoDeLinea > 0}" novalidate><table><tbody id="tbody-detalles"></tbody></table><div id="detalles-hidden-inputs"></div>${campo}
 <select name="TipoPago" id="select-tipo-pago"><option value="0" selected>Efectivo</option></select>
-<span id="total-descuento"></span><span id="total-final"></span><input type="hidden" id="hdn-total" name="Total"></form></body></html>`,
+<dl id="revision-productos"></dl><span id="total-descuento"></span><span id="total-final"></span><input type="hidden" id="hdn-total" name="Total"></form></body></html>`,
             });
         }
         if (pathname === '/api/ventas/CalcularTotalesVenta') {
@@ -45,9 +45,9 @@ async function abrirVenta(page, { conPermiso }) {
         }
         return route.fulfill({ contentType: 'application/json', body: '[]' });
     });
-    await page.addInitScript(() => {
-        Object.assign(window, { ventaInicial: { detalles: [{ productoId: 7, nombre: 'Silla', cantidad: 2, precioUnitario: 1000, descuento: 0, subtotal: 2000, stock: 50 }] } });
-    });
+    await page.addInitScript((descuento) => {
+        Object.assign(window, { ventaInicial: { detalles: [{ lineaId: 3, productoId: 7, nombre: 'Silla', cantidad: 2, precioUnitario: 1000, descuento, subtotal: 2000 - 20 * descuento, stock: 50 }] } });
+    }, descuentoDeLinea);
     await page.goto(`${ORIGIN}/`);
     for (const script of ['shared-ui.js', 'input-rules.js', 'venta-create.js']) await page.addScriptTag({ path: js(script) });
     await expect.poll(() => pedidos.length).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ const ultimo = (/** @type {any[]} */ pedidos) => pedidos[pedidos.length - 1];
 test('al abrir la venta se calcula con el descuento guardado y el campo queda como estaba', async ({ page }) => {
     const pedidos = await abrirVenta(page, { conPermiso: true });
 
-    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 500, descuentoEsPorcentaje: false, descuentosNoMostrados: false });
+    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 500, descuentoEsPorcentaje: false, descuentosSoloLectura: false });
     await expect(page.locator('#hdn-total')).toHaveValue(/^1500/);
     await expect(page.locator('#txt-descuento-general')).toHaveValue('500.00');
 });
@@ -110,6 +110,33 @@ test('sin permiso de descuentos no se envía ninguno: lo repone el servidor', as
     const pedidos = await abrirVenta(page, { conPermiso: false });
 
     // La marca hace que se calcule con los guardados aunque el permiso se haya otorgado con la pantalla ya abierta.
-    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 0, descuentosNoMostrados: true });
+    expect(ultimo(pedidos)).toMatchObject({ descuentoGeneral: 0, descuentosSoloLectura: true });
     await expect(page.locator('#hdn-descuento')).toHaveValue('0');
+});
+
+test('sin permiso, los descuentos guardados se ven en la línea y en la revisión, sin poder cambiarlos', async ({ page }) => {
+    const pedidos = await abrirVenta(page, { conPermiso: false, descuentoDeLinea: 10 });
+
+    const linea = page.locator('#tbody-detalles td[data-col="descuento"]');
+    await expect(linea).toHaveText('10%');
+    await expect(linea.locator('input, button')).toHaveCount(0);
+    await expect(page.locator('#revision-productos')).toContainText('10% de descuento');
+    await expect(page.locator('#revision-productos')).toContainText(/Descuento sobre el total-\$\s?500,00/);
+    // Se ven, pero no viajan: ni en el cálculo ni en el formulario.
+    expect(ultimo(pedidos).detalles[0].descuento).toBe(0);
+    await expect(page.locator('input[name="Detalles[0].Descuento"]')).toHaveValue('0');
+
+    // Más unidades con el mismo descuento es más descuento.
+    await page.locator('[data-quantity-change="1"]').click();
+    await expect(page.locator('[data-quantity-input]')).toHaveValue('2');
+    await expect(page.locator('#detalle-cantidad-error-0')).toContainText('Esta línea tiene descuento');
+});
+
+test('sin permiso, una línea sin descuento sí puede sumar unidades', async ({ page }) => {
+    const pedidos = await abrirVenta(page, { conPermiso: false });
+
+    await page.locator('[data-quantity-change="1"]').click();
+    await expect(page.locator('[data-quantity-input]')).toHaveValue('3');
+    await expect.poll(() => ultimo(pedidos).detalles[0].cantidad).toBe(3);
+    await expect(page.locator('#tbody-detalles td[data-col="descuento"]')).toHaveCount(0);
 });

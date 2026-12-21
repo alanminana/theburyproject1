@@ -118,7 +118,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     }
 
     [Fact]
-    public async Task Edit_SinPermisoDescuento_NoExponeLosDescuentosPersistidosNiEnElHtmlNiEnElJsonInicial()
+    public async Task Edit_SinPermisoDescuento_MuestraLosDescuentosGuardadosEnSoloLectura()
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await SeedCajaAbiertaAsync();
@@ -128,18 +128,41 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         var html = await (await client.GetAsync($"/Venta/Edit/{ventaId}")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-puede-descuentos=\"false\"", html);
-        Assert.DoesNotContain("id=\"txt-descuento-item\"", html);
-        Assert.DoesNotContain("data-rev-descuento", html);
         var seed = SeedJson(html);
         var linea = seed.GetProperty("detalles")[0];
-        Assert.Equal(0m, linea.GetProperty("descuento").GetDecimal());   // el 10 % persistido no viaja al navegador
-        Assert.Equal(1800m, linea.GetProperty("subtotal").GetDecimal()); // el importe final sí
+        Assert.Equal(10m, linea.GetProperty("descuento").GetDecimal());
+        Assert.Equal(1800m, linea.GetProperty("subtotal").GetDecimal());
         Assert.Equal(ventaId, seed.GetProperty("id").GetInt32());
+        Assert.Contains("data-muestra-columna-descuento=\"true\"", html);
+        Assert.Contains("class=\"erp-tabla__num\">Descuento</th>", html);
+        Assert.Matches(@"id=""venta-descuento-general-aplicado"" data-valor=""500(\.0+)?"">Descuento sobre el total: <strong>[^<]*500[.,]00", html);
+        Assert.Contains("tu usuario no puede cambiarlos", html);
 
-        // El descuento general persistido (500) tampoco viaja en el hidden del formulario.
-        var hidden = Regex.Match(html, "<input[^>]*id=\"hdn-descuento\"[^>]*>").Value;
-        Assert.Contains("value=\"0\"", hidden);
-        Assert.DoesNotContain("500", hidden);
+        // Ningún control para cambiarlos: el único campo «Descuento» del formulario es el oculto en 0, que significa «sin cambios».
+        Assert.DoesNotContain("id=\"txt-descuento-item\"", html);
+        Assert.DoesNotContain("id=\"txt-descuento-general\"", html);
+        Assert.Contains("value=\"0\"", Regex.Match(html, "<input[^>]*name=\"Descuento\"[^>]*>").Value);
+        Assert.Single(Regex.Matches(html, "name=\"Descuento\""));
+    }
+
+    [Fact]
+    public async Task Edit_SinPermisoDescuento_SiLaVentaNoTieneDescuentos_NoMuestraNadaDeDescuentos()
+    {
+        await _factory.SeedUserWithVentaSinDescuentoAsync();
+        await SeedCajaAbiertaAsync();
+        var ventaId = await SeedVentaConDescuentosAsync();
+        await ConContextoAsync(async c =>
+        {
+            await c.Ventas.Where(v => v.Id == ventaId).ExecuteUpdateAsync(s => s.SetProperty(v => v.Descuento, 0m));
+            return await c.VentaDetalles.Where(d => d.VentaId == ventaId).ExecuteUpdateAsync(s => s.SetProperty(d => d.Descuento, 0m));
+        });
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
+
+        var html = await (await client.GetAsync($"/Venta/Edit/{ventaId}")).Content.ReadAsStringAsync();
+
+        Assert.Contains("data-muestra-columna-descuento=\"false\"", html);
+        Assert.DoesNotContain("class=\"erp-tabla__num\">Descuento</th>", html);
+        Assert.DoesNotContain("data-descuentos-solo-lectura", html);
     }
 
     [Fact]
@@ -161,7 +184,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Contains("name=\"Descuento\"", campo);
         Assert.Contains("value=\"500", campo);
         Assert.Single(Regex.Matches(html, "name=\"Descuento\""));
-        Assert.DoesNotContain("name=\"DescuentosNoMostrados\"", html);
+        Assert.DoesNotContain("name=\"DescuentosSoloLectura\"", html);
     }
 
     // Editar perdía el descuento general: la pantalla recalculaba con 0 y guardaba ese 0. Lo que envía ahora quien puede descontar es el
@@ -225,9 +248,9 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(500m, guardada.Prorrateado);
     }
 
-    // La página se abrió sin el permiso (no muestra los descuentos y envía 0) y el permiso se otorgó antes de guardar.
+    // La página se abrió sin el permiso (muestra los descuentos en solo lectura y envía 0) y el permiso se otorgó antes de guardar.
     [Fact]
-    public async Task EditPost_FormularioQueNoMostroLosDescuentos_NoLosBorra_AunqueAhoraTengaElPermiso()
+    public async Task EditPost_FormularioConLosDescuentosEnSoloLectura_NoLosBorra_AunqueAhoraTengaElPermiso()
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await _factory.SeedUserWithVentaConDescuentoAsync();
@@ -235,16 +258,16 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         var (ventaId, productoId, clienteId) = await SeedVentaConDescuentosConProductoAsync(iva: 21);
         var lineaId = await LineaIdAsync(ventaId);
         using var sinPermiso = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
-        Assert.Contains("name=\"DescuentosNoMostrados\" value=\"true\"", await sinPermiso.GetStringAsync($"/Venta/Edit/{ventaId}"));
+        Assert.Contains("name=\"DescuentosSoloLectura\" value=\"true\"", await sinPermiso.GetStringAsync($"/Venta/Edit/{ventaId}"));
 
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaConDescuentoUserId);
         var form = FormVenta(await TokenAsync(client, $"/Venta/Edit/{ventaId}"), clienteId, productoId, "0", "0",
             rowVersion: await RowVersionAsync(ventaId), ventaId: ventaId, lineaId: lineaId);
         form["accionConfirmacion"] = "guardar";
-        form["DescuentosNoMostrados"] = "true";
+        form["DescuentosSoloLectura"] = "true";
         // El total a la vista se calcula igual que lo que se guarda: con el descuento de la venta.
         var preview = await client.PostAsJsonAsync("/api/ventas/CalcularTotalesVenta",
-            Preview(descuentoLinea: 0m, ventaId: ventaId, productoId: productoId, descuentosNoMostrados: true));
+            Preview(descuentoLinea: 0m, ventaId: ventaId, productoId: productoId, descuentosSoloLectura: true));
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
         Assert.Equal(1300m, JsonDocument.Parse(await preview.Content.ReadAsStringAsync()).RootElement.GetProperty("total").GetDecimal());
 
@@ -263,21 +286,20 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         var (ajena, productoAjeno, _) = await SeedVentaConDescuentosConProductoAsync(vendedorUserId: CustomWebApplicationFactory.CircuitoOtroVendedorUserId);
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoVendedorUserId);
 
-        async Task<decimal> TotalAsync(int ventaId, int productoId)
+        async Task<(decimal Total, decimal DescuentoGeneral)> TotalAsync(int ventaId, int productoId)
         {
             var response = await client.PostAsJsonAsync("/api/ventas/CalcularTotalesVenta", Preview(descuentoLinea: 0m, ventaId: ventaId, productoId: productoId));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
-            Assert.Equal(0m, json.GetProperty("descuentoGeneralAplicado").GetDecimal());
-            return json.GetProperty("total").GetDecimal();
+            return (json.GetProperty("total").GetDecimal(), json.GetProperty("descuentoGeneralAplicado").GetDecimal());
         }
 
-        Assert.Equal(1300m, await TotalAsync(propia, productoPropio));
-        Assert.Equal(2000m, await TotalAsync(ajena, productoAjeno));   // no se puede deducir el descuento de una venta que no edita
+        Assert.Equal((1300m, 500m), await TotalAsync(propia, productoPropio));
+        Assert.Equal((2000m, 0m), await TotalAsync(ajena, productoAjeno));   // no se puede deducir el descuento de una venta que no edita
     }
 
     [Fact]
-    public async Task Details_SinPermisoDescuento_NoMuestraColumnasNiFilaDeDescuento_PeroSiElTotal()
+    public async Task Details_SinPermisoDescuento_MuestraLosDescuentosAplicados_YElTotal()
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await SeedCajaAbiertaAsync();
@@ -286,11 +308,9 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
 
         var html = await (await client.GetAsync($"/Venta/Details/{ventaId}")).Content.ReadAsStringAsync();
 
-        Assert.DoesNotContain("class=\"erp-tabla__num\">Descuento</th>", html);
-        Assert.DoesNotContain("Desc. general", html);
-        Assert.DoesNotContain("descuento general de", html);
-        Assert.DoesNotContain("<span>Descuento</span>", html);
-        // El importe final real (2.000 − 10 % − 500 = 1.300) sigue visible.
+        Assert.Contains("class=\"erp-tabla__num\">Descuento</th>", html);
+        Assert.Matches(@"descuento general de|<span>Descuento</span>", html);
+        // El importe final (2.000 − 10 % − 500 = 1.300).
         Assert.Matches(@"1[\.,]?300[\.,]00", html);
     }
 
@@ -343,10 +363,10 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     // =====================================================================
 
     private static object Preview(decimal descuentoLinea, decimal descuentoGeneral = 0m, int? ventaId = null, int productoId = 0,
-        bool descuentosNoMostrados = false) => new
+        bool descuentosSoloLectura = false) => new
     {
         ventaId,
-        descuentosNoMostrados,
+        descuentosSoloLectura,
         detalles = new[]
         {
             new { productoId, cantidad = 2, precioUnitario = 1000m, descuento = descuentoLinea }
@@ -385,7 +405,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     }
 
     [Fact]
-    public async Task PreviewTotales_SinPermisoDescuento_VentaExistente_DevuelveImportesRealesSinElDesglose()
+    public async Task PreviewTotales_SinPermisoDescuento_VentaExistente_DevuelveLosImportesYElDescuentoGuardado()
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await SeedCajaAbiertaAsync();
@@ -399,8 +419,8 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1300m, json.GetProperty("total").GetDecimal());                                  // 2.000 - 10 % - 500
         Assert.Equal(1800m, json.GetProperty("detalles")[0].GetProperty("subtotal").GetDecimal());
-        Assert.Equal(0m, json.GetProperty("descuentoGeneralAplicado").GetDecimal());
-        Assert.Equal(0m, json.GetProperty("detalles")[0].GetProperty("descuentoGeneralProrrateado").GetDecimal());
+        Assert.Equal(500m, json.GetProperty("descuentoGeneralAplicado").GetDecimal());
+        Assert.Equal(500m, json.GetProperty("detalles")[0].GetProperty("descuentoGeneralProrrateado").GetDecimal());
     }
 
     [Fact]
@@ -700,10 +720,10 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(1300m, total);
     }
 
-    // D-06 + DESCUENTO-PERMISO-01: al volver a mostrar la venta para confirmar precios nuevos, el descuento que el
-    // servidor conservó en el modelo no puede llegar al navegador de quien no tiene el permiso.
+    // D-06 + DESCUENTO-PERMISO-01: al volver a mostrar la venta para confirmar precios nuevos, el descuento guardado se sigue viendo
+    // (el formulario lo había enviado en 0) y sigue sin poder cambiarse.
     [Fact]
-    public async Task EditPost_SinPermisoDescuento_ConPrecioCambiado_PideConfirmacionSinRevelarElDescuento_YDespuesGuarda()
+    public async Task EditPost_SinPermisoDescuento_ConPrecioCambiado_PideConfirmacionConElDescuentoALaVista_YDespuesGuarda()
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await SeedCajaAbiertaAsync();
@@ -723,7 +743,8 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(HttpStatusCode.OK, rechazo.StatusCode);
         Assert.Equal((10m, 500m, 1300m), await LeerDescuentosAsync(ventaId));
         var inicial = SeedJson(html);
-        Assert.All(inicial.GetProperty("detalles").EnumerateArray(), d => Assert.Equal(0m, d.GetProperty("descuento").GetDecimal()));
+        Assert.All(inicial.GetProperty("detalles").EnumerateArray(), d => Assert.Equal(10m, d.GetProperty("descuento").GetDecimal()));
+        Assert.Matches("id=\"venta-descuento-general-aplicado\" data-valor=\"500", html);
         Assert.Equal(lineaId, inicial.GetProperty("detalles")[0].GetProperty("lineaId").GetInt32());
         Assert.Matches("name=\"Descuento\" id=\"hdn-descuento\" value=\"0\"", html);
         var comparacion = Regex.Match(html, "id=\"venta-importes-dialog\"[^>]*data-comparacion=\"([^\"]+)\"", RegexOptions.Singleline);

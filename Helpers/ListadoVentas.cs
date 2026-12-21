@@ -13,7 +13,7 @@ public static class ListadoVentas
 {
     public static bool Pertenece(VentaViewModel venta, VistaVentas vista) => vista switch
     {
-        VistaVentas.PorAutorizar => venta.EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion,
+        VistaVentas.PorAutorizar => venta.PuedeAutorizar,
         // Todo lo empezado y sin confirmar, también lo que espera el plan de crédito o un requisito: nada a medio hacer queda sin filtro.
         VistaVentas.PorConfirmar => venta.Estado is EstadoVenta.Cotizacion or EstadoVenta.Presupuesto
             or EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion,

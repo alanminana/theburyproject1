@@ -22,9 +22,11 @@
     var esEdicion = Model.Id > 0;
     var formAction = esEdicion ? "Edit" : "Create";
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");
-    // DESCUENTO-PERMISO-01: sin ventas.discount no se renderizan los controles ni el desglose de descuentos, y el estado inicial
-    // del navegador no recibe los porcentajes persistidos. Es sólo presentación: el servidor decide (VentaService).
+    // DESCUENTO-PERMISO-01: sin ventas.discount los descuentos que ya tiene la venta se ven en solo lectura: no hay controles y el
+    // formulario no los envía. Es sólo presentación: el servidor decide y los conserva (VentaService).
     var puedeDescuentos = User.PuedeAplicarDescuentos();
+    var hayDescuentosPorLinea = Model.Detalles.Any(d => d.Descuento > 0);
+    var muestraColumnaDescuento = puedeDescuentos || hayDescuentosPorLinea;
 
     var tiposPago = ViewBag.TiposPago as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>;
     var tarjetas = ViewBag.Tarjetas as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
@@ -88,7 +90,7 @@
                 nombre = d.ProductoNombre ?? string.Empty,
                 cantidad = d.Cantidad,
                 precioUnitario = d.PrecioUnitario,
-                descuento = puedeDescuentos ? d.Descuento : 0m,
+                descuento = d.Descuento,
                 subtotal = d.Subtotal,
                 stock = d.StockDisponible,
                 requiereNumeroSerie = d.RequiereNumeroSerie,
@@ -255,9 +257,11 @@
     <form id="venta-form" asp-action="@formAction" method="post" novalidate
           class="venta-completar__form"
           data-puede-descuentos="@puedeDescuentos.ToString().ToLowerInvariant()"
+          data-muestra-columna-descuento="@muestraColumnaDescuento.ToString().ToLowerInvariant()"
           data-credito-configurado="@Model.CreditoConfigurado.ToString().ToLowerInvariant()"
-          data-credito-empezado="@((esEdicion && Model.Estado == EstadoVenta.PendienteFinanciacion).ToString().ToLowerInvariant())"
-          data-excepcion-documental-registrada="@Model.TieneExcepcionDocumentalRegistrada.ToString().ToLowerInvariant()"
+          data-credito-reservado="@((esEdicion && ((bool?)ViewBag.CreditoReservado ?? Model.CreditoId.HasValue)).ToString().ToLowerInvariant())"
+          data-espera-autorizacion="@(faltaAutorizar && Model.PuedeAutorizar ? "true" : "false")"
+          data-excepcion-documental-registrada="@((Model.TipoPago == TipoPago.CreditoPersonal && Model.TieneExcepcionDocumentalRegistrada).ToString().ToLowerInvariant())"
           data-excepcion-documental-motivo="@Model.MotivoExcepcionDocumental">
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Estado" />
@@ -453,7 +457,7 @@
                                 <th scope="col">Producto</th>
                                 <th scope="col">Cantidad</th>
                                 <th scope="col" class="erp-tabla__num">Precio</th>
-                                @if (puedeDescuentos)
+                                @if (muestraColumnaDescuento)
                                 {
                                     <th scope="col" class="erp-tabla__num">Descuento</th>
                                 }
@@ -473,6 +477,16 @@
                             <input asp-for="Descuento" id="txt-descuento-general" type="number" min="0" step="0.01" data-rule="monto"
                                    class="input-erp" aria-describedby="txt-descuento-general-error" />
                             <p id="txt-descuento-general-error" class="erp-campo__error"></p>
+                        </div>
+                    }
+                    else if (hayDescuentosPorLinea || Model.Descuento > 0)
+                    {
+                        <div class="venta-descuento-general" data-descuentos-solo-lectura>
+                            @if (Model.Descuento > 0)
+                            {
+                                <p id="venta-descuento-general-aplicado" data-valor="@Model.Descuento.ToString(System.Globalization.CultureInfo.InvariantCulture)">Descuento sobre el total: <strong>@Model.Descuento.ToString("C2")</strong></p>
+                            }
+                            <p class="erp-campo__ayuda">Los descuentos quedan como están: tu usuario no puede cambiarlos.</p>
                         </div>
                     }
                 </div>
@@ -911,10 +925,7 @@
                                 <div data-rev-recargo-row class="hidden"><dt data-rev-recargo-label>Recargo por forma de pago</dt><dd data-rev-recargo>$0,00</dd></div>
                                 <div data-rev-redondeo-row class="hidden"><dt>Redondeo a pesos</dt><dd data-rev-redondeo>$0,00</dd></div>
                                 <div class="venta-revision__total"><dt data-rev-total-label>Total a cobrar</dt><dd data-rev-total>$0,00</dd></div>
-                                @if (puedeDescuentos)
-                                {
-                                    <div data-rev-descuento-row class="hidden"><dt>Descuento incluido</dt><dd data-rev-descuento>-$0,00</dd></div>
-                                }
+                                <div data-rev-descuento-row class="hidden"><dt>Descuento incluido</dt><dd data-rev-descuento>-$0,00</dd></div>
                                 <div data-rev-impuestos><dt>Subtotal sin IVA</dt><dd data-rev-subtotal>$0,00</dd></div>
                                 <div><dt>IVA incluido</dt><dd data-rev-iva>$0,00</dd></div>
                             </dl>
@@ -969,7 +980,7 @@
                         }
                     </p>
                 }
-                <p id="venta-credito-empezado" class="alert-erp alert-erp-warning hidden" role="status"></p>
+                <p id="venta-credito-reservado" class="alert-erp alert-erp-info hidden" role="status"></p>
                 <p id="venta-importes-estado" class="alert-erp alert-erp-info hidden" role="status" tabindex="-1"></p>
                 <p id="wizard-feedback" class="alert-erp alert-erp-error hidden" role="alert"></p>
                 <div id="venta-create-feedback-slot"></div>
@@ -1007,10 +1018,10 @@
         <input type="hidden" asp-for="Subtotal" id="hdn-subtotal" />
         @if (!puedeDescuentos)
         {
-            @* Sin ventas.discount el descuento general persistido no se vuelca al HTML: el servidor lo conserva. Con el permiso, el
-               campo está en Productos (#txt-descuento-general). *@
+            @* Sin ventas.discount el descuento general se ve pero no se envía: el servidor conserva el guardado. Con el permiso, el campo
+               está en Productos (#txt-descuento-general). *@
             <input type="hidden" name="Descuento" id="hdn-descuento" value="0" />
-            <input type="hidden" name="DescuentosNoMostrados" value="true" />
+            <input type="hidden" name="DescuentosSoloLectura" value="true" />
         }
         <input type="hidden" asp-for="IVA" id="hdn-iva" />
         <input type="hidden" asp-for="Total" id="hdn-total" />

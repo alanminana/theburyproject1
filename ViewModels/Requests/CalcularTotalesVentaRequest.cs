@@ -12,12 +12,12 @@ namespace TheBuryProject.ViewModels.Requests
         /// <summary>
         /// Venta en edición (opcional). Sin el permiso ventas.discount el servidor ignora los descuentos
         /// que envíe el cliente y usa los persistidos de esta venta (por producto, en orden), para que el
-        /// preview coincida con lo que guarda Edit sin exponer el desglose.
+        /// preview coincida con lo que guarda Edit.
         /// </summary>
         public int? VentaId { get; set; }
 
-        /// <summary>La pantalla no mostró los descuentos (VentaViewModel.DescuentosNoMostrados): se calcula con los guardados, como al guardar.</summary>
-        public bool DescuentosNoMostrados { get; set; }
+        /// <summary>La pantalla los muestra en solo lectura (VentaViewModel.DescuentosSoloLectura): se calcula con los guardados, como al guardar.</summary>
+        public bool DescuentosSoloLectura { get; set; }
 
         [System.Text.Json.Serialization.JsonConverter(typeof(TheBuryProject.Helpers.ImporteJsonConverter))]
         public decimal DescuentoGeneral { get; set; }

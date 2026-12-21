@@ -48,9 +48,10 @@
 
     let pasoActivo = root.dataset.pasoActivo || PASOS[0];
     let creditoConfigurado = ventaForm.dataset.creditoConfigurado === 'true';
-    // El crédito ya se creó y espera su plan: el servidor no confirma la venta con otra forma de pago.
-    const creditoEmpezado = ventaForm.dataset.creditoEmpezado === 'true';
-    const avisoCreditoEmpezado = document.getElementById('venta-credito-empezado');
+    // La venta tiene un crédito reservado: con otra forma de pago, el servidor lo libera al guardar.
+    let creditoReservado = ventaForm.dataset.creditoReservado === 'true';
+    const esperaAutorizacion = ventaForm.dataset.esperaAutorizacion === 'true';
+    const avisoCreditoReservado = document.getElementById('venta-credito-reservado');
     // Las cuotas estaban guardadas y un cambio de productos, cliente o entrega las dejó sin efecto.
     let cuotasSinEfecto = false;
     // Último cálculo del servidor (evento venta:totales): { resultado, detalles }.
@@ -265,11 +266,9 @@
         const enRevisar = pasoActivo === 'revisar';
         if (btnVolver) btnVolver.hidden = pasoActivo === PASOS[0];
         if (btnContinuar) btnContinuar.hidden = enRevisar;
-        if (btnConfirmar) btnConfirmar.hidden = !enRevisar || (puedeConfirmar && cobroTrabadoPorCredito());
+        if (btnConfirmar) btnConfirmar.hidden = !enRevisar;
         if (btnGuardar) btnGuardar.hidden = !enRevisar;
     }
-
-    const cobroTrabadoPorCredito = () => creditoEmpezado && !creditoConfigurado && !requiereCredito();
 
     /** Un paso se puede abrir si ya no falta nada en los anteriores; volver atrás se puede siempre. */
     function refreshStepGating() {
@@ -304,14 +303,18 @@
 
     function sincronizarConfirmacion() {
         const credito = requiereCredito();
-        const trabado = cobroTrabadoPorCredito();
-        if (avisoCreditoEmpezado && avisoCreditoEmpezado.classList.contains('hidden') === trabado) {
-            avisoCreditoEmpezado.textContent = trabado
-                ? 'Esta venta ya tiene un crédito empezado: con otra forma de pago no se puede cobrar. Volvé a elegir «Crédito personal».' : '';
-            avisoCreditoEmpezado.classList.toggle('hidden', !trabado);
-            actualizarBotones();
+        const sueltaCredito = creditoReservado && !credito;
+        if (avisoCreditoReservado && avisoCreditoReservado.classList.contains('hidden') === sueltaCredito) {
+            avisoCreditoReservado.textContent = !sueltaCredito ? ''
+                : esperaAutorizacion ? 'Al guardar con esta forma de pago se libera el crédito reservado y ya no hace falta la autorización.'
+                    : 'Al guardar con esta forma de pago se libera el crédito reservado para esta venta.';
+            avisoCreditoReservado.classList.toggle('hidden', !sueltaCredito);
+            // La autorización era del crédito: el aviso de que falta se contradice con el de arriba.
+            if (esperaAutorizacion) {
+                root.querySelectorAll('[data-motivo-sin-cobro], [data-rev-falta-autorizar]').forEach((aviso) => { aviso.hidden = sueltaCredito; });
+            }
         }
-        if (facturarOpcion) facturarOpcion.classList.toggle('hidden', credito || trabado);
+        if (facturarOpcion) facturarOpcion.classList.toggle('hidden', credito);
         if (chkFacturar && !chkFacturar.disabled) chkFacturar.checked = !credito && facturarPreferencia;
         const factura = Boolean(chkFacturar?.checked) && !credito;
         if (campoTipoFactura) campoTipoFactura.hidden = !factura;
@@ -511,6 +514,7 @@
         if (typeof event.detail?.configurado === 'boolean') {
             cuotasSinEfecto = !event.detail.configurado && !event.detail.origenEmbebido && (creditoConfigurado || cuotasSinEfecto);
             creditoConfigurado = event.detail.configurado;
+            creditoReservado ||= creditoConfigurado;
         }
         refreshCredito();
         refreshStepGating();

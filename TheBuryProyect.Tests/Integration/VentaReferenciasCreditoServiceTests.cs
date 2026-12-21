@@ -23,7 +23,7 @@ namespace TheBuryProject.Tests.Integration;
 /// vale solo para esa venta y nunca levanta mora, BCRA ni ningún otro bloqueo. Todo por los servicios reales
 /// (ClienteAptitudService + ValidacionVentaService + VentaService); solo se simulan la caja, el BCRA externo y el usuario.
 /// </summary>
-public class VentaReferenciasCreditoServiceTests : IDisposable
+public partial class VentaReferenciasCreditoServiceTests : IDisposable
 {
     private static readonly TipoRazonAutorizacion[] Refs = { TipoRazonAutorizacion.ReferenciasInsuficientes };
     private const string Creador = "vendedor.uno";

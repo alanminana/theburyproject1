@@ -3905,8 +3905,15 @@ cancelar. Entrega 2, sin empezar: cotizaciones guardadas, devoluciones, notas de
 
 **Ajustes posteriores, con autorización del propietario:**
 - **Descuento general.** Editar una venta lo borraba: la pantalla recalculaba con descuento 0 y guardaba ese valor. Ahora es un campo
-  visible que solo cambia quien tiene `ventas.discount`. Sin el permiso no se muestra y el servidor conserva el guardado, también si el
-  permiso se otorga con la pantalla abierta (`DescuentosNoMostrados`, en el guardado y en el cálculo previo).
+  visible que solo cambia quien tiene `ventas.discount`. Sin el permiso, los descuentos aplicados (por producto y general) se ven en solo
+  lectura en Completar venta y en el detalle; el formulario los envía en 0 y el servidor conserva los guardados, también si el permiso se
+  otorga con la pantalla abierta (`DescuentosSoloLectura`, en el guardado y en el cálculo previo).
+- **Crédito reservado.** Cancelar la venta o guardarla con otra forma de pago libera el crédito que todavía no se confirmó: queda
+  `Cancelado`, sin saldo ni cupo, y la venta vuelve a «Por confirmar» (`VentaService.LiberarCreditoSinConfirmarAsync`). Uno confirmado, con
+  anticipo o con pagos no se toca y el cambio se rechaza. La autorización pendiente se cierra sin darla por autorizada ni rechazada; motivos,
+  fecha y quién la pidió quedan en la venta, en su historial y en la auditoría (`LiberarCredito`, `CerrarAutorizacionPendiente`,
+  `RetirarAutorizacionAnterior`). Una autorización dada para el crédito anterior no vale para uno nuevo. En dólares rige la misma compuerta
+  que al cancelar.
 - **Cobrar** se ofrece solo con permiso, turno de caja, autorización resuelta y un estado válido; si no, se dice qué falta. El servidor ya lo exigía.
 - **Primera cuota:** no había regla definida. Se propone un mes calendario desde el día comercial (`PrimerVencimientoPropuesto`), editable.
   Una fecha guardada se respeta; los créditos existentes no cambian.
@@ -3921,7 +3928,6 @@ uno descartado (un nombre de filtro que nunca se publicó).
 
 **No validado:** lector de pantalla real, impresión en papel del comprobante, envío de una devolución (entrega 2).
 
-**Decisiones pendientes del propietario:** (1) una venta de crédito personal que pasa a otro medio deja su crédito sin confirmar enganchado:
-no se puede cobrar y, si se cancela, el crédito sigue ocupando cupo (defecto anterior; la pantalla ahora avisa y no ofrece cobrar); (2) la
-autorización de crédito pendiente no se limpia al cambiar de medio; (3) las ventas a crédito abandonadas retienen cupo sin límite de tiempo;
-(4) quien no tiene permiso de descuento ve un total que no coincide con la suma de los productos, sin explicación.
+**Pendiente del propietario:** (1) activar o no el vencimiento automático de ventas a crédito abandonadas (existe y está apagado:
+`docs/credito-borradores-vencimiento.md`); (2) los créditos que ya habían quedado reservados no se modificaron: los lista, sin escribir,
+`scripts/sql/creditos-reservados-sin-venta-consulta.sql`. «Cobrar ahora» en dólares sigue con las restricciones de siempre, por su decisión.

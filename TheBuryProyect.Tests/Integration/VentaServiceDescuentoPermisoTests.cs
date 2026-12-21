@@ -619,7 +619,7 @@ public class VentaServiceDescuentoPermisoTests : IDisposable
     }
 
     [Fact]
-    public async Task Preview_SinPermiso_VentaExistente_UsaLosDescuentosPersistidosSinExponerElDesglose()
+    public async Task Preview_SinPermiso_VentaExistente_UsaYDevuelveLosDescuentosPersistidos()
     {
         var original = await VentaConDescuentosCreadaPorOtroAsync();
 
@@ -632,9 +632,9 @@ public class VentaServiceDescuentoPermisoTests : IDisposable
         // Importes finales reales (coinciden con lo que guardará Edit)...
         Assert.Equal(1_300m, respuesta.Total);
         Assert.Equal(1_800m, respuesta.Detalles.Single().Subtotal);
-        // ...sin el desglose específico del descuento general.
-        Assert.Equal(0m, respuesta.DescuentoGeneralAplicado);
-        Assert.All(respuesta.Detalles, d => Assert.Equal(0m, d.DescuentoGeneralProrrateado));
+        // ...y el descuento general guardado, que se muestra en solo lectura.
+        Assert.Equal(500m, respuesta.DescuentoGeneralAplicado);
+        Assert.Equal(500m, respuesta.Detalles.Sum(d => d.DescuentoGeneralProrrateado));
     }
 
     [Fact]

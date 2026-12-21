@@ -977,6 +977,8 @@ namespace TheBuryProject.Services
                 numeroCredito, venta.Id, credito.CantidadCuotas, credito.AnticipoPreseleccionado);
         }
 
+        private const string MensajeVentaModificada = "La venta fue modificada por otro usuario. Recargá la página y volvé a intentar.";
+
         public async Task<VentaViewModel?> UpdateAsync(int id, VentaViewModel viewModel)
         {
             await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
@@ -987,6 +989,20 @@ namespace TheBuryProject.Services
                 viewModel.Detalles.Count,
                 viewModel.RowVersion?.Length ?? 0,
                 viewModel.TipoPago);
+
+            // Con otro medio de pago la venta suelta el crédito que tenía reservado. El crédito se bloquea antes de leer la venta, en
+            // el mismo orden que configurar, confirmar y cancelar (Crédito -> Venta).
+            var creditoReservado = viewModel.TipoPago == TipoPago.CreditoPersonal
+                ? null
+                : await _context.Ventas.AsNoTracking()
+                    .Where(v => v.Id == id && !v.IsDeleted)
+                    .Select(v => v.CreditoId)
+                    .FirstOrDefaultAsync();
+            await using var txCredito = creditoReservado.HasValue && _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync()
+                : null;
+            if (creditoReservado.HasValue)
+                await CreditoConcurrencia.BloquearAsync(_context, creditoReservado.Value);
 
             var venta = await _context.Ventas
                 .Include(v => v.Detalles)
@@ -1000,6 +1016,10 @@ namespace TheBuryProject.Services
                 return null;
             }
 
+            if (viewModel.TipoPago != TipoPago.CreditoPersonal && venta.CreditoId != creditoReservado)
+                throw new InvalidOperationException(MensajeVentaModificada);
+
+            var medioAnterior = venta.TipoPago;
             ValidarTipoPagoTarjetaNoPermitidoEnEdicion(venta.TipoPago, viewModel.TipoPago);
 
             // El último editor de condiciones (Create/Edit/Configurar) no puede ser el segundo usuario de las referencias,
@@ -1043,9 +1063,9 @@ namespace TheBuryProject.Services
 
             _context.Entry(venta).Property(v => v.RowVersion).OriginalValue = viewModel.RowVersion;
 
-            // DESCUENTO-PERMISO-01: antes de tocar descuentos/detalles (ver región de la política). También si el formulario no los mostró
-            // (el permiso se otorgó con la página ya abierta): el 0 que envía no es una decisión de quitar el descuento.
-            var conservarDescuentos = !PuedeAplicarDescuentos() || viewModel.DescuentosNoMostrados;
+            // DESCUENTO-PERMISO-01: antes de tocar descuentos/detalles (ver región de la política). También si el formulario los mostró en
+            // solo lectura (el permiso se otorgó con la página ya abierta): el 0 que envía no es una decisión de quitar el descuento.
+            var conservarDescuentos = !PuedeAplicarDescuentos() || viewModel.DescuentosSoloLectura;
             if (conservarDescuentos)
             {
                 ConservarDescuentosPersistidosSinPermiso(venta, viewModel);
@@ -1114,11 +1134,16 @@ namespace TheBuryProject.Services
                     }
                 }
 
+                RetirarAutorizacionDelCreditoAnterior(venta);
                 await AplicarResultadoValidacionAsync(venta, validacion, _currentUserService.GetUsername());
             }
-            else
+            else if (viewModel.TipoPago == TipoPago.CreditoPersonal)
             {
                 await VerificarAutorizacionSiCorrespondeAsync(venta, viewModel, totalAnterior);
+            }
+            else if (medioAnterior == TipoPago.CreditoPersonal || venta.CreditoId.HasValue)
+            {
+                await SoltarCreditoPorCambioDeMedioAsync(venta);
             }
 
             IDbContextTransaction? txCheque = null;
@@ -1145,12 +1170,13 @@ namespace TheBuryProject.Services
                 await _context.SaveChangesAsync();
                 if (txCheque != null)
                     await txCheque.CommitAsync();
+                if (txCredito != null)
+                    await txCredito.CommitAsync();
             }
             catch (DbUpdateConcurrencyException)
             {
                 _logger.LogWarning("UpdateAsync venta {Id} concurrency conflict", id);
-                throw new InvalidOperationException(
-                    "La venta fue modificada por otro usuario. Recargá la página y volvé a intentar.");
+                throw new InvalidOperationException(MensajeVentaModificada);
             }
             catch (DbUpdateException ex) when (EsUnidadEnOtraVenta(ex))
             {
@@ -2266,6 +2292,14 @@ namespace TheBuryProject.Services
                         await LimpiarDatosCreditoVentaAsync(venta);
                     }
                 }
+                else if (!await LiberarCreditoSinConfirmarAsync(venta, $"Liberado: se canceló la venta {venta.Numero}"))
+                {
+                    _logger.LogWarning(
+                        "La venta {VentaId} se cancela con otro medio de pago y su crédito {CreditoId} ya está confirmado: el crédito no se toca.",
+                        venta.Id, venta.CreditoId);
+                }
+
+                CerrarAutorizacionPendiente(venta, "se canceló la venta");
 
                 DesvincularUnidadesDeDetallesCancelados(venta);
 
@@ -2389,7 +2423,7 @@ namespace TheBuryProject.Services
         ///    es ambigua: no se atribuye al azar, se rechaza (fail-closed) con un mensaje que lo indica.
         /// Acreditaciones Rechazado/Anulado/Revertido no cuentan como cobradas. Consultas sin tracking.
         /// </summary>
-        private async Task AsegurarSinAnticipoCobradoParaCancelarAsync(Venta venta)
+        private async Task AsegurarSinAnticipoCobradoParaCancelarAsync(Venta venta, string accion = "cancelar")
         {
             var anticipos = _context.MovimientosCaja
                 .AsNoTracking()
@@ -2428,15 +2462,15 @@ namespace TheBuryProject.Services
                 return;
 
             _logger.LogWarning(
-                "Cancelación de venta {VentaId} rechazada: tiene un anticipo cobrado (directo ${Directo:N2}, histórico ${Historico:N2}, ambiguo {Ambiguo}); requiere devolución auditada.",
-                venta.Id, montoDirecto, montoHistorico, ambiguo);
+                "No se puede {Accion} la venta {VentaId}: tiene un anticipo cobrado (directo ${Directo:N2}, histórico ${Historico:N2}, ambiguo {Ambiguo}); requiere devolución auditada.",
+                accion, venta.Id, montoDirecto, montoHistorico, ambiguo);
 
             var total = montoDirecto + montoHistorico;
             throw new InvalidOperationException(
                 ambiguo
-                    ? $"No se puede cancelar la venta {venta.Numero}: el crédito asociado tiene un anticipo cobrado de ${total:N2} " +
+                    ? $"No se puede {accion} la venta {venta.Numero}: el crédito asociado tiene un anticipo cobrado de ${total:N2} " +
                       "que no puede atribuirse con certeza a una sola venta. Requiere un procedimiento separado de devolución auditada (no disponible todavía)."
-                    : $"No se puede cancelar la venta {venta.Numero}: tiene un anticipo cobrado de ${total:N2}. " +
+                    : $"No se puede {accion} la venta {venta.Numero}: tiene un anticipo cobrado de ${total:N2}. " +
                       "Requiere un procedimiento separado de devolución auditada del anticipo (no disponible todavía).");
         }
 
@@ -2447,7 +2481,7 @@ namespace TheBuryProject.Services
         /// de PagosCuota vigente, cuotas con importe imputado (legado sin ledger) y cobros de
         /// cuota en caja referenciados a cuotas del crédito.
         /// </summary>
-        private async Task AsegurarSinPagosAplicadosParaCancelarAsync(Venta venta)
+        private async Task AsegurarSinPagosAplicadosParaCancelarAsync(Venta venta, string accion = "cancelar")
         {
             if (!venta.CreditoId.HasValue)
                 return;
@@ -2484,11 +2518,11 @@ namespace TheBuryProject.Services
                 return;
 
             _logger.LogWarning(
-                "Cancelación de venta {VentaId} rechazada: el crédito {CreditoId} tiene pagos aplicados y no existe reversión auditada.",
-                venta.Id, creditoId);
+                "No se puede {Accion} la venta {VentaId}: el crédito {CreditoId} tiene pagos aplicados y no existe reversión auditada.",
+                accion, venta.Id, creditoId);
 
             throw new InvalidOperationException(
-                "No se puede cancelar la venta: el crédito asociado tiene pagos aplicados. " +
+                $"No se puede {accion} la venta: el crédito asociado tiene pagos aplicados. " +
                 "Requiere una reversión auditada de los pagos (no disponible todavía).");
         }
 
@@ -3321,6 +3355,119 @@ namespace TheBuryProject.Services
             _logger.LogInformation("Datos de crédito limpiados para venta {VentaId}", venta.Id);
         }
 
+        /// <summary>
+        /// Libera el crédito que la venta tiene reservado y todavía no se confirmó: lo cancela, con lo que deja de ocupar cupo, y lo
+        /// desvincula. Uno ya confirmado o desembolsado no se toca y devuelve false. Si otra venta vigente usa el mismo crédito, solo se
+        /// desvincula. Uno en dólares pasa por la misma compuerta que la cancelación. El llamador verifica cobros y guarda.
+        /// </summary>
+        private async Task<bool> LiberarCreditoSinConfirmarAsync(Venta venta, string motivo)
+        {
+            if (venta.CreditoId is not { } creditoId)
+                return true;
+
+            var loUsaOtraVenta = await _context.Ventas.AsNoTracking().AnyAsync(v =>
+                v.CreditoId == creditoId && v.Id != venta.Id && !v.IsDeleted && v.Estado != EstadoVenta.Cancelada);
+            var detalle = "Resultado=desvinculado, lo usa otra venta";
+            if (!loUsaOtraVenta)
+            {
+                var credito = await _context.Creditos
+                    .ConCreditosEnDolares()
+                    .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
+                    .FirstOrDefaultAsync(c => c.Id == creditoId && !c.IsDeleted);
+                if (credito is null or { Estado: EstadoCredito.Cancelado or EstadoCredito.Rechazado })
+                {
+                    detalle = "Resultado=desvinculado, ya no estaba vigente";
+                }
+                else if (VentaPactoUsdSaveGuard.CreditoConfigurable(credito.Estado))
+                {
+                    detalle = $"Resultado=liberado; EstadoPrevio={credito.Estado}; Saldo={credito.SaldoPendiente.ToString("0.00", CultureInfo.InvariantCulture)}";
+                    await PrepararCancelacionCreditoAsync(credito);
+                    CancelarCreditoAsociadoAVenta(credito, motivo);
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            _auditoria?.AgregarEvento("Ventas", "LiberarCredito", $"Venta:{venta.Id}",
+                $"Numero={venta.Numero}; Credito={creditoId}; {detalle}; Motivo={motivo}");
+            venta.CreditoId = null;
+            return true;
+        }
+
+        /// <summary>
+        /// La venta pasa a otro medio de pago: suelta el crédito reservado, junto con su contrato y la autorización que esperaba, y queda
+        /// «Por confirmar» como cualquier otra venta sin crédito.
+        /// </summary>
+        private async Task SoltarCreditoPorCambioDeMedioAsync(Venta venta)
+        {
+            const string accion = "cambiar la forma de pago de";
+            await AsegurarSinAnticipoCobradoParaCancelarAsync(venta, accion);
+            await AsegurarSinPagosAplicadosParaCancelarAsync(venta, accion);
+
+            if (!await LiberarCreditoSinConfirmarAsync(venta, $"Liberado: la venta {venta.Numero} cambió de forma de pago"))
+                throw new InvalidOperationException("El crédito de esta venta ya está confirmado: no se puede cambiar la forma de pago.");
+
+            // El contrato sin confirmar era de ese crédito. Si la venta vuelve a ser a crédito, se genera otro con las condiciones nuevas.
+            var contrato = await _context.ContratosVentaCredito.ConCreditosEnDolares().FirstOrDefaultAsync(c => c.VentaId == venta.Id);
+            if (contrato != null)
+                await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contrato, _currentUserService.GetUsername(), DateTime.UtcNow,
+                    $"La venta cambió de forma de pago: el contrato {contrato.NumeroContrato} quedó invalidado.");
+
+            CerrarAutorizacionPendiente(venta, "la venta cambió de forma de pago");
+
+            venta.FechaConfiguracionCredito = null;
+            if (venta.Estado is EstadoVenta.PendienteFinanciacion or EstadoVenta.Presupuesto)
+                venta.Estado = EstadoVenta.Cotizacion;
+        }
+
+        /// <summary>
+        /// Una autorización pendiente que ya no hace falta deja de esperar respuesta. No se da por autorizada ni por rechazada: las razones,
+        /// quién la pidió y cuándo quedan en la venta y en la auditoría.
+        /// </summary>
+        private void CerrarAutorizacionPendiente(Venta venta, string causa)
+        {
+            if (venta.EstadoAutorizacion != EstadoAutorizacionVenta.PendienteAutorizacion)
+                return;
+
+            _auditoria?.AgregarEvento("Ventas", "CerrarAutorizacionPendiente", $"Venta:{venta.Id}",
+                $"Causa={causa}; {DescribirAutorizacion(venta)}");
+            venta.RequiereAutorizacion = false;
+            venta.EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere;
+        }
+
+        /// <summary>
+        /// La autorización registrada fue para un crédito que esta venta ya no tiene: no vale para el que se va a crear. Queda en la auditoría.
+        /// </summary>
+        private void RetirarAutorizacionDelCreditoAnterior(Venta venta)
+        {
+            if (venta.EstadoAutorizacion == EstadoAutorizacionVenta.NoRequiere
+                && string.IsNullOrWhiteSpace(venta.RazonesAutorizacionJson)
+                && string.IsNullOrWhiteSpace(venta.MotivoAutorizacion))
+                return;
+
+            _auditoria?.AgregarEvento("Ventas", "RetirarAutorizacionAnterior", $"Venta:{venta.Id}",
+                $"Causa=la venta va a tener un crédito nuevo; {DescribirAutorizacion(venta)}");
+            venta.RazonesAutorizacionJson = null;
+            venta.UsuarioAutoriza = null;
+            venta.FechaAutorizacion = null;
+            venta.MotivoAutorizacion = null;
+        }
+
+        private string DescribirAutorizacion(Venta venta)
+        {
+            // Al editar, UsuarioSolicita ya es quien guarda ahora: quien la había pedido es el valor leído de la base.
+            var pidio = _context.Entry(venta).Property(v => v.UsuarioSolicita).OriginalValue ?? venta.CreatedBy;
+            static string Fecha(DateTime? fecha) => fecha?.ToString("O", CultureInfo.InvariantCulture) ?? "-";
+            var razones = VentaRazonesAutorizacionJson.Leer(venta.RazonesAutorizacionJson).Select(r => r.Autorizada
+                ? $"{r.Tipo} (autorizó {r.AutorizadaPor} {Fecha(r.FechaAutorizacion)})"
+                : r.Tipo.ToString());
+            var texto = $"Estado={venta.EstadoAutorizacion}; Solicitada={Fecha(venta.FechaSolicitudAutorizacion)}; Pidio={pidio}; " +
+                $"Razones={string.Join(", ", razones)}; Resolvio={venta.UsuarioAutoriza ?? "-"} {Fecha(venta.FechaAutorizacion)}; Motivo={venta.MotivoAutorizacion ?? venta.MotivoRechazo}";
+            return Recortar(texto, 850);
+        }
+
         #endregion
 
         #region Métodos de Cálculo - Tarjetas
@@ -4009,7 +4156,7 @@ namespace TheBuryProject.Services
                 request.MonedaComercial, request.TipoPago, request.Detalles, request.VentaId);
             var response = await CalcularTotalesPreviewCoreAsync(
                 request.Detalles, request.DescuentoGeneral, request.DescuentoEsPorcentaje, request.TipoPago,
-                request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId, request.DescuentosNoMostrados);
+                request.TarjetaId, request.ConfiguracionPagoPlanId, request.TipoEnvio, request.VentaId, request.DescuentosSoloLectura);
             response.Moneda = ResumirMoneda(response, request.MonedaComercial, request.Detalles, cotizacion, motivo, publicados);
             return response;
         }
@@ -4110,9 +4257,9 @@ namespace TheBuryProject.Services
             int? configuracionPagoPlanId,
             TipoServicioVenta? tipoEnvio,
             int? ventaId,
-            bool descuentosNoMostrados = false)
+            bool descuentosSoloLectura = false)
         {
-            var response = await CalcularTotalesInternoAsync(detalles, descuentoGeneral, descuentoEsPorcentaje, tipoEnvio, ventaId, descuentosNoMostrados);
+            var response = await CalcularTotalesInternoAsync(detalles, descuentoGeneral, descuentoEsPorcentaje, tipoEnvio, ventaId, descuentosSoloLectura);
             var plan = await ValidarYObtenerPlanPagoGlobalAsync(configuracionPagoPlanId, tipoPago, configuracionTarjetaId);
 
             if (plan == null)
@@ -4752,8 +4899,8 @@ namespace TheBuryProject.Services
         // invoice lo implican. La decisión la toma SIEMPRE el servidor con el usuario autenticado;
         // ningún campo oculto ni bandera del navegador la sustituye. Sin permiso:
         //  - Create: cualquier descuento ≠ 0 se rechaza.
-        //  - Update: los descuentos persistidos se CONSERVAN (el formulario sin permiso no los
-        //    renderiza, así que llegan en 0 y la reconstrucción de detalles no debe borrarlos);
+        //  - Update: los descuentos persistidos se CONSERVAN (el formulario sin permiso los muestra en
+        //    solo lectura y los envía en 0: la reconstrucción de detalles no debe borrarlos);
         //    un valor entrante distinto de 0 y de lo persistido se rechaza.
         //  - Preview: igual que Update, resolviendo lo persistido por (ventaId, producto).
         // Los ajustes del medio de pago (recargo/descuento por plan) son otro concepto y NO pasan
@@ -5340,14 +5487,14 @@ namespace TheBuryProject.Services
             bool descuentoEsPorcentaje,
             TipoServicioVenta? tipoEnvio = null,
             int? ventaId = null,
-            bool descuentosNoMostrados = false)
+            bool descuentosSoloLectura = false)
         {
             var detallesList = detalles.ToList();
 
             // DESCUENTO-PERMISO-01: sin ventas.discount el preview no acepta descuentos del cliente;
             // para una venta existente (ventaId) usa los persistidos, de modo que los totales
-            // mostrados coincidan con los que guardará UpdateAsync sin revelar el desglose. Lo mismo si la pantalla no los mostró.
-            var puedeDescuentos = PuedeAplicarDescuentos() && !descuentosNoMostrados;
+            // mostrados coincidan con los que guardará UpdateAsync. Lo mismo si la pantalla los muestra en solo lectura.
+            var puedeDescuentos = PuedeAplicarDescuentos() && !descuentosSoloLectura;
             var descuentosLinea = detallesList.Select(d => d.Descuento).ToList();
             if (!puedeDescuentos)
             {
@@ -5432,7 +5579,7 @@ namespace TheBuryProject.Services
                 detallesCalculados.Sum(d => d.SubtotalFinalNeto) + serviciosNeto,
                 detallesCalculados.Sum(d => d.SubtotalFinalIVA) + serviciosIva,
                 totalBase - totalTruncado);
-            var response = new CalculoTotalesVentaResponse
+            return new CalculoTotalesVentaResponse
             {
                 Subtotal = subtotalCierre,
                 DescuentoGeneralAplicado = descuentoCalculado,
@@ -5444,19 +5591,6 @@ namespace TheBuryProject.Services
                 TotalArmados = totalArmados,
                 ImporteEnvio = importeEnvio
             };
-
-            if (!puedeDescuentos)
-            {
-                // Los importes finales (subtotal, IVA, total, subtotal por línea) siguen reales; solo
-                // se omite el desglose específico del descuento general.
-                response.DescuentoGeneralAplicado = 0m;
-                foreach (var detalleCalculado in response.Detalles)
-                {
-                    detalleCalculado.DescuentoGeneralProrrateado = 0m;
-                }
-            }
-
-            return response;
         }
 
         private async Task<(List<decimal> DescuentosLinea, decimal DescuentoGeneral, bool EsPorcentaje)> ResolverDescuentosPreviewSinPermisoAsync(

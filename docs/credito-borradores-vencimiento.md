@@ -16,7 +16,8 @@ errores) llama a `BorradorCreditoVencimientoService.VencerBorradoresAsync`, que 
 
 Esa operacion **reutiliza la cancelacion de venta existente** (`CancelarVentaAsync`): mismo lock Credito -> Venta, mismas
 guardias (devoluciones, anticipo cobrado, pagos aplicados), misma liberacion de cupo (credito `Cancelado`,
-`SaldoPendiente = 0`, venta `Cancelada` con `FechaCancelacion` y `MotivoCancelacion`). Se ejecuta como usuario `Sistema`
+`SaldoPendiente = 0`, venta `Cancelada` con `FechaCancelacion` y `MotivoCancelacion`), mismo cierre de la autorizacion que
+siguiera pendiente (con su registro de auditoria). Se ejecuta como usuario `Sistema`
 y deja un log de auditoria por borrador y un resumen por corrida.
 
 ## Que es un borrador alcanzable
@@ -29,6 +30,8 @@ Todas las condiciones a la vez, verificadas **bajo lock** dentro de la propia tr
   credito), contrato de credito ni devoluciones (se consultan con `IgnoreQueryFilters`);
 - ultima actividad (`UpdatedAt ?? CreatedAt`, de la venta y del credito) anterior o igual a `ahora - plazo`. El chequeo de
   la venta es parte del mismo `UPDATE` que toma el lock, de modo que una edicion concurrente lo descarta.
+
+Tampoco alcanza una venta que paso a otro medio de pago: esa suelta su credito al guardarse, sin esperar al job.
 
 Nunca alcanza ventas `Presupuesto`, `Confirmada`, `Facturada`, `Entregada` ni creditos `Configurado`/`Generado`/`Activo`.
 Es idempotente (un borrador ya cancelado se omite) y seguro con varias instancias (el lock serializa y se re-verifica).

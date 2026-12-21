@@ -876,7 +876,10 @@ namespace TheBuryProject.Controllers
                         new { id = resultado.CreditoId, ventaId = resultado.Id, returnUrl = returnToVentaDetailsUrl });
                 }
 
-                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+                var respuesta = await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+                if (ventaAntes?.CreditoId != null && resultado.CreditoId == null)
+                    TempData["Info"] = "Se liberó el crédito que tenía reservado esta venta.";
+                return respuesta;
             }
             catch (CambioDeImportesSinConfirmarException ex)
             {
@@ -2554,14 +2557,27 @@ namespace TheBuryProject.Controllers
             var guardada = viewModel.Id > 0
                 ? await _context.Ventas.AsNoTracking()
                     .Where(v => v.Id == viewModel.Id)
-                    .Select(v => new { v.Numero, v.RequiereAutorizacion, v.EstadoAutorizacion })
+                    .Select(v => new { v.Numero, v.RequiereAutorizacion, v.EstadoAutorizacion, v.CreditoId, v.Descuento })
                     .FirstOrDefaultAsync()
                 : null;
             if (guardada != null)
             {
+                ViewBag.CreditoReservado = guardada.CreditoId.HasValue;
                 viewModel.Numero = guardada.Numero;
                 viewModel.RequiereAutorizacion = guardada.RequiereAutorizacion;
                 viewModel.EstadoAutorizacion = guardada.EstadoAutorizacion;
+
+                // Quien no puede cambiar los descuentos los envía en 0: se vuelven a mostrar los guardados.
+                if (viewModel.DescuentosSoloLectura || User?.PuedeAplicarDescuentos() != true)
+                {
+                    var descuentosPorLinea = await _context.VentaDetalles.AsNoTracking()
+                        .Where(d => d.VentaId == viewModel.Id && !d.IsDeleted)
+                        .ToDictionaryAsync(d => d.Id, d => d.Descuento);
+                    viewModel.Descuento = guardada.Descuento;
+                    ModelState.Remove(nameof(VentaViewModel.Descuento));
+                    foreach (var detalle in viewModel.Detalles ?? [])
+                        detalle.Descuento = descuentosPorLinea.GetValueOrDefault(detalle.Id);
+                }
             }
 
             if (viewModel.ClienteId > 0 && string.IsNullOrWhiteSpace(viewModel.ClienteNombre))

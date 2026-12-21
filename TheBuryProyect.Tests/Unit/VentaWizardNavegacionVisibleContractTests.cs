@@ -46,8 +46,9 @@ public class VentaWizardNavegacionVisibleContractTests
         Assert.Single(Regex.Matches(parcial, "data-wizard-next"));
         Assert.DoesNotContain("btnContinuar.textContent", js);
         Assert.Contains("btnContinuar.hidden = enRevisar;", js);
-        // Con un crédito empezado y otra forma de pago no se puede confirmar: el botón no aparece.
-        Assert.Contains("btnConfirmar.hidden = !enRevisar || (puedeConfirmar && cobroTrabadoPorCredito());", js);
+        // Con un crédito reservado y otra forma de pago se puede confirmar igual: el servidor lo libera al guardar, y se avisa.
+        Assert.Contains("btnConfirmar.hidden = !enRevisar;", js);
+        Assert.Contains("id=\"venta-credito-reservado\"", parcial);
     }
 
     [Fact]

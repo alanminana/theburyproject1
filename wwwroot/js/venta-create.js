@@ -103,9 +103,10 @@
     const hdnProductoRequiereNumeroSerie = $('#hdn-producto-requiere-numero-serie');
     const txtCantidad = $('#txt-cantidad');
     const txtDescuentoItem = $('#txt-descuento-item');
-    // DESCUENTO-PERMISO-01: sin ventas.discount el servidor no renderiza el control ni los porcentajes
-    // persistidos. Fail-closed: sólo 'true' habilita la UI de descuentos (el servidor decide igual).
+    // DESCUENTO-PERMISO-01: sin ventas.discount los descuentos guardados se ven en solo lectura. Fail-closed: sólo 'true' habilita
+    // cambiarlos (el servidor decide igual).
     const puedeDescuentos = document.getElementById('venta-form')?.dataset.puedeDescuentos === 'true';
+    const muestraColumnaDescuento = document.getElementById('venta-form')?.dataset.muestraColumnaDescuento === 'true';
     const panelSelectorUnidad = $('#panel-selector-unidad');
     const selectProductoUnidad = $('#select-producto-unidad');
     const productoUnidadError = $('#producto-unidad-error');
@@ -172,6 +173,7 @@
     const hdnSubtotal = $('#hdn-subtotal');
     // Descuento sobre el total: solo lo tiene quien puede aplicar descuentos (ventas.discount).
     const campoDescuentoGeneral = $('#txt-descuento-general');
+    const descuentoGeneralAplicado = $('#venta-descuento-general-aplicado');
     const hdnIva = $('#hdn-iva');
     const hdnTotal = $('#hdn-total');
 
@@ -1222,7 +1224,7 @@
         // Agregar al carrito
         const existing = origenEsUnidad
             ? null
-            : detalles.find(d => d.productoId === productoId && !d.productoUnidadId && (puedeDescuentos || !d.lineaId));
+            : detalles.find(d => d.productoId === productoId && !d.productoUnidadId && puedeSumarCantidad(d));
         if (existing) {
             const newQty = existing.cantidad + cantidad;
             if (newQty > stock) {
@@ -1230,8 +1232,6 @@
                 return;
             }
             existing.cantidad = newQty;
-            // Sin permiso la línea conserva su descuento (el navegador lo ve en 0; el servidor lo
-            // mantiene) y el subtotal real vuelve del preview.
             if (puedeDescuentos) existing.descuento = descuentoPct;
             existing.subtotal = calcularSubtotalLinea(existing.precioUnitario, newQty, existing.descuento);
             filaAResaltar = detalles.indexOf(existing);
@@ -1503,12 +1503,12 @@
             const armado = armadosDisponibles.find(a => String(a.tipo) === valorArmadoSeleccionado(d));
             const datos = [
                 d.productoUnidadId ? `Unidad ${d.productoUnidadLabel || d.productoUnidadId}` : '',
-                puedeDescuentos && d.descuento > 0 ? `${formatPercent(d.descuento)}% de descuento` : '',
+                d.descuento > 0 ? `${formatPercent(d.descuento)}% de descuento` : '',
                 d.entregaCajaCerrada ? 'En caja cerrada' : (armado ? armado.nombre : '')
             ].filter(Boolean).map(esc).join(' · ');
             return `<div><dt>${d.cantidad} × ${esc(d.nombre)}${datos ? `<span class="erp-campo__ayuda">${datos}</span>` : ''}</dt><dd>${formatCurrency(d.subtotal)}</dd></div>`;
         }).join('');
-        const descuento = descuentoGeneralPedido();
+        const descuento = descuentoGeneralALaVista();
         if (detalles.length > 0 && descuento > 0) {
             lista.insertAdjacentHTML('beforeend', `<div><dt>Descuento sobre el total</dt><dd>-${formatCurrency(descuento)}</dd></div>`);
         }
@@ -1553,7 +1553,7 @@
                     <p id="detalle-cantidad-error-${i}" class="erp-campo__error" aria-live="polite"></p>
                 </td>
                 <td role="cell" class="erp-tabla__num venta-detalle__precio" data-line-precio="${i}">${renderPrecioLinea(d)}</td>
-                ${puedeDescuentos ? `<td role="cell" class="erp-tabla__num venta-detalle__descuento" data-col="descuento"${d.descuento > 0 ? '' : ' data-sin-descuento'}>${d.descuento}%</td>` : ''}
+                ${muestraColumnaDescuento ? `<td role="cell" class="erp-tabla__num venta-detalle__descuento" data-col="descuento"${d.descuento > 0 ? '' : ' data-sin-descuento'}>${d.descuento}%</td>` : ''}
                 <td role="cell" class="erp-tabla__num venta-detalle__importe" data-line-subtotal="${i}">${formatCurrency(d.subtotal)}</td>
                 <td role="cell" class="venta-detalle__quitar">
                     <button type="button" class="btn-erp-ghost btn-erp-sm btn-eliminar-detalle" data-index="${i}" aria-label="Quitar ${esc(d.nombre)}">Quitar</button>
@@ -1579,7 +1579,7 @@
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].ProductoId`, d.productoId));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Cantidad`, d.cantidad));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].PrecioUnitario`, d.precioUnitario));
-            detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Descuento`, d.descuento));
+            detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Descuento`, descuentoDeLineaPedido(d)));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Subtotal`, d.subtotal));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].ProductoUnidadId`, d.productoUnidadId ?? ''));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].TipoArmado`, d.tipoArmado ?? ''));
@@ -1720,14 +1720,14 @@
                     cantidad: d.cantidad,
                     // Fase 4.9: siempre el precio en pesos del catálogo; en USD el servidor lo lleva a la cotización del pacto.
                     precioUnitario: d.precioBaseArs ?? d.precioUnitario,
-                    descuento: d.descuento,
+                    descuento: descuentoDeLineaPedido(d),
                     tipoArmado: d.tipoArmado ?? null,
                     entregaCajaCerrada: !!d.entregaCajaCerrada
                 })),
                 // El descuento guardado se conserva: lo cambia solo quien edita el campo. Sin el permiso no se envía y lo repone el servidor.
                 descuentoGeneral: descuentoGeneralPedido(),
                 descuentoEsPorcentaje: false,
-                descuentosNoMostrados: !!document.querySelector('#venta-form [name="DescuentosNoMostrados"]'),
+                descuentosSoloLectura: !!document.querySelector('#venta-form [name="DescuentosSoloLectura"]'),
                 // Venta en edición: sin ventas.discount el servidor aplica los descuentos persistidos
                 // de esta venta para que los totales coincidan con lo que va a guardar Edit.
                 ventaId: window.ventaInicial?.id ?? null,
@@ -1742,7 +1742,6 @@
             if (seq !== recalculoSeq) return;
             ultimoResultadoTotales = result;
             aplicarPreciosMoneda(result, body.monedaComercial);
-            sincronizarSubtotalesDesdeBackend(result);
             actualizarTotalesUI(result.subtotal, result.descuentoGeneralAplicado, result.iva, result.total, result);
             validarDescuentoGeneral(result);
             aplicarLimiteCuotasSinInteres(result.maxCuotasSinInteresEfectivo ?? null, result.cuotasSinInteresLimitadasPorProducto ?? false);
@@ -1763,6 +1762,18 @@
     function descuentoGeneralPedido() {
         const importe = parseFloat(campoDescuentoGeneral?.value);
         return importe > 0 ? importe : 0;
+    }
+
+    // Sin ventas.discount los descuentos guardados se ven pero no viajan: 0 significa «sin cambios» y el servidor los repone.
+    const descuentoDeLineaPedido = (d) => (puedeDescuentos ? d.descuento : 0);
+
+    function descuentoGeneralALaVista() {
+        return campoDescuentoGeneral ? descuentoGeneralPedido() : Number(descuentoGeneralAplicado?.dataset.valor) || 0;
+    }
+
+    // Más unidades en una línea con descuento es más descuento: sin ventas.discount van en una línea nueva (el servidor exige lo mismo).
+    function puedeSumarCantidad(d) {
+        return puedeDescuentos || !d.lineaId || !(d.descuento > 0);
     }
 
     // El cálculo recorta un descuento mayor que los productos y el guardado lo rechaza: se avisa junto al campo, sin cambiar lo escrito.
@@ -1850,19 +1861,6 @@
     document.addEventListener('change', (event) => {
         if (event.target?.matches?.('[data-moneda-comercial-opcion]')) recalcularTotales();
     });
-
-    // Sin ventas.discount el navegador no conoce el descuento de las líneas persistidas: el subtotal
-    // por línea (importe final, no el descuento) viene del preview del servidor, en el mismo orden.
-    function sincronizarSubtotalesDesdeBackend(result) {
-        if (puedeDescuentos || !Array.isArray(result?.detalles)) return;
-        result.detalles.forEach((calculado, i) => {
-            const detalle = detalles[i];
-            if (!detalle || !Number.isFinite(Number(calculado?.subtotal))) return;
-            detalle.subtotal = Number(calculado.subtotal);
-            const celda = tbodyDetalles?.querySelector(`[data-line-subtotal="${i}"]`);
-            if (celda) celda.textContent = formatCurrency(detalle.subtotal);
-        });
-    }
 
     function aplicarLimiteCuotasSinInteres(maxEfectivo, limitadoPorProducto) {
         limiteCuotasExistente = normalizarLimiteCuotas(maxEfectivo);
@@ -2944,10 +2942,8 @@
 
         if (!Number.isInteger(cantidad) || cantidad < 1) mensaje = 'Ingresá una cantidad entera mayor que cero.';
         else if (detalle.productoUnidadId && cantidad !== 1) mensaje = 'Cada unidad se vende de a una.';
-        else if (!puedeDescuentos && detalle.lineaId && cantidad > (detalle.cantidadInicial || 0)) {
-            // El navegador no conoce los descuentos (no se los envía): por seguridad una línea ya guardada
-            // no puede crecer sin ventas.discount; las unidades extra se agregan como línea nueva.
-            mensaje = 'Para sumar más, agregá el producto otra vez.';
+        else if (!puedeSumarCantidad(detalle) && cantidad > (detalle.cantidadInicial || 0)) {
+            mensaje = 'Esta línea tiene descuento. Para sumar más, agregá el producto otra vez.';
         } else {
             const maximoCantidad = obtenerMaximoCantidadEditable(detalle);
             if (maximoCantidad !== null && cantidad > maximoCantidad) {
