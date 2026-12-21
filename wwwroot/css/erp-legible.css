@@ -90,7 +90,11 @@
     white-space: nowrap;
 }
 
-/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): etiquetas sin mayúsculas. */
+/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): contorno que se ve y etiquetas sin mayúsculas. */
+.erp-legible table[data-erp-cards] > tbody > tr {
+    border-color: var(--erp-seccion-borde);
+}
+
 .erp-legible table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-label]::before {
     color: var(--erp-fg-2);
     font-weight: 500;
