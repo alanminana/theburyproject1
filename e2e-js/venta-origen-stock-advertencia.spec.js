@@ -103,3 +103,24 @@ test('stock no trazado: la cantidad que lo supera muestra la advertencia y elegi
     await expect(page.locator('#txt-cantidad')).toHaveValue('1');
     expect(errors).toEqual([]);
 });
+
+test('aceptar un precio nuevo cambia solo ese producto, aunque otro se llame igual', async ({ page }) => {
+    await page.route(`${ORIGIN}/**`, (route) => route.fulfill(route.request().url() === `${ORIGIN}/`
+        ? { contentType: 'text/html', body: `<!doctype html><html><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>${BODY}</body></html>` }
+        : { contentType: 'application/json', body: '[]' }));
+    await page.addInitScript(() => {
+        const silla = (productoId, precioUnitario) => ({ productoId, nombre: 'Silla', cantidad: 1, precioUnitario, descuento: 0, subtotal: precioUnitario, stock: 5 });
+        Object.assign(window, { ventaInicial: { detalles: [silla(7, 100), silla(8, 200)] } });
+    });
+    await page.goto(`${ORIGIN}/`);
+    await page.addScriptTag({ path: SHARED_UI_JS });
+    await page.addScriptTag({ content: fs.readFileSync(VENTA_JS, 'utf8') });
+
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('venta:importes-aceptados', {
+        detail: { cambios: [{ concepto: 'Precio del producto', detalle: 'Silla', anterior: 100, nuevo: 120, productoId: 7 }] },
+    })));
+
+    const precio = (/** @type {number} */ i) => page.locator(`#detalles-hidden-inputs [name="Detalles[${i}].PrecioUnitario"]`);
+    await expect(precio(0)).toHaveValue(/^120([.,]0+)?$/);
+    await expect(precio(1)).toHaveValue(/^200([.,]0+)?$/);
+});

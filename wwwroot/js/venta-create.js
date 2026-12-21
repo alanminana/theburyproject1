@@ -1679,8 +1679,8 @@
 
     // D-06: se aceptaron los precios vigentes. El servidor los usa igual al guardar; acá solo se actualiza lo que se ve.
     document.addEventListener('venta:importes-aceptados', (e) => {
-        (e.detail?.cambios || []).filter((c) => c.concepto === 'Precio del producto').forEach((c) => {
-            detalles.filter((d) => d.nombre === c.detalle).forEach((d) => {
+        (e.detail?.cambios || []).filter((c) => c.productoId).forEach((c) => {
+            detalles.filter((d) => Number(d.productoId) === c.productoId).forEach((d) => {
                 d[d.precioBaseArs != null ? 'precioBaseArs' : 'precioUnitario'] = Number(c.nuevo);
                 d.subtotal = calcularSubtotalLinea(d.precioUnitario, d.cantidad, d.descuento);
             });

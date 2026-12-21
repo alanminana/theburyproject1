@@ -384,11 +384,11 @@ public sealed class CotizacionControllerUiTests
     {
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "Create_tw.cshtml"));
 
-        Assert.Contains("var conErrores = !ViewData.ModelState.IsValid;", view);
-        var conErrores = view.IndexOf("@if (conErrores)", StringComparison.Ordinal);
-        var normal = view.IndexOf("\nelse", conErrores, StringComparison.Ordinal);
-        var asistente = view.IndexOf("_VentaWizardForm", conErrores, StringComparison.Ordinal);
-        Assert.InRange(asistente, conErrores, normal);
+        Assert.Contains("var porPasos = !ViewData.ModelState.IsValid || !conCotizador;", view);
+        var porPasos = view.IndexOf("@if (porPasos)", StringComparison.Ordinal);
+        var normal = view.IndexOf("\nelse", porPasos, StringComparison.Ordinal);
+        var asistente = view.IndexOf("_VentaWizardForm", porPasos, StringComparison.Ordinal);
+        Assert.InRange(asistente, porPasos, normal);
         Assert.InRange(view.IndexOf("~/Views/Cotizacion/_CotizadorForm.cshtml", StringComparison.Ordinal), normal, view.Length);
         Assert.Equal(asistente, view.LastIndexOf("_VentaWizardForm", StringComparison.Ordinal));
     }

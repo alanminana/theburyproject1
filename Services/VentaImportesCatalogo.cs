@@ -65,14 +65,14 @@ internal sealed class VentaImportesCatalogo
             if (_productos.TryGetValue(linea.ProductoId, out var previo))
             {
                 if (previo.Precios.Any(p => p != nuevo))
-                    cambios.Add(new("Precio del producto", previo.Nombre, previo.Precios.First(p => p != nuevo), nuevo));
+                    cambios.Add(new("Precio del producto", previo.Nombre, previo.Precios.First(p => p != nuevo), nuevo, linea.ProductoId));
             }
             else if (dolarizado)
             {
                 var mostrados = (pedido.Detalles ?? [])
                     .Where(d => d.ProductoId == linea.ProductoId).Select(d => Redondear(d.PrecioUnitario)).ToList();
                 if (mostrados.Any(p => p != nuevo))
-                    cambios.Add(new("Precio del producto", Nombre(linea), mostrados.First(p => p != nuevo), nuevo));
+                    cambios.Add(new("Precio del producto", Nombre(linea), mostrados.First(p => p != nuevo), nuevo, linea.ProductoId));
             }
         }
 

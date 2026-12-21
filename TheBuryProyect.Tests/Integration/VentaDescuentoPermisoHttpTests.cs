@@ -612,6 +612,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         var datos = JsonDocument.Parse(WebUtility.HtmlDecode(comparacion.Groups[1].Value)).RootElement;
         Assert.Equal((1000m, 2000m), (datos.GetProperty("cambios")[0].GetProperty("anterior").GetDecimal(),
             datos.GetProperty("cambios")[0].GetProperty("nuevo").GetDecimal()));
+        Assert.Equal(productoId, datos.GetProperty("cambios")[0].GetProperty("productoId").GetInt32());
 
         form["ConfirmacionImportes"] = datos.GetProperty("huella").GetString()!;
         var aceptado = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));

@@ -2,12 +2,14 @@
 @{
     ViewData["Title"] = "Nueva venta";
 
-    // «Nueva venta» es una sola pantalla: el cotizador, que guarda y convierte por /api/cotizacion/*. El formulario por pasos solo vuelve
-    // cuando el POST Create rechaza datos: así no se pierde lo que se había cargado (todos sus retornos a esta vista llevan ModelState inválido).
-    var conErrores = !ViewData.ModelState.IsValid;
+    // «Nueva venta» es una sola pantalla: el cotizador, que guarda y convierte por /api/cotizacion/*. El formulario por pasos queda para dos casos:
+    // cuando el POST Create rechaza datos (así no se pierde lo cargado; todos sus retornos a esta vista llevan ModelState inválido) y para quien
+    // puede crear ventas pero no usar esas API, que exigen los tres permisos de Cotizaciones.
+    var conCotizador = User.TienePermiso("cotizaciones", "view") && User.TienePermiso("cotizaciones", "create") && User.TienePermiso("cotizaciones", "convert");
+    var porPasos = !ViewData.ModelState.IsValid || !conCotizador;
 }
 
-@if (conErrores)
+@if (porPasos)
 {
     <div id="venta-create-page">
         <partial name="_VentaWizardForm" model="Model" />
@@ -27,7 +29,7 @@ else
 <partial name="_AyudaVenta" />
 
 @section Styles {
-    @if (conErrores)
+    @if (porPasos)
     {
         @* Las mismas hojas que Edit_tw. *@
         <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
@@ -43,7 +45,7 @@ else
     @* Los usan el cotizador y el formulario por pasos para completar o actualizar los datos del cliente elegido. *@
     <partial name="_ActualizarDatosClienteModal" />
     <partial name="_CompletarDatosClienteModal" />
-    @if (conErrores)
+    @if (porPasos)
     {
         @* Mismo orden que Edit_tw: venta-page-wizard.js lee el seed #venta-inicial-json antes de que venta-create.js hidrate el formulario;
            configurar-venta-credito.js publica initConfigurarVentaCredito, que usa venta-credito-embebido.js. *@
@@ -55,7 +57,7 @@ else
     }
     @* Moneda de cobro (pesos, dólares billete o ambos) de «Cobrar ahora»: sin este script la venta solo se cobra en pesos. *@
     <script src="~/js/moneda-cobro.js" asp-append-version="true"></script>
-    @if (conErrores)
+    @if (porPasos)
     {
         <script src="~/js/venta-moneda-comercial.js" asp-append-version="true"></script>
         <script src="~/js/venta-envio.js" asp-append-version="true"></script>

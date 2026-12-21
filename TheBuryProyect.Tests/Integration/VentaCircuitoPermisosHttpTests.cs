@@ -246,6 +246,22 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(EstadoVenta.Confirmada, await EstadoAsync(venta.VentaId));
     }
 
+    [Theory]
+    [InlineData(CustomWebApplicationFactory.CircuitoVendedorUserId, true)]
+    // Crea ventas sin permisos de Cotizaciones: el cotizador le respondería 403 en todo, así que carga la venta en el formulario por pasos.
+    [InlineData(CustomWebApplicationFactory.CircuitoGerenteUserId, false)]
+    public async Task NuevaVenta_AbreElCotizadorSoloAQuienPuedeUsarlo(string usuario, bool cotizador)
+    {
+        await PrepararAsync();
+        using var client = _factory.CreateClientWithUserId(usuario);
+
+        var html = await client.GetStringAsync("/Venta/Create");
+
+        Assert.Equal(cotizador, html.Contains("data-cotizacion-simulador", StringComparison.Ordinal));
+        Assert.Equal(!cotizador, html.Contains("id=\"venta-form\"", StringComparison.Ordinal));
+        Assert.Equal(!cotizador, html.Contains("name=\"IdempotencyKey\"", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task PantallaDeConfirmacion_BloqueaElDobleEnvio_YNoOfreceEditar()
     {
