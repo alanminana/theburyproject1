@@ -4,6 +4,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -129,6 +130,37 @@ public sealed partial class CancelarVentaMercadoLibreTests
         var foto = await FotoDevolucionAsync(await DevolverAsync(v, cantidad: 2, AccionProducto.ReintegrarStock, TipoResolucionDevolucion.ReembolsoDinero), v);
 
         Assert.Equal((10m, 1, 100m, 0m, 100m), (foto.Stock, foto.Entradas, foto.Total, foto.NotaCredito, foto.EgresoCaja));
+    }
+
+    /// <summary>En un cambio, lo que el cliente se lleva sale del stock igual, haya reingresado lo devuelto quien lo haya reingresado.</summary>
+    [Theory]
+    [InlineData(Camino.SinDevolucion, TipoResolucionDevolucion.CambioMismoProducto)]
+    [InlineData(Camino.Devolucion, TipoResolucionDevolucion.CambioMismoProducto)]
+    [InlineData(Camino.Reclamo, TipoResolucionDevolucion.CambioMismoProducto)]
+    [InlineData(Camino.Reclamo, TipoResolucionDevolucion.CambioOtroProducto)]
+    public async Task CompletarCambio_LoQueSeLlevaSaleDelStock(Camino camino, TipoResolucionDevolucion resolucion)
+    {
+        var v = await SembrarAsync(conOrden: true, EstadoVenta.Confirmada);
+        var otro = await SembrarAsync(conOrden: false, EstadoVenta.Confirmada);
+        await RecorrerAsync(camino, v);
+        var id = await CrearYAprobarAsync(v, cantidad: 2, AccionProducto.ReintegrarStock, resolucion);
+        var esOtro = resolucion == TipoResolucionDevolucion.CambioOtroProducto;
+
+        await EnScopeAsync(async s =>
+        {
+            var servicio = s.GetRequiredService<IDevolucionService>();
+            var codigo = await s.GetRequiredService<AppDbContext>().Productos.Where(p => p.Id == otro.ProductoId).Select(p => p.Codigo).SingleAsync();
+            return await servicio.CompletarDevolucionAsync(id, (await servicio.ObtenerDevolucionAsync(id))!.RowVersion,
+                esOtro ? [new CambioEntregaRenglon { Codigo = codigo, Cantidad = 2 }] : null);
+        });
+
+        var foto = await FotoDevolucionAsync(id, v);
+        // Lo devuelto entra una sola vez, por Mercado Libre o por la devolución: 8 + 2, menos lo que se lleva.
+        Assert.Equal((EstadoDevolucion.Completada, 1, 0m, 0m), (foto.Estado, foto.Entradas, foto.NotaCredito, foto.EgresoCaja));
+        Assert.Equal(esOtro ? (10m, 6m) : (8m, 8m), (foto.Stock, (await FotoAsync(otro)).Stock));
+        var salida = await EnScopeAsync(s => s.GetRequiredService<AppDbContext>().MovimientosStock
+            .SingleAsync(m => m.Tipo == TipoMovimiento.Salida && m.Motivo!.StartsWith("Entrega por cambio") && (m.ProductoId == v.ProductoId || m.ProductoId == otro.ProductoId)));
+        Assert.Equal((esOtro ? otro.ProductoId : v.ProductoId, 2m), (salida.ProductoId, salida.Cantidad));
     }
 
     /// <summary>La constancia no pasa del límite de la columna: se recorta el texto anterior, no la constancia.</summary>

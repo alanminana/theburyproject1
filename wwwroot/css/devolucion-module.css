@@ -161,6 +161,12 @@
     gap: .5rem;
 }
 
+.devolucion-detalle__entregado {
+    display: grid;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
 .devolucion-detalle__fiscal {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -172,6 +178,62 @@
     .devolucion-detalle__fiscal {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* ---------- Qué se lleva en un cambio ---------------------------------------- */
+.devolucion-cambio,
+.devolucion-cambio__unidades {
+    display: grid;
+    gap: 1rem;
+}
+
+.devolucion-cambio__unidades:empty {
+    display: none;
+}
+
+.devolucion-cambio__mas {
+    justify-self: start;
+}
+
+/* En su lugar y no encima: dentro del diálogo, una lista flotante quedaría cortada. */
+.devolucion-cambio__lista {
+    max-height: 16rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--pal-field-border);
+    border-radius: .75rem;
+}
+
+.devolucion-cambio__lista > p {
+    padding: .75rem 1rem;
+}
+
+.devolucion-cambio__opcion {
+    display: grid;
+    padding: .625rem 1rem;
+    cursor: pointer;
+}
+
+.devolucion-cambio__opcion + .devolucion-cambio__opcion {
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.devolucion-cambio__opcion:is(:hover, [aria-selected="true"]) {
+    background: var(--erp-surface-high);
+}
+
+.devolucion-cambio__opcion[aria-selected="true"] {
+    box-shadow: inset 3px 0 0 var(--erp-primary);
+}
+
+.devolucion-cambio__opcion strong {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.devolucion-cambio__opcion span {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
 }
 
 /* ---------- Panel «Devolver productos» --------------------------------------- */

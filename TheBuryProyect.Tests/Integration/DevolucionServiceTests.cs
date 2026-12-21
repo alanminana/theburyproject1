@@ -37,15 +37,14 @@ public partial class DevolucionServiceTests : IDisposable
         _context = new AppDbContext(options);
         _context.Database.EnsureCreated();
 
-        var movimientoStock = new MovimientoStockService(
-            _context, NullLogger<MovimientoStockService>.Instance);
-
-        _service = new DevolucionService(
-            _context,
-            movimientoStock,
-            new StubCurrentUserServiceDev(),
-            NullLogger<DevolucionService>.Instance);
+        _service = CrearServicio(_context);
     }
+
+    private static DevolucionService CrearServicio(AppDbContext context) => new(
+        context,
+        new MovimientoStockService(context, NullLogger<MovimientoStockService>.Instance),
+        new StubCurrentUserServiceDev(),
+        NullLogger<DevolucionService>.Instance);
 
     public void Dispose()
     {
@@ -868,7 +867,7 @@ public partial class DevolucionServiceTests : IDisposable
 
         // Crear y aprobar la devolución directamente via DB para tener RowVersion
         var dev = await SeedDevolucionAsync(venta.Id, cliente.Id, estado: EstadoDevolucion.Aprobada,
-            tipoResolucion: TipoResolucionDevolucion.CambioMismoProducto);
+            tipoResolucion: TipoResolucionDevolucion.NotaCredito);
 
         // Agregar un detalle que reintegre stock
         var detalle = new DevolucionDetalle
@@ -1946,7 +1945,7 @@ public partial class DevolucionServiceTests : IDisposable
 
         var dev = await SeedDevolucionAsync(venta.Id, cliente.Id,
             estado: EstadoDevolucion.Aprobada,
-            tipoResolucion: TipoResolucionDevolucion.CambioMismoProducto);
+            tipoResolucion: TipoResolucionDevolucion.NotaCredito);
 
         _context.DevolucionDetalles.Add(new DevolucionDetalle
         {
@@ -2103,7 +2102,7 @@ public partial class DevolucionServiceTests : IDisposable
 
         var dev = await SeedDevolucionAsync(venta.Id, cliente.Id,
             estado: EstadoDevolucion.Aprobada,
-            tipoResolucion: TipoResolucionDevolucion.CambioMismoProducto);
+            tipoResolucion: TipoResolucionDevolucion.NotaCredito);
 
         var detalle = new DevolucionDetalle
         {
@@ -2215,7 +2214,7 @@ public partial class DevolucionServiceTests : IDisposable
 
         var dev = await SeedDevolucionAsync(venta.Id, cliente.Id,
             estado: EstadoDevolucion.Aprobada,
-            tipoResolucion: TipoResolucionDevolucion.CambioMismoProducto);
+            tipoResolucion: TipoResolucionDevolucion.NotaCredito);
 
         _context.DevolucionDetalles.Add(new DevolucionDetalle
         {
@@ -2430,7 +2429,7 @@ public partial class DevolucionServiceTests : IDisposable
 
         var dev = await SeedDevolucionAsync(venta.Id, cliente.Id,
             estado: EstadoDevolucion.Aprobada,
-            tipoResolucion: TipoResolucionDevolucion.CambioMismoProducto);
+            tipoResolucion: TipoResolucionDevolucion.NotaCredito);
 
         _context.DevolucionDetalles.Add(new DevolucionDetalle
         {
