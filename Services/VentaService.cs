@@ -1141,7 +1141,7 @@ namespace TheBuryProject.Services
             {
                 await VerificarAutorizacionSiCorrespondeAsync(venta, viewModel, totalAnterior);
             }
-            else if (medioAnterior == TipoPago.CreditoPersonal || venta.CreditoId.HasValue)
+            else if (medioAnterior == TipoPago.CreditoPersonal || await ArrastraCreditoLiberableAsync(venta))
             {
                 await SoltarCreditoPorCambioDeMedioAsync(venta);
             }
@@ -3394,6 +3394,35 @@ namespace TheBuryProject.Services
                 $"Numero={venta.Numero}; Credito={creditoId}; {detalle}; Motivo={motivo}");
             venta.CreditoId = null;
             return true;
+        }
+
+        /// <summary>
+        /// La venta ya era de otro medio de pago y arrastra un crédito de un cambio anterior a esta regla. Si sigue sin confirmarse y sin
+        /// cobros, se libera al guardar. Si no, no se toca, y tampoco impide guardar: la forma de pago no está cambiando.
+        /// </summary>
+        private async Task<bool> ArrastraCreditoLiberableAsync(Venta venta)
+        {
+            if (venta.CreditoId is not { } creditoId)
+                return false;
+
+            var estado = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .Where(c => c.Id == creditoId && !c.IsDeleted)
+                .Select(c => (EstadoCredito?)c.Estado)
+                .FirstOrDefaultAsync();
+            if (estado is { } vigente and not (EstadoCredito.Cancelado or EstadoCredito.Rechazado) && !VentaPactoUsdSaveGuard.CreditoConfigurable(vigente))
+                return false;
+
+            try
+            {
+                await AsegurarSinAnticipoCobradoParaCancelarAsync(venta);
+                await AsegurarSinPagosAplicadosParaCancelarAsync(venta);
+                return true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "La venta {VentaId} arrastra el crédito {CreditoId} con cobros: no se libera.", venta.Id, creditoId);
+                return false;
+            }
         }
 
         /// <summary>
