@@ -1458,7 +1458,7 @@ public class VentaServiceProductoUnidadTrazabilidadTests : IDisposable
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.ConfirmarVentaAsync(venta.Id));
 
-        Assert.Contains("No hay stock no trazado suficiente", ex.Message);
+        Assert.Contains("No alcanza el stock común", ex.Message);
     }
 
     // 46. Producto flexible con unidad física propia → permite venta y marca unidad Vendida

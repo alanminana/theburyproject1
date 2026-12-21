@@ -130,7 +130,6 @@
                 <input asp-for="FechaPrimeraCuota" type="date" data-fecha="hoy" class="field" id="txt-fecha-primera-cuota" min="@Reloj.HoyIso()" />
             </div>
         </div>
-        <p class="hint" style="margin-top:.5rem">El backend valida los importes finales; esta pantalla solo previsualiza.</p>
 
         @* Porcentaje de recargo: no es un dato que se edite acá (lo fija el plan de
            cuotas elegido arriba), por eso queda separado de los campos editables en
@@ -301,10 +300,7 @@
            (venta-credito-embebido.js). VENTA-CREDITO-REDESIGN-VISUAL-CIERRE-01: el CTA
            queda integrado al cierre de "Configurar plan" (antes vivía en un
            <div class="credito-embebido-cierre"> aparte, alineado a una columna angosta
-           que ya no existe) — es la única autoridad visual de guardado durante este
-           paso: venta-page-wizard.js oculta el CTA global del wizard mientras la
-           acción contextual es "Guardar configuración"/"Continuar a revisión", para
-           que no compitan dos botones con el mismo texto. *@
+           que ya no existe) — es la única autoridad visual de guardado de las cuotas. *@
         <div class="flex flex-col gap-2 plan-cta-row" style="margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--line)">
             <button type="button"
                     class="btn btn-success btn-block"
@@ -312,7 +308,7 @@
                     data-credito-embebido-confirmar
                     disabled="@Model.SinPlanesCompatibles">
                 <span class="material-symbols-outlined">check_circle</span>
-                Guardar configuración
+                Guardar las cuotas
             </button>
             <p id="credito-embebido-confirmar-feedback" class="hint hidden" role="status"></p>
             @* VENTA-CREDITO-ARQUITECTURA-VISUAL-02 (§9): con el plan ya guardado, el paso

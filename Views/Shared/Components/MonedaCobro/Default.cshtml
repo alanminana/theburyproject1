@@ -10,13 +10,13 @@
     var vueltoMaximoPesos = Math.Round(Model.Condiciones.VueltoMaximoUsd * Model.Condiciones.TipoCambio, 2, MidpointRounding.AwayFromZero);
 }
 @* Fase 4.8: moneda de cobro elegida ANTES de confirmar. Con dólares billete, la recepción va en la misma transacción que la confirmación. *@
-<fieldset class="erp-moneda-cobro" data-moneda-cobro data-moneda-fija
+<fieldset class="erp-moneda" data-moneda-cobro data-moneda-fija
           data-tipo-cambio="@Model.Condiciones.TipoCambio.ToString(inv)" data-vuelto-maximo="@vueltoMaximoPesos.ToString(inv)"
           data-vuelto-maximo-usd="@Model.Condiciones.VueltoMaximoUsd.ToString(inv)"
           @(esVenta ? Html.Raw("data-medio-fuente=\"#select-tipo-pago\" data-medio-efectivo=\"0\" data-total-fuente=\"[data-mobile-total]\"") : Html.Raw(""))
           hidden>
     <legend>Moneda de cobro</legend>
-    <div class="erp-moneda-cobro__opciones" role="radiogroup" aria-describedby="@(id)-ayuda">
+    <div class="erp-moneda__opciones" role="radiogroup" aria-describedby="@(id)-ayuda">
         <label class="erp-opcion">
             <input type="radio" name="@(p).Moneda" value="@CobroDolaresFormulario.Pesos" checked data-moneda-cobro-opcion /> Pesos
         </label>

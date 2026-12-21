@@ -661,35 +661,9 @@
     box-shadow: inset 0 0 0 1px var(--erp-primary);
 }
 
-/* Moneda de la venta: el marcado es de un componente compartido; acá toma la escala de esta pantalla. */
-[data-moneda-comercial] {
-    padding: 1rem;
-    font-size: var(--erp-fs-lectura);
-    background: transparent;
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: .75rem;
-}
-
-[data-moneda-comercial] > legend {
-    padding-inline: .375rem;
+/* Equivalentes en la otra moneda: los escribe venta-moneda-comercial.js. */
+[data-moneda-resumen] {
     font-size: var(--erp-fs-apoyo);
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--erp-fg-1);
-}
-
-[data-moneda-comercial] :is(p, [data-moneda-resumen]) {
-    font-size: var(--erp-fs-apoyo);
-}
-
-[data-moneda-comercial] > [role="radiogroup"] label {
-    min-height: 2.5rem;
-    font-size: var(--erp-fs-lectura);
-}
-
-[data-moneda-comercial] :is(p, .text-slate-300, .text-slate-400, .text-slate-500) {
-    color: var(--erp-fg-2);
 }
 
 [data-moneda-resumen] > div {

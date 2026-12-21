@@ -2541,13 +2541,21 @@ namespace TheBuryProject.Controllers
         }
 
         /// <summary>
-        /// Repone los campos de sólo lectura que el formulario no postea (nombre y documento del
+        /// Repone los campos de sólo lectura que el formulario no postea (número de la venta, nombre y documento del
         /// cliente, código/nombre/stock del producto, código de la unidad física). Sin esto, al
         /// volver a la vista por un error el wizard se re-hidrata con esos campos vacíos y el
         /// operador ve el cliente y el detalle "borrados" aunque los datos sigan en el POST.
         /// </summary>
         private async Task RehidratarCamposDeVistaAsync(VentaViewModel viewModel)
         {
+            if (viewModel.Id > 0 && string.IsNullOrWhiteSpace(viewModel.Numero))
+            {
+                viewModel.Numero = await _context.Ventas.AsNoTracking()
+                    .Where(v => v.Id == viewModel.Id)
+                    .Select(v => v.Numero)
+                    .FirstOrDefaultAsync() ?? string.Empty;
+            }
+
             if (viewModel.ClienteId > 0 && string.IsNullOrWhiteSpace(viewModel.ClienteNombre))
             {
                 var cliente = await _context.Clientes

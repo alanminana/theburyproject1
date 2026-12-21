@@ -40,12 +40,11 @@ public class VentaEnvioUiContractTests
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void VentaWizardForm_ExponeTabYPanelDeEnvio()
+    public void VentaWizardForm_ExponePasoYPanelDeEnvio()
     {
         var view = LeerVista("Venta", "_VentaWizardForm.cshtml");
-        Assert.Contains("id=\"step-btn-envio\"", view);
+        Assert.Contains("Clave: \"entrega\"", view);
         Assert.Contains("id=\"step-panel-envio\"", view);
-        Assert.Contains("aria-controls=\"step-panel-envio\"", view);
     }
 
     [Fact]
@@ -63,7 +62,7 @@ public class VentaEnvioUiContractTests
     public void VentaPageWizardJs_IncluyeEnvioEnElGatingDePasos()
     {
         var js = LeerJs("venta-page-wizard.js");
-        Assert.Contains("envio: () => clienteListo && productosListo", js);
+        Assert.Contains("entrega: () => (tieneEnvio?.checked ? camposPendientes('entrega') : [])", js);
     }
 
     [Fact]

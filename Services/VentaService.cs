@@ -4523,14 +4523,14 @@ namespace TheBuryProject.Services
                 return null;
 
             var contexto =
-                $"Producto: '{producto.Nombre}' (stock sin identificar: {stockNoTrazado:0.##}, " +
-                $"solicitado: {detalleVM.Cantidad}, unidades físicas en stock: {unidadesEnStock}).";
+                $"Producto: '{producto.Nombre}' (stock común: {stockNoTrazado:0.##}, " +
+                $"pedido: {detalleVM.Cantidad}, unidades identificadas: {unidadesEnStock}).";
 
             // Con unidades físicas registradas el operador sí tiene salida desde la pantalla:
-            // quitar la línea y volver a agregarla eligiendo el origen "Unidad física".
+            // elegir en la línea una de esas unidades.
             return unidadesEnStock > 0
-                ? $"No hay stock no trazado suficiente. {contexto} Quitá la línea y volvé a agregar el producto eligiendo el origen 'Unidad física'."
-                : $"No hay stock no trazado suficiente. {contexto} Registrá el ingreso de stock del producto antes de guardar.";
+                ? $"No alcanza el stock común. {contexto} Elegí una unidad identificada en ese producto."
+                : $"No alcanza el stock común. {contexto} Registrá el ingreso de stock del producto antes de guardar.";
         }
 
         private async Task ValidarUnidadesTrazablesAsync(Venta venta, IReadOnlySet<int> marcadasAntes)
@@ -4598,8 +4598,8 @@ namespace TheBuryProject.Services
 
                     if (stockNoTrazado < detalle.Cantidad)
                         throw new InvalidOperationException(
-                            $"No hay stock no trazado suficiente. Seleccioná una unidad física registrada o ajustá el origen de stock. " +
-                            $"Producto: '{producto.Nombre}' (stock no trazado: {stockNoTrazado}, solicitado: {detalle.Cantidad}).");
+                            $"No alcanza el stock común. Elegí una unidad identificada en ese producto. " +
+                            $"Producto: '{producto.Nombre}' (stock común: {stockNoTrazado}, pedido: {detalle.Cantidad}).");
                 }
             }
         }

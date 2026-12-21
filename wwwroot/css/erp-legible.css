@@ -338,31 +338,31 @@ details.erp-seccion[open] > summary::before {
     cursor: pointer;
 }
 
-/* Moneda de cobro (componente MonedaCobro): la misma pieza al confirmar, en «Nueva venta» y al completar una venta. */
-.erp-moneda-cobro {
+/* Moneda de la venta y de cobro (componentes MonedaComercialVenta y MonedaCobro): la misma pieza en todas las pantallas de Ventas. */
+.erp-moneda {
     padding: .75rem 1rem;
     border: 1px solid var(--pal-neutral-750);
     border-radius: .75rem;
 }
 
-.erp-moneda-cobro legend {
+.erp-moneda legend {
     padding-inline: .25rem;
     font-size: var(--erp-fs-apoyo);
     font-weight: 600;
     color: var(--erp-fg-1);
 }
 
-.erp-moneda-cobro__opciones {
+.erp-moneda__opciones {
     display: flex;
     flex-wrap: wrap;
     gap: 0 1.5rem;
 }
 
-.erp-moneda-cobro .erp-campo {
+.erp-moneda :is(.erp-campo, [data-moneda-resumen]) {
     margin-block-start: .5rem;
 }
 
-.erp-moneda-cobro .input-erp {
+.erp-moneda .input-erp {
     max-width: 12rem;
 }
 

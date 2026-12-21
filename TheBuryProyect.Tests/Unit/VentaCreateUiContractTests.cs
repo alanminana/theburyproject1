@@ -901,7 +901,7 @@ public class VentaCreateUiContractTests
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "Index_tw.cshtml"));
 
         Assert.Contains("asp-controller=\"Venta\" asp-action=\"Create\"", view);
-        Assert.Contains("Nueva Venta", view);
+        Assert.Contains("Nueva venta", view);
         Assert.DoesNotContain("id=\"btn-abrir-modal-crear-venta\"", view);
         Assert.DoesNotContain("VentaCrearModal.open()", view);
         Assert.DoesNotContain("data-venta-modal-target=\"crear-venta\"", view);

@@ -153,7 +153,7 @@ public class VentaFacturaTipoEmisionHttpTests : IClassFixture<CustomWebApplicati
         var client = _factory.CreateAuthenticatedClient();
 
         var html = await GetHtmlAsync(client, $"/Venta/Edit/{seed.VentaId}");
-        var select = ExtraerSelect(html, "modal-tipo-factura");
+        var select = ExtraerSelect(html, "select-tipo-factura");
 
         Assert.Equal(new[] { "A", "B", "C" }, OpcionesDe(select).Select(o => o.Value));
         Assert.Equal("B", Assert.Single(OpcionesDe(select), o => o.Selected).Value);

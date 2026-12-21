@@ -20,7 +20,7 @@
 {
     <input type="hidden" name="MonedaComercial" value="@((int)Model.Moneda)" data-moneda-comercial-oculta />
     @* Monedas de la operación, sin selector: la venta es en pesos. *@
-    <dl class="venta-monedas" data-venta-monedas data-moneda-fija>
+    <dl data-venta-monedas data-moneda-fija>
         <div><dt>Moneda de la venta</dt><dd>Pesos (ARS)</dd></div>
         <div><dt>Cobro</dt><dd>@cobro</dd></div>
         <div>
@@ -30,25 +30,25 @@
     </dl>
     return;
 }
-<fieldset class="rounded-xl border border-white/10 bg-white/5 p-3 text-sm" data-moneda-comercial data-moneda-fija
+<fieldset class="erp-moneda" data-moneda-comercial data-moneda-fija
           data-disponible="@Model.Disponible.ToString().ToLowerInvariant()"
           data-pacto-fijado="@Model.PactoFijado.ToString().ToLowerInvariant()"
           data-cotizacion="@(Model.Vigente?.Valor.ToString(inv))">
-    <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-300">Moneda de la venta</legend>
+    <legend>Moneda de la venta</legend>
     @if (Model.PactoFijado)
     {
         <input type="hidden" name="MonedaComercial" value="@((int)Model.Moneda)" />
-        <p class="text-white">@(enUsd ? "Dólares (USD)" : "Pesos (ARS)")</p>
+        <p>@(enUsd ? "Dólares (USD)" : "Pesos (ARS)")</p>
     }
     else
     {
-        <div class="flex flex-wrap gap-x-6 gap-y-2" role="radiogroup" aria-describedby="moneda-comercial-ayuda">
-            <label class="inline-flex items-center gap-2 text-white">
+        <div class="erp-moneda__opciones" role="radiogroup" aria-describedby="moneda-comercial-ayuda">
+            <label class="erp-opcion">
                 <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.ARS)" @(enUsd ? "" : "checked") data-moneda-comercial-opcion /> Pesos (ARS)
             </label>
             @if (Model.PuedePactar || enUsd)
             {
-                <label class="inline-flex items-center gap-2 @(Model.Disponible ? "text-white" : "text-slate-500")">
+                <label class="erp-opcion">
                     <input type="radio" name="MonedaComercial" value="@((int)CodigoMoneda.USD)" @(enUsd ? "checked" : "")
                            @(Model.Disponible || enUsd ? "" : "disabled") data-moneda-comercial-opcion /> Dólares (USD)
                 </label>
@@ -56,7 +56,7 @@
         </div>
     }
     <input type="hidden" name="CotizacionPactoMostradaId" value="@Model.CotizacionMostradaId" data-moneda-comercial-cotizacion-id />
-    <p id="moneda-comercial-ayuda" class="mt-1 text-xs text-slate-400">
+    <p id="moneda-comercial-ayuda" class="erp-campo__ayuda">
         @if (Model.PactoFijado && enUsd && Model.CotizacionPactada is { } q)
         {
             <text>Pactada en US$&nbsp;@Model.TotalPactadoUsd?.ToString("N2", ar) a $&nbsp;@q.ToString("N2", ar) (@Model.CotizacionPactadaFuente@(Model.CotizacionPactadaFechaUtc is { } f ? ", " + f.AHoraComercial().ToString("dd/MM/yyyy HH:mm", ar) : "")). La factura es en pesos.</text>
@@ -70,7 +70,7 @@
             <text>@motivo</text>
         }
     </p>
-    <p class="mt-1 text-xs text-slate-400" data-venta-monedas-cobro><span class="text-slate-300">Cobro:</span> @cobro</p>
+    <p class="erp-campo__ayuda" data-venta-monedas-cobro>Cobro: @cobro</p>
     @* Resumen en las dos monedas: lo completa venta-moneda-comercial.js con el cálculo del servidor (evento venta:totales). *@
-    <div class="mt-3 space-y-1 text-xs" data-moneda-resumen aria-live="polite" hidden></div>
+    <div data-moneda-resumen aria-live="polite" hidden></div>
 </fieldset>

@@ -97,12 +97,6 @@
         const revGastos = embebido ? document.getElementById('rev-credito-gastos') : null;
         const revCuotasSinRecargo = embebido ? document.getElementById('rev-credito-cuotas-sin-recargo') : null;
 
-        const revSemaforoPanel = embebido ? document.getElementById('rev-semaforo-panel') : null;
-        const revSemaforoDot = embebido ? document.getElementById('rev-semaforo-dot') : null;
-        const revSemaforoBadge = embebido ? document.getElementById('rev-semaforo-badge') : null;
-        const revSemaforoLabel = embebido ? document.getElementById('rev-semaforo-label') : null;
-        const revSemaforoTag = embebido ? document.getElementById('rev-semaforo-tag') : null;
-        const revSemaforoMensaje = embebido ? document.getElementById('rev-semaforo-mensaje') : null;
         const revSemaforoAlertas = embebido ? document.getElementById('rev-semaforo-alertas') : null;
 
         // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: mismo patrón de espejo que
@@ -793,14 +787,12 @@
             if (!estado || estado === 'sinDatos') {
                 hide(semaforoPanel);
                 show(semaforoVacio);
-                if (revSemaforoPanel) hide(revSemaforoPanel);
                 if (estadoRiesgoRow) hide(estadoRiesgoRow);
                 return;
             }
 
             hide(semaforoVacio);
             show(semaforoPanel);
-            if (revSemaforoPanel) show(revSemaforoPanel);
             if (estadoRiesgoRow) show(estadoRiesgoRow);
 
             // VENTA-FORM-RIESGO-01: el semáforo es asesorio, no una decisión de
@@ -887,20 +879,7 @@
             }
             if (semaforoAlertas) semaforoAlertas.innerHTML = alertasHtml;
 
-            // VENTA-CREDITO-ARQUITECTURA-VISUAL-02: espejo hacia Revisión — mismo `config`
-            // ya resuelto arriba (una sola vez) y mismo HTML de alertas ya armado, sólo se
-            // copian a un segundo juego de nodos.
-            if (revSemaforoDot) revSemaforoDot.className = `size-4 rounded-full ${config.dotClass}`;
-            if (revSemaforoBadge) revSemaforoBadge.className = `flex items-center justify-between p-3 rounded-lg ${config.badgeClass}`;
-            if (revSemaforoLabel) {
-                revSemaforoLabel.className = `font-bold ${config.labelClass}`;
-                revSemaforoLabel.textContent = config.label;
-            }
-            if (revSemaforoTag) {
-                revSemaforoTag.className = `text-[10px] uppercase font-black ${config.tagClass}`;
-                revSemaforoTag.textContent = config.tag;
-            }
-            if (revSemaforoMensaje) revSemaforoMensaje.textContent = `"${mensaje}"`;
+            // Los mismos avisos, en el crédito del cliente de «Completar venta».
             if (revSemaforoAlertas) revSemaforoAlertas.innerHTML = alertasHtml;
 
             // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: espejo hacia "Estado del
