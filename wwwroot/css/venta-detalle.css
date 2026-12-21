@@ -330,11 +330,31 @@
 
 /* ---------- Papel ---------------------------------------------------------- */
 @media print {
-    .venta-detalle :is(.erp-encabezado__acciones, .venta-detalle__volver) {
+    /* La aplicación es una caja con desplazamiento propio: en papel fluye en todas las hojas que haga falta. */
+    body:has(#venta-details-page) :is(#sidebar, #erp-columna > header),
+    body:has(#venta-details-page) > :not(#erp-app-shell) {
+        display: none !important;
+    }
+
+    body:has(#venta-details-page) :is(#erp-app-shell, #erp-columna, #main-content) {
+        display: block;
+        height: auto;
+        overflow: visible;
+    }
+
+    .venta-detalle :is(.alert-erp, .erp-encabezado__acciones, .venta-detalle__volver, .venta-detalle__interno, .doc-btn) {
         display: none;
     }
 
+    .venta-detalle :is(*, .badge-erp) {
+        color: var(--pal-black) !important;
+        background: none !important;
+        border-color: var(--pal-neutral-300) !important;
+        box-shadow: none !important;
+    }
+
     .venta-detalle .erp-seccion {
+        padding-block: .5rem;
         break-inside: avoid;
     }
 }

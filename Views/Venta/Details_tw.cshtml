@@ -577,14 +577,14 @@
                 <div>
                     <dt>Vendedor</dt>
                     <dd>
-                        @(Model.VendedorNombre ?? "—")
+                        @(Model.VendedorNombre ?? "Sin registrar")
                         @* Comisión propia: siempre; la de otros vendedores solo con reportes.viewallcommissions. *@
                         @if (User.TienePermiso("reportes", "viewallcommissions")
                             || (!string.IsNullOrEmpty(Model.VendedorUserId)
                                 && Model.VendedorUserId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value))
                         {
                             var comisionTotal = detalles.Sum(d => d.ComisionMonto);
-                            <span class="venta-detalle__dato">@(comisionTotal > 0m ? $"Comisión {comisionTotal:C2}" : "Sin comisión")</span>
+                            <span class="venta-detalle__dato venta-detalle__interno">@(comisionTotal > 0m ? $"Comisión {comisionTotal:C2}" : "Sin comisión")</span>
                         }
                     </dd>
                 </div>
@@ -957,7 +957,7 @@
     @* Costo real/estándar de entrega y armado (rentabilidad): solo con ventas.update y si hay servicios. *@
     @if (!string.IsNullOrWhiteSpace(costoServicios))
     {
-        <details class="erp-seccion venta-detalle__componente">
+        <details class="erp-seccion venta-detalle__componente venta-detalle__interno">
             <summary>Costo de envío y armado</summary>
             <div class="erp-seccion__cuerpo">@Html.Raw(costoServicios)</div>
         </details>
@@ -1025,7 +1025,7 @@
                         : tEnvioCanceladoPorVenta ? Model.FechaCancelacion!.Value
                         : envio.FechaUltimoCambio;
                     <li id="venta-timeline-envio">
-                        <strong>Envío @envioEstadoTexto?.ToLowerInvariant()</strong>
+                        <strong>Envío: @envioEstadoTexto?.ToLowerInvariant()</strong>
                         <span>@tEnvioFecha.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</span>
                     </li>
                 }

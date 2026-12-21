@@ -11,7 +11,14 @@
         var dias = razon.DiasAsociado
             ?? (razon.Unidad == TheBuryProject.ViewModels.UnidadValorAsociado.Dias ? (int?)razon.ValorAsociado : null);
         <li>
-            <strong>@razon.TipoDisplay.</strong> @razon.Descripcion
+            @if (razon.Descripcion?.StartsWith(razon.TipoDisplay, StringComparison.OrdinalIgnoreCase) == true)
+            {
+                <strong>@razon.Descripcion</strong>
+            }
+            else
+            {
+                <strong>@razon.TipoDisplay.</strong> @razon.Descripcion
+            }
             @if (!string.IsNullOrWhiteSpace(razon.DetalleAdicional))
             {
                 <span class="block">@razon.DetalleAdicional</span>

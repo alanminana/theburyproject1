@@ -15,7 +15,7 @@
         {
             <partial name="_VentaRazonesAutorizacion" model="Model.RazonesAutorizacion" />
         }
-        else if (Model.EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion)
+        else if (Model.EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion && string.IsNullOrEmpty(Model.MotivoAutorizacion))
         {
             <p>No quedó anotado por qué necesita autorización.</p>
         }
@@ -26,6 +26,10 @@
         @if (!string.IsNullOrEmpty(Model.UsuarioAutoriza))
         {
             <p>La @(Model.EstadoAutorizacion == EstadoAutorizacionVenta.Rechazada ? "rechazó" : "autorizó") @Model.UsuarioAutoriza@(Cuando(Model.FechaAutorizacion)).</p>
+        }
+        @if (!string.IsNullOrEmpty(Model.MotivoRechazo))
+        {
+            <p><strong>Motivo del rechazo.</strong> @Model.MotivoRechazo</p>
         }
         @if (Model.TieneExcepcionDocumentalRegistrada)
         {
@@ -40,10 +44,6 @@
         else if (!string.IsNullOrEmpty(Model.MotivoAutorizacion))
         {
             <p><strong>Motivo.</strong> @Model.MotivoAutorizacion</p>
-        }
-        @if (!string.IsNullOrEmpty(Model.MotivoRechazo))
-        {
-            <p><strong>Motivo del rechazo.</strong> @Model.MotivoRechazo</p>
         }
     </div>
 </details>
