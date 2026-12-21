@@ -1,1344 +1,263 @@
-/* ========================================================
-   Ventas Index
-   Página: Venta/Index.cshtml
-   Archivo: ventas-index.css
-   Scope: #venta-index-rework
-   ======================================================== */
+/* ventas-index.css — listado de ventas. Las piezas comunes están en erp-legible.css; acá va solo la composición propia. */
 
-/* ─────────────────────────────────────────────
-   Base / Tokens
-───────────────────────────────────────────── */
-
-#venta-index-rework {
-    /* COTIZACION-MOCKUP-02: escala grafito del mockup de Nueva Venta (mismas superficies que
-       --cz-* del cotizador y --venta-wizard-* del wizard). */
-    --venta-bg: var(--pal-neutral-950);
-    --venta-surface: var(--pal-neutral-925);
-    --venta-surface-2: var(--pal-neutral-875);
-    --venta-surface-3: var(--pal-neutral-850);
-
-    --venta-border: var(--pal-neutral-800);
-    --venta-border-strong: var(--pal-neutral-750);
-
-    --venta-text: var(--pal-neutral-200);
-    --venta-text-strong: var(--pal-neutral-100);
-    --venta-muted: var(--erp-fg-2, var(--pal-neutral-350));
-    --venta-muted-2: var(--erp-fg-3, var(--pal-neutral-400));
-
-    --venta-primary: var(--pal-accent);
-    --venta-primary-hover: var(--pal-accent-400);
-    --venta-primary-soft: color-mix(in srgb, var(--pal-accent) 16%, transparent);
-
-    --venta-green: var(--pal-success-500);
-    --venta-green-soft: color-mix(in srgb, var(--pal-success-500) 14%, transparent);
-
-    --venta-amber: var(--pal-warning-500);
-    --venta-amber-soft: color-mix(in srgb, var(--pal-warning-500) 14%, transparent);
-
-    --venta-red: var(--pal-danger-500);
-    --venta-red-soft: color-mix(in srgb, var(--pal-danger-500) 14%, transparent);
-
-    --venta-cyan: var(--pal-info-400);
-    --venta-cyan-soft: color-mix(in srgb, var(--pal-info-400) 14%, transparent);
-
-    --venta-purple: var(--pal-violet-400);
-    --venta-purple-soft: color-mix(in srgb, var(--pal-violet-400) 14%, transparent);
-
-    --venta-radius-sm: 0.5rem;
-    --venta-radius-md: 0.75rem;
-    --venta-radius-lg: 1rem;
-    --venta-radius-xl: 1.25rem;
-
-    --venta-shadow: 0 16px 44px color-mix(in srgb, var(--pal-black) 22%, transparent);
-    --venta-shadow-soft: 0 10px 28px color-mix(in srgb, var(--pal-black) 16%, transparent);
-
-    color: var(--venta-text);
-}
-
-#venta-index-rework,
-#venta-index-rework * {
-    box-sizing: border-box;
-}
-
-#venta-index-rework a {
-    color: inherit;
-}
-
-#venta-index-rework p,
-#venta-index-rework h1,
-#venta-index-rework h2,
-#venta-index-rework h3 {
-    margin: 0;
-}
-
-#venta-index-rework .material-symbols-outlined {
-    line-height: 1;
-    vertical-align: middle;
-    flex-shrink: 0;
-    user-select: none;
-}
-
-/* ─────────────────────────────────────────────
-   Shell
-───────────────────────────────────────────── */
-
-/* VENTA-INDEX-CLIENTE-PARIDAD-01: converge al mismo criterio de ancho fluido que
-   .shell.cliente-index (cliente-module.css) — el gutter lateral real ya lo aporta el
-   padding responsive de _Layout.cshtml (px-4/sm:px-6/lg:px-8); un max-width propio
-   encima sólo angosta el contenido en monitores anchos (medido: ~130px de margen
-   muerto por lado a 1920px con el cap de 1440px anterior, mientras Cliente/Index usa
-   el ancho completo). #venta-index-rework es exclusivo de esta vista (no lo comparten
-   Create/Edit/Details de Venta), así que no hace falta un scope adicional. */
-#venta-index-rework.venta-index-shell {
-    width: 100%;
-    max-width: none;
-    margin-inline: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-    padding-bottom: 2rem;
-}
-
-/* ─────────────────────────────────────────────
-   Cards
-───────────────────────────────────────────── */
-
-#venta-index-rework .card {
-    border: 1px solid var(--venta-border);
-    border-radius: var(--venta-radius-xl);
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--pal-neutral-925) 98%, transparent), color-mix(in srgb, var(--pal-neutral-925) 92%, transparent));
-    box-shadow: var(--venta-shadow-soft);
-}
-
-#venta-index-rework .card-sub {
-    background: color-mix(in srgb, var(--pal-neutral-850) 88%, transparent);
-    border-color: var(--venta-border);
-}
-
-#venta-index-rework .label {
-    display: block;
-    color: var(--venta-muted);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-/* ─────────────────────────────────────────────
-   Alertas / Toasts
-───────────────────────────────────────────── */
-
-#venta-index-rework .card-alert {
-    display: flex;
-    align-items: flex-start;
+.ventas-listado {
+    display: grid;
     gap: 1rem;
+    min-width: 0;
+}
+
+.ventas-listado > * {
+    min-width: 0;
+}
+
+.ventas-caja {
+    flex-wrap: wrap;
+}
+
+.ventas-caja__texto {
+    flex: 1 1 18rem;
+    color: var(--erp-text);
+}
+
+/* ---------- Búsqueda y filtros ------------------------------------------- */
+.ventas-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
     padding: 1rem;
 }
 
-#venta-index-rework .card-alert__icon {
-    width: 2.5rem;
-    height: 2.5rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    flex-shrink: 0;
+.ventas-barra--filtros {
+    padding-top: 0;
 }
 
-#venta-index-rework .card-alert__icon .material-symbols-outlined {
-    font-size: 1.35rem;
-}
-
-#venta-index-rework .card-alert__body {
-    min-width: 0;
-    flex: 1;
-}
-
-#venta-index-rework .card-alert__body h2 {
-    margin-top: 0.2rem;
-    color: var(--venta-text-strong);
-    font-size: 1.05rem;
-    font-weight: 800;
-}
-
-#venta-index-rework .card-alert__body p:not(.label) {
-    margin-top: 0.35rem;
-    color: var(--venta-muted);
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-
-#venta-index-rework .card-alert__actions {
+.ventas-buscar {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
+    flex: 1 1 28rem;
     flex-wrap: wrap;
+    gap: .5rem;
+    max-width: 48rem;
 }
 
-#venta-index-rework .card-alert-amber {
-    border-color: color-mix(in srgb, var(--pal-warning-500) 32%, transparent);
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--pal-warning-500) 12%, transparent), color-mix(in srgb, var(--pal-neutral-925) 95%, transparent));
-}
-
-#venta-index-rework .card-alert-amber .card-alert__icon {
-    background: color-mix(in srgb, var(--pal-warning-500) 16%, transparent);
-    color: var(--pal-warning-300);
-}
-
-#venta-index-rework .card-alert-green {
-    border-color: color-mix(in srgb, var(--pal-success-500) 32%, transparent);
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--pal-success-500) 12%, transparent), color-mix(in srgb, var(--pal-neutral-925) 95%, transparent));
-    color: var(--pal-success-300);
-}
-
-#venta-index-rework .card-alert-red {
-    border-color: transparent;
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--pal-danger-500) 12%, transparent), color-mix(in srgb, var(--pal-neutral-925) 95%, transparent));
-    color: var(--pal-danger-300);
-}
-
-#venta-index-rework .toast-msg {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.875rem 1rem;
-    border-radius: var(--venta-radius-lg);
-    font-size: 0.9rem;
-    font-weight: 700;
-}
-
-/* Highlight caja cerrada */
-
-#venta-index-rework .caja-highlight-active {
-    animation: vm-caja-highlight 1.8s ease forwards;
-    border-color: color-mix(in srgb, var(--pal-warning-500) 60%, transparent) !important;
-}
-
-/* ─────────────────────────────────────────────
-   Botones
-───────────────────────────────────────────── */
-
-#venta-index-rework .btn {
-    min-height: 2.5rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    padding: 0.65rem 1rem;
-    border-radius: 0.75rem;
-    border: 1px solid transparent;
-    font-size: 0.82rem;
-    font-weight: 800;
-    line-height: 1;
-    cursor: pointer;
-    text-decoration: none;
-    white-space: nowrap;
-    transition:
-        transform 140ms ease,
-        border-color 140ms ease,
-        background-color 140ms ease,
-        color 140ms ease,
-        opacity 140ms ease;
-}
-
-#venta-index-rework .btn:active {
-    transform: translateY(1px);
-}
-
-#venta-index-rework .btn:disabled,
-#venta-index-rework .btn.is-disabled {
-    opacity: 0.48;
-    cursor: not-allowed;
-    pointer-events: none;
-}
-
-#venta-index-rework .btn .material-symbols-outlined {
-    font-size: 1.1rem;
-}
-
-#venta-index-rework .btn-primary {
-    background: var(--venta-primary);
-    border-color: color-mix(in srgb, var(--pal-accent) 42%, transparent);
-    color: var(--pal-on-accent);
-}
-
-#venta-index-rework .btn-primary:hover {
-    background: var(--venta-primary-hover);
-}
-
-#venta-index-rework .btn-soft {
-    background: var(--venta-primary-soft);
-    border-color: color-mix(in srgb, var(--pal-accent) 28%, transparent);
-    color: var(--pal-accent-300);
-}
-
-#venta-index-rework .btn-soft:hover {
-    background: color-mix(in srgb, var(--pal-accent) 24%, transparent);
-    border-color: color-mix(in srgb, var(--pal-accent) 42%, transparent);
-}
-
-#venta-index-rework .btn-ghost {
-    background: transparent;
-    border-color: var(--venta-border-strong);
-    color: var(--venta-muted);
-}
-
-#venta-index-rework .btn-ghost:hover {
-    background: color-mix(in srgb, var(--pal-neutral-450) 8%, transparent);
-    color: var(--venta-text);
-}
-
-#venta-index-rework .btn-amber {
-    background: var(--venta-amber-soft);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 32%, transparent);
-    color: var(--pal-warning-300);
-}
-
-#venta-index-rework .btn-amber:hover {
-    background: color-mix(in srgb, var(--pal-warning-500) 22%, transparent);
-}
-
-#venta-index-rework .btn-danger {
-    background: var(--venta-red-soft);
-    border-color: transparent;
-    color: var(--pal-danger-300);
-}
-
-#venta-index-rework .btn-danger:hover {
-    background: color-mix(in srgb, var(--pal-danger-500) 22%, transparent);
-}
-
-#venta-index-rework .btn-xs {
-    min-height: 2rem;
-    padding: 0.45rem 0.65rem;
-    border-radius: 0.6rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-}
-
-#venta-index-rework .btn-xs .material-symbols-outlined {
-    font-size: 1rem;
-}
-
-/* ─────────────────────────────────────────────
-   Pills / Chips
-───────────────────────────────────────────── */
-
-#venta-index-rework .pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-width: max-content;
-    border-radius: 999px;
-    border: 1px solid transparent;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 800;
-    line-height: 1;
-    white-space: nowrap;
-}
-
-#venta-index-rework .pill {
-    padding: 0.28rem 0.55rem;
-}
-
-#venta-index-rework .pill-slate {
-    background: color-mix(in srgb, var(--pal-neutral-450) 11%, transparent);
-    border-color: color-mix(in srgb, var(--pal-neutral-450) 18%, transparent);
-    color: var(--pal-neutral-300);
-}
-
-#venta-index-rework .pill-blue {
-    background: var(--venta-primary-soft);
-    border-color: color-mix(in srgb, var(--pal-accent) 32%, transparent);
-    color: var(--pal-accent-300);
-}
-
-#venta-index-rework .pill-cyan {
-    background: var(--venta-cyan-soft);
-    border-color: color-mix(in srgb, var(--pal-info-400) 32%, transparent);
-    color: var(--pal-info-200);
-}
-
-#venta-index-rework .pill-green {
-    background: var(--venta-green-soft);
-    border-color: color-mix(in srgb, var(--pal-success-500) 32%, transparent);
-    color: var(--pal-success-300);
-}
-
-#venta-index-rework .pill-amber {
-    background: var(--venta-amber-soft);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 32%, transparent);
-    color: var(--pal-warning-300);
-}
-
-#venta-index-rework .pill-red {
-    background: var(--venta-red-soft);
-    border-color: transparent;
-    color: var(--pal-danger-300);
-}
-
-#venta-index-rework .pill-purple {
-    background: var(--venta-purple-soft);
-    border-color: color-mix(in srgb, var(--pal-violet-400) 32%, transparent);
-    color: var(--pal-violet-200);
-}
-
-/* ─────────────────────────────────────────────
-   Acciones del header (patrón sin hero — ver Catálogo/Index_tw.cshtml:
-   integradas a la barra de tabs, sin card de título propio)
-───────────────────────────────────────────── */
-
-#venta-index-rework .venta-hero__actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-}
-
-/* ─────────────────────────────────────────────
-   Tabs
-───────────────────────────────────────────── */
-
-#venta-index-rework .tabs-card {
-    overflow: hidden;
-}
-
-#venta-index-rework .tabs-bar {
-    display: flex;
-    flex-wrap: wrap; /* si tabs + acciones no entran, las acciones bajan a otra fila en vez de recortar tabs */
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1rem;
-    padding: 0.6rem 0.85rem;
-    border-bottom: 1px solid var(--venta-border);
-}
-
-#venta-index-rework .tabs-scroll-shell {
-    min-width: 0;
-    flex: 1 1 44rem; /* base ancha: fuerza el wrap antes de comprimir/recortar las tabs */
-}
-
-#venta-index-rework .tabs-scroll {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-}
-
-#venta-index-rework .tabs-scroll::-webkit-scrollbar {
-    display: none;
-}
-
-#venta-index-rework .tab-btn {
-    min-height: 2.25rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    flex: 0 0 auto;
-    padding: 0.45rem 0.8rem;
-    border-radius: 0.8rem;
-    border: 1px solid var(--venta-border);
-    background: color-mix(in srgb, var(--pal-neutral-925) 45%, transparent);
-    color: var(--venta-muted);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 900;
-    cursor: pointer;
-    transition:
-        background-color 140ms ease,
-        border-color 140ms ease,
-        color 140ms ease;
-}
-
-#venta-index-rework .tab-btn:hover {
-    background: color-mix(in srgb, var(--pal-neutral-450) 8%, transparent);
-    border-color: var(--venta-border-strong);
-    color: var(--venta-text);
-}
-
-#venta-index-rework .tab-btn.is-active,
-#venta-index-rework .tab-btn[aria-selected="true"] {
-    background: var(--venta-primary-soft);
-    border-color: color-mix(in srgb, var(--pal-accent) 38%, transparent);
-    color: var(--pal-accent-300);
-}
-
-#venta-index-rework .tab-btn .material-symbols-outlined {
-    font-size: 1.08rem;
-}
-
-#venta-index-rework .tab-btn__count {
-    min-width: 1.25rem;
-    height: 1.25rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--pal-warning-500) 22%, transparent);
-    color: var(--pal-warning-300);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 900;
-}
-
-#venta-index-rework .tabs-bar > .venta-hero__actions,
-#venta-index-rework .venta-tabs__actions {
-    flex-shrink: 0;
-    margin-left: auto;
-}
-
-/* Hint "Deslizá la tabla…": sin padding quedaba pegado al borde (la "D" se recortaba). */
-#venta-index-rework .scroll-hint {
-    margin: 0;
-    padding: 0.5rem 0.85rem 0.25rem;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-#venta-index-rework .tab-panel {
-    padding: 0.85rem;
-}
-
-#venta-index-rework .tab-panel[hidden] {
-    display: none !important;
-}
-
-/* ─────────────────────────────────────────────
-   Panel Heading
-───────────────────────────────────────────── */
-
-#venta-index-rework .panel-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.75rem;
-}
-
-#venta-index-rework .panel-heading h2 {
-    margin-top: 0.25rem;
-    color: var(--venta-text-strong);
-    font-size: 1.25rem;
-    font-weight: 900;
-    letter-spacing: -0.02em;
-}
-
-#venta-index-rework .panel-heading p:not(.label) {
-    margin-top: 0.35rem;
-    color: var(--venta-muted);
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-
-#venta-index-rework .panel-heading__meta {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-/* Aviso de filtros activos en las pestañas derivadas de Operaciones */
-#venta-index-rework .filtros-activos-aviso {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.75rem;
-    margin-bottom: 0.75rem;
-    color: var(--venta-muted);
-    font-size: 0.85rem;
-    line-height: 1.4;
-}
-
-#venta-index-rework .filtros-activos-aviso__texto {
+.ventas-buscar > .input-erp {
     flex: 1 1 14rem;
-    min-width: 0;
+    width: auto;
 }
 
-/* ─────────────────────────────────────────────
-   Filtros
-───────────────────────────────────────────── */
-
-#venta-index-rework .filters-shell {
-    margin-bottom: 0.85rem;
-    padding: 0.85rem;
-    border: 1px solid var(--venta-border);
-    border-radius: var(--venta-radius-lg);
-    background: color-mix(in srgb, var(--pal-neutral-925) 42%, transparent);
+.ventas-filtros {
+    width: min(34rem, calc(100vw - 1rem));
+    padding: 1rem;
 }
 
-#venta-index-rework .filters-grid {
-    display: grid;
-    gap: 0.85rem;
-}
-
-/* VENTA-INDEX-CLIENTE-PARIDAD-01: antes de converger el shell, "Buscar venta" era el
-   único campo de esta fila y ocupaba el 1fr completo — inofensivo a 1440px, pero con
-   el shell fluido se estiraba a >1400px de ancho en monitores grandes (mismo criterio
-   de "no convertir el filtro en una card gigante" que ya sigue Cliente/Index, cuya
-   grilla reparte varios campos por fila en vez de dejar uno solo estirarse al 100%).
-   Se acota a un ancho útil de campo de búsqueda; el resto de la fila queda como
-   respiro, no como input gigante. */
-#venta-index-rework .filters-grid--base {
-    grid-template-columns: minmax(16rem, 28rem) auto;
-    align-items: end;
-}
-
-#venta-index-rework .filters-grid--advanced {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-#venta-index-rework .field {
-    min-width: 0;
-}
-
-#venta-index-rework .field label {
-    margin-bottom: 0.45rem;
-}
-
-#venta-index-rework .field-wide {
-    min-width: 0;
-}
-
-#venta-index-rework input,
-#venta-index-rework select {
-    width: 100%;
-    min-height: 2.4rem;
-    border: 1px solid var(--venta-border-strong);
-    border-radius: 0.75rem;
-    background-color: color-mix(in srgb, var(--pal-neutral-925) 78%, transparent);
-    color: var(--venta-text);
-    padding: 0.55rem 0.85rem;
-    font-size: 0.88rem;
-    outline: none;
-    transition:
-        border-color 140ms ease,
-        box-shadow 140ms ease,
-        background-color 140ms ease;
-}
-
-#venta-index-rework select {
-    cursor: pointer;
-}
-
-#venta-index-rework input::placeholder {
-    color: var(--venta-muted-2);
-}
-
-#venta-index-rework input:focus,
-#venta-index-rework select:focus {
-    border-color: color-mix(in srgb, var(--pal-accent) 72%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 18%, transparent);
-    background-color: color-mix(in srgb, var(--pal-neutral-925) 96%, transparent);
-}
-
-#venta-index-rework select option {
-    background-color: var(--pal-neutral-925);
-    color: var(--venta-text);
-}
-
-#venta-index-rework .filters-actions {
+.ventas-filtros__pie {
     display: flex;
-    align-items: end;
     justify-content: flex-end;
-    gap: 0.55rem;
+    margin-top: 1rem;
+}
+
+.ventas-aplicados {
+    display: flex;
     flex-wrap: wrap;
+    gap: .25rem 1rem;
+    padding: 0 1rem .75rem;
+    color: var(--erp-fg-1);
 }
 
-#venta-index-rework .advanced-filters {
-    margin-top: 0.85rem;
+/* ---------- Tabla --------------------------------------------------------- */
+#ventas-resultados[aria-busy="true"] .ventas-tabla {
+    opacity: .6;
 }
 
-#venta-index-rework .advanced-filters__summary {
-    width: max-content;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    color: var(--pal-accent-300);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 900;
-    cursor: pointer;
-    user-select: none;
-}
-
-#venta-index-rework .advanced-filters__summary::-webkit-details-marker {
-    display: none;
-}
-
-#venta-index-rework .advanced-filters__summary::after {
-    content: "expand_more";
-    font-family: "Material Symbols Outlined";
-    font-size: 1.1rem;
-    line-height: 1;
-    transition: transform 140ms ease;
-}
-
-#venta-index-rework .advanced-filters[open] .advanced-filters__summary::after {
-    transform: rotate(180deg);
-}
-
-#venta-index-rework .advanced-filters__body {
-    margin-top: 0.85rem;
-    animation: venta-details-open 160ms ease both;
-}
-
-@keyframes venta-details-open {
-    from {
-        opacity: 0;
-        transform: translateY(-4px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* ─────────────────────────────────────────────
-   Horizontal Scroll Affordance
-───────────────────────────────────────────── */
-
-#venta-index-rework [data-oc-scroll-hint][hidden],
-#venta-index-rework [data-oc-scroll-fade][hidden] {
-    display: none !important;
-}
-
-#venta-index-rework [data-oc-scroll-shell] {
-    position: relative;
-}
-
-#venta-index-rework [data-oc-scroll-region] {
+.ventas-tabla-region {
     overflow-x: auto;
-    scroll-behavior: smooth;
-    scrollbar-gutter: stable;
+    border-top: 1px solid var(--pal-neutral-800);
 }
 
-#venta-index-rework [data-oc-scroll-table] {
-    min-width: var(--oc-scroll-min-width, auto);
-}
-
-#venta-index-rework [data-oc-scroll-fade] {
-    position: absolute;
-    top: 0;
-    bottom: var(--oc-scroll-fade-bottom, 0);
-    width: var(--oc-scroll-fade-width, 2rem);
-    pointer-events: none;
-    z-index: 2;
-}
-
-#venta-index-rework [data-oc-scroll-fade="left"] {
-    left: 0;
-    background: linear-gradient(to right, var(--oc-scroll-fade-dark, color-mix(in srgb, var(--pal-neutral-950) 96%, transparent)), transparent);
-}
-
-#venta-index-rework [data-oc-scroll-fade="right"] {
-    right: 0;
-    background: linear-gradient(to left, var(--oc-scroll-fade-dark, color-mix(in srgb, var(--pal-neutral-950) 96%, transparent)), transparent);
-}
-
-#venta-index-rework #ventas-index-scroll {
-    --oc-scroll-min-width: 52rem;
-    --oc-scroll-fade-dark: color-mix(in srgb, var(--pal-neutral-950) 96%, transparent);
-    --oc-scroll-fade-width: 2rem;
-}
-
-#venta-index-rework .scroll-hint {
-    margin-bottom: 0.6rem;
-    color: var(--venta-muted);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-}
-
-/* ─────────────────────────────────────────────
-   Tabla desktop
-───────────────────────────────────────────── */
-
-#venta-index-rework .table-shell {
-    border: 1px solid var(--venta-border);
-    border-radius: var(--venta-radius-lg);
-    background: color-mix(in srgb, var(--pal-neutral-925) 35%, transparent);
-    overflow: hidden;
-}
-
-#venta-index-rework .table-scroll {
-    width: 100%;
-}
-
-#venta-index-rework .table-scroll:focus {
-    outline: 2px solid color-mix(in srgb, var(--pal-accent) 55%, transparent);
+.ventas-tabla-region:focus-visible {
+    outline: 2px solid var(--erp-primary);
     outline-offset: -2px;
 }
 
-#venta-index-rework .ventas-table {
-    width: 100%;
-    border-collapse: collapse;
-    color: var(--venta-text);
+/* Toda la fila abre la venta; los botones quedan por encima. */
+.ventas-tabla tbody tr {
+    position: relative;
 }
 
-#venta-index-rework .ventas-table th {
-    padding: 0.55rem 0.9rem;
-    border-bottom: 1px solid var(--venta-border);
-    background: color-mix(in srgb, var(--pal-neutral-925) 72%, transparent);
-    color: var(--venta-muted);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 900;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    text-align: left;
+.ventas-numero {
+    font-weight: 600;
     white-space: nowrap;
-}
-
-#venta-index-rework .ventas-table td {
-    padding: 0.6rem 0.9rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--pal-neutral-450) 8%, transparent);
-    color: var(--pal-neutral-300);
-    font-size: 0.84rem;
-    vertical-align: middle;
-}
-
-/* A ~1280px el ancho útil (≈909px) quedaba 52px por debajo del contenido y
-   "Acciones" caía fuera de vista; padding lateral más chico entre 768 y 1439px. */
-@media (max-width: 1439px) {
-    #venta-index-rework .ventas-table th,
-    #venta-index-rework .ventas-table td {
-        padding-inline: 0.45rem;
-    }
-
-    #venta-index-rework .ventas-table th {
-        letter-spacing: 0.04em;
-    }
-
-    #venta-index-rework .ventas-table .row-actions {
-        gap: 0.25rem;
-    }
-}
-
-#venta-index-rework .ventas-table tbody tr {
-    transition: background-color 120ms ease;
-}
-
-#venta-index-rework .ventas-table tbody tr:hover {
-    background: color-mix(in srgb, var(--pal-neutral-450) 6%, transparent);
-}
-
-#venta-index-rework .ventas-table tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-#venta-index-rework .sale-number {
-    color: var(--pal-accent);
-    font-weight: 900;
+    color: var(--erp-text);
     text-decoration: none;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
-#venta-index-rework .sale-number:hover {
-    text-decoration: underline;
+.ventas-numero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
 }
 
-#venta-index-rework .truncate-1 {
+.ventas-numero:focus-visible {
+    outline: none;
+}
+
+.ventas-numero:focus-visible::after {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+.ventas-cliente,
+.ventas-total {
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+.ventas-detalle {
     display: block;
-    max-width: 18rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
 }
 
-#venta-index-rework .total-cell,
-#venta-index-rework .total-display {
-    color: var(--venta-text-strong);
-    font-weight: 900;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-#venta-index-rework .is-muted {
-    opacity: 0.55;
-}
-
-#venta-index-rework .row-actions {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.45rem;
-    flex-wrap: nowrap;
-}
-
-/* En la tabla, las acciones se centran bajo el encabezado "Acciones" (th.text-center). */
-#venta-index-rework .ventas-table .row-actions {
-    justify-content: center;
-}
-
-/* ─────────────────────────────────────────────
-   Mobile sales cards
-───────────────────────────────────────────── */
-
-#venta-index-rework .mobile-sales-list {
+/* Entre teléfono y escritorio reemplazan a las columnas Fecha y Forma de pago. */
+.ventas-solo-tablet {
     display: none;
 }
 
-#venta-index-rework .sale-card {
-    padding: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
+.ventas-tabla .ventas-acciones {
+    position: relative;
+    z-index: 1;
+    width: 1%;
+    white-space: nowrap;
 }
 
-#venta-index-rework .sale-card__top {
+.ventas-paginas {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+/* ---------- Entregas cerradas --------------------------------------------- */
+.ventas-mes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.ventas-mes > .input-erp {
+    width: auto;
+}
+
+.ventas-cerradas {
+    display: grid;
     gap: 1rem;
 }
 
-#venta-index-rework .sale-card__top p {
-    margin-top: 0.25rem;
-    color: var(--venta-muted-2);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-}
-
-#venta-index-rework .sale-card__client {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    color: var(--venta-muted);
-    font-size: 0.86rem;
-    font-weight: 700;
-}
-
-#venta-index-rework .sale-card__client .material-symbols-outlined {
-    color: var(--venta-muted-2);
-    font-size: 1.1rem;
-}
-
-#venta-index-rework .sale-card__meta {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-}
-
-#venta-index-rework .sale-card__actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-/* VENTA-UI-03: separar la acción destructiva (Anular) del grupo Ver/Devolver
-   para que no compita visualmente como si tuviera la misma jerarquía, y
-   ampliar el target táctil de los botones xs solo dentro de la card mobile. */
-#venta-index-rework .sale-card__actions .btn-xs {
-    min-height: 2.25rem;
-    padding: 0.55rem 0.7rem;
-}
-
-#venta-index-rework .sale-card__actions .btn-danger {
-    margin-left: auto;
-}
-
-/* ─────────────────────────────────────────────
-   Compact lists / Quotes
-───────────────────────────────────────────── */
-
-#venta-index-rework .compact-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-#venta-index-rework .compact-item {
-    padding: 0.9rem;
+.ventas-cerradas__lista > li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    align-items: center;
-    gap: 0.85rem;
+    grid-template-columns: 12rem 1fr auto;
+    gap: .25rem 1rem;
+    padding-block: .625rem;
+    border-top: 1px solid var(--pal-neutral-800);
 }
 
-#venta-index-rework .compact-item p {
-    margin-top: 0.25rem;
-    color: var(--venta-muted);
-    font-size: 0.8rem;
-}
-
-#venta-index-rework .compact-item strong {
-    color: var(--venta-text-strong);
-    font-size: 0.9rem;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-}
-
-/* ─────────────────────────────────────────────
-   Empty states
-───────────────────────────────────────────── */
-
-#venta-index-rework .empty-state {
-    margin-top: 1rem;
-    padding: 2rem 1rem;
-    border: 1px dashed var(--venta-border-strong);
-    border-radius: var(--venta-radius-lg);
-    background: color-mix(in srgb, var(--pal-neutral-925) 35%, transparent);
-    text-align: center;
-    color: var(--venta-muted);
-}
-
-#venta-index-rework .empty-state .material-symbols-outlined {
-    margin-bottom: 0.65rem;
-    color: var(--venta-muted-2);
-    font-size: 2.2rem;
-}
-
-#venta-index-rework .empty-state h3 {
-    color: var(--venta-text);
-    font-size: 1rem;
-    font-weight: 900;
-}
-
-#venta-index-rework .empty-state p {
-    margin: 0.45rem auto 0;
-    max-width: 28rem;
-    font-size: 0.88rem;
-    line-height: 1.5;
-}
-
-#venta-index-rework .empty-state .btn {
-    margin-top: 1rem;
-}
-
-#venta-index-rework .empty-state-compact {
-    margin-top: 0;
-    padding: 1.25rem;
-}
-
-/* ─────────────────────────────────────────────
-   Paginación — Operaciones (VENTA-UI-04B)
-───────────────────────────────────────────── */
-
-#venta-index-rework .operaciones-pagination {
-    margin-top: 1rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid var(--venta-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem;
-    flex-wrap: wrap;
-}
-
-#venta-index-rework .operaciones-pagination__info {
-    color: var(--venta-muted);
-    font-size: 0.82rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-#venta-index-rework .operaciones-pagination__controls {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-#venta-index-rework .operaciones-pagination__pages {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-}
-
-#venta-index-rework .operaciones-pagination__page {
-    min-width: 2rem;
-    height: 2rem;
-    padding: 0 0.4rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.6rem;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--venta-muted);
-    font-size: 0.8rem;
-    font-weight: 800;
-    text-decoration: none;
-    font-variant-numeric: tabular-nums;
-    transition:
-        background-color 140ms ease,
-        border-color 140ms ease,
-        color 140ms ease;
-}
-
-#venta-index-rework a.operaciones-pagination__page:hover {
-    background: color-mix(in srgb, var(--pal-neutral-450) 8%, transparent);
-    border-color: var(--venta-border-strong);
-    color: var(--venta-text);
-}
-
-#venta-index-rework .operaciones-pagination__page.is-current {
-    background: var(--venta-primary-soft);
-    border-color: color-mix(in srgb, var(--pal-accent) 38%, transparent);
-    color: var(--pal-accent-300);
-}
-
-#venta-index-rework .operaciones-pagination__ellipsis {
-    min-width: 1.4rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--venta-muted-2);
-    font-size: 0.8rem;
-}
-
-#venta-index-rework .operaciones-pagination__compact {
-    display: none;
-    color: var(--venta-muted);
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-/* ─────────────────────────────────────────────
-   Mobile sticky bar
-───────────────────────────────────────────── */
-
-#venta-index-rework .mobile-sticky-bar {
-    display: none;
-}
-
-/* ─────────────────────────────────────────────
-   Accesibilidad
-───────────────────────────────────────────── */
-
-#venta-index-rework button:focus-visible,
-#venta-index-rework a:focus-visible,
-#venta-index-rework input:focus-visible,
-#venta-index-rework select:focus-visible,
-#venta-index-rework summary:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--pal-accent) 70%, transparent);
-    outline-offset: 2px;
-}
-
-#venta-index-rework .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    white-space: nowrap;
-    border: 0;
-    clip: rect(0, 0, 0, 0);
-}
-
-/* ─────────────────────────────────────────────
-   Responsive
-───────────────────────────────────────────── */
-
-@media (max-width: 1279px) {
-    #venta-index-rework .filters-grid--advanced {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 1023px) {
-    #venta-index-rework.venta-index-shell {
-        gap: 1rem;
-    }
-
-    #venta-index-rework .venta-hero__actions {
-        width: 100%;
-        justify-content: flex-start;
-    }
-
-    #venta-index-rework .tabs-bar {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    /* La base de 44rem del shell (arriba) es un ANCHO pensado para la barra en fila. Con la
-       barra en columna esa base pasa a ser la ALTURA: ~700px de bloque vacío entre las tabs y
-       las acciones a 390 y 768px (medido en vivo), que empujaba filtros y listado una pantalla
-       hacia abajo. En columna el shell toma su alto natural y el ancho lo da el stretch.
-       Además `flex-wrap: wrap` (arriba) es para la fila: en columna vuelve multi-línea y el
-       ancho de la línea sale del contenido de las tabs (613px en una tarjeta de 358), así que
-       "Cotizaciones…/Devoluciones/Envíos" quedaban recortadas por .tabs-card{overflow:hidden}
-       sin poder deslizarse. */
-    #venta-index-rework .tabs-bar {
-        flex-wrap: nowrap;
-    }
-
-    #venta-index-rework .tabs-scroll-shell {
-        flex: 0 0 auto;
-    }
-
-    #venta-index-rework .venta-tabs__actions {
-        justify-content: flex-start;
-    }
-
-    #venta-index-rework .compact-item {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-}
-
-@media (max-width: 767px) {
-    #venta-index-rework.venta-index-shell {
-        padding-bottom: 6.5rem;
-    }
-
-    #venta-index-rework .card-alert {
-        flex-direction: column;
-    }
-
-    #venta-index-rework .card-alert__actions {
-        width: 100%;
-    }
-
-    #venta-index-rework .card-alert__actions .btn {
-        flex: 1 1 auto;
-    }
-
-    #venta-index-rework .venta-hero__actions .btn {
-        width: 100%;
-    }
-
-    #venta-index-rework .tabs-bar {
-        padding: 0.85rem;
-    }
-
-    /* VENTA-UI-03.1: "Nueva Venta" y "Cotizaciones" ya están disponibles en
-       .mobile-sticky-bar en este breakpoint; ocultar el duplicado de cabecera
-       solo en mobile evita dos CTA visibles para la misma acción. display:none
-       también saca el control del tab order (no queda focusable). Desktop y
-       tablet (>=768px) conservan la cabecera intacta. */
-    #venta-index-rework .venta-tabs__actions {
+/* Tablet: la fecha pasa debajo del número y deja lugar para las acciones. */
+@media (640px <= width < 1024px) {
+    .ventas-tabla :is([data-col="fecha"], [data-col="pago"]),
+    .ventas-listado :is(.erp-columnas-abrir, .ventas-acciones [popovertarget]) .material-symbols-outlined {
         display: none;
     }
 
-    #venta-index-rework .tab-panel {
-        padding: 0.9rem;
+    .ventas-solo-tablet {
+        display: block;
     }
 
-    #venta-index-rework .panel-heading {
-        flex-direction: column;
+    .ventas-listado .erp-filtros-rapidos > a {
+        padding-inline: .75rem;
     }
 
-    #venta-index-rework .filters-shell {
-        padding: 0.85rem;
+    .erp-tabla.ventas-tabla :is(thead, tbody) :is(td, th) {
+        padding-inline: .5rem;
+    }
+}
+
+/* Teléfono: cada venta es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. */
+@media (width < 640px) {
+    .ventas-nueva {
+        flex: 1 1 100%;
+        order: -1;
     }
 
-    #venta-index-rework .filters-grid--base,
-    #venta-index-rework .filters-grid--advanced {
-        grid-template-columns: 1fr;
+    .ventas-buscar > :is(a, button) {
+        flex: 1 1 8rem;
     }
 
-    #venta-index-rework .filters-actions {
-        justify-content: stretch;
+    .ventas-tabla-region {
+        padding: 0 1rem 1rem;
+        border-top: 0;
     }
 
-    #venta-index-rework .filters-actions .btn {
-        flex: 1 1 auto;
+    .ventas-tabla > thead {
+        display: none !important;
     }
 
-    #venta-index-rework .table-shell {
-        display: none;
+    .ventas-tabla > tbody > tr {
+        display: grid !important;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: .375rem .75rem;
+        padding: 1rem !important;
     }
 
-    #venta-index-rework .mobile-sales-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.85rem;
+    .ventas-tabla > tbody > tr > td {
+        grid-column: 1;
+        padding: 0 !important;
     }
 
-    /* VENTA-UI-04B: en mobile la ventana numerada genera ruido; se reemplaza por
-       "Página X de Y" entre Anterior/Siguiente, sin JS. */
-    #venta-index-rework .operaciones-pagination {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0.65rem;
+    .ventas-tabla > tbody > tr > td[data-label]::before {
+        display: none !important;
     }
 
-    #venta-index-rework .operaciones-pagination__controls {
-        justify-content: space-between;
+    .ventas-tabla > tbody > tr > td:is([data-col="estado"], [data-col="total"]) {
+        grid-column: 2;
+        text-align: end !important;
     }
 
-    #venta-index-rework .operaciones-pagination__pages {
-        display: none;
+    .ventas-tabla > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
+        grid-row: 1;
     }
 
-    #venta-index-rework .operaciones-pagination__compact {
-        display: inline-flex;
-    }
-
-    #venta-index-rework .compact-item {
-        display: flex;
-        align-items: stretch;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
-
-    #venta-index-rework .compact-item .btn {
-        width: 100%;
-    }
-
-    #venta-index-rework .mobile-sticky-bar {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 35;
-
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 0.5rem;
-
-        padding: 0.75rem;
-        padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
-
-        border-top: 1px solid var(--venta-border);
-        background: color-mix(in srgb, var(--pal-neutral-925) 96%, transparent);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-    }
-
-    #venta-index-rework .mobile-sticky-bar .btn {
-        width: 100%;
-        min-height: 2.65rem;
-        padding-inline: 0.6rem;
-        font-size: var(--erp-fs-min, 0.75rem);
-    }
-
-    #venta-index-rework .mobile-sticky-bar .btn:first-child {
+    .ventas-tabla > tbody > tr > td[data-col="cliente"] {
+        grid-row: 2;
         grid-column: 1 / -1;
     }
-}
 
-@media (max-width: 480px) {
-    #venta-index-rework .tab-btn {
-        padding-inline: 0.7rem;
-        font-size: var(--erp-fs-min, 0.75rem);
+    .ventas-tabla > tbody > tr > td[data-col="total"] {
+        grid-row: 3 / span 2;
+        align-self: end;
     }
-}
 
-/* ─────────────────────────────────────────────
-   Reduced motion
-───────────────────────────────────────────── */
+    .ventas-total {
+        font-size: var(--erp-fs-seccion);
+    }
 
-@media (prefers-reduced-motion: reduce) {
+    .ventas-tabla > tbody > tr > td.ventas-acciones {
+        grid-column: 1 / -1;
+        width: auto;
+        margin-top: .5rem;
+        padding-top: .75rem !important;
+    }
 
-    #venta-index-rework *,
-    #venta-index-rework *::before,
-    #venta-index-rework *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: 0.01ms !important;
+    .ventas-acciones > :is(a, button) {
+        flex: 1;
+    }
+
+    .ventas-cerradas__lista > li {
+        grid-template-columns: 1fr;
     }
 }

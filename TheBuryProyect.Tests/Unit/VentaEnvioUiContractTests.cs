@@ -109,17 +109,16 @@ public class VentaEnvioUiContractTests
     }
 
     // -------------------------------------------------------------------------
-    // Index: tab "Envíos pendientes"
+    // Index: filtro rápido «Por entregar»
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void IndexTw_ExponeTabYPanelDeEnviosPendientes()
+    public void Index_OfreceLasVentasPorEntregarYSuHistorial()
     {
-        var view = LeerVista("Venta", "Index_tw.cshtml");
-        Assert.Contains("id=\"tab-envios\"", view);
-        Assert.Contains("data-venta-tab=\"envios\"", view);
-        Assert.Contains("id=\"panel-envios\"", view);
-        Assert.Contains("data-venta-tab-panel=\"envios\"", view);
+        Assert.Contains("VistaVentas.PorEntregar, \"Por entregar\"", LeerVista("Venta", "_VentasResultados.cshtml"));
+        Assert.Contains("<partial name=\"_EntregasCerradas\" />", LeerVista("Venta", "Index_tw.cshtml"));
+        // El detalle sabe volver a esta vista.
+        Assert.Contains("volverA = porEntregar ? \"envios\" : null", LeerVista("Venta", "_VentaFila.cshtml"));
     }
 
     // -------------------------------------------------------------------------
@@ -307,7 +306,7 @@ public class VentaEnvioUiContractTests
     [Fact]
     public void Index_HistorialDeEnviosTieneBuscadorPorMes()
     {
-        var view = LeerVista("Venta", "Index_tw.cshtml");
+        var view = LeerVista("Venta", "_EntregasCerradas.cshtml");
         Assert.Contains("id=\"form-envios-mes\"", view);
         Assert.Contains("name=\"enviosMes\"", view);
         Assert.Contains("Mes en curso", view);

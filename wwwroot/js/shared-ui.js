@@ -395,6 +395,13 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
         return ubicar;
     };
 
+    // Elegir una opción cierra el menú antes de que actúe: el foco vuelve al botón y el diálogo que se abra lo recuerda.
+    document.addEventListener('click', function (e) {
+        var opcion = e.target instanceof Element ? e.target.closest('.erp-menu__item') : null;
+        var menu = opcion && opcion.closest('.erp-menu[popover]');
+        if (menu && menu.matches(':popover-open')) menu.hidePopover();
+    }, true);
+
     // toggle no burbujea: se escucha en la fase de captura.
     document.addEventListener('toggle', function (e) {
         var menu = e.target;

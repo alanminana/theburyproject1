@@ -1,0 +1,63 @@
+@using TheBuryProject.Models.Entities
+@* Entregas cerradas de un mes: entregadas, canceladas o con la venta cancelada. No depende de los filtros del listado. *@
+@{
+    var cerradas = ViewBag.EnviosHistorial as List<VentaEnvio> ?? [];
+    var mesEnCurso = new DateTime(Reloj.HoyComercial.Year, Reloj.HoyComercial.Month, 1);
+    var mes = ViewBag.EnviosMes as DateTime? ?? mesEnCurso;
+    var nombreMes = mes.ToString("MMMM 'de' yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-AR"));
+    string Enlace(DateTime m) => Url.Action("Index", "Venta", new { Vista = VistaVentas.PorEntregar, enviosMes = m.ToString("yyyy-MM") }) + "#envios-historial";
+}
+<details id="envios-historial" class="erp-seccion" open="@Context.Request.Query.ContainsKey("enviosMes")">
+    <summary>
+        <span class="erp-seccion__titulo">Entregas cerradas</span>
+        <span class="erp-seccion__resumen">@cerradas.Count en @nombreMes</span>
+    </summary>
+    <div class="erp-seccion__cuerpo ventas-cerradas">
+        <form asp-action="Index" asp-fragment="envios-historial" method="get" id="form-envios-mes" class="ventas-mes" aria-label="Elegir el mes">
+            <input type="hidden" name="Vista" value="@VistaVentas.PorEntregar" />
+            <a class="btn-erp-ghost" href="@Enlace(mes.AddMonths(-1))">
+                <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                Mes anterior
+            </a>
+            <label class="sr-only" for="envios-mes-input">Mes</label>
+            <input id="envios-mes-input" class="input-erp" type="month" name="enviosMes" value="@mes.ToString("yyyy-MM")" max="@mesEnCurso.ToString("yyyy-MM")" />
+            <button type="submit" class="btn-erp-secondary">Ver mes</button>
+            @if (mes < mesEnCurso)
+            {
+                <a class="btn-erp-ghost" href="@Enlace(mesEnCurso)">Mes en curso</a>
+            }
+        </form>
+        @if (cerradas.Count == 0)
+        {
+            <p>No hubo entregas cerradas en @nombreMes.</p>
+        }
+        else
+        {
+            <ul class="ventas-cerradas__lista">
+                @foreach (var envio in cerradas)
+                {
+                    var venta = envio.Venta;
+                    var datos = new VentaEnvioViewModel { Estado = envio.Estado };
+                    <li>
+                        <a class="erp-enlace" asp-action="Details" asp-route-id="@venta.Id" asp-route-volverA="envios">@venta.Numero</a>
+                        <span>@(venta.Cliente != null ? ClienteFormatting.ToDisplayName(venta.Cliente) : envio.Destinatario)</span>
+                        <span>
+                            @if (envio.FechaEntregaReal is { } entregada)
+                            {
+                                <text>Entregado el @entregada.AHoraComercial().ToString("dd/MM/yyyy")</text>
+                            }
+                            else if (venta.Estado == EstadoVenta.Cancelada && !datos.EsTerminal)
+                            {
+                                <text>Venta cancelada</text>
+                            }
+                            else
+                            {
+                                @datos.EstadoDisplay
+                            }
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</details>

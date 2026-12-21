@@ -1,0 +1,38 @@
+@model bool
+@* Sin turno de caja propio. Model: puede preparar ventas porque la caja la abrió otra persona; entonces informa, no bloquea.
+   Dice qué falta y ofrece solo lo que este usuario puede hacer según el estado real de sus cajas. *@
+@{
+    var puedePreparar = Model;
+    var turnoVencido = ViewBag.TurnoVencido as string;
+    var cajas = (ViewBag.CajaDisponibilidad as CajaDisponibilidad)?.Estado ?? EstadoCajasSistema.DisponibleSinTurno;
+    var creaCajas = User.TienePermiso("caja", "create");
+    var abreCajas = User.TienePermiso("caja", "open");
+    var (titulo, detalle) = cajas switch
+    {
+        _ when turnoVencido is not null => ("Tu turno de caja está vencido", $"Sigue abierto: {turnoVencido}. Cerralo para poder abrir uno nuevo."),
+        _ when puedePreparar => ("Podés preparar ventas, pero no cobrarlas", "Para cobrar o facturar hace falta tu propio turno de caja."),
+        EstadoCajasSistema.SinCajas when creaCajas => ("Todavía no hay cajas", "Para vender hace falta crear una."),
+        EstadoCajasSistema.SinCajas => ("No tenés una caja asignada", "Para vender, pedile a un encargado que te asigne una."),
+        EstadoCajasSistema.SinDisponibles => ("No hay cajas disponibles", "Están inactivas o ya tienen un turno abierto."),
+        _ when abreCajas => ("Abrí una caja para vender", "Hace falta un turno de caja para cargar y cobrar ventas."),
+        _ => ("La caja todavía no está abierta", "Vas a poder cargar ventas cuando el cajero la abra.")
+    };
+}
+<div id="panel-caja-cerrada" class="alert-erp @(puedePreparar && turnoVencido is null ? "alert-erp-info" : "alert-erp-warning") ventas-caja" role="status" tabindex="-1">
+    <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
+    <p class="ventas-caja__texto"><strong>@titulo.</strong> @detalle</p>
+    @if (turnoVencido is null && cajas == EstadoCajasSistema.SinCajas && creaCajas)
+    {
+        <a id="btn-crear-caja" asp-controller="Caja" asp-action="Create" asp-route-origen="ventas" class="btn-erp-secondary">Crear caja</a>
+    }
+    else if (turnoVencido is null && cajas == EstadoCajasSistema.DisponibleSinTurno && abreCajas)
+    {
+        <a id="btn-abrir-caja" asp-controller="Caja" asp-action="Abrir" asp-route-origen="ventas" class="btn-erp-secondary">Abrir caja</a>
+    }
+    else if (User.TienePermiso("caja", "view"))
+    {
+        <a id="@(turnoVencido is null ? "btn-ver-cajas" : "btn-cerrar-turno-vencido")" asp-controller="Caja" asp-action="Index" class="btn-erp-secondary">
+            @(turnoVencido is null ? "Ver cajas" : "Ir a cerrar el turno")
+        </a>
+    }
+</div>

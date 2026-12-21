@@ -18,11 +18,11 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 const ORIGIN = 'http://harness.test';
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
-const pagina = ({ css, pageId = 'p', rootStyle = '', regionStyle = '', alto = '40px' }) => `<!doctype html>
+const pagina = ({ css, rootStyle = '', regionStyle = '', alto = '40px' }) => `<!doctype html>
 <html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/${css}"></head><body style="margin:0">
-<div id="${pageId}"><div id="root" data-oc-scroll style="${rootStyle}">
+<div id="p"><div id="root" data-oc-scroll style="${rootStyle}">
   <p data-oc-scroll-hint hidden>Deslizá la tabla.</p>
   <div data-oc-scroll-shell>
     <div data-oc-scroll-fade="left" hidden></div>
@@ -54,7 +54,6 @@ const VARIANTES = [
     ['CSS compartido (gutter stable)', { css: 'horizontal-scroll-affordance.css' }],
     ['gutter stable both-edges (OrdenCompra/Create)',
         { css: 'horizontal-scroll-affordance.css', rootStyle: '--oc-scrollbar-gutter: stable both-edges' }],
-    ['CSS propio sin overflow-y (Venta/Index)', { css: 'ventas-index.css', pageId: 'venta-index-rework' }],
     ['con barra vertical real',
         { css: 'horizontal-scroll-affordance.css', regionStyle: 'max-height:100px;overflow-y:auto', alto: '300px' }],
 ];

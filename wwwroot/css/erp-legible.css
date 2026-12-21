@@ -78,6 +78,15 @@
     white-space: nowrap;
 }
 
+.erp-legible .erp-menu__item {
+    font-size: var(--erp-fs-lectura);
+}
+
+.erp-legible .erp-menu__titulo {
+    font-size: var(--erp-fs-etiqueta);
+    color: var(--erp-fg-2);
+}
+
 .erp-legible .alert-erp {
     font-size: var(--erp-fs-lectura);
 }

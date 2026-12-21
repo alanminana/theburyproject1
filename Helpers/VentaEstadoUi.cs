@@ -19,6 +19,33 @@ public static class VentaEstadoUi
         _ => venta.EstadoDisplay
     };
 
+    /// <summary>El nombre de un estado suelto (filtros): el mismo que muestra la fila.</summary>
+    public static string Texto(EstadoVenta estado) => Texto(new VentaViewModel { Estado = estado });
+
+    public static string Autorizacion(EstadoAutorizacionVenta estado) => estado switch
+    {
+        EstadoAutorizacionVenta.PendienteAutorizacion => "Falta autorizar",
+        EstadoAutorizacionVenta.Autorizada => "Autorizada",
+        EstadoAutorizacionVenta.Rechazada => "No autorizada",
+        _ => "No necesita autorización"
+    };
+
+    public static string FormaDePago(TipoPago tipo) => tipo switch
+    {
+        TipoPago.TarjetaDebito => "Tarjeta de débito",
+        TipoPago.TarjetaCredito => "Tarjeta de crédito",
+        TipoPago.CreditoPersonal => "Crédito personal",
+        TipoPago.CuentaCorriente => "Cuenta corriente",
+        _ => tipo.GetDisplayName()
+    };
+
+    /// <summary>Formas de pago en el orden en que se ofrecen para filtrar.</summary>
+    public static readonly IReadOnlyList<TipoPago> FormasDePago =
+    [
+        TipoPago.Efectivo, TipoPago.Transferencia, TipoPago.TarjetaDebito, TipoPago.TarjetaCredito, TipoPago.Tarjeta, TipoPago.MercadoPago,
+        TipoPago.CreditoPersonal, TipoPago.Cheque, TipoPago.CuentaCorriente, TipoPago.NotaCredito
+    ];
+
     /// <summary>Clases del componente canónico badge-erp.</summary>
     public static string Clase(VentaViewModel venta) => "badge-erp " + (venta switch
     {

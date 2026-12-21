@@ -1,0 +1,97 @@
+@model VentaViewModel
+@* Una venta del listado: la misma fila es tarjeta en teléfono (ventas-index.css). Las celdas siguen el orden de ColumnasVentas. *@
+@{
+    var columnas = (IReadOnlyList<ColumnaTabla>)ViewData["Columnas"]!;
+    var porEntregar = ViewData["PorEntregar"] is true;
+    var acciones = VentaAccionesUi.EnListado(Model, (PermisosVentaUi)ViewData["Permisos"]!);
+    var detalle = Url.Action("Details", "Venta", new { id = Model.Id, volverA = porEntregar ? "envios" : null });
+    var menu = $"venta-mas-{Model.Id}";
+    var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    var cotizacion = Model.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    var pago = VentaEstadoUi.FormaDePago(Model.TipoPago);
+}
+<tr data-moneda-cotizacion="@cotizacion">
+    @foreach (var c in columnas)
+    {
+        <td data-col="@c.Clave" class="@(c.Numerica ? "erp-tabla__num" : null)" @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+            @switch (c.Clave)
+            {
+                case ColumnasVentas.Numero:
+                    <a class="ventas-numero" href="@detalle">@Model.Numero</a>
+                    <span class="ventas-detalle ventas-solo-tablet">@Model.FechaVenta.ToString("dd/MM/yyyy")</span>
+                    break;
+                case ColumnasVentas.Fecha:
+                    @Model.FechaVenta.ToString("dd/MM/yyyy")
+                    break;
+                case ColumnasVentas.Cliente:
+                    <span class="ventas-cliente">@Model.ClienteNombre</span>
+                    break;
+                case ColumnasVentas.Estado:
+                    <span class="@VentaEstadoUi.Clase(Model)">@VentaEstadoUi.Texto(Model)</span>
+                    break;
+                case ColumnasVentas.Entrega when Model.Envio is { } envio:
+                    <span>@envio.EstadoDisplay@(envio.FechaProgramada is { } fecha ? $" · {fecha:dd/MM/yyyy}" : "")</span>
+                    if (!string.IsNullOrWhiteSpace(envio.Domicilio))
+                    {
+                        <span class="ventas-detalle">@envio.Domicilio</span>
+                    }
+                    break;
+                case ColumnasVentas.Entrega:
+                    <text>Retira en el local</text>
+                    break;
+                case ColumnasVentas.Pago:
+                    @pago
+                    break;
+                case ColumnasVentas.Vendedor:
+                    @(string.IsNullOrWhiteSpace(Model.VendedorNombre) ? "—" : Model.VendedorNombre)
+                    break;
+                case ColumnasVentas.Total:
+                    <span class="ventas-total">$ @Model.TotalACobrar.ToString("N2", ar)</span>
+                    <span class="ventas-detalle ventas-solo-tablet">@pago</span>
+                    if (Model.MonedaComercial == CodigoMoneda.USD)
+                    {
+                        <span class="ventas-detalle" data-moneda-fija>@(Model.TotalPactadoUsd is { } usd ? $"US$ {usd.ToString("N2", ar)} pactados" : "Venta en US$")</span>
+                    }
+                    break;
+            }
+        </td>
+    }
+    <td class="ventas-acciones">
+        <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver venta @Model.Numero">Ver</a>
+        @if (acciones.Hay)
+        {
+            <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones de la venta @Model.Numero">
+                Más
+                <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="@menu" class="erp-menu" popover="auto">
+                <p class="erp-menu__titulo">@Model.Numero · @Model.ClienteNombre</p>
+                @if (acciones.Ofrece(AccionVenta.Devolver))
+                {
+                    <button type="button" class="erp-menu__item" data-open-devolucion-modal data-venta-id="@Model.Id">
+                        <span class="material-symbols-outlined" aria-hidden="true">assignment_return</span>
+                        Devolver productos
+                    </button>
+                    if (acciones.Ofrece(AccionVenta.AnularFactura) || acciones.Ofrece(AccionVenta.Cancelar))
+                    {
+                        <hr />
+                    }
+                }
+                @if (acciones.Ofrece(AccionVenta.AnularFactura))
+                {
+                    <a class="erp-menu__item erp-menu__item--danger" asp-action="Details" asp-route-id="@Model.Id" asp-route-accion="anular-factura">
+                        <span class="material-symbols-outlined" aria-hidden="true">undo</span>
+                        Anular factura
+                    </a>
+                }
+                @if (acciones.Ofrece(AccionVenta.Cancelar))
+                {
+                    <a class="erp-menu__item erp-menu__item--danger" asp-action="Details" asp-route-id="@Model.Id" asp-route-accion="cancelar">
+                        <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                        Cancelar venta
+                    </a>
+                }
+            </div>
+        }
+    </td>
+</tr>

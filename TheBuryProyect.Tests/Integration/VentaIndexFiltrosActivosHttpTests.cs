@@ -9,16 +9,12 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Venta/Index: las pestañas Pendientes, Cotizaciones, Devoluciones y Envíos se arman en memoria
-/// desde el mismo listado filtrado de Operaciones, pero solo Operaciones avisaba "Filtros activos".
-/// Estas pruebas renderizan la vista Razor real (SQLite en memoria) y verifican que cada pestaña
-/// afectada avise y ofrezca "Limpiar filtros" aunque el listado no esté vacío, sin alterar
-/// resultados ni conteos.
+/// Venta/Index sobre la vista Razor real (SQLite en memoria): los filtros rápidos muestran lo mismo que las pestañas que
+/// reemplazan, y todo filtro aplicado se ve y se puede quitar, tenga o no un control en la pantalla.
 /// </summary>
 [Collection("HttpIntegration.3")]
 public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicationFactory>
 {
-    private static readonly string[] PestanasDerivadas = { "pendientes", "cotizaciones", "devoluciones", "envios" };
     private static int _counter = 62000;
     private readonly CustomWebApplicationFactory _factory;
 
@@ -28,125 +24,103 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
     }
 
     [Fact]
-    public async Task SinFiltros_NoMuestraAvisoDeFiltrosActivosEnNingunaPestana()
+    public async Task SinFiltros_MuestraTodasYNoOfreceQuitar()
     {
         var seed = await SeedAsync();
         var html = await GetIndexAsync("/Venta/Index");
 
-        Assert.DoesNotContain("data-venta-filtros-activos", html);
-        Assert.DoesNotContain("Filtros activos", html);
+        Assert.Equal(seed.TotalVentas, Filas(html));
+        Assert.DoesNotContain("Quitar filtros", html);
+        Assert.Matches("aria-current=\"true\">\\s*Todas <span[^>]*>3</span>", html);
+    }
+
+    [Fact]
+    public async Task FiltroRapidoPresupuestos_MuestraSoloCotizacionesYPresupuestos_SinCambiarLosConteos()
+    {
+        var seed = await SeedAsync();
+        var html = await GetIndexAsync("/Venta/Index?Vista=Presupuestos");
+
+        Assert.Equal(2, Filas(html));
         Assert.Contains(seed.NumeroCotizacion1, html);
         Assert.Contains(seed.NumeroCotizacion2, html);
+        Assert.Matches("aria-current=\"true\">\\s*Presupuestos <span[^>]*>2</span>", html);
+        Assert.Matches("Todas <span[^>]*>3</span>", html);
+        // No es una búsqueda: no hay nada que quitar.
+        Assert.DoesNotContain("Quitar filtros", html);
     }
 
-    [Fact]
-    public async Task ConFiltroPorNumero_CotizacionesAvisaYOfreceLimpiar_AunqueHayaResultados()
+    [Theory]
+    [InlineData("Buscar={0}")]
+    [InlineData("Numero={0}")]
+    public async Task Busqueda_DiceQueBuscaYLaConservaAlCambiarDeFiltroRapido(string consulta)
     {
         var seed = await SeedAsync();
-        var html = await GetIndexAsync($"/Venta/Index?Numero={seed.NumeroCotizacion1}");
-        var panel = Panel(html, "cotizaciones");
+        consulta = string.Format(consulta, seed.NumeroCotizacion1);
+        var html = await GetIndexAsync($"/Venta/Index?{consulta}");
 
-        // Hay resultados (la cotización filtrada) y la otra existente queda fuera del listado...
-        Assert.Contains(seed.NumeroCotizacion1, panel);
-        Assert.DoesNotContain(seed.NumeroCotizacion2, panel);
-        Assert.DoesNotContain("empty-state", panel);
-        // ...y aun así la pestaña avisa que está restringida y ofrece limpiar.
-        Assert.Contains("data-venta-filtros-activos=\"cotizaciones\"", panel);
-        Assert.Contains("Filtros activos", panel);
-        Assert.Contains("Limpiar filtros", panel);
-        Assert.Matches(new Regex("href=\"/Venta(/Index)?#cotizaciones\""), panel);
+        Assert.Equal(1, Filas(html));
+        Assert.DoesNotContain(seed.NumeroCotizacion2, html);
+        Assert.Contains($"1 venta: «{seed.NumeroCotizacion1}»", WebUtility.HtmlDecode(html));
+        Assert.Contains($"value=\"{seed.NumeroCotizacion1}\"", html);
+        Assert.Contains($"href=\"/Venta?{consulta}&amp;Vista=Presupuestos\"", html);
     }
 
     [Fact]
-    public async Task ConFiltro_TodasLasPestanasDerivadasMuestranElAviso()
+    public async Task FiltrosSinControlEnLaPantalla_TambienSeVenYSePuedenQuitar()
     {
         var seed = await SeedAsync();
-        var html = await GetIndexAsync($"/Venta/Index?Numero={seed.NumeroCotizacion1}");
 
-        foreach (var pestana in PestanasDerivadas)
-        {
-            var panel = Panel(html, pestana);
-            Assert.Contains($"data-venta-filtros-activos=\"{pestana}\"", panel);
-            Assert.Contains("Limpiar filtros", panel);
-        }
+        var porCliente = await GetIndexAsync($"/Venta/Index?ClienteId={seed.ClienteId}");
+        Assert.Matches("3 ventas: cliente [^<]*FILTROS-ACTIVOS", porCliente);
+        Assert.Contains($"name=\"ClienteId\" value=\"{seed.ClienteId}\"", porCliente);
+
+        var porEnvio = await GetIndexAsync("/Venta/Index?EstadoEnvio=Entregado");
+        Assert.Contains("0 ventas: envío entregado", WebUtility.HtmlDecode(porEnvio));
+        Assert.Contains("Quitar filtros", porEnvio);
     }
 
     [Fact]
-    public async Task ConFiltroPorCliente_AvisaAunqueNoTengaControlEnLaBarra()
+    public async Task QuitarFiltros_VuelveAlListadoCompletoEnElMismoFiltroRapido()
     {
         var seed = await SeedAsync();
-        var html = await GetIndexAsync($"/Venta/Index?ClienteId={seed.ClienteId}");
-
-        Assert.Contains("data-venta-filtros-activos=\"cotizaciones\"", Panel(html, "cotizaciones"));
-        Assert.Contains("pill-blue\">Filtros activos", Panel(html, "operaciones"));
-    }
-
-    [Fact]
-    public async Task ConFiltroPorEstadoEnvio_AvisaEnLasPestanasDerivadas()
-    {
-        await SeedAsync();
-        var html = await GetIndexAsync("/Venta/Index?EstadoEnvio=Entregado");
-
-        foreach (var pestana in PestanasDerivadas)
-        {
-            Assert.Contains($"data-venta-filtros-activos=\"{pestana}\"", Panel(html, pestana));
-        }
-    }
-
-    [Fact]
-    public async Task LimpiarFiltros_DevuelveElListadoSinRestricciones()
-    {
-        var seed = await SeedAsync();
-        var filtrado = await GetIndexAsync($"/Venta/Index?Numero={seed.NumeroCotizacion1}");
-        var href = Regex.Match(Panel(filtrado, "cotizaciones"), "href=\"(/Venta[^\"]*)#cotizaciones\"").Groups[1].Value;
-        Assert.False(string.IsNullOrEmpty(href));
+        var filtrado = await GetIndexAsync($"/Venta/Index?Vista=Presupuestos&Buscar={seed.NumeroCotizacion1}");
+        var href = WebUtility.HtmlDecode(Regex.Match(filtrado, "href=\"([^\"]*)\">Quitar filtros").Groups[1].Value);
+        Assert.Equal("/Venta?Vista=Presupuestos", href);
 
         var limpio = await GetIndexAsync(href);
-        var panel = Panel(limpio, "cotizaciones");
-
-        Assert.Contains(seed.NumeroCotizacion1, panel);
-        Assert.Contains(seed.NumeroCotizacion2, panel);
-        Assert.DoesNotContain("data-venta-filtros-activos", limpio);
+        Assert.Equal(2, Filas(limpio));
+        Assert.DoesNotContain("Quitar filtros", limpio);
     }
 
     [Fact]
-    public async Task Operaciones_ConservaSusControlesDeFiltroActivo()
-    {
-        var seed = await SeedAsync();
-        var html = await GetIndexAsync($"/Venta/Index?Numero={seed.NumeroCotizacion1}");
-        var operaciones = Panel(html, "operaciones");
-
-        Assert.Contains("pill-blue\">Filtros activos", operaciones);
-        Assert.Contains("1 registros", operaciones);
-        Assert.Matches(new Regex("href=\"/Venta(/Index)?\"[^>]*>\\s*<span[^>]*>clear_all</span>\\s*Limpiar"), operaciones);
-        // El aviso derivado no se duplica dentro de Operaciones.
-        Assert.DoesNotContain("data-venta-filtros-activos", operaciones);
-    }
-
-    [Fact]
-    public async Task EstadoVacio_SigueExplicandoQueLosFiltrosLimitanElListado()
+    public async Task SinResultados_ExplicaPorQueYOfreceQuitarLosFiltros()
     {
         await SeedAsync();
-        var html = await GetIndexAsync("/Venta/Index?Numero=NO-EXISTE-ZZZ");
-        var panel = Panel(html, "cotizaciones");
 
-        Assert.Contains("Sin cotizaciones ni presupuestos en esta vista", panel);
-        Assert.Contains("Hay filtros activos en Operaciones que limitan este listado.", panel);
-        Assert.Contains("data-venta-filtros-activos=\"cotizaciones\"", panel);
+        var buscando = await GetIndexAsync("/Venta/Index?Buscar=NO-EXISTE-ZZZ");
+        Assert.Contains("No encontramos ventas con esa búsqueda", WebUtility.HtmlDecode(buscando));
+        Assert.Contains("Quitar filtros", buscando);
+
+        var porEntregar = await GetIndexAsync("/Venta/Index?Vista=PorEntregar");
+        Assert.Contains("No hay entregas pendientes", porEntregar);
+        Assert.DoesNotContain("Quitar filtros", porEntregar);
+        Assert.Contains("id=\"form-envios-mes\"", porEntregar);
     }
 
     [Fact]
-    public async Task ElAviso_NoCambiaResultadosNiConteos()
+    public async Task Parcial_DevuelveSoloLosResultados()
     {
         var seed = await SeedAsync();
-        var sinFiltro = await GetIndexAsync("/Venta/Index");
-        var conFiltro = await GetIndexAsync($"/Venta/Index?Numero={seed.NumeroCotizacion1}");
+        var html = await GetIndexAsync($"/Venta/Index?Buscar={seed.NumeroCotizacion1}&parcial=true");
 
-        Assert.Contains($"{seed.TotalVentas} registros", Panel(sinFiltro, "operaciones"));
-        Assert.Contains("1 registros", Panel(conFiltro, "operaciones"));
-        Assert.Equal(1, Regex.Matches(Panel(conFiltro, "cotizaciones"), "class=\"sale-number").Count);
-        Assert.Equal(2, Regex.Matches(Panel(sinFiltro, "cotizaciones"), "class=\"sale-number").Count);
+        Assert.StartsWith("<div id=\"ventas-resultados\"", html.TrimStart());
+        Assert.Equal(1, Filas(html));
+        Assert.DoesNotContain("<html", html);
+        // Los enlaces de la región llevan a la pantalla completa.
+        Assert.DoesNotContain("parcial", html);
     }
+
+    private static int Filas(string html) => Regex.Matches(html, "class=\"ventas-numero\"").Count;
 
     private async Task<string> GetIndexAsync(string url)
     {
@@ -158,15 +132,6 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
             Assert.Fail($"Status {response.StatusCode} para {url}. Body:\n{body}");
         }
         return body;
-    }
-
-    /// <summary>Recorta el HTML del panel <c>panel-{clave}</c> hasta el siguiente panel (o el final).</summary>
-    private static string Panel(string html, string clave)
-    {
-        var inicio = html.IndexOf($"id=\"panel-{clave}\"", StringComparison.Ordinal);
-        Assert.True(inicio >= 0, $"No se encontró el panel {clave}.");
-        var siguiente = html.IndexOf("id=\"panel-", inicio + 10, StringComparison.Ordinal);
-        return siguiente < 0 ? html[inicio..] : html[inicio..siguiente];
     }
 
     private async Task<SeedResult> SeedAsync()

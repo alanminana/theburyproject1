@@ -43,7 +43,7 @@ public static class ListadoVentas
             ColumnasVentas.Fecha => Por(v => v.FechaVenta),
             ColumnasVentas.Cliente => Por(v => v.ClienteNombre ?? "", StringComparer.CurrentCultureIgnoreCase),
             ColumnasVentas.Estado => Por(VentaEstadoUi.Texto, StringComparer.CurrentCultureIgnoreCase),
-            ColumnasVentas.Pago => Por(v => v.TipoPago.GetDisplayName(), StringComparer.CurrentCultureIgnoreCase),
+            ColumnasVentas.Pago => Por(v => VentaEstadoUi.FormaDePago(v.TipoPago), StringComparer.CurrentCultureIgnoreCase),
             ColumnasVentas.Entrega => Por(v => v.Envio?.FechaProgramada ?? DateTime.MaxValue),
             ColumnasVentas.Vendedor => Por(v => v.VendedorNombre ?? "", StringComparer.CurrentCultureIgnoreCase),
             ColumnasVentas.Total => Por(v => v.TotalACobrar),

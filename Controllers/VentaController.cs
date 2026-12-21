@@ -202,7 +202,7 @@ namespace TheBuryProject.Controllers
         #region Index / Detalle
 
         // GET: Venta
-        public async Task<IActionResult> Index(VentaFilterViewModel filter, string? enviosMes = null)
+        public async Task<IActionResult> Index(VentaFilterViewModel filter, string? enviosMes = null, bool parcial = false)
         {
             try
             {
@@ -274,7 +274,7 @@ namespace TheBuryProject.Controllers
                     PageSize = filter.PageSize
                 };
 
-                return View("Index_tw", ventas);
+                return parcial ? PartialView("_VentasResultados", ventas) : View("Index_tw", ventas);
             }
             catch (Exception ex)
             {
