@@ -48,25 +48,27 @@ public sealed class CotizacionController : Controller
         DateTime? fechaDesde = null,
         DateTime? fechaHasta = null,
         int page = 1,
+        VistaCotizaciones vista = VistaCotizaciones.Todas,
+        string? orden = null,
+        string? sentido = null,
         CancellationToken cancellationToken = default)
     {
-        var resultado = await _cotizacionService.ListarAsync(
-            new CotizacionFiltros
-            {
-                Busqueda = busqueda,
-                Estado = estado,
-                FechaDesde = fechaDesde,
-                FechaHasta = fechaHasta,
-                Page = page < 1 ? 1 : page,
-                PageSize = 25
-            },
-            cancellationToken);
+        var filtros = new CotizacionFiltros
+        {
+            Vista = Enum.IsDefined(vista) ? vista : VistaCotizaciones.Todas,
+            Busqueda = busqueda,
+            Estado = estado,
+            FechaDesde = fechaDesde,
+            FechaHasta = fechaHasta,
+            Orden = orden,
+            Descendente = string.Equals(sentido, "desc", StringComparison.OrdinalIgnoreCase),
+            ConConteos = true,
+            Page = page < 1 ? 1 : page,
+            PageSize = 25
+        };
 
-        ViewBag.Busqueda = busqueda;
-        ViewBag.Estado = estado;
-        ViewBag.FechaDesde = fechaDesde;
-        ViewBag.FechaHasta = fechaHasta;
-        return View("Listado_tw", resultado);
+        ViewBag.Filtros = filtros;
+        return View("Listado_tw", await _cotizacionService.ListarAsync(filtros, cancellationToken));
     }
 
     [HttpGet]
