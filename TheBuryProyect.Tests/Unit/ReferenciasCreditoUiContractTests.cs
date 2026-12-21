@@ -51,9 +51,9 @@ public class ReferenciasCreditoUiContractTests
         var vista = Leer("Views", "ConfiguracionPago", "CreditoPersonal_tw.cshtml");
         var vm = Leer("ViewModels", "CreditoPersonalConfigViewModel.cs");
 
-        Assert.Contains("ReferenciasCredito.ReferenciasVerificadasMinimas", vista);
-        Assert.Contains("min=\"0\" max=\"10\"", vista);
-        Assert.Contains("readonly=\"@(!puedeEditar)\"", vista);
+        // El campo en sí: con su etiqueta, su rango y de solo lectura sin configuracion.update.
+        Assert.Contains("<label asp-for=\"ReferenciasCredito!.ReferenciasVerificadasMinimas\">", vista);
+        Assert.Matches(@"<input asp-for=""ReferenciasCredito!\.ReferenciasVerificadasMinimas""[^>]*min=""0"" max=""10""[^>]*readonly=""@\(!puedeEditar\)""", vista);
         Assert.Contains("[Range(0, 10", vm);
     }
 

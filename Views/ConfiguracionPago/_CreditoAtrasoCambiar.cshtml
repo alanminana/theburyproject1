@@ -23,7 +23,7 @@
 }
 <dialog id="m-punitorio" class="erp-dialogo" aria-labelledby="m-punitorio-titulo" data-credito-dialogo @(rechazo ? "data-dialogo-al-cargar" : null)>
     <h2 class="erp-dialogo__titulo" id="m-punitorio-titulo">Cambiar el recargo por atraso</h2>
-    <form id="punitorio-form" asp-action="CrearVersionPunitorio" asp-controller="ConfiguracionPago" method="post" data-prevent-double-submit
+    <form id="punitorio-form" asp-action="CrearVersionPunitorio" asp-controller="ConfiguracionPago" asp-fragment="s7" method="post" data-prevent-double-submit
           data-url-atraso="@Url.Action("PreviewPunitorio", "ConfiguracionPago")">
         <div class="erp-dialogo__cuerpo">
             @if (rechazo)

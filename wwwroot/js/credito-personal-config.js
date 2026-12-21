@@ -119,7 +119,7 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
                 if (pedidos.get(campo) !== pedido) return; // ya se escribió otra cosa
-                salida.textContent = data ? (salida.getAttribute('data-preview-inicio') || 'Paga ') + enPalabras(data) + (propio ? '' : ' (recargo general)') : '';
+                salida.textContent = data ? (salida.getAttribute('data-preview-inicio') || 'Paga ') + enPalabras(data) : '';
             })
             .catch(function () { if (pedidos.get(campo) === pedido) salida.textContent = ''; });
     }
@@ -244,6 +244,7 @@
             if (resto.length === 0) return;
             e.preventDefault();
             afuera.textContent = 'Hay otro dato para corregir en la pantalla. Cancelá, corregilo y volvé a intentar.';
+            afuera.scrollIntoView({ block: 'nearest' });
         });
         dialogo.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;

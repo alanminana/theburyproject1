@@ -95,7 +95,7 @@
             }
         </ul>
 
-        @if (!puedeCambiar)
+        @if (!puedeCambiar && ViewData["CfgSoloLectura"] is not true)
         {
             <div class="alert-erp alert-erp-info">
                 <span class="material-symbols-outlined" aria-hidden="true">lock</span>
