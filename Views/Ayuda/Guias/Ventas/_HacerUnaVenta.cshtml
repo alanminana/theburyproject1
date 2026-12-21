@@ -1,0 +1,30 @@
+@* Guía «Hacer una venta» (CatalogoAyuda: hacer-una-venta). Única fuente del texto: se muestra en el centro de ayuda y en la ayuda de
+   Nueva venta y Editar venta. Describe Views/Venta/_VentaWizardForm.cshtml, la regla de envío de Helpers/VentaMontos.cs y la caja que exige
+   VentaController.Create (Services/AperturaParaPrepararVenta.cs); no usa importes. *@
+<p class="lp-lead">Nueva venta te lleva <strong>paso a paso</strong>: cotizar, cliente, productos, forma de pago, envío y revisión. La franja de abajo muestra en qué paso estás y te lleva al siguiente. Al final, «Crear venta» la deja <strong>pendiente de confirmación</strong>.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
+    <span><strong>Antes de empezar:</strong> necesitás un turno de caja abierto, el tuyo o, si sos vendedor de una caja, el que se abrió hoy en esa caja. Si no hay, el ERP te avisa y te devuelve al listado de ventas.</span>
+</p>
+
+<div class="lp-tarjetas">
+    <article><h4>Qué hacés vos</h4><p>Elegís el cliente, los productos y la forma de pago, y revisás el total antes de crear la venta.</p></article>
+    <article><h4>Qué hace el ERP solo</h4><p>Calcula subtotal, IVA, descuentos y recargos del medio de pago con la configuración vigente. No hace falta hacer cuentas.</p></article>
+    <article><h4>Qué todavía no pasa</h4><p>Crear la venta no descuenta stock ni mueve la caja: eso ocurre al confirmarla.</p></article>
+</div>
+
+<h3>Los pasos</h3>
+<ol class="lp-pasos">
+    <li><strong>Cotizar</strong> (solo en Nueva venta): buscá productos y cliente, compará las formas de pago y, si querés, guardá la cotización. No crea una venta.</li>
+    <li><strong>Cliente</strong>: buscalo por nombre o DNI. Si le faltan datos para facturar o para un crédito, el ERP te los pide.</li>
+    <li><strong>Productos</strong>: agregá productos y cantidades. Los descuentos manuales los ve solo quien tiene permiso para aplicarlos.</li>
+    <li><strong>Pago</strong>: elegí la forma de pago. Tarjeta, crédito personal y los demás medios muestran sus datos debajo. Con crédito personal aparece un paso más: <strong>Crédito</strong>.</li>
+    <li><strong>Envío</strong>: si la entrega es a domicilio, el envío se suma al total con el mismo recargo o ajuste del medio de pago.</li>
+    <li><strong>Revisión</strong>: verificá cliente, forma de pago y total, y tocá «Crear venta».</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span><strong>¿Y después?</strong> La venta queda pendiente de confirmación. Confirmarla, cobrarla y facturarla se explica en «Confirmar, cobrar y facturar».</span>
+</p>

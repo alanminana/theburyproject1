@@ -1,0 +1,22 @@
+@* Guía «Actualización automática y vuelto en dólares» (CatalogoAyuda: automatica-y-vuelto). Única fuente del texto. Describe la
+   configuración de DolarCotizacionService, VueltoDolaresConfiguracion (tope del vuelto, máximo US$ 100) y la capacidad de la auditoría de
+   conversiones (_CapacidadAuditoria); también la muestra el diálogo de ConfiguracionMoneda (_AyudaMoneda). No usa importes de la base. *@
+<p class="lp-lead">Con la actualización automática activada, el ERP consulta la fuente elegida con la frecuencia configurada. Cambiar esta configuración exige el permiso <strong>«Configurar»</strong> de Moneda.</p>
+
+<div class="lp-tarjetas">
+    <article><h4>Fuente</h4><p>DolarApi (principal) o Bluelytics (alternativa). El ERP <strong>nunca cambia de fuente</strong> por su cuenta.</p></article>
+    <article><h4>Frecuencia</h4><p>Cada cuánto consulta. El oficial no publica fines de semana ni feriados.</p></article>
+    <article><h4>Vigencia del dato</h4><p>Pasadas esas horas, la cotización se marca como desactualizada en todo el ERP.</p></article>
+    <article><h4>Variación máxima</h4><p>Un salto mayor queda retenido hasta que alguien lo confirme.</p></article>
+</div>
+
+<h3>Vuelto al recibir dólares billete</h3>
+<p>Cuando el cliente paga con dólares, el vuelto se entrega <strong>en pesos</strong> y tiene que ser menor al equivalente del tope configurado. Una entrega mayor sería una compra de dólares, que la caja no hace. El tope no puede superar <strong>US$ 100</strong>, el billete más grande, y cada cambio pide un motivo y queda en el historial.</p>
+
+<h3>Capacidad para la auditoría de conversiones</h3>
+<p>Cada vez que se aplica una cotización a los precios queda registrado cada importe que cambia. La estimación es orientativa: no considera lo que crece el resto de la base y no bloquea ninguna operación.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">history</span>
+    <span>Todo queda registrado: cada consulta a la fuente con su resultado, cada carga manual con su motivo y cada cambio de configuración.</span>
+</p>

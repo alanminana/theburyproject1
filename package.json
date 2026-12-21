@@ -8,6 +8,8 @@
   },
   "scripts": {
     "css:build": "tailwindcss -i wwwroot/css/tailwind-input.css -o wwwroot/css/tailwind.css",
-    "css:check": "node scripts/frontend/verificar-tailwind.mjs"
+    "css:check": "node scripts/frontend/verificar-tailwind.mjs",
+    "ayuda:capturas": "playwright test -c playwright.ayuda.config.js",
+    "ayuda:capturas:revisar": "node scripts/ayuda/capturas-desactualizadas.mjs"
   }
 }

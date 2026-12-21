@@ -1,0 +1,128 @@
+@* Centro de ayuda: /Ayuda y /Ayuda/{modulo}. Buscador local (AyudaBuscador), filtro por rol (matriz real de roles) y guías por módulo,
+   solo las que los permisos del usuario le dejan ver. La búsqueda va en la URL: un resultado se puede compartir. *@
+@model AyudaIndexViewModel
+@using TheBuryProject.Helpers.Ayuda
+@{
+    ViewData["Title"] = Model.Modulo is null ? "Centro de ayuda" : $"Ayuda de {Model.Modulo.Titulo}";
+    var accionFormulario = Model.Modulo is null ? Url.Action("Index") : Url.Action("Modulo", new { modulo = Model.Modulo.Clave });
+    var cantidad = Model.Resultados?.Count ?? 0;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/ayuda-centro.css" asp-append-version="true" />
+}
+
+<div class="ayuda-centro">
+    <header class="ayuda-centro__cabecera">
+        @if (Model.Modulo is not null)
+        {
+            <nav class="ayuda-migas" aria-label="Ubicación">
+                <a asp-action="Index">Centro de ayuda</a>
+                <span aria-hidden="true">›</span>
+                <span aria-current="page">@Model.Modulo.Titulo</span>
+            </nav>
+        }
+        <h1 class="ayuda-centro__titulo">@(Model.Modulo?.Titulo ?? "¿Qué necesitás hacer?")</h1>
+        <p class="ayuda-centro__bajada">@(Model.Modulo?.Descripcion
+            ?? "Guías cortas de lo que podés hacer con tus permisos, recorridos por cada pantalla y simuladores que no guardan nada.")</p>
+
+        <search class="ayuda-centro__buscador">
+            <form method="get" action="@accionFormulario" class="ayuda-centro__form">
+                <div class="ayuda-centro__campo ayuda-centro__campo--q">
+                    <label for="ayuda-q">Buscar un procedimiento</label>
+                    <input id="ayuda-q" type="search" name="q" value="@Model.Consulta" class="input-erp" maxlength="@AyudaBuscador.LargoMaximoConsulta"
+                           placeholder="Ej.: cobrar una venta, cotización del dólar" autocomplete="off" />
+                </div>
+                <div class="ayuda-centro__campo">
+                    <label for="ayuda-rol">Para quién</label>
+                    <select id="ayuda-rol" name="rol" class="select-erp">
+                        <option value="">Todos los roles</option>
+                        @foreach (var rol in Model.Roles)
+                        {
+                            <option value="@rol" selected="@(rol == Model.Rol)">@rol</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn-erp-primary">
+                    <span class="material-symbols-outlined icon-erp" aria-hidden="true">search</span> Buscar
+                </button>
+            </form>
+        </search>
+    </header>
+
+    @if (Model.Resultados is not null)
+    {
+        <section class="ayuda-centro__seccion" aria-labelledby="ayuda-resultados-titulo">
+            <h2 id="ayuda-resultados-titulo" class="ayuda-centro__subtitulo">
+                @(cantidad == 1 ? "1 guía" : $"{cantidad} guías") para «@Model.Consulta»@(Model.Rol is null ? "" : $" · {Model.Rol}")
+            </h2>
+            @if (cantidad == 0)
+            {
+                <div class="ayuda-vacio">
+                    <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
+                    <p>No encontramos guías con esas palabras. Probá con una sola palabra, como «cobrar», «dólar» o «factura».</p>
+                    <a class="btn-erp-ghost btn-erp-sm no-underline" href="@accionFormulario">Ver todas las guías</a>
+                </div>
+            }
+            else
+            {
+                <ul class="ayuda-resultados">
+                    @foreach (var r in Model.Resultados)
+                    {
+                        <li>
+                            <a class="ayuda-resultado" asp-action="Guia" asp-route-clave="@r.Guia.Clave">
+                                <span class="ayuda-resultado__modulo">@CatalogoAyuda.Modulo(r.Guia.Modulo)?.Titulo</span>
+                                <strong class="ayuda-resultado__titulo">@foreach (var t in r.Titulo) { if (t.Marca) { <mark>@t.Texto</mark> } else { @t.Texto } }</strong>
+                                <span class="ayuda-resultado__resumen">@foreach (var t in r.Resumen) { if (t.Marca) { <mark>@t.Texto</mark> } else { @t.Texto } }</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                <p class="ayuda-centro__mas"><a class="lp-link" href="@accionFormulario">Ver todas las guías</a></p>
+            }
+        </section>
+    }
+    else if (Model.Grupos.Count == 0)
+    {
+        <div class="ayuda-vacio">
+            <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+            <p>@(Model.Rol is null
+                ? "Con tus permisos todavía no hay guías para mostrar."
+                : $"No hay guías de lo que puede hacer el rol {Model.Rol}.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="ayuda-modulos">
+            @foreach (var grupo in Model.Grupos)
+            {
+                <section class="ayuda-modulo" aria-labelledby="ayuda-modulo-@grupo.Modulo.Clave">
+                    <header class="ayuda-modulo__cabecera">
+                        <span class="ayuda-modulo__icono material-symbols-outlined" aria-hidden="true">@grupo.Modulo.Icono</span>
+                        <div>
+                            <h2 id="ayuda-modulo-@grupo.Modulo.Clave" class="ayuda-centro__subtitulo">
+                                <a asp-action="Modulo" asp-route-modulo="@grupo.Modulo.Clave" asp-route-rol="@Model.Rol">@grupo.Modulo.Titulo</a>
+                            </h2>
+                            <p>@grupo.Modulo.Descripcion</p>
+                        </div>
+                    </header>
+                    <ul class="ayuda-resultados">
+                        @foreach (var guia in grupo.Guias)
+                        {
+                            <li>
+                                <a class="ayuda-resultado" asp-action="Guia" asp-route-clave="@guia.Clave">
+                                    <strong class="ayuda-resultado__titulo">@guia.Titulo</strong>
+                                    <span class="ayuda-resultado__resumen">@guia.Resumen</span>
+                                    @if (guia.Recorrido is not null)
+                                    {
+                                        <span class="ayuda-resultado__marca"><span class="material-symbols-outlined icon-erp-sm" aria-hidden="true">tour</span> Con recorrido</span>
+                                    }
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+    }
+</div>
