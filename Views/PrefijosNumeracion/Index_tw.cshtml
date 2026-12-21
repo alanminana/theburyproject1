@@ -1,112 +1,79 @@
 @model PrefijosNumeracionAdminViewModel
 @using TheBuryProject.Models.Enums
 @{
-    ViewData["Title"] = "Configuración de prefijos";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Prefijos";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Prefijos;
     var puedeEditar = User.TienePermiso("configuracion", "update");
+    ViewData["CfgSoloLectura"] = !puedeEditar;
 
     // Solo agrupa la presentación: los índices Items[i] que recibe el servidor no cambian.
-    var grupos = new (string Titulo, string Icono, TipoPrefijoNumeracion[] Tipos)[]
+    var grupos = new List<(string Titulo, TipoPrefijoNumeracion[] Tipos)>
     {
-        ("Ventas", "point_of_sale", new[] { TipoPrefijoNumeracion.Cotizacion, TipoPrefijoNumeracion.Venta, TipoPrefijoNumeracion.Garantia }),
-        ("Crédito personal", "request_quote", new[] { TipoPrefijoNumeracion.Credito, TipoPrefijoNumeracion.ContratoCredito, TipoPrefijoNumeracion.Pagare }),
-        ("Facturación", "receipt_long", new[] { TipoPrefijoNumeracion.FacturaA, TipoPrefijoNumeracion.FacturaB, TipoPrefijoNumeracion.FacturaC, TipoPrefijoNumeracion.FacturaGenerica, TipoPrefijoNumeracion.NotaCreditoFiscal, TipoPrefijoNumeracion.NotaDebitoFiscal }),
-        ("Devoluciones y compras", "assignment_return", new[] { TipoPrefijoNumeracion.Devolucion, TipoPrefijoNumeracion.NotaCreditoDevolucion, TipoPrefijoNumeracion.OrdenCompra })
+        ("Ventas", [TipoPrefijoNumeracion.Cotizacion, TipoPrefijoNumeracion.Venta, TipoPrefijoNumeracion.Garantia]),
+        ("Crédito personal", [TipoPrefijoNumeracion.Credito, TipoPrefijoNumeracion.ContratoCredito, TipoPrefijoNumeracion.Pagare]),
+        ("Facturación", [TipoPrefijoNumeracion.FacturaA, TipoPrefijoNumeracion.FacturaB, TipoPrefijoNumeracion.FacturaC, TipoPrefijoNumeracion.FacturaGenerica, TipoPrefijoNumeracion.NotaCreditoFiscal, TipoPrefijoNumeracion.NotaDebitoFiscal]),
+        ("Devoluciones y compras", [TipoPrefijoNumeracion.Devolucion, TipoPrefijoNumeracion.NotaCreditoDevolucion, TipoPrefijoNumeracion.OrdenCompra])
     };
-    var agrupados = grupos.SelectMany(g => g.Tipos).ToHashSet();
-    var sueltos = Model.Items.Select(i => i.Tipo).Where(t => !agrupados.Contains(t)).ToArray();
-    if (sueltos.Length > 0)
-    {
-        grupos = grupos.Append(("Otros", "tag", sueltos)).ToArray();
-    }
+    var sueltos = Model.Items.Select(i => i.Tipo).Except(grupos.SelectMany(g => g.Tipos)).ToArray();
+    if (sueltos.Length > 0) { grupos.Add(("Otros", sueltos)); }
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml"
-         view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "prefijos" }, { "CfgSubtitulo", "Prefijos de los números de documento: elegí cómo querés que salgan." } }' />
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-<div class="cfg-page">
-    @if (!puedeEditar)
-    {
-        <div class="alert-erp alert-erp-warning cfg-aviso">
-            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-            <span>Solo lectura: se necesita el permiso de edición de configuración para cambiar los prefijos.</span>
-        </div>
-    }
+    <form asp-controller="PrefijosNumeracion" asp-action="Guardar" method="post" id="prefijos-form" class="cfg-formulario"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
-    <div class="cfg-layout">
-        <form asp-controller="PrefijosNumeracion" asp-action="Guardar" method="post" id="prefijos-form" class="cfg-main"
-              data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData["CfgRechazado"] is true ? "si" : "no")">
-            @Html.AntiForgeryToken()
-
-            <div class="cfg-grupos">
-                @foreach (var grupo in grupos)
+        @for (var g = 0; g < grupos.Count; g++)
+        {
+            <section class="erp-seccion" aria-labelledby="prefijos-grupo-@g">
+                <h2 id="prefijos-grupo-@g" class="erp-seccion__titulo">@grupos[g].Titulo</h2>
+                @if (g == 0)
                 {
-                    <fieldset class="cfg-card cfg-grupo">
-                        <legend class="sr-only">@grupo.Titulo</legend>
-                        <p class="cfg-titulo mb-2" aria-hidden="true">
-                            <span class="material-symbols-outlined">@grupo.Icono</span> @grupo.Titulo
-                        </p>
-                        @foreach (var tipo in grupo.Tipos)
-                        {
-                            for (var i = 0; i < Model.Items.Count; i++)
-                            {
-                                var item = Model.Items[i];
-                                if (item.Tipo != tipo) { continue; }
-                                <div class="cfg-prefijo" data-prefijo="@item.Tipo">
-                                    <input type="hidden" asp-for="Items[i].Tipo" />
-                                    <div>
-                                        <label for="prefijo-@i"><span class="sr-only">Prefijo de </span>@item.Nombre</label>
-                                        <span class="cfg-prefijo__meta" id="prefijo-@i-meta">
-                                            Ej.: <output id="prefijo-@i-ejemplo" for="prefijo-@i" data-sufijo="@item.SufijoEjemplo">@item.Ejemplo</output>
-                                            <br />Original: @item.PrefijoPorDefecto · máximo @item.LongitudMaxima
-                                        </span>
-                                    </div>
-                                    <input asp-for="Items[i].Prefijo" id="prefijo-@i" type="text" maxlength="@item.LongitudMaxima" autocomplete="off"
-                                           autocapitalize="characters" spellcheck="false" pattern="\s*[A-Za-z0-9]+(-[A-Za-z0-9]+)*\s*"
-                                           placeholder="@item.PrefijoPorDefecto" class="input-erp" readonly="@(!puedeEditar)"
-                                           aria-describedby="prefijo-@i-meta prefijo-@i-error" data-defecto="@item.PrefijoPorDefecto"
-                                           data-cfg-prefijo data-cfg-validar
-                                           data-msg-formato="Usá letras o números, con guiones solo entre medio (ej. FA-A)." />
-                                    <span class="cfg-error" id="prefijo-@i-error" role="alert"></span>
-                                </div>
-                            }
-                        }
-                    </fieldset>
+                    <p class="cfg-intro">Con qué letras empieza el número de cada documento. Los ya emitidos no cambian.</p>
                 }
-            </div>
-
-            @if (puedeEditar)
-            {
-                <div class="cfg-barra" data-cfg-barra>
-                    <p class="cfg-barra__estado" data-cfg-estado aria-live="polite">Sin cambios pendientes</p>
-                    <div class="cfg-barra__acciones">
-                        <button type="reset" class="btn-erp-ghost" data-cfg-descartar hidden>Descartar</button>
-                        <button type="submit" class="btn-erp-primary">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
-                            Guardar prefijos
-                        </button>
-                    </div>
+                <div>
+                    @foreach (var tipo in grupos[g].Tipos)
+                    {
+                        var i = Model.Items.FindIndex(x => x.Tipo == tipo);
+                        if (i < 0) { continue; }
+                        var item = Model.Items[i];
+                        <div class="prefijo">
+                            <input type="hidden" asp-for="Items[i].Tipo" />
+                            <label for="prefijo-@i"><span class="sr-only">Prefijo de </span>@item.Nombre</label>
+                            <input asp-for="Items[i].Prefijo" id="prefijo-@i" type="text" maxlength="@item.LongitudMaxima" autocomplete="off"
+                                   autocapitalize="characters" spellcheck="false" pattern="\s*[A-Za-z0-9]+(-[A-Za-z0-9]+)*\s*"
+                                   placeholder="@item.PrefijoPorDefecto" class="input-erp" readonly="@(!puedeEditar)"
+                                   aria-describedby="prefijo-@i-ejemplo prefijo-@i-error" data-defecto="@item.PrefijoPorDefecto"
+                                   data-cfg-prefijo data-cfg-validar
+                                   data-msg-formato="Usá letras o números, con guiones solo entre medio (ej. FA-A)." />
+                            <span class="prefijo__ejemplo">Ej.: <output id="prefijo-@i-ejemplo" for="prefijo-@i" data-sufijo="@item.SufijoEjemplo">@item.Ejemplo</output></span>
+                            @if (puedeEditar)
+                            {
+                                <button type="button" class="btn-erp-ghost btn-erp-sm" data-cfg-original="prefijo-@i" hidden>Volver al original (@item.PrefijoPorDefecto)<span class="sr-only"> en @item.Nombre</span></button>
+                            }
+                            <span asp-validation-for="Items[i].Prefijo" class="erp-campo__error" id="prefijo-@i-error"></span>
+                        </div>
+                    }
                 </div>
-            }
-        </form>
-
-        <aside class="cfg-aside" aria-labelledby="pf-title">
-            <section class="cfg-card">
-                <h2 id="pf-title" class="cfg-titulo">Reglas de los prefijos</h2>
-                <ul class="cfg-lista">
-                    <li><span class="material-symbols-outlined" aria-hidden="true">abc</span><span>Hasta 5 letras o números (10 en crédito, orden de compra, contrato y pagaré). Se guardan en mayúsculas.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">remove</span><span>Se permiten guiones entre medio, como en FA-A.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">undo</span><span>Si dejás un campo vacío, vuelve al valor original.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">new_releases</span><span>Cambiar un prefijo solo afecta a los números nuevos: los documentos ya emitidos conservan el suyo.</span></li>
-                </ul>
             </section>
-        </aside>
-    </div>
+        }
+
+        @if (puedeEditar)
+        {
+            <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar prefijos"' />
+        }
+    </form>
 </div>
 
 @section Scripts {
     <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-datos.js" asp-append-version="true"></script>
 }

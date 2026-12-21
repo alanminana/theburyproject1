@@ -164,7 +164,7 @@ public sealed class ConfiguracionPagoControllerTests
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal(nameof(ConfiguracionPagoController.MediosPago), redirect.ActionName);
         Assert.True(adminService.CrearPlanInvocado);
-        Assert.Equal("Plan global creado correctamente.", controller.TempData["Success"]);
+        Assert.Equal("Plan creado correctamente.", controller.TempData["Success"]);
     }
 
     [Fact]
@@ -205,6 +205,38 @@ public sealed class ConfiguracionPagoControllerTests
             config, null, null, null, null, null, null, true, null, null, null, true, null, null);
 
         Assert.IsType<RedirectToActionResult>(result);
+    }
+
+    /// <summary>Los planes se guardan antes que los límites: un límite en baja se rechaza antes de escribir nada.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)] // los puntajes no habilitados no cuentan, igual que en el servicio
+    public async Task CreditoPersonal_Post_LimiteMenorQueElDelPuntajeAnterior_NoGuardaLosPlanes(bool habilitado, bool rechaza)
+    {
+        var pagoService = new FakeConfiguracionPagoService();
+        var controller = CrearController(new FakeConfiguracionPagoGlobalAdminService(), pagoService: pagoService,
+            user: UsuarioCon("clientes.managecreditlimits"));
+        var config = new CreditoPersonalConfigViewModel
+        {
+            DefaultsGlobales = new DefaultsGlobalesViewModel { MinCuotas = 1, MaxCuotas = 24 },
+            CuotasCreditoPersonal = [new CuotaCreditoPersonalViewModel { CantidadCuotas = 6, TasaMensual = 10m, Activo = true }],
+            LimitesPorPuntaje = Enumerable.Range(0, 6)
+                .Select(p => new ClienteCreditoLimiteItemViewModel { Puntaje = p, LimiteMonto = p == 3 ? 50m : 100m * (p + 1), Activo = p != 3 || habilitado })
+                .ToList()
+        };
+
+        var result = await controller.CreditoPersonal(
+            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+
+        Assert.Equal(!rechaza, pagoService.GuardarCuotasCreditoPersonalInvocado);
+        if (!rechaza)
+        {
+            Assert.IsType<RedirectToActionResult>(result);
+            return;
+        }
+        Assert.IsType<ViewResult>(result);
+        Assert.Contains(controller.ModelState[nameof(config.LimitesPorPuntaje)]!.Errors,
+            e => e.ErrorMessage == "El límite del puntaje 3 no puede ser menor que el del puntaje 2.");
     }
 
     [Fact]
@@ -767,7 +799,7 @@ public sealed class ConfiguracionPagoControllerTests
 
         var redirect = Assert.IsType<RedirectResult>(result);
         Assert.EndsWith("#s7", redirect.Url);
-        Assert.Equal("Nueva versión de punitorios creada correctamente.", controller.TempData["Success"]);
+        Assert.Equal("Se guardó el nuevo recargo por atraso.", controller.TempData["Success"]);
     }
 
     [Theory]

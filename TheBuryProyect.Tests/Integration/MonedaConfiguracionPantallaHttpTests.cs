@@ -12,7 +12,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Configuración → Moneda y cotizaciones (2026-12-20): la confirmación de variación de la carga manual aparece solo después
+/// Configuración → Dólar: la confirmación de variación de la carga manual aparece solo después
 /// de que el servidor detecta la variación excesiva y vale únicamente para ese valor; sin moneda.configure, la
 /// configuración se muestra como valores y no como controles deshabilitados. Base propia: carga cotizaciones manuales.
 /// Ningún caso consulta un proveedor externo.
@@ -74,6 +74,7 @@ public class MonedaConfiguracionPantallaHttpTests : IClassFixture<CustomWebAppli
         var casilla = Regex.Match(anticipada, "<input[^>]*type=\"checkbox\"[^>]*name=\"Manual.ConfirmaVariacion\"[^>]*>");
         Assert.True(casilla.Success, "Falta la casilla de confirmación de variación.");
         Assert.DoesNotContain("checked", casilla.Value);
+        Assert.Matches("<dialog id=\"dolar-manual\"[^>]*data-dialogo-al-cargar", anticipada);
         var constancia = Constancia(anticipada);
         Assert.Equal(1000m, await CompraManualAbiertaAsync());
 
@@ -99,23 +100,101 @@ public class MonedaConfiguracionPantallaHttpTests : IClassFixture<CustomWebAppli
     public async Task SinPermisoDeConfigurar_MuestraLaConfiguracionComoValores()
     {
         using var lectura = _factory.CreateClientWithUserId(UsuarioAdministrador);
-        var html = WebUtility.HtmlDecode(await lectura.GetStringAsync("/ConfiguracionMoneda"));
+        var ajustes = await HtmlAsync(lectura, "ajustes");
+        var precios = await HtmlAsync(lectura, "precios");
 
-        Assert.Contains("data-config-resumen", html);
-        Assert.Contains("Solo lectura: tu rol no permite cambiar esta configuración.", html);
-        Assert.Contains("Con vista previa", html);
-        Assert.DoesNotContain("name=\"Config.FrecuenciaMinutos\"", html);
-        Assert.DoesNotContain("name=\"automatica\"", html);
-        Assert.DoesNotMatch("<fieldset[^>]*disabled", html);
+        Assert.Contains("data-config-resumen", ajustes);
+        Assert.Contains("Los precios no cambian hasta que alguien revise los importes y lo confirme.", precios);
+        foreach (var html in new[] { ajustes, precios })
+        {
+            Assert.Contains("Solo lectura: tu rol no permite cambiar esta configuración.", html);
+            Assert.DoesNotMatch("<fieldset[^>]*disabled", html);
+            Assert.DoesNotContain("moneda:configure", html);
+        }
+        Assert.DoesNotContain("name=\"Config.FrecuenciaMinutos\"", ajustes);
+        Assert.DoesNotContain("name=\"vueltoMaximoUsd\"", ajustes);
+        Assert.DoesNotContain("name=\"automatica\"", precios);
+        // Pasar los precios a dólares exige moneda.activate.
+        Assert.DoesNotContain("tipo=Activacion", precios);
+
         // moneda.updaterate: puede actualizar y cargar.
-        Assert.Contains("Cargar una cotización manual", html);
-        Assert.DoesNotContain("moneda:configure", html);
+        var hoy = await HtmlAsync(lectura, "hoy");
+        Assert.Contains("Actualizar ahora", hoy);
+        Assert.Contains("name=\"Manual.Compra\"", hoy);
+        Assert.DoesNotContain("Solo lectura", hoy);
 
         using var superAdmin = _factory.CreateClient();
-        var completo = WebUtility.HtmlDecode(await superAdmin.GetStringAsync("/ConfiguracionMoneda"));
+        var completo = await HtmlAsync(superAdmin, "ajustes");
         Assert.Contains("name=\"Config.FrecuenciaMinutos\"", completo);
-        Assert.Contains("name=\"automatica\"", completo);
+        Assert.Contains("name=\"vueltoMaximoUsd\"", completo);
         Assert.Contains("data-erp-ayuda", completo);
+        var preciosCompleto = await HtmlAsync(superAdmin, "precios");
+        Assert.Contains("name=\"automatica\"", preciosCompleto);
+        Assert.Contains("tipo=Activacion", preciosCompleto);
+    }
+
+    /// <summary>Un rechazo no pierde lo escrito: vuelve a la misma vista con la ventana abierta y lo guardado sin cambios.</summary>
+    [Fact]
+    public async Task Ajustes_SiElServidorRechaza_ReabreLaVentanaConLoEscrito()
+    {
+        using var client = _factory.CreateClient();
+        var token = await TokenAsync(client);
+        var antes = await ConfiguracionAsync();
+
+        var configuracion = await EnviarAsync(client, "/ConfiguracionMoneda/GuardarConfiguracion", new()
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Config.RowVersion"] = Convert.ToBase64String(antes.RowVersion),
+            ["Config.FuenteAutomatica"] = nameof(FuenteCotizacionDolar.DolarApi),
+            ["Config.FrecuenciaMinutos"] = "180",
+            ["Config.HorasVigenciaDato"] = "900",
+            ["Config.VariacionMaximaPorcentaje"] = "12",
+            ["Config.ActualizacionAutomatica"] = "false"
+        });
+        Assert.Contains("data-dolar-vista=\"ajustes\"", configuracion);
+        Assert.Matches("<dialog id=\"dolar-automatica\"[^>]*data-dialogo-al-cargar", configuracion);
+        Assert.DoesNotMatch("<dialog id=\"dolar-vuelto\"[^>]*data-dialogo-al-cargar", configuracion);
+        Assert.Contains("value=\"900\"", configuracion);
+        Assert.Contains("Ingresá entre 1 y 720 horas.", configuracion);
+
+        // Más que el billete más grande, y con el motivo escrito.
+        var vuelto = await EnviarAsync(client, "/ConfiguracionMoneda/GuardarVueltoDolares", new()
+        {
+            ["__RequestVerificationToken"] = token, ["vueltoMaximoUsd"] = "150", ["motivo"] = "Pedido de la gerencia"
+        });
+        Assert.Contains("data-dolar-vista=\"ajustes\"", vuelto);
+        Assert.Matches("<dialog id=\"dolar-vuelto\"[^>]*data-dialogo-al-cargar", vuelto);
+        Assert.Contains("value=\"150\"", vuelto);
+        Assert.Contains("Pedido de la gerencia", vuelto);
+        Assert.Contains("el billete más grande", vuelto);
+
+        // Sin la versión no se guarda la forma de aplicación, y se vuelve a la vista de origen.
+        var aplicacion = await EnviarAsync(client, "/ConversionMoneda/GuardarRevaluacion", new()
+        {
+            ["__RequestVerificationToken"] = token, ["automatica"] = "true"
+        });
+        Assert.Contains("data-dolar-vista=\"precios\"", aplicacion);
+        Assert.Contains("El formulario está incompleto.", aplicacion);
+
+        var despues = await ConfiguracionAsync();
+        Assert.Equal((antes.HorasVigenciaDato, antes.VariacionMaximaPorcentaje, antes.VueltoMaximoUsd, antes.RevaluacionAutomatica),
+            (despues.HorasVigenciaDato, despues.VariacionMaximaPorcentaje, despues.VueltoMaximoUsd, despues.RevaluacionAutomatica));
+    }
+
+    private static async Task<string> HtmlAsync(HttpClient client, string tab) =>
+        WebUtility.HtmlDecode(await client.GetStringAsync($"/ConfiguracionMoneda?tab={tab}"));
+
+    private async Task<ConfiguracionMoneda> ConfiguracionAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().ConfiguracionesMoneda.AsNoTracking().SingleAsync();
+    }
+
+    private static async Task<string> EnviarAsync(HttpClient client, string url, Dictionary<string, string> campos)
+    {
+        var respuesta = await client.PostAsync(url, new FormUrlEncodedContent(campos));
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        return WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
     }
 
     private async Task<decimal?> CompraManualAbiertaAsync()

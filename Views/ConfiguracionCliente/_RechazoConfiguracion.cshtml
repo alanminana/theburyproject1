@@ -1,0 +1,28 @@
+@model bool
+@* El servidor rechazó el formulario. Los errores de un campo van junto al campo: acá se listan solo los generales, o todos
+   (model = true) cuando el formulario no tiene dónde mostrarlos. No dibuja nada si el modelo es válido. *@
+@if (!ViewData.ModelState.IsValid)
+{
+    var mensajes = ViewData.ModelState
+        .Where(e => Model || e.Key.Length == 0)
+        .SelectMany(e => e.Value!.Errors)
+        .Select(e => e.ErrorMessage)
+        .Where(m => !string.IsNullOrWhiteSpace(m))
+        .Distinct()
+        .ToList();
+    <div class="alert-erp alert-erp-error" role="alert" tabindex="-1" autofocus data-cfg-rechazo>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <div>
+            <p><strong>No se guardaron los cambios.</strong>@(mensajes.Count == 0 ? " Revisá los campos marcados." : null)</p>
+            @if (mensajes.Count > 0)
+            {
+                <ul class="cfg-mensajes">
+                    @foreach (var mensaje in mensajes)
+                    {
+                        <li>@mensaje</li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+}

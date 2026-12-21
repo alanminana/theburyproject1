@@ -2,103 +2,60 @@
 @using TheBuryProject.Models.Entities
 @{
     ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Datos de cliente";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Cliente;
     var puedeEditar = User.TienePermiso("configuracion", "update");
-    var rechazado = !ViewData.ModelState.IsValid;
+    ViewData["CfgSoloLectura"] = !puedeEditar;
+    var minimo = ConfiguracionActualizacionDatosCliente.DiasRevisionMinimo;
+    var maximo = ConfiguracionActualizacionDatosCliente.DiasRevisionMaximo;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml"
-         view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "cliente" }, { "CfgSubtitulo", "Datos del cliente: cada cuánto se le pide al usuario revisar la información de un cliente." } }' />
+<div class="erp-legible cfg-page">
+    <partial name="_EncabezadoConfiguracion" />
 
-<div class="cfg-page">
-    @if (!puedeEditar)
-    {
-        <div class="alert-erp alert-erp-warning cfg-aviso">
-            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-            <span>Solo lectura: se necesita el permiso de edición de configuración para cambiar este aviso.</span>
-        </div>
-    }
+    <form asp-controller="ConfiguracionCliente" asp-action="Index" method="post" class="cfg-formulario"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="_RechazoConfiguracion" model="false" />
 
-    <div class="cfg-layout">
-        <form asp-controller="ConfiguracionCliente" asp-action="Index" method="post" class="cfg-main"
-              data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazado ? "si" : "no")">
-            @if (rechazado)
-            {
-                <div class="cfg-errores" role="alert">
-                    <ul>
-                        @foreach (var mensaje in ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct())
-                        {
-                            <li>@mensaje</li>
-                        }
-                    </ul>
+        <section class="erp-seccion" aria-label="Aviso de datos desactualizados">
+            <p class="cfg-intro">Cada cuánto se pide revisar los datos de un cliente.</p>
+            <label class="cfg-interruptor">
+                <input asp-for="Activa" type="checkbox" role="switch" data-cfg-activa disabled="@(!puedeEditar)" />
+                Avisar cuando los datos de un cliente llevan mucho tiempo sin revisarse
+            </label>
+
+            <div class="erp-campo cliente-plazo">
+                <div class="cfg-frase">
+                    <label asp-for="DiasRevision">Avisar cada</label>
+                    <input asp-for="DiasRevision" type="number" inputmode="numeric" step="1" class="input-erp" min="@minimo" max="@maximo" required
+                           readonly="@(!puedeEditar)" data-cfg-dias data-cfg-validar
+                           data-msg-minimo="Ingresá al menos @minimo día." data-msg-maximo="Ingresá como máximo @maximo días."
+                           aria-describedby="cfgcli-dias-ayuda DiasRevision-error" />
+                    <span aria-hidden="true">días</span>
                 </div>
-            }
+                <span asp-validation-for="DiasRevision" class="erp-campo__error" id="DiasRevision-error"></span>
+                <p class="erp-campo__ayuda" id="cfgcli-dias-ayuda">Se cuenta desde la última vez que se guardó la ficha del cliente.</p>
+            </div>
 
-            <section class="cfg-card" aria-labelledby="cfgcli-title">
-                <h2 id="cfgcli-title" class="cfg-titulo">
-                    <span class="material-symbols-outlined" aria-hidden="true">contact_phone</span> Actualización de datos
-                </h2>
-                <p class="cfg-desc">Aviso periódico para que la información de cada cliente se revise y no quede desactualizada.</p>
+            <p class="cliente-resumen" data-cfg-resumen data-estado="@(Model.Activa ? "activo" : "apagado")">
+                <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+                <span data-cfg-resumen-texto aria-live="polite"></span>
+            </p>
+        </section>
 
-                <div class="cfg-cuerpo">
-                    <label class="cfg-interruptor">
-                        <input asp-for="Activa" type="checkbox" role="switch" data-cfg-activa disabled="@(!puedeEditar)" />
-                        Avisar para actualizar datos del cliente
-                    </label>
-
-                    <div class="mt-3">
-                        <label asp-for="DiasRevision" class="cfg-label">Revisar cada</label>
-                        <div class="cfg-afijo cfg-afijo--suf max-w-48">
-                            <input asp-for="DiasRevision" type="number" inputmode="numeric" step="1" class="input-erp"
-                                   min="@ConfiguracionActualizacionDatosCliente.DiasRevisionMinimo" max="@ConfiguracionActualizacionDatosCliente.DiasRevisionMaximo"
-                                   readonly="@(!puedeEditar)" data-cfg-dias aria-describedby="cfgcli-dias-ayuda" />
-                            <span aria-hidden="true">días</span>
-                        </div>
-                        <span asp-validation-for="DiasRevision" class="cfg-error"></span>
-                        <p class="cfg-ayuda" id="cfgcli-dias-ayuda">De @ConfiguracionActualizacionDatosCliente.DiasRevisionMinimo a @ConfiguracionActualizacionDatosCliente.DiasRevisionMaximo días. El valor se conserva aunque el aviso esté desactivado.</p>
-                    </div>
-
-                    <p class="cfg-resumen" data-cfg-resumen data-estado="@(Model.Activa ? "activo" : "apagado")">
-                        <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
-                        <span data-cfg-resumen-texto aria-live="polite">@(Model.Activa
-                            ? $"Se avisa cuando un cliente lleva más de {Model.DiasRevision} {(Model.DiasRevision == 1 ? "día" : "días")} sin que se editen sus datos."
-                            : "Aviso desactivado: no se pide revisar los datos de los clientes.")</span>
-                    </p>
-                </div>
-            </section>
-
-            @if (puedeEditar)
-            {
-                <div class="cfg-barra" data-cfg-barra>
-                    <p class="cfg-barra__estado" data-cfg-estado aria-live="polite">Sin cambios pendientes</p>
-                    <div class="cfg-barra__acciones">
-                        <button type="reset" class="btn-erp-ghost" data-cfg-descartar hidden>Descartar</button>
-                        <button type="submit" class="btn-erp-primary">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
-                            Guardar configuración
-                        </button>
-                    </div>
-                </div>
-            }
-        </form>
-
-        <aside class="cfg-aside" aria-labelledby="cfgcli-como">
-            <section class="cfg-card">
-                <h2 id="cfgcli-como" class="cfg-titulo">Cómo funciona</h2>
-                <ul class="cfg-lista">
-                    <li><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span>El plazo se cuenta desde la última edición de los datos del cliente.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">notification_important</span><span>Vencido el plazo, al buscarlo en Venta o abrirlo en Clientes aparece un aviso que lleva a editarlo.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span><span>Guardar el formulario de edición del cliente reinicia el contador.</span></li>
-                </ul>
-            </section>
-        </aside>
-    </div>
+        @if (puedeEditar)
+        {
+            <partial name="_BarraGuardado" model='"Guardar"' />
+        }
+    </form>
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
     <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-datos.js" asp-append-version="true"></script>
 }

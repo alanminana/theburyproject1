@@ -1,0 +1,73 @@
+@model MediosPagoUi.Grupo
+@* Un renglón que se despliega: una tarjeta, todas las tarjetas o el recargo de un medio sin tarjetas. Plegado dice todas sus cuotas. Cada renglón lleva en data-medios-datos lo que carga su diálogo. *@
+@{
+    var tarjetaId = Model.Tarjeta?.Id;
+    var id = $"medios-grupo-{tarjetaId ?? 0}";
+}
+<details class="medios__grupo" id="@id" data-medios-plegable="@Model.Medio.Id-@(tarjetaId ?? 0)" open="@(ViewData["UnSoloGrupo"] is true)"
+         data-medios-fila="@(Model.Tarjeta == null ? null : $"tarjeta-{Model.Nombre}")">
+    <summary>
+        <span class="medios__tarjeta">
+            <span data-medios-marca>@Model.Nombre</span>
+            <span class="medios__plegado">
+                @foreach (var parte in MediosPagoUi.ResumenPlanes(Model))
+                {
+                    <span>@parte</span>
+                }
+            </span>
+        </span>
+    </summary>
+    <div class="erp-seccion__cuerpo">
+    @if (!string.IsNullOrWhiteSpace(Model.Nota))
+    {
+        <p class="medios__nota">@Model.Nota</p>
+    }
+    @if (Model.Planes.Count == 0)
+    {
+        <p>@Model.SinPlanes</p>
+    }
+    else
+    {
+        <table class="erp-tabla medios__planes">
+            <caption class="sr-only">@Model.Nombre: cuotas con su recargo o descuento</caption>
+            <thead class="sr-only">
+                <tr><th scope="col">Cuotas</th><th scope="col">Recargo o descuento</th>@if (Model.PuedeEditar) {<th scope="col">Acciones</th>}</tr>
+            </thead>
+            <tbody>
+                @foreach (var plan in Model.Planes)
+                {
+                    var cuotas = MediosPagoUi.Cuotas(plan.CantidadCuotas);
+                    <tr data-medios-fila="plan-@(tarjetaId ?? 0)-@plan.CantidadCuotas">
+                        <th scope="row">
+                            <span data-medios-marca>@cuotas</span>
+                            @if (!string.IsNullOrWhiteSpace(plan.Etiqueta) && !string.Equals(plan.Etiqueta.Trim(), cuotas, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <span class="medios__etiqueta">@plan.Etiqueta</span>
+                            }
+                        </th>
+                        <td class="@(plan.AjustePorcentaje == 0m ? "medios__sin-ajuste" : "medios__ajuste")">@MediosPagoUi.Ajuste(plan.AjustePorcentaje)</td>
+                        @if (Model.PuedeEditar)
+                        {
+                            <td class="medios__accion">
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar @MediosPagoUi.NombrePlan(Model.Medio, plan)"
+                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model.Medio, plan)">Editar</button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    @if (Model.PuedeEditar)
+    {
+        <div class="medios__acciones">
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.PlanNuevo(Url, Model.Medio, tarjetaId)">@Model.TextoAgregar</button>
+            @if (Model.Tarjeta is { } tarjeta)
+            {
+                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar tarjeta @tarjeta.Nombre"
+                        data-medios-datos="@MediosPagoUi.CambiarTarjeta(Url, Model.Medio, tarjeta)">Editar tarjeta</button>
+            }
+        </div>
+    }
+    </div>
+</details>

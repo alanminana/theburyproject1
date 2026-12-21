@@ -80,7 +80,7 @@ namespace TheBuryProject.Controllers
                 if (resultado.Exitoso)
                 {
                     TempData["Success"] = resultado.Mensaje;
-                    return RedirectToAction("Index", "ConfiguracionMoneda");
+                    return RedirectToAction("Index", "ConfiguracionMoneda", new { tab = ConfiguracionMonedaViewModel.TabPrecios });
                 }
 
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);
@@ -108,7 +108,7 @@ namespace TheBuryProject.Controllers
                 : await _conversiones.GuardarModoRevaluacionAsync(automatica, version, cancellationToken);
 
             TempData[resultado.Exitoso ? "Success" : "Error"] = resultado.Mensaje;
-            return RedirectToAction("Index", "ConfiguracionMoneda");
+            return RedirectToAction("Index", "ConfiguracionMoneda", new { tab = ConfiguracionMonedaViewModel.TabPrecios });
         }
 
         [HttpGet]
@@ -179,7 +179,7 @@ namespace TheBuryProject.Controllers
                 if (resultado.Exitoso)
                 {
                     TempData["Success"] = resultado.Mensaje;
-                    return RedirectToAction("Index", "ConfiguracionMoneda");
+                    return RedirectToAction("Index", "ConfiguracionMoneda", new { tab = ConfiguracionMonedaViewModel.TabPrecios });
                 }
 
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);

@@ -10,6 +10,18 @@
    Cuando todos los módulos la usen, estos tamaños pasan a ser los del componente canónico y la clase se retira.
    ========================================================================== */
 
+/* Superficies: la sección se despega del fondo por su color y por un contorno que se ve (2,3:1). */
+:root {
+    --erp-seccion: var(--pal-neutral-850);
+    --erp-seccion-borde: var(--pal-neutral-600);
+    --erp-linea: var(--pal-neutral-700);
+}
+
+/* El lugar de la barra de desplazamiento está siempre reservado: al pasar de una pantalla corta a una larga nada se corre. */
+#main-content:has(.erp-legible) {
+    scrollbar-gutter: stable;
+}
+
 .erp-legible {
     font-size: var(--erp-fs-lectura);
     line-height: 1.5;
@@ -78,12 +90,27 @@
     white-space: nowrap;
 }
 
-/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): etiquetas sin mayúsculas. */
+/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): contorno que se ve y etiquetas sin mayúsculas. */
+.erp-legible table[data-erp-cards] > tbody > tr {
+    border-color: var(--erp-seccion-borde);
+}
+
 .erp-legible table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-label]::before {
     color: var(--erp-fg-2);
     font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
+}
+
+/* La barra de solapas y los listados son una sección más. */
+.erp-legible :is(.modulo-barra, .card-erp-panel),
+main:has(> .erp-legible) > .modulo-barra {
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
+}
+
+.erp-legible .modulo-subtabs {
+    border-top-color: var(--erp-linea);
 }
 
 .erp-legible .erp-menu__item {
@@ -148,12 +175,13 @@
 }
 
 /* ---------- 3. Sección --------------------------------------------------- */
-/* <section class="erp-seccion"> o <details class="erp-seccion"> (el título va entonces en el <summary>). */
+/* <section class="erp-seccion"> o <details class="erp-seccion"> (el título va entonces en el <summary>).
+   <section class="erp-seccion erp-plegables"> con varios <details>: una lista de renglones que se abren en su lugar. */
 .erp-seccion {
     min-width: 0;
     padding: 1.25rem;
-    background: var(--erp-surface);
-    border: 1px solid var(--pal-neutral-800);
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
     border-radius: 1rem;
 }
 
@@ -171,7 +199,25 @@ details.erp-seccion {
     padding: 0;
 }
 
-details.erp-seccion > summary {
+.erp-seccion.erp-plegables {
+    padding: 0;
+    overflow: clip;
+}
+
+.erp-plegables > details + details {
+    border-top: 1px solid var(--erp-seccion-borde);
+}
+
+.erp-legible .erp-plegables > details > summary {
+    border-radius: 0;
+    outline-offset: -2px;
+}
+
+.erp-plegables > details[open] > summary {
+    background: var(--pal-neutral-800);
+}
+
+:is(details.erp-seccion, .erp-plegables > details) > summary {
     display: flex;
     align-items: center;
     gap: .75rem;
@@ -185,16 +231,16 @@ details.erp-seccion > summary {
     cursor: pointer;
 }
 
-details.erp-seccion > summary::-webkit-details-marker {
+:is(details.erp-seccion, .erp-plegables > details) > summary::-webkit-details-marker {
     display: none;
 }
 
-details.erp-seccion > summary:hover {
+:is(details.erp-seccion, .erp-plegables > details) > summary:hover {
     background: color-mix(in srgb, var(--pal-white) 3%, transparent);
 }
 
 /* Flecha propia: gira al abrir. */
-details.erp-seccion > summary::before {
+:is(details.erp-seccion, .erp-plegables > details) > summary::before {
     content: "";
     flex: none;
     width: .5rem;
@@ -204,7 +250,7 @@ details.erp-seccion > summary::before {
     rotate: -45deg;
 }
 
-details.erp-seccion[open] > summary::before {
+:is(details.erp-seccion, .erp-plegables > details)[open] > summary::before {
     rotate: 45deg;
 }
 
@@ -256,7 +302,7 @@ details.erp-seccion[open] > summary::before {
 }
 
 .erp-datos--renglones > div + div {
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 .erp-datos--renglones dt {
@@ -317,7 +363,9 @@ details.erp-seccion[open] > summary::before {
     color: var(--erp-fg-2);
 }
 
-.erp-campo__error {
+/* También el aviso de importe ambiguo que agrega input-rules.js. */
+.erp-campo__error,
+.erp-legible [id^="monto-aviso-"] {
     font-size: var(--erp-fs-apoyo);
     font-weight: 600;
     color: var(--pal-danger-300);
@@ -416,17 +464,18 @@ details.erp-seccion[open] > summary::before {
 }
 
 .erp-tabla thead th {
+    border-block-end: 1px solid var(--erp-linea);
     padding: .625rem .75rem;
     font-size: var(--erp-fs-etiqueta);
     font-weight: 600;
     text-align: start;
     white-space: nowrap;
     color: var(--erp-fg-2);
-    background: var(--pal-neutral-850);
+    background: var(--pal-neutral-800);
 }
 
 .erp-tabla tbody tr {
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 .erp-tabla tbody :is(td, th) {
@@ -490,10 +539,11 @@ details.erp-seccion[open] > summary::before {
 }
 
 /* ---------- 8. Barra de acción fija -------------------------------------- */
-/* Último hijo del contenido: queda pegada al borde inferior de #main-content mientras se recorre la pantalla. */
+/* Último hijo del contenido: queda a la vista, cerca del borde inferior de #main-content, mientras se recorre la pantalla. */
 .erp-barra-accion {
+    --erp-barra-aire: 1rem;
     position: sticky;
-    bottom: 0;
+    bottom: var(--erp-barra-aire);
     z-index: 20;
     display: flex;
     flex-wrap: wrap;
@@ -501,11 +551,30 @@ details.erp-seccion[open] > summary::before {
     justify-content: space-between;
     gap: .75rem 1.5rem;
     padding: .875rem 1.25rem;
-    padding-block-end: max(.875rem, env(safe-area-inset-bottom));
-    background: var(--pal-neutral-900);
-    border: 1px solid var(--pal-neutral-750);
-    border-radius: 1rem 1rem 0 0;
-    box-shadow: 0 -12px 32px color-mix(in srgb, var(--pal-black) 45%, transparent);
+    margin-block-end: var(--erp-barra-aire);
+}
+
+/* La tarjeta y, detrás, el color de la página: lo que pasa por debajo se apaga antes de llegar y no asoma por las esquinas. */
+.erp-barra-accion::before,
+.erp-barra-accion::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.erp-barra-accion::before {
+    z-index: -2;
+    inset: calc(-1 * var(--erp-barra-aire)) 0;
+    background: linear-gradient(transparent, var(--erp-bg) var(--erp-barra-aire));
+    box-shadow: 0 2px 0 var(--erp-bg); /* el redondeo de píxeles deja una línea sin cubrir */
+}
+
+.erp-barra-accion::after {
+    z-index: -1;
+    inset: 0;
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-barra-borde, var(--erp-seccion-borde));
+    border-radius: 1rem;
 }
 
 .erp-barra-accion__botones {
@@ -514,13 +583,13 @@ details.erp-seccion[open] > summary::before {
     gap: .5rem;
 }
 
-/* El layout reserva 6rem al pie en el atributo style de #main-content; con la barra pegada al borde no hacen falta. El botón
-   flotante de reportes (más de 1400 px) no tapa su acción principal. */
+/* El layout reserva 6rem al pie en el atributo style de #main-content; con la barra a la vista no hacen falta. El botón
+   flotante de reportes no tapa su acción principal en los anchos en que coinciden. */
 #main-content:has(.erp-barra-accion) {
     padding-block-end: 0 !important;
 }
 
-@media (width > 1400px) {
+@media (1400px < width <= 1840px) {
     body:has(.floating-ticket-action) .erp-barra-accion {
         padding-inline-end: 5rem;
     }
@@ -548,8 +617,8 @@ details.erp-seccion[open] > summary::before {
     width: min(34rem, calc(100vw - 1.5rem));
     max-height: calc(100dvh - 1.5rem);
     color: var(--erp-text);
-    background: var(--pal-neutral-900);
-    border: 1px solid var(--pal-neutral-750);
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
     border-radius: 1rem;
     box-shadow: 0 24px 64px color-mix(in srgb, var(--pal-black) 55%, transparent);
     overscroll-behavior: contain;
@@ -586,8 +655,8 @@ details.erp-seccion[open] > summary::before {
     justify-content: flex-end;
     gap: .5rem;
     padding: 1rem 1.5rem;
-    background: var(--pal-neutral-900);
-    border-top: 1px solid var(--pal-neutral-800);
+    background: var(--erp-seccion);
+    border-top: 1px solid var(--erp-linea);
 }
 
 @media (width < 640px) {
@@ -617,7 +686,7 @@ details.erp-seccion[open] > summary::before {
         padding: 1rem;
     }
 
-    details.erp-seccion > summary {
+    :is(details.erp-seccion, .erp-plegables > details) > summary {
         flex-wrap: wrap;
         padding-inline: 1rem;
     }

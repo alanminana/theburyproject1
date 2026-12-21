@@ -1,6 +1,7 @@
 // @ts-check
 /**
  * Mora/FichaCliente — confirmación al cancelar, marcar incumplido y registrar un pago de acuerdo.
+ * Mora/ConfiguracionExpandida — mensajes junto al campo y opciones que dependen de otra.
  *
  * Sin app ni base: los <form> salen de Views/Mora/FichaCliente.cshtml (las expresiones Razor se reemplazan por valores
  * de muestra) y corren con el csp-actions.js, shared-ui.js y _ConfirmModal reales; los envíos se cuentan con page.route.
@@ -187,22 +188,53 @@ test('los textarea de la ficha respetan sus filas y no quedan recortados', async
     }
 });
 
-// I-18: sin errores, el resumen de validación dejaba un recuadro rojo vacío arriba de Configuración de mora.
-test('Configuración de mora: el resumen de validación solo se ve cuando hay errores', async ({ page }) => {
+/** El formulario real de Configuración → Mora, sin app: los bloques Razor condicionales (rechazo del servidor, enlaces por permiso) no se dibujan. */
+function formularioConfiguracion(valores) {
     const vista = leer('Views/Mora/ConfiguracionExpandida.cshtml');
-    const hoja = vista.match(/~\/(css\/mora-[\w-]+\.css)/)?.[1];
-    const clases = vista.match(/<div asp-validation-summary="All" class="([^"]+)"/)?.[1];
-    expect(hoja, 'la vista carga el CSS del módulo').toBeTruthy();
-    await page.setContent(`<!doctype html><html lang="es"><head><style>${leer('wwwroot/css/tailwind.css')}${leer(`wwwroot/${hoja}`)}</style></head><body>
-        <form action="/nada" method="post"><div class="${clases} validation-summary-valid" data-valmsg-summary="true" role="alert"><ul><li style="display:none"></li></ul></div>
-        <label>Días <input name="DiasGracia" type="text" data-val="true" data-val-required="Ingresá los días de gracia"></label><button type="submit">Guardar</button></form></body></html>`);
-    for (const js of ['jquery/dist/jquery.min.js', 'jquery-validation/dist/jquery.validate.min.js', 'jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js']) {
-        await page.addScriptTag({ path: path.join(__dirname, '..', 'wwwroot', 'lib', js) });
-    }
-    const resumen = page.locator('[data-valmsg-summary]');
-    await expect(resumen).toBeHidden();
+    return vista.slice(vista.indexOf('<form'), vista.indexOf('</form>') + 7)
+        .replace(/@if \(.*\)\s*\{[\s\S]*?\n\s*\}/g, '')
+        .replace(/<partial name="[^"]*_BarraGuardado[^>]*\/>/, leer('Views/ConfiguracionCliente/_BarraGuardado.cshtml').replace(/^@model.*|@\*[\s\S]*?\*@/gm, '').replace('@Model', 'Guardar cambios'))
+        .replace(/<partial[^>]*\/>/g, '')
+        .replace(/<form [^>]*>/, '<form action="/guardar" method="post" class="cfg-formulario" data-cfg-form data-cfg-rechazado="no">')
+        .replace(/<label asp-for="(\w+)"/g, '<label for="$1"')
+        .replace(/<span asp-validation-for="(\w+)" class="/g, '<span class="field-validation-valid ')
+        .replace(/<input ([^>]*)asp-for="(\w+)"/g, (_, antes, campo) => `<input ${antes}id="${campo}" name="${campo}" ${valores[campo] === true ? 'checked' : `value="${valores[campo] ?? ''}"`}`);
+}
 
-    await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(resumen).toBeVisible();
-    await expect(resumen).toHaveText('Ingresá los días de gracia');
+// I-18: sin errores no se ve ningún mensaje; con un valor fuera de rango el motivo va junto al campo, no se envía y lo escrito queda.
+test('Configuración de mora: el resumen de validación solo se ve cuando hay errores', async ({ page }) => {
+    let envios = 0;
+    await page.route(`${ORIGIN}/**`, (route) => {
+        if (route.request().method() === 'POST') envios += 1;
+        const css = ['palette', 'erp-legible', 'configuracion-general', 'configuracion-creditos'].map((n) => leer(`wwwroot/css/${n}.css`)).join('\n');
+        const form = formularioConfiguracion({ DiasGracia: '3', DiasGraciaIncumplimientoAcuerdo: '3', HoraEjecucionDiaria: '08:00', ProcesoAutomaticoActivo: true });
+        return route.fulfill({
+            contentType: 'text/html; charset=utf-8',
+            body: `<!doctype html><html lang="es"><head><style>${css}</style></head><body><div class="erp-legible cfg-page">${form}</div>
+                <script>${leer('wwwroot/js/configuracion-general.js')}</script><script>${leer('wwwroot/js/credito-personal-config.js')}</script></body></html>`,
+        });
+    });
+    await page.goto(`${ORIGIN}/mora`);
+    const mensajes = page.locator('.erp-campo__error').filter({ visible: true });
+    await expect(mensajes).toHaveCount(0);
+
+    // Lo que depende de una opción apagada no se ve, pero sigue en el formulario: apagarla no borra lo guardado.
+    await expect(page.locator('#HoraEjecucionDiaria')).toBeVisible();
+    await expect(page.locator('#ImpactarScorePorMora')).toBeHidden();
+    await page.getByRole('switch', { name: 'Además de avisar, actualizar cuotas y puntajes' }).check();
+    await expect(page.getByRole('checkbox', { name: 'Recalcular el puntaje de los clientes en mora' })).toBeVisible();
+
+    const dias = page.getByRole('spinbutton', { name: 'Contar una cuota en mora después de' });
+    await dias.fill('95');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(mensajes).toHaveText(['El máximo es 90 días.']);
+    await expect(dias).toBeFocused();
+    await expect(dias).toHaveValue('95');
+    expect(envios).toBe(0);
+
+    await dias.fill('5');
+    await expect(mensajes).toHaveCount(0);
+    await expect(page.locator('[data-cfg-estado]')).toHaveText('Hay cambios sin guardar');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect.poll(() => envios).toBe(1);
 });

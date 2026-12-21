@@ -1,170 +1,148 @@
 @model ServiciosVentaAdminViewModel
 @{
     ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Envíos y armados";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Servicios;
     var puedeEditar = User.TienePermiso("configuracion", "update");
+    ViewData["CfgSoloLectura"] = !puedeEditar;
+    var rechazado = ViewData["CfgRechazado"] is true;
     // Mismo tope que valida el servidor al guardar.
     var maximo = TheBuryProject.Validation.MontoArgentinoAttribute.Maximo;
     // Motivo por el que el servidor rechazó ese importe (null si no lo rechazó).
     string? Rechazo(string campo) => ViewData.ModelState[campo]?.Errors.FirstOrDefault()?.ErrorMessage;
+    if (rechazado && ViewData.ModelState.Any(e => (e.Key.EndsWith(".Precio") || e.Key.EndsWith(".Costo")) && e.Value?.Errors.Count > 0))
+    {
+        TempData["Error"] = "No se guardó ningún cambio. Revisá el importe marcado."; // el motivo va junto al importe
+    }
+    string Describe(string id, decimal? usd) => usd.HasValue ? $"{id}-ref {id}-error" : $"{id}-error";
+
+    // Lo que rodea a cada importe: etiqueta, signo $, motivo del rechazo y referencia en dólares.
+    void Importe(string id, string etiqueta, string servicio, string campo, decimal? usd, Func<object?, object> control)
+    {
+        <td class="servicios__importe">
+            <label for="@id">@etiqueta<span class="sr-only"> de @servicio</span></label>
+            <div class="cfg-afijo cfg-afijo--pre">
+                <span aria-hidden="true">$</span>
+                @control(null)
+            </div>
+            <span class="erp-campo__error" id="@id-error" role="alert">@Rechazo(campo)</span>
+            @if (usd.HasValue)
+            {
+                <span class="servicios__ref" id="@id-ref" data-ref-usd>ref. @TheBuryProject.Helpers.FormatoUsd.Texto(usd.Value)</span>
+            }
+        </td>
+    }
+
+    void Nombre(ServicioVentaPrecioItemViewModel item, string campo)
+    {
+        <th scope="row" class="servicios__nombre">
+            @item.Nombre
+            @if (item.Precio == 0m && Rechazo(campo) == null)
+            {
+                <span class="badge-erp badge-erp-warning">Sin precio</span>
+            }
+        </th>
+    }
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-pagos.css" asp-append-version="true" />
 }
 
-<partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml"
-         view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "servicios" }, { "CfgSubtitulo", "Envíos y armados: precio al cliente y costo estándar para el negocio, globales para cada venta." } }' />
-
-<div class="cfg-page">
-    @if (!puedeEditar)
-    {
-        <div class="alert-erp alert-erp-warning cfg-aviso">
-            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-            <span>Solo lectura: se necesita el permiso de edición de configuración para cambiar los precios.</span>
-        </div>
-    }
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
     @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
 
-    <div class="cfg-layout">
-        <form asp-controller="ServiciosVenta" asp-action="Guardar" method="post" id="servicios-venta-form" class="cfg-main"
-              data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData["CfgRechazado"] is true ? "si" : "no")">
-            @Html.AntiForgeryToken()
+    <form asp-controller="ServiciosVenta" asp-action="Guardar" method="post" id="servicios-venta-form" class="cfg-formulario"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazado ? "si" : "no")">
+        <section class="erp-seccion servicios" aria-label="Precios de envíos y armados">
+            <p class="cfg-intro">El precio es lo que paga el cliente. El costo es lo que te cuesta a vos: el cliente no lo ve.</p>
+            <table class="erp-tabla servicios__tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Servicio</th>
+                        <th scope="col">Precio al cliente</th>
+                        <th scope="col">Costo</th>
+                        <th scope="col">En las ventas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="servicios__grupo"><th scope="colgroup" colspan="4">Envíos <span>por venta</span></th></tr>
+                    @for (var n = 0; n < Model.Envios.Count; n++)
+                    {
+                        var i = n; // cada importe se dibuja después: necesita el índice de su vuelta
+                        var fila = Model.Envios[i];
+                        var (precio, costo) = ($"envio-precio-{i}", $"envio-costo-{i}");
+                        var (campoPrecio, campoCosto) = ($"Envios[{i}].Precio", $"Envios[{i}].Costo");
+                        <tr data-servicio="@fila.Tipo">
+                            @{ Nombre(fila, campoPrecio); }
+                            @{ Importe(precio, "Precio al cliente", fila.Nombre, campoPrecio, fila.PrecioUsd,
+                                   @<input asp-for="Envios[i].Precio" id="@precio" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" required class="input-erp" readonly="@(!puedeEditar)"
+                                           aria-describedby="@Describe(precio, fila.PrecioUsd)" data-cfg-validar aria-invalid="@(Rechazo(campoPrecio) != null ? "true" : null)"
+                                           data-msg-minimo="No puede ser negativo." data-msg-maximo="No puede superar 20.000.000." />); }
+                            @{ Importe(costo, "Costo", fila.Nombre, campoCosto, fila.CostoUsd,
+                                   @<input asp-for="Envios[i].Costo" id="@costo" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" required class="input-erp" readonly="@(!puedeEditar)"
+                                           aria-describedby="@Describe(costo, fila.CostoUsd)" data-cfg-validar aria-invalid="@(Rechazo(campoCosto) != null ? "true" : null)"
+                                           data-msg-minimo="No puede ser negativo." data-msg-maximo="No puede superar 20.000.000." />); }
+                            <td class="servicios__activo">
+                                <input type="hidden" asp-for="Envios[i].Tipo" />
+                                <label class="cfg-interruptor">
+                                    <input asp-for="Envios[i].Activo" type="checkbox" role="switch" disabled="@(!puedeEditar)" aria-label="Se ofrece @fila.Nombre" />
+                                    <span class="servicios__si">Se ofrece</span><span class="servicios__no">No se ofrece</span>
+                                </label>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tbody>
+                    <tr class="servicios__grupo"><th scope="colgroup" colspan="4">Armados <span>por cada unidad</span></th></tr>
+                    @for (var n = 0; n < Model.Armados.Count; n++)
+                    {
+                        var i = n; // cada importe se dibuja después: necesita el índice de su vuelta
+                        var fila = Model.Armados[i];
+                        var (precio, costo) = ($"armado-precio-{i}", $"armado-costo-{i}");
+                        var (campoPrecio, campoCosto) = ($"Armados[{i}].Precio", $"Armados[{i}].Costo");
+                        <tr data-servicio="@fila.Tipo">
+                            @{ Nombre(fila, campoPrecio); }
+                            @{ Importe(precio, "Precio al cliente", fila.Nombre, campoPrecio, fila.PrecioUsd,
+                                   @<input asp-for="Armados[i].Precio" id="@precio" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" required class="input-erp" readonly="@(!puedeEditar)"
+                                           aria-describedby="@Describe(precio, fila.PrecioUsd)" data-cfg-validar aria-invalid="@(Rechazo(campoPrecio) != null ? "true" : null)"
+                                           data-msg-minimo="No puede ser negativo." data-msg-maximo="No puede superar 20.000.000." />); }
+                            @{ Importe(costo, "Costo", fila.Nombre, campoCosto, fila.CostoUsd,
+                                   @<input asp-for="Armados[i].Costo" id="@costo" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" required class="input-erp" readonly="@(!puedeEditar)"
+                                           aria-describedby="@Describe(costo, fila.CostoUsd)" data-cfg-validar aria-invalid="@(Rechazo(campoCosto) != null ? "true" : null)"
+                                           data-msg-minimo="No puede ser negativo." data-msg-maximo="No puede superar 20.000.000." />); }
+                            <td class="servicios__activo">
+                                <input type="hidden" asp-for="Armados[i].Tipo" />
+                                <label class="cfg-interruptor">
+                                    <input asp-for="Armados[i].Activo" type="checkbox" role="switch" disabled="@(!puedeEditar)" aria-label="Se ofrece @fila.Nombre" />
+                                    <span class="servicios__si">Se ofrece</span><span class="servicios__no">No se ofrece</span>
+                                </label>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
 
-            <section class="cfg-card" aria-labelledby="sv-envios-title">
-                <h2 id="sv-envios-title" class="cfg-titulo">
-                    <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span> Envíos
-                </h2>
-                <p class="cfg-desc">Cada venta puede llevar un envío (opcional).</p>
-                <div class="cfg-sv-head" aria-hidden="true"><span>Servicio</span><span>Precio al cliente</span><span>Costo estándar</span><span></span></div>
-                @for (var i = 0; i < Model.Envios.Count; i++)
-                {
-                    var item = Model.Envios[i];
-                    <div class="cfg-sv" data-servicio="@item.Tipo">
-                        <input type="hidden" asp-for="Envios[i].Tipo" />
-                        <div class="cfg-sv__nombre">
-                            @item.Nombre
-                            @if (item.Precio == 0m && Rechazo($"Envios[{i}].Precio") == null)
-                            {
-                                <span class="badge-erp badge-erp-warning">Sin precio cargado</span>
-                            }
-                            <span class="badge-erp cfg-inactivo">Inactivo</span>
-                        </div>
-                        <div class="cfg-sv__importe">
-                            <span class="cfg-label" aria-hidden="true">Precio al cliente</span>
-                            <label class="sr-only" for="envio-precio-@i">Precio de @item.Nombre</label>
-                            <div class="cfg-afijo cfg-afijo--pre">
-                                <span aria-hidden="true">$</span>
-                                <input asp-for="Envios[i].Precio" id="envio-precio-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.PrecioUsd.HasValue ? $"envio-precio-ref-{i} " : "")envio-precio-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Envios[{i}].Precio") != null ? "true" : null)"
-                                       data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
-                            </div>
-                            <span class="cfg-error" id="envio-precio-@i-error" role="alert">@Rechazo($"Envios[{i}].Precio")</span>
-                            @if (item.PrecioUsd.HasValue)
-                            {
-                                <p class="cfg-sv__ref" id="envio-precio-ref-@i" data-ref-usd>Precio: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.PrecioUsd!.Value)</p>
-                            }
-                        </div>
-                        <div class="cfg-sv__importe">
-                            <span class="cfg-label" aria-hidden="true">Costo estándar</span>
-                            <label class="sr-only" for="envio-costo-@i">Costo estándar de @item.Nombre</label>
-                            <div class="cfg-afijo cfg-afijo--pre">
-                                <span aria-hidden="true">$</span>
-                                <input asp-for="Envios[i].Costo" id="envio-costo-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.CostoUsd.HasValue ? $"envio-costo-ref-{i} " : "")envio-costo-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Envios[{i}].Costo") != null ? "true" : null)"
-                                       data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
-                            </div>
-                            <span class="cfg-error" id="envio-costo-@i-error" role="alert">@Rechazo($"Envios[{i}].Costo")</span>
-                            @if (item.CostoUsd.HasValue)
-                            {
-                                <p class="cfg-sv__ref" id="envio-costo-ref-@i" data-ref-usd>Costo: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.CostoUsd!.Value)</p>
-                            }
-                        </div>
-                        <label class="cfg-interruptor cfg-interruptor--chico"><input asp-for="Envios[i].Activo" type="checkbox" disabled="@(!puedeEditar)" /> Activo</label>
-                    </div>
-                }
-            </section>
-
-            <section class="cfg-card" aria-labelledby="sv-armados-title">
-                <h2 id="sv-armados-title" class="cfg-titulo">
-                    <span class="material-symbols-outlined" aria-hidden="true">construction</span> Armados
-                </h2>
-                <p class="cfg-desc">Se elige por producto (opcional) y se cobra por cada unidad. Los armados N.º 5 y N.º 6 son domiciliarios. "Caja cerrada" no lleva armado ni costo.</p>
-                <div class="cfg-sv-head" aria-hidden="true"><span>Servicio</span><span>Precio al cliente</span><span>Costo por unidad</span><span></span></div>
-                @for (var i = 0; i < Model.Armados.Count; i++)
-                {
-                    var item = Model.Armados[i];
-                    <div class="cfg-sv" data-servicio="@item.Tipo">
-                        <input type="hidden" asp-for="Armados[i].Tipo" />
-                        <div class="cfg-sv__nombre">
-                            @item.Nombre
-                            @if (item.Precio == 0m && Rechazo($"Armados[{i}].Precio") == null)
-                            {
-                                <span class="badge-erp badge-erp-warning">Sin precio cargado</span>
-                            }
-                            <span class="badge-erp cfg-inactivo">Inactivo</span>
-                        </div>
-                        <div class="cfg-sv__importe">
-                            <span class="cfg-label" aria-hidden="true">Precio al cliente</span>
-                            <label class="sr-only" for="armado-precio-@i">Precio de @item.Nombre</label>
-                            <div class="cfg-afijo cfg-afijo--pre">
-                                <span aria-hidden="true">$</span>
-                                <input asp-for="Armados[i].Precio" id="armado-precio-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.PrecioUsd.HasValue ? $"armado-precio-ref-{i} " : "")armado-precio-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Armados[{i}].Precio") != null ? "true" : null)"
-                                       data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
-                            </div>
-                            <span class="cfg-error" id="armado-precio-@i-error" role="alert">@Rechazo($"Armados[{i}].Precio")</span>
-                            @if (item.PrecioUsd.HasValue)
-                            {
-                                <p class="cfg-sv__ref" id="armado-precio-ref-@i" data-ref-usd>Precio: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.PrecioUsd!.Value)</p>
-                            }
-                        </div>
-                        <div class="cfg-sv__importe">
-                            <span class="cfg-label" aria-hidden="true">Costo por unidad</span>
-                            <label class="sr-only" for="armado-costo-@i">Costo estándar de @item.Nombre</label>
-                            <div class="cfg-afijo cfg-afijo--pre">
-                                <span aria-hidden="true">$</span>
-                                <input asp-for="Armados[i].Costo" id="armado-costo-@i" type="number" inputmode="decimal" min="0" max="@maximo" step="0.01" class="input-erp" readonly="@(!puedeEditar)"
-                                       aria-describedby="@(item.CostoUsd.HasValue ? $"armado-costo-ref-{i} " : "")armado-costo-@i-error" data-cfg-validar aria-invalid="@(Rechazo($"Armados[{i}].Costo") != null ? "true" : null)"
-                                       data-msg-minimo="Los precios y costos no pueden ser negativos." data-msg-maximo="No puede superar 20.000.000." />
-                            </div>
-                            <span class="cfg-error" id="armado-costo-@i-error" role="alert">@Rechazo($"Armados[{i}].Costo")</span>
-                            @if (item.CostoUsd.HasValue)
-                            {
-                                <p class="cfg-sv__ref" id="armado-costo-ref-@i" data-ref-usd>Costo: ref. @TheBuryProject.Helpers.FormatoUsd.Texto(item.CostoUsd!.Value)</p>
-                            }
-                        </div>
-                        <label class="cfg-interruptor cfg-interruptor--chico"><input asp-for="Armados[i].Activo" type="checkbox" disabled="@(!puedeEditar)" /> Activo</label>
-                    </div>
-                }
-            </section>
-
-            @if (puedeEditar)
-            {
-                <div class="cfg-barra" data-cfg-barra>
-                    <p class="cfg-barra__estado" data-cfg-estado aria-live="polite">Sin cambios pendientes</p>
-                    <div class="cfg-barra__acciones">
-                        <button type="reset" class="btn-erp-ghost" data-cfg-descartar hidden>Descartar</button>
-                        <button type="submit" class="btn-erp-primary">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
-                            Guardar precios
-                        </button>
-                    </div>
-                </div>
-            }
-        </form>
-
-        <aside class="cfg-aside" aria-labelledby="sv-como">
-            <section class="cfg-card">
-                <h2 id="sv-como" class="cfg-titulo">Precio y costo</h2>
-                <ul class="cfg-lista">
-                    <li><span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span><span>El <strong>precio</strong> se suma al total de la venta y recibe el recargo del medio de pago.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">visibility_off</span><span>El <strong>costo</strong> es lo que cuesta prestar el servicio: no lo ve el cliente y se descuenta de la ganancia.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">edit_note</span><span>En cada venta se puede reemplazar el costo estándar por el costo real.</span></li>
+        <details class="erp-seccion">
+            <summary>Cómo se usan el precio y el costo</summary>
+            <div class="erp-seccion__cuerpo">
+                <ul class="cfg-mensajes">
+                    <li>El precio se suma al total de la venta y recibe el recargo o descuento del medio de pago.</li>
+                    <li>El costo se descuenta de la ganancia. En cada venta se puede cambiar por el costo real.</li>
+                    <li>El envío y el armado son opcionales. Un producto en «Caja cerrada» no lleva armado ni costo.</li>
                 </ul>
-            </section>
-        </aside>
-    </div>
+            </div>
+        </details>
+
+        @if (puedeEditar)
+        {
+            <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar precios"' />
+        }
+    </form>
 </div>
 
 @section Scripts {

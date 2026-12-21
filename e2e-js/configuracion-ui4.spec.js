@@ -3,7 +3,7 @@
  * Configuración general (Datos de cliente, Rentabilidad, Prefijos, Envíos y armados, Recálculo de puntajes):
  * aviso de cambios sin guardar, validación junto al campo, un solo envío y confirmación del recálculo.
  *
- * Sin app ni base: corre configuracion-general.js, csp-actions.js, shared-ui.js y el confirmador reales bajo CSP estricta.
+ * Sin app ni base: corre los scripts reales de Configuración, csp-actions.js, shared-ui.js y el confirmador bajo CSP estricta.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js configuracion-ui4
  * Otros motores:  agregar --browser=firefox  o  --browser=webkit
@@ -21,11 +21,14 @@ const PASOS = (SCORING.match(/<ol class="cfg-pasos"[\s\S]*?<\/ol>/) || [''])[0]
     .replace(/asp-action="(\w+)"/g, 'action="/Mantenimiento/$1"')
     .replace(/@Html\.AntiForgeryToken\(\)/g, '<input type="hidden" name="__RequestVerificationToken" value="t">');
 
-const BARRA = `<div class="cfg-barra" data-cfg-barra>
+const BARRA = `<div class="erp-barra-accion" data-cfg-barra>
   <p data-cfg-estado>Sin cambios pendientes</p>
   <button type="reset" data-cfg-descartar hidden>Descartar</button>
   <button type="submit">Guardar</button>
 </div>`;
+
+const SCRIPTS = ['configuracion-general', 'configuracion-pagos', 'credito-personal-config', 'configuracion-datos']
+    .map((nombre) => `<script src="/js/${nombre}.js"></script>`).join('');
 
 async function montar(page, cuerpo) {
     const posts = [];
@@ -33,8 +36,8 @@ async function montar(page, cuerpo) {
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
     page.on('pageerror', (e) => errores.push(e.message));
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/configuracion-general.css"></head>
-<body><div class="cfg-page">${cuerpo}</div>${PARTIAL}<script src="/js/csp-actions.js"></script><script src="/js/shared-ui.js"></script><script src="/js/configuracion-general.js"></script></body></html>`;
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/theme-ml.css"><link rel="stylesheet" href="/css/erp-legible.css"><link rel="stylesheet" href="/css/configuracion-general.css"></head>
+<body><div class="cfg-page">${cuerpo}</div>${PARTIAL}<script src="/js/csp-actions.js"></script><script src="/js/shared-ui.js"></script>${SCRIPTS}</body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
@@ -96,6 +99,18 @@ test('un formulario devuelto con errores se presenta como pendiente y la solo le
     expect(errores).toEqual([]);
 });
 
+test('un dato inválido dentro de una sección plegada la abre y recibe el foco', async ({ page }) => {
+    const { posts, errores } = await montar(page, `<form method="post" action="/guardar" data-cfg-form><details class="erp-seccion"><summary>Plazos</summary>
+      <label for="d">Días</label><input id="d" name="Dias" type="number" min="1" value="0" data-cfg-validar data-msg-minimo="Ingresá al menos 1 día."><span id="d-error"></span></details>${BARRA}</form>`);
+    await expect(page.locator('#d')).toBeHidden();
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#d')).toBeVisible();
+    await expect(page.locator('#d')).toBeFocused();
+    await expect(page.locator('#d-error')).toHaveText('Ingresá al menos 1 día.');
+    expect(posts).toHaveLength(0);
+    expect(errores).toEqual([]);
+});
+
 test('prefijos: el ejemplo sigue lo escrito y un formato inválido no se envía', async ({ page }) => {
     const { posts, errores } = await montar(page, `<form method="post" action="/PrefijosNumeracion/Guardar" data-cfg-form data-prevent-double-submit>
       <label for="p">Prefijo de Venta</label><output id="p-ejemplo" data-sufijo="-202610-000001">VTA-202610-000001</output>
@@ -146,8 +161,8 @@ test('rentabilidad: la escala sigue los valores y un rango invertido oculta la l
 
 test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloquea las dos acciones', async ({ page }) => {
     const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
-    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
-    const previa = page.getByRole('button', { name: /Vista previa/ });
+    const ejecutar = page.locator('.cfg-paso--escribe').getByRole('button', { name: 'Aplicar' });
+    const previa = page.getByRole('button', { name: 'Ver qué cambiaría' });
     const modal = page.locator('#confirmModal');
 
     await ejecutar.click();
@@ -159,7 +174,7 @@ test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloq
     expect(posts).toHaveLength(0);
 
     await ejecutar.click();
-    await modal.getByRole('button', { name: 'Ejecutar' }).click();
+    await modal.getByRole('button', { name: 'Aplicar' }).click();
     await expect(ejecutar).toBeDisabled();
     await expect(previa).toBeDisabled();
     await expect(page.locator('[data-cfg-ocupado]')).toContainText('No cierres la página');
@@ -171,11 +186,11 @@ test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloq
 
 test('recálculo: un corte de red libera las dos acciones sin reenviar', async ({ page }) => {
     const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
-    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
-    const previa = page.getByRole('button', { name: /Vista previa/ });
+    const ejecutar = page.locator('.cfg-paso--escribe').getByRole('button', { name: 'Aplicar' });
+    const previa = page.getByRole('button', { name: 'Ver qué cambiaría' });
 
     await ejecutar.click();
-    await page.locator('#confirmModal').getByRole('button', { name: 'Ejecutar' }).click();
+    await page.locator('#confirmModal').getByRole('button', { name: 'Aplicar' }).click();
     await expect(previa).toBeDisabled();
 
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));

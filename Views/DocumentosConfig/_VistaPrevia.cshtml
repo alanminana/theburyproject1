@@ -1,0 +1,11 @@
+@* Documento final (PDF) tal como se imprime, con datos de ejemplo. Lo abre documentos-preview.js: contrato id y data-doc-modal-*. *@
+<dialog id="doc-preview-modal" class="erp-dialogo erp-legible doc-visor" aria-labelledby="doc-preview-modal-title">
+    <h2 id="doc-preview-modal-title" class="erp-dialogo__titulo" data-doc-modal-title>Vista previa</h2>
+    <p class="doc-visor__nota">Es una muestra: no se guarda nada ni se usa un número.</p>
+    <p class="doc-visor__estado" data-doc-modal-status role="status"></p>
+    <iframe title="Vista previa del documento" class="doc-visor__hoja" hidden></iframe>
+    <div class="erp-dialogo__pie">
+        <a href="#" target="_blank" rel="noopener" class="btn-erp-ghost" data-doc-modal-open hidden>Abrir en otra pestaña</a>
+        <button type="button" class="btn-erp-secondary" data-doc-modal-close>Cerrar</button>
+    </div>
+</dialog>

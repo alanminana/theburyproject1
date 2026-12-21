@@ -1,0 +1,84 @@
+@model ConfiguracionMonedaViewModel
+@using System.Globalization
+@* Ventana «Cargar a mano». Si el servidor la rechaza, vuelve abierta con lo escrito y el error al lado de cada campo. *@
+@{
+    var manual = Model.Manual;
+    var rechazada = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioManual;
+}
+<dialog id="dolar-manual" class="erp-dialogo erp-legible" aria-labelledby="dolar-manual-titulo" @(rechazada ? "data-dialogo-al-cargar" : null)>
+    <form asp-action="CargarManual" method="post" class="dolar-manual" data-prevent-double-submit data-moneda-manual>
+        <h2 id="dolar-manual-titulo" class="erp-dialogo__titulo">Cargar el dólar a mano</h2>
+        <div class="erp-dialogo__cuerpo">
+            @if (rechazada)
+            {
+                <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+            }
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="Manual.Compra"></label>
+                    <div class="cfg-afijo cfg-afijo--pre">
+                        <span aria-hidden="true">$</span>
+                        <input data-rule="monto" asp-for="Manual.Compra" type="number" step="0.01" min="1" max="10000000" required
+                               inputmode="decimal" autocomplete="off" class="input-erp" aria-describedby="manual-compra-error"
+                               value="@manual.Compra?.ToString("0.####", CultureInfo.InvariantCulture)" />
+                    </div>
+                    <span asp-validation-for="Manual.Compra" class="erp-campo__error" id="manual-compra-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="Manual.Venta"></label>
+                    <div class="cfg-afijo cfg-afijo--pre">
+                        <span aria-hidden="true">$</span>
+                        <input data-rule="monto" asp-for="Manual.Venta" type="number" step="0.01" min="1" max="10000000"
+                               inputmode="decimal" autocomplete="off" class="input-erp" aria-describedby="manual-venta-error"
+                               value="@manual.Venta?.ToString("0.####", CultureInfo.InvariantCulture)" />
+                    </div>
+                    <span asp-validation-for="Manual.Venta" class="erp-campo__error" id="manual-venta-error"></span>
+                </div>
+            </div>
+
+            <fieldset class="dolar-opciones">
+                <legend>¿Hasta cuándo se usa?</legend>
+                <label class="erp-opcion">
+                    <input type="radio" asp-for="Manual.Vigencia" id="vigencia-fecha" value="@CargaManualDolarViewModel.VigenciaHastaFecha" />
+                    Hasta una fecha y hora
+                </label>
+                @* Se oculta con «Hasta que alguien lo quite» (:has, dolar-cotizacion.css); el servidor la ignora en ese caso. *@
+                <div class="erp-campo dolar-opciones__detalle" data-vigente-hasta>
+                    <label asp-for="Manual.VigenteHasta"></label>
+                    <input asp-for="Manual.VigenteHasta" type="datetime-local" class="input-erp" aria-describedby="manual-hasta-error"
+                           value="@manual.VigenteHasta?.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
+                    <span asp-validation-for="Manual.VigenteHasta" class="erp-campo__error" id="manual-hasta-error"></span>
+                </div>
+                <label class="erp-opcion">
+                    <input type="radio" asp-for="Manual.Vigencia" id="vigencia-indefinida" value="@CargaManualDolarViewModel.VigenciaIndefinida" />
+                    Hasta que alguien lo quite
+                </label>
+                <span asp-validation-for="Manual.Vigencia" class="erp-campo__error"></span>
+            </fieldset>
+
+            <div class="erp-campo">
+                <label asp-for="Manual.Motivo">Motivo</label>
+                <textarea asp-for="Manual.Motivo" rows="2" required minlength="5" maxlength="500" class="input-erp" aria-describedby="manual-motivo-ayuda manual-motivo-error"></textarea>
+                <p class="erp-campo__ayuda" id="manual-motivo-ayuda">Queda en el historial. Por ejemplo: la fuente no responde.</p>
+                <span asp-validation-for="Manual.Motivo" class="erp-campo__error" id="manual-motivo-error"></span>
+            </div>
+
+            @* Aparece solo después de que el servidor detectó una variación excesiva para este valor; la acredita un token protegido
+               por el servidor (usuario, valor y vencimiento). *@
+            @if (manual.PideConfirmarVariacion)
+            {
+                <div class="dolar-confirmar" data-confirmar-variacion>
+                    <label class="erp-opcion">
+                        <input type="checkbox" asp-for="Manual.ConfirmaVariacion" />
+                        Confirmo que @DolarHoyUi.Pesos(manual.Compra) es correcto, aunque sea muy distinto del valor actual
+                    </label>
+                </div>
+                <input type="hidden" name="Manual.TokenVariacion" value="@manual.TokenVariacion" />
+            }
+        </div>
+        <div class="erp-dialogo__pie">
+            <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+            <button type="submit" class="btn-erp-primary">Usar este valor</button>
+        </div>
+    </form>
+</dialog>

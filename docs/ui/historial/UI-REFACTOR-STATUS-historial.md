@@ -4012,3 +4012,68 @@ rama completa.
 
 **Sin validar:** Firefox y WebKit, y las pruebas de concurrencia contra SQL Server (quedan para el CI), lector de pantalla real e impresión en
 papel.
+
+## Configuración / Rediseño UX/UI integral (2026-12-21)
+
+**Pedido del propietario:** tratar las diez secciones de Configuración como un único módulo, para una persona de 60 años que lee mal el texto
+chico. Moneda, de cero; lo frecuente (dólar, recargos y tarjetas, envíos) primero. Sin migraciones, dependencias ni cambios de reglas,
+importes, fórmulas, permisos o auditoría.
+
+**Navegación.** Diez pestañas sueltas pasaron a cuatro grupos con segundo nivel: Ventas y cobros, Dólar, Créditos y mora, Datos y documentos
+(`Helpers/NavegacionConfiguracion`, una sola definición con los permisos de cada controller). Documentos vuelve a tenerla. Mora y Recálculo
+marcan «Configuración» en el menú. Las direcciones no cambian.
+
+**Cambios de pantalla:**
+- **Dólar:** cuatro vistas con dirección propia (`?tab=`). En «Dólar de hoy» manda el valor vigente con sus dos acciones; cargar a mano y
+  revisar son ventanas. Un solo estado y un solo aviso, decididos en `Helpers/DolarHoyUi`. Ajustes: una frase por regla con «Cambiar».
+  Precios en dólares: una acción principal según el estado y la vuelta a pesos aparte. Historial: tabla con filtros y columnas configurables.
+- **Crédito personal:** sin «Resumen» ni pestañas internas; secciones plegables cuyo título dice el valor actual. Un error abre su sección y
+  «Descartar» restablece sin salir. El historial del recargo por atraso tiene columnas configurables.
+- **Mora:** 8 campos en lugar de 15. Los 7 que ninguna parte del sistema usa salieron de la pantalla y conservan su valor guardado.
+- **Recálculo de puntajes:** primero «Ver qué cambiaría», después aplicar con confirmación.
+- **Medios de pago:** la lista a un lado y el medio elegido al otro. Cada tarjeta es un renglón que ya dice sus cuotas («3 cuotas: recargo 10 %») y se
+  despliega para editarlas.
+  Ocho formularios repetidos en desplegables pasaron a un diálogo por entidad (medio, tarjeta, cuotas). Se elige «Recargo», «Descuento» o
+  «Sin recargo» y el servidor recibe el mismo número con signo. Quitar y dejar de ofrecer piden confirmación; lo quitado queda plegado. Después
+  de guardar la lista queda donde estaba, con el renglón marcado.
+- **Envíos y armados, Rentabilidad:** una tabla editable y un formulario corto, con guardar siempre a la vista.
+- **Datos de cliente, Prefijos:** una frase editable y un renglón por documento, con el error en su campo.
+- **Documentos:** Plantillas, Reglas y Paquetes a la vista; Tipos, Datos de la empresa y Variables en «Más». Texto y vista previa juntos,
+  datos por su nombre en lugar del código, y desactivar dice qué deja de generarse.
+
+**Defectos corregidos:**
+- Crédito personal: un límite menor que el del puntaje anterior se rechazaba al final, con los planes ya guardados y el aviso «No se guardaron
+  los cambios». Ahora se controla antes de escribir (misma regla).
+- Crédito personal: «Cancelar» en una ventana dejaba lo escrito y se guardaba con el siguiente «Guardar cambios».
+- Mora, Prefijos, Documentos y la carga manual del dólar perdían lo escrito, o mostraban el error lejos del campo, después de un rechazo.
+- Una plantilla inactiva figuraba como si se generara.
+- Un aviso de validación corría la pantalla mientras se pulsaba otro control y se perdía el clic.
+
+**Código.** Se retiraron `moneda-cotizaciones.js`, el ViewComponent `Dolarizacion` y los `<style>` y `<script>` de Crédito personal y de Medios de pago (más de 2.000 líneas). Lo común
+quedó en `configuracion-general.{css,js}`; lo de cada grupo, en su hoja (catálogo §3).
+
+**Validación:** Chromium a 390, 768, 1366 y 1920 px, axe a 390 y 1366, tres perfiles (edita, solo lectura, sin acceso), todos los estados del
+dólar, comparación por SQL (guardar sin cambios no altera nada; un cambio altera solo su dato) y pruebas focalizadas .NET y del harness.
+
+**Ajustes por la revisión del propietario (2026-12-21):**
+- «Al pasar de solapa se reacomoda todo»: cada sección tenía su ancho (832, 960 o 1046 px) y su texto inicial corría el contenido a cuatro
+  alturas distintas; además la barra de desplazamiento aparecía y desaparecía. Ahora todas ocupan el mismo ancho (`.cfg-page`, 76 rem), la
+  explicación va dentro del primer bloque (`.cfg-intro`) y el lugar de la barra está reservado. Medido en 13 vistas a 390, 1366 y 1920 px con
+  barra de desplazamiento real: solapas, título y primer bloque en la misma posición, sin saltos al cargar.
+- «Las secciones se pierden con el fondo»: fondo `neutral-850` y contorno `neutral-600` (2,3:1; antes 1,25:1) en `erp-legible.css`. Alcanza
+  también a Ventas, que usa las mismas piezas.
+- «El recuadro de guardar termina raro»: estaba pegado al borde, sin cierre abajo y más angosto que las solapas. Es una tarjeta completa,
+  separada del borde, y lo que pasa por detrás se apaga antes de llegar.
+- Medios de pago: los botones dicen «Editar» («Cambiar medio» se podía leer como elegir otro).
+- «Los recuadros de cuotas y descuentos no estaban en modo listado ni eran acoplables»: había un recuadro por tarjeta en dos columnas. Pasaron a
+  una lista de renglones que se despliegan (`.erp-plegables`), y lo que se deja desplegado sigue así al guardar o al volver. Se probó antes una tabla
+  única con todos los medios y el propietario la descartó: no volver a proponerla.
+
+- El botón «Columnas» pasó al último encabezado de la tabla (`Shared/_TablaColumnasBoton`) en Historial del dólar, Recargo por atraso y Plantillas,
+  igual que en los listados de Ventas, donde lo pidió el propietario.
+
+**Aceptación:** el propietario aprobó el módulo completo el 2026-12-21, sobre la previsualización de `a4fbd871`; el cambio del botón «Columnas» es
+posterior.
+
+**Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
+con una venta real.

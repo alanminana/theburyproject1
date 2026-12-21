@@ -1,65 +1,82 @@
-﻿@model TheBuryProject.Services.Interfaces.TipoDocumentoInput
+﻿@using TheBuryProject.Models.Enums
+@model TheBuryProject.Services.Interfaces.TipoDocumentoInput
 @{
     var esNuevo = Model.Id == 0;
-    ViewData["Title"] = esNuevo ? "Nuevo tipo de documento" : "Editar tipo de documento";
-    ViewData["DocTab"] = "tipos";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = esNuevo ? "Nuevo tipo de documento" : "Editar tipo de documento";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocVolver"] = ("Tipos", "Volver a tipos");
+    var sufijo = $"-{Reloj.HoyComercial():yyyyMM}-000001";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <partial name="_DocEyebrow" />
-        <h1 class="doc-title">@ViewData["Title"]</h1>
-        <p class="doc-sub">El código no se puede cambiar una vez creado.</p>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page" data-doc-page="tipo">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <partial name="_Flash" />
-
-    <form method="post" asp-action="TipoEdit" class="doc-form">
-        @Html.AntiForgeryToken()
+    <form method="post" asp-action="TipoEdit" class="cfg-formulario" data-cfg-form data-prevent-double-submit
+          data-confirm-title="Desactivar el tipo de documento" data-confirm-label="Guardar y desactivar" data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="doc-card">
-            <div class="doc-grid-3">
-                <div class="doc-field">
-                    <label asp-for="Codigo">Código</label>
-                    <input asp-for="Codigo" class="doc-input doc-mono" maxlength="50" readonly="@(!esNuevo)" placeholder="CONSTANCIA_ENTREGA" />
-                </div>
-                <div class="doc-field">
+        <section class="erp-seccion" aria-label="Datos del tipo">
+            <div class="erp-campos">
+                <div class="erp-campo erp-campo--ancho">
                     <label asp-for="Nombre">Nombre</label>
-                    <input asp-for="Nombre" class="doc-input" maxlength="150" required />
+                    <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
+                    <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
                 </div>
-                <div class="doc-field">
-                    <label asp-for="Prefijo">Prefijo de numeración</label>
-                    <input asp-for="Prefijo" class="doc-input doc-mono" maxlength="10" required placeholder="REC" />
+                <div class="erp-campo">
+                    <label asp-for="Prefijo">Sus números empiezan con</label>
+                    <input asp-for="Prefijo" class="input-erp doc-corto doc-numero" maxlength="10" required pattern="\s*[A-Za-z0-9]{2,10}\s*" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                           data-cfg-validar data-msg-formato="Usá entre 2 y 10 letras o números." aria-describedby="Prefijo-ayuda Prefijo-error" />
+                    <p id="Prefijo-ayuda" class="erp-campo__ayuda">Ej.: <output for="Prefijo" class="doc-numero" data-doc-ejemplo="Prefijo" data-sufijo="@sufijo">@Model.Prefijo@sufijo</output></p>
+                    <span asp-validation-for="Prefijo" id="Prefijo-error" class="erp-campo__error"></span>
                 </div>
-            </div>
-            <div class="doc-field doc-mt-md">
-                <label asp-for="Descripcion">Descripción</label>
-                <input asp-for="Descripcion" class="doc-input" maxlength="500" />
-            </div>
-            <div class="doc-grid-2 doc-mt-md">
-                <div class="doc-field">
+                <div class="erp-campo">
                     <label asp-for="Categoria">Categoría</label>
-                    <select asp-for="Categoria" asp-items="Html.GetEnumSelectList<TheBuryProject.Models.Enums.CategoriaDocumento>()" class="doc-select"></select>
+                    <select asp-for="Categoria" class="select-erp">
+                        @foreach (var c in Enum.GetValues<CategoriaDocumento>())
+                        {
+                            <option value="@((int)c)">@DocumentosConfigUi.Categoria(c)</option>
+                        }
+                    </select>
                 </div>
-                <div>
-                    <label class="doc-check"><input type="checkbox" asp-for="Activo" /> Activo</label>
-                    <label class="doc-check"><input type="checkbox" asp-for="PermiteMultiples" /> Permite varios documentos por operación</label>
-                    <label class="doc-check"><input type="checkbox" asp-for="RequiereFirma" /> Siempre requiere firma</label>
+            </div>
+            <div class="doc-separado">
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="PermiteMultiples" /> Puede haber varios en la misma operación</label>
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="RequiereFirma" /> Se firma siempre</label>
+                <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Activo" /> Activo</label>
+                <div aria-live="polite">
+                    @if (ViewBag.AlDesactivar is string consecuencia)
+                    {
+                        <p class="doc-aviso" data-doc-al-desactivar="Activo" hidden>@consecuencia</p>
+                    }
                 </div>
             </div>
         </section>
 
-        <div class="doc-actions">
-            <button type="submit" class="doc-btn doc-btn-primary">
-                <span class="material-symbols-outlined" aria-hidden="true">save</span>Guardar
-            </button>
-            <a asp-action="Tipos" class="doc-btn">Volver</a>
-        </div>
+        <details class="erp-seccion">
+            <summary>Descripción y código interno</summary>
+            <div class="erp-seccion__cuerpo erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="Descripcion">Descripción (opcional)</label>
+                    <input asp-for="Descripcion" class="input-erp" maxlength="500" aria-describedby="Descripcion-error" />
+                    <span asp-validation-for="Descripcion" id="Descripcion-error" class="erp-campo__error"></span>
+                </div>
+                <partial name="_Codigo" model="(Model.Codigo, esNuevo)" />
+            </div>
+        </details>
+
+        <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar tipo"' />
     </form>
 </div>
+
+@section Scripts {
+    <script src="~/js/documentos-config.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+}

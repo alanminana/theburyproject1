@@ -1,0 +1,365 @@
+/* Configuración → Créditos y mora: Crédito personal, Mora y Recálculo de puntajes. Lo común está en configuracion-general.css y
+   erp-legible.css. Colores únicamente desde palette.css; los tamaños de letra, desde --erp-fs-*. */
+
+/* ---------- 1. Secciones y listas ---------------------------------------- */
+.credito-cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+/* Un renglón por plan, puntaje o perfil: no pasa del ancho en que la vista lo sigue sin perderse. */
+.credito-lista,
+.credito-reglas {
+    max-width: 66rem;
+}
+
+.credito-lista > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.credito-lista__titulos {
+    display: none;
+}
+
+.credito-renglon {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem 1rem;
+    padding-block: 1rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+.credito-renglon__nombre {
+    font-weight: 700;
+}
+
+.credito-renglon__campo {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: .25rem;
+}
+
+.credito-renglon__etiqueta {
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+}
+
+.credito-renglon__detalle {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+/* En una columna, el interruptor acompaña al nombre. */
+.credito-renglon__activo {
+    grid-area: 1 / 2;
+    min-height: var(--erp-control);
+}
+
+@container (min-width: 44rem) {
+    .credito-solo-angosto {
+        display: none;
+    }
+
+    .credito-lista {
+        --credito-columnas: 8rem 9rem minmax(0, 1fr) 9.5rem;
+    }
+
+    .credito-limites {
+        --credito-columnas: 11rem 12rem minmax(0, 1fr) 9.5rem;
+        max-width: 48rem;
+    }
+
+    .credito-lista__titulos {
+        display: grid;
+        grid-template-columns: var(--credito-columnas);
+        gap: 1.5rem;
+        padding-bottom: .5rem;
+        font-size: var(--erp-fs-apoyo);
+        font-weight: 600;
+        color: var(--erp-fg-2);
+    }
+
+    .credito-renglon {
+        grid-template-columns: var(--credito-columnas);
+        gap: .5rem 1.5rem;
+        padding-block: .625rem;
+    }
+
+    .credito-renglon > * {
+        grid-column: auto;
+    }
+
+    /* El título de la columna ya está arriba: la etiqueta de cada campo queda para el lector de pantalla. */
+    .credito-renglon__etiqueta {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .credito-renglon__activo {
+        grid-area: auto / 4;
+    }
+}
+
+.credito-ejemplo {
+    font-variant-numeric: tabular-nums;
+    color: var(--erp-fg-1);
+}
+
+.credito-importe:empty {
+    display: none;
+}
+
+/* El ejemplo llega del servidor: su renglón ya está reservado y la lista no se corre al aparecer. */
+.credito-ejemplo:empty {
+    min-height: 1.5em;
+}
+
+.credito-ejemplo ul {
+    display: grid;
+    gap: .125rem;
+    margin: .25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.credito-importe {
+    font-size: var(--erp-fs-apoyo);
+    font-variant-numeric: tabular-nums;
+    color: var(--erp-fg-2);
+}
+
+.credito-botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+/* ---------- 2. Detalle que se abre dentro de un renglón ------------------- */
+.credito-csr > summary {
+    width: fit-content;
+    min-height: 1.75rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+    text-decoration: underline;
+    text-decoration-color: var(--pal-neutral-600);
+    text-underline-offset: .25em;
+    cursor: pointer;
+}
+
+.credito-csr > summary:hover {
+    color: var(--erp-text);
+}
+
+.credito-csr > summary:focus-visible {
+    border-radius: .25rem;
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 3px;
+}
+
+.credito-csr__cuerpo {
+    display: grid;
+    gap: .5rem;
+    padding-block: .5rem .25rem;
+}
+
+.credito-csr__lista {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.credito-csr__opcion {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 4.25rem;
+    min-height: var(--erp-control);
+    padding-inline: .75rem;
+    font-variant-numeric: tabular-nums;
+    background: var(--pal-neutral-950);
+    border: 1px solid var(--pal-neutral-500);
+    border-radius: .625rem;
+    cursor: pointer;
+}
+
+.credito-csr__opcion:has(:checked) {
+    font-weight: 700;
+    border-color: var(--erp-primary);
+}
+
+.credito-csr__opcion:has(:disabled) {
+    cursor: not-allowed;
+}
+
+.credito-cambios {
+    display: grid;
+    gap: .375rem;
+    margin: .5rem 0 0;
+    padding: 0;
+    font-size: var(--erp-fs-tabla);
+    color: var(--erp-fg-1);
+    list-style: none;
+}
+
+/* ---------- 3. Campos cortos ---------------------------------------------- */
+.credito-corto {
+    max-width: 7rem;
+}
+
+.credito-fecha {
+    max-width: 12rem;
+}
+
+/* Dos campos cortos por renglón dentro de un diálogo: el teléfono los pone uno abajo del otro. */
+.credito-pares {
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+
+/* «15 % cada 30 días, sin cobrar los primeros 5»: los tres datos de la misma regla, juntos. */
+.credito-trio {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    align-items: end;
+    gap: 1rem;
+}
+
+.credito-moneda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.credito-moneda legend {
+    padding: 0;
+    font-weight: 600;
+}
+
+.credito-color {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 999px;
+}
+
+.credito-color--verde {
+    background: var(--pal-success-500);
+}
+
+.credito-color--amarillo {
+    background: var(--pal-warning-500);
+}
+
+.credito-color--rojo {
+    background: var(--pal-danger-500);
+}
+
+/* ---------- 4. Historial del recargo por atraso --------------------------- */
+.credito-historial {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+.credito-historial__tabla {
+    overflow-x: auto;
+}
+
+.credito-historial__motivo {
+    max-width: 24rem;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- 5. Mora ------------------------------------------------------- */
+.mora-opcion + .mora-opcion {
+    padding-top: 1rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+/* Lo que habilita el interruptor de arriba, alineado con su texto. */
+.mora-dependiente:not([hidden]) {
+    display: grid;
+    gap: .5rem;
+    padding-block: .5rem;
+    padding-inline-start: 3.75rem;
+}
+
+.mora-opcion > .erp-campo__ayuda {
+    padding-inline-start: 3.75rem;
+}
+
+.mora-dependiente .erp-opcion + .erp-campo__ayuda {
+    padding-inline-start: 2rem;
+}
+
+.cfg-frase .mora-hora {
+    width: 9rem;
+}
+
+/* ---------- 6. Recálculo de puntajes -------------------------------------- */
+.cfg-pasos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+@container (min-width: 48rem) {
+    .cfg-pasos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.cfg-paso {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    padding: 1.25rem;
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
+    border-radius: 1rem;
+}
+
+/* El paso que guarda: además del título, se distingue por el borde. */
+.cfg-paso--escribe {
+    border-color: color-mix(in srgb, var(--pal-warning-500) 45%, transparent);
+}
+
+.cfg-paso h2 {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.cfg-paso form {
+    margin-top: auto;
+}
+
+.cfg-ocupado {
+    font-weight: 600;
+}
+
+.cfg-ocupado:empty {
+    display: none;
+}
+
+.cfg-ids {
+    margin-top: .25rem;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}

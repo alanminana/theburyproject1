@@ -1,0 +1,10 @@
+@model string
+@* Barra de guardado, siempre a la vista, de un <form data-cfg-form data-prevent-double-submit data-cfg-rechazado="si|no">.
+   model = texto del botón. «Descartar» devuelve los campos a lo guardado sin salir de la pantalla. Contrato: configuracion-general.js. *@
+<div class="erp-barra-accion" data-cfg-barra>
+    <p class="cfg-estado" data-cfg-estado aria-live="polite">Sin cambios pendientes</p>
+    <div class="erp-barra-accion__botones">
+        <button type="reset" class="btn-erp-secondary" data-cfg-descartar hidden>Descartar</button>
+        <button type="submit" class="btn-erp-primary">@Model</button>
+    </div>
+</div>

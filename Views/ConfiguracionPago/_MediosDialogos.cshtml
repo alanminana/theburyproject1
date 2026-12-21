@@ -1,0 +1,157 @@
+@model List<TipoPago>
+@* Un diálogo por entidad, para altas y cambios. configuracion-pagos.js lo carga con data-medios-datos del botón que lo abre (MediosPagoUi):
+   título, dónde se guarda y los valores de cada campo por su nombre. model = tipos de medio que todavía no están cargados. *@
+
+<dialog id="medios-dialogo-plan" class="erp-dialogo erp-legible" aria-labelledby="medios-plan-titulo">
+    <form asp-action="CrearPlanGlobal" method="post" data-medios-form data-prevent-double-submit>
+        <input type="hidden" name="ConfiguracionPagoId" />
+        <input type="hidden" name="ConfiguracionTarjetaId" />
+        <input type="hidden" name="TipoAjuste" />
+        <input type="hidden" name="Activo" />
+        <h2 id="medios-plan-titulo" class="erp-dialogo__titulo" data-medios-titulo></h2>
+        <div class="erp-dialogo__cuerpo">
+            <div class="alert-erp alert-erp-error" role="alert" data-medios-error hidden></div>
+            <div class="erp-campo">
+                <label for="medios-plan-cuotas">Cantidad de cuotas</label>
+                <input id="medios-plan-cuotas" name="CantidadCuotas" type="number" inputmode="numeric" min="1" max="60" step="1" required class="input-erp medios-corto"
+                       data-cfg-validar data-msg-minimo="Ingresá al menos 1." data-msg-maximo="Ingresá como máximo 60 cuotas."
+                       aria-describedby="medios-plan-cuotas-ayuda medios-plan-cuotas-error" />
+                <span class="erp-campo__error" id="medios-plan-cuotas-error"></span>
+                <span class="erp-campo__ayuda" id="medios-plan-cuotas-ayuda">1 es un solo pago.</span>
+            </div>
+            <fieldset class="medios-sentido" aria-describedby="medios-plan-regla">
+                <legend>¿Qué se cobra?</legend>
+                <label class="erp-opcion"><input type="radio" name="sentido" value="recargo" data-medios-sentido /> Recargo</label>
+                <label class="erp-opcion"><input type="radio" name="sentido" value="descuento" data-medios-sentido /> Descuento</label>
+                <label class="erp-opcion"><input type="radio" name="sentido" value="ninguno" data-medios-sentido /> Sin recargo</label>
+            </fieldset>
+            <div class="erp-campo" data-medios-porcentaje>
+                <label for="medios-plan-porcentaje">Porcentaje</label>
+                <div class="cfg-afijo cfg-afijo--suf medios-corto">
+                    <input id="medios-plan-porcentaje" type="number" inputmode="decimal" min="0.0001" max="999.9999" step="0.0001" required class="input-erp"
+                           data-cfg-validar data-msg-minimo="Ingresá un número mayor que cero." data-msg-maximo="No puede superar 999,9999 %."
+                           aria-describedby="medios-plan-regla medios-plan-porcentaje-error" />
+                    <span aria-hidden="true">%</span>
+                </div>
+                <span class="erp-campo__error" id="medios-plan-porcentaje-error"></span>
+            </div>
+            @* El servidor recibe el porcentaje con signo: positivo recargo, negativo descuento, cero sin ajuste. *@
+            <input type="hidden" name="AjustePorcentaje" data-medios-ajuste />
+            <p class="erp-campo__ayuda" id="medios-plan-regla">Se aplica una sola vez sobre el total de la venta, no por cada cuota.</p>
+            <details class="medios-mas">
+                <summary>Más datos</summary>
+                <div class="medios-mas__campos">
+                    <div class="erp-campo">
+                        <label for="medios-plan-etiqueta">Nombre del plan (opcional)</label>
+                        <input id="medios-plan-etiqueta" name="Etiqueta" maxlength="100" autocomplete="off" class="input-erp" aria-describedby="medios-plan-etiqueta-ayuda" />
+                        <span class="erp-campo__ayuda" id="medios-plan-etiqueta-ayuda">Se ve en la cotización en lugar de la cantidad de cuotas.</span>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="medios-plan-observaciones">Observaciones (opcional)</label>
+                        <input id="medios-plan-observaciones" name="Observaciones" maxlength="500" autocomplete="off" class="input-erp" aria-describedby="medios-plan-observaciones-ayuda" />
+                        <span class="erp-campo__ayuda" id="medios-plan-observaciones-ayuda">Las ve el vendedor al elegir las cuotas.</span>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="medios-plan-orden">Orden en la lista</label>
+                        <input id="medios-plan-orden" name="Orden" type="number" inputmode="numeric" step="1" required class="input-erp medios-corto"
+                               data-cfg-validar aria-describedby="medios-plan-orden-ayuda medios-plan-orden-error" />
+                        <span class="erp-campo__error" id="medios-plan-orden-error"></span>
+                        <span class="erp-campo__ayuda" id="medios-plan-orden-ayuda">El número más bajo va primero.</span>
+                    </div>
+                </div>
+            </details>
+        </div>
+        <div class="erp-dialogo__pie">
+            <button type="submit" form="medios-quitar-plan" class="btn-erp-ghost medios-quitar" data-medios-quitar>Quitar</button>
+            <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+            <button type="submit" class="btn-erp-primary">Guardar</button>
+        </div>
+    </form>
+    <form asp-action="CambiarEstadoPlanGlobal" method="post" id="medios-quitar-plan" data-medios-form-quitar data-prevent-double-submit
+          data-confirm-title="¿Quitar estas cuotas?" data-confirm-label="Quitar"
+          data-confirm="Dejan de ofrecerse en las ventas nuevas. Las ventas ya hechas no cambian. Podés volver a usarlas cuando quieras.">
+        <input type="hidden" name="activo" value="false" />
+    </form>
+</dialog>
+
+<dialog id="medios-dialogo-tarjeta" class="erp-dialogo erp-legible" aria-labelledby="medios-tarjeta-titulo">
+    <form asp-action="CrearTarjetaGlobal" method="post" data-medios-form data-prevent-double-submit>
+        <input type="hidden" name="ConfiguracionPagoId" />
+        <input type="hidden" name="TipoTarjeta" />
+        <input type="hidden" name="Activa" />
+        <h2 id="medios-tarjeta-titulo" class="erp-dialogo__titulo" data-medios-titulo></h2>
+        <div class="erp-dialogo__cuerpo">
+            <div class="alert-erp alert-erp-error" role="alert" data-medios-error hidden></div>
+            <div class="erp-campo">
+                <label for="medios-tarjeta-nombre">Nombre de la tarjeta</label>
+                <input id="medios-tarjeta-nombre" name="NombreTarjeta" maxlength="100" required autocomplete="off" class="input-erp" data-cfg-validar aria-describedby="medios-tarjeta-nombre-error" />
+                <span class="erp-campo__error" id="medios-tarjeta-nombre-error"></span>
+            </div>
+            <div class="erp-campo">
+                <label for="medios-tarjeta-observaciones">Observaciones (opcional)</label>
+                <input id="medios-tarjeta-observaciones" name="Observaciones" maxlength="500" autocomplete="off" class="input-erp" />
+            </div>
+            <p class="erp-campo__ayuda" data-medios-solo-alta>Después de guardarla, agregale sus cuotas.</p>
+        </div>
+        <div class="erp-dialogo__pie">
+            <button type="submit" form="medios-quitar-tarjeta" class="btn-erp-ghost medios-quitar" data-medios-quitar>Quitar</button>
+            <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+            <button type="submit" class="btn-erp-primary">Guardar</button>
+        </div>
+    </form>
+    <form asp-action="CambiarEstadoTarjetaGlobal" method="post" id="medios-quitar-tarjeta" data-medios-form-quitar data-prevent-double-submit
+          data-confirm-title="¿Quitar esta tarjeta?" data-confirm-label="Quitar"
+          data-confirm="La tarjeta y sus cuotas dejan de ofrecerse en las ventas nuevas. Las ventas ya hechas no cambian. Podés volver a usarla cuando quieras.">
+        <input type="hidden" name="activa" value="false" />
+    </form>
+</dialog>
+
+<dialog id="medios-dialogo-medio" class="erp-dialogo erp-legible" aria-labelledby="medios-medio-titulo">
+    <form asp-action="CrearMedioPagoGlobal" method="post" data-medios-form data-prevent-double-submit>
+        <h2 id="medios-medio-titulo" class="erp-dialogo__titulo" data-medios-titulo></h2>
+        <div class="erp-dialogo__cuerpo">
+            <div class="alert-erp alert-erp-error" role="alert" data-medios-error hidden></div>
+            @if (Model.Count > 0)
+            {
+                <div class="erp-campo" data-medios-solo-alta>
+                    <label for="medios-medio-tipo">Medio de pago</label>
+                    <select id="medios-medio-tipo" name="TipoPago" class="select-erp" data-medios-tipo>
+                        @foreach (var tipo in Model)
+                        {
+                            <option value="@tipo" data-nombre="@MediosPagoUi.Tipo(tipo)">@MediosPagoUi.Tipo(tipo)@(tipo == TipoPago.Cheque ? " (se crea desactivado)" : null)</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="erp-campo">
+                <label for="medios-medio-nombre">Nombre</label>
+                <input id="medios-medio-nombre" name="Nombre" maxlength="100" required autocomplete="off" class="input-erp" data-cfg-validar aria-describedby="medios-medio-nombre-error" />
+                <span class="erp-campo__error" id="medios-medio-nombre-error"></span>
+            </div>
+            <div class="erp-campo">
+                <label for="medios-medio-descripcion">Descripción (opcional)</label>
+                <input id="medios-medio-descripcion" name="Descripcion" maxlength="500" autocomplete="off" class="input-erp" />
+            </div>
+            <div>
+                <label class="erp-opcion">
+                    <input name="Activo" type="checkbox" value="true" data-medios-activo />
+                    <input type="hidden" name="Activo" value="false" />
+                    Se ofrece en las ventas
+                </label>
+                <label class="erp-opcion" data-medios-solo-cuotas>
+                    <input name="AplicaAjusteEnCobroCuotas" type="checkbox" value="true" />
+                    Aplicar también su recargo o descuento de 1 pago al cobrar cuotas y moras de crédito
+                </label>
+            </div>
+        </div>
+        <div class="erp-dialogo__pie">
+            <button type="submit" form="medios-quitar-medio" class="btn-erp-ghost medios-quitar" data-medios-quitar>Eliminar</button>
+            <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+            <button type="submit" class="btn-erp-primary">Guardar</button>
+        </div>
+    </form>
+    <form asp-action="EliminarMedioPagoGlobal" method="post" id="medios-quitar-medio" data-medios-form-quitar data-prevent-double-submit
+          data-confirm-title="¿Eliminar este medio de pago?" data-confirm-label="Eliminar"
+          data-confirm="Se eliminan también sus tarjetas y cuotas, y no vas a poder volver a cargarlo. Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas».">
+    </form>
+</dialog>

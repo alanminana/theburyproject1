@@ -103,9 +103,12 @@ centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocu
   Solo en la tabla de escritorio: la tarjeta angosta conserva su composición. El ancho elegido es un mínimo (nunca recorta un importe).
   Mover y cambiar el ancho tienen alternativa con botones (no solo arrastre). La preferencia es del navegador, por usuario, con clave
   versionada; las columnas de datos sensibles se filtran por permiso en el servidor, no se ocultan en el cliente. Componente compartido:
-  `erp-tabla-columnas.js` (Inventario › Productos, Ventas, Cotizaciones y Devoluciones).
+  `erp-tabla-columnas.js` (Inventario › Productos, Ventas, Cotizaciones, Devoluciones, Historial del dólar, Recargo por atraso y Plantillas).
+  No en tablas cortas ni de edición: ahí ocultar una columna confunde.
 - Pantalla nueva o rediseñada: escala de lectura cómoda (`erp-legible`, catálogo §3). Texto de 16 px (15 en tablas, 13 como piso en
   pastillas y encabezados), contraste 7:1, controles de 40 px (44 los principales), sin mayúsculas sostenidas.
+- Pantallas que comparten solapas: mismo ancho y mismo inicio del contenido en todas. Al cambiar de solapa no se mueve la barra, el título
+  ni el primer bloque. Lo que limita el ancho se pone en los campos, no en la sección; el texto explicativo va adentro del primer bloque.
 
 ## 7. Mobile
 

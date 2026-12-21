@@ -1,0 +1,14 @@
+@* Acción a la derecha del título (ViewData["CfgAcciones"] del encabezado común):
+     listas:    ViewData["DocNuevo"]  = (Accion, Texto) del botón principal
+     editores:  ViewData["DocVolver"] = (Accion, Texto) del enlace que vuelve a la lista, arriba del título *@
+@if (ViewData["DocVolver"] is ValueTuple<string, string> volver)
+{
+    <a class="erp-enlace doc-volver" asp-controller="DocumentosConfig" asp-action="@volver.Item1"><span aria-hidden="true">← </span>@volver.Item2</a>
+}
+@if (ViewData["DocNuevo"] is ValueTuple<string, string> nuevo)
+{
+    <a class="btn-erp-primary" asp-controller="DocumentosConfig" asp-action="@nuevo.Item1" asp-route-tipoId="@ViewData["DocTipoId"]">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        @nuevo.Item2
+    </a>
+}

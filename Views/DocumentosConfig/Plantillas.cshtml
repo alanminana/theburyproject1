@@ -1,91 +1,174 @@
 @model List<TheBuryProject.Models.Entities.PlantillaDocumento>
+@using TheBuryProject.Models.Entities
 @{
-    ViewData["Title"] = "Plantillas de documentos";
-    ViewData["DocTab"] = "plantillas";
-    var tipos = (List<TheBuryProject.Models.Entities.TipoDocumento>)ViewBag.Tipos;
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Plantillas de documentos";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["DocSeccion"] = "Plantillas";
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocNuevo"] = ("PlantillaEdit", "Nueva plantilla");
+    var tipos = (List<TipoDocumento>)ViewBag.Tipos;
+    var reglas = (List<ReglaDocumento>)ViewBag.Reglas;
+    var paquetes = (List<PaqueteDocumental>)ViewBag.Paquetes;
     int? tipoId = ViewBag.TipoId as int?;
+    ViewData["DocTipoId"] = tipoId;
     var hoy = Reloj.HoyComercial();
+
+    IReadOnlyList<ColumnaTabla> columnas =
+    [
+        new("nombre", "Plantilla", null, Numerica: false, VisiblePorDefecto: true, EnTarjeta: true, Protegida: true),
+        new("cuando", "Cuándo se genera", null, Numerica: false, VisiblePorDefecto: true, EnTarjeta: true),
+        new("firma", "Quién firma", null, Numerica: false, VisiblePorDefecto: true, EnTarjeta: false),
+        new("estado", "Estado", null, Numerica: false, VisiblePorDefecto: true, EnTarjeta: true, Protegida: true),
+        new("tipo", "Tipo", null, Numerica: false, VisiblePorDefecto: false, EnTarjeta: false),
+        new("vigencia", "Vigencia", null, Numerica: false, VisiblePorDefecto: false, EnTarjeta: false),
+        new("version", "Versión", null, Numerica: true, VisiblePorDefecto: false, EnTarjeta: false),
+        new("copias", "Copias", null, Numerica: true, VisiblePorDefecto: false, EnTarjeta: false)
+    ];
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <div class="doc-head-text">
-            <partial name="_DocEyebrow" />
-            <h1 class="doc-title">@ViewData["Title"]</h1>
-            <p class="doc-sub">Plantillas de contratos, pagarés, recibos y otros documentos. Cada cambio de contenido crea una versión nueva: los documentos ya emitidos conservan la versión con la que se generaron.</p>
-        </div>
-        <a asp-action="PlantillaEdit" asp-route-tipoId="@tipoId" class="doc-btn doc-btn-primary">
-            <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Nueva plantilla</span>
-        </a>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+    <partial name="_Secciones" />
 
-    <partial name="_Flash" />
-
-    <section class="doc-card">
-        <form method="get" class="doc-actions doc-toolbar">
-            <label for="tipoId" class="doc-label">Tipo</label>
-            <select id="tipoId" name="tipoId" class="doc-select doc-select-auto">
-                <option value="">Todos</option>
-                @foreach (var t in tipos)
-                {
-                    <option value="@t.Id" selected="@(tipoId == t.Id)">@t.Nombre</option>
-                }
-            </select>
-            <button type="submit" class="doc-btn">Aplicar</button>
-        </form>
+    <section class="erp-seccion doc-lista">
+        <p class="cfg-intro">El texto de cada contrato, pagaré, recibo o presupuesto.</p>
+        @if (Model.Count > 0 || tipoId != null)
+        {
+            <form method="get" class="doc-lista__filtro">
+                <label for="tipoId">Tipo</label>
+                <select id="tipoId" name="tipoId" class="select-erp">
+                    <option value="">Todos</option>
+                    @foreach (var t in tipos)
+                    {
+                        <option value="@t.Id" selected="@(tipoId == t.Id)">@t.Nombre</option>
+                    }
+                </select>
+                <button type="submit" class="btn-erp-secondary">Filtrar</button>
+            </form>
+        }
 
         @if (Model.Count == 0)
         {
-            <p class="doc-muted">No hay plantillas para el filtro elegido.</p>
+            <div class="erp-vacio">
+                @if (tipoId != null)
+                {
+                    <p class="erp-vacio__titulo">No hay plantillas de ese tipo</p>
+                    <a class="btn-erp-secondary" asp-action="Plantillas" asp-route-tipoId="">Ver todas</a>
+                }
+                else
+                {
+                    <p class="erp-vacio__titulo">Todavía no hay plantillas</p>
+                    <p>Creá la primera con «Nueva plantilla».</p>
+                }
+            </div>
         }
         else
         {
-            <div class="doc-table-wrap">
-                <table class="doc-table" data-erp-cards>
+            <div class="doc-tabla-region" role="region" aria-label="Plantillas" tabindex="0">
+                <table class="erp-tabla doc-plantillas" data-erp-cards>
                     <thead>
-                        <tr><th data-card="title">Plantilla</th><th data-card="half">Tipo</th><th data-card="half">Firma</th><th data-card="half">Estado</th><th data-card="actions"><span class="sr-only">Acciones</span></th></tr>
+                        <tr>
+                            @foreach (var c in columnas)
+                            {
+                                <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, null, null, c.Numerica ? "erp-tabla__num" : null)' />
+                            }
+                            <partial name="_TablaColumnasBoton" model='new BotonColumnas("doc-plantillas-columnas")' />
+                        </tr>
                     </thead>
                     <tbody>
-                    @foreach (var p in Model)
-                    {
-                        var vigente = p.Activa && p.VigenteDesde.Date <= hoy && (!p.VigenteHasta.HasValue || p.VigenteHasta.Value.Date >= hoy);
-                        <tr>
-                            <td>
-                                <strong>@p.Nombre</strong>
-                                <div class="doc-muted doc-mono">@p.Codigo</div>
-                                <div class="doc-muted">v@(p.VersionActual) · desde @p.VigenteDesde.ToString("dd/MM/yyyy")@(p.VigenteHasta.HasValue ? $" hasta {p.VigenteHasta.Value:dd/MM/yyyy}" : "")</div>
-                            </td>
-                            <td>@p.TipoDocumento.Nombre</td>
-                            <td>@(p.RequiereFirma ? (string.IsNullOrWhiteSpace(p.FirmantesRequeridos) ? "Sí" : p.FirmantesRequeridos) : "No")</td>
-                            <td>
-                                @if (vigente) { <span class="doc-chip doc-chip-ok">Vigente</span> }
-                                else if (p.Activa) { <span class="doc-chip doc-chip-warn">Fuera de vigencia</span> }
-                                else { <span class="doc-chip doc-chip-off">Inactiva</span> }
-                            </td>
-                            <td>
-                                <div class="doc-actions">
-                                    <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("PlantillaVistaPreviaPdf", new { id = p.Id })" data-doc-preview-title="@p.Nombre (v@(p.VersionActual))">
-                                        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Vista previa
+                        @foreach (var p in Model)
+                        {
+                            var suyas = DocumentosConfigUi.ReglasDePlantilla(p.Id, reglas, paquetes).ToList();
+                            var futura = p.VigenteDesde.Date > hoy;
+                            var vencida = p.VigenteHasta?.Date < hoy;
+                            <tr>
+                                @foreach (var c in columnas)
+                                {
+                                    <td data-col="@c.Clave" class="@(c.Numerica ? "erp-tabla__num" : null)" @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+                                        @switch (c.Clave)
+                                        {
+                                            case "nombre":
+                                                <strong>@p.Nombre</strong>
+                                                break;
+                                            case "cuando":
+                                                @DocumentosConfigUi.CuandoSale(p.Activa, suyas)
+                                                break;
+                                            case "firma":
+                                                @(p.RequiereFirma || p.TipoDocumento.RequiereFirma ? DocumentosConfigUi.Firmantes(p.FirmantesRequeridos) ?? "Sí" : "No se firma")
+                                                break;
+                                            case "estado":
+                                                if (!p.Activa) { <span class="badge-erp badge-erp-neutral">Inactiva</span> }
+                                                else if (futura) { <span class="badge-erp badge-erp-warning">Desde el @p.VigenteDesde.ToString("dd/MM/yyyy")</span> }
+                                                else if (vencida) { <span class="badge-erp badge-erp-warning">Venció el @p.VigenteHasta!.Value.ToString("dd/MM/yyyy")</span> }
+                                                else { <span class="badge-erp badge-erp-success">Activa</span> }
+                                                break;
+                                            case "tipo":
+                                                @p.TipoDocumento.Nombre
+                                                break;
+                                            case "vigencia":
+                                                @($"Desde el {p.VigenteDesde:dd/MM/yyyy}{(p.VigenteHasta is { } hasta ? $" hasta el {hasta:dd/MM/yyyy}" : "")}")
+                                                break;
+                                            case "version":
+                                                @p.VersionActual
+                                                break;
+                                            case "copias":
+                                                @p.Copias
+                                                break;
+                                        }
+                                    </td>
+                                }
+                                <td class="doc-acciones">
+                                    <a class="btn-erp-secondary btn-erp-sm" asp-action="PlantillaEdit" asp-route-id="@p.Id" aria-label="Editar @p.Nombre">Editar</a>
+                                    <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="doc-plantilla-@p.Id" aria-label="Más acciones de @p.Nombre">
+                                        Más
+                                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                     </button>
-                                    <a asp-action="PlantillaEdit" asp-route-id="@p.Id" class="doc-btn">Editar</a>
-                                    <form method="post" asp-action="PlantillaActivar">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@p.Id" />
-                                        <input type="hidden" name="activa" value="@((!p.Activa).ToString().ToLowerInvariant())" />
-                                        <button type="submit" class="doc-btn">@(p.Activa ? "Desactivar" : "Activar")</button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    }
+                                    <div id="doc-plantilla-@p.Id" class="erp-menu" popover="auto">
+                                        <p class="erp-menu__titulo">@p.Nombre</p>
+                                        <button type="button" class="erp-menu__item" data-doc-preview-url="@Url.Action("PlantillaVistaPreviaPdf", new { id = p.Id })" data-doc-preview-title="@p.Nombre">Vista previa</button>
+                                        @if (p.Activa)
+                                        {
+                                            <form method="post" asp-action="PlantillaActivar" data-prevent-double-submit
+                                                  data-confirm-title="Desactivar «@p.Nombre»" data-confirm-label="Desactivar" data-confirm-message="@DocumentosConfigUi.AlDesactivar(p.Nombre, suyas)">
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <input type="hidden" name="activa" value="false" />
+                                                <button type="submit" class="erp-menu__item erp-menu__item--danger">Desactivar</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form method="post" asp-action="PlantillaActivar" data-prevent-double-submit>
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <input type="hidden" name="activa" value="true" />
+                                                <button type="submit" class="erp-menu__item">Activar</button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
         }
     </section>
 </div>
+
+@if (Model.Count > 0)
+{
+    <partial name="_TablaColumnasPanel" model='new PanelColumnas("doc-plantillas-columnas", "documentos:plantillas", ".doc-plantillas",
+        columnas, "Elegí cuáles ver, en qué orden y con qué ancho. La plantilla y su estado están siempre.")' />
+    <partial name="_VistaPrevia" />
+}
+
+@section Scripts {
+    <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
+    <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
+}

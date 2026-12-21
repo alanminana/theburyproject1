@@ -1,0 +1,170 @@
+@model ConfiguracionMonedaViewModel
+@* Si los precios están en pesos o siguen al dólar, con qué valor, y una sola acción principal según el estado. Todo cambio pasa por
+   la vista previa de ConversionMoneda. *@
+@{
+    // La pantalla cuenta qué pasó con los precios; «Ver importes» conserva el nombre técnico de la operación.
+    static string QueSeHizo(TipoConversionMonetaria tipo) => tipo switch
+    {
+        TipoConversionMonetaria.Activacion => "Pasaron a dólares",
+        TipoConversionMonetaria.Revaluacion => "Se actualizaron",
+        TipoConversionMonetaria.Reversion => "Volvieron a pesos",
+        _ => NombreImporte.Operacion(tipo)
+    };
+    var c = Model.Estado.Configuracion;
+    var deHoy = Model.Estado.Efectiva.Cotizacion?.Compra;
+    var dolarizado = c.Modo == ModoMonetario.Dolarizado;
+    var pendiente = dolarizado && deHoy is { } hoy && hoy != c.CompraAplicada;
+    var puedeActivar = User.TienePermiso("moneda", "activate");
+    var puedeAplicar = User.TienePermiso("moneda", "revalue");
+    var puedeConfigurar = User.TienePermiso("moneda", "configure");
+    var activar = !dolarizado && puedeActivar;
+    var actualizar = pendiente && puedeAplicar;
+    var verPrecios = dolarizado && User.TienePermiso("precios", "view");
+}
+
+<section class="erp-seccion dolar-precios" aria-labelledby="modo-titulo" data-moneda-modo="@(dolarizado ? "dolarizado" : "pesos")" data-ayuda-ancla="moneda-precios">
+    <h2 id="modo-titulo" class="dolar-precios__modo">@(dolarizado ? "Los precios siguen al dólar" : "Los precios están en pesos")</h2>
+    <p>@(dolarizado
+        ? "Cada costo y cada precio tiene su valor en dólares, y el importe en pesos se calcula con una cotización."
+        : "Si cambia el dólar, los precios y los costos no cambian.")</p>
+
+    @if (dolarizado)
+    {
+        <dl class="erp-datos dolar-precios__datos">
+            <div>
+                <dt>Los precios usan</dt>
+                <dd>@DolarHoyUi.Pesos(c.CompraAplicada)</dd>
+                @if (c.AplicadaUtc is { } desde)
+                {
+                    <dd class="dolar-nota">Desde el @DolarHoyUi.FechaHora(desde)</dd>
+                }
+            </div>
+            <div>
+                <dt>Dólar de hoy</dt>
+                <dd>@DolarHoyUi.Pesos(deHoy)</dd>
+                <dd class="dolar-nota">@(deHoy is null ? "Sin cotización" : pendiente ? "Distinto del que usan los precios" : "Es el mismo")</dd>
+            </div>
+        </dl>
+    }
+
+    @if (activar || actualizar || verPrecios)
+    {
+        <div class="dolar-acciones">
+            @if (activar)
+            {
+                <a class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+                   asp-route-tipo="@TipoConversionMonetaria.Activacion">Pasar los precios a dólares</a>
+            }
+            @if (actualizar)
+            {
+                <a class="btn-erp-primary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+                   asp-route-tipo="@TipoConversionMonetaria.Revaluacion">Actualizar los precios al dólar de hoy</a>
+            }
+            @if (verPrecios)
+            {
+                <a class="@(actualizar ? "btn-erp-secondary" : "btn-erp-primary") no-underline" asp-controller="PreciosDolares" asp-action="Index">Ver precios por producto</a>
+            }
+        </div>
+    }
+    @if (activar || actualizar)
+    {
+        <p class="dolar-nota">Antes de cambiar nada vas a ver cómo queda cada precio.</p>
+    }
+</section>
+
+<section class="erp-seccion" aria-labelledby="aplicacion-titulo" data-moneda-aplicacion="@(c.RevaluacionAutomatica ? "automatica" : "revisada")">
+    <div class="dolar-cabeza">
+        <h2 id="aplicacion-titulo" class="erp-seccion__titulo">Cuando cambia el dólar</h2>
+        @if (puedeConfigurar)
+        {
+            <button type="button" class="btn-erp-secondary" data-dialogo-abrir="dolar-aplicacion">Cambiar<span class="sr-only"> qué pasa con los precios cuando cambia el dólar</span></button>
+        }
+    </div>
+    <p>@(c.RevaluacionAutomatica
+        ? "Los precios cambian solos apenas hay un valor nuevo."
+        : "Los precios no cambian hasta que alguien revise los importes y lo confirme.")</p>
+    @if (!dolarizado)
+    {
+        <p class="dolar-nota">Vale para cuando los precios sigan al dólar.</p>
+    }
+</section>
+
+@if (dolarizado && puedeActivar)
+{
+    <section class="erp-seccion" aria-labelledby="reversion-titulo">
+        <div class="dolar-cabeza">
+            <h2 id="reversion-titulo" class="erp-seccion__titulo">Dejar de seguir al dólar</h2>
+            <a class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+               asp-route-tipo="@TipoConversionMonetaria.Reversion">Volver a precios en pesos</a>
+        </div>
+        <p>Los precios quedan fijos en pesos. Primero ves cómo quedan y después confirmás.</p>
+    </section>
+}
+
+<section class="erp-seccion" aria-labelledby="conversiones-titulo">
+    <h2 id="conversiones-titulo" class="erp-seccion__titulo">Cambios de precios por el dólar</h2>
+    @if (Model.Conversiones.Count == 0)
+    {
+        <p>Todavía no se hizo ninguno.</p>
+    }
+    else
+    {
+        <table class="erp-tabla" data-erp-cards>
+            <thead>
+                <tr>
+                    <th scope="col" data-card="title">Fecha</th>
+                    <th scope="col">Qué se hizo</th>
+                    <th scope="col" class="erp-tabla__num" data-card="half">Dólar usado</th>
+                    <th scope="col" data-card="half">Quién</th>
+                    <th scope="col">Motivo</th>
+                    <th scope="col" data-card="actions"><span class="sr-only">Detalle</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var conversion in Model.Conversiones)
+                {
+                    <tr>
+                        <td>@DolarHoyUi.FechaHora(conversion.FechaUtc)</td>
+                        <td>@QueSeHizo(conversion.Tipo)@(conversion.Automatica ? ", solo" : "")</td>
+                        <td class="erp-tabla__num">@DolarHoyUi.Pesos(conversion.CompraAplicada)</td>
+                        <td>@conversion.Usuario</td>
+                        <td><span class="dolar-motivo">@conversion.Motivo</span></td>
+                        <td>
+                            <a class="btn-erp-secondary btn-erp-sm no-underline" asp-controller="ConversionMoneda"
+                               asp-action="Detalle" asp-route-id="@conversion.Id">Ver importes<span class="sr-only"> del @DolarHoyUi.FechaHora(conversion.FechaUtc)</span></a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@await Html.PartialAsync("_CapacidadAuditoria", Model.Capacidad)
+
+@if (puedeConfigurar)
+{
+    <dialog id="dolar-aplicacion" class="erp-dialogo erp-legible" aria-labelledby="dolar-aplicacion-titulo">
+        <form asp-controller="ConversionMoneda" asp-action="GuardarRevaluacion" method="post" data-prevent-double-submit>
+            <h2 id="dolar-aplicacion-titulo" class="erp-dialogo__titulo">Cuando cambia el dólar</h2>
+            <div class="erp-dialogo__cuerpo">
+                <input type="hidden" name="rowVersion" value="@(c.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
+                <fieldset class="dolar-opciones">
+                    <legend>¿Qué pasa con los precios?</legend>
+                    <label class="erp-opcion">
+                        <input type="radio" name="automatica" value="false" checked="@(!c.RevaluacionAutomatica)" />
+                        No cambian hasta que alguien revise los importes y lo confirme
+                    </label>
+                    <label class="erp-opcion">
+                        <input type="radio" name="automatica" value="true" checked="@c.RevaluacionAutomatica" />
+                        Cambian solos apenas hay un valor nuevo
+                    </label>
+                </fieldset>
+            </div>
+            <div class="erp-dialogo__pie">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                <button type="submit" class="btn-erp-primary">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+}

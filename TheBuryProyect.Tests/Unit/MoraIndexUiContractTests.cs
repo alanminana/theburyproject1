@@ -67,13 +67,18 @@ public class MoraIndexUiContractTests
     }
 
     [Fact]
-    public void ConfiguracionExpandida_EnlazaAIndex_YIndexTieneVista()
+    public void Index_LlevaALaConfiguracion_YLaConfiguracionNombraElBotonQueExiste()
     {
-        // Migas, "Volver" y "Cancelar" de la configuración apuntan a Mora/Index.
+        // La configuración no tiene «Volver» propio: se entra desde Mora o desde Configuración y se sale por el menú.
+        var index = LeerVista("Index");
         var config = LeerVista("ConfiguracionExpandida");
 
-        Assert.Contains("asp-controller=\"Mora\" asp-action=\"Index\"", config);
+        Assert.Contains("asp-controller=\"Mora\" asp-action=\"ConfiguracionExpandida\"", index);
         Assert.True(File.Exists(RutaVista("Index")));
+
+        // Con la revisión diaria apagada, la pantalla manda a este botón: el texto tiene que ser el mismo.
+        Assert.Contains("«Ejecutar proceso ahora»", config);
+        Assert.Contains("Ejecutar proceso ahora", index);
     }
 
     [Fact]

@@ -1,0 +1,10 @@
+@model (string Codigo, bool EsNuevo)
+@* Código interno de una plantilla, un paquete o un tipo: se propone solo a partir del nombre (documentos-config.js) y no cambia más. *@
+<div class="erp-campo">
+    <label for="Codigo">Código interno</label>
+    <input id="Codigo" name="Codigo" value="@(ViewData.ModelState["Codigo"]?.AttemptedValue ?? Model.Codigo)" maxlength="50" autocomplete="off" spellcheck="false"
+           class="input-erp @(ViewData.ModelState["Codigo"]?.Errors.Count > 0 ? "input-validation-error" : null)" readonly="@(!Model.EsNuevo)"
+           @(Model.EsNuevo ? "data-doc-codigo" : null) aria-describedby="Codigo-ayuda Codigo-error" />
+    <p id="Codigo-ayuda" class="erp-campo__ayuda">@(Model.EsNuevo ? "Se arma solo con el nombre. Después no se puede cambiar." : "No se puede cambiar.")</p>
+    @Html.ValidationMessage("Codigo", null, new { id = "Codigo-error", @class = "erp-campo__error" })
+</div>

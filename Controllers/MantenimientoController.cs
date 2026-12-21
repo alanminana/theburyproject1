@@ -44,18 +44,28 @@ namespace TheBuryProject.Controllers
         [NonAction]
         public static (string Tono, string Mensaje) DescribirResultado(RecalculoGlobalScoringResultado resultado)
         {
-            var nombre = resultado.Preview ? "Vista previa" : "Recálculo global";
-            var cambios = resultado.Preview ? "cambiarían" : "recalculados";
-            var cifras = $"{resultado.Examinados} examinados, {resultado.Recalculados} {cambios}, {resultado.SinCambios} sin cambios, {resultado.Fallidos} fallidos.";
-            var interrumpido = resultado.Interrumpido ? " (Interrumpido antes de examinar a todos los elegibles.)" : "";
+            static string Frase(int n, string uno, string varios) => $"{n} {(n == 1 ? uno : varios)}";
+
+            var cambios = resultado.Preview
+                ? Frase(resultado.Recalculados, "cambiaría de puntaje", "cambiarían de puntaje")
+                : Frase(resultado.Recalculados, "cambió de puntaje", "cambiaron de puntaje");
+            var iguales = resultado.Preview
+                ? Frase(resultado.SinCambios, "quedaría igual", "quedarían igual")
+                : Frase(resultado.SinCambios, "quedó igual", "quedaron igual");
+            var fallidos = resultado.Fallidos > 0 ? $", {Frase(resultado.Fallidos, "no se pudo calcular", "no se pudieron calcular")}" : "";
+            var cifras = $"{Frase(resultado.Examinados, "cliente revisado", "clientes revisados")}: {cambios}, {iguales}{fallidos}.";
+            var cierre = resultado.Preview ? " Todavía no se guardó nada." : "";
 
             if (resultado.Fallidos > 0 && resultado.Recalculados + resultado.SinCambios == 0)
-                return ("error", $"{nombre} sin éxito: no se pudo procesar ningún cliente. {cifras}{interrumpido} Podés volver a intentarlo.");
+                return ("error", $"No se pudo calcular ningún puntaje. {cifras} Probá de nuevo.");
 
             if (resultado.Fallidos > 0 || resultado.Interrumpido)
-                return ("warning", $"{nombre} incomplet{(resultado.Preview ? "a" : "o")}: {cifras}{interrumpido}");
+                return ("warning", $"{(resultado.Interrumpido ? "Se cortó antes de revisar a todos los clientes." : "Faltaron clientes.")} {cifras}{cierre}");
 
-            return ("success", $"{nombre} completad{(resultado.Preview ? "a" : "o")}: {cifras}");
+            var inicio = !resultado.Preview ? "Listo, los puntajes están al día."
+                : resultado.Recalculados == 0 ? "No hay puntajes para cambiar."
+                : "Así quedaría.";
+            return ("success", $"{inicio} {cifras}{cierre}");
         }
 
         // POST: Mantenimiento/RecalcularScoringGlobal
@@ -87,7 +97,7 @@ namespace TheBuryProject.Controllers
             catch (System.Exception ex)
             {
                 _logger.LogError(ex, "Error al ejecutar el recálculo global de scoring (preview={Preview})", preview);
-                TempData["Error"] = "Error al ejecutar el recálculo global de scoring.";
+                TempData["Error"] = preview ? "No se pudo ver qué cambiaría. Probá de nuevo." : "No se pudieron aplicar los puntajes. Probá de nuevo.";
                 return RedirectToAction(nameof(ScoringGlobal));
             }
         }

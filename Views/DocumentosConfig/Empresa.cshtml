@@ -1,109 +1,131 @@
+@using TheBuryProject.Models.Entities
 @model TheBuryProject.Services.Interfaces.EmpresaInput
 @{
-    ViewData["Title"] = "Datos de la empresa";
-    ViewData["DocTab"] = "empresa";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Datos de la empresa";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["DocSeccion"] = "Empresa";
+    var enComprobantes = new[] { Model.NombreComercial, Model.DomicilioCompleto, Model.CondicionFiscalClientePorDefecto }.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <partial name="_DocEyebrow" />
-        <h1 class="doc-title">@ViewData["Title"]</h1>
-        <p class="doc-sub">Datos de la empresa que aparecen en los contratos, pagarés y demás documentos (variables <span class="doc-mono">{{empresa.nombre}}</span>, <span class="doc-mono">{{empresa.cuit}}</span>, etc.). Los documentos ya emitidos no cambian.</p>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page" data-doc-page="empresa">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+    <partial name="_Secciones" />
 
-    <partial name="_Flash" />
+    <form method="post" asp-action="Empresa" class="cfg-formulario" data-cfg-form data-prevent-double-submit
+          data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
-    <form method="post" asp-action="Empresa" class="doc-form">
-        @Html.AntiForgeryToken()
-
-        <section class="doc-card">
-            <h2>Empresa</h2>
-            <div class="doc-grid-2">
-                <div class="doc-field">
+        <section class="erp-seccion" aria-labelledby="empresa-datos">
+            <h2 id="empresa-datos" class="erp-seccion__titulo">Quién vende</h2>
+            <p class="cfg-intro">Salen en contratos, pagarés, recibos y presupuestos. Los ya emitidos no cambian.</p>
+            <div class="erp-campos">
+                <div class="erp-campo erp-campo--ancho">
                     <label asp-for="Nombre">Nombre o razón social</label>
-                    <input asp-for="Nombre" class="doc-input" maxlength="200" required />
+                    <input asp-for="Nombre" class="input-erp" maxlength="200" required data-cfg-validar aria-describedby="Nombre-error" />
+                    <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
                 </div>
-                <div class="doc-field">
+                <div class="erp-campo">
                     <label asp-for="Cuit">CUIT</label>
-                    <input asp-for="Cuit" class="doc-input doc-mono" maxlength="20" inputmode="numeric" placeholder="30-12345678-9" />
+                    <input asp-for="Cuit" class="input-erp" maxlength="20" inputmode="numeric" pattern="\s*[.\-]*(\d[.\-]*){11}\s*" data-cfg-validar
+                           data-msg-formato="El CUIT tiene 11 números." aria-describedby="Cuit-error" />
+                    <span asp-validation-for="Cuit" id="Cuit-error" class="erp-campo__error"></span>
                 </div>
-            </div>
-            <div class="doc-grid-2 doc-mt-md">
-                <div class="doc-field">
+                <div class="erp-campo">
+                    <label asp-for="Dni">DNI, si firma una persona</label>
+                    <input asp-for="Dni" class="input-erp" maxlength="20" inputmode="numeric" pattern="\s*[.\-]*(\d[.\-]*){7,8}\s*" data-cfg-validar
+                           data-msg-formato="El DNI tiene 7 u 8 números." aria-describedby="Dni-error" />
+                    <span asp-validation-for="Dni" id="Dni-error" class="erp-campo__error"></span>
+                </div>
+                <div class="erp-campo erp-campo--ancho">
                     <label asp-for="Domicilio">Domicilio</label>
-                    <input asp-for="Domicilio" class="doc-input" maxlength="300" required />
+                    <input asp-for="Domicilio" class="input-erp" maxlength="300" required data-cfg-validar aria-describedby="Domicilio-error" />
+                    <span asp-validation-for="Domicilio" id="Domicilio-error" class="erp-campo__error"></span>
                 </div>
-                <div class="doc-field">
-                    <label asp-for="Dni">DNI (si firma una persona física)</label>
-                    <input asp-for="Dni" class="doc-input doc-mono" maxlength="20" inputmode="numeric" />
+                <div class="erp-campo">
+                    <label asp-for="Ciudad">Ciudad donde se firma</label>
+                    <input asp-for="Ciudad" class="input-erp" maxlength="120" required data-cfg-validar aria-describedby="Ciudad-error" />
+                    <span asp-validation-for="Ciudad" id="Ciudad-error" class="erp-campo__error"></span>
                 </div>
-            </div>
-            <div class="doc-grid-3 doc-mt-md">
-                <div class="doc-field">
-                    <label asp-for="Ciudad">Ciudad de firma</label>
-                    <input asp-for="Ciudad" class="doc-input" maxlength="120" required />
-                </div>
-                <div class="doc-field">
-                    <label asp-for="Jurisdiccion">Jurisdicción</label>
-                    <input asp-for="Jurisdiccion" class="doc-input" maxlength="200" required />
-                </div>
-                <div class="doc-field">
-                    <label>Interés por mora</label>
-                    <input type="text" value="Según punitorios vigentes" class="doc-input" readonly tabindex="-1" aria-describedby="interes-mora-ayuda" />
-                    <p id="interes-mora-ayuda" class="doc-hint doc-mt-xs">Contratos y pagarés toman el interés de <a href="@Url.Action("CreditoPersonal", "ConfiguracionPago")">Configuración → Punitorios</a> (puede ser 0 %); no se edita acá.</p>
+                <div class="erp-campo erp-campo--ancho">
+                    <label asp-for="Jurisdiccion">Jurisdicción (los tribunales, en caso de reclamo)</label>
+                    <input asp-for="Jurisdiccion" class="input-erp" maxlength="200" required data-cfg-validar aria-describedby="Jurisdiccion-error" />
+                    <span asp-validation-for="Jurisdiccion" id="Jurisdiccion-error" class="erp-campo__error"></span>
                 </div>
             </div>
         </section>
 
-        <section class="doc-card">
-            <h2>Presentación en los comprobantes</h2>
-            <p class="doc-hint">Textos que usan el presupuesto, el pagaré, el contrato y el recibo. Si se dejan vacíos se usan los datos de arriba.</p>
-            <div class="doc-grid-3">
-                <div class="doc-field">
-                    <label asp-for="NombreComercial">Nombre comercial</label>
-                    <input asp-for="NombreComercial" class="doc-input" maxlength="200" />
-                </div>
-                <div class="doc-field">
-                    <label asp-for="DomicilioCompleto">Domicilio completo (contrato)</label>
-                    <input asp-for="DomicilioCompleto" class="doc-input" maxlength="300" />
-                </div>
-                <div class="doc-field">
-                    <label asp-for="CondicionFiscalClientePorDefecto">Condición fiscal del cliente</label>
-                    <input asp-for="CondicionFiscalClientePorDefecto" class="doc-input" maxlength="60" placeholder="Consumidor Final" />
-                </div>
-            </div>
-        </section>
-
-        <section class="doc-card">
-            <h2>Vencimiento del pagaré</h2>
-            <p class="doc-hint">El sistema no asume ninguna regla: mientras no se defina, el pagaré sale con la línea en blanco para completar a mano.</p>
-            <div class="doc-grid-2">
-                <div class="doc-field">
-                    <label asp-for="PagareVencimientoModo">Cómo se determina</label>
-                    <select asp-for="PagareVencimientoModo" class="doc-input">
-                        <option value="">@TheBuryProject.Models.Entities.PagareVencimientoModos.Etiqueta(null)</option>
-                        @foreach (var modo in TheBuryProject.Models.Entities.PagareVencimientoModos.Todos)
+        <section class="erp-seccion" aria-labelledby="empresa-pagare">
+            <h2 id="empresa-pagare" class="erp-seccion__titulo">Pagarés y contratos</h2>
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="PagareVencimientoModo">El pagaré vence</label>
+                    <select asp-for="PagareVencimientoModo" class="select-erp" aria-describedby="PagareVencimientoModo-error">
+                        <option value="">Sin fecha: se completa a mano</option>
+                        @foreach (var modo in PagareVencimientoModos.Todos)
                         {
-                            <option value="@modo">@TheBuryProject.Models.Entities.PagareVencimientoModos.Etiqueta(modo)</option>
+                            var texto = modo switch
+                            {
+                                PagareVencimientoModos.PrimeraCuota => "Con la primera cuota",
+                                PagareVencimientoModos.UltimaCuota => "Con la última cuota",
+                                PagareVencimientoModos.DiasDesdeOperacion => "Días después de la operación",
+                                _ => PagareVencimientoModos.Etiqueta(modo)
+                            };
+                            <option value="@modo">@texto</option>
                         }
                     </select>
+                    <span asp-validation-for="PagareVencimientoModo" id="PagareVencimientoModo-error" class="erp-campo__error"></span>
                 </div>
-                <div class="doc-field">
-                    <label asp-for="PagareVencimientoDias">Días desde la operación</label>
-                    <input asp-for="PagareVencimientoDias" type="number" min="1" max="3650" class="doc-input" />
+                <div class="erp-campo" data-doc-si="PagareVencimientoModo" data-doc-si-valor="@PagareVencimientoModos.DiasDesdeOperacion">
+                    <label asp-for="PagareVencimientoDias">Cuántos días</label>
+                    <div class="cfg-afijo cfg-afijo--suf">
+                        <input asp-for="PagareVencimientoDias" type="number" inputmode="numeric" step="1" min="1" max="3650" required class="input-erp" data-cfg-validar
+                               data-msg-minimo="Ingresá al menos 1 día." data-msg-maximo="Ingresá 3650 días como máximo." aria-describedby="PagareVencimientoDias-error" />
+                        <span aria-hidden="true">días</span>
+                    </div>
+                    <span asp-validation-for="PagareVencimientoDias" id="PagareVencimientoDias-error" class="erp-campo__error"></span>
                 </div>
             </div>
+            <p id="interes-mora-ayuda" class="erp-campo__ayuda doc-separado">El interés por mora no se carga acá: sale de <a href="@Url.Action("CreditoPersonal", "ConfiguracionPago")" class="erp-enlace">Crédito personal</a>.</p>
         </section>
 
-        <div class="doc-actions">
-            <button type="submit" class="doc-btn doc-btn-primary">
-                <span class="material-symbols-outlined" aria-hidden="true">save</span>Guardar
-            </button>
-        </div>
+        <details class="erp-seccion">
+            <summary>
+                Otra forma de mostrar estos datos
+                <span class="erp-seccion__resumen">@(enComprobantes.Count == 0 ? "Se usan los de arriba" : string.Join(" · ", enComprobantes))</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <p class="erp-campo__ayuda">Lo que dejes vacío sale con los datos de arriba.</p>
+                <div class="erp-campos doc-separado">
+                    <div class="erp-campo">
+                        <label asp-for="NombreComercial">Nombre comercial</label>
+                        <input asp-for="NombreComercial" class="input-erp" maxlength="200" aria-describedby="NombreComercial-error" />
+                        <span asp-validation-for="NombreComercial" id="NombreComercial-error" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="CondicionFiscalClientePorDefecto">Condición fiscal del cliente</label>
+                        <input asp-for="CondicionFiscalClientePorDefecto" class="input-erp" maxlength="60" placeholder="Consumidor Final" aria-describedby="CondicionFiscalClientePorDefecto-error" />
+                        <span asp-validation-for="CondicionFiscalClientePorDefecto" id="CondicionFiscalClientePorDefecto-error" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo erp-campo--ancho">
+                        <label asp-for="DomicilioCompleto">Domicilio completo, para el contrato</label>
+                        <input asp-for="DomicilioCompleto" class="input-erp" maxlength="300" aria-describedby="DomicilioCompleto-error" />
+                        <span asp-validation-for="DomicilioCompleto" id="DomicilioCompleto-error" class="erp-campo__error"></span>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar datos"' />
     </form>
 </div>
+
+@section Scripts {
+    <script src="~/js/documentos-config.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+}

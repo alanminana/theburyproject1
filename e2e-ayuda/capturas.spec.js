@@ -30,8 +30,8 @@ const CAPTURAS = [
     {
         archivo: 'moneda/actualizar-cotizacion/pantalla',
         url: '/ConfiguracionMoneda',
-        listo: '#manual-titulo',
-        origen: ['Views/ConfiguracionMoneda/Index_tw.cshtml', 'Views/Shared/Components/DolarCotizacion/Encabezado.cshtml'],
+        listo: '#vigente-titulo',
+        origen: ['Views/ConfiguracionMoneda/_DolarHoy.cshtml', 'Views/Shared/Components/DolarCotizacion/Encabezado.cshtml'],
     },
 ];
 

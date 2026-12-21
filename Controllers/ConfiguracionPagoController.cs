@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -78,7 +79,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener configuracion global de pagos");
-                TempData["Error"] = "Error al cargar la configuracion global de pagos";
+                TempData["Error"] = "No se pudieron cargar los medios de pago. Volvé a intentarlo.";
                 return View("MediosPago_tw", new ConfiguracionPagoGlobalAdminViewModel());
             }
         }
@@ -132,6 +133,23 @@ namespace TheBuryProject.Controllers
                     || (tarjetaId.HasValue && m.Tarjetas.Any(t => t.Id == tarjetaId.Value))));
         }
 
+        /// <summary>
+        /// El servidor rechazó una alta o edición: vuelve al mismo medio y deja lo escrito en <c>TempData["MediosBorrador"]</c>
+        /// (JSON: dialogo, error, campos) para que la pantalla reabra ese diálogo sin que haya que cargarlo de nuevo.
+        /// Los campos salen de ModelState porque conservan el texto tal como se escribió, aunque no haya podido convertirse.
+        /// </summary>
+        private IActionResult MediosPagoRechazado(string dialogo, string error, int medioId = 0)
+        {
+            TempData["MediosBorrador"] = JsonSerializer.Serialize(new
+            {
+                dialogo,
+                error,
+                campos = ModelState.Where(e => e.Value?.AttemptedValue != null).ToDictionary(e => e.Key, e => e.Value!.AttemptedValue)
+            });
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(MediosPago), medioId > 0 ? new { medioId } : null);
+        }
+
         private IActionResult ChequeSoloSuperAdmin(int medioId = 0)
         {
             TempData["Error"] = "El medio Cheque (sus planes y tarjetas) solo lo administra un SuperAdmin.";
@@ -148,8 +166,7 @@ namespace TheBuryProject.Controllers
 
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = ObtenerPrimerErrorModelState("No se pudo crear la tarjeta.");
-                return RedirectToAction(nameof(MediosPago));
+                return MediosPagoRechazado("tarjeta", ObtenerPrimerErrorModelState("No se pudo crear la tarjeta."), tarjeta.ConfiguracionPagoId);
             }
 
             try
@@ -160,7 +177,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Error al crear tarjeta global");
-                TempData["Error"] = ex.Message;
+                return MediosPagoRechazado("tarjeta", ex.Message, tarjeta.ConfiguracionPagoId);
             }
 
             return RedirectToAction(nameof(MediosPago), new { medioId = tarjeta.ConfiguracionPagoId });
@@ -176,8 +193,7 @@ namespace TheBuryProject.Controllers
 
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = ObtenerPrimerErrorModelState("No se pudo editar la tarjeta.");
-                return RedirectToAction(nameof(MediosPago));
+                return MediosPagoRechazado("tarjeta", ObtenerPrimerErrorModelState("No se pudo editar la tarjeta."), tarjeta.ConfiguracionPagoId);
             }
 
             try
@@ -190,7 +206,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Error al editar tarjeta global {TarjetaId}", id);
-                TempData["Error"] = ex.Message;
+                return MediosPagoRechazado("tarjeta", ex.Message, tarjeta.ConfiguracionPagoId);
             }
 
             return RedirectToAction(nameof(MediosPago), new { medioId = tarjeta.ConfiguracionPagoId });
@@ -230,19 +246,18 @@ namespace TheBuryProject.Controllers
 
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = ObtenerPrimerErrorModelState("No se pudo crear el plan global.");
-                return RedirectToAction(nameof(MediosPago));
+                return MediosPagoRechazado("plan", ObtenerPrimerErrorModelState("No se pudo crear el plan."), plan.ConfiguracionPagoId);
             }
 
             try
             {
                 await _configuracionPagoGlobalAdminService.CrearPlanGlobalAsync(plan);
-                TempData["Success"] = "Plan global creado correctamente.";
+                TempData["Success"] = "Plan creado correctamente.";
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Error al crear plan global de pago");
-                TempData["Error"] = ex.Message;
+                return MediosPagoRechazado("plan", ex.Message, plan.ConfiguracionPagoId);
             }
 
             return RedirectToAction(nameof(MediosPago), new { medioId = plan.ConfiguracionPagoId });
@@ -258,21 +273,20 @@ namespace TheBuryProject.Controllers
 
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = ObtenerPrimerErrorModelState("No se pudo editar el plan global.");
-                return RedirectToAction(nameof(MediosPago));
+                return MediosPagoRechazado("plan", ObtenerPrimerErrorModelState("No se pudo editar el plan."), plan.ConfiguracionPagoId);
             }
 
             try
             {
                 var resultado = await _configuracionPagoGlobalAdminService.ActualizarPlanGlobalAsync(id, plan);
                 TempData[resultado == null ? "Error" : "Success"] = resultado == null
-                    ? "Plan global no encontrado."
-                    : "Plan global actualizado correctamente.";
+                    ? "Plan no encontrado."
+                    : "Plan actualizado correctamente.";
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Error al editar plan global de pago {PlanId}", id);
-                TempData["Error"] = ex.Message;
+                return MediosPagoRechazado("plan", ex.Message, plan.ConfiguracionPagoId);
             }
 
             return RedirectToAction(nameof(MediosPago), new { medioId = plan.ConfiguracionPagoId });
@@ -309,8 +323,7 @@ namespace TheBuryProject.Controllers
         {
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = ObtenerPrimerErrorModelState("No se pudo crear el método de pago.");
-                return RedirectToAction(nameof(MediosPago));
+                return MediosPagoRechazado("medio", ObtenerPrimerErrorModelState("No se pudo crear el medio de pago."));
             }
 
             // H-15: el medio Cheque solo lo habilita un SuperAdmin y nace SIEMPRE inactivo (hasta resolver la decisión pendiente de
@@ -333,15 +346,14 @@ namespace TheBuryProject.Controllers
                 };
                 var resultado = await _configuracionPagoService.CreateAsync(vm);
                 TempData["Success"] = esCheque
-                    ? "Medio Cheque creado INACTIVO. Un SuperAdmin debe activarlo para que aparezca en las ventas."
-                    : "Método de pago creado correctamente.";
+                    ? "El medio Cheque se creó desactivado. Un SuperAdmin tiene que activarlo para que aparezca en las ventas."
+                    : "Medio de pago creado correctamente.";
                 return RedirectToAction(nameof(MediosPago), new { medioId = resultado.Id });
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Error al crear método de pago global");
-                TempData["Error"] = ex.Message;
-                return RedirectToAction(nameof(MediosPago));
+                return MediosPagoRechazado("medio", ex.Message);
             }
         }
 
@@ -352,8 +364,7 @@ namespace TheBuryProject.Controllers
         {
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = ObtenerPrimerErrorModelState("No se pudo guardar el método de pago.");
-                return RedirectToAction(nameof(MediosPago), new { medioId = id });
+                return MediosPagoRechazado("medio", ObtenerPrimerErrorModelState("No se pudo guardar el medio de pago."), id);
             }
 
             var medioActual = await _configuracionPagoService.GetByIdAsync(id);
@@ -367,13 +378,13 @@ namespace TheBuryProject.Controllers
             {
                 var actualizado = await _configuracionPagoGlobalAdminService.EditarMedioPagoAsync(id, command);
                 TempData[actualizado ? "Success" : "Error"] = actualizado
-                    ? "Método de pago actualizado correctamente."
-                    : "Método de pago no encontrado.";
+                    ? "Medio de pago actualizado correctamente."
+                    : "Medio de pago no encontrado.";
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Error al editar método de pago {MedioId}", id);
-                TempData["Error"] = ex.Message;
+                return MediosPagoRechazado("medio", ex.Message, id);
             }
 
             return RedirectToAction(nameof(MediosPago), new { medioId = id });
@@ -391,8 +402,8 @@ namespace TheBuryProject.Controllers
             {
                 var eliminado = await _configuracionPagoGlobalAdminService.EliminarMedioPagoAsync(id);
                 TempData[eliminado ? "Success" : "Error"] = eliminado
-                    ? "Método de pago eliminado correctamente."
-                    : "Método de pago no encontrado.";
+                    ? "Medio de pago eliminado correctamente."
+                    : "Medio de pago no encontrado.";
             }
             catch (Exception ex)
             {
@@ -415,8 +426,8 @@ namespace TheBuryProject.Controllers
             {
                 var actualizado = await _configuracionPagoGlobalAdminService.CambiarEstadoPlanGlobalAsync(id, activo);
                 TempData[actualizado ? "Success" : "Error"] = actualizado
-                    ? (activo ? "Cuota activada correctamente." : "Cuota quitada correctamente.")
-                    : "Plan global no encontrado.";
+                    ? (activo ? "Plan activado correctamente." : "Plan quitado correctamente.")
+                    : "Plan no encontrado.";
             }
             catch (Exception ex)
             {
@@ -609,7 +620,7 @@ namespace TheBuryProject.Controllers
                 if (sf.RatioVerdeMax >= sf.RatioAmarilloMax)
                     ModelState.AddModelError(
                         "SemaforoFinanciero.RatioAmarilloMax",
-                        "El ratio máximo amarillo debe ser mayor al ratio máximo verde.");
+                        "El porcentaje del amarillo tiene que ser mayor que el del verde.");
             }
 
             config.Perfiles = (config.Perfiles ?? new List<PerfilCreditoViewModel>())
@@ -671,7 +682,7 @@ namespace TheBuryProject.Controllers
                 var cuotasEnviadas = config.CuotasCreditoPersonal.Select(c => c.CantidadCuotas).ToList();
                 var duplicadasCuotas = cuotasEnviadas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
                 if (duplicadasCuotas.Any())
-                    ModelState.AddModelError(nameof(config.CuotasCreditoPersonal), $"Cantidades de cuotas duplicadas: {string.Join(", ", duplicadasCuotas)}.");
+                    ModelState.AddModelError(nameof(config.CuotasCreditoPersonal), $"Hay más de un plan con la misma cantidad de cuotas: {string.Join(", ", duplicadasCuotas)}.");
 
                 var fueraDeRangoCuotas = cuotasEnviadas.Where(c => c < 1 || c > 120).ToList();
                 if (fueraDeRangoCuotas.Any())
@@ -920,8 +931,8 @@ namespace TheBuryProject.Controllers
                     await _configuracionPunitorioService.CrearNuevaVersionAsync(comando);
 
                     TempData["Success"] = form.Moneda == ModalidadCredito.Dolares
-                        ? "Nueva versión de punitorios para créditos en dólares creada correctamente."
-                        : "Nueva versión de punitorios creada correctamente.";
+                        ? "Se guardó el nuevo recargo por atraso de los créditos en dólares."
+                        : "Se guardó el nuevo recargo por atraso.";
 
                     var safeReturnUrl = Url.GetSafeReturnUrl(returnUrl);
                     var destino = string.IsNullOrWhiteSpace(safeReturnUrl)
@@ -1269,13 +1280,23 @@ namespace TheBuryProject.Controllers
                 ModelState.AddModelError(nameof(config.LimitesPorPuntaje), $"Puntajes duplicados: {string.Join(", ", duplicados)}.");
 
             if (puntajes.Count != puntajesEsperados.Length || puntajesEsperados.Except(puntajes).Any())
-                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "La configuracion debe contener exactamente los puntajes del 0 al 5.");
+                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Tienen que estar los puntajes del 0 al 5, una vez cada uno.");
 
             if (config.LimitesPorPuntaje.Any(i => i.LimiteMonto < 0))
-                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los limites no pueden ser negativos.");
+                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los límites no pueden ser negativos.");
 
             if (config.LimitesPorPuntaje.Any(i => i.LimiteMonto != decimal.Truncate(i.LimiteMonto)))
-                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los limites por puntaje deben cargarse como numeros enteros.");
+                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los límites por puntaje van en números enteros.");
+
+            // Misma regla que aplica el servicio al guardar los límites. Los planes se guardan antes: sin este control, la pantalla
+            // decía «No se guardaron los cambios» con los planes ya guardados.
+            var activos = config.LimitesPorPuntaje.Where(i => i.Activo).OrderBy(i => i.Puntaje).ToList();
+            for (var k = 1; k < activos.Count; k++)
+            {
+                if (activos[k].LimiteMonto < activos[k - 1].LimiteMonto)
+                    ModelState.AddModelError(nameof(config.LimitesPorPuntaje),
+                        $"El límite del puntaje {activos[k].Puntaje} no puede ser menor que el del puntaje {activos[k - 1].Puntaje}.");
+            }
         }
 
         #endregion

@@ -1,0 +1,71 @@
+@using System.Globalization
+@model TheBuryProject.Services.Moneda.CapacidadAuditoria?
+@* Dato técnico para decidir si los precios cambian solos: cerrado, salvo que el espacio no alcance para un año. La explicación de la
+   estimación está en la ayuda (guía automatica-y-vuelto). *@
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    string Numero(long valor) => valor.ToString("N0", cultura);
+    // Menos de 1 MB se informa en KB: «0 MB» escondía el dato.
+    string Tamanio(double mb) => mb >= 1024 ? (mb / 1024).ToString("0.##", cultura) + " GB"
+        : mb >= 1 ? mb.ToString("0.##", cultura) + " MB"
+        : (mb * 1024).ToString("0.#", cultura) + " KB";
+    string Kb(long? kb) => kb is { } v ? Tamanio(v / 1024d) : "No disponible";
+    var menosDeUnAnio = Model?.AplicacionesQueEntran is < 365;
+}
+
+<details class="erp-seccion" open="@menosDeUnAnio" data-capacidad-plegable>
+    <summary>
+        Datos técnicos
+        <span class="erp-seccion__resumen">@(menosDeUnAnio ? "Queda poco espacio en la base" : "Espacio de la base")</span>
+    </summary>
+    <div class="erp-seccion__cuerpo dolar-tecnicos">
+        @if (Model is null)
+        {
+            <p data-capacidad="no-disponible">No se pudo consultar el tamaño de la base.</p>
+        }
+        else
+        {
+            var d = Model.Datos;
+            @if (menosDeUnAnio)
+            {
+                <div class="alert-erp alert-erp-warning" data-capacidad-alerta>
+                    <span class="material-symbols-outlined" aria-hidden="true">database</span>
+                    <p>Si los precios cambian una vez por día, el espacio disponible alcanza para menos de un año. Revisalo antes de elegir que cambien solos.</p>
+                </div>
+            }
+            <p>Cada vez que los precios cambian por el dólar se guarda el detalle de cada importe. Esto es lo que ocupa:</p>
+            <dl class="erp-datos" data-capacidad="disponible">
+                <div>
+                    <dt>Productos</dt>
+                    <dd>@Numero(d.Productos)</dd>
+                    <dd class="dolar-nota">Hasta @Numero(d.ImportesPorAplicacion) importes por cambio, con listas, envío y armado</dd>
+                </div>
+                <div>
+                    <dt>Ocupa cada cambio</dt>
+                    <dd>@Tamanio(Model.MbPorAplicacion)</dd>
+                    <dd class="dolar-nota">@Model.BytesPorImporte.ToString("0", cultura) bytes por importe, @(Model.BytesMedidosEnEstaBase ? "medidos en esta base" : "según la medición de referencia")</dd>
+                </div>
+                <div>
+                    <dt>Ocupa en un año</dt>
+                    <dd>@Tamanio(Model.GbPorAnio(365) * 1024)</dd>
+                    <dd class="dolar-nota">Con un cambio por día. Con uno por semana, @Tamanio(Model.GbPorAnio(52) * 1024)</dd>
+                </div>
+                <div>
+                    <dt>Usa la base hoy</dt>
+                    <dd>@Kb(d.UsadoKb)</dd>
+                    <dd class="dolar-nota">@(d.Express ? $"SQL Server Express: hasta {Kb(Model.LimiteEdicionKb)} por base. " : "")Disco libre: @Kb(d.DiscoLibreKb)</dd>
+                </div>
+                <div>
+                    <dt>Espacio disponible</dt>
+                    <dd>@Kb(Model.MargenKb)</dd>
+                    <dd class="dolar-nota">@(Model.LimitaPor is { } motivo ? $"Según {motivo}" : "Sin un límite que se pueda consultar")</dd>
+                </div>
+                <div>
+                    <dt>Cambios que entran</dt>
+                    <dd>@(Model.AplicacionesQueEntran is { } caben ? Numero(caben) : "No se puede estimar")</dd>
+                    <dd class="dolar-nota">Si no crece el resto de la base</dd>
+                </div>
+            </dl>
+        }
+    </div>
+</details>

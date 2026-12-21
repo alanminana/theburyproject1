@@ -1,4 +1,5 @@
-/* dolar-cotizacion.css — tarjeta de cotizaciones (Dashboard y Configuración → Moneda y cotizaciones). */
+/* dolar-cotizacion.css — tarjeta de cotizaciones del Dashboard, Configuración → Dólar (al final, sobre erp-legible.css) y las
+   pantallas de conversión, precios en dólares y diferencias de cambio. */
 
 .dolar-card { container-type: inline-size; container-name: dolar; }
 
@@ -82,21 +83,15 @@
     color: var(--pal-warning-400);
 }
 
-/* ── Pantalla de configuración ─────────────────────────────────────────── */
+/* ── Conversión, precios en dólares y diferencias de cambio ────────────── */
 
 .moneda-columnas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (min-width: 1100px) { .moneda-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .moneda-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 640px) { .moneda-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.moneda-campo-ancho { grid-column: 1 / -1; }
-/* Filtro en línea del historial: rótulo, selector y botón en una fila. */
-.moneda-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.moneda-filtro > label { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
-.moneda-filtro .moneda-input { width: auto; }
-
 .moneda-campo { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.moneda-campo > label, .moneda-grupo > legend { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
+.moneda-campo > label { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
 .moneda-input {
     width: 100%;
     min-height: 2.75rem;
@@ -114,58 +109,18 @@
 .moneda-opcion { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
 .moneda-opcion input { width: 1.125rem; height: 1.125rem; flex: none; accent-color: var(--pal-accent); }
 
-/* Secciones plegables de la pantalla: <details> nativo, sin JS; el marcador va junto al rótulo (patrón de
-   .cierre-conteo en caja-module.css). */
-.moneda-plegable > summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: 2.75rem;
-    cursor: pointer;
-    list-style: none;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--pal-neutral-100);
-}
-.moneda-plegable > summary::-webkit-details-marker { display: none; }
-.moneda-plegable > summary::before {
-    content: "expand_more";
-    content: "expand_more" / "";
-    font-family: "Material Symbols Outlined";
-    font-size: 1.25rem;
-    font-weight: normal;
-    line-height: 1;
-    color: var(--pal-neutral-400);
-    rotate: -90deg;
-}
-.moneda-plegable[open] > summary::before { rotate: 0deg; }
-.moneda-plegable > summary:hover { color: var(--pal-white); }
-.moneda-plegable > summary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 3px; }
-@media (prefers-reduced-motion: no-preference) { .moneda-plegable > summary::before { transition: rotate 0.15s; } }
-
-/* La fecha de fin solo aplica a «Hasta una fecha y hora»; con :has() no hace falta JS. Sin soporte queda visible y el
-   servidor la ignora. */
-.moneda-manual:has(#vigencia-indefinida:checked) [data-vigente-hasta] { display: none; }
-
 .moneda-tabla { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8125rem; }
 .moneda-tabla th { padding: 0.5rem 0.75rem; font-size: 0.75rem; text-transform: uppercase; color: var(--pal-neutral-400); }
 .moneda-tabla td { padding: 0.625rem 0.75rem; border-block-start: 1px solid var(--pal-neutral-800); vertical-align: top; color: var(--pal-neutral-200, #e5e5e5); }
 .moneda-tabla .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .moneda-tabla .motivo { max-width: 22rem; overflow-wrap: anywhere; }
 
-/* ── Dolarización ──────────────────────────────────────────────────────── */
-
 .moneda-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem 1.25rem; margin-block-start: 0.75rem; }
 .moneda-resumen dt { font-size: 0.75rem; text-transform: uppercase; color: var(--pal-neutral-400); }
 .moneda-resumen dd { margin: 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; overflow-wrap: anywhere; }
 .moneda-resumen dd.moneda-ayuda { font-size: 0.75rem; font-weight: 400; color: var(--pal-neutral-400); }
 .moneda-resumen dd.moneda-identificador { font-size: 0.8125rem; font-weight: 500; }
-/* Resumen de una configuración: valores cortos, más compactos que los importes. */
-.moneda-resumen--config { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
-.moneda-resumen--config dd:not(.moneda-ayuda) { font-size: 1rem; }
 .moneda-resumen-detalle { cursor: pointer; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
-.moneda-grupo { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .moneda-editor { min-width: 0; padding: 0.875rem; border: 1px solid var(--pal-neutral-800); border-radius: 0.75rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 .moneda-editor fieldset { width: 100%; border: 0; padding: 0; margin: 0; }
 .moneda-campos:is(fieldset) { border: 0; padding: 0; margin: 0; }
@@ -182,3 +137,90 @@
 [data-diferencias-cambio] .dif-totales,
 [data-diferencias-cambio] .dif-subtotales { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 [data-diferencias-cambio] .dif-subtotales { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+
+/* ── Configuración → Dólar ─────────────────────────────────────────────── */
+/* Usa las piezas de erp-legible.css y configuracion-general.css; acá, solo lo propio de estas cuatro vistas. */
+
+.dolar-nota { display: block; font-size: var(--erp-fs-apoyo); font-weight: 400; color: var(--erp-fg-2); }
+.dolar-motivo { display: block; max-width: 34rem; overflow-wrap: anywhere; }
+
+/* Título con su estado o su acción en el mismo renglón. */
+.dolar-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.dolar-cabeza > .erp-seccion__titulo + * { margin-top: 0; }
+.dolar-cabeza + :is(p, table) { margin-block-start: .75rem; }
+
+.dolar-acciones { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+/* El valor vigente manda. El aviso va enseguida; con los dos paneles lado a lado, debajo de ambos y a todo el ancho. */
+.dolar-hoy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+
+@container (min-width: 56rem) {
+    .dolar-hoy { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
+    .dolar-aviso { grid-area: 2 / 1 / auto / -1; }
+}
+
+.dolar-vigente { display: grid; align-content: start; gap: .25rem; }
+.dolar-vigente .erp-seccion__titulo + * { margin-top: 0; }
+.dolar-vigente__valor {
+    margin-block-start: .5rem;
+    font-size: clamp(2.5rem, 1.75rem + 3vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.dolar-vigente__que { font-weight: 600; }
+.dolar-vigente .dolar-acciones { margin-block-start: 1rem; }
+.dolar-vigente__precios { margin-block-start: 1rem; padding-block-start: .875rem; border-block-start: 1px solid var(--erp-linea); }
+
+.dolar-otras__nombre { display: block; font-weight: 600; }
+.dolar-otras + .dolar-nota { margin-block-start: .75rem; }
+
+.dolar-aviso { flex-wrap: wrap; align-items: center; }
+.dolar-aviso > p { flex: 1 1 0; min-width: 14rem; }
+
+/* La última columna toma el espacio que sobra: la fecha y los importes quedan juntos. */
+.dolar-ultimos .dolar-ultimos__origen, .dolar-tabla [data-col="detalle"] { width: 100%; }
+.dolar-ultimos__nota { display: none; }
+.dolar-ultimos td:first-child, .dolar-tabla [data-col="fecha"] { white-space: nowrap; }
+
+@container (max-width: 40rem) {
+    .dolar-ultimos .dolar-ultimos__origen { display: none; }
+    .dolar-ultimos td:first-child { white-space: normal; }
+    .dolar-ultimos__nota { display: block; }
+}
+
+/* ---------- Ventanas ---------- */
+[data-dolar-vista] .erp-dialogo .erp-campos { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.dolar-opciones { min-width: 0; margin: 0; padding: 0; border: 0; }
+.dolar-opciones > legend { padding: 0; font-size: var(--erp-fs-apoyo); font-weight: 600; color: var(--erp-fg-1); }
+.dolar-opciones input[type="radio"],
+.dolar-confirmar input[type="checkbox"] { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--erp-primary); }
+.dolar-opciones__detalle { max-width: 18rem; margin-block-end: .5rem; padding-inline-start: 2rem; }
+
+/* La fecha solo aplica a «Hasta una fecha y hora»: con :has() no hace falta JS. Sin soporte queda visible y el servidor la ignora. */
+.dolar-manual:has(#vigencia-indefinida:checked) [data-vigente-hasta] { display: none; }
+
+.dolar-confirmar { padding: .25rem 1rem; background: color-mix(in srgb, var(--pal-warning-500) 10%, transparent); border: 1px solid var(--pal-warning-500); border-radius: .75rem; }
+
+/* ---------- Ajustes y precios ---------- */
+.dolar-cabeza + .cfg-reglas { margin-block-start: .25rem; }
+
+.dolar-detalle > summary { display: inline-flex; align-items: center; min-height: var(--erp-control); color: var(--erp-fg-1); cursor: pointer; }
+
+.dolar-precios { display: grid; gap: .75rem; }
+.dolar-precios__modo { font-size: var(--erp-fs-titulo); font-weight: 700; line-height: 1.3; }
+.dolar-precios__datos { max-width: 44rem; padding-block: .5rem; }
+.dolar-precios__datos dd:first-of-type { font-size: var(--erp-fs-total); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+.dolar-tecnicos { display: grid; gap: 1rem; }
+
+/* ---------- Historial ---------- */
+.dolar-historial { display: grid; gap: 1rem; }
+.dolar-tabla-region { overflow-x: auto; }
+
+/* Tarjeta de teléfono: dos datos por renglón (erp-table-cards.css); el detalle, solo si tiene algo. */
+@media (width < 640px) {
+    .dolar-tabla[data-erp-cards] > tbody > tr > td:not([data-col="detalle"], [data-card]) { flex: 1 1 50%; }
+}
+
+.dolar-paginas { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }

@@ -1,19 +1,18 @@
 // @ts-check
 /**
  * DEF-04 / DEF-23 — reglas de layout.css acotadas al encabezado de la aplicación y pestañas de Configuración
- * en una sola fila en pantallas angostas.
+ * todas a la vista en pantallas angostas.
  *
- * Sin app ni base: carga layout.css y el CSS del partial reales en una página sintética.
+ * Sin app ni base: carga las hojas reales en una página sintética.
  */
 const { test, expect } = require('playwright/test');
 const fs = require('fs');
 const path = require('path');
 
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-const ESTILO_PESTANAS = leer('Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml')
-    .match(/<style>([\s\S]*?)<\/style>/)[1].replace(/@@/g, '@');
-const PESTANAS = Array.from({ length: 12 }, (_, i) =>
-    `<a href="#" class="cfgpago-tab"${i === 7 ? ' aria-current="page"' : ''}>Sección ${i + 1}</a>`).join('');
+const ESTILO_PESTANAS = ['palette', 'theme-ml', 'modulo-tabs', 'erp-legible', 'configuracion-general'].map((h) => leer(`wwwroot/css/${h}.css`)).join('');
+const PESTANAS = ['Ventas y cobros', 'Dólar', 'Créditos y mora', 'Datos y documentos'].map((t, i) =>
+    `<a href="#" class="modulo-tab"${i === 2 ? ' aria-current="page"' : ''}>${t}</a>`).join('');
 
 const PAGINA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${leer('wwwroot/css/layout.css')}${ESTILO_PESTANAS} *{box-sizing:border-box} body{margin:0}</style></head><body>
@@ -23,7 +22,7 @@ const PAGINA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta
     <header id="pagina"><h1>Página</h1><div id="pagina-acciones" style="display:flex;flex-wrap:wrap">
       <button type="button" style="display:block;width:220px">Descargar PDF</button>
       <button type="button" style="display:block;width:220px">Imprimir</button></div></header>
-    <nav class="cfgpago-tabs" aria-label="Configuración">${PESTANAS}</nav>
+    <div class="cfg-page"><div class="modulo-barra"><nav class="modulo-tabs" aria-label="Configuración">${PESTANAS}</nav></div></div>
   </main>
 </div></body></html>`;
 
@@ -48,21 +47,22 @@ test('un encabezado de página no hereda las reglas y no desborda', async ({ pag
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test('las pestañas de Configuración ocupan una sola fila en móvil', async ({ page }) => {
-    const medidas = await page.locator('.cfgpago-tabs').evaluate((n) => ({
-        alto: n.getBoundingClientRect().height, desplaza: n.scrollWidth > n.clientWidth,
+test('los cuatro grupos de Configuración se ven enteros en móvil, sin desplazar la barra', async ({ page }) => {
+    const medidas = await page.locator('.modulo-tabs').evaluate((n) => ({
+        desplaza: n.scrollWidth > n.clientWidth,
+        filas: new Set(Array.from(n.children, (t) => Math.round(t.getBoundingClientRect().top))).size,
+        chicos: Array.from(n.children).filter((t) => t.getBoundingClientRect().height < 44 || parseFloat(getComputedStyle(t).fontSize) < 16).length,
     }));
-    expect(medidas.alto).toBeLessThan(72);
-    expect(medidas.desplaza).toBe(true);
+    expect(medidas).toEqual({ desplaza: false, filas: 2, chicos: 0 });
 });
 
 test('las pestañas miden lo mismo antes y después de que llegue la fuente de iconos', async ({ page }) => {
     // Sin la fuente, el nombre del icono se ve como texto: si ensancha la fila, modulo-tabs.js centra la pestaña equivocada.
-    await page.locator('.cfgpago-tab').evaluateAll((tabs) => tabs.forEach((t) =>
+    await page.locator('.modulo-tab').evaluateAll((tabs) => tabs.forEach((t) =>
         t.insertAdjacentHTML('afterbegin', '<span class="material-symbols-outlined" aria-hidden="true">running_with_errors</span>')));
-    const iconos = await page.locator('.cfgpago-tab .material-symbols-outlined').evaluateAll((es) =>
+    const iconos = await page.locator('.modulo-tab .material-symbols-outlined').evaluateAll((es) =>
         es.map((e) => Math.round(e.getBoundingClientRect().width - parseFloat(getComputedStyle(e).fontSize))));
-    expect(iconos).toEqual(Array(12).fill(0));
+    expect(iconos).toEqual(Array(4).fill(0));
 });
 
 const FILA_PRODUCTO = `<tr><td class="inv-col-check"><input type="checkbox" class="inv-check" aria-label="Seleccionar"></td>

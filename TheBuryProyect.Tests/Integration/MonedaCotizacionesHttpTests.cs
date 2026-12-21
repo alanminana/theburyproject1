@@ -11,7 +11,7 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Configuración → Moneda y cotizaciones: permisos, antiforgery, renderizado y carga manual por HTTP.
+/// Configuración → Dólar: permisos, antiforgery, renderizado y carga manual por HTTP.
 /// Ningún caso consulta un proveedor externo (las pruebas no ejecutan "Actualizar ahora" con permiso).
 /// </summary>
 [Collection("HttpIntegration.4")]
@@ -61,18 +61,32 @@ public class MonedaCotizacionesHttpTests : IClassFixture<CustomWebApplicationFac
         Assert.Equal(esperados.Order().ToArray(), claims);
     }
 
-    [Fact]
-    public async Task Pantalla_MuestraModoPesosYLaPestana()
+    /// <summary>Cada vista tiene su URL y dibuja solo lo suyo; un enlace viejo con filtro del historial sigue abriendo el historial.</summary>
+    [Theory]
+    [InlineData("", "hoy", "Dólar de hoy", "El blue es solo informativo")]
+    [InlineData("?tab=hoy", "hoy", "Dólar de hoy", "El sistema usa este dólar")]
+    [InlineData("?tab=inexistente", "hoy", "Dólar de hoy", "El sistema usa este dólar")]
+    [InlineData("?tab=ajustes", "ajustes", "Ajustes del dólar", "Actualización automática")]
+    [InlineData("?tab=precios", "precios", "Precios en dólares", "Los precios están en pesos")]
+    [InlineData("?tab=historial", "historial", "Historial del dólar", "Consultas a la fuente")]
+    [InlineData("?tipo=Blue", "historial", "Historial del dólar", "Consultas a la fuente")]
+    public async Task Pantalla_CadaVistaDibujaSoloLoSuyo(string query, string vista, string titulo, string texto)
     {
         using var client = _factory.CreateClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/ConfiguracionMoneda"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/ConfiguracionMoneda" + query));
 
-        Assert.Contains("Moneda y cotizaciones", html);
-        Assert.Contains("Modo pesos", html);
-        Assert.Contains("Solo informativo", html);
-        Assert.Contains("Cotización efectiva del ERP", html);
-        Assert.DoesNotContain("No se pudieron cargar las cotizaciones", html);
+        Assert.Matches($"<h1[^>]*>{titulo}</h1>", html);
+        Assert.Contains($"data-dolar-vista=\"{vista}\"", html);
+        Assert.Contains(texto, html);
+        foreach (var (marca, propia) in new[]
+                 {
+                     ("data-dolar-situacion", "hoy"), ("data-config-resumen", "ajustes"),
+                     ("data-moneda-modo", "precios"), ("data-moneda-consultas", "historial")
+                 })
+            Assert.Equal(propia == vista, html.Contains(marca));
+        // Ninguna ventana se abre sola al entrar.
+        Assert.DoesNotContain("data-dialogo-al-cargar", html);
     }
 
     [Fact]

@@ -18,7 +18,7 @@
     }
     @if (Model.SubPestanas.Count > 0)
     {
-        <nav class="modulo-subtabs" aria-label="Vistas de la sección" data-modulo-tabs>
+        <nav class="modulo-subtabs" aria-label="Vistas de la sección" data-modulo-tabs data-ayuda-ancla="modulo-vistas">
             @foreach (var p in Model.SubPestanas)
             {
                 <a class="modulo-subtab" data-modulo-tab="@p.Clave" aria-current="@(p.Activa ? "page" : null)"

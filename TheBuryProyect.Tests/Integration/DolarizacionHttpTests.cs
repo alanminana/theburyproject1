@@ -61,8 +61,8 @@ public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationF
     {
         using var client = _factory.CreateClient();
 
-        var configuracion = await TextoAsync(client, "/ConfiguracionMoneda");
-        Assert.Contains("Dolarización de precios y costos", configuracion);
+        var configuracion = await TextoAsync(client, "/ConfiguracionMoneda?tab=precios");
+        Assert.Contains("Los precios están en pesos", configuracion);
         Assert.DoesNotContain("no está autorizada para operar en dólares", configuracion);
 
         var vista = await TextoAsync(client, "/ConversionMoneda/VistaPrevia?tipo=Activacion");

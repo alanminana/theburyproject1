@@ -60,10 +60,11 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
 
         var form = await LeerFormularioAsync(client);
 
-        foreach (var campo in new[] { "TasaMoraBase", "DiasGracia", "HoraEjecucionDiaria", "PuntosMaximosARestar",
+        foreach (var campo in new[] { "ProcesoAutomaticoActivo", "ActualizarMoraAutomaticamente", "CambiarEstadoCuotaAuto", "HoraEjecucionDiaria",
+                                      "DiasGracia", "DiasGraciaIncumplimientoAcuerdo", "DiasAntesAlertaPreventiva", "ImpactarScorePorMora",
                                       "Id", "RowVersion", "__RequestVerificationToken" })
             Assert.Contains(form, kv => kv.Key == campo);
-        Assert.Equal("4.5", form.First(kv => kv.Key == "TasaMoraBase").Value.Replace(",", "."));
+        Assert.Equal("6", form.First(kv => kv.Key == "DiasGracia").Value);
         _out.WriteLine($"CFG-02: formulario publica {form.Count} pares: {string.Join(", ", form.Select(k => k.Key).Distinct())}");
     }
 
@@ -90,7 +91,7 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
         var esperado = await SembrarAsync(ConfiguracionCompleta());
         using var client = await ClienteAdminAsync();
         var form = await LeerFormularioAsync(client);
-        Reemplazar(form, "TasaMoraBase", "7.25");
+        Reemplazar(form, "DiasGraciaIncumplimientoAcuerdo", "7");
         Reemplazar(form, "DiasGracia", "10");
 
         var r = await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
@@ -98,24 +99,23 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
         Assert.Equal(HttpStatusCode.Found, r.StatusCode);
         var actual = await LeerAsync(esperado.Id);
         Dump("CFG-05/06 después", actual);
-        Assert.Equal(7.25m, actual.TasaMoraBase);
+        Assert.Equal(7, actual.DiasGraciaIncumplimientoAcuerdo);
         Assert.Equal(10, actual.DiasGracia);
-        esperado.TasaMoraBase = 7.25m;
+        esperado.DiasGraciaIncumplimientoAcuerdo = 7;
         esperado.DiasGracia = 10;
         AssertIguales(Snapshot(esperado), Snapshot(actual)); // nada más cambió
     }
 
-    // CFG-07 — tasas negativas, fuera de rango, entradas inválidas: rechazo sin escribir
+    // CFG-07 — valores negativos, fuera de rango o que no son un número: rechazo sin escribir, y lo escrito sigue en la pantalla
     [Theory]
-    [InlineData("TasaMoraBase", "-1")]
-    [InlineData("TasaMoraBase", "100.01")]
-    [InlineData("TasaMoraBase", "abc")]
     [InlineData("DiasGracia", "-1")]
     [InlineData("DiasGracia", "91")]
     [InlineData("DiasGracia", "1.5")]
+    [InlineData("DiasGracia", "abc")]
     [InlineData("DiasAntesAlertaPreventiva", "0")]
-    [InlineData("PuntosMaximosARestar", "1001")]
-    [InlineData("PorcentajeRecuperacionScore", "101")]
+    [InlineData("DiasAntesAlertaPreventiva", "31")]
+    [InlineData("DiasGraciaIncumplimientoAcuerdo", "-1")]
+    [InlineData("DiasGraciaIncumplimientoAcuerdo", "61")]
     [InlineData("HoraEjecucionDiaria", "25:61")]
     public async Task CFG07_ValoresInvalidos_SeRechazanYNoPersisten(string campo, string valor)
     {
@@ -126,14 +126,20 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
 
         var r = await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
 
-        Assert.Equal(HttpStatusCode.Found, r.StatusCode); // vuelve al formulario
+        var html = await AssertRechazadoAsync(r);
+        Assert.Equal(valor, LeerCampos(html).First(kv => kv.Key == campo).Value);
         var actual = await LeerAsync(esperado.Id);
         AssertIguales(Snapshot(esperado), Snapshot(actual));
         _out.WriteLine($"CFG-07 {campo}={valor}: rechazado, configuración intacta");
     }
 
-    // CFG-07 (b) — campos de acuerdos/tasas que el formulario NO publica pero un POST armado sí puede enviar
+    // CFG-07 (b) — campos que el formulario NO publica pero un POST armado sí puede enviar
     [Theory]
+    [InlineData("TasaMoraBase", "-1")]
+    [InlineData("TasaMoraBase", "100.01")]
+    [InlineData("TasaMoraBase", "abc")]
+    [InlineData("PuntosMaximosARestar", "1001")]
+    [InlineData("PorcentajeRecuperacionScore", "101")]
     [InlineData("MaximoCuotasAcuerdo", "0")]
     [InlineData("MaximoCuotasAcuerdo", "61")]
     [InlineData("PorcentajeMinimoEntrega", "101")]
@@ -149,7 +155,7 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
 
         var r = await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
 
-        Assert.Equal(HttpStatusCode.Found, r.StatusCode);
+        await AssertRechazadoAsync(r);
         AssertIguales(Snapshot(esperado), Snapshot(await LeerAsync(esperado.Id)));
     }
 
@@ -199,7 +205,7 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
         var esperado = await SembrarAsync(ConfiguracionCompleta());
         using var admin = await ClienteAdminAsync();
         var form = await LeerFormularioAsync(admin); // token + Id + RowVersion válidos
-        Reemplazar(form, "TasaMoraBase", "99");
+        Reemplazar(form, "DiasGracia", "89");
         using var sinPermisos = _factory.CreateClientWithUserId(CustomWebApplicationFactory.NoPermsUserId);
 
         var r = await sinPermisos.PostAsync(PostUrl, new FormUrlEncodedContent(form));
@@ -217,7 +223,7 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
         using var client = await ClienteAdminAsync();
         var form = await LeerFormularioAsync(client);
         form.RemoveAll(kv => kv.Key == "__RequestVerificationToken");
-        Reemplazar(form, "TasaMoraBase", "99");
+        Reemplazar(form, "DiasGracia", "89");
 
         var sinToken = await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
         form.Add(new("__RequestVerificationToken", "token-falsificado"));
@@ -243,20 +249,22 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
         var rvB = formB.First(kv => kv.Key == "RowVersion").Value;
         Assert.Equal(rvA, rvB); // ambos abrieron la misma versión
 
-        Reemplazar(formA, "TasaMoraBase", "9");
+        Reemplazar(formA, "DiasGraciaIncumplimientoAcuerdo", "9");
         var rA = await a.PostAsync(PostUrl, new FormUrlEncodedContent(formA));
         Assert.Equal(HttpStatusCode.Found, rA.StatusCode);
         var trasA = await LeerAsync(original.Id);
-        Assert.Equal(9m, trasA.TasaMoraBase);
+        Assert.Equal(9, trasA.DiasGraciaIncumplimientoAcuerdo);
         _out.WriteLine($"CFG-13: RowVersion antes={rvA} despues de A={Convert.ToBase64String(trasA.RowVersion)}");
 
-        Reemplazar(formB, "DiasGracia", "20"); // B no toca la tasa, pero su formulario viejo trae 4.5
+        Reemplazar(formB, "DiasGracia", "20"); // B no toca los días del acuerdo, pero su formulario viejo trae 3
         var rB = await b.PostAsync(PostUrl, new FormUrlEncodedContent(formB));
         var final = await LeerAsync(original.Id);
-        _out.WriteLine($"CFG-13: B => {(int)rB.StatusCode}; final TasaMoraBase={final.TasaMoraBase} DiasGracia={final.DiasGracia}");
+        _out.WriteLine($"CFG-13: B => {(int)rB.StatusCode}; final DiasGraciaIncumplimientoAcuerdo={final.DiasGraciaIncumplimientoAcuerdo} DiasGracia={final.DiasGracia}");
 
-        // Correcto: B debe ser rechazado (o al menos no revertir lo de A).
-        Assert.Equal(9m, final.TasaMoraBase);
+        // B es rechazado, se entera del motivo y no revierte lo de A.
+        Assert.Contains("modificada por otro usuario", await AssertRechazadoAsync(rB));
+        Assert.Equal(9, final.DiasGraciaIncumplimientoAcuerdo);
+        Assert.Equal(6, final.DiasGracia);
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
@@ -322,7 +330,20 @@ public class MoraConfigQaCfgHttpTests : IClassFixture<CustomWebApplicationFactor
     {
         var response = await client.GetAsync(FormUrl);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
+        return LeerCampos(await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>El rechazo vuelve a mostrar la pantalla (no redirige): así no se pierde lo escrito.</summary>
+    private static async Task<string> AssertRechazadoAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("No se guardaron los cambios.", html);
+        return html;
+    }
+
+    private static List<KeyValuePair<string, string>> LeerCampos(string html)
+    {
         var m = Regex.Match(html, "<form[^>]*GuardarConfiguracionExpandida[^>]*>(.*?)</form>",
             RegexOptions.Singleline | RegexOptions.IgnoreCase);
         Assert.True(m.Success, "No se encontró el formulario de configuración expandida.");
