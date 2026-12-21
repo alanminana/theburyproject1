@@ -60,6 +60,13 @@
         }
 
         cantidad.addEventListener('input', ajustarUnidades);
+        // Completar no se deshace: Enter en el código (también el que manda un lector) nunca envía el formulario.
+        renglon.querySelector('input[name$=".Codigo"]').addEventListener('keydown', evento => {
+            if (evento.key !== 'Enter' || evento.isComposing) return;
+            evento.preventDefault();
+            if (!buscar) cantidad.focus();
+            else if (lista.hidden) buscarAhora();
+        });
         if (!buscar) return;
 
         function cerrar() {
@@ -101,6 +108,17 @@
             } catch {
                 if (propio === pedido) ayuda.textContent = 'No se pudieron cargar las unidades de este producto. Buscalo de nuevo.';
             }
+        }
+
+        /** Sin esperar la pausa de escritura; si el código coincide justo con un producto, queda elegido y se ve cuál es. */
+        async function buscarAhora() {
+            const texto = buscar.value.trim();
+            if (texto.length < 2) return;
+            clearTimeout(espera);
+            const propio = ++pedido;
+            await buscarProductos(texto, propio);
+            const exacto = propio === pedido && productos.find(p => String(p.codigo).toLowerCase() === texto.toLowerCase());
+            if (exacto) elegir(exacto);
         }
 
         async function buscarProductos(texto, propio) {

@@ -19,7 +19,7 @@ public partial class DevolucionService
 
     public async Task<IReadOnlyList<CambioEntregaProducto>> ObtenerEntregaDeCambioAsync(
         Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null) =>
-        (await ResolverEntregaAsync(devolucion, seLleva)).Select(e => e.Producto).OfType<CambioEntregaProducto>().ToList();
+        (await ResolverEntregaAsync(devolucion, seLleva, paraEntregar: false)).Select(e => e.Producto).OfType<CambioEntregaProducto>().ToList();
 
     public async Task<IReadOnlyList<CambioEntregado>> ObtenerEntregadoEnCambioAsync(Devolucion devolucion)
     {
@@ -57,7 +57,7 @@ public partial class DevolucionService
         if (!DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion))
             return;
 
-        var entrega = await ResolverEntregaAsync(devolucion, seLleva);
+        var entrega = await ResolverEntregaAsync(devolucion, seLleva, paraEntregar: true);
         ValidarEntrega(devolucion, entrega);
 
         var motivo = $"Entrega por cambio, devolución {devolucion.NumeroDevolucion}";
@@ -70,7 +70,8 @@ public partial class DevolucionService
             usuario);
     }
 
-    private async Task<List<EntregaDeCambio>> ResolverEntregaAsync(Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva)
+    private async Task<List<EntregaDeCambio>> ResolverEntregaAsync(
+        Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva, bool paraEntregar)
     {
         var renglones = devolucion.TipoResolucion switch
         {
@@ -80,6 +81,10 @@ public partial class DevolucionService
         };
 
         var ids = renglones.Select(r => r.ProductoId).ToList();
+        // En seguimiento desde antes de validar, como en una venta: si otra caja mueve ese stock mientras tanto, la salida se rechaza.
+        if (paraEntregar)
+            await _context.Productos.IgnoreQueryFilters().Where(p => ids.Contains(p.Id)).LoadAsync();
+
         var productos = await _context.Productos
             .AsNoTracking()
             .IgnoreQueryFilters()

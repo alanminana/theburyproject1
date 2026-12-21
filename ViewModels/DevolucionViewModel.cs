@@ -116,6 +116,8 @@ public sealed record CambioEntregaProducto(
     public string? Falta =>
         Cantidad > Stock ? $"No hay stock de {Nombre} para el cambio: hay {Stock:0.##} y se {Necesita}."
         : ExigeUnidad && Cantidad > Unidades.Count ? $"{Nombre} se entrega con número de unidad: hay {Unidades.Count} en stock para elegir y se {Necesita}."
+        // Mercado Libre ya reingresó la que el cliente devuelve: cuenta en el stock, pero no es la que se lleva.
+        : Cantidad > Unidades.Count + SinNumero ? $"No hay stock de {Nombre} para el cambio: sin contar lo que devuelve, hay {Unidades.Count + SinNumero:0.##} y se {Necesita}."
         : null;
 
     private string Necesita => $"{(Cantidad == 1 ? "necesita" : "necesitan")} {Cantidad}";
