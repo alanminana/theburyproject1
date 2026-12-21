@@ -809,6 +809,10 @@
     font-size: var(--erp-fs-tabla);
 }
 
+.venta-completar [data-credito-config-embedded] #badge-tasa-fuente {
+    margin-bottom: .375rem;
+}
+
 .venta-completar [data-credito-config-embedded] .field {
     min-height: var(--erp-control);
     font-size: var(--erp-fs-lectura);

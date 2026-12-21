@@ -585,3 +585,10 @@ details.erp-seccion[open] > summary::before {
         padding: .25rem 1rem 1rem;
     }
 }
+
+/* En teléfono la barra de arriba no alcanza para el nombre de la pantalla, que ya está en su título. */
+@media (width < 640px) {
+    body:has(.erp-legible h1) .header-title {
+        display: none;
+    }
+}
