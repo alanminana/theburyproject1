@@ -20,8 +20,6 @@
 <div class="erp-legible cfg-page">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <p class="cfg-intro">Vuelve a calcular el puntaje de todos los clientes activos. De ese puntaje depende cuánto pueden comprar a crédito.</p>
-
     @if (!string.IsNullOrWhiteSpace(resultado))
     {
         <div class="alert-erp alert-erp-@tono" role="@(tono == "error" ? "alert" : "status")" data-recalculo-resultado="@tono">
@@ -45,7 +43,8 @@
     <ol class="cfg-pasos" data-cfg-recalculo>
         <li class="cfg-paso">
             <h2>1. Mirar sin guardar</h2>
-            <p>Te dice a cuántos clientes les cambiaría el puntaje. No guarda nada.</p>
+            <p>Vuelve a calcular el puntaje de todos los clientes activos y te dice a cuántos les cambiaría. No guarda nada.</p>
+            <p>De ese puntaje depende cuánto pueden comprar a crédito.</p>
             <form asp-action="RecalcularScoringGlobal" method="post" data-prevent-double-submit>
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="preview" value="true" />

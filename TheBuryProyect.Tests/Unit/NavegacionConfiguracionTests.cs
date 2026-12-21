@@ -108,6 +108,7 @@ public class NavegacionConfiguracionTests
 
         Assert.True(secciones.Count >= 13);
         Assert.All(secciones, v => Assert.DoesNotMatch("<(form|section|details|ol)[^>]*class=\"[^\"]*cfg-angosto", v.Texto));
+        Assert.All(secciones, v => Assert.DoesNotMatch("_EncabezadoConfiguracion\\.cshtml\"[^>]*/>\\s*<p[ >]", v.Texto));
         // Los editores sí lo usan: dice cuándo sale el documento que se está editando.
         Assert.All(secciones.Where(v => !v.Nombre.Contains("Edit")), v => Assert.DoesNotContain("CfgSubtitulo", v.Texto));
     }
