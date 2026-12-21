@@ -101,7 +101,9 @@ public sealed class CotizacionControllerUiTests
         Assert.Contains("required", view);
         Assert.Contains("RequestVerificationToken", script);
         Assert.Contains("motivo", script);
-        Assert.Contains("TheBury.confirmAction(", script);
+        // El diálogo del motivo ya es la confirmación: no se pide otra.
+        Assert.Contains("<dialog id=\"cotizacion-cancelar-panel\"", view);
+        Assert.DoesNotContain("confirmAction(", script);
         Assert.DoesNotContain("window.confirm", script);
     }
 
@@ -431,14 +433,17 @@ public sealed class CotizacionControllerUiTests
     }
 
     [Fact]
-    public void DetallesView_MuestraBadgeParaEstadosNoConvertibles()
+    public void DetallesView_ExplicaPorQueNoSePuedePasarAVenta()
     {
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "Detalles_tw.cshtml"));
 
-        Assert.Contains("ConvertidaAVenta", view);
-        Assert.Contains("Cancelada", view);
-        Assert.Contains("ya fue convertida a venta", view);
-        Assert.Contains("cancelada y no puede convertirse", view);
+        Assert.Contains("CotizacionEstadoUi.Texto(Model.Estado", view);
+        Assert.Contains("Ver la venta @(Model.NumeroVentaConvertida", view);
+        Assert.Contains("Está cancelada: no se puede pasar a venta.", view);
+        Assert.Contains("ya no se puede pasar a venta.", view);
+        Assert.Contains("Tu usuario no puede pasar cotizaciones a venta.", view);
+        // Vencida según la fecha, aunque la corrida diaria todavía no la haya marcado: la conversión la rechazaría.
+        Assert.Contains("var puedeConvertir = emitida && !vencida && tienePermisoConvertir;", view);
     }
 
     [Fact]
@@ -468,6 +473,9 @@ public sealed class CotizacionControllerUiTests
         Assert.Contains("li.textContent = texto", script);
         Assert.Contains("clearChildren", script);
         Assert.Contains("appendItems", script);
+        // Un solo formateador de dólares para todo el sistema.
+        Assert.Matches(@"formatUsd[^}]*} = window\.TheBury;", script);
+        Assert.DoesNotContain("Intl.NumberFormat", script);
     }
 
     [Fact]
@@ -500,10 +508,12 @@ public sealed class CotizacionControllerUiTests
     {
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "Imprimir_tw.cshtml"));
 
-        // D-05: sin handlers inline (CSP); csp-actions.js ejecuta window.print() / history.back() por data-action.
+        // D-05: sin handlers inline (CSP); csp-actions.js ejecuta window.print() por data-action. «Volver» es un enlace: la vista se
+        // abre en una pestaña nueva, donde history.back() no hace nada.
         Assert.Contains("data-action=\"print\"", view);
         Assert.Contains("Imprimir", view);
-        Assert.Contains("data-action=\"history-back\"", view);
+        Assert.Contains("\"Detalles\", \"Cotizacion\"", view);
+        Assert.DoesNotContain("history-back", view);
         Assert.DoesNotContain("onclick=", view);
     }
 

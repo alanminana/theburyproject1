@@ -19,10 +19,12 @@
     <link rel="stylesheet" href="~/css/cotizacion-pantallas.css" asp-append-version="true" />
 </head>
 <body class="cot-print">
-    <div class="actions">
-        <button type="button" class="button button-secondary" data-action="history-back">Volver</button>
+    <nav class="actions" aria-label="Acciones">
+        @* Se abre en una pestaña nueva, sin historial: «Volver» es un enlace, no history.back(). *@
+        <a class="button button-secondary" href="@Url.Action("Detalles", "Cotizacion", new { id = Model.Id })">Volver a la cotización</a>
+        <a class="button button-secondary" href="@Url.Action("DescargarPdf", "Cotizacion", new { id = Model.Id })">Descargar PDF</a>
         <button type="button" class="button" data-action="print">Imprimir</button>
-    </div>
+    </nav>
 
     <main class="page">
         <header class="header">
@@ -242,7 +244,6 @@
 
         <div class="disclaimer">
             Cotización sujeta a disponibilidad y vigencia de precios.
-            <span class="solo-pantalla">Para descargar un PDF real, usar el botón <strong>Descargar PDF</strong> desde la pantalla de detalles.</span>
         </div>
     </main>
     <script src="~/js/csp-actions.js" asp-append-version="true"></script>

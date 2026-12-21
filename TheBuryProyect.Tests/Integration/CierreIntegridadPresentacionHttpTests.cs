@@ -171,7 +171,8 @@ public class CierreIntegridadPresentacionHttpTests(CustomWebApplicationFactory f
         var detalle = await HtmlAsync(client, $"/Cotizacion/Detalles/{id}");
         Assert.Contains(">Precio unitario</th>", detalle);
         Assert.DoesNotContain("snapshot", detalle);
-        Assert.Contains(">Tarjeta de débito</td>", detalle);
-        Assert.Contains(">Crédito personal</td>", detalle);
+        Assert.Contains(">Tarjeta de débito</th>", detalle);
+        Assert.Contains(">Crédito personal</th>", detalle);
+        Assert.Single(Regex.Matches(detalle, "12[.,]5% de recargo"));
     }
 }
