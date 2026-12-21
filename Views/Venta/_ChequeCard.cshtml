@@ -1,65 +1,45 @@
 @model TheBuryProject.ViewModels.ChequeVentaEstadoViewModel
 @{
     var rechazado = Model.Rechazado;
-    var chip = rechazado ? "bg-red-500/10 text-red-400 border-red-500/20"
-        : Model.Estado == "Acreditado" ? "bg-green-500/10 text-green-400 border-green-500/20"
-        : Model.Estado == "Anulado" ? "bg-slate-500/10 text-slate-400 border-slate-500/20"
-        : "bg-amber-500/10 text-amber-400 border-amber-500/20";
-    var puedeVerCaja = User.TienePermiso("caja", "view") && Model.AperturaId.HasValue;
+    var pendiente = Model.Estado == "Pago pendiente";
+    var badge = rechazado ? "badge-erp-danger" : Model.Estado == "Acreditado" ? "badge-erp-success" : Model.Estado == "Anulado" ? "badge-erp-neutral" : "badge-erp-warning";
 }
-<section class="card-erp-panel-padded" data-cheque-card aria-labelledby="cheque-card-titulo">
-    <div class="mb-4 flex flex-col gap-3 border-b border-slate-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-start gap-2">
-            <span class="material-symbols-outlined mt-0.5 text-primary">payments</span>
-            <div>
-                <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Medio de pago</p>
-                <h2 id="cheque-card-titulo" class="mt-1 text-xl font-bold text-white">Cheque</h2>
-            </div>
-        </div>
-        <span class="inline-flex items-center self-start rounded-full border px-3 py-1 text-xs font-bold @chip" data-cheque-estado>
-            @(rechazado ? "Rechazado" : Model.Estado)
-        </span>
-    </div>
-
-    @if (rechazado)
-    {
-        <div class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert" data-cheque-rechazado>
-            <p class="font-bold">Cheque rechazado &ndash; pendiente de cobro</p>
-            <p class="mt-1">La venta no se canceló ni se devolvió stock. Cobrá la operación por otro medio o cancelala manualmente.</p>
-            <p class="mt-1 text-xs text-red-200/80">
-                Rechazado el @Model.RechazadoAt!.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm") por @Model.RechazadoPor.
-                Motivo: @Model.MotivoRechazo
-            </p>
-        </div>
-    }
-
-    @if (!rechazado && Model.Estado == "Pago pendiente")
-    {
-        <p class="mb-4 text-sm text-slate-300" data-cheque-informativo>
-            Cheque recibido como pago pendiente: la venta está confirmada, pero el importe no ingresa al efectivo de la caja y el sistema no registra su depósito, acreditación ni rechazo.
-        </p>
-    }
-
-    <dl class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 text-sm">
-        <div><dt class="text-slate-400">Banco</dt><dd class="font-semibold text-white">@Model.Banco</dd></div>
-        <div><dt class="text-slate-400">N° de cheque</dt><dd class="font-semibold text-white font-mono">@Model.NumeroCheque</dd></div>
-        <div><dt class="text-slate-400">Titular</dt><dd class="font-semibold text-white">@Model.Titular</dd></div>
-        <div><dt class="text-slate-400">Monto</dt><dd class="font-semibold text-white">$ @Model.Monto.ToString("N2")</dd></div>
-        <div><dt class="text-slate-400">Emisión</dt><dd class="font-semibold text-white">@Model.FechaEmision.ToString("dd/MM/yyyy")</dd></div>
-        <div><dt class="text-slate-400">Vencimiento</dt><dd class="font-semibold text-white">@Model.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
-        @if (Model.AcreditadoAt.HasValue)
+<details class="erp-seccion" data-cheque-card open="@(rechazado || pendiente)">
+    <summary>
+        Cheque
+        <span class="erp-seccion__resumen"><span class="badge-erp @badge" data-cheque-estado>@(rechazado ? "Rechazado" : Model.Estado)</span></span>
+    </summary>
+    <div class="erp-seccion__cuerpo venta-detalle__plegable">
+        @if (rechazado)
         {
-            <div class="sm:col-span-2"><dt class="text-slate-400">Acreditación</dt>
-                <dd class="font-semibold text-white">@Model.AcreditadoAt.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm") &middot; @Model.AcreditadoPor</dd></div>
+            <div class="alert-erp alert-erp-error" role="alert" data-cheque-rechazado>
+                <p>
+                    <strong>El cheque fue rechazado y la venta sigue sin cobrar.</strong> No se canceló ni se devolvió stock: cobrala por otro medio o cancelala.
+                    Lo rechazó @Model.RechazadoPor el @Model.RechazadoAt!.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm"). Motivo: @Model.MotivoRechazo
+                </p>
+            </div>
         }
-    </dl>
-
-    @if (puedeVerCaja)
-    {
-        <div class="mt-4">
-            <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaId" class="btn-erp-secondary no-underline">
-                <span class="material-symbols-outlined text-sm">account_balance_wallet</span> Ver en caja
-            </a>
-        </div>
-    }
-</section>
+        @if (!rechazado && pendiente)
+        {
+            <p data-cheque-informativo>
+                Cheque recibido como pago pendiente: la venta está confirmada, pero el importe no entra al efectivo de la caja y el sistema no registra su depósito, acreditación ni rechazo.
+            </p>
+        }
+        <dl class="erp-datos">
+            <div><dt>Banco</dt><dd>@Model.Banco</dd></div>
+            <div><dt>Número de cheque</dt><dd>@Model.NumeroCheque</dd></div>
+            <div><dt>Titular</dt><dd>@Model.Titular</dd></div>
+            <div><dt>Monto</dt><dd>$ @Model.Monto.ToString("N2")</dd></div>
+            <div><dt>Emisión</dt><dd>@Model.FechaEmision.ToString("dd/MM/yyyy")</dd></div>
+            <div><dt>Vencimiento</dt><dd>@Model.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
+            @if (Model.AcreditadoAt.HasValue)
+            {
+                <div><dt>Acreditado</dt><dd>@Model.AcreditadoAt.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm") · @Model.AcreditadoPor</dd></div>
+            }
+        </dl>
+        @if (User.TienePermiso("caja", "view") && Model.AperturaId.HasValue)
+        {
+            <p><a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaId" class="erp-enlace">Ver en caja</a></p>
+        }
+    </div>
+</details>

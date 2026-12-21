@@ -43,19 +43,32 @@
             width: min(960px, 100%);
             margin: 0 auto 16px;
             display: flex;
+            flex-wrap: wrap;
+            align-items: center;
             justify-content: flex-end;
             gap: 8px;
         }
 
+        .actions p {
+            margin: 0 auto 0 0;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
         .button {
-            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
             border: 1px solid #111827;
             background: #111827;
             color: #ffffff;
-            padding: 10px 14px;
+            padding: 10px 24px;
             border-radius: 6px;
-            font-size: 14px;
+            font-family: inherit;
+            font-size: 17px;
             font-weight: 700;
+            text-decoration: none;
             cursor: pointer;
         }
 
@@ -314,8 +327,13 @@
                 padding: 16px;
             }
 
+            .actions p {
+                flex: 1 0 100%;
+            }
+
             .actions .button {
                 flex: 1;
+                padding-inline: 8px;
             }
 
             .header,
@@ -398,7 +416,8 @@
 </head>
 <body>
     <div class="actions">
-        <button type="button" class="button button-secondary" data-action="history-back">Volver</button>
+        <p>@(Model.Factura.Anulada ? "Esta factura está anulada" : "Factura emitida")</p>
+        <a asp-action="Details" asp-route-id="@Model.Venta.Id" class="button button-secondary">Volver a la venta</a>
         <button type="button" class="button" data-action="print">Imprimir</button>
     </div>
 
