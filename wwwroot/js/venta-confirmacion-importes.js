@@ -61,7 +61,11 @@
             dialog.addEventListener('close', () => {
                 const acepto = dialog.returnValue === 'aceptar';
                 dialog.returnValue = '';
-                if (acepto) campo.value = comparacion.huella;
+                if (acepto) {
+                    campo.value = comparacion.huella;
+                    // venta-create.js lleva los precios aceptados al detalle: el total a la vista tiene que ser el que se va a cobrar.
+                    document.dispatchEvent(new CustomEvent('venta:importes-aceptados', { detail: comparacion }));
+                }
                 resolve(acepto);
             }, { once: true });
         });

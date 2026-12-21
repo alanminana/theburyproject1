@@ -20,7 +20,6 @@
         new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
 
     var esEdicion = Model.Id > 0;
-    var esCotizacion = Model.Estado == EstadoVenta.Cotizacion;
     var formAction = esEdicion ? "Edit" : "Create";
     var puedeConfirmarVentas = User.TienePermiso("ventas", "confirm");
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");
@@ -126,7 +125,9 @@
     var esCreditoNoViable = erroresModelo.Any(m =>
         m.Contains("OPERACIÓN NO VIABLE", StringComparison.OrdinalIgnoreCase)
         || m.Contains("Requisitos pendientes:", StringComparison.OrdinalIgnoreCase));
-    var erroresModeloParaMostrar = esCreditoNoViable
+    // Con precios nuevos por aceptar, lo dice el diálogo que se abre al cargar (_ConfirmacionImportes).
+    var erroresModeloParaMostrar = Model.ImportesAConfirmar != null ? new List<string>()
+        : esCreditoNoViable
         ? new List<string> { "El cliente no cumple los requisitos para crédito personal. Mirá el detalle en Forma de pago." }
         : erroresModelo;
 
@@ -176,7 +177,7 @@
     static string? PasoDelMensaje(string mensaje)
     {
         bool Habla(string de) => mensaje.Contains(de, StringComparison.OrdinalIgnoreCase);
-        return Habla("stock") ? "productos"
+        return Habla("stock") || Habla("unidad") ? "productos"
             : Habla("cheque") || Habla("tarjeta") || Habla("nota de crédito") || Habla("crédito personal") ? "pago"
             : Habla("envío") ? "entrega"
             : null;
@@ -185,7 +186,7 @@
     var pasoInicial = pasoConError ?? pasoDelMensaje ?? pasoPedido ?? primerIncompleto;
 
     var hayErrorObservaciones = ViewData.ModelState["Observaciones"]?.Errors?.Count > 0;
-    var titulo = $"{(esEdicion ? "Completar" : "Nueva")} {(esCotizacion ? "cotización" : "venta")}";
+    var titulo = esEdicion ? "Completar venta" : "Nueva venta";
 }
 
 <div class="erp-legible venta-completar" data-venta-pasos data-paso-activo="@pasoInicial">
@@ -657,7 +658,7 @@
                                                 <button type="button" id="btn-cancelar-excepcion" class="btn-erp-ghost btn-erp-sm">No aplicarla</button>
                                             </div>
                                         </div>
-                                        <p id="excepcion-confirmada-resumen" class="alert-erp alert-erp-warning hidden">Se sigue sin la documentación. El motivo quedó anotado.</p>
+                                        <p id="excepcion-confirmada-resumen" class="alert-erp alert-erp-warning hidden" tabindex="-1">Se sigue sin la documentación. El motivo quedó anotado.</p>
                                     </div>
                                 </div>
                             }
@@ -956,7 +957,7 @@
                 }
                 else
                 {
-                    <button type="submit" id="btn-confirmar" name="accionConfirmacion" value="confirmar" class="btn-erp-primary venta-resumen__principal" hidden>@(esCotizacion ? "Guardar cotización" : "Guardar venta")</button>
+                    <button type="submit" id="btn-confirmar" name="accionConfirmacion" value="confirmar" class="btn-erp-primary venta-resumen__principal" hidden>Guardar venta</button>
                 }
             </div>
         </aside>
