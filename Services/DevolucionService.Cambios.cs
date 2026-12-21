@@ -54,6 +54,9 @@ public partial class DevolucionService
     private async Task EntregarCambioAsync(
         Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva, ILookup<int, VentaDetalle> lineasVenta, string usuario)
     {
+        // Mueve stock: los precios quedan asegurados. CompletarDevolucionAsync ya los aseguró al empezar, así que acá no pide nada nuevo.
+        await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+
         if (!DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion))
             return;
 
