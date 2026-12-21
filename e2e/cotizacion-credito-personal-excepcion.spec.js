@@ -205,7 +205,7 @@ test.describe('Cotización — excepción documental de Crédito personal (COTIZ
         expect(ventaId).toBeGreaterThan(0);
 
         await page.goto(`/Venta/Details/${ventaId}`, { waitUntil: 'domcontentloaded' });
-        const panelAutorizacion = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Autorización', exact: true }) });
+        const panelAutorizacion = page.locator('#venta-details-page details').filter({ has: page.locator('summary', { hasText: 'Autorización' }) });
         await expect(panelAutorizacion).toContainText('Autorizada');
         await expect(panelAutorizacion).toContainText('Excepción documental');
         await expect(panelAutorizacion).toContainText('E2E COTIZ-EXCEPCION-01: motivo de prueba automatizada.');

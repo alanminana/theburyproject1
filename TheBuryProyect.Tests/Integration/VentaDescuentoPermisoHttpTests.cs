@@ -170,8 +170,10 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
 
         var html = await (await client.GetAsync($"/Venta/Details/{ventaId}")).Content.ReadAsStringAsync();
 
-        Assert.DoesNotContain("text-right\">Descuento</th>", html);
-        Assert.DoesNotContain("<span class=\"text-slate-500\">Descuento</span>", html);
+        Assert.DoesNotContain("class=\"erp-tabla__num\">Descuento</th>", html);
+        Assert.DoesNotContain("Desc. general", html);
+        Assert.DoesNotContain("descuento general de", html);
+        Assert.DoesNotContain("<span>Descuento</span>", html);
         // El importe final real (2.000 − 10 % − 500 = 1.300) sigue visible.
         Assert.Matches(@"1[\.,]?300[\.,]00", html);
     }
@@ -186,8 +188,9 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
 
         var html = await (await client.GetAsync($"/Venta/Details/{ventaId}")).Content.ReadAsStringAsync();
 
-        Assert.Contains("text-right\">Descuento</th>", html);
-        Assert.Contains("<span class=\"text-slate-500\">Descuento</span>", html);
+        Assert.Contains("class=\"erp-tabla__num\">Descuento</th>", html);
+        // Prorrateado en las líneas se informa; sin prorratear es un renglón del desglose.
+        Assert.Matches(@"descuento general de|<span>Descuento</span>", html);
     }
 
     [Fact]

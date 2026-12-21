@@ -215,20 +215,20 @@ module.exports = [
       const v = await crearVenta(A); S.ventaModal = v.ventaId;
       E.check('venta de apoyo confirmada', (await confirmarVenta(A, v.ventaId)) === 302);
       await E.ir(page, `/Venta/Details/${v.ventaId}`);
-      E.check('Details expone la acción Facturar', await E.visible(page, '[data-venta-modal-target="facturar-modal"]'));
-      await E.click(page, '[data-venta-modal-target="facturar-modal"]');
-      E.check('el modal Emitir factura se abre (data-venta-modal-action=open)', await E.visible(page, '#facturar-modal #form-facturar'));
+      E.check('Details expone la acción Facturar', await E.visible(page, '[data-dialogo-abrir="facturar-modal"]'));
+      await E.click(page, '[data-dialogo-abrir="facturar-modal"]');
+      E.check('el modal Emitir factura se abre (data-dialogo-abrir)', await E.visible(page, '#facturar-modal #form-facturar'));
       const tipos = await page.locator('#form-facturar select[name="Tipo"] option').count();
       E.check('el selector de tipo de factura tiene opciones', tipos > 0, tipos);
-      await E.click(page, '#facturar-modal [data-venta-modal-action="close"]');
-      E.check('el modal se cierra con la X', await E.oculto(page, '#facturar-modal'));
-      await E.click(page, '[data-venta-modal-target="facturar-modal"]');
+      await E.click(page, '#facturar-modal [data-dialogo-cerrar]');
+      E.check('el modal se cierra con «Volver»', await E.oculto(page, '#facturar-modal'));
+      await E.click(page, '[data-dialogo-abrir="facturar-modal"]');
       await E.visible(page, '#form-facturar button[type="submit"]');
       await enviar(E, page, '#form-facturar button[type="submit"]');
       const txt = await cuerpo(page);
       E.check('vuelve a Venta/Details de la misma venta', new RegExp(`/Venta/Details/${v.ventaId}`).test(page.url()), page.url());
       E.check('aviso "Factura generada exitosamente"', /Factura generada exitosamente/i.test(txt));
-      E.check('la venta ya no ofrece Facturar (estado persistido)', (await page.locator('[data-venta-modal-target="facturar-modal"]').count()) === 0);
+      E.check('la venta ya no ofrece Facturar (estado persistido)', (await page.locator('[data-dialogo-abrir="facturar-modal"]').count()) === 0);
       E.check('Details muestra el estado Facturada', /Facturada/i.test(txt));
     },
   },
@@ -420,7 +420,7 @@ module.exports = [
       E.check('la devolución sigue Pendiente y con sus acciones', /Pendiente/i.test(await cuerpo(page)) && (await page.locator('form[action*="/Aprobar"]').count()) === 1);
       await E.click(page, '[data-action="toggle-hide"][data-toggle="rechazar-panel"]');
       await E.ir(page, `/Venta/Details/${S.ventaSinFacturar}`);
-      E.check('la venta sigue Confirmada y facturable', (await page.locator('[data-venta-modal-target="facturar-modal"]').count()) === 1);
+      E.check('la venta sigue Confirmada y facturable', (await page.locator('[data-dialogo-abrir="facturar-modal"]').count()) === 1);
       const pl = await E.ir(page, '/PlantillaContratoCredito');
       E.check('el listado de plantillas no contiene la plantilla no autorizada', pl.status() === 200 && !(await cuerpo(page)).includes('NO AUTORIZADA'));
     },

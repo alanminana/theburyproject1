@@ -76,6 +76,12 @@ public class VentaAccionesUiTests
         Assert.Equal(AccionVenta.Confirmar, delCajero.Principal);
         Assert.False(delCajero.Ofrece(AccionVenta.Completar));
         Assert.False(Detalle(Venta(EstadoVenta.Presupuesto), Todo).Ofrece(AccionVenta.Confirmar));
+
+        // Falta autorizar: confirmarla fallaría, así que no se ofrece.
+        var sinAutorizar = Venta(EstadoVenta.Presupuesto);
+        sinAutorizar.RequiereAutorizacion = true;
+        sinAutorizar.EstadoAutorizacion = EstadoAutorizacionVenta.PendienteAutorizacion;
+        Assert.Null(Detalle(sinAutorizar, cajero).Principal);
     }
 
     [Theory]

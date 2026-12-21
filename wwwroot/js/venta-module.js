@@ -8,28 +8,6 @@
 
     window.VentaModule = window.VentaModule || {};
 
-    // Transición entre páginas (venta-page-transition.css). Con el navegador automatizado
-    // (E2E) se omite: retiene el render hasta que termina y los chequeos de "stable"
-    // dependen de requestAnimationFrame. Además, si el navegador aborta una transición
-    // (p. ej. se navega otra vez antes de que termine) las promesas rechazan y quedaría un
-    // error en consola por algo puramente cosmético: se descartan.
-    window.addEventListener('pagereveal', (evento) => {
-        const transicion = evento.viewTransition;
-        if (!transicion) return;
-        ['ready', 'finished', 'updateCallbackDone'].forEach((nombre) => transicion[nombre]?.catch?.(() => {}));
-        if (navigator.webdriver) transicion.skipTransition();
-    });
-
-    // Al salir hacia una pantalla que no declara la transición, el navegador la aborta con un error de consola (Chrome, Edge) o
-    // deja la página nueva sin dibujar (Chromium 149): se omite desde la página que se va.
-    window.addEventListener('pageswap', (evento) => {
-        const transicion = evento.viewTransition;
-        if (!transicion) return;
-        ['ready', 'finished', 'updateCallbackDone'].forEach((nombre) => transicion[nombre]?.catch?.(() => {}));
-        const destino = evento.activation?.entry?.url;
-        if (!destino || !/^\/Venta(\/Index|\/Details\/\d+)?\/?$/i.test(new URL(destino).pathname)) transicion.skipTransition();
-    });
-
     if (window.VentaModule.initSharedUi) {
         return;
     }

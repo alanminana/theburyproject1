@@ -3,7 +3,7 @@
 @inject TheBuryProject.Services.Moneda.ICajaDolaresService CajaDolares
 @inject System.Text.Encodings.Web.HtmlEncoder Codificador
 @{
-    ViewData["Title"] = "Detalle de venta";
+    ViewData["Title"] = "Venta";
     var detalles = Model.Detalles ?? new List<VentaDetalleViewModel>();
     var facturas = Model.Facturas ?? new List<FacturaViewModel>();
     var facturaActiva = facturas.FirstOrDefault(f => !f.Anulada);
@@ -328,7 +328,7 @@
         <div class="erp-encabezado venta-detalle__cobro">
             <div>
                 <p class="erp-total">
-                    <span class="erp-total__etiqueta">@(cancelada ? "Total de la venta" : "Total a cobrar")</span>
+                    <span class="erp-total__etiqueta">@(cancelada || pactoFijado ? "Total de la venta" : "Total a cobrar")</span>
                     <strong id="venta-total-a-cobrar" class="erp-total__importe">@Model.TotalACobrar.ToString("C2")</strong>
                 </p>
                 @if (enDolares && Model.TotalPactadoUsd is { } totalUsd)
@@ -1163,7 +1163,6 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/venta-page-transition.css" asp-append-version="true" />
 }
 
 @section Scripts {

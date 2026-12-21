@@ -152,12 +152,13 @@ public class OperacionUiAccesibilidadContractTests
     }
 
     [Fact]
-    public void VentaDetails_AvisoDeScrollHorizontalVisibleComoEnOrdenCompra()
+    public void VentaDetails_LosProductosPasanATarjetas_YLasTablasDeIvaSeRecorrenConTeclado()
     {
         var view = Leer("Views", "Venta", "Details_tw.cshtml");
 
-        Assert.Matches(@"data-oc-scroll-hint hidden\s+class=""[^""]*border-slate-700[^""]*""", view);
-        Assert.Contains("Scroll horizontal", view);
+        Assert.Contains("<table data-erp-cards data-moneda-fija class=\"erp-tabla venta-detalle__productos\">", view);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(view,
+            "class=\"venta-detalle__tabla overflow-x-auto\" tabindex=\"0\" role=\"region\" aria-label="));
     }
 
     [Fact]

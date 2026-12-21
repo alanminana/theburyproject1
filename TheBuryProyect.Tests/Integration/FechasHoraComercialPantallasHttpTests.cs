@@ -207,9 +207,9 @@ public class FechasHoraComercialPantallasHttpTests(CustomWebApplicationFactory f
         });
 
         var detalle = await HtmlAsync($"/Venta/Details/{ventaId}");
-        Assert.Contains($"ANULADA {Dia}", detalle);
-        Assert.Equal(2, Cuenta(detalle, $"jefa · {DiaHora}"));             // autorización y excepción documental
-        Assert.Contains($"text-slate-400\">{DiaHora}</p>", detalle);       // creación, en la línea de tiempo
+        Assert.Contains($"anulada el {Dia}", detalle);
+        Assert.Equal(2, Cuenta(detalle, $"jefa el {DiaHora}"));            // autorización y excepción documental
+        Assert.Matches($@"<strong>Venta creada</strong>\s*<span>{System.Text.RegularExpressions.Regex.Escape(DiaHora)}</span>", detalle); // historial
         SinUtc(detalle);
 
         var comprobante = await HtmlAsync($"/Venta/ComprobanteFactura?facturaId={facturaId}");

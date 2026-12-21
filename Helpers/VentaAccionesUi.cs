@@ -126,7 +126,9 @@ public sealed class VentaAccionesUi
         Agregar(acciones, AccionVenta.PrepararVenta, permisos.Preparar && venta.PuedePrepararVenta && permisos.EditarEsta);
         Agregar(acciones, AccionVenta.Completar, edita);
         // Fase 4.9: quien confirma sin poder editar lo hace desde la pantalla de confirmación; quien edita, desde «Completar».
-        Agregar(acciones, AccionVenta.Confirmar, permisos.Operar && permisos.Confirmar && !permisos.EditarEsta && venta.PuedeEditar);
+        // Sin la autorización el servidor no confirma: no se ofrece algo que va a fallar.
+        Agregar(acciones, AccionVenta.Confirmar, permisos.Operar && permisos.Confirmar && !permisos.EditarEsta && venta.PuedeEditar
+            && (!venta.RequiereAutorizacion || venta.EstadoAutorizacion == EstadoAutorizacionVenta.Autorizada));
         Agregar(acciones, AccionVenta.Facturar, permisos.Operar && permisos.Facturar && venta.PuedeFacturar);
         Agregar(acciones, AccionVenta.ImprimirFactura, facturaVigente && !documentosRestringidos);
         Agregar(acciones, AccionVenta.VerContrato, tieneContrato && !documentosRestringidos);

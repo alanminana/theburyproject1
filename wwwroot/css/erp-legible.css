@@ -78,6 +78,14 @@
     white-space: nowrap;
 }
 
+/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): etiquetas sin mayúsculas. */
+.erp-legible table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-label]::before {
+    color: var(--erp-fg-2);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
 .erp-legible .erp-menu__item {
     font-size: var(--erp-fs-lectura);
 }

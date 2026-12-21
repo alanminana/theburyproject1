@@ -92,8 +92,8 @@ public class VentaEnvioUiContractTests
     public void DetailsTw_ExponeCardYModalDeEnvio()
     {
         var view = LeerVista("Venta", "Details_tw.cshtml");
-        Assert.Contains("data-venta-modal=\"actualizar-envio\"", view);
-        Assert.Contains("data-venta-modal-target=\"actualizar-envio\"", view);
+        Assert.Contains("<dialog id=\"modal-actualizar-envio\"", view);
+        Assert.Contains("AccionVenta.ActualizarEnvio => \"modal-actualizar-envio\"", view);
         Assert.Contains("asp-action=\"CambiarEstadoEnvio\"", view);
         Assert.Contains("id=\"envio-nuevo-estado\"", view);
         Assert.Contains("id=\"envio-motivo-bloque\"", view);
@@ -103,7 +103,6 @@ public class VentaEnvioUiContractTests
     public void DetailsVentaJs_ManejaElModalDeActualizarEnvio()
     {
         var js = LeerJs("details-venta.js");
-        Assert.Contains("bindModal('actualizar-envio'", js);
         Assert.Contains("envio-nuevo-estado", js);
         Assert.Contains("envio-motivo-bloque", js);
     }
@@ -261,7 +260,7 @@ public class VentaEnvioUiContractTests
         Assert.Contains("no integra este comprobante", partial);
 
         var facturarPagina = LeerVista("Venta", "Facturar_tw.cshtml");
-        Assert.Contains("facturar-resumen-comercial", facturarPagina);
+        Assert.Contains("<partial name=\"_FacturaCamposEmision\"", facturarPagina);
     }
 
     // -------------------------------------------------------------------------
