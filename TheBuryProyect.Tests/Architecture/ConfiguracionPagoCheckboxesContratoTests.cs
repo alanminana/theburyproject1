@@ -24,7 +24,7 @@ public class ConfiguracionPagoCheckboxesContratoTests
     [Fact]
     public void MediosPago_CadaCheckboxActivoOActiva_LlevaUnHiddenFalseInmediatamenteDespues()
     {
-        var lineas = File.ReadAllLines(Path.Combine(Raiz(), "Views", "ConfiguracionPago", "MediosPago_tw.cshtml"));
+        var lineas = File.ReadAllLines(Path.Combine(Raiz(), "Views", "ConfiguracionPago", "_MediosDialogos.cshtml"));
         var checkboxes = new List<(int Linea, string Nombre)>();
         for (var i = 0; i < lineas.Length; i++)
         {
@@ -38,20 +38,23 @@ public class ConfiguracionPagoCheckboxesContratoTests
             var siguiente = lineas[linea + 1];
             Assert.True(
                 Regex.IsMatch(siguiente, $"<input type=\"hidden\" name=\"{nombre}\" value=\"false\" */?>"),
-                $"MediosPago_tw.cshtml:{linea + 1}: el checkbox «{nombre}» necesita un hidden con value=\"false\" justo DESPUÉS (el binder toma el primer valor: si el hidden va antes, marcar el checkbox nunca activa).");
+                $"_MediosDialogos.cshtml:{linea + 1}: el checkbox «{nombre}» necesita un hidden con value=\"false\" justo DESPUÉS (el binder toma el primer valor: si el hidden va antes, marcar el checkbox nunca activa).");
         }
     }
 
     [Fact]
-    public void MediosPago_LosHiddenDeEstado_NoRenderizanBooleanosComoAtributo()
+    public void MediosPago_LosHiddenDeEstado_VanConSuTextoFijo()
     {
         // H-33: Razor omite un atributo booleano en false y escribe value="value" en true; el hidden de «Quitar/Reactivar»
         // llegaba como "value" o vacío y el binder nunca interpretaba «true» (reactivar no hacía nada).
-        var texto = File.ReadAllText(Path.Combine(Raiz(), "Views", "ConfiguracionPago", "MediosPago_tw.cshtml"));
-        Assert.DoesNotContain("name=\"activo\" value=\"@(!", texto);
-        Assert.DoesNotContain("name=\"activa\" value=\"@(!", texto);
-        Assert.Contains("name=\"activo\" value=\"@(plan.Activo ? \"false\" : \"true\")\"", texto);
-        Assert.Contains("name=\"activa\" value=\"@(tarjeta.Activa ? \"false\" : \"true\")\"", texto);
+        string Leer(string vista) => File.ReadAllText(Path.Combine(Raiz(), "Views", "ConfiguracionPago", vista));
+        string dialogos = Leer("_MediosDialogos.cshtml"), quitados = Leer("_MediosQuitados.cshtml");
+        foreach (var nombre in new[] { "activo", "activa" })
+        {
+            Assert.DoesNotContain($"name=\"{nombre}\" value=\"@", dialogos + quitados);
+            Assert.Contains($"name=\"{nombre}\" value=\"false\"", dialogos);
+            Assert.Contains($"name=\"{nombre}\" value=\"true\"", quitados);
+        }
     }
 
     [Theory]

@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="~/css/configuracion-pagos.css" asp-append-version="true" />
 }
 
-<div class="erp-legible cfg-page" data-medios="@(reabrir == null ? null : MediosPagoUi.Json(reabrir))">
+<div class="erp-legible cfg-page" data-medios data-medios-reabrir="@(reabrir == null ? null : MediosPagoUi.Json(reabrir))">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
     @if (medio == null)
@@ -59,7 +59,7 @@
     else
     {
         <div class="medios">
-            <div class="methods-sidebar" role="group" aria-label="Elegí un medio de pago">
+            <div class="medios__lateral">
                 <nav class="medios__lista" aria-label="Medios de pago">
                     @foreach (var opcion in Model.Medios)
                     {
