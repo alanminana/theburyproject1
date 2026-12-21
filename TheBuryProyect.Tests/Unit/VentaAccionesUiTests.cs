@@ -82,6 +82,10 @@ public class VentaAccionesUiTests
         sinAutorizar.RequiereAutorizacion = true;
         sinAutorizar.EstadoAutorizacion = EstadoAutorizacionVenta.PendienteAutorizacion;
         Assert.Null(Detalle(sinAutorizar, cajero).Principal);
+
+        // Falta el plan de crédito: tampoco, aunque la forma de pago ya no sea crédito personal.
+        Assert.False(Detalle(Venta(EstadoVenta.PendienteFinanciacion), cajero).Ofrece(AccionVenta.Confirmar));
+        Assert.False(Detalle(Venta(EstadoVenta.Presupuesto, v => v.TipoPago = TipoPago.CreditoPersonal), cajero).Ofrece(AccionVenta.Confirmar));
     }
 
     [Theory]

@@ -256,6 +256,7 @@
           class="venta-completar__form"
           data-puede-descuentos="@puedeDescuentos.ToString().ToLowerInvariant()"
           data-credito-configurado="@Model.CreditoConfigurado.ToString().ToLowerInvariant()"
+          data-credito-empezado="@((esEdicion && Model.Estado == EstadoVenta.PendienteFinanciacion).ToString().ToLowerInvariant())"
           data-excepcion-documental-registrada="@Model.TieneExcepcionDocumentalRegistrada.ToString().ToLowerInvariant()"
           data-excepcion-documental-motivo="@Model.MotivoExcepcionDocumental">
         @Html.AntiForgeryToken()
@@ -968,6 +969,7 @@
                         }
                     </p>
                 }
+                <p id="venta-credito-empezado" class="alert-erp alert-erp-warning hidden" role="status"></p>
                 <p id="venta-importes-estado" class="alert-erp alert-erp-info hidden" role="status" tabindex="-1"></p>
                 <p id="wizard-feedback" class="alert-erp alert-erp-error hidden" role="alert"></p>
                 <div id="venta-create-feedback-slot"></div>

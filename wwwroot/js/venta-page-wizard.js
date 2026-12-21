@@ -48,6 +48,9 @@
 
     let pasoActivo = root.dataset.pasoActivo || PASOS[0];
     let creditoConfigurado = ventaForm.dataset.creditoConfigurado === 'true';
+    // El crédito ya se creó y espera su plan: el servidor no confirma la venta con otra forma de pago.
+    const creditoEmpezado = ventaForm.dataset.creditoEmpezado === 'true';
+    const avisoCreditoEmpezado = document.getElementById('venta-credito-empezado');
     // Las cuotas estaban guardadas y un cambio de productos, cliente o entrega las dejó sin efecto.
     let cuotasSinEfecto = false;
     // Último cálculo del servidor (evento venta:totales): { resultado, detalles }.
@@ -262,9 +265,11 @@
         const enRevisar = pasoActivo === 'revisar';
         if (btnVolver) btnVolver.hidden = pasoActivo === PASOS[0];
         if (btnContinuar) btnContinuar.hidden = enRevisar;
-        if (btnConfirmar) btnConfirmar.hidden = !enRevisar;
+        if (btnConfirmar) btnConfirmar.hidden = !enRevisar || (puedeConfirmar && cobroTrabadoPorCredito());
         if (btnGuardar) btnGuardar.hidden = !enRevisar;
     }
+
+    const cobroTrabadoPorCredito = () => creditoEmpezado && !creditoConfigurado && !requiereCredito();
 
     /** Un paso se puede abrir si ya no falta nada en los anteriores; volver atrás se puede siempre. */
     function refreshStepGating() {
@@ -299,7 +304,14 @@
 
     function sincronizarConfirmacion() {
         const credito = requiereCredito();
-        if (facturarOpcion) facturarOpcion.classList.toggle('hidden', credito);
+        const trabado = cobroTrabadoPorCredito();
+        if (avisoCreditoEmpezado && avisoCreditoEmpezado.classList.contains('hidden') === trabado) {
+            avisoCreditoEmpezado.textContent = trabado
+                ? 'Esta venta ya tiene un crédito empezado: con otra forma de pago no se puede cobrar. Volvé a elegir «Crédito personal».' : '';
+            avisoCreditoEmpezado.classList.toggle('hidden', !trabado);
+            actualizarBotones();
+        }
+        if (facturarOpcion) facturarOpcion.classList.toggle('hidden', credito || trabado);
         if (chkFacturar && !chkFacturar.disabled) chkFacturar.checked = !credito && facturarPreferencia;
         const factura = Boolean(chkFacturar?.checked) && !credito;
         if (campoTipoFactura) campoTipoFactura.hidden = !factura;
