@@ -105,7 +105,12 @@ namespace TheBuryProject.Controllers
                 viewModel.Paginar(pagina);
                 // L4: equivalente en US$ de la página visible (también en la respuesta parcial de búsqueda y filtro por categoría).
                 if (_monedaVisualizacion is not null)
+                {
                     viewModel.CompletarEquivalentesUsd(await _monedaVisualizacion.ObtenerCotizacionEquivalentesAsync(HttpContext.RequestAborted));
+                    // Con «Ver en USD», el dólar va antes que los pesos en la tabla (solo presentación).
+                    viewModel.UsdPrimero = viewModel.CotizacionEquivalentes is not null
+                        && (await _monedaVisualizacion.ObtenerAsync(HttpContext.RequestAborted)).EnDolares;
+                }
 
                 // Búsqueda, orden y paginado sin recarga: solo se devuelve la región de resultados.
                 if (parcial)

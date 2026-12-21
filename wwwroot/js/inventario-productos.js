@@ -206,16 +206,6 @@
     var menu = document.getElementById('catalogo-row-actions-menu');
     var disparador = null;
 
-    function ubicarMenu() {
-        if (!disparador || !disparador.isConnected) return;
-        var r = disparador.getBoundingClientRect();
-        var alto = menu.offsetHeight;
-        var ancho = menu.offsetWidth;
-        var arriba = r.bottom + 4 + alto > window.innerHeight ? Math.max(8, r.top - alto - 4) : r.bottom + 4;
-        menu.style.top = arriba + 'px';
-        menu.style.left = Math.min(Math.max(8, r.right - ancho), window.innerWidth - ancho - 8) + 'px';
-    }
-
     function enlace(id, url) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -248,11 +238,7 @@
         dato('catalogo-menu-eliminar', { 'data-producto-id': id, 'data-producto-nombre': nombre, 'data-producto-codigo': boton.closest('tr').getAttribute('data-producto-codigo') || '' });
     });
 
-    menu.addEventListener('toggle', function (e) {
-        if (e.newState === 'open') ubicarMenu();
-    });
-    window.addEventListener('resize', function () { if (menu.matches(':popover-open')) ubicarMenu(); });
-    window.addEventListener('scroll', function () { if (menu.matches(':popover-open')) ubicarMenu(); }, true);
+    window.InvUI.anclar(menu, function () { return disparador; });
 
     // Elegir una acción cierra el menú y devuelve el foco al disparador antes de abrir lo que siga.
     menu.addEventListener('click', function (e) {

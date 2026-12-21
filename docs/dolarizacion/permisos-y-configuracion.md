@@ -21,7 +21,9 @@ Todo equivalente en dólares nuevo es de **presentación**: lo calcula el servid
   (clave `moneda:cotizaciones-encabezado`) que invalida cada escritura de `DolarCotizacionService`: **nunca** consulta a los proveedores por pantalla.
   El blue no entra en ninguna operación.
 - **Equivalentes en dólares** (D-5: oficial comprador efectivo; con catálogo dolarizado, la cotización aplicada): columna «Equivalente US$» del
-  catálogo (también con filtro por categoría), línea `≈ US$` en Listas de precio y Fijar precio, líneas, resumen y revisión de Nueva Venta,
+  catálogo (también con filtro por categoría; desde el 2026-12-20 también «Precio base US$» y, con `productos.update`, «Costo US$» como
+  columnas que se agregan desde «Columnas»; sin costo registrado no hay equivalente; con «Ver en USD» cada importe en dólares va antes que su
+  par en pesos), línea `≈ US$` en Listas de precio y Fijar precio, líneas, resumen y revisión de Nueva Venta,
   total y cuota por plan del cotizador. El modal de edición de producto **no** lo muestra: es un formulario de carga de precio y un equivalente
   del precio anterior confundiría.
 - **Tres monedas en la venta**: moneda de la venta (comercial: pesos o dólares pactada), cobro (se elige al confirmar: pesos, dólares billete o

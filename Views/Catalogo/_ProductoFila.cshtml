@@ -4,6 +4,8 @@
     var puedeEditar = User.TienePermiso("productos", "update");
     var listaPredeterminadaId = ViewData["ListaPredeterminadaId"] as int?;
     var conEquivalenteUsd = ViewData["ConEquivalenteUsd"] is true;
+    // Columnas configurables, en el orden del encabezado (_ProductosResultados); el script las reordena según la preferencia guardada.
+    var columnas = ViewData["Columnas"] as IReadOnlyList<ColumnaCatalogo> ?? ColumnasCatalogo.Para(conEquivalenteUsd, usdPrimero: false, puedeVerCosto: puedeEditar);
 
     var (stockClase, stockTexto) = Model.EstadoStock switch
     {
@@ -21,14 +23,22 @@
     var precioListaUrl = listaPredeterminadaId.HasValue && User.TienePermiso("precios", "view")
         ? Url.Action("Precios", "ListaPrecio", new { id = listaPredeterminadaId, busqueda = Model.Codigo })
         : null;
+
+    // Los importes en pesos quedan fijos cuando hay columnas en dólares: el equivalente tiene su propia columna.
+    // Razor no omite un atributo data-* con valor null: los atributos condicionales se escriben enteros o no se escriben.
+    var fijaEnPesos = conEquivalenteUsd ? "data-moneda-fija" : null;
+    string ClaseCelda(ColumnaCatalogo c) => $"{(c.Numerica ? "inv-col-num" : "")}{(c.EnDolares ? " inv-col-equivalente" : "")}".Trim();
+    // Oculta por defecto (sin preferencia guardada) y fuera de la tarjeta de pantallas angostas.
+    Microsoft.AspNetCore.Html.IHtmlContent Marcas(ColumnaCatalogo c) =>
+        Html.Raw($"{(c.VisiblePorDefecto ? "" : "data-col-oculta")} {(c.EnTarjeta ? "" : "data-col-extra")}".Trim());
 }
 
 <tr data-catalogo-producto-id="@Model.ProductoId" data-producto-codigo="@Model.Codigo" data-producto-nombre="@Model.Nombre"
     class="@(Model.Activo ? null : "inv-row--inactivo")">
-    <td class="inv-col-check">
+    <td class="inv-col-check" data-col="seleccion">
         <input type="checkbox" class="chk-producto inv-check" value="@Model.ProductoId" aria-label="Seleccionar @Model.Nombre" />
     </td>
-    <th scope="row" class="inv-cell-producto">
+    <th scope="row" class="inv-cell-producto" data-col="producto">
         <div class="inv-producto">
             @if (puedeEditar)
             {
@@ -61,65 +71,121 @@
                         <span class="inv-pill inv-pill--muted">Inactivo</span>
                     }
                 </p>
-                <p class="inv-producto__meta">@codigo · @(Model.CategoriaNombre ?? "Sin categoría") · @(Model.MarcaNombre ?? "Sin marca")</p>
+                @* Cada parte se oculta cuando su columna está a la vista (sin repetir el dato); los separadores los pone el CSS. *@
+                <p class="inv-producto__meta"><span data-meta="codigo">@codigo</span><span data-meta="categoria">@(Model.CategoriaNombre ?? "Sin categoría")</span><span data-meta="marca">@(Model.MarcaNombre ?? "Sin marca")</span></p>
             </div>
         </div>
     </th>
-    <td data-label="Stock"><span class="@stockClase">@stockTexto</span></td>
-    @* L4: los pesos quedan fijos (el equivalente tiene su columna) y la referencia en dólares del precio se muestra allí, sin repetirla acá. *@
-    <td data-label="Precio vigente" class="inv-col-num" @(conEquivalenteUsd ? "data-moneda-fija" : null)>
-        <p class="inv-importe">$ @Model.PrecioActual.ToString("N2")</p>
-        @if (Model.PrecioActualUsd.HasValue && !conEquivalenteUsd)
-        {
-            <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.PrecioActualUsd.Value)</p>
-        }
-        <p class="inv-sub">
-            @if (Model.TienePrecioLista)
-            {
-                <text>@Model.ListaPrecioActualNombre · base $@Model.PrecioBase.ToString("N2")</text>
-            }
-            else
-            {
-                <text>Precio base</text>
-            }
-            @if (Model.Costo > 0m)
-            {
-                <text>·</text> <span class="@margenClase" title="Margen sobre costo">@Model.MargenPorcentaje.ToString("N1")%</span>
-            }
-            else
-            {
-                <text>·</text> <span class="inv-text-muted">sin costo registrado</span>
-            }
-        </p>
-        @if (Model.CostoUsd.HasValue)
-        {
-            <p class="inv-sub" data-ref-usd>Costo $ @Model.Costo.ToString("N2") · ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoUsd.Value)</p>
-        }
-    </td>
-    @if (conEquivalenteUsd)
+    @foreach (var c in columnas)
     {
-        <td data-label="Equivalente US$" class="inv-col-num inv-col-equivalente" data-moneda-fija>
-            <p class="inv-importe">@TheBuryProject.Helpers.FormatoUsd.TextoOGuion(Model.EquivalenteUsd)</p>
-        </td>
+        switch (c.Clave)
+        {
+            case "codigo":
+                <td data-col="codigo" data-label="@c.Titulo" @Marcas(c)>@codigo</td>
+                break;
+            case "categoria":
+                <td data-col="categoria" data-label="@c.Titulo" @Marcas(c) class="@(Model.CategoriaNombre is null ? "inv-text-muted" : null)">@(Model.CategoriaNombre ?? "Sin categoría")</td>
+                break;
+            case "marca":
+                <td data-col="marca" data-label="@c.Titulo" @Marcas(c) class="@(Model.MarcaNombre is null ? "inv-text-muted" : null)">@(Model.MarcaNombre ?? "Sin marca")</td>
+                break;
+            case ColumnasCatalogo.Stock:
+                <td data-col="stock" data-label="@c.Titulo" @Marcas(c)><span class="@stockClase">@stockTexto</span></td>
+                break;
+            case ColumnasCatalogo.Precio:
+                <td data-col="precio" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c) @fijaEnPesos>
+                    <p class="inv-importe">$ @Model.PrecioActual.ToString("N2")</p>
+                    @if (Model.PrecioActualUsd.HasValue && !conEquivalenteUsd)
+                    {
+                        <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.PrecioActualUsd.Value)</p>
+                    }
+                    <p class="inv-sub">
+                        @if (Model.TienePrecioLista)
+                        {
+                            <text>@Model.ListaPrecioActualNombre · base $@Model.PrecioBase.ToString("N2")</text>
+                        }
+                        else
+                        {
+                            <text>Precio base</text>
+                        }
+                        @* En tarjetas el margen sigue acá; en la tabla tiene su propia columna. *@
+                        <span class="inv-solo-tarjeta">
+                            @if (Model.Costo > 0m)
+                            {
+                                <text>·</text> <span class="@margenClase" title="Margen sobre costo">@Model.MargenPorcentaje.ToString("N1")%</span>
+                            }
+                            else
+                            {
+                                <text>·</text> <span class="inv-text-muted">sin costo registrado</span>
+                            }
+                        </span>
+                    </p>
+                    @if (Model.CostoUsd.HasValue)
+                    {
+                        <p class="inv-sub inv-solo-tarjeta" data-ref-usd>Costo $ @Model.Costo.ToString("N2") · ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoUsd.Value)</p>
+                    }
+                </td>
+                break;
+            case ColumnasCatalogo.PrecioUsd:
+                <td data-col="precio-usd" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c) data-moneda-fija>
+                    <p class="inv-importe">@TheBuryProject.Helpers.FormatoUsd.TextoOGuion(Model.EquivalenteUsd)</p>
+                </td>
+                break;
+            case "base":
+                <td data-col="base" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c) @fijaEnPesos>$ @Model.PrecioBase.ToString("N2")</td>
+                break;
+            case "base-usd":
+                <td data-col="base-usd" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c) data-moneda-fija>@TheBuryProject.Helpers.FormatoUsd.TextoOGuion(Model.PrecioBaseEquivalenteUsd)</td>
+                break;
+            case "costo":
+                <td data-col="costo" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c) @fijaEnPesos>
+                    @if (Model.Costo > 0m)
+                    {
+                        <text>$ @Model.Costo.ToString("N2")</text>
+                    }
+                    else
+                    {
+                        <span class="inv-text-muted">Sin costo</span>
+                    }
+                </td>
+                break;
+            case "costo-usd":
+                <td data-col="costo-usd" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c) data-moneda-fija>@TheBuryProject.Helpers.FormatoUsd.TextoOGuion(Model.CostoEquivalenteUsd)</td>
+                break;
+            case ColumnasCatalogo.Margen:
+                <td data-col="margen" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c)>
+                    @if (Model.Costo > 0m)
+                    {
+                        <span class="@(Model.MargenPorcentaje < 0 ? "inv-text-danger" : null)" title="Margen sobre costo">@Model.MargenPorcentaje.ToString("N1")%</span>
+                    }
+                    else
+                    {
+                        <span class="inv-text-muted" title="Sin costo registrado">Sin costo</span>
+                    }
+                </td>
+                break;
+            case ColumnasCatalogo.Comision:
+                <td data-col="comision" data-label="@c.Titulo" class="@ClaseCelda(c)" @Marcas(c)>
+                    @if (puedeEditar)
+                    {
+                        <button type="button" class="comision-edit-btn inv-quiet-btn"
+                                data-comision-producto-id="@Model.ProductoId"
+                                data-comision-producto-nombre="@Model.Nombre"
+                                data-comision-porcentaje="@Model.ComisionPorcentaje.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                aria-label="Editar comisión de @Model.Nombre. Comisión actual: @Model.ComisionPorcentaje.ToString("N2") por ciento"
+                                title="Editar comisión">
+                            <span data-producto-comision>@Model.ComisionPorcentaje.ToString("N2")%</span>
+                        </button>
+                    }
+                    else
+                    {
+                        <span data-producto-comision>@Model.ComisionPorcentaje.ToString("N2")%</span>
+                    }
+                </td>
+                break;
+        }
     }
-    <td data-label="Comisión" class="inv-col-num">
-        @if (puedeEditar)
-        {
-            <button type="button" class="comision-edit-btn inv-quiet-btn"
-                    data-comision-producto-id="@Model.ProductoId"
-                    data-comision-producto-nombre="@Model.Nombre"
-                    data-comision-porcentaje="@Model.ComisionPorcentaje.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                    aria-label="Editar comisión de @Model.Nombre. Comisión actual: @Model.ComisionPorcentaje.ToString("N2") por ciento"
-                    title="Editar comisión">
-                <span data-producto-comision>@Model.ComisionPorcentaje.ToString("N2")%</span>
-            </button>
-        }
-        else
-        {
-            <span data-producto-comision>@Model.ComisionPorcentaje.ToString("N2")%</span>
-        }
-    </td>
-    <td class="inv-col-actions">
+    <td class="inv-col-actions" data-col="acciones">
         <div class="inv-row-actions">
             @if (puedeVerProducto && puedeEditar)
             {
