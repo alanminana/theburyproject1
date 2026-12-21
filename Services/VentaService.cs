@@ -1141,7 +1141,7 @@ namespace TheBuryProject.Services
             {
                 await VerificarAutorizacionSiCorrespondeAsync(venta, viewModel, totalAnterior);
             }
-            else if (medioAnterior == TipoPago.CreditoPersonal || venta.CreditoId.HasValue)
+            else if (medioAnterior == TipoPago.CreditoPersonal || await ArrastraCreditoLiberableAsync(venta))
             {
                 await SoltarCreditoPorCambioDeMedioAsync(venta);
             }
@@ -3397,6 +3397,35 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
+        /// La venta ya era de otro medio de pago y arrastra un crédito de un cambio anterior a esta regla. Si sigue sin confirmarse y sin
+        /// cobros, se libera al guardar. Si no, no se toca, y tampoco impide guardar: la forma de pago no está cambiando.
+        /// </summary>
+        private async Task<bool> ArrastraCreditoLiberableAsync(Venta venta)
+        {
+            if (venta.CreditoId is not { } creditoId)
+                return false;
+
+            var estado = await _context.Creditos.ConCreditosEnDolares().AsNoTracking()
+                .Where(c => c.Id == creditoId && !c.IsDeleted)
+                .Select(c => (EstadoCredito?)c.Estado)
+                .FirstOrDefaultAsync();
+            if (estado is { } vigente and not (EstadoCredito.Cancelado or EstadoCredito.Rechazado) && !VentaPactoUsdSaveGuard.CreditoConfigurable(vigente))
+                return false;
+
+            try
+            {
+                await AsegurarSinAnticipoCobradoParaCancelarAsync(venta);
+                await AsegurarSinPagosAplicadosParaCancelarAsync(venta);
+                return true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "La venta {VentaId} arrastra el crédito {CreditoId} con cobros: no se libera.", venta.Id, creditoId);
+                return false;
+            }
+        }
+
+        /// <summary>
         /// La venta pasa a otro medio de pago: suelta el crédito reservado, junto con su contrato y la autorización que esperaba, y queda
         /// «Por confirmar» como cualquier otra venta sin crédito.
         /// </summary>
@@ -4172,8 +4201,8 @@ namespace TheBuryProject.Services
             if (_cajaDolares is null || ProveedorPacto() is null)
                 return (null, moneda == CodigoMoneda.USD ? "Las ventas en dólares no están disponibles en esta instalación." : null, publicados);
             // En pesos la cotización solo alimenta equivalentes informativos: no depende de ningún permiso.
-            if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is { } criterio)
-                return (null, "Las ventas en dólares no están disponibles: " + criterio, publicados);
+            if (moneda == CodigoMoneda.USD && MotivoFacturacionUsdPendiente() is not null)
+                return (null, CriteriosPendientesDolares.VentaEnDolaresPendiente, publicados);
             // Igual que al guardar (ExigirPermisoPactarSiSeElige): editar una venta que ya estaba pactada en dólares no exige el permiso.
             if (moneda == CodigoMoneda.USD
                 && !_currentUserService.HasPermission(PermisosDolares.ModuloVentas, PermisosDolares.AccionPactarDolares)
@@ -4181,7 +4210,7 @@ namespace TheBuryProject.Services
                 return (null, PermisosDolares.MotivoSinPactarDolares, publicados);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync();
             if (cotizacion is null)
-                return (null, "No hay una cotización del dólar vigente.", publicados);
+                return (null, CriteriosPendientesDolares.SinCotizacionAlDia, publicados);
             if (moneda != CodigoMoneda.USD)
                 return (cotizacion, null, publicados);
             if (PactoVentaUsd.MotivoMedioNoPermitido(tipoPago) is { } medio)
@@ -4234,7 +4263,7 @@ namespace TheBuryProject.Services
             for (var i = 0; i < detalles.Count && i < response.Detalles.Count; i++)
             {
                 var d = detalles[i];
-                var subtotal = response.Detalles[i].SubtotalFinal;
+                var subtotal = response.Detalles[i].Subtotal; // sin el descuento general, que se muestra aparte (DescuentoUsd)
                 resumen.Lineas.Add(new LineaMonedaVentaResponse
                 {
                     ProductoId = d.ProductoId,

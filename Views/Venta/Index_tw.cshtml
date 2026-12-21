@@ -17,7 +17,7 @@
     var enPanel = new[] { filtro.FechaDesde != null, filtro.FechaHasta != null, filtro.Estado != null, filtro.TipoPago != null, filtro.EstadoAutorizacion != null }.Count(x => x);
 }
 
-<div id="venta-index-rework" class="erp-legible ventas-listado">
+<div id="venta-index-rework" class="erp-legible erp-listado">
     <h1 class="sr-only">Ventas</h1>
 
     @if (!puedeOperar)
@@ -48,8 +48,8 @@
     }
 
     <section class="card-erp-panel" aria-label="Listado de ventas">
-        <div class="ventas-barra">
-            <form asp-action="Index" method="get" id="form-filtros" class="ventas-buscar" role="search">
+        <div class="erp-listado__barra">
+            <form asp-action="Index" method="get" data-listado="ventas-resultados" class="erp-listado__buscar" role="search">
                 @if (filtro.Vista != VistaVentas.Todas)
                 {
                     <input type="hidden" name="Vista" value="@filtro.Vista" />
@@ -79,7 +79,7 @@
                     Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
 
-                <div id="ventas-filtros" class="erp-menu ventas-filtros" popover="auto" role="group" aria-label="Más filtros">
+                <div id="ventas-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
                     <div class="erp-campos">
                         <div class="erp-campo">
                             <label for="venta-filtro-desde">Desde</label>
@@ -120,7 +120,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="ventas-filtros__pie">
+                    <div class="erp-listado__filtros-pie">
                         <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
                     </div>
                 </div>
@@ -128,21 +128,21 @@
 
             @if (puedeCrear)
             {
-                <a asp-controller="Venta" asp-action="Create" class="btn-erp-primary ventas-nueva">
+                <a asp-controller="Venta" asp-action="Create" class="btn-erp-primary erp-listado__nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva venta
                 </a>
             }
             else
             {
-                <button type="button" data-action="nueva-venta-bloqueada" class="btn-erp-primary ventas-nueva">
+                <button type="button" data-action="nueva-venta-bloqueada" class="btn-erp-primary erp-listado__nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva venta
                 </button>
             }
         </div>
 
-        @* Al buscar se vuelve a pedir solo esta región (?parcial=true, venta-index.js). *@
+        @* Al buscar se vuelve a pedir solo esta región (?parcial=true, erp-listado.js). *@
         <partial name="_VentasResultados" />
     </section>
 
@@ -153,8 +153,8 @@
 </div>
 
 @* Fuera de la región que se reemplaza. *@
-<partial name="_TablaColumnasPanel" model='new PanelColumnas("ventas-columnas", porEntregar ? "ventas:por-entregar" : "ventas:listado", "#ventas-resultados .ventas-tabla",
-    columnas, "Elegí cuáles ver, en qué orden y con qué ancho. La venta, el cliente, el estado y el total están siempre.", Evento: "ventas:resultados")' />
+<partial name="_TablaColumnasPanel" model='new PanelColumnas("ventas-columnas", porEntregar ? "ventas:por-entregar" : "ventas:listado", "#ventas-resultados .erp-listado__tabla",
+    columnas, "Elegí cuáles ver, en qué orden y con qué ancho. La venta, el cliente, el estado y el total están siempre.", Evento: "listado:resultados")' />
 
 @if (puedeDevolver)
 {
@@ -163,12 +163,14 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/ventas-index.css" asp-append-version="true" />
 }
 
 @section Scripts {
     <script src="~/js/venta-module.js" asp-append-version="true"></script>
     <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
     <script src="~/js/venta-index.js" asp-append-version="true"></script>
     @if (puedeDevolver)
     {

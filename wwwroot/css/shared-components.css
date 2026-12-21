@@ -24,131 +24,8 @@
     line-height: 22px !important;
 }
 
-/* ── Devolucion quick-modal layout ──
-   Used by Views/Shared/_VentaDevolucionModal.cshtml
-   (consumed in Venta/Index_tw and Venta/Details_tw)
-*/
-#modal-devolucion-venta .devolucion-quick-modal__panel {
-    display: flex;
-    max-height: min(calc(100vh - 2rem), 92vh);
-    flex-direction: column;
-}
-
-#modal-devolucion-venta .devolucion-quick-modal__form {
-    display: flex;
-    height: 100%;
-    max-height: 100%;
-    min-height: 0;
-    flex: 1 1 auto;
-    flex-direction: column;
-}
-
-#modal-devolucion-venta [data-devolucion-modal-content] {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-}
-
-#modal-devolucion-venta .devolucion-quick-modal__footer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-#modal-devolucion-venta .devolucion-quick-modal__actions {
-    display: flex;
-    width: 100%;
-    flex-direction: column-reverse;
-    gap: 0.75rem;
-}
-
-#modal-devolucion-venta .devolucion-quick-modal__action-btn {
-    width: 100%;
-    min-height: 2.75rem;
-}
-
-/* Mobile: el encabezado (badge + título + descripción + 3 chips) ocupaba ~43% de la altura y dejaba
-   ~230px de scroll a 390x844. Se compacta sin quitar contenido: chips en una sola fila con scroll
-   horizontal, título y descripción más chicos, menos padding y separación. */
-@media (max-width: 639.98px) {
-    #modal-devolucion-venta .devolucion-quick-modal__header {
-        padding-block: 0.75rem;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__intro {
-        min-width: 0;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__intro > * + * {
-        margin-top: 0.5rem;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__header h3 {
-        font-size: 1.125rem;
-        line-height: 1.5rem;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__header p {
-        font-size: 0.75rem;
-        line-height: 1.125rem;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__chips {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__chips > * {
-        flex: none;
-    }
-}
-
-@media (min-width: 640px) {
-    #modal-devolucion-venta .devolucion-quick-modal__footer {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__actions {
-        width: auto;
-        flex-direction: row;
-    }
-
-    #modal-devolucion-venta .devolucion-quick-modal__action-btn {
-        width: auto;
-    }
-}
-
 .modal-scroll-90-200 {
     max-height: calc(90vh - 200px);
-}
-
-/* Devoluciones y garantias */
-.postventa {
-    background:
-        radial-gradient(circle at top right, color-mix(in srgb, var(--pal-accent) 12%, transparent), transparent 24%),
-        radial-gradient(circle at bottom left, color-mix(in srgb, var(--pal-accent) 7%, transparent), transparent 22%),
-        var(--pal-neutral-925);
-}
-
-.postventa .tabular-nums {
-    font-variant-numeric: tabular-nums;
-}
-
-.postventa ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
-
-.postventa ::-webkit-scrollbar-track {
-    background: var(--pal-neutral-925);
-}
-
-.postventa ::-webkit-scrollbar-thumb {
-    background: var(--pal-neutral-800);
-    border-radius: 999px;
 }
 
 /* Width helpers to replace inline progress styles in views */
@@ -1032,58 +909,6 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
     color: var(--pal-danger-400);
 }
 
-/* ══════════════════════════════════════════════════════════════
-   QUOTE-STATE-BADGE
-   Badge de estado para Cotización (presupuesto/simulación).
-   Uso previsto: columna "Estado" en Cotizacion/Index, cabecera de Detalles.
-   Estados: Emitida (acción pendiente) / Convertida (éxito) /
-            Cancelada (error) / Vencida (expirada/neutral).
-   ────────────────────────────────────────────────────────────── */
-
-.quote-state-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    border-radius: 9999px;
-    padding: 0.1875rem 0.625rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    border: 1px solid transparent;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.quote-state-badge .material-symbols-outlined {
-    font-size: 14px;
-    line-height: 1;
-}
-
-.quote-state-badge--emitida {
-    background-color: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-    color: var(--pal-warning-400);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 20%, transparent);
-}
-
-.quote-state-badge--convertida {
-    background-color: color-mix(in srgb, var(--pal-success-500) 10%, transparent);
-    color: var(--pal-success-400);
-    border-color: color-mix(in srgb, var(--pal-success-500) 20%, transparent);
-}
-
-.quote-state-badge--cancelada {
-    background-color: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
-    color: var(--pal-danger-400);
-    border-color: transparent;
-}
-
-.quote-state-badge--vencida {
-    background-color: var(--pal-neutral-800);
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-    border-color: var(--pal-neutral-700);
-}
-
 /* Inputs con ícono a la izquierda: los .field/.catalogo-input de cada módulo (CSS sin layer)
    pisan los utilitarios pl-* de Tailwind (dentro de @layer) y el texto queda sobre el ícono. */
 input.pl-8, select.pl-8, textarea.pl-8 { padding-left: calc(var(--spacing, .25rem) * 8) !important; }
@@ -1138,6 +963,7 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
 .erp-menu__item {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: .625rem;
     width: 100%;
     min-height: 2.5rem;

@@ -130,15 +130,10 @@ public class OperacionUiAccesibilidadContractTests
         var css = Leer("wwwroot", "css", "devolucion-module.css");
 
         Assert.Contains("devolucion-module.css", view);
-        Assert.Contains("dev-col-motivo", view);
-        Assert.Contains("dev-col-venta", view);
-        Assert.Contains("dev-col-impacto", view);
-        // Estado y Monto son las columnas que no pueden quedar fuera de vista: sin clase de ocultamiento.
-        Assert.DoesNotContain("dev-col-venta px-4 py-2.5 text-center sm:px-5\">Estado", view);
-        Assert.Matches(@"<th class=""px-4 py-2.5 text-center sm:px-5"">Estado</th>\s*<th class=""px-4 py-2.5 text-right sm:px-5"">Monto</th>", view);
-        // El panel Radar se apila debajo de la tabla hasta 1536px.
-        Assert.Contains("@media (min-width: 1536px)", css);
-        Assert.DoesNotContain("xl:grid-cols-[minmax(0,1.7fr)", view);
+        // Sin lugar para todas se ocultan fecha, resolución y venta (van debajo de otra); Estado y Total no pueden quedar fuera de vista.
+        Assert.Contains(".devoluciones-tabla :is([data-col=\"fecha\"], [data-col=\"resolucion\"], [data-col=\"venta\"])", css);
+        foreach (Match regla in Regex.Matches(css, @"([^{}]+)\{\s*display: none;\s*\}"))
+            Assert.DoesNotMatch("data-col=\"(estado|total)\"", regla.Groups[1].Value);
     }
 
     [Fact]
@@ -162,14 +157,15 @@ public class OperacionUiAccesibilidadContractTests
     }
 
     [Fact]
-    public void DevolucionModal_EncabezadoCompactoEnMobile()
+    public void DevolucionPanel_EsUnDialogoNativo_ConImporteYBotonesSiempreALaVista()
     {
         var view = Leer("Views", "Shared", "_VentaDevolucionModal.cshtml");
-        var css = Leer("wwwroot", "css", "shared-components.css");
+        var css = Leer("wwwroot", "css", "devolucion-module.css");
 
-        Assert.Contains("devolucion-quick-modal__header", view);
-        Assert.Contains("devolucion-quick-modal__chips", view);
-        Assert.Contains("#modal-devolucion-venta .devolucion-quick-modal__chips", css);
+        Assert.Contains("<dialog id=\"modal-devolucion-venta\" class=\"erp-dialogo erp-legible devolucion-panel\"", view);
+        Assert.Contains("<footer class=\"devolucion-panel__pie\">", view);
+        Assert.Contains(".devolucion-panel__pie", css);
+        Assert.Matches(@"\.devolucion-panel__contenido\s*\{[^}]*overflow-y: auto", css);
     }
 
     private static string Leer(params string[] partes)

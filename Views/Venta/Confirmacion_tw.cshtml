@@ -10,7 +10,7 @@
     ViewData["Title"] = $"Confirmar {venta.Numero}";
     var enUsd = venta.MonedaComercial == CodigoMoneda.USD && venta.TotalPactadoUsd is not null;
     var puedeFacturarAhora = Model.PuedeFacturar && !Model.EsCredito;
-    string Usd(decimal? v) => v is { } x ? "US$ " + x.ToString("N2", ar) : "—";
+    string Usd(decimal? v) => v is { } x ? "US$\u00a0" + x.ToString("N2", ar) : "—";
     string Pesos(decimal v) => v.ToString("C2", ar);
     var formaPago = Model.EsCredito ? "Crédito personal" : venta.TipoPago.GetDisplayName();
 }
@@ -54,6 +54,10 @@
         <div class="venta-detalle__cuerpo">
             <section class="erp-seccion" aria-labelledby="confirmacion-productos-titulo">
                 <h2 id="confirmacion-productos-titulo" class="erp-seccion__titulo">Productos</h2>
+                @if (enUsd)
+                {
+                    <p class="venta-detalle__nota">En pesos, como salen en la factura.</p>
+                }
                 <table class="erp-tabla" id="confirmacion-lineas">
                     <thead>
                         <tr>
@@ -97,7 +101,7 @@
                                 @(enUsd ? "Dólares" : "Pesos")
                                 @if (enUsd)
                                 {
-                                    <span class="venta-detalle__dato">Pactada a $ @(venta.CotizacionPactada?.ToString("N2", ar))</span>
+                                    <span class="venta-detalle__dato">Dólar a $&nbsp;@(venta.CotizacionPactada?.ToString("N2", ar))</span>
                                 }
                             </dd>
                         </div>
@@ -136,7 +140,7 @@
                     @if (puedeFacturarAhora && Model.FacturaObligatoria)
                     {
                         @* VP-05: el servidor rechaza confirmar sin facturar una venta en dólares; por eso no se ofrece. *@
-                        <p id="confirmacion-factura-obligatoria">Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.</p>
+                        <p id="confirmacion-factura-obligatoria">Una venta en dólares se factura al cobrarla. La factura sale en pesos.</p>
                     }
                 </div>
             </section>
@@ -218,10 +222,14 @@
         <div class="erp-barra-accion">
             <p class="erp-total">
                 <span class="erp-total__etiqueta">Total a cobrar</span>
-                <strong class="erp-total__importe" id="confirmacion-total" data-confirmacion-total>@Pesos(venta.TotalACobrar)</strong>
                 @if (enUsd)
                 {
-                    <span class="venta-detalle__dolares">@Usd(venta.TotalPactadoUsd)</span>
+                    <strong class="erp-total__importe">@Usd(venta.TotalPactadoUsd)</strong>
+                    <span class="erp-total__otra">Se factura en pesos: <span id="confirmacion-total" data-confirmacion-total>@Pesos(venta.TotalACobrar)</span></span>
+                }
+                else
+                {
+                    <strong class="erp-total__importe" id="confirmacion-total" data-confirmacion-total>@Pesos(venta.TotalACobrar)</strong>
                 }
             </p>
             <div class="erp-barra-accion__botones">

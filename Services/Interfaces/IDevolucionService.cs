@@ -103,10 +103,8 @@ public interface IDevolucionService
     // REPORTES Y ESTADÍSTICAS
     // ============================================
 
-    Task<Dictionary<MotivoDevolucion, int>> ObtenerEstadisticasMotivoDevolucionAsync(DateTime? desde = null, DateTime? hasta = null);
     Task<List<Producto>> ObtenerProductosMasDevueltosAsync(int top = 10);
     Task<decimal> ObtenerTotalDevolucionesPeriodoAsync(DateTime desde, DateTime hasta);
-    Task<int> ObtenerCantidadRMAsPendientesAsync();
 
     // ============================================
     // Filtrado y exportación

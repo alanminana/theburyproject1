@@ -1,0 +1,247 @@
+/* erp-listado.css — pantalla de listado: buscar, filtros rápidos, tabla que en teléfono es tarjeta, y páginas. Va dentro de .erp-legible.
+   La usan Ventas, Cotizaciones y Devoluciones; cada una suma en su CSS qué columnas esconde y dónde va cada dato de la tarjeta.
+   Las celdas llevan data-col: numero, fecha, cliente, estado, pago y total tienen lugar propio. La búsqueda en vivo es erp-listado.js. */
+
+.erp-listado {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.erp-listado > * {
+    min-width: 0;
+}
+
+/* ---------- Búsqueda y filtros ------------------------------------------- */
+.erp-listado__barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem;
+}
+
+.erp-listado__barra--filtros {
+    padding-top: 0;
+}
+
+/* Los filtros bajan de renglón entre ellos y «Columnas» queda a su derecha. */
+.erp-listado__barra--filtros > nav {
+    flex: 1 1 20rem;
+}
+
+.erp-listado__buscar {
+    display: flex;
+    flex: 1 1 28rem;
+    flex-wrap: wrap;
+    gap: .5rem;
+    max-width: 48rem;
+}
+
+.erp-listado__buscar > .input-erp {
+    flex: 1 1 14rem;
+    width: auto;
+}
+
+.erp-listado__filtros {
+    width: min(34rem, calc(100vw - 1rem));
+    padding: 1rem;
+}
+
+.erp-listado__filtros-pie {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1rem;
+}
+
+.erp-listado__aplicados {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    padding: 0 1rem .75rem;
+    color: var(--erp-fg-1);
+}
+
+/* ---------- Tabla --------------------------------------------------------- */
+[aria-busy="true"] > .erp-listado__region {
+    opacity: .6;
+}
+
+.erp-listado__region {
+    position: relative;
+    overflow-x: auto;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.erp-listado__region:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+/* Toda la fila abre el registro; los botones quedan por encima. */
+.erp-listado__tabla tbody tr {
+    position: relative;
+}
+
+.erp-listado__numero {
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--erp-text);
+    text-decoration: none;
+}
+
+.erp-listado__numero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.erp-listado__numero:focus-visible {
+    outline: none;
+}
+
+.erp-listado__numero:focus-visible::after {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+.erp-listado__cliente,
+.erp-listado__total {
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+.erp-listado__dato {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+/* solo-tablet: entre teléfono y escritorio reemplaza a la columna escondida. solo-tarjeta: lo que en la tabla dice el encabezado. */
+:is(.erp-listado__solo-tablet, .erp-listado__solo-tarjeta) {
+    display: none;
+}
+
+.erp-listado__tabla .erp-listado__acciones {
+    position: relative;
+    z-index: 1;
+    width: 1%;
+    white-space: nowrap;
+}
+
+.erp-listado__paginas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+/* Tablet: la fecha pasa debajo del número y deja lugar para las acciones. */
+@media (640px <= width < 1024px) {
+    .erp-listado__tabla :is([data-col="fecha"], [data-col="pago"]),
+    .erp-listado :is(.erp-columnas-abrir, .erp-listado__acciones [popovertarget]) .material-symbols-outlined {
+        display: none;
+    }
+
+    .erp-listado__solo-tablet {
+        display: block;
+    }
+
+    .erp-listado .erp-filtros-rapidos > a {
+        padding-inline: .75rem;
+    }
+
+    .erp-tabla.erp-listado__tabla :is(thead, tbody) :is(td, th) {
+        padding-inline: .5rem;
+    }
+}
+
+/* Teléfono: cada fila es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. */
+@media (width < 640px) {
+    .erp-listado__solo-tarjeta {
+        display: inline;
+    }
+
+    .erp-listado__solo-tabla {
+        display: none;
+    }
+
+    .erp-listado__nueva {
+        flex: 1 1 100%;
+        order: -1;
+    }
+
+    .erp-listado__buscar > :is(a, button) {
+        flex: 1 1 8rem;
+    }
+
+    .erp-listado__region {
+        padding: 0 1rem 1rem;
+        border-top: 0;
+    }
+
+    .erp-listado__tabla > thead {
+        display: none !important;
+    }
+
+    .erp-listado__tabla > tbody > tr {
+        display: grid !important;
+        grid-template-columns: minmax(min-content, 1fr) auto;
+        align-items: center;
+        gap: .375rem .75rem;
+        padding: 1rem !important;
+    }
+
+    .erp-listado__tabla > tbody > tr > td {
+        grid-column: 1;
+        padding: 0 !important;
+    }
+
+    .erp-listado__tabla > tbody > tr > td[data-label]::before {
+        display: none !important;
+    }
+
+    .erp-listado__tabla > tbody > tr > td:is([data-col="estado"], [data-col="total"]) {
+        grid-column: 2;
+        text-align: end !important;
+    }
+
+    .erp-listado__tabla > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
+        grid-row: 1;
+    }
+
+    /* Un estado largo baja de línea en lugar de tapar el número. */
+    .erp-listado__tabla [data-col="estado"] .badge-erp {
+        white-space: normal;
+        text-align: center;
+    }
+
+    .erp-listado__tabla > tbody > tr > td[data-col="cliente"] {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+
+    .erp-listado__tabla > tbody > tr > td[data-col="total"] {
+        grid-row: 3 / span 2;
+        align-self: end;
+    }
+
+    .erp-listado__total {
+        font-size: var(--erp-fs-seccion);
+    }
+
+    .erp-listado__tabla > tbody > tr > td.erp-listado__acciones {
+        grid-column: 1 / -1;
+        width: auto;
+        margin-top: .5rem;
+        padding-top: .75rem !important;
+    }
+
+    .erp-listado__acciones > :is(a, button) {
+        flex: 1;
+    }
+}

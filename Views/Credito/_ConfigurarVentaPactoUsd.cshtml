@@ -15,16 +15,16 @@
         : null;
     <fieldset class="space-y-2" style="margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--line)" data-pacto-usd
               data-pacto-total-usd="@Model.VentaTotalPactadoUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture)">
-        <legend class="label">Venta pactada en dólares</legend>
+        <legend class="label">Venta en dólares</legend>
         <input type="hidden" name="CotizacionPactoMostradaId" value="@Model.CotizacionPactoMostradaId" data-pacto-cotizacion-id />
         <dl class="kv">
-            <div class="kv-row"><dt>Total pactado</dt><dd class="num">US$ @(Model.VentaTotalPactadoUsd?.ToString("N2") ?? "—")</dd></div>
+            <div class="kv-row"><dt>Total de la venta</dt><dd class="num">US$&nbsp;@(Model.VentaTotalPactadoUsd?.ToString("N2") ?? "—")</dd></div>
             <div class="kv-row">
-                <dt>Cotización del pacto</dt>
-                <dd class="num">$ @(Model.VentaCotizacionPactada?.ToString("N2") ?? "—")</dd>
+                <dt>Dólar a</dt>
+                <dd class="num">$&nbsp;@(Model.VentaCotizacionPactada?.ToString("N2") ?? "—")</dd>
             </div>
         </dl>
-        <p class="hint">@Model.VentaCotizacionPactadaFuente@(fecha is null ? "" : " · " + fecha). El anticipo se convierte una sola vez a esta cotización; el capital en dólares no se vuelve a convertir.</p>
+        <p class="hint">@Model.VentaCotizacionPactadaFuente@(fecha is null ? "" : " · " + fecha). El anticipo se pasa a dólares con este dólar; el resto queda en dólares.</p>
 
         <div class="flex flex-wrap gap-4" role="radiogroup" aria-label="Moneda del anticipo">
             <div>
@@ -33,29 +33,29 @@
             </div>
             <div>
                 <input type="radio" name="pacto-anticipo-moneda" id="rad-anticipo-billetes" value="USD" checked="@enBilletes" data-pacto-anticipo-moneda />
-                <label for="rad-anticipo-billetes">Anticipo en dólares billete</label>
+                <label for="rad-anticipo-billetes">En dólares billete</label>
             </div>
             <div>
                 <input type="radio" name="pacto-anticipo-moneda" id="rad-anticipo-mixto" value="MIX" checked="@mixto" data-pacto-anticipo-moneda />
-                <label for="rad-anticipo-mixto">Anticipo en pesos y dólares billete</label>
+                <label for="rad-anticipo-mixto">En pesos y dólares</label>
             </div>
         </div>
         <input type="hidden" name="AnticipoMixto" value="true" disabled="@(!mixto)" data-pacto-anticipo-mixto />
         <div class="@(conBilletes ? "" : "hidden")" style="max-width:280px" data-pacto-billete-campo>
-            <label for="txt-anticipo-usd" class="label">Dólares billete del anticipo</label>
+            <label for="txt-anticipo-usd" class="label">Dólares que entrega el cliente</label>
             <div class="field-money field-money--usd">
                 <span class="cur">US$</span>
                 <input type="number" step="0.01" min="0" class="field" id="txt-anticipo-usd" name="AnticipoBilleteUsd"
                        value="@Model.AnticipoBilleteUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                        disabled="@(!conBilletes)" inputmode="decimal" data-pacto-billete />
             </div>
-            <p class="hint @(mixto ? "hidden" : "")" style="margin-top:.35rem" data-pacto-billete-ayuda="USD">Se cobran al confirmar la venta, en la caja en dólares; el anticipo en pesos es su equivalente.</p>
-            <p class="hint @(mixto ? "" : "hidden")" style="margin-top:.35rem" data-pacto-billete-ayuda="MIX">Se cobran al confirmar la venta, en la caja en dólares, junto con la parte en pesos que indicás en «Anticipo».</p>
+            <p class="hint @(mixto ? "hidden" : "")" style="margin-top:.35rem" data-pacto-billete-ayuda="USD">Se cobran al confirmar la venta.</p>
+            <p class="hint @(mixto ? "" : "hidden")" style="margin-top:.35rem" data-pacto-billete-ayuda="MIX">Se cobran al confirmar la venta. La parte en pesos va en «Anticipo».</p>
         </div>
         <dl class="kv" data-pacto-resumen aria-live="polite">
             <div class="kv-row @(mixto ? "" : "hidden")" data-pacto-anticipo-total><dt>Anticipo total en pesos</dt><dd class="num" data-pacto-anticipo-pesos>—</dd></div>
-            <div class="kv-row"><dt>Anticipo en dólares</dt><dd class="num" data-pacto-anticipo-usd>—</dd></div>
-            <div class="kv-row"><dt>Capital a financiar en dólares</dt><dd class="num" data-pacto-capital-usd>—</dd></div>
+            <div class="kv-row"><dt>Anticipo</dt><dd class="num" data-pacto-anticipo-usd>—</dd></div>
+            <div class="kv-row"><dt>Se financia</dt><dd class="num" data-pacto-capital-usd>—</dd></div>
         </dl>
     </fieldset>
 }

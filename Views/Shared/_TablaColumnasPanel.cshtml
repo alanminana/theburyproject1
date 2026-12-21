@@ -1,6 +1,7 @@
 @model PanelColumnas
 @* Panel «Columnas» de una tabla configurable: mostrar, ordenar y ajustar el ancho de cada columna. Contrato y preferencia:
-   erp-tabla-columnas.js. Va fuera de la región que se reemplaza al buscar. *@
+   erp-tabla-columnas.js. Va fuera de la región que se reemplaza al buscar. Un data-* con valor null no se omite: las marcas que el
+   script mira por presencia (data-protegida) se escriben enteras o no se escriben. *@
 @using System.Security.Claims
 <div id="@Model.Id" class="erp-menu erp-columnas" popover="auto" aria-labelledby="@(Model.Id)-titulo"
      data-erp-columnas data-columnas-pantalla="@Model.Pantalla" data-columnas-tabla="@Model.Tabla" data-columnas-evento="@Model.Evento"
@@ -10,7 +11,7 @@
     <ol class="erp-columnas__lista" data-columnas-lista>
         @foreach (var c in Model.Columnas)
         {
-            <li class="erp-columnas__item" data-col="@c.Clave" data-titulo="@c.Titulo" data-defecto="@(c.VisiblePorDefecto ? "visible" : "oculta")" data-par="@c.ParEnPesos" data-protegida="@(c.Protegida ? "" : null)">
+            <li class="erp-columnas__item" data-col="@c.Clave" data-titulo="@c.Titulo" data-defecto="@(c.VisiblePorDefecto ? "visible" : "oculta")" data-par="@c.ParEnPesos" @(c.Protegida ? "data-protegida" : null)>
                 <label class="erp-columnas__nombre" title="@(c.Protegida ? "Siempre visible" : null)">
                     <input type="checkbox" data-columna-ver checked="@c.VisiblePorDefecto" disabled="@c.Protegida" />
                     <span>@c.Titulo</span>

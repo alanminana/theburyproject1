@@ -52,11 +52,6 @@
     font-size: 1.25rem;
 }
 
-.venta-detalle__dolares {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
 .venta-detalle__nota,
 .venta-detalle__dato {
     font-size: var(--erp-fs-apoyo);

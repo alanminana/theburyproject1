@@ -35,6 +35,13 @@ namespace TheBuryProject.Services.Moneda
                 [CriterioPendienteDolares.DiferenciaDeCambio] = new("C-13/VP-06", "diferencia de cambio", "contador", false)
             };
 
+        /// <summary>Lo que ve quien vende cuando el criterio VP-05 sigue pendiente: qué puede hacer y por qué, sin códigos internos.</summary>
+        public const string VentaEnDolaresPendiente =
+            "Por ahora se vende en pesos: falta que el contador defina cómo se factura una venta en dólares.";
+
+        /// <summary>Lo que ve quien vende cuando no hay una cotización vigente para pactar.</summary>
+        public const string SinCotizacionAlDia = "Falta una cotización del dólar al día. Actualizala para vender en dólares.";
+
         /// <summary>Null si la superficie puede abrirse (laboratorio o criterio resuelto); si no, el motivo para mostrar.</summary>
         public static string? Motivo(CriterioPendienteDolares criterio, bool laboratorio)
         {
@@ -45,6 +52,10 @@ namespace TheBuryProject.Services.Moneda
                 ? null
                 : $"Bloqueado hasta que el {info.Decide} defina el criterio de {info.Descripcion} ({info.Codigo}). Ningún permiso de usuario lo habilita.";
         }
+
+        /// <summary>Null si se puede vender en dólares en esta instalación; si no, el motivo en palabras de quien vende.</summary>
+        public static string? MotivoVentaEnDolares(this ICriteriosDolares criterios) =>
+            criterios.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) is null ? null : VentaEnDolaresPendiente;
     }
 
     /// <summary>

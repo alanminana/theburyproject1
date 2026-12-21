@@ -175,18 +175,23 @@ public partial class VentaReferenciasCreditoServiceTests
     {
         var id = await CrearVentaACreditoAsync();
         var creditoId = (await VentaAsync(id)).CreditoId!.Value;
-        _ctx.MovimientosCaja.Add(new MovimientoCaja
-        {
-            AperturaCajaId = await _ctx.AperturasCaja.Select(a => a.Id).FirstAsync(), Tipo = TipoMovimientoCaja.Ingreso,
-            Concepto = ConceptoMovimientoCaja.AnticipoCredito, Monto = 200m, VentaId = id, ReferenciaId = creditoId, Descripcion = "Anticipo", Usuario = "x"
-        });
-        await _ctx.SaveChangesAsync();
+        await CobrarAnticipoAsync(id, creditoId);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => GuardarConAsync(id, TipoPago.Efectivo));
 
         Assert.Contains("No se puede cambiar la forma de pago de la venta", error.Message);
         Assert.Contains("anticipo cobrado", error.Message);
         await AsegurarSinCambiosAsync(id, creditoId, EstadoCredito.PendienteConfiguracion);
+    }
+
+    private async Task CobrarAnticipoAsync(int ventaId, int creditoId)
+    {
+        _ctx.MovimientosCaja.Add(new MovimientoCaja
+        {
+            AperturaCajaId = await _ctx.AperturasCaja.Select(a => a.Id).FirstAsync(), Tipo = TipoMovimientoCaja.Ingreso,
+            Concepto = ConceptoMovimientoCaja.AnticipoCredito, Monto = 200m, VentaId = ventaId, ReferenciaId = creditoId, Descripcion = "Anticipo", Usuario = "x"
+        });
+        await _ctx.SaveChangesAsync();
     }
 
     private async Task AsegurarSinCambiosAsync(int ventaId, int creditoId, EstadoCredito estadoCredito)
@@ -239,6 +244,27 @@ public partial class VentaReferenciasCreditoServiceTests
         var venta = await GuardarConAsync(id, TipoPago.Transferencia);
 
         Assert.Equal((true, EstadoAutorizacionVenta.PendienteAutorizacion), (venta.RequiereAutorizacion, venta.EstadoAutorizacion));
+    }
+
+    // La forma de pago no cambia: un crédito que no se puede liberar no se toca ni impide guardar la venta.
+    [Theory]
+    [InlineData(EstadoCredito.Activo, false)]
+    [InlineData(EstadoCredito.Generado, false)]
+    [InlineData(EstadoCredito.PendienteConfiguracion, true)]
+    public async Task VentaTrabada_ConElCreditoConfirmadoOConAnticipo_SeGuardaSinTocarlo(EstadoCredito estado, bool conAnticipo)
+    {
+        var id = await CrearVentaACreditoAsync();
+        var creditoId = (await VentaAsync(id)).CreditoId!.Value;
+        await DejarTrabadaAsync(id);
+        await CambiarCreditoAsync(creditoId, estado);
+        if (conAnticipo)
+            await CobrarAnticipoAsync(id, creditoId);
+
+        var venta = await GuardarConAsync(id, TipoPago.Efectivo);
+
+        Assert.Equal((TipoPago.Efectivo, (int?)creditoId), (venta.TipoPago, venta.CreditoId));
+        Assert.Equal((estado, 1_000m), ((await CreditoAsync(creditoId)).Estado, (await CreditoAsync(creditoId)).SaldoPendiente));
+        Assert.DoesNotContain(_auditoria.Eventos, e => e.Accion == "LiberarCredito");
     }
 
     [Fact]

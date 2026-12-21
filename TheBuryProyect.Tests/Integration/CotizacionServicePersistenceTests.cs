@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
@@ -318,6 +319,92 @@ public sealed partial class CotizacionServicePersistenceTests : IDisposable
 
         Assert.Single(listado.Items);
         Assert.Equal("Cliente, Cotizacion", listado.Items.Single().Cliente);
+    }
+
+    [Fact]
+    public async Task ListarCotizaciones_FiltrosRapidos_UsanLaReglaDeVencimientoDeLaConversion()
+    {
+        var hoy = DateTime.UtcNow.AHoraComercial().Date;
+        await SembrarListadoAsync(hoy);
+
+        var todas = await _service.ListarAsync(new CotizacionFiltros { ConConteos = true });
+        Assert.Equal(new ConteosCotizaciones(Todas: 8, Vigentes: 3, PorVencer: 1, Vencidas: 2, PasadasAVenta: 1, Canceladas: 1), todas.Conteos);
+
+        async Task<string[]> En(VistaCotizaciones vista) =>
+            (await _service.ListarAsync(new CotizacionFiltros { Vista = vista })).Items.Select(i => i.Numero).ToArray();
+        Assert.Equal(["SIN-VENC", "LEJOS", "CERCA"], await En(VistaCotizaciones.Vigentes));
+        Assert.Equal(["CERCA"], await En(VistaCotizaciones.PorVencer));
+        Assert.Equal(["PASO", "VENCIDA"], await En(VistaCotizaciones.Vencidas)); // también la emitida que la corrida diaria no marcó
+        Assert.Equal(["VENDIDA"], await En(VistaCotizaciones.PasadasAVenta));
+        Assert.Equal(["CANCELADA"], await En(VistaCotizaciones.Canceladas));
+
+        // Los contadores respetan la búsqueda y no cambian al elegir un filtro rápido.
+        var buscada = await _service.ListarAsync(new CotizacionFiltros { Busqueda = "VENC", Vista = VistaCotizaciones.Vencidas, ConConteos = true });
+        Assert.Equal(new ConteosCotizaciones(2, 1, 0, 1, 0, 0), buscada.Conteos);
+        Assert.Equal(1, buscada.Total);
+    }
+
+    [Fact]
+    public async Task ListarCotizaciones_SinParametros_MantieneElOrdenYNoCuenta_YOrdenaPorColumna()
+    {
+        var hoy = DateTime.UtcNow.AHoraComercial().Date;
+        await SembrarListadoAsync(hoy);
+
+        async Task<string[]> Orden(string? orden, bool descendente = false) =>
+            (await _service.ListarAsync(new CotizacionFiltros { Orden = orden, Descendente = descendente })).Items.Select(i => i.Numero).ToArray();
+
+        string[] masNuevas = ["SIN-VENC", "LEJOS", "CERCA", "PASO", "VENCIDA", "VENDIDA", "CANCELADA", "BORRADOR"];
+        Assert.Null((await _service.ListarAsync(new CotizacionFiltros())).Conteos);
+        Assert.Equal(masNuevas, await Orden(null));
+        Assert.Equal(masNuevas, await Orden("Estado; DROP TABLE")); // lista cerrada: una clave que no existe no ordena
+        Assert.Equal(masNuevas.Reverse(), await Orden("fecha"));
+        Assert.Equal(["BORRADOR", "CANCELADA", "CERCA", "LEJOS", "PASO", "SIN-VENC", "VENCIDA", "VENDIDA"], await Orden("NUMERO"));
+        Assert.Equal("PASO", (await Orden("total", descendente: true))[0]); // total elegido + envío que se cobra aparte
+        Assert.Equal("CERCA", (await Orden("cliente", descendente: true))[0]);
+
+        var porVencimiento = await Orden("vence");
+        Assert.Equal(["VENCIDA", "PASO", "CERCA", "LEJOS"], porVencimiento[..4]); // las que no muestran fecha, al final
+        Assert.Equal(["LEJOS", "CERCA", "PASO", "VENCIDA"], (await Orden("vence", descendente: true))[..4]);
+    }
+
+    [Fact]
+    public async Task ListarCotizaciones_InformaElMismoTotalQueElDetalle()
+    {
+        await SembrarListadoAsync(DateTime.UtcNow.AHoraComercial().Date);
+
+        var item = (await _service.ListarAsync(new CotizacionFiltros { Busqueda = "PASO" })).Items.Single();
+        var detalle = await _service.ObtenerAsync(item.Id);
+
+        Assert.Equal(1150m, item.TotalACobrar); // 1100 de la opción elegida + 50 de envío aparte
+        Assert.Equal(detalle!.TotalACobrar, item.TotalACobrar);
+    }
+
+    private async Task SembrarListadoAsync(DateTime hoy)
+    {
+        var minutos = 0;
+        Cotizacion Nueva(string numero, EstadoCotizacion estado, DateTime? vence, decimal total = 100m) => new()
+        {
+            Numero = numero, Estado = estado, FechaVencimiento = vence, Fecha = DateTime.UtcNow.AddMinutes(-minutos++),
+            NombreClienteLibre = numero == "CERCA" ? "Zulema" : "Ana", Subtotal = total, TotalBase = total
+        };
+        Cotizacion[] filas =
+        [
+            Nueva("SIN-VENC", EstadoCotizacion.Emitida, null),
+            Nueva("LEJOS", EstadoCotizacion.Emitida, hoy.AddDays(CotizacionEstadoUi.DiasPorVencer + 1)),
+            Nueva("CERCA", EstadoCotizacion.Emitida, hoy.AddDays(CotizacionEstadoUi.DiasPorVencer)),
+            Nueva("PASO", EstadoCotizacion.Emitida, hoy.AddDays(-1), 1000m),
+            Nueva("VENCIDA", EstadoCotizacion.Vencida, hoy.AddDays(-9)),
+            Nueva("VENDIDA", EstadoCotizacion.ConvertidaAVenta, hoy.AddDays(30)),
+            Nueva("CANCELADA", EstadoCotizacion.Cancelada, hoy.AddDays(-30)),
+            Nueva("BORRADOR", EstadoCotizacion.Borrador, null)
+        ];
+        var paso = filas.Single(c => c.Numero == "PASO");
+        paso.TotalSeleccionado = 1100m;
+        paso.TieneEnvio = true;
+        paso.CostoEnvio = 50m;
+        paso.EnvioIncluidoEnTotal = false;
+        _context.Cotizaciones.AddRange(filas);
+        await _context.SaveChangesAsync();
     }
 
     // ─── COTIZ-QA-2: persistencia de descuentos ──────────────────────────────

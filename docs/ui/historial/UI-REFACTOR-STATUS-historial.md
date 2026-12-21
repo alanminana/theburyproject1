@@ -3931,3 +3931,56 @@ uno descartado (un nombre de filtro que nunca se publicó).
 **Pendiente del propietario:** (1) activar o no el vencimiento automático de ventas a crédito abandonadas (existe y está apagado:
 `docs/credito-borradores-vencimiento.md`); (2) los créditos que ya habían quedado reservados no se modificaron: los lista, sin escribir,
 `scripts/sql/creditos-reservados-sin-venta-consulta.sql`. «Cobrar ahora» en dólares sigue con las restricciones de siempre, por su decisión.
+
+**Aceptada por el propietario el 2026-12-21.** Antes de cerrarla pidió un último pulido de dólares, solo de presentación (sin cambios de
+fórmulas, reglas, permisos ni restricciones):
+- Una regla para todo el módulo: manda, en grande, la moneda de la venta; debajo, en chico, la otra. En dólares, «US$ 8,53» y «Se factura en
+  pesos: $ 13.564,10»; en pesos, el equivalente lleva «≈» y es informativo.
+- «Moneda de la venta» y «Moneda de cobro» se llaman igual en Completar, Confirmar, Detalle y la ayuda. La cotización se lee «Dólar a $ …»
+  con su origen debajo.
+- Cotización, resto en pesos y vuelto se muestran como una cuenta en renglones, con el resultado destacado. Si falta un dato o el cobro no se
+  puede hacer, el mensaje dice qué hacer.
+- El detalle distingue cobro en dólares billete, en pesos y dólares, y anticipo; muestra lo recibido y el vuelto real.
+- Las cuotas en dólares muestran primero la primera cuota y el total, con su equivalente de hoy.
+- **Sin aplicar:** la misma regla en Nueva venta y el cotizador (total en dólares como importe principal, y «Moneda de la venta» fuera de «Más
+  opciones»). Queda a decisión del propietario.
+
+## Venta / Rediseño UX/UI, entrega 2 (2026-12-21)
+
+**Pedido del propietario:** la misma lectura cómoda de la entrega 1 en cotizaciones guardadas, devoluciones, garantías, notas de crédito y
+contrato de la venta. Sin migraciones, dependencias ni cambios de fórmulas, reglas, permisos o restricciones.
+
+**Cambios de pantalla:**
+- **Cotizaciones guardadas**: filtros rápidos con contador (vigentes, por vencer, vencidas, pasadas a venta, canceladas), columna «Vence»,
+  orden por encabezado y columnas configurables. «Por vencer» son tres días: es un criterio de presentación.
+- **Detalle de la cotización**: un solo total y «Pasar a venta» como acción principal; PDF, imprimir, presupuesto y cancelar en «Más
+  acciones». Al pasar a venta se muestra solo lo que cambió; los importes y la conversión siguen siendo del servidor.
+- **Devoluciones**: dos pestañas (Devoluciones y Garantías) con un solo juego de contadores que filtra, el próximo paso de cada una en
+  palabras, fecha y búsqueda en vivo. Salieron «Radar operativo», «Motivos frecuentes» y la columna «Impacto» (sigue en la planilla).
+- **Detalle de la devolución**: una acción principal por estado; motivos y confirmaciones en `<dialog>`; si caja, crédito o forma de cobro
+  impiden seguir, se dice antes. «RMA» se lee «Reclamo al proveedor» (la numeración no cambia).
+- **Devolver productos** (desde la venta): panel lateral en orden, qué devuelve, cómo se resuelve y por qué, con el importe y el botón siempre
+  a la vista. Al terminar ofrece «Ver la devolución». Se retiró la casilla «Egreso de caja»: era obligatoria y el servidor ya la decidía.
+- **Notas de crédito**: el saldo disponible manda; las vencidas van con las anteriores y no suman.
+- **Contrato del crédito**: página normal con un bloque de estado, qué falta y una acción principal. Antes, diálogo a pantalla completa.
+
+**Un solo listado.** `erp-listado.css` y `erp-listado.js` sirven a Ventas, Cotizaciones y Devoluciones; el detalle de cotizaciones y el de
+devoluciones usan `venta-detalle.css`. Se retiraron `devolucion-index.js`, `devolucion-detalles.js`, `devolucion-module.js` y los estilos sin
+uso del modal viejo, del estado de cotización y del diálogo del contrato.
+
+**Defectos corregidos:**
+- Una columna ocultada reaparecía al recargar (Ventas e Inventario): Razor escribía vacío el atributo que marca las fijas.
+- En Garantías, el contador, el filtro y la etiqueta de «Por vencer» usaban criterios distintos. Los tres usan ahora el día comercial, que el
+  filtro ya usaba.
+- Una devolución aprobada con reembolso de una venta no cobrada por caja quedaba sin salida en pantalla: ahora ofrece «Rechazar», que el
+  servidor ya permitía.
+- Guardar una venta que no es a crédito, pero arrastra un crédito ya confirmado o con cobros, se rechazaba como si cambiara la forma de pago
+  (efecto de la regla de liberación de la entrega 1). Ahora se guarda y ese crédito no se toca (`ArrastraCreditoLiberableAsync`).
+- Al completar una venta en dólares con descuento general, el renglón en dólares se mostraba con el descuento ya restado y abajo se restaba
+  otra vez. Las dos monedas muestran ahora el mismo subtotal; el total siempre fue el correcto (hallazgo de Codex).
+
+**Validación:** Chromium a 390, 768, 1366 y 1920 px con datos, axe a 390 y 1366, teclado y foco, tres roles (gerente, vendedor, cajero), una
+devolución completa por pantalla, pruebas focalizadas .NET, del harness y e2e a 1366, revisión de Codex con un hallazgo corregido.
+
+**Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, impresión en papel, reembolso en dólares y conversión en
+dólares por pantalla, y el guion `scripts/qa/csp-roles/escenarios/zz-escritura-d05.js`, adaptado pero sin correr (exige un stack aislado).
