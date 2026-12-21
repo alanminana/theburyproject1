@@ -133,6 +133,8 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
             Assert.Equal(TodasConCosto, Columnas(encabezado, "th"));
             Assert.Equal(TodasConCosto, Columnas(fila, "td|th"));
             Assert.Equal(TodasConCosto[2..^1], Columnas(panel, "li"));
+            // Acá todas se pueden ocultar: con la marca de columna fija, el script descartaría la preferencia al recargar.
+            Assert.DoesNotContain("data-protegida", panel);
 
             foreach (var oculta in new[] { "codigo", "categoria", "marca", "base", "base-usd", "costo", "costo-usd" })
             {

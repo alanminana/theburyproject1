@@ -11,7 +11,7 @@
     <span class="erp-col-asa" data-col-asa aria-hidden="true"><span class="material-symbols-outlined">drag_indicator</span></span>
     @if (Model.Href is not null)
     {
-        <a class="erp-col-orden" href="@Model.Href" data-resultados-link="@(Model.ResultadosParciales ? "" : null)">@c.Titulo <span class="material-symbols-outlined" aria-hidden="true">@(Model.Descendente switch { true => "arrow_downward", false => "arrow_upward", _ => "unfold_more" })</span></a>
+        <a class="erp-col-orden" href="@Model.Href" @(Model.ResultadosParciales ? "data-resultados-link" : null)>@c.Titulo <span class="material-symbols-outlined" aria-hidden="true">@(Model.Descendente switch { true => "arrow_downward", false => "arrow_upward", _ => "unfold_more" })</span></a>
     }
     else
     {
