@@ -9,6 +9,8 @@
     var puedeDescuentos = User.PuedeAplicarDescuentos();
     var tieneDescuento = puedeDescuentos && Model.Detalles.Any(d => d.DescuentoPorcentajeSnapshot.HasValue || d.DescuentoImporteSnapshot.HasValue);
     var medioPago = Model.MedioPagoSeleccionado is { } medio ? CotizacionPagoUi.Nombre(medio) : null;
+    // En dólares, los mismos textos que el PDF. null: en pesos, como siempre.
+    var usd = CotizacionImpresaUsd.De(Model, puedeDescuentos);
 }
 <!doctype html>
 <html lang="es">
@@ -88,7 +90,7 @@
                     }
                     @if (Model.ValorCuotaSeleccionada.HasValue)
                     {
-                        <div class="field"><span>Valor cuota</span><span>@Model.ValorCuotaSeleccionada.Value.ToString("C2")</span></div>
+                        <div class="field"><span>Valor cuota</span><span>@(usd?.ValorCuota ?? Model.ValorCuotaSeleccionada.Value.ToString("C2"))</span></div>
                     }
                 }
                 else
@@ -109,16 +111,27 @@
                     {
                         <th class="number">Descuento</th>
                     }
-                    <th scope="col" class="number">Subtotal</th>
+                    @if (usd is null or { ConSubtotales: true })
+                    {
+                        <th scope="col" class="number">Subtotal</th>
+                    }
                 </tr>
             </thead>
             <tbody>
-                @foreach (var item in Model.Detalles)
+                @foreach (var (i, item) in Model.Detalles.Index())
                 {
+                    var renglon = usd?.Renglones[i];
                     <tr>
                         <td class="item-nombre">
                             @item.NombreProductoSnapshot
-                            @if (item.EntregaCajaCerrada)
+                            @if (renglon is not null)
+                            {
+                                if (renglon.Armado is not null)
+                                {
+                                    <span class="item-servicio">@renglon.Armado</span>
+                                }
+                            }
+                            else if (item.EntregaCajaCerrada)
                             {
                                 <span class="item-servicio">Caja cerrada (sin armado)</span>
                             }
@@ -129,11 +142,15 @@
                         </td>
                         <td class="muted" data-label="Código">@item.CodigoProductoSnapshot</td>
                         <td class="number" data-label="Cantidad">@item.Cantidad</td>
-                        <td class="number" data-label="Precio unit.">@item.PrecioUnitarioSnapshot.ToString("C2")</td>
+                        <td class="number" data-label="Precio unit.">@(renglon?.Precio ?? item.PrecioUnitarioSnapshot.ToString("C2"))</td>
                         @if (tieneDescuento)
                         {
                             <td class="number" data-label="Descuento">
-                                @if (item.DescuentoPorcentajeSnapshot.HasValue)
+                                @if (renglon is not null)
+                                {
+                                    @renglon.Descuento
+                                }
+                                else if (item.DescuentoPorcentajeSnapshot.HasValue)
                                 {
                                     @($"{item.DescuentoPorcentajeSnapshot.Value:0.##}%")
                                 }
@@ -147,7 +164,10 @@
                                 }
                             </td>
                         }
-                        <td class="number" data-label="Subtotal">@item.Subtotal.ToString("C2")</td>
+                        @if (usd is null or { ConSubtotales: true })
+                        {
+                            <td class="number" data-label="Subtotal">@(renglon?.Subtotal ?? item.Subtotal.ToString("C2"))</td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -195,7 +215,7 @@
                                 {
                                     <td class="number">@interes.ToString("0.##")%</td>
                                 }
-                                <td class="number">@seleccionada.Total.ToString("C2")</td>
+                                <td class="number">@(usd?.TotalFormaDePago ?? seleccionada.Total.ToString("C2"))</td>
                             </tr>
                         </tbody>
                     </table>
@@ -203,6 +223,28 @@
             }
         }
 
+        @if (usd is not null)
+        {
+            <section class="totals">
+                @foreach (var concepto in usd.Conceptos)
+                {
+                    <div class="total-row"><span>@concepto.Nombre</span><strong>@concepto.Importe</strong></div>
+                }
+                @if (usd.Incluye is not null)
+                {
+                    <div class="total-row"><span>@usd.Incluye</span></div>
+                }
+                <div class="total-row"><span>Total</span><strong>@usd.Total</strong></div>
+            </section>
+            <section class="section ajuste" data-en-pesos>
+                <h2>En pesos</h2>
+                <div class="field"><span>Total en pesos</span><span>@usd.TotalEnPesos</span></div>
+                <div class="field"><span>Dólar</span><span>@usd.Dolar (@usd.FuenteDelDolar)</span></div>
+                <p class="muted">@CotizacionImpresaUsd.NotaFactura</p>
+            </section>
+        }
+        else
+        {
         <section class="totals">
             <div class="total-row"><span>Subtotal</span><strong>@((puedeDescuentos ? Model.Subtotal : Model.Subtotal - Model.DescuentoTotal).ToString("C2"))</strong></div>
             @if (puedeDescuentos && Model.DescuentoTotal != 0)
@@ -229,6 +271,7 @@
             }
             <div class="total-row"><span>Total</span><strong>@Model.TotalACobrar.ToString("C2")</strong></div>
         </section>
+        }
 
         @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
         {
@@ -237,7 +280,7 @@
             </section>
         }
 
-        @if (Model.CotizacionAplicada is { } dolar)
+        @if (usd is null && Model.CotizacionAplicada is { } dolar)
         {
             <p class="notes" data-nota-dolar>@TheBuryProject.Services.CotizacionPdfService.NotaDolar(dolar)</p>
         }

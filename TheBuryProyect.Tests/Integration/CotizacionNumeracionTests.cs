@@ -61,7 +61,7 @@ public sealed class CotizacionNumeracionTests : IDisposable
     {
         var resultado = await _service.CrearAsync(Req(), "test");
 
-        var fechaHoy = DateTime.UtcNow.ToString("yyyyMMdd");
+        var fechaHoy = RelojComercial.Sistema.HoyComercial.ToString("yyyyMMdd");
         Assert.Matches($@"^COT-{fechaHoy}-\d{{4}}$", resultado.Numero);
     }
 
@@ -70,7 +70,7 @@ public sealed class CotizacionNumeracionTests : IDisposable
     {
         var resultado = await _service.CrearAsync(Req(), "test");
 
-        var fechaHoy = DateTime.UtcNow.ToString("yyyyMMdd");
+        var fechaHoy = RelojComercial.Sistema.HoyComercial.ToString("yyyyMMdd");
         Assert.Equal($"COT-{fechaHoy}-0001", resultado.Numero);
     }
 
@@ -80,7 +80,7 @@ public sealed class CotizacionNumeracionTests : IDisposable
         var primera = await _service.CrearAsync(Req(), "test");
         var segunda = await _service.CrearAsync(Req(), "test");
 
-        var fechaHoy = DateTime.UtcNow.ToString("yyyyMMdd");
+        var fechaHoy = RelojComercial.Sistema.HoyComercial.ToString("yyyyMMdd");
         Assert.Equal($"COT-{fechaHoy}-0001", primera.Numero);
         Assert.Equal($"COT-{fechaHoy}-0002", segunda.Numero);
     }
@@ -89,7 +89,7 @@ public sealed class CotizacionNumeracionTests : IDisposable
     public async Task CrearCotizacion_ConPrefijoPrevioEnDB_GeneraSiguienteNumero()
     {
         // Simula cotizaciones existentes del día insertadas directamente
-        var fechaHoy = DateTime.UtcNow.ToString("yyyyMMdd");
+        var fechaHoy = RelojComercial.Sistema.HoyComercial.ToString("yyyyMMdd");
         _context.Cotizaciones.Add(new Cotizacion
         {
             Numero = $"COT-{fechaHoy}-0003",
@@ -114,7 +114,7 @@ public sealed class CotizacionNumeracionTests : IDisposable
         var numeros = resultados.Select(r => r.Numero).ToList();
         Assert.Equal(cantidad, numeros.Distinct().Count());
 
-        var fechaHoy = DateTime.UtcNow.ToString("yyyyMMdd");
+        var fechaHoy = RelojComercial.Sistema.HoyComercial.ToString("yyyyMMdd");
         for (var i = 0; i < cantidad; i++)
             Assert.Equal($"COT-{fechaHoy}-{(i + 1):0000}", numeros[i]);
     }

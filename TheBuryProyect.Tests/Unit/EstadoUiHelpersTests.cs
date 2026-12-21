@@ -43,31 +43,31 @@ public class EstadoUiHelpersTests
     [InlineData(EstadoCotizacion.Emitida, "2026-12-25", "badge-erp-info", "Vigente", "Vence el 25/12/2026")]
     [InlineData(EstadoCotizacion.Emitida, "2026-12-24", "badge-erp-warning", "Por vencer", "Vence en 3 días")]
     [InlineData(EstadoCotizacion.Emitida, "2026-12-22", "badge-erp-warning", "Por vencer", "Vence mañana")]
-    [InlineData(EstadoCotizacion.Emitida, "2026-12-21", "badge-erp-danger", "Vencida", "Vencía el 21/12/2026")]
+    [InlineData(EstadoCotizacion.Emitida, "2026-12-21", "badge-erp-warning", "Por vencer", "Vence hoy")]
     [InlineData(EstadoCotizacion.Emitida, "2026-12-20", "badge-erp-danger", "Vencida", "Venció el 20/12/2026")]
     [InlineData(EstadoCotizacion.Vencida, "2026-12-15", "badge-erp-danger", "Vencida", "Venció el 15/12/2026")]
     [InlineData(EstadoCotizacion.ConvertidaAVenta, "2026-12-15", "badge-erp-success", "Pasada a venta", null)]
     [InlineData(EstadoCotizacion.Cancelada, "2026-12-15", "badge-erp-neutral", "Cancelada", null)]
     public void CotizacionEstadoUi_EstadoYVencimientoEnPalabras(EstadoCotizacion estado, string? vence, string clase, string texto, string? vencimiento)
     {
-        var ahora = new DateTime(2026, 12, 21, 15, 0, 0, DateTimeKind.Utc); // 12:00 en el negocio
+        var hoy = new DateTime(2026, 12, 21);
         DateTime? fecha = vence is null ? null : DateTime.Parse(vence, System.Globalization.CultureInfo.InvariantCulture);
 
-        Assert.Equal("badge-erp " + clase, CotizacionEstadoUi.Clase(estado, fecha, ahora));
-        Assert.Equal(texto, CotizacionEstadoUi.Texto(estado, fecha, ahora));
-        Assert.Equal(vencimiento, CotizacionEstadoUi.Vencimiento(estado, fecha, ahora));
+        Assert.Equal("badge-erp " + clase, CotizacionEstadoUi.Clase(estado, fecha, hoy));
+        Assert.Equal(texto, CotizacionEstadoUi.Texto(estado, fecha, hoy));
+        Assert.Equal(vencimiento, CotizacionEstadoUi.Vencimiento(estado, fecha, hoy));
     }
 
     [Fact]
-    public void CotizacionEstadoUi_VencidaSegunLaReglaDeLaConversion_QueComparaEnUtc()
+    public void CotizacionEstadoUi_LaQueVenceHoySirveTodoElDia_AunqueSeHayaGuardadoConHora()
     {
-        // 21/12 a las 22:00 en el negocio: la conversión ya rechaza la que vence el 22/12.
-        var ahora = new DateTime(2026, 12, 22, 1, 0, 0, DateTimeKind.Utc);
-        var vence = new DateTime(2026, 12, 22);
+        // Mismo criterio que la conversión: vence al terminar su día en Argentina (las horas límite, en CotizacionHoraArgentinaTests).
+        var hoy = new DateTime(2026, 12, 21);
+        var conHora = hoy.AddHours(18);
 
-        Assert.True(CotizacionEstadoUi.EstaVencida(EstadoCotizacion.Emitida, vence, ahora));
-        Assert.False(CotizacionEstadoUi.PorVencer(EstadoCotizacion.Emitida, vence, ahora));
-        Assert.Equal("Vencía el 22/12/2026", CotizacionEstadoUi.Vencimiento(EstadoCotizacion.Emitida, vence, ahora));
+        Assert.False(CotizacionEstadoUi.EstaVencida(EstadoCotizacion.Emitida, conHora, hoy));
+        Assert.Equal("Vence hoy", CotizacionEstadoUi.Vencimiento(EstadoCotizacion.Emitida, conHora, hoy));
+        Assert.True(CotizacionEstadoUi.EstaVencida(EstadoCotizacion.Emitida, conHora, hoy.AddDays(1)));
     }
 
     [Theory]

@@ -41,6 +41,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     // Fase 4.9: presupuestos en USD (opcionales: sin ellos un presupuesto en USD no se convierte).
     private readonly ICotizacionPactoProvider? _cotizacionPacto;
     private readonly ICriteriosDolares? _criteriosDolares;
+    private readonly IRelojComercial _reloj;
 
     /// <summary>
     /// Fase 4.9: cotización con la que se convierte un presupuesto en USD. La del presupuesto si sigue vigente; si cambió, la vigente solo si se
@@ -95,8 +96,10 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         IProductoUnidadService productoUnidadService,
         ILogger<CotizacionConversionService> logger,
         ICotizacionPactoProvider? cotizacionPacto = null,
-        ICriteriosDolares? criteriosDolares = null)
+        ICriteriosDolares? criteriosDolares = null,
+        IRelojComercial? reloj = null)
     {
+        _reloj = reloj ?? RelojComercial.Sistema;
         _cotizacionPacto = cotizacionPacto;
         _criteriosDolares = criteriosDolares;
         _context = context;
@@ -1056,7 +1059,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         return await _context.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken) ? userId : null;
     }
 
-    private static void ValidarEstadoConvertible(Cotizacion cotizacion, List<string> errores)
+    private void ValidarEstadoConvertible(Cotizacion cotizacion, List<string> errores)
     {
         switch (cotizacion.Estado)
         {
@@ -1078,8 +1081,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             errores.Add("La cotización ha vencido (fecha de vencimiento superada) y no puede convertirse.");
     }
 
-    private static bool EsVencida(Cotizacion cotizacion) =>
-        cotizacion.FechaVencimiento.HasValue && cotizacion.FechaVencimiento.Value < DateTime.UtcNow;
+    /// <summary>Vence al terminar su día en Argentina, como las cuotas: el día del vencimiento todavía se puede convertir.</summary>
+    private bool EsVencida(Cotizacion cotizacion) => cotizacion.FechaVencimiento < _reloj.InicioDiaComercial;
 
     private async Task<string?> AplicarDatosTarjetaDesdeCotizacionAsync(
         Venta venta,

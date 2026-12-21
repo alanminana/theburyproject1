@@ -2,6 +2,7 @@ using System.Text.Json;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
@@ -94,7 +95,7 @@ namespace TheBuryProject.Services.Documentos
                     if (etiquetaCopia != null)
                         col.Item().Text(etiquetaCopia).FontSize(9).FontColor(Colors.Grey.Darken1);
                 });
-                row.ConstantItem(120).AlignRight().Text(doc.FechaGeneracionUtc.ToString("dd/MM/yyyy HH:mm"))
+                row.ConstantItem(120).AlignRight().Text(doc.FechaGeneracionUtc.AHoraComercial().ToString("dd/MM/yyyy HH:mm"))
                     .FontSize(9).FontColor(Colors.Grey.Darken1);
             });
 

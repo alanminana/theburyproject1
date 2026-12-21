@@ -62,6 +62,15 @@ namespace TheBuryProject.Services.Documentos
             => JsonSerializer.Serialize(new { valores = Valores, colecciones = Colecciones });
     }
 
+    /// <summary>
+    /// Un importe pactado en dólares. Las plantillas escriben <see cref="Texto"/>; las reglas («total mayor que…»), que están escritas en
+    /// pesos, comparan <see cref="Pesos"/>.
+    /// </summary>
+    public sealed record ImportePactado(decimal Pesos, string Texto)
+    {
+        public override string ToString() => Texto;
+    }
+
     public sealed class RenderResultado
     {
         public string Texto { get; init; } = string.Empty;
