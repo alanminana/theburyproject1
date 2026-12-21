@@ -18,7 +18,7 @@
 
     /** Importe nuevo y, debajo, cuánto cambió respecto del guardado. */
     function celdaNueva(nuevo, diferencia) {
-        const el = celda('td', moneda.format(nuevo), 'vci-importe');
+        const el = celda('td', moneda.format(nuevo), 'erp-tabla__num');
         el.append(celda('small', conSigno.format(diferencia)));
         return el;
     }
@@ -38,7 +38,7 @@
             concepto.append(celda('small', cambio.detalle));
             fila.append(
                 concepto,
-                celda('td', moneda.format(cambio.anterior), 'vci-importe'),
+                celda('td', moneda.format(cambio.anterior), 'erp-tabla__num'),
                 celdaNueva(cambio.nuevo, cambio.diferencia));
             return fila;
         }));
@@ -75,9 +75,10 @@
         pedir(JSON.parse(dialog.dataset.comparacion)).then((acepto) => {
             if (!estado) return;
             estado.textContent = acepto
-                ? 'Aceptaste los importes nuevos. Todavía falta guardar: volvé a usar el botón de guardar o confirmar la venta.'
-                : 'No se guardó nada.';
+                ? 'Aceptaste los importes nuevos. Falta guardar: tocá de nuevo el botón.'
+                : 'No se guardó nada: faltó aceptar los importes nuevos.';
             estado.classList.remove('hidden');
+            estado.focus();
         });
     }
 })();
