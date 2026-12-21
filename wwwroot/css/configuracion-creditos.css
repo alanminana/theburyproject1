@@ -7,6 +7,11 @@
     position: relative;
 }
 
+/* El aviso que escribe la validación del navegador se ve aunque el servidor haya dejado el campo como válido. */
+.cfg-page .field-validation-valid:not(:empty) {
+    display: block;
+}
+
 /* ---------- 1. Secciones y listas ---------------------------------------- */
 .credito-cuerpo {
     display: grid;
@@ -292,7 +297,33 @@
     overflow-wrap: anywhere;
 }
 
-/* ---------- 5. Recálculo de puntajes -------------------------------------- */
+/* ---------- 5. Mora ------------------------------------------------------- */
+.mora-opcion + .mora-opcion {
+    padding-top: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+/* Lo que habilita el interruptor de arriba, alineado con su texto. */
+.mora-dependiente:not([hidden]) {
+    display: grid;
+    gap: .5rem;
+    padding-block: .5rem;
+    padding-inline-start: 3.75rem;
+}
+
+.mora-opcion > .erp-campo__ayuda {
+    padding-inline-start: 3.75rem;
+}
+
+.mora-dependiente .erp-opcion + .erp-campo__ayuda {
+    padding-inline-start: 2rem;
+}
+
+.cfg-frase .mora-hora {
+    width: 9rem;
+}
+
+/* ---------- 6. Recálculo de puntajes -------------------------------------- */
 .cfg-pasos { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 @container (min-width: 48rem) {
     .cfg-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 66rem; }

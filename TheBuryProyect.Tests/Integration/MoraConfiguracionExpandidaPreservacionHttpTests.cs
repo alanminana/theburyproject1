@@ -11,9 +11,9 @@ namespace TheBuryProject.Tests.Integration;
 // ---------------------------------------------------------------------------
 // MORA-CONFIG-PRESERVACION — /Mora/ConfiguracionExpandida, extremo a extremo vía HTTP real.
 //
-// El formulario sólo publica 14 campos editables (+ Id/RowVersion), pero
-// UpdateConfiguracionExpandidaAsync mapeaba ~49 campos del ViewModel: los no publicados
-// llegaban con el default del binder (null/false) y pisaban la configuración persistida.
+// El formulario sólo publica los 8 campos que cambian algo (+ Id/RowVersion). UpdateConfiguracionExpandidaAsync
+// mapeaba ~49 campos del ViewModel: los no publicados llegaban con el default del binder (null/false) y pisaban
+// la configuración persistida.
 // Estos tests renderizan el formulario real, lo reenvían como lo haría un navegador
 // (inputs + hidden "false" de los checkboxes) y verifican campo por campo.
 // ---------------------------------------------------------------------------
@@ -52,9 +52,9 @@ public class MoraConfiguracionExpandidaPreservacionHttpTests : IClassFixture<Cus
         using var client = await CrearClienteAdminAsync();
 
         var form = await LeerFormularioAsync(client);
-        Reemplazar(form, "TasaMoraBase", "7.25");
+        Reemplazar(form, "DiasGraciaIncumplimientoAcuerdo", "7");
         Reemplazar(form, "DiasGracia", "10");
-        Reemplazar(form, "PuntosMaximosARestar", "");
+        Reemplazar(form, "DiasAntesAlertaPreventiva", "");
         // Destildar un checkbox: el navegador deja de enviar "true" y sólo viaja el hidden "false".
         form.RemoveAll(kv => kv.Key == "ImpactarScorePorMora" && kv.Value == "true");
         Assert.Contains(form, kv => kv.Key == "ImpactarScorePorMora" && kv.Value == "false");
@@ -64,16 +64,76 @@ public class MoraConfiguracionExpandidaPreservacionHttpTests : IClassFixture<Cus
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         var actual = await LeerConfiguracionAsync(esperado.Id);
 
-        Assert.Equal(7.25m, actual.TasaMoraBase);
+        Assert.Equal(7, actual.DiasGraciaIncumplimientoAcuerdo);
         Assert.Equal(10, actual.DiasGracia);
-        Assert.Null(actual.PuntosMaximosARestar); // vaciar un campo enviado es una edición explícita
+        Assert.Null(actual.DiasAntesAlertaPreventiva); // vaciar un campo enviado es una edición explícita
         Assert.False(actual.ImpactarScorePorMora);
 
-        esperado.TasaMoraBase = 7.25m;
+        esperado.DiasGraciaIncumplimientoAcuerdo = 7;
         esperado.DiasGracia = 10;
-        esperado.PuntosMaximosARestar = null;
+        esperado.DiasAntesAlertaPreventiva = null;
         esperado.ImpactarScorePorMora = false;
         AssertCamposIguales(Snapshot(esperado), Snapshot(actual));
+    }
+
+    // Estos siete no tienen efecto en ninguna regla: la pantalla ya no los muestra ni los manda ocultos. Su valor guardado queda
+    // como está aunque se cambie todo lo demás.
+    [Fact]
+    public async Task LosSieteCamposSinEfecto_NoSePublican_YConservanSuValor()
+    {
+        var esperado = await SembrarConfiguracionCompletaAsync();
+        using var client = await CrearClienteAdminAsync();
+
+        var form = await LeerFormularioAsync(client);
+        foreach (var campo in SinEfecto)
+            Assert.DoesNotContain(form, kv => kv.Key == campo);
+
+        Reemplazar(form, "DiasGracia", "11");
+        Reemplazar(form, "DiasGraciaIncumplimientoAcuerdo", "12");
+        Reemplazar(form, "DiasAntesAlertaPreventiva", "13");
+        Reemplazar(form, "HoraEjecucionDiaria", "09:15");
+        form.RemoveAll(kv => kv.Value == "true"); // los cuatro interruptores, apagados
+        Assert.Equal(HttpStatusCode.Found, (await client.PostAsync(PostUrl, new FormUrlEncodedContent(form))).StatusCode);
+
+        var guardado = Snapshot(await LeerConfiguracionAsync(esperado.Id));
+        var original = Snapshot(esperado);
+        Assert.All(SinEfecto, campo => Assert.Equal(original[campo], guardado[campo]));
+        Assert.Equal(8, original.Count(kv => !Equals(kv.Value, guardado[kv.Key])));
+    }
+
+    // Un valor rechazado no obliga a volver a cargar todo: la pantalla vuelve con lo escrito y con la versión que se había abierto,
+    // así que alcanza con corregir ese campo y guardar.
+    [Fact]
+    public async Task Rechazo_ConservaLoEscrito_YSePuedeCorregirYGuardar()
+    {
+        var original = await SembrarConfiguracionCompletaAsync();
+        using var client = await CrearClienteAdminAsync();
+
+        var form = await LeerFormularioAsync(client);
+        Reemplazar(form, "DiasGracia", "95");
+        Reemplazar(form, "DiasAntesAlertaPreventiva", "9");
+        Reemplazar(form, "HoraEjecucionDiaria", "07:45");
+        form.RemoveAll(kv => kv.Key == "ImpactarScorePorMora" && kv.Value == "true");
+        var rechazo = await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
+
+        Assert.Equal(HttpStatusCode.OK, rechazo.StatusCode);
+        var html = await rechazo.Content.ReadAsStringAsync();
+        Assert.Contains("data-cfg-rechazado=\"si\"", html);
+        Assert.Contains("Los días de gracia deben estar entre 0 y 90", WebUtility.HtmlDecode(html));
+        var devuelto = LeerCampos(html);
+        foreach (var campo in new[] { "DiasGracia", "DiasAntesAlertaPreventiva", "HoraEjecucionDiaria", "RowVersion", "Id" })
+            Assert.Equal(form.First(kv => kv.Key == campo).Value, devuelto.First(kv => kv.Key == campo).Value);
+        Assert.DoesNotContain(devuelto, kv => kv.Key == "ImpactarScorePorMora" && kv.Value == "true");
+        AssertCamposIguales(Snapshot(original), Snapshot(await LeerConfiguracionAsync(original.Id)));
+
+        Reemplazar(devuelto, "DiasGracia", "15");
+        Assert.Equal(HttpStatusCode.Found, (await client.PostAsync(PostUrl, new FormUrlEncodedContent(devuelto))).StatusCode);
+
+        original.DiasGracia = 15;
+        original.DiasAntesAlertaPreventiva = 9;
+        original.HoraEjecucionDiaria = new TimeSpan(7, 45, 0);
+        original.ImpactarScorePorMora = false;
+        AssertCamposIguales(Snapshot(original), Snapshot(await LeerConfiguracionAsync(original.Id)));
     }
 
     [Fact]
@@ -110,16 +170,19 @@ public class MoraConfiguracionExpandidaPreservacionHttpTests : IClassFixture<Cus
         var formA = await LeerFormularioAsync(clienteA);
         var formB = await LeerFormularioAsync(clienteB);
 
-        Reemplazar(formA, "TasaMoraBase", "9");
+        Reemplazar(formA, "DiasGraciaIncumplimientoAcuerdo", "9");
         Assert.Equal(HttpStatusCode.Found, (await clienteA.PostAsync(PostUrl, new FormUrlEncodedContent(formA))).StatusCode);
 
         Reemplazar(formB, "DiasGracia", "20");
         var respuestaB = await clienteB.PostAsync(PostUrl, new FormUrlEncodedContent(formB));
-        Assert.Equal(HttpStatusCode.Found, respuestaB.StatusCode); // redirige con TempData de error
+        Assert.Equal(HttpStatusCode.OK, respuestaB.StatusCode); // la misma pantalla, con el motivo y lo que B escribió
+        var html = WebUtility.HtmlDecode(await respuestaB.Content.ReadAsStringAsync());
+        Assert.Contains("modificada por otro usuario", html);
+        Assert.Equal("20", LeerCampos(html).First(kv => kv.Key == "DiasGracia").Value);
 
         var actual = await LeerConfiguracionAsync(original.Id);
-        Assert.Equal(9m, actual.TasaMoraBase);   // el cambio de A sobrevive
-        Assert.Equal(6, actual.DiasGracia);      // el cambio de B no se persistió
+        Assert.Equal(9, actual.DiasGraciaIncumplimientoAcuerdo); // el cambio de A sobrevive
+        Assert.Equal(6, actual.DiasGracia);                      // el cambio de B no se persistió
     }
 
     [Fact]
@@ -130,13 +193,14 @@ public class MoraConfiguracionExpandidaPreservacionHttpTests : IClassFixture<Cus
 
         var form = await LeerFormularioAsync(client);
         form.RemoveAll(kv => string.Equals(kv.Key, "RowVersion", StringComparison.OrdinalIgnoreCase));
-        Reemplazar(form, "TasaMoraBase", "9");
+        Reemplazar(form, "DiasGracia", "9");
 
         var response = await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
 
-        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Falta información de concurrencia", WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
         var actual = await LeerConfiguracionAsync(original.Id);
-        Assert.Equal(4.5m, actual.TasaMoraBase);
+        Assert.Equal(6, actual.DiasGracia);
     }
 
     [Fact]
@@ -147,15 +211,21 @@ public class MoraConfiguracionExpandidaPreservacionHttpTests : IClassFixture<Cus
 
         var form = await LeerFormularioAsync(client);
         Reemplazar(form, "RowVersion", Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
-        Reemplazar(form, "TasaMoraBase", "9");
+        Reemplazar(form, "DiasGracia", "9");
 
         await client.PostAsync(PostUrl, new FormUrlEncodedContent(form));
 
         var actual = await LeerConfiguracionAsync(original.Id);
-        Assert.Equal(4.5m, actual.TasaMoraBase);
+        Assert.Equal(6, actual.DiasGracia);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
+
+    private static readonly string[] SinEfecto =
+    [
+        "TasaMoraBase", "AlertasPreventivasActivas", "PuntosRestarPorCuotaVencida", "PuntosRestarPorDiaMora",
+        "PuntosMaximosARestar", "RecuperarScoreAlPagar", "PorcentajeRecuperacionScore"
+    ];
 
     private async Task<HttpClient> CrearClienteAdminAsync()
     {
@@ -265,8 +335,11 @@ public class MoraConfiguracionExpandidaPreservacionHttpTests : IClassFixture<Cus
     {
         var response = await client.GetAsync(FormUrl);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
+        return LeerCampos(await response.Content.ReadAsStringAsync());
+    }
 
+    private static List<KeyValuePair<string, string>> LeerCampos(string html)
+    {
         var formMatch = Regex.Match(html, "<form[^>]*GuardarConfiguracionExpandida[^>]*>(.*?)</form>",
             RegexOptions.Singleline | RegexOptions.IgnoreCase);
         Assert.True(formMatch.Success, "No se encontró el formulario de configuración expandida.");
