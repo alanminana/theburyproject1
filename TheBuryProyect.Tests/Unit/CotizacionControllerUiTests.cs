@@ -72,9 +72,7 @@ public sealed class CotizacionControllerUiTests
     [Fact]
     public void View_ConsumeApiCotizacionYScriptPropio()
     {
-        // El markup del cotizador vive en el parcial reutilizable (lo comparten la
-        // vista de pantalla completa y la pestaña Cotizar de Venta/Create); la vista
-        // sólo aporta layout, antiforgery y assets.
+        // El markup del cotizador vive en el parcial que comparten «Cotización» y «Nueva venta»; la vista sólo aporta antiforgery y assets.
         var root = FindRepoRoot();
         var partial = File.ReadAllText(Path.Combine(root, "Views", "Cotizacion", "_CotizadorForm.cshtml"));
         var view = File.ReadAllText(Path.Combine(root, "Views", "Cotizacion", "Index_tw.cshtml"));
@@ -131,13 +129,40 @@ public sealed class CotizacionControllerUiTests
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
         var inicio = script.IndexOf("async function pasarAVenta()", StringComparison.Ordinal);
         Assert.True(inicio >= 0);
-        var fin = script.IndexOf("async function continuarConWizard()", inicio, StringComparison.Ordinal);
+        var fin = script.IndexOf("async function completarDespues()", inicio, StringComparison.Ordinal);
         var pasarAVenta = script[inicio..fin];
 
         Assert.Contains("const enDolares = monedaPresupuesto() === 1;", pasarAVenta);
         Assert.Contains("? { confirmarVenta: false, facturar: false }", pasarAVenta);
         Assert.Contains("confirmarVenta: true,", pasarAVenta);
         Assert.Contains("window.location.assign(`${urls.ventaEdit}${data.ventaId}`);", pasarAVenta);
+    }
+
+    [Fact]
+    public void Script_CompletarDespues_ConvierteSinConfirmar_YAbreElPagoDeLaVenta()
+    {
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
+        var inicio = script.IndexOf("async function completarDespues()", StringComparison.Ordinal);
+        Assert.True(inicio >= 0);
+        var cuerpo = script[inicio..script.IndexOf("\n    }", inicio, StringComparison.Ordinal)];
+
+        Assert.Contains("confirmarVenta: false", cuerpo);
+        Assert.DoesNotContain("confirmarVenta: true", cuerpo);
+        Assert.Contains("?paso=pago", cuerpo);
+        // Edit exige un cliente registrado: se pide antes de crear la venta.
+        Assert.Contains("cliente: 'registrado'", cuerpo);
+    }
+
+    [Fact]
+    public void Script_TotalACobrar_EsElDelServidor_SinSumarElEnvioOtraVez()
+    {
+        // El total de cada plan ya incluye armado, envío y recargo (CotizacionPagoCalculator): la barra le volvía a sumar el envío y mostraba
+        // un total mayor que el que se guardaba. Comportamiento: e2e-js/cotizacion-t3.spec.js.
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
+
+        Assert.Contains("texto(els.seleccionTotal, plan ? formatCurrency(plan.total) : '—');", script);
+        Assert.DoesNotMatch(@"plan\.total\)?\s*\+", script);
+        Assert.DoesNotMatch(@"totalBase\)?\s*\+", script);
     }
 
     [Fact]
@@ -176,52 +201,61 @@ public sealed class CotizacionControllerUiTests
     }
 
     [Fact]
-    public void Partial_HeaderNoDuplicaElAvisoDeSoloSimulacion()
+    public void Partial_UsaElVocabularioAcordado_SinPasosNiJerga()
     {
-        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
+        var partial = System.Text.RegularExpressions.Regex.Replace(
+            File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml")), @"@\*.*?\*@", "",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
 
-        // Antes: la frase del breadcrumb + 3 pills repitiendo "No crea venta" /
-        // "No toca stock" / "No registra caja". Ahora una sola representación.
-        Assert.DoesNotContain("topbar-flag", partial);
-        Assert.DoesNotContain("No crea venta", partial);
-        Assert.DoesNotContain("No toca stock", partial);
-        Assert.DoesNotContain("No registra caja", partial);
-        Assert.Contains("La simulación no modifica ventas, stock ni caja", partial);
+        foreach (var texto in new[] { "Cobrar ahora", "Completar después", "Guardar cotización", "Total a cobrar", "Formas de pago", "Retira en el local", "Envío a domicilio" })
+            Assert.Contains(texto, partial);
+        foreach (var texto in new[] { "wizard", "Dinámico por medio", "Confirmar Mi Venta", "Siguiente: Cliente", "workstation" })
+            Assert.DoesNotContain(texto, partial, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void EstadoDeSimulacion_NoCuadruplicaSenales()
+    public void Partial_IdsUnicos_YCadaEtiquetaConSuControl()
     {
         var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
-        var scriptUi = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador-ui.js"));
+        string[] Valores(string patron) => System.Text.RegularExpressions.Regex.Matches(partial, patron)
+            .Select(m => m.Groups[1].Value).Where(v => !v.Contains('@')).ToArray();
 
-        // La pill propia del panel Resultados se retira (redundante con el banner
-        // del header, que queda como único indicador ambiental).
-        Assert.DoesNotContain("resultados-status-pill", partial);
-        Assert.Contains("id=\"estado-banner\"", partial);
-        // El hint junto al CTA arranca oculto: sólo lo muestra setQuoteState para
-        // pending/error (contextual), no en idle/simulated/saved (ambiental ya
-        // cubierto por el banner). COTIZACION-WORKSTATION-01: el markup ya no
-        // precarga las clases de presentación del hint (setQuoteState las reescribe
-        // enteras en cada cambio de estado, así que duplicarlas acá sólo las dejaba
-        // desincronizadas); lo que el contrato protege es que arranque oculto.
-        Assert.Contains("id=\"cotizacion-simular-estado\" class=\"hidden\"", partial);
-        Assert.Contains("hint: ''", scriptUi);
+        var ids = Valores("\\sid=\"([^\"]+)\"");
+        // El único repetido está en dos ramas excluyentes: el botón «Generar contrato» o, sin sus permisos, su marcador oculto.
+        Assert.Equal(["cotizacion-credito-generar"], ids.GroupBy(i => i).Where(g => g.Count() > 1).Select(g => g.Key));
+        Assert.Empty(Valores("<label[^>]*\\sfor=\"([^\"]+)\"").Except(ids));
+        Assert.Empty(Valores("aria-labelledby=\"([^\"]+)\"").Except(ids));
+        Assert.Empty(Valores("aria-describedby=\"([^\"]+)\"").SelectMany(v => v.Split(' ')).Except(ids));
     }
 
     [Fact]
-    public void Script_RecargoCeroEsVerdeSegunMockupYSinEntDotHash()
+    public void Barra_MuestraUnSoloTotalGrande_YElDesglosePlegado()
     {
+        var barra = BarraDeAccion();
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(barra, "erp-total__importe"));
+        Assert.Contains("id=\"cotizacion-seleccion-total-a-cobrar\" class=\"erp-total__importe\"", barra);
+        Assert.Contains("<details id=\"cotizacion-desglose\" class=\"cotz-plegado\">", barra);
+    }
+
+    private static string BarraDeAccion()
+    {
+        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
+        var inicio = partial.IndexOf("<div class=\"erp-barra-accion\">", StringComparison.Ordinal);
+        var fin = partial.IndexOf("id=\"cotizacion-simular\"", StringComparison.Ordinal);
+        Assert.True(inicio >= 0 && fin > inicio, "No se encontró la barra de acción.");
+        return partial[inicio..fin];
+    }
+
+    [Fact]
+    public void Script_RecargoYDescuentoDelPlan_SeDicenConPalabras()
+    {
+        // Nada se comunica solo con color ni con un signo.
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
 
-        Assert.DoesNotContain("ent-dot", script);
-        Assert.DoesNotContain("function entColor(", script);
-        Assert.Contains("function recargoClass(", script);
-        // COTIZACION-MOCKUP-01 (el mockup del usuario prevalece sobre el criterio anterior de
-        // "0% neutral"): > 0 es ámbar (recargo); 0% y descuentos del plan son verdes — "sin
-        // recargo" es la buena noticia de la comparación.
-        Assert.Contains("if (r > 0) return 'text-amber-300';", script);
-        Assert.Contains("return 'text-emerald-400';", script);
+        Assert.Contains("de recargo`", script);
+        Assert.Contains("de descuento`", script);
+        Assert.Contains("'Recargo de la forma de pago' : 'Descuento de la forma de pago'", script);
     }
 
     // Item 30 del lote: RequiereCliente y Crédito personal dependen del cliente —
@@ -247,77 +281,48 @@ public sealed class CotizacionControllerUiTests
     public void Script_HooksDeSeleccionYGuardadoIntactos()
     {
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
-        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
 
         Assert.Contains("tr.dataset.cotizacionOpcionKey = key;", script);
         Assert.Contains("classList.toggle('selected'", script);
         Assert.Contains("let bestKey = null, bestTotal = Infinity;", script);
         Assert.Contains("opcionSeleccionada: state.opcionSeleccionada", script);
         Assert.Contains("simulacion: buildRequest()", script);
-        Assert.Contains("tr.parent", partial + script);
-        Assert.Contains("tr.detail", partial + script);
-    }
-
-    // COTIZACION-SIMULAR-REDESIGN-VISUAL-POLISH-01 (a partir de acá): valores de
-    // lectura sin apariencia de input, jerarquía de CTA por estado, toast dentro
-    // del topbar, cliente sin DNI duplicado y filtros de medios con una sola señal.
-
-    [Fact]
-    public void Toast_ViveDentroDelTopbarNoComoOverlayDeWorkspace()
-    {
-        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
-
-        var topbarInicio = partial.IndexOf("<header class=\"cotz-topbar\">", StringComparison.Ordinal);
-        var topbarFin = partial.IndexOf("</header>", StringComparison.Ordinal);
-        var feedbackIndex = partial.IndexOf("id=\"cotizacion-feedback\"", StringComparison.Ordinal);
-        Assert.True(topbarInicio >= 0 && topbarFin > topbarInicio, "No se encontró <header class=\"cotz-topbar\">...</header>");
-        Assert.True(feedbackIndex > topbarInicio && feedbackIndex < topbarFin,
-            "#cotizacion-feedback debe vivir dentro de <header class=\"cotz-topbar\">, no como overlay separado de .cotz-app.");
-        // aria-live se preserva: el toast sigue siendo anunciado por lectores de pantalla.
-        Assert.Contains("aria-live=\"polite\"", partial);
-
-        var css = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "css", "cotizacion-simulador.css"));
-        Assert.Contains(".cotz-app .cotz-topbar #cotizacion-feedback:not(.hidden)", css);
-        // No position:fixed al viewport ni position:absolute con offsets medidos en px/rem.
-        Assert.DoesNotContain(".cotz-feedback { position: absolute", css);
+        Assert.Contains("classList.add('parent')", script);
+        Assert.Contains("classList.add('detail')", script);
     }
 
     [Fact]
-    public void CtaSimularGuardar_SimularConservaEstiloPrimarioSegunMockup()
+    public void Avisos_VivenEnLaBarraDeAccion_YSeAnuncian()
     {
-        var scriptUi = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador-ui.js"));
+        var barra = BarraDeAccion();
 
-        // COTIZACION-MOCKUP-01: el mockup dibuja "Actualizar cotización" y "Confirmar Mi Venta"
-        // ambos con el acento — Simular ya no se degrada a .btn-soft con una simulación vigente
-        // (criterio de COTIZACION-SIMULAR-REDESIGN-VISUAL-POLISH-01, superado por la referencia).
-        Assert.DoesNotContain("const esSecundaria", scriptUi);
-        Assert.DoesNotContain("classList.toggle('btn-soft'", scriptUi);
-        Assert.Contains("simularBtn.classList.add('btn-primary');", scriptUi);
+        // Lo que pasó al tocar un botón se dice al lado de ese botón, y también a quien usa lector de pantalla.
+        Assert.Contains("aria-live=\"polite\"><div id=\"cotizacion-feedback\"", barra);
+        Assert.Matches("id=\"cotizacion-bloqueos\"[^>]*role=\"alert\" tabindex=\"-1\"", barra);
+    }
 
-        // Guardar cotización y Continuar con wizard son secundarias (.btn-soft) y no
-        // persisten/convierten con peso primario; Confirmar Mi Venta es la primaria del cierre
-        // (COTIZACION-WORKSTATION-01 §10/§17, sin cambios).
+    [Fact]
+    public void Barra_TieneUnaSolaAccionPrincipal_CobrarAhora()
+    {
+        var barra = BarraDeAccion();
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(barra, "btn-erp-primary"));
+        Assert.Contains("id=\"cotizacion-continuar\" type=\"button\" class=\"btn-erp-primary\"", barra);
+        Assert.Contains("id=\"btn-cotizar-siguiente\" type=\"button\" class=\"btn-erp-secondary\"", barra);
+
         var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
-        Assert.Contains("id=\"cotizacion-guardar\" type=\"button\" class=\"btn btn-soft\"", partial);
-        Assert.Contains("id=\"cotizacion-continuar\" type=\"button\" class=\"btn btn-primary\"", partial);
-        Assert.DoesNotContain("btn-success", partial);
-        // El wizard ya no se usa: el botón "Continuar con wizard" no vuelve a la pantalla única.
+        Assert.Contains("id=\"cotizacion-guardar\" type=\"button\" class=\"btn-erp-secondary\"", partial);
         Assert.DoesNotContain("cotizacion-continuar-wizard", partial);
+        // El cálculo es automático: el disparador queda sin dibujar.
+        Assert.Contains("id=\"cotizacion-simular\" type=\"button\" hidden", partial);
     }
 
     [Fact]
-    public void Mockup_TotalesMuestranSiempreLosCincoDatosYElDescuentoDeLineaTieneSelector()
+    public void DescuentoPorLinea_UnCampoVisibleConSelector()
     {
-        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
 
-        // Franja de totales: Envío y Total a cobrar ya no nacen ocultos (mockup: cinco datos siempre).
-        Assert.DoesNotContain("id=\"cotizacion-seg-envio\" class=\"seg hidden\"", partial);
-        Assert.DoesNotContain("id=\"cotizacion-seg-total-a-cobrar\" class=\"seg seg-accent hidden\"", partial);
-        Assert.Contains("Total productos", partial);
-
-        // Descuento por línea: un solo campo visible con selector % / $, pero los DOS <input> (mismos
-        // data-*-index que ya usaban el estado y los E2E) siguen existiendo.
+        // Un solo campo visible con selector % / $, pero los DOS <input> existen: el valor del otro modo no se pierde.
         Assert.Contains("data-cotizacion-dto-modo=\"pct\"", script);
         Assert.Contains("data-cotizacion-dto-modo=\"importe\"", script);
         Assert.Contains("data-cotizacion-desc-pct-index=", script);
@@ -325,17 +330,12 @@ public sealed class CotizacionControllerUiTests
     }
 
     [Fact]
-    public void Descuento_NeutralPorDefectoSoloVerdeConDescuentoReal()
+    public void Desglose_MuestraElDescuentoSoloSiHayUno()
     {
-        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
 
-        // Markup: sin verde hardcodeado ($0,00 en verde no comunica nada).
-        Assert.Contains("id=\"cotizacion-descuento\" class=\"seg-value text-white total-display\"", partial);
-        Assert.DoesNotContain("id=\"cotizacion-descuento\" class=\"seg-value text-emerald", partial);
-        // JS: sólo se destaca cuando el importe es real.
-        Assert.Contains("const hayDescuento = Number(data.descuentoTotal) > 0;", script);
-        Assert.Contains("els.descuento.classList.toggle('text-emerald-400', hayDescuento);", script);
+        Assert.Contains("const hayDescuento = Number(s.descuentoTotal) > 0;", script);
+        Assert.Contains("mostrarSi(els.segDescuento, hayDescuento);", script);
     }
 
     [Fact]
@@ -350,12 +350,7 @@ public sealed class CotizacionControllerUiTests
         Assert.Contains("`${cliente.apellido}, ${cliente.nombre}`", script);
         Assert.Contains("function formatDocumento(value)", script);
 
-        // La acción de cambiar/quitar el cliente sigue disponible (no se tocó el flujo
-        // ni el id, que es el hook del listener). COTIZACION-WORKSTATION-01 (§5): pasó
-        // de un botón-ícono "✕" con aria-label a un botón con texto visible
-        // "Cambiar" en el encabezado de Cliente — con nombre accesible propio ya no
-        // necesita aria-label, y el label visible dice qué hace en vez de obligar a
-        // interpretar un ícono.
+        // La acción de cambiar el cliente tiene texto visible, no sólo un ícono.
         var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
         Assert.Contains("id=\"cotizacion-limpiar-cliente\"", partial);
         var botonCambiar = partial.IndexOf("id=\"cotizacion-limpiar-cliente\"", StringComparison.Ordinal);
@@ -363,36 +358,39 @@ public sealed class CotizacionControllerUiTests
     }
 
     [Fact]
-    public void FiltrosDeMedios_UnaSolaSenalDeIncluido()
+    public void FormasDePago_CadaUnaConSuCasillaYSuOrden()
     {
-        var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
-        var css = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "css", "cotizacion-simulador.css"));
+        var root = FindRepoRoot();
+        var partial = File.ReadAllText(Path.Combine(root, "Views", "Cotizacion", "_CotizadorForm.cshtml"));
+        var script = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "cotizacion-simulador.js"));
 
-        // Antes: <span class="dot"> + fondo/borde del chip repetían el mismo
-        // estado "incluido" con dos señales de color. El checkbox y su
-        // data-cotizacion-medio (contrato con el JS) no cambian.
-        Assert.DoesNotContain("<span class=\"dot\"></span>", partial);
-        Assert.DoesNotContain(".medio-chip .dot", css);
-        Assert.Contains("data-cotizacion-medio=\"incluirEfectivo\"", partial);
-        Assert.Contains(".medio-chip:has(input:checked)", css);
+        // Campo de la simulación y número de CotizacionMedioPagoTipo, que es la clave del orden guardado en el navegador.
+        foreach (var (campo, medio) in new[]
+        {
+            ("incluirEfectivo", CotizacionMedioPagoTipo.Efectivo), ("incluirTransferencia", CotizacionMedioPagoTipo.Transferencia),
+            ("incluirTarjetaCredito", CotizacionMedioPagoTipo.TarjetaCredito), ("incluirTarjetaDebito", CotizacionMedioPagoTipo.TarjetaDebito),
+            ("incluirMercadoPago", CotizacionMedioPagoTipo.MercadoPago), ("incluirCreditoPersonal", CotizacionMedioPagoTipo.CreditoPersonal)
+        })
+            Assert.Matches($"\\(\"{campo}\", \"[^\"]+\", {(int)medio}\\)", partial);
+
+        // Se ordena con botones (teclado y pantalla táctil incluidos), no arrastrando.
+        Assert.Contains("data-cotizacion-medio-mover=\"-1\"", partial);
+        Assert.Contains("data-cotizacion-medio-mover=\"1\"", partial);
+        Assert.Contains("'cotizacion.ordenMedios.v1'", script);
     }
 
-    // El leak se reproduce sólo embebido en Venta/Create (bajo #venta-create-page),
-    // no en Cotizacion/Index standalone — cubierto en vivo con Playwright porque
-    // depende de la cascada real entre dos hojas de estilo (ver evidencia del
-    // entregable). Acá se fija el contrato mínimo: el override debe existir,
-    // estar scopeado a .cotz-app y no editar el archivo del otro módulo.
     [Fact]
-    public void TotalDisplay_NeutralizaLeakDeVentaPageWizardSinTocarloAOtroModulo()
+    public void NuevaVenta_MuestraSoloElCotizador_YElFormularioPorPasosSoloAlVolverConErrores()
     {
-        var css = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "css", "cotizacion-simulador.css"));
+        var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "Create_tw.cshtml"));
 
-        Assert.Contains(".cotz-app .total-display {", css);
-        Assert.Contains("border: none !important;", css);
-        Assert.Contains("background: none !important;", css);
-
-        var ventaWizardCss = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "css", "venta-page-wizard.css"));
-        Assert.Contains("#venta-create-page .total-display", ventaWizardCss);
+        Assert.Contains("var conErrores = !ViewData.ModelState.IsValid;", view);
+        var conErrores = view.IndexOf("@if (conErrores)", StringComparison.Ordinal);
+        var normal = view.IndexOf("\nelse", conErrores, StringComparison.Ordinal);
+        var asistente = view.IndexOf("_VentaWizardForm", conErrores, StringComparison.Ordinal);
+        Assert.InRange(asistente, conErrores, normal);
+        Assert.InRange(view.IndexOf("~/Views/Cotizacion/_CotizadorForm.cshtml", StringComparison.Ordinal), normal, view.Length);
+        Assert.Equal(asistente, view.LastIndexOf("_VentaWizardForm", StringComparison.Ordinal));
     }
 
     [Fact]
