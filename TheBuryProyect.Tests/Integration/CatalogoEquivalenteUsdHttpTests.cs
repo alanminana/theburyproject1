@@ -86,7 +86,9 @@ public sealed class CatalogoEquivalenteUsdHttpTests : IClassFixture<CustomWebApp
                 var respuesta = await client.GetAsync(url);
                 Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
                 var html = await respuesta.Content.ReadAsStringAsync();
-                Assert.Contains("inv-col-equivalente\">Equivalente US$</th>", html);
+                // Columnas configurables (2026-12-20): el encabezado lleva clave, enlace de orden y asas.
+                Assert.Matches("data-col=\"precio-usd\"\\s+class=\"inv-col-config inv-col-num inv-col-equivalente\"", html);
+                Assert.Contains("data-resultados-link>Equivalente US$ <span", html);
                 Assert.Contains("US$ 2,00", html);
                 Assert.Contains("Equivalente US$ al oficial comprador $ 1.415,00", html);
                 Assert.Contains(codigo, html);
@@ -111,6 +113,7 @@ public sealed class CatalogoEquivalenteUsdHttpTests : IClassFixture<CustomWebApp
 
         Assert.Contains(codigo, html);
         Assert.DoesNotContain("inv-col-equivalente", html);
+        Assert.DoesNotContain("data-col=\"precio-usd\"", html);
         Assert.Contains("Sin cotización del dólar publicada: no se muestran equivalentes en US$.", html);
     }
 }

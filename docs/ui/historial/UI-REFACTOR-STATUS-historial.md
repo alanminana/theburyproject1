@@ -3801,6 +3801,49 @@ pendiente, «Revisar aplicación», «Revisar reversión» y «Precios en dólar
 puede activar o revertir la dolarización». 1440, 768 y 390 sin desborde; consola y log sin errores. La aceptación visual del
 propietario sigue pendiente.
 
+## Inventario / Productos — columnas configurables y precio en dólares (2026-12-20)
+
+Pedido del propietario: ver el precio en dólares de los productos y poder agregar, quitar, mover, agrandar y achicar columnas en
+`/Catalogo?tab=productos`. Reapertura acotada de la tabla de Productos; el resto de Inventario no cambia. Sin migraciones ni reglas de
+precio, margen o cotización nuevas; sin utilidades Tailwind nuevas.
+
+**Decisiones del propietario (2026-12-20):** columnas configurables por cada usuario (mostrar, ordenar, ancho y «Restablecer»), solo en la
+tabla de escritorio; el dólar con el mismo peso que los pesos y a su lado, más importes en US$ como columnas opcionales y, con «Ver en USD»,
+el dólar primero; preferencia guardada en el navegador, por usuario; «Costo» y «Costo US$» solo con `productos.update` (el margen sigue
+visible como antes).
+
+**Cambios:**
+- Una sola lista de columnas (`ViewModels/ColumnasCatalogo.cs`) arma encabezado, celdas (`_ProductoFila`, una celda por clave) y el panel
+  «Columnas» (`_Productos`). Columnas: Código, Categoría y Marca (ocultas), Stock, Precio vigente, Equivalente US$, Precio base, Precio base
+  US$, Costo y Costo US$ (ocultas), Margen (sale de la celda del precio) y Comisión. Selección, Producto y Acciones son fijas. Cada una
+  ordena (Stock, Código, Categoría, Marca, Precio base, Costo y Margen son nuevas); solo la columna ordenada lleva `aria-sort`.
+- Lo oculto por defecto sale marcado del servidor (`data-col-oculta`): sin JavaScript la tabla es la de siempre. `inventario-productos-columnas.js`
+  aplica la preferencia (`localStorage`, clave versionada por usuario), la vuelve a aplicar tras cada búsqueda, orden o página
+  (`inventario:resultados`) y reordena las celdas existentes. Mover: botones Subir/Bajar del panel o arrastre del encabezado con mouse
+  (umbral, marca de destino, Escape cancela; una búsqueda que reemplaza la tabla cancela el arrastre). Cada importe en pesos y su
+  equivalente en dólares se mueven juntos: un orden guardado que los separe se muestra con el par unido. Ancho: botones o borde del encabezado (doble clic lo restablece); es un mínimo, nunca recorta
+  un importe. Anuncios en una región `role="status"`.
+- Dólar: «Equivalente US$» con el mismo peso que el precio en pesos. «Precio base US$» y «Costo US$» con la misma regla D-5 (referencia
+  guardada si el catálogo está dolarizado; sin costo registrado, sin equivalente). Con «Ver en USD» la tabla lleva
+  `data-moneda-principal="USD"` y cada importe en dólares va antes que su par en pesos, también sobre un orden guardado; en la tarjeta el
+  equivalente pasa al primer lugar del importe. Los pesos quedan `data-moneda-fija`.
+- La línea «código · categoría · marca» no repite lo que ya tiene columna a la vista (separadores por CSS).
+- Tarjetas (< 720 px): misma composición que antes, con lugares explícitos que no dependen del orden elegido; las columnas que solo existen
+  en la tabla no se muestran; el margen y la línea de costo del catálogo dolarizado siguen dentro de la celda del precio (`.inv-solo-tarjeta`).
+- `InvUI.anclar` (posición del menú de fila, extraída de `inventario-productos.js`) también ubica el panel.
+
+**Validación:** unitarias `ColumnasCatalogoTests` (orden con y sin cotización y con «Ver en USD», costo por permiso, equivalentes de base y
+costo, referencias del catálogo dolarizado, orden por margen y por las columnas en dólares); HTTP `CatalogoColumnasHttpTests` (encabezado,
+celdas y panel con la misma lista, marcas por defecto, pesos fijos, USD primero también en la respuesta parcial, sin costo para solo
+lectura, sin columnas en dólares sin cotización) y `CatalogoEquivalenteUsdHttpTests` actualizada; harness `inventario-productos-columnas`
+(13, con preferencias manipuladas y arrastre interrumpido) y `css-global-encabezados` (11); `e2e/ui-4e-layout-visual` (Catálogo). QA en Chromium sobre una copia de la base de la
+previsualización (código de la rama), a 320, 390, 768, 1280, 1366 y 1920: valores por defecto, mostrar y ocultar, mover con botones y
+arrastre, ancho con botones, borde y doble clic, recarga, búsqueda y orden parciales, Restablecer, recorrido con teclado, «Ver en USD»,
+rol Vendedor (sin costo), sin cotización y catálogo dolarizado; sin desborde horizontal de la página y consola limpia.
+
+**Pendiente o riesgo conocido:** con el catálogo dolarizado, la tarjeta angosta sigue mostrando la línea de costo a cualquier usuario,
+como antes (decisión: sin cambio). Con muchas columnas, la tabla se desplaza dentro de su contenedor (Producto no baja de 16rem).
+
 ## Ayuda / Centro de ayuda — prototipo Ventas y Moneda (2026-12-20)
 
 **Pedido:** centro de ayuda y manual interactivo dentro del ERP, sin servicios externos, que reutilice «¿Cómo funciona?». Se evaluaron

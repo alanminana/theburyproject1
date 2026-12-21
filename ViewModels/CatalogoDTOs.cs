@@ -59,6 +59,11 @@ namespace TheBuryProject.ViewModels
         /// se calcula al mostrar la página y nunca se guarda. Null sin cotización publicada.
         /// </summary>
         public decimal? EquivalenteUsd { get; set; }
+
+        /// <summary>Equivalentes en US$ del precio base y del costo, con la misma regla y cotización que <see cref="EquivalenteUsd"/>. Solo presentación.</summary>
+        public decimal? PrecioBaseEquivalenteUsd { get; set; }
+        public decimal? CostoEquivalenteUsd { get; set; }
+
         public decimal? PrecioBaseUsd { get; set; }
         public decimal? CostoUsd { get; set; }
 

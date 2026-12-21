@@ -151,6 +151,10 @@
 }
 
 /* ---------- Resultados y tabla ------------------------------------------ */
+.inv-results {
+    container: inv-resultados / inline-size;
+}
+
 .inv-results[aria-busy="true"] .inv-table-wrap {
     opacity: .55;
 }
@@ -200,10 +204,6 @@
 .inv-results__cotizacion-texto {
     flex: 1 1 12rem;
     min-width: 0;
-}
-
-.inv-table .inv-col-equivalente {
-    color: var(--erp-fg-2);
 }
 
 .inv-link {
@@ -355,6 +355,16 @@
     font-weight: 700;
 }
 
+.inv-producto__meta [data-meta] + [data-meta]::before {
+    content: " · ";
+    white-space: pre;
+}
+
+/* Solo en tarjetas: el margen y el costo que en la tabla tienen su propia columna. */
+.inv-solo-tarjeta {
+    display: none;
+}
+
 .inv-text-danger {
     color: var(--pal-danger-300);
 }
@@ -409,6 +419,21 @@
     font-size: 1.2rem;
 }
 
+.inv-icon-btn--sm {
+    width: 2rem;
+    height: 2rem;
+}
+
+.inv-icon-btn--sm .material-symbols-outlined {
+    font-size: 1.05rem;
+}
+
+.inv-icon-btn:disabled {
+    opacity: .35;
+    cursor: default;
+    background: none;
+}
+
 .inv-row-actions {
     display: flex;
     justify-content: flex-end;
@@ -458,7 +483,8 @@
 }
 
 @media (pointer: coarse) {
-    .inv-icon-btn {
+    .inv-icon-btn,
+    .inv-icon-btn--sm {
         width: 2.75rem;
         height: 2.75rem;
     }
@@ -491,11 +517,20 @@
         width: auto;
     }
 
-    /* Stock, equivalente y acciones no ordenan: su encabezado sobra en tarjetas. */
-    .inv-table--productos thead th:nth-child(3),
+    /* En tarjetas solo se ordena por producto, precio y comisión: los demás encabezados sobran. */
+    .inv-table--productos thead th[data-col="stock"],
     .inv-table--productos thead th.inv-col-equivalente,
     .inv-table--productos thead th.inv-col-actions {
         display: none;
+    }
+
+    /* La tarjeta tiene composición fija: las columnas que solo existen en la tabla no se muestran. */
+    .inv-table.inv-table--productos :is(thead, tbody) [data-col-extra] {
+        display: none;
+    }
+
+    .inv-table--productos .inv-solo-tarjeta {
+        display: revert;
     }
 
     .inv-table--productos tbody tr {
@@ -536,6 +571,33 @@
 
     .inv-table--productos td[data-label="Stock"] {
         grid-column: 1 / span 2;
+    }
+
+    /* Lugares explícitos: el orden que el usuario eligió para la tabla no mueve nada en la tarjeta. */
+    .inv-table--productos td[data-col="precio"] {
+        grid-column: 3;
+    }
+
+    .inv-table--productos td[data-col="comision"] {
+        grid-column: -2;
+    }
+
+    .inv-table--con-equivalente td[data-col="precio-usd"] {
+        grid-column: 4;
+    }
+
+    /* «Ver en USD»: el equivalente toma el primer lugar del importe y los pesos el segundo, que es el ancho
+       (lleva lista, base y margen). */
+    .inv-table--con-equivalente[data-moneda-principal="USD"] tbody tr {
+        grid-template-columns: 2.25rem 6rem auto minmax(0, 1fr) 4.5rem;
+    }
+
+    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio-usd"] {
+        grid-column: 3;
+    }
+
+    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio"] {
+        grid-column: 4;
     }
 
     .inv-table--productos td[data-label]::before {
@@ -588,6 +650,232 @@
         grid-row: 3;
         grid-column: 3;
     }
+
+    /* «Ver en USD»: el equivalente en su fila y el precio en pesos, con sus líneas, debajo. */
+    .inv-table--con-equivalente[data-moneda-principal="USD"] tbody tr {
+        grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    }
+
+    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio-usd"] {
+        grid-row: 3;
+        grid-column: 1 / -1;
+    }
+
+    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio"] {
+        grid-row: 4;
+        grid-column: 1 / -1;
+    }
+}
+
+/* ---------- Columnas configurables (tabla de escritorio) ---------------- */
+/* Ocultar, ancho, asa para mover y borde para el ancho: solo cuando la tabla es tabla (no en tarjetas). */
+.inv-col-asa,
+.inv-col-borde {
+    display: none;
+}
+
+@container (width >= 720px) {
+    .inv-table--productos [data-col-oculta] {
+        display: none;
+    }
+
+    /* El ancho elegido es un mínimo (Producto toma el resto): nunca recorta un importe. Con Producto al 100 %, las celdas
+       ignoran width pero respetan min-width. */
+    .inv-table--productos thead th.inv-col-config {
+        position: relative;
+        min-width: var(--inv-col-ancho, 0);
+    }
+
+    .inv-table--productos td[data-col="codigo"] {
+        white-space: nowrap;
+    }
+
+    /* Con la tabla al límite (Producto toma el resto), una columna de texto quedaría en su ancho mínimo: una palabra por línea. */
+    .inv-table--productos thead th:is([data-col="categoria"], [data-col="marca"]) {
+        min-width: var(--inv-col-ancho, 9rem);
+    }
+
+    /* Asa y borde: solo con un puntero que pueda pasar por encima (en táctil quedarían zonas muertas; el panel sirve igual). */
+    @media (any-hover: hover) {
+        .inv-table--productos[data-columnas] .inv-col-asa {
+            position: absolute;
+            inset-block: 0;
+            inset-inline-start: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: .75rem;
+            color: var(--erp-fg-4);
+            opacity: 0;
+            cursor: grab;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .inv-col-asa .material-symbols-outlined {
+            font-size: .875rem;
+        }
+
+        .inv-table--productos[data-columnas] th:hover > .inv-col-asa,
+        .inv-col--arrastrada > .inv-col-asa {
+            opacity: 1;
+        }
+
+        .inv-table--productos[data-columnas] .inv-col-borde {
+            position: absolute;
+            inset-block: .25rem;
+            inset-inline-end: 0;
+            display: block;
+            width: .5rem;
+            border-inline-end: 2px solid transparent;
+            cursor: col-resize;
+            touch-action: none;
+        }
+
+        .inv-table--productos[data-columnas] th:hover > .inv-col-borde {
+            border-color: var(--pal-neutral-700);
+        }
+
+        .inv-table--productos[data-columnas] th > .inv-col-borde:hover,
+        .inv-table--productos[data-columnas] th.inv-col--ajustando > .inv-col-borde {
+            border-color: var(--erp-primary);
+        }
+    }
+
+    .inv-col--arrastrada {
+        background: color-mix(in srgb, var(--pal-accent) 10%, var(--pal-neutral-850));
+    }
+
+    /* La línea «código · categoría · marca» no repite lo que ya tiene columna a la vista. */
+    .inv-table--productos[data-con-codigo] [data-meta="codigo"],
+    .inv-table--productos[data-con-categoria] [data-meta="categoria"],
+    .inv-table--productos[data-con-marca] [data-meta="marca"],
+    .inv-table--productos[data-con-codigo][data-con-categoria][data-con-marca] .inv-producto__meta {
+        display: none;
+    }
+
+    .inv-table--productos[data-con-codigo] [data-meta="categoria"]::before,
+    .inv-table--productos[data-con-codigo][data-con-categoria] [data-meta="marca"]::before {
+        content: none;
+    }
+}
+
+.inv-tabla--moviendo,
+.inv-tabla--moviendo * {
+    cursor: grabbing;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.inv-tabla--ajustando,
+.inv-tabla--ajustando * {
+    cursor: col-resize;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Marca de destino al mover una columna: una línea fija entre los encabezados (sin agregar nodos). */
+.inv-table-wrap[data-destino]::after {
+    content: "";
+    position: fixed;
+    top: var(--inv-destino-y);
+    left: var(--inv-destino-x);
+    z-index: 2;
+    width: 3px;
+    height: var(--inv-destino-h);
+    margin-left: -1px;
+    background: var(--erp-primary);
+    pointer-events: none;
+}
+
+@media (forced-colors: active) {
+    .inv-table-wrap[data-destino]::after {
+        background: Highlight;
+    }
+}
+
+.inv-columnas-abrir[hidden] {
+    display: none;
+}
+
+@container inv-resultados (width < 720px) {
+    .inv-columnas-abrir {
+        display: none;
+    }
+}
+
+.inv-menu.inv-columnas {
+    width: min(24rem, calc(100vw - 1rem));
+    padding: .5rem;
+}
+
+.inv-columnas__titulo {
+    padding: .25rem .5rem;
+    font-size: .875rem;
+    font-weight: 700;
+    color: var(--erp-text);
+}
+
+.inv-columnas__ayuda {
+    padding: 0 .5rem .5rem;
+    font-size: .75rem;
+    color: var(--erp-fg-3);
+}
+
+.inv-columnas__lista {
+    display: grid;
+    gap: .125rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.inv-columnas__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    padding: 0 .25rem 0 .5rem;
+    border-radius: .5rem;
+}
+
+.inv-columnas__item:hover {
+    background: var(--erp-surface-high);
+}
+
+.inv-columnas__nombre {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    min-height: 2rem;
+    font-size: .875rem;
+    color: var(--erp-fg-1);
+    cursor: pointer;
+}
+
+.inv-columnas__nombre > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.inv-columnas__item--oculta .inv-columnas__nombre {
+    color: var(--erp-fg-3);
+}
+
+.inv-columnas__botones {
+    display: flex;
+    gap: .125rem;
+}
+
+.inv-columnas__pie {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: .375rem;
+    padding: .5rem .25rem .125rem;
+    border-top: 1px solid var(--pal-neutral-800);
 }
 
 /* ---------- Pantallas de detalle y formulario --------------------------- */
