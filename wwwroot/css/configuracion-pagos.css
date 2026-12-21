@@ -1,36 +1,51 @@
 /* Configuración → Ventas y cobros: Medios de pago, Envíos y armados y Rentabilidad. Lo común está en
    configuracion-general.css y erp-legible.css; colores solo desde palette.css. */
 
-/* ── Rentabilidad: campos y escala de clasificación ── */
-.cfg-pareja { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem 1.25rem; }
-.cfg-escala { display: block; width: 100%; height: 1rem; border-radius: .5rem; overflow: hidden; background: var(--pal-neutral-800); }
-.cfg-escala__bajo, .cfg-punto--bajo { fill: var(--pal-danger-500); background: var(--pal-danger-500); }
-.cfg-escala__medio, .cfg-punto--medio { fill: var(--pal-neutral-600); background: var(--pal-neutral-600); }
-.cfg-escala__alto, .cfg-punto--alto { fill: var(--pal-success-500); background: var(--pal-success-500); }
-.cfg-escala-ejes { display: flex; justify-content: space-between; margin-top: .25rem; color: var(--pal-neutral-400); font-size: .75rem; }
-.cfg-leyenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin: .9rem 0 0; padding: 0; list-style: none; }
-.cfg-leyenda[hidden] { display: none; }
-.cfg-leyenda li { padding: .7rem .8rem; border: 1px solid var(--pal-neutral-800); border-radius: .625rem; background: var(--pal-neutral-900); color: var(--pal-neutral-400); font-size: .75rem; line-height: 1.45; }
-.cfg-leyenda strong { display: flex; align-items: center; gap: .4rem; margin-bottom: .2rem; color: var(--pal-neutral-100); font-size: .8125rem; }
-.cfg-punto { width: .6rem; height: .6rem; border-radius: 999px; }
+/* ── Rentabilidad: dos límites y su escala ── */
+.margenes { display: grid; gap: 1.25rem; }
+.margenes > .erp-seccion__titulo + * { margin-top: 0; }
+.margenes__limites { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; }
+.margenes .cfg-frase label { font-weight: 600; }
+.margenes .cfg-afijo > .input-erp { width: 7.5rem; padding-inline-end: 2.25rem; }
+.margenes__escala { display: block; width: 100%; height: 1.25rem; border-radius: .625rem; background: var(--pal-neutral-800); }
+.margenes--bajo { fill: var(--pal-danger-500); background: var(--pal-danger-500); }
+.margenes--medio { fill: var(--pal-neutral-500); background: var(--pal-neutral-500); }
+.margenes--alto { fill: var(--pal-success-500); background: var(--pal-success-500); }
+.margenes__ejes { display: flex; justify-content: space-between; margin-top: .25rem; font-size: var(--erp-fs-apoyo); color: var(--erp-fg-2); }
+.margenes__leyenda { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 0; padding: 0; list-style: none; }
+.margenes__leyenda[hidden] { display: none; }
+.margenes__leyenda li { display: flex; align-items: baseline; gap: .5rem; }
+.margenes__punto { flex: none; width: .75rem; height: .75rem; border-radius: 999px; }
 
-/* ── Envíos y armados ── */
-.cfg-sv-head, .cfg-sv { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem 10.5rem 6rem; gap: .35rem 1rem; align-items: center; }
-.cfg-sv-head { padding: 1rem 0 .35rem; color: var(--pal-neutral-400); font-size: .75rem; font-weight: 700; }
-.cfg-sv { padding: .7rem 0; border-top: 1px solid var(--pal-neutral-800); }
-.cfg-sv__nombre { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--pal-neutral-100); font-size: .9rem; font-weight: 600; }
-.cfg-sv__nombre .badge-erp { white-space: nowrap; }
-.cfg-sv__importe { align-self: start; min-width: 0; }
-.cfg-sv__importe > .cfg-label { display: none; }
-.cfg-sv .input-erp { font-variant-numeric: tabular-nums; }
-.cfg-sv__ref { margin: .3rem 0 0; color: var(--pal-neutral-400); font-size: .75rem; font-variant-numeric: tabular-nums; }
-.cfg-sv:has(.cfg-interruptor input:not(:checked)) .cfg-sv__nombre { color: var(--pal-neutral-400); }
-.cfg-inactivo { display: none; }
-.cfg-sv:has(.cfg-interruptor input:not(:checked)) .cfg-inactivo { display: inline-flex; }
-@container (max-width: 40rem) {
-    .cfg-sv-head { display: none; }
-    .cfg-sv { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .9rem 0; }
-    .cfg-sv__nombre { grid-column: 1; grid-row: 1; }
-    .cfg-sv > .cfg-interruptor { grid-column: 2; grid-row: 1; justify-self: end; }
-    .cfg-sv__importe > .cfg-label { display: block; font-size: .75rem; }
+/* ── Envíos y armados: una tabla que se edita en el lugar ── */
+.servicios { padding: .5rem; }
+/* Alineados arriba: un mensaje debajo de un importe no corre el resto del renglón. */
+.servicios__tabla tbody tr:not(.servicios__grupo) > :is(th, td) { vertical-align: top; }
+.servicios__tabla tbody tr:not(.servicios__grupo) > th { padding-top: 1.25rem; font-size: var(--erp-fs-lectura); font-weight: 600; }
+.servicios__grupo > th[colspan] { padding-block: 1.125rem .5rem; font-size: var(--erp-fs-seccion); font-weight: 700; }
+.servicios__grupo span { font-size: var(--erp-fs-apoyo); font-weight: 400; color: var(--erp-fg-2); }
+.servicios__tabla .servicios__grupo:hover { background: none; }
+.servicios__nombre .badge-erp { margin-block: .125rem; }
+.servicios__importe { width: 11.5rem; }
+/* El encabezado de la columna ya lo dice: la etiqueta se ve recién cuando la tabla se apila. */
+.servicios__importe > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.servicios__importe .erp-campo__error, .servicios__ref { display: block; margin-top: .25rem; }
+.servicios__importe .erp-campo__error:empty { display: none; }
+/* Aviso de importe ambiguo que agrega input-rules.js: al tamaño y contraste de los demás mensajes. */
+.servicios__importe [id^="monto-aviso-"] { margin-top: .25rem; font-size: var(--erp-fs-apoyo); font-weight: 600; color: var(--pal-danger-300); }
+.servicios__ref { font-size: var(--erp-fs-apoyo); font-variant-numeric: tabular-nums; color: var(--erp-fg-2); }
+.servicios__activo { width: 11rem; }
+.servicios__activo .cfg-interruptor { white-space: nowrap; }
+.cfg-interruptor:has(input:checked) > .servicios__no, .cfg-interruptor:has(input:not(:checked)) > .servicios__si { display: none; }
+
+@container (max-width: 44rem) {
+    .servicios__tabla, .servicios__tabla tbody, .servicios__grupo, .servicios__grupo > th { display: block; }
+    .servicios__tabla thead { display: none; }
+    .servicios__tabla tbody tr:not(.servicios__grupo) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .75rem; padding: .75rem .5rem; }
+    .servicios__tabla tbody tr:not(.servicios__grupo) > :is(th, td) { width: auto; padding: 0; }
+    .servicios__grupo > th[colspan] { padding-inline: .5rem; }
+    .servicios__nombre { grid-column: 1; grid-row: 1; align-self: center; }
+    .servicios__activo { grid-column: 2; grid-row: 1; }
+    .servicios__importe { grid-row: 2; }
+    .servicios__importe > label { position: static; width: auto; height: auto; clip-path: none; font-size: var(--erp-fs-apoyo); font-weight: 600; color: var(--erp-fg-1); }
 }

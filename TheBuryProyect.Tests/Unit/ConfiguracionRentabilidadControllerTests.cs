@@ -48,7 +48,7 @@ public class ConfiguracionRentabilidadControllerTests
         Assert.Equal(nameof(ConfiguracionRentabilidadController.Index), redirect.ActionName);
         Assert.Equal(25m, service.SavedMargenBajoMax);
         Assert.Equal(40m, service.SavedMargenAltoMin);
-        Assert.Equal("Configuracion de rentabilidad guardada correctamente.", controller.TempData["Success"]);
+        Assert.Equal("Configuración de rentabilidad guardada correctamente.", controller.TempData["Success"]);
     }
 
     [Fact]
