@@ -107,8 +107,8 @@ public class ConfiguracionPunitorioHttpTests : IClassFixture<CustomWebApplicatio
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.DoesNotContain("data-target=\"s7\"", html);
         Assert.DoesNotContain("id=\"s7\"", html);
+        Assert.DoesNotContain("id=\"punitorio-form\"", html);
     }
 
     [Fact]
@@ -121,8 +121,10 @@ public class ConfiguracionPunitorioHttpTests : IClassFixture<CustomWebApplicatio
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("data-target=\"s7\"", html);
         Assert.Contains("id=\"s7\"", html);
+        Assert.Contains("id=\"punitorio-form\"", html);
+        // El diálogo se abre solo únicamente cuando el servidor rechazó el envío.
+        Assert.DoesNotContain("data-dialogo-al-cargar", html);
     }
 
     // ── Flujo completo ───────────────────────────────────────────────────
@@ -252,6 +254,10 @@ public class ConfiguracionPunitorioHttpTests : IClassFixture<CustomWebApplicatio
         var html = await segunda.Content.ReadAsStringAsync();
         // Substring ASCII: el HtmlEncoder por defecto entity-encodea acentos ("versión" -> "versi&#243;n").
         Assert.Contains("append-only", html);
+        // El diálogo vuelve abierto y con lo escrito, no con lo que rige.
+        Assert.Matches("<dialog id=\"m-punitorio\"[^>]*data-dialogo-al-cargar", html);
+        Assert.Matches("<input[^>]*id=\"pun-porcentaje\"[^>]*value=\"9\"", html);
+        Assert.Contains("Segunda version con vigencia duplicada</textarea>", html);
 
         using var scope = _factory.Services.CreateScope();
         var contextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();

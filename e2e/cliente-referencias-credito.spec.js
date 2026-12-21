@@ -191,12 +191,15 @@ test.describe('@config-referencias D-02 — referencias verificadas para otorgar
     test('la configuración de Crédito personal muestra el mínimo vigente (solo lectura sin configuracion.update)', async ({ page }) => {
         const issues = vigilar(page);
         await page.goto('/ConfiguracionPago/CreditoPersonal', { waitUntil: 'domcontentloaded' });
-        await page.locator('[data-target="s2"]').click(); // «Recargos y cuotas»
+        // El renglón de la sección ya dice el valor; al abrirla está el campo.
+        const seccion = page.locator('#referencias-credito > summary');
+        await expect(seccion).toContainText('Referencias del cliente');
+        await expect(seccion).toContainText('Al menos 1 verificada');
+        await seccion.click();
         const input = page.locator(INPUT_MINIMO);
         await expect(input).toBeVisible({ timeout: 15_000 });
         await expect(input).toHaveValue('1');
-        await expect(page.getByText('Referencias verificadas para otorgar crédito')).toBeVisible();
-        await expect(page.locator('label[for="ReferenciasCredito_ReferenciasVerificadasMinimas"]')).toHaveText('Referencias verificadas mínimas');
+        await expect(page.locator('label[for="ReferenciasCredito_ReferenciasVerificadasMinimas"]')).toHaveText('Pedir al menos');
         // Administrador no tiene configuracion.update: el campo se ve pero no se puede editar.
         await expect(input).toHaveAttribute('readonly', 'readonly');
         const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

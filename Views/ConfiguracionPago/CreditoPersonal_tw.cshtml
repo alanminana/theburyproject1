@@ -1,1734 +1,612 @@
 @model CreditoPersonalConfigViewModel
-@using TheBuryProject.ViewModels.Punitorio
+@using System.Globalization
+@* Crédito personal. Un solo formulario (#credito-config-form) con sus secciones plegables: el renglón de cada una ya dice el valor
+   guardado. El recargo por atraso (#s7) y los créditos en dólares (#s8) se muestran en su lugar, pero se guardan aparte y con su propio
+   permiso: sus formularios son diálogos y van fuera del formulario grande. Las anclas #s2, #s3, #s4, #s7 y #s8 las usan otras pantallas
+   y las redirecciones del servidor. Guion: credito-personal-config.js. *@
 @{
     ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Crédito personal";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Credito;
+    ViewData["CfgAcciones"] = "_CreditoAcciones";
+
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var inv = CultureInfo.InvariantCulture;
+    string Pesos(decimal v) => "$\u00a0" + v.ToString(v == decimal.Truncate(v) ? "N0" : "N2", ar);
+    string Porciento(decimal v) => v.ToString("0.####", ar) + "\u00a0%";
+    string Lista(IEnumerable<int> numeros)
+    {
+        var textos = numeros.Select(n => n.ToString(ar)).ToList();
+        return textos.Count < 2 ? string.Concat(textos) : $"{string.Join(", ", textos.SkipLast(1))} y {textos[^1]}";
+    }
+
+    // Lo escrito en un diálogo de alta vuelve tal cual si el servidor lo rechaza.
+    string Escrito(string clave, string inicial = "") => ViewData.ModelState.TryGetValue(clave, out var e) && e.AttemptedValue is { } v ? v : inicial;
+    bool Tildado(string clave) => Escrito(clave, "true").StartsWith("true", StringComparison.OrdinalIgnoreCase);
+    bool ConError(string prefijo) => ViewData.ModelState.Any(e => e.Value!.Errors.Count > 0 && e.Key.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase));
+
     var returnUrl = ViewData["ReturnUrl"] as string;
-    var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
-        ? returnUrl
-        : Url.Action("Index", "Credito") ?? "/Credito";
-    var perfiles = Model.Perfiles ?? new List<PerfilCreditoViewModel>();
-    var limites = Model.LimitesPorPuntaje ?? new List<ClienteCreditoLimiteItemViewModel>();
-    var limitesActivos = limites.Count(l => l.Activo);
-    var limiteClienteNuevo = limites.FirstOrDefault(l => l.Puntaje == 0)?.LimiteMonto ?? 0m;
     var puedeEditar = User.TienePermiso("configuracion", "update");
     var puedeEditarCupos = puedeEditar && User.TienePermiso("clientes", "managecreditlimits");
-    var dg = Model.DefaultsGlobales ?? new DefaultsGlobalesViewModel();
-    var sf = Model.SemaforoFinanciero ?? new SemaforoFinancieroViewModel();
-    // Micro-lote 4: la disponibilidad de cuotas sale SOLO de los planes activos. No hay rango.
-    var planesActivosResumen = (Model.CuotasCreditoPersonal ?? new List<CuotaCreditoPersonalViewModel>())
-        .Where(c => c.Activo).Select(c => c.CantidadCuotas).Distinct().OrderBy(c => c).ToList();
-
-    // PUN-ML8 — Punitorios por mora.
     var puedeVerPunitorio = User.TienePermiso("configuracion", "viewpunitorio");
-    var puedeGestionarPunitorio = User.TienePermiso("configuracion", "managepunitorio");
-    var pun = Model.Punitorios ?? new ConfiguracionPunitorioPageViewModel();
-    var activeSection = ViewData["ActiveSection"] as string;
+    var puedeGestionarPunitorio = puedeVerPunitorio && User.TienePermiso("configuracion", "managepunitorio");
+    ViewData["CfgSoloLectura"] = !puedeEditar && !puedeGestionarPunitorio;
+
+    // El servidor rechazó uno de los dos formularios: el del recargo por atraso lo avisa con ActiveSection.
+    var rechazo = !ViewData.ModelState.IsValid && ViewData["ActiveSection"] as string != "s7";
+
+    var general = Model.DefaultsGlobales ?? new DefaultsGlobalesViewModel();
+    var semaforo = Model.SemaforoFinanciero ?? new SemaforoFinancieroViewModel();
+    var minimoReferencias = Model.ReferenciasCredito?.ReferenciasVerificadasMinimas ?? 0;
+    // Un alta rechazada vuelve al final de la lista con Id 0: se corrige en su diálogo, no es un renglón más.
+    var planes = Model.CuotasCreditoPersonal.TakeWhile(c => c.Id > 0).ToList();
+    var perfiles = (Model.Perfiles ?? new List<PerfilCreditoViewModel>()).TakeWhile(p => p.Id > 0).ToList();
+    var limites = Model.LimitesPorPuntaje;
+    var ofrecidos = planes.Where(c => c.Activo).Select(c => c.CantidadCuotas).Distinct().OrderBy(n => n).ToList();
+    var habilitados = limites.Where(l => l.Activo).Select(l => l.LimiteMonto).ToList();
+    var altaPlan = rechazo && Escrito("nuevaCuotaCantidad").Length > 0;
+    var altaPerfil = rechazo && !altaPlan && Escrito("nuevoPerfilNombre").Trim().Length > 0;
+
+    // Historial del recargo por atraso: la tabla va dentro de la sección #s7 y su panel «Columnas», fuera del formulario.
+    ColumnaTabla[] columnasAtraso =
+    [
+        new("desde", "Rige desde", null, false, true, true, Protegida: true),
+        new("estado", "Estado", null, false, true, true, Protegida: true),
+        new("recargo", "Recargo", null, true, true, true),
+        new("periodo", "Cada", null, true, true, true),
+        new("gracia", "Días sin recargo", null, true, true, true),
+        new("motivo", "Motivo", null, false, true, true),
+        new("usuario", "Quién lo cargó", null, false, true, false),
+        new("creado", "Cuándo lo cargó", null, false, false, false)
+    ];
+    ViewData["AtrasoColumnas"] = columnasAtraso;
+
+    var resumenPerfiles = string.Join(", ", perfiles.Where(p => p.Activo).Select(p => p.Nombre));
+    if (resumenPerfiles.Length is 0 or > 60)
+    {
+        resumenPerfiles = perfiles.Count == 0 ? "Ninguno" : $"{perfiles.Count} perfil{(perfiles.Count == 1 ? "" : "es")}";
+    }
 }
 
 @section Styles {
-    <style>
-        .cfgpago-head { border: 1px solid var(--pal-neutral-800); border-radius: 12px; background: color-mix(in srgb, var(--pal-neutral-925) 60%, transparent); padding: 1rem 1.25rem .85rem; margin: .5rem 0 1rem; }
-        .cfgpago-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; }
-        .cfgpago-tabs-slot { margin-top: .75rem; }
-        .cfgpago-head-main { flex: 1 1 20rem; min-width: 0; }
-        .cp-subnav { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
-        .cp-nav-link {
-            display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; min-height: 2.5rem; padding: 0 .9rem;
-            border-radius: 999px; border: 1px solid var(--pal-neutral-800); background: transparent;
-            color: var(--erp-fg-2, var(--pal-neutral-350)); font-size: .8125rem; font-weight: 600; white-space: nowrap;
-            cursor: pointer; transition: background .12s, border-color .12s, color .12s;
-        }
-        .cp-nav-link:hover { background: var(--pal-neutral-850); color: var(--pal-neutral-200); }
-        .cp-nav-link:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
-        .cp-nav-link.is-active { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3rem; background: color-mix(in srgb, var(--pal-info-500) 13%, transparent); border-color: color-mix(in srgb, var(--pal-info-500) 35%, transparent); color: var(--pal-neutral-50); }
-        .cp-section { display: none; }
-        .cp-section.is-active { display: block; }
-        .cp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-        .cp-head > .flex-1 { flex: 1 1 16rem; }
-        .cp-lim-head { display: none; }
-        .cp-lim { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .85rem; align-items: center; }
-        .cp-lim-input { grid-column: 1 / -1; grid-row: 2; }
-        .cp-lim-out { grid-column: 1 / -1; grid-row: 3; margin: 0; }
-        .cp-lim-out:empty { display: none; }
-        @@media (min-width: 1024px) {
-            .cp-lim-head, .cp-lim { grid-template-columns: 9rem 13rem 7rem minmax(0, 1fr); column-gap: 1rem; }
-            .cp-lim-head { display: grid; padding: 0 calc(1rem + 1px); color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-            .cp-lim { padding: .65rem 1rem; }
-            .cp-lim-input, .cp-lim-out { grid-column: auto; grid-row: auto; }
-            .cp-lim .cp-field { height: 38px; }
-            .cp-lim-input .cp-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        }
-        .cp-plans { display: grid; gap: .5rem; }
-        .cp-plans-head { display: none; }
-        .cp-plan .cp-field::placeholder { font-family: inherit; font-size: .8rem; }
-        .cp-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem 1rem; }
-        .cp-plan-preview, .cp-plan-help, .cp-plan-note { margin: 0; }
-        .cp-plan-csr { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; min-width: 0; }
-        .cp-plan-csr .cp-csr-grid { flex: 1 1 auto; }
-        @@media (min-width: 1024px) {
-            .cp-plans-head, .cp-plan { grid-template-columns: 8.5rem 13rem minmax(0, 1fr); column-gap: 1.25rem; align-items: center; }
-            .cp-plans-head { display: grid; padding: 0 calc(1rem + 1px); color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-            .cp-plan { padding: .65rem 1rem; row-gap: .25rem; }
-            .cp-plan-title { grid-column: 1; grid-row: 1; }
-            .cp-plan-rate { grid-column: 2; grid-row: 1; }
-            .cp-plan-csr { grid-column: 3; grid-row: 1; }
-            .cp-plan-preview { grid-column: 1 / 3; grid-row: 2; }
-            .cp-plan-help { grid-column: 3; grid-row: 2; }
-            .cp-plan-note { grid-column: 1 / -1; grid-row: 3; }
-            .cp-plan .cp-field { height: 38px; }
-            .cp-plan-rate .cp-label, .cp-plan-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        }
-        @@media (min-width: 1280px) {
-            .cp-lim-head, .cp-lim { grid-template-columns: 12rem 16rem 9rem minmax(0, 1fr); column-gap: 1.25rem; }
-            .cp-plans-head, .cp-plan { grid-template-columns: 10rem 17rem minmax(0, 1fr); }
-        }
-        @@media (max-width: 639px) {
-            .cp-subnav, .cp-hero-actions {
-                flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-                -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
-                mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
-            }
-            .cp-hero-actions { width: 100%; }
-            .cp-hero-actions > a { flex: 0 0 auto; }
-        }
-        .cp-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-        .cp-kpi-wide { grid-column: span 2; }
-        @@media (min-width: 1280px) { .cp-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-        .cp-card { background: var(--pal-neutral-925); border: 1px solid var(--pal-neutral-800); border-radius: 10px; padding: .85rem 1rem; }
-        .cp-notice {
-            display: flex; gap: .75rem; align-items: flex-start;
-            border: 1px solid color-mix(in srgb, var(--pal-info-500) 28%, transparent); background: color-mix(in srgb, var(--pal-info-500) 6%, transparent);
-            border-radius: 10px; padding: .85rem 1rem;
-        }
-        .cp-notice-warn { border-color: color-mix(in srgb, var(--pal-warning-500) 32%, transparent); background: color-mix(in srgb, var(--pal-warning-500) 6%, transparent); }
-        .cp-field {
-            width: 100%; height: 42px; border-radius: 8px; border: 1px solid var(--pal-neutral-700);
-            background: var(--pal-neutral-925); color: var(--pal-neutral-100); padding: 0 .75rem; font-size: .875rem;
-        }
-        .cp-field-money { padding-left: 1.75rem; }
-        .cp-field:focus { outline: none; border-color: var(--pal-info-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-info-500) 35%, transparent); }
-        .cp-field[readonly], .cp-field:disabled { opacity: .62; cursor: default; }
-        .cp-label { display:block; margin-bottom:.35rem; color:var(--erp-fg-2, var(--pal-neutral-350)); font-size:var(--erp-fs-min, 0.75rem); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
-        .cp-hint { margin-top:.28rem; color:var(--erp-fg-3, var(--pal-neutral-400)); font-size:var(--erp-fs-min, 0.75rem); line-height:1.4; }
-        .cp-modo {
-            display:flex; gap:.6rem; align-items:flex-start;
-            border-radius:10px; padding:.55rem .85rem; border:1px solid var(--pal-neutral-800); background:var(--pal-neutral-925);
-        }
-        .cp-modo.is-especifico { border-color:color-mix(in srgb, var(--pal-success-500) 30%, transparent); background:color-mix(in srgb, var(--pal-success-500) 7%, transparent); }
-        .cp-modo.is-especifico #cp-modo-icon { color:var(--pal-success-300); }
-        .cp-modo.is-sinplanes { border-color:color-mix(in srgb, var(--pal-warning-500) 35%, transparent); background:color-mix(in srgb, var(--pal-warning-500) 8%, transparent); }
-        .cp-modo.is-sinplanes #cp-modo-icon { color:var(--pal-warning-300); }
-        .cp-chips { display:flex; flex-wrap:wrap; gap:.3rem; }
-        .cp-chip {
-            display:inline-flex; align-items:center; justify-content:center;
-            min-width:1.6rem; height:1.5rem; padding:0 .45rem; border-radius:7px;
-            font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:var(--erp-fs-min, 0.75rem); font-weight:700;
-            background:color-mix(in srgb, var(--pal-info-500) 12%, transparent); border:1px solid color-mix(in srgb, var(--pal-info-500) 28%, transparent); color:var(--pal-info-200);
-        }
-        .cp-pill {
-            display:inline-flex; align-items:center; gap:.25rem; border-radius:999px; padding:.15rem .5rem;
-            font-size:var(--erp-fs-min, 0.75rem); font-weight:700; text-transform:uppercase; letter-spacing:.05em;
-            border:1px solid color-mix(in srgb, var(--pal-info-500) 22%, transparent); background:color-mix(in srgb, var(--pal-info-500) 10%, transparent); color:var(--pal-info-300);
-        }
-        .cp-pill-green { border-color:color-mix(in srgb, var(--pal-success-500) 22%, transparent); background:color-mix(in srgb, var(--pal-success-500) 10%, transparent); color:var(--pal-success-300); }
-        .cp-pill-amber { border-color:color-mix(in srgb, var(--pal-warning-500) 25%, transparent); background:color-mix(in srgb, var(--pal-warning-500) 10%, transparent); color:var(--pal-warning-300); }
-        .cp-profiles { display: grid; gap: .5rem; }
-        .cp-prof-head { display: none; }
-        .cp-prof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem .85rem; }
-        .cp-prof-name { grid-column: 1 / -1; order: -2; }
-        .cp-prof-desc { grid-column: 1 / -1; order: -1; }
-        .cp-prof-active { display: flex; align-items: flex-end; }
-        @@media (min-width: 640px) {
-            .cp-prof { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; }
-            .cp-prof-active { align-items: flex-end; }
-        }
-        @@media (min-width: 1280px) {
-            .cp-prof-head, .cp-prof { grid-template-columns: minmax(0, 1.4fr) 7rem 8rem 5.5rem 5.5rem 5rem 5rem; column-gap: 1rem; align-items: center; }
-            .cp-prof-head { display: grid; padding: 0 calc(1rem + 1px); color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-            .cp-prof { padding: .65rem 1rem; row-gap: .4rem; }
-            .cp-prof-name { grid-column: auto; order: 0; }
-            .cp-prof-desc { grid-column: 1 / -1; order: 0; }
-            .cp-prof-active { align-items: center; }
-            .cp-prof .cp-field { height: 38px; }
-            .cp-prof .cp-label:not(.cp-prof-keep) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        }
-        .cp-csr-grid { display:flex; flex-wrap:wrap; gap:.35rem; }
-        .cp-csr-item {
-            display:inline-flex; align-items:center; gap:.3rem; padding:.22rem .5rem; border-radius:7px;
-            border:1px solid var(--pal-neutral-700); background:var(--pal-neutral-925); cursor:pointer; user-select:none;
-            font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:var(--erp-fs-min, 0.75rem); font-weight:600; color:var(--erp-fg-2, var(--pal-neutral-350));
-            transition: background .12s, border-color .12s, color .12s;
-        }
-        .cp-csr-item input { width:13px; height:13px; }
-        .cp-csr-item.is-checked { border-color:color-mix(in srgb, var(--pal-warning-500) 40%, transparent); background:color-mix(in srgb, var(--pal-warning-500) 10%, transparent); color:var(--pal-warning-300); }
-        .cp-modal-bg { background: color-mix(in srgb, var(--pal-neutral-950) 78%, transparent); backdrop-filter: blur(3px); }
-        .cp-modal-card { background:var(--pal-neutral-875); border:1px solid var(--pal-neutral-800); border-radius:16px; box-shadow:0 25px 50px color-mix(in srgb, var(--pal-black) 55%, transparent); }
-        /* Al enfocar (p. ej. validación fallida) el control y su mensaje quedan por encima de la barra sticky. */
-        .cp-shell :is(input, select, textarea, button, summary) { scroll-margin-bottom: 15rem; }
-        .cp-savebar {
-            position: sticky; bottom: 0; z-index: 30; margin-top: 1rem; padding: .6rem .9rem;
-            border: 1px solid var(--pal-neutral-800); border-radius: 12px; background: var(--pal-neutral-925);
-            box-shadow: 0 -10px 18px -10px color-mix(in srgb, var(--pal-black) 55%, transparent);
-        }
-        @@media (max-width: 1023px) {
-            .cp-savebar { bottom: -5.5rem; }
-        }
-        @@media (max-width: 639px) {
-            .cp-savebar { justify-content: flex-end; }
-            .cp-savebar-hint { display: none; }
-        }
-        /* s8 · Créditos en dólares: estado arriba, un renglón por plan y sus formularios en un disclosure nativo. */
-        .cp-usd-estado { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin-bottom: .5rem; }
-        .cp-usd-compuerta.is-aviso { border-color: color-mix(in srgb, var(--pal-warning-500) 32%, transparent); background: color-mix(in srgb, var(--pal-warning-500) 6%, transparent); }
-        .cp-usd-compuerta.is-ok { border-color: color-mix(in srgb, var(--pal-success-500) 28%, transparent); }
-        @@media (min-width: 1024px) { .cp-usd-estado { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); } }
-        .cp-usd-global { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .75rem; }
-        .cp-usd-motivo { flex: 1 1 18rem; min-width: 0; max-width: 40rem; }
-        .cp-usd-global .cp-hint { margin-bottom: 0; }
-        .cp-usd-global > .cp-usd-accion { margin-bottom: 1.4rem; }
-        .cp-usd-planes { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-        .cp-usd-plan { border: 1px solid var(--pal-neutral-800); border-radius: 10px; padding: .6rem .8rem; }
-        .cp-usd-plan-fila { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
-        .cp-usd-plan-nombre { min-width: 6.5rem; font-weight: 700; color: var(--pal-neutral-100); }
-        .cp-usd-dato { font-size: .8125rem; color: var(--pal-neutral-200); font-variant-numeric: tabular-nums; }
-        .cp-usd-dato-rotulo { color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: var(--erp-fs-min, 0.75rem); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-inline-end: .2rem; }
-        @@media (min-width: 1024px) {
-            .cp-usd-plan-fila { display: grid; grid-template-columns: 7rem 6.5rem 7rem minmax(9rem, 1fr) minmax(14rem, 2fr); }
-        }
-        .cp-usd-editar { margin-top: .5rem; }
-        .cp-usd-editar > summary, .cp-usd-historial > summary {
-            display: inline-flex; align-items: center; min-height: 2.25rem; cursor: pointer; border-radius: 8px;
-            color: var(--pal-info-300); font-size: .8125rem; font-weight: 600;
-        }
-        .cp-usd-historial > summary { color: var(--pal-neutral-100); font-size: .875rem; }
-        /* L8: con display:inline-flex el summary pierde el triángulo nativo y parecía un enlace; marcador propio junto al rótulo
-           (cerrado: hacia el costado; abierto: hacia abajo) y gap para que «(n)» no quede pegado al texto. */
-        .cp-usd-editar > summary, .cp-usd-historial > summary { list-style: none; gap: .5ch; }
-        .cp-usd-editar > summary::-webkit-details-marker, .cp-usd-historial > summary::-webkit-details-marker { display: none; }
-        .cp-usd-editar > summary::before, .cp-usd-historial > summary::before {
-            content: ""; flex: none; inline-size: .45em; block-size: .45em; margin-inline: .2em .15em;
-            border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; rotate: -45deg;
-        }
-        .cp-usd-editar[open] > summary::before, .cp-usd-historial[open] > summary::before { rotate: 45deg; }
-        @@media (prefers-reduced-motion: no-preference) {
-            .cp-usd-editar > summary::before, .cp-usd-historial > summary::before { transition: rotate .2s; }
-        }
-        .cp-usd-editar > summary:focus-visible, .cp-usd-historial > summary:focus-visible { outline: 2px solid var(--pal-info-500); outline-offset: 2px; }
-        /* L8: las tarjetas no se estiran a la altura de la vecina ni a todo el ancho (a 1920 quedaban campos de 1000 px). */
-        .cp-usd-forms { display: grid; gap: .75rem; margin-top: .5rem; align-items: start; }
-        @@media (min-width: 1024px) { .cp-usd-forms { grid-template-columns: minmax(0, 24rem) minmax(0, 44rem); } }
-        .cp-usd-form { display: grid; gap: .6rem; align-content: start; border: 1px solid var(--pal-neutral-800); border-radius: 10px; padding: .75rem; background: color-mix(in srgb, var(--pal-neutral-950) 35%, transparent); }
-        .cp-usd-form-titulo { margin: 0; font-size: .8125rem; font-weight: 700; color: var(--pal-neutral-100); }
-        .cp-usd-form > .cp-usd-accion { justify-self: start; }
-        .cp-usd-cond { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .cp-usd-cond > .cp-usd-form-titulo, .cp-usd-cond > .cp-usd-cond-motivo, .cp-usd-cond > .cp-usd-check, .cp-usd-cond > .cp-usd-accion { grid-column: 1 / -1; }
-        .cp-usd-check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: .8125rem; color: var(--pal-neutral-200); }
-        @@media (max-width: 479px) { .cp-usd-cond { grid-template-columns: minmax(0, 1fr); } }
-    </style>
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-creditos.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
 }
 
-<header class="cfgpago-head">
-    <div class="cfgpago-head-row">
-        <div class="cfgpago-head-main">
-            <h1 class="cfgpago-title">Configuración</h1>
-            <p class="cfgpago-sub">Crédito personal: recargos por cuotas, límites por puntaje, perfiles, punitorios y créditos en dólares.</p>
-        </div>
-        <div class="cp-hero-actions flex items-center gap-2 flex-wrap max-w-full">
-            <a asp-controller="ConfiguracionContratoCredito" asp-action="Index"
-               asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")"
-               class="btn-erp-secondary py-2 text-sm no-underline">
-                <span class="material-symbols-outlined text-[17px]">contract</span>
-                Plantilla contrato
-            </a>
-            <a href="@volverHref" class="btn-erp-ghost py-2 text-sm no-underline">
-                <span class="material-symbols-outlined text-[17px]">arrow_back</span>
-                Volver
-            </a>
-        </div>
-    </div>
-    <div class="cfgpago-tabs-slot">
-        <partial name="_ConfiguracionPagoTabs" view-data="@(new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "credito" } })" />
-    </div>
-</header>
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-@if (TempData["Success"] != null)
-{
-    <div class="mb-4 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
-        <span class="material-symbols-outlined">check_circle</span>
-        @TempData["Success"]
-    </div>
-}
-
-@if (TempData["Error"] != null)
-{
-    <div class="mb-4 flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
-        <span class="material-symbols-outlined">error</span>
-        @TempData["Error"]
-    </div>
-}
-
-<div class="cp-shell">
-    <div class="space-y-5 min-w-0">
-        <nav id="sec-nav" class="cp-subnav" aria-label="Secciones de crédito personal">
-            <button type="button" class="cp-nav-link is-active" data-target="s1"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">dashboard</span> Resumen</button>
-            <button type="button" class="cp-nav-link" data-target="s2"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">calculate</span> Recargos y cuotas</button>
-            <button type="button" class="cp-nav-link" data-target="s3"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">speed</span> Límites por puntaje</button>
-            <button type="button" class="cp-nav-link" data-target="s4"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">groups</span> Perfiles</button>
-            @if (puedeVerPunitorio)
-            {
-                <button type="button" class="cp-nav-link" data-target="s7"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">gavel</span> Punitorios por mora</button>
-            }
-            @if (Model.CreditosDolares is not null)
-            {
-                <button type="button" class="cp-nav-link" data-target="s8"><span class="material-symbols-outlined text-[17px]" aria-hidden="true">currency_exchange</span> Créditos en dólares</button>
-            }
-        </nav>
-
-        <form asp-action="CreditoPersonal" asp-controller="ConfiguracionPago" method="post" id="credito-config-form">
-            @Html.AntiForgeryToken()
-            @if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                <input type="hidden" name="returnUrl" value="@returnUrl" />
-            }
-
-            <div asp-validation-summary="ModelOnly" class="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400"></div>
-
-            <section id="s1" class="cp-section is-active">
-                <div class="cp-head">
-                    <div class="min-w-0">
-                        <h2 class="text-lg font-semibold text-white">Resumen</h2>
-                        <p class="text-sm text-slate-400 mt-0.5">Estado actual de la configuración activa de crédito personal.</p>
-                    </div>
-                </div>
-
-                <div class="cp-kpis">
-                    <div class="cp-card">
-                        <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500">
-                            <span class="material-symbols-outlined text-blue-400 text-[13px]">percent</span> Recargo total
-                        </div>
-                        <div class="mt-1.5 text-xl font-semibold text-white font-mono" id="r-tasa">@dg.TasaMensual.ToString("0.00") %</div>
-                    </div>
-                    <div class="cp-card cp-kpi-wide">
-                        <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500">
-                            <span class="material-symbols-outlined text-cyan-300 text-[13px]">view_timeline</span> Planes activos
-                        </div>
-                        @if (planesActivosResumen.Count == 0)
-                        {
-                            <div class="mt-1.5 text-sm font-semibold text-amber-300 font-mono" id="r-cuotas">Sin planes activos</div>
-                        }
-                        else
-                        {
-                            <div class="mt-1.5 text-lg font-semibold text-white font-mono" id="r-cuotas">@string.Join(", ", planesActivosResumen)</div>
-                        }
-                    </div>
-                    <div class="cp-card">
-                        <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500">
-                            <span class="material-symbols-outlined text-amber-300 text-[13px]">payments</span> Gastos
-                        </div>
-                        <div class="mt-1.5 text-lg font-semibold text-white font-mono" id="r-gastos">$ @dg.GastosAdministrativos.ToString("N0")</div>
-                    </div>
-                    <div class="cp-card">
-                        <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500">
-                            <span class="material-symbols-outlined text-green-400 text-[13px]">speed</span> Límite puntaje 0
-                        </div>
-                        <div class="mt-1.5 text-lg font-semibold text-white font-mono">$ @limiteClienteNuevo.ToString("N0")</div>
-                    </div>
-                    <div class="cp-card">
-                        <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500">
-                            <span class="material-symbols-outlined text-violet-300 text-[13px]">groups</span> Perfiles
-                        </div>
-                        <div class="mt-1.5 text-xl font-semibold text-white font-mono">@perfiles.Count</div>
-                    </div>
-                </div>
-
-                <div class="cp-notice mt-4">
-                    <span class="material-symbols-outlined text-cyan-300 mt-0.5 shrink-0 text-[17px]">info</span>
-                    <div class="text-sm text-slate-300">
-                        El cupo de cada cliente sale de su <strong class="text-cyan-200">puntaje (0 a 5)</strong> y del límite definido para ese puntaje en <strong class="text-cyan-200">Límites por puntaje</strong>.
-                        La aptitud de venta y la mora se gestionan en sus propias pantallas.
-                    </div>
-                </div>
-
-                <details class="cp-card mt-3">
-                    <summary class="cursor-pointer text-sm font-semibold text-white">Dónde se decide cada regla</summary>
-                    <ul class="mt-3 space-y-2 text-xs text-slate-400 leading-relaxed">
-                        <li><strong class="text-slate-200">Aptitud de venta:</strong> documentación, cupo, mora y BCRA/Veraz se evalúan al vender, no acá.</li>
-                        <li><strong class="text-slate-200">Score por mora:</strong> los impactos automáticos se configuran en la pantalla de mora.</li>
-                        <li><strong class="text-slate-200">Garante y documentos:</strong> un garante válido puede sustituir el recibo de sueldo; BCRA/Veraz es obligatorio para evaluar crédito.</li>
-                        <li><strong class="text-slate-200">Autorización manual:</strong> es puntual por venta y no modifica el puntaje ni el límite futuro del cliente.</li>
-                    </ul>
-                </details>
-            </section>
-
-            <section id="s2" class="cp-section">
-                @{
-                    var cuotasCredito = Model.CuotasCreditoPersonal ?? new List<CuotaCreditoPersonalViewModel>();
-                    var cuotasActivas = cuotasCredito.Where(c => c.Activo).Select(c => c.CantidadCuotas).Distinct().OrderBy(c => c).ToList();
-                    var hayEspecificas = cuotasActivas.Count > 0;
-                }
-                <div class="cp-head">
-                    <div class="min-w-0">
-                        <h2 class="text-lg font-semibold text-white">Recargos y cuotas</h2>
-                        <p class="text-sm text-slate-400 mt-0.5">Valores globales que se usan cuando el cliente no tiene perfil o configuración propia.</p>
-                    </div>
-                </div>
-
-                <div class="cp-card">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                        <div>
-                            <label asp-for="DefaultsGlobales.TasaMensual" class="cp-label">Recargo global (%)</label>
-                            <input asp-for="DefaultsGlobales.TasaMensual" type="number" step="0.01" min="0" max="100"
-                                   value="@(dg.TasaMensual.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))"
-                                   readonly="@(!puedeEditar)" class="cp-field" data-summary="tasa" />
-                            <p class="cp-hint">Fallback: lo heredan los planes activos que no fijan su propio porcentaje.</p>
-                            <span asp-validation-for="DefaultsGlobales.TasaMensual" class="text-xs text-red-500"></span>
-                        </div>
-                        <div>
-                            <label asp-for="DefaultsGlobales.GastosAdministrativos" class="cp-label">Gastos administrativos</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-mono pointer-events-none">$</span>
-                                <input asp-for="DefaultsGlobales.GastosAdministrativos" type="number" step="0.01" min="0"
-                                       readonly="@(!puedeEditar)" class="cp-field cp-field-money font-mono" data-summary="gastos" />
-                            </div>
-                            <p class="cp-hint">Monto fijo que se suma al capital al configurar el crédito.</p>
-                            <span asp-validation-for="DefaultsGlobales.GastosAdministrativos" class="text-xs text-red-500"></span>
-                        </div>
-                    </div>
-                    <details class="mt-3">
-                        <summary class="cursor-pointer text-xs font-semibold text-slate-300">Cómo se aplican estos valores</summary>
-                        <div class="mt-2 space-y-2 text-xs text-slate-400 leading-relaxed">
-                            <p>Los planes de "Planes de cuotas" (abajo) son la fuente primaria del recargo aplicado en una venta. Si un plan activo <strong class="text-slate-300">no</strong> fija su propio porcentaje, el recargo global lo completa al vender; sin ningún valor acá tampoco, ese plan queda sin porcentaje válido.</p>
-                            <p>Estos valores son fallback global. Si el cliente tiene perfil preferido o valores personalizados, el flujo de configuración del crédito resuelve esa prioridad.</p>
-                        </div>
-                    </details>
-                </div>
-
-                <div class="mt-6">
-                    <div class="cp-head" style="margin-bottom:.6rem">
-                        <div class="min-w-0">
-                            <h3 class="text-base font-semibold text-white">Planes de cuotas</h3>
-                            <p class="text-xs text-slate-400 mt-0.5">Cada plan activo puede fijar un recargo total propio, aplicado una sola vez sobre el saldo financiado.</p>
-                        </div>
-                        @if (puedeEditar)
-                        {
-                            <button type="button" data-open-modal="m-cuota" class="btn-erp-secondary shrink-0 text-sm py-2">
-                                <span class="material-symbols-outlined text-[15px]">add</span> Agregar cuota
-                            </button>
-                        }
-                    </div>
-
-                    <div id="cp-modo" class="cp-modo mb-3 flex-wrap items-center @(hayEspecificas ? "is-especifico" : "is-sinplanes")">
-                        <span id="cp-modo-icon" class="material-symbols-outlined text-[17px] shrink-0">@(hayEspecificas ? "check_circle" : "warning")</span>
-                        <p id="cp-modo-title" class="text-sm text-slate-200 font-medium leading-snug min-w-0">
-                            @if (hayEspecificas)
-                            {
-                                <text>Estos planes activos son la única fuente de cantidades disponibles. Solo se habilitan estas cantidades de cuota.</text>
-                            }
-                            else
-                            {
-                                <text>Sin planes globales activos: Crédito Personal no ofrece cuotas. Agregá al menos un plan activo para habilitar cantidades.</text>
-                            }
-                        </p>
-                        <div id="cp-modo-chips" class="cp-chips">
-                            @foreach (var n in cuotasActivas)
-                            {
-                                <span class="cp-chip">@n</span>
-                            }
-                        </div>
-                    </div>
-
-                    <span asp-validation-for="CuotasCreditoPersonal" class="block mb-3 text-xs text-red-400"></span>
-
-                    <details class="mb-3">
-                        <summary class="cursor-pointer text-xs font-semibold text-slate-300">Cómo se calcula el recargo de un plan</summary>
-                        <p class="cp-hint mt-2">
-                            Cada plan activo puede fijar su <span class="font-semibold text-cyan-300">propio recargo explícito</span>.
-                            <span class="font-semibold text-amber-300">Vacío</span> se guarda igual y hereda el recargo global (arriba) al vender;
-                            sin ningún valor ahí tampoco, esta cantidad de cuotas queda sin porcentaje válido y no se puede vender con ella.
-                            <span class="font-semibold text-cyan-300">0</span> = sin recargo, explícito y distinto de "sin configurar".
-                            El porcentaje se aplica <strong class="text-slate-300">una única vez</strong> sobre el saldo
-                            financiado (ej: 6 cuotas al 10 % sobre $100.000 → recargo $10.000, total financiado $110.000). No se aplica mes a mes ni se compone.
-                        </p>
-                    </details>
-
-                    @if (cuotasCredito.Count > 0)
-                    {
-                        <div class="cp-plans">
-                            <div class="cp-plans-head" aria-hidden="true">
-                                <span>Plan</span>
-                                <span>Recargo total (%)</span>
-                                <span>Cuotas sin recargo</span>
-                            </div>
-                            @for (var i = 0; i < cuotasCredito.Count; i++)
-                            {
-                                var cuota = cuotasCredito[i];
-                                <div class="cp-card cp-plan" data-cuota-card>
-                                    <input type="hidden" asp-for="CuotasCreditoPersonal[i].Id" />
-                                    <input type="hidden" asp-for="CuotasCreditoPersonal[i].CantidadCuotas" />
-                                    <input type="hidden" asp-for="CuotasCreditoPersonal[i].Orden" />
-
-                                    <div class="cp-plan-title flex items-center justify-between gap-2 min-w-0">
-                                        <p class="text-base font-semibold text-white truncate">@cuota.CantidadCuotas cuota@(cuota.CantidadCuotas != 1 ? "s" : "")</p>
-                                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 shrink-0">
-                                            <input asp-for="CuotasCreditoPersonal[i].Activo" disabled="@(!puedeEditar)" class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
-                                            Activa
-                                        </label>
-                                    </div>
-
-                                    <div class="cp-plan-rate min-w-0">
-                                        <label asp-for="CuotasCreditoPersonal[i].TasaMensual" class="cp-label">Recargo total (%)</label>
-                                        <input asp-for="CuotasCreditoPersonal[i].TasaMensual" type="number" step="0.01" min="0" max="100"
-                                               value="@(cuota.TasaMensual?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))"
-                                               readonly="@(!puedeEditar)" placeholder="Requerido si está activa (0 = sin recargo)" class="cp-field font-mono"
-                                               data-preview-porcentaje data-preview-cuotas="@cuota.CantidadCuotas" data-preview-target="preview-cuota-@i" />
-                                        <span asp-validation-for="CuotasCreditoPersonal[i].TasaMensual" class="text-xs text-red-400"></span>
-                                    </div>
-
-                                    <p class="cp-hint cp-plan-preview" id="preview-cuota-@i">Ejemplo sobre $100.000: —</p>
-
-                                    @if (cuota.Id > 0)
-                                    {
-                                        <div class="cp-plan-csr">
-                                            <span class="cp-label cp-plan-lbl mb-0!">Cuotas sin recargo</span>
-                                            <div class="cp-csr-grid" data-csr-checks="@i" data-csr-cantidad="@cuota.CantidadCuotas">
-                                                @for (var n = 1; n <= cuota.CantidadCuotas; n++)
-                                                {
-                                                    var marcada = cuota.CuotasSinRecargo != null && cuota.CuotasSinRecargo.Contains(n);
-                                                    <label class="cp-csr-item@(marcada ? " is-checked" : "")">
-                                                        <input type="checkbox"
-                                                               name="CuotasCreditoPersonal[@i].CuotasSinRecargo"
-                                                               value="@n"
-                                                               checked="@marcada"
-                                                               disabled="@(!puedeEditar)"
-                                                               data-csr-checkbox />
-                                                        <span>@n</span>
-                                                    </label>
-                                                }
-                                            </div>
-                                            <span class="text-[11px] font-mono text-slate-500" data-csr-resumen="@i">—</span>
-                                        </div>
-                                        <p class="cp-hint cp-plan-help" data-csr-ayuda>—</p>
-                                    }
-                                    else
-                                    {
-                                        <p class="cp-hint cp-plan-csr">Guardá este plan para poder elegir sus cuotas sin recargo.</p>
-                                    }
-
-                                    @if (cuota.Activo && !cuota.TasaMensual.HasValue)
-                                    {
-                                        <p class="cp-hint cp-plan-note text-cyan-300">ℹ Sin recargo propio: al vender va a heredar el recargo global de arriba (@dg.TasaMensual.ToString("0.##") %). Si tampoco está configurado ahí, no se va a poder vender con esta cantidad de cuotas.</p>
-                                    }
-                                </div>
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="rounded-xl border border-dashed border-slate-700 bg-slate-950/30 p-5 text-center">
-                            <span class="material-symbols-outlined text-amber-500/70 text-[24px]">warning</span>
-                            <p class="mt-1 text-sm text-slate-500">No hay planes de cuotas activos. Sin planes, Crédito Personal no ofrece cuotas: agregá al menos un plan.</p>
-                        </div>
-                    }
-                </div>
-
-                <div class="mt-6">
-                    <h3 class="text-base font-semibold text-white">Semáforo de la simulación</h3>
-                    <p class="text-xs text-slate-400 mt-0.5 mb-3">Solo cambia el color de la relación cuota / monto financiado en la simulación; no decide aptitud ni cupo.</p>
-                    <div class="cp-card grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-                        <div>
-                            <label asp-for="SemaforoFinanciero.RatioVerdeMax" class="cp-label">Ratio máximo verde</label>
-                            <input asp-for="SemaforoFinanciero.RatioVerdeMax" type="number" step="0.01" min="0.01" max="0.99" readonly="@(!puedeEditar)" class="cp-field" />
-                            <p class="cp-hint">Ej: 0.08 muestra verde si la cuota llega hasta el 8% del monto financiado.</p>
-                            <span asp-validation-for="SemaforoFinanciero.RatioVerdeMax" class="text-xs text-red-500"></span>
-                        </div>
-                        <div>
-                            <label asp-for="SemaforoFinanciero.RatioAmarilloMax" class="cp-label">Ratio máximo amarillo</label>
-                            <input asp-for="SemaforoFinanciero.RatioAmarilloMax" type="number" step="0.01" min="0.01" max="0.99" readonly="@(!puedeEditar)" class="cp-field" />
-                            <p class="cp-hint">Por encima de este ratio la simulación se muestra en rojo.</p>
-                            <span asp-validation-for="SemaforoFinanciero.RatioAmarilloMax" class="text-xs text-red-500"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-6" id="referencias-credito">
-                    <h3 class="text-base font-semibold text-white">Referencias verificadas para otorgar crédito</h3>
-                    <p class="text-xs text-slate-400 mt-0.5 mb-3">Cantidad mínima de referencias del cliente en estado «Verificada». Si faltan, la venta o cotización a crédito personal requiere la autorización individual de un segundo usuario con permiso de autorizar ventas. No levanta mora, BCRA, cupo ni documentación. 0 desactiva la regla.</p>
-                    <div class="cp-card grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-                        <div>
-                            <label asp-for="ReferenciasCredito.ReferenciasVerificadasMinimas" class="cp-label">Referencias verificadas mínimas</label>
-                            <input asp-for="ReferenciasCredito.ReferenciasVerificadasMinimas" type="number" step="1" min="0" max="10" inputmode="numeric" readonly="@(!puedeEditar)" class="cp-field" />
-                            <p class="cp-hint">Entre 0 y 10. Valor inicial: 1.</p>
-                            <span asp-validation-for="ReferenciasCredito.ReferenciasVerificadasMinimas" class="text-xs text-red-500"></span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="s3" class="cp-section">
-                <div class="cp-head">
-                    <div class="min-w-0">
-                        <h2 class="text-lg font-semibold text-white">Límites reales por puntaje</h2>
-                        <p class="text-sm text-slate-400 mt-0.5">Cupo máximo de crédito según el puntaje interno del cliente (0 a 5).</p>
-                    </div>
-                    <span class="cp-pill cp-pill-green">@limitesActivos activos</span>
-                </div>
-
-                <span asp-validation-for="LimitesPorPuntaje" class="block mb-3 text-xs text-red-400"></span>
-
-                <div class="cp-plans">
-                    <div class="cp-lim-head" aria-hidden="true">
-                        <span>Puntaje</span>
-                        <span>Límite de crédito</span>
-                        <span>Equivale a</span>
-                        <span>Estado</span>
-                    </div>
-                    @for (var i = 0; i < limites.Count; i++)
-                    {
-                        var item = limites[i];
-                        <div class="cp-card cp-lim">
-                            <input type="hidden" asp-for="LimitesPorPuntaje[i].Id" />
-                            <input type="hidden" asp-for="LimitesPorPuntaje[i].Puntaje" />
-
-                            <div class="cp-lim-title min-w-0">
-                                <p class="text-base font-semibold text-white">Puntaje @item.Puntaje</p>
-                                <p class="text-xs text-slate-500">@(item.Puntaje == 0 ? "Cliente nuevo" : "Comportamiento crediticio")</p>
-                            </div>
-                            <div class="cp-lim-input min-w-0">
-                                <label asp-for="LimitesPorPuntaje[i].LimiteMonto" class="cp-label">Límite de crédito</label>
-                                <div class="relative">
-                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-mono pointer-events-none">$</span>
-                                    <input data-rule="monto-libre" asp-for="LimitesPorPuntaje[i].LimiteMonto" type="number" step="1" min="0"
-                                           readonly="@(!puedeEditarCupos)" class="cp-field cp-field-money font-mono" data-money-hint />
-                                </div>
-                                <span asp-validation-for="LimitesPorPuntaje[i].LimiteMonto" class="text-xs text-red-400"></span>
-                            </div>
-                            <p class="cp-hint cp-lim-out font-mono" data-money-out aria-live="polite"></p>
-                            <label class="cp-lim-active inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                                <input asp-for="LimitesPorPuntaje[i].Activo" disabled="@(!puedeEditarCupos)" class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
-                                Activo
-                            </label>
-                        </div>
-                    }
-                </div>
-            </section>
-
-            <section id="s4" class="cp-section">
-                <div class="cp-head">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2 flex-wrap mb-0.5">
-                            <span class="cp-pill">@perfiles.Count perfil@(perfiles.Count != 1 ? "es" : "")</span>
-                        </div>
-                        <h2 class="text-lg font-semibold text-white">Perfiles de crédito</h2>
-                        <p class="text-sm text-slate-400 mt-0.5">Valores propios de cada perfil. Se aplican a los clientes que lo tienen como preferido; el rango de cuotas del perfil no cambia los planes de Recargos y cuotas.</p>
-                    </div>
-                    @if (puedeEditar)
-                    {
-                        <button type="button" data-open-modal="m-perfil" class="btn-erp-primary shrink-0 text-sm py-2">
-                            <span class="material-symbols-outlined text-[15px]">add</span> Nuevo perfil
-                        </button>
-                    }
-                </div>
-
-                <div class="cp-profiles">
-                    @if (perfiles.Count > 0)
-                    {
-                        <div class="cp-prof-head" aria-hidden="true">
-                            <span>Nombre</span>
-                            <span>Tasa (%)</span>
-                            <span>Gastos ($)</span>
-                            <span>Mín. cuotas</span>
-                            <span>Máx. cuotas</span>
-                            <span>Orden</span>
-                            <span>Estado</span>
-                        </div>
-                    }
-                    @for (var i = 0; i < perfiles.Count; i++)
-                    {
-                        var perfil = perfiles[i];
-                        <div class="cp-card cp-prof">
-                            <input type="hidden" asp-for="Perfiles[i].Id" />
-                            <div class="cp-prof-name min-w-0">
-                                <label asp-for="Perfiles[i].Nombre" class="cp-label">Nombre</label>
-                                <input asp-for="Perfiles[i].Nombre" readonly="@(!puedeEditar)" class="cp-field font-semibold" />
-                            </div>
-                            <div>
-                                <label asp-for="Perfiles[i].TasaMensual" class="cp-label">Tasa mensual (%)</label>
-                                <input asp-for="Perfiles[i].TasaMensual" type="number" step="0.01" min="0" max="100"
-                                       value="@(perfil.TasaMensual.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))"
-                                       readonly="@(!puedeEditar)" class="cp-field font-mono" />
-                            </div>
-                            <div>
-                                <label asp-for="Perfiles[i].GastosAdministrativos" class="cp-label">Gastos admin ($)</label>
-                                <input asp-for="Perfiles[i].GastosAdministrativos" type="number" step="0.01" min="0" readonly="@(!puedeEditar)" class="cp-field font-mono" />
-                            </div>
-                            <div>
-                                <label asp-for="Perfiles[i].MinCuotas" class="cp-label">Mín. cuotas</label>
-                                <input asp-for="Perfiles[i].MinCuotas" type="number" min="1" max="120" readonly="@(!puedeEditar)" class="cp-field font-mono" />
-                            </div>
-                            <div>
-                                <label asp-for="Perfiles[i].MaxCuotas" class="cp-label">Máx. cuotas</label>
-                                <input asp-for="Perfiles[i].MaxCuotas" type="number" min="1" max="120" readonly="@(!puedeEditar)" class="cp-field font-mono" />
-                            </div>
-                            <div>
-                                <label asp-for="Perfiles[i].Orden" class="cp-label">Orden</label>
-                                <input asp-for="Perfiles[i].Orden" type="number" readonly="@(!puedeEditar)" class="cp-field font-mono" />
-                            </div>
-                            <div class="cp-prof-active">
-                                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 h-[38px]">
-                                    <input asp-for="Perfiles[i].Activo" disabled="@(!puedeEditar)" class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
-                                    Activo
-                                </label>
-                            </div>
-                            <div class="cp-prof-desc min-w-0">
-                                <label asp-for="Perfiles[i].Descripcion" class="cp-label">Descripción</label>
-                                <input asp-for="Perfiles[i].Descripcion" readonly="@(!puedeEditar)" placeholder="Descripción (opcional)" class="cp-field" />
-                            </div>
-                        </div>
-                    }
-
-                    @if (perfiles.Count == 0)
-                    {
-                        <div class="rounded-xl border border-dashed border-slate-700 bg-slate-950/30 p-5 text-center">
-                            <span class="material-symbols-outlined text-slate-600 text-[24px]">folder_open</span>
-                            <p class="mt-1 text-sm text-slate-500">No hay perfiles configurados.</p>
-                        </div>
-                    }
-                </div>
-            </section>
-        </form>
-
-        @if (puedeVerPunitorio)
-        {
-            <section id="s7" class="cp-section">
-                <div class="cp-head">
-                    <div class="min-w-0">
-                        <h2 class="text-lg font-semibold text-white">Punitorios por mora</h2>
-                        <p class="text-sm text-slate-400 mt-0.5">Configuración versionada del punitorio aplicado sobre cuotas vencidas. Cada cambio crea una versión nueva; ninguna versión existente se edita ni se elimina.</p>
-                    </div>
-                </div>
-
-                <div class="cp-card mb-4">
-                    <div class="flex flex-wrap items-center gap-2 mb-3">
-                        <span class="cp-pill @(pun.Actual.EsActiva ? "cp-pill-green" : pun.Actual.EsInactiva ? "cp-pill-amber" : "")">
-                            <span class="material-symbols-outlined text-sm">@(pun.Actual.EsActiva ? "check_circle" : pun.Actual.EsInactiva ? "pause_circle" : pun.Actual.EsCero ? "info" : "block")</span>
-                            @pun.Actual.EstadoTexto
-                        </span>
-                        @if (pun.Actual.VigenteDesde.HasValue)
-                        {
-                            <span class="text-xs text-slate-500">vigente desde @pun.Actual.VigenteDesde.Value.ToString("dd/MM/yyyy")</span>
-                        }
-                    </div>
-
-                    @if (pun.Actual.TieneConfiguracion)
-                    {
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                            <div>
-                                <p class="cp-label mb-1!">Porcentaje</p>
-                                <p class="text-lg font-semibold text-white font-mono">@pun.Actual.Porcentaje?.ToString("0.##")%</p>
-                            </div>
-                            <div>
-                                <p class="cp-label mb-1!">Período</p>
-                                <p class="text-lg font-semibold text-white font-mono">@pun.Actual.PeriodoDias @(pun.Actual.PeriodoDias == 1 ? "día" : "días")</p>
-                            </div>
-                            <div>
-                                <p class="cp-label mb-1!">Gracia</p>
-                                <p class="text-lg font-semibold text-white font-mono">@pun.Actual.DiasGracia @(pun.Actual.DiasGracia == 1 ? "día" : "días")</p>
-                            </div>
-                            <div>
-                                <p class="cp-label mb-1!">Prorrateo diario</p>
-                                <p class="text-lg font-semibold text-emerald-400">Si</p>
-                            </div>
-                        </div>
-                    }
-
-                    <p class="cp-hint">@pun.Actual.ReglaTexto</p>
-                </div>
-
-                @if (pun.Dolares is { } punUsd)
-                {
-                    <div class="cp-card mb-4" data-punitorio-dolares>
-                        <h3 class="text-sm font-semibold text-white mb-2 flex items-center gap-2">
-                            <span class="material-symbols-outlined text-[18px] text-cyan-300" aria-hidden="true">currency_exchange</span>
-                            Créditos en dólares (laboratorio)
-                        </h3>
-                        <p class="cp-hint mb-3">
-                            Cadena de versiones propia, independiente de la de pesos: se calcula sobre el saldo vencido en US$ con las mismas reglas de gracia y se cobra en pesos a la
-                            cotización del cobro, antes que la cuota. No hay tasa predeterminada: sin una versión en dólares cargada, el punitorio no se calcula.
-                        </p>
-                        <div class="flex flex-wrap items-center gap-2 mb-2">
-                            <span class="cp-pill @(punUsd.Actual.EsActiva ? "cp-pill-green" : punUsd.Actual.EsInactiva ? "cp-pill-amber" : "")" data-punitorio-dolares-estado>@punUsd.Actual.EstadoTexto</span>
-                            @if (punUsd.Actual.TieneConfiguracion)
-                            {
-                                <span class="text-xs text-slate-400 font-mono">@punUsd.Actual.Porcentaje?.ToString("0.##")% cada @punUsd.Actual.PeriodoDias @(punUsd.Actual.PeriodoDias == 1 ? "día" : "días") · gracia @punUsd.Actual.DiasGracia @(punUsd.Actual.DiasGracia == 1 ? "día" : "días") · desde @punUsd.Actual.VigenteDesde?.ToString("dd/MM/yyyy")</span>
-                            }
-                        </div>
-                        @if (punUsd.Historial.Count > 0)
-                        {
-                            <ul class="text-xs text-slate-400 space-y-1" data-punitorio-dolares-historial>
-                                @foreach (var v in punUsd.Historial)
-                                {
-                                    <li><span class="font-mono">@v.VigenteDesde.ToString("dd/MM/yyyy")</span> · @(v.Activa ? $"{v.Porcentaje.ToString("0.##")}% cada {v.PeriodoDias} día(s), gracia {v.DiasGracia}" : "Inactiva")@(string.IsNullOrWhiteSpace(v.MotivoCambio) ? "" : $" · {v.MotivoCambio}")</li>
-                                }
-                            </ul>
-                        }
-                    </div>
-                }
-
-                @if (pun.Actual.ProximaVersion != null)
-                {
-                    var prox = pun.Actual.ProximaVersion;
-                    <div class="cp-notice mb-4">
-                        <span class="material-symbols-outlined text-cyan-300">upcoming</span>
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-white">Próximo cambio programado: @prox.VigenteDesde.ToString("dd/MM/yyyy")</p>
-                            <p class="text-xs text-slate-400 mt-0.5">
-                                @(prox.Activa
-                                    ? $"Pasará a {prox.Porcentaje.ToString("0.##")}% cada {prox.PeriodoDias} dia(s), con {prox.DiasGracia} dia(s) de gracia."
-                                    : "Pasará a inactiva: no se cobrarán nuevos punitorios desde esa fecha.")
-                            </p>
-                            @if (!string.IsNullOrWhiteSpace(prox.MotivoCambio))
-                            {
-                                <p class="text-xs text-slate-500 mt-1">Motivo: @prox.MotivoCambio</p>
-                            }
-                            <p class="text-xs text-slate-500 mt-1">Por el versionado append-only, esta versión no se puede editar ni cancelar: una nueva versión siempre debe tener vigencia posterior a todas las existentes.</p>
-                        </div>
-                    </div>
-                }
-
-                @if (puedeGestionarPunitorio)
-                {
-                    <div class="cp-card mb-4">
-                        <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-                            <span class="material-symbols-outlined text-[18px] text-cyan-300">add_circle</span>
-                            Crear nueva versión
-                        </h3>
-
-                        <form id="punitorio-form" asp-action="CrearVersionPunitorio" asp-controller="ConfiguracionPago" method="post">
-                            @Html.AntiForgeryToken()
-                            @if (!string.IsNullOrWhiteSpace(returnUrl))
-                            {
-                                <input type="hidden" name="returnUrl" value="@returnUrl" />
-                            }
-                            <input type="hidden" id="pun-hoy-comercial" value="@pun.HoyComercial.ToString("yyyy-MM-dd")" />
-
-                            <div asp-validation-summary="ModelOnly" class="mb-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-semibold text-rose-400 empty:hidden"></div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
-                                @if (pun.Dolares is not null)
-                                {
-                                    <fieldset class="sm:col-span-2 lg:col-span-4" data-punitorio-moneda>
-                                        <legend class="cp-label">Créditos a los que aplica</legend>
-                                        <div class="flex flex-wrap gap-4 text-sm text-slate-200">
-                                            <label class="flex items-center gap-2"><input type="radio" name="Punitorios.CrearForm.Moneda" value="PesosFijos" @(pun.CrearForm.Moneda != TheBuryProject.Models.Enums.ModalidadCredito.Dolares ? "checked" : "") /> En pesos</label>
-                                            <label class="flex items-center gap-2"><input type="radio" name="Punitorios.CrearForm.Moneda" value="Dolares" @(pun.CrearForm.Moneda == TheBuryProject.Models.Enums.ModalidadCredito.Dolares ? "checked" : "") /> En dólares</label>
-                                        </div>
-                                    </fieldset>
-                                }
-                                <div>
-                                    <label asp-for="Punitorios!.CrearForm.VigenteDesde" class="cp-label"></label>
-                                    <input asp-for="Punitorios!.CrearForm.VigenteDesde" type="date" data-fecha="hoy-libre" id="pun-vigente-desde" class="cp-field font-mono" />
-                                    <span asp-validation-for="Punitorios!.CrearForm.VigenteDesde" class="block mt-1 text-xs text-red-400"></span>
-                                </div>
-                                <div>
-                                    <label asp-for="Punitorios!.CrearForm.Porcentaje" class="cp-label"></label>
-                                    <input asp-for="Punitorios!.CrearForm.Porcentaje" type="number" step="0.01" min="0" id="pun-porcentaje" class="cp-field font-mono"
-                                           data-preview-punitorio data-preview-target="pun-preview-out" />
-                                    <span asp-validation-for="Punitorios!.CrearForm.Porcentaje" class="block mt-1 text-xs text-red-400"></span>
-                                </div>
-                                <div>
-                                    <label asp-for="Punitorios!.CrearForm.PeriodoDias" class="cp-label"></label>
-                                    <input asp-for="Punitorios!.CrearForm.PeriodoDias" type="number" min="1" id="pun-periodo" class="cp-field font-mono"
-                                           data-preview-punitorio data-preview-target="pun-preview-out" />
-                                    <span asp-validation-for="Punitorios!.CrearForm.PeriodoDias" class="block mt-1 text-xs text-red-400"></span>
-                                </div>
-                                <div>
-                                    <label asp-for="Punitorios!.CrearForm.DiasGracia" class="cp-label"></label>
-                                    <input asp-for="Punitorios!.CrearForm.DiasGracia" type="number" min="0" id="pun-gracia" class="cp-field font-mono"
-                                           data-preview-punitorio data-preview-target="pun-preview-out" />
-                                    <span asp-validation-for="Punitorios!.CrearForm.DiasGracia" class="block mt-1 text-xs text-red-400"></span>
-                                </div>
-                                <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-                                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-300 cursor-pointer">
-                                        <input asp-for="Punitorios!.CrearForm.Activa" type="checkbox" class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
-                                        Activa
-                                    </label>
-                                    <p class="cp-hint m-0">Prorrateo diario: sí (regla fija del sistema).</p>
-                                </div>
-                                <div class="sm:col-span-2 lg:col-span-4">
-                                    <label asp-for="Punitorios!.CrearForm.MotivoCambio" class="cp-label"></label>
-                                    <textarea asp-for="Punitorios!.CrearForm.MotivoCambio" id="pun-motivo" rows="2" class="cp-field h-auto! py-2" placeholder="Motivo del cambio (obligatorio si la vigencia es retroactiva)"></textarea>
-                                    <span asp-validation-for="Punitorios!.CrearForm.MotivoCambio" class="block mt-1 text-xs text-red-400"></span>
-                                </div>
-                                <div class="sm:col-span-2 lg:col-span-4">
-                                    <p class="cp-hint" id="pun-preview-out">Ejemplo sobre $100.000: completa porcentaje, periodo y gracia para ver la vista previa.</p>
-                                </div>
-                            </div>
-
-                            <p class="cp-hint mt-3">Por el versionado append-only, la nueva vigencia debe ser posterior a todas las versiones existentes.</p>
-
-                            <div class="flex justify-end mt-4">
-                                <button type="submit" class="btn-erp-primary py-2 text-sm">
-                                    <span class="material-symbols-outlined text-[16px]">add</span>
-                                    Crear nueva versión
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div id="m-punitorio-retro" class="hidden fixed inset-0 z-50 cp-modal-bg flex items-center justify-center p-4" data-punitorio-modal-backdrop>
-                        <div class="cp-modal-card w-full max-w-md p-6" role="dialog" aria-modal="true" aria-labelledby="punRetroTitulo" aria-describedby="punRetroDesc">
-                            <header class="flex items-start justify-between gap-3 mb-4">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-lg flex items-center justify-center bg-amber-500/10 text-amber-300 shrink-0">
-                                        <span class="material-symbols-outlined">warning</span>
-                                    </div>
-                                    <h3 id="punRetroTitulo" class="text-lg font-semibold text-white">Vigencia retroactiva</h3>
-                                </div>
-                                <button type="button" data-punitorio-modal-close class="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-white" aria-label="Cerrar">
-                                    <span class="material-symbols-outlined text-[17px]">close</span>
-                                </button>
-                            </header>
-                            <p id="punRetroDesc" class="text-sm text-slate-300 leading-relaxed mb-2">
-                                La fecha de vigencia elegida es anterior a hoy. Esta version se aplicara retroactivamente
-                                y quedara registrada como tal en el historial, junto con el motivo indicado.
-                            </p>
-                            <p class="text-xs text-slate-500 mb-5">Confirma para continuar con la creacion de esta version retroactiva.</p>
-                            <footer class="flex justify-end gap-2">
-                                <button type="button" data-punitorio-modal-close class="btn-erp-ghost">Cancelar</button>
-                                <button type="button" id="pun-confirmar-retro" class="btn-erp-primary">
-                                    <span class="material-symbols-outlined text-[15px]">check</span> Confirmar y crear
-                                </button>
-                            </footer>
-                        </div>
-                    </div>
-                }
-                else
-                {
-                    <div class="cp-notice cp-notice-warn mb-4">
-                        <span class="material-symbols-outlined text-amber-300">lock</span>
-                        <p class="text-sm text-slate-300">No tenes permiso para crear nuevas versiones de punitorios. Contacta a un administrador.</p>
-                    </div>
-                }
-
-                <div>
-                    <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-[18px] text-slate-400">history</span>
-                        Historial de versiones
-                        <span class="ml-auto text-xs font-normal text-slate-500">@pun.Historial.Count registro(s)</span>
-                    </h3>
-
-                    @if (pun.Historial.Count > 0)
-                    {
-                        <div class="overflow-x-auto rounded-xl border border-slate-800">
-                            <table class="w-full text-sm">
-                                <thead>
-                                    <tr class="border-b border-slate-800 bg-slate-800/50">
-                                        <th class="px-3 py-2 text-left font-medium text-slate-400">Vigente desde</th>
-                                        <th class="px-3 py-2 text-center font-medium text-slate-400">Estado</th>
-                                        <th class="px-3 py-2 text-right font-medium text-slate-400">Porcentaje</th>
-                                        <th class="px-3 py-2 text-right font-medium text-slate-400">Período</th>
-                                        <th class="px-3 py-2 text-right font-medium text-slate-400">Gracia</th>
-                                        <th class="px-3 py-2 text-left font-medium text-slate-400">Motivo</th>
-                                        <th class="px-3 py-2 text-left font-medium text-slate-400">Creada por</th>
-                                        <th class="px-3 py-2 text-left font-medium text-slate-400">Fecha de creación</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-800">
-                                    @foreach (var v in pun.Historial)
-                                    {
-                                        <tr class="hover:bg-slate-800/50 transition-colors @(v.EsVigenteHoy ? "bg-emerald-900/10" : "")">
-                                            <td class="px-3 py-2 text-slate-300 font-mono text-xs">@v.VigenteDesde.ToString("dd/MM/yyyy")</td>
-                                            <td class="px-3 py-2 text-center">
-                                                @if (v.EsVigenteHoy)
-                                                {
-                                                    <span class="badge-erp badge-erp-success">vigente</span>
-                                                }
-                                                else if (v.EsFutura)
-                                                {
-                                                    <span class="badge-erp badge-erp-info">futura</span>
-                                                }
-                                                else if (!v.Activa)
-                                                {
-                                                    <span class="badge-erp badge-erp-warning">inactiva</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge-erp">historica</span>
-                                                }
-                                                @if (v.EsRetroactiva)
-                                                {
-                                                    <span class="badge-erp badge-erp-danger ml-1">retroactiva</span>
-                                                }
-                                            </td>
-                                            <td class="px-3 py-2 text-right font-mono text-slate-100">@v.Porcentaje.ToString("0.##")%</td>
-                                            <td class="px-3 py-2 text-right text-slate-400">@v.PeriodoDias d</td>
-                                            <td class="px-3 py-2 text-right text-slate-400">@v.DiasGracia d</td>
-                                            <td class="px-3 py-2 text-slate-400 max-w-55 truncate" title="@v.MotivoCambio">@(string.IsNullOrWhiteSpace(v.MotivoCambio) ? "—" : v.MotivoCambio)</td>
-                                            <td class="px-3 py-2 text-slate-400">@(v.CreatedBy ?? "—")</td>
-                                            <td class="px-3 py-2 text-slate-400 text-xs">@v.CreatedAt.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="px-6 py-10 text-center text-sm text-slate-400 rounded-xl border border-slate-800">
-                            <span class="material-symbols-outlined text-3xl block mb-2">history</span>
-                            No hay versiones de punitorios registradas.
-                        </div>
-                    }
-                </div>
-            </section>
-        }
-
-        @if (Model.CreditosDolares is { } creditosDolares)
-        {
-            <partial name="_CreditosDolares" model="creditosDolares" />
-        }
-    </div>
-    </div>
-
-    @if (puedeEditar)
+    @if (!puedeEditar && puedeGestionarPunitorio)
     {
-        <div id="m-perfil" class="hidden fixed inset-0 z-50 cp-modal-bg flex items-center justify-center p-4" data-modal-backdrop>
-            <div class="cp-modal-card w-full max-w-lg p-6" role="dialog" aria-modal="true" aria-labelledby="nuevoPerfilTitulo">
-                <header class="flex items-start justify-between gap-3 mb-5">
-                    <div>
-                        <h3 id="nuevoPerfilTitulo" class="text-lg font-semibold text-white">Nuevo perfil de credito</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Valores especificos para un tipo de cliente.</p>
-                    </div>
-                    <button type="button" data-close-modal="m-perfil" class="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-white" aria-label="Cerrar">
-                        <span class="material-symbols-outlined text-[17px]">close</span>
-                    </button>
-                </header>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                    <div class="sm:col-span-2">
-                        <label for="nuevoPerfilNombre" class="cp-label">Nombre</label>
-                        <input id="nuevoPerfilNombre" name="nuevoPerfilNombre" form="credito-config-form" placeholder="Ej. Cliente frecuente" class="cp-field" />
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label for="nuevoPerfilDescripcion" class="cp-label">Descripcion</label>
-                        <input id="nuevoPerfilDescripcion" name="nuevoPerfilDescripcion" form="credito-config-form" placeholder="Notas internas del perfil" class="cp-field" />
-                    </div>
-                    <div>
-                        <label for="nuevoPerfilTasaMensual" class="cp-label">Tasa mensual (%)</label>
-                        <input id="nuevoPerfilTasaMensual" name="nuevoPerfilTasaMensual" form="credito-config-form" type="number" step="0.01" min="0" max="100" value="0" class="cp-field font-mono" />
-                    </div>
-                    <div>
-                        <label for="nuevoPerfilGastosAdministrativos" class="cp-label">Gastos administrativos ($)</label>
-                        <input id="nuevoPerfilGastosAdministrativos" name="nuevoPerfilGastosAdministrativos" form="credito-config-form" type="number" step="0.01" min="0" value="0" class="cp-field font-mono" />
-                    </div>
-                    <div>
-                        <label for="nuevoPerfilMinCuotas" class="cp-label">Cuota minima</label>
-                        <input id="nuevoPerfilMinCuotas" name="nuevoPerfilMinCuotas" form="credito-config-form" type="number" min="1" max="120" value="1" class="cp-field font-mono" />
-                    </div>
-                    <div>
-                        <label for="nuevoPerfilMaxCuotas" class="cp-label">Cuota maxima</label>
-                        <input id="nuevoPerfilMaxCuotas" name="nuevoPerfilMaxCuotas" form="credito-config-form" type="number" min="1" max="120" value="24" class="cp-field font-mono" />
-                    </div>
-                    <div>
-                        <label for="nuevoPerfilOrden" class="cp-label">Orden</label>
-                        <input id="nuevoPerfilOrden" name="nuevoPerfilOrden" form="credito-config-form" type="number" value="0" class="cp-field font-mono" />
-                    </div>
-                    <div class="flex items-end">
-                        <label class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm font-semibold text-slate-300 cursor-pointer w-full h-[42px]">
-                            <input id="nuevoPerfilActivo" name="nuevoPerfilActivo" form="credito-config-form" type="checkbox" value="true" checked class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
-                            <input type="hidden" name="nuevoPerfilActivo" value="false" form="credito-config-form" />
-                            Activo
-                        </label>
-                    </div>
-                </div>
-
-                <footer class="mt-5 flex justify-end gap-2">
-                    <button type="button" data-close-modal="m-perfil" class="btn-erp-ghost">Cancelar</button>
-                    <button type="submit" form="credito-config-form" class="btn-erp-primary">
-                        <span class="material-symbols-outlined text-[15px]">add</span> Crear perfil
-                    </button>
-                </footer>
-            </div>
-        </div>
-
-        <div id="m-cuota" class="hidden fixed inset-0 z-50 cp-modal-bg flex items-center justify-center p-4" data-modal-backdrop>
-            <div class="cp-modal-card w-full max-w-sm p-6" role="dialog" aria-modal="true" aria-labelledby="nuevaCuotaTitulo">
-                <header class="flex items-start justify-between gap-3 mb-5">
-                    <div>
-                        <h3 id="nuevaCuotaTitulo" class="text-lg font-semibold text-white">Nueva cuota de credito personal</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Cantidad de cuotas y su recargo total propio (aplicado una sola vez).</p>
-                    </div>
-                    <button type="button" data-close-modal="m-cuota" class="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-white" aria-label="Cerrar">
-                        <span class="material-symbols-outlined text-[17px]">close</span>
-                    </button>
-                </header>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                        <label for="nuevaCuotaCantidad" class="cp-label">Cantidad de cuotas</label>
-                        @* value vacío por defecto: el modal "Agregar cuota" comparte el form de configuración; con un
-                           valor por defecto (p.ej. 1) el botón "Guardar configuración" posteaba esa cuota como nueva y
-                           chocaba con un plan ya existente ("Cantidades de cuotas duplicadas"). Vacío ⇒ Guardar no agrega. *@
-                        <input id="nuevaCuotaCantidad" name="nuevaCuotaCantidad" form="credito-config-form" type="number" min="1" max="120" value="" class="cp-field font-mono" />
-                    </div>
-                    <div>
-                        <label for="nuevaCuotaTasaMensual" class="cp-label">Recargo total (%)</label>
-                        <input id="nuevaCuotaTasaMensual" name="nuevaCuotaTasaMensual" form="credito-config-form" type="number" step="0.01" min="0" max="100" value="" placeholder="Requerido si está activa (0 = sin recargo)" class="cp-field font-mono"
-                               data-preview-porcentaje data-preview-cuotas-input="nuevaCuotaCantidad" data-preview-target="preview-nueva-cuota" />
-                    </div>
-                    <div class="sm:col-span-2">
-                        <p class="cp-hint" id="preview-nueva-cuota">Ejemplo sobre $100.000: —</p>
-                    </div>
-                    <div class="sm:col-span-2 flex items-end">
-                        <label class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm font-semibold text-slate-300 cursor-pointer w-full h-[42px]">
-                            <input id="nuevaCuotaActivo" name="nuevaCuotaActivo" form="credito-config-form" type="checkbox" value="true" checked class="rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary" />
-                            <input type="hidden" name="nuevaCuotaActivo" value="false" form="credito-config-form" />
-                            Activa
-                        </label>
-                    </div>
-                </div>
-
-                <footer class="mt-5 flex justify-end gap-2">
-                    <button type="button" data-close-modal="m-cuota" class="btn-erp-ghost">Cancelar</button>
-                    <button type="submit" form="credito-config-form" class="btn-erp-primary">
-                        <span class="material-symbols-outlined text-[15px]">add</span> Agregar cuota
-                    </button>
-                </footer>
-            </div>
+        <div class="alert-erp alert-erp-info">
+            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+            <span>Tu rol permite cambiar solo el recargo por atraso.</span>
         </div>
     }
 
-    <div id="cp-savebar" class="cp-savebar flex items-center justify-between gap-3">
+    <form asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" method="post" id="credito-config-form" class="cfg-formulario"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazo ? "si" : "no")"
+          data-url-recargo="@Url.Action("PreviewRecargoCreditoPersonal", "ConfiguracionPago")">
+        @if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+        }
+        @if (rechazo)
+        {
+            <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="true" />
+        }
+
+        <details class="erp-seccion" id="s2" open>
+            <summary>
+                Planes de cuotas
+                <span class="erp-seccion__resumen">@(ofrecidos.Count == 0 ? "Ninguno" : $"{Lista(ofrecidos)} cuota{(ofrecidos is [1] ? "" : "s")}")</span>
+            </summary>
+            <div class="erp-seccion__cuerpo credito-cuerpo">
+                @if (ofrecidos.Count == 0)
+                {
+                    <div class="alert-erp alert-erp-warning">
+                        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                        <span>No se ofrece ningún plan: hoy no se puede vender a crédito personal.</span>
+                    </div>
+                }
+                <span asp-validation-for="CuotasCreditoPersonal" class="erp-campo__error"></span>
+
+                @if (planes.Count > 0)
+                {
+                    <p>El recargo se cobra una sola vez, sobre el total de la compra.<span class="credito-solo-angosto"> Los ejemplos son para una compra de $&nbsp;100.000.</span></p>
+                    <div class="credito-lista credito-planes">
+                        <div class="credito-lista__titulos" aria-hidden="true">
+                            <span>Plan</span>
+                            <span>Recargo</span>
+                            <span>Ejemplo: una compra de $&nbsp;100.000</span>
+                        </div>
+                        <ul role="list">
+                            @for (var i = 0; i < planes.Count; i++)
+                            {
+                                var cuota = planes[i];
+                                var plan = $"{cuota.CantidadCuotas} cuota{(cuota.CantidadCuotas == 1 ? "" : "s")}";
+                                var sinRecargo = (cuota.CuotasSinRecargo ?? new List<int>()).Where(n => n >= 1 && n <= cuota.CantidadCuotas).Distinct().Order().ToList();
+                                var id = $"CuotasCreditoPersonal_{i}__TasaMensual";
+                                <li class="credito-renglon" data-cuota-card>
+                                    <input type="hidden" asp-for="CuotasCreditoPersonal[i].Id" />
+                                    <input type="hidden" asp-for="CuotasCreditoPersonal[i].CantidadCuotas" data-plan-cuotas />
+                                    <input type="hidden" asp-for="CuotasCreditoPersonal[i].Orden" />
+                                    <p class="credito-renglon__nombre">@plan</p>
+                                    <div class="credito-renglon__campo">
+                                        <label asp-for="CuotasCreditoPersonal[i].TasaMensual" class="credito-renglon__etiqueta">Recargo<span class="sr-only"> del plan de @plan</span></label>
+                                        <div class="cfg-afijo cfg-afijo--suf">
+                                            <input asp-for="CuotasCreditoPersonal[i].TasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" placeholder="General"
+                                                   value="@(cuota.TasaMensual?.ToString("0.####", inv))" readonly="@(!puedeEditar)" aria-describedby="preview-cuota-@i @(id)-error"
+                                                   data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 100."
+                                                   data-preview-porcentaje data-preview-cuotas="@cuota.CantidadCuotas" data-preview-target="preview-cuota-@i" />
+                                            <span aria-hidden="true">%</span>
+                                        </div>
+                                        <span asp-validation-for="CuotasCreditoPersonal[i].TasaMensual" class="erp-campo__error" id="@(id)-error"></span>
+                                    </div>
+                                    <div class="credito-renglon__detalle">
+                                        <p class="credito-ejemplo" id="preview-cuota-@i"></p>
+                                        @if (cuota.Id > 0)
+                                        {
+                                            <details class="credito-csr">
+                                                <summary>Cuotas sin recargo: <span data-csr-resumen>@(sinRecargo.Count == 0 ? "ninguna" : Lista(sinRecargo))</span></summary>
+                                                <div class="credito-csr__cuerpo">
+                                                    <p class="erp-campo__ayuda">Marcá las cuotas que se cobran sin el recargo del plan.</p>
+                                                    <div class="credito-csr__lista" role="group" aria-label="Cuotas sin recargo del plan de @plan" data-csr-checks data-csr-cantidad="@cuota.CantidadCuotas">
+                                                        @for (var n = 1; n <= cuota.CantidadCuotas; n++)
+                                                        {
+                                                            <label class="credito-csr__opcion">
+                                                                <input type="checkbox" name="CuotasCreditoPersonal[@i].CuotasSinRecargo" value="@n" checked="@sinRecargo.Contains(n)" disabled="@(!puedeEditar)" data-csr-checkbox />
+                                                                <span><span class="sr-only">Cuota </span>@n</span>
+                                                            </label>
+                                                        }
+                                                    </div>
+                                                    <p class="erp-campo__error" data-csr-ayuda aria-live="polite"></p>
+                                                </div>
+                                            </details>
+                                        }
+                                    </div>
+                                    <label class="cfg-interruptor credito-renglon__activo">
+                                        <input asp-for="CuotasCreditoPersonal[i].Activo" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
+                                        <span>Se ofrece<span class="sr-only"> el plan de @plan</span></span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                    @if (planes.Any(c => !c.TasaMensual.HasValue))
+                    {
+                        <p class="erp-campo__ayuda">Un plan sin recargo propio usa el recargo general.</p>
+                    }
+                }
+                @if (puedeEditar)
+                {
+                    <div>
+                        <button type="button" class="btn-erp-secondary" data-dialogo-abrir="m-cuota">
+                            <span class="material-symbols-outlined" aria-hidden="true">add</span> Agregar un plan
+                        </button>
+                    </div>
+                }
+            </div>
+        </details>
+
+        <details class="erp-seccion" id="recargo-general">
+            <summary>
+                Recargo general y gastos
+                <span class="erp-seccion__resumen">@(general.TasaMensual == 0m ? "Sin recargo" : $"Recargo {Porciento(general.TasaMensual)}"), @(general.GastosAdministrativos == 0m ? "sin gastos" : $"gastos {Pesos(general.GastosAdministrativos)}")</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <span asp-validation-for="DefaultsGlobales" class="erp-campo__error"></span>
+                <div class="erp-campos cfg-angosto">
+                    <div class="erp-campo">
+                        <label asp-for="DefaultsGlobales!.TasaMensual">Recargo general</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="DefaultsGlobales!.TasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" required
+                                   value="@(general.TasaMensual.ToString("0.####", inv))" readonly="@(!puedeEditar)" aria-describedby="recargo-general-ayuda DefaultsGlobales_TasaMensual-error"
+                                   data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 100." data-recargo-general />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <span asp-validation-for="DefaultsGlobales!.TasaMensual" class="erp-campo__error" id="DefaultsGlobales_TasaMensual-error"></span>
+                        <p class="erp-campo__ayuda" id="recargo-general-ayuda">Lo usan los planes que no tienen un recargo propio.</p>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="DefaultsGlobales!.GastosAdministrativos">Gastos administrativos</label>
+                        <div class="cfg-afijo cfg-afijo--pre">
+                            <span aria-hidden="true">$</span>
+                            <input asp-for="DefaultsGlobales!.GastosAdministrativos" type="number" step="0.01" min="0" class="input-erp" required
+                                   value="@(general.GastosAdministrativos.ToString("0.##", inv))" readonly="@(!puedeEditar)" aria-describedby="gastos-generales-ayuda DefaultsGlobales_GastosAdministrativos-error"
+                                   data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-money-hint />
+                        </div>
+                        <p class="credito-importe" data-money-out></p>
+                        <span asp-validation-for="DefaultsGlobales!.GastosAdministrativos" class="erp-campo__error" id="DefaultsGlobales_GastosAdministrativos-error"></span>
+                        <p class="erp-campo__ayuda" id="gastos-generales-ayuda">Se proponen en cada crédito, salvo que el cliente o su perfil tengan los suyos.</p>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        @if (puedeVerPunitorio)
+        {
+            <partial name="_CreditoAtraso" />
+        }
+
+        <details class="erp-seccion" id="s3">
+            <summary>
+                Límite de crédito por puntaje
+                <span class="erp-seccion__resumen">@(habilitados.Count == 0 ? "Ninguno habilitado" : habilitados.Min() == habilitados.Max() ? Pesos(habilitados[0]) : $"De {Pesos(habilitados.Min())} a {Pesos(habilitados.Max())}")</span>
+            </summary>
+            <div class="erp-seccion__cuerpo credito-cuerpo">
+                @if (puedeEditar && !puedeEditarCupos)
+                {
+                    <div class="alert-erp alert-erp-info">
+                        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                        <span>Tu rol no permite cambiar estos límites.</span>
+                    </div>
+                }
+                <p>Es lo máximo que puede deber un cliente según su puntaje, de 0 a 5.</p>
+                <span asp-validation-for="LimitesPorPuntaje" class="erp-campo__error"></span>
+                <div class="credito-lista credito-limites">
+                    <div class="credito-lista__titulos" aria-hidden="true">
+                        <span>Puntaje</span>
+                        <span>Límite</span>
+                    </div>
+                    <ul role="list">
+                        @for (var i = 0; i < limites.Count; i++)
+                        {
+                            var item = limites[i];
+                            var id = $"LimitesPorPuntaje_{i}__LimiteMonto";
+                            <li class="credito-renglon">
+                                <input type="hidden" asp-for="LimitesPorPuntaje[i].Id" />
+                                <input type="hidden" asp-for="LimitesPorPuntaje[i].Puntaje" />
+                                <p class="credito-renglon__nombre">@item.Puntaje@(item.Puntaje == 0 ? " · cliente nuevo" : "")</p>
+                                <div class="credito-renglon__campo">
+                                    <label asp-for="LimitesPorPuntaje[i].LimiteMonto" class="credito-renglon__etiqueta">Límite<span class="sr-only"> del puntaje @item.Puntaje</span></label>
+                                    <div class="cfg-afijo cfg-afijo--pre">
+                                        <span aria-hidden="true">$</span>
+                                        <input data-rule="monto-libre" asp-for="LimitesPorPuntaje[i].LimiteMonto" type="number" step="1" min="0" class="input-erp" required
+                                               value="@(item.LimiteMonto.ToString("0.##", inv))" readonly="@(!puedeEditarCupos)" aria-describedby="@(id)-error"
+                                               data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-money-hint />
+                                    </div>
+                                    <span asp-validation-for="LimitesPorPuntaje[i].LimiteMonto" class="erp-campo__error" id="@(id)-error"></span>
+                                </div>
+                                <p class="credito-renglon__detalle credito-importe" data-money-out></p>
+                                <label class="cfg-interruptor credito-renglon__activo">
+                                    <input asp-for="LimitesPorPuntaje[i].Activo" type="checkbox" role="switch" disabled="@(!puedeEditarCupos)" />
+                                    <span>Habilitado<span class="sr-only"> para el puntaje @item.Puntaje</span></span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <p class="erp-campo__ayuda">Si un puntaje no está habilitado, esos clientes quedan sin límite disponible para comprar a crédito.</p>
+            </div>
+        </details>
+
+        <details class="erp-seccion" id="s4">
+            <summary>Perfiles de clientes <span class="erp-seccion__resumen">@resumenPerfiles</span></summary>
+            <div class="erp-seccion__cuerpo credito-cuerpo">
+                <p>Condiciones propias para un tipo de cliente. El perfil se elige en la ficha del cliente.</p>
+                <span asp-validation-for="Perfiles" class="erp-campo__error"></span>
+                @if (perfiles.Count == 0)
+                {
+                    <p class="erp-campo__ayuda">Todavía no hay perfiles.</p>
+                }
+                else
+                {
+                    <ul class="cfg-reglas credito-reglas" role="list">
+                        @foreach (var perfil in perfiles)
+                        {
+                            <li>
+                                <div class="cfg-reglas__texto">
+                                    <p>
+                                        <strong>@perfil.Nombre</strong>
+                                        @if (!perfil.Activo)
+                                        {
+                                            <span class="badge-erp">No se usa</span>
+                                        }
+                                    </p>
+                                    <p>@(perfil.MinCuotas == perfil.MaxCuotas ? $"{perfil.MinCuotas} cuota{(perfil.MinCuotas == 1 ? "" : "s")}" : $"De {perfil.MinCuotas} a {perfil.MaxCuotas} cuotas"), @(perfil.GastosAdministrativos == 0m ? "sin gastos" : $"gastos {Pesos(perfil.GastosAdministrativos)}")</p>
+                                    @if (!string.IsNullOrWhiteSpace(perfil.Descripcion))
+                                    {
+                                        <p class="cfg-reglas__nota">@perfil.Descripcion</p>
+                                    }
+                                </div>
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-perfil-@perfil.Id">@(puedeEditar ? "Cambiar" : "Ver")<span class="sr-only"> el perfil @perfil.Nombre</span></button>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (puedeEditar)
+                {
+                    <div>
+                        <button type="button" class="btn-erp-secondary" data-dialogo-abrir="m-perfil">
+                            <span class="material-symbols-outlined" aria-hidden="true">add</span> Agregar un perfil
+                        </button>
+                    </div>
+                }
+            </div>
+        </details>
+
+        <details class="erp-seccion" id="referencias-credito">
+            <summary>
+                Referencias del cliente
+                <span class="erp-seccion__resumen">@(minimoReferencias == 0 ? "No se piden" : $"Al menos {minimoReferencias} verificada{(minimoReferencias == 1 ? "" : "s")}")</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <div class="erp-campo cfg-angosto">
+                    <div class="cfg-frase">
+                        <label asp-for="ReferenciasCredito!.ReferenciasVerificadasMinimas">Pedir al menos</label>
+                        <input asp-for="ReferenciasCredito!.ReferenciasVerificadasMinimas" type="number" inputmode="numeric" step="1" min="0" max="10" class="input-erp" required
+                               readonly="@(!puedeEditar)" aria-describedby="referencias-ayuda ReferenciasCredito_ReferenciasVerificadasMinimas-error"
+                               data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 10." />
+                        <span>referencias verificadas</span>
+                    </div>
+                    <span asp-validation-for="ReferenciasCredito!.ReferenciasVerificadasMinimas" class="erp-campo__error" id="ReferenciasCredito_ReferenciasVerificadasMinimas-error"></span>
+                    <p class="erp-campo__ayuda" id="referencias-ayuda">Con 0 no se piden. Si al cliente le faltan, la venta a crédito necesita que la autorice otra persona.</p>
+                </div>
+            </div>
+        </details>
+
+        <details class="erp-seccion" id="colores-simulacion">
+            <summary>
+                Colores de la cuota al simular
+                <span class="erp-seccion__resumen">Verde hasta @Porciento(semaforo.RatioVerdeMax * 100m), amarillo hasta @Porciento(semaforo.RatioAmarilloMax * 100m)</span>
+            </summary>
+            <div class="erp-seccion__cuerpo credito-cuerpo">
+                <p>Es una guía visual al simular un crédito: no decide si el cliente puede comprar.</p>
+                @* Se escribe el porcentaje y se envía la proporción guardada (0,08 = 8 %). El campo que se envía es de texto y no
+                   «hidden» para que «Descartar» también lo devuelva a lo guardado. *@
+                <div class="erp-campo">
+                    <div class="cfg-frase">
+                        <span class="credito-color credito-color--verde" aria-hidden="true"></span>
+                        <label for="semaforo-verde">Verde si la cuota es hasta el</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input id="semaforo-verde" type="number" step="0.01" min="1" max="99" class="input-erp" required value="@((semaforo.RatioVerdeMax * 100m).ToString("0.##", inv))"
+                                   readonly="@(!puedeEditar)" aria-describedby="semaforo-verde-error" data-proporcion-de="SemaforoFinanciero_RatioVerdeMax"
+                                   data-cfg-validar data-msg-minimo="El mínimo es 1 %." data-msg-maximo="El máximo es 99 %." />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <span>del monto financiado</span>
+                    </div>
+                    <input asp-for="SemaforoFinanciero!.RatioVerdeMax" type="text" value="@(semaforo.RatioVerdeMax.ToString("0.0000", inv))" hidden />
+                    <span asp-validation-for="SemaforoFinanciero!.RatioVerdeMax" class="erp-campo__error" id="semaforo-verde-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <div class="cfg-frase">
+                        <span class="credito-color credito-color--amarillo" aria-hidden="true"></span>
+                        <label for="semaforo-amarillo">Amarillo si es hasta el</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input id="semaforo-amarillo" type="number" step="0.01" min="1" max="99" class="input-erp" required value="@((semaforo.RatioAmarilloMax * 100m).ToString("0.##", inv))"
+                                   readonly="@(!puedeEditar)" aria-describedby="semaforo-amarillo-error" data-proporcion-de="SemaforoFinanciero_RatioAmarilloMax"
+                                   data-mayor-que="semaforo-verde" data-msg-comparacion="Tiene que ser mayor que el porcentaje del verde."
+                                   data-cfg-validar data-msg-minimo="El mínimo es 1 %." data-msg-maximo="El máximo es 99 %." />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                    </div>
+                    <input asp-for="SemaforoFinanciero!.RatioAmarilloMax" type="text" value="@(semaforo.RatioAmarilloMax.ToString("0.0000", inv))" hidden />
+                    <span asp-validation-for="SemaforoFinanciero!.RatioAmarilloMax" class="erp-campo__error" id="semaforo-amarillo-error"></span>
+                </div>
+                <p class="cfg-frase"><span class="credito-color credito-color--rojo" aria-hidden="true"></span> Rojo si pasa de ese valor.</p>
+            </div>
+        </details>
+
+        @if (Model.CreditosDolares is not null)
+        {
+            <partial name="_CreditoDolares" model="Model.CreditosDolares" />
+        }
+
+        @* Diálogos de este formulario: guardan junto con el resto de la pantalla. «Cancelar» y Escape dejan todo como estaba al abrir. *@
+        @for (var i = 0; i < perfiles.Count; i++)
+        {
+            var perfil = perfiles[i];
+            var id = $"Perfiles_{i}_";
+            <dialog id="m-perfil-@perfil.Id" class="erp-dialogo" aria-labelledby="m-perfil-@(perfil.Id)-titulo" data-credito-dialogo @(rechazo && !altaPlan && !altaPerfil && ConError($"Perfiles[{i}].") ? "data-dialogo-al-cargar" : null)>
+                <h2 class="erp-dialogo__titulo" id="m-perfil-@(perfil.Id)-titulo">@(puedeEditar ? "Cambiar el perfil" : "Perfil")</h2>
+                <div class="erp-dialogo__cuerpo">
+                    <input type="hidden" asp-for="Perfiles![i].Id" />
+                    <div class="erp-campo">
+                        <label asp-for="Perfiles![i].Nombre">Nombre</label>
+                        <input asp-for="Perfiles![i].Nombre" class="input-erp" required maxlength="100" autocomplete="off" readonly="@(!puedeEditar)" aria-describedby="@(id)_Nombre-error" data-cfg-validar />
+                        <span asp-validation-for="Perfiles![i].Nombre" class="erp-campo__error" id="@(id)_Nombre-error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Perfiles![i].Descripcion">Descripción (opcional)</label>
+                        <input asp-for="Perfiles![i].Descripcion" class="input-erp" maxlength="500" autocomplete="off" readonly="@(!puedeEditar)" />
+                    </div>
+                    <div class="erp-campos credito-pares">
+                        <div class="erp-campo">
+                            <label asp-for="Perfiles![i].MinCuotas">Desde cuántas cuotas</label>
+                            <input asp-for="Perfiles![i].MinCuotas" type="number" inputmode="numeric" step="1" min="1" max="120" class="input-erp credito-corto" required readonly="@(!puedeEditar)"
+                                   aria-describedby="@(id)_MinCuotas-error" data-cfg-validar data-msg-minimo="El mínimo es 1." data-msg-maximo="El máximo es 120." />
+                            <span asp-validation-for="Perfiles![i].MinCuotas" class="erp-campo__error" id="@(id)_MinCuotas-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label asp-for="Perfiles![i].MaxCuotas">Hasta cuántas cuotas</label>
+                            <input asp-for="Perfiles![i].MaxCuotas" type="number" inputmode="numeric" step="1" min="1" max="120" class="input-erp credito-corto" required readonly="@(!puedeEditar)"
+                                   aria-describedby="@(id)_MaxCuotas-error" data-no-menor-que="@(id)_MinCuotas" data-msg-comparacion="No puede ser menor que «desde»."
+                                   data-cfg-validar data-msg-minimo="El mínimo es 1." data-msg-maximo="El máximo es 120." />
+                            <span asp-validation-for="Perfiles![i].MaxCuotas" class="erp-campo__error" id="@(id)_MaxCuotas-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label asp-for="Perfiles![i].GastosAdministrativos">Gastos administrativos</label>
+                            <div class="cfg-afijo cfg-afijo--pre">
+                                <span aria-hidden="true">$</span>
+                                <input asp-for="Perfiles![i].GastosAdministrativos" type="number" step="0.01" min="0" max="999999.99" class="input-erp" required value="@(perfil.GastosAdministrativos.ToString("0.##", inv))" readonly="@(!puedeEditar)"
+                                       aria-describedby="@(id)_GastosAdministrativos-error" data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="El máximo es $ 999.999,99." data-money-hint />
+                            </div>
+                            <p class="credito-importe" data-money-out></p>
+                            <span asp-validation-for="Perfiles![i].GastosAdministrativos" class="erp-campo__error" id="@(id)_GastosAdministrativos-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label asp-for="Perfiles![i].Orden">Lugar en la lista</label>
+                            <input asp-for="Perfiles![i].Orden" type="number" inputmode="numeric" step="1" class="input-erp credito-corto" required readonly="@(!puedeEditar)" aria-describedby="@(id)_Orden-error" data-cfg-validar />
+                            <span asp-validation-for="Perfiles![i].Orden" class="erp-campo__error" id="@(id)_Orden-error"></span>
+                        </div>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Perfiles![i].TasaMensual">Tasa mensual de referencia</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="Perfiles![i].TasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" required value="@(perfil.TasaMensual.ToString("0.####", inv))" readonly="@(!puedeEditar)"
+                                   aria-describedby="@(id)_TasaMensual-ayuda @(id)_TasaMensual-error" data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 100." />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <span asp-validation-for="Perfiles![i].TasaMensual" class="erp-campo__error" id="@(id)_TasaMensual-error"></span>
+                        <p class="erp-campo__ayuda" id="@(id)_TasaMensual-ayuda">Es solo un dato: el recargo que se cobra es el del plan de cuotas.</p>
+                    </div>
+                    <label class="cfg-interruptor">
+                        <input asp-for="Perfiles![i].Activo" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
+                        Se puede elegir en los clientes
+                    </label>
+                    @if (puedeEditar)
+                    {
+                        <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
+                        <p class="erp-campo__error" role="alert" data-credito-afuera></p>
+                    }
+                </div>
+                <div class="erp-dialogo__pie">
+                    <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>@(puedeEditar ? "Cancelar" : "Cerrar")</button>
+                    @if (puedeEditar)
+                    {
+                        <button type="submit" class="btn-erp-primary" data-credito-aceptar>Guardar el perfil</button>
+                    }
+                </div>
+            </dialog>
+        }
+
         @if (puedeEditar)
         {
-            <p class="cp-savebar-hint text-xs text-slate-500 flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-amber-400 text-[14px]">edit_note</span>
-                Los cambios se guardan juntos.
-            </p>
-            <div class="flex gap-2">
-                <a href="@volverHref" class="btn-erp-ghost py-2 text-sm no-underline">Descartar</a>
-                <button type="submit" form="credito-config-form" class="btn-erp-primary py-2 text-sm">
-                    <span class="material-symbols-outlined text-[16px]">save</span>
-                    Guardar cambios
-                </button>
-            </div>
+            @* La cantidad nace vacía: si no, «Guardar cambios» agregaría el plan sin que nadie lo pida. Lo obligatorio de estos dos
+               diálogos se exige recién al pulsar su botón. data-inicial: a dónde vuelve «Cancelar» si el servidor devolvió lo escrito. *@
+            <dialog id="m-cuota" class="erp-dialogo" aria-labelledby="m-cuota-titulo" data-credito-dialogo @(altaPlan ? "data-dialogo-al-cargar" : null)>
+                <h2 class="erp-dialogo__titulo" id="m-cuota-titulo">Agregar un plan</h2>
+                <div class="erp-dialogo__cuerpo">
+                    @if (altaPlan)
+                    {
+                        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="true" />
+                    }
+                    <div class="erp-campos credito-pares">
+                        <div class="erp-campo">
+                            <label for="nuevaCuotaCantidad">Cantidad de cuotas</label>
+                            <input id="nuevaCuotaCantidad" name="nuevaCuotaCantidad" type="number" inputmode="numeric" step="1" min="1" max="120" class="input-erp credito-corto" value="@Escrito("nuevaCuotaCantidad")" data-inicial=""
+                                   aria-describedby="nuevaCuotaCantidad-error" data-obligatorio data-cuota-nueva data-cfg-validar data-msg-minimo="El mínimo es 1." data-msg-maximo="El máximo es 120." />
+                            <span class="erp-campo__error" id="nuevaCuotaCantidad-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="nuevaCuotaTasaMensual">Recargo</label>
+                            <div class="cfg-afijo cfg-afijo--suf">
+                                <input id="nuevaCuotaTasaMensual" name="nuevaCuotaTasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" placeholder="General" value="@Escrito("nuevaCuotaTasaMensual")" data-inicial=""
+                                       aria-describedby="nuevaCuotaTasaMensual-ayuda nuevaCuotaTasaMensual-error preview-nueva-cuota" data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 100."
+                                       data-preview-porcentaje data-preview-cuotas-input="nuevaCuotaCantidad" data-preview-target="preview-nueva-cuota" />
+                                <span aria-hidden="true">%</span>
+                            </div>
+                            <span class="erp-campo__error" id="nuevaCuotaTasaMensual-error"></span>
+                        </div>
+                    </div>
+                    <p class="erp-campo__ayuda" id="nuevaCuotaTasaMensual-ayuda">Con 0 no tiene recargo. Vacío usa el recargo general.</p>
+                    <p class="credito-ejemplo" id="preview-nueva-cuota" data-preview-inicio="Por una compra de $&nbsp;100.000 paga "></p>
+                    <label class="cfg-interruptor">
+                        <input id="nuevaCuotaActivo" name="nuevaCuotaActivo" type="checkbox" role="switch" value="true" checked="@Tildado("nuevaCuotaActivo")" data-inicial="si" />
+                        <input type="hidden" name="nuevaCuotaActivo" value="false" />
+                        Ofrecerlo desde ahora
+                    </label>
+                    <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
+                    <p class="erp-campo__error" role="alert" data-credito-afuera></p>
+                </div>
+                <div class="erp-dialogo__pie">
+                    <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-erp-primary" data-credito-aceptar>Agregar el plan</button>
+                </div>
+            </dialog>
+
+            <dialog id="m-perfil" class="erp-dialogo" aria-labelledby="m-perfil-titulo" data-credito-dialogo @(altaPerfil ? "data-dialogo-al-cargar" : null)>
+                <h2 class="erp-dialogo__titulo" id="m-perfil-titulo">Agregar un perfil</h2>
+                <div class="erp-dialogo__cuerpo">
+                    @if (altaPerfil)
+                    {
+                        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="true" />
+                    }
+                    <div class="erp-campo">
+                        <label for="nuevoPerfilNombre">Nombre</label>
+                        <input id="nuevoPerfilNombre" name="nuevoPerfilNombre" type="text" class="input-erp" maxlength="100" autocomplete="off" value="@Escrito("nuevoPerfilNombre")" data-inicial="" aria-describedby="nuevoPerfilNombre-error" data-obligatorio data-cfg-validar />
+                        <span class="erp-campo__error" id="nuevoPerfilNombre-error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="nuevoPerfilDescripcion">Descripción (opcional)</label>
+                        <input id="nuevoPerfilDescripcion" name="nuevoPerfilDescripcion" type="text" class="input-erp" maxlength="500" autocomplete="off" value="@Escrito("nuevoPerfilDescripcion")" data-inicial="" />
+                    </div>
+                    <div class="erp-campos credito-pares">
+                        <div class="erp-campo">
+                            <label for="nuevoPerfilMinCuotas">Desde cuántas cuotas</label>
+                            <input id="nuevoPerfilMinCuotas" name="nuevoPerfilMinCuotas" type="number" inputmode="numeric" step="1" min="1" max="120" class="input-erp credito-corto" value="@Escrito("nuevoPerfilMinCuotas", "1")" data-inicial="1"
+                                   aria-describedby="nuevoPerfilMinCuotas-error" data-obligatorio data-cfg-validar data-msg-minimo="El mínimo es 1." data-msg-maximo="El máximo es 120." />
+                            <span class="erp-campo__error" id="nuevoPerfilMinCuotas-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="nuevoPerfilMaxCuotas">Hasta cuántas cuotas</label>
+                            <input id="nuevoPerfilMaxCuotas" name="nuevoPerfilMaxCuotas" type="number" inputmode="numeric" step="1" min="1" max="120" class="input-erp credito-corto" value="@Escrito("nuevoPerfilMaxCuotas", "24")" data-inicial="24"
+                                   aria-describedby="nuevoPerfilMaxCuotas-error" data-no-menor-que="nuevoPerfilMinCuotas" data-msg-comparacion="No puede ser menor que «desde»."
+                                   data-obligatorio data-cfg-validar data-msg-minimo="El mínimo es 1." data-msg-maximo="El máximo es 120." />
+                            <span class="erp-campo__error" id="nuevoPerfilMaxCuotas-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="nuevoPerfilGastosAdministrativos">Gastos administrativos</label>
+                            <div class="cfg-afijo cfg-afijo--pre">
+                                <span aria-hidden="true">$</span>
+                                <input id="nuevoPerfilGastosAdministrativos" name="nuevoPerfilGastosAdministrativos" type="number" step="0.01" min="0" max="999999.99" class="input-erp" value="@Escrito("nuevoPerfilGastosAdministrativos", "0")" data-inicial="0"
+                                       aria-describedby="nuevoPerfilGastosAdministrativos-error" data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="El máximo es $ 999.999,99." data-money-hint />
+                            </div>
+                            <p class="credito-importe" data-money-out></p>
+                            <span class="erp-campo__error" id="nuevoPerfilGastosAdministrativos-error"></span>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="nuevoPerfilOrden">Lugar en la lista</label>
+                            <input id="nuevoPerfilOrden" name="nuevoPerfilOrden" type="number" inputmode="numeric" step="1" class="input-erp credito-corto" value="@Escrito("nuevoPerfilOrden", "0")" data-inicial="0" />
+                        </div>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="nuevoPerfilTasaMensual">Tasa mensual de referencia</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input id="nuevoPerfilTasaMensual" name="nuevoPerfilTasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" value="@Escrito("nuevoPerfilTasaMensual", "0")" data-inicial="0"
+                                   aria-describedby="nuevoPerfilTasaMensual-ayuda nuevoPerfilTasaMensual-error" data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 100." />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <span class="erp-campo__error" id="nuevoPerfilTasaMensual-error"></span>
+                        <p class="erp-campo__ayuda" id="nuevoPerfilTasaMensual-ayuda">Es solo un dato: el recargo que se cobra es el del plan de cuotas.</p>
+                    </div>
+                    <label class="cfg-interruptor">
+                        <input id="nuevoPerfilActivo" name="nuevoPerfilActivo" type="checkbox" role="switch" value="true" checked="@Tildado("nuevoPerfilActivo")" data-inicial="si" />
+                        <input type="hidden" name="nuevoPerfilActivo" value="false" />
+                        Se puede elegir en los clientes
+                    </label>
+                    <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
+                    <p class="erp-campo__error" role="alert" data-credito-afuera></p>
+                </div>
+                <div class="erp-dialogo__pie">
+                    <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-erp-primary" data-credito-aceptar>Agregar el perfil</button>
+                </div>
+            </dialog>
+
+            <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar cambios"' />
         }
-        else
-        {
-            <p class="text-xs text-slate-500 flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-slate-500 text-[14px]">lock</span>
-                Vista en modo lectura.
-            </p>
-        }
-    </div>
+    </form>
+
+    @if (puedeVerPunitorio)
+    {
+        <partial name="_TablaColumnasPanel" model='new PanelColumnas("atraso-columnas", "credito-atraso", "#atraso-historial", columnasAtraso, "La fecha y el estado siempre están a la vista.")' />
+    }
+    @if (puedeGestionarPunitorio)
+    {
+        <partial name="_CreditoAtrasoCambiar" />
+    }
+    @if (Model.CreditosDolares is { } creditosDolares)
+    {
+        <partial name="_CreditosDolares" model="creditosDolares" />
+    }
+</div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-    <script>
-    (function () {
-        var CREDIT_SECTIONS = ['s1', 's2', 's3', 's4', 's7', 's8'];
-
-        function money(value) {
-            var number = parseFloat(value || '0');
-            return '$ ' + number.toLocaleString('es-AR', { maximumFractionDigits: 0 });
-        }
-
-        function updateSummary() {
-            var tasa = document.querySelector('[data-summary="tasa"]');
-            var gastos = document.querySelector('[data-summary="gastos"]');
-            var rTasa = document.getElementById('r-tasa');
-            var rGastos = document.getElementById('r-gastos');
-
-            if (tasa && rTasa) rTasa.textContent = parseFloat(tasa.value || '0').toFixed(2) + ' %';
-            if (gastos && rGastos) rGastos.textContent = money(gastos.value);
-            // El resumen de planes activos (r-cuotas) lo mantiene updateCuotasMode: sale de los
-            // planes, no de un rango.
-        }
-
-        // Previsualizacion de recargo TOTAL (no mensual, no compuesta): pega al mismo endpoint
-        // que reutiliza FinancialCalculationService.SimularPlanCredito, la unica formula
-        // canonica. El JS no calcula nada financiero por su cuenta; solo pinta la respuesta.
-        // Es previsualizacion visual, best-effort: nunca es autoridad para guardar (el POST de
-        // guardado vuelve a validar el porcentaje server-side, sin depender de este fetch).
-        var PREVIEW_URL = '@Url.Action("PreviewRecargoCreditoPersonal", "ConfiguracionPago")';
-        var previewTimers = new Map();
-
-        function moneyPreview(value) {
-            var n = Number(value) || 0;
-            return '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-
-        function resolverCuotasPreview(input) {
-            if (input.hasAttribute('data-preview-cuotas')) {
-                var fijo = parseInt(input.getAttribute('data-preview-cuotas'), 10);
-                return isNaN(fijo) ? null : fijo;
-            }
-            var inputId = input.getAttribute('data-preview-cuotas-input');
-            var origen = inputId ? document.getElementById(inputId) : null;
-            var n = origen ? parseInt(origen.value, 10) : NaN;
-            return (isNaN(n) || n < 1) ? null : n;
-        }
-
-        function ejecutarPreview(input) {
-            var out = document.getElementById(input.getAttribute('data-preview-target') || '');
-            var cuotas = resolverCuotasPreview(input);
-            var porcentajeRaw = input.value;
-
-            if (!out) return;
-
-            // ML4: recargo propio vacio NUNCA hereda el recargo global (dejo de ser fallback
-            // desde ML2.1/ML2). Sin porcentaje propio no hay preview posible: el plan queda
-            // incompleto y el guardado lo va a rechazar si esta activo.
-            if (porcentajeRaw === '' || cuotas === null) {
-                out.textContent = '';
-                return;
-            }
-
-            var porcentaje = parseFloat(porcentajeRaw);
-            if (isNaN(porcentaje) || porcentaje < 0) {
-                out.textContent = '';
-                return;
-            }
-
-            var url = PREVIEW_URL + '?cuotas=' + encodeURIComponent(cuotas) +
-                '&porcentajeRecargoTotal=' + encodeURIComponent(porcentaje);
-
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (data) {
-                    if (!data) { out.textContent = ''; return; }
-                    if (cuotas <= 1) {
-                        out.textContent = 'Recargo ' + moneyPreview(data.recargoTotal) +
-                            ' · Total financiado ' + moneyPreview(data.totalFinanciado);
-                        return;
-                    }
-                    // El vector de cuotas viene ya resuelto del servidor (misma fuente que
-                    // persiste el guardado real): solo se lee, nunca se recalcula ni se
-                    // reconstruye por multiplicacion (eso podria no cerrar contra
-                    // totalFinanciado cuando el residuo de redondeo cae en la ultima cuota).
-                    var vector = data.cuotas;
-                    var regular = vector[0].total;
-                    var ultima = vector[vector.length - 1].total;
-                    var textoCuotas = (regular === ultima)
-                        ? (cuotas + ' cuotas de ' + moneyPreview(regular))
-                        : ((cuotas - 1) + ' cuotas de ' + moneyPreview(regular) +
-                            ' · última cuota ' + moneyPreview(ultima));
-                    out.textContent = 'Ejemplo sobre $100.000: recargo ' + moneyPreview(data.recargoTotal) +
-                        ' · total financiado ' + moneyPreview(data.totalFinanciado) +
-                        ' · ' + textoCuotas;
-                })
-                .catch(function () { /* previsualizacion best-effort: sin bloquear la edicion */ });
-        }
-
-        function programarPreview(input) {
-            if (previewTimers.has(input)) clearTimeout(previewTimers.get(input));
-            previewTimers.set(input, setTimeout(function () { ejecutarPreview(input); }, 250));
-        }
-
-        function inicializarPreviews() {
-            document.querySelectorAll('[data-preview-porcentaje]').forEach(function (input) {
-                input.addEventListener('input', function () { programarPreview(input); });
-                ejecutarPreview(input);
-            });
-
-            var nuevaCuotaCantidadEl = document.getElementById('nuevaCuotaCantidad');
-            var nuevaCuotaTasaEl = document.getElementById('nuevaCuotaTasaMensual');
-            if (nuevaCuotaCantidadEl && nuevaCuotaTasaEl) {
-                nuevaCuotaCantidadEl.addEventListener('input', function () { programarPreview(nuevaCuotaTasaEl); });
-            }
-        }
-
-        // CSR-ML5 — ayuda visual (best-effort, NO autoritativa) de "cuotas sin recargo" por plan.
-        // Solo pinta lo que ya validó/validará el servidor (ConfiguracionCreditoPersonalCuotaSinRecargoRules);
-        // no bloquea el checkbox ni el submit — "la validación server-side manda", el POST vuelve
-        // a rechazar una selección inválida aunque este texto no llegue a actualizarse.
-        function updateCsrUI(container) {
-            if (!container) return;
-            var card = container.closest('[data-cuota-card]');
-            var total = parseInt(container.getAttribute('data-csr-cantidad'), 10) || 0;
-            var marcadas = [];
-
-            container.querySelectorAll('[data-csr-checkbox]').forEach(function (chk) {
-                var item = chk.closest('.cp-csr-item');
-                if (item) item.classList.toggle('is-checked', chk.checked);
-                if (chk.checked) marcadas.push(parseInt(chk.value, 10));
-            });
-            marcadas.sort(function (a, b) { return a - b; });
-
-            var resumen = card ? card.querySelector('[data-csr-resumen]') : null;
-            if (resumen) resumen.textContent = marcadas.length + '/' + total;
-
-            var ayuda = card ? card.querySelector('[data-csr-ayuda]') : null;
-            if (!ayuda) return;
-
-            var tasaInput = card ? card.querySelector('input[name$=".TasaMensual"]') : null;
-            var tasa = tasaInput ? parseFloat(tasaInput.value) : NaN;
-            var conRecargo = total - marcadas.length;
-
-            ayuda.classList.remove('text-amber-300');
-
-            if (marcadas.length === 0) {
-                ayuda.textContent = total > 0 ? 'Todas las cuotas tienen recargo.' : '—';
-            } else if (marcadas.length === total) {
-                if (!isNaN(tasa) && tasa > 0) {
-                    ayuda.classList.add('text-amber-300');
-                    ayuda.textContent = '⚠ Debe quedar al menos una cuota con recargo: no se puede marcar sin recargo la totalidad con un recargo mayor a 0 %.';
-                } else {
-                    ayuda.textContent = 'Con recargo 0 %, todas las cuotas ya tienen recargo $0.';
-                }
-            } else {
-                ayuda.textContent = marcadas.length + ' cuota' + (marcadas.length !== 1 ? 's' : '') +
-                    ' sin recargo: ' + marcadas.join(', ') + ' · ' + conRecargo +
-                    ' cuota' + (conRecargo !== 1 ? 's' : '') + ' con recargo.';
-            }
-        }
-
-        function inicializarCsr() {
-            document.querySelectorAll('[data-csr-checks]').forEach(function (container) {
-                updateCsrUI(container);
-                container.querySelectorAll('[data-csr-checkbox]').forEach(function (chk) {
-                    chk.addEventListener('change', function () { updateCsrUI(container); });
-                });
-            });
-
-            // Si cambia el recargo total del plan, el caso "totalidad marcada" pasa de invalido a
-            // valido (0 %) o viceversa: recalcular la ayuda sin esperar a tocar un checkbox.
-            document.querySelectorAll('[data-cuota-card] input[name$=".TasaMensual"]').forEach(function (input) {
-                input.addEventListener('input', function () {
-                    var card = input.closest('[data-cuota-card]');
-                    var container = card ? card.querySelector('[data-csr-checks]') : null;
-                    updateCsrUI(container);
-                });
-            });
-        }
-
-        // Refleja en vivo la unica fuente de cantidades: los planes activos. Sin planes activos,
-        // Credito Personal no ofrece cuotas (no hay rango de respaldo).
-        function updateCuotasMode() {
-            var modo = document.getElementById('cp-modo');
-            if (!modo) return;
-
-            var title = document.getElementById('cp-modo-title');
-            var icon = document.getElementById('cp-modo-icon');
-            var chips = document.getElementById('cp-modo-chips');
-            var rCuotas = document.getElementById('r-cuotas');
-
-            var activas = [];
-            document.querySelectorAll('[data-cuota-card]').forEach(function (card) {
-                var check = card.querySelector('input[type="checkbox"]');
-                var cant = card.querySelector('input[name$=".CantidadCuotas"]');
-                if (check && check.checked && cant) {
-                    var n = parseInt(cant.value, 10);
-                    if (!isNaN(n) && activas.indexOf(n) === -1) activas.push(n);
-                }
-            });
-            activas.sort(function (a, b) { return a - b; });
-
-            if (activas.length > 0) {
-                modo.classList.add('is-especifico');
-                modo.classList.remove('is-sinplanes');
-                if (icon) icon.textContent = 'check_circle';
-                if (title) title.textContent = 'Estos planes activos son la unica fuente de cantidades disponibles. Solo se habilitan estas cantidades de cuota.';
-                if (chips) {
-                    chips.innerHTML = '';
-                    activas.forEach(function (n) {
-                        var c = document.createElement('span');
-                        c.className = 'cp-chip';
-                        c.textContent = n;
-                        chips.appendChild(c);
-                    });
-                }
-                if (rCuotas) {
-                    rCuotas.textContent = activas.join(', ');
-                    rCuotas.className = 'mt-1.5 text-lg font-semibold text-white font-mono';
-                }
-            } else {
-                modo.classList.add('is-sinplanes');
-                modo.classList.remove('is-especifico');
-                if (icon) icon.textContent = 'warning';
-                if (title) title.textContent = 'Sin planes globales activos: Credito Personal no ofrece cuotas. Agrega al menos un plan activo para habilitar cantidades.';
-                if (chips) chips.innerHTML = '';
-                if (rCuotas) {
-                    rCuotas.textContent = 'Sin planes activos';
-                    rCuotas.className = 'mt-1.5 text-sm font-semibold text-amber-300 font-mono';
-                }
-            }
-        }
-
-        // Aviso nativo al salir con cambios sin guardar en el formulario de configuracion.
-        // Guardar (y los modales "Agregar cuota"/"Nuevo perfil", que envian el mismo form) lo desactivan.
-        var formDirty = false;
-        var configForm = document.getElementById('credito-config-form');
-        if (configForm) {
-            var markDirty = function (event) {
-                var t = event.target;
-                if (t && (t.form === configForm || configForm.contains(t))) formDirty = true;
-            };
-            document.addEventListener('input', markDirty);
-            document.addEventListener('change', markDirty);
-            configForm.addEventListener('submit', function () { formDirty = false; });
-            document.querySelectorAll('[form="credito-config-form"][type="submit"]').forEach(function (b) {
-                b.addEventListener('click', function () { formDirty = false; });
-            });
-            window.addEventListener('beforeunload', function (event) {
-                if (!formDirty) return;
-                event.preventDefault();
-                event.returnValue = '';
-            });
-        }
-
-        // Ayuda visual: importe con separador de miles debajo del input numerico (no cambia el valor enviado).
-        function actualizarImporte(input) {
-            var out = input.closest('.cp-card').querySelector('[data-money-out]');
-            if (!out) return;
-            var n = parseFloat(input.value);
-            out.textContent = isNaN(n) ? '' : '= $ ' + n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
-        }
-        document.querySelectorAll('[data-money-hint]').forEach(function (input) {
-            actualizarImporte(input);
-            input.addEventListener('input', function () { actualizarImporte(input); });
-        });
-
-        function showSection(id) {
-            if (CREDIT_SECTIONS.indexOf(id) === -1) id = 's1';
-
-            CREDIT_SECTIONS.forEach(function (sid) {
-                var el = document.getElementById(sid);
-                if (el) el.classList.toggle('is-active', sid === id);
-            });
-
-            document.querySelectorAll('[data-target]').forEach(function (btn) {
-                btn.classList.toggle('is-active', btn.dataset.target === id);
-                if (btn.dataset.target === id) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
-            });
-
-            // s7 (Punitorios) y s8 (Creditos en dolares) tienen sus propios forms: la barra sticky de
-            // "Guardar configuracion" (ligada a credito-config-form) no aplica ahi.
-            var savebar = document.getElementById('cp-savebar');
-            if (savebar) savebar.classList.toggle('hidden', id === 's7' || id === 's8' || id === 's1');
-
-            try { history.replaceState(null, '', '#' + id); } catch (e) { }
-        }
-
-        // Modales "Nuevo perfil" / "Agregar cuota": foco inicial en el primer campo, foco atrapado
-        // mientras estan abiertos, Escape los cierra y el foco vuelve al boton que los abrio.
-        var modalOpener = null;
-        var openModalId = null;
-
-        function modalFocusables(modal) {
-            return Array.prototype.slice
-                .call(modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
-                .filter(function (el) { return !el.disabled && el.offsetParent !== null; });
-        }
-
-        function openModal(id, opener) {
-            var el = document.getElementById(id);
-            if (!el) return;
-            modalOpener = opener || document.activeElement;
-            openModalId = id;
-            el.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            var firstField = el.querySelector('input:not([type="checkbox"]):not([type="hidden"])');
-            var items = modalFocusables(el);
-            var target = firstField || items[0];
-            if (target) target.focus();
-        }
-
-        function closeModal(id) {
-            var el = document.getElementById(id);
-            if (!el) return;
-            el.classList.add('hidden');
-            document.body.style.overflow = '';
-            openModalId = null;
-            if (modalOpener && typeof modalOpener.focus === 'function') modalOpener.focus();
-            modalOpener = null;
-        }
-
-        document.addEventListener('keydown', function (event) {
-            if (!openModalId) return;
-            var modal = document.getElementById(openModalId);
-            if (!modal) return;
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                closeModal(openModalId);
-                return;
-            }
-            if (event.key !== 'Tab') return;
-            var items = modalFocusables(modal);
-            if (items.length === 0) return;
-            var first = items[0];
-            var last = items[items.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-            }
-        });
-
-        // ── PUN-ML8: preview de punitorios (calculador server-side, nunca recalculado en JS) ──
-        var PUNITORIO_PREVIEW_URL = '@Url.Action("PreviewPunitorio", "ConfiguracionPago")';
-        var punitorioPreviewTimer = null;
-
-        function punitorioEstadoSufijo(estado) {
-            switch (estado) {
-                case 'DentroDeGracia': return ' (dentro de gracia)';
-                case 'ConfiguracionInactiva': return ' (config. inactiva)';
-                case 'SinConfiguracion': return ' (sin config.)';
-                default: return '';
-            }
-        }
-
-        function ejecutarPreviewPunitorio() {
-            var out = document.getElementById('pun-preview-out');
-            var porcentajeEl = document.getElementById('pun-porcentaje');
-            var periodoEl = document.getElementById('pun-periodo');
-            var graciaEl = document.getElementById('pun-gracia');
-            if (!out || !porcentajeEl || !periodoEl || !graciaEl) return;
-
-            var porcentaje = parseFloat(porcentajeEl.value);
-            var periodo = parseInt(periodoEl.value, 10);
-            var gracia = parseInt(graciaEl.value, 10);
-
-            if (isNaN(porcentaje) || porcentaje < 0 || isNaN(periodo) || periodo < 1 || isNaN(gracia) || gracia < 0) {
-                out.textContent = 'Completá porcentaje, período y gracia para ver la vista previa.';
-                return;
-            }
-
-            var url = PUNITORIO_PREVIEW_URL + '?porcentaje=' + encodeURIComponent(porcentaje) +
-                '&periodoDias=' + encodeURIComponent(periodo) + '&diasGracia=' + encodeURIComponent(gracia);
-
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (data) {
-                    if (!data || !data.puntos) { out.textContent = ''; return; }
-                    // El texto se arma acá; los importes vienen del calculador server-side
-                    // (IPunitorioCalculator) — nunca se recalcula la fórmula en el cliente.
-                    var partes = data.puntos.map(function (p) {
-                        var importe = (p.importe === null || typeof p.importe === 'undefined')
-                            ? '—'
-                            : moneyPreview(p.importe);
-                        return p.etiqueta + ': ' + importe + punitorioEstadoSufijo(p.estado);
-                    });
-                    out.textContent = 'Ejemplo sobre $100.000: ' + partes.join(' · ');
-                })
-                .catch(function () { /* previsualizacion best-effort: sin bloquear la edicion */ });
-        }
-
-        function programarPreviewPunitorio() {
-            if (punitorioPreviewTimer) clearTimeout(punitorioPreviewTimer);
-            punitorioPreviewTimer = setTimeout(ejecutarPreviewPunitorio, 250);
-        }
-
-        function inicializarPreviewPunitorio() {
-            var inputs = document.querySelectorAll('[data-preview-punitorio]');
-            if (inputs.length === 0) return;
-            inputs.forEach(function (input) {
-                input.addEventListener('input', programarPreviewPunitorio);
-            });
-            ejecutarPreviewPunitorio();
-        }
-
-        // ── PUN-ML8: modal de confirmacion retroactiva, con foco atrapado y retorno de foco ──
-        var punitorioFocusReturnEl = null;
-        var punitorioFocusTrapHandler = null;
-
-        function punitorioFocusablesEnModal(modal) {
-            return Array.prototype.slice
-                .call(modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
-                .filter(function (el) { return !el.disabled && el.offsetParent !== null; });
-        }
-
-        function formularioPunitorioValido(form) {
-            if (window.jQuery && window.jQuery.fn && typeof window.jQuery.fn.valid === 'function') {
-                return window.jQuery(form).valid();
-            }
-            return form.checkValidity();
-        }
-
-        function abrirModalPunitorioRetro() {
-            var modal = document.getElementById('m-punitorio-retro');
-            if (!modal) return;
-
-            punitorioFocusReturnEl = document.activeElement;
-            modal.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-
-            var focusables = punitorioFocusablesEnModal(modal);
-            if (focusables.length > 0) focusables[0].focus();
-            // jQuery Validate (focusInvalid) puede devolver el foco a un campo del formulario justo despues
-            // del submit que abrio el modal: se reafirma el foco dentro del modal tras ese ciclo de eventos.
-            window.setTimeout(function () {
-                if (modal.classList.contains('hidden') || modal.contains(document.activeElement)) return;
-                var items = punitorioFocusablesEnModal(modal);
-                if (items.length > 0) items[0].focus();
-            }, 0);
-
-            punitorioFocusTrapHandler = function (event) {
-                if (event.key === 'Escape') {
-                    event.preventDefault();
-                    cerrarModalPunitorioRetro();
-                    return;
-                }
-                if (event.key !== 'Tab') return;
-
-                var items = punitorioFocusablesEnModal(modal);
-                if (items.length === 0) return;
-
-                var first = items[0];
-                var last = items[items.length - 1];
-
-                if (event.shiftKey && document.activeElement === first) {
-                    event.preventDefault();
-                    last.focus();
-                } else if (!event.shiftKey && document.activeElement === last) {
-                    event.preventDefault();
-                    first.focus();
-                }
-            };
-            document.addEventListener('keydown', punitorioFocusTrapHandler);
-        }
-
-        function cerrarModalPunitorioRetro() {
-            var modal = document.getElementById('m-punitorio-retro');
-            if (!modal) return;
-
-            modal.classList.add('hidden');
-            document.body.style.overflow = '';
-
-            if (punitorioFocusTrapHandler) {
-                document.removeEventListener('keydown', punitorioFocusTrapHandler);
-                punitorioFocusTrapHandler = null;
-            }
-            if (punitorioFocusReturnEl && typeof punitorioFocusReturnEl.focus === 'function') {
-                punitorioFocusReturnEl.focus();
-            }
-            punitorioFocusReturnEl = null;
-        }
-
-        function inicializarConfirmacionRetroactivaPunitorio() {
-            var form = document.getElementById('punitorio-form');
-            var modal = document.getElementById('m-punitorio-retro');
-            if (!form || !modal) return;
-
-            var hoyInput = document.getElementById('pun-hoy-comercial');
-            var vigenteDesdeInput = document.getElementById('pun-vigente-desde');
-            var motivoInput = document.getElementById('pun-motivo');
-            var confirmado = false;
-
-            form.addEventListener('submit', function (event) {
-                if (confirmado) return; // ya se confirmo en el modal: dejar pasar el submit real.
-                if (!hoyInput || !vigenteDesdeInput || !vigenteDesdeInput.value) return;
-
-                var esRetroactiva = vigenteDesdeInput.value < hoyInput.value;
-                if (!esRetroactiva) return;
-
-                event.preventDefault();
-
-                // H-03: la confirmacion retroactiva solo se ofrece si el formulario ya es valido; el modal no puede
-                // usarse para saltear la validacion de cliente (jQuery Validate muestra los errores y enfoca el campo).
-                if (!formularioPunitorioValido(form)) return;
-
-                if (!motivoInput || motivoInput.value.trim() === '') {
-                    if (motivoInput) motivoInput.focus();
-                    return;
-                }
-
-                abrirModalPunitorioRetro();
-            });
-
-            modal.querySelectorAll('[data-punitorio-modal-close]').forEach(function (btn) {
-                btn.addEventListener('click', cerrarModalPunitorioRetro);
-            });
-
-            modal.querySelectorAll('[data-punitorio-modal-backdrop]').forEach(function (backdrop) {
-                backdrop.addEventListener('click', function (event) {
-                    if (event.target === backdrop) cerrarModalPunitorioRetro();
-                });
-            });
-            if (modal.hasAttribute('data-punitorio-modal-backdrop')) {
-                modal.addEventListener('click', function (event) {
-                    if (event.target === modal) cerrarModalPunitorioRetro();
-                });
-            }
-
-            var confirmarBtn = document.getElementById('pun-confirmar-retro');
-            if (confirmarBtn) {
-                confirmarBtn.addEventListener('click', function () {
-                    confirmado = true;
-                    cerrarModalPunitorioRetro();
-                    // requestSubmit() dispara el evento submit y la validacion; form.submit() la salteaba.
-                    if (typeof form.requestSubmit === 'function') form.requestSubmit();
-                    else form.submit();
-                    // requestSubmit() despacha el submit de forma sincrona: si la validacion lo frena, la proxima vez
-                    // vuelve a pedir la confirmacion en lugar de quedar «confirmado» para siempre.
-                    confirmado = false;
-                });
-            }
-        }
-
-        document.querySelectorAll('[data-open-modal]').forEach(function (btn) {
-            btn.addEventListener('click', function () { openModal(btn.dataset.openModal, btn); });
-        });
-
-        document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
-            btn.addEventListener('click', function () { closeModal(btn.dataset.closeModal); });
-        });
-
-        document.querySelectorAll('[data-modal-backdrop]').forEach(function (backdrop) {
-            backdrop.addEventListener('click', function (event) {
-                if (event.target === backdrop) closeModal(backdrop.id);
-            });
-        });
-
-        var nav = document.getElementById('sec-nav');
-        if (nav) {
-            nav.addEventListener('click', function (event) {
-                var btn = event.target.closest('[data-target]');
-                if (btn) showSection(btn.dataset.target);
-            });
-        }
-
-        document.querySelectorAll('[data-summary]').forEach(function (input) {
-            input.addEventListener('input', function () {
-                updateSummary();
-                updateCuotasMode();
-            });
-        });
-
-        document.querySelectorAll('[data-cuota-card] input[type="checkbox"]').forEach(function (chk) {
-            chk.addEventListener('change', updateCuotasMode);
-        });
-
-        // Tras un error de validacion en "Crear nueva version" (PUN-ML8) el controller
-        // re-renderiza esta misma vista y pide activar s7 explicitamente via ViewData —
-        // sin eso, el hash de la URL (que no cambia en un POST fallido) seguiria mandando.
-        var initSection = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(activeSection));
-        var initHash = window.location.hash.replace('#', '');
-        showSection(initSection || (CREDIT_SECTIONS.indexOf(initHash) !== -1 ? initHash : 's1'));
-        // El hash (#s1..#s8) hace que el navegador desplace el scroller del layout hasta la seccion y
-        // deje afuera el encabezado con las pestañas Medios de pago / Credito personal: se vuelve al tope.
-        if (window.location.hash) {
-            var volverAlTope = function () {
-                var el = document.getElementById('credito-config-form');
-                while (el && el !== document.body) {
-                    var oy = getComputedStyle(el).overflowY;
-                    if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) { el.scrollTop = 0; }
-                    el = el.parentElement;
-                }
-                window.scrollTo(0, 0);
-            };
-            // El navegador aplica el scroll al fragmento cuando termina de cargar: se repite el reset
-            // en los tres momentos posibles (ahora, al terminar la carga y un instante despues).
-            window.requestAnimationFrame(volverAlTope);
-            window.addEventListener('load', function () { volverAlTope(); setTimeout(volverAlTope, 250); });
-        }
-        updateCuotasMode();
-        inicializarPreviews();
-        inicializarCsr();
-        inicializarPreviewPunitorio();
-        inicializarConfirmacionRetroactivaPunitorio();
-    })();
-    </script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+    <script src="~/js/credito-personal-config.js" asp-append-version="true"></script>
+    <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
 }

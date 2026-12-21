@@ -546,26 +546,33 @@ namespace TheBuryProject.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> GuardarConfiguracionExpandida(ConfiguracionMoraExpandidaViewModel viewModel, string? returnUrl = null)
         {
-            try
+            var retorno = Url.GetSafeReturnUrl(returnUrl);
+
+            if (ModelState.IsValid)
             {
-                if (!ModelState.IsValid)
+                try
                 {
-                    TempData["Error"] = MensajeDeValidacion();
-                    return RedirectToAction(nameof(ConfiguracionExpandida), new { returnUrl = Url.GetSafeReturnUrl(returnUrl) });
+                    // El formulario publica sólo un subconjunto de la configuración: los campos
+                    // ausentes se preservan en lugar de sobrescribirse con null/false.
+                    await _moraService.UpdateConfiguracionExpandidaAsync(viewModel, Request.Form.Keys);
+                    TempData["Success"] = "Configuración guardada correctamente";
+                    return RedirectToAction(nameof(ConfiguracionExpandida), new { returnUrl = retorno });
                 }
-
-                // El formulario publica sólo un subconjunto de la configuración: los campos
-                // ausentes se preservan en lugar de sobrescribirse con null/false.
-                await _moraService.UpdateConfiguracionExpandidaAsync(viewModel, Request.Form.Keys);
-                TempData["Success"] = "Configuración guardada correctamente";
+                catch (InvalidOperationException ex)
+                {
+                    // Regla del servicio (otro usuario guardó antes, falta la versión): el motivo es para quien está guardando.
+                    ModelState.AddModelError(string.Empty, ex.Message);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error al guardar configuración expandida");
+                    ModelState.AddModelError(string.Empty, "Hubo un problema al guardar. Probá de nuevo en unos minutos.");
+                }
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al guardar configuración expandida");
-                TempData["Error"] = "Error al guardar configuración: " + ex.Message;
-            }
 
-            return RedirectToAction(nameof(ConfiguracionExpandida), new { returnUrl = Url.GetSafeReturnUrl(returnUrl) });
+            // Rechazado: la misma pantalla con lo escrito y la versión que se había abierto, para corregir sin volver a cargar todo.
+            ViewData["ReturnUrl"] = retorno;
+            return View(nameof(ConfiguracionExpandida), viewModel);
         }
 
         #endregion

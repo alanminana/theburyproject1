@@ -1,0 +1,117 @@
+@model CreditoPersonalConfigViewModel
+@using System.Globalization
+@using TheBuryProject.ViewModels.Punitorio
+@* Cambiar el recargo por atraso: diálogo con su propio formulario y permiso (configuracion.managepunitorio). Cada cambio se agrega con su
+   fecha y no se edita. Propone lo que rige hoy, para corregir un solo dato. Una fecha pasada pide confirmación en el guion y permiso
+   específico en el servidor; el ejemplo lo calcula PreviewPunitorio. *@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var pun = Model.Punitorios ?? new ConfiguracionPunitorioPageViewModel();
+    var form = pun.CrearForm;
+    var rechazo = !ViewData.ModelState.IsValid && ViewData["ActiveSection"] as string == "s7";
+    var puedeFechaPasada = User.TienePermiso("configuracion", "retroactivepunitorio");
+    var enDolares = pun.Dolares is not null && form.Moneda == ModalidadCredito.Dolares;
+
+    // El servidor exige una fecha posterior a la del último cambio de esa moneda.
+    DateOnly? Ultima(ConfiguracionPunitorioPageViewModel p) => p.Historial.Count == 0 ? null : p.Historial.Max(v => v.VigenteDesde);
+    DateOnly Propuesta(ConfiguracionPunitorioPageViewModel p) => Ultima(p) is { } u && u >= pun.HoyComercial ? u.AddDays(1) : pun.HoyComercial;
+    string Iso(DateOnly? f) => f?.ToString("yyyy-MM-dd", inv) ?? "";
+    var elegida = enDolares ? pun.Dolares! : pun;
+    string Valor(string? enviado, string vigente) => (rechazo ? enviado : vigente) ?? "";
+
+    string? ErrorDe(string clave) => ViewData.ModelState.TryGetValue(clave, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+<dialog id="m-punitorio" class="erp-dialogo" aria-labelledby="m-punitorio-titulo" data-credito-dialogo @(rechazo ? "data-dialogo-al-cargar" : null)>
+    <h2 class="erp-dialogo__titulo" id="m-punitorio-titulo">Cambiar el recargo por atraso</h2>
+    <form id="punitorio-form" asp-action="CrearVersionPunitorio" asp-controller="ConfiguracionPago" asp-fragment="s7" method="post" data-prevent-double-submit
+          data-url-atraso="@Url.Action("PreviewPunitorio", "ConfiguracionPago")">
+        <div class="erp-dialogo__cuerpo">
+            @if (rechazo)
+            {
+                <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+            }
+            @if (ViewData["ReturnUrl"] is string { Length: > 0 } returnUrl)
+            {
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+            }
+            <input type="hidden" id="pun-hoy-comercial" value="@Iso(pun.HoyComercial)" />
+
+            @if (pun.Dolares is { } usd)
+            {
+                <fieldset class="credito-moneda" data-punitorio-moneda>
+                    <legend>¿A qué créditos se aplica?</legend>
+                    @foreach (var (valor, texto, pagina, elegido) in new[] { ("PesosFijos", "En pesos", pun, !enDolares), ("Dolares", "En dólares", usd, enDolares) })
+                    {
+                        <label class="erp-opcion">
+                            <input type="radio" name="Punitorios.CrearForm.Moneda" value="@valor" checked="@elegido" data-porcentaje="@((pagina.Actual.Porcentaje ?? 0m).ToString("0.####", inv))"
+                                   data-periodo="@(pagina.Actual.PeriodoDias ?? 30)" data-gracia="@(pagina.Actual.DiasGracia ?? 0)" data-minima="@Iso(Ultima(pagina)?.AddDays(1))" data-propuesta="@Iso(Propuesta(pagina))" />
+                            @texto
+                        </label>
+                    }
+                </fieldset>
+            }
+
+            <label class="cfg-interruptor">
+                <input asp-for="Punitorios!.CrearForm.Activa" type="checkbox" role="switch" aria-controls="pun-valores" />
+                Cobrar recargo a las cuotas vencidas
+            </label>
+
+            <div id="pun-valores" class="credito-cuerpo" data-cfg-depende="Punitorios_CrearForm_Activa">
+                <div class="credito-trio">
+                    <div class="erp-campo">
+                        <label for="pun-porcentaje">Recargo</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="Punitorios!.CrearForm.Porcentaje" type="number" step="0.01" min="0" max="1000000" id="pun-porcentaje" class="input-erp" required
+                                   value="@Valor(form.Porcentaje.ToString("0.####", inv), (elegida.Actual.Porcentaje ?? 0m).ToString("0.####", inv))"
+                                   aria-describedby="pun-porcentaje-error" data-preview-punitorio data-cfg-validar data-msg-minimo="No puede ser menor que 0." />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <span asp-validation-for="Punitorios!.CrearForm.Porcentaje" class="erp-campo__error" id="pun-porcentaje-error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="pun-periodo">Cada</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="Punitorios!.CrearForm.PeriodoDias" type="number" inputmode="numeric" step="1" min="1" max="3650" id="pun-periodo" class="input-erp" required
+                                   value="@Valor(form.PeriodoDias.ToString(inv), (elegida.Actual.PeriodoDias ?? 30).ToString(inv))"
+                                   aria-describedby="pun-periodo-error" data-preview-punitorio data-cfg-validar data-msg-minimo="El mínimo es 1 día." data-msg-maximo="El máximo es 3650 días." />
+                            <span>días</span>
+                        </div>
+                        <span asp-validation-for="Punitorios!.CrearForm.PeriodoDias" class="erp-campo__error" id="pun-periodo-error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="pun-gracia">No cobrar los primeros</label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="Punitorios!.CrearForm.DiasGracia" type="number" inputmode="numeric" step="1" min="0" max="3650" id="pun-gracia" class="input-erp" required
+                                   value="@Valor(form.DiasGracia.ToString(inv), (elegida.Actual.DiasGracia ?? 0).ToString(inv))"
+                                   aria-describedby="pun-gracia-error" data-preview-punitorio data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="El máximo es 3650 días." />
+                            <span>días</span>
+                        </div>
+                        <span asp-validation-for="Punitorios!.CrearForm.DiasGracia" class="erp-campo__error" id="pun-gracia-error"></span>
+                    </div>
+                </div>
+                <div class="credito-ejemplo" id="pun-preview-out" aria-live="polite"></div>
+            </div>
+
+            <div class="erp-campo">
+                <label for="pun-vigente-desde">Rige desde</label>
+                <input asp-for="Punitorios!.CrearForm.VigenteDesde" type="date" data-fecha="hoy-libre" id="pun-vigente-desde" class="input-erp credito-fecha" required
+                       value="@Valor(Iso(form.VigenteDesde), Iso(Propuesta(elegida)))" min="@(Ultima(elegida) is { } ultima ? Iso(ultima.AddDays(1)) : null)"
+                       aria-describedby="pun-vigente-desde-ayuda pun-vigente-desde-error" data-cfg-validar data-msg-minimo="Tiene que ser posterior al último cambio cargado." />
+                <span asp-validation-for="Punitorios!.CrearForm.VigenteDesde" class="erp-campo__error" id="pun-vigente-desde-error">@ErrorDe("VigenteDesde")</span>
+                <p class="erp-campo__ayuda" id="pun-vigente-desde-ayuda">Un cambio guardado no se edita ni se borra: para corregirlo se carga otro con una fecha posterior.@(puedeFechaPasada ? "" : " Tu rol no permite elegir una fecha pasada.")</p>
+            </div>
+
+            <div class="erp-campo">
+                <label for="pun-motivo">Motivo</label>
+                <textarea asp-for="Punitorios!.CrearForm.MotivoCambio" id="pun-motivo" rows="2" maxlength="500" class="input-erp" aria-describedby="pun-motivo-ayuda pun-motivo-error" data-cfg-validar></textarea>
+                <span asp-validation-for="Punitorios!.CrearForm.MotivoCambio" class="erp-campo__error" id="pun-motivo-error">@ErrorDe("MotivoCambio")</span>
+                <p class="erp-campo__ayuda" id="pun-motivo-ayuda">Obligatorio si la fecha ya pasó.</p>
+            </div>
+            <p class="erp-campo__ayuda" data-credito-otros hidden>Hay otros cambios sin guardar en esta pantalla. Guardalos antes: este botón no los incluye.</p>
+        </div>
+        <div class="erp-dialogo__pie">
+            <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+            <button type="submit" class="btn-erp-primary">Guardar el recargo</button>
+        </div>
+    </form>
+</dialog>
