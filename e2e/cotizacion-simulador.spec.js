@@ -1,36 +1,20 @@
 // @ts-check
 /**
- * COTIZ-QA — E2E Simulador de Cotización (rework visual: layout 3 columnas)
+ * COTIZ-QA — cotizador (/Cotizacion; «Nueva venta» usa la misma pantalla).
  *
- * Valida el flujo del simulador con el diseño de tabla comparativa (rtable):
- *   T1. Carga del simulador — estructura inicial
- *   T2. Simulación genera filas en la tabla de resultados
- *   T3. Selección de fila aplica .selected y abre el drawer de detalle
- *   T4. Mobile 390px — sin scroll horizontal de página
- *   T5. Agrupación expandible por medio de pago (parent/detail)
+ *   T1. Pantalla inicial
+ *   T2. Agregar un producto calcula solo y llena las formas de pago
+ *   T3. Elegir otra forma de pago cambia el total a cobrar
+ *   T4. 390 px — sin scroll horizontal
+ *   T5. «Ver más planes» despliega y pliega los planes de una forma de pago
  *   T6. Descuento por producto
- *   T7/T8. Guardar (directo, sin modal) habilita "Pasar a venta"
- *   T9. Mobile 390px — Resultados primero, Productos/Config colapsables,
- *       CTA siempre visible, tabla sin overflow interno (CIERRE-01)
+ *   T7/T8. Guardar la cotización (con descuento por producto y general)
+ *   T9. 390 px — orden de las zonas, acciones siempre a la vista y formas de pago sin desborde
  *
  * Prerrequisitos:
  *   - App corriendo en E2E_BASE_URL (default: http://localhost:5187)
  *   - E2E_USER y E2E_PASS configurados (ver global-setup.js)
  *   - Al menos 1 producto en la DB
- *
- * Selectores (contrato actual del simulador):
- *   #cotizacion-producto-buscar        — input de búsqueda de producto
- *   #cotizacion-productos-dropdown     — dropdown con botones de resultado
- *   #cotizacion-productos-tbody        — contenedor de productos (cards .cart-row)
- *   #cotizacion-simular                — botón simular
- *   #cotizacion-resultados             — contenedor de resultados (hidden → visible)
- *   #cotizacion-resultados-vacio       — mensaje vacío
- *   #cotizacion-resultados-tbody       — tbody de la tabla comparativa (rtable)
- *   #cotizacion-resultados-tbody tr[data-cotizacion-opcion-key] — fila seleccionable
- *   tr.selected                        — fila seleccionada
- *   tr.parent / tr.detail              — grupo expandible (varios planes por medio)
- *   #cotizacion-guardar                — guarda directo (POST); encadena a Pasar a
- *                                         venta si hay un cliente de sistema
  */
 
 const { test, expect } = require('playwright/test');
@@ -75,15 +59,6 @@ async function agregarProductoSimulador(page) {
     const dropdown = page.locator('#cotizacion-productos-dropdown');
     const tbody    = page.locator('#cotizacion-productos-tbody');
 
-    // COTIZACION-SIMULAR-REDESIGN-VISUAL-CIERRE-01: en la banda angosta (<40rem
-    // de contenedor, mobile real) Productos arranca colapsado — el buscador
-    // queda oculto (mobile-collapsible.is-collapsed) hasta expandirlo. En
-    // desktop el toggle es display:none y este click no hace nada.
-    const toggle = page.locator('#cotizacion-productos-toggle');
-    if (await toggle.isVisible().catch(() => false) && await toggle.getAttribute('aria-expanded') !== 'true') {
-        await toggle.click();
-    }
-
     for (const term of TERMINOS_BUSQUEDA) {
         await input.fill(term);
         await page.waitForTimeout(600); // debounce 220ms + margen de red
@@ -103,6 +78,27 @@ async function agregarProductoSimulador(page) {
         if (rowCount > 0) return true;
     }
     return false;
+}
+
+/**
+ * El cálculo es automático: terminó cuando la tabla está a la vista y dejó de marcarse como ocupada.
+ * @param {import('playwright/test').Page} page
+ */
+async function esperarCalculo(page) {
+    const resultados = page.locator('#cotizacion-resultados');
+    await expect(resultados).toBeVisible({ timeout: 15_000 });
+    await expect(resultados).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 });
+    await expect(page.locator('#cotizacion-resultados-tbody tr').first()).toBeVisible({ timeout: 5_000 });
+}
+
+/**
+ * Guarda y espera el aviso, que ofrece abrir la cotización.
+ * @param {import('playwright/test').Page} page
+ */
+async function guardarCotizacion(page) {
+    await page.getByRole('button', { name: 'Guardar cotización' }).click();
+    await expect(page.locator('#cotizacion-feedback')).toContainText(/Cotización .+ guardada/, { timeout: 20_000 });
+    await expect(page.getByRole('link', { name: 'Ver cotización' })).toHaveAttribute('href', /\/Cotizacion\/Detalles\/\d+/);
 }
 
 /**
@@ -127,141 +123,113 @@ test.describe('Cotización simulador — COTIZ-QA', () => {
         await page.route('**/fonts.gstatic.com/**', route => route.abort()).catch(() => null);
     });
 
-    // ─── T1: Carga del simulador ─────────────────────────────────────────────
+    // ─── T1: Pantalla inicial ────────────────────────────────────────────────
 
-    test('T1: Carga del simulador — estructura inicial', async ({ page }) => {
+    test('T1: Pantalla inicial — sin importes y con las acciones a la vista', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
 
-        // tbody de resultados existe en el DOM desde el inicio
         await expect(page.locator('#cotizacion-resultados-tbody')).toBeAttached();
-
-        // Estado inicial: mensaje vacío visible, resultados ocultos
         await expect(page.locator('#cotizacion-resultados-vacio')).toBeVisible();
-        await expect(page.locator('#cotizacion-resultados')).not.toBeVisible();
+        await expect(page.locator('#cotizacion-resultados')).toBeHidden();
+        await expect(page.locator('#cotizacion-seleccion-total-a-cobrar')).toHaveText('—');
 
-        // Botón simular visible y habilitado; guardar deshabilitado
-        await expect(page.locator('#cotizacion-simular')).toBeAttached();
-        await expect(page.locator('#cotizacion-simular')).toBeEnabled();
-        await expect(page.locator('#cotizacion-guardar')).toBeDisabled();
+        // Las acciones están habilitadas: sin productos, dicen qué falta y no guardan nada.
+        await page.getByRole('button', { name: 'Guardar cotización' }).click();
+        const buscador = page.locator('#cotizacion-producto-buscar');
+        await expect(buscador).toBeFocused();
+        await expect(buscador).toHaveAccessibleDescription('Agregá un producto.');
+        await expect(page.locator('#cotizacion-feedback')).toBeHidden();
 
-        // Sin scroll horizontal de página
         expect(await noHorizontalOverflow(page)).toBeTruthy();
     });
 
-    // ─── T2: Filas de resultados ─────────────────────────────────────────────
+    // ─── T2: Formas de pago ──────────────────────────────────────────────────
 
-    test('T2: Simulación genera filas en la tabla de resultados', async ({ page }) => {
+    test('T2: Agregar un producto calcula solo y llena las formas de pago', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
 
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-
-        // Al menos una fila de resultado
-        const rows = page.locator('#cotizacion-resultados-tbody tr');
-        await expect(rows.first()).toBeVisible({ timeout: 5_000 });
-        expect(await rows.count()).toBeGreaterThan(0);
-
-        // Al menos un pill de estado visible
-        await expect(page.locator('#cotizacion-resultados-tbody .pill').first()).toBeVisible();
-
-        // La tabla comparativa (rtable) está presente
-        await expect(page.locator('#cotizacion-resultados table.rtable')).toBeVisible();
-
-        // Mensaje vacío oculto
-        await expect(page.locator('#cotizacion-resultados-vacio')).not.toBeVisible();
+        await esperarCalculo(page);
+        await expect(page.locator('#cotizacion-resultados-vacio')).toBeHidden();
+        await expect(page.getByRole('table', { name: 'Formas de pago' })).toBeVisible();
+        await expect(page.locator('#cotizacion-resultados-tbody .badge-erp').filter({ hasText: 'Mejor precio' })).toHaveCount(1);
     });
 
-    // ─── T3: Selección de fila ───────────────────────────────────────────────
+    // ─── T3: Elegir ──────────────────────────────────────────────────────────
 
-    test('T3: Selección de fila aplica .selected y abre el drawer de detalle', async ({ page }) => {
+    test('T3: Elegir otra forma de pago cambia el total a cobrar', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
+        await esperarCalculo(page);
 
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
+        const elegidas = page.locator('#cotizacion-resultados-tbody tr.selected');
+        const total = page.locator('#cotizacion-seleccion-total-a-cobrar');
+        const totalDeLaFila = () => elegidas.locator('.rt-total .total-display').innerText();
+        test.skip(await page.locator('[data-cotizacion-elegir]').count() === 0, 'Sin opciones de pago con plan disponible');
 
-        const selectable = page.locator('#cotizacion-resultados-tbody tr[data-cotizacion-opcion-key]');
-        const count = await selectable.count();
-        test.skip(count === 0, 'Sin opciones de pago con plan disponible');
+        // La más barata queda elegida sola.
+        await expect(elegidas).toHaveCount(1);
+        await expect(total).toHaveText(await totalDeLaFila());
 
-        // Tras simular, el recomendado/mejor queda auto-seleccionado
-        await expect(page.locator('#cotizacion-resultados-tbody tr.selected')).toHaveCount(1, { timeout: 3_000 });
-
-        // Elegir una fila distinta a la ya seleccionada (si existe)
-        const noSel = page.locator('#cotizacion-resultados-tbody tr[data-cotizacion-opcion-key]:not(.selected)');
-        if (await noSel.count() > 0) {
-            await noSel.first().click();
-            // queda exactamente una fila seleccionada
-            await expect(page.locator('#cotizacion-resultados-tbody tr.selected')).toHaveCount(1, { timeout: 3_000 });
-        } else {
-            await selectable.first().click();
+        const otra = page.locator('#cotizacion-resultados-tbody tr:not(.selected) [data-cotizacion-elegir]:visible').first();
+        if (await otra.count() > 0) {
+            await otra.focus();
+            await page.keyboard.press('Enter');
+            await expect(elegidas).toHaveCount(1);
+            // El foco sigue en el botón, que ahora dice que está elegida.
+            await expect(elegidas.locator('[data-cotizacion-elegir]')).toBeFocused();
+            await expect(elegidas.locator('[data-cotizacion-elegir]')).toHaveAttribute('aria-pressed', 'true');
+            await expect(total).toHaveText(await totalDeLaFila());
         }
-
-        // Click en fila abre el drawer de detalle del plan
-        await expect(page.locator('#modal-plan')).toBeVisible({ timeout: 3_000 });
-        await page.keyboard.press('Escape');
-        await expect(page.locator('#modal-plan')).not.toBeVisible({ timeout: 3_000 });
-
-        // La selección persiste tras cerrar el drawer
-        await expect(page.locator('#cotizacion-resultados-tbody tr.selected')).toHaveCount(1);
     });
 
-    // ─── T5: Agrupación expandible por medio de pago ─────────────────────────
+    // ─── T5: Más planes de una forma de pago ─────────────────────────────────
 
-    test('T5: @config-aislada Agrupación expandible — parent/detail togglean visibilidad', async ({ page }) => {
+    test('T5: @config-aislada «Ver más planes» despliega y pliega los planes de una forma de pago', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
+        await esperarCalculo(page);
 
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-        await page.locator('#cotizacion-resultados-tbody tr').first().waitFor({ state: 'visible', timeout: 5_000 });
-
-        const parent = page.locator('#cotizacion-resultados-tbody tr.parent').first();
-        const hasParent = await parent.count() > 0;
+        const verPlanes = page.locator('[data-cotizacion-ver-planes]').first();
+        const hayPlanes = await verPlanes.count() > 0;
         if (MODO_CONFIG_AISLADA) {
-            expect(hasParent, 'Con E2E_CONFIG_AISLADA=1 el simulador debe mostrar un medio con varios planes (ConfiguracionAisladaE2ESeedRunner.Activar)').toBeTruthy();
+            expect(hayPlanes, 'Con E2E_CONFIG_AISLADA=1 el simulador debe mostrar un medio con varios planes (ConfiguracionAisladaE2ESeedRunner.Activar)').toBeTruthy();
         } else {
-            test.skip(!hasParent, 'Ningún medio con múltiples planes en este entorno');
+            test.skip(!hayPlanes, 'Ningún medio con múltiples planes en este entorno');
         }
 
-        // Por defecto el grupo está expandido (detalles visibles)
-        const gkey = await parent.getAttribute('data-group');
-        const details = page.locator(`#cotizacion-resultados-tbody tr.detail[data-g="${gkey}"]`);
-        expect(await details.count()).toBeGreaterThan(0);
-        await expect(details.first()).toBeVisible();
+        const gkey = await verPlanes.getAttribute('data-cotizacion-ver-planes');
+        const planes = page.locator(`#cotizacion-resultados-tbody tr.detail[data-g="${gkey}"]`);
+        expect(await planes.count()).toBeGreaterThan(0);
 
-        // Colapsar: click en parent oculta los detalles
-        await parent.click();
-        await expect(details.first()).toBeHidden({ timeout: 2_000 });
+        // Nace plegado, salvo que el plan elegido sea uno de los de adentro.
+        if (await verPlanes.getAttribute('aria-expanded') === 'true') await verPlanes.click();
+        await expect(verPlanes).toHaveAttribute('aria-expanded', 'false');
+        await expect(planes.first()).toBeHidden();
 
-        // Expandir de nuevo
-        await parent.click();
-        await expect(details.first()).toBeVisible({ timeout: 2_000 });
+        await verPlanes.click();
+        await expect(verPlanes).toHaveAttribute('aria-expanded', 'true');
+        await expect(planes.first()).toBeVisible();
+        await verPlanes.click();
+        await expect(planes.first()).toBeHidden();
     });
 
     // ─── T6: Descuento por producto (COTIZ-1B) ───────────────────────────────
 
-    test('T6: Descuento por producto — inputs presentes y simulacion funciona', async ({ page }) => {
+    test('T6: Descuento por producto — se carga en % o en $ y el servidor lo aplica', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
 
-        // Descuento por producto en la primera card (COTIZACION-MOCKUP-01): un solo campo con
-        // selector % / $ — "%" es el modo inicial; el campo en pesos existe pero queda oculto
-        // hasta alternar (así ningún valor cargado en el otro modo se pierde).
+        // Un solo campo a la vista con selector % / $: el otro queda oculto, sin perder lo cargado.
         const descPctInput     = page.locator('[data-cotizacion-desc-pct-index="0"]');
         const descImporteInput = page.locator('[data-cotizacion-desc-importe-index="0"]');
         await expect(descPctInput).toBeVisible({ timeout: 3_000 });
@@ -272,219 +240,112 @@ test.describe('Cotización simulador — COTIZ-QA', () => {
         await page.locator('[data-cotizacion-dto-modo="pct"][data-index="0"]').click();
         await expect(descPctInput).toBeVisible({ timeout: 3_000 });
 
+        await esperarCalculo(page);
+        await expect(page.locator('#cotizacion-seg-descuento')).toBeHidden();
         await descPctInput.fill('10');
+        await esperarCalculo(page);
 
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-
-        // Filas siguen apareciendo
-        const rows = page.locator('#cotizacion-resultados-tbody tr');
-        await expect(rows.first()).toBeVisible({ timeout: 5_000 });
-        expect(await rows.count()).toBeGreaterThan(0);
-
-        // El descuento total aplicado por el backend es > 0
-        const descuentoText = await page.locator('#cotizacion-descuento').textContent();
-        expect(descuentoText).not.toMatch(/\$\s*0,00/);
+        await page.getByText('Ver desglose').click();
+        await expect(page.locator('#cotizacion-seg-descuento')).toBeVisible();
+        await expect(page.locator('#cotizacion-descuento')).toHaveText(/−\$\s?[\d.]*[1-9]/);
     });
 
     // ─── T7: Guardar con descuento por producto (COTIZ-QA-2) ─────────────────
 
-    test('T7: Guardar cotización (descuento por producto) — habilita Pasar a venta', async ({ page }) => {
+    test('T7: Guardar cotización (descuento por producto)', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
 
-        const descPctInput = page.locator('[data-cotizacion-desc-pct-index="0"]');
-        await expect(descPctInput).toBeVisible({ timeout: 3_000 });
-        await descPctInput.fill('10');
-
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-        await page.locator('#cotizacion-resultados-tbody tr').first().waitFor({ state: 'visible', timeout: 5_000 });
-
-        // COTIZACION-SIMULAR-GUARDAR-DIRECTO-01: Guardar ya no abre un modal de
-        // confirmación — guarda directo (y encadenaría a Pasar a venta si hubiera
-        // un cliente de sistema seleccionado, que este flujo no selecciona).
-        const guardarBtn = page.locator('#cotizacion-guardar');
-        await expect(guardarBtn).toBeEnabled({ timeout: 5_000 });
-        await guardarBtn.click();
-
-        // Tras guardar, la acción se transforma en "Pasar a venta"
-        await expect(page.locator('#cotizacion-pasar-venta')).toBeVisible({ timeout: 20_000 });
-        await expect(page.locator('#cotizacion-acciones-pre')).toBeHidden();
-        await expect(page.locator('#cotizacion-ver-guardada')).toHaveAttribute('href', /\/Cotizacion\/Detalles\/\d+/);
+        await page.locator('[data-cotizacion-desc-pct-index="0"]').fill('10');
+        await esperarCalculo(page);
+        await guardarCotizacion(page);
     });
 
     // ─── T8: Guardar con descuento general (COTIZ-QA-2) ──────────────────────
 
-    test('T8: Guardar cotización (descuento general) — habilita Pasar a venta', async ({ page }) => {
+    test('T8: Guardar cotización (descuento general)', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
         await gotoCotizacion(page);
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
 
-        await page.evaluate(() => { document.getElementById('cotizacion-condiciones').open = true; });
-        const descGralPct = page.locator('#cotizacion-descuento-gral-pct');
-        await expect(descGralPct).toBeVisible({ timeout: 3_000 });
-        await descGralPct.fill('5');
-
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-        await page.locator('#cotizacion-resultados-tbody tr').first().waitFor({ state: 'visible', timeout: 5_000 });
-
-        const guardarBtn = page.locator('#cotizacion-guardar');
-        await expect(guardarBtn).toBeEnabled({ timeout: 5_000 });
-        await guardarBtn.click();
-
-        // Tras guardar, la acción se transforma en "Pasar a venta"
-        await expect(page.locator('#cotizacion-pasar-venta')).toBeVisible({ timeout: 20_000 });
-        await expect(page.locator('#cotizacion-acciones-pre')).toBeHidden();
+        const condiciones = page.locator('#cotizacion-condiciones');
+        await condiciones.locator('summary').click();
+        await page.locator('#cotizacion-descuento-gral-pct').fill('5');
+        // Cerrado, «Más opciones» dice qué tiene cargado.
+        await condiciones.locator('summary').click();
+        await expect(condiciones.locator('summary')).toContainText('Descuento 5');
+        await esperarCalculo(page);
+        await guardarCotizacion(page);
     });
 
-    // ─── T4: Mobile 390px sin scroll horizontal de página ─────────────────────
+    // ─── T4: 390 px sin scroll horizontal ────────────────────────────────────
 
     test('T4: Mobile 390px — sin scroll horizontal de página', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_MOBILE);
         await gotoCotizacion(page);
+        if (await agregarProductoSimulador(page)) await esperarCalculo(page);
 
-        const added = await agregarProductoSimulador(page);
-
-        if (added) {
-            await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-            await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-
-            // Hay filas en mobile — COTIZACION-SIMULAR-REDESIGN-VISUAL-CIERRE-01:
-            // la tabla ya no scrollea horizontal, reflow a filas compactas (ver T9).
-            const rowCount = await page.locator('#cotizacion-resultados-tbody tr').count();
-            expect(rowCount).toBeGreaterThan(0);
-        }
-
-        // Sin scroll horizontal a nivel de página (el scroll de la tabla es interno)
-        const noOverflow = await noHorizontalOverflow(page);
-        expect(noOverflow, 'Scroll horizontal de página detectado en mobile 390px').toBeTruthy();
+        expect(await noHorizontalOverflow(page), 'Scroll horizontal de página detectado en mobile 390px').toBeTruthy();
     });
 
-    // ─── T9: Mobile 390px — orden del flujo + comparador compacto ───────────────
-    //
-    // COTIZACION-WORKSTATION-01 (§27 del pedido de rework visual): este test protegía
-    // el orden inverso de COTIZACION-SIMULAR-REDESIGN-VISUAL-CIERRE-01 (Resultados
-    // primero, Productos/Configuración colapsados detrás de un toggle). El usuario fijó
-    // explícitamente el orden del flujo en mobile — Productos → Cliente/Condiciones →
-    // Totales+Simular → Resultados → Selección/Continuar — así que ese contrato se
-    // reemplaza por el nuevo, y los toggles (#cotizacion-productos-toggle /
-    // #cotizacion-config-toggle) se retiraron del parcial junto con su handler: con
-    // Productos ya primero no hay nada que plegar para llegar al comparador.
-    test('T9: Mobile 390px — orden del flujo, comparador compacto y cierre accesible', async ({ page }) => {
+    // ─── T9: 390 px ──────────────────────────────────────────────────────────
+
+    test('T9: Mobile 390px — orden de las zonas, acciones a la vista y formas de pago sin desborde', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_MOBILE);
         await gotoCotizacion(page);
 
-        // El orden visual de las 4 zonas es el orden del flujo comercial, y coincide
-        // con el orden del DOM (mismo markup que desktop/tablet, sin duplicar nodos:
-        // en desktop el grid las recoloca en 2 columnas + 2 filas).
-        const y = async (zona) => (await page.locator(`[data-zone="${zona}"]`).boundingBox()).y;
+        // Productos → cliente y entrega → formas de pago, que es el orden de la venta y también el del DOM.
+        const y = async (zona) => (await page.locator(`[data-zone="${zona}"]`).boundingBox())?.y ?? NaN;
         const productosY  = await y('productos');
         const configY     = await y('config');
-        const totalesY    = await y('totales');
         const resultadosY = await y('resultados');
         expect(productosY).toBeLessThan(configY);
-        expect(configY).toBeLessThan(totalesY);
-        expect(totalesY).toBeLessThan(resultadosY);
-
-        // Sin toggles: Productos y Configuración están accesibles de entrada.
-        await expect(page.locator('#cotizacion-productos-toggle')).toHaveCount(0);
-        await expect(page.locator('#cotizacion-config-toggle')).toHaveCount(0);
+        expect(configY).toBeLessThan(resultadosY);
         await expect(page.locator('#cotizacion-producto-buscar')).toBeVisible();
         await expect(page.locator('#cotizacion-cliente-buscar')).toBeVisible();
 
-        // El CTA contextual vive junto a la franja de Totales y es el único primario
-        // antes de simular; el cierre (Guardar/Continuar) ya existe, con Continuar
-        // deshabilitado mientras no haya una opción elegida.
-        await expect(page.locator('#cotizacion-simular')).toBeAttached();
-        await expect(page.locator('[data-simular-label]')).toHaveText('Simular cotización');
-        await expect(page.locator('#cotizacion-guardar')).toBeVisible();
-        await expect(page.locator('#cotizacion-continuar')).toBeDisabled();
-
         const added = await agregarProductoSimulador(page);
         test.skip(!added, 'Sin productos disponibles en el entorno de prueba');
+        const cantidad = page.locator('[data-cotizacion-cantidad-index="0"]');
+        await cantidad.fill('2');
 
-        // Editar cantidad del producto agregado (input real dentro del carrito).
-        const cantidadInput = page.locator('[data-cotizacion-cantidad-index="0"]');
-        await expect(cantidadInput).toBeVisible({ timeout: 3_000 });
-        await cantidadInput.fill('2');
-        await cantidadInput.dispatchEvent('input');
-
-        // Seleccionar cliente (best-effort: puede no haber clientes cargados en el
-        // entorno de prueba, no bloquea el resto del test).
-        const clienteInput = page.locator('#cotizacion-cliente-buscar');
-        await clienteInput.fill('a');
+        // Seleccionar cliente (best-effort: puede no haber clientes cargados en el entorno de prueba, no bloquea el resto del test).
+        await page.locator('#cotizacion-cliente-buscar').fill('an');
         await page.waitForTimeout(600);
         const clienteBtn = page.locator('#cotizacion-clientes-dropdown button').first();
         if (await clienteBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
             await clienteBtn.click();
+            await expect(page.locator('#cotizacion-cliente-seleccionado')).toBeVisible();
         }
+        await esperarCalculo(page);
 
-        // El estado pending (setQuoteState) ya está cubierto en desktop por T6/T7/T8
-        // con el mismo cableado — acá se valida el flujo Simular → Guardar en mobile.
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await page.locator('#cotizacion-resultados').waitFor({ state: 'visible', timeout: 15_000 });
-        await page.locator('#cotizacion-resultados-tbody tr').first().waitFor({ state: 'visible', timeout: 5_000 });
-
-        // Sin scroll horizontal de página NI de la tabla interna (antes desbordaba
-        // ~266px — reflow a filas compactas en vez de columnas de tabla).
+        // La tabla se lee como tarjetas: ni la página ni ella se desplazan de costado.
         expect(await noHorizontalOverflow(page)).toBeTruthy();
         const tablaOverflow = await page.evaluate(() => {
             const el = document.getElementById('cotizacion-resultados');
-            return el.scrollWidth - el.clientWidth;
+            return el ? el.scrollWidth - el.clientWidth : 0;
         });
         expect(tablaOverflow).toBeLessThanOrEqual(2);
 
-        // Abrir/cerrar un grupo expandible (Tarjeta de crédito o Crédito personal,
-        // el que exista en este entorno) sigue funcionando sin cambios de JS.
-        const parent = page.locator('#cotizacion-resultados-tbody tr.parent').first();
-        if (await parent.count() > 0) {
-            const gkey = await parent.getAttribute('data-group');
-            const details = page.locator(`#cotizacion-resultados-tbody tr.detail[data-g="${gkey}"]`);
-            await expect(details.first()).toBeVisible();
-            await parent.click();
-            await expect(details.first()).toBeHidden({ timeout: 2_000 });
-            await parent.click();
-            await expect(details.first()).toBeVisible({ timeout: 2_000 });
+        // El total y las dos acciones quedan fijas abajo, en cualquier punto de la pantalla.
+        for (const destino of ['#cotizacion-producto-buscar', '#cotizacion-medios']) {
+            await page.locator(destino).scrollIntoViewIfNeeded();
+            await expect(page.locator('#cotizacion-seleccion-total-a-cobrar')).toBeInViewport();
+            await expect(page.locator('#cotizacion-continuar')).toBeInViewport({ ratio: 1 });
         }
 
-        // "Elegir" selecciona sin abrir el drawer (§15: elegir y explorar el detalle
-        // son intenciones distintas); tocar el resto de la fila sí abre el detalle,
-        // que es donde vive el Recargo, oculto de la fila compacta en mobile.
-        const elegirBtn = page.locator('#cotizacion-resultados-tbody [data-cotizacion-elegir]').first();
-        if (await elegirBtn.count() > 0) {
-            await elegirBtn.click();
-            await expect(page.locator('#modal-plan')).not.toBeVisible();
+        const elegir = page.locator('#cotizacion-resultados-tbody tr:not(.selected) [data-cotizacion-elegir]:visible').first();
+        if (await elegir.count() > 0) {
+            await elegir.click();
+            await expect(page.locator('#modal-plan')).toBeHidden();
             await expect(page.locator('#cotizacion-resultados-tbody tr.selected')).toHaveCount(1);
-            await expect(page.locator('#cotizacion-seleccion-resumen')).toContainText('Opción seleccionada', { ignoreCase: true });
-            await expect(page.locator('#cotizacion-continuar')).toBeEnabled();
+            await expect(page.locator('#cotizacion-seleccion-resumen')).toContainText(/1 pago|cuotas de/);
         }
 
-        const selectable = page.locator('#cotizacion-resultados-tbody tr[data-cotizacion-opcion-key]').first();
-        if (await selectable.count() > 0) {
-            await selectable.click();
-            await expect(page.locator('#modal-plan')).toBeVisible({ timeout: 3_000 });
-            await page.keyboard.press('Escape');
-            await expect(page.locator('#modal-plan')).not.toBeVisible({ timeout: 3_000 });
-        }
-
-        // COTIZACION-WORKSTATION-01 (§10/§16): "Guardar cotización" es ahora la acción
-        // secundaria y SÓLO persiste — deja la UI en el estado post-guardado, donde
-        // "Pasar a venta" queda disponible. La conversión encadenada vive en la acción
-        // primaria "Continuar con esta opción", que no se ejercita acá (este flujo no
-        // tiene garantizado un cliente de sistema, requisito real de la conversión).
-        const guardarBtn = page.locator('#cotizacion-guardar');
-        await expect(guardarBtn).toBeVisible();
-        if (await guardarBtn.isEnabled()) {
-            await guardarBtn.click();
-            await expect(page.locator('#cotizacion-pasar-venta')).toBeVisible({ timeout: 20_000 });
-            await expect(page.locator('#cotizacion-acciones-pre')).toBeHidden();
-        }
+        await guardarCotizacion(page);
+        expect(await noHorizontalOverflow(page)).toBeTruthy();
     });
 });
