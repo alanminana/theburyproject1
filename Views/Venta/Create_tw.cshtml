@@ -9,8 +9,7 @@
 
 @if (conErrores)
 {
-    <div id="venta-create-page" class="mx-auto flex min-h-[calc(100dvh-5rem)] w-full flex-col px-4 py-4 sm:px-6 lg:px-8"
-         data-paso-activo="cotizar">
+    <div id="venta-create-page">
         <partial name="_VentaWizardForm" model="Model" />
         <partial name="_ConfirmacionImportes" model="Model" />
     </div>
@@ -30,12 +29,14 @@ else
 @section Styles {
     @if (conErrores)
     {
-        <partial name="_VentaModuleStyles" />
-        <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
-        @* Peina el configurador de crédito embebido en el formulario por pasos. *@
+        @* Las mismas hojas que Edit_tw. *@
         <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
+        <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
     }
-    <link rel="stylesheet" href="~/css/cotizacion-simulador.css" asp-append-version="true" />
+    else
+    {
+        <link rel="stylesheet" href="~/css/cotizacion-simulador.css" asp-append-version="true" />
+    }
 }
 
 @section Scripts {
@@ -61,6 +62,9 @@ else
         <script src="~/js/configurar-venta-credito.js" asp-append-version="true"></script>
         <script src="~/js/venta-credito-embebido.js" asp-append-version="true"></script>
     }
-    <script src="~/js/cotizacion-simulador-ui.js" asp-append-version="true"></script>
-    <script src="~/js/cotizacion-simulador.js" asp-append-version="true"></script>
+    else
+    {
+        <script src="~/js/cotizacion-simulador-ui.js" asp-append-version="true"></script>
+        <script src="~/js/cotizacion-simulador.js" asp-append-version="true"></script>
+    }
 }

@@ -1,169 +1,54 @@
 @model VentaViewModel
+@* Existe la acción, pero ninguna pantalla lleva acá: se llega por dirección directa. *@
 @{
     ViewData["Title"] = $"Eliminar {Model.Numero}";
-
-    string tipoPagoDisplay = Model.TipoPago switch
-    {
-        TipoPago.Efectivo        => "Efectivo",
-        TipoPago.Transferencia   => "Transferencia",
-        TipoPago.TarjetaDebito   => "Tarjeta Débito",
-        TipoPago.TarjetaCredito  => "Tarjeta Crédito",
-        TipoPago.Cheque          => "Cheque",
-        TipoPago.CreditoPersonal => "Crédito Personal",
-        TipoPago.MercadoPago     => "Mercado Pago",
-        TipoPago.CuentaCorriente => "Cuenta Corriente",
-        TipoPago.NotaCredito => "Nota de crédito",
-        _                        => Model.TipoPago.ToString()
-    };
 }
 
-<div class="venta-aux-page vs-page">
-
-    <header class="vs-header">
-        <a asp-action="Details" asp-route-id="@Model.Id" class="vs-back" aria-label="Volver al detalle de la venta">
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-        </a>
-        <div class="vs-header__text">
-            <p class="vs-eyebrow vs-eyebrow--danger">Zona de riesgo</p>
-            <div class="vs-title-row">
-                <h1 class="vs-title">Eliminar venta</h1>
-                <span class="vs-status">@Model.EstadoDisplay</span>
-            </div>
-            <p class="vs-subtitle">Revisá la información antes de confirmar. Solo se pueden eliminar ventas en estado Cotización o Presupuesto.</p>
-        </div>
-    </header>
-
+<div class="erp-legible venta-detalle venta-detalle--angosto">
     @if (TempData["Error"] is string errorMsg)
     {
-        <div class="vs-notice vs-notice--danger" role="alert">
+        <div class="alert-erp alert-erp-error" role="alert">
             <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <p>@errorMsg</p>
         </div>
     }
 
-    <div class="vs-layout">
-        <div class="vs-main">
-
-            <section class="vs-card" aria-labelledby="vs-resumen-titulo">
-                <div class="vs-card__head">
-                    <h2 id="vs-resumen-titulo" class="vs-card__title">
-                        <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                        Resumen de la venta
-                    </h2>
-                    <span class="vs-mono vs-card__hint">@Model.Numero</span>
-                </div>
-                <div class="vs-hero">
-                    <div>
-                        <p class="vs-hero__label">Total</p>
-                        <p class="vs-hero__value vs-hero__value--danger">@Model.Total.ToString("C2")</p>
-                    </div>
-                    <dl class="vs-facts">
-                        <div>
-                            <dt>Forma de pago</dt>
-                            <dd>@tipoPagoDisplay</dd>
-                        </div>
-                        <div>
-                            <dt>Ítems</dt>
-                            <dd>@(Model.Detalles?.Count ?? 0)</dd>
-                        </div>
-                    </dl>
-                </div>
-                <div class="vs-card__body">
-                    <dl class="vs-facts">
-                        <div>
-                            <dt>Cliente</dt>
-                            <dd>
-                                @Model.ClienteNombre
-                                @if (!string.IsNullOrWhiteSpace(Model.ClienteDocumento))
-                                {
-                                    <small>@Model.ClienteDocumento</small>
-                                }
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Fecha</dt>
-                            <dd>@Model.FechaVenta.ToString(Model.FechaVenta.TimeOfDay == TimeSpan.Zero ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm")</dd>
-                        </div>
-                        @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
-                        {
-                            <div class="vs-facts__wide">
-                                <dt>Observaciones</dt>
-                                <dd class="vs-preline">@Model.Observaciones</dd>
-                            </div>
-                        }
-                    </dl>
-
-                    @if (Model.Detalles != null && Model.Detalles.Any())
-                    {
-                        <div>
-                            <h3 class="vs-section-label">Productos que se eliminan</h3>
-                            <ul class="vs-lines">
-                                @foreach (var d in Model.Detalles)
-                                {
-                                    <li>
-                                        <span class="vs-lines__name">@(d.ProductoNombre ?? "Producto")</span>
-                                        <span class="vs-lines__amount">x @d.Cantidad</span>
-                                    </li>
-                                }
-                            </ul>
-                        </div>
-                    }
-                </div>
-            </section>
+    <section class="erp-seccion venta-detalle__plegable" aria-labelledby="eliminar-titulo">
+        <div class="venta-detalle__cabecera">
+            <a asp-action="Details" asp-route-id="@Model.Id" class="venta-detalle__volver">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver al detalle</span>
+            </a>
+            <h1 id="eliminar-titulo" class="erp-encabezado__titulo">Eliminar la venta <span class="whitespace-nowrap">@Model.Numero</span></h1>
         </div>
 
-        <aside class="vs-aside">
-            <div class="vs-card">
-                <div class="vs-card__head">
-                    <h2 id="vs-decision-titulo" class="vs-card__title">Antes de confirmar</h2>
-                </div>
-                <div class="vs-card__body">
-                    @* El POST exige ventas.delete; sin el permiso no se ofrece una confirmación que terminaría en acceso denegado. *@
-                    @if (User.TienePermiso("ventas", "delete"))
-                    {
-                    <div class="vs-notice vs-notice--danger">
-                        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-                        <div>
-                            <p class="vs-notice__title">¿Confirmás la eliminación de esta venta?</p>
-                            <p>La venta y sus ítems se eliminarán permanentemente del sistema. Esta operación no se puede deshacer.</p>
-                        </div>
-                    </div>
-                    <ul class="vs-effects">
-                        <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>La venta dejará de aparecer en el listado operativo.</span></li>
-                        <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Los ítems asociados también se eliminarán.</span></li>
-                        <li><span class="material-symbols-outlined" aria-hidden="true">info</span><span>Solo es posible eliminar ventas en Cotización o Presupuesto.</span></li>
-                    </ul>
-                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="vs-form" aria-labelledby="vs-decision-titulo">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" asp-for="Id" />
+        <dl class="erp-datos erp-datos--renglones">
+            <div><dt>Cliente</dt><dd>@Model.ClienteNombre</dd></div>
+            <div><dt>Fecha</dt><dd>@Model.FechaVenta.ToString("dd/MM/yyyy")</dd></div>
+            <div><dt>Forma de pago</dt><dd>@VentaEstadoUi.FormaDePago(Model.TipoPago)</dd></div>
+            @foreach (var d in Model.Detalles ?? [])
+            {
+                <div><dt>@(d.ProductoNombre ?? "Producto")</dt><dd>@d.Cantidad</dd></div>
+            }
+            <div><dt>Total</dt><dd>@Model.Total.ToString("C2")</dd></div>
+        </dl>
 
-                        <div class="vs-actions">
-                        <button type="submit" class="btn-erp-danger">
-                            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                            Confirmar eliminación
-                        </button>
-                        <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-ghost">Volver al detalle</a>
-                        </div>
-                    </form>
-                    }
-                    else
-                    {
-                        <p role="status">No tenés permiso para eliminar ventas.</p>
-                        <div class="vs-actions">
-                            <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-ghost">Volver al detalle</a>
-                        </div>
-                    }
-                </div>
-            </div>
-        </aside>
-    </div>
+        @* El POST exige ventas.delete; sin el permiso no se ofrece una confirmación que terminaría en acceso denegado. *@
+        @if (User.TienePermiso("ventas", "delete"))
+        {
+            <p>Se borran la venta y sus productos. No se puede deshacer.</p>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" data-prevent-double-submit>
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+                <button type="submit" class="btn-erp-danger">Eliminar venta</button>
+            </form>
+        }
+        else
+        {
+            <p role="status">No tenés permiso para eliminar ventas.</p>
+        }
+    </section>
 </div>
 
 @section Styles {
-    <partial name="_VentaModuleStyles" />
-    <link rel="stylesheet" href="~/css/venta-secundarias.css" asp-append-version="true" />
-}
-
-@section Scripts {
-    <script src="~/js/venta-submit-guard.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
 }

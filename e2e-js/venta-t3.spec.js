@@ -3,7 +3,7 @@
  * Decisiones y pantallas secundarias de Venta (Cancelar, Cambiar el envío, Eliminar, Facturar, Confirmación): contratos de envío.
  *
  * Sin app ni base: el markup de cada formulario se extrae de la vista real y corre con el JS real
- * (venta-submit-guard.js, details-venta.js, shared-ui.js) bajo CSP estricta. Cada POST se cuenta con
+ * (details-venta.js, shared-ui.js) bajo CSP estricta. Cada POST se cuenta con
  * page.route y se responde 204: el documento no cambia, igual que mientras el servidor no respondió.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js venta-t3
@@ -168,9 +168,9 @@ test.describe('Cambiar el estado del envío', () => {
 
 test('Eliminar venta: el doble clic envía un solo POST', async ({ page }) => {
     const cuerpo = formulario('Delete_tw.cshtml', /<form asp-action="Delete"/, '/Venta/Delete/1');
-    const { envios, errores } = await montar(page, cuerpo, ['venta-submit-guard.js']);
+    const { envios, errores } = await montar(page, cuerpo, ['shared-ui.js']);
 
-    await dobleClic(page.getByRole('button', { name: /Confirmar eliminación/ }));
+    await dobleClic(page.getByRole('button', { name: 'Eliminar venta' }));
     await asentar(page);
 
     expect(envios).toHaveLength(1);
