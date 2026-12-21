@@ -3944,3 +3944,35 @@ fórmulas, reglas, permisos ni restricciones):
 - Las cuotas en dólares muestran primero la primera cuota y el total, con su equivalente de hoy.
 - **Sin aplicar:** la misma regla en Nueva venta y el cotizador (total en dólares como importe principal, y «Moneda de la venta» fuera de «Más
   opciones»). Queda a decisión del propietario.
+
+## Venta / Rediseño UX/UI, entrega 2 (2026-12-21)
+
+**Pedido del propietario:** la misma lectura cómoda de la entrega 1 en cotizaciones guardadas, devoluciones, garantías, notas de crédito y
+contrato de la venta. Sin migraciones, dependencias ni cambios de fórmulas, reglas, permisos o restricciones.
+
+**Cambios de pantalla:**
+- **Cotizaciones guardadas**: filtros rápidos con contador (vigentes, por vencer, vencidas, pasadas a venta, canceladas), columna «Vence»,
+  orden por encabezado y columnas configurables. «Por vencer» son tres días: es un criterio de presentación.
+- **Detalle de la cotización**: un solo total y «Pasar a venta» como acción principal; PDF, imprimir, presupuesto y cancelar en «Más
+  acciones». Al pasar a venta se muestra solo lo que cambió; los importes y la conversión siguen siendo del servidor.
+- **Devoluciones**: dos pestañas (Devoluciones y Garantías) con un solo juego de contadores que filtra, el próximo paso de cada una en
+  palabras, fecha y búsqueda en vivo. Salieron «Radar operativo», «Motivos frecuentes» y la columna «Impacto» (sigue en la planilla).
+- **Detalle de la devolución**: una acción principal por estado; motivos y confirmaciones en `<dialog>`; si caja, crédito o forma de cobro
+  impiden seguir, se dice antes. «RMA» se lee «Reclamo al proveedor» (la numeración no cambia).
+- **Devolver productos** (desde la venta): panel lateral en orden, qué devuelve, cómo se resuelve y por qué, con el importe y el botón siempre
+  a la vista. Al terminar ofrece «Ver la devolución». Se retiró la casilla «Egreso de caja»: era obligatoria y el servidor ya la decidía.
+- **Notas de crédito**: el saldo disponible manda; las vencidas van con las anteriores y no suman.
+- **Contrato del crédito**: página normal con un bloque de estado, qué falta y una acción principal. Antes, diálogo a pantalla completa.
+
+**Un solo listado.** `erp-listado.css` y `erp-listado.js` sirven a Ventas, Cotizaciones y Devoluciones; el detalle de cotizaciones y el de
+devoluciones usan `venta-detalle.css`. Se retiraron `devolucion-index.js`, `devolucion-detalles.js`, `devolucion-module.js` y los estilos sin
+uso del modal viejo, del estado de cotización y del diálogo del contrato.
+
+**Defectos corregidos:**
+- Una columna ocultada reaparecía al recargar (Ventas e Inventario): Razor escribía vacío el atributo que marca las fijas.
+- En Garantías, el contador, el filtro y la etiqueta de «Por vencer» usaban criterios distintos. Los tres usan ahora el día comercial, que el
+  filtro ya usaba.
+- Una devolución aprobada con reembolso de una venta no cobrada por caja quedaba sin salida en pantalla: ahora ofrece «Rechazar», que el
+  servidor ya permitía.
+- Guardar una venta que no es a crédito, pero arrastra un crédito ya confirmado o con cobros, se rechazaba como si cambiara la forma de pago
+  (efecto de la regla de liberación de la entrega 1). Ahora se guarda y ese crédito no se toca (`ArrastraCreditoLiberableAsync`).

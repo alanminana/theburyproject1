@@ -103,7 +103,7 @@ centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocu
   Solo en la tabla de escritorio: la tarjeta angosta conserva su composición. El ancho elegido es un mínimo (nunca recorta un importe).
   Mover y cambiar el ancho tienen alternativa con botones (no solo arrastre). La preferencia es del navegador, por usuario, con clave
   versionada; las columnas de datos sensibles se filtran por permiso en el servidor, no se ocultan en el cliente. Componente compartido:
-  `erp-tabla-columnas.js` (Inventario › Productos y Ventas).
+  `erp-tabla-columnas.js` (Inventario › Productos, Ventas, Cotizaciones y Devoluciones).
 - Pantalla nueva o rediseñada: escala de lectura cómoda (`erp-legible`, catálogo §3). Texto de 16 px (15 en tablas, 13 como piso en
   pastillas y encabezados), contraste 7:1, controles de 40 px (44 los principales), sin mayúsculas sostenidas.
 
@@ -376,7 +376,7 @@ navegador real. No hacer push sin autorización explícita.
 |---|---|
 | Global / `_Layout` (`Views/Shared/_Layout.cshtml`) | `main` único, skip link, sidebar, header, permisos por sección, modales globales |
 | Catálogo / Inventario (`Views/Catalogo/Index_tw.cshtml`) | patrón de header sin hero (§4): título solo en la barra global, acciones primarias integradas a la cabecera del card de tabs/contenido |
-| Venta / Index (`Views/Venta/Index_tw.cshtml`, `_VentasResultados`, `ventas-index.css`, `venta-index.js`) | listado de lectura cómoda: filtros rápidos con contador, búsqueda y orden server-rendered, columnas configurables, una acción a la vista y el resto en «Más», tarjetas en el teléfono |
+| Venta / Index (`Views/Venta/Index_tw.cshtml`, `_VentasResultados`, `erp-listado.css`, `erp-listado.js`) | listado de lectura cómoda: filtros rápidos con contador, búsqueda y orden server-rendered, columnas configurables, una acción a la vista y el resto en «Más», tarjetas en el teléfono |
 | Venta / Details y Completar venta (`Details_tw`, `_VentaWizardForm`) | `erp-legible`: una acción principal por estado, secciones plegables con su resumen, decisiones en `<dialog>`, pasos con «Volver» y «Continuar» fijos |
 
 No asumir que toda pantalla nueva debe copiar literalmente `Venta/Index`; debe seguir
