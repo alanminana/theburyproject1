@@ -1,0 +1,190 @@
+@model ConfiguracionMonedaViewModel
+@* Todas las cotizaciones registradas, con columnas configurables, y las últimas consultas a la fuente plegadas. *@
+@{
+    var historial = Model.Historial!;
+    ColumnaTabla[] columnas =
+    [
+        new("fecha", "Fecha del dato", null, false, true, true, Protegida: true),
+        new("serie", "Dólar", null, false, true, true),
+        new("compra", "Compra", null, true, true, true, Protegida: true),
+        new("venta", "Venta", null, true, true, true),
+        new("origen", "Origen", null, false, true, true),
+        new("detalle", "Detalle", null, false, true, true),
+        new("registrada", "Registrada", null, false, false, false),
+        new("usuario", "Quién", null, false, false, false)
+    ];
+    string Vigencia(TheBuryProject.Models.Entities.DolarCotizacion fila) => fila switch
+    {
+        { ManualFinalizadaUtc: { } finalizada } => $"Quitado el {DolarHoyUi.FechaHora(finalizada)} por {fila.ManualFinalizadaPor}",
+        { ManualHastaUtc: { } hasta } => $"Hasta el {DolarHoyUi.FechaHora(hasta)}",
+        _ => "Hasta que alguien lo quite"
+    };
+    (string Clase, string Texto) Resultado(TheBuryProject.Models.Entities.DolarActualizacionIntento intento) => intento switch
+    {
+        { ConfirmadoUtc: not null } => ("badge-erp-success", "Aceptado"),
+        { Resultado: ResultadoActualizacionDolar.Exitosa } => ("badge-erp-success", "Valor nuevo"),
+        { Resultado: ResultadoActualizacionDolar.SinCambios } => ("badge-erp-neutral", "Sin cambios"),
+        { Resultado: ResultadoActualizacionDolar.Rechazada } => ("badge-erp-warning", "No aceptado"),
+        _ => ("badge-erp-danger", "Falló")
+    };
+}
+
+<section class="erp-seccion dolar-historial" id="historial" aria-label="Cotizaciones registradas">
+    <div class="dolar-cabeza">
+        <nav class="erp-filtros-rapidos" aria-label="Qué dólar ver">
+            @foreach (var (tipo, texto) in new (TipoDolar?, string)[] { (null, "Todas"), (TipoDolar.Oficial, "Oficial"), (TipoDolar.Blue, "Blue") })
+            {
+                <a asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHistorial" asp-route-tipo="@tipo"
+                   aria-current="@(Model.FiltroTipo == tipo ? "true" : null)">@texto</a>
+            }
+        </nav>
+        @if (historial.Total > 0)
+        {
+            <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="dolar-columnas" data-columnas-abrir hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
+                Columnas
+            </button>
+        }
+    </div>
+
+    @if (historial.Total == 0)
+    {
+        <div class="erp-vacio">
+            <p class="erp-vacio__titulo">Todavía no hay cotizaciones registradas</p>
+            <a class="btn-erp-secondary no-underline" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHoy">Ir a Dólar de hoy</a>
+        </div>
+    }
+    else
+    {
+        <div class="dolar-tabla-region" role="region" aria-label="Historial de cotizaciones" tabindex="0">
+            <table class="erp-tabla dolar-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        @foreach (var c in columnas)
+                        {
+                            <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, null, null, c.Numerica ? "erp-tabla__num" : null)' />
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in historial.Cotizaciones)
+                    {
+                        var esManual = fila.Origen == OrigenCotizacionDolar.Manual;
+                        <tr>
+                            @foreach (var c in columnas)
+                            {
+                                <td data-col="@c.Clave" class="@(c.Numerica ? "erp-tabla__num" : null)" @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+                                    @switch (c.Clave)
+                                    {
+                                        case "fecha":
+                                            @DolarHoyUi.FechaHora(fila.FechaDatoUtc)
+                                            break;
+                                        case "serie":
+                                            @(fila.Tipo == TipoDolar.Blue ? "Blue" : "Oficial")
+                                            break;
+                                        case "compra":
+                                            @DolarHoyUi.Pesos(fila.Compra)
+                                            break;
+                                        case "venta":
+                                            @DolarHoyUi.Pesos(fila.Venta)
+                                            break;
+                                        case "origen":
+                                            @(esManual ? "A mano" : DolarHoyUi.Fuente(fila.Fuente))
+                                            break;
+                                        case "detalle":
+                                            if (fila.Motivo is not null)
+                                            {
+                                                <span class="dolar-motivo">@fila.Motivo</span>
+                                            }
+                                            if (esManual)
+                                            {
+                                                <span class="dolar-nota">@Vigencia(fila)</span>
+                                            }
+                                            break;
+                                        case "registrada":
+                                            @DolarHoyUi.FechaHora(fila.RegistradaUtc)
+                                            break;
+                                        case "usuario":
+                                            @fila.CreatedBy
+                                            break;
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (historial.TotalPaginas > 1)
+        {
+            <nav class="dolar-paginas" aria-label="Páginas del historial">
+                @if (historial.Pagina > 1)
+                {
+                    <a class="btn-erp-secondary no-underline" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHistorial"
+                       asp-route-tipo="@Model.FiltroTipo" asp-route-pagina="@(historial.Pagina - 1)">Más nuevas</a>
+                }
+                <span>Página @historial.Pagina de @historial.TotalPaginas</span>
+                @if (historial.Pagina < historial.TotalPaginas)
+                {
+                    <a class="btn-erp-secondary no-underline" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHistorial"
+                       asp-route-tipo="@Model.FiltroTipo" asp-route-pagina="@(historial.Pagina + 1)">Más viejas</a>
+                }
+            </nav>
+        }
+    }
+</section>
+
+<details class="erp-seccion" data-moneda-consultas data-ayuda-ancla="moneda-consultas">
+    <summary>
+        Consultas a la fuente
+        <span class="erp-seccion__resumen">@(Model.Intentos is [var ultima, ..]
+            ? $"Última: {DolarHoyUi.FechaHora(ultima.FechaUtc)}, {Resultado(ultima).Texto.ToLowerInvariant()}"
+            : "Todavía ninguna")</span>
+    </summary>
+    <div class="erp-seccion__cuerpo">
+        @if (Model.Intentos.Count == 0)
+        {
+            <p>Todavía no se consultó ninguna fuente.</p>
+        }
+        else
+        {
+            <table class="erp-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">Fecha</th>
+                        <th scope="col" data-card="half">Resultado</th>
+                        <th scope="col" data-card="half">Fuente</th>
+                        <th scope="col">Quién</th>
+                        <th scope="col">Detalle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var intento in Model.Intentos)
+                    {
+                        var resultado = Resultado(intento);
+                        <tr>
+                            <td>@DolarHoyUi.FechaHora(intento.FechaUtc)</td>
+                            <td><span class="badge-erp @resultado.Clase">@resultado.Texto</span></td>
+                            <td>@DolarHoyUi.Fuente(intento.Fuente)</td>
+                            <td>@(intento.Disparador == DisparadorActualizacionDolar.Programada ? "Automática" : intento.Usuario)</td>
+                            <td>
+                                <span class="dolar-motivo">@intento.Mensaje</span>
+                                @if (intento.ConfirmadoUtc is { } confirmado)
+                                {
+                                    <span class="dolar-nota">Aceptado el @DolarHoyUi.FechaHora(confirmado) por @intento.ConfirmadoPor</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</details>
+
+@if (historial.Total > 0)
+{
+    <partial name="_TablaColumnasPanel" model='new PanelColumnas("dolar-columnas", "dolar:historial", ".dolar-tabla", columnas,
+        "Elegí cuáles ver, en qué orden y con qué ancho. La fecha y la compra están siempre.")' />
+}

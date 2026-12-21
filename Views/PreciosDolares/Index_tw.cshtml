@@ -17,7 +17,7 @@
 
 <div class="space-y-6">
     <header>
-        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index">Volver a Moneda y cotizaciones</a>
+        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">Volver a Precios en dólares</a>
         <h1 class="moneda-titulo">Precios en dólares</h1>
         <p class="moneda-subtitulo">
             @if (Model.Referencia.Dolarizado)
@@ -122,7 +122,7 @@
                 @foreach (var servicio in Model.Servicios)
                 {
                     var nombre = servicio.Tipo.NombreVisible();
-                    <form asp-action="GuardarServicio" method="post" class="moneda-editor" aria-labelledby="servicio-@servicio.Id" data-moneda-envio-unico>
+                    <form asp-action="GuardarServicio" method="post" class="moneda-editor" aria-labelledby="servicio-@servicio.Id" data-prevent-double-submit>
                         <h3 id="servicio-@servicio.Id" class="text-sm font-semibold text-slate-100">@nombre</h3>
                         <p class="moneda-ayuda">Hoy: @Ars(servicio.Precio) · costo @Ars(servicio.Costo)</p>
                         <input type="hidden" name="Id" value="@servicio.Id" />
@@ -151,7 +151,3 @@
         </section>
     }
 </div>
-
-@section Scripts {
-    <script src="~/js/moneda-cotizaciones.js" asp-append-version="true"></script>
-}

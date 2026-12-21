@@ -54,7 +54,7 @@
     {
         <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="base-titulo">
             <h2 id="base-titulo" class="text-base font-semibold text-slate-100">Precio y costos base</h2>
-            <form asp-action="GuardarProducto" method="post" class="mt-3 space-y-4" aria-labelledby="base-titulo" data-moneda-envio-unico>
+            <form asp-action="GuardarProducto" method="post" class="mt-3 space-y-4" aria-labelledby="base-titulo" data-prevent-double-submit>
                 <input type="hidden" name="Id" value="@producto.Id" />
                 <input type="hidden" name="RowVersion" value="@Version(producto.RowVersion)" />
                 <input type="hidden" name="Token" value="@Model.Referencia.Token" />
@@ -87,7 +87,7 @@
             <div class="moneda-columnas mt-3">
                 @foreach (var fila in Model.Listas)
                 {
-                    <form asp-action="GuardarPrecioLista" method="post" class="moneda-editor" aria-labelledby="lista-@fila.Id" data-moneda-envio-unico>
+                    <form asp-action="GuardarPrecioLista" method="post" class="moneda-editor" aria-labelledby="lista-@fila.Id" data-prevent-double-submit>
                         <h3 id="lista-@fila.Id" class="text-sm font-semibold text-slate-100">@fila.Lista.Nombre</h3>
                         <p class="moneda-ayuda">Hoy: <span class="whitespace-nowrap">@Ars(fila.Precio)</span> · costo <span class="whitespace-nowrap">@Ars(fila.Costo)</span></p>
                         <input type="hidden" name="Id" value="@fila.Id" />
@@ -117,7 +117,3 @@
         </section>
     }
 </div>
-
-@section Scripts {
-    <script src="~/js/moneda-cotizaciones.js" asp-append-version="true"></script>
-}
