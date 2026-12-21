@@ -1202,14 +1202,14 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         {
             var cuotas = cotizacion.CantidadCuotasSeleccionada ?? 1;
             // «De referencia»: el plan definitivo es el de la venta, que se puede cambiar antes de confirmar.
-            var cuotaInfo = $"Plan cotizado, de referencia: {cuotas} {(cuotas == 1 ? "cuota" : "cuotas")}";
+            var cuotaInfo = $"Plan cotizado, de referencia: {(cuotas == 1 ? "un pago" : $"{cuotas} cuotas")}";
             string Importe(decimal pesos) => qUsd is { } q ? $"US$ {PactoVentaUsd.TotalUsd(pesos, q):N2}" : pesos.ToString("C");
             if (cotizacion.ValorCuotaSeleccionada.HasValue)
                 cuotaInfo += $" de {Importe(cotizacion.ValorCuotaSeleccionada.Value)}";
             if (cotizacion.Anticipo > 0m)
                 cuotaInfo += $", anticipo {Importe(cotizacion.Anticipo)}";
             if (qUsd is { } cotizacionPresupuesto)
-                cuotaInfo += $" a $ {cotizacionPresupuesto:N2}";
+                cuotaInfo += $" (dólar a $ {cotizacionPresupuesto:N2})";
             partes.Add(cuotaInfo + ".");
         }
 

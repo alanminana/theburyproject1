@@ -42,11 +42,12 @@ public class VentaWizardNavegacionVisibleContractTests
         var parcial = Read("Views", "Venta", "_VentaWizardForm.cshtml");
         var js = Read("wwwroot", "js", "venta-page-wizard.js");
 
-        Assert.Matches(@"<button type=""button""[^>]*data-wizard-next>Continuar</button>", parcial);
+        Assert.Matches(@"<button type=""button""[^>]*data-wizard-next[^>]*>Continuar</button>", parcial);
         Assert.Single(Regex.Matches(parcial, "data-wizard-next"));
         Assert.DoesNotContain("btnContinuar.textContent", js);
         Assert.Contains("btnContinuar.hidden = enRevisar;", js);
-        Assert.Contains("btnConfirmar.hidden = !enRevisar;", js);
+        // Con un crédito empezado y otra forma de pago no se puede confirmar: el botón no aparece.
+        Assert.Contains("btnConfirmar.hidden = !enRevisar || (puedeConfirmar && cobroTrabadoPorCredito());", js);
     }
 
     [Fact]

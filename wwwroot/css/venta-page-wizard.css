@@ -513,6 +513,7 @@
 
 .venta-cantidad:focus-within {
     border-color: var(--erp-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--erp-primary) 18%, transparent);
 }
 
 .venta-cantidad button {

@@ -231,13 +231,14 @@ public class VentaCrearEditarParidadTests
     {
         var partial = ReadPartial();
 
-        // Completar una venta: con ventas.confirm se confirma (y además se puede guardar sin confirmar); sin él, solo se guarda.
-        Assert.Matches("@if \\(esEdicion && puedeConfirmarVentas\\)\\s*\\{\\s*<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"confirmar\"", partial);
+        // Completar una venta: si se puede cobrar se confirma (y además se puede guardar sin confirmar); si no, solo se guarda.
+        Assert.Contains("var puedeCobrar = puedeConfirmarVentas && tieneTurnoDeCaja && !faltaAutorizar;", partial);
+        Assert.Matches("@if \\(puedeCobrar\\)\\s*\\{\\s*<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"confirmar\"", partial);
         Assert.Matches("id=\"btn-guardar-sin-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"[^>]*>Guardar sin confirmar</button>", partial);
         Assert.Matches("else if \\(esEdicion\\)\\s*\\{\\s*<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"[^>]*>Guardar cambios</button>", partial);
         // Alta devuelta con errores.
         Assert.Matches("name=\"accionConfirmacion\" value=\"confirmar\"[^>]*>Guardar venta</button>", partial);
-        // El estado Cotizacion se muestra «Presupuesto» (VentaEstadoUi) y «Cotizaciones» es otra pantalla: acá siempre es una venta.
+        // El estado Cotizacion se muestra «Por confirmar» (VentaEstadoUi) y «Cotizaciones» es otra pantalla: acá siempre es una venta.
         Assert.Contains("esEdicion ? \"Completar venta\" : \"Nueva venta\"", partial);
     }
 

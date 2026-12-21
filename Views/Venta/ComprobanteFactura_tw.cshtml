@@ -171,6 +171,11 @@
             font-size: 12px;
         }
 
+        h1.muted {
+            margin: 1em 0;
+            font-weight: 400;
+        }
+
         .invoice-box {
             min-width: 220px;
             border: 2px solid #111827;
@@ -415,18 +420,18 @@
     </style>
 </head>
 <body>
-    <div class="actions">
+    <nav class="actions" aria-label="Acciones del comprobante">
         <p>@(Model.Factura.Anulada ? "Esta factura está anulada" : "Factura emitida")</p>
         <a asp-action="Details" asp-route-id="@Model.Venta.Id" class="button button-secondary">Volver a la venta</a>
         <button type="button" class="button" data-action="print">Imprimir</button>
-    </div>
+    </nav>
 
     <main class="page">
         <div class="leyenda-interna" id="leyenda-comprobante-interno" role="note">@leyendaInterna</div>
         <header class="header">
             <div>
                 <div class="brand">The Bury Project</div>
-                <p class="muted">Comprobante interno de venta</p>
+                <h1 class="muted">Comprobante interno de venta</h1>
                 @if (Model.Factura.Anulada)
                 {
                     <span class="badge">Factura anulada</span>
