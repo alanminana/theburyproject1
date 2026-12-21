@@ -1,104 +1,70 @@
-(function () {
+/**
+ * venta-devolucion-modal.js — panel para registrar una devolución desde una venta (_VentaDevolucionModal.cshtml).
+ * Lo abre cualquier [data-open-devolucion-modal] con data-venta-id. El foco, Escape y la vuelta al botón los resuelve <dialog>; cerrar no
+ * borra lo cargado: si se abre de nuevo la misma venta, sigue ahí con los importes al día.
+ */
+(() => {
     'use strict';
 
-    const devolucion = window.TheBury?.DevolucionModule;
-    const modal = document.getElementById('modal-devolucion-venta');
-    if (!modal || !devolucion) return;
+    const panel = document.getElementById('modal-devolucion-venta');
+    if (!panel) return;
 
-    const form = document.getElementById('form-devolucion-venta');
-    const loading = document.getElementById('devolucion-modal-loading');
-    const body = document.getElementById('devolucion-modal-body');
-    const content = modal.querySelector('[data-devolucion-modal-content]');
-    const errorBox = document.getElementById('devolucion-modal-error');
-    const itemsBody = document.getElementById('devolucion-items-body');
-    const submitBtn = document.getElementById('btn-submit-devolucion');
-    const resolucionSelect = document.getElementById('devolucion-tipo-resolucion');
-    const cajaCheckbox = document.getElementById('devolucion-registrar-caja');
-    const helperBox = document.getElementById('devolucion-resolucion-helper');
-    const descripcionInput = document.getElementById('devolucion-descripcion');
-    const totalSeleccionado = document.getElementById('devolucion-total-seleccionado');
-    const inputVentaId = document.getElementById('devolucion-venta-id');
-    const inputClienteId = document.getElementById('devolucion-cliente-id');
-    const summaryNumero = document.getElementById('devolucion-numero-venta');
-    const summaryTipoPago = document.getElementById('devolucion-tipo-pago');
-    const summaryDias = document.getElementById('devolucion-dias-venta');
-    const summaryCliente = document.getElementById('devolucion-cliente-nombre');
-    const summaryFecha = document.getElementById('devolucion-fecha-venta');
-    const summaryTotal = document.getElementById('devolucion-total-venta');
-    const state = devolucion.createState();
+    const { formatCurrency: pesos, escapeHtml: escapar } = window.TheBury;
+    const el = (id) => document.getElementById(id);
+    const form = el('form-devolucion-venta');
+    const errorBox = el('devolucion-modal-error');
+    const cargando = el('devolucion-modal-loading');
+    const cuerpo = el('devolucion-modal-body');
+    const exito = el('devolucion-modal-exito');
+    const lista = el('devolucion-items-body');
+    const motivo = el('devolucion-motivo');
+    const descripcion = el('devolucion-descripcion');
+    const registrar = el('btn-submit-devolucion');
+    const ver = el('devolucion-ver');
+    const estados = JSON.parse(panel.dataset.estadosProducto || '[]');
+    const notaCredito = form.querySelector('input[name="TipoResolucion"][value="0"]');
+    const reembolso = form.querySelector('input[name="TipoResolucion"][value="1"]');
+    const explicacionReembolso = reembolso.closest('label').querySelector('[data-explicacion]');
+    const textoReembolso = explicacionReembolso.textContent;
 
-    const contextUrl = modal.dataset.contextUrl;
-    const submitUrl = modal.dataset.submitUrl;
-    const estadosProducto = JSON.parse(modal.dataset.estadosProducto || '[]');
-    const currency = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
-    const initialHelperText = helperBox?.textContent?.trim() || 'Elegí la resolución para definir si corresponde nota de crédito, cambio o reembolso.';
+    let venta = null;
+    let pedido = 0;
+    let enviando = false;
 
-    let context = null;
-    let isOpen = false;
-    let activeLoadToken = 0;
-
-    function showError(message) {
-        errorBox.textContent = message;
-        errorBox.classList.remove('hidden');
-        // El cuerpo del modal scrollea: sin esto el error quedaba fuera de vista y el operador no
-        // veía ninguna respuesta al presionar "Crear devolución".
-        errorBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // ------------------------------------------------------------ Avisos y errores
+    function avisar(mensaje) {
+        errorBox.textContent = mensaje;
+        errorBox.hidden = false;
+        // El contenido se recorre por dentro: sin esto el aviso quedaría fuera de la vista.
+        errorBox.scrollIntoView({ block: 'nearest' });
     }
 
-    function clearError() {
+    function limpiarAviso() {
         errorBox.textContent = '';
-        errorBox.classList.add('hidden');
+        errorBox.hidden = true;
     }
 
-    function refreshScrollAffordances() {
-        devolucion.initScrollAffordances(state, modal);
-        devolucion.refreshScrollAffordances(state);
+    /** Error junto al campo; sin mensaje, lo quita. Devuelve true si el campo está bien. */
+    function marcar(control, error, mensaje) {
+        control.dataset.ayuda ??= control.getAttribute('aria-describedby') || '';
+        error.textContent = mensaje;
+        control.toggleAttribute('aria-invalid', false);
+        if (mensaje) control.setAttribute('aria-invalid', 'true');
+        const descripciones = [mensaje ? error.id : '', control.dataset.ayuda].filter(Boolean).join(' ');
+        if (descripciones) control.setAttribute('aria-describedby', descripciones);
+        else control.removeAttribute('aria-describedby');
+        return !mensaje;
     }
 
-    function setLoadingState(isLoading) {
-        loading.classList.toggle('hidden', !isLoading);
-        body.classList.toggle('hidden', isLoading);
-        submitBtn.disabled = isLoading;
-        submitBtn.classList.toggle('opacity-60', isLoading);
-        submitBtn.classList.toggle('cursor-not-allowed', isLoading);
-
-        if (!isLoading) {
-            refreshScrollAffordances();
-        }
-    }
-
-    function buildEstadoOptions(selectedValue) {
-        return estadosProducto
-            .map((option) => `<option value="${option.value}" ${String(option.value) === String(selectedValue) ? 'selected' : ''}>${option.label}</option>`)
-            .join('');
-    }
-
-    function renderDesglose(lista, descuentos, ajuste, redondeo, total) {
-        const box = document.getElementById('devolucion-desglose');
-        if (!box) return;
-        if (!(total > 0)) {
-            box.hidden = true;
-            return;
-        }
-        const fila = (id, valor, show) => {
-            const row = document.getElementById(id);
-            if (!row) return;
-            row.hidden = !show;
-            const cell = row.querySelector('[data-valor]');
-            if (cell) cell.textContent = currency.format(valor);
-        };
-        box.hidden = false;
-        fila('devolucion-desglose-lista', lista, true);
-        fila('devolucion-desglose-descuentos', -descuentos, Math.abs(descuentos) >= 0.005);
-        const ajusteRow = document.getElementById('devolucion-desglose-ajuste');
-        if (ajusteRow) {
-            const label = ajusteRow.querySelector('[data-label]');
-            if (label) label.textContent = ajuste < 0 ? 'Descuento por medio de pago' : 'Recargo por medio de pago';
-        }
-        fila('devolucion-desglose-ajuste', ajuste, Math.abs(ajuste) >= 0.005);
-        fila('devolucion-desglose-redondeo', redondeo, Math.abs(redondeo) >= 0.005);
-        fila('devolucion-desglose-total', total, true);
-    }
+    // ------------------------------------------------------------ Productos e importes
+    const filas = () => [...lista.children].map((fila) => ({
+        fila,
+        item: venta.items[Number(fila.dataset.index)],
+        casilla: fila.querySelector('.devolucion-item-check'),
+        cantidad: fila.querySelector('.devolucion-item-cantidad'),
+        estado: fila.querySelector('.devolucion-item-estado'),
+        importe: fila.querySelector('.devolucion-item-importe')
+    }));
 
     // P-02: mismo criterio que DevolucionService.SubtotalDevolucion: la devolución que agota las unidades reintegra el remanente
     // (lo cobrado menos lo ya devuelto); si no, precio unitario reintegrable x cantidad con tope en el remanente. El servidor VERIFICA
@@ -110,371 +76,274 @@
         return Math.min(Math.round(cantidad * Number(item.precioUnitario) * 100) / 100, remanente);
     }
 
-    function updateSelectedTotal() {
+    const cantidadValida = ({ item, cantidad }) =>
+        /^\d+$/.test(cantidad.value.trim()) && Number(cantidad.value) >= 1 && Number(cantidad.value) <= item.cantidadDisponible;
+
+    /** Lo que ayuda a elegir: cuánto se devuelve por unidad y, si la venta traía varias, cuántas quedan. */
+    function detalleDe(item) {
+        if (item.cantidadDisponible < 1) return 'Ya está en otra devolución.';
+        if (item.cantidadVendida === 1) return pesos(item.precioUnitario);
+        const quedan = item.cantidadDisponible === 1 ? 'queda 1' : `quedan ${item.cantidadDisponible}`;
+        return `${pesos(item.precioUnitario)} cada uno · ${quedan} por devolver`;
+    }
+
+    function dibujar(items, previo) {
+        lista.innerHTML = items.map((item, i) => {
+            const nombre = escapar(item.productoNombre);
+            return `
+            <li class="devolucion-item" data-index="${i}">
+                <input type="hidden" name="Items[${i}].ProductoId" value="${item.productoId}" />
+                <input type="hidden" name="Items[${i}].ProductoNombre" value="${nombre}" />
+                <input type="hidden" name="Items[${i}].ProductoCodigo" value="${escapar(item.productoCodigo)}" />
+                <input type="hidden" name="Items[${i}].CantidadDisponible" value="${item.cantidadDisponible}" />
+                <input type="hidden" name="Items[${i}].PrecioUnitario" value="${item.precioUnitario}" />
+                <input type="hidden" class="devolucion-item-importe" name="Items[${i}].ImporteEsperadoCentavos" value="" />
+                <label class="erp-opcion devolucion-opcion">
+                    <input type="checkbox" id="devolucion-item-${i}" class="devolucion-item-check" name="Items[${i}].Seleccionado" value="true" ${item.cantidadDisponible < 1 ? 'disabled' : ''} />
+                    <span><strong>${nombre}</strong><span class="erp-campo__ayuda">${escapar(detalleDe(item))}</span></span>
+                </label>
+                <input type="hidden" name="Items[${i}].Seleccionado" value="false" />
+                <div class="devolucion-item__datos" hidden>
+                    <div class="erp-campo devolucion-item__cantidad" ${item.cantidadDisponible === 1 ? 'hidden' : ''}>
+                        <label for="devolucion-cantidad-${i}">Cantidad</label>
+                        <input type="number" inputmode="numeric" id="devolucion-cantidad-${i}" class="devolucion-item-cantidad input-erp" name="Items[${i}].CantidadDevolver"
+                               min="1" max="${item.cantidadDisponible}" value="1" aria-label="Cantidad a devolver de ${nombre}" disabled />
+                        <p id="devolucion-cantidad-${i}-error" class="erp-campo__error"></p>
+                    </div>
+                    <div class="erp-campo">
+                        <label for="devolucion-estado-${i}">Cómo vuelve</label>
+                        <select id="devolucion-estado-${i}" class="devolucion-item-estado select-erp" name="Items[${i}].EstadoProducto"
+                                aria-label="Cómo vuelve ${nombre}" aria-describedby="devolucion-estado-${i}-destino" disabled>
+                            <option value="">Elegí cómo vuelve</option>
+                            ${estados.map((e) => `<option value="${e.value}">${escapar(e.label)}</option>`).join('')}
+                        </select>
+                        <p id="devolucion-estado-${i}-destino" class="erp-campo__ayuda" aria-live="polite"></p>
+                        <p id="devolucion-estado-${i}-error" class="erp-campo__error"></p>
+                    </div>
+                </div>
+            </li>`;
+        }).join('');
+
+        const disponibles = items.filter((item) => item.cantidadDisponible > 0).length;
+        for (const f of filas()) {
+            if (f.casilla.disabled) continue;
+            const antes = previo?.get(f.item.productoId);
+            // Un solo producto para devolver: ya viene elegido.
+            f.casilla.checked = antes ? antes.elegido : disponibles === 1;
+            if (antes) {
+                f.cantidad.value = Math.min(Number(antes.cantidad) || 1, f.item.cantidadDisponible);
+                f.estado.value = antes.estado;
+            }
+            alternar(f);
+        }
+    }
+
+    function alternar({ fila, casilla, cantidad, estado }) {
+        cantidad.disabled = estado.disabled = !casilla.checked;
+        fila.querySelector('.devolucion-item__datos').hidden = !casilla.checked;
+        el(`${estado.id}-destino`).textContent = estados.find((e) => String(e.value) === estado.value)?.destino ?? '';
+    }
+
+    function calcular() {
         let total = 0;
-        let lista = 0;
+        let precioLista = 0;
         let descuentos = 0;
         let ajuste = 0;
+        for (const f of filas()) {
+            const cuenta = f.casilla.checked && cantidadValida(f);
+            const cantidad = cuenta ? Number(f.cantidad.value) : 0;
+            const importe = importeDeItem(f.item, cantidad);
+            f.importe.value = cuenta ? String(Math.round(importe * 100)) : '';
+            if (!cuenta) continue;
+            const parte = f.item.cantidadVendida > 0 ? cantidad / f.item.cantidadVendida : 0;
+            total += importe;
+            precioLista += f.item.valorLista * parte;
+            descuentos += f.item.descuentos * parte;
+            ajuste += f.item.ajusteMedioPago * parte;
+        }
+        el('devolucion-total-seleccionado').textContent = pesos(total);
 
-        itemsBody.querySelectorAll('tr').forEach((row) => {
-            const checked = row.querySelector('.devolucion-item-check')?.checked;
-            const cantidad = Number(row.querySelector('.devolucion-item-cantidad')?.value || 0);
-            const item = context?.items?.[Number(row.dataset.index)];
-            const esperado = row.querySelector('.devolucion-item-importe');
-            if (esperado) esperado.value = checked && cantidad > 0 && item ? String(Math.round(importeDeItem(item, cantidad) * 100)) : '';
+        const redondeo = total - (precioLista - descuentos + ajuste);
+        const hay = (valor) => Math.abs(valor) >= 0.005;
+        const renglon = (id, valor, visible = true) => {
+            el(id).hidden = !visible;
+            el(id).querySelector('[data-valor]').textContent = (valor < 0 ? '− ' : '') + pesos(Math.abs(valor));
+        };
+        // Sin descuentos ni recargos, el importe es el precio: no hay nada que explicar.
+        el('devolucion-desglose').hidden = !(total > 0) || !(hay(descuentos) || hay(ajuste) || hay(redondeo));
+        renglon('devolucion-desglose-lista', precioLista);
+        renglon('devolucion-desglose-descuentos', -descuentos, hay(descuentos));
+        el('devolucion-desglose-ajuste').querySelector('[data-label]').textContent = `${ajuste < 0 ? 'Descuento' : 'Recargo'} por la forma de pago`;
+        renglon('devolucion-desglose-ajuste', ajuste, hay(ajuste));
+        renglon('devolucion-desglose-redondeo', redondeo, hay(redondeo));
+        renglon('devolucion-desglose-total', total);
+    }
 
-            if (checked && cantidad > 0 && item) {
-                const importe = importeDeItem(item, cantidad);
-                const parte = item.cantidadVendida > 0 ? cantidad / item.cantidadVendida : 0;
-                total += importe;
-                lista += item.valorLista * parte;
-                descuentos += item.descuentos * parte;
-                ajuste += item.ajusteMedioPago * parte;
-            }
+    // ------------------------------------------------------------ Validación (el servidor vuelve a validar todo)
+    // Cada una marca su campo y devuelve el control con error, o null.
+    const validar = {
+        items() {
+            const todas = filas();
+            const primera = todas.find((f) => !f.casilla.disabled)?.casilla;
+            const mensaje = todas.some((f) => f.casilla.checked) ? '' : 'Elegí qué producto devuelve.';
+            return !primera || marcar(primera, el('devolucion-items-error'), mensaje) ? null : primera;
+        },
+        cantidad(f) {
+            const mensaje = !f.casilla.checked || cantidadValida(f) ? '' : `Poné un número entre 1 y ${f.item.cantidadDisponible}.`;
+            return marcar(f.cantidad, el(`${f.cantidad.id}-error`), mensaje) ? null : f.cantidad;
+        },
+        estado(f) {
+            const mensaje = !f.casilla.checked || f.estado.value ? '' : 'Elegí cómo vuelve el producto.';
+            return marcar(f.estado, el(`${f.estado.id}-error`), mensaje) ? null : f.estado;
+        },
+        motivo() {
+            return marcar(motivo, el('devolucion-motivo-error'), motivo.value ? '' : 'Elegí un motivo.') ? null : motivo;
+        },
+        descripcion() {
+            const faltan = 20 - descripcion.value.trim().length;
+            const mensaje = faltan <= 0 ? '' : faltan === 20 ? 'Contá qué pasó.' : `Contá un poco más: ${faltan === 1 ? 'falta 1 letra' : `faltan ${faltan} letras`}.`;
+            return marcar(descripcion, el('devolucion-descripcion-error'), mensaje) ? null : descripcion;
+        }
+    };
+
+    const primerError = () => [
+        validar.items(),
+        ...filas().flatMap((f) => [validar.cantidad(f), validar.estado(f)]),
+        validar.motivo(),
+        validar.descripcion()
+    ].find(Boolean);
+
+    // ------------------------------------------------------------ Abrir y cargar
+    /** cargando | cuerpo | bloqueada (solo el aviso) | exito */
+    function mostrar(parte) {
+        cargando.hidden = parte !== 'cargando';
+        cuerpo.hidden = parte !== 'cuerpo';
+        exito.hidden = parte !== 'exito';
+        registrar.hidden = parte === 'exito' || parte === 'bloqueada';
+        registrar.disabled = parte !== 'cuerpo';
+        ver.hidden = parte !== 'exito';
+        el('devolucion-total').hidden = parte !== 'cuerpo';
+        panel.querySelector('[data-dialogo-cerrar]').textContent = parte === 'exito' ? 'Cerrar' : 'Volver';
+    }
+
+    /** Trae la venta con lo que hoy se puede devolver. Conserva lo ya cargado si es la misma venta. */
+    async function cargar(ventaId) {
+        const turno = ++pedido;
+        const misma = String(venta?.id) === String(ventaId);
+        const previo = misma
+            ? new Map(filas().map((f) => [f.item.productoId, { elegido: f.casilla.checked, cantidad: f.cantidad.value, estado: f.estado.value }]))
+            : null;
+
+        const respuesta = await fetch(`${panel.dataset.contextUrl}?ventaId=${encodeURIComponent(ventaId)}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const datos = await respuesta.json().catch(() => null);
+        if (turno !== pedido) return;
+        if (!respuesta.ok || !datos?.success) throw new Error(datos?.message || 'No se pudo cargar la venta. Volvé a intentar.');
+
+        venta = datos.venta;
+        if (!misma) {
+            form.reset();
+            [[motivo, 'devolucion-motivo-error'], [descripcion, 'devolucion-descripcion-error']].forEach(([control, error]) => marcar(control, el(error), ''));
+            el('devolucion-items-error').textContent = '';
+        }
+        el('devolucion-venta-id').value = venta.id;
+        el('devolucion-cliente-id').value = venta.clienteId;
+        el('devolucion-venta-resumen').textContent = `Venta ${venta.numero} · ${venta.clienteNombre} · ${venta.fechaVenta}`;
+        reembolso.disabled = !venta.permiteImpactoCaja;
+        if (reembolso.disabled && reembolso.checked) notaCredito.checked = true;
+        explicacionReembolso.textContent = !venta.permiteImpactoCaja ? venta.mensajeCaja
+            : venta.cobradaEnDolares ? 'Se le devuelven los dólares que pagó. Salen de la caja al completar la devolución.' : textoReembolso;
+        dibujar(venta.items || [], previo);
+        calcular();
+        if (venta.motivoBloqueo) avisar(venta.motivoBloqueo);
+        mostrar(venta.motivoBloqueo ? 'bloqueada' : 'cuerpo');
+    }
+
+    function abrir(ventaId) {
+        limpiarAviso();
+        if (String(venta?.id) !== String(ventaId)) el('devolucion-venta-resumen').textContent = '';
+        mostrar('cargando');
+        if (!panel.open) panel.showModal();
+        cargar(ventaId).catch((error) => {
+            venta = null;
+            lista.replaceChildren();
+            avisar(error.message);
+            mostrar('bloqueada');
         });
-
-        totalSeleccionado.textContent = `Total a reintegrar: ${currency.format(total)}`;
-        renderDesglose(lista, descuentos, ajuste, total - (lista - descuentos + ajuste), total);
     }
 
-    function renderItems(items) {
-        itemsBody.innerHTML = items.map((item, index) => `
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors" data-index="${index}">
-                <td class="px-4 py-3 align-top">
-                    <input type="hidden" name="Items[${index}].ProductoId" value="${item.productoId}" />
-                    <input type="hidden" name="Items[${index}].ProductoNombre" value="${escapeHtml(item.productoNombre)}" />
-                    <input type="hidden" name="Items[${index}].ProductoCodigo" value="${escapeHtml(item.productoCodigo || '')}" />
-                    <input type="hidden" name="Items[${index}].CantidadDisponible" value="${item.cantidadDisponible}" />
-                    <input type="hidden" name="Items[${index}].PrecioUnitario" value="${item.precioUnitario}" />
-                    <input type="hidden" class="devolucion-item-importe" name="Items[${index}].ImporteEsperadoCentavos" value="" />
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                        <input type="checkbox"
-                               class="devolucion-item-check size-4 rounded border-slate-300 text-primary focus:ring-primary"
-                               name="Items[${index}].Seleccionado"
-                               value="true" />
-                        Incluir
-                    </label>
-                    <input type="hidden" name="Items[${index}].Seleccionado" value="false" />
-                </td>
-                <td class="px-4 py-3">
-                    <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(item.productoNombre)}</p>
-                    <p class="text-xs text-slate-400">${escapeHtml(item.productoCodigo || 'Sin código')}</p>
-                </td>
-                <td class="px-4 py-3 text-center font-bold text-slate-700 dark:text-slate-200">${item.cantidadDisponible}</td>
-                <td class="px-4 py-3 text-right font-semibold text-slate-700 dark:text-slate-200">${item.precioUnitarioDisplay}${item.cantidadVendida > 0 && Math.abs(item.valorLista / item.cantidadVendida - item.precioUnitario) >= 0.005 ? `<p class="text-[11px] font-normal text-slate-400">Lista ${currency.format(item.valorLista / item.cantidadVendida)}</p>` : ''}</td>
-                <td class="px-4 py-3">
-                    <input type="number"
-                           min="0"
-                           max="${item.cantidadDisponible}"
-                           value="0"
-                           name="Items[${index}].CantidadDevolver"
-                           aria-label="Cantidad a devolver de ${escapeHtml(item.productoNombre)}"
-                           class="devolucion-item-cantidad w-24 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:disabled:bg-slate-800"
-                           disabled />
-                </td>
-                <td class="px-4 py-3">
-                    <select name="Items[${index}].EstadoProducto"
-                            aria-label="Estado del producto devuelto: ${escapeHtml(item.productoNombre)}"
-                            class="devolucion-item-estado w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:disabled:bg-slate-800"
-                            disabled>
-                        ${buildEstadoOptions(0)}
-                    </select>
-                </td>
-            </tr>
-        `).join('');
-
-        refreshScrollAffordances();
-    }
-
-    function onItemToggle(target) {
-        const row = target.closest('tr');
-        if (!row) return;
-
-        const cantidadInput = row.querySelector('.devolucion-item-cantidad');
-        const estadoSelect = row.querySelector('.devolucion-item-estado');
-        const max = Number(cantidadInput.max || 0);
-
-        cantidadInput.disabled = !target.checked;
-        estadoSelect.disabled = !target.checked;
-
-        if (target.checked) {
-            cantidadInput.value = max > 0 ? '1' : '0';
-            estadoSelect.value = '0';
-        } else {
-            cantidadInput.value = '0';
-        }
-
-        updateSelectedTotal();
-    }
-
-    function updateResolucionHelper() {
-        const tipoResolucion = Number(resolucionSelect.value || 0);
-        const permiteImpactoCaja = Boolean(context?.permiteImpactoCaja);
-
-        if (tipoResolucion === 1) {
-            // H-04: el reembolso en efectivo SIEMPRE sale de la caja abierta (el servidor lo impone; acá solo se informa).
-            helperBox.textContent = permiteImpactoCaja
-                ? 'Reembolso en efectivo: al completar la devolución sale de la caja abierta (con efectivo suficiente). No genera nota de crédito.'
-                : 'Esta venta no se cobró por caja: no admite reembolso en efectivo. Resolvela con nota de crédito.';
-            cajaCheckbox.checked = permiteImpactoCaja;
-            cajaCheckbox.disabled = true;
+    // ------------------------------------------------------------ Registrar
+    async function enviar(evento) {
+        evento.preventDefault();
+        if (enviando || registrar.disabled) return;
+        limpiarAviso();
+        const conError = primerError();
+        if (conError) {
+            conError.focus();
             return;
         }
 
-        cajaCheckbox.checked = false;
-        cajaCheckbox.disabled = true;
-
-        if (tipoResolucion === 2) {
-            helperBox.textContent = 'Cambio por el mismo producto: ingresa el devuelto y la reposición se resuelve por el circuito operativo.';
-        } else if (tipoResolucion === 3) {
-            helperBox.textContent = 'Cambio por otro producto: la devolución queda registrada, pero la salida del reemplazo debe resolverse manualmente.';
-        } else {
-            helperBox.textContent = 'Nota de crédito: se genera crédito a favor del cliente al aprobar la devolución. No genera egreso de caja.';
-        }
-    }
-
-    function fillSummary(venta) {
-        inputVentaId.value = venta.id;
-        inputClienteId.value = venta.clienteId;
-        summaryNumero.textContent = venta.numero;
-        summaryTipoPago.textContent = venta.tipoPagoDisplay;
-        summaryDias.textContent = `${venta.diasDesdeVenta} ${Number(venta.diasDesdeVenta) === 1 ? 'día' : 'días'}`;
-        summaryCliente.textContent = venta.clienteNombre;
-        summaryFecha.textContent = venta.fechaVenta;
-        summaryTotal.textContent = venta.totalDisplay;
-    }
-
-    function setModalVisibility(open) {
-        modal.classList.toggle('hidden', !open);
-        modal.setAttribute('aria-hidden', open ? 'false' : 'true');
-        isOpen = open;
-
-        if (open) {
-            devolucion.setBodyScrollLock(state, true);
-            refreshScrollAffordances();
-        } else {
-            devolucion.setBodyScrollLock(state, false);
-        }
-    }
-
-    function resetModalState() {
-        activeLoadToken += 1;
-        clearError();
-        form.reset();
-        itemsBody.innerHTML = '';
-        body.classList.add('hidden');
-        loading.classList.remove('hidden');
-        submitBtn.disabled = false;
-        submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
-        totalSeleccionado.textContent = `Total a reintegrar: ${currency.format(0)}`;
-        helperBox.textContent = initialHelperText;
-        cajaCheckbox.checked = false;
-        cajaCheckbox.disabled = true;
-        context = null;
-
-        if (content) {
-            content.scrollTop = 0;
-        }
-    }
-
-    function openModal() {
-        setModalVisibility(true);
-    }
-
-    function closeModal() {
-        if (!isOpen) {
-            return;
-        }
-
-        setModalVisibility(false);
-        resetModalState();
-    }
-
-    async function loadContext(ventaId) {
-        const loadToken = ++activeLoadToken;
-        clearError();
-        openModal();
-        setLoadingState(true);
-
+        enviando = true;
+        registrar.disabled = true;
+        registrar.textContent = 'Registrando…';
         try {
-            const resp = await fetch(`${contextUrl}?ventaId=${encodeURIComponent(ventaId)}`, {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            });
-
-            const json = await resp.json();
-            if (loadToken !== activeLoadToken || !isOpen) {
-                return;
-            }
-
-            if (!resp.ok || !json.success) {
-                throw new Error(json.message || 'No se pudo cargar la venta.');
-            }
-
-            context = json.venta;
-            fillSummary(context);
-            renderItems(context.items || []);
-            descripcionInput.value = '';
-            resolucionSelect.value = '0';
-            cajaCheckbox.checked = false;
-            cajaCheckbox.disabled = true;
-            updateSelectedTotal();
-            updateResolucionHelper();
-            setLoadingState(false);
-
-            if (!context.puedeDevolver) {
-                showError('La venta está fuera del plazo permitido para devoluciones o ya no admite este circuito.');
-                submitBtn.disabled = true;
-                submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
-            }
-        } catch (error) {
-            if (loadToken !== activeLoadToken || !isOpen) {
-                return;
-            }
-
-            showError(error.message || 'No se pudo cargar la devolución.');
-            setLoadingState(false);
-        }
-    }
-
-    async function submitForm(event) {
-        event.preventDefault();
-        clearError();
-
-        const selectedCount = itemsBody.querySelectorAll('.devolucion-item-check:checked').length;
-        if (selectedCount === 0) {
-            showError('Seleccioná al menos un producto para devolver.');
-            // La selección queda bajo el pliegue en pantallas de ~900px de alto: llevar al usuario
-            // a donde está el control que falta en lugar de dejarlo buscándolo.
-            // El banner de error queda arriba, fuera de vista tras el scroll: se marca la tarjeta
-            // para que el motivo del rechazo se vea donde está el problema.
-            const tarjetaItems = itemsBody.closest('.rounded-3xl');
-            if (tarjetaItems) {
-                tarjetaItems.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                tarjetaItems.style.outline = '2px solid var(--pal-danger-500)';
-                setTimeout(() => { tarjetaItems.style.outline = ''; }, 2500);
-            }
-            return;
-        }
-
-        if ((descripcionInput.value || '').trim().length < 20) {
-            showError('La descripción debe tener al menos 20 caracteres.');
-            descripcionInput.focus();
-            return;
-        }
-
-        submitBtn.disabled = true;
-        submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
-
-        try {
-            const formData = new FormData(form);
-            const resp = await fetch(submitUrl, {
+            const respuesta = await fetch(panel.dataset.submitUrl, {
                 method: 'POST',
-                body: formData,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
-
-            const json = await resp.json();
-            if (!resp.ok || !json.success) {
-                throw new Error(json.message || 'No se pudo crear la devolución.');
+            const datos = await respuesta.json().catch(() => null);
+            if (!respuesta.ok || !datos?.success) {
+                // Pudo cambiar lo que queda por devolver: se vuelve a traer y lo cargado sigue en pantalla.
+                await cargar(venta.id).catch(() => {});
+                avisar(datos?.message || 'No se pudo registrar la devolución. Revisá los datos y volvé a intentar.');
+                return;
             }
-
-            closeModal();
-            showToast(json.message || 'Devolución creada correctamente.');
-        } catch (error) {
-            showError(error.message || 'No se pudo crear la devolución.');
+            el('devolucion-exito-texto').textContent = `Devolución ${datos.numeroDevolucion} registrada`;
+            ver.href = datos.url;
+            venta = null;
+            lista.replaceChildren();
+            form.reset();
+            mostrar('exito');
+            ver.focus();
+        } catch {
+            avisar('No hay conexión con el sistema. Antes de volver a registrar, fijate en Devoluciones si ya quedó cargada.');
         } finally {
-            submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+            enviando = false;
+            registrar.textContent = 'Registrar devolución';
+            registrar.disabled = cuerpo.hidden;
         }
     }
 
-    function showToast(message) {
-        const toast = document.createElement('div');
-        toast.className = 'fixed bottom-6 right-6 z-[70] flex items-center gap-3 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-2xl';
-        toast.innerHTML = '<span class="material-symbols-outlined text-lg">check_circle</span><span></span>';
-        toast.querySelector('span:last-child').textContent = message;
-        document.body.appendChild(toast);
-
-        window.setTimeout(() => {
-            toast.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(10px)';
-            window.setTimeout(() => toast.remove(), 450);
-        }, 3500);
-    }
-
-    function escapeHtml(value) {
-        return String(value)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
-    function handleDocumentClick(event) {
-        const openTrigger = event.target.closest('[data-open-devolucion-modal]');
-        if (!openTrigger) {
-            return;
-        }
-
-        event.preventDefault();
-        const ventaId = devolucion.getVentaId(openTrigger);
-        if (!ventaId) {
-            return;
-        }
-
-        loadContext(ventaId);
-    }
-
-    function handleModalClick(event) {
-        if (!isOpen) {
-            return;
-        }
-
-        const actionTarget = event.target.closest('[data-devolucion-modal-action="close"]');
-        if (actionTarget && modal.contains(actionTarget)) {
-            event.preventDefault();
-            closeModal();
-            return;
-        }
-
-        if (!event.target.closest('[data-devolucion-modal-panel]')) {
-            closeModal();
-        }
-    }
-
-    function handleKeydown(event) {
-        if (event.key !== 'Escape' || !isOpen) {
-            return;
-        }
-
-        event.preventDefault();
-        closeModal();
-    }
-
-    devolucion.initSharedUi();
-
-    document.addEventListener('click', handleDocumentClick);
-    document.addEventListener('keydown', handleKeydown);
-    modal.addEventListener('click', handleModalClick);
-
-    itemsBody?.addEventListener('change', (event) => {
-        if (event.target.matches('.devolucion-item-check')) {
-            onItemToggle(event.target);
-        }
+    // ------------------------------------------------------------ Eventos
+    document.addEventListener('click', (evento) => {
+        const disparador = evento.target.closest('[data-open-devolucion-modal]');
+        const ventaId = disparador?.dataset.ventaId || disparador?.dataset.devolucionVentaId;
+        if (!ventaId) return;
+        evento.preventDefault();
+        abrir(ventaId);
     });
 
-    itemsBody?.addEventListener('input', (event) => {
-        if (event.target.matches('.devolucion-item-cantidad')) {
-            updateSelectedTotal();
+    lista.addEventListener('change', ({ target }) => {
+        const f = filas().find(({ fila }) => fila.contains(target));
+        alternar(f);
+        calcular();
+        if (target === f.estado) {
+            validar.estado(f);
+        } else if (target === f.cantidad) {
+            validar.cantidad(f);
+        } else {
+            validar.items();
+            if (!f.casilla.checked) {
+                validar.cantidad(f);
+                validar.estado(f);
+            }
         }
     });
-
-    resolucionSelect?.addEventListener('change', updateResolucionHelper);
-    form?.addEventListener('submit', submitForm);
+    lista.addEventListener('input', ({ target }) => {
+        if (target.matches('.devolucion-item-cantidad')) calcular();
+    });
+    motivo.addEventListener('change', validar.motivo);
+    descripcion.addEventListener('change', validar.descripcion);
+    descripcion.addEventListener('input', () => { if (descripcion.hasAttribute('aria-invalid')) validar.descripcion(); });
+    form.addEventListener('submit', enviar);
 })();

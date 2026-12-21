@@ -171,12 +171,12 @@ public sealed class P07DevolucionContextoYCulturaHttpTests : IClassFixture<Custo
 
     // El rechazo vuelve por redirección. Sin la versión de la devolución (o sin factura vigente) el servidor siempre rechaza.
     [Theory(DisplayName = "REGRESION: un rechazo en Devolución devuelve abierto el formulario enviado, con lo escrito, y solo una vez")]
-    [InlineData("Rechazar", "motivo=Trajo «otro» equipo", "id=\"rechazar-panel\" class=\" border-t", "name=\"motivo\" value=\"Trajo «otro» equipo\"")]
-    [InlineData("Cancelar", "motivo=Cargada dos veces", "id=\"cancelar-panel\" class=\" border-t", "name=\"motivo\" value=\"Cargada dos veces\"")]
-    [InlineData("CrearRMA", "proveedorId=#&motivoSolicitud=No enciende", "<option value=\"#\" selected=\"selected\">", "proveedor\">No enciende</textarea>")]
-    [InlineData("VincularNcFiscal", "Tipo=NCA&PuntoVenta=00003&Numero=00012345&Fecha=2026-01-02&Importe=850.5&Cae=74123456789012",
+    [InlineData("Rechazar", "devolucion-rechazar", "motivo=Trajo «otro» equipo", "aria-describedby=\"devolucion-error\">Trajo «otro» equipo</textarea>")]
+    [InlineData("Cancelar", "devolucion-cancelar", "motivo=Cargada dos veces", "aria-describedby=\"devolucion-error\">Cargada dos veces</textarea>")]
+    [InlineData("CrearRMA", "devolucion-reclamar", "proveedorId=#&motivoSolicitud=No enciende", "<option value=\"#\" selected=\"selected\">", ">No enciende</textarea>")]
+    [InlineData("VincularNcFiscal", "devolucion-fiscal", "Tipo=NCA&PuntoVenta=00003&Numero=00012345&Fecha=2026-01-02&Importe=850.5&Cae=74123456789012",
         "<option value=\"NCA\" selected=\"selected\">", "value=\"00003\"", "value=\"00012345\"", "value=\"2026-01-02\"", "value=\"850.5\"", "value=\"74123456789012\"")]
-    public async Task Rechazo_DevuelveElFormularioConLoEscrito(string accion, string campos, params string[] esperados)
+    public async Task Rechazo_DevuelveElFormularioConLoEscrito(string accion, string dialogo, string campos, params string[] esperados)
     {
         var devolucion = await CrearDevolucionAsync(await SembrarVentaAsync(), 1);
         var proveedorId = 0;
@@ -202,10 +202,14 @@ public sealed class P07DevolucionContextoYCulturaHttpTests : IClassFixture<Custo
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
         var html = WebUtility.HtmlDecode(await client.GetStringAsync(respuesta.Headers.Location));
 
-        Assert.Contains("id=\"devolucion-error\"", html);
+        // El error está adentro del diálogo que se abre solo, y es el único que se abre.
+        var abierto = Assert.Single(Regex.Matches(html, "<dialog id=\"([^\"]+)\"[^>]*data-dialogo-al-cargar[\\s\\S]*?</dialog>"));
+        Assert.Equal(dialogo, abierto.Groups[1].Value);
+        Assert.Contains("id=\"devolucion-error\"", abierto.Value);
         Assert.All(esperados, e => Assert.Contains(e.Replace("#", proveedorId.ToString()), html));
         var recargada = WebUtility.HtmlDecode(await client.GetStringAsync(url));
         Assert.DoesNotContain(esperados[^1], recargada);
+        Assert.DoesNotContain("data-dialogo-al-cargar", recargada);
     }
 
     [Theory(DisplayName = "REGRESION: lo escrito en una devolución rechazada no aparece en otra devolución ni ante otro usuario del mismo navegador")]
@@ -238,7 +242,8 @@ public sealed class P07DevolucionContextoYCulturaHttpTests : IClassFixture<Custo
         }
         var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Devolucion/Detalles/{otra.Id}"));
 
-        Assert.Contains("id=\"rechazar-panel\" class=\"hidden", html);
+        Assert.Contains("<dialog id=\"devolucion-rechazar\"", html);
+        Assert.DoesNotContain("data-dialogo-al-cargar", html);
         Assert.DoesNotContain("Solo de la primera", html);
     }
 }

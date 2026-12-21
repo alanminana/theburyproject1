@@ -250,15 +250,16 @@ public class FechasHoraComercialPantallasHttpTests(CustomWebApplicationFactory f
         });
 
         var detalle = await HtmlAsync($"/Devolucion/Detalles/{devolucionId}");
-        Assert.Contains($" · {Dia}</p>", detalle);
-        Assert.Equal(2, Cuenta(detalle, $"text-slate-200\">{Dia}</dd>"));  // fecha y aprobación
+        Assert.Contains($"<dt>Fecha</dt><dd>{Dia}</dd>", detalle);
+        Assert.Contains($"<span>{DiaHora} · jefa</span>", detalle);        // aprobación, en el historial
+        Assert.Contains("<dt>Vence</dt><dd>10/11/2046</dd>", detalle);
         SinUtc(detalle);
 
         var notas = await HtmlAsync($"/Devolucion/NotasCredito?clienteId={clienteId}");
-        Assert.Contains($">{Dia}</span>", notas);
-        Assert.Contains("Vence 10/11/2046", notas);
-        Assert.Contains(">10/11/2024</span>", notas);
-        Assert.Contains("Venció 10/11/2025", notas);
+        Assert.Contains($"Emitida el {Dia} ", notas);
+        Assert.Contains("<td>10/11/2046</td>", notas);
+        Assert.Contains("Emitida el 10/11/2024 ", notas);
+        Assert.Contains("Venció el 10/11/2025", notas);
         SinUtc(notas);
     }
 

@@ -19,8 +19,6 @@ public class VistasFechaComercialContractTests
     // archivo (relativo a la raíz) -> motivo
     private static readonly Dictionary<string, string> Excepciones = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Views/Devolucion/Index.cshtml"] =
-            "Badge de vigencia de garantía: debe coincidir con DevolucionService (filtro/contadores por día UTC).",
         // Comparan un instante (DateTimeOffset.UtcNow) contra LockoutEnd, que es un instante UTC: correcto.
         ["Views/Shared/_SeguridadUsuariosTab.cshtml"] = "Compara instantes UTC (LockoutEnd vs UtcNow).",
         ["Views/Usuarios/Details_tw.cshtml"] = "Compara instantes UTC (LockoutEnd vs UtcNow).",

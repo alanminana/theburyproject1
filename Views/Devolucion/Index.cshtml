@@ -1,551 +1,172 @@
-@using TheBuryProject.ViewModels
-@model TheBuryProject.ViewModels.DevolucionIndexViewModel
 @using TheBuryProject.Models.Entities
-@using TheBuryProject.Models.Enums
+@model DevolucionIndexViewModel
 @{
-    ViewData["Title"] = "Devoluciones y Garantías";
+    ViewData["Title"] = Model.EnGarantias ? "Garantías" : "Devoluciones";
+    ViewData["MetaDescription"] = "Devoluciones de clientes y garantías: qué falta hacer con cada una.";
 
-    string DevState(EstadoDevolucion e) => e switch
-    {
-        EstadoDevolucion.Pendiente  => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        EstadoDevolucion.EnRevision => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        EstadoDevolucion.Aprobada   => "border-indigo-500/30 bg-indigo-500/10 text-indigo-300",
-        EstadoDevolucion.Completada => "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-        EstadoDevolucion.Rechazada  => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        EstadoDevolucion.Cancelada  => "border-slate-600/30 bg-slate-600/10 text-slate-400",
-        _                           => "border-slate-600/30 bg-slate-600/10 text-slate-400"
-    };
+    var columnas = Model.EnGarantias ? ColumnasDevoluciones.Garantias : ColumnasDevoluciones.Devoluciones;
+    var enPanel = Model.EnGarantias
+        ? (Model.EstadoGarantia is null ? 0 : 1)
+        : (Model.Estado is null ? 0 : 1) + (Model.Resolucion is null ? 0 : 1);
+}
 
-    string ResClass(TipoResolucionDevolucion t) => t switch
-    {
-        TipoResolucionDevolucion.NotaCredito         => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        TipoResolucionDevolucion.ReembolsoDinero     => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        TipoResolucionDevolucion.CambioMismoProducto => "border-sky-500/30 bg-sky-500/10 text-sky-300",
-        TipoResolucionDevolucion.CambioOtroProducto  => "border-violet-500/30 bg-violet-500/10 text-violet-300",
-        _                                            => "border-slate-600/30 bg-slate-600/10 text-slate-400"
-    };
+@* Mismas piezas y mismos ids de búsqueda que el listado de ventas (ventas-index.css, venta-index.js). *@
+<div class="erp-legible ventas-listado devoluciones">
+    <h1 class="sr-only">@(Model.EnGarantias ? "Garantías" : "Devoluciones")</h1>
 
-    string GarClass(Garantia g)
+    @if (TempData["Success"] is string exito)
     {
-        var hoy = DateTime.UtcNow.Date;
-        if (g.FechaVencimiento.Date < hoy || g.Estado == EstadoGarantia.Vencida)
-            return "border-rose-500/30 bg-rose-500/10 text-rose-300";
-        if (g.Estado == EstadoGarantia.EnUso)
-            return "border-sky-500/30 bg-sky-500/10 text-sky-300";
-        if (g.Estado == EstadoGarantia.Utilizada || g.Estado == EstadoGarantia.Cancelada)
-            return "border-slate-600/30 bg-slate-600/10 text-slate-400";
-        if (g.FechaVencimiento.Date <= hoy.AddDays(30))
-            return "border-amber-500/30 bg-amber-500/10 text-amber-300";
-        return "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <p>@exito</p>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <p>@error</p>
+        </div>
+    }
+    @if (TempData["Info"] is string informacion)
+    {
+        <div class="alert-erp alert-erp-info" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <p>@informacion</p>
+        </div>
     }
 
-    string Crit(Devolucion d) => d.RequiereRMA || d.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero || d.TotalDevolucion >= 1000m
-        ? "Alto"
-        : d.TipoResolucion == TipoResolucionDevolucion.CambioOtroProducto || d.TotalDevolucion >= 250m
-            ? "Medio"
-            : "Bajo";
+    <section class="card-erp-panel" aria-label="@(Model.EnGarantias ? "Listado de garantías" : "Listado de devoluciones")">
+        <nav class="devoluciones-pestanas" aria-label="Devoluciones y garantías">
+            <a asp-action="Index" class="modulo-subtab" aria-current="@(Model.EnGarantias ? null : "page")">Devoluciones</a>
+            <a asp-action="Index" asp-route-tab="garantias" class="modulo-subtab" aria-current="@(Model.EnGarantias ? "page" : null)">Garantías</a>
+        </nav>
 
-    string CritClass(string crit) => crit switch
-    {
-        "Alto"  => "border-rose-500/30 bg-rose-500/10 text-rose-300",
-        "Medio" => "border-amber-500/30 bg-amber-500/10 text-amber-300",
-        _       => "border-slate-600/30 bg-slate-600/10 text-slate-400"
-    };
+        <div class="ventas-barra">
+            <form asp-action="Index" method="get" id="form-filtros" class="ventas-buscar" role="search">
+                @if (Model.EnGarantias)
+                {
+                    <input type="hidden" name="tab" value="garantias" />
+                    if (Model.VistaGarantias != VistaGarantias.Todas)
+                    {
+                        <input type="hidden" name="garantiaVentana" value="@Model.VistaGarantias" />
+                    }
+                }
+                else if (Model.Vista != VistaDevoluciones.Todas)
+                {
+                    <input type="hidden" name="vista" value="@Model.Vista" />
+                }
+                @if (Model.OrdenadoPor != null)
+                {
+                    <input type="hidden" name="orderBy" value="@Model.OrdenadoPor" />
+                    <input type="hidden" name="orderDirection" value="@(Model.Descendente ? "desc" : "asc")" />
+                }
+                <label class="sr-only" for="venta-buscar">@(Model.EnGarantias ? "Buscar por garantía, cliente, documento o producto" : "Buscar por devolución, venta, cliente o documento")</label>
+                <input id="venta-buscar" class="input-erp" type="search" name="search" value="@Model.Buscar" autocomplete="off"
+                       placeholder="@(Model.EnGarantias ? "Garantía, cliente o producto" : "Devolución, venta o cliente")" />
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    Buscar
+                </button>
+                <button type="button" class="btn-erp-ghost" popovertarget="devoluciones-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                </button>
 
-    var tab = Model.ActiveTab == "garantias" ? "garantias" : "devoluciones";
-    var alertas = Model.RmasPendientes + Model.ReembolsosPendientesCaja + Model.TotalGarantiasProximasVencer;
-    var motivos = Model.MotivosFrecuentes.OrderByDescending(x => x.Value).Take(4).ToList();
-    var devs = Model.DevolucionesPagina ?? new();
-    var gars = Model.GarantiasPagina ?? new();
-    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) ||
-                     !string.IsNullOrWhiteSpace(Model.EstadoFilter) ||
-                     !string.IsNullOrWhiteSpace(Model.ResolucionFilter) ||
-                     !string.IsNullOrWhiteSpace(Model.GarantiaEstadoFilter) ||
-                     !string.IsNullOrWhiteSpace(Model.GarantiaVentanaFilter);
+                <div id="devoluciones-filtros" class="erp-menu ventas-filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        @if (Model.EnGarantias)
+                        {
+                            <div class="erp-campo">
+                                <label for="garantia-filtro-estado">Estado</label>
+                                <select id="garantia-filtro-estado" class="select-erp" name="garantiaEstado">
+                                    <option value="">Todos</option>
+                                    @foreach (var opcion in Enum.GetValues<EstadoGarantia>())
+                                    {
+                                        <option value="@opcion" selected="@(Model.EstadoGarantia == opcion)">@(opcion == EstadoGarantia.EnUso ? "En uso" : opcion.ToString())</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="erp-campo">
+                                <label for="devolucion-filtro-estado">Estado</label>
+                                <select id="devolucion-filtro-estado" class="select-erp" name="estado">
+                                    <option value="">Todos</option>
+                                    @foreach (var opcion in Enum.GetValues<EstadoDevolucion>())
+                                    {
+                                        <option value="@opcion" selected="@(Model.Estado == opcion)">@DevolucionEstadoUi.Texto(opcion)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="erp-campo">
+                                <label for="devolucion-filtro-resolucion">Cómo se resuelve</label>
+                                <select id="devolucion-filtro-resolucion" class="select-erp" name="resolucion">
+                                    <option value="">Todas</option>
+                                    @foreach (var opcion in Enum.GetValues<TipoResolucionDevolucion>())
+                                    {
+                                        <option value="@opcion" selected="@(Model.Resolucion == opcion)">@DevolucionEstadoUi.Resolucion(opcion)</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                    </div>
+                    <div class="ventas-filtros__pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
 
-    var tabDevUrl = Url.Action("Index", "Devolucion", new { tab = "devoluciones", search = Model.Search });
-    var tabGarUrl = Url.Action("Index", "Devolucion", new { tab = "garantias", search = Model.Search });
-    var ventasUrl = Url.Action("Index", "Venta");
-    var exportUrl = Url.Action("Index", "Devolucion", new
-    {
-        tab,
-        search = Model.Search,
-        estado = Model.EstadoFilter,
-        resolucion = Model.ResolucionFilter,
-        garantiaEstado = Model.GarantiaEstadoFilter,
-        garantiaVentana = Model.GarantiaVentanaFilter,
-        exportCsv = true
-    });
-    Func<int, string?> pageUrl = p => Url.Action("Index", "Devolucion", new
-    {
-        tab,
-        search = Model.Search,
-        estado = Model.EstadoFilter,
-        resolucion = Model.ResolucionFilter,
-        garantiaEstado = Model.GarantiaEstadoFilter,
-        garantiaVentana = Model.GarantiaVentanaFilter,
-        page = p
-    });
-    var start = Math.Max(1, Model.CurrentPage - 1);
-    var end = Math.Min(Model.TotalPages, start + 2);
-    start = Math.Max(1, end - 2);
-    var currentTabCount = tab == "devoluciones" ? Model.TodasDevoluciones.Count : Model.TodasGarantias.Count;
-    var currentTabTitle = tab == "devoluciones" ? "Devoluciones activas" : "Garantías vigentes";
-    var currentTabSubtitle = tab == "devoluciones"
-        ? "Seguimiento de reclamos, RMA y reembolsos listos para decisión."
-        : "Coberturas en curso, próximos vencimientos y garantías en uso.";
-    var tableMinWidth = tab == "devoluciones" ? "36rem" : "72rem";
+            @if (Model.PuedeIniciar && !Model.EnGarantias)
+            {
+                <button type="button" class="btn-erp-primary ventas-nueva" data-dialogo-abrir="devolucion-nueva">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Nueva devolución
+                </button>
+            }
+        </div>
+
+        @* Al buscar se vuelve a pedir solo esta región (?parcial=true). *@
+        <partial name="_DevolucionesResultados" model="Model" />
+    </section>
+</div>
+
+@* Fuera de la región que se reemplaza. *@
+<partial name="_TablaColumnasPanel" model='new PanelColumnas("devoluciones-columnas", Model.EnGarantias ? "devoluciones:garantias" : "devoluciones:listado", "#ventas-resultados .ventas-tabla",
+    columnas, Model.EnGarantias
+        ? "Elegí cuáles ver, en qué orden y con qué ancho. La garantía, el cliente, el vencimiento y el estado están siempre."
+        : "Elegí cuáles ver, en qué orden y con qué ancho. La devolución, el cliente, el estado y el total están siempre.", Evento: "ventas:resultados")' />
+
+@if (Model.PuedeIniciar && !Model.EnGarantias)
+{
+    <dialog id="devolucion-nueva" class="erp-dialogo erp-legible" aria-labelledby="devolucion-nueva-titulo">
+        <form asp-controller="Venta" asp-action="Index" method="get">
+            <h2 id="devolucion-nueva-titulo" class="erp-dialogo__titulo">Nueva devolución</h2>
+            <div class="erp-dialogo__cuerpo">
+                <p>Se empieza desde la venta. Buscala y, en su renglón, elegí <strong>Más</strong> y después <strong>Devolver productos</strong>.</p>
+                <div class="erp-campo">
+                    <label for="devolucion-nueva-buscar">¿De qué venta es?</label>
+                    <input id="devolucion-nueva-buscar" class="input-erp" type="search" name="Buscar" required autofocus autocomplete="off"
+                           placeholder="Número, cliente o documento" />
+                </div>
+                <p class="erp-campo__ayuda">Tu turno de caja tiene que estar abierto, y la venta no puede tener más de 30 días.</p>
+            </div>
+            <div class="erp-dialogo__pie">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
+                <button type="submit" class="btn-erp-primary">Buscar la venta</button>
+            </div>
+        </form>
+    </dialog>
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ventas-index.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/devolucion-module.css" asp-append-version="true" />
 }
 
-<div class="space-y-3">
-
-    @* Hero compacto: barra operativa plana  *@
-    <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 shadow-sm sm:px-5">
-        <div class="flex flex-wrap items-center gap-3 lg:flex-nowrap lg:justify-between">
-            @* Título  *@
-            <div class="flex min-w-0 items-center gap-2.5">
-                <span class="material-symbols-outlined shrink-0 text-[22px] text-primary">assignment_return</span>
-                <div class="min-w-0">
-                    <h1 class="text-base font-black leading-tight text-white lg:text-lg">Devoluciones y garantías</h1>
-                    <p class="text-[11px] font-medium text-slate-500">Postventa · reclamos, vencimientos y resoluciones</p>
-                </div>
-            </div>
-            @* Pills de alerta  *@
-            <div class="flex shrink-0 flex-wrap gap-1.5">
-                @if (alertas > 0)
-                {
-                    <span class="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-300">
-                        <span class="material-symbols-outlined text-[14px] text-amber-400">warning</span>
-                        @alertas alerta@(alertas == 1 ? "" : "s")
-                    </span>
-                }
-                <span class="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-300">
-                    <span class="material-symbols-outlined text-[14px]">sync_alt</span>
-                    @Model.RmasPendientes RMA
-                </span>
-                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
-                    <span class="material-symbols-outlined text-[14px]">verified_user</span>
-                    @Model.TotalGarantiasVigentes vigentes
-                </span>
-            </div>
-            @* Acciones  *@
-            <div class="ml-auto flex shrink-0 gap-2">
-                <a href="@ventasUrl" class="btn-erp-primary btn-sm no-underline">
-                    <span class="material-symbols-outlined text-[16px]">open_in_new</span>
-                    <span>Nueva en ventas</span>
-                </a>
-            </div>
-        </div>
-        @* Stat strip compacto  *@
-        <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-800/70 pt-2">
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Pendientes</span>
-                <span class="text-sm font-black tabular-nums text-amber-300">@Model.TotalPendientes</span>
-            </div>
-            <div class="h-3 w-px bg-slate-700"></div>
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Aprobadas</span>
-                <span class="text-sm font-black tabular-nums text-indigo-300">@Model.TotalAprobadas</span>
-            </div>
-            <div class="h-3 w-px bg-slate-700"></div>
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Garantías</span>
-                <span class="text-sm font-black tabular-nums text-emerald-300">@Model.TotalGarantiasVigentes</span>
-            </div>
-            <div class="h-3 w-px bg-slate-700"></div>
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Por vencer</span>
-                <span class="text-sm font-black tabular-nums text-rose-300">@Model.TotalGarantiasProximasVencer</span>
-            </div>
-            <div class="h-3 w-px bg-slate-700"></div>
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Completadas</span>
-                <span class="text-sm font-black tabular-nums text-slate-200">@Model.TotalCompletadas</span>
-            </div>
-        </div>
-    </section>
-
-    @if (TempData["Info"] != null)
-    {
-        <div class="rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-2.5 text-sm font-semibold text-sky-300 shadow-sm">
-            @TempData["Info"]
-        </div>
-    }
-
-    @if (TempData["Error"] != null)
-    {
-        <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 shadow-sm">
-            @TempData["Error"]
-        </div>
-    }
-
-    @* Layout principal: full-width en garantías, 2-col en devoluciones  *@
-    <div class="@(tab == "devoluciones" ? "dev-index-grid grid grid-cols-1 gap-3" : "")">
-
-        <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
-
-            @* Fila 1: tabs + pills de estado  *@
-            <div class="flex items-stretch justify-between border-b border-slate-800">
-                <nav class="flex shrink-0 overflow-x-auto">
-                    <a href="@tabDevUrl"
-                       class="shrink-0 inline-flex items-center gap-1.5 border-b-2 px-5 py-3 text-xs font-bold no-underline transition-colors @(tab == "devoluciones" ? "border-primary bg-primary/10 text-primary" : "border-transparent text-slate-400 hover:bg-white/5 hover:text-white")">
-                        Devoluciones
-                        <span class="rounded-full bg-current/10 px-1.5 py-0.5 text-[10px] font-black">@Model.TodasDevoluciones.Count</span>
-                    </a>
-                    <a href="@tabGarUrl"
-                       class="shrink-0 inline-flex items-center gap-1.5 border-b-2 px-5 py-3 text-xs font-bold no-underline transition-colors @(tab == "garantias" ? "border-primary bg-primary/10 text-primary" : "border-transparent text-slate-400 hover:bg-white/5 hover:text-white")">
-                        Garantías
-                        <span class="rounded-full bg-current/10 px-1.5 py-0.5 text-[10px] font-black">@Model.TodasGarantias.Count</span>
-                    </a>
-                </nav>
-                <div class="flex flex-wrap items-center gap-1.5 px-3 py-2">
-                    @if (tab == "devoluciones")
-                    {
-                        <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-amber-300">Pend. @Model.TotalPendientes</span>
-                        <span class="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-sky-300">Rev. @Model.EnRevision.Count</span>
-                        <span class="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-indigo-300">Apr. @Model.TotalAprobadas</span>
-                        <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-emerald-300">Comp. @Model.TotalCompletadas</span>
-                    }
-                    else
-                    {
-                        <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-emerald-300">Vig. @Model.TotalGarantiasVigentes</span>
-                        <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-amber-300">Próx. @Model.TotalGarantiasProximasVencer</span>
-                        <span class="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.13em] text-rose-300">Venc. @Model.TotalGarantiasVencidas</span>
-                    }
-                </div>
-            </div>
-
-            @* Fila 2: search + filtros + export + conteo  *@
-            <div class="border-b border-slate-800 px-4 py-2 sm:px-5">
-                <form asp-action="Index" method="get" class="flex flex-wrap items-center gap-2">
-                    <input type="hidden" name="tab" value="@tab" />
-                    <input type="hidden" name="page" value="1" />
-
-                    <div class="relative min-w-0 flex-1">
-                        <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[18px] text-slate-400">search</span>
-                        <input type="text"
-                               name="search" aria-label="Buscar"
-                               value="@Model.Search"
-                               placeholder="@(tab == "devoluciones" ? "ID, cliente o ticket..." : "Garantía, cliente o producto...")"
-                               class="w-full rounded-xl border py-2 pl-9 pr-3 text-xs placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white" />
-                    </div>
-
-                    <details class="relative" @(hasFilters ? "open" : null)>
-                        <summary class="list-none">
-                            <span class="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-200 transition-colors hover:bg-slate-800">
-                                <span class="material-symbols-outlined text-[16px]">filter_list</span>
-                                Filtros@(hasFilters ? " ·" : "")
-                            </span>
-                        </summary>
-                        <div class="right-0 z-20 mt-2 w-full rounded-2xl border p-3 shadow-2xl border-slate-700 bg-slate-900 sm:absolute sm:w-[300px]">
-                            <div class="grid gap-2.5">
-                                @if (tab == "devoluciones")
-                                {
-                                    <label class="space-y-1">
-                                        <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Estado</span>
-                                        <select name="estado" class="w-full rounded-lg border px-2.5 py-2 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white">
-                                            <option value="" selected="@string.IsNullOrWhiteSpace(Model.EstadoFilter)">Todos</option>
-                                            @foreach (var o in Enum.GetValues<EstadoDevolucion>())
-                                            {
-                                                <option value="@o" selected="@(Model.EstadoFilter.Equals(o.ToString(), StringComparison.OrdinalIgnoreCase))">@o.GetDisplayName()</option>
-                                            }
-                                        </select>
-                                    </label>
-                                    <label class="space-y-1">
-                                        <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Resolución</span>
-                                        <select name="resolucion" class="w-full rounded-lg border px-2.5 py-2 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white">
-                                            <option value="" selected="@string.IsNullOrWhiteSpace(Model.ResolucionFilter)">Todas</option>
-                                            @foreach (var o in Enum.GetValues<TipoResolucionDevolucion>())
-                                            {
-                                                <option value="@o" selected="@(Model.ResolucionFilter.Equals(o.ToString(), StringComparison.OrdinalIgnoreCase))">@o.GetDisplayName()</option>
-                                            }
-                                        </select>
-                                    </label>
-                                }
-                                else
-                                {
-                                    <label class="space-y-1">
-                                        <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Estado</span>
-                                        <select name="garantiaEstado" class="w-full rounded-lg border px-2.5 py-2 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white">
-                                            <option value="" selected="@string.IsNullOrWhiteSpace(Model.GarantiaEstadoFilter)">Todos</option>
-                                            @foreach (var o in Enum.GetValues<EstadoGarantia>())
-                                            {
-                                                <option value="@o" selected="@(Model.GarantiaEstadoFilter.Equals(o.ToString(), StringComparison.OrdinalIgnoreCase))">@o.GetDisplayName()</option>
-                                            }
-                                        </select>
-                                    </label>
-                                    <label class="space-y-1">
-                                        <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Ventana</span>
-                                        <select name="garantiaVentana" class="w-full rounded-lg border px-2.5 py-2 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white">
-                                            <option value="" selected="@string.IsNullOrWhiteSpace(Model.GarantiaVentanaFilter)">Todas</option>
-                                            <option value="proximas" selected="@(Model.GarantiaVentanaFilter == "proximas")">Próximas</option>
-                                            <option value="vencidas" selected="@(Model.GarantiaVentanaFilter == "vencidas")">Vencidas</option>
-                                            <option value="enuso" selected="@(Model.GarantiaVentanaFilter == "enuso")">En uso</option>
-                                            <option value="extendidas" selected="@(Model.GarantiaVentanaFilter == "extendidas")">Extendidas</option>
-                                        </select>
-                                    </label>
-                                }
-                                <div class="flex gap-2 pt-0.5">
-                                    <a href="@(tab == "devoluciones" ? tabDevUrl : tabGarUrl)"
-                                       class="inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-slate-700 px-2 text-[11px] font-bold uppercase tracking-[0.13em] text-slate-300 transition-colors hover:bg-slate-800 no-underline">
-                                        Limpiar
-                                    </a>
-                                    <button type="submit"
-                                            class="inline-flex h-8 flex-1 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold uppercase tracking-[0.13em] text-white transition-colors hover:bg-primary/90">
-                                        Aplicar
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </details>
-
-                    <a href="@exportUrl" class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 text-[11px] font-bold text-slate-300 transition-colors hover:bg-slate-800 no-underline">
-                        <span class="material-symbols-outlined text-[16px]">download</span>
-                        CSV
-                    </a>
-
-                    <span class="ml-auto text-[11px] font-semibold text-slate-500 tabular-nums">@Model.FirstItemIndex–@Model.LastItemIndex / @Model.TotalFiltered</span>
-                </form>
-            </div>
-
-            @* Tabla con scroll horizontal  *@
-            <div data-oc-scroll style="--oc-scroll-min-width: @tableMinWidth;" class="overflow-hidden">
-                <div class="border-b border-slate-800 px-4 py-2 sm:px-5">
-                    <p data-oc-scroll-hint hidden class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                        Deslizá horizontalmente para ver todos los campos.
-                    </p>
-                </div>
-
-                <div class="relative">
-                    <div data-oc-scroll-fade="left" hidden class="pointer-events-none absolute inset-y-0 left-0 z-[1] w-8 bg-gradient-to-r from-slate-900 via-slate-900/95 to-transparent"></div>
-                    <div data-oc-scroll-fade="right" hidden class="pointer-events-none absolute inset-y-0 right-0 z-[1] w-8 bg-gradient-to-l from-slate-900 via-slate-900/95 to-transparent"></div>
-
-                    <div data-oc-scroll-region tabindex="0" class="overflow-x-auto overscroll-x-contain">
-                        @if (tab == "devoluciones")
-                        {
-                            @if (devs.Any())
-                            {
-                                <table class="min-w-[var(--oc-scroll-min-width)] w-full text-left">
-                                    <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
-                                        <tr>
-                                            <th class="px-4 py-2.5 sm:px-5">ID</th>
-                                            <th class="px-4 py-2.5 sm:px-5">Cliente</th>
-                                            <th class="dev-col-venta px-4 py-2.5 sm:px-5">Venta</th>
-                                            <th class="dev-col-motivo px-4 py-2.5 sm:px-5">Motivo</th>
-                                            <th class="px-4 py-2.5 sm:px-5">Resolución</th>
-                                            <th class="dev-col-impacto px-4 py-2.5 text-center sm:px-5">Impacto</th>
-                                            <th class="px-4 py-2.5 text-center sm:px-5">Estado</th>
-                                            <th class="px-4 py-2.5 text-right sm:px-5">Monto</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-800">
-                                        @foreach (var d in devs)
-                                        {
-                                            var c = Crit(d);
-                                            <tr class="transition-colors hover:bg-slate-900/40">
-                                                <td class="px-4 py-3 sm:px-5">
-                                                    <a href="@Url.Action("Detalles", "Devolucion", new { id = d.Id })"
-                                                       class="text-sm font-black text-primary tabular-nums no-underline hover:underline">@d.NumeroDevolucion</a>
-                                                    <span class="dev-venta-inline mt-0.5 block text-xs text-slate-400">@d.Venta?.Numero</span>
-                                                </td>
-                                                <td class="px-4 py-3 sm:px-5">
-                                                    <div class="flex flex-col">
-                                                        <span class="text-sm font-bold text-white">@(d.Cliente != null ? d.Cliente.ToDisplayName() : "")</span>
-                                                        <span class="text-xs text-slate-400">@d.Cliente?.NumeroDocumento</span>
-                                                    </div>
-                                                </td>
-                                                <td class="dev-col-venta px-4 py-3 text-sm font-semibold text-slate-200 sm:px-5">@d.Venta?.Numero</td>
-                                                <td class="dev-col-motivo px-4 py-3 text-sm text-slate-300 sm:px-5">@(string.IsNullOrWhiteSpace(d.Descripcion) ? d.Motivo.GetDisplayName() : d.Descripcion.Length > 42 ? $"{d.Descripcion[..42]}..." : d.Descripcion)</td>
-                                                <td class="px-4 py-3 sm:px-5">
-                                                    <span class="inline-flex rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] @ResClass(d.TipoResolucion)">@d.TipoResolucion.GetDisplayName()</span>
-                                                </td>
-                                                <td class="dev-col-impacto px-4 py-3 text-center sm:px-5">
-                                                    <span class="inline-flex rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] @CritClass(c)">@c</span>
-                                                </td>
-                                                <td class="px-4 py-3 text-center sm:px-5">
-                                                    <span class="inline-flex rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] @DevState(d.Estado)">@d.Estado.GetDisplayName()</span>
-                                                </td>
-                                                <td class="px-4 py-3 text-right text-sm font-black tabular-nums text-white sm:px-5">@d.TotalDevolucion.ToString("C2")</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            }
-                            else
-                            {
-                                <div class="px-6 py-10 text-center">
-                                    <span class="material-symbols-outlined text-4xl text-slate-600">assignment_return</span>
-                                    <h3 class="mt-3 text-base font-black text-white">No hay devoluciones para esos filtros</h3>
-                                    <p class="mt-1 text-sm text-slate-400">Ajustá la búsqueda o limpiá los filtros para revisar más casos.</p>
-                                </div>
-                            }
-                        }
-                        else
-                        {
-                            @if (gars.Any())
-                            {
-                                <table class="min-w-[var(--oc-scroll-min-width)] w-full text-left">
-                                    <thead class="text-[11px] uppercase tracking-[0.18em] bg-slate-900/60 text-slate-400">
-                                        <tr>
-                                            <th class="px-4 py-2.5 sm:px-5">Garantía</th>
-                                            <th class="px-4 py-2.5 sm:px-5">Cliente</th>
-                                            <th class="px-4 py-2.5 sm:px-5">Producto</th>
-                                            <th class="px-4 py-2.5 text-center sm:px-5">Estado</th>
-                                            <th class="px-4 py-2.5 sm:px-5">Inicio</th>
-                                            <th class="px-4 py-2.5 sm:px-5">Vencimiento</th>
-                                            <th class="px-4 py-2.5 text-center sm:px-5">Cobertura</th>
-                                            <th class="px-4 py-2.5 text-right sm:px-5">Notas</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-800">
-                                        @foreach (var g in gars)
-                                        {
-                                            <tr class="transition-colors hover:bg-slate-900/40">
-                                                <td class="px-4 py-3 text-sm font-black text-primary tabular-nums sm:px-5">@g.NumeroGarantia</td>
-                                                <td class="px-4 py-3 sm:px-5">
-                                                    <div class="flex flex-col">
-                                                        <span class="text-sm font-bold text-white">@(g.Cliente != null ? g.Cliente.ToDisplayName() : "")</span>
-                                                        <span class="text-xs text-slate-400">@g.Cliente?.NumeroDocumento</span>
-                                                    </div>
-                                                </td>
-                                                <td class="px-4 py-3 sm:px-5">
-                                                    <div class="flex flex-col">
-                                                        <span class="text-sm font-semibold text-white">@g.Producto?.Nombre</span>
-                                                        <span class="text-xs text-slate-400">@g.Producto?.Codigo</span>
-                                                    </div>
-                                                </td>
-                                                <td class="px-4 py-3 text-center sm:px-5">
-                                                    <span class="inline-flex rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] @GarClass(g)">@g.Estado.GetDisplayName()</span>
-                                                </td>
-                                                <td class="px-4 py-3 text-sm font-semibold text-slate-200 sm:px-5">@g.FechaInicio.ToString("dd/MM/yyyy")</td>
-                                                <td class="px-4 py-3 text-sm font-semibold text-slate-200 sm:px-5">@g.FechaVencimiento.ToString("dd/MM/yyyy")</td>
-                                                <td class="px-4 py-3 text-center text-sm font-bold text-slate-200 sm:px-5">@g.MesesGarantia mes@(g.MesesGarantia == 1 ? string.Empty : "es")</td>
-                                                <td class="px-4 py-3 text-right text-sm text-slate-300 sm:px-5">@(g.GarantiaExtendida ? "Extendida" : "Base")</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            }
-                            else
-                            {
-                                <div class="px-6 py-10 text-center">
-                                    <span class="material-symbols-outlined text-4xl text-slate-600">verified_user</span>
-                                    <h3 class="mt-3 text-base font-black text-white">No hay garantías para esos filtros</h3>
-                                    <p class="mt-1 text-sm text-slate-400">Probá otra ventana de vencimiento o una búsqueda distinta.</p>
-                                </div>
-                            }
-                        }
-                    </div>
-                </div>
-            </div>
-
-            <footer class="flex flex-col gap-2 border-t border-slate-800 bg-slate-950/40 px-4 py-3 text-sm text-slate-300 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-                <span class="text-xs font-semibold text-slate-500">Resultados: @Model.FirstItemIndex–@Model.LastItemIndex de @Model.TotalFiltered</span>
-                @if (Model.TotalPages > 1)
-                {
-                    <div class="flex flex-wrap items-center gap-2">
-                        @if (Model.CurrentPage > 1)
-                        {
-                            <a href="@pageUrl(Model.CurrentPage - 1)" class="inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-700 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-300 transition-colors hover:bg-slate-900 no-underline">
-                                <span class="material-symbols-outlined text-sm">chevron_left</span>Ant
-                            </a>
-                        }
-                        else
-                        {
-                            <span class="inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-800 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-600">
-                                <span class="material-symbols-outlined text-sm">chevron_left</span>Ant
-                            </span>
-                        }
-
-                        <div class="flex flex-wrap gap-1.5">
-                            @for (var p = start; p <= end; p++)
-                            {
-                                if (p == Model.CurrentPage)
-                                {
-                                    <span class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full bg-primary px-2.5 py-1.5 text-xs font-black text-white">@p.ToString("00")</span>
-                                }
-                                else
-                                {
-                                    <a href="@pageUrl(p)" class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-slate-300 transition-colors hover:bg-slate-900 no-underline">@p.ToString("00")</a>
-                                }
-                            }
-                        </div>
-
-                        @if (Model.CurrentPage < Model.TotalPages)
-                        {
-                            <a href="@pageUrl(Model.CurrentPage + 1)" class="inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-700 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-300 transition-colors hover:bg-slate-900 no-underline">
-                                Sig<span class="material-symbols-outlined text-sm">chevron_right</span>
-                            </a>
-                        }
-                        else
-                        {
-                            <span class="inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-800 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-600">
-                                Sig<span class="material-symbols-outlined text-sm">chevron_right</span>
-                            </span>
-                        }
-                    </div>
-                }
-            </footer>
-        </section>
-
-        @* Aside: solo visible en pestaña Devoluciones  *@
-        @if (tab == "devoluciones")
-        {
-            <aside class="space-y-3">
-                <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm">
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Radar operativo</p>
-                        <span class="material-symbols-outlined text-base text-primary">radar</span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div class="rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2.5">
-                            <p class="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-400">Reembolsos</p>
-                            <p class="mt-1 text-xl font-black text-white">@Model.ReembolsosPendientesCaja</p>
-                            <p class="mt-0.5 text-[11px] text-slate-400">@Model.MontoReembolsosPendientesCaja.ToString("C0")</p>
-                        </div>
-                        <div class="rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2.5">
-                            <p class="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-400">Visibles</p>
-                            <p class="mt-1 text-xl font-black text-white">@Model.TotalFiltered</p>
-                            <p class="mt-0.5 text-[11px] text-slate-400">con filtros activos</p>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm">
-                    <div class="mb-3 flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Motivos frecuentes</p>
-                        <span class="material-symbols-outlined text-base text-primary">insights</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                        @if (motivos.Any())
-                        {
-                            @foreach (var motivo in motivos)
-                            {
-                                <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.13em] text-slate-200">
-                                    @motivo.Key.GetDisplayName()
-                                    <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">@motivo.Value</span>
-                                </span>
-                            }
-                        }
-                        else
-                        {
-                            <p class="text-xs text-slate-400">Sin tendencias aún.</p>
-                        }
-                    </div>
-                </section>
-            </aside>
-        }
-
-    </div>
-</div>
-
 @section Scripts {
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
-    <script src="~/js/devolucion-module.js" asp-append-version="true"></script>
-    <script src="~/js/devolucion-index.js" asp-append-version="true"></script>
+    <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
+    <script src="~/js/venta-index.js" asp-append-version="true"></script>
 }

@@ -1,269 +1,124 @@
 @using System.Text.Json
 @using TheBuryProject.Models.Entities
+@inject TheBuryProject.Services.Interfaces.IDevolucionService Devoluciones
+@* Panel para registrar una devolución desde una venta (listado y detalle). Lo abre cualquier [data-open-devolucion-modal] con
+   data-venta-id; lo maneja venta-devolucion-modal.js. Los importes salen de GetQuickCreateContext y el servidor los verifica. *@
 @{
-    var estadosProductoJson = JsonSerializer.Serialize(
-        Enum.GetValues<EstadoProductoDevuelto>()
-            .Select(estado => new
-            {
-                value = (int)estado,
-                label = estado.GetDisplayName()
-            }));
+    var estadosProducto = JsonSerializer.Serialize(DevolucionEstadoUi.EstadosDeProducto.Select(estado => new
+    {
+        value = (int)estado,
+        label = DevolucionEstadoUi.Producto(estado),
+        destino = Devoluciones.DeterminarAccionRecomendada(estado) switch
+        {
+            AccionProducto.DevolverProveedor => "Va al proveedor: después hay que crear el reclamo.",
+            AccionProducto.Descarte => "Se descarta: no vuelve al stock.",
+            var accion => DevolucionEstadoUi.Destino(accion) + "."
+        }
+    }));
+
+    var resoluciones = new (TipoResolucionDevolucion Tipo, string Explicacion)[]
+    {
+        (TipoResolucionDevolucion.NotaCredito, "Le queda saldo a favor para otra compra."),
+        (TipoResolucionDevolucion.ReembolsoDinero, "Se le devuelve el dinero. Sale de la caja al completar la devolución."),
+        (TipoResolucionDevolucion.CambioMismoProducto, "Se lleva otro igual. La salida del stock se carga aparte."),
+        (TipoResolucionDevolucion.CambioOtroProducto, "Se lleva otro distinto. La salida del stock se carga aparte.")
+    };
 }
 
-<div id="modal-devolucion-venta"
-     class="fixed inset-0 z-50 hidden"
-     data-devolucion-modal
-     role="dialog"
-     aria-modal="true"
-     aria-labelledby="devolucion-venta-titulo"
-     aria-hidden="true"
-     data-context-url="@Url.Action("GetQuickCreateContext", "Devolucion")"
-     data-submit-url="@Url.Action("QuickCreate", "Devolucion")"
-     data-estados-producto='@Html.Raw(estadosProductoJson)'>
-    <div class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" data-devolucion-modal-action="close" aria-hidden="true"></div>
-    <div class="relative flex min-h-screen items-center justify-center p-4 md:p-6">
-        <div data-devolucion-modal-panel class="devolucion-quick-modal__panel relative flex w-full max-w-5xl overflow-hidden rounded-[28px] border shadow-2xl border-slate-800 bg-slate-900">
-            <form id="form-devolucion-venta" class="devolucion-quick-modal__form flex min-h-0 w-full flex-col">
-                @Html.AntiForgeryToken()
-                <input type="hidden" id="devolucion-venta-id" name="VentaId" />
-                <input type="hidden" id="devolucion-cliente-id" name="ClienteId" />
+<link rel="stylesheet" href="~/css/devolucion-module.css" asp-append-version="true" />
 
-                <div class="devolucion-quick-modal__header border-b bg-[radial-gradient(circle_at_top_left,_color-mix(in srgb, var(--pal-accent) 12%, transparent),_transparent_34%),linear-gradient(135deg,_color-mix(in srgb, var(--pal-neutral-925) 2%, transparent),_color-mix(in srgb, var(--pal-neutral-925) 0%, transparent))] px-4 py-5 border-slate-800 sm:px-6">
-                    <div class="flex items-start justify-between gap-4">
-                        <div class="devolucion-quick-modal__intro space-y-3">
-                            <span class="badge-erp badge-erp-primary">
-                                <span class="material-symbols-outlined text-sm">assignment_return</span>
-                                Devolución rápida
-                            </span>
-                            <div>
-                                <h3 id="devolucion-venta-titulo" class="text-2xl font-black tracking-tight text-white">Resolver desde la venta</h3>
-                                <p class="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">
-                                    Definí qué producto vuelve, en qué estado ingresa y cómo se resuelve con el cliente sin salir del circuito operativo actual.
-                                </p>
-                            </div>
-                            <div class="devolucion-quick-modal__chips flex flex-wrap gap-2">
-                                <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-                                    <span class="material-symbols-outlined text-sm">inventory_2</span>
-                                    Selección por producto
+<dialog id="modal-devolucion-venta" class="erp-dialogo erp-legible devolucion-panel" data-devolucion-modal
+        aria-labelledby="devolucion-venta-titulo"
+        data-context-url="@Url.Action("GetQuickCreateContext", "Devolucion")"
+        data-submit-url="@Url.Action("QuickCreate", "Devolucion")"
+        data-estados-producto="@estadosProducto">
+    <form id="form-devolucion-venta" class="devolucion-panel__form" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="devolucion-venta-id" name="VentaId" />
+        <input type="hidden" id="devolucion-cliente-id" name="ClienteId" />
+
+        <header class="devolucion-panel__cabecera">
+            <h2 id="devolucion-venta-titulo" class="erp-encabezado__titulo" tabindex="-1" autofocus>Devolver productos</h2>
+            <p id="devolucion-venta-resumen"></p>
+        </header>
+
+        <div class="devolucion-panel__contenido" data-devolucion-modal-content>
+            <div id="devolucion-modal-error" role="alert" class="alert-erp alert-erp-error" hidden></div>
+            <p id="devolucion-modal-loading" role="status">Buscando los productos de la venta…</p>
+
+            <div id="devolucion-modal-body" class="devolucion-panel__pasos" hidden>
+                <fieldset>
+                    <legend class="erp-seccion__titulo">Qué devuelve</legend>
+                    <p id="devolucion-items-error" class="erp-campo__error"></p>
+                    <ul id="devolucion-items-body" class="devolucion-panel__items"></ul>
+                    <details id="devolucion-desglose" class="devolucion-panel__desglose" hidden>
+                        <summary>Cómo se calcula el importe</summary>
+                        <dl class="erp-datos erp-datos--renglones">
+                            <div id="devolucion-desglose-lista"><dt>Precio de lista</dt><dd data-valor></dd></div>
+                            <div id="devolucion-desglose-descuentos"><dt>Descuentos</dt><dd data-valor></dd></div>
+                            <div id="devolucion-desglose-ajuste"><dt data-label>Recargo por la forma de pago</dt><dd data-valor></dd></div>
+                            <div id="devolucion-desglose-redondeo"><dt>Redondeo</dt><dd data-valor></dd></div>
+                            <div id="devolucion-desglose-total"><dt>Lo que pagó por estos productos</dt><dd data-valor></dd></div>
+                        </dl>
+                    </details>
+                </fieldset>
+
+                <fieldset id="devolucion-tipo-resolucion">
+                    <legend class="erp-seccion__titulo">Cómo se resuelve</legend>
+                    <div class="devolucion-panel__opciones">
+                        @foreach (var (tipo, explicacion) in resoluciones)
+                        {
+                            <label class="erp-opcion devolucion-opcion">
+                                <input type="radio" name="TipoResolucion" value="@((int)tipo)" checked="@(tipo == TipoResolucionDevolucion.NotaCredito)" />
+                                <span>
+                                    <strong>@DevolucionEstadoUi.Resolucion(tipo)</strong>
+                                    <span class="erp-campo__ayuda" data-explicacion>@explicacion</span>
                                 </span>
-                                <span class="inline-flex items-center gap-2 rounded-full bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700 text-sky-300">
-                                    <span class="material-symbols-outlined text-sm">payments</span>
-                                    Resolución y caja
-                                </span>
-                                <span class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 text-emerald-300">
-                                    <span class="material-symbols-outlined text-sm">fact_check</span>
-                                    Registro inmediato
-                                </span>
-                            </div>
-                        </div>
-
-                        <button type="button"
-                                class="rounded-2xl border p-2.5 text-slate-400 transition-colors border-slate-700 bg-slate-900/80 hover:bg-slate-900 hover:text-slate-200"
-                                data-devolucion-modal-action="close"
-                                aria-label="Cerrar">
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        </button>
+                            </label>
+                        }
                     </div>
-                </div>
+                </fieldset>
 
-                <div data-devolucion-modal-content class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-                    <div id="devolucion-modal-error" role="alert"
-                         class="mb-4 hidden rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
+                <fieldset class="devolucion-panel__motivo">
+                    <legend class="erp-seccion__titulo">Por qué</legend>
+                    <div class="erp-campo">
+                        <label for="devolucion-motivo">Motivo</label>
+                        <select id="devolucion-motivo" name="Motivo" class="select-erp" required>
+                            <option value="">Elegí un motivo</option>
+                            @foreach (var motivo in DevolucionEstadoUi.Motivos)
+                            {
+                                <option value="@((int)motivo)">@DevolucionEstadoUi.Motivo(motivo)</option>
+                            }
+                        </select>
+                        <p id="devolucion-motivo-error" class="erp-campo__error"></p>
                     </div>
-
-                    <div id="devolucion-modal-loading" class="flex flex-col items-center justify-center gap-3 py-12">
-                        <div class="size-10 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
-                        <p class="text-sm font-medium text-slate-400">Cargando datos de la venta...</p>
+                    <div class="erp-campo">
+                        <label for="devolucion-descripcion">Qué pasó</label>
+                        <textarea id="devolucion-descripcion" name="Descripcion" rows="3" required minlength="20" maxlength="1000" class="input-erp"
+                                  aria-describedby="devolucion-descripcion-ayuda"></textarea>
+                        <p id="devolucion-descripcion-ayuda" class="erp-campo__ayuda">En una o dos frases (20 letras o más). Lo lee quien aprueba la devolución.</p>
+                        <p id="devolucion-descripcion-error" class="erp-campo__error"></p>
                     </div>
+                </fieldset>
+            </div>
 
-                    <div id="devolucion-modal-body" class="hidden space-y-5">
-                        <div class="grid gap-4 lg:grid-cols-[1.25fr_0.75fr] lg:items-start">
-                            <div class="rounded-3xl border border-primary/15 bg-primary/5 p-4 shadow-sm border-primary/20 bg-primary/10">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="rounded-full bg-primary px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-white" id="devolucion-numero-venta">Venta</span>
-                                    <span class="rounded-full bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-300" id="devolucion-tipo-pago">Pago</span>
-                                    <span class="rounded-full bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-300" id="devolucion-dias-venta">0 días</span>
-                                </div>
-
-                                <div class="mt-4 grid gap-3 md:grid-cols-3">
-                                    <div class="rounded-2xl border border-slate-800 bg-slate-950/40 px-4 py-3">
-                                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Cliente</p>
-                                        <p class="mt-2 text-sm font-black text-white" id="devolucion-cliente-nombre">-</p>
-                                    </div>
-                                    <div class="rounded-2xl border border-slate-800 bg-slate-950/40 px-4 py-3">
-                                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Fecha venta</p>
-                                        <p class="mt-2 text-sm font-black text-white" id="devolucion-fecha-venta">-</p>
-                                    </div>
-                                    <div class="rounded-2xl border border-slate-800 bg-slate-950/40 px-4 py-3">
-                                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Total venta</p>
-                                        <p class="mt-2 text-lg font-black text-primary" id="devolucion-total-venta">$0.00</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="rounded-3xl border p-4 shadow-sm border-slate-800 bg-slate-950/40">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div>
-                                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Impacto operativo</p>
-                                        <h4 class="mt-2 text-base font-black text-white">Qué pasa con esta devolución</h4>
-                                    </div>
-                                    <span class="material-symbols-outlined text-xl text-primary">rule</span>
-                                </div>
-                                <div id="devolucion-resolucion-helper"
-                                     class="mt-4 rounded-2xl border border-primary/15 bg-primary/5 px-4 py-4 text-sm leading-relaxed text-slate-600 border-primary/20 bg-primary/10 text-slate-200">
-                                    Elegí la resolución para definir si corresponde nota de crédito, cambio o reembolso.
-                                </div>
-                                <div class="mt-4 flex flex-wrap gap-2">
-                                    <span class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600 bg-slate-800 text-slate-300">
-                                        <span class="material-symbols-outlined text-sm">inventory</span>
-                                        Reingreso al completar
-                                    </span>
-                                    <span class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600 bg-slate-800 text-slate-300">
-                                        <span class="material-symbols-outlined text-sm">request_quote</span>
-                                        Caja solo en reembolso
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid gap-4 xl:grid-cols-[1fr_0.95fr]">
-                            <div class="rounded-3xl border p-4 shadow-sm border-slate-800 bg-slate-900/60">
-                                <div class="mb-4">
-                                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Definición del caso</p>
-                                    <h4 class="mt-2 text-base font-black text-white">Motivo y resolución</h4>
-                                </div>
-
-                                <div class="grid gap-4 md:grid-cols-2">
-                                    <div class="space-y-2">
-                                        <label for="devolucion-motivo" class="text-sm font-bold text-slate-200">Motivo</label>
-                                        <select id="devolucion-motivo"
-                                                name="Motivo"
-                                                class="w-full rounded-xl border px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white">
-                                            @foreach (var motivo in Html.GetEnumSelectList<MotivoDevolucion>())
-                                            {
-                                                <option value="@motivo.Value">@motivo.Text</option>
-                                            }
-                                        </select>
-                                    </div>
-
-                                    <div class="space-y-2">
-                                        <label for="devolucion-tipo-resolucion" class="text-sm font-bold text-slate-200">Resolución</label>
-                                        <select id="devolucion-tipo-resolucion"
-                                                name="TipoResolucion"
-                                                class="w-full rounded-xl border px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white">
-                                            @foreach (var resolucion in Html.GetEnumSelectList<TipoResolucionDevolucion>())
-                                            {
-                                                <option value="@resolucion.Value">@resolucion.Text</option>
-                                            }
-                                        </select>
-                                    </div>
-
-                                    <label class="flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm border-slate-800 bg-slate-950/40 md:col-span-2">
-                                        <input id="devolucion-registrar-caja"
-                                               name="RegistrarEgresoCaja"
-                                               type="checkbox"
-                                               value="true"
-                                               class="size-4 rounded border-slate-300 text-primary focus:ring-primary" />
-                                        <input name="RegistrarEgresoCaja" type="hidden" value="false" />
-                                        <span>
-                                            <span class="block font-bold text-white">Egreso de caja</span>
-                                            <span class="block text-xs text-slate-400">Se aplica solo al reembolso en efectivo y es obligatorio; la nota de crédito no genera egreso.</span>
-                                        </span>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="rounded-3xl border p-4 shadow-sm border-slate-800 bg-slate-900/60">
-                                <div class="mb-4">
-                                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Contexto del reclamo</p>
-                                    <h4 class="mt-2 text-base font-black text-white">Descripción operativa</h4>
-                                </div>
-
-                                <div class="space-y-2">
-                                    <label for="devolucion-descripcion" class="text-sm font-bold text-slate-200">Descripción</label>
-                                    <textarea id="devolucion-descripcion"
-                                              name="Descripcion"
-                                              rows="6"
-                                              minlength="20"
-                                              maxlength="1000"
-                                              class="w-full rounded-2xl border px-4 py-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 border-slate-700 bg-slate-950 text-white"
-                                              placeholder="Describí qué pasó, qué observó el cliente y cómo se va a resolver."></textarea>
-                                    <p class="text-xs leading-relaxed text-slate-400">Mínimo 20 caracteres. Usá este campo para dejar claro el contexto del reclamo, el diagnóstico y la acción acordada con el cliente.</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="rounded-3xl border shadow-sm border-slate-800 bg-slate-900/60">
-                            <div class="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 border-slate-800 sm:px-5">
-                                <div class="space-y-1">
-                                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Selección de productos</p>
-                                    <h4 class="text-base font-black text-white">Qué vuelve al circuito</h4>
-                                    <p class="text-sm text-slate-400">Marcá los ítems, definí la cantidad y el estado en que reingresan.</p>
-                                </div>
-                                <div class="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-primary" id="devolucion-total-seleccionado">
-                                    Total a reintegrar: $0.00
-                                </div>
-                            </div>
-
-                            <dl id="devolucion-desglose" hidden class="grid gap-1 border-b px-4 py-3 text-sm border-slate-800 bg-slate-950/30 sm:px-5" aria-label="Desglose del importe a reintegrar">
-                                <div id="devolucion-desglose-lista" class="flex justify-between gap-3"><dt class="text-slate-400">Valor de lista</dt><dd data-valor class="font-semibold text-slate-200 tabular-nums"></dd></div>
-                                <div id="devolucion-desglose-descuentos" class="flex justify-between gap-3"><dt class="text-slate-400">Descuentos</dt><dd data-valor class="font-semibold text-slate-200 tabular-nums"></dd></div>
-                                <div id="devolucion-desglose-ajuste" class="flex justify-between gap-3"><dt data-label class="text-slate-400">Recargo por medio de pago</dt><dd data-valor class="font-semibold text-slate-200 tabular-nums"></dd></div>
-                                <div id="devolucion-desglose-redondeo" class="flex justify-between gap-3"><dt class="text-slate-400">Redondeo</dt><dd data-valor class="font-semibold text-slate-200 tabular-nums"></dd></div>
-                                <div id="devolucion-desglose-total" class="flex justify-between gap-3 border-t pt-2 border-slate-800"><dt class="font-bold text-white">Importe a reintegrar</dt><dd data-valor class="font-black text-primary tabular-nums"></dd></div>
-                                <p class="text-xs text-slate-400">Es lo que efectivamente se cobró por estos productos: el mismo importe se registra en la devolución, tanto si se resuelve con nota de crédito como con reembolso.</p>
-                            </dl>
-
-                            <div data-oc-scroll style="--oc-scroll-min-width: 34.25rem;" class="overflow-hidden">
-                                <div class="border-b px-4 py-3 border-slate-800 bg-slate-950/30">
-                                    <p data-oc-scroll-hint hidden class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                                        Deslizá horizontalmente para completar producto, cantidad y estado.
-                                    </p>
-                                </div>
-                                <div class="relative">
-                                    <div data-oc-scroll-fade="left" hidden class="pointer-events-none absolute inset-y-0 left-0 z-[1] w-8 bg-gradient-to-r from-slate-900 via-slate-900/95 to-transparent"></div>
-                                    <div data-oc-scroll-fade="right" hidden class="pointer-events-none absolute inset-y-0 right-0 z-[1] w-8 bg-gradient-to-l from-slate-900 via-slate-900/95 to-transparent"></div>
-                                    <div data-oc-scroll-region tabindex="0" class="overflow-x-auto overscroll-x-contain">
-                                        <table class="min-w-[var(--oc-scroll-min-width)] w-full text-sm">
-                                            <thead class=" text-[11px] uppercase tracking-wider text-slate-500 bg-slate-900/60 text-slate-400">
-                                                <tr>
-                                                    <th class="px-4 py-3 text-left">Selección</th>
-                                                    <th class="px-4 py-3 text-left">Producto</th>
-                                                    <th class="px-4 py-3 text-center">Disponible</th>
-                                                    <th class="px-4 py-3 text-right">Reintegro unit.</th>
-                                                    <th class="px-4 py-3 text-center">Cantidad</th>
-                                                    <th class="px-4 py-3 text-left">Estado</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="devolucion-items-body" class="divide-y divide-slate-800"></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="devolucion-quick-modal__footer flex flex-col gap-3 border-t px-4 py-4 border-slate-800 bg-slate-950/40 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-                    <p class="text-xs leading-relaxed text-slate-400">
-                        El ingreso de stock se procesa cuando la devolución se completa. El reembolso impacta caja solo si lo indicás arriba.
-                    </p>
-                    <div class="devolucion-quick-modal__actions flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row">
-                        <button type="button"
-                                class="devolucion-quick-modal__action-btn min-h-11 w-full rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 border-slate-700 text-slate-300 hover:bg-slate-800 sm:w-auto"
-                                data-devolucion-modal-action="close">
-                            Cancelar
-                        </button>
-                        <button type="submit"
-                                id="btn-submit-devolucion"
-                                class="devolucion-quick-modal__action-btn min-h-11 w-full rounded-xl bg-primary px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 sm:w-auto">
-                            Crear devolución
-                        </button>
-                    </div>
-                </div>
-            </form>
+            <div id="devolucion-modal-exito" class="devolucion-panel__exito" role="status" hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                <p class="erp-seccion__titulo" id="devolucion-exito-texto"></p>
+                <p>Falta que alguien la apruebe.</p>
+            </div>
         </div>
-    </div>
-</div>
 
-<script src="~/js/devolucion-module.js" asp-append-version="true"></script>
+        <footer class="devolucion-panel__pie">
+            <p class="erp-total" id="devolucion-total" aria-live="polite">
+                <span class="erp-total__etiqueta">Total a devolver</span>
+                <strong class="erp-total__importe" id="devolucion-total-seleccionado">$ 0,00</strong>
+            </p>
+            <div class="erp-barra-accion__botones">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
+                <button type="submit" id="btn-submit-devolucion" class="btn-erp-primary">Registrar devolución</button>
+                <a id="devolucion-ver" class="btn-erp-primary" hidden>Ver la devolución</a>
+            </div>
+        </footer>
+    </form>
+</dialog>
