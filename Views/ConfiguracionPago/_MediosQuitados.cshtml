@@ -1,9 +1,9 @@
-@model MedioPagoGlobalAdminViewModel
+@model ConfiguracionPagoGlobalAdminViewModel
 @* Tarjetas y planes quitados: no se ofrecen en ventas nuevas y se pueden volver a usar. *@
 @{
-    var tarjetas = MediosPagoUi.TarjetasQuitadas(Model);
-    var planes = MediosPagoUi.PlanesQuitados(Model);
-    var puedeEditar = ViewData["PuedeEditarMedio"] is true;
+    var tarjetas = Model.Medios.SelectMany(m => MediosPagoUi.TarjetasQuitadas(m).Select(t => (Medio: m, Tarjeta: t))).ToList();
+    var planes = Model.Medios.SelectMany(m => MediosPagoUi.PlanesQuitados(m).Select(p => (Medio: m, Plan: p))).ToList();
+    var puedeEditar = (Func<MedioPagoGlobalAdminViewModel, bool>)ViewData["PuedeEditarMedio"]!;
     var resumen = string.Join(" y ", new[]
     {
         tarjetas.Count > 0 ? MediosPagoUi.Cantidad(tarjetas.Count, "tarjeta") : null,
@@ -17,33 +17,33 @@
         <div class="erp-seccion__cuerpo">
             <p class="medios__nota">No se ofrece en ventas nuevas.</p>
             <ul class="cfg-reglas">
-                @foreach (var tarjeta in tarjetas)
+                @foreach (var (medio, tarjeta) in tarjetas)
                 {
-                    var cuotas = Model.Planes.Where(p => p.Activo && p.ConfiguracionTarjetaId == tarjeta.Id).OrderBy(p => p.CantidadCuotas).Select(p => MediosPagoUi.Cuotas(p.CantidadCuotas)).ToList();
+                    var cuotas = medio.Planes.Where(p => p.Activo && p.ConfiguracionTarjetaId == tarjeta.Id).OrderBy(p => p.CantidadCuotas).Select(p => MediosPagoUi.Cuotas(p.CantidadCuotas)).ToList();
                     <li>
-                        <p class="cfg-reglas__texto">Tarjeta <strong>@tarjeta.Nombre</strong>@(cuotas.Count > 0 ? $": {string.Join(", ", cuotas)}" : null)</p>
-                        @if (puedeEditar)
+                        <p class="cfg-reglas__texto"><strong>@tarjeta.Nombre</strong>, @medio.Nombre.ToLowerInvariant()@(cuotas.Count > 0 ? $": {string.Join(", ", cuotas)}" : null)</p>
+                        @if (puedeEditar(medio))
                         {
-                            <form asp-action="CambiarEstadoTarjetaGlobal" asp-route-id="@tarjeta.Id" asp-route-medioId="@Model.Id" method="post"
-                                  data-prevent-double-submit data-medios-clave="tarjeta-@tarjeta.Nombre">
+                            <form asp-action="CambiarEstadoTarjetaGlobal" asp-route-id="@tarjeta.Id" asp-route-medioId="@medio.Id" method="post"
+                                  data-prevent-double-submit data-medios-clave="tarjeta-@medio.Id-@tarjeta.Nombre">
                                 <input type="hidden" name="activa" value="true" />
                                 <button type="submit" class="btn-erp-secondary btn-erp-sm" aria-label="Volver a usar la tarjeta @tarjeta.Nombre">Volver a usar</button>
                             </form>
                         }
                     </li>
                 }
-                @foreach (var plan in planes)
+                @foreach (var (medio, plan) in planes)
                 {
-                    var nombre = MediosPagoUi.NombrePlan(Model, plan);
+                    var nombre = MediosPagoUi.NombrePlan(medio, plan);
                     <li>
                         <p class="cfg-reglas__texto"><strong>@nombre</strong>: @MediosPagoUi.Ajuste(plan.AjustePorcentaje).ToLowerInvariant()</p>
-                        @if (puedeEditar)
+                        @if (puedeEditar(medio))
                         {
                             <div class="medios__acciones">
                                 <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar @nombre"
-                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model, plan)">Editar</button>
-                                <form asp-action="CambiarEstadoPlanGlobal" asp-route-id="@plan.Id" asp-route-medioId="@Model.Id" method="post"
-                                      data-prevent-double-submit data-medios-clave="plan-@(plan.ConfiguracionTarjetaId ?? 0)-@plan.CantidadCuotas">
+                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, medio, plan)">Editar</button>
+                                <form asp-action="CambiarEstadoPlanGlobal" asp-route-id="@plan.Id" asp-route-medioId="@medio.Id" method="post"
+                                      data-prevent-double-submit data-medios-clave="plan-@medio.Id-@(plan.ConfiguracionTarjetaId ?? 0)-@plan.CantidadCuotas">
                                     <input type="hidden" name="activo" value="true" />
                                     <button type="submit" class="btn-erp-secondary btn-erp-sm" aria-label="Volver a usar @nombre">Volver a usar</button>
                                 </form>

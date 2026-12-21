@@ -41,39 +41,71 @@ public static class MediosPagoUi
             int.TryParse(Campos.GetValueOrDefault(campo), NumberStyles.Integer, CultureInfo.InvariantCulture, out var valor) ? valor : null;
     }
 
-    /// <summary>Un bloque de planes: los de una tarjeta, los de todas las tarjetas o los de un medio sin tarjetas.</summary>
+    /// <summary>
+    /// Un nombre de la lista con sus renglones: un medio sin tarjetas, una tarjeta o «Todas las tarjetas». <c>TextoAgregar</c> es null si no
+    /// admite cuotas.
+    /// </summary>
     public sealed record Grupo(
         MedioPagoGlobalAdminViewModel Medio,
         TarjetaGlobalAdminViewModel? Tarjeta,
         string Nombre,
         IReadOnlyList<PlanPagoGlobalAdminViewModel> Planes,
-        string TextoAgregar,
+        string? TextoAgregar,
         string SinPlanes,
-        string? Nota,
-        bool PuedeEditar);
+        IReadOnlyList<string> Notas,
+        bool PuedeEditar)
+    {
+        /// <summary>El nombre es el del medio (Efectivo) y no el de una de sus tarjetas.</summary>
+        public bool EsMedio => !LlevaTarjetas(Medio.TipoPago);
+    }
 
     public static IReadOnlyList<Grupo> Grupos(MedioPagoGlobalAdminViewModel medio, bool puedeEditar)
     {
         if (!LlevaPlanes(medio.TipoPago))
-            return [];
+            return
+            [
+                new(medio, null, medio.Nombre, [], null, medio.TipoPago == TipoPago.CreditoPersonal
+                    ? "Sus planes, recargos y límites se configuran aparte."
+                    : "Quedó de una versión anterior del sistema: no admite tarjetas ni recargos nuevos.", Notas(medio), puedeEditar)
+            ];
 
         var generales = PlanesDe(medio, null, activos: true);
         if (!LlevaTarjetas(medio.TipoPago))
             return
             [
-                new(medio, null, "Recargo o descuento", generales, generales.Count == 0 ? "Agregar recargo o descuento" : "Agregar cuotas",
-                    "Se cobra el precio de lista, sin recargo ni descuento.", null, puedeEditar)
+                new(medio, null, medio.Nombre, generales, generales.Count == 0 ? "Agregar recargo o descuento" : "Agregar cuotas",
+                    "Sin recargo ni descuento", Notas(medio), puedeEditar)
             ];
 
         return medio.Tarjetas.Where(t => t.Activa).OrderBy(t => t.Nombre, StringComparer.Create(Es, ignoreCase: true))
             .Select(t => new Grupo(medio, t, t.Nombre, PlanesDe(medio, t.Id, activos: true), "Agregar cuotas",
-                "Todavía no tiene cuotas propias. Agregá una para ofrecerla en las ventas.", t.Observaciones, puedeEditar))
+                "Todavía no tiene cuotas propias.", Escritas(t.Observaciones), puedeEditar))
             .Append(new Grupo(medio, null, "Todas las tarjetas", generales, "Agregar cuotas",
-                "No hay cuotas cargadas para todas las tarjetas.",
-                "Se ofrecen con cualquier tarjeta, además de las propias. El de 1 pago también se usa al cobrar cuotas y moras de crédito.",
-                puedeEditar))
+                "No hay cuotas para todas las tarjetas.", ["Se ofrecen con cualquier tarjeta, además de las propias."], puedeEditar))
             .ToList();
     }
+
+    /// <summary>Lo que hay que saber del medio y no se ve en sus renglones.</summary>
+    public static IReadOnlyList<string> Notas(MedioPagoGlobalAdminViewModel medio)
+    {
+        var tipo = Tipo(medio.TipoPago);
+        // Sin un renglón de 1 pago que lo muestre, el recargo propio del medio solo se ve acá.
+        var recargoPropio = medio.Activo && CobraCuotas(medio.TipoPago) && PlanDeUnPago(medio) is null && AjusteEnCuotas(medio) is var ajuste && ajuste != SinAjuste
+            ? $"Al cobrar cuotas y moras de crédito: {ajuste}."
+            : null;
+        return Escritas(
+            string.Equals(medio.Nombre, tipo, StringComparison.OrdinalIgnoreCase) ? null : $"Tipo: {tipo}",
+            medio.Descripcion,
+            recargoPropio);
+    }
+
+    /// <summary>Si el recargo o descuento de este plan alcanza también a las cuotas y moras de crédito. Null si no es el plan que se usa ahí.</summary>
+    public static string? NotaEnCuotas(MedioPagoGlobalAdminViewModel medio, PlanPagoGlobalAdminViewModel plan) =>
+        !medio.Activo || !CobraCuotas(medio.TipoPago) || plan.AjustePorcentaje == 0m || PlanDeUnPago(medio)?.Id != plan.Id ? null
+        : medio.AplicaAjusteEnCobroCuotas ? "También al cobrar cuotas y moras de crédito"
+        : "No se aplica al cobrar cuotas y moras de crédito";
+
+    private static string[] Escritas(params string?[] textos) => textos.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!).ToArray();
 
     public static IReadOnlyList<TarjetaGlobalAdminViewModel> TarjetasQuitadas(MedioPagoGlobalAdminViewModel medio) =>
         LlevaTarjetas(medio.TipoPago) ? medio.Tarjetas.Where(t => !t.Activa).OrderBy(t => t.Nombre).ToList() : [];
@@ -188,25 +220,6 @@ public static class MediosPagoUi
 
     private static string Numero(decimal porcentaje) => porcentaje.ToString("0.####", Es) + " %";
 
-    /// <summary>Lo que dice la lista de medios sin abrir ninguno.</summary>
-    public static string Resumen(MedioPagoGlobalAdminViewModel medio)
-    {
-        if (!medio.Activo)
-            return "Desactivado";
-        if (!LlevaPlanes(medio.TipoPago))
-            return medio.TipoPago == TipoPago.CreditoPersonal ? "Se configura aparte" : "Sin uso";
-        if (LlevaTarjetas(medio.TipoPago))
-            return medio.Tarjetas.Count(t => t.Activa) is var tarjetas and > 0 ? Cantidad(tarjetas, "tarjeta") : "Sin tarjetas";
-
-        var planes = PlanesDe(medio, null, activos: true);
-        return planes.Count switch
-        {
-            0 => "Sin recargo",
-            1 => Ajuste(planes[0].AjustePorcentaje),
-            _ => Cantidad(planes.Count, "plan", "planes")
-        };
-    }
-
     /// <summary>«3 cuotas de Visa», «1 pago para todas las tarjetas» o «1 pago con Efectivo».</summary>
     public static string NombrePlan(MedioPagoGlobalAdminViewModel medio, PlanPagoGlobalAdminViewModel plan) =>
         $"{Cuotas(plan.CantidadCuotas)} {Alcance(medio, plan.ConfiguracionTarjetaId)}";
@@ -219,16 +232,19 @@ public static class MediosPagoUi
     public static string Cantidad(int cantidad, string singular, string? plural = null) =>
         $"{cantidad} {(cantidad == 1 ? singular : plural ?? singular + "s")}";
 
+    private const string SinAjuste = "sin recargo ni descuento";
+
     /// <summary>Lo que se aplica al cobrar cuotas y moras: el plan de 1 pago sin tarjeta y, si no hay, el recargo propio del medio.</summary>
     public static string AjusteEnCuotas(MedioPagoGlobalAdminViewModel medio)
     {
         if (!medio.AplicaAjusteEnCobroCuotas)
-            return "sin recargo ni descuento";
-        var porcentaje = PlanesDe(medio, null, activos: true).FirstOrDefault(p => p.CantidadCuotas == 1)?.AjustePorcentaje
-            ?? (medio.TieneRecargo ? medio.PorcentajeRecargo : null)
-            ?? 0m;
-        return porcentaje == 0m ? "sin recargo ni descuento" : Ajuste(porcentaje).ToLower(Es);
+            return SinAjuste;
+        var porcentaje = PlanDeUnPago(medio)?.AjustePorcentaje ?? (medio.TieneRecargo ? medio.PorcentajeRecargo : null) ?? 0m;
+        return porcentaje == 0m ? SinAjuste : Ajuste(porcentaje).ToLower(Es);
     }
+
+    private static PlanPagoGlobalAdminViewModel? PlanDeUnPago(MedioPagoGlobalAdminViewModel medio) =>
+        PlanesDe(medio, null, activos: true).FirstOrDefault(p => p.CantidadCuotas == 1);
 
     /// <summary>En el orden en que se ofrecen al vender.</summary>
     public static IReadOnlyList<PlanPagoGlobalAdminViewModel> PlanesDe(MedioPagoGlobalAdminViewModel medio, int? tarjetaId, bool activos) =>

@@ -172,43 +172,57 @@
         if (e.target.matches('[data-medios-activo]')) confirmarDesactivar(e.target.form);
     });
 
-    // ── Después de guardar: se vuelve al renglón que cambió ──
+    // ── Después de guardar: la lista queda donde estaba y se marca el renglón que cambió ──
     var CLAVE = 'medios-guardado';
+    var principal = document.getElementById('main-content');
 
     function renglonDe(form) {
         if (form.dataset.mediosClave) return form.dataset.mediosClave;
         if (!form.matches('[data-medios-form]')) return '';
         var campos = form.elements;
-        if (campos.NombreTarjeta) return 'tarjeta-' + campos.NombreTarjeta.value.trim();
-        if (campos.CantidadCuotas) return 'plan-' + (campos.ConfiguracionTarjetaId.value || '0') + '-' + campos.CantidadCuotas.value;
-        return 'medio';
+        if (campos.NombreTarjeta) return 'tarjeta-' + campos.ConfiguracionPagoId.value + '-' + campos.NombreTarjeta.value.trim();
+        if (campos.CantidadCuotas) return 'plan-' + campos.ConfiguracionPagoId.value + '-' + (campos.ConfiguracionTarjetaId.value || '0') + '-' + campos.CantidadCuotas.value;
+        return 'medio-' + form.action.split('/').pop();
+    }
+
+    function filaDe(clave) {
+        return Array.from(pagina.querySelectorAll('[data-medios-fila]')).find(function (f) { return clave && f.dataset.mediosFila === clave; });
     }
 
     document.addEventListener('submit', function (e) {
-        if (!e.defaultPrevented && pagina.contains(e.target)) sessionStorage.setItem(CLAVE, renglonDe(e.target));
+        if (e.defaultPrevented || !pagina.contains(e.target)) return;
+        var clave = renglonDe(e.target);
+        var fila = filaDe(clave);
+        sessionStorage.setItem(CLAVE, JSON.stringify({ fila: clave, alto: fila && fila.getBoundingClientRect().top, lista: principal.scrollTop }));
     });
 
-    function mostrarGuardado() {
-        var clave = sessionStorage.getItem(CLAVE);
+    function volverALaLista() {
+        var antes = JSON.parse(sessionStorage.getItem(CLAVE) || 'null');
         sessionStorage.removeItem(CLAVE);
-        if (!clave || !pagina.querySelector('.alert-erp-success')) return false;
-        var fila = Array.from(pagina.querySelectorAll('[data-medios-fila]')).find(function (f) { return f.dataset.mediosFila === clave; });
-        if (!fila) return false;
+        if (!antes) return;
+        // Un medio recién creado no estaba en la lista: su número llega en la dirección.
+        if (antes.fila.indexOf('medio-') === 0) antes.fila = 'medio-' + new URLSearchParams(location.search).get('medioId');
+        var aviso = pagina.querySelector('.alert-erp-success');
+        // Un rechazo sin diálogo se explica arriba de todo: ahí se queda.
+        if (!aviso && !pagina.dataset.mediosReabrir) return;
+        principal.scrollTop = antes.lista;
+        if (!aviso) return;
+        var fila = filaDe(antes.fila);
+        // Lo que se quitó no tiene renglón que marcar: el aviso acompaña a la lista.
+        if (!fila) {
+            aviso.classList.add('medios-aviso');
+            return;
+        }
+        // El aviso de arriba empuja la lista: se compensa para que el renglón no se mueva de lugar.
+        if (antes.alto) principal.scrollTop += fila.getBoundingClientRect().top - antes.alto;
         fila.classList.add('medios-guardado');
         var marca = document.createElement('span');
         marca.className = 'badge-erp badge-erp-success';
         marca.textContent = 'Guardado';
-        (fila.querySelector('th, .erp-seccion__titulo, .erp-encabezado__texto') || fila).append(' ', marca);
+        fila.querySelector((antes.fila.indexOf('plan-') === 0 ? 'td ' : 'th ') + '[data-medios-marca]').append(' ', marca);
         fila.scrollIntoView({ block: 'nearest' });
-        return true;
     }
 
-    var guardado = mostrarGuardado();
-    if (pagina.dataset.mediosReabrir) {
-        abrir(JSON.parse(pagina.dataset.mediosReabrir));
-    } else if (!guardado && /[?&]medioId=/.test(location.search) && !pagina.querySelector('.alert-erp')) {
-        // En el teléfono la lista queda arriba: al elegir un medio se muestra su detalle.
-        var detalle = pagina.querySelector('[data-medios-detalle]');
-        if (detalle && detalle.getBoundingClientRect().top > window.innerHeight / 2) detalle.scrollIntoView();
-    }
+    volverALaLista();
+    if (pagina.dataset.mediosReabrir) abrir(JSON.parse(pagina.dataset.mediosReabrir));
 })();

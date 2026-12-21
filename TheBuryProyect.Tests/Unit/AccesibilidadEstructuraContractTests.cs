@@ -115,12 +115,13 @@ public class AccesibilidadEstructuraContractTests
     }
 
     [Fact]
-    public void LaBarraDeMediosDePago_NoEsUnLandmarkComplementarioDentroDeMain()
+    public void LaListaDeMediosDePago_EsUnaTablaConNombre_YNoUnLandmarkComplementario()
     {
         var vista = Leer("Views", "ConfiguracionPago", "MediosPago_tw.cshtml");
 
         Assert.DoesNotContain("<aside", vista);
-        Assert.Contains("<nav class=\"medios__lista\" aria-label=\"Medios de pago\"", vista);
+        Assert.Contains("<section class=\"erp-seccion medios\" aria-label=\"Medios de pago\">", vista);
+        Assert.Contains("<table class=\"erp-tabla medios__lista\">", vista);
     }
 
     [Fact]

@@ -94,6 +94,47 @@ public sealed class MediosPagoUiTests
         Assert.Equal(["Visa", "Todas las tarjetas"], MediosPagoUi.Grupos(medio, true).Select(g => g.Nombre));
     }
 
+    // La lista muestra todos los medios sin abrir ninguno: ninguno puede quedar sin renglón.
+    [Theory]
+    [MemberData(nameof(Tipos))]
+    public void TodoMedio_TieneSuRenglon_YSeSabeQuePuedeHacerse(TipoPago tipo)
+    {
+        var grupos = MediosPagoUi.Grupos(new() { Id = 1, Nombre = "Un medio", TipoPago = tipo }, puedeEditar: true);
+
+        var grupo = Assert.Single(grupos);
+        Assert.Equal(MediosPagoUi.LlevaTarjetas(tipo) ? "Todas las tarjetas" : "Un medio", grupo.Nombre);
+        Assert.NotEmpty(grupo.SinPlanes);
+        Assert.Equal(MediosPagoUi.LlevaPlanes(tipo), grupo.TextoAgregar != null);
+    }
+
+    public static IEnumerable<object[]> Tipos => Enum.GetValues<TipoPago>().Distinct().Select(t => new object[] { t });
+
+    [Fact]
+    public void ElRenglonQueSeUsaAlCobrarCuotas_LoDice_YLosDemasNo()
+    {
+        var medio = Credito();
+        string? Nota(int plan) => MediosPagoUi.NotaEnCuotas(medio, medio.Planes.Single(p => p.Id == plan));
+
+        Assert.Equal("También al cobrar cuotas y moras de crédito", Nota(20));
+        Assert.Null(Nota(21));
+        Assert.Null(Nota(22));
+        medio.AplicaAjusteEnCobroCuotas = false;
+        Assert.Equal("No se aplica al cobrar cuotas y moras de crédito", Nota(20));
+        medio.Activo = false;
+        Assert.Null(Nota(20));
+    }
+
+    [Fact]
+    public void ElRecargoPropioDelMedio_SeDiceSoloSiNoHayUnRenglonQueLoMuestre()
+    {
+        var medio = Credito();
+        (medio.TieneRecargo, medio.PorcentajeRecargo) = (true, 8m);
+        Assert.Empty(MediosPagoUi.Notas(medio));
+
+        medio.Planes.RemoveAll(p => p.Id == 20);
+        Assert.Equal(["Al cobrar cuotas y moras de crédito: recargo 8 %."], MediosPagoUi.Notas(medio));
+    }
+
     private static JsonElement Leer(string json) => JsonDocument.Parse(json).RootElement;
 
     private static IOrderedEnumerable<string> Propiedades<T>() => typeof(T).GetProperties().Select(p => p.Name).Order();

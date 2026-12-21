@@ -7,28 +7,27 @@
     var esSuperAdmin = User.IsInRole("SuperAdmin");
     ViewData["CfgSoloLectura"] = !puedeEditar;
 
-    var medioIdQuery = Context.Request.Query["medioId"].FirstOrDefault();
-    var medio = Model.Medios.FirstOrDefault(m => m.Id.ToString() == medioIdQuery)
-        ?? Model.Medios.FirstOrDefault(m => m.TipoPago == TipoPago.TarjetaCredito)
-        ?? Model.Medios.FirstOrDefault(m => m.TipoPago == TipoPago.TarjetaDebito)
-        ?? Model.Medios.FirstOrDefault();
+    // Primero los que son un solo renglón; después, cada medio con sus tarjetas.
+    var sinTarjetas = Model.Medios.Where(m => !MediosPagoUi.LlevaTarjetas(m.TipoPago)).ToList();
+    var conTarjetas = Model.Medios.Where(m => MediosPagoUi.LlevaTarjetas(m.TipoPago)).ToList();
+    bool PuedeEditarMedio(MedioPagoGlobalAdminViewModel m) => puedeEditar && (m.TipoPago != TipoPago.Cheque || esSuperAdmin);
     var mostrarQuitadas = Context.Request.Query["mostrarQuitadas"].FirstOrDefault() == "true";
 
     // Alta o edición que el servidor rechazó: se reabre su diálogo con lo escrito, y el motivo se dice ahí y no arriba.
     var borrador = puedeEditar ? MediosPagoUi.LeerBorrador(TempData["MediosBorrador"] as string) : null;
-    var reabrir = borrador == null ? null : MediosPagoUi.Reabrir(Url, medio, borrador);
+    var reabrir = borrador == null ? null : MediosPagoUi.Reabrir(Url,
+        Model.Medios.FirstOrDefault(m => m.Id.ToString() == Context.Request.Query["medioId"].FirstOrDefault()), borrador);
     if (reabrir != null)
     {
         TempData.Remove("Error");
     }
-    var falloLaCarga = medio == null && TempData.Peek("Error") != null;
+    var falloLaCarga = Model.Medios.Count == 0 && TempData.Peek("Error") != null;
 
     // Hay un medio por tipo. Cheque lo crea y administra solo un SuperAdmin.
     var tiposDisponibles = Enum.GetValues<TipoPago>().Distinct()
         .Where(t => t != TipoPago.Tarjeta && (t != TipoPago.Cheque || esSuperAdmin) && Model.Medios.All(m => m.TipoPago != t))
         .ToList();
     var puedeAgregarMedio = puedeEditar && tiposDisponibles.Count > 0 && !falloLaCarga;
-    var puedeEditarMedio = puedeEditar && medio != null && (medio.TipoPago != TipoPago.Cheque || esSuperAdmin);
 }
 
 @section Styles {
@@ -39,7 +38,7 @@
 <div class="erp-legible cfg-page" data-medios data-medios-reabrir="@(reabrir == null ? null : MediosPagoUi.Json(reabrir))">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    @if (medio == null)
+    @if (Model.Medios.Count == 0)
     {
         <section class="erp-seccion erp-vacio">
             @if (falloLaCarga)
@@ -58,89 +57,69 @@
     }
     else
     {
-        <div class="medios">
-            <div class="medios__lateral">
-                <nav class="medios__lista" aria-label="Medios de pago">
-                    @foreach (var opcion in Model.Medios)
-                    {
-                        <a asp-action="MediosPago" asp-route-medioId="@opcion.Id" class="medios__opcion" aria-current="@(opcion.Id == medio.Id ? "page" : null)">
-                            <span class="material-symbols-outlined" aria-hidden="true">@MediosPagoUi.Icono(opcion.TipoPago)</span>
-                            <span class="medios__nombre">@opcion.Nombre</span>
-                            <span class="medios__resumen">@MediosPagoUi.Resumen(opcion)</span>
-                        </a>
-                    }
-                </nav>
-                @if (puedeAgregarMedio)
+        <section class="erp-seccion medios" aria-label="Medios de pago">
+            <table class="erp-tabla medios__lista">
+                <thead>
+                    <tr>
+                        <th scope="col">Medio de pago</th>
+                        <th scope="col">Cuotas</th>
+                        <th scope="col">Recargo o descuento</th>
+                        <th scope="col"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                @foreach (var medio in sinTarjetas)
                 {
-                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.MedioNuevo(Url)">
-                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                        Agregar medio
-                    </button>
+                    foreach (var grupo in MediosPagoUi.Grupos(medio, PuedeEditarMedio(medio)))
+                    {
+                        <partial name="_MediosPlanes" model="grupo" />
+                    }
                 }
-            </div>
-
-            <div class="medios__detalle" data-medios-detalle>
-                @{
-                    var tipoDelMedio = MediosPagoUi.Tipo(medio.TipoPago);
-                    var grupos = MediosPagoUi.Grupos(medio, puedeEditarMedio);
-                }
-                <section class="erp-seccion" aria-labelledby="medio-titulo" data-medios-fila="medio">
-                    <div class="erp-encabezado">
-                        <div class="erp-encabezado__texto">
-                            <h2 id="medio-titulo" class="erp-encabezado__titulo">@medio.Nombre</h2>
-                            <span class="badge-erp @(medio.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(medio.Activo ? "Activo" : "Desactivado")</span>
-                        </div>
-                        @if (puedeEditarMedio)
-                        {
-                            <div class="erp-encabezado__acciones">
-                                @if (MediosPagoUi.LlevaTarjetas(medio.TipoPago))
+                @foreach (var medio in conTarjetas)
+                {
+                    <tbody>
+                        <tr class="medios__banda" data-medios-fila="medio-@medio.Id">
+                            <th colspan="2" scope="colgroup">
+                                <h2 class="erp-seccion__titulo" data-medios-marca>
+                                    @medio.Nombre
+                                    @if (!medio.Activo)
+                                    {
+                                        <span class="badge-erp badge-erp-neutral">Desactivado</span>
+                                    }
+                                </h2>
+                                @foreach (var nota in MediosPagoUi.Notas(medio))
                                 {
-                                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.TarjetaNueva(Url, medio)">Agregar tarjeta</button>
+                                    <span class="medios__nota">@nota</span>
                                 }
-                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.CambiarMedio(Url, medio)">Editar medio</button>
-                            </div>
-                        }
-                    </div>
-                    @if (!string.Equals(medio.Nombre, tipoDelMedio, StringComparison.OrdinalIgnoreCase))
+                            </th>
+                            <td colspan="2">
+                                @if (PuedeEditarMedio(medio))
+                                {
+                                    <div class="medios__acciones">
+                                        <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Agregar tarjeta: @medio.Nombre"
+                                                data-medios-datos="@MediosPagoUi.TarjetaNueva(Url, medio)">Agregar tarjeta</button>
+                                        <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar medio @medio.Nombre"
+                                                data-medios-datos="@MediosPagoUi.CambiarMedio(Url, medio)">Editar medio</button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    </tbody>
+                    foreach (var grupo in MediosPagoUi.Grupos(medio, PuedeEditarMedio(medio)))
                     {
-                        <p class="medios__nota">Tipo: @tipoDelMedio</p>
+                        <partial name="_MediosPlanes" model="grupo" />
                     }
-                    @if (!string.IsNullOrWhiteSpace(medio.Descripcion))
-                    {
-                        <p class="medios__nota">@medio.Descripcion</p>
-                    }
-                    @if (medio.TipoPago == TipoPago.CreditoPersonal)
-                    {
-                        <p class="medios__nota">Sus planes, recargos y límites se configuran en Crédito personal.</p>
-                        <a asp-action="CreditoPersonal" class="btn-erp-primary">Ir a Crédito personal</a>
-                    }
-                    else if (grupos.Count == 0)
-                    {
-                        <p class="medios__nota">Quedó de una versión anterior del sistema: no admite tarjetas ni recargos nuevos.</p>
-                    }
-                    @if (medio.TipoPago == TipoPago.Cheque && puedeEditar && !esSuperAdmin)
-                    {
-                        <p class="medios__nota">Este medio solo lo puede cambiar un SuperAdmin.</p>
-                    }
-                    @if (medio.Activo && MediosPagoUi.CobraCuotas(medio.TipoPago))
-                    {
-                        <p class="medios__nota" data-medio-cuotas-moras>Al cobrar cuotas y moras de crédito: <strong>@MediosPagoUi.AjusteEnCuotas(medio)</strong>.</p>
-                    }
-                </section>
-
-                @if (grupos.Count > 0)
-                {
-                    <div class="medios__grupos">
-                        @foreach (var grupo in grupos)
-                        {
-                            <partial name="_MediosPlanes" model="grupo" />
-                        }
-                    </div>
-                    <partial name="_MediosQuitados" model="medio"
-                             view-data="@(new ViewDataDictionary(ViewData) { { "PuedeEditarMedio", puedeEditarMedio }, { "Abierto", mostrarQuitadas } })" />
                 }
-            </div>
-        </div>
+            </table>
+            @if (puedeAgregarMedio)
+            {
+                <button type="button" class="btn-erp-secondary btn-erp-sm medios__agregar" data-medios-datos="@MediosPagoUi.MedioNuevo(Url)">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Agregar medio
+                </button>
+            }
+        </section>
+        <partial name="_MediosQuitados"
+                 view-data="@(new ViewDataDictionary(ViewData) { { "PuedeEditarMedio", (Func<MedioPagoGlobalAdminViewModel, bool>)PuedeEditarMedio }, { "Abierto", mostrarQuitadas } })" />
     }
 
     @if (puedeEditar)
