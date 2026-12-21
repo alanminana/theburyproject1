@@ -6,6 +6,8 @@
     var conEquivalenteUsd = ViewData["ConEquivalenteUsd"] is true;
     // Columnas configurables, en el orden del encabezado (_ProductosResultados); el script las reordena según la preferencia guardada.
     var columnas = ViewData["Columnas"] as IReadOnlyList<ColumnaCatalogo> ?? ColumnasCatalogo.Para(conEquivalenteUsd, usdPrimero: false, puedeVerCosto: puedeEditar);
+    // El costo se muestra con la misma regla en la tabla y en la tarjeta (teléfono y tablet): solo si la lista trae la columna Costo.
+    var puedeVerCosto = columnas.Any(c => c.Clave == ColumnasCatalogo.Costo);
 
     var (stockClase, stockTexto) = Model.EstadoStock switch
     {
@@ -120,7 +122,7 @@
                             }
                         </span>
                     </p>
-                    @if (Model.CostoUsd.HasValue)
+                    @if (puedeVerCosto && Model.CostoUsd.HasValue)
                     {
                         <p class="inv-sub inv-solo-tarjeta" data-ref-usd>Costo $ @Model.Costo.ToString("N2") · ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoUsd.Value)</p>
                     }

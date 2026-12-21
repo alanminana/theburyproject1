@@ -36,7 +36,7 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
         return await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
     }
 
-    private async Task<string> SembrarProductoAsync()
+    private async Task<string> SembrarProductoAsync(decimal? precioCompraUsd = null)
     {
         await using var ctx = await ContextoAsync();
         var code = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -50,6 +50,13 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
             PrecioCompra = 1000m, PrecioVenta = 3200m, PorcentajeIVA = 21m, StockActual = 5m, Activo = true
         });
         await ctx.SaveChangesAsync();
+        if (precioCompraUsd is { } usd)
+        {
+            // Referencia en dólares como la deja la dolarización, escrita directo: pasar el catálogo a modo dolarizado cambiaría el
+            // estado de las demás pruebas, y la vista solo depende de la referencia.
+            await ctx.Productos.Where(p => p.Codigo == "COL" + code)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.PrecioCompraUsd, usd));
+        }
         return "COL" + code;
     }
 
@@ -207,6 +214,28 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
         {
             await OcultarCotizacionesAsync();
         }
+    }
+
+    [Fact]
+    public async Task CatalogoDolarizado_LaLineaDeCostoDeLaTarjeta_SoloLaRecibeQuienPuedeVerElCosto()
+    {
+        // Con el catálogo dolarizado, la tarjeta (teléfono y tablet) muestra «Costo $ … · ref. US$ …» dentro del precio. Es el mismo
+        // dato que las columnas Costo y Costo US$: la misma restricción en cualquier dispositivo (pedido del propietario 2026-12-20).
+        await OcultarCotizacionesAsync();
+        var codigo = await SembrarProductoAsync(precioCompraUsd: 0.66m);
+        var url = $"/Catalogo?searchTerm={codigo}";
+
+        var conPermiso = Entre(await LeerAsync(_factory.CreateAuthenticatedClient(), url), $"data-producto-codigo=\"{codigo}\"", "</tr>");
+        var sinPermiso = Entre(
+            await LeerAsync(_factory.CreateClientWithUserId(CustomWebApplicationFactory.ProductoSoloLecturaUserId), url),
+            $"data-producto-codigo=\"{codigo}\"", "</tr>");
+
+        Assert.Contains("Costo $", conPermiso);
+        Assert.Contains("US$ 0,66", conPermiso);
+        Assert.DoesNotContain("Costo $", sinPermiso);
+        Assert.DoesNotContain("0,66", sinPermiso);
+        // El margen sigue a la vista de todos (decisión del propietario).
+        Assert.Contains("Margen sobre costo", sinPermiso);
     }
 
     [Fact]

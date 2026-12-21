@@ -28,6 +28,7 @@ namespace TheBuryProject.ViewModels
         public const string Stock = "stock";
         public const string Precio = "precio";
         public const string PrecioUsd = "precio-usd";
+        public const string Costo = "costo";
         public const string Margen = "margen";
         public const string Comision = "comision";
 
@@ -59,8 +60,8 @@ namespace TheBuryProject.ViewModels
                 conEquivalente ? new("base-usd", "Precio base US$", "base-usd", Numerica: true, VisiblePorDefecto: false, EnTarjeta: false, ParEnPesos: "base") : null);
             if (puedeVerCosto)
             {
-                Par(new("costo", "Costo", "preciocompra", Numerica: true, VisiblePorDefecto: false, EnTarjeta: false),
-                    conEquivalente ? new("costo-usd", "Costo US$", "costo-usd", Numerica: true, VisiblePorDefecto: false, EnTarjeta: false, ParEnPesos: "costo") : null);
+                Par(new(Costo, "Costo", "preciocompra", Numerica: true, VisiblePorDefecto: false, EnTarjeta: false),
+                    conEquivalente ? new("costo-usd", "Costo US$", "costo-usd", Numerica: true, VisiblePorDefecto: false, EnTarjeta: false, ParEnPesos: Costo) : null);
             }
 
             columnas.Add(new(Margen, "Margen", "margen", Numerica: true, VisiblePorDefecto: true, EnTarjeta: false));
