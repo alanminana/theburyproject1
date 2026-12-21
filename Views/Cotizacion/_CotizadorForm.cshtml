@@ -314,13 +314,7 @@
         </div>
 
         <div id="cotizacion-totales-bar" class="cotz-cobro">
-            <div aria-live="polite" aria-atomic="true">
-                <p id="cotizacion-seleccion-resumen"></p>
-                <p class="erp-total">
-                    <span class="erp-total__etiqueta">Total a cobrar</span>
-                    <span id="cotizacion-seleccion-total-a-cobrar" class="erp-total__importe"></span>
-                </p>
-            </div>
+            <p id="cotizacion-seleccion-resumen" aria-live="polite"></p>
             <details id="cotizacion-desglose" class="cotz-plegado">
                 <summary>Ver desglose</summary>
                 <dl class="erp-datos erp-datos--renglones">
@@ -336,6 +330,10 @@
                     <div id="cotizacion-seg-recargo"><dt id="cotizacion-recargo-etiqueta"></dt><dd id="cotizacion-recargo"></dd></div>
                 </dl>
             </details>
+            <p class="erp-total" aria-live="polite" aria-atomic="true">
+                <span class="erp-total__etiqueta">Total a cobrar</span>
+                <span id="cotizacion-seleccion-total-a-cobrar" class="erp-total__importe"></span>
+            </p>
         </div>
 
         <div class="erp-barra-accion__botones">

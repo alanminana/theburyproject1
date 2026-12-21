@@ -596,10 +596,8 @@
         const hayProductos = state.productos.length > 0;
         els.totalesBar?.setAttribute('aria-busy', String(hayProductos));
         els.resultados?.setAttribute('aria-busy', String(hayProductos));
-        if (!hayProductos) {
-            hide(els.resultados);
-            show(els.resultadosVacio);
-        }
+        if (!hayProductos) hide(els.resultados);
+        mostrarSi(els.resultadosVacio, !hayProductos);
         renderSeleccionBar();
         state.simSeq++;
         programarAutoSimular();
@@ -862,7 +860,8 @@
         mostrarSi(els.contactoLibre, !cliente);
         evaluarAptitudCredito();
         // El control que se tocó dejó de estar: el foco sigue en su reemplazo.
-        if (document.activeElement === document.body) (cliente ? els.limpiarCliente : els.clienteBuscar)?.focus({ preventScroll: true });
+        const conFoco = document.activeElement;
+        if (conFoco === document.body || conFoco?.offsetParent === null) (cliente ? els.limpiarCliente : els.clienteBuscar)?.focus({ preventScroll: true });
     }
 
     async function buscarClientes() {
@@ -956,6 +955,8 @@
         } catch (error) {
             if (seq !== state.simSeq) return;
             state.errorCalculo = true;
+            // Los importes anteriores ya no valen.
+            hide(els.resultados);
             showFeedback(esErrorTecnico(error) ? 'No se pudo calcular el total. Revisá la conexión.' : error.message, 'error',
                 [{ texto: 'Volver a intentar', alPulsar: () => simular() }]);
         } finally {
@@ -1120,10 +1121,12 @@
     const TEXTOS_BLOQUEO = {
         presupuesto_usd: 'Un presupuesto en dólares se cobra y se factura desde la venta.',
         credito_personal_requiere_wizard: 'El crédito personal se completa en la venta: plan, primera cuota y contrato.',
-        sin_caja: 'No tenés una caja abierta. Abrila para poder cobrar.'
+        sin_caja: 'No tenés una caja abierta. Abrila para poder cobrar.',
+        sin_permiso_confirmar: 'No tenés permiso para cobrar. Dejá la venta lista para la caja.'
     };
     const ACCIONES_BLOQUEO = {
         sin_caja: { texto: 'Abrir caja', alPulsar: () => window.open(urls.caja, '_blank', 'noopener') },
+        sin_permiso_confirmar: { texto: 'Completar después', alPulsar: () => completarDespues() },
         presupuesto_usd: { texto: 'Completar después', alPulsar: () => completarDespues() },
         credito_personal_requiere_wizard: { texto: 'Completar después', alPulsar: () => completarDespues() }
     };
@@ -1153,7 +1156,9 @@
     }
 
     function renderBloqueos(bloqueos) {
-        pintarBloqueos('Todavía no se puede cobrar', (bloqueos || []).map(b => ({
+        // Quien no puede cobrar no necesita abrir una caja.
+        const sinPermiso = (bloqueos || []).some(b => b.codigo === 'sin_permiso_confirmar');
+        pintarBloqueos('Todavía no se puede cobrar', (bloqueos || []).filter(b => !(sinPermiso && b.codigo === 'sin_caja')).map(b => ({
             mensaje: TEXTOS_BLOQUEO[b.codigo] || b.mensaje,
             acciones: ACCIONES_BLOQUEO[b.codigo] ? [ACCIONES_BLOQUEO[b.codigo]] : []
         })));
@@ -2189,7 +2194,6 @@
             updateSelectedRowHighlight(elegida ? optionKey(elegida) : state.excepcion?.key);
         }
 
-        hide(els.resultadosVacio);
         show(els.resultados);
         ordenarFilasDeMedios();
         // El motivo de una forma de pago no disponible ya está en su fila.
@@ -2349,7 +2353,7 @@
         tr.dataset.cotizacionOpcionKey = key;
         tr.innerHTML = `
             <td class="rt-medio">${esc(nombre)} ${mejor}${deGrupo ? '' : estado}${notas}</td>
-            <td class="rt-cuotas">${esc(cuotasConValorTexto(plan))}${Number(plan.cantidadCuotas) > 1 ? usdHtml(plan.valorCuotaUsd) : ''}
+            <td class="rt-cuotas"><span>${esc(cuotasConValorTexto(plan))}</span>${Number(plan.cantidadCuotas) > 1 ? usdHtml(plan.valorCuotaUsd) : ''}
                 ${masPlanes ? `<button type="button" class="cotz-enlace" data-cotizacion-ver-planes="${esc(masPlanes.gkey)}" aria-expanded="${masPlanes.abierto}">${textoVerPlanes(masPlanes)}</button>` : ''}
                 ${plan.saldoAFinanciar != null ? `<button type="button" class="cotz-enlace" data-cotizacion-ver-plan="${esc(key)}">Ver cuotas</button>` : ''}</td>
             <td class="rt-total erp-tabla__num"><span class="total-display">${formatCurrency(plan.total)}</span>${usdHtml(plan.totalUsd)}
