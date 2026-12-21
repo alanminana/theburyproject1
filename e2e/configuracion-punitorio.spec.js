@@ -212,7 +212,7 @@ test.describe('Punitorios por mora — crear nueva version', () => {
         await guardar(form);
 
         await expect(page).toHaveURL(/CreditoPersonal#s7/);
-        await expect(page.getByText('Nueva versión de punitorios creada correctamente.')).toBeVisible();
+        await expect(page.getByText('Se guardó el nuevo recargo por atraso.')).toBeVisible();
         // El motivo aparece dos veces cuando la version es futura: en «Próximo cambio» y en la
         // fila del historial. Se apunta a la fila (mismo patron que el resto de los tests de
         // esta seccion) para evitar violacion de modo estricto de Playwright por match ambiguo.
@@ -276,7 +276,7 @@ test.describe('Punitorios por mora — error server-side visible', () => {
         let form = await abrirCambio(page);
         await completar(page, { vigencia, porcentaje: '6', periodo: '20', gracia: '5', motivo: 'Primera version E2E duplicada' });
         await guardar(form);
-        await expect(page.getByText('Nueva versión de punitorios creada correctamente.')).toBeVisible();
+        await expect(page.getByText('Se guardó el nuevo recargo por atraso.')).toBeVisible();
 
         // Reintenta la MISMA vigencia. El campo ya no la acepta (su mínimo es el día siguiente a la última):
         // se quita ese aviso para ejercitar el rechazo del servidor, que es el que decide.

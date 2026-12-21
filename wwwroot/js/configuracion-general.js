@@ -92,18 +92,25 @@
         });
     }
 
-    // Si el campo pierde el foco porque se está pulsando Guardar, el mensaje no se escribe todavía: al aparecer
-    // correría el botón y el clic se perdería. El envío lo marca igual (evento "invalid").
-    var pulsandoEnvio = false;
-    document.addEventListener('pointerdown', function (e) {
-        pulsandoEnvio = !!e.target.closest('button[type="submit"]');
-    }, true);
-    document.addEventListener('pointerup', function () {
-        window.setTimeout(function () { pulsandoEnvio = false; }, 0);
-    }, true);
+    // Mientras se está pulsando algo, el mensaje no se escribe todavía: al aparecer correría lo de abajo y el clic se perdería.
+    // Se escribe al soltar; el envío lo marca igual (evento "invalid").
+    var pulsando = false;
+    var pendientes = [];
+    document.addEventListener('pointerdown', function () { pulsando = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(function (tipo) {
+        document.addEventListener(tipo, function () {
+            window.setTimeout(function () {
+                pulsando = false;
+                pendientes.splice(0).forEach(marcar);
+            }, 0);
+        }, true);
+    });
 
     $$('[data-cfg-validar]').forEach(function (campo) {
-        campo.addEventListener('change', function () { if (!pulsandoEnvio) marcar(campo); });
+        campo.addEventListener('change', function () {
+            if (pulsando) pendientes.push(campo);
+            else marcar(campo);
+        });
         campo.addEventListener('input', function () {
             if (campo.hasAttribute('aria-invalid') && campo.validity.valid) marcar(campo);
         });

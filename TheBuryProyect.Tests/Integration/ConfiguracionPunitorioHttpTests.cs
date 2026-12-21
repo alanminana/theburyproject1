@@ -252,8 +252,8 @@ public class ConfiguracionPunitorioHttpTests : IClassFixture<CustomWebApplicatio
 
         Assert.Equal(HttpStatusCode.OK, segunda.StatusCode); // re-render, no redirect
         var html = await segunda.Content.ReadAsStringAsync();
-        // Substring ASCII: el HtmlEncoder por defecto entity-encodea acentos ("versión" -> "versi&#243;n").
-        Assert.Contains("append-only", html);
+        // Substring ASCII: el HtmlEncoder por defecto entity-encodea acentos ("después" -> "despu&#233;s").
+        Assert.Contains("El nuevo tiene que empezar", html);
         // El diálogo vuelve abierto y con lo escrito, no con lo que rige.
         Assert.Matches("<dialog id=\"m-punitorio\"[^>]*data-dialogo-al-cargar", html);
         Assert.Matches("<input[^>]*id=\"pun-porcentaje\"[^>]*value=\"9\"", html);

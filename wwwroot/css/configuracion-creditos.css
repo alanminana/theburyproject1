@@ -1,17 +1,6 @@
 /* Configuración → Créditos y mora: Crédito personal, Mora y Recálculo de puntajes. Lo común está en configuracion-general.css y
    erp-legible.css. Colores únicamente desde palette.css; los tamaños de letra, desde --erp-fs-*. */
 
-/* Contiene los textos solo para lectores de pantalla (position: absolute): sin esto agrandan el documento por debajo del
-   área que se desplaza y un enlace a una sección corre toda la pantalla. */
-.cfg-page {
-    position: relative;
-}
-
-/* El aviso que escribe la validación del navegador se ve aunque el servidor haya dejado el campo como válido. */
-.cfg-page .field-validation-valid:not(:empty) {
-    display: block;
-}
-
 /* ---------- 1. Secciones y listas ---------------------------------------- */
 .credito-cuerpo {
     display: grid;

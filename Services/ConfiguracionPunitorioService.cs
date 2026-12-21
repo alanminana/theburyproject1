@@ -81,11 +81,9 @@ namespace TheBuryProject.Services
 
             if (ultimaVigencia.HasValue && comando.VigenteDesde <= ultimaVigencia.Value)
             {
-                var motivoTexto = comando.VigenteDesde == ultimaVigencia.Value ? "igual a" : "anterior a";
                 throw new ConfiguracionPunitorioRechazadaException(
                     MotivoRechazoConfiguracionPunitorio.Conflicto,
-                    $"Ya existe una versión con vigencia {ultimaVigencia.Value:yyyy-MM-dd}. El versionado es " +
-                    $"append-only: no se puede crear una versión con vigencia {motivoTexto} una ya existente.");
+                    $"Ya hay un recargo que rige desde el {ultimaVigencia.Value:dd/MM/yyyy}. El nuevo tiene que empezar después de esa fecha.");
             }
 
             var nueva = new ConfiguracionPunitorio

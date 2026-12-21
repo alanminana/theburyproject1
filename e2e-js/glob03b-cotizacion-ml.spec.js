@@ -226,7 +226,7 @@ const CONTRATO = [
     [ML + 'Borrador.cshtml', 'asp-action="BorradorDescartar"', 'danger', true],
     ['Views/ConfiguracionMoneda/_DolarHoy.cshtml', 'asp-action="ConfirmarRechazada"', 'primary', true],
     ['Views/ConfiguracionMoneda/_DolarHoy.cshtml', 'asp-action="FinalizarManual"', 'primary', true],
-    ['Views/Mantenimiento/ScoringGlobal_tw.cshtml', 'recalcular y persistir', 'primary', false],
+    ['Views/Mantenimiento/ScoringGlobal_tw.cshtml', 'puntajes nuevos de los clientes activos', 'primary', false],
     ['Views/PlantillaContratoCredito/Index.cshtml', '¿Desactivar esta plantilla?', 'primary', false],
     ['Views/Mora/Alertas.cshtml', 'asp-action="Resolver"', 'primary', false],
     ['Views/Mora/FichaCliente.cshtml', 'asp-action="MarcarPromesaCumplida"', 'primary', false],

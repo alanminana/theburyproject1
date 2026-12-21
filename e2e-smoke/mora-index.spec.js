@@ -59,10 +59,10 @@ test('/Mora responde 200, renderiza la pantalla y no desborda', async ({ page },
     expect(errores, errores.join('\n')).toEqual([]);
 });
 
-test('el enlace "Volver"/migas de Configuración ya no lleva a un 500', async ({ page }) => {
+test('la configuración de mora abre y su grupo de Configuración vuelve a una página válida', async ({ page }) => {
     const resp = await page.goto('/Mora/ConfiguracionExpandida', { waitUntil: 'domcontentloaded' });
     expect(resp?.status()).toBe(200);
-    const href = await page.getByRole('link', { name: 'Volver' }).first().getAttribute('href');
-    const destino = await page.request.get(href ?? '/Mora');
+    const href = await page.getByRole('link', { name: 'Crédito personal', exact: true }).first().getAttribute('href');
+    const destino = await page.request.get(href ?? '');
     expect(destino.status()).toBe(200);
 });
