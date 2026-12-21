@@ -679,7 +679,7 @@ namespace TheBuryProject.Services.Documentos
                 Texto = esPrueba
                     ? DocumentoContextoBuilder.LeyendaPrueba + Environment.NewLine + Environment.NewLine + render.Texto
                       + Environment.NewLine + Environment.NewLine + DocumentoContextoBuilder.LeyendaPrueba
-                    : render.Texto,
+                    : DocumentoDolares.ConPesosDeLaCotizacion(render.Texto, ctx),
                 EsDocumentoDePrueba = esPrueba,
                 ErroresPlantilla = errores,
                 VariablesVacias = render.Vacias,

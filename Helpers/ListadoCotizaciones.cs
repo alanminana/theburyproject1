@@ -34,19 +34,19 @@ public static class ListadoCotizaciones
 {
     /// <summary>
     /// Condición de cada filtro rápido. «Vigentes» y «Vencidas» usan la regla de vencimiento existente (ver
-    /// <see cref="CotizacionEstadoUi"/>); «Por vencer» es una parte de las vigentes.
+    /// <see cref="CotizacionEstadoUi"/>); «Por vencer» es una parte de las vigentes. <paramref name="hoy"/> es el inicio del día en Argentina.
     /// </summary>
-    public static Expression<Func<Cotizacion, bool>> EnVista(VistaCotizaciones vista, DateTime ahoraUtc)
+    public static Expression<Func<Cotizacion, bool>> EnVista(VistaCotizaciones vista, DateTime hoy)
     {
-        var limite = CotizacionEstadoUi.LimitePorVencer(ahoraUtc);
+        var limite = CotizacionEstadoUi.LimitePorVencer(hoy);
         return vista switch
         {
             VistaCotizaciones.Vigentes => c => c.Estado == EstadoCotizacion.Emitida
-                && (c.FechaVencimiento == null || c.FechaVencimiento >= ahoraUtc),
+                && (c.FechaVencimiento == null || c.FechaVencimiento >= hoy),
             VistaCotizaciones.PorVencer => c => c.Estado == EstadoCotizacion.Emitida
-                && c.FechaVencimiento >= ahoraUtc && c.FechaVencimiento < limite,
+                && c.FechaVencimiento >= hoy && c.FechaVencimiento < limite,
             VistaCotizaciones.Vencidas => c => c.Estado == EstadoCotizacion.Vencida
-                || (c.Estado == EstadoCotizacion.Emitida && c.FechaVencimiento < ahoraUtc),
+                || (c.Estado == EstadoCotizacion.Emitida && c.FechaVencimiento < hoy),
             VistaCotizaciones.PasadasAVenta => c => c.Estado == EstadoCotizacion.ConvertidaAVenta,
             VistaCotizaciones.Canceladas => c => c.Estado == EstadoCotizacion.Cancelada,
             _ => c => true

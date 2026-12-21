@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.Services.Documentos
 {
@@ -40,6 +41,20 @@ namespace TheBuryProject.Services.Documentos
         public static string? SinVariablesSoloPesos(string? requeridas)
             => requeridas is null ? null : string.Join(",", requeridas.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Where(r => !VariablesSoloPesos.Contains(r)));
+
+        /// <summary>Uso interno: no es una variable que pueda elegir una plantilla.</summary>
+        private const string PesosDeLaCotizacion = "_cotizacionEnPesos";
+
+        public static void AplicarCotizacion(DocumentoContexto ctx, CotizacionImpresaUsd usd) => ctx.Set(PesosDeLaCotizacion, usd.EnPesos);
+
+        /// <summary>
+        /// Una cotización pactada en dólares cierra con el total en pesos y el dólar usado, como en su hoja y su PDF. Va en el texto emitido y no
+        /// en la plantilla: así lo lleva cualquiera, también las que cada negocio ya tiene escritas. Si el documento no muestra dólares, queda igual.
+        /// </summary>
+        public static string ConPesosDeLaCotizacion(string texto, DocumentoContexto ctx)
+            => ctx.Valores.GetValueOrDefault(PesosDeLaCotizacion) is string pesos && texto.Contains("US$", StringComparison.OrdinalIgnoreCase)
+                ? texto.TrimEnd() + Environment.NewLine + Environment.NewLine + pesos
+                : texto;
 
         /// <summary>
         /// El texto emitido lleva la leyenda provisoria al principio y al final mientras C-12 no esté resuelto. En un documento administrativo la

@@ -71,7 +71,7 @@ public sealed class CotizacionImpresaHttpTests(CustomWebApplicationFactory facto
     private static void NoContiene(string texto, params string[] partes) => Assert.All(partes, p => Assert.DoesNotContain(Pegado(p), texto));
 
     /// <summary>Sin espacios, porque el PDF parte las palabras para ajustar las letras, y con «Total» igual en los dos.</summary>
-    private static string Pegado(string texto) => Regex.Replace(texto, @"\s+", "").Replace("TOTAL", "Total", StringComparison.Ordinal);
+    internal static string Pegado(string texto) => Regex.Replace(texto, @"\s+", "").Replace("TOTAL", "Total", StringComparison.Ordinal);
 
     private async Task EnLaHojaYEnElPdfAsync(int id, Action<string> comprobar)
     {
@@ -89,7 +89,7 @@ public sealed class CotizacionImpresaHttpTests(CustomWebApplicationFactory facto
     }
 
     /// <summary>El texto del PDF en el orden en que se dibuja: cada fuente trae la tabla de sus glifos (ToUnicode).</summary>
-    private static string TextoDelPdf(byte[] pdf)
+    internal static string TextoDelPdf(byte[] pdf)
     {
         var crudo = Encoding.Latin1.GetString(pdf);
         var objetos = Regex.Matches(crudo, @"(\d+) 0 obj\s*(<<.*?)endobj", RegexOptions.Singleline).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
@@ -139,7 +139,11 @@ public sealed class CotizacionImpresaHttpTests(CustomWebApplicationFactory facto
     {
         await factory.SeedTestUserAsync();
         using var scope = factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await SembrarAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), cotizacion);
+    }
+
+    internal static async Task<int> SembrarAsync(AppDbContext context, Cotizacion cotizacion)
+    {
         var producto = new Producto
         {
             Codigo = cotizacion.Numero, Nombre = "Calefactor", PrecioCompra = 10m, PrecioVenta = 20m, Activo = true,
@@ -165,7 +169,7 @@ public sealed class CotizacionImpresaHttpTests(CustomWebApplicationFactory facto
     }
 
     /// <summary>Descuento de un renglón, armado, envío y recargo de la tarjeta en tres cuotas: la misma operación en pesos o en dólares.</summary>
-    private static Cotizacion Completa(string numero, CodigoMoneda moneda)
+    internal static Cotizacion Completa(string numero, CodigoMoneda moneda)
     {
         var cotizacion = Base(numero, moneda);
         (cotizacion.Subtotal, cotizacion.DescuentoTotal, cotizacion.ImporteArmados) = (494_490m, 30_369m, 24_000m);
@@ -188,7 +192,7 @@ public sealed class CotizacionImpresaHttpTests(CustomWebApplicationFactory facto
         return cotizacion;
     }
 
-    private static Cotizacion Base(string numero, CodigoMoneda moneda)
+    internal static Cotizacion Base(string numero, CodigoMoneda moneda)
     {
         var cotizacion = new Cotizacion
         {
@@ -201,7 +205,7 @@ public sealed class CotizacionImpresaHttpTests(CustomWebApplicationFactory facto
         return cotizacion;
     }
 
-    private static CotizacionDetalle Renglon(int cantidad, decimal precio, decimal? precioUsd, decimal subtotal, decimal? descuento = null) => new()
+    internal static CotizacionDetalle Renglon(int cantidad, decimal precio, decimal? precioUsd, decimal subtotal, decimal? descuento = null) => new()
     {
         CodigoProductoSnapshot = "CAL-1", NombreProductoSnapshot = "Calefactor", Cantidad = cantidad, PrecioUnitarioSnapshot = precio,
         PrecioUnitarioPactadoUsd = precioUsd, DescuentoPorcentajeSnapshot = descuento, Subtotal = subtotal

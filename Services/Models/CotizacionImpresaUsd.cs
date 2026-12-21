@@ -6,9 +6,9 @@ using TheBuryProject.Services.Moneda;
 namespace TheBuryProject.Services.Models;
 
 /// <summary>
-/// Una cotización en dólares lista para el cliente: el PDF y «Imprimir» muestran estos textos, así dicen lo mismo. El total es el pactado que
-/// se guardó; lo demás, el precio pactado de cada producto o la conversión de <see cref="PactoVentaUsd"/>. Cada importe se redondea al centavo:
-/// cuando un detalle no suma el total se muestra con menos renglones, nunca con un ajuste inventado.
+/// Una cotización en dólares lista para el cliente: el PDF, «Imprimir» y el presupuesto numerado muestran estos textos, así dicen lo mismo.
+/// El total es el pactado que se guardó; lo demás, el precio pactado de cada producto o la conversión de <see cref="PactoVentaUsd"/>. Cada
+/// importe se redondea al centavo: cuando un detalle no suma el total se muestra con menos renglones, nunca con un ajuste inventado.
 /// </summary>
 public sealed class CotizacionImpresaUsd
 {
@@ -41,6 +41,9 @@ public sealed class CotizacionImpresaUsd
 
     public const string NotaFactura =
         "La factura se emite en pesos con esa cotización. Si el dólar cambia antes de la venta, se actualiza el importe en pesos.";
+
+    /// <summary>El recuadro «En pesos» en renglones de texto, para el presupuesto numerado.</summary>
+    public string EnPesos => string.Join(Environment.NewLine, "En pesos", $"Total en pesos: {TotalEnPesos}", $"Dólar: {Dolar} ({FuenteDelDolar})", NotaFactura);
 
     /// <summary>null si la cotización es en pesos: se imprime como siempre.</summary>
     /// <param name="incluirDescuentos">Sin permiso de descuentos, el subtotal va neto y no se nombran (igual que en pesos).</param>

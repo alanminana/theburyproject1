@@ -752,9 +752,10 @@ namespace TheBuryProject.Services.Documentos
             item.Contexto = c;
             var render = PlantillaRenderer.Renderizar(item.Version.Contenido, c);
             // Etapa 2 (C-12): mientras las cláusulas en dólares no estén aprobadas, el documento emitido lo dice al principio y al final.
-            return DocumentoDolares.EsTextoProvisorio(c)
-                ? new RenderResultado { Texto = DocumentoDolares.ConLeyendaProvisoria(render.Texto), Vacias = render.Vacias, NoResueltas = render.NoResueltas }
-                : render;
+            var texto = DocumentoDolares.EsTextoProvisorio(c)
+                ? DocumentoDolares.ConLeyendaProvisoria(render.Texto)
+                : DocumentoDolares.ConPesosDeLaCotizacion(render.Texto, c);
+            return new RenderResultado { Texto = texto, Vacias = render.Vacias, NoResueltas = render.NoResueltas };
         }
 
         /// <summary>

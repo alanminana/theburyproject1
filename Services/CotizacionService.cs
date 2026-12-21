@@ -688,7 +688,7 @@ public sealed class CotizacionService : ICotizacionService
         };
     }
 
-    private static CotizacionResultado MapDetalle(
+    internal static CotizacionResultado MapDetalle(
         Cotizacion cotizacion,
         int? ventaConvertidaId = null,
         string? numeroVentaConvertida = null)
