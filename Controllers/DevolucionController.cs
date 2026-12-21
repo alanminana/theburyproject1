@@ -413,8 +413,51 @@ public class DevolucionController : Controller
                     .OrderBy(p => p.RazonSocial)
                     .Select(p => new SelectListItem(p.RazonSocial, p.Id.ToString()))
                     .ToList()
+                : null,
+            Cambio = await CambioPorEntregarAsync(devolucion),
+            SeLlevo = devolucion.Estado == EstadoDevolucion.Completada && DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion)
+                ? await _devolucionService.ObtenerEntregadoEnCambioAsync(devolucion)
                 : null
         });
+    }
+
+    /// <summary>Lo que se entrega al completar un cambio aprobado, con lo ya cargado si el servidor rechazó el envío; null si no corresponde.</summary>
+    private async Task<CambioEntregaViewModel?> CambioPorEntregarAsync(Devolucion devolucion)
+    {
+        if (devolucion.Estado != EstadoDevolucion.Aprobada || !DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion))
+            return null;
+
+        var escrito = CambioEscrito(devolucion.Id);
+        return new CambioEntregaViewModel
+        {
+            EligeProducto = devolucion.TipoResolucion == TipoResolucionDevolucion.CambioOtroProducto,
+            Productos = await _devolucionService.ObtenerEntregaDeCambioAsync(devolucion, escrito),
+            Escrito = escrito,
+            Renglones = Math.Max(3, devolucion.Detalles.Count),
+            CantidadDevuelta = devolucion.Detalles.Sum(d => d.Cantidad)
+        };
+    }
+
+    /// <summary>Los renglones que quedaron guardados con el rechazo de <see cref="Completar"/> (ver <see cref="ConservaLoEscritoAttribute"/>).</summary>
+    private List<CambioEntregaRenglon> CambioEscrito(int devolucionId)
+    {
+        var renglones = new List<CambioEntregaRenglon>();
+        if (TempData.Peek("Escrito") is not IDictionary<string, string> escrito
+            || escrito["accion"] != nameof(Completar) || escrito["para"] != ParaQuien(devolucionId, User))
+            return renglones;
+
+        for (var i = 0; escrito.TryGetValue($"seLleva[{i}].Codigo", out var codigo); i++)
+        {
+            renglones.Add(new CambioEntregaRenglon
+            {
+                Codigo = codigo,
+                Cantidad = escrito.TryGetValue($"seLleva[{i}].Cantidad", out var cantidad) ? Entero(cantidad) : null,
+                Unidades = escrito.TryGetValue($"seLleva[{i}].Unidades", out var unidades) ? unidades.Split(',').Select(Entero).ToList() : []
+            });
+        }
+        return renglones;
+
+        static int? Entero(string texto) => int.TryParse(texto, out var numero) ? numero : null;
     }
 
     /// <summary>Mismo criterio que valida el servicio al registrar, aprobar y completar: acá solo se usa para avisar antes.</summary>
@@ -560,12 +603,13 @@ public class DevolucionController : Controller
     }
 
     /// <summary>
-    /// Completar devolución (procesar stock)
+    /// Completar devolución (procesar stock). En un cambio, <paramref name="seLleva"/> dice qué se lleva el cliente.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     [PermisoRequerido(Modulo = "devoluciones", Accion = "complete")]
-    public async Task<IActionResult> Completar(int id, byte[]? rowVersion)
+    [ConservaLoEscrito("seLleva*")]
+    public async Task<IActionResult> Completar(int id, byte[]? rowVersion, List<CambioEntregaRenglon>? seLleva = null)
     {
         try
         {
@@ -575,8 +619,10 @@ public class DevolucionController : Controller
                 return RedirectToAction(nameof(Detalles), new { id });
             }
 
-            await _devolucionService.CompletarDevolucionAsync(id, rowVersion);
-            TempData["Success"] = "Devolución completada.";
+            var devolucion = await _devolucionService.CompletarDevolucionAsync(id, rowVersion, seLleva);
+            TempData["Success"] = DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion)
+                ? "Devolución completada. Lo que se llevó el cliente ya salió del stock."
+                : "Devolución completada.";
         }
         catch (Exception ex)
         {
@@ -747,6 +793,7 @@ public class DevolucionController : Controller
     /// Lleva el nombre de la acción porque «motivo» lo usan Rechazar y Cancelar, y la devolución y el usuario porque TempData es de todo
     /// el navegador: otra pestaña, u otra persona que ingrese después, no tiene que encontrar estos datos en su formulario.
     /// </summary>
+    /// <param name="campos">Nombres de los campos; con «*» al final, todos los que empiezan así.</param>
     private sealed class ConservaLoEscritoAttribute(params string[] campos) : ActionFilterAttribute
     {
         public override void OnActionExecuted(ActionExecutedContext context)
@@ -756,7 +803,9 @@ public class DevolucionController : Controller
                 return;
 
             var form = context.HttpContext.Request.Form;
-            var escrito = campos.ToDictionary(campo => campo, campo => form[campo].ToString());
+            var escrito = campos
+                .SelectMany(campo => campo.EndsWith('*') ? form.Keys.Where(clave => clave.StartsWith(campo[..^1], StringComparison.Ordinal)) : [campo])
+                .ToDictionary(campo => campo, campo => form[campo].ToString());
             // Los formularios no dejan escribir más que esto: un envío directo más largo no se arrastra.
             if (escrito.Values.Sum(valor => valor.Length) > 2000)
                 return;
