@@ -3976,3 +3976,11 @@ uso del modal viejo, del estado de cotización y del diálogo del contrato.
   servidor ya permitía.
 - Guardar una venta que no es a crédito, pero arrastra un crédito ya confirmado o con cobros, se rechazaba como si cambiara la forma de pago
   (efecto de la regla de liberación de la entrega 1). Ahora se guarda y ese crédito no se toca (`ArrastraCreditoLiberableAsync`).
+- Al completar una venta en dólares con descuento general, el renglón en dólares se mostraba con el descuento ya restado y abajo se restaba
+  otra vez. Las dos monedas muestran ahora el mismo subtotal; el total siempre fue el correcto (hallazgo de Codex).
+
+**Validación:** Chromium a 390, 768, 1366 y 1920 px con datos, axe a 390 y 1366, teclado y foco, tres roles (gerente, vendedor, cajero), una
+devolución completa por pantalla, pruebas focalizadas .NET, del harness y e2e a 1366, revisión de Codex con un hallazgo corregido.
+
+**Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, impresión en papel, reembolso en dólares y conversión en
+dólares por pantalla, y el guion `scripts/qa/csp-roles/escenarios/zz-escritura-d05.js`, adaptado pero sin correr (exige un stack aislado).

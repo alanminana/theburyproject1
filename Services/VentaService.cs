@@ -4263,7 +4263,7 @@ namespace TheBuryProject.Services
             for (var i = 0; i < detalles.Count && i < response.Detalles.Count; i++)
             {
                 var d = detalles[i];
-                var subtotal = response.Detalles[i].SubtotalFinal;
+                var subtotal = response.Detalles[i].Subtotal; // sin el descuento general, que se muestra aparte (DescuentoUsd)
                 resumen.Lineas.Add(new LineaMonedaVentaResponse
                 {
                     ProductoId = d.ProductoId,
