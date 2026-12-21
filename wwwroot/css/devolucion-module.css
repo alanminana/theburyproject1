@@ -1,4 +1,4 @@
-/* devolucion-module.css — Devoluciones: portada (sobre ventas-index.css), detalle y notas de crédito (sobre venta-detalle.css) y el
+/* devolucion-module.css — Devoluciones: portada (sobre erp-listado.css), detalle y notas de crédito (sobre venta-detalle.css) y el
    panel que registra una devolución desde una venta. Las piezas comunes están en erp-legible.css. */
 
 /* ---------- Portada -------------------------------------------------------- */
@@ -45,17 +45,13 @@
     border-radius: 1rem;
 }
 
-.devoluciones-solo-tarjeta {
-    display: none;
-}
-
-.devoluciones .ventas-buscar > .input-erp {
+.devoluciones .erp-listado__buscar > .input-erp {
     flex-basis: 10rem;
 }
 
 /* Con poco ancho el campo va en su propio renglón: se lee entero qué se puede buscar. */
 @media (width < 1360px) {
-    .devoluciones .ventas-buscar > .input-erp {
+    .devoluciones .erp-listado__buscar > .input-erp {
         flex-basis: 100%;
     }
 }
@@ -82,7 +78,7 @@
         display: none;
     }
 
-    .devoluciones-tabla .ventas-solo-tablet {
+    .devoluciones-tabla .erp-listado__solo-tablet {
         display: block;
     }
 
@@ -102,10 +98,6 @@
 }
 
 @media (width < 640px) {
-    .devoluciones-solo-tarjeta {
-        display: inline;
-    }
-
     /* Tarjeta: el próximo paso ocupa todo el ancho, antes de los botones. */
     .devoluciones-tabla > tbody > tr > td[data-col="estado"] {
         grid-row: 4;

@@ -60,6 +60,14 @@ const denegado = (r) => r.status() === 403 || (r.status() === 302 && /AccessDeni
 const enviar = async (E, page, sel) => { await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }), E.click(page, sel)]); await page.waitForLoadState('networkidle'); };
 const cuerpo = (page) => page.evaluate(() => document.body.innerText);
 
+// Detalle de la devolución: cada acción abre su diálogo; la que no es principal está en «Más acciones».
+async function abrirAccionDevolucion(E, page, accion) {
+  const boton = `[data-dialogo-abrir="devolucion-${accion}"]`;
+  if (!(await page.locator(boton).isVisible())) await E.click(page, 'button[popovertarget="devolucion-mas-acciones"]');
+  await E.click(page, boton);
+  return E.visible(page, `#devolucion-${accion} form`);
+}
+
 async function crearDevolucionPorModal(E, page, ventaId, desc) {
   await E.ir(page, `/Venta/Details/${ventaId}`);
   await E.click(page, '[data-open-devolucion-modal]');
@@ -67,10 +75,11 @@ async function crearDevolucionPorModal(E, page, ventaId, desc) {
   E.check(`venta ${ventaId}: el modal de devolución carga el contexto por AJAX (GetQuickCreateContext)`, cargo);
   if (!cargo) return null;
   await page.selectOption('#devolucion-motivo', { index: 1 });
-  await page.selectOption('#devolucion-tipo-resolucion', { index: 1 });
-  const fila = page.locator('#devolucion-items-body tr').first();
+  await page.locator('#devolucion-tipo-resolucion input[name="TipoResolucion"][value="1"]').check(); // reembolso en efectivo
+  const fila = page.locator('#devolucion-items-body > li').first();
   await fila.locator('.devolucion-item-check').check(); E.interacciones++;
   await fila.locator('.devolucion-item-cantidad').fill('1');
+  await fila.locator('.devolucion-item-estado').selectOption({ index: 1 });
   await page.fill('#devolucion-descripcion', desc);
   const [resp] = await Promise.all([
     page.waitForResponse((r) => /\/Devolucion\/QuickCreate/.test(r.url()) && r.request().method() === 'POST', { timeout: 15000 }),
@@ -78,8 +87,8 @@ async function crearDevolucionPorModal(E, page, ventaId, desc) {
   ]);
   const json = await resp.json().catch(() => ({}));
   E.check(`venta ${ventaId}: QuickCreate responde success`, json.success === true, JSON.stringify(json).slice(0, 160));
-  const ocultoModal = await E.oculto(page, '#modal-devolucion-venta', 6000);
-  E.check(`venta ${ventaId}: el modal se cierra tras crear`, ocultoModal);
+  const exito = await E.visible(page, '#devolucion-modal-exito', 6000);
+  E.check(`venta ${ventaId}: el panel informa el número y ofrece ver la devolución`, exito && /\/Devolucion\/Detalles\/\d+$/.test(await page.getAttribute('#devolucion-ver', 'href') || ''));
   await E.ir(page, '/Devolucion');
   const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href*="/Devolucion/Detalles/"]')].map((a) => a.getAttribute('href')));
   const id = Math.max(0, ...hrefs.map((h) => Number((h.match(/Detalles\/(\d+)/) || [])[1] || 0)));
@@ -318,20 +327,20 @@ module.exports = [
       S.devCompleta = id;
       await E.ir(page, `/Devolucion/Detalles/${id}`);
       let txt = await cuerpo(page);
-      E.check('Detalles: devolución en estado Pendiente', /Pendiente/i.test(txt));
+      E.check('Detalles: devolución sin aprobar', /Falta aprobar/.test(txt));
       await enviar(E, page, 'form[action*="/Aprobar"] button[type="submit"]');
       txt = await cuerpo(page);
       E.check('Aprobar: pasa a Aprobada', /Aprobad/i.test(txt));
-      await E.click(page, 'form[action*="/Completar"] button[type="submit"]');
-      await enviar(E, page, '#confirmModalAction');
+      E.check('Completar pide confirmación en su diálogo', await abrirAccionDevolucion(E, page, 'completar'));
+      await enviar(E, page, '#devolucion-completar button[type="submit"]');
       txt = await cuerpo(page);
-      E.check('Completar: pasa a Completada', /Completad/i.test(txt));
+      E.check('Completar: queda Terminada', /Terminada/.test(txt));
       E.check('no quedan acciones pendientes (Aprobar/Completar) sobre la devolución completada', !(await page.locator('form[action*="/Aprobar"], form[action*="/Completar"]').count()));
     },
   },
 
   {
-    nombre: 'D-05 6: devolución rechazada (panel toggle-hide + motivo) y cancelada',
+    nombre: 'D-05 6: devolución rechazada (diálogo + motivo) y cancelada',
     usuario: 'admin', escribe: true,
     async fn(E, page) {
       const A = exigeSetup(E);
@@ -341,19 +350,17 @@ module.exports = [
       const idR = await crearDevolucionPorModal(E, page, v.ventaId, 'Cliente se arrepintió de la compra, devolución para rechazar D-05');
       if (!idR) return;
       await E.ir(page, `/Devolucion/Detalles/${idR}`);
-      await E.click(page, '[data-action="toggle-hide"][data-toggle="rechazar-panel"]');
-      E.check('el panel de rechazo se muestra (toggle-hide)', await E.visible(page, '#rechazar-panel input[name="motivo"]'));
-      await page.fill('#rechazar-panel input[name="motivo"]', 'Fuera de plazo de devolución D-05');
-      await enviar(E, page, '#rechazar-panel button[type="submit"]');
+      E.check('el diálogo de rechazo se abre', await abrirAccionDevolucion(E, page, 'rechazar'));
+      await page.fill('#devolucion-rechazar-motivo', 'Fuera de plazo de devolución D-05');
+      await enviar(E, page, '#devolucion-rechazar button[type="submit"]');
       E.check('Rechazar: pasa a Rechazada', /Rechazad/i.test(await cuerpo(page)));
 
       const idC = await crearDevolucionPorModal(E, page, v.ventaId, 'Carga por error del operador, se cancela antes de aprobar D-05');
       if (!idC) return;
       await E.ir(page, `/Devolucion/Detalles/${idC}`);
-      await E.click(page, '[data-action="toggle-hide"][data-toggle="cancelar-panel"]');
-      E.check('el panel de cancelación se muestra y el de rechazo se oculta', (await E.visible(page, '#devolucion-cancelar-motivo')) && (await E.oculto(page, '#rechazar-panel', 2000)));
+      E.check('el diálogo de cancelación se abre', await abrirAccionDevolucion(E, page, 'cancelar'));
       await page.fill('#devolucion-cancelar-motivo', 'Carga duplicada por error D-05');
-      await enviar(E, page, '#cancelar-panel button[type="submit"]');
+      await enviar(E, page, '#devolucion-cancelar button[type="submit"]');
       E.check('Cancelar: pasa a Cancelada', /Cancelad/i.test(await cuerpo(page)));
 
       // Datos para los escenarios de autorización (D-05 7..9): una devolución que queda Pendiente y una venta confirmada sin facturar.
@@ -400,14 +407,14 @@ module.exports = [
       const rf = await A.postForm('/Devolucion', '/Venta/Facturar', { VentaId: S.ventaSinFacturar, Tipo: '1', PuntoVenta: '1', FechaEmision: hoy() });
       E.check('POST Venta/Facturar rechazado (ventas.invoice)', denegado(rf), `${rf.status()} ${rf.headers()['location'] || ''}`);
       const r = await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
-      E.check('Detalles es visible para quien tiene devoluciones.view', r.status() === 200 && /Pendiente/i.test(await cuerpo(page)), r.status());
+      E.check('Detalles es visible para quien tiene devoluciones.view', r.status() === 200 && /Falta aprobar/.test(await cuerpo(page)), r.status());
       E.check('no se renderizan los formularios Aprobar/Completar para este rol', !(await page.locator('form[action*="/Aprobar"], form[action*="/Completar"]').count()));
       for (const [acc, campos] of [['Aprobar', {}], ['Completar', {}], ['Rechazar', { motivo: 'no autorizado' }], ['Cancelar', { motivo: 'no autorizado' }]]) {
         const rr = await A.postForm('/Cliente', `/Devolucion/${acc}`, { id: S.devPendiente, ...campos });
         E.check(`POST Devolucion/${acc} rechazado por permisos`, denegado(rr), `${rr.status()} ${rr.headers()['location'] || ''}`);
       }
       await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
-      E.check('la devolución sigue Pendiente', /Pendiente/i.test(await cuerpo(page)));
+      E.check('la devolución sigue sin aprobar', /Falta aprobar/.test(await cuerpo(page)));
     },
   },
 
@@ -417,8 +424,8 @@ module.exports = [
     async fn(E, page) {
       exigeSetup(E);
       await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
-      E.check('la devolución sigue Pendiente y con sus acciones', /Pendiente/i.test(await cuerpo(page)) && (await page.locator('form[action*="/Aprobar"]').count()) === 1);
-      await E.click(page, '[data-action="toggle-hide"][data-toggle="rechazar-panel"]');
+      E.check('la devolución sigue sin aprobar y con sus acciones', /Falta aprobar/.test(await cuerpo(page)) && (await page.locator('form[action*="/Aprobar"]').count()) === 1);
+      E.check('Rechazar sigue disponible', await abrirAccionDevolucion(E, page, 'rechazar'));
       await E.ir(page, `/Venta/Details/${S.ventaSinFacturar}`);
       E.check('la venta sigue Confirmada y facturable', (await page.locator('[data-dialogo-abrir="facturar-modal"]').count()) === 1);
       const pl = await E.ir(page, '/PlantillaContratoCredito');

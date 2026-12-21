@@ -6,7 +6,7 @@
 @inject System.Text.Encodings.Web.HtmlEncoder Codificador
 @{
     ViewData["Title"] = $"Cotización {Model.Numero}";
-    var ahora = DateTime.UtcNow;
+    var ahora = Reloj.AhoraUtc; // el vencimiento es un instante UTC, como en CotizacionConversionService
     var cliente = Model.ClienteNombre ?? Model.NombreClienteLibre ?? "Cliente mostrador";
     var emitida = Model.Estado == EstadoCotizacion.Emitida;
     // Emitida que ya pasó su fecha: la conversión la rechaza aunque la corrida diaria todavía no la haya marcado como vencida.
@@ -91,7 +91,7 @@
     };
 }
 
-<div class="erp-legible cotizacion-detalle">
+<div class="erp-legible venta-detalle cotizacion-detalle">
     @* Las acciones de Documentos (generar, firmar, regenerar) vuelven a esta ficha con su resultado en TempData. *@
     @if (TempData["Success"] is string exito)
     {
@@ -108,8 +108,8 @@
         </div>
     }
 
-    <header class="erp-seccion cotizacion-detalle__cabecera">
-        <a asp-controller="Cotizacion" asp-action="Listado" class="cotizacion-detalle__volver">
+    <header class="erp-seccion venta-detalle__cabecera">
+        <a asp-controller="Cotizacion" asp-action="Listado" class="venta-detalle__volver">
             <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Cotizaciones</span>
         </a>
         <div class="erp-encabezado__texto">
@@ -229,12 +229,12 @@
         </div>
     }
 
-    <div class="cotizacion-detalle__cuerpo">
+    <div class="venta-detalle__cuerpo">
         <div class="cotizacion-detalle__columna">
             <section class="erp-seccion" aria-labelledby="cotizacion-productos-titulo">
                 <h2 id="cotizacion-productos-titulo" class="erp-seccion__titulo">Productos</h2>
                 <div class="overflow-x-auto">
-                    <table class="erp-tabla cotizacion-detalle__productos" data-erp-cards>
+                    <table class="erp-tabla venta-detalle__productos" data-erp-cards>
                         <thead>
                             <tr>
                                 <th scope="col" data-card="title">Producto</th>
@@ -249,14 +249,14 @@
                                 <tr>
                                     <td>
                                         <strong>@item.NombreProductoSnapshot</strong>
-                                        <span class="cotizacion-detalle__dato">@item.CodigoProductoSnapshot@(string.IsNullOrWhiteSpace(item.ProductoUnidadEtiqueta) ? "" : $" · Unidad {item.ProductoUnidadEtiqueta}")</span>
+                                        <span class="venta-detalle__dato">@item.CodigoProductoSnapshot@(string.IsNullOrWhiteSpace(item.ProductoUnidadEtiqueta) ? "" : $" · Unidad {item.ProductoUnidadEtiqueta}")</span>
                                         @if (item.EntregaCajaCerrada)
                                         {
-                                            <span class="cotizacion-detalle__dato">Caja cerrada (sin armado)</span>
+                                            <span class="venta-detalle__dato">Caja cerrada (sin armado)</span>
                                         }
                                         else if (item.TipoArmado is { } armado)
                                         {
-                                            <span class="cotizacion-detalle__dato">@armado.NombreVisible(): @(item.Cantidad == 1 ? "" : $"{item.Cantidad:0.##} × {item.ArmadoPrecioUnitario:C2} = ")@item.ArmadoSubtotal.ToString("C2")</span>
+                                            <span class="venta-detalle__dato">@armado.NombreVisible(): @(item.Cantidad == 1 ? "" : $"{item.Cantidad:0.##} × {item.ArmadoPrecioUnitario:C2} = ")@item.ArmadoSubtotal.ToString("C2")</span>
                                         }
                                     </td>
                                     <td class="erp-tabla__num">@item.Cantidad.ToString("0.##")</td>
@@ -264,7 +264,7 @@
                                         @if (item.PrecioUnitarioPactadoUsd is { } precioUsd)
                                         {
                                             <span data-moneda-fija>@FormatoUsd.Texto(precioUsd)</span>
-                                            <span class="cotizacion-detalle__dato">@item.PrecioUnitarioSnapshot.ToString("C2")</span>
+                                            <span class="venta-detalle__dato">@item.PrecioUnitarioSnapshot.ToString("C2")</span>
                                         }
                                         else
                                         {
@@ -275,11 +275,11 @@
                                         <strong>@item.Subtotal.ToString("C2")</strong>
                                         @if (puedeDescuentos && item.DescuentoPorcentajeSnapshot is { } porcentaje && porcentaje > 0)
                                         {
-                                            <span class="cotizacion-detalle__dato">@porcentaje.ToString("0.##")% de descuento</span>
+                                            <span class="venta-detalle__dato">@porcentaje.ToString("0.##")% de descuento</span>
                                         }
                                         else if (puedeDescuentos && item.DescuentoImporteSnapshot is { } descuento && descuento > 0)
                                         {
-                                            <span class="cotizacion-detalle__dato">@descuento.ToString("C2") de descuento</span>
+                                            <span class="venta-detalle__dato">@descuento.ToString("C2") de descuento</span>
                                         }
                                     </td>
                                 </tr>
@@ -293,7 +293,7 @@
                    productos ya dicen el total y el desglose no se dibuja. *@
                 @if (hayDescuento || productosImporte != Model.TotalACobrar)
                 {
-                    <ul id="cotizacion-envio-totales" class="cotizacion-detalle__totales" aria-label="Cómo se llega al total">
+                    <ul id="cotizacion-envio-totales" class="venta-detalle__totales" aria-label="Cómo se llega al total">
                         <li><span>Productos</span><span>@productosImporte.ToString("C2")</span></li>
                         @if (hayDescuento)
                         {
@@ -356,7 +356,7 @@
                                                     }
                                                     @if (NombrePlan(opcion) is { } plan)
                                                     {
-                                                        <span class="cotizacion-detalle__dato">@plan</span>
+                                                        <span class="venta-detalle__dato">@plan</span>
                                                     }
                                                 </td>
                                                 <td class="cotizacion-opciones__ajuste">@Ajuste(opcion)</td>
@@ -372,7 +372,7 @@
                             var motivos = noDisponibles
                                 .GroupBy(o => (Medio: CotizacionPagoUi.Nombre(o.MedioPago, o.NombreMedioPago), Motivo: MotivoNoDisponible(o.Estado)))
                                 .Select(g => g.Key.Motivo is null ? g.Key.Medio : $"{g.Key.Medio} ({g.Key.Motivo})");
-                            <p class="cotizacion-detalle__nota">No disponible al cotizar: @string.Join("; ", motivos).</p>
+                            <p class="venta-detalle__nota">No disponible al cotizar: @string.Join("; ", motivos).</p>
                         }
                     </div>
                 </details>
@@ -381,7 +381,7 @@
 
         <section class="erp-seccion" aria-labelledby="cotizacion-datos-titulo">
             <h2 id="cotizacion-datos-titulo" class="erp-seccion__titulo">Datos de la cotización</h2>
-            <dl class="erp-datos erp-datos--renglones cotizacion-detalle__datos">
+            <dl class="erp-datos erp-datos--renglones venta-detalle__datos">
                 <div>
                     <dt>Fecha</dt>
                     <dd>@Model.Fecha.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</dd>
@@ -428,18 +428,18 @@
                         <dt>Dólar</dt>
                         <dd>
                             @dolar.ToString("C2")
-                            <span class="cotizacion-detalle__dato">@string.Join(", ", new[] { Model.CotizacionPactadaFuente, Model.CotizacionPactadaFechaUtc?.AHoraComercial().ToString("dd/MM/yyyy HH:mm") }.Where(x => !string.IsNullOrWhiteSpace(x)))</span>
+                            <span class="venta-detalle__dato">@string.Join(", ", new[] { Model.CotizacionPactadaFuente, Model.CotizacionPactadaFechaUtc?.AHoraComercial().ToString("dd/MM/yyyy HH:mm") }.Where(x => !string.IsNullOrWhiteSpace(x)))</span>
                         </dd>
                     </div>
                 }
             </dl>
             @if (enDolares && emitida && !vencida)
             {
-                <p class="cotizacion-detalle__nota">Al pasarla a venta se respetan los precios en dólares. Si el dólar cambió, te vamos a pedir que confirmes el importe en pesos.</p>
+                <p class="venta-detalle__nota">Al pasarla a venta se respetan los precios en dólares. Si el dólar cambió, te vamos a pedir que confirmes el importe en pesos.</p>
             }
             @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
             {
-                <p class="cotizacion-detalle__observaciones"><strong>Observaciones.</strong> @Model.Observaciones</p>
+                <p class="venta-detalle__observaciones"><strong>Observaciones.</strong> @Model.Observaciones</p>
             }
         </section>
     </div>
@@ -558,6 +558,7 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cotizacion-pantallas.css" asp-append-version="true" />
 }
 

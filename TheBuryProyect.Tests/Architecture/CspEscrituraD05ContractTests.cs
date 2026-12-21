@@ -50,7 +50,7 @@ public class CspEscrituraD05ContractTests
                  {
                      "/PlantillaContratoCredito/Create", "/Venta/Facturar", "/ContratoVentaCredito/Preparar", "/ContratoVentaCredito/Generar",
                      "/Devolucion/Detalles/", "/Devolucion/${acc}", "[data-contrato-generar-btn]", "#form-facturar",
-                     "toggle-hide", "QuickCreate",
+                     "[data-dialogo-abrir=", "QuickCreate",
                  })
             Assert.True(js.Contains(ruta, StringComparison.Ordinal), $"Falta en el escenario D-05: {ruta}");
 

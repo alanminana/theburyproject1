@@ -10,8 +10,7 @@
         : (Model.Estado is null ? 0 : 1) + (Model.Resolucion is null ? 0 : 1);
 }
 
-@* Mismas piezas y mismos ids de búsqueda que el listado de ventas (ventas-index.css, venta-index.js). *@
-<div class="erp-legible ventas-listado devoluciones">
+<div class="erp-legible erp-listado devoluciones">
     <h1 class="sr-only">@(Model.EnGarantias ? "Garantías" : "Devoluciones")</h1>
 
     @if (TempData["Success"] is string exito)
@@ -42,8 +41,8 @@
             <a asp-action="Index" asp-route-tab="garantias" class="modulo-subtab" aria-current="@(Model.EnGarantias ? "page" : null)">Garantías</a>
         </nav>
 
-        <div class="ventas-barra">
-            <form asp-action="Index" method="get" id="form-filtros" class="ventas-buscar" role="search">
+        <div class="erp-listado__barra">
+            <form asp-action="Index" method="get" data-listado="devoluciones-resultados" class="erp-listado__buscar" role="search">
                 @if (Model.EnGarantias)
                 {
                     <input type="hidden" name="tab" value="garantias" />
@@ -61,8 +60,8 @@
                     <input type="hidden" name="orderBy" value="@Model.OrdenadoPor" />
                     <input type="hidden" name="orderDirection" value="@(Model.Descendente ? "desc" : "asc")" />
                 }
-                <label class="sr-only" for="venta-buscar">@(Model.EnGarantias ? "Buscar por garantía, cliente, documento o producto" : "Buscar por devolución, venta, cliente o documento")</label>
-                <input id="venta-buscar" class="input-erp" type="search" name="search" value="@Model.Buscar" autocomplete="off"
+                <label class="sr-only" for="devoluciones-buscar">@(Model.EnGarantias ? "Buscar por garantía, cliente, documento o producto" : "Buscar por devolución, venta, cliente o documento")</label>
+                <input id="devoluciones-buscar" class="input-erp" type="search" name="search" value="@Model.Buscar" autocomplete="off"
                        placeholder="@(Model.EnGarantias ? "Garantía, cliente o producto" : "Devolución, venta o cliente")" />
                 <button type="submit" class="btn-erp-secondary">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
@@ -73,7 +72,7 @@
                     Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
 
-                <div id="devoluciones-filtros" class="erp-menu ventas-filtros" popover="auto" role="group" aria-label="Más filtros">
+                <div id="devoluciones-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
                     <div class="erp-campos">
                         @if (Model.EnGarantias)
                         {
@@ -112,7 +111,7 @@
                             </div>
                         }
                     </div>
-                    <div class="ventas-filtros__pie">
+                    <div class="erp-listado__filtros-pie">
                         <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
                     </div>
                 </div>
@@ -120,7 +119,7 @@
 
             @if (Model.PuedeIniciar && !Model.EnGarantias)
             {
-                <button type="button" class="btn-erp-primary ventas-nueva" data-dialogo-abrir="devolucion-nueva">
+                <button type="button" class="btn-erp-primary erp-listado__nueva" data-dialogo-abrir="devolucion-nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva devolución
                 </button>
@@ -133,10 +132,10 @@
 </div>
 
 @* Fuera de la región que se reemplaza. *@
-<partial name="_TablaColumnasPanel" model='new PanelColumnas("devoluciones-columnas", Model.EnGarantias ? "devoluciones:garantias" : "devoluciones:listado", "#ventas-resultados .ventas-tabla",
+<partial name="_TablaColumnasPanel" model='new PanelColumnas("devoluciones-columnas", Model.EnGarantias ? "devoluciones:garantias" : "devoluciones:listado", "#devoluciones-resultados .erp-listado__tabla",
     columnas, Model.EnGarantias
         ? "Elegí cuáles ver, en qué orden y con qué ancho. La garantía, el cliente, el vencimiento y el estado están siempre."
-        : "Elegí cuáles ver, en qué orden y con qué ancho. La devolución, el cliente, el estado y el total están siempre.", Evento: "ventas:resultados")' />
+        : "Elegí cuáles ver, en qué orden y con qué ancho. La devolución, el cliente, el estado y el total están siempre.", Evento: "listado:resultados")' />
 
 @if (Model.PuedeIniciar && !Model.EnGarantias)
 {
@@ -162,11 +161,11 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/ventas-index.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/devolucion-module.css" asp-append-version="true" />
 }
 
 @section Scripts {
     <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
-    <script src="~/js/venta-index.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
 }

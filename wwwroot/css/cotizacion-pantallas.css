@@ -1,133 +1,17 @@
 /* cotizacion-pantallas.css — listado, detalle y versión impresa de las cotizaciones. Las piezas comunes están en
-   erp-legible.css; acá va solo la composición propia. */
-
-.cotizaciones-listado,
-.cotizacion-detalle {
-    display: grid;
-    gap: .75rem;
-    min-width: 0;
-}
-
-:is(.cotizaciones-listado, .cotizacion-detalle, .cotizacion-detalle__cuerpo, .cotizacion-detalle__columna) > * {
-    min-width: 0;
-}
-
-/* Dato que acompaña a otro, en su propio renglón. */
-:is(.cotizaciones-dato, .cotizacion-detalle__dato) {
-    display: block;
-    font-size: var(--erp-fs-apoyo);
-    font-weight: 400;
-    color: var(--erp-fg-1);
-}
+   erp-legible.css, erp-listado.css y venta-detalle.css; acá va solo lo propio. */
 
 /* ══ Listado ══ */
-.cotizaciones-barra {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-    padding: 1rem;
-}
-
-.cotizaciones-barra--filtros {
-    align-items: flex-start;
-    padding-top: 0;
-}
-
-.cotizaciones-barra--filtros > nav {
-    flex: 1 1 20rem;
-}
-
-.cotizaciones-buscar {
-    display: flex;
-    flex: 1 1 28rem;
-    flex-wrap: wrap;
-    gap: .5rem;
-    max-width: 48rem;
-}
-
-.cotizaciones-buscar > .input-erp {
-    flex: 1 1 12rem;
-    width: auto;
-    min-width: 0;
-}
-
-.cotizaciones-filtros {
-    width: min(30rem, calc(100vw - 1rem));
-    padding: 1rem;
-}
-
-.cotizaciones-filtros__pie {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 1rem;
-}
-
-.cotizaciones-aplicados {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem 1rem;
-    padding: 0 1rem .75rem;
-    color: var(--erp-fg-1);
-}
-
-.cotizaciones-tabla-region {
-    position: relative;
-    overflow-x: auto;
-    border-top: 1px solid var(--pal-neutral-800);
-}
-
-.cotizaciones-tabla-region:focus-visible {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: -2px;
-}
-
-/* Toda la fila abre la cotización; el botón queda por encima. */
-.cotizaciones-tabla tbody tr {
-    position: relative;
-}
-
-.cotizaciones-numero {
-    font-weight: 600;
-    white-space: nowrap;
-    color: var(--erp-text);
-    text-decoration: none;
-}
-
-.cotizaciones-numero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-}
-
-.cotizaciones-numero:focus-visible {
-    outline: none;
-}
-
-.cotizaciones-numero:focus-visible::after {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: -2px;
-}
-
-:is(.cotizaciones-cliente, .cotizaciones-total, .cotizaciones-por-vencer) {
+.cotizaciones-por-vencer {
     font-weight: 600;
     color: var(--erp-text);
 }
 
-/* solo-tablet: entre teléfono y escritorio reemplaza a la columna Fecha. solo-tarjeta: lo que en la tabla dice el encabezado. */
-:is(.cotizaciones-solo-tablet, .cotizaciones-solo-tarjeta) {
-    display: none;
-}
-
-/* Los seis filtros y «Columnas» en un renglón. */
-@media (640px <= width < 1440px) {
-    .cotizaciones-listado .erp-filtros-rapidos > a {
+@media (1024px <= width < 1440px) {
+    .cotizaciones .erp-filtros-rapidos > a {
         padding-inline: .75rem;
     }
-}
 
-@media (1280px <= width < 1440px) {
     .erp-tabla.cotizaciones-tabla :is(thead, tbody) :is(td, th) {
         padding-inline: .5rem;
     }
@@ -142,220 +26,48 @@
         white-space: nowrap;
     }
 
-    .cotizaciones-tabla [data-col="pago"] .cotizaciones-dato {
+    .cotizaciones-tabla [data-col="pago"] .erp-listado__dato {
         white-space: normal;
     }
 }
 
-.cotizaciones-tabla .cotizaciones-acciones {
-    position: relative;
-    z-index: 1;
-    width: 1%;
-    white-space: nowrap;
-}
-
-.cotizaciones-paginas {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    padding: 1rem;
-    border-top: 1px solid var(--pal-neutral-800);
-}
-
-/* Tablet y ventana chica: la fecha pasa debajo del número y la forma de pago queda para el detalle. */
-@media (640px <= width < 1280px) {
+/* También en ventana chica la fecha pasa debajo del número y la forma de pago queda para el detalle. */
+@media (1024px <= width < 1280px) {
     .cotizaciones-tabla :is([data-col="fecha"], [data-col="pago"]) {
         display: none;
     }
 
-    .cotizaciones-solo-tablet {
+    .cotizaciones-tabla .erp-listado__solo-tablet {
         display: block;
     }
-
-    .erp-tabla.cotizaciones-tabla :is(thead, tbody) :is(td, th) {
-        padding-inline: .5rem;
-    }
 }
 
-/* Teléfono: cada cotización es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. */
 @media (width < 640px) {
-    .cotizaciones-solo-tarjeta {
-        display: inline;
-    }
-
-    .cotizaciones-solo-tabla {
-        display: none;
-    }
-
-    .cotizaciones-nueva {
-        flex: 1 1 100%;
-        order: -1;
-    }
-
-    .cotizaciones-buscar > :is(a, button) {
-        flex: 1 1 8rem;
-    }
-
-    .cotizaciones-tabla-region {
-        padding: 0 1rem 1rem;
-        border-top: 0;
-    }
-
-    .cotizaciones-tabla > thead {
-        display: none !important;
-    }
-
-    .cotizaciones-tabla > tbody > tr {
-        display: grid !important;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: .375rem .75rem;
-        padding: 1rem !important;
-    }
-
-    .cotizaciones-tabla > tbody > tr > td {
-        grid-column: 1;
-        padding: 0 !important;
-        text-align: start !important;
-    }
-
-    .cotizaciones-tabla > tbody > tr > td[data-label]::before {
-        display: none !important;
-    }
-
-    .cotizaciones-tabla > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
-        grid-row: 1;
-    }
-
-    .cotizaciones-tabla > tbody > tr > td[data-col="estado"] {
-        grid-column: 2;
-        text-align: end !important;
-    }
-
-    .cotizaciones-tabla > tbody > tr > td[data-col="cliente"] {
-        grid-row: 2;
-        grid-column: 1 / -1;
-    }
-
     .cotizaciones-tabla > tbody > tr > td[data-col="total"] {
         grid-row: 3 / span 3;
-        grid-column: 2;
-        align-self: end;
-        text-align: end !important;
-    }
-
-    .cotizaciones-total {
-        font-size: var(--erp-fs-seccion);
-    }
-
-    .cotizaciones-tabla > tbody > tr > td.cotizaciones-acciones {
-        grid-column: 1 / -1;
-        width: auto;
-        margin-top: .5rem;
-        padding-top: .75rem !important;
-    }
-
-    .cotizaciones-acciones > a {
-        flex: 1;
     }
 }
 
-/* ══ Detalle ══ */
-.cotizacion-detalle__cabecera {
-    display: grid;
-    gap: .5rem;
-}
-
-.cotizacion-detalle__volver {
-    display: inline-flex;
-    align-items: center;
-    justify-self: start;
-    gap: .25rem;
-}
-
-.cotizacion-detalle__volver:hover .erp-enlace {
-    text-decoration-color: currentColor;
-}
-
-.cotizacion-detalle__volver:focus-visible {
-    border-radius: .375rem;
-    outline: 2px solid var(--erp-primary);
-    outline-offset: 2px;
-}
-
-.cotizacion-detalle__volver .material-symbols-outlined {
-    font-size: 1.25rem;
-}
-
-.cotizacion-detalle__nota {
-    margin-top: .75rem;
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-1);
-}
-
-:is(.cotizacion-detalle__cuerpo, .cotizacion-detalle__columna) {
+/* ══ Detalle (sobre venta-detalle.css) ══ */
+.cotizacion-detalle__columna {
     display: grid;
     align-items: start;
     gap: .75rem;
 }
 
-@media (width >= 1200px) {
-    .cotizacion-detalle__cuerpo {
-        grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr);
-    }
+.cotizacion-detalle__columna > * {
+    min-width: 0;
 }
 
-.cotizacion-detalle__productos tbody td {
-    vertical-align: top;
-}
-
-.cotizacion-detalle :is(.cotizacion-detalle__productos, .cotizacion-opciones) strong {
-    font-weight: 600;
-}
-
-.cotizacion-detalle__datos {
-    margin-top: .5rem;
-}
-
-.cotizacion-detalle__datos dt {
-    flex: none;
-}
-
-.cotizacion-detalle__datos dd {
-    white-space: normal;
-}
-
-.cotizacion-detalle__observaciones {
+.cotizacion-detalle .venta-detalle__nota {
     margin-top: .75rem;
-    white-space: pre-line;
 }
 
-/* Concepto … importe, alineado con la columna de importes. */
-.cotizacion-detalle__totales {
-    width: min(28rem, 100%);
-    margin-top: .5rem;
-    margin-inline-start: auto;
-    padding: .5rem .75rem 0;
-    border-top: 1px solid var(--pal-neutral-700);
-}
-
-.cotizacion-detalle__totales > li {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-block: .25rem;
-}
-
-.cotizacion-detalle__totales > li > :last-child {
+.cotizacion-opciones strong {
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
 }
 
-.cotizacion-detalle__totales > .cotizacion-detalle__totales-final {
+.venta-detalle__totales > .cotizacion-detalle__totales-final {
     margin-top: .25rem;
     padding-top: .5rem;
     font-weight: 700;
@@ -400,20 +112,16 @@
 }
 
 @media (width < 640px) {
-    .cotizacion-detalle__cabecera .erp-encabezado__acciones {
+    .cotizacion-detalle .erp-encabezado__acciones {
         width: 100%;
     }
 
-    .cotizacion-detalle__cabecera .erp-encabezado__acciones > :is(a, button, div:not([popover])) {
+    .cotizacion-detalle .erp-encabezado__acciones > :is(a, button, div:not([popover])) {
         flex: 1 1 100%;
     }
 
     #cotizacion-btn-convertir {
         width: 100%;
-    }
-
-    .cotizacion-detalle__totales {
-        padding-inline: 0;
     }
 
     /* Una forma de pago por bloque: a la izquierda cuotas y recargo, a la derecha el total. */

@@ -57,7 +57,7 @@
 }
 
 <div id="ventas-resultados">
-    <div class="ventas-barra ventas-barra--filtros">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
         <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
@@ -73,7 +73,7 @@
         </button>
     </div>
 
-    <p id="ventas-conteo" class="@(filtrado ? "ventas-aplicados" : "sr-only")" role="status">
+    <p id="ventas-conteo" class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
         <span>@pagina.TotalRecords @(pagina.TotalRecords == 1 ? "venta" : "ventas")@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
         @if (filtrado)
         {
@@ -106,8 +106,8 @@
     }
     else
     {
-        <div class="ventas-tabla-region" role="region" aria-label="Ventas" tabindex="0">
-            <table class="erp-tabla ventas-tabla" data-erp-cards>
+        <div class="erp-listado__region" role="region" aria-label="Ventas" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla" data-erp-cards>
                 <thead>
                     <tr>
                         @foreach (var c in columnas)
@@ -128,7 +128,7 @@
 
         @if (pagina.TotalPages > 1)
         {
-            <nav class="ventas-paginas" aria-label="Páginas de ventas">
+            <nav class="erp-listado__paginas" aria-label="Páginas de ventas">
                 @if (pagina.HasPreviousPage)
                 {
                     <a class="btn-erp-ghost" rel="prev" href="@Enlace(("PageNumber", (pagina.PageNumber - 1).ToString()))">

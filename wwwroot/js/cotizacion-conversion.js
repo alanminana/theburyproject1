@@ -212,18 +212,18 @@
                 const tr = tbody.insertRow();
                 const nombre = crear('th', '', d.nombreProducto);
                 nombre.scope = 'row';
-                if (d.cantidad !== 1) nombre.appendChild(crear('span', 'cotizacion-detalle__dato', d.cantidad + ' unidades'));
+                if (d.cantidad !== 1) nombre.appendChild(crear('span', 'venta-detalle__dato', d.cantidad + ' unidades'));
                 tr.appendChild(nombre);
                 [importe(campo(d, 'precioCotizado')), importe(campo(d, 'precioActual')), diferencia(campo(d, 'diferenciaTotal'))].forEach(function (texto) {
                     tr.appendChild(crear('td', 'erp-tabla__num', texto));
                 });
                 if (d.cantidad !== 1) {
-                    tr.lastChild.appendChild(crear('span', 'cotizacion-detalle__dato', diferencia(campo(d, 'diferenciaUnitaria')) + ' cada una'));
+                    tr.lastChild.appendChild(crear('span', 'venta-detalle__dato', diferencia(campo(d, 'diferenciaUnitaria')) + ' cada una'));
                 }
             });
             detallesPreviewPanel.appendChild(table);
             if (cambiaron.length < detalles.length) {
-                detallesPreviewPanel.appendChild(crear('p', 'cotizacion-detalle__dato', 'Los demás productos tienen el mismo precio.'));
+                detallesPreviewPanel.appendChild(crear('p', 'venta-detalle__dato', 'Los demás productos tienen el mismo precio.'));
             }
         } else if (enUsd) {
             detallesPreviewPanel.appendChild(crear('p', '', 'Los precios en dólares no cambiaron.'));

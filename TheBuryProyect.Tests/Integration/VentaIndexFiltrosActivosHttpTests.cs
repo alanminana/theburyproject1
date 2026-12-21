@@ -137,7 +137,7 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
         Assert.DoesNotContain("data-resultados-link", html);
     }
 
-    private static int Filas(string html) => Regex.Matches(html, "class=\"ventas-numero\"").Count;
+    private static int Filas(string html) => Regex.Matches(html, "class=\"erp-listado__numero\"").Count;
 
     private async Task<string> GetIndexAsync(string url)
     {

@@ -1,5 +1,5 @@
 @model VentaViewModel
-@* Una venta del listado: la misma fila es tarjeta en teléfono (ventas-index.css). Las celdas siguen el orden de ColumnasVentas. *@
+@* Una venta del listado: la misma fila es tarjeta en teléfono (erp-listado.css). Las celdas siguen el orden de ColumnasVentas. *@
 @{
     var columnas = (IReadOnlyList<ColumnaTabla>)ViewData["Columnas"]!;
     var porEntregar = ViewData["PorEntregar"] is true;
@@ -17,14 +17,14 @@
             @switch (c.Clave)
             {
                 case ColumnasVentas.Numero:
-                    <a class="ventas-numero" href="@detalle">@Model.Numero</a>
-                    <span class="ventas-detalle ventas-solo-tablet">@Model.FechaVenta.ToString("dd/MM/yyyy")</span>
+                    <a class="erp-listado__numero" href="@detalle">@Model.Numero</a>
+                    <span class="erp-listado__dato erp-listado__solo-tablet">@Model.FechaVenta.ToString("dd/MM/yyyy")</span>
                     break;
                 case ColumnasVentas.Fecha:
                     @Model.FechaVenta.ToString("dd/MM/yyyy")
                     break;
                 case ColumnasVentas.Cliente:
-                    <span class="ventas-cliente">@Model.ClienteNombre</span>
+                    <span class="erp-listado__cliente">@Model.ClienteNombre</span>
                     break;
                 case ColumnasVentas.Estado:
                     <span class="@VentaEstadoUi.Clase(Model)">@VentaEstadoUi.Texto(Model)</span>
@@ -33,7 +33,7 @@
                     <span>@envio.EstadoDisplay@(envio.FechaProgramada is { } fecha ? $" · {fecha:dd/MM/yyyy}" : "")</span>
                     if (!string.IsNullOrWhiteSpace(envio.Domicilio))
                     {
-                        <span class="ventas-detalle">@envio.Domicilio</span>
+                        <span class="erp-listado__dato">@envio.Domicilio</span>
                     }
                     break;
                 case ColumnasVentas.Entrega:
@@ -46,17 +46,17 @@
                     @(string.IsNullOrWhiteSpace(Model.VendedorNombre) ? "—" : Model.VendedorNombre)
                     break;
                 case ColumnasVentas.Total:
-                    <span class="ventas-total">$ @Model.TotalACobrar.ToString("N2", ar)</span>
-                    <span class="ventas-detalle ventas-solo-tablet">@pago</span>
+                    <span class="erp-listado__total">$ @Model.TotalACobrar.ToString("N2", ar)</span>
+                    <span class="erp-listado__dato erp-listado__solo-tablet">@pago</span>
                     if (Model.MonedaComercial == CodigoMoneda.USD)
                     {
-                        <span class="ventas-detalle" data-moneda-fija>@(Model.TotalPactadoUsd is { } usd ? $"Venta de US$ {usd.ToString("N2", ar)}" : "Venta en dólares")</span>
+                        <span class="erp-listado__dato" data-moneda-fija>@(Model.TotalPactadoUsd is { } usd ? $"Venta de US$ {usd.ToString("N2", ar)}" : "Venta en dólares")</span>
                     }
                     break;
             }
         </td>
     }
-    <td class="ventas-acciones">
+    <td class="erp-listado__acciones">
         <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver venta @Model.Numero">Ver</a>
         @if (acciones.Hay)
         {

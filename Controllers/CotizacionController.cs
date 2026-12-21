@@ -51,6 +51,7 @@ public sealed class CotizacionController : Controller
         VistaCotizaciones vista = VistaCotizaciones.Todas,
         string? orden = null,
         string? sentido = null,
+        bool parcial = false,
         CancellationToken cancellationToken = default)
     {
         var filtros = new CotizacionFiltros
@@ -68,7 +69,8 @@ public sealed class CotizacionController : Controller
         };
 
         ViewBag.Filtros = filtros;
-        return View("Listado_tw", await _cotizacionService.ListarAsync(filtros, cancellationToken));
+        var listado = await _cotizacionService.ListarAsync(filtros, cancellationToken);
+        return parcial ? PartialView("_CotizacionesResultados", listado) : View("Listado_tw", listado);
     }
 
     [HttpGet]

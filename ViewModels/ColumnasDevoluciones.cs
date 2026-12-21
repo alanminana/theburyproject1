@@ -2,7 +2,7 @@ namespace TheBuryProject.ViewModels
 {
     /// <summary>
     /// Columnas configurables de las dos tablas de Devoluciones. Usan las mismas claves que <see cref="ColumnasVentas"/> donde el dato es
-    /// el mismo: la tarjeta de teléfono del listado (ventas-index.css) se arma con ellas.
+    /// el mismo: la tarjeta de teléfono del listado (erp-listado.css) se arma con ellas.
     /// </summary>
     public static class ColumnasDevoluciones
     {
