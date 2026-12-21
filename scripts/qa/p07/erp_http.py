@@ -1,7 +1,8 @@
 """Cliente HTTP minimo (solo stdlib) que se comporta como un navegador contra el ERP:
 cookies, token antifalsificacion y envio de formularios reales (se parsean los inputs de la pagina
 y solo se sobrescriben los campos que el recorrido quiere cambiar)."""
-import http.cookiejar, re, urllib.request, urllib.parse, urllib.error, html
+import http.cookiejar, re, urllib.request, urllib.parse, urllib.error, html, uuid
+from datetime import date
 from html.parser import HTMLParser
 
 
@@ -134,7 +135,6 @@ class Erp:
         return r
 
     def post_multipart(self, path, fields, files, referer=None):
-        import uuid
         b = "----p07" + uuid.uuid4().hex
         crlf = b"\r\n"
         parts = []
@@ -177,6 +177,13 @@ class Erp:
             fields.append([k, v])
         action = post_to or f["attrs"].get("action") or page_url
         return self.post(urllib.parse.urljoin(self.base + page_url, action), fields, follow=follow), pg
+
+    def crear_venta(self, campos):
+        """Alta por POST /Venta/Create, sin seguir la redireccion. La pantalla carga las ventas con el cotizador y ya no publica un
+        formulario para ese endpoint, asi que los campos fijos se arman aca."""
+        fijos = {"Estado": "Presupuesto", "MonedaComercial": "0", "TieneEnvio": "false", "FechaVenta": date.today().isoformat(), "IdempotencyKey": str(uuid.uuid4()),
+                 "__RequestVerificationToken": self.token(self.get("/Venta/Create").text)}
+        return self.post("/Venta/Create", {**fijos, **campos}, follow=False)
 
     def login(self, user, pwd, nombre_terminos="Usuario de prueba P07"):
         """Login en dos fases (credenciales y, la primera vez, Terminos y Condiciones). Devuelve la pagina final.

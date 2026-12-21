@@ -63,7 +63,7 @@ def correr(m):
     def presupuesto(qty=1):
         ov = {"ClienteId": str(cid), "TipoPago": "1", "Detalles[0].ProductoId": str(pid), "Detalles[0].Cantidad": str(qty), "Detalles[0].PrecioUnitario": "181500",
               "Detalles[0].Descuento": "0", "Detalles[0].Subtotal": str(181500 * qty), "Subtotal": str(150000 * qty), "IVA": str(31500 * qty), "Total": str(181500 * qty)}
-        r_, _ = adm.submit("/Venta/Create", ov, action_contains="/Venta/Create", follow=False)
+        r_ = adm.crear_venta(ov)
         return int(r_.location.rsplit("/", 1)[1])
 
     def sesiones_para(vids):

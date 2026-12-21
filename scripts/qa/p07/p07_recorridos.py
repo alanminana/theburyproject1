@@ -281,7 +281,7 @@ def main():
               "Detalles[0].PrecioUnitario": "181500", "Detalles[0].Descuento": "0", "Detalles[0].Subtotal": str(181500 * qty),
               "Subtotal": str(150000 * qty), "IVA": str(31500 * qty), "Total": str(181500 * qty)}
         ov.update(extra or {})
-        return adm.submit("/Venta/Create", ov, action_contains="/Venta/Create", follow=False)[0]
+        return adm.crear_venta(ov)
     r = venta_form(1, qty=50)
     n_v = int(q1("select count(*) from Ventas"))
     chk("R6.1", "venta de 50 unidades con 8 en stock: se puede armar el presupuesto", r.status == 302, "status=%s" % r.status)

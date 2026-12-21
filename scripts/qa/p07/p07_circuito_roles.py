@@ -38,7 +38,7 @@ def main():
     ov = {"ClienteId": str(cid), "TipoPago": "1", "Detalles[0].ProductoId": str(pid), "Detalles[0].Cantidad": "1",
           "Detalles[0].PrecioUnitario": "181500", "Detalles[0].Descuento": "0", "Detalles[0].Subtotal": "181500",
           "Subtotal": "150000", "IVA": "31500", "Total": "181500"}
-    r, _ = ven.submit("/Venta/Create", ov, action_contains="/Venta/Create", follow=False)
+    r = ven.crear_venta(ov)
     if not chk("V2.1", "el vendedor crea la venta", r.status == 302, "%s %s" % (r.status, r.location)):
         return
     v = int(r.location.rsplit("/", 1)[1])
