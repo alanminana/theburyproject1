@@ -101,7 +101,7 @@ async function montarCotizador(page, opciones = {}) {
   ${MODAL_CREDITO}
   ${opciones.extraHtml ?? ''}
 </div>
-<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
+<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/shared-ui.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();

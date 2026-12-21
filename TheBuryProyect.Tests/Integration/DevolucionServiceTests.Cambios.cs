@@ -1,7 +1,11 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
+using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
@@ -215,6 +219,65 @@ public partial class DevolucionServiceTests
 
         Assert.Equal(1m, await StockAsync(elegido));
         Assert.Equal((EstadoUnidad.Vendida, EstadoUnidad.EnStock), ((await UnidadAsync(una)).Estado, (await UnidadAsync(otra)).Estado));
+    }
+
+    [Fact]
+    public async Task Cambio_LaUnidadQueDevuelveYaEnStock_NoCuentaParaElCambio()
+    {
+        // Mercado Libre ya reingresó la unidad devuelta antes de completar el cambio.
+        var producto = await SeedProductoAsync(stockActual: 1m);
+        var trae = await SeedProductoUnidadAsync(producto.Id, EstadoUnidad.EnStock);
+        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioMismoProducto, producto, unidad: trae);
+
+        await RechazaSinMoverNadaAsync(dev, "sin contar lo que devuelve, hay 0 y se necesita 1");
+        var enPantalla = await _service.ObtenerDevolucionAsync(dev.Id);
+        Assert.NotNull(Assert.Single(await _service.ObtenerEntregaDeCambioAsync(enPantalla!)).Falta); // lo avisa y ofrece «Rechazar»
+        _context.ChangeTracker.Clear();
+
+        // Con otra unidad en stock, sale esa.
+        await _context.Productos.Where(p => p.Id == producto.Id).ExecuteUpdateAsync(p => p.SetProperty(x => x.StockActual, 2m));
+        var otra = await SeedProductoUnidadAsync(producto.Id, EstadoUnidad.EnStock);
+        await _service.CompletarDevolucionAsync(dev.Id, dev.RowVersion, Lleva(producto, 1, otra.Id));
+        Assert.Equal(EstadoUnidad.Vendida, (await UnidadAsync(otra)).Estado);
+    }
+
+    /// <summary>El servicio de stock real; antes de registrar las salidas, otra caja mueve ese stock.</summary>
+    public class StockQueOtraCajaMueve : DispatchProxy
+    {
+        public IMovimientoStockService Real { get; set; } = null!;
+        public Func<Task> OtraCaja { get; set; } = null!;
+
+        protected override object? Invoke(MethodInfo? metodo, object?[]? args)
+        {
+            if (metodo!.Name == nameof(IMovimientoStockService.RegistrarSalidasAsync))
+                OtraCaja().GetAwaiter().GetResult();
+            return metodo.Invoke(Real, args);
+        }
+    }
+
+    [Fact]
+    public async Task Cambio_OtraCajaVendeLaQueNoTieneNumero_MientrasSeCompleta_NoSale()
+    {
+        // Dos en stock: una con número y una sin. El cambio se lleva la que no tiene.
+        var devuelto = await SeedProductoAsync();
+        var elegido = await SeedProductoAsync(stockActual: 2m);
+        await SeedProductoUnidadAsync(elegido.Id, EstadoUnidad.EnStock);
+        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioOtroProducto, devuelto);
+        var stock = DispatchProxy.Create<IMovimientoStockService, StockQueOtraCajaMueve>();
+        var intermediario = (StockQueOtraCajaMueve)(object)stock;
+        intermediario.Real = new MovimientoStockService(_context, NullLogger<MovimientoStockService>.Instance);
+        intermediario.OtraCaja = () => _context.Productos.Where(p => p.Id == elegido.Id).ExecuteUpdateAsync(p => p
+            .SetProperty(x => x.StockActual, 1m)
+            .SetProperty(x => x.RowVersion, new byte[] { 9, 9, 9, 9, 9, 9, 9, 9 }));
+        var servicio = CrearServicio(_context, stock);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => servicio.CompletarDevolucionAsync(dev.Id, dev.RowVersion, Lleva(elegido, 1, SinNumero)));
+
+        Assert.Contains("El stock fue modificado por otro usuario", ex.Message);
+        _context.ChangeTracker.Clear();
+        Assert.Empty(await MovimientosAsync(dev));
+        Assert.Equal(EstadoDevolucion.Aprobada, (await _context.Devoluciones.AsNoTracking().SingleAsync(d => d.Id == dev.Id)).Estado);
     }
 
     [Fact]

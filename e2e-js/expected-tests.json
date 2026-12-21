@@ -20,6 +20,7 @@
   "credito-t3.spec.js": 17,
   "css-global-encabezados.spec.js": 11,
   "cxp-envios.spec.js": 22,
+  "devolucion-cambio.spec.js": 3,
   "devolucion-envios.spec.js": 12,
   "documento-cliente-modales.spec.js": 14,
   "documento-cliente-preview.spec.js": 9,

@@ -40,9 +40,9 @@ public partial class DevolucionServiceTests : IDisposable
         _service = CrearServicio(_context);
     }
 
-    private static DevolucionService CrearServicio(AppDbContext context) => new(
+    private static DevolucionService CrearServicio(AppDbContext context, IMovimientoStockService? stock = null) => new(
         context,
-        new MovimientoStockService(context, NullLogger<MovimientoStockService>.Instance),
+        stock ?? new MovimientoStockService(context, NullLogger<MovimientoStockService>.Instance),
         new StubCurrentUserServiceDev(),
         NullLogger<DevolucionService>.Instance);
 

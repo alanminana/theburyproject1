@@ -3386,6 +3386,11 @@
         "nombre": "rowVersion",
         "tipo": "Byte[]",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "seLleva",
+        "tipo": "List\u003C\u003E",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false

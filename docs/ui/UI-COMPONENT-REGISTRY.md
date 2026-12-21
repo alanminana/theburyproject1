@@ -139,6 +139,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `_ActualizarDatosClienteModal`, `_CompletarDatosClienteModal` | Cliente, Venta, Crédito, Cotización | canónico |
 | `_FacturaCamposEmision` | Venta, Cotización | local compartido |
 | `_VentaDevolucionModal` + `venta-devolucion-modal.js` + `devolucion-module.css` | Venta (listado y detalle). Panel lateral `<dialog>`: qué devuelve, cómo se resuelve, por qué. Lo abre `[data-open-devolucion-modal]` con `data-venta-id`; al registrar ofrece «Ver la devolución». Desde el 2026-12-21. | local compartido |
+| `Devolucion/_CambioEntrega` + `devolucion-cambio.js` + `devolucion-module.css` | Diálogo de completar un cambio: qué se lleva el cliente, cuántos y qué unidad. Busca con el buscador de Nueva venta si hay `ventas.view`; sin él, el código se escribe. El servidor valida todo. Desde el 2026-12-21. | local |
 | `DocumentoCliente/_DocumentoFila`, `_DocumentoPaginacion` | DocumentoCliente | local |
 | `_ProveedorContexto` | Proveedor, OrdenCompra, CuentaPorPagar | local compartido |
 | `_Seguridad*Tab`, `_SeguridadTabNav` | Seguridad | local |

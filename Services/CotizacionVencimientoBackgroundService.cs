@@ -4,15 +4,15 @@ namespace TheBuryProject.Services
 {
     /// <summary>
     /// Servicio en background para vencer automáticamente cotizaciones emitidas con fecha expirada.
-    /// Se ejecuta diariamente a las 03:00 UTC, que son las 00:00 de Argentina: vence las del día que acaba de terminar y no las que
-    /// vencen ese mismo día.
+    /// Se ejecuta diariamente a las 03:05 UTC, que son las 00:05 de Argentina: vence las del día que acaba de terminar y no las que
+    /// vencen ese mismo día. Los cinco minutos son por si el reloj del servidor atrasa: justo a medianoche podría leer el día anterior.
     /// </summary>
     public class CotizacionVencimientoBackgroundService : BackgroundService
     {
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<CotizacionVencimientoBackgroundService> _logger;
         private readonly IRelojComercial _reloj;
-        private readonly TimeSpan _horaEjecucionUtc = new TimeSpan(3, 0, 0);
+        private readonly TimeSpan _horaEjecucionUtc = new TimeSpan(3, 5, 0);
 
         public CotizacionVencimientoBackgroundService(
             IServiceProvider serviceProvider,

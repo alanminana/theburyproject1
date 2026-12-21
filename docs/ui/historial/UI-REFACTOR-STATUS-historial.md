@@ -3942,8 +3942,7 @@ fórmulas, reglas, permisos ni restricciones):
   puede hacer, el mensaje dice qué hacer.
 - El detalle distingue cobro en dólares billete, en pesos y dólares, y anticipo; muestra lo recibido y el vuelto real.
 - Las cuotas en dólares muestran primero la primera cuota y el total, con su equivalente de hoy.
-- **Sin aplicar:** la misma regla en Nueva venta y el cotizador (total en dólares como importe principal, y «Moneda de la venta» fuera de «Más
-  opciones»). Queda a decisión del propietario.
+- La misma regla en Nueva venta y el cotizador se aplicó después, con su autorización (ver «Cierre de Ventas» en la entrega 2).
 
 ## Venta / Rediseño UX/UI, entrega 2 (2026-12-21)
 
@@ -3982,8 +3981,34 @@ uso del modal viejo, del estado de cotización y del diálogo del contrato.
 **Validación:** Chromium a 390, 768, 1366 y 1920 px con datos, axe a 390 y 1366, teclado y foco, tres roles (gerente, vendedor, cajero), una
 devolución completa por pantalla, pruebas focalizadas .NET, del harness y e2e a 1366, revisión de Codex con un hallazgo corregido.
 
-**Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, impresión en papel, reembolso en dólares y conversión en
-dólares por pantalla, y el guion `scripts/qa/csp-roles/escenarios/zz-escritura-d05.js`, adaptado pero sin correr (exige un stack aislado).
+**Cierre de Ventas, con autorización del propietario (2026-12-21):**
+- **Nueva venta y cotizador en dólares.** «Moneda de la venta» queda a la vista, debajo de la entrega, para quien puede pactar en dólares; si
+  no está disponible, se pliega y dice por qué. En dólares mandan los US$ en cada renglón, forma de pago y total, con los pesos de la factura
+  debajo. Como el servidor no cobra una venta en dólares desde ahí, no se ofrece «Cobrar ahora»: queda «Completar después» (en Cotización,
+  «Pasar a venta»). Permisos, restricciones e importes, iguales.
+- **Cambios de producto: lo que se lleva el cliente sale del stock.** Al completar un cambio, lo devuelto volvía al stock y lo entregado no
+  salía. Ahora sale en la misma transacción y una sola vez, antes de reingresar lo devuelto (`DevolucionService.Cambios.cs`). Por el mismo
+  producto, solo; por otro, se elige en el diálogo, con su unidad si tiene número. Sin stock no se completa y se dice qué hacer. La diferencia
+  de precio no se registra: es una decisión comercial pendiente. **Antes de actualizar una base con datos:** revisar los cambios aprobados y
+  sin completar; si su salida ya se cargó a mano en Inventario, al completarlos saldría otra vez.
+- **Vencimiento de cotizaciones.** Se comparaba con la hora UTC: vencían a las 21:00 del día anterior. Sirven hasta las 23:59 de su día en
+  Argentina, igual en la conversión, la corrida diaria, los filtros y los contadores. El filtro por fecha y el número `COT-aaaammdd` usan el
+  día argentino.
+- **Presupuesto en dólares.** La hoja, el PDF y el presupuesto numerado salían en pesos aunque se hubiera pactado en dólares. Los tres
+  muestran ahora los US$ pactados, con el total en pesos, el dólar usado y la frase de la factura (`CotizacionImpresaUsd`, una sola cuenta
+  para los tres). Las plantillas guardadas no se tocan y los documentos ya emitidos no se regeneran. En pesos dicen lo mismo, salvo la
+  cantidad del presupuesto y el remito numerados, que se escribía como plata («$ 2,00 x …»).
+- **Descuentos.** «Confirmar la venta» mostraba el importe con el descuento general ya restado y lo volvía a listar debajo: ahora lo aclara, y
+  nombra el recargo o descuento de la forma de pago. El detalle nombra los centavos del redondeo a pesos.
+
+**Validación del cierre:** en un laboratorio de dólares, por pantalla y con los importes de la base al lado: venta con descuento, cobro en
+billetes con vuelto, factura en pesos, dos devoluciones parciales (US$ 6,85 y US$ 6,85 más $ 15,91 suman los $ 21.805,35 cobrados) y
+cotización pasada a venta y cobrada. Cambios de producto a 390 y 1366, con el stock comprobado y envíos simultáneos. Guion D-05: 14 de 14
+escenarios, sin violaciones de CSP. Pruebas focalizadas .NET y del harness sobre la
+rama completa.
+
+**Sin validar:** Firefox y WebKit, y las pruebas de concurrencia contra SQL Server (quedan para el CI), lector de pantalla real e impresión en
+papel.
 
 ## Configuración / Rediseño UX/UI integral (2026-12-21)
 
