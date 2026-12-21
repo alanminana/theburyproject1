@@ -1,15 +1,12 @@
 // @ts-check
 /**
- * Paso "Cotizar" del wizard de Venta/Create.
+ * «Nueva venta» (Venta/Create) es una sola pantalla: el cotizador (Views/Cotizacion/_CotizadorForm.cshtml), sin pasos ni un segundo
+ * formulario que repita la carga. Termina en «Cobrar ahora», «Completar después» o «Guardar cotización».
  *
- * Regresión cubierta: el cotizador había desaparecido de Venta/Create y el único
- * acceso era un enlace que volvía a la misma pantalla. Ahora es el paso 1 del
- * wizard, embebido con el parcial Views/Cotizacion/_CotizadorForm.cshtml.
- *
- * En Edit la pestaña no debe existir: el parcial del wizard es compartido.
+ * Venta/Edit conserva su formulario y no muestra el cotizador.
  */
 const { test, expect } = require('playwright/test');
-const { CTA_PRIMARIO_VISIBLE, irAlPaso } = require('./helpers');
+const { irAlPaso } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
@@ -28,237 +25,169 @@ const VIEWPORTS = [
 async function gotoCreate(page) {
     await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
     await expect(page).not.toHaveURL(/Identity\/Account\/Login/);
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#venta-create-page [data-cotizacion-simulador]')).toBeVisible({ timeout: 15_000 });
 }
 
-test.describe('Venta/Create — paso Cotizar', () => {
-    test('Cotizar es el primer paso y arranca desplegado', async ({ page }) => {
+/** Elige el primer resultado de uno de los dos buscadores. Devuelve false si el entorno no tiene ninguno. */
+async function elegirPrimero(page, buscador, lista) {
+    for (const term of ['an', 'el', 'or', 'ar', 'al']) {
+        await page.locator(buscador).fill(term);
+        const opcion = page.locator(lista).getByRole('option', { disabled: false }).first();
+        if (await opcion.waitFor({ state: 'visible', timeout: 4_000 }).then(() => true, () => false)) {
+            await opcion.click();
+            return true;
+        }
+    }
+    return false;
+}
+
+async function agregarProducto(page) {
+    test.skip(!await elegirPrimero(page, '#cotizacion-producto-buscar', '#cotizacion-productos-dropdown'),
+        'El entorno no expone un producto de QA para cotizar.');
+    await expect(page.locator('#cotizacion-productos-tbody .cart-row')).toHaveCount(1);
+}
+
+/** El cálculo es automático: terminó cuando la barra deja de estar ocupada y muestra un importe. */
+async function esperarTotal(page) {
+    await expect(page.locator('#cotizacion-totales-bar')).not.toHaveAttribute('aria-busy', 'true', { timeout: 20_000 });
+    await expect(page.locator('#cotizacion-seleccion-total-a-cobrar')).toContainText(/\d/, { timeout: 20_000 });
+}
+
+const barra = (page) => page.locator('#venta-create-page .erp-barra-accion');
+
+test.describe('Nueva venta — una sola pantalla', () => {
+    test('muestra solo el cotizador, con «Cobrar ahora» como única acción principal', async ({ page }) => {
         await gotoCreate(page);
 
-        const cotizar = page.locator('#step-btn-cotizar');
-        const cliente = page.locator('#step-btn-cliente');
+        await expect(page.getByRole('heading', { level: 1, name: 'Nueva venta' })).toBeAttached();
+        for (const retirado of ['#venta-form', '[role="tablist"]', '[data-wizard-primary]', '#step-panel-cliente', '#btn-confirmar']) {
+            await expect(page.locator(`#venta-create-page ${retirado}`)).toHaveCount(0);
+        }
 
-        // Decisión del dueño: la barra de pasos permanece OCULTA. Los tabs siguen en el DOM porque
-        // venta-create.js / venta-page-wizard.js sincronizan su estado, pero el usuario no los ve.
-        await expect(page.locator('.vm-hero__steps')).toBeHidden();
-        await expect(cotizar).toBeAttached();
-        await expect(cotizar).toBeHidden();
-        await expect(cotizar).toHaveAttribute('aria-selected', 'true');
-        await expect(cotizar).toHaveAttribute('tabindex', '0');
-        await expect(cotizar).toHaveAttribute('aria-controls', 'step-panel-cotizar');
-
-        // Orden: Cotizar antes que Cliente dentro del mismo tablist.
-        const orden = await page.locator('.venta-wizard-tablist [role="tab"]').evaluateAll(
-            (tabs) => tabs.map((t) => t.id)
-        );
-        expect(orden.indexOf('step-btn-cotizar')).toBe(0);
-        expect(orden.indexOf('step-btn-cotizar')).toBeLessThan(orden.indexOf('step-btn-cliente'));
-
-        // Panel desplegado sin clic previo; el resto del wizard oculto.
-        await expect(page.locator('#step-panel-cotizar')).toBeVisible();
-        await expect(page.locator('#step-panel-cotizar [data-cotizacion-simulador]')).toBeVisible();
-        await expect(page.locator('#step-panel-cliente')).toBeHidden();
-        await expect(page.locator('#step-panel-productos')).toBeHidden();
-        await expect(cliente).toHaveAttribute('aria-selected', 'false');
-
-        // Numeración: Cotizar 1, Cliente 2.
-        await expect(cotizar.locator('.vm-step-tab__num')).toHaveText('1');
-        await expect(cliente.locator('.vm-step-tab__num')).toHaveText('2');
-
-        // Controles de navegación visibles en el primer paso: se puede seguir, no hay "anterior".
-        await expect(page.getByRole('button', { name: /Siguiente: Cliente/ })).toBeVisible();
-        await expect(page.locator('[data-wizard-back]')).toBeHidden();
+        await expect(page.locator('#venta-create-page .btn-erp-primary:visible')).toHaveCount(1);
+        await expect(barra(page).getByRole('button', { name: 'Cobrar ahora' })).toBeVisible();
+        await expect(barra(page).getByRole('button', { name: 'Completar después' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Guardar cotización' })).toBeVisible();
     });
 
-    test('avanzar y volver con los controles visibles alterna paneles sin navegar a otra pantalla', async ({ page }) => {
+    test('lo que falta se dice junto a su control, recibe el foco y no se guarda nada', async ({ page }) => {
+        const guardados = [];
+        page.on('request', (r) => { if (/\/api\/cotizacion\/(guardar|\d+\/conversion)/.test(r.url())) guardados.push(r.url()); });
         await gotoCreate(page);
 
-        // "Siguiente: Cliente" (único control visible para salir de Cotizar dentro del wizard).
-        await page.getByRole('button', { name: /Siguiente: Cliente/ }).click();
-        await expect(page.locator('#step-panel-cliente')).toBeVisible();
-        await expect(page.locator('#step-panel-cotizar')).toBeHidden();
+        const producto = page.locator('#cotizacion-producto-buscar');
+        await barra(page).getByRole('button', { name: 'Cobrar ahora' }).click();
+        await expect(producto).toBeFocused();
+        await expect(producto).toHaveAttribute('aria-invalid', 'true');
+        await expect(producto).toHaveAccessibleDescription('Agregá un producto.');
+
+        // Con productos y sin cliente registrado, «Completar después» no abre una venta vacía: pide el cliente.
+        await agregarProducto(page);
+        await esperarTotal(page);
+        const cliente = page.locator('#cotizacion-cliente-buscar');
+        await barra(page).getByRole('button', { name: 'Completar después' }).click();
+        await expect(cliente).toBeFocused();
+        await expect(cliente).toHaveAccessibleDescription('Elegí un cliente registrado.');
         await expect(page).toHaveURL(/\/Venta\/Create/);
-
-        // "Paso anterior" vuelve a Cotizar y el cotizador sigue ahí.
-        await page.getByRole('button', { name: /Paso anterior/ }).click();
-        await expect(page.locator('#step-panel-cotizar')).toBeVisible();
-        await expect(page.locator('#step-panel-cliente')).toBeHidden();
-        await expect(page.locator('[data-wizard-back]')).toBeHidden();
-        await expect(page).toHaveURL(/\/Venta\/Create/);
+        expect(guardados).toEqual([]);
     });
 
-    test('el teclado opera los controles de paso y el foco acompaña al panel', async ({ page }) => {
-        await gotoCreate(page);
-
-        // La barra de pasos está oculta: no recibe foco ni participa del orden de tabulación.
-        await expect(page.locator('.vm-hero__steps')).toBeHidden();
-
-        // Enter sobre "Siguiente: Cliente" abre Cliente y el foco pasa a su encabezado (no se pierde).
-        await page.getByRole('button', { name: /Siguiente: Cliente/ }).focus();
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#step-panel-cliente')).toBeVisible();
-        await expect(page.locator('#step-panel-cliente').locator('h2, h3').first()).toBeFocused();
-
-        // Enter sobre "Paso anterior" vuelve a Cotizar, con el foco en su encabezado.
-        await page.getByRole('button', { name: /Paso anterior/ }).focus();
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#step-panel-cotizar')).toBeVisible();
-        await expect(page.locator('#step-panel-cotizar').locator('h2, h3').first()).toBeFocused();
-
-        // Mover el foco entre pasos no envía el formulario ni abandona la pantalla.
-        await expect(page).toHaveURL(/\/Venta\/Create/);
-    });
-
-    test('la acción principal cotiza en vez de guardar la venta', async ({ page }) => {
-        await gotoCreate(page);
-
-        // COTIZACION-WORKSTATION-01 (§9): durante Cotizar el CTA del header queda
-        // oculto — la acción primaria vive junto a la franja de Totales del cotizador,
-        // al lado del resumen que la motiva. El botón global sigue existiendo (con su
-        // data-wizard-action intacto, que es el contrato con venta-page-wizard.js); fuera de
-        // Cotizar lo reemplaza el CTA único del paso (ver más abajo).
-        const primary = page.locator('[data-wizard-primary]').first();
-        await expect(primary).toHaveAttribute('data-wizard-action', 'simular-cotizacion');
-        await expect(primary).toBeHidden();
-
-        const ctaCotizador = page.locator('#cotizacion-simular');
-        // La simulación es automática: el CTA sigue en el DOM (contrato) pero oculto.
-        await expect(ctaCotizador).toBeHidden();
-        await expect(ctaCotizador).toContainText(/Simular cotizaci.n/);
-        await expect(ctaCotizador).not.toContainText(/Confirmar operaci.n|Guardar Operaci.n|Siguiente/);
-
-        // El CTA de la venta no queda visible mientras se cotiza.
-        await expect(page.locator('#btn-confirmar')).toBeHidden();
-
-        // Fuera de Cotizar hay exactamente un CTA primario a la vista (a ≥1280px el del sidebar; el
-        // del header queda oculto para no duplicarlo) y es el que avanza el wizard.
-        await irAlPaso(page, 'cliente');
-        const ctaVisible = page.locator(CTA_PRIMARIO_VISIBLE);
-        await expect(ctaVisible).toHaveCount(1);
-        await expect(ctaVisible).toBeVisible();
-        await expect(ctaVisible).toContainText(/Siguiente/);
-    });
-
-    test('el cotizador simula desde su panel sin salir de Venta/Create', async ({ page }) => {
+    test('calcula solo al agregar un producto y el total es el de la forma de pago elegida', async ({ page }) => {
         const consoleErrors = [];
         const failedResponses = [];
         page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
         page.on('response', (res) => {
             if (res.status() >= 400 && !/favicon/i.test(res.url())) failedResponses.push(`${res.status()} ${res.url()}`);
         });
-
         await gotoCreate(page);
+        await agregarProducto(page);
+        await esperarTotal(page);
 
-        await page.locator('#cotizacion-producto-buscar').fill('an');
-        const opcion = page.locator('#cotizacion-productos-dropdown > *').first();
-        await opcion.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => { });
-        test.skip(!(await opcion.isVisible().catch(() => false)), 'El entorno no expone producto de QA para cotizar.');
-        await opcion.click();
-        await expect(page.locator('#cotizacion-productos-tbody > *')).toHaveCount(1);
-
-        // COTIZACION-WORKSTATION-01 (§9): se dispara desde el CTA contextual del
-        // cotizador, junto a la franja de Totales (antes desde el CTA del header, que
-        // delegaba en este mismo botón por id y ahora se oculta durante Cotizar para
-        // no duplicar la misma intención a media pantalla de distancia).
-        await page.evaluate(() => document.getElementById('cotizacion-simular').click());
-        await expect(page.locator('#cotizacion-resultados')).toBeVisible({ timeout: 20_000 });
-        await expect(page.locator('#cotizacion-resultados-tbody > *').first()).toBeVisible();
-        await expect(page.locator('#estado-banner')).toContainText(/Simulada/);
-
-        // No navegó ni cambió de paso.
+        const elegida = page.locator('#cotizacion-resultados-tbody tr.selected');
+        await expect(elegida).toHaveCount(1);
+        const total = (await page.locator('#cotizacion-seleccion-total-a-cobrar').innerText()).trim();
+        await expect(elegida.locator('.rt-total .total-display')).toHaveText(total);
         await expect(page).toHaveURL(/\/Venta\/Create/);
-        await expect(page.locator('#step-btn-cotizar')).toHaveAttribute('aria-selected', 'true');
 
         expect(consoleErrors, `errores de consola: ${consoleErrors.join(' | ')}`).toHaveLength(0);
         expect(failedResponses, `requests fallidos: ${failedResponses.join(' | ')}`).toHaveLength(0);
     });
 
-    test('no hay formularios anidados ni ids duplicados con el cotizador embebido', async ({ page }) => {
+    test('con envío, el total a cobrar es el que calculó el servidor: no suma el envío dos veces', async ({ page }) => {
+        await gotoCreate(page);
+        await agregarProducto(page);
+        await esperarTotal(page);
+        const envio = page.locator('#cotizacion-tiene-envio');
+        test.skip(await envio.isDisabled(), 'El entorno no tiene precios de envío activos.');
+
+        await envio.check();
+        const calculo = page.waitForResponse((r) => r.url().includes('/api/cotizacion/simular') && r.request().postDataJSON()?.tipoEnvio != null);
+        await page.locator('#cotizacion-envio-tipo').selectOption({ index: 1 });
+        const respuesta = await (await calculo).json();
+        expect(respuesta.importeEnvio).toBeGreaterThan(0);
+        await esperarTotal(page);
+
+        const key = await page.locator('#cotizacion-resultados-tbody tr.selected').getAttribute('data-cotizacion-row-key');
+        expect(key).toBeTruthy();
+        const texto = await page.locator('#cotizacion-seleccion-total-a-cobrar').innerText();
+        const visible = Number(texto.replace(/[^\d,]/g, '').replace(',', '.'));
+        const totales = respuesta.opcionesPago.flatMap((o) => o.planes.map((p) => Number(p.total)));
+        expect(totales).toContain(visible);
+        expect(visible).toBe(Math.min(...totales));
+    });
+
+    test('«Completar después» deja la venta sin confirmar y abre su pago', async ({ page }) => {
+        await gotoCreate(page);
+        test.skip(!await elegirPrimero(page, '#cotizacion-cliente-buscar', '#cotizacion-clientes-dropdown'), 'El entorno no tiene clientes registrados.');
+        await expect(page.locator('#cotizacion-cliente-seleccionado')).toBeVisible();
+        await agregarProducto(page);
+        await esperarTotal(page);
+
+        await barra(page).getByRole('button', { name: 'Completar después' }).click();
+        await page.waitForURL(/\/Venta\/Edit\/\d+\?paso=pago/, { timeout: 20_000 });
+        await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
+    });
+
+    test('no hay formularios alrededor del cotizador, ids repetidos ni etiquetas sueltas', async ({ page }) => {
         await gotoCreate(page);
 
         const dom = await page.evaluate(() => {
             const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
-            const ventaForm = document.getElementById('venta-form');
+            const root = /** @type {HTMLElement} */ (document.querySelector('[data-cotizacion-simulador]'));
             return {
-                nestedForms: document.querySelectorAll('form form').length,
+                formularios: root.closest('form') ? 1 : root.querySelectorAll('form').length,
                 duplicatedIds: [...new Set(ids.filter((v, i) => ids.indexOf(v) !== i))],
-                // Un solo antiforgery dentro del form de venta: dos romperían el POST.
-                tokensEnVentaForm: ventaForm.querySelectorAll('input[name="__RequestVerificationToken"]').length,
-                // El cotizador no aporta inputs con name, así que no altera el POST de la venta.
-                inputsConNombreEnCotizador: [...document.querySelectorAll('[data-cotizacion-simulador] [name]')].map((e) => e.getAttribute('name')),
-                scriptsSimulador: [...document.querySelectorAll('script[src*="cotizacion-simulador"]')].length,
+                tokens: document.querySelectorAll('#venta-create-page input[name="__RequestVerificationToken"]').length,
+                etiquetasSinControl: [...root.querySelectorAll('label[for]')].map((l) => l.getAttribute('for')).filter((id) => !ids.includes(String(id))),
+                scriptsSimulador: document.querySelectorAll('script[src*="cotizacion-simulador"]').length,
             };
         });
 
-        expect(dom.nestedForms).toBe(0);
-        expect(dom.duplicatedIds).toEqual([]);
-        expect(dom.tokensEnVentaForm).toBe(1);
-        expect(dom.inputsConNombreEnCotizador).toEqual([]);
-        // cotizacion-simulador-ui.js + cotizacion-simulador.js, una vez cada uno.
-        expect(dom.scriptsSimulador).toBe(2);
+        expect(dom).toEqual({ formularios: 0, duplicatedIds: [], tokens: 1, etiquetasSinControl: [], scriptsSimulador: 2 });
     });
 
     for (const viewport of VIEWPORTS) {
-        test(`el paso Cotizar entra sin overflow global en ${viewport.name}`, async ({ page }) => {
+        test(`entra sin desborde y con el total a la vista en ${viewport.name}`, async ({ page }) => {
             await page.setViewportSize({ width: viewport.width, height: viewport.height });
             await gotoCreate(page);
 
-            const medidas = await page.evaluate(() => {
-                const barra = document.querySelector('.vm-hero__steps');
-                const panel = document.getElementById('step-panel-cotizar');
-                return {
-                    overflowGlobal: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-                    // La barra de pasos permanece oculta en todos los viewports.
-                    barraOculta: getComputedStyle(barra).display === 'none',
-                    panelAncho: panel.getBoundingClientRect().width,
-                    contenedorAncho: panel.parentElement.getBoundingClientRect().width,
-                    // Con Cotizar activo el workspace de la venta no ocupa espacio.
-                    workspaceOculto: [...document.querySelectorAll('[data-venta-workspace]')]
-                        .every((n) => getComputedStyle(n).display === 'none'),
-                };
-            });
-
-            expect(medidas.overflowGlobal, 'overflow horizontal de página').toBeFalsy();
-            expect(medidas.barraOculta, 'la barra de pasos debe permanecer oculta').toBeTruthy();
-            expect(medidas.panelAncho).toBeGreaterThan(medidas.contenedorAncho - 2);
-            expect(medidas.workspaceOculto).toBeTruthy();
+            const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            expect(desborde, 'desborde horizontal de la página').toBeLessThanOrEqual(1);
+            // La barra queda fija: el total y «Cobrar ahora» se ven sin desplazarse.
+            await expect(page.locator('#cotizacion-continuar')).toBeInViewport({ ratio: 1 });
+            await expect(barra(page).getByText('Total a cobrar')).toBeInViewport();
         });
     }
-
-    // H11: "Siguiente: Cliente" con productos cargados ya no abre el wizard vacío: continúa con la
-    // cotización (guardar + convertir sin confirmar + Venta/Edit). Sin cliente del sistema no escribe nada.
-    test('Siguiente: Cliente con productos cargados no abre el wizard vacío', async ({ page }) => {
-        await gotoCreate(page);
-        let cargado = false;
-        for (const term of ['an', 'el', 'or', 'ar', 'al']) {
-            await page.fill('#cotizacion-producto-buscar', term);
-            const item = page.locator('#cotizacion-productos-dropdown button, #cotizacion-productos-dropdown [role=option], #cotizacion-productos-dropdown li').first();
-            if (await item.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) {
-                await item.click();
-                cargado = true;
-                break;
-            }
-        }
-        test.skip(!cargado, 'No hay productos buscables en el entorno de QA.');
-        await expect(page.locator('#cotizacion-productos-tbody > *')).not.toHaveCount(0);
-
-        await page.getByRole('button', { name: /Siguiente: Cliente/ }).click();
-
-        await expect(page.getByText('Seleccioná un cliente del sistema para continuar con el wizard.')).toBeVisible();
-        await expect(page.locator('#step-panel-cotizar')).toBeVisible();
-        await expect(page.locator('#step-panel-cliente')).toBeHidden();
-        await expect(page).toHaveURL(/\/Venta\/Create/);
-    });
 });
 
-test.describe('Venta/Edit — sin paso Cotizar', () => {
-    test('Edit no expone Cotizar y conserva Cliente como paso inicial', async ({ page }) => {
+test.describe('Venta/Edit — sin cotizador', () => {
+    test('Edit no muestra el cotizador y conserva la venta cargada', async ({ page }) => {
         // El listado no publica enlaces a Edit (sólo estados editables lo permiten),
         // así que se sondea sin mutar datos: el primer id cuyo GET devuelva 200.
         await page.goto('/Venta/Index', { waitUntil: 'domcontentloaded' });
         const editableId = await page.evaluate(async () => {
             const ids = [...new Set([...document.querySelectorAll('a[href*="/Venta/Details/"]')]
-                .map((a) => a.getAttribute('href').match(/\/Details\/(\d+)/)?.[1])
+                .map((a) => a.getAttribute('href')?.match(/\/Details\/(\d+)/)?.[1])
                 .filter(Boolean))].slice(0, 15);
             for (const id of ids) {
                 const res = await fetch(`/Venta/Edit/${id}`, { redirect: 'manual' });
@@ -270,24 +199,13 @@ test.describe('Venta/Edit — sin paso Cotizar', () => {
 
         await page.goto(`/Venta/Edit/${editableId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-
-        await expect(page.locator('#step-btn-cotizar')).toHaveCount(0);
-        await expect(page.locator('#step-panel-cotizar')).toHaveCount(0);
         await expect(page.locator('[data-cotizacion-simulador]')).toHaveCount(0);
 
-        const cliente = page.locator('#step-btn-cliente');
-        await expect(cliente).toHaveAttribute('aria-selected', 'true');
-        await expect(cliente.locator('.vm-step-tab__num')).toHaveText('1');
-        await expect(page.locator('#step-panel-cliente')).toBeVisible();
-        // Primer paso de Edit: no hay "paso anterior".
-        await expect(page.locator('[data-wizard-back]')).toBeHidden();
-
-        // La precarga del wizard sigue en pie.
         await expect(page.locator('#hdn-cliente-id')).not.toHaveValue('');
         await irAlPaso(page, 'productos');
         expect(await page.locator('#tbody-detalles tr').count()).toBeGreaterThanOrEqual(1);
 
-        // H11: "Guardar sin confirmar" sólo guarda en Revisión; fuera de ahí el submit del wizard avanza, así que no se muestra.
+        // H11: "Guardar sin confirmar" sólo guarda en Revisión; fuera de ahí el submit del formulario avanza, así que no se muestra.
         await expect(page.locator('#btn-guardar-sin-confirmar')).toBeHidden();
         await irAlPaso(page, 'revision');
         await expect(page.locator('#btn-guardar-sin-confirmar')).toBeVisible();

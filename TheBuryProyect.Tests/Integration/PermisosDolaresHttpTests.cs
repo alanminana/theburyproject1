@@ -313,7 +313,7 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
     // ------------------------------------------------------------------ L5: monedas de la venta y del presupuesto
 
     [Fact]
-    public async Task SinPermisoDePactar_NoSeOfreceLaOpcionDeDolares_YLaVentaInformaSusTresMonedas()
+    public async Task SinPermisoDePactar_NoSeOfreceLaOpcionDeDolares_NiEnElPresupuestoNiEnLaVenta()
     {
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
 
@@ -324,17 +324,17 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
         // TestAuthHandler: el nombre de usuario de cualquier cliente de prueba es «testuser».
         await AbrirCajaAsync("testuser");
         var venta = await client.GetStringAsync("/Venta/Create");
-        Assert.DoesNotContain($"name=\"MonedaComercial\" value=\"{(int)TheBuryProject.Models.Enums.CodigoMoneda.USD}\"", venta);
-        Assert.Contains("data-venta-monedas", venta);
-        Assert.Contains("<dt>Moneda de la venta</dt><dd>Pesos (ARS)</dd>", venta);
-        Assert.Contains("se elige al confirmar, en pesos.", venta);
+        Assert.Contains("data-cotizacion-simulador", venta);
+        Assert.DoesNotContain("data-cotizacion-moneda-opcion", venta);
+        Assert.DoesNotContain("MonedaComercial", venta);
     }
 
     [Fact]
     public async Task PreferenciaUsd_ConVp05Pendiente_LaVentaNuevaArrancaEnPesos()
     {
         // Hallazgo de la revisión: la preferencia de visualización USD sugería pactar en dólares aunque el servidor lo rechazara al guardar.
-        // Fuera del laboratorio (estas pruebas) VP-05 está pendiente: aun con el permiso de pactar, el alta arranca en pesos y sin selector.
+        // Fuera del laboratorio (estas pruebas) VP-05 está pendiente: aun con el permiso de pactar, el alta arranca en pesos y «Dólares» no se
+        // puede elegir.
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var ahora = DateTime.UtcNow;
@@ -358,8 +358,11 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
 
             var venta = await client.GetStringAsync("/Venta/Create");
 
-            Assert.Contains($"name=\"MonedaComercial\" value=\"{(int)CodigoMoneda.ARS}\" data-moneda-comercial-oculta", venta);
-            Assert.DoesNotContain($"value=\"{(int)CodigoMoneda.USD}\" checked", venta);
+            string Opcion(CodigoMoneda moneda) => Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+                venta, $"<input[^>]*name=\"cotizacion-moneda\"[^>]*value=\"{(int)moneda}\"[^>]*>")).Value;
+            Assert.Contains("checked", Opcion(CodigoMoneda.ARS));
+            Assert.DoesNotContain("checked", Opcion(CodigoMoneda.USD));
+            Assert.Contains("disabled", Opcion(CodigoMoneda.USD));
         }
         finally
         {

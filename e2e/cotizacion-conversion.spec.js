@@ -8,10 +8,8 @@
  *   T11. Conversión con descuento por producto importe — no rompe el flujo
  *   T12. Panel de conversión ausente si cotización ya fue convertida (regresión)
  *
- * COTIZACION-SIMULAR-GUARDAR-DIRECTO-01 (decisión confirmada: Guardar pasa directo a venta): con un cliente del sistema, Guardar guarda y
- * convierte en un solo paso, así que desde el simulador ya no se llega a una cotización «Emitida» sin convertir. Esa pantalla de
- * conversión manual (Detalles: #cotizacion-btn-convertir, #cotizacion-conversion-modal) sigue existiendo, por lo que estos 4 tests parten de
- * cotizaciones «Emitida» SEMBRADAS (OmitidosE2ESeeder → E2E_COTIZACION_CONV_IDS), una por test porque cada uno la convierte.
+ * «Guardar cotización» solo guarda; después se convierte desde Detalles (#cotizacion-btn-convertir, #cotizacion-conversion-modal). Estos
+ * 4 tests parten de cotizaciones «Emitida» SEMBRADAS (OmitidosE2ESeeder → E2E_COTIZACION_CONV_IDS), una por test porque cada uno la convierte.
  * Son fixtures CONSUMIBLES (una conversión por cotización): valen para UNA corrida por base y por proyecto de viewport (CI corre solo
  * 1366x768 sobre una base efímera). Un fixture ya consumido hace FALLAR el test (no se omite en silencio).
  * Antes se omitían los 4 (C-03: ver docs/e2e-omitidos-clasificacion.md).
@@ -64,9 +62,8 @@ const VIEWPORT_DESKTOP = { width: 1366, height: 768 };
 
 /**
  * Abre el Detalles de una cotización «Emitida» sembrada (OmitidosE2ESeeder, E2E_COTIZACION_CONV_IDS = 4 ids separados por coma).
- * Desde el simulador ya no se puede dejar una cotización con cliente sin convertir (COTIZACION-SIMULAR-GUARDAR-DIRECTO-01: guardar
- * encadena a Venta/Edit), por eso este flujo manual de Detalles se ejercita con cotizaciones sembradas: una por test, porque cada
- * test la convierte (índice 2 = T11 lleva un descuento por importe de $50 en la línea). Sin la variable el test se omite con motivo.
+ * Se ejercita con cotizaciones sembradas, una por test, porque cada test la convierte (índice 2 = T11 lleva un descuento por importe
+ * de $50 en la línea). Sin la variable el test se omite con motivo.
  * Retorna la URL de Detalles, o '' si no hay cotización sembrada.
  * @param {import('playwright/test').Page} page
  * @param {number} indice 0..3

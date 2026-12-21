@@ -1,3405 +1,867 @@
-/* ============================================================================
-   Cotización · Simulador — design system
-   Todo scopeado bajo .cotz-app para no filtrar al resto del ERP.
-   Se carga vía @section Styles (después de theme-ml.css) → gana en cascada.
-
-   COTIZACION-MOCKUP-01 (convergencia exacta con templates/Nueva Venta — Cotizar):
-   el mockup del usuario es la fuente visual autorizada de este archivo. Sus valores
-   (paleta grafito, radios 16/14/12, paddings 22-24px, tipografía 10-15px, grilla de
-   la tabla 2.2fr·1fr·.9fr·1fr·.8fr·1fr·1.1fr) pasan a ser los tokens de abajo. No
-   cambian ids, data-*, endpoints, cálculos ni reglas de negocio: sólo presentación.
-
-   Decisiones que gobiernan el archivo:
-     · Cuatro superficies: Productos, Cliente, Comparar alternativas (cards de 16px de
-       radio) y las dos franjas (Totales, Opción seleccionada, de 14px). Adentro,
-       bloques elevados (--cz-s2) para lo "ya cargado" (línea de producto, ficha de
-       cliente, aptitud, condiciones, cabecera de grupo de medio de pago).
-     · Escala de elevación grafito: --cz-bg < --cz-s1 (card) < --cz-s2 (bloque) <
-       --cz-s3 (hover). Un input toma el tono de la superficie OPUESTA a la que lo
-       contiene (--cz-field-bg): sobre una card (s1) es s2; dentro de un bloque s2 vuelve
-       a s1 — así siempre se lee como hueco editable.
-     · Acento: el del ERP (lima, --pal-accent), con tinta oscura encima (--pal-on-accent). Hasta el
-       2026-12-20 el cotizador tenía acento menta e Inter propios del mockup; por decisión del
-       propietario adopta la fuente, el acento y los botones del resto del ERP (DESIGN.md). El lima
-       queda para la acción principal, el foco y la selección; lo informativo usa --cz-info.
-     · Semántica de color: verde = disponible/seleccionado/recargo 0%, ámbar = recargo
-       y advertencias, rojo = no apto/bloqueo, violeta/teal sólo identifican el medio.
+/* ==========================================================================
+   Cotizador: «Nueva venta» (Venta/Create) y «Cotización»
+   Solo la composición propia de la pantalla. Tamaños de texto, campos, botones, secciones, tabla, barra y ventanas salen del
+   kit de lectura cómoda (erp-legible.css) y de los componentes canónicos.
    ========================================================================== */
 
-/* ---------- Root / integración con el shell ERP ---------- */
-/* Sólo el host de pantalla completa (Views/Cotizacion/Index_tw.cshtml) come el
-   padding del shell. Embebido en la pestaña Cotizar de Venta/Create el parcial
-   convive con el wizard y debe respetar el padding de la página. */
-body:has(.cotz-standalone) #main-content {
-   padding: 0 !important;
+/* ---------- 1. Página ----------------------------------------------------- */
+/* El contenido llena la ventana: así la barra queda abajo aunque haya poco cargado. */
+body:has(.cotz-pantalla) #main-content {
+    display: flex;
+    flex-direction: column;
+    padding-block-start: .75rem;
+    /* El layout reserva 6rem al pie en el propio atributo style; acá la barra va pegada al borde. */
+    padding-block-end: 0 !important;
+    /* Lo que recibe el foco no queda detrás de la barra. */
+    scroll-padding-block: 1rem 9rem;
 }
 
-.cotz-standalone {
-   height: 100%;
+.cotz-pantalla,
+.cotz-app {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
 }
 
 .cotz-app {
-   --cz-bg: var(--pal-neutral-950);
-   --cz-s1: var(--pal-neutral-925);
-   --cz-s2: var(--pal-neutral-875);
-   --cz-s3: var(--pal-neutral-850);
-   --cz-sunk: var(--pal-neutral-925);
-   --cz-line: var(--pal-neutral-800);
-   --cz-line-2: var(--pal-neutral-750);
-   --cz-line-3: var(--pal-neutral-850);
-   --cz-text: var(--pal-neutral-100);
-   --cz-text-2: var(--pal-neutral-350);
-   /* L7 (tanda de dólares): un escalón más claros. neutral-500 daba 5,4:1 sobre los paneles y DESIGN.md pide ≥ 6,4:1
-      (piso de contraste): rótulos de la franja de totales y cabeceras del comparador. */
-   --cz-text-3: var(--pal-neutral-400);
-   --cz-text-4: var(--pal-neutral-450);
-   --cz-accent: var(--pal-accent);
-   --cz-accent-hover: var(--pal-accent-400);
-   --cz-accent-soft: color-mix(in srgb, var(--pal-accent) 13%, transparent);
-   --cz-sel: color-mix(in srgb, var(--pal-accent) 8%, transparent);
-   --cz-on-accent: var(--pal-on-accent);
-   /* Informativo (notas, identidad de un medio de pago): estado «info» del ERP, no el acento. */
-   --cz-info: var(--pal-info-400);
-   --cz-info-soft: color-mix(in srgb, var(--pal-info-400) 10%, transparent);
-   --cz-green: var(--pal-success-400);
-   --cz-green-bg: var(--pal-success-950);
-   --cz-green-bar: var(--pal-success-500);
-   --cz-amber: var(--pal-warning-400);
-   --cz-amber-bg: var(--pal-warning-950);
-   --cz-amber-line: var(--pal-accent-950);
-   --cz-red: var(--pal-danger-400);
-   --cz-red-bg: var(--pal-danger-950);
-   --cz-violet: var(--pal-violet-400);
-   --cz-violet-bg: var(--pal-neutral-850);
-   --cz-teal: var(--pal-success-400);
-   --cz-teal-bg: var(--pal-success-950);
-   /* Fondo de los inputs: la superficie opuesta a la que los contiene (ver cabecera). */
-   --cz-field-bg: var(--cz-s2);
-   /* Grilla de la tabla de Resultados — idéntica al mockup (7 columnas). Total, Cuota, Recargo y
-       Acción tienen un mínimo: cada <tr> es su propia grilla, así que ninguna columna puede depender
-       del contenido de su fila o quedarían desalineadas entre filas. 8.5rem entra "desde $180.758,90";
-       10rem entra "Solicitar excepción", el botón más ancho. */
-   --rt-cols: minmax(0, 2.2fr) minmax(8.5rem, 1fr) minmax(5rem, .9fr) minmax(6rem, 1fr) minmax(4.5rem, .8fr) minmax(0, 1fr) minmax(10rem, 1.1fr);
+    gap: 1rem;
 }
 
-.cotz-app {
-   display: flex;
-   flex-direction: column;
-   gap: 20px;
-   background: var(--cz-bg);
-   color: var(--cz-text-2);
-   font-family: var(--font-display);
-   /* La pantalla crece con su contenido y scrollea como el resto del ERP. */
-   height: auto;
-   overflow: visible;
-   min-height: 100%;
-   box-sizing: border-box;
+.cotz-app > .erp-barra-accion {
+    margin-block-start: auto;
 }
 
-/* Pantalla completa: el mockup deja 32px de aire alrededor de todo el contenido. Embebido
-   en Venta/Create el shell de la página ya aporta ese padding lateral. */
-.cotz-standalone .cotz-app {
-   padding: 20px 32px 32px;
+.cotz-cuerpo {
+    display: grid;
+    gap: .75rem;
+    container: cotizador / inline-size;
 }
 
-.venta-cotizar-panel .cotz-app {
-   padding: 0;
+/* Una lista de resultados abierta pasa por encima de la barra. */
+.cotz-cuerpo:has(.cotz-lista:not(.hidden)) {
+    position: relative;
+    z-index: 21;
 }
 
-.cotz-app .font-mono {
-   font-family: 'JetBrains Mono', ui-monospace, monospace;
+.cotz-cabecera {
+    text-align: end;
 }
 
-/* Importes: proporcionales como en el mockup (no monoespaciados), con cifras tabulares
-   para que las columnas de la tabla alineen. */
-.cotz-app .total-display {
-   font-family: inherit;
-   font-variant-numeric: tabular-nums;
-   letter-spacing: -.005em;
-   white-space: nowrap;
+.cotz-columnas {
+    display: grid;
+    align-items: start;
+    gap: .75rem;
 }
 
-/* Los utilitarios Tailwind que emiten el HTML y el JS (text-white, text-slate-*, ...)
-   se remapean a la paleta del mockup dentro del cotizador, en vez de tocar cada
-   plantilla de cadena. Especificidad 0,2,0 > utilitario 0,1,0. */
-.cotz-app .text-white {
-   color: var(--cz-text);
+@container cotizador (width >= 50rem) {
+    .cotz-columnas {
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        align-items: stretch;
+    }
 }
 
-.cotz-app .text-slate-200 {
-   color: var(--cz-text);
-}
-
-.cotz-app .text-slate-300 {
-   color: var(--cz-text-2);
-}
-
-.cotz-app .text-slate-400 {
-   color: var(--cz-text-3);
-}
-
-.cotz-app .text-slate-500,
-.cotz-app .text-slate-600 {
-   color: var(--cz-text-4);
-}
-
-.cotz-app .text-emerald-400 {
-   color: var(--cz-green);
-}
-
-.cotz-app .text-amber-300 {
-   color: var(--cz-amber);
-}
-
-.cotz-app .text-blue-400 {
-   color: var(--cz-info);
-}
-
-/* Neutraliza un leak cruzado de módulo: wwwroot/css/venta-page-wizard.css estiliza
-   "#venta-create-page .total-display" / "#venta-edit-page .total-display" (borde
-   ámbar, gradiente, box-shadow — pensado para sus propias .vm-totals) con un
-   selector por CLASE genérica. Como el cotizador se embebe dentro de esos ids y
-   también usa `.total-display`, todo importe heredaba apariencia de "input
-   enfocado". Esa regla usa #id .clase: sólo se le gana con `!important`, scopeado a
-   `.cotz-app` para no tocar los `.total-display` legítimos de Venta. */
-.cotz-app .total-display {
-   border: none !important;
-   background: none !important;
-   box-shadow: none !important;
-   border-radius: 0 !important;
-   color: var(--cz-text) !important;
-}
-
-.cotz-app .text-white.total-display {
-   color: var(--cz-text) !important;
-}
-
-.cotz-app .text-emerald-400.total-display {
-   color: var(--cz-green) !important;
-}
-
-.cotz-app .text-amber-300.total-display {
-   color: var(--cz-amber) !important;
-}
-
-.cotz-app .text-slate-300.total-display {
-   color: var(--cz-text-2) !important;
-}
-
-.cotz-app .text-slate-400.total-display {
-   color: var(--cz-text-3) !important;
-}
-
-.cotz-app .text-slate-200.total-display {
-   color: var(--cz-text) !important;
-}
-
-.cotz-app .material-symbols-outlined {
-   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-   vertical-align: middle;
-   line-height: 1;
-}
-
-.cotz-app :focus-visible {
-   outline: 2px solid var(--cz-accent);
-   outline-offset: 2px;
-   border-radius: 6px;
-}
-
-.cotz-app input[type="radio"],
-.cotz-app input[type="checkbox"] {
-   accent-color: var(--cz-accent);
-}
-
-/* ---------- Top bar ----------
-   Identidad de la etapa + estado + salida a guardadas, en un renglón, sin fondo ni
-   borde propios (el mockup lo apoya directo sobre la página). */
-.cotz-app .cotz-topbar {
-   flex-shrink: 0;
-   /* `wwwroot/css/layout.css` declara `header { min-height: 4rem }` con selector de
-       ELEMENTO, pensado para el header global; acá se recupera el alto natural. */
-   min-height: 0;
-   padding: 0;
-   border: 0;
-   background: transparent;
-   display: flex;
-   align-items: center;
-   gap: 12px;
-   flex-wrap: wrap;
-   min-width: 0;
-}
-
-.cotz-app .cotz-topbar__icon {
-   width: 32px;
-   height: 32px;
-   flex: 0 0 auto;
-   border-radius: 9px;
-   display: inline-flex;
-   align-items: center;
-   justify-content: center;
-   background: var(--cz-s2);
-   color: var(--cz-text-2);
-}
-
-.cotz-app .cotz-topbar__title {
-   font-size: 16px;
-   font-weight: 800;
-   color: var(--cz-text);
-   letter-spacing: 0;
-   flex-shrink: 0;
-   margin: 0;
-}
-
-.cotz-app .cotz-topbar__hint {
-   font-size: 12.5px;
-   color: var(--cz-text-4);
-   min-width: 0;
-}
-
-/* ---------- Workspace grid ----------
-   Container queries sobre .cotz-app (no @media) porque el mismo workspace se hostea en
-   2 anchos reales distintos — pantalla completa (Cotizacion/Index_tw) y embebido en
-   Venta/Create. container-type va en el PADRE directo de .cotz-app en cada host
-   (.cotz-standalone / .venta-cotizar-panel): un elemento no puede responder a un
-   @container basado en su propio ancho. Los anchos están medidos contra el ancho real. */
-.cotz-standalone,
-.venta-cotizar-panel {
-   container-type: inline-size;
-}
-
-.cotz-app .workspace {
-   flex: 1;
-   min-height: 0;
-   display: grid;
-   gap: 20px 24px;
-   padding: 0;
-   grid-template-columns: minmax(0, 1fr);
-   /* Cada columna crece según su propio contenido: sin esto, Grid fuerza a Productos
-       y Cliente a la misma altura y la más corta queda con cientos de px vacíos. */
-   align-items: start;
-   /* Las filas de la grilla no se estiran para llenar la altura de la pantalla. */
-   align-content: start;
-   grid-template-areas: "productos" "config" "totales" "resultados";
-}
-
-.cotz-app .workspace>[data-zone="productos"] {
-   grid-area: productos;
-}
-
-.cotz-app .workspace>[data-zone="config"] {
-   grid-area: config;
-}
-
-.cotz-app .workspace>[data-zone="totales"] {
-   grid-area: totales;
-}
-
-.cotz-app .workspace>[data-zone="resultados"] {
-   grid-area: resultados;
-}
-
-/* La tabla de resultados scrollea horizontal sin romper el panel cuando el ancho es
-   ajustado (no clipea Estado/Recargo/Acción). */
-.cotz-app #cotizacion-resultados {
-   overflow-x: auto;
-}
-
-/* min-width:0 deja que la columna se encoja por debajo del min-content de la tabla. */
-.cotz-app .col {
-   min-height: 0;
-   min-width: 0;
-   display: flex;
-   flex-direction: column;
-   gap: 20px;
-}
-
-.cotz-app .panel {
-   max-height: none;
-}
-
-.cotz-app .panel-body {
-   overflow-y: visible;
-}
-
-/* Banda ≥60rem de contenedor: Productos + Cliente en 2 columnas iguales (mockup) y
-   Resultados a todo el ancho debajo: la comparativa de medios es el núcleo comercial de la
-   pantalla y se lee a todo el ancho SIEMPRE.
-   L7 (tanda de dólares): Totales pasa a la columna de Productos, en el hueco que dejaba el
-   panel de Cliente (más alto), y el comparador sube ~100 px. Cliente ocupa las dos filas; la
-   fila flexible absorbe la diferencia de altura debajo de Totales (no entre Productos y Totales). */
-@container (min-width: 60rem) {
-   .cotz-app .workspace {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: auto 1fr auto;
-      grid-template-areas:
-         "productos  config"
-         "totales    config"
-         "resultados resultados";
-      gap: 16px 20px;
-   }
-
-   /* Media columna: los datos de la franja en una grilla de tres por fila. */
-   .cotz-app .workspace>[data-zone="totales"] .totales-bar {
-      flex-wrap: wrap;
-      row-gap: 8px;
-      padding: 12px 16px;
-   }
-
-   .cotz-app .workspace>[data-zone="totales"] .totales-bar__stats {
-      flex: 1 1 100%;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      row-gap: 8px;
-   }
-
-   .cotz-app .workspace>[data-zone="totales"] .seg-value {
-      margin-top: 2px;
-      font-size: 16px;
-   }
-
-   .cotz-app .workspace>[data-zone="totales"] .seg,
-   .cotz-app .workspace>[data-zone="totales"] .seg:first-child {
-      padding: 0 12px;
-      border-right: 1px solid var(--cz-line-3);
-   }
-
-   .cotz-app .workspace>[data-zone="totales"] .seg:nth-child(3n + 1) {
-      padding-left: 0;
-   }
-
-   .cotz-app .workspace>[data-zone="totales"] .seg:nth-child(3n),
-   .cotz-app .workspace>[data-zone="totales"] .seg:last-child {
-      border-right: 0;
-   }
-
-   .cotz-app .workspace>[data-zone="totales"] .totales-bar__cta {
-      margin-left: auto;
-   }
-
-   /* Con prefijo .workspace: la base de .panel (22px 24px) está más abajo en el archivo. */
-   .cotz-app .workspace .panel {
-      padding: 18px 20px;
-   }
-}
-
-/* ---------- Superficies ---------- */
-.cotz-app .panel {
-   background: var(--cz-s1);
-   border: 1px solid var(--cz-line);
-   border-radius: 16px;
-   padding: 22px 24px;
-   display: flex;
-   flex-direction: column;
-   gap: 16px;
-   min-height: 0;
-   box-sizing: border-box;
-}
-
-.cotz-app .panel-head {
-   padding: 0;
-   border: 0;
-   display: flex;
-   align-items: center;
-   gap: 12px;
-   min-width: 0;
-}
-
-.cotz-app .panel-head--stack {
-   align-items: flex-start;
-   justify-content: space-between;
-}
-
-.cotz-app .panel-body {
-   flex: 1;
-   min-height: 0;
-   padding: 0;
-}
-
-.cotz-app .panel-body.tight {
-   padding: 0;
-}
-
-/* Cliente: ficha, aptitud, contacto y condiciones se apilan con 16px entre bloques. */
-.cotz-app #cotizacion-config-body {
-   display: flex;
-   flex-direction: column;
-   gap: 16px;
-}
-
-/* Sólo el drawer de plan la usa: es un contexto modal, sin la superficie del panel
-   alrededor, así que ahí una card sí aporta agrupación real. */
-.cotz-app .card-sub {
-   background: var(--pal-neutral-925);
-   border: 1px solid var(--pal-neutral-800);
-   border-radius: 10px;
-}
-
-/* ---------- Tipografía de sección ---------- */
-.cotz-app .sec-title {
-   font-size: 14.5px;
-   font-weight: 800;
-   color: var(--cz-text);
-   letter-spacing: 0;
-   line-height: 1.25;
-   margin: 0;
-}
-
-.cotz-app .sec-sub {
-   font-size: 12.5px;
-   color: var(--cz-text-4);
-   margin-top: 4px;
-   line-height: 1.35;
-}
-
-.cotz-app .sec-meta {
-   font-size: 12.5px;
-   color: var(--cz-text-3);
-   white-space: nowrap;
-   flex-shrink: 0;
-}
-
-.cotz-app .sec-meta__count {
-   font-weight: 700;
-   color: var(--cz-text-2);
-}
-
-.cotz-app .sec-meta__total {
-   font-weight: 800;
-   color: var(--cz-text);
-}
-
-.cotz-app .hint-line {
-   font-size: 12.5px;
-   color: var(--cz-text-4);
-   margin-top: 0;
-}
-
-/* Acción terciaria: mismo peso que un link, nunca un botón con caja. */
-.cotz-app .link-sub {
-   display: inline-flex;
-   align-items: center;
-   gap: 6px;
-   font-size: 12.5px;
-   font-weight: 700;
-   color: var(--cz-text-3);
-   background: none;
-   border: 0;
-   padding: 0;
-   cursor: pointer;
-}
-
-.cotz-app .link-sub:hover {
-   color: var(--cz-text);
-}
-
-.cotz-app .link-sub--accent {
-   color: var(--cz-text);
-   text-decoration: underline;
-   text-underline-offset: 2px;
-   text-decoration-color: var(--cz-text-3);
-}
-
-.cotz-app .link-sub--accent:hover {
-   color: var(--cz-accent);
-   text-decoration-color: var(--cz-accent);
-}
-
-/* ---------- Empty states: compactos, una línea con el ícono ---------- */
-.cotz-app .empty-mini {
-   display: flex;
-   align-items: center;
-   gap: .5rem;
-   padding: 4px 0;
-   font-size: 12.5px;
-   color: var(--cz-text-4);
-}
-
-.cotz-app .empty-mini--block {
-   padding: 18px 16px;
-   border: 1px dashed var(--cz-line-2);
-   border-radius: 12px;
-}
-
-.cotz-app .empty-mini .material-symbols-outlined {
-   color: var(--cz-text-4);
-   flex-shrink: 0;
-}
-
-/* ---------- Productos: búsqueda ---------- */
-.cotz-app .prod-search {
-   padding: 0;
-   border: 0;
-   display: flex;
-   flex-direction: column;
-   gap: 16px;
-}
-
-/* ---------- Cart rows (producto agregado) ----------
-   Una sola fila con nombre, cantidad, descuento y precio; el subtotal va debajo,
-   separado por un divisor. */
-.cotz-app .cart-row {
-   border: 1px solid var(--cz-line-2);
-   background: var(--cz-s2);
-   border-radius: 14px;
-   padding: 16px 18px;
-   display: flex;
-   flex-direction: column;
-   gap: 14px;
-   --cz-field-bg: var(--cz-s1);
-}
-
-.cotz-app .cart-row__main {
-   display: flex;
-   align-items: center;
-   gap: 16px;
-   min-width: 0;
-}
-
-.cotz-app .cart-row__info {
-   min-width: 0;
-   flex: 1 1 0;
-}
-
-.cotz-app .cart-row__nombre {
-   font-size: 15px;
-   font-weight: 800;
-   color: var(--cz-text);
-   line-height: 1.25;
-}
-
-.cotz-app .cart-row__meta {
-   font-size: 12.5px;
-   color: var(--cz-text-3);
-   margin-top: 3px;
-}
-
-.cotz-app .cart-row__field {
-   flex: 0 0 auto;
-   display: flex;
-   flex-direction: column;
-   gap: 5px;
-}
-
-.cotz-app .cart-row__field--qty {
-   align-items: center;
-}
-
-/* Envío a la vista, debajo del carrito (antes vivía dentro de "Condiciones de cotización"). */
-.cotz-app .prod-envio {
-   display: flex;
-   align-items: center;
-   flex-wrap: wrap;
-   gap: 8px 14px;
-   padding: 14px 18px 16px;
-   border-top: 1px solid var(--cz-line-3);
-}
-
-.cotz-app .prod-envio .note-info {
-   flex: 1 1 14rem;
-   min-width: 0;
-}
-
-/* El aviso del topbar nunca debe tapar un modal abierto (envío, facturación, quitar producto). */
-body:has([role="dialog"]:not(.hidden)) .cotz-app #cotizacion-feedback {
-   visibility: hidden;
-}
-
-/* VENTA-SERVICIOS-01: armado opcional por línea, debajo de la fila principal. */
-.cotz-app .cart-row__armado {
-   display: flex;
-   align-items: center;
-   gap: 10px;
-   flex-wrap: wrap;
-   min-width: 0;
-   padding-top: 12px;
-   border-top: 1px solid var(--cz-line-3);
-}
-
-.cotz-app .cart-row__armado select {
-   flex: 0 1 280px;
-   min-width: 0;
-   max-width: 100%;
-   text-align: left;
-   text-align-last: left;
-}
-
-.cotz-app .cart-row__armado-costo {
-   font-size: 12.5px;
-   color: var(--cz-text-3);
-   font-variant-numeric: tabular-nums;
-}
-
-.cotz-app .cart-row__label {
-   font-size: var(--erp-fs-min, 0.75rem);
-   font-weight: 700;
-   letter-spacing: .4px;
-   /* L7: --cz-text-4 daba 6,1:1 sobre la línea (--cz-s2); el piso de DESIGN.md es 6,4:1. */
-   color: var(--cz-text-3);
-   text-transform: uppercase;
-   line-height: 1;
-}
-
-.cotz-app .cart-row__precio {
-   flex: 0 0 auto;
-   min-width: 100px;
-   text-align: right;
-   font-size: 15px;
-   font-weight: 800;
-   color: var(--cz-text);
-   white-space: nowrap;
-}
-
-/* Quitar: discreto, sin caja; visible siempre (en touch no hay hover). */
-.cotz-app .cart-row__quitar {
-   display: inline-flex;
-   align-items: center;
-   justify-content: center;
-   flex: 0 0 auto;
-   width: 28px;
-   height: 28px;
-   border-radius: 8px;
-   background: transparent;
-   border: 0;
-   color: var(--cz-text-4);
-   cursor: pointer;
-   transition: color .14s, background .14s;
-}
-
-.cotz-app .cart-row__quitar:hover {
-   background: color-mix(in srgb, var(--pal-danger-400) 12%, transparent);
-   color: var(--cz-red);
-}
-
-/* Subtotal de la línea junto al precio unitario (una sola fila, sin banda ancha debajo). */
-.cotz-app .cart-row__precio {
-   display: flex;
-   align-items: baseline;
-   justify-content: flex-end;
-   gap: 10px;
-}
-
-.cotz-app .cart-row__precio>.total-display {
-   font-size: 13px;
-   font-weight: 600;
-   color: var(--cz-text-4);
-}
-
-/* Fase 4.9: precio unitario en US$ de un presupuesto en dólares, junto al precio en pesos (su equivalente). */
-.cotz-app .cart-row__usd {
-   font-size: 12px;
-   font-weight: 700;
-   color: var(--cz-text-3, var(--cz-text-4));
-}
-
-.cotz-app .cart-row__subtotal {
-   font-size: 17px;
-   font-weight: 800;
-   color: var(--cz-text);
-}
-
-.cotz-app .cart-row__subtotal .cart-row__label {
-   display: none;
-}
-
-/* Descuento por línea: un solo campo con selector % / $ (mockup). Los dos <input>
-   siguen existiendo (mismos data-cotizacion-desc-*-index): el selector sólo decide
-   cuál se ve, así ningún descuento ya cargado se pierde al alternar. */
-.cotz-app .dto-control {
-   display: flex;
-   flex-wrap: wrap;
-   align-items: center;
-   gap: 6px;
-}
-
-/* Aviso de importe ambiguo (input-rules.js): debajo del campo y sin salirse de la tarjeta. */
-.cotz-app .cart-row__field:has(> .dto-control > [role="alert"]) {
-   flex: 0 1 15rem;
-   min-width: 0;
-}
-
-.cotz-app .dto-control > [role="alert"] {
-   flex: 0 0 100%;
-}
-
-.cotz-app .dto-toggle {
-   display: flex;
-   background: var(--cz-s1);
-   border: 1px solid var(--cz-line);
-   border-radius: 7px;
-   overflow: hidden;
-}
-
-.cotz-app .dto-toggle button {
-   position: relative;
-   padding: 5px 9px;
-   font-size: 12px;
-   font-weight: 700;
-   border: 0;
-   background: transparent;
-   color: var(--cz-text-3);
-   cursor: pointer;
-   font-family: inherit;
-   min-height: 0;
-}
-
-.cotz-app .dto-toggle button[aria-pressed="true"] {
-   background: var(--cz-accent);
-   color: var(--cz-on-accent);
-}
-
-/* Punto: el modo inactivo también tiene un descuento cargado. */
-.cotz-app .dto-toggle button.has-value:not([aria-pressed="true"])::after {
-   content: "";
-   position: absolute;
-   top: 3px;
-   right: 3px;
-   width: 5px;
-   height: 5px;
-   border-radius: 999px;
-   background: var(--cz-amber);
-}
-
-.cotz-app .mini {
-   width: 46px;
-   box-sizing: border-box;
-   padding: 5px 8px;
-   background: var(--cz-field-bg);
-   border: 1px solid var(--cz-line);
-   border-radius: 7px;
-   color: var(--cz-text);
-   font-size: 12.5px;
-   text-align: right;
-   font-family: inherit;
-   min-height: 0;
-   font-variant-numeric: tabular-nums;
-}
-
-.cotz-app .mini:focus {
-   outline: none;
-   border-color: var(--cz-accent);
-}
-
-/* Leak `#venta-create-page input[type="number"]` (width:100%, min-height:2.4rem, radio 12px,
-   padding y fuente propios): el campo de descuento por línea debe medir lo que dice el mockup. */
-.cotz-app input.mini[type="number"] {
-   width: 46px !important;
-   min-height: 0 !important;
-   padding: 5px 8px !important;
-   border-radius: 7px !important;
-   font-size: 12.5px !important;
-   background-color: var(--cz-field-bg) !important;
-   border-color: var(--pal-field-border) !important;
-}
-
-.cotz-app input.mini[type="number"]:focus {
-   border-color: var(--cz-accent) !important;
-}
-
-.cotz-app .qty-step {
-   display: inline-flex;
-   align-items: center;
-   border: 1px solid var(--cz-line);
-   border-radius: 7px;
-   overflow: hidden;
-   background: var(--cz-s1);
-}
-
-.cotz-app .qty-step button {
-   width: 24px;
-   height: 28px;
-   color: var(--cz-text-2);
-   font-size: 13px;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   background: transparent;
-   border: 0;
-   cursor: pointer;
-}
-
-.cotz-app .qty-step button:hover {
-   background: var(--cz-s3);
-   color: var(--cz-text);
-}
-
-.cotz-app .qty-step input {
-   width: 24px;
-   text-align: center;
-   background: transparent;
-   border: 0;
-   color: var(--cz-text);
-   font-size: 12.5px;
-   font-weight: 700;
-   font-family: inherit;
-}
-
-.cotz-app .qty-step input:focus {
-   outline: none;
-}
-
-/* El input no muestra contorno propio (es parte del stepper): el foco se ve en el grupo entero. */
-.cotz-app .qty-step:has(input:focus) {
-   border-color: var(--cz-accent);
-   box-shadow: 0 0 0 2px color-mix(in srgb, var(--cz-accent) 45%, transparent);
-}
-
-/* Mismo leak cruzado ya documentado: `#venta-create-page input[type="number"]` (ID +
-   atributo) le gana por especificidad a `.cotz-app .qty-step input` y fuerza
-   width:100% + padding/border/background propios en el input de cantidad. */
-.cotz-app .qty-step input {
-   width: 24px !important;
-   min-height: 0 !important;
-   padding: 0 !important;
-   border: 0 !important;
-   border-radius: 0 !important;
-   background: transparent !important;
-   font-size: 12.5px !important;
-}
-
-/* En el descuento las flechas del navegador ocupaban la mitad del campo: un clic para escribir cargaba 0,01. */
-.cotz-app .qty-step input[type="number"],
-.cotz-app input.mini[type="number"] {
-   -moz-appearance: textfield;
-   appearance: textfield;
-}
-
-.cotz-app .qty-step input::-webkit-outer-spin-button,
-.cotz-app .qty-step input::-webkit-inner-spin-button,
-.cotz-app input.mini::-webkit-outer-spin-button,
-.cotz-app input.mini::-webkit-inner-spin-button {
-   -webkit-appearance: none;
-   margin: 0;
-}
-
-/* ---------- Cliente: identidad ---------- */
-.cotz-app .cliente-row {
-   display: flex;
-   flex-direction: column;
-   gap: 16px;
-}
-
-.cotz-app .cliente-id {
-   display: flex;
-   align-items: center;
-   gap: 12px;
-   min-width: 0;
-   padding: 14px;
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line);
-   border-radius: 12px;
-}
-
-.cotz-app .cliente-avatar {
-   width: 44px;
-   height: 44px;
-   border-radius: 999px;
-   flex-shrink: 0;
-   /* Neutro, como el avatar del encabezado del ERP: el lima queda para la acción, el foco y la selección. */
-   background: var(--cz-s3);
-   border: 1px solid var(--cz-line-2);
-   color: var(--cz-text);
-   display: inline-flex;
-   align-items: center;
-   justify-content: center;
-   font-size: 14px;
-   font-weight: 800;
-}
-
-.cotz-app .cliente-nombre {
-   text-transform: capitalize;
-   font-size: 14.5px;
-   font-weight: 800;
-   color: var(--cz-text);
-   line-height: 1.25;
-}
-
-.cotz-app .cliente-doc {
-   font-size: 12.5px;
-   color: var(--cz-text-3);
-   margin-top: 2px;
-}
-
-.cotz-app .cliente-cred {
-   min-width: 0;
-}
-
-/* ---------- Aptitud crediticia (Crédito personal) ----------
-   Card propia (mockup): eyebrow a la izquierda, estado como pill a la derecha, resumen
-   y "Ver situación" plegable. Estados: sin-cliente, evaluando, apto,
-   requiere-autorizacion, no-apto, error. RequiereAutorizacion no es un bloqueo (Venta
-   pide autorización de supervisor): ámbar vs. rojo mantiene esa diferencia visible. */
-.cotz-app .aptitud-card {
-   display: flex;
-   flex-direction: column;
-   gap: 10px;
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line-2);
-   border-radius: 12px;
-   padding: 16px 18px;
-   font-size: 12.5px;
-   color: var(--cz-text-3);
-}
-
-.cotz-app .aptitud-card__top {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   gap: 12px;
-}
-
-.cotz-app .aptitud-card__eyebrow {
-   font-size: var(--erp-fs-min, 0.75rem);
-   font-weight: 800;
-   text-transform: uppercase;
-   letter-spacing: .5px;
-   color: var(--cz-text-4);
-}
-
-.cotz-app .aptitud-card__head {
-   display: inline-flex;
-   align-items: center;
-   gap: 6px;
-   padding: 4px 10px;
-   border-radius: 999px;
-   font-size: var(--erp-fs-min, 0.75rem);
-   font-weight: 700;
-   background: var(--cz-s3);
-   color: var(--cz-text-2);
-   white-space: nowrap;
-}
-
-.cotz-app .aptitud-card__head .material-symbols-outlined {
-   font-size: 12px !important;
-}
-
-.cotz-app .aptitud-card>.aptitud-card__head {
-   align-self: flex-start;
-}
-
-.cotz-app .aptitud-card--apto .aptitud-card__head {
-   background: var(--cz-green-bg);
-   color: var(--cz-green);
-}
-
-.cotz-app .aptitud-card--no-apto .aptitud-card__head {
-   background: var(--cz-red-bg);
-   color: var(--cz-red);
-}
-
-.cotz-app .aptitud-card--requiere-autorizacion .aptitud-card__head,
-.cotz-app .aptitud-card--error .aptitud-card__head {
-   background: var(--cz-amber-bg);
-   color: var(--cz-amber);
-}
-
-.cotz-app .aptitud-card--evaluando .aptitud-card__head {
-   background: transparent;
-   color: var(--cz-text-3);
-   padding-inline: 0;
-}
-
-.cotz-app .aptitud-card dl {
-   margin-top: 2px;
-   display: grid;
-   grid-template-columns: 1fr auto;
-   gap: 4px 12px;
-   font-size: 12.5px;
-}
-
-.cotz-app .aptitud-card dt {
-   color: var(--cz-text-4);
-}
-
-.cotz-app .aptitud-card dd {
-   text-align: right;
-   color: var(--cz-text-2);
-   font-variant-numeric: tabular-nums;
-}
-
-.cotz-app .aptitud-card ul {
-   margin-top: 6px;
-   padding-left: 1rem;
-   list-style: disc;
-   color: var(--cz-text-2);
-}
-
-.cotz-app .aptitud-card ul li {
-   margin-top: 2px;
-}
-
-.cotz-app .aptitud-card .btn-xs {
-   align-self: flex-start;
-}
-
-.cotz-app .aptitud-card__resumen {
-   margin: 0;
-   font-size: 12.5px;
-   color: var(--cz-text-3);
-   line-height: 1.4;
-}
-
-.cotz-app .aptitud-card__detalle summary {
-   display: inline-flex;
-   align-items: center;
-   gap: 6px;
-   font-size: 12px;
-   font-weight: 700;
-   color: var(--cz-text-3);
-}
-
-.cotz-app .aptitud-card__detalle summary:hover {
-   color: var(--cz-text);
-}
-
-.cotz-app .aptitud-card__detalle[open] summary {
-   margin-bottom: 8px;
-}
-
-/* Estado de elegibilidad dentro del drawer "Detalle del plan": ahí sí conviene una
-   caja (contexto modal, sin panel alrededor). */
-.cotz-app .plan-elegibilidad .aptitud-card {
-   border-radius: 10px;
-   padding: 10px 12px;
-   background: var(--pal-neutral-925);
-   border-color: var(--pal-neutral-800);
-}
-
-/* ==========================================================================
-   Cliente · datos de contacto libres
-   L7: plegado en «Cliente no registrado» (details.condiciones-zone), debajo del buscador.
-   ========================================================================== */
-
-.cotz-app .contacto-libre {
-   display: flex;
-   flex-direction: column;
-   gap: 12px;
-}
-
-
-/* ---------- Encabezado ---------- */
-
-.cotz-app .contacto-libre__head {
-   display: flex;
-   flex-direction: column;
-   gap: 4px;
-}
-
-.cotz-app .contacto-libre__description {
-   margin: 0;
-
-   font-size: 13.5px;
-   font-weight: 500;
-   line-height: 1.5;
-
-   color: var(--cz-text-2);
-}
-
-
-/* ---------- Campos ---------- */
-
-.cotz-app .contacto-libre__grid {
-   /* L7: plegado en la media columna de Cliente, la grilla fija de tres columnas partía «Nombre o empresa» en
-      dos renglones y desalineaba los campos. Con flex-wrap cada bloque pide su ancho mínimo: los tres campos en
-      una fila si entran (1920), el nombre arriba y DNI + teléfono debajo (1366, 1440, tablet) o uno por fila
-      (teléfono), sin cortes por ancho de ventana. Alineados al pie: un rótulo de dos renglones no corre su campo. */
-   display: flex;
-   flex-wrap: wrap;
-   align-items: flex-end;
-
-   gap: 12px 10px;
-
-   /* El contenido del <details> no es parte de su flex (va en ::details-content): el aire va acá. */
-   margin-top: 12px;
-}
-
-.cotz-app .contacto-libre__grid > .contacto-libre__field {
-   flex: 2 1 20rem;
-}
-
-/* DNI + teléfono: base = la suma de los dos campos y su separación, así bajan juntos. */
-.cotz-app .contacto-libre__par {
-   flex: 3 1 calc(19rem + 10px);
-   display: flex;
-   flex-wrap: wrap;
-   align-items: flex-end;
-   gap: 12px 10px;
-   min-width: 0;
-}
-
-.cotz-app .contacto-libre__par > .contacto-libre__field:first-child {
-   flex: 1 1 8rem;
-}
-
-.cotz-app .contacto-libre__par > .contacto-libre__field:last-child {
-   flex: 1.5 1 11rem;
-}
-
-.cotz-app .contacto-libre__field {
-   display: flex;
-   flex-direction: column;
-
-   gap: 6px;
-
-   min-width: 0;
-}
-
-.cotz-app .contacto-libre__label {
-   font-size: 13px;
-   font-weight: 850;
-   line-height: 1.3;
-
-   letter-spacing: .35px;
-   text-transform: uppercase;
-
-   color: var(--cz-text);
-}
-
-
-/* Inputs un poco más altos y fáciles de leer */
-
-.cotz-app .contacto-libre .field {
-   height: 40px;
-
-   min-height: 40px !important;
-
-   padding: 9px 11px !important;
-
-   font-size: 14px !important;
-   font-weight: 600 !important;
-
-   color: var(--cz-text) !important;
-
-   border-color: var(--pal-field-border) !important;
-   border-radius: 9px !important;
-}
-
-
-/* Placeholder visible pero claramente secundario */
-
-.cotz-app .contacto-libre .field::placeholder {
-   color: var(--cz-text-3);
-
-   opacity: 1;
-}
-
-
-/* ==========================================================================
-   Separador: contacto libre / cliente registrado
-   ========================================================================== */
-
-.cotz-app .cliente-separador {
-   display: flex;
-   align-items: center;
-
-   gap: 12px;
-
-   margin: 4px 0;
-
-   font-size: 12.5px;
-   font-weight: 700;
-   line-height: 1.4;
-
-   color: var(--cz-text-2);
-}
-
-.cotz-app .cliente-separador::before,
-.cotz-app .cliente-separador::after {
-   content: "";
-
-   flex: 1;
-
-   height: 1px;
-
-   background: var(--cz-line-2);
-}
-
-.cotz-app .cliente-separador span {
-   flex-shrink: 0;
-}
-
-
-/* ==========================================================================
-   Buscador de cliente registrado
-   ========================================================================== */
-
-.cotz-app .cliente-buscador__label {
-   display: block;
-
-   margin-bottom: 7px;
-
-   font-size: 13px;
-   font-weight: 850;
-   line-height: 1.3;
-
-   letter-spacing: .35px;
-   text-transform: uppercase;
-
-   color: var(--cz-text);
-}
-
-.cotz-app .cliente-buscador__help {
-   margin: 8px 0 0;
-
-   font-size: 13.5px;
-   font-weight: 500;
-   line-height: 1.5;
-
-   color: var(--cz-text-2);
-}
-
-.cotz-app .cliente-buscador__icon {
-   color: var(--cz-text-2);
-
-   pointer-events: none;
-}
-
-/* L7: «Siguiente» sin cliente registrado marca el buscador (marcarClienteRequerido en cotizacion-simulador.js). */
-.cotz-app .cliente-buscador__help--alerta {
-   color: var(--pal-warning-300);
-   font-weight: 600;
-}
-
-.cotz-app #cotizacion-cliente-buscar[aria-invalid="true"] {
-   border-color: var(--pal-warning-400);
-}
-
-
-/* ==========================================================================
-   Responsive
-   ========================================================================== */
-
-@media (max-width: 768px) {
-
-   .cotz-app .contacto-libre .field {
-      height: 42px;
-
-      min-height: 42px !important;
-   }
-
-   .cotz-app .cliente-separador {
-      margin: 8px 0;
-   }
-
-   .cotz-app .cliente-separador span {
-      flex-shrink: 1;
-      white-space: normal;
-
-      text-align: center;
-   }
-}
-
-/* ---------- Condiciones de cotización ----------
-   Card elevada (bloque s2) dentro del panel Cliente, con grilla de 2 columnas iguales. */
-.cotz-app .condiciones-zone {
-   margin-top: 0;
-   padding: 18px;
-   border-radius: 12px;
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line-2);
-   display: flex;
-   flex-direction: column;
-   gap: 16px;
-   --cz-field-bg: var(--cz-s1);
-}
-
-.cotz-app .condiciones-zone:not([open]) {
-   gap: 0;
-   padding-block: 12px;
-}
-
-.cotz-app .condiciones-zone>summary {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   cursor: pointer;
-   list-style: none;
-}
-
-.cotz-app .condiciones-zone>summary::-webkit-details-marker {
-   display: none;
-}
-
-.cotz-app .condiciones-zone[open]>summary .chev {
-   transform: rotate(180deg);
-}
-
-.cotz-app .condiciones-divider {
-   font-size: 13px;
-   font-weight: 850;
-   text-transform: uppercase;
-   letter-spacing: .65px;
-   color: var(--cz-text);
-}
-
-.cotz-app .cond-grid {
-   margin-top: 0;
-   display: grid;
-   grid-template-columns: repeat(2, minmax(0, 1fr));
-   gap: 16px 14px;
-}
-
-.cotz-app .cond-grid__full {
-   grid-column: 1 / -1;
-}
-
-/* Cada par (Descuento %/$, Anticipo/Válida hasta) se aplana en la grilla: cuatro celdas
-   iguales, como el mockup. En banda angosta vuelve a ser una fila propia (ver abajo). */
-.cotz-app .cond-pair {
-   display: contents;
-}
-
-.cotz-app .cond-pair__a,
-.cotz-app .cond-pair__b {
-   min-width: 0;
-}
-
-.cotz-app .cond-check {
-   display: flex;
-   align-items: center;
-   gap: 10px;
-   font-size: 13px;
-   color: var(--cz-text-2);
-   cursor: pointer;
-}
-
-.cotz-app .cond-check input {
-   width: 16px;
-   height: 16px;
-   margin: 0;
-   flex: 0 0 auto;
-}
-
-/* "Facturar al confirmar" fuera del <details>: siempre visible bajo Condiciones. */
-.cotz-app .cond-card {
-   border-radius: 12px;
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line-2);
-   --cz-field-bg: var(--cz-s1);
-}
-
-.cotz-app .cond-card>.condiciones-zone {
-   background: none;
-   border: 0;
-   border-radius: 0;
-}
-
-.cotz-app .cond-facturar {
-   margin: 0 18px;
-   padding: 12px 0;
-   border-top: 1px solid var(--cz-line-2);
-}
-
-.cotz-app .cond-facturar.hidden {
-   display: none;
-}
-
-.cotz-app .cond-facturar .cond-check {
-   font-weight: 700;
-   color: var(--cz-text);
-}
-
-/* Aviso puntual: acento en texto + ícono, sin caja teñida. */
-.cotz-app .note-amber {
-   display: flex;
-   align-items: center;
-   gap: .4rem;
-   font-size: 12.5px;
-   color: var(--cz-amber);
-}
-
-/* Resumen informativo (envío/factura guardados), no una advertencia. */
-.cotz-app .note-info {
-   display: flex;
-   align-items: center;
-   gap: .4rem;
-   font-size: 12.5px;
-   color: var(--cz-info);
-}
-
-.cotz-app .note-info button.link-sub {
-   color: var(--cz-info);
-   text-decoration: underline;
-   font-size: 12.5px;
-}
-
-/* ---------- Fields ---------- */
-.cotz-app .field {
-   background: var(--cz-field-bg);
-   border: 1px solid var(--cz-line);
-   color: var(--cz-text);
-   border-radius: 8px;
-   padding: 9px 12px;
-   width: 100%;
-   font-size: 13.5px;
-   font-family: inherit;
-   transition: border .15s, box-shadow .15s;
-}
-
-.cotz-app .field::placeholder {
-   color: var(--cz-text-4);
-}
-
-.cotz-app .field:focus {
-   border-color: var(--cz-accent);
-   outline: none;
-   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 18%, transparent);
-}
-
-.cotz-app .field:disabled {
-   opacity: .5;
-}
-
-/* Fecha vacía: el mockup la muestra como placeholder apagado (cotizacion-simulador.js marca data-vacio). */
-.cotz-app input[type="date"].field[data-vacio="true"] {
-   color: var(--cz-text-4) !important;
-}
-
-.cotz-app textarea.field {
-   resize: none;
-}
-
-/* Mismo leak cruzado ya documentado: venta-page-wizard.css estiliza inputs CRUDOS por
-   tipo con `#venta-create-page input[type="number"], ...` (ID + atributo), más
-   específico que `.cotz-app .field`. Se neutralizan sólo las propiedades que
-   contradicen el mockup; el padding horizontal lo siguen resolviendo `.field` y los
-   utilitarios pl-6/pl-8/pr-6 de los inputs con ícono o signo "$"/"%". */
-.cotz-app input[type="text"].field,
-.cotz-app input[type="number"].field,
-.cotz-app input[type="date"].field,
-.cotz-app input[type="email"].field,
-.cotz-app input[type="tel"].field,
-.cotz-app select.field,
-.cotz-app textarea.field {
-   min-height: 0 !important;
-   padding-top: 9px !important;
-   padding-bottom: 9px !important;
-   border-radius: 8px !important;
-   background-color: var(--cz-field-bg) !important;
-   border-color: var(--pal-field-border) !important;
-   font-size: 13.5px !important;
-   color: var(--cz-text) !important;
-}
-
-.cotz-app input.field:focus,
-.cotz-app select.field:focus,
-.cotz-app textarea.field:focus {
-   border-color: var(--cz-accent) !important;
-   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 18%, transparent) !important;
-}
-
-/* Buscadores: 14px y radio 10 (mockup). */
-.cotz-app #cotizacion-producto-buscar.field,
-.cotz-app #cotizacion-cliente-buscar.field {
-   font-size: 14px !important;
-   border-radius: 10px !important;
-   padding-top: 12px !important;
-   padding-bottom: 12px !important;
-}
-
-/* `#venta-create-page .label` (color var(--pal-neutral-400), 800, tracking .08em) es otro leak por id: se neutraliza. */
-.cotz-app .label {
-   display: block;
-   font-size: var(--erp-fs-min, 0.75rem) !important;
-   font-weight: 700 !important;
-   letter-spacing: .4px !important;
-   text-transform: uppercase;
-   color: var(--cz-text-4) !important;
-   margin-bottom: 6px !important;
-}
-
-.cotz-app .field-affix {
-   position: absolute;
-   top: 50%;
-   transform: translateY(-50%);
-   color: var(--cz-text-4);
-   font-size: 13px;
-   pointer-events: none;
-}
-
-.cotz-app .field-affix--left {
-   left: 12px;
-}
-
-.cotz-app .field-affix--right {
-   right: 12px;
-}
-
-/* Los utilitarios de padding con ícono/signo pierden contra el leak de arriba (ID). */
-.cotz-app .field.pl-9 {
-   padding-left: 40px !important;
-}
-
-.cotz-app .field.pl-8 {
-   padding-left: 40px !important;
-}
-
-.cotz-app .field.pl-6 {
-   padding-left: 26px !important;
-}
-
-.cotz-app .field.pr-6 {
-   padding-right: 30px !important;
-}
-
-/* ---------- Buttons ---------- */
-.cotz-app .btn {
-   display: inline-flex;
-   align-items: center;
-   justify-content: center;
-   gap: 8px;
-   padding: 0 20px;
-   border-radius: 12px !important;
-   font-size: 14px;
-   font-weight: 700;
-   font-family: inherit;
-   transition: background .15s, border-color .15s, color .15s, filter .15s;
-   /* Mismo alto que los botones del ERP (.btn-erp-*, 44 px). */
-   height: 44px;
-   min-height: 44px !important;
-   cursor: pointer;
-   border: 1px solid transparent;
-   white-space: nowrap;
-}
-
-.cotz-app .btn:disabled {
-   cursor: not-allowed;
-}
-
-.cotz-app .btn[hidden] {
-   display: none;
-}
-
-/* Primaria (Simular/Actualizar · Agregar · Confirmar). */
-.cotz-app .btn-primary {
-   background: var(--cz-accent);
-   color: var(--cz-on-accent);
-   font-weight: 700;
-   /* Halo del botón primario del ERP (DESIGN.md): la única sombra de reposo. */
-   box-shadow: 0 4px 14px color-mix(in srgb, var(--pal-accent) 22%, transparent);
-}
-
-.cotz-app .btn-primary:hover:not(:disabled) {
-   background: var(--cz-accent-hover);
-}
-
-/* Deshabilitada = neutra, nunca una versión atenuada del acento: un sólido al 40% de
-   opacidad sigue leyéndose como "acción disponible". */
-.cotz-app .btn-primary:disabled {
-   box-shadow: none;
-   background: var(--cz-s2);
-   color: var(--cz-text-4);
-   border-color: var(--cz-line);
-}
-
-/* Secundaria (Guardar cotización, Continuar con wizard, Ver guardadas). */
-.cotz-app .btn-soft {
-   background: var(--cz-s2);
-   color: var(--cz-text);
-   border-color: var(--cz-line);
-}
-
-.cotz-app .btn-soft:hover:not(:disabled) {
-   background: var(--cz-s3);
-   border-color: var(--cz-line-2);
-}
-
-.cotz-app .btn-soft:disabled {
-   color: var(--cz-text-4);
-}
-
-.cotz-app .btn-ghost {
-   background: var(--cz-s2);
-   color: var(--cz-text-2);
-   border-color: var(--cz-line);
-}
-
-.cotz-app .btn-ghost:hover {
-   background: var(--cz-s3);
-   color: var(--cz-text);
-}
-
-.cotz-app .btn-amber {
-   background: var(--pal-warning-800);
-   color: var(--pal-white);
-}
-
-.cotz-app .btn-amber:hover:not(:disabled) {
-   background: var(--pal-warning-900);
-}
-
-.cotz-app .btn-sm {
-   height: 36px;
-   min-height: 36px !important;
-   padding: 0 16px;
-}
-
-.cotz-app .btn-xs {
-   height: 30px;
-   min-height: 30px !important;
-   padding: 0 12px;
-   font-size: 12px;
-   border-radius: 8px !important;
-}
-
-.cotz-app .icon-btn {
-   width: 30px;
-   height: 30px;
-   min-height: 0 !important;
-   padding: 0;
-   border-radius: 8px !important;
-}
-
-/* ---------- Pills ---------- */
-.cotz-app .pill {
-   display: inline-flex;
-   align-items: center;
-   gap: 6px;
-   padding: 5px 12px;
-   border-radius: 999px;
-   font-size: var(--erp-fs-min, 0.75rem);
-   font-weight: 700;
-   border: 0;
-   white-space: nowrap;
-   line-height: 1.2;
-}
-
-.cotz-app .pill .material-symbols-outlined {
-   font-size: 12px !important;
-}
-
-.cotz-app .pill-green {
-   background: var(--cz-green-bg);
-   color: var(--cz-green);
-}
-
-.cotz-app .pill-amber {
-   background: var(--cz-amber-bg);
-   color: var(--cz-amber);
-}
-
-.cotz-app .pill-red {
-   background: var(--cz-red-bg);
-   color: var(--cz-red);
-}
-
-.cotz-app .pill-blue {
-   background: var(--cz-info-soft);
-   color: var(--cz-info);
-}
-
-.cotz-app .pill-slate {
-   background: var(--cz-s3);
-   color: var(--cz-text-3);
-   box-shadow: inset 0 0 0 1px var(--cz-line-2);
-}
-
-/* Dentro de la tabla las pills son más chicas (11px / 10.5px del mockup). */
-.cotz-app .rtable .pill {
-   padding: 4px 10px;
-   font-size: var(--erp-fs-min, 0.75rem);
-}
-
-.cotz-app .rtable .plan-medio .pill,
-.cotz-app .rtable .rmedio .pill {
-   padding: 2px 8px;
-   font-size: var(--erp-fs-min, 0.75rem);
-   font-weight: 800;
-}
-
-/* ---------- Filtro de medios (desplegable) ---------- */
-.cotz-app .medios-filtro {
-   position: relative;
-   flex-shrink: 0;
-}
-
-.cotz-app .medios-filtro>summary {
-   display: inline-flex;
-   align-items: center;
-   gap: 8px;
-   height: 34px;
-   padding: 0 14px;
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line);
-   border-radius: 9px;
-   color: var(--cz-text-2);
-   font-size: 12.5px;
-   font-weight: 700;
-   cursor: pointer;
-}
-
-.cotz-app .medios-filtro>summary:hover {
-   background: var(--cz-s3);
-   color: var(--cz-text);
-}
-
-.cotz-app .medios-filtro__body {
-   position: absolute;
-   right: 0;
-   top: calc(100% + .35rem);
-   z-index: 20;
-   display: flex;
-   flex-wrap: wrap;
-   gap: .35rem;
-   width: max-content;
-   max-width: 19rem;
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line-2);
-   border-radius: 10px;
-   padding: .5rem;
-   box-shadow: 0 18px 50px color-mix(in srgb, var(--pal-black) 45%, transparent);
-}
-
-.cotz-app .medio-chip {
-   position: relative;
-   display: inline-flex;
-   align-items: center;
-   gap: .35rem;
-   padding: .22rem .6rem;
-   border-radius: 999px;
-   font-size: 12px;
-   font-weight: 600;
-   cursor: pointer;
-   border: 1px solid var(--cz-line-2);
-   background: var(--cz-s1);
-   color: var(--cz-text-3);
-   transition: all .14s;
-   user-select: none;
-}
-
-.cotz-app .medio-chip:has(input:checked) {
-   background: var(--cz-accent-soft);
-   border-color: color-mix(in srgb, var(--pal-accent) 45%, transparent);
-   color: var(--cz-text);
-}
-
-.cotz-app .medio-chip input {
-   position: absolute;
-   opacity: 0;
-   pointer-events: none;
-}
-
-/* ---------- Moneda del presupuesto (fase 4.9) ----------
-   Selector Pesos/Dólares arriba del comparador (fuera de la franja de totales, que en mobile es sticky), con la cotización
-   y el total en la otra moneda (los completa cotizacion-simulador.js con lo que calculó el servidor). */
-.cotz-app .moneda-presupuesto {
-   display: flex;
-   flex-wrap: wrap;
-   align-items: center;
-   gap: 6px 16px;
-   padding: 0 4px;
-}
-
-.cotz-app .moneda-presupuesto__opciones {
-   display: inline-flex;
-   flex-wrap: wrap;
-   align-items: center;
-   gap: 6px;
-}
-
-.cotz-app .moneda-presupuesto__opciones .seg-label {
-   margin-right: 4px;
-}
-
-.cotz-app .moneda-presupuesto .medio-chip:has(input:focus-visible) {
-   outline: 2px solid var(--cz-accent);
-   outline-offset: 2px;
-}
-
-.cotz-app .moneda-presupuesto .medio-chip:has(input:disabled) {
-   opacity: .5;
-   cursor: not-allowed;
-}
-
-.cotz-app .moneda-presupuesto__ayuda {
-   flex: 1 1 260px;
-   min-width: 0;
-   font-size: 12px;
-   color: var(--cz-text-2);
-}
-
-.cotz-app .moneda-presupuesto__ayuda strong {
-   color: var(--cz-text);
-   font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Franja de Totales + CTA ----------
-   Cinco datos en una card con divisores + la única acción primaria de la etapa
-   (Simular / Actualizar cotización). Antes de simular los valores quedan en "—". */
-.cotz-app .totales-bar {
-   display: flex;
-   flex-wrap: nowrap;
-   align-items: center;
-   gap: 0;
-   padding: 18px 24px;
-   border-radius: 14px;
-   background: var(--cz-s1);
-   border: 1px solid var(--cz-line);
-   box-shadow: none;
-}
-
-.cotz-app .totales-bar__stats {
-   display: flex;
-   flex: 1 1 auto;
-   min-width: 0;
-}
-
-.cotz-app .totales-bar__cta {
-   margin-left: 0;
-   display: flex;
-   flex-direction: column;
-   gap: 4px;
-   flex: 0 0 auto;
-   padding: 0;
-   border: 0;
-}
-
-.cotz-app .totales-bar__cta .btn {
-   height: 44px;
-   min-height: 44px !important;
-   padding: 0 20px;
-   font-size: 13.5px;
-   gap: 9px;
-}
-
-.cotz-app .seg {
-   flex: 1 1 0;
-   min-width: 0;
-   padding: 0 14px;
-   border: 0;
-   border-right: 1px solid var(--cz-line-3);
-}
-
-.cotz-app .seg:first-child {
-   padding-left: 0;
-}
-
-.cotz-app .seg:last-child {
-   border-right: 0;
-}
-
-.cotz-app .seg-label {
-   font-size: var(--erp-fs-min, 0.75rem);
-   font-weight: 800;
-   text-transform: uppercase;
-   letter-spacing: .3px;
-   color: var(--cz-text-4);
-   white-space: nowrap;
-   overflow: hidden;
-   text-overflow: ellipsis;
-}
-
-.cotz-app .seg-value {
-   margin-top: 4px;
-   font-size: 17px;
-   font-weight: 800;
-   line-height: 1.25;
-   color: var(--cz-text);
-}
-
-.cotz-app .seg.seg-accent .seg-label {
-   color: var(--cz-text);
-}
-
-.cotz-app .seg.seg-accent .seg-value {
-   font-size: 18px;
-}
-
-/* Antes de la primera simulación (o tras invalidarse) los valores quedan en "—" y la
-   franja se neutraliza. Alterna vía renderResultado()/invalidarSimulacion(). Sólo se atenúa
-   el valor: sobre la etiqueta, la opacidad bajaba el contraste a 3,89:1. */
-.cotz-app .totales-bar.is-pendiente .seg-value {
-   opacity: .8;
-}
-
-.cotz-app .totales-bar.is-pendiente .seg.seg-accent .seg-label {
-   color: var(--cz-text-3);
-}
-
-/* Hint contextual del CTA: sólo aparece para pending/error (setQuoteState). */
-.cotz-app #cotizacion-simular-estado {
-   font-size: 12px;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   gap: .25rem;
-   margin-top: 0 !important;
-}
-
-/* ---------- Comparador de alternativas ----------
-   Núcleo de la pantalla. Cada medio de pago es un bloque redondeado con su cabecera;
-   las alternativas (planes) cuelgan de ella. Misma <table>/<tr>/<td> y mismos hooks
-   que siempre (data-cotizacion-row-key, data-g, aria-expanded): en ≥38rem las filas
-   pasan a ser una grilla CSS (mockup); por debajo rige el reflow flex de más abajo. */
-.cotz-app .rtable {
-   width: 100%;
-   border-collapse: separate;
-   border-spacing: 0;
-   font-size: 13px;
-}
-
-.cotz-app .rtable thead th {
-   text-align: left;
-   font-size: var(--erp-fs-min, 0.75rem);
-   text-transform: uppercase;
-   letter-spacing: .1px;
-   color: var(--cz-text-4);
-   font-weight: 800;
-   padding: .4rem .4rem;
-   background: transparent;
-   border-bottom: 1px solid var(--cz-line-3);
-}
-
-.cotz-app .rtable thead th.r,
-.cotz-app .rtable td.r {
-   text-align: right;
-}
-
-.cotz-app .rtable td {
-   padding: .5rem .6rem;
-   border-bottom: 1px solid var(--cz-line-3);
-   vertical-align: middle;
-}
-
-.cotz-app .rtable tbody tr {
-   transition: background .12s;
-}
-
-.cotz-app .rtable tbody tr:not(.detail)>td {
-   background: var(--cz-s2);
-}
-
-.cotz-app .rtable tbody tr.detail>td {
-   background: transparent;
-}
-
-.cotz-app .rtable tbody tr:not(.detail):not(.off):not(.selected):hover>td {
-   background: var(--cz-s3);
-}
-
-/* Fila padre (medio con planes): además es el disparador del grupo. */
-.cotz-app .rtable tr.parent {
-   cursor: pointer;
-}
-
-.cotz-app .rtable .twist {
-   font-size: 14px !important;
-   color: var(--cz-text-3);
-   transition: transform .2s;
-}
-
-.cotz-app .rtable tr.parent[aria-expanded="false"] .twist {
-   transform: rotate(-90deg);
-}
-
-.cotz-app .rtable tr.detail.cheap>td:first-child {
-   box-shadow: inset 3px 0 0 var(--cz-green-bar);
-}
-
-.cotz-app .plan-medio {
-   display: flex;
-   align-items: center;
-   flex-wrap: wrap;
-   gap: 2px 8px;
-   min-width: 0;
-}
-
-/* Fila única de un medio sin planes: mantiene la identidad de alternativa pero no es
-   clickeable ni elegible — sólo se atenúa. */
-.cotz-app .rtable tr.off {
-   cursor: default;
-   color: var(--cz-text-3);
-}
-
-.cotz-app .rtable tr.off>td {
-   opacity: .8;
-}
-
-/* Seleccionada: velo de acento + botón "Seleccionado" + barra lateral (verde si además
-   es la más barata; de acento si no). Va después de todo lo demás para ganar sin !important. */
-.cotz-app .rtable tbody tr.selected>td,
-.cotz-app .rtable tbody tr.selected:hover>td {
-   background: var(--cz-sel);
-}
-
-.cotz-app .rtable tbody tr.selected>td:first-child {
-   box-shadow: inset 3px 0 0 var(--cz-accent);
-}
-
-.cotz-app .rtable tbody tr.selected.cheap>td:first-child,
-.cotz-app .rtable tbody tr.selected.best>td:first-child {
-   box-shadow: inset 3px 0 0 var(--cz-green-bar);
-}
-
-.cotz-app .rmedio {
-   display: flex;
-   align-items: center;
-   gap: 10px;
-   min-width: 0;
-}
-
-.cotz-app .rmedio .twist {
-   order: -1;
-}
-
-/* Filas de un solo medio: un separador de 12px alinea sus íconos con los de los grupos. */
-.cotz-app .rmedio:not(:has(.twist))::before {
-   content: "";
-   flex: 0 0 12px;
-}
-
-.cotz-app .rmedio-nombre {
-   font-size: 13.5px;
-   font-weight: 800;
-   color: var(--cz-text);
-}
-
-/* Los nombres de medio/plan vienen de la configuración real de la base
-   (`nombreMedioPago`, editable) y hoy están en minúscula: capitalizar la inicial es
-   puramente presentacional. `::first-letter` sólo aplica a bloques, así que los
-   <span> afectados pasan a inline-block. */
-.cotz-app .rmedio-nombre,
-.cotz-app .plan-nombre,
-.cotz-app .cap-first,
-.cotz-app .seleccion-resumen__valor strong {
-   display: inline-block;
-}
-
-.cotz-app .rmedio-nombre::first-letter,
-.cotz-app .plan-nombre::first-letter,
-.cotz-app .cap-first::first-letter,
-.cotz-app .seleccion-resumen__valor strong::first-letter {
-   text-transform: uppercase;
-}
-
-.cotz-app .plan-nombre {
-   font-size: 13px;
-   font-weight: 600;
-   color: var(--cz-text-2);
-   white-space: nowrap;
-}
-
-/* Sub-línea del medio (fuente de la tasa, cupo vs. solicitado). */
-.cotz-app .rmedio-sub {
-   font-size: var(--erp-fs-min, 0.75rem);
-   color: var(--cz-text-4);
-   margin-top: 1px;
-   font-weight: 500;
-}
-
-.cotz-app .rmedio-aptitud {
-   font-size: 12px;
-   color: var(--cz-text-4);
-}
-
-.cotz-app .rmedio-aptitud--no-apto,
-.cotz-app .rmedio-aptitud--apto,
-.cotz-app .rmedio-aptitud--requiere-autorizacion {
-   color: var(--cz-text-4);
-}
-
-.cotz-app .rt-nota {
-   font-size: 12px;
-   color: var(--cz-text-4);
-}
-
-.cotz-app .rt-motivo {
-   font-size: 12px;
-   color: var(--cz-text-3);
-}
-
-/* Cifras de la tabla: total 13.5px/800, cuota 13px/500 en gris claro, "—" apagado (mockup). */
-.cotz-app .rtable .total-display {
-   font-weight: 800;
-}
-
-.cotz-app .rtable td.r>.total-display,
-.cotz-app .rtable td.r>.font-semibold {
-   font-size: 13.5px;
-}
-
-.cotz-app .rtable td.rt-cuota {
-   font-size: 13px;
-   font-weight: 500 !important;
-   color: var(--cz-text-2) !important;
-}
-
-.cotz-app .rtable td.rt-cuota.is-empty {
-   color: var(--cz-text-4) !important;
-}
-
-.cotz-app .rtable td.rt-desde {
-   font-size: 13px;
-   color: var(--cz-text-2);
-   white-space: nowrap;
-}
-
-.cotz-app .rtable td.r {
-   white-space: nowrap;
-}
-
-.cotz-app .rtable td.rt-desde .total-display {
-   font-size: 13.5px;
-}
-
-.cotz-app .rt-plan,
-.cotz-app td.rt-plan {
-   color: var(--cz-text-3);
-}
-
-/* Columna ACCIÓN. */
-.cotz-app .rt-accion {
-   width: 1%;
-   white-space: nowrap;
-}
-
-.cotz-app .rt-btn {
-   display: inline-flex;
-   align-items: center;
-   justify-content: center;
-   gap: 6px;
-   height: 32px;
-   padding: 0 14px;
-   border-radius: 8px;
-   font-family: inherit;
-   font-size: 12px;
-   font-weight: 700;
-   cursor: pointer;
-   background: var(--cz-s2);
-   color: var(--cz-text-2);
-   border: 1px solid var(--cz-line-2);
-   transition: all .14s;
-}
-
-.cotz-app .rt-btn:hover {
-   background: var(--cz-s3);
-   color: var(--cz-text);
-}
-
-.cotz-app .rt-btn .material-symbols-outlined {
-   font-size: 12px !important;
-}
-
-.cotz-app .rt-btn--on {
-   background: var(--cz-accent);
-   border-color: var(--cz-accent);
-   color: var(--cz-on-accent);
-   font-weight: 800;
-   cursor: default;
-}
-
-.cotz-app .rt-btn--on:hover {
-   background: var(--cz-accent);
-   color: var(--cz-on-accent);
-}
-
-/* Cabecera de grupo ("Ver planes", "Ver situación"): fondo de la card, no del bloque. */
-.cotz-app .rt-btn--ghost {
-   background: var(--cz-s1);
-   border-color: var(--cz-line-2);
-   color: var(--cz-text-2);
-}
-
-.cotz-app .rt-btn--ghost:hover {
-   background: var(--cz-s3);
-   color: var(--cz-text);
-}
-
-/* Requiere autorización / excepción: dice explícitamente lo que hace (no es un "Elegir"). */
-.cotz-app .rt-btn--warn {
-   background: var(--cz-amber-bg);
-   border-color: var(--cz-amber-line);
-   color: var(--cz-amber);
-}
-
-.cotz-app .rt-btn--warn:hover {
-   background: var(--pal-accent-950);
-   color: var(--cz-amber);
-}
-
-/* No apto: sin affordance de selección — este texto deja explícito que no hay acción. */
-.cotz-app .rt-accion-bloqueada {
-   font-size: 12px;
-   color: var(--cz-text-4);
-   white-space: nowrap;
-}
-
-/* ---------- Barra de selección + Continuar ----------
-   Card propia debajo del comparador (mockup): qué se eligió, y las tres acciones que
-   siguen con jerarquía explícita (Guardar y Continuar con wizard secundarias,
-   Confirmar Mi Venta primaria). */
-.cotz-app .seleccion-bar {
-   display: flex;
-   flex-wrap: wrap;
-   align-items: center;
-   justify-content: space-between;
-   gap: 12px 16px;
-   background: var(--cz-s1);
-   border: 1px solid var(--cz-line);
-   border-radius: 14px;
-   padding: 16px 24px;
-}
-
-.cotz-app .panel-foot {
-   padding: 16px 24px;
-   border-top: 0;
-}
-
-.cotz-app .seleccion-resumen {
-   min-width: 0;
-   flex: 1 1 14rem;
-   display: flex;
-   flex-direction: column;
-   gap: 3px;
-}
-
-.cotz-app .seleccion-resumen__label {
-   font-size: var(--erp-fs-min, 0.75rem);
-   text-transform: uppercase;
-   letter-spacing: .5px;
-   color: var(--cz-text-4);
-   font-weight: 800;
-}
-
-.cotz-app .seleccion-resumen__label--ok {
-   color: var(--cz-green);
-}
-
-.cotz-app .seleccion-resumen__valor {
-   font-size: 12.5px;
-   color: var(--cz-text-2);
-   line-height: 1.45;
-}
-
-.cotz-app .seleccion-resumen__valor strong {
-   color: var(--cz-text);
-   font-weight: 700;
-}
-
-.cotz-app .seleccion-acciones {
-   margin-left: auto;
-   display: flex;
-   align-items: center;
-   gap: 10px;
-   flex-wrap: wrap;
-}
-
-.cotz-app .seleccion-acciones .btn {
-   height: 40px;
-}
-
-.cotz-app .seleccion-acciones .btn-primary {
-   padding: 0 20px;
-}
-
-/* Bloque de bloqueo del preflight — flex-basis:100% fuerza su propia fila dentro de
-   .seleccion-bar, entre el resumen y las acciones. */
-.cotz-app .cotz-bloqueos {
-   flex: 1 1 100%;
-   border: 1px solid color-mix(in srgb, var(--pal-danger-400) 28%, transparent);
-   background: color-mix(in srgb, var(--pal-danger-400) 8%, transparent);
-   border-radius: 10px;
-   padding: .6rem .75rem;
-}
-
-.cotz-app .cotz-bloqueos__title {
-   display: flex;
-   align-items: center;
-   gap: .35rem;
-   font-size: 12px;
-   font-weight: 700;
-   color: var(--pal-danger-300);
-   text-transform: uppercase;
-   letter-spacing: .04em;
-}
-
-.cotz-app .cotz-bloqueos__lista {
-   margin: .45rem 0 0;
-   padding: 0;
-   list-style: none;
-   display: flex;
-   flex-direction: column;
-   gap: .35rem;
-}
-
-.cotz-app .cotz-bloqueos__item {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   gap: .6rem;
-   font-size: 12px;
-   color: var(--cz-text);
-}
-
-.cotz-app .cotz-bloqueos__item button,
-.cotz-app .cotz-bloqueos__item a {
-   flex-shrink: 0;
-}
-
-/* ---------- Payment icons (tile por medio, 28px como el mockup) ---------- */
-.cotz-app .pay-ico {
-   width: 28px;
-   height: 28px;
-   border-radius: 8px;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   flex-shrink: 0;
-   border: 0;
-}
-
-.cotz-app .pay-ico .material-symbols-outlined {
-   font-size: 14px !important;
-}
-
-.cotz-app .pay-ico--emerald {
-   background: var(--cz-green-bg);
-}
-
-.cotz-app .pay-ico--emerald .material-symbols-outlined {
-   color: var(--cz-green);
-}
-
-.cotz-app .pay-ico--blue {
-   background: var(--cz-info-soft);
-}
-
-.cotz-app .pay-ico--blue .material-symbols-outlined {
-   color: var(--cz-info);
-}
-
-.cotz-app .pay-ico--purple {
-   background: var(--cz-violet-bg);
-}
-
-.cotz-app .pay-ico--purple .material-symbols-outlined {
-   color: var(--cz-violet);
-}
-
-.cotz-app .pay-ico--cyan {
-   background: var(--cz-teal-bg);
-}
-
-.cotz-app .pay-ico--cyan .material-symbols-outlined {
-   color: var(--cz-teal);
-}
-
-.cotz-app .pay-ico--amber {
-   background: var(--cz-amber-bg);
-}
-
-.cotz-app .pay-ico--amber .material-symbols-outlined {
-   color: var(--cz-amber);
-}
-
-.cotz-app .pay-ico--slate {
-   background: var(--cz-s3);
-}
-
-.cotz-app .pay-ico--slate .material-symbols-outlined {
-   color: var(--cz-text-3);
-}
-
-/* ---------- Dropdowns (búsqueda producto / cliente) ---------- */
-.cotz-app .dropdown-list {
-   background: var(--cz-s2);
-   border: 1px solid var(--cz-line-2);
-   border-radius: 10px;
-   box-shadow: 0 18px 50px color-mix(in srgb, var(--pal-black) 45%, transparent);
-   max-height: 260px;
-   overflow-y: auto;
-}
-
-.cotz-app .dropdown-item {
-   padding: .45rem .7rem;
-   cursor: pointer;
-   transition: background .12s;
-}
-
-.cotz-app .dropdown-item:hover,
-.cotz-app .dropdown-item.active {
-   background: var(--cz-s3);
-}
-
-/* Semáforo de stock: lo aplica cotizacion-simulador.js. Va a mano porque el build
-   de Tailwind sólo escanea las vistas Razor. */
-.cotz-app .cotz-producto-opcion {
-   border-left: 4px solid transparent;
-}
-
-.cotz-app .cotz-producto-opcion__badge {
-   display: inline-block;
-   margin-top: .2rem;
-   border-radius: .25rem;
-   padding: .1rem .4rem;
-   font-size: 12px;
-   font-weight: 700;
-   text-transform: uppercase;
-}
-
-.cotz-app .cotz-producto-opcion[data-estado-stock="sin-stock"] {
-   border-left-color: var(--pal-danger-500);
-   background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
-}
-
-.cotz-app .cotz-producto-opcion[data-estado-stock="sin-stock"]:hover {
-   background: color-mix(in srgb, var(--pal-danger-500) 18%, transparent);
-}
-
-.cotz-app .cotz-producto-opcion[data-estado-stock="sin-stock"] .cotz-producto-opcion__badge {
-   background: color-mix(in srgb, var(--pal-danger-500) 18%, transparent);
-   color: var(--pal-danger-300);
-}
-
-.cotz-app .cotz-producto-opcion[data-estado-stock="stock-bajo"] {
-   border-left-color: var(--pal-warning-500);
-   background: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-}
-
-.cotz-app .cotz-producto-opcion[data-estado-stock="stock-bajo"]:hover {
-   background: color-mix(in srgb, var(--pal-warning-500) 18%, transparent);
-}
+/* En una pantalla ancha las formas de pago van debajo de los productos y el cliente queda al costado: los renglones no se
+   hacen interminables y se ve todo sin desplazarse. */
+@media (width >= 100rem) {
+    .cotz-cuerpo {
+        grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr;
+    }
 
-.cotz-app .cotz-producto-opcion[data-estado-stock="stock-bajo"] .cotz-producto-opcion__badge {
-   background: color-mix(in srgb, var(--pal-warning-500) 18%, transparent);
-   color: var(--pal-warning-300);
-}
+    .cotz-cabecera {
+        grid-column: 1 / -1;
+    }
 
-/* Anticipo: baja prioridad visual mientras Crédito personal está destildado en el
-   filtro de medios — el input sigue activo/editable, sólo se atenúa. Lo aplica
-   cotizacion-simulador.js (actualizarPrioridadAnticipo). */
-.cotz-app [data-anticipo-activo="false"] {
-   opacity: .55;
-}
+    .cotz-columnas {
+        display: contents;
+    }
 
-.cotz-app [data-anticipo-activo="false"]:focus-within {
-   opacity: 1;
+    .cotz-columnas > [data-zone="config"] {
+        grid-row: 2 / span 2;
+        grid-column: 2;
+        align-self: start;
+    }
 }
 
-/* ---------- Misc helpers ---------- */
-/* `.hidden` de Tailwind es una sola clase (0,1,0): cualquier componente propio de
-   este archivo que fije `display` con un selector `.cotz-app .x` (0,2,0) le gana por
-   especificidad y el elemento queda visible aunque el JS lo haya "ocultado".
-   show()/hide() en cotizacion-simulador.js alternan exclusivamente esta clase, así
-   que se blinda una sola vez acá. */
+/* ---------- 2. Piezas ------------------------------------------------------ */
+/* Lo que el simulador oculta: los componentes del kit fijan su propio display. */
 .cotz-app .hidden {
-   display: none !important;
+    display: none !important;
 }
 
-.cotz-app .truncate-1 {
-   white-space: nowrap;
-   overflow: hidden;
-   text-overflow: ellipsis;
+.cotz-app :is(ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.cotz-app details>summary {
-   list-style: none;
-   cursor: pointer;
+.cotz-nota {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
 }
 
-.cotz-app details>summary::-webkit-details-marker {
-   display: none;
+:is(td, button, .cart-row__precio) > .cotz-nota,
+.dropdown-item span > .cotz-nota {
+    display: block;
 }
 
-.cotz-app details[open]>summary .chev {
-   transform: rotate(180deg);
+.cotz-nota:empty {
+    display: none;
 }
 
-.cotz-app .chev {
-   transition: transform .2s;
+.total-display {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
-.cotz-app .panel-body::-webkit-scrollbar,
-.cotz-app .dropdown-list::-webkit-scrollbar {
-   width: 8px;
+.cotz-enlace {
+    padding: .25rem 0;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-text);
+    text-decoration: underline;
+    text-decoration-color: var(--pal-neutral-500);
+    text-underline-offset: .2em;
 }
 
-.cotz-app .panel-body::-webkit-scrollbar-thumb {
-   background: var(--cz-line-2);
-   border-radius: 8px;
+.cotz-enlace:hover {
+    text-decoration-color: currentColor;
 }
 
-/* ---------- Modales / drawer (fuera de .cotz-app, scopear con prefijo propio) ---------- */
+.cotz-app :is(.cotz-enlace, .dropdown-item, .qty-step button, .dto-toggle button, input[type="radio"], input[type="checkbox"]):focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 2px;
+}
+
+.cotz-app [aria-invalid="true"] {
+    border-color: var(--pal-danger-400);
+}
+
+.cotz-bloque + .cotz-bloque {
+    margin-block-start: .75rem;
+    padding-block-start: .75rem;
+    border-block-start: 1px solid var(--pal-neutral-800);
+}
+
+.cotz-bloque__titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+}
+
+.cotz-bloque__titulo:has(+ .cotz-buscador) {
+    margin-block-end: .5rem;
+}
+
+.cotz-bloque__titulo > * + * {
+    margin-block-start: 0;
+}
+
+.cotz-app .erp-seccion__titulo + * {
+    margin-block-start: .5rem;
+}
+
+.cotz-app .cotz-bloque__titulo > .erp-seccion__titulo + * {
+    margin-block-start: 0;
+}
+
+/* Contenido secundario: se abre desde su propio renglón. */
+.cotz-plegado > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .625rem;
+    min-height: var(--erp-control);
+    font-size: var(--erp-fs-tabla);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+    list-style: none;
+    cursor: pointer;
+}
+
+.cotz-plegado > summary::-webkit-details-marker {
+    display: none;
+}
+
+.cotz-plegado > summary::before {
+    content: "";
+    flex: none;
+    width: .4375rem;
+    height: .4375rem;
+    border-block-end: 2px solid var(--erp-fg-2);
+    border-inline-end: 2px solid var(--erp-fg-2);
+    rotate: -45deg;
+}
+
+.cotz-plegado[open] > summary::before {
+    rotate: 45deg;
+}
+
+.cotz-plegado > summary:hover {
+    color: var(--erp-text);
+}
+
+.cotz-plegado__cuerpo {
+    padding-block: .375rem .25rem;
+}
+
+.cotz-plegado__cuerpo > * + * {
+    margin-block-start: .5rem;
+}
+
+.cotz-plegado__cuerpo.erp-campos {
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+}
+
+.cotz-plegado__cuerpo.erp-campos > * {
+    margin-block-start: 0;
+}
+
+.cotz-opciones,
+.cotz-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.75rem;
+}
+
+.cotz-acciones {
+    gap: .5rem;
+}
+
+/* ---------- 3. Buscadores -------------------------------------------------- */
+.cotz-buscador {
+    position: relative;
+}
+
+.cotz-buscador ~ p {
+    margin-block-start: .75rem;
+}
+
+.cotz-buscador .erp-campo__error {
+    margin-block-start: .375rem;
+}
+
+.cotz-lista {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(var(--erp-control-principal) + .25rem);
+    z-index: 30;
+    max-height: min(24rem, 55dvh);
+    padding: .25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--pal-neutral-850);
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: .75rem;
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--pal-black) 55%, transparent);
+}
+
+.cotz-lista > p {
+    padding: .75rem;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: var(--erp-control-principal);
+    padding: .5rem .75rem;
+    font-size: var(--erp-fs-lectura);
+    text-align: start;
+    color: var(--erp-text);
+    border-radius: .5rem;
+}
+
+.dropdown-item:is(:hover, :focus-visible) {
+    background: var(--pal-neutral-750);
+}
+
+.dropdown-item > span:first-child {
+    min-width: 0;
+}
+
+/* ---------- 4. Productos --------------------------------------------------- */
+.cart-row {
+    padding-block: .625rem;
+}
+
+.cart-row + .cart-row {
+    border-block-start: 1px solid var(--pal-neutral-800);
+}
+
+.cart-row:first-child {
+    margin-block-start: .25rem;
+}
+
+.cart-row:last-child {
+    padding-block-end: 0;
+}
+
+.cart-row__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(7.5rem, auto) auto;
+    align-items: center;
+    gap: .375rem 1rem;
+}
+
+.cart-row__info {
+    min-width: 0;
+}
+
+.cart-row__nombre {
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.cart-row__precio {
+    text-align: end;
+}
+
+.cart-row__subtotal {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+}
+
+.cart-row__extra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem 1rem;
+    margin-block-start: .375rem;
+}
+
+.cart-row__extra:not(:has(*)) {
+    display: none;
+}
+
+.cart-row__campo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .625rem;
+}
+
+.cart-row__label {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.cotz-app .cart-row__campo :is(.input-erp, .select-erp) {
+    width: auto;
+    max-width: 100%;
+    min-height: var(--erp-control);
+    padding-block: .25rem;
+    font-size: var(--erp-fs-tabla);
+}
+
+/* Con las opciones largas («Armado estándar · $…») el renglón sigue siendo uno. */
+.cotz-app .cart-row__campo .select-erp {
+    max-width: 15rem;
+}
+
+.cotz-app .cart-row__campo .input-erp {
+    width: 5rem;
+}
+
+.qty-step,
+.dto-toggle {
+    display: inline-flex;
+    border: 1px solid var(--pal-field-border);
+    border-radius: .625rem;
+}
+
+.qty-step button,
+.dto-toggle button {
+    min-width: var(--erp-control-principal);
+    min-height: var(--erp-control);
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--erp-text);
+    border-radius: .5625rem;
+}
+
+.dto-toggle button {
+    position: relative;
+    min-width: var(--erp-control);
+    font-size: var(--erp-fs-lectura);
+}
+
+.qty-step button:hover:not(:disabled),
+.dto-toggle button:hover {
+    background: var(--pal-neutral-800);
+}
+
+.qty-step button:disabled {
+    color: var(--erp-fg-4);
+}
+
+.cotz-app .qty-step input {
+    width: 3.25rem;
+    min-height: var(--erp-control);
+    padding: 0;
+    font-weight: 600;
+    text-align: center;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    appearance: textfield;
+}
+
+.qty-step input::-webkit-inner-spin-button,
+.qty-step input::-webkit-outer-spin-button {
+    appearance: none;
+}
+
+.dto-control {
+    display: flex;
+    gap: .375rem;
+}
+
+.dto-toggle button[aria-pressed="true"] {
+    background: var(--pal-neutral-750);
+}
+
+/* El otro modo también tiene un descuento cargado. */
+.dto-toggle button.has-value:not([aria-pressed="true"])::after {
+    content: "";
+    position: absolute;
+    top: .25rem;
+    right: .25rem;
+    width: .5rem;
+    height: .5rem;
+    background: var(--erp-primary);
+    border-radius: 50%;
+}
+
+@container cotizador (width < 34rem) {
+    .cart-row__main {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .cart-row__info {
+        order: -2;
+    }
+
+    .cart-row__main > [data-cotizacion-eliminar-index] {
+        order: -1;
+        align-self: start;
+    }
+
+    .qty-step {
+        justify-self: start;
+    }
+
+    .cart-row__campo {
+        width: 100%;
+    }
+
+    .cotz-app .cart-row__campo .select-erp {
+        flex: 1 1 10rem;
+        max-width: none;
+    }
+}
+
+/* ---------- 5. Cliente ----------------------------------------------------- */
+.aptitud-card {
+    margin-block-start: .5rem;
+    padding: .5rem .875rem;
+    font-size: var(--erp-fs-tabla);
+    background: var(--pal-neutral-850);
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: .75rem;
+}
+
+.aptitud-card--apto strong {
+    color: var(--pal-success-400);
+}
+
+.aptitud-card--requiere-autorizacion {
+    border-color: color-mix(in srgb, var(--pal-warning-400) 45%, transparent);
+}
+
+.aptitud-card--requiere-autorizacion strong {
+    color: var(--pal-warning-300);
+}
+
+.aptitud-card--no-apto {
+    border-color: color-mix(in srgb, var(--pal-danger-400) 45%, transparent);
+}
+
+.aptitud-card--no-apto .aptitud-card__head strong {
+    color: var(--pal-danger-300);
+}
+
+.aptitud-card .erp-datos--renglones > div {
+    padding-block: .25rem;
+}
+
+.aptitud-card .erp-datos dt {
+    font-size: var(--erp-fs-apoyo);
+}
+
+.aptitud-card li {
+    margin-inline-start: 1.125rem;
+    list-style: disc;
+}
+
+/* ---------- 6. Formas de pago ---------------------------------------------- */
+.cotz-facturar,
+.cotz-facturar > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+}
+
+.cotz-pagos {
+    margin-block-start: .375rem;
+}
+
+.cotz-pagos tbody td {
+    padding-block: .4375rem;
+}
+
+@container cotizador (width >= 40rem) {
+    .cotz-pagos .rt-medio {
+        width: 30%;
+    }
+
+    .cotz-pagos .rt-accion {
+        width: 9.5rem;
+    }
+}
+
+.cotz-pagos tr[hidden] {
+    display: none;
+}
+
+.cotz-pagos .rt-medio {
+    font-size: var(--erp-fs-lectura);
+    font-weight: 600;
+}
+
+.cotz-pagos .rt-medio .badge-erp {
+    margin-inline-start: .375rem;
+}
+
+.cotz-pagos .rt-cuotas > :is(span, button) {
+    margin-inline-end: .75rem;
+}
+
+.cotz-pagos .rt-cuotas .cotz-enlace {
+    white-space: nowrap;
+}
+
+.cotz-pagos .rt-total .total-display {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+}
+
+.cotz-pagos .rt-accion {
+    text-align: end;
+}
+
+.cotz-pagos .rt-accion button {
+    min-width: 7.5rem;
+}
+
+.rt-accion-bloqueada,
+.cotz-pagos .off {
+    color: var(--erp-fg-2);
+}
+
+.cotz-pagos .detail .rt-medio {
+    padding-inline-start: 2rem;
+    font-weight: 400;
+}
+
+.cotz-pagos .selected,
+.cotz-pagos .selected:hover {
+    background: var(--erp-primary-faint);
+}
+
+.cotz-app .rt-elegida {
+    color: var(--erp-primary);
+    border-color: var(--erp-primary);
+}
+
+.rt-elegida::before {
+    content: "✓" / "";
+    margin-inline-end: .375rem;
+}
+
+[aria-busy="true"] > .cotz-pagos .total-display {
+    color: var(--erp-fg-4);
+}
+
+#cotizacion-avisos {
+    margin-block-start: .5rem;
+}
+
+.cotz-pagos__pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.5rem;
+    margin-block-start: .75rem;
+}
+
+.cotz-pagos__pie > details[open] {
+    flex-basis: 100%;
+}
+
+.cotz-medios > li {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) auto auto;
+    align-items: center;
+    justify-content: start;
+    gap: .5rem;
+}
+
+@container cotizador (width < 40rem) {
+    .cotz-pagos,
+    .cotz-pagos tbody {
+        display: block;
+    }
+
+    .cotz-pagos thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .cotz-pagos tbody tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: .25rem .75rem;
+        padding: .75rem .25rem;
+    }
+
+    .cotz-pagos tbody td {
+        padding: 0;
+    }
+
+    .cotz-pagos .rt-total {
+        order: 1;
+    }
+
+    .cotz-pagos .rt-medio {
+        align-self: start;
+    }
+
+    .cotz-pagos .rt-cuotas {
+        order: 2;
+    }
+
+    .cotz-pagos .rt-accion {
+        order: 3;
+    }
+
+    .cotz-pagos .rt-motivo {
+        grid-column: 1 / -1;
+    }
+
+    .cotz-pagos .rt-cuotas .cotz-enlace {
+        display: block;
+        min-height: var(--erp-control);
+    }
+
+    .cotz-pagos .detail :is(.rt-medio, .rt-cuotas) {
+        padding-inline-start: 1rem;
+    }
+}
+
+/* ---------- 7. Total a cobrar ---------------------------------------------- */
+.cotz-avisos {
+    flex: 1 0 100%;
+}
+
+/* Sin avisos no ocupa un renglón, pero sigue disponible para el lector de pantalla. */
+.cotz-avisos:not(.alert-erp, :has(.alert-erp:not(.hidden))) {
+    position: absolute;
+}
+
+.cotz-app .alert-erp {
+    flex-wrap: wrap;
+    padding: .75rem 1rem;
+}
+
+.cotz-app .alert-erp-error {
+    color: var(--pal-danger-300);
+}
+
+#cotizacion-bloqueos {
+    display: block;
+}
+
+#cotizacion-bloqueos li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-block-start: .5rem;
+    font-weight: 400;
+    color: var(--erp-text);
+}
+
+.cotz-cobro {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0 1.25rem;
+}
+
+.cotz-cobro > .erp-total {
+    grid-column: 1 / -1;
+}
+
+.cotz-app .erp-barra-accion__botones {
+    margin-inline-start: auto;
+}
+
+/* Se puede pulsar en 40 px sin agrandar la barra. */
+#cotizacion-desglose > summary {
+    margin-block: -.5rem;
+}
+
+/* El botón flotante de reportes (más de 1400 px) no tapa «Cobrar ahora». */
+@media (width > 1400px) {
+    body:has(.floating-ticket-action) .cotz-app > .erp-barra-accion {
+        padding-inline-end: 5rem;
+    }
+}
+
+#cotizacion-seleccion-resumen {
+    font-size: var(--erp-fs-tabla);
+    color: var(--erp-fg-1);
+}
+
+.cotz-cobro[aria-busy="true"] .erp-total__importe {
+    color: var(--erp-fg-3);
+}
+
+/* El desglose se abre hacia arriba, sin mover la barra. */
+#cotizacion-desglose > dl {
+    position: absolute;
+    inset-block-end: calc(100% + .5rem);
+    inset-inline-start: 0;
+    width: min(26rem, 100%);
+    padding: .5rem 1.25rem;
+    background: var(--pal-neutral-850);
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 1rem;
+    box-shadow: 0 -12px 32px color-mix(in srgb, var(--pal-black) 45%, transparent);
+}
+
+@media (width < 640px) {
+    .cotz-app > .erp-barra-accion {
+        gap: .5rem;
+        padding-block: .625rem;
+    }
+
+    .cotz-cobro {
+        justify-content: space-between;
+        grid-template-columns: auto auto;
+        width: 100%;
+    }
+
+    .cotz-cobro > .erp-total {
+        justify-content: space-between;
+    }
+
+    .cotz-app .erp-barra-accion__botones {
+        flex-wrap: nowrap;
+    }
+
+    .cotz-app .erp-barra-accion__botones > button {
+        flex: 1 1 auto;
+        padding-inline: .75rem;
+    }
+}
+
+/* ---------- 8. Ventanas ----------------------------------------------------- */
 .cotz-modal {
-   animation: cotzFade .18s ease;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    padding: .75rem;
+    overflow-y: auto;
+    background: color-mix(in srgb, var(--pal-black) 65%, transparent);
 }
 
-/* Drawer "Detalle del plan": el markup pedía `sm:w-105`, una clase que el Tailwind
-   precompilado del ERP no trae, así que el panel salía a ancho completo (1440px de drawer).
-   Se fija acá (420px desde 640px) con las superficies del cotizador. */
-#modal-plan>aside {
-   width: 100%;
-   background: var(--pal-neutral-925);
-   border-left-color: var(--pal-neutral-800);
+.cotz-modal .erp-dialogo {
+    overflow-y: auto;
+    /* El pie es fijo: lo que recibe el foco queda por encima. */
+    scroll-padding-block-end: 6rem;
 }
 
-#modal-plan>aside>header {
-   border-bottom-color: var(--pal-neutral-800);
+.cotz-app .erp-datos--renglones dd {
+    white-space: normal;
 }
 
-#modal-plan>aside>footer {
-   border-top-color: var(--pal-neutral-800);
+.cotz-renglon-total dt {
+    font-weight: 600;
+    color: var(--erp-text);
 }
 
-#modal-plan .card-sub {
-   background: var(--pal-neutral-875);
-   border: 1px solid var(--pal-neutral-800);
-   border-radius: 12px;
-   box-shadow: none;
+.cotz-renglon-total dd {
+    font-size: var(--erp-fs-total);
+    font-weight: 700;
+    line-height: 1.15;
 }
 
-#modal-plan #plan-title {
-   text-transform: none;
+.cotz-tabla-ancha {
+    overflow-x: auto;
 }
 
-#modal-plan #plan-medio {
-   display: inline-block;
+/* Campos de la factura y moneda de cobro: parciales compartidos con otras pantallas, llevados a los tamaños de lectura. */
+.cotz-modal :is(.cotz-factura, [data-moneda-cobro]) :is(p, label, legend, span, th, td, dt, dd) {
+    font-size: var(--erp-fs-apoyo);
+    letter-spacing: 0;
+    text-transform: none;
 }
 
-#modal-plan #plan-medio::first-letter {
-   text-transform: uppercase;
+.cotz-modal :is(.cotz-factura, [data-moneda-cobro]) :is(p, dt, th) {
+    color: var(--erp-fg-2);
 }
 
-@media (min-width: 640px) {
-   #modal-plan>aside {
-      width: 26.25rem;
-      max-width: 100%;
-   }
+.cotz-modal .cotz-factura .factura-totales__value {
+    font-size: var(--erp-fs-seccion);
+    color: var(--erp-text);
 }
 
-@keyframes cotzFade {
-   from {
-      opacity: 0;
-      transform: translateY(8px);
-   }
-
-   to {
-      opacity: 1;
-      transform: translateY(0);
-   }
+.cotz-modal .cotz-factura .material-symbols-outlined {
+    display: none;
 }
 
-/* ---------- Feedback toast ---------- */
-/* El toast vive DENTRO de .cotz-topbar, entre el estado y "Ver guardadas" (que conserva su
-   ml-auto y no se mueve): nunca sale de la caja del header ni tapa Productos/Cliente. Si el
-   ancho no alcanza, el flex-wrap del topbar lo baja solo a su propia fila. (Antes se forzaba
-   flex-basis:100%, pero el `max-w-sm` que le pone el JS acotaba el tamaño hipotético y el
-   salto de línea nunca ocurría: el toast quedaba a la derecha del botón y lo desplazaba.) */
-.cotz-app .cotz-topbar #cotizacion-feedback:not(.hidden) {
-   flex: 0 1 auto;
-   min-width: 0;
+.cotz-modal .cotz-factura > section {
+    padding: 1rem;
 }
 
-.cotz-feedback {
-   display: inline-flex;
-   width: fit-content;
-   align-items: center;
-   gap: .6rem;
-   border: 1px solid;
-   border-radius: 10px;
-   padding: .45rem .75rem;
-   font-size: 12px;
-   font-weight: 600;
-   box-shadow: 0 10px 30px color-mix(in srgb, var(--pal-black) 35%, transparent);
+.cotz-modal .cotz-factura h4 {
+    font-size: var(--erp-fs-lectura);
 }
 
-.cotz-feedback--ok {
-   background: color-mix(in srgb, var(--pal-success-400) 10%, transparent);
-   border-color: color-mix(in srgb, var(--pal-success-400) 40%, transparent);
-   color: var(--pal-success-300);
+.cotz-modal :is(.cotz-factura :is(input, select), [data-moneda-cobro-usd]) {
+    min-height: var(--erp-control-principal);
+    padding-inline: .75rem;
+    font-size: var(--erp-fs-lectura);
+    color: var(--erp-text);
+    background: var(--pal-neutral-925);
+    border: 1px solid var(--pal-field-border);
+    border-radius: .75rem;
 }
 
-.cotz-feedback--warning {
-   background: color-mix(in srgb, var(--pal-warning-400) 10%, transparent);
-   border-color: color-mix(in srgb, var(--pal-warning-400) 40%, transparent);
-   color: var(--pal-warning-300);
-}
-
-.cotz-feedback--error {
-   background: color-mix(in srgb, var(--pal-danger-400) 10%, transparent);
-   border-color: color-mix(in srgb, var(--pal-danger-400) 40%, transparent);
-   color: var(--pal-danger-300);
-}
-
-.cotz-feedback--info {
-   background: color-mix(in srgb, var(--pal-info-400) 12%, transparent);
-   border-color: color-mix(in srgb, var(--pal-info-400) 40%, transparent);
-   color: var(--pal-info-200);
-}
-
-/* ============================================================================
-   ≥60rem de contenedor: comparador como grilla (mockup)
-   Cada <tr> es una fila de grilla de 7 columnas; los "grupos" (bloque redondeado con
-   borde) se arman con los bordes laterales de cada fila más el borde superior de la
-   primera y el inferior de la última. Sin cambiar el DOM: la primera fila de un grupo
-   es toda <tr> que NO es .detail; la última, la que precede a la siguiente no-.detail.
-   ========================================================================== */
-@container (min-width: 60rem) {
-
-   .cotz-app .rtable,
-   .cotz-app .rtable thead,
-   .cotz-app .rtable tbody {
-      display: block;
-      width: 100%;
-   }
-
-   .cotz-app .rtable tr {
-      display: grid;
-      grid-template-columns: var(--rt-cols);
-      column-gap: 12px;
-      align-items: center;
-   }
-
-   .cotz-app .rtable th,
-   .cotz-app .rtable td {
-      display: block;
-      min-width: 0;
-      padding: 0;
-      border: 0;
-   }
-
-   .cotz-app .rtable td[colspan="3"] {
-      grid-column: span 3;
-   }
-
-   .cotz-app .rtable td[colspan="7"] {
-      grid-column: 1 / -1;
-   }
-
-   .cotz-app .rtable td.rt-nota {
-      grid-column: 1 / -1;
-   }
-
-   .cotz-app .rtable tbody tr[hidden] {
-      display: none;
-   }
-
-   .cotz-app .rtable thead tr {
-      padding: 0 16px 8px;
-      border-bottom: 1px solid var(--cz-line-3);
-      margin-bottom: 10px;
-   }
-
-   .cotz-app .rtable thead th {
-      padding: 0;
-      border: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-   }
-
-   /* Lados de todo el grupo. */
-   .cotz-app .rtable tbody tr {
-      border: 1px solid var(--cz-line-3);
-      border-top-width: 0;
-      border-bottom-width: 0;
-      /* L7: filas más bajas (12 → 8 px) para que entren más alternativas en pantalla. */
-      padding: 8px 16px 8px 54px;
-   }
-
-   /* Primera fila del grupo: tope redondeado + separación del grupo anterior. */
-   .cotz-app .rtable tbody tr:not(.detail) {
-      margin-top: 8px;
-      border-top-width: 1px;
-      border-radius: 12px 12px 0 0;
-      padding: 9px 16px;
-   }
-
-   .cotz-app .rtable tbody tr:not(.detail):first-child {
-      margin-top: 0;
-   }
-
-   /* Fila que también cierra el grupo: medio sin planes, medio de un plan, o cabecera
-       colapsada. */
-   .cotz-app .rtable tbody tr:not(.detail):not(.parent),
-   .cotz-app .rtable tbody tr.parent[aria-expanded="false"],
-   .cotz-app .rtable tbody tr.parent:has(+ tr:not(.detail)),
-   .cotz-app .rtable tbody tr.parent:last-child {
-      border-bottom-width: 1px;
-      border-radius: 12px;
-   }
-
-   /* Planes: separador superior + la última cierra el grupo. */
-   .cotz-app .rtable tbody tr.detail {
-      border-top: 1px solid var(--cz-line-3);
-      position: relative;
-   }
-
-   .cotz-app .rtable tbody tr.detail:has(+ tr:not(.detail)),
-   .cotz-app .rtable tbody tr.detail:last-child {
-      border-bottom-width: 1px;
-      border-radius: 0 0 12px 12px;
-   }
-
-   /* Las celdas no pintan fondo: lo pinta la fila (con sus esquinas redondeadas). */
-   .cotz-app .rtable tbody tr>td {
-      background: transparent !important;
-      box-shadow: none !important;
-   }
-
-   .cotz-app .rtable tbody tr:not(.detail) {
-      background: var(--cz-s2);
-   }
-
-   .cotz-app .rtable tbody tr:not(.detail):not(.parent) {
-      background: transparent;
-   }
-
-   .cotz-app .rtable tbody tr:not(.detail):not(.off):hover {
-      background: var(--cz-s3);
-   }
-
-   .cotz-app .rtable tbody tr:not(.detail):not(.parent):not(.off):hover {
-      background: var(--cz-s2);
-   }
-
-   .cotz-app .rtable tbody tr.detail:hover {
-      background: var(--cz-s2);
-   }
-
-   .cotz-app .rtable tbody tr.selected,
-   .cotz-app .rtable tbody tr.selected:hover {
-      background: var(--cz-sel);
-   }
-
-   /* Barra lateral de 3px del mockup: verde = más barata / elegida-y-más-barata;
-       de acento = elegida que no es la más barata. */
-   .cotz-app .rtable tbody tr.detail.cheap {
-      box-shadow: inset 3px 0 0 var(--cz-green-bar);
-   }
-
-   .cotz-app .rtable tbody tr.selected {
-      box-shadow: inset 3px 0 0 var(--cz-accent);
-   }
-
-   .cotz-app .rtable tbody tr.selected.cheap,
-   .cotz-app .rtable tbody tr.selected.best {
-      box-shadow: inset 3px 0 0 var(--cz-green-bar);
-   }
-
-   .cotz-app .rtable tbody tr.detail.cheap>td:first-child,
-   .cotz-app .rtable tbody tr.selected>td:first-child {
-      box-shadow: none !important;
-   }
-
-   /* Cabecera de grupo con sub-línea (cupo vs. solicitado): la segunda fila de la grilla
-       la ocupa la nota, alineada con el nombre del medio (16px de padding + 38px). */
-   .cotz-app .rtable tbody tr:has(> td.rt-nota) {
-      padding-bottom: 4px;
-   }
-
-   .cotz-app .rtable td.rt-nota {
-      padding: 0 0 6px 38px;
-   }
-
-   .cotz-app .rtable td.rt-accion {
-      width: auto;
-   }
-
-   .cotz-app .rtable .plan-medio {
-      padding-left: 0;
-   }
-}
-
-/* ============================================================================
-   Contenedores medianos (<78rem): la línea de producto se apila. El mockup la dibuja en una
-   sola fila con ~590px útiles; por debajo de ~78rem de contenedor la columna de Productos
-   queda en <520px y el nombre quedaba reducido a una rendija. Nombre + quitar arriba;
-   cantidad, descuento y precio debajo. Mismos nodos, sólo cambia el reflujo.
-   ========================================================================== */
-@container (max-width: 77.9375rem) {
-   .cotz-app .cart-row__main {
-      flex-wrap: wrap;
-      row-gap: 12px;
-   }
-
-   .cotz-app .cart-row__info {
-      flex: 1 1 calc(100% - 3rem);
-   }
-
-   .cotz-app .cart-row__quitar {
-      order: 1;
-   }
-
-   .cotz-app .cart-row__field {
-      order: 2;
-   }
-
-   .cotz-app .cart-row__precio {
-      order: 3;
-      margin-left: auto;
-      min-width: 0;
-   }
-}
-
-/* Franja de totales por debajo de ~84rem (laptops con la sidebar expandida): "Subtotal de productos"
-   es el rótulo más largo y con seis cortes iguales se recortaba con puntos suspensivos — el primer
-   segmento pesa un 30% más. En el ancho del mockup (≥84rem) los cortes siguen siendo iguales. */
-@container (max-width: 83.9375rem) {
-   .cotz-app .seg:first-child {
-      flex: 1.3 1 0;
-   }
-}
-
-/* Franja de totales entre 60 y 72rem: cinco datos + botón no entran en una fila sin recortar
-   los rótulos — el botón baja a una segunda fila, alineado a la derecha. */
-@container (min-width: 60rem) and (max-width: 71.9375rem) {
-   .cotz-app .totales-bar {
-      flex-wrap: wrap;
-      row-gap: 16px;
-   }
-
-   .cotz-app .totales-bar__stats {
-      flex: 1 1 100%;
-   }
-
-   .cotz-app .totales-bar__cta {
-      margin-left: auto;
-   }
-
-   .cotz-app .seg {
-      padding-inline: 16px;
-   }
-
-   .cotz-app .seg-label {
-      letter-spacing: .3px;
-   }
-}
-
-/* ============================================================================
-   Banda media (<60rem de contenedor: tablets y wizard embebido en 1024)
-   La grilla de 7 columnas del mockup necesita ~60rem para no encimar cifras (Total final
-   ≈ 85px, Acción ≥ 160px). Por debajo el comparador pasa a bloques compactos de dos
-   líneas (el mismo reflow que en mobile, con Recargo visible) y la franja de totales
-   se parte en dos filas. Sin scroll horizontal ni columnas recortadas.
-   ========================================================================== */
-@container (max-width: 59.9375rem) {
-   .cotz-app .totales-bar {
-      flex-wrap: wrap;
-      gap: 16px;
-   }
-
-   .cotz-app .totales-bar__stats {
-      flex: 1 1 100%;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-      gap: 14px 16px;
-   }
-
-   .cotz-app .seg,
-   .cotz-app .seg:first-child {
-      padding: 0;
-      border: 0;
-   }
-
-   .cotz-app .totales-bar__cta {
-      flex: 1 1 100%;
-   }
-
-   .cotz-app .totales-bar__cta .btn {
-      width: 100%;
-   }
-
-   /* Comparador: bloques compactos. Los <td> son los mismos que en desktop (mismo DOM,
-       mismos hooks): el click delegado en #cotizacion-resultados-tbody sigue
-       funcionando sin cambios de JS; sólo se reordena/oculta vía flexbox + nth-child.
-       Línea 1 = Medio/plan + Total; línea 2 = Plan/Cuota + Recargo + Estado + Acción.
-       En la banda angosta (<38rem) Recargo se oculta y queda en el drawer "Detalle del plan". */
-   .cotz-app .rtable thead {
-      display: none;
-   }
-
-   .cotz-app .rtable,
-   .cotz-app .rtable tbody {
-      display: block;
-      width: 100%;
-   }
-
-   .cotz-app .rtable tbody tr {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: .5rem;
-      row-gap: .15rem;
-      padding: .6rem .7rem;
-      border-bottom: 1px solid var(--cz-line-3);
-   }
-
-   /* El <tr> pasa a ser la caja visual de la fila (en desktop lo es cada <td>):
-       reubica los fondos de estado acá y neutraliza los que apuntan a <td>. */
-   .cotz-app .rtable tbody tr:not(.detail) {
-      background: var(--cz-s2);
-      border-top: 1px solid var(--cz-line-2);
-   }
-
-   .cotz-app .rtable tbody tr.best {
-      background: color-mix(in srgb, var(--pal-success-400) 7%, transparent);
-   }
-
-   .cotz-app .rtable tbody tr.detail {
-      background: transparent;
-      padding-left: 1rem;
-   }
-
-   .cotz-app .rtable tbody tr.detail.cheap {
-      box-shadow: inset 3px 0 0 var(--cz-green-bar);
-   }
-
-   /* El plan elegido gana al acento verde de "más barato". */
-   .cotz-app .rtable tbody tr.selected,
-   .cotz-app .rtable tbody tr.detail.selected {
-      background: var(--cz-sel);
-      box-shadow: inset 3px 0 0 var(--cz-accent);
-   }
-
-   .cotz-app .rtable tbody tr>td {
-      background: transparent !important;
-      box-shadow: none !important;
-   }
-
-   /* [hidden] (filas detail colapsadas por el toggle de grupo) debe seguir ocultando la
-       fila pese al display:flex de arriba. */
-   .cotz-app .rtable tbody tr[hidden] {
-      display: none;
-   }
-
-   .cotz-app .rtable td {
-      display: block;
-      padding: 0;
-      border: 0;
-      flex: 1 1 auto;
-      min-width: 0;
-   }
-
-   /* `.rt-accion { width: 1% }` es un truco de layout de TABLA: como flex-item ese 1%
-       se resuelve a ~4px y el botón desborda la fila. */
-   .cotz-app .rtable td.rt-accion {
-      width: auto;
-   }
-
-   /* Fila normal / parent (7 celdas: Medio, Total, Plan, Cuota, Recargo, Estado,
-       Acción). Línea 1 = Medio + Total (td1 crece con flex:1 y ya llena la línea, así
-       que td3 en adelante bajan solos a la línea 2 sin flex-basis:100%). */
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(1) {
-      order: 1;
-      flex: 1 1 auto;
-      min-width: 0;
-   }
-
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(2) {
-      order: 2;
-      flex: 0 0 auto;
-      margin-left: auto;
-      font-size: .9rem;
-   }
-
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(3) {
-      order: 3;
-      flex: 0 0 auto;
-      font-size: 12px;
-      color: var(--cz-text-3);
-   }
-
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(4) {
-      order: 4;
-      flex: 0 0 auto;
-      font-size: 12px;
-   }
-
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(5) {
-      order: 4;
-      flex: 0 0 auto;
-      font-size: 12px;
-   }
-
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(6) {
-      order: 5;
-      flex: 0 0 auto;
-      margin-left: auto;
-   }
-
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(7) {
-      order: 6;
-      flex: 0 0 auto;
-      width: auto;
-   }
-
-   /* La nota del medio (cupo/solicitado) ocupa su propia línea al final. */
-   .cotz-app .rtable tbody tr td.rt-nota {
-      order: 9;
-      flex: 1 1 100%;
-      padding-top: 2px;
-   }
-
-   /* Las filas hijas emiten la celda Estado vacía (el estado lo declara el padre): en el
-       reflow flex esa celda vacía se llevaría el margin-left:auto y empujaría "Elegir" a
-       una tercera línea propia — se oculta y el margen pasa a la celda de acción. */
-   .cotz-app .rtable tbody tr.detail td:nth-child(6) {
-      display: none;
-   }
-
-   .cotz-app .rtable tbody tr.detail td:nth-child(7) {
-      margin-left: auto;
-   }
-
-   /* Fila "off" (medio sin planes: Medio, Total, motivo(colspan 3), Estado, Acción — 5
-       celdas reales; también matchea la fila única "no hay medios disponibles"). */
-   .cotz-app .rtable tbody tr.off td:nth-child(1) {
-      order: 1;
-      flex: 1 1 auto;
-      min-width: 0;
-   }
-
-   .cotz-app .rtable tbody tr.off td:nth-child(2) {
-      order: 2;
-      flex: 0 0 auto;
-      margin-left: auto;
-   }
-
-   .cotz-app .rtable tbody tr.off td:nth-child(3) {
-      order: 3;
-      flex-basis: 100%;
-   }
-
-   .cotz-app .rtable tbody tr.off td:nth-child(4) {
-      order: 4;
-      flex: 0 0 auto;
-   }
-
-   .cotz-app .rtable tbody tr.off td:nth-child(5) {
-      order: 5;
-      flex: 0 0 auto;
-      margin-left: auto;
-   }
-
-   .cotz-app .rtable .plan-medio {
-      padding-left: .9rem;
-   }
-
-   /* La celda "Plan" repite el nombre de la primera columna ("3 cuotas" ya está en
-       "Visa · 3 cuotas"); la celda de cuota gana su etiqueta porque el <thead> está
-       oculto, y se retira cuando no hay cuotas (1 pago). */
-   .cotz-app .rtable tbody tr.detail td.rt-plan {
-      display: none;
-   }
-
-   .cotz-app .rtable tbody tr td.rt-cuota {
-      order: 4;
-      flex: 0 0 auto;
-      font-size: 12px;
-   }
-
-   .cotz-app .rtable tbody tr td.rt-cuota.is-empty {
-      display: none;
-   }
-
-   .cotz-app .rtable tbody tr td.rt-cuota:not(.is-empty)::before {
-      content: "Cuota ";
-      color: var(--cz-text-4);
-      font-weight: 500;
-   }
-
-   /* Fila de plan con cuotas: línea 1 = nombre + total, línea 2 = cuota + Elegir. */
-   .cotz-app .rtable tbody tr.detail:not(:has(td.rt-cuota.is-empty)) td:nth-child(1) {
-      flex: 1 1 calc(100% - 8.5rem);
-   }
-
-   /* Fila padre: el "—" de cuota y el botón "Ver planes" no aportan (el chevron y la
-       fila entera ya expanden/colapsan). */
-   .cotz-app .rtable tbody tr.parent td:nth-child(4),
-   .cotz-app .rtable tbody tr.parent td.rt-accion {
-      display: none;
-   }
-
-   /* Textos secundarios generados por JS con text-[10px]: 12px es el mínimo legible. */
-   .cotz-app .rtable [class*="text-[10px]"] {
-      font-size: 12px;
-   }
-}
-
-/* ============================================================================
-   Banda angosta (<38rem de contenedor: mobile real 390/360px y tablets angostas)
-   ========================================================================== */
-@container (max-width: 37.9375rem) {
-   .cotz-standalone .cotz-app {
-      padding: 12px 12px 24px;
-   }
-
-   /* L7: la barra superior se apilaba en cinco renglones (título, nota, estado, aviso y «Ver guardadas»).
-       Ahora: ícono, título, estado y guardadas en una fila; la nota y el aviso debajo, a todo el ancho. */
-   .cotz-app .cotz-topbar {
-      row-gap: 8px;
-   }
-
-   .cotz-app .cotz-topbar__hint {
-      order: 2;
-      flex: 1 1 100%;
-   }
-
-   .cotz-app .cotz-topbar #cotizacion-feedback:not(.hidden) {
-      order: 3;
-      flex: 1 1 100%;
-   }
-
-   .cotz-app .cotz-topbar .cotz-topbar__guardadas {
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      justify-content: center;
-   }
-
-   .cotz-app .cotz-topbar__guardadas-texto {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-   }
-
-   .cotz-app .workspace {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 16px;
-   }
-
-   .cotz-app .workspace>[data-zone] {
-      flex: 0 0 auto;
-   }
-
-   .cotz-app .panel {
-      padding: 16px;
-   }
-
-   .cotz-app .col {
-      gap: 16px;
-   }
-
-   /* Totales + Simular: barra que acompaña el scroll (pegada abajo hasta que el flujo
-       natural la alcanza). Compacta: sólo el segmento de acento (Total a cobrar) + el
-       botón — Subtotal y Descuento siguen visibles en Productos y en los propios campos. */
-   .cotz-app .workspace>[data-zone="totales"] {
-      position: sticky;
-      bottom: 0.5rem;
-      z-index: 25;
-   }
-
-   .cotz-app .totales-bar {
-      flex-wrap: nowrap;
-      padding: 8px 9px 8px 14px;
-      gap: 12px;
-      box-shadow: 0 10px 28px color-mix(in srgb, var(--pal-black) 60%, transparent), 0 0 0 1px color-mix(in srgb, var(--pal-black) 40%, transparent);
-   }
-
-   .cotz-app .totales-bar__stats {
-      display: block;
-      flex: 1 1 auto;
-   }
-
-   .cotz-app .totales-bar__stats>.seg:not(.seg-accent) {
-      display: none;
-   }
-
-   .cotz-app .totales-bar__stats>.seg {
-      padding: 0;
-      border: 0;
-   }
-
-   .cotz-app .totales-bar__stats .seg-value {
-      font-size: 1.05rem;
-   }
-
-   .cotz-app .totales-bar__cta {
-      flex: 0 0 auto;
-      margin-left: auto;
-   }
-
-   .cotz-app .totales-bar__cta .btn {
-      width: auto;
-      min-width: 0;
-      height: 44px;
-      padding-inline: .8rem;
-   }
-
-   /* §27: acciones del cierre a ancho completo. */
-   .cotz-app .seleccion-bar {
-      padding: 14px 16px;
-   }
-
-   .cotz-app .seleccion-acciones {
-      margin-left: 0;
-      flex: 1 1 100%;
-   }
-
-   .cotz-app .seleccion-acciones .btn {
-      flex: 1 1 100%;
-   }
-
-   .cotz-app .medios-filtro__body {
-      max-width: 15rem;
-   }
-
-   /* Condiciones: Descuento %/$ y Anticipo/Válida hasta van de a dos (cada mitad queda
-       en ~135px, alcanza para un importe o una fecha corta). */
-   .cotz-app .cond-pair {
-      display: flex;
-      gap: 8px;
-   }
-
-   .cotz-app .cond-pair__a,
-   .cotz-app .cond-pair__b {
-      flex: 1 1 0;
-      min-width: 0;
-   }
-
-   .cotz-app .cond-grid__full {
-      grid-column: 1 / -1;
-   }
-
-   .cotz-app .cond-pair .label {
-      letter-spacing: 0;
-      white-space: nowrap;
-   }
-
-   .cotz-app .cond-pair--anticipo .cond-pair__a {
-      flex: 0 0 40%;
-   }
-
-   /* Campos a 16px: iOS Safari no hace zoom al enfocar. */
-   .cotz-app :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
-      font-size: 1rem !important;
-   }
-
-   /* Producto agregado: nombre en su propia línea; cantidad, descuento y precio debajo. */
-   .cotz-app .cart-row {
-      padding: 14px;
-   }
-
-   .cotz-app .cart-row__main {
-      flex-wrap: wrap;
-      gap: 12px;
-   }
-
-   .cotz-app .cart-row__info {
-      flex: 1 1 calc(100% - 3.5rem);
-   }
-
-   .cotz-app .cart-row__quitar {
-      width: 2.5rem;
-      height: 2.5rem;
-      margin: -0.5rem -0.5rem 0 0;
-      order: 1;
-   }
-
-   .cotz-app .cart-row__precio {
-      flex: 1 1 100%;
-      order: 3;
-      text-align: left;
-      min-width: 0;
-      font-size: 0.9375rem;
-   }
-
-   .cotz-app .cart-row__field {
-      order: 2;
-   }
-
-   .cotz-app .qty-step button {
-      width: 2.5rem;
-      height: 2.5rem;
-      font-size: 1.1rem;
-   }
-
-   .cotz-app .qty-step input {
-      width: 2.75rem !important;
-      font-size: 1rem !important;
-   }
-
-   .cotz-app input.mini[type="number"] {
-      width: 4.5rem !important;
-      min-height: 2.5rem !important;
-      padding: 0.4rem 0.6rem !important;
-      font-size: 1rem !important;
-   }
-
-   .cotz-app .dto-toggle button {
-      padding: 0.55rem 0.8rem;
-      font-size: 0.875rem;
-   }
-
-   .cotz-app .cart-row__label {
-      font-size: 12px;
-   }
-
-   /* Banda angosta: Recargo se oculta en la tabla (queda en el drawer "Detalle del plan"). */
-   .cotz-app .rtable tbody tr:not(.off) td:nth-child(5) {
-      display: none;
-   }
-}
-
-/* Textos secundarios con text-[10px]/[11px] (marcado y JS): 12px es el mínimo legible del ERP. */
-.cotz-app [class*="text-[10px]"],
-.cotz-app [class*="text-[10.5px]"],
-.cotz-app [class*="text-[11px]"],
-.cotz-app [class*="text-[11.5px]"] {
-   font-size: var(--erp-fs-min, 0.75rem);
-}
-
-/* Standalone: la barra global ya titula la pantalla ("Cotización"); el h2 queda sólo para lectores
-   de pantalla. Embebido en Venta/Create sigue visible como título del paso. */
-.cotz-standalone .cotz-topbar__title {
-   position: absolute;
-   width: 1px;
-   height: 1px;
-   margin: -1px;
-   padding: 0;
-   overflow: hidden;
-   clip: rect(0, 0, 0, 0);
-   white-space: nowrap;
-   border: 0;
-}
-
-.cotz-app .totales-bar[aria-busy="true"] .totales-bar__stats {
-   opacity: .6;
-   transition: opacity .15s;
-}
-
-/* Resultados vigentes mientras se recalcula: se atenúan (no se ocultan) para no leer
-   cifras viejas como definitivas; la pointer-events evita elegir una opción a mitad de cálculo. */
-.cotz-app #cotizacion-resultados[aria-busy="true"] {
-   opacity: .55;
-   pointer-events: none;
-   transition: opacity .15s;
-}
-
-/* Orden de medios arrastrable */
-.cotz-app [data-orden-medio] {
-   cursor: grab;
-}
-
-.cotz-app .orden-handle {
-   font-size: 18px;
-   color: var(--cz-text-4);
-   margin-right: 4px;
-   vertical-align: middle;
-   opacity: .55;
-   cursor: grab;
-   border-radius: 4px;
-}
-
-.cotz-app [data-orden-medio]:hover .orden-handle,
-.cotz-app .orden-handle:focus-visible {
-   opacity: 1;
-}
-
-.cotz-app .orden-arrastrando {
-   opacity: .45;
-}
-
-.cotz-app .orden-over-antes>td {
-   box-shadow: inset 0 2px 0 0 var(--pal-accent-400, #7dd3a8);
-}
-
-.cotz-app .orden-over-despues>td {
-   box-shadow: inset 0 -2px 0 0 var(--pal-accent-400, #7dd3a8);
+.cotz-modal [data-moneda-cobro] label:has(input[type="radio"]) {
+    min-height: var(--erp-control-principal);
+    font-size: var(--erp-fs-lectura);
 }
