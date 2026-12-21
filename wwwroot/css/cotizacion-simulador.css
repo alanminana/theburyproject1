@@ -10,8 +10,6 @@ body:has(.cotz-pantalla) #main-content {
     display: flex;
     flex-direction: column;
     padding-block-start: .75rem;
-    /* El layout reserva 6rem al pie en el propio atributo style; acá la barra va pegada al borde. */
-    padding-block-end: 0 !important;
     /* Lo que recibe el foco no queda detrás de la barra. */
     scroll-padding-block: 1rem 9rem;
 }
@@ -730,13 +728,6 @@ body:has(.cotz-pantalla) #main-content {
 /* Se puede pulsar en 40 px sin agrandar la barra. */
 #cotizacion-desglose > summary {
     margin-block: -.5rem;
-}
-
-/* El botón flotante de reportes (más de 1400 px) no tapa «Cobrar ahora». */
-@media (width > 1400px) {
-    body:has(.floating-ticket-action) .cotz-app > .erp-barra-accion {
-        padding-inline-end: 5rem;
-    }
 }
 
 #cotizacion-seleccion-resumen {

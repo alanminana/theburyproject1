@@ -63,6 +63,22 @@ module.exports = [
   fija('Plantillas de contrato: listado', '/PlantillaContratoCredito', { sinControles: true }),
   // NO VALIDADO: /PlantillaContratoCredito/Create exige configuracion.update, que el rol Administrador no tiene (solo SuperAdmin);
   // el arnés no inicia sesion como SuperAdmin. Con administrador responde AccessDenied: no es evidencia del formulario.
-  fija('Venta: alta con crédito embebido (venta-credito-embebido, configurar-venta-credito)', '/Venta/Create'),
+  fija('Venta: nueva venta (cotizacion-simulador)', '/Venta/Create'),
+  {
+    // Completar una venta: se llega desde el detalle de una que todavía se puede editar.
+    nombre: 'Sin escenario previo: Venta: completar, con crédito embebido (venta-credito-embebido, configurar-venta-credito)',
+    async fn(E, page) {
+      await E.ir(page, '/Venta');
+      const ventas = [...new Set(await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => /\/Venta\/Details\/\d+$/i.test(h || ''))))].slice(0, 20);
+      let ruta = null;
+      for (const v of ventas) { ruta = await primerEnlace(E, page, v, /\/Venta\/Edit\/\d+/i); if (ruta) break; }
+      E.check('alguna venta de los datos del stack se puede completar', !!ruta, ruta || `ninguna en ${ventas.length} ventas`);
+      if (!ruta) return;
+      const r = await E.ir(page, ruta);
+      E.check(`${ruta}: responde 200`, r && r.status() === 200, r && r.status());
+      const res = await barrer(E, page, ruta, { porFirma: 2, max: 40 });
+      E.check(`${ruta}: hay controles dinámicos para accionar`, res.firmas > 0, res.firmas);
+    },
+  },
   fija('Catálogo: movimientos de inventario (movimientos-inventario-modal)', '/Catalogo?tab=movimientos'),
 ];

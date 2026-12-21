@@ -478,7 +478,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
         var medio = BuscarMedio(configuracion, TipoPago.MercadoPago);
         if (medio == null)
         {
-            advertencias.Add("MercadoPago pendiente de mapeo en configuración de pagos.");
+            advertencias.Add("Mercado Pago no está configurado.");
             return;
         }
 

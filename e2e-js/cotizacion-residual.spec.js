@@ -344,6 +344,32 @@ test('el total a cobrar es el del servidor: el envío no se suma otra vez', asyn
     expect(h.errores).toEqual([]);
 });
 
+test('la forma de pago elegida se conserva al cambiar la venta; si deja de ofrecerse, vuelve la más barata', async ({ page }) => {
+    let conCredito = true;
+    const h = await montarCotizador(page, {
+        aptitud: aptitud(VENTA_DISPONIBLE), extraHtml: ENTREGA,
+        simular: () => ({ ...SIMULACION, opcionesPago: conCredito ? SIMULACION.opcionesPago : SIMULACION.opcionesPago.slice(0, 1) }),
+    });
+    const elegida = page.locator('#cotizacion-seleccion-resumen');
+    const total = page.locator('#cotizacion-seleccion-total-a-cobrar');
+    await expect(elegida).toContainText('Efectivo');
+    await verMasPlanes(page);
+    await planesCredito(page).getByRole('button', { name: /^Elegir/ }).first().click();
+    await expect(elegida).toContainText('6 cuotas');
+
+    await page.getByRole('radio', { name: 'Envío' }).check();
+    await page.getByLabel('Tipo de envío').selectOption('1');
+    await expect(total).toHaveText('—');
+    await expect(elegida).toContainText('6 cuotas');
+    await expect(total).toHaveText(/130\.000,00$/);
+
+    conCredito = false;
+    await page.getByLabel('Tipo de envío').selectOption('');
+    await expect(elegida).toContainText('Efectivo');
+    await expect(total).toHaveText(/100\.000,00$/);
+    expect(h.errores).toEqual([]);
+});
+
 // ---------------------------------------------------------------- fechas sugeridas en hora comercial
 // Facturar al confirmar: mínimo del modal real (_FacturaCamposEmision usa data-fecha="hoy"; el JS lee los campos por id).
 const MODAL_FACTURAR = `<input type="checkbox" id="cotizacion-facturar">

@@ -350,8 +350,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             bloqueos.Add(new CotizacionMiVentaBloqueo
             {
                 Codigo = "presupuesto_usd",
-                Mensaje = "Un presupuesto en dólares no se confirma desde el cotizador: continuá con el asistente y confirmá y facturá desde la venta.",
-                AccionSugerida = "Continuar con wizard"
+                Mensaje = "Un presupuesto en dólares se cobra y se factura desde la venta.",
+                AccionSugerida = "Completar después"
             });
 
         var clienteId = request.ClienteIdOverride ?? cotizacion.ClienteId;
@@ -368,7 +368,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         // ambigüedad de negocio: es una regla real ya existente, se reporta tal cual es.
         if (esCreditoPersonal)
         {
-            var mensaje = "Para finalizar este Crédito personal falta completar su configuración de plan. Ese paso sólo está disponible en el wizard tradicional.";
+            var mensaje = "El crédito personal se completa en la venta: plan, primera cuota y contrato.";
 
             // §7 del pedido: NO bloquea más de lo que ya bloquea arriba (Crédito personal
             // nunca puede confirmarse en un paso, ver comentario de más arriba) — sólo
@@ -393,7 +393,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             {
                 Codigo = "credito_personal_requiere_wizard",
                 Mensaje = mensaje,
-                AccionSugerida = "Continuar con wizard"
+                AccionSugerida = "Completar después"
             });
         }
 
@@ -1087,7 +1087,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         TipoPago tipoPago,
         CancellationToken cancellationToken)
     {
-        const string avisoWizard = "No se pudo completar automáticamente la tarjeta y el plan de pago de la cotización. Completá los datos de tarjeta en el wizard antes de confirmar.";
+        const string avisoWizard = "No se pudo completar automáticamente la tarjeta y el plan de pago de la cotización. Completá los datos de tarjeta en la venta antes de confirmar.";
 
         if (tipoPago == TipoPago.MercadoPago)
             return await AplicarDatosMercadoPagoDesdeCotizacionAsync(venta, cotizacion, avisoWizard, cancellationToken);

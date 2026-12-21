@@ -11,7 +11,7 @@
   "confirm-modal-dialog.spec.js": 13,
   "confirmaciones-declarativas.spec.js": 18,
   "contratos-ui.spec.js": 18,
-  "cotizacion-residual.spec.js": 8,
+  "cotizacion-residual.spec.js": 9,
   "cotizacion-t3.spec.js": 17,
   "credito-cuotas-enteras.spec.js": 5,
   "credito-detalle-cuota-angosto.spec.js": 4,

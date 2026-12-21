@@ -445,6 +445,18 @@ details.erp-seccion[open] > summary::before {
     gap: .5rem;
 }
 
+/* El layout reserva 6rem al pie en el atributo style de #main-content; con la barra pegada al borde no hacen falta. El botón
+   flotante de reportes (más de 1400 px) no tapa su acción principal. */
+#main-content:has(.erp-barra-accion) {
+    padding-block-end: 0 !important;
+}
+
+@media (width > 1400px) {
+    body:has(.floating-ticket-action) .erp-barra-accion {
+        padding-inline-end: 5rem;
+    }
+}
+
 @media (width < 640px) {
     .erp-barra-accion {
         padding-inline: 1rem;
@@ -472,6 +484,8 @@ details.erp-seccion[open] > summary::before {
     border-radius: 1rem;
     box-shadow: 0 24px 64px color-mix(in srgb, var(--pal-black) 55%, transparent);
     overscroll-behavior: contain;
+    /* El pie queda fijo: el campo con foco no se esconde detrás. */
+    scroll-padding-block-end: 6rem;
 }
 
 .erp-dialogo::backdrop {

@@ -45,6 +45,8 @@
         opcionSeleccionada: null,
         // Fila elegida completa (opcion + plan): la barra necesita nombre, cuotas y total, no sólo las claves de opcionSeleccionada.
         seleccionRow: null,
+        // La que eligió el operador: se conserva al recalcular. Sin elección propia, se propone la recomendada o la más barata.
+        elegidaKey: null,
         planAbiertoKey: null,
         // VENTA-COTIZACION-EXCEPCION-01: plan de crédito personal con una excepción documental pedida: { key, medioPago, plan,
         // cantidadCuotas, motivo }. Nunca es una selección válida: la autoriza el servidor al crear la venta. Cualquier cambio de
@@ -2213,8 +2215,9 @@
             }
             state.ordenEnTabla = groups.map(g => String(g.medioPago));
 
-            // Se conserva la elección vigente; si no, la recomendada o la más barata. Con una excepción pedida no se elige otra.
-            const vigente = state.seleccionRow && rows.find(r => r.plan && optionKey(r) === optionKey(state.seleccionRow) && !bloqueada(r));
+            // Se conserva lo que eligió el operador; si no eligió o ya no se ofrece, la recomendada o la más barata. Con una excepción
+            // pedida no se elige otra.
+            const vigente = state.elegidaKey && rows.find(r => r.plan && optionKey(r) === state.elegidaKey && !bloqueada(r));
             const elegida = state.excepcion ? null : (vigente
                 || rows.find(r => r.plan?.recomendado && !bloqueada(r))
                 || rows.find(r => r.plan && optionKey(r) === bestKey)
@@ -2245,6 +2248,7 @@
         resetExcepcion();
         state.opcionSeleccionada = toSeleccion(row);
         state.seleccionRow = row;
+        state.elegidaKey = optionKey(row);
         texto(els.pagosError, '');
         updateSelectedRowHighlight(optionKey(row));
         renderSeleccionBar();
@@ -2560,6 +2564,7 @@
         };
         state.opcionSeleccionada = null;
         state.seleccionRow = null;
+        state.elegidaKey = null;
         window.closeModal?.('modal-plan');
         refrescarTablaPorAptitud();
     }
