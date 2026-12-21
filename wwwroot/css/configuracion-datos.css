@@ -1,0 +1,36 @@
+/* Configuración → Datos y documentos: Datos de cliente, Prefijos y las pantallas de configuración de Documentos. Lo común está
+   en configuracion-general.css y erp-legible.css; colores solo desde palette.css. */
+
+/* ── Datos de cliente ── */
+.cliente-plazo {
+    margin-top: .75rem;
+}
+
+.cliente-resumen {
+    display: flex;
+    align-items: flex-start;
+    gap: .625rem;
+    margin-top: 1rem;
+    padding: .875rem 1rem;
+    background: var(--pal-neutral-850);
+    border-inline-start: 4px solid var(--erp-primary);
+    border-radius: .5rem;
+}
+
+.cliente-resumen[data-estado="apagado"] {
+    border-inline-start-color: var(--pal-neutral-600);
+}
+
+/* ── Prefijos ── */
+.cfg-grupos { display: grid; gap: 1rem; }
+@container (min-width: 42rem) {
+    .cfg-grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.cfg-grupo { margin: 0; }
+.cfg-prefijo { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gap: .25rem .75rem; align-items: center; padding: .65rem 0; border-top: 1px solid var(--pal-neutral-800); }
+.cfg-prefijo:first-of-type { border-top: 0; }
+.cfg-prefijo label { margin: 0; color: var(--pal-neutral-100); font-size: .875rem; font-weight: 600; }
+.cfg-prefijo .input-erp { font-family: ui-monospace, monospace; text-transform: uppercase; }
+.cfg-prefijo__meta { display: block; margin-top: .2rem; color: var(--pal-neutral-400); font-size: .75rem; font-weight: 400; overflow-wrap: anywhere; }
+.cfg-prefijo__meta output { font-family: ui-monospace, monospace; color: var(--pal-neutral-200); }
+.cfg-prefijo .cfg-error { grid-column: 1 / -1; }

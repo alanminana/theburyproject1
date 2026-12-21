@@ -164,7 +164,7 @@ public sealed class ConfiguracionPagoControllerTests
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal(nameof(ConfiguracionPagoController.MediosPago), redirect.ActionName);
         Assert.True(adminService.CrearPlanInvocado);
-        Assert.Equal("Plan global creado correctamente.", controller.TempData["Success"]);
+        Assert.Equal("Plan creado correctamente.", controller.TempData["Success"]);
     }
 
     [Fact]

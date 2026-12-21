@@ -1,0 +1,36 @@
+/* Configuración → Ventas y cobros: Medios de pago, Envíos y armados y Rentabilidad. Lo común está en
+   configuracion-general.css y erp-legible.css; colores solo desde palette.css. */
+
+/* ── Rentabilidad: campos y escala de clasificación ── */
+.cfg-pareja { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem 1.25rem; }
+.cfg-escala { display: block; width: 100%; height: 1rem; border-radius: .5rem; overflow: hidden; background: var(--pal-neutral-800); }
+.cfg-escala__bajo, .cfg-punto--bajo { fill: var(--pal-danger-500); background: var(--pal-danger-500); }
+.cfg-escala__medio, .cfg-punto--medio { fill: var(--pal-neutral-600); background: var(--pal-neutral-600); }
+.cfg-escala__alto, .cfg-punto--alto { fill: var(--pal-success-500); background: var(--pal-success-500); }
+.cfg-escala-ejes { display: flex; justify-content: space-between; margin-top: .25rem; color: var(--pal-neutral-400); font-size: .75rem; }
+.cfg-leyenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin: .9rem 0 0; padding: 0; list-style: none; }
+.cfg-leyenda[hidden] { display: none; }
+.cfg-leyenda li { padding: .7rem .8rem; border: 1px solid var(--pal-neutral-800); border-radius: .625rem; background: var(--pal-neutral-900); color: var(--pal-neutral-400); font-size: .75rem; line-height: 1.45; }
+.cfg-leyenda strong { display: flex; align-items: center; gap: .4rem; margin-bottom: .2rem; color: var(--pal-neutral-100); font-size: .8125rem; }
+.cfg-punto { width: .6rem; height: .6rem; border-radius: 999px; }
+
+/* ── Envíos y armados ── */
+.cfg-sv-head, .cfg-sv { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem 10.5rem 6rem; gap: .35rem 1rem; align-items: center; }
+.cfg-sv-head { padding: 1rem 0 .35rem; color: var(--pal-neutral-400); font-size: .75rem; font-weight: 700; }
+.cfg-sv { padding: .7rem 0; border-top: 1px solid var(--pal-neutral-800); }
+.cfg-sv__nombre { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--pal-neutral-100); font-size: .9rem; font-weight: 600; }
+.cfg-sv__nombre .badge-erp { white-space: nowrap; }
+.cfg-sv__importe { align-self: start; min-width: 0; }
+.cfg-sv__importe > .cfg-label { display: none; }
+.cfg-sv .input-erp { font-variant-numeric: tabular-nums; }
+.cfg-sv__ref { margin: .3rem 0 0; color: var(--pal-neutral-400); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.cfg-sv:has(.cfg-interruptor input:not(:checked)) .cfg-sv__nombre { color: var(--pal-neutral-400); }
+.cfg-inactivo { display: none; }
+.cfg-sv:has(.cfg-interruptor input:not(:checked)) .cfg-inactivo { display: inline-flex; }
+@container (max-width: 40rem) {
+    .cfg-sv-head { display: none; }
+    .cfg-sv { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .9rem 0; }
+    .cfg-sv__nombre { grid-column: 1; grid-row: 1; }
+    .cfg-sv > .cfg-interruptor { grid-column: 2; grid-row: 1; justify-self: end; }
+    .cfg-sv__importe > .cfg-label { display: block; font-size: .75rem; }
+}

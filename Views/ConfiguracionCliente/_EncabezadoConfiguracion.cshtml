@@ -1,25 +1,46 @@
-@* Encabezado común de las pantallas de Configuración general. Recibe "ConfigPagoTab" y "CfgSubtitulo" en ViewData.
-   Con "CfgSinExito" la pantalla muestra su propio resultado. *@
-<header class="cfgpago-head">
-    <h1 class="cfgpago-title">Configuración</h1>
-    <p class="cfgpago-sub">@ViewData["CfgSubtitulo"]</p>
-    <div class="cfgpago-tabs-slot">
-        <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" />
+@* Encabezado común de Configuración. La vista define en ViewData, antes de incluirlo:
+     "ConfigPagoTab"   clave de la sección (NavegacionConfiguracion)
+     "Seccion"         título visible (h1)
+     "CfgSubtitulo"    opcional: una frase, solo si dice algo que la pantalla no muestra
+     "CfgAcciones"     opcional: parcial con la acción principal, a la derecha del título
+     "CfgSoloLectura"  true si el usuario puede ver la sección pero no cambiarla
+     "CfgSinExito"     no null si la pantalla muestra su propio resultado *@
+<partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" />
+
+<header class="erp-encabezado">
+    <div class="cfg-encabezado__texto">
+        <h1 class="erp-encabezado__titulo">@ViewData["Seccion"]</h1>
+        @if (ViewData["CfgSubtitulo"] is string subtitulo)
+        {
+            <p class="cfg-subtitulo">@subtitulo</p>
+        }
     </div>
+    @if (ViewData["CfgAcciones"] is string acciones)
+    {
+        <div class="erp-encabezado__acciones"><partial name="@acciones" /></div>
+    }
 </header>
 
-@if (ViewData["CfgSinExito"] == null && TempData["Success"] != null)
+@if (ViewData["CfgSinExito"] == null && TempData["Success"] is string exito)
 {
-    <div class="alert-erp alert-erp-success cfg-aviso" role="status">
+    <div class="alert-erp alert-erp-success" role="status">
         <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-        <span>@TempData["Success"]</span>
+        <span>@exito</span>
     </div>
 }
 
-@if (TempData["Error"] != null)
+@if (TempData["Error"] is string error)
 {
-    <div class="alert-erp alert-erp-error cfg-aviso" role="alert">
+    <div class="alert-erp alert-erp-error" role="alert">
         <span class="material-symbols-outlined" aria-hidden="true">error</span>
-        <span>@TempData["Error"]</span>
+        <span>@error</span>
+    </div>
+}
+
+@if (ViewData["CfgSoloLectura"] is true)
+{
+    <div class="alert-erp alert-erp-info">
+        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+        <span>Solo lectura: tu rol no permite cambiar esta configuración.</span>
     </div>
 }

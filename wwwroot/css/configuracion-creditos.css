@@ -1,0 +1,19 @@
+/* Configuración → Créditos y mora: Crédito personal, Mora y Recálculo de puntajes. Lo común está en
+   configuracion-general.css y erp-legible.css; colores solo desde palette.css. */
+
+/* ── Recálculo de puntajes ── */
+.cfg-pasos { display: grid; gap: 1rem; margin: 1.1rem 0 0; padding: 0; list-style: none; }
+@container (min-width: 40rem) {
+    .cfg-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cfg-paso { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; border: 1px solid var(--pal-neutral-800); border-radius: .75rem; background: var(--pal-neutral-900); }
+.cfg-paso--escribe { border-color: color-mix(in srgb, var(--pal-warning-500) 45%, transparent); }
+.cfg-paso h3 { margin: 0; color: var(--pal-white); font-size: .9375rem; font-weight: 800; }
+.cfg-paso p { margin: 0; color: var(--pal-neutral-400); font-size: .8125rem; line-height: 1.5; }
+.cfg-paso form { margin-top: auto; }
+.cfg-paso button { width: 100%; padding-inline: .5rem; font-size: .8125rem; }
+.cfg-paso button:disabled { opacity: .55; cursor: progress; }
+.cfg-ocupado { margin: .75rem 0 0; color: var(--pal-neutral-200); font-size: .8125rem; font-weight: 600; }
+.cfg-ocupado:empty { display: none; }
+.cfg-resultado { display: flex; align-items: flex-start; gap: .75rem; margin-bottom: 1rem; }
+.cfg-ids { margin: .35rem 0 0; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
