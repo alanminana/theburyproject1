@@ -202,6 +202,9 @@
             if (nota?.textContent && panelNota && !panelNota.classList.contains('hidden') && !nota.classList.contains('hidden') && lista.length === 0) {
                 lista.push({ campo: document.getElementById('select-nota-credito'), mensaje: nota.textContent, suelto: true });
             }
+            // Cobro en dólares billete: moneda-cobro.js ya dice al lado del campo qué falta; sin eso no se puede confirmar.
+            const dolares = window.MonedaCobro?.leer?.(root.querySelector('[data-moneda-cobro]'));
+            if (dolares?.error) lista.push({ campo: root.querySelector('[data-moneda-cobro-usd]'), mensaje: dolares.error, suelto: true });
             const credito = faltaDelCredito();
             if (credito) lista.push({ ...credito, suelto: true });
             return lista;
@@ -464,7 +467,11 @@
     });
 
     // Corregir un campo borra su aviso; y cualquier cambio puede completar o descompletar un paso.
-    ventaForm.addEventListener('input', (event) => limpiarCampo(event.target));
+    ventaForm.addEventListener('input', (event) => {
+        limpiarCampo(event.target);
+        // Las casillas y opciones avisan con «change», que llega después: recalcular acá pisaría lo que se acaba de tildar.
+        if (!event.target.matches('[type="checkbox"], [type="radio"]')) refreshStepGating();
+    });
     ventaForm.addEventListener('change', (event) => {
         limpiarCampo(event.target);
         refreshEntrega();

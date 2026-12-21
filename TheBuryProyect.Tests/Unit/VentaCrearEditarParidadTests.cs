@@ -236,7 +236,9 @@ public class VentaCrearEditarParidadTests
         Assert.Matches("id=\"btn-guardar-sin-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"[^>]*>Guardar sin confirmar</button>", partial);
         Assert.Matches("else if \\(esEdicion\\)\\s*\\{\\s*<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"[^>]*>Guardar cambios</button>", partial);
         // Alta devuelta con errores.
-        Assert.Contains("@(esCotizacion ? \"Guardar cotización\" : \"Guardar venta\")", partial);
+        Assert.Matches("name=\"accionConfirmacion\" value=\"confirmar\"[^>]*>Guardar venta</button>", partial);
+        // El estado Cotizacion se muestra «Presupuesto» (VentaEstadoUi) y «Cotizaciones» es otra pantalla: acá siempre es una venta.
+        Assert.Contains("esEdicion ? \"Completar venta\" : \"Nueva venta\"", partial);
     }
 
     [Fact]

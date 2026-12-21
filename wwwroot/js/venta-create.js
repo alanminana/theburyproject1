@@ -413,6 +413,8 @@
         else if (tipo === TIPO_PAGO.MercadoPago && plan) partes = [formatearEtiquetaPlan(plan)];
         else if (tipo === TIPO_PAGO.Cheque && texto('#txt-num-cheque')) partes = [`N.º ${texto('#txt-num-cheque')}`, texto('#txt-banco-cheque'), texto('#txt-titular-cheque')];
         else if (tipo === TIPO_PAGO.NotaCredito) partes = [elegida(selectNotaCredito)];
+        // Efectivo con dólares billete: la cuenta (equivalente y vuelto, o resto en pesos) la escribe moneda-cobro.js.
+        else if (window.MonedaCobro?.leer?.($('[data-moneda-cobro]'))?.montoUsd) partes = [$('[data-moneda-cobro-calculo]')?.textContent.trim()];
         return partes.filter(Boolean).join(' · ');
     }
 
@@ -1177,6 +1179,7 @@
                 if (productoUnidadError) productoUnidadError.textContent = requiereNumeroSerie
                     ? 'Elegí qué unidad se lleva.'
                     : 'Elegí una unidad o cambiá a «Stock común».';
+                selectProductoUnidad?.focus();
             }
             if (productoUnidadError) show(productoUnidadError);
             return;
@@ -1674,6 +1677,18 @@
         }));
     }
 
+    // D-06: se aceptaron los precios vigentes. El servidor los usa igual al guardar; acá solo se actualiza lo que se ve.
+    document.addEventListener('venta:importes-aceptados', (e) => {
+        (e.detail?.cambios || []).filter((c) => c.concepto === 'Precio del producto').forEach((c) => {
+            detalles.filter((d) => d.nombre === c.detalle).forEach((d) => {
+                d[d.precioBaseArs != null ? 'precioBaseArs' : 'precioUnitario'] = Number(c.nuevo);
+                d.subtotal = calcularSubtotalLinea(d.precioUnitario, d.cantidad, d.descuento);
+            });
+        });
+        renderDetalles();
+        recalcularTotales();
+    });
+
     // Cada recálculo dispara un POST; si dos se solapan (p. ej. al cargar la página el init y el evento
     // de envío), sólo la respuesta del último pedido puede pintar: una anterior llegaría tarde y pisaría
     // el resultado correcto con totales desactualizados.
@@ -1795,7 +1810,7 @@
         const usd = Number.isFinite(detalle.precioUnitarioUsd)
             ? `<div class="venta-linea__dato" data-moneda-fija>${prefijo}US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(detalle.precioUnitarioUsd)}</div>`
             : '';
-        return `${formatCurrency(detalle.precioUnitario)}${usd}`;
+        return `${formatCurrency(detalle.precioUnitario)}<span class="venta-detalle__cada-uno"> c/u</span>${usd}`;
     }
 
     document.addEventListener('change', (event) => {
@@ -2797,13 +2812,17 @@
     }
 
     $('#btn-aplicar-excepcion')?.addEventListener('click', mostrarPanelExcepcion);
-    $('#btn-cancelar-excepcion')?.addEventListener('click', ocultarPanelExcepcion);
+    $('#btn-cancelar-excepcion')?.addEventListener('click', () => {
+        ocultarPanelExcepcion();
+        window.VentaWizard?.avisar?.('');
+    });
 
     // Deja el panel de excepción en el estado "confirmada": textarea bloqueado con el
     // motivo, botones ocultos y badge de aplicada. La usan tanto la confirmación manual
     // («Aplicar la excepción») como la hidratación al cargar la página cuando el
     // servidor ya tiene una excepción documental auditada para esta venta (ver Init).
     function activarExcepcionConfirmada(motivo) {
+        const conFoco = $('#excepcion-formulario')?.contains(document.activeElement);
         excepcionActiva = true;
         const hdnExcepcion = $('#hdn-aplicar-excepcion');
         if (hdnExcepcion) hdnExcepcion.value = 'true';
@@ -2833,6 +2852,8 @@
         // (oculto) porque su valor es el que viaja en el submit.
         hide($('#excepcion-formulario'));
         show($('#excepcion-confirmada-resumen'));
+        // El botón pulsado desaparece: el foco pasa a la confirmación (al cargar la página no se mueve).
+        if (conFoco) $('#excepcion-confirmada-resumen')?.focus();
         const resumenMotivo = $('#excepcion-motivo-resumen');
         if (resumenMotivo) resumenMotivo.textContent = motivo;
 
@@ -2873,6 +2894,7 @@
         // Motivo válido: la excepción viaja en el submit MVC canónico. No confirma
         // ni factura desde el navegador.
         activarExcepcionConfirmada(motivo);
+        window.VentaWizard?.avisar?.('');
 
         document.dispatchEvent(new CustomEvent('venta:credito-validado', {
             detail: { aprobado: true, configurado: false }

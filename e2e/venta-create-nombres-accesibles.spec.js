@@ -48,6 +48,9 @@ async function nombresDelNavegador(page, { mostrarOcultos = true } = {}) {
         // `.hidden` de Tailwind v4 vive en un @layer: un <style> inyectado no lo pisa. Se muestran los
         // paneles quitando la clase/atributo en el DOM (solo en esta página de prueba, sin tocar el servidor).
         await page.evaluate(() => {
+            // El cobro en dólares se vuelve a ocultar solo mientras diga «Pesos»: se elige para auditar su campo.
+            const dolares = document.querySelector('[data-moneda-cobro-opcion][value="USD"]');
+            if (dolares instanceof HTMLInputElement) dolares.checked = true;
             document.querySelectorAll('.hidden, [hidden], .invisible').forEach((el) => {
                 el.classList.remove('hidden', 'invisible');
                 el.removeAttribute('hidden');

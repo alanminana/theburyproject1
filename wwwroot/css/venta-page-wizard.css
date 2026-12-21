@@ -555,6 +555,11 @@
     min-width: 0;
 }
 
+/* La columna ya dice «Precio»; sin columnas hace falta aclararlo. */
+.venta-detalle__cada-uno {
+    display: none;
+}
+
 /* Sin lugar para seis columnas: cada producto ocupa dos renglones y el precio va debajo del importe. */
 @container (width < 52rem) {
     .venta-detalle,
@@ -596,8 +601,8 @@
         color: var(--erp-fg-2);
     }
 
-    .venta-detalle td.venta-detalle__precio::after {
-        content: " c/u";
+    .venta-detalle__cada-uno {
+        display: inline;
     }
 
     .venta-detalle td.venta-detalle__descuento::before {
@@ -656,8 +661,8 @@
     box-shadow: inset 0 0 0 1px var(--erp-primary);
 }
 
-/* Moneda de la venta y de cobro: el marcado es de dos componentes compartidos; acá toman la escala de esta pantalla. */
-.venta-subpanel--moneda fieldset {
+/* Moneda de la venta: el marcado es de un componente compartido; acá toma la escala de esta pantalla. */
+[data-moneda-comercial] {
     padding: 1rem;
     font-size: var(--erp-fs-lectura);
     background: transparent;
@@ -665,7 +670,7 @@
     border-radius: .75rem;
 }
 
-.venta-subpanel--moneda legend {
+[data-moneda-comercial] > legend {
     padding-inline: .375rem;
     font-size: var(--erp-fs-apoyo);
     font-weight: 600;
@@ -674,30 +679,17 @@
     color: var(--erp-fg-1);
 }
 
-.venta-subpanel--moneda fieldset > [role="radiogroup"] label {
-    min-height: 2.5rem;
-}
-
-.venta-subpanel--moneda :is(p, label, dl, [data-moneda-resumen]) {
+[data-moneda-comercial] :is(p, [data-moneda-resumen]) {
     font-size: var(--erp-fs-apoyo);
 }
 
-.venta-subpanel--moneda fieldset > [role="radiogroup"] label {
+[data-moneda-comercial] > [role="radiogroup"] label {
+    min-height: 2.5rem;
     font-size: var(--erp-fs-lectura);
 }
 
-.venta-subpanel--moneda :is(p, .text-slate-300, .text-slate-400, .text-slate-500) {
+[data-moneda-comercial] :is(p, .text-slate-300, .text-slate-400, .text-slate-500) {
     color: var(--erp-fg-2);
-}
-
-.venta-subpanel--moneda .venta-input {
-    min-height: var(--erp-control-principal);
-    padding: .5rem .875rem;
-    font-size: var(--erp-fs-lectura);
-    color: var(--erp-text);
-    background: var(--pal-neutral-925);
-    border: 1px solid var(--pal-field-border);
-    border-radius: .625rem;
 }
 
 [data-moneda-resumen] > div {
@@ -788,6 +780,11 @@
     font-size: var(--erp-fs-lectura);
 }
 
+/* configurar-venta-credito.js escribe el riesgo con utilidades de color: el rojo, más claro para que se lea. */
+.venta-credito [class*="text-red-"] {
+    color: var(--pal-danger-300);
+}
+
 #estado-riesgo-dot {
     width: .625rem;
     height: .625rem;
@@ -841,6 +838,13 @@
 .venta-completar [data-credito-config-embedded] .field {
     min-height: var(--erp-control);
     font-size: var(--erp-fs-lectura);
+}
+
+/* La acción principal de la pantalla es confirmar: generar el contrato va con contorno, y así se lee. */
+.venta-completar #revision-credito-contrato-slot .btn-amber {
+    border: 1px solid var(--pal-field-border);
+    background: var(--pal-neutral-800);
+    color: var(--erp-text);
 }
 
 /* Lugar para el «$» que se dibuja dentro del campo. */
@@ -1085,6 +1089,13 @@
 /* ---------- Diálogo de importes nuevos --------------------------------------- */
 .venta-importes__tabla {
     overflow-x: auto;
+}
+
+.venta-importes small {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 500;
+    color: var(--erp-fg-2);
 }
 
 .venta-importes tfoot :is(th, td) {
