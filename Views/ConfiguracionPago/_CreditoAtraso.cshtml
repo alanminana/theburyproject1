@@ -1,0 +1,162 @@
+@model CreditoPersonalConfigViewModel
+@using System.Globalization
+@using TheBuryProject.ViewModels.Punitorio
+@* Sección #s7: recargo por atraso (punitorio). Se ve con configuracion.viewpunitorio; se cambia con configuracion.managepunitorio desde el
+   diálogo de _CreditoAtrasoCambiar. Cada cambio se agrega con su fecha: los anteriores no se editan ni se borran. Las frases se arman con
+   los valores guardados; el cálculo es del servidor. *@
+@functions {
+    private static readonly CultureInfo Ar = CultureInfo.GetCultureInfo("es-AR");
+
+    private static string Porciento(decimal? v) => (v ?? 0m).ToString("0.####", Ar) + "\u00a0%";
+
+    private static string Dias(int? n) => $"{n ?? 0} {(n == 1 ? "día" : "días")}";
+
+    /// <summary>«15 % cada 30 días, desde el día 6».</summary>
+    private static string Regla(decimal? porcentaje, int? periodo, int? gracia) =>
+        porcentaje is null or 0m
+            ? "Sin recargo"
+            : $"{Porciento(porcentaje)} cada {Dias(periodo)}, desde el {(gracia is null or 0 ? "primer día" : $"día {gracia + 1}")}";
+
+    private static string Resumen(ConfiguracionPunitorioActualViewModel a) =>
+        !a.TieneConfiguracion ? "Sin configurar: no se cobra" : a.EsInactiva ? "No se cobra" : Regla(a.Porcentaje, a.PeriodoDias, a.DiasGracia);
+
+    private static string DeVersion(ConfiguracionPunitorioVersionViewModel v) =>
+        v.Activa ? Regla(v.Porcentaje, v.PeriodoDias, v.DiasGracia) : "No se cobra";
+}
+@{
+    var pun = Model.Punitorios ?? new ConfiguracionPunitorioPageViewModel();
+    var actual = pun.Actual;
+    var puedeCambiar = User.TienePermiso("configuracion", "managepunitorio");
+    var columnas = (ColumnaTabla[])ViewData["AtrasoColumnas"]!;
+}
+<details class="erp-seccion" id="s7">
+    <summary>Recargo por atraso <span class="erp-seccion__resumen">@Resumen(actual)</span></summary>
+    <div class="erp-seccion__cuerpo credito-cuerpo">
+        <ul class="cfg-reglas credito-reglas" role="list">
+            <li>
+                <div class="cfg-reglas__texto">
+                    @if (!actual.TieneConfiguracion)
+                    {
+                        <p><strong>No se cobra recargo a las cuotas vencidas.</strong></p>
+                        <p class="cfg-reglas__nota">Todavía no se cargó ninguno.</p>
+                    }
+                    else if (actual.EsInactiva || actual.EsCero)
+                    {
+                        <p><strong>No se cobra recargo a las cuotas vencidas.</strong></p>
+                        <p class="cfg-reglas__nota">Desde el @actual.VigenteDesde?.ToString("dd/MM/yyyy").</p>
+                    }
+                    else
+                    {
+                        <p>A cada cuota vencida se le suma <strong>@Porciento(actual.Porcentaje) cada @Dias(actual.PeriodoDias)</strong>, calculado día por día.</p>
+                        @if (actual.DiasGracia > 0)
+                        {
+                            <p>@(actual.DiasGracia == 1 ? "El primer día de atraso no se cobra" : $"Los primeros {actual.DiasGracia} días de atraso no se cobran").</p>
+                        }
+                        <p class="cfg-reglas__nota">Rige desde el @actual.VigenteDesde?.ToString("dd/MM/yyyy").</p>
+                    }
+                </div>
+                @if (puedeCambiar)
+                {
+                    <button type="button" class="btn-erp-secondary" data-dialogo-abrir="m-punitorio">Cambiar<span class="sr-only"> el recargo por atraso</span></button>
+                }
+            </li>
+            @if (actual.ProximaVersion is { } proxima)
+            {
+                <li data-punitorio-proximo>
+                    <div class="cfg-reglas__texto">
+                        <p><span class="badge-erp badge-erp-info">Próximo cambio</span> El @proxima.VigenteDesde.ToString("dd/MM/yyyy") pasa a: <strong>@DeVersion(proxima)</strong></p>
+                        @if (!string.IsNullOrWhiteSpace(proxima.MotivoCambio))
+                        {
+                            <p class="cfg-reglas__nota">Motivo: @proxima.MotivoCambio</p>
+                        }
+                    </div>
+                </li>
+            }
+            @if (pun.Dolares is { } usd)
+            {
+                <li data-punitorio-dolares>
+                    <div class="cfg-reglas__texto">
+                        <p>Créditos en dólares: <strong data-punitorio-dolares-estado>@Resumen(usd.Actual)</strong></p>
+                        <p class="cfg-reglas__nota">Se calcula sobre los dólares vencidos y se cobra en pesos, a la cotización del día del cobro.</p>
+                        @if (usd.Historial.Count > 0)
+                        {
+                            <details class="credito-csr">
+                                <summary>Cambios en dólares (@usd.Historial.Count)</summary>
+                                <ul class="credito-cambios" role="list" data-punitorio-dolares-historial>
+                                    @foreach (var v in usd.Historial)
+                                    {
+                                        <li>Desde el @v.VigenteDesde.ToString("dd/MM/yyyy"): @DeVersion(v)@(string.IsNullOrWhiteSpace(v.MotivoCambio) ? "" : $". {v.MotivoCambio}")</li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (!puedeCambiar)
+        {
+            <div class="alert-erp alert-erp-info">
+                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                <span>Tu rol no permite cambiar el recargo por atraso.</span>
+            </div>
+        }
+
+        @if (pun.Historial.Count > 0)
+        {
+            <div class="credito-historial">
+                <div class="credito-historial__cabeza">
+                    <p id="atraso-historial-titulo"><strong>Historial</strong></p>
+                    <button type="button" class="btn-erp-ghost btn-erp-sm erp-columnas-abrir" popovertarget="atraso-columnas" data-columnas-abrir hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true">view_column</span> Columnas
+                    </button>
+                </div>
+                <div class="credito-historial__tabla" role="region" aria-labelledby="atraso-historial-titulo" tabindex="0">
+                    <table class="erp-tabla" id="atraso-historial" data-erp-cards>
+                        <thead>
+                            <tr>
+                                @foreach (var c in columnas)
+                                {
+                                    <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, null, null, c.Numerica ? "erp-tabla__num" : null)' />
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in pun.Historial)
+                            {
+                                <tr>
+                                    <td data-col="desde">@v.VigenteDesde.ToString("dd/MM/yyyy")</td>
+                                    <td data-col="estado">
+                                        @if (v.EsVigenteHoy)
+                                        {
+                                            <span class="badge-erp @(v.Activa ? "badge-erp-success" : "badge-erp-warning")">@(v.Activa ? "Rige hoy" : "Rige hoy: no se cobra")</span>
+                                        }
+                                        else if (v.EsFutura)
+                                        {
+                                            <span class="badge-erp badge-erp-info">@(v.Activa ? "Próximo" : "Próximo: no se cobra")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge-erp">@(v.Activa ? "Anterior" : "Anterior: no se cobraba")</span>
+                                        }
+                                        @if (v.EsRetroactiva)
+                                        {
+                                            <span class="badge-erp badge-erp-warning">Con fecha pasada</span>
+                                        }
+                                    </td>
+                                    <td data-col="recargo" class="erp-tabla__num">@Porciento(v.Porcentaje)</td>
+                                    <td data-col="periodo" class="erp-tabla__num">@Dias(v.PeriodoDias)</td>
+                                    <td data-col="gracia" class="erp-tabla__num">@v.DiasGracia</td>
+                                    <td data-col="motivo" class="credito-historial__motivo">@(string.IsNullOrWhiteSpace(v.MotivoCambio) ? "—" : v.MotivoCambio)</td>
+                                    <td data-col="usuario" data-col-extra>@(v.CreatedBy ?? "—")</td>
+                                    <td data-col="creado" data-col-oculta data-col-extra>@v.CreatedAt.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</details>

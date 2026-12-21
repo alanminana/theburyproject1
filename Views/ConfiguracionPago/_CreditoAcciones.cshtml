@@ -1,0 +1,13 @@
+@* Acciones del encabezado de Crédito personal. «Volver» solo si se llegó desde otra pantalla (returnUrl, ya validado por el servidor). *@
+@{
+    var returnUrl = ViewData["ReturnUrl"] as string;
+}
+@if (!string.IsNullOrWhiteSpace(returnUrl))
+{
+    <a href="@returnUrl" class="btn-erp-ghost">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver
+    </a>
+}
+<a asp-controller="ConfiguracionContratoCredito" asp-action="Index" asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")" class="btn-erp-secondary">
+    <span class="material-symbols-outlined" aria-hidden="true">contract</span> Plantilla del contrato
+</a>

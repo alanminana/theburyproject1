@@ -1,0 +1,81 @@
+@model TheBuryProject.Services.Moneda.EstadoHabilitacionDolares
+@using System.Globalization
+@* Sección #s8 de Crédito personal: qué se otorga en dólares y con qué condiciones. Solo muestra; los cambios se hacen en los diálogos de
+   _CreditosDolares, cada uno con su motivo. Dejar de otorgar nunca impide cobrar los créditos en dólares que ya existen. *@
+@{
+    var ar = CultureInfo.GetCultureInfo("es-AR");
+    var puedeEditar = User.TienePermiso("configuracion", "update");
+    string Pesos(decimal v) => "$\u00a0" + v.ToString(v == decimal.Truncate(v) ? "N0" : "N2", ar);
+    string Cuotas(int n) => $"{n} cuota{(n == 1 ? "" : "s")}";
+    string Fecha(DateTime utc) => Reloj.UtcAComercial(utc).ToString("dd/MM/yyyy HH:mm", ar);
+    var listos = Model.Planes.Where(p => p.Activo && p.PermiteDolares && p.TasaMensualUsd != null).Select(p => p.CantidadCuotas).Order().ToList();
+    var enPlanes = listos.Count switch { 0 => "", 1 => Cuotas(listos[0]), _ => $"{string.Join(", ", listos.SkipLast(1))} y {listos[^1]} cuotas" };
+    var resumen = !Model.GlobalHabilitado ? "No se otorgan" : listos.Count == 0 ? "Permitidos, pero ningún plan está listo" : $"En {enPlanes}";
+}
+<details class="erp-seccion" id="s8" data-creditos-dolares data-planes-listos="@listos.Count">
+    <summary>Créditos en dólares <span class="erp-seccion__resumen">@resumen</span></summary>
+    <div class="erp-seccion__cuerpo credito-cuerpo">
+        <p>La deuda queda en dólares y se cobra en pesos, al dólar oficial comprador del día.</p>
+        @if (Model.GlobalHabilitado && Model.MotivoCompuertaOtorgar is { } motivo)
+        {
+            <div class="alert-erp alert-erp-warning" data-compuerta>
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                <span>Hoy no se pueden otorgar. @motivo</span>
+            </div>
+        }
+        <ul class="cfg-reglas credito-reglas" role="list" data-planes>
+            <li>
+                <div class="cfg-reglas__texto" data-global="@Model.GlobalHabilitado.ToString().ToLowerInvariant()">
+                    <p><strong>@(Model.GlobalHabilitado ? "Se pueden otorgar créditos nuevos en dólares" : "No se otorgan créditos nuevos en dólares")</strong></p>
+                    <p class="cfg-reglas__nota">@(Model.GlobalHabilitado ? "Quien vende necesita además el permiso «Créditos: otorgar en dólares»." : "Los que ya existen se siguen cobrando.")</p>
+                </div>
+                @if (puedeEditar)
+                {
+                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-usd-global">@(Model.GlobalHabilitado ? "Dejar de otorgar" : "Permitir")<span class="sr-only"> créditos en dólares</span></button>
+                }
+            </li>
+            @foreach (var plan in Model.Planes)
+            {
+                <li data-plan-id="@plan.Id">
+                    <div class="cfg-reglas__texto">
+                        <p>
+                            <strong>@Cuotas(plan.CantidadCuotas)</strong>
+                            <span class="badge-erp @(plan.PermiteDolares ? "badge-erp-success" : null)" data-permite="@plan.PermiteDolares.ToString().ToLowerInvariant()">@(plan.PermiteDolares ? "Admite dólares" : "Solo pesos")</span>
+                            @if (!plan.Activo)
+                            {
+                                <span class="badge-erp">El plan no se ofrece</span>
+                            }
+                        </p>
+                        <p>
+                            <span data-tasa-usd>@(plan.TasaMensualUsd is { } tasa ? $"Recargo {tasa.ToString("0.####", ar)}\u00a0%" : "Falta cargar el recargo en dólares")</span>,
+                            <span data-gastos-usd>@(plan.GastosAdministrativosDolares is { } gastos and > 0m ? $"gastos {Pesos(gastos)} {(plan.FinanciarGastosDolares ? "incluidos en las cuotas" : "aparte de las cuotas")}" : "sin gastos")</span>
+                        </p>
+                    </div>
+                    @if (puedeEditar)
+                    {
+                        <div class="credito-botones">
+                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-usd-condiciones-@plan.Id">Cambiar recargo y gastos<span class="sr-only"> del plan de @Cuotas(plan.CantidadCuotas)</span></button>
+                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-usd-plan-@plan.Id">@(plan.PermiteDolares ? "Dejar solo en pesos" : "Admitir dólares")<span class="sr-only"> en el plan de @Cuotas(plan.CantidadCuotas)</span></button>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+        @if (Model.Planes.Count == 0)
+        {
+            <p class="erp-campo__ayuda">No hay planes de cuotas cargados.</p>
+        }
+        @if (Model.Historial.Count > 0)
+        {
+            <details class="credito-csr">
+                <summary>Últimos cambios (@Model.Historial.Count)</summary>
+                <ul class="credito-cambios" role="list" data-historial>
+                    @foreach (var e in Model.Historial)
+                    {
+                        <li><span class="cfg-reglas__nota">@Fecha(e.FechaUtc), @e.Usuario:</span> @e.Detalle</li>
+                    }
+                </ul>
+            </details>
+        }
+    </div>
+</details>
