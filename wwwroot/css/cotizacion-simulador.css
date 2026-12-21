@@ -800,6 +800,8 @@ body:has(.cotz-pantalla) #main-content {
 
 .cotz-modal .erp-dialogo {
     overflow-y: auto;
+    /* El pie es fijo: lo que recibe el foco queda por encima. */
+    scroll-padding-block-end: 6rem;
 }
 
 .cotz-app .erp-datos--renglones dd {

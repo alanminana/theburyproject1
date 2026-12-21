@@ -358,6 +358,16 @@
         };
 
         if (state.productos.length === 0) pedir(els.productoBuscar, 'Agregá un producto.');
+        state.productos.forEach((p, index) => {
+            if (!faltaUnidad(p)) return;
+            const select = document.getElementById(`cotizacion-unidad-${index}`);
+            if (!select) return;
+            ponerError(select, !select.disabled ? 'Elegí el número de serie.' : ({
+                cargando: 'Los números de serie se están cargando.',
+                error: 'No se pudieron cargar los números de serie. Quitá el producto y volvé a agregarlo.'
+            }[state.unidadesCache[p.productoId]] || 'No hay unidades disponibles de este producto.'));
+            faltan.push(select.disabled ? els.productosTbody.querySelector(`[data-cotizacion-eliminar-index="${index}"]`) : select);
+        });
 
         if (cliente && !state.clienteSeleccionado?.id) {
             const datos = contactoFaltante();
@@ -380,7 +390,7 @@
             if (envioCompleto && !els.envioDomicilio?.value.trim()) pedir(els.envioDomicilio, 'Escribí el domicilio.');
         }
 
-        if (formaDePago && state.productos.length > 0 && !state.seleccionRow?.plan && !state.excepcion) {
+        if (formaDePago && puedeCalcular() && !state.seleccionRow?.plan && !state.excepcion) {
             texto(els.pagosError, 'Elegí una forma de pago.');
             faltan.push(els.resultadosTbody?.querySelector('[data-cotizacion-elegir]') || els.pagosError);
         }
@@ -403,7 +413,7 @@
             rechazada.focus();
             return false;
         }
-        if (state.productos.length > 0) {
+        if (puedeCalcular()) {
             if (!state.ultimaSimulacion) await simular();
             if (!state.ultimaSimulacion) return false;
             if (!state.ultimaSimulacion.exitoso) {
@@ -565,7 +575,7 @@
                 opcionesHtml = '<option value="">Sin unidades disponibles</option>';
                 disabled = true;
             } else {
-                const placeholder = p.requiereNumeroSerie ? 'Elegí la unidad' : 'Cualquiera';
+                const placeholder = p.requiereNumeroSerie ? 'Elegí el número de serie' : 'Cualquiera';
                 opcionesHtml = `<option value=""${!p.productoUnidadId ? ' selected' : ''}>${esc(placeholder)}</option>` +
                     disponibles.map(u =>
                         `<option value="${u.id}"${Number(p.productoUnidadId) === Number(u.id) ? ' selected' : ''}>${esc(formatearUnidad(u))}</option>`
@@ -576,10 +586,21 @@
         return `
                     <div class="cart-row__campo">
                         <label class="cart-row__label" for="cotizacion-unidad-${index}">Número de serie${p.requiereNumeroSerie ? '' : ' (opcional)'}</label>
-                        <select id="cotizacion-unidad-${index}" class="select-erp" data-cotizacion-unidad-index="${index}"${disabled ? ' disabled' : ''}>
+                        <select id="cotizacion-unidad-${index}" class="select-erp" data-cotizacion-unidad-index="${index}" aria-describedby="cotizacion-unidad-${index}-error"${disabled ? ' disabled' : ''}>
                             ${opcionesHtml}
                         </select>
+                        <p id="cotizacion-unidad-${index}-error" class="erp-campo__error"></p>
                     </div>`;
+    }
+
+    // El servidor no cotiza ni vende un producto con número de serie sin su unidad elegida: mientras falte no hay qué calcular.
+    const faltaUnidad = (p) => p.requiereNumeroSerie && !p.productoUnidadId;
+    const puedeCalcular = () => state.productos.length > 0 && !state.productos.some(faltaUnidad);
+
+    function mostrarSinResultados(mensaje) {
+        hide(els.resultados);
+        texto(els.resultadosVacio, mensaje);
+        show(els.resultadosVacio);
     }
 
     function previewBase() {
@@ -599,11 +620,11 @@
         resetGuardado();
         renderBloqueos([]);
         texto(els.pagosError, '');
-        const hayProductos = state.productos.length > 0;
-        els.totalesBar?.setAttribute('aria-busy', String(hayProductos));
-        els.resultados?.setAttribute('aria-busy', String(hayProductos));
-        if (!hayProductos) hide(els.resultados);
-        mostrarSi(els.resultadosVacio, !hayProductos);
+        const calculando = puedeCalcular();
+        els.totalesBar?.setAttribute('aria-busy', String(calculando));
+        els.resultados?.setAttribute('aria-busy', String(calculando));
+        if (calculando) hide(els.resultadosVacio);
+        else mostrarSinResultados(state.productos.length ? 'Elegí el número de serie para ver cuánto se paga con cada una.' : 'Agregá un producto para ver cuánto se paga con cada una.');
         renderSeleccionBar();
         state.simSeq++;
         programarAutoSimular();
@@ -613,7 +634,7 @@
     let autoSimularTimer = null;
     function programarAutoSimular() {
         clearTimeout(autoSimularTimer);
-        if (state.productos.length === 0) return;
+        if (!puedeCalcular()) return;
         autoSimularTimer = setTimeout(() => {
             if (state.busy) { programarAutoSimular(); return; }
             simular();
@@ -643,8 +664,9 @@
             texto(els.seleccionResumen, `${nombreParaResumen(row)} · ${cuotasConValorTexto(plan)}${enUsd}${autoriza ? ' · requiere autorización' : ''}`);
         } else {
             texto(els.seleccionResumen, state.productos.length === 0 ? 'Agregá un producto'
-                : state.ultimaSimulacion ? 'Elegí una forma de pago'
-                    : state.errorCalculo ? 'No se pudo calcular' : 'Calculando…');
+                : !puedeCalcular() ? 'Elegí el número de serie'
+                    : state.errorCalculo || state.ultimaSimulacion?.exitoso === false ? 'No se pudo calcular'
+                        : state.ultimaSimulacion ? 'Elegí una forma de pago' : 'Calculando…');
         }
     }
 
@@ -666,8 +688,8 @@
 
     // «Ver desglose»: sólo los renglones con importe, de lo que devolvió el servidor.
     function renderDesglose() {
-        const s = state.ultimaSimulacion;
-        mostrarSi(els.desglose, !!s);
+        const s = state.ultimaSimulacion?.exitoso ? state.ultimaSimulacion : null;
+        mostrarSi(els.desglose, s);
         if (!s) return;
 
         texto(els.subtotal, formatCurrency(s.subtotal));
@@ -940,7 +962,7 @@
     async function simular() {
         clearTimeout(autoSimularTimer);
         clearFeedback();
-        if (state.productos.length === 0) return;
+        if (!puedeCalcular()) return;
 
         const seq = state.simSeq;
         state.errorCalculo = false;
@@ -960,7 +982,10 @@
             state.opcionSeleccionada = null;
             renderResultado(data);
             evaluarAptitudCredito();
-            if (data.exitoso === false) mostrarErroresDeCalculo(data);
+            if (data.exitoso === false) {
+                mostrarSinResultados('Todavía no se pudo calcular.');
+                mostrarErroresDeCalculo(data);
+            }
         } catch (error) {
             if (seq !== state.simSeq) return;
             state.errorCalculo = true;
@@ -1242,7 +1267,7 @@
                 showFeedback(error.message, 'warning');
                 return null;
             }
-            showFeedback(esErrorTecnico(error) ? 'No se pudo guardar la cotización. Revisá la conexión.' : error.message, 'error');
+            showFeedback(esErrorTecnico(error) ? 'No se pudo guardar. Revisá la conexión y volvé a intentar.' : error.message, 'error');
             return null;
         }
 
@@ -2451,6 +2476,7 @@
             : excepcionParaRow(row) ? 'excepcion-vigente'
                 : puedeExcepcionDocumental && esExcepcionDisponible(state.aptitud) ? 'excepcion' : 'bloqueado';
         if (els.planElegirDrawer) {
+            show(els.planElegirDrawer);
             els.planElegirDrawer.disabled = state.planDrawerMode === 'excepcion-vigente' || state.planDrawerMode === 'bloqueado';
             els.planElegirDrawer.textContent = {
                 elegir: tone === 'requiere-autorizacion' ? 'Solicitar autorización' : 'Elegir',
@@ -2501,11 +2527,15 @@
     function abrirFormularioExcepcionEnDrawer() {
         if (state.planDrawerMode !== 'excepcion') return;
         show(els.planExcepcionPanel);
-        els.planExcepcionMotivo?.focus();
+        // El formulario trae sus botones: el del pie, que lo abrió, sobra mientras se escribe el motivo.
+        hide(els.planElegirDrawer);
+        els.planExcepcionMotivo?.focus({ preventScroll: true });
+        els.planExcepcionFormulario?.scrollIntoView({ block: 'end' });
     }
 
     function cancelarFormularioExcepcionEnDrawer() {
         hide(els.planExcepcionPanel);
+        show(els.planElegirDrawer);
         limpiarMotivoExcepcion();
         els.planElegirDrawer?.focus();
     }

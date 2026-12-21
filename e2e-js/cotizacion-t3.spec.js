@@ -252,7 +252,7 @@ test('crédito del cotizador: Escape no lo cierra mientras genera, confirma o ha
 });
 
 // I-13 en el carrito: el simulador real con sus productos. Las líneas se redibujan desde el estado, que guarda un número.
-async function montarCarrito(page) {
+async function montarCarrito(page, producto = {}) {
     const errores = [];
     const guardadas = [];
     const simuladas = [];
@@ -261,7 +261,8 @@ async function montarCarrito(page) {
         const { pathname } = new URL(route.request().url());
         if (pathname.endsWith('.js')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot${pathname}`) });
         if (pathname.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${pathname}`) });
-        if (pathname === '/Cotizacion/BuscarProductos') return route.fulfill({ json: [1, 2].map((id) => ({ id, nombre: `Producto ${id}`, codigo: `P${id}`, precioVenta: 90000, stockActual: 5 })) });
+        if (pathname === '/Cotizacion/BuscarProductos') return route.fulfill({ json: [1, 2].map((id) => ({ id, nombre: `Producto ${id}`, codigo: `P${id}`, precioVenta: 90000, stockActual: 5, ...producto })) });
+        if (pathname === '/api/productos/1/unidades-disponibles') return route.fulfill({ json: [{ id: 70, codigoInternoUnidad: 'U-70', numeroSerie: 'SN-70' }] });
         if (pathname === '/api/cotizacion/simular') simuladas.push(route.request().postDataJSON().productos[0].cantidad);
         if (pathname === '/api/cotizacion/simular') return route.fulfill({ json: { exitoso: true, subtotal: 180000, totalBase: 179998.5, productos: [], opcionesPago: [] } });
         if (pathname === '/api/cotizacion/guardar') guardadas.push(route.request().postDataJSON());
@@ -374,6 +375,26 @@ test('cotizador: «Facturar al confirmar» guarda por su cuenta y también se fr
     await page.locator('#cotizacion-guardar').click();
     await expect.poll(() => guardadas.length).toBe(1);
     expect(guardadas[0].simulacion).toMatchObject({ anticipo: 9500, productos: [{ descuentoImporte: 1500 }] });
+    expect(errores).toEqual([]);
+});
+
+test('cotizador: un producto con número de serie no se calcula hasta elegirlo, y se pide junto a su control', async ({ page }) => {
+    const { errores, guardadas, simuladas, fila, importe } = await montarCarrito(page, { requiereNumeroSerie: true, unidadesEnStock: 1 });
+    await importe.fill('');
+    const serie = fila('Producto 1').getByLabel('Número de serie');
+    await expect(serie).toBeEnabled();
+    await page.locator('#cotizacion-guardar').click();
+    await expect(serie).toBeFocused();
+    await expect(serie).toHaveAttribute('aria-invalid', 'true');
+    await expect(serie).toHaveAccessibleDescription('Elegí el número de serie.');
+    // El servidor lo rechazaría: ni se le pregunta.
+    expect(simuladas).toEqual([]);
+
+    await serie.selectOption('70');
+    await expect(serie).toHaveAccessibleDescription('');
+    await page.locator('#cotizacion-guardar').click();
+    await expect.poll(() => guardadas.length).toBe(1);
+    expect(guardadas[0].simulacion.productos[0]).toMatchObject({ cantidad: 1, productoUnidadId: 70 });
     expect(errores).toEqual([]);
 });
 
