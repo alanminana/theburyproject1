@@ -110,7 +110,8 @@ WHERE d.IsDeleted = 0 AND v.IsDeleted = 0 AND v.Estado IN (2, 3, 4) AND u.IsDele
         AND x.Id > ISNULL((SELECT MAX(y.Id) FROM ProductoUnidadMovimientos y
                            WHERE y.ProductoUnidadId = u.Id AND y.IsDeleted = 0 AND y.EstadoNuevo = 2), 0));
 
--- UNI-07: la unidad vendida y su linea no se apuntan mutuamente (venta vigente y confirmada).
+-- UNI-07: la unidad vendida y su linea no se apuntan mutuamente (venta vigente y confirmada). No cuenta la entregada en un cambio
+-- (su ultima salida es de una devolucion): queda ligada a la linea de lo devuelto, que conserva su propia unidad.
 INSERT @d
 SELECT N'UNI-07', u.Id, u.CodigoInternoUnidad, u.ProductoId, u.Estado, u.VentaDetalleId, v.Id, v.Numero, v.Estado,
        CASE WHEN d.ProductoUnidadId IS NULL THEN N'la linea no tiene unidad'
@@ -119,7 +120,10 @@ FROM ProductoUnidades u
 JOIN VentaDetalles d ON d.Id = u.VentaDetalleId
 JOIN Ventas v ON v.Id = d.VentaId
 WHERE u.IsDeleted = 0 AND u.Estado IN (2, 3) AND d.IsDeleted = 0 AND v.IsDeleted = 0 AND v.Estado IN (2, 3, 4)
-  AND (d.ProductoUnidadId IS NULL OR d.ProductoUnidadId <> u.Id);
+  AND (d.ProductoUnidadId IS NULL OR d.ProductoUnidadId <> u.Id)
+  AND ISNULL((SELECT TOP 1 m.OrigenReferencia FROM ProductoUnidadMovimientos m
+              WHERE m.ProductoUnidadId = u.Id AND m.IsDeleted = 0 AND m.EstadoNuevo = 2
+              ORDER BY m.Id DESC), N'') NOT LIKE N'Devolucion:%';
 
 -- UNI-08: linea vigente que apunta a una unidad dada de baja logica.
 INSERT @d
