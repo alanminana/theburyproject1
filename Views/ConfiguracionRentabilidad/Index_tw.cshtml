@@ -1,10 +1,21 @@
 @model ConfiguracionRentabilidadViewModel
 @using System.Globalization
 @{
-    ViewData["Title"] = "Configuración de rentabilidad";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Rentabilidad";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Rentabilidad;
+    ViewData["CfgSubtitulo"] = "Con estos dos límites, el reporte de márgenes separa los productos que dejan poca ganancia de los que dejan mucha.";
     var puedeEditar = User.TienePermiso("configuracion", "update");
+    ViewData["CfgSoloLectura"] = !puedeEditar;
     var rechazado = !ViewData.ModelState.IsValid;
+    var falloLaCarga = rechazado && Context.Request.Method == "GET";
+
+    // El orden entre los dos límites se dice una sola vez, sobre la escala; junto a cada campo va solo lo suyo.
     var ordenado = Model.MargenBajoMax >= 0m && Model.MargenAltoMin <= 100m && Model.MargenBajoMax < Model.MargenAltoMin;
+    string? Rechazo(string campo) => ViewData.ModelState[campo]?.Errors.Select(e => e.ErrorMessage).FirstOrDefault(m => !m.Contains("menor al margen alto"));
+    var rechazoBajo = Rechazo("MargenBajoMax");
+    var rechazoAlto = Rechazo("MargenAltoMin");
+
     // Atributos SVG: siempre con punto decimal. Los textos usan el formato argentino.
     var bajo = ordenado ? Model.MargenBajoMax : 0m;
     var alto = ordenado ? Model.MargenAltoMin : 0m;
@@ -16,122 +27,83 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-pagos.css" asp-append-version="true" />
 }
 
-<partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml"
-         view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "rentabilidad" }, { "CfgSubtitulo", "Rentabilidad: los límites de margen que usa el reporte de márgenes para clasificar productos." } }' />
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-<div class="cfg-page">
-    @if (!puedeEditar)
+    @if (falloLaCarga)
     {
-        <div class="alert-erp alert-erp-warning cfg-aviso">
-            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-            <span>Solo lectura: se necesita el permiso de edición de configuración para cambiar estos umbrales.</span>
-        </div>
+        <section class="erp-seccion erp-vacio" role="alert">
+            <p class="erp-vacio__titulo">No se pudieron cargar los límites guardados</p>
+            <a asp-action="Index" class="btn-erp-secondary">Volver a intentar</a>
+        </section>
     }
-
-    <div class="cfg-layout">
-        <form asp-action="Index" asp-controller="ConfiguracionRentabilidad" method="post" class="cfg-main"
+    else
+    {
+        <form asp-action="Index" asp-controller="ConfiguracionRentabilidad" method="post" class="cfg-formulario cfg-angosto"
               data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazado ? "si" : "no")">
-            @if (rechazado)
-            {
-                <div class="cfg-errores" role="alert">
-                    <ul>
-                        @foreach (var mensaje in ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct())
-                        {
-                            <li>@mensaje</li>
-                        }
-                    </ul>
-                </div>
-            }
+            <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
-            <section class="cfg-card" aria-labelledby="cfgren-title">
-                <h2 id="cfgren-title" class="cfg-titulo">
-                    <span class="material-symbols-outlined" aria-hidden="true">monitoring</span> Umbrales globales
-                </h2>
-                <p class="cfg-desc">Valen para todos los productos. El margen bajo tiene que ser menor que el margen alto.</p>
-
-                <div class="cfg-cuerpo cfg-pareja">
-                    <div>
-                        <label asp-for="MargenBajoMax" class="cfg-label">Margen bajo máximo (%)</label>
-                        <div class="cfg-afijo cfg-afijo--suf">
-                            <input asp-for="MargenBajoMax" type="number" inputmode="decimal" step="0.01" min="0" max="100" readonly="@(!puedeEditar)"
-                                   class="input-erp" data-cfg-bajo aria-describedby="cfgren-bajo-ayuda" />
-                            <span aria-hidden="true">%</span>
+            <section class="erp-seccion margenes" aria-labelledby="margenes-titulo">
+                <h2 id="margenes-titulo" class="erp-seccion__titulo">Límites de margen</h2>
+                <div class="margenes__limites">
+                    <div class="erp-campo">
+                        <div class="cfg-frase">
+                            <label asp-for="MargenBajoMax">Margen bajo: menos de</label>
+                            <div class="cfg-afijo cfg-afijo--suf">
+                                <input asp-for="MargenBajoMax" type="number" inputmode="decimal" step="0.01" min="0" max="100" required readonly="@(!puedeEditar)"
+                                       class="input-erp" data-cfg-bajo data-cfg-validar aria-invalid="@(rechazoBajo != null ? "true" : null)"
+                                       data-msg-minimo="Tiene que estar entre 0 y 100 %." data-msg-maximo="Tiene que estar entre 0 y 100 %."
+                                       aria-describedby="MargenBajoMax-error margenes-orden" />
+                                <span aria-hidden="true">%</span>
+                            </div>
                         </div>
-                        <span asp-validation-for="MargenBajoMax" class="cfg-error"></span>
-                        <p class="cfg-ayuda" id="cfgren-bajo-ayuda">Los productos por debajo de este valor se consideran margen bajo.</p>
+                        <span class="erp-campo__error" id="MargenBajoMax-error">@rechazoBajo</span>
                     </div>
-                    <div>
-                        <label asp-for="MargenAltoMin" class="cfg-label">Margen alto mínimo (%)</label>
-                        <div class="cfg-afijo cfg-afijo--suf">
-                            <input asp-for="MargenAltoMin" type="number" inputmode="decimal" step="0.01" min="0" max="100" readonly="@(!puedeEditar)"
-                                   class="input-erp" data-cfg-alto aria-describedby="cfgren-alto-ayuda" />
-                            <span aria-hidden="true">%</span>
+                    <div class="erp-campo">
+                        <div class="cfg-frase">
+                            <label asp-for="MargenAltoMin">Margen alto: desde</label>
+                            <div class="cfg-afijo cfg-afijo--suf">
+                                <input asp-for="MargenAltoMin" type="number" inputmode="decimal" step="0.01" min="0" max="100" required readonly="@(!puedeEditar)"
+                                       class="input-erp" data-cfg-alto data-cfg-validar aria-invalid="@(rechazoAlto != null ? "true" : null)"
+                                       data-msg-minimo="Tiene que estar entre 0 y 100 %." data-msg-maximo="Tiene que estar entre 0 y 100 %."
+                                       aria-describedby="MargenAltoMin-error margenes-orden" />
+                                <span aria-hidden="true">%</span>
+                            </div>
                         </div>
-                        <span asp-validation-for="MargenAltoMin" class="cfg-error"></span>
-                        <p class="cfg-ayuda" id="cfgren-alto-ayuda">Los productos desde este valor se consideran margen alto.</p>
+                        <span class="erp-campo__error" id="MargenAltoMin-error">@rechazoAlto</span>
                     </div>
                 </div>
-            </section>
 
-            <section class="cfg-card" aria-labelledby="cfgren-escala">
-                <h2 id="cfgren-escala" class="cfg-titulo">
-                    <span class="material-symbols-outlined" aria-hidden="true">linear_scale</span> Cómo se clasifica
-                </h2>
-                <p class="cfg-desc">Vista previa con los valores escritos arriba. Recién se aplica al guardar.</p>
-                <div class="cfg-cuerpo">
-                    <p class="cfg-error mb-2" data-cfg-escala-aviso hidden="@ordenado">El margen bajo debe ser menor al margen alto: corregilo para ver la escala.</p>
-                    <svg class="cfg-escala" data-cfg-escala viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                        <rect class="cfg-escala__bajo" data-cfg-tramo="bajo" x="0" y="0" height="8" width="@Svg(bajo)"></rect>
-                        <rect class="cfg-escala__medio" data-cfg-tramo="medio" x="@Svg(bajo)" y="0" height="8" width="@Svg(alto - bajo)"></rect>
-                        <rect class="cfg-escala__alto" data-cfg-tramo="alto" x="@Svg(alto)" y="0" height="8" width="@Svg(ordenado ? 100m - alto : 0m)"></rect>
+                <p class="erp-campo__error" id="margenes-orden" role="alert" data-cfg-escala-aviso hidden="@(ordenado || rechazoBajo != null || rechazoAlto != null)">El margen bajo tiene que ser menor que el margen alto.</p>
+
+                <div>
+                    <svg class="margenes__escala" data-cfg-escala viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        <rect class="margenes--bajo" data-cfg-tramo="bajo" x="0" y="0" height="8" width="@Svg(bajo)"></rect>
+                        <rect class="margenes--medio" data-cfg-tramo="medio" x="@Svg(bajo)" y="0" height="8" width="@Svg(alto - bajo)"></rect>
+                        <rect class="margenes--alto" data-cfg-tramo="alto" x="@Svg(alto)" y="0" height="8" width="@Svg(ordenado ? 100m - alto : 0m)"></rect>
                     </svg>
-                    <div class="cfg-escala-ejes" aria-hidden="true"><span>0 %</span><span>50 %</span><span>100 %</span></div>
-                    <ul class="cfg-leyenda" data-cfg-leyenda hidden="@(!ordenado)">
-                        <li><strong><span class="cfg-punto cfg-punto--bajo" aria-hidden="true"></span>Margen bajo</strong>Menos de <span data-cfg-valor-bajo>@textoBajo</span>.</li>
-                        <li><strong><span class="cfg-punto cfg-punto--medio" aria-hidden="true"></span>Sin marca</strong>Desde <span data-cfg-valor-bajo>@textoBajo</span> y menos de <span data-cfg-valor-alto>@textoAlto</span>.</li>
-                        <li><strong><span class="cfg-punto cfg-punto--alto" aria-hidden="true"></span>Margen alto</strong><span data-cfg-valor-alto>@textoAlto</span> o más.</li>
-                    </ul>
+                    <div class="margenes__ejes" aria-hidden="true"><span>0 %</span><span>50 %</span><span>100 %</span></div>
                 </div>
+                <ul class="margenes__leyenda" data-cfg-leyenda hidden="@(!ordenado)">
+                    <li><span class="margenes__punto margenes--bajo" aria-hidden="true"></span><span><strong>Margen bajo:</strong> menos de <span data-cfg-valor-bajo>@textoBajo</span></span></li>
+                    <li><span class="margenes__punto margenes--medio" aria-hidden="true"></span><span><strong>Normal:</strong> desde <span data-cfg-valor-bajo>@textoBajo</span> y menos de <span data-cfg-valor-alto>@textoAlto</span></span></li>
+                    <li><span class="margenes__punto margenes--alto" aria-hidden="true"></span><span><strong>Margen alto:</strong> <span data-cfg-valor-alto>@textoAlto</span> o más</span></li>
+                </ul>
+                <p><a asp-controller="Reporte" asp-action="Margenes" class="erp-enlace">Ver el reporte de márgenes</a></p>
             </section>
 
-            <div class="cfg-barra" data-cfg-barra>
-                @if (puedeEditar)
-                {
-                    <p class="cfg-barra__estado" data-cfg-estado aria-live="polite">Sin cambios pendientes</p>
-                }
-                <div class="cfg-barra__acciones">
-                    @if (puedeEditar)
-                    {
-                        <button type="reset" class="btn-erp-ghost" data-cfg-descartar hidden>Descartar</button>
-                    }
-                    <a asp-controller="Reporte" asp-action="Margenes" class="btn-erp-ghost no-underline" data-cfg-salir>Cancelar</a>
-                    @if (puedeEditar)
-                    {
-                        <button type="submit" class="btn-erp-primary">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
-                            Guardar umbrales
-                        </button>
-                    }
-                </div>
-            </div>
+            @if (puedeEditar)
+            {
+                <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar"' />
+            }
         </form>
-
-        <aside class="cfg-aside" aria-labelledby="cfgren-donde">
-            <section class="cfg-card">
-                <h2 id="cfgren-donde" class="cfg-titulo">Dónde se usa</h2>
-                <p class="cfg-desc">El reporte de márgenes cuenta cuántos productos con costo cargado quedan en margen bajo y en margen alto.</p>
-                <a asp-controller="Reporte" asp-action="Margenes" class="cfg-enlace">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
-                    Ver reporte de márgenes
-                </a>
-            </section>
-        </aside>
-    </div>
+    }
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
     <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-pagos.js" asp-append-version="true"></script>
 }

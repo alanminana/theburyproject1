@@ -35,8 +35,8 @@ namespace TheBuryProject.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al cargar configuracion de rentabilidad");
-                ModelState.AddModelError("", "Error al cargar la configuracion: " + ex.Message);
+                _logger.LogError(ex, "Error al cargar configuración de rentabilidad");
+                ModelState.AddModelError("", "Error al cargar la configuración: " + ex.Message);
                 return View("Index_tw", new ConfiguracionRentabilidadViewModel());
             }
         }
@@ -65,13 +65,13 @@ namespace TheBuryProject.Controllers
                     model.MargenBajoMax,
                     model.MargenAltoMin);
 
-                TempData["Success"] = "Configuracion de rentabilidad guardada correctamente.";
+                TempData["Success"] = "Configuración de rentabilidad guardada correctamente.";
                 return RedirectToAction(nameof(Index));
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al guardar configuracion de rentabilidad");
-                ModelState.AddModelError("", "Error al guardar la configuracion: " + ex.Message);
+                _logger.LogError(ex, "Error al guardar configuración de rentabilidad");
+                ModelState.AddModelError("", "Error al guardar la configuración: " + ex.Message);
                 return View("Index_tw", model);
             }
         }
