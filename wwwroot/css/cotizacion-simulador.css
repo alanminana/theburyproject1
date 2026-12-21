@@ -60,11 +60,11 @@ body:has(.cotz-pantalla) #main-content {
     }
 }
 
-/* En una pantalla ancha las formas de pago van debajo de los productos y el cliente queda al costado: los renglones no se
+/* En escritorio las formas de pago van debajo de los productos y el cliente queda al costado: los renglones no se
    hacen interminables y se ve todo sin desplazarse. */
-@media (width >= 100rem) {
+@media (width >= 80rem) {
     .cotz-cuerpo {
-        grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
         grid-template-rows: auto auto 1fr;
     }
 
@@ -529,8 +529,9 @@ body:has(.cotz-pantalla) #main-content {
         width: 30%;
     }
 
+    .cotz-pagos .rt-total,
     .cotz-pagos .rt-accion {
-        width: 9.5rem;
+        width: 8.5rem;
     }
 }
 
@@ -543,8 +544,8 @@ body:has(.cotz-pantalla) #main-content {
     font-weight: 600;
 }
 
-.cotz-pagos .rt-medio .badge-erp {
-    margin-inline-start: .375rem;
+.cotz-pagos .rt-cuotas > span {
+    display: inline-block;
 }
 
 .cotz-pagos .rt-cuotas > :is(span, button) {
