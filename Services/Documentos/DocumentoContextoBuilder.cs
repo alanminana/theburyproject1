@@ -314,7 +314,8 @@ namespace TheBuryProject.Services.Documentos
                 ["subRubro"] = subRubro ?? string.Empty,
                 ["descripcion"] = descripcion,
                 ["detalle"] = string.IsNullOrWhiteSpace(marca) ? descripcion : $"{marca.Trim()} - {descripcion}",
-                ["cantidad"] = cantidad,
+                // Como texto: un número con decimales se escribe como plata y las plantillas de presupuesto y remito decían «$ 2,00 x …».
+                ["cantidad"] = CantidadTexto(cantidad),
                 ["cantidadTexto"] = CantidadTexto(cantidad),
                 ["precio"] = precio,
                 ["subtotal"] = subtotal

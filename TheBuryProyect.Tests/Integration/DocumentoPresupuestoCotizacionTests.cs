@@ -55,8 +55,8 @@ public sealed class DocumentoPresupuestoCotizacionTests : DocumentoTestBase
             Cliente: Ana Martínez — Documento: 27111222
 
             Productos:
-            - $ 2,00 x Calefactor (CAL-1) — $ 273.321,00
-            - $ 1,00 x Calefactor (CAL-1) — $ 190.800,00
+            - 2 x Calefactor (CAL-1) — $ 273.321,00
+            - 1 x Calefactor (CAL-1) — $ 190.800,00
 
             Total: $ 547.383,10
             """, documento.ContenidoRenderizado);
@@ -77,8 +77,8 @@ public sealed class DocumentoPresupuestoCotizacionTests : DocumentoTestBase
             Cliente: Ana Martínez — Documento: 27111222
 
             Productos:
-            - $ 2,00 x Calefactor (CAL-1) — US$ 171,90
-            - $ 1,00 x Calefactor (CAL-1) — US$ 120,00
+            - 2 x Calefactor (CAL-1) — US$ 171,90
+            - 1 x Calefactor (CAL-1) — US$ 120,00
 
             Total: US$ 344,27
             """ + EnPesos, documento.ContenidoRenderizado);
