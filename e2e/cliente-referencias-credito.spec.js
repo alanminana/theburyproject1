@@ -28,7 +28,7 @@
  */
 const { test, expect } = require('playwright/test');
 const { randomUUID } = require('crypto');
-const { searchAndSelectClient, activarFiltroStock, addProduct, irAlPaso, TIPO_PAGO } = require('./helpers');
+const { crearVenta, abrirVenta, TIPO_PAGO } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 test.describe.configure({ mode: 'serial' });
@@ -264,7 +264,7 @@ test.describe('@config-referencias D-02 — referencias verificadas para otorgar
         sinFallas(issues);
     });
 
-    test('Cotizador y wizard de Venta: sin referencia verificada muestran el motivo y el enlace a las referencias', async ({ page }) => {
+    test('Cotizador y «Completar venta»: sin referencia verificada muestran el motivo y el enlace a las referencias', async ({ page }) => {
         const issues = vigilar(page);
         const cliente = await buscarCliente(page, TERM);
         await bajaDeTodasLasReferencias(page, cliente.id);
@@ -275,24 +275,18 @@ test.describe('@config-referencias D-02 — referencias verificadas para otorgar
         expect(apt.referencias.url).toBe(`/Cliente/Details/${cliente.id}#referencias-card`);
         expect(apt.motivos.join(' | ')).toContain('Referencias verificadas insuficientes: 0 de 1');
 
-        // Prevalidación del wizard (mismo servicio): motivo de categoría Referencias (7), no bloqueante, con la URL de acción.
+        // Prevalidación de «Completar venta» (mismo servicio): motivo de categoría Referencias (7), no bloqueante, con la URL de acción.
         const prev = await (await page.request.get(`/api/ventas/PrevalidarCredito?clienteId=${cliente.id}&monto=1000`)).json();
         const motivo = prev.motivos.find((m) => m.categoria === 7);
         expect(motivo, JSON.stringify(prev)).toBeTruthy();
         expect(motivo.esBloqueante).toBe(false);
         expect(motivo.urlAccion).toBe(`/Cliente/Details/${cliente.id}#referencias-card`);
 
-        // El wizard real lo muestra con el enlace.
-        await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-        await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-        await searchAndSelectClient(page, TERM);
-        await irAlPaso(page, 'productos');
-        await activarFiltroStock(page);
-        const producto = await addProduct(page, 'Ventana');
-        expect(producto, 'el dataset E2E debe tener un producto con stock').toBeTruthy();
-        await irAlPaso(page, 'pago');
+        // «Completar venta» lo muestra con el enlace, debajo de la forma de pago.
+        const id = await crearVenta(page, { cliente: TERM, producto: 'Ventana' });
+        expect(id, 'el dataset E2E debe tener el cliente y un producto con stock').toBeTruthy();
+        await abrirVenta(page, id, 'pago');
         await page.locator('#select-tipo-pago').selectOption(TIPO_PAGO.CreditoPersonal);
-        await irAlPaso(page, 'credito'); // la verificación de elegibilidad vive en el paso «Crédito»
         const enlace = page.locator('[data-venta-referencias-enlace]').first();
         await expect(enlace).toBeVisible({ timeout: 20_000 });
         await expect(enlace).toHaveAttribute('href', `/Cliente/Details/${cliente.id}#referencias-card`);
