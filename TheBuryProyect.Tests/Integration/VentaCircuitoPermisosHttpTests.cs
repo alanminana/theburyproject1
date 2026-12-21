@@ -419,7 +419,7 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
         Assert.DoesNotContain("name=\"accionConfirmacion\" value=\"confirmar\"", html);
         Assert.DoesNotContain("Confirmar sin facturar", html);
         Assert.Contains("name=\"accionConfirmacion\" value=\"confirmar-facturar\"", html);
-        Assert.Contains("Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.", html);
+        Assert.Contains("Una venta en dólares se factura al cobrarla. La factura sale en pesos.", html);
 
         // Una venta en pesos conserva las dos opciones.
         var pesos = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Confirmacion/{enPesos.VentaId}"));

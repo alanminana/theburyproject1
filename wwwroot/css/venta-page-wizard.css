@@ -178,10 +178,12 @@
 }
 
 .venta-subpanel:empty,
-.venta-subpanel--moneda:not(:has(> :not([hidden], input))),
-/* Venta en pesos sin nada para elegir: el renglón de monedas no aporta. */
-.venta-subpanel--moneda:has(> [data-venta-monedas]) {
+.venta-subpanel--moneda:not(:has(> :not([hidden], input))) {
     display: none;
+}
+
+.venta-revision__dolares {
+    margin-top: 1rem;
 }
 
 .venta-subpanel__titulo {
@@ -680,19 +682,6 @@
     box-shadow: inset 0 0 0 1px var(--erp-primary);
 }
 
-/* Equivalentes en la otra moneda: los escribe venta-moneda-comercial.js. */
-[data-moneda-resumen] {
-    font-size: var(--erp-fs-apoyo);
-}
-
-[data-moneda-resumen] > div {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: .125rem 1rem;
-    padding-block: .375rem;
-}
-
 /* ---------- Crédito del cliente -------------------------------------------- */
 .venta-credito {
     display: grid;
@@ -828,6 +817,21 @@
     font-size: var(--erp-fs-tabla);
 }
 
+#primera-cuota-panel h3 {
+    font-size: var(--erp-fs-apoyo);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Los importes del plan se leen como el resto de la pantalla. */
+.venta-completar [data-credito-config-embedded] .kv :is(dt, dd) {
+    font-size: var(--erp-fs-tabla);
+}
+
+.venta-completar [data-credito-config-embedded] .kv dt {
+    color: var(--erp-fg-2);
+}
+
 .venta-completar [data-credito-config-embedded] #badge-tasa-fuente {
     margin-bottom: .375rem;
 }
@@ -933,12 +937,6 @@
 .venta-resumen__total {
     grid-area: total;
     margin: 0;
-}
-
-.venta-resumen__usd {
-    flex-basis: 100%;
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-1);
 }
 
 .venta-resumen__avisos {

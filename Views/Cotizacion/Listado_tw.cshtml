@@ -1,163 +1,83 @@
-@using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.Models
 @model CotizacionListadoResultado
-@using static TheBuryProject.Helpers.CotizacionEstadoUi
-
 @{
     ViewData["Title"] = "Cotizaciones guardadas";
-    var busqueda = ViewBag.Busqueda as string;
-    var estado = ViewBag.Estado as EstadoCotizacion?;
-    var fechaDesde = ViewBag.FechaDesde as DateTime?;
-    var fechaHasta = ViewBag.FechaHasta as DateTime?;
-    var hayFiltros = !string.IsNullOrWhiteSpace(busqueda) || estado.HasValue || fechaDesde.HasValue || fechaHasta.HasValue;
-    var paginas = Model.PageSize > 0 ? (int)Math.Ceiling(Model.Total / (double)Model.PageSize) : 1;
+    ViewData["MetaDescription"] = "Cotizaciones guardadas: buscar, filtrar por estado y abrir cada una.";
 
-    string? PaginaUrl(int pagina) => Url.Action("Listado", "Cotizacion", new
-    {
-        busqueda,
-        estado,
-        fechaDesde = fechaDesde?.ToString("yyyy-MM-dd"),
-        fechaHasta = fechaHasta?.ToString("yyyy-MM-dd"),
-        page = pagina
-    });
+    var filtros = ViewBag.Filtros as CotizacionFiltros ?? new CotizacionFiltros();
+    var ordenActual = filtros.Orden?.ToLowerInvariant();
+    var fechasAplicadas = (filtros.FechaDesde != null ? 1 : 0) + (filtros.FechaHasta != null ? 1 : 0);
 }
 
+<div class="erp-legible erp-listado cotizaciones">
+    <h1 class="sr-only">Cotizaciones guardadas</h1>
+
+    <section class="card-erp-panel" aria-label="Listado de cotizaciones">
+        <div class="erp-listado__barra">
+            <form asp-controller="Cotizacion" asp-action="Listado" method="get" data-listado="cotizaciones-resultados" class="erp-listado__buscar" role="search">
+                @if (filtros.Vista != VistaCotizaciones.Todas)
+                {
+                    <input type="hidden" name="vista" value="@filtros.Vista" />
+                }
+                @if (filtros.Estado != null)
+                {
+                    <input type="hidden" name="estado" value="@filtros.Estado" />
+                }
+                @if (ordenActual != null)
+                {
+                    <input type="hidden" name="orden" value="@ordenActual" />
+                    <input type="hidden" name="sentido" value="@(filtros.Descendente ? "desc" : "asc")" />
+                }
+                <label class="sr-only" for="cotizaciones-buscar">Buscar por número de cotización o cliente</label>
+                <input id="cotizaciones-buscar" class="input-erp" type="search" name="busqueda" value="@filtros.Busqueda" autocomplete="off"
+                       placeholder="Número o cliente" />
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    Buscar
+                </button>
+                <button type="button" class="btn-erp-ghost" popovertarget="cotizaciones-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Más filtros@(fechasAplicadas > 0 ? $" ({fechasAplicadas})" : "")
+                </button>
+
+                <div id="cotizaciones-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="cotizaciones-desde">Desde</label>
+                            <input id="cotizaciones-desde" class="input-erp" type="date" name="fechaDesde" value="@filtros.FechaDesde?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="cotizaciones-hasta">Hasta</label>
+                            <input id="cotizaciones-hasta" class="input-erp" type="date" name="fechaHasta" value="@filtros.FechaHasta?.ToString("yyyy-MM-dd")" />
+                        </div>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
+
+            <a asp-controller="Cotizacion" asp-action="Index" class="btn-erp-primary erp-listado__nueva">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Nueva cotización
+            </a>
+        </div>
+
+        @* Al buscar se vuelve a pedir solo esta región (?parcial=true, erp-listado.js). *@
+        <partial name="_CotizacionesResultados" model="Model" />
+    </section>
+</div>
+
+<partial name="_TablaColumnasPanel" model='new PanelColumnas("cotizaciones-columnas", "cotizaciones:listado", "#cotizaciones-resultados .cotizaciones-tabla", ColumnasCotizaciones.Todas,
+    "Elegí cuáles ver, en qué orden y con qué ancho. La cotización, el cliente, el estado y el total están siempre.", Evento: "listado:resultados")' />
+
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cotizacion-pantallas.css" asp-append-version="true" />
 }
 
-<div class="cot-page mx-auto w-full max-w-7xl space-y-4">
-    <section class="cot-card cot-filtros">
-        @* Sin hero (ERP-UI-STANDARD §4): el título lo da la barra global; la acción primaria va en la
-           cabecera de este card. *@
-        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h1 class="sr-only">Cotizaciones guardadas</h1>
-            <p class="text-sm text-slate-400">Presupuestos guardados: no generan venta, caja, factura ni movimiento de stock.</p>
-            <div class="cot-filtros__acciones flex flex-wrap items-center gap-2">
-                <a href="@Url.Action("Index", "Venta")" class="cot-btn">
-                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    Volver a ventas
-                </a>
-                <a href="@Url.Action("Index", "Cotizacion")" class="cot-btn cot-btn--marca">
-                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                    Nueva cotización
-                </a>
-            </div>
-        </div>
-        <form method="get" role="search" aria-label="Filtrar cotizaciones" class="cot-filtros__form">
-            <div class="cot-filtros__buscar">
-                <label for="cotlist-busqueda">Buscar</label>
-                <input id="cotlist-busqueda" type="search" name="busqueda" value="@busqueda" placeholder="Número o cliente" />
-            </div>
-            <div class="cot-filtros__estado">
-                <label for="cotlist-estado">Estado</label>
-                <select id="cotlist-estado" name="estado">
-                    <option value="">Todos</option>
-                    @foreach (var item in Enum.GetValues<EstadoCotizacion>())
-                    {
-                        <option value="@item" selected="@(estado == item)">@QuoteBadgeLabel(item)</option>
-                    }
-                </select>
-            </div>
-            <div>
-                <label for="cotlist-desde">Desde</label>
-                <input id="cotlist-desde" type="date" name="fechaDesde" value="@fechaDesde?.ToString("yyyy-MM-dd")" />
-            </div>
-            <div>
-                <label for="cotlist-hasta">Hasta</label>
-                <input id="cotlist-hasta" type="date" name="fechaHasta" value="@fechaHasta?.ToString("yyyy-MM-dd")" />
-            </div>
-            <button type="submit" class="cot-btn">
-                <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                Filtrar
-            </button>
-        </form>
-    </section>
-
-    <section class="cot-card cot-tabla" aria-labelledby="cotlist-resultados">
-        <div class="cot-tabla__head">
-            <h2 id="cotlist-resultados">@Model.Total @(Model.Total == 1 ? "cotización" : "cotizaciones")</h2>
-            @if (hayFiltros && Model.Total > 0)
-            {
-                <a href="@Url.Action("Listado", "Cotizacion")" class="cot-link">Limpiar filtros</a>
-            }
-        </div>
-        @if (Model.Items.Any())
-        {
-            <div class="overflow-x-auto" role="region" aria-label="Cotizaciones guardadas" tabindex="0">
-                <table data-erp-cards class="cot-listado w-full text-left">
-                    <thead>
-                        <tr>
-                            <th scope="col" data-card="title">Número</th>
-                            <th scope="col" data-card="half">Fecha</th>
-                            <th scope="col">Cliente</th>
-                            <th scope="col" data-card="half">Estado</th>
-                            <th scope="col" data-card="half" class="cot-num">Total base</th>
-                            <th scope="col" data-card="half" class="cot-num">Seleccionado</th>
-                            <th scope="col" data-card="actions" class="cot-num">Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in Model.Items)
-                        {
-                            var detalle = Url.Action("Detalles", "Cotizacion", new { id = item.Id });
-                            <tr>
-                                <td class="cot-fuerte cot-numero"><a href="@detalle">@item.Numero</a></td>
-                                <td>@item.Fecha.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</td>
-                                <td>@item.Cliente</td>
-                                <td>
-                                    <span class="@QuoteBadgeClass(item.Estado)">
-                                        <span class="material-symbols-outlined" aria-hidden="true">@QuoteBadgeIcon(item.Estado)</span>
-                                        @QuoteBadgeLabel(item.Estado)
-                                    </span>
-                                </td>
-                                <td class="cot-num cot-fuerte">@item.TotalBase.ToString("C")</td>
-                                <td class="cot-num">@(item.TotalSeleccionado?.ToString("C") ?? "-")</td>
-                                <td class="cot-num">
-                                    <a href="@detalle" class="cot-btn cot-btn--fila" aria-label="Ver cotización @item.Numero">Ver</a>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-        else
-        {
-            <div class="cot-vacio">
-                <span class="material-symbols-outlined" aria-hidden="true">request_quote</span>
-                <p>No hay cotizaciones guardadas para los filtros actuales.</p>
-                @if (hayFiltros)
-                {
-                    <a href="@Url.Action("Listado", "Cotizacion")" class="cot-btn">Limpiar filtros</a>
-                }
-                else
-                {
-                    <a href="@Url.Action("Index", "Cotizacion")" class="cot-btn">Nueva cotización</a>
-                }
-            </div>
-        }
-        @if (paginas > 1)
-        {
-            <nav class="cot-paginas" aria-label="Paginación de cotizaciones">
-                @if (Model.Page > 1)
-                {
-                    <a href="@PaginaUrl(Math.Min(Model.Page, paginas + 1) - 1)" class="cot-btn" rel="prev">Anterior</a>
-                }
-                else
-                {
-                    <span></span>
-                }
-                <span aria-current="page">Página @Model.Page de @paginas</span>
-                @if (Model.Page < paginas)
-                {
-                    <a href="@PaginaUrl(Model.Page + 1)" class="cot-btn" rel="next">Siguiente</a>
-                }
-                else
-                {
-                    <span></span>
-                }
-            </nav>
-        }
-    </section>
-</div>
+@section Scripts {
+    <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
+}

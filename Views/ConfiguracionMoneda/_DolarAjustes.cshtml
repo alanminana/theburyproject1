@@ -1,0 +1,175 @@
+@model ConfiguracionMonedaViewModel
+@using System.Globalization
+@* Cada regla en una frase con su valor guardado; se cambia en una ventana. Lo que volvió con errores solo se ve en la ventana. *@
+@{
+    var c = Model.Estado.Configuracion;
+    var puedeConfigurar = User.TienePermiso("moneda", "configure");
+    var errorConfiguracion = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioConfiguracion;
+    var errorVuelto = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioVuelto;
+    string Oracion(string texto) => char.ToUpper(texto[0]) + texto[1..];
+}
+
+<section class="erp-seccion dolar-angosto" aria-labelledby="config-titulo" data-ayuda-ancla="moneda-automatica">
+    <div class="dolar-cabeza">
+        <h2 id="config-titulo" class="erp-seccion__titulo">Actualización automática</h2>
+        @if (puedeConfigurar)
+        {
+            <button type="button" class="btn-erp-secondary" data-dialogo-abrir="dolar-automatica">Cambiar<span class="sr-only"> la actualización automática</span></button>
+        }
+    </div>
+    <ul class="cfg-reglas" data-config-resumen>
+        <li>
+            <div class="cfg-reglas__texto">
+                @if (c.ActualizacionAutomatica)
+                {
+                    <p>El dólar <strong>se actualiza solo, @DolarHoyUi.Frecuencia(c.FrecuenciaMinutos)</strong>, desde <strong>@DolarHoyUi.Fuente(c.FuenteAutomatica)</strong>.</p>
+                }
+                else
+                {
+                    <p>El dólar <strong>no se actualiza solo</strong>. «Actualizar ahora» consulta <strong>@DolarHoyUi.Fuente(c.FuenteAutomatica)</strong>.</p>
+                }
+            </div>
+        </li>
+        <li>
+            <div class="cfg-reglas__texto">
+                <p>Un dato es viejo después de <strong>@DolarHoyUi.Horas(c.HorasVigenciaDato)</strong>.</p>
+                <p class="cfg-reglas__nota">El oficial no cambia los fines de semana ni los feriados.</p>
+            </div>
+        </li>
+        <li>
+            <div class="cfg-reglas__texto">
+                <p>Si el valor cambia más de <strong>@DolarHoyUi.Porcentaje(c.VariacionMaximaPorcentaje)</strong> de una vez, no se usa hasta que alguien lo revise.</p>
+            </div>
+        </li>
+    </ul>
+</section>
+
+@if (Model.VueltoDolares is { } vuelto)
+{
+    <section class="erp-seccion dolar-angosto" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares data-ayuda-ancla="moneda-vuelto">
+        <div class="dolar-cabeza">
+            <h2 id="vuelto-usd-titulo" class="erp-seccion__titulo">Vuelto cuando pagan con dólares</h2>
+            @if (puedeConfigurar)
+            {
+                <button type="button" class="btn-erp-secondary" data-dialogo-abrir="dolar-vuelto">Cambiar<span class="sr-only"> el tope del vuelto</span></button>
+            }
+        </div>
+        <ul class="cfg-reglas">
+            <li>
+                <div class="cfg-reglas__texto">
+                    <p>El vuelto se da en pesos y tiene que ser menor a <strong>@FormatoUsd.Texto(vuelto.VueltoMaximoUsd)</strong>.</p>
+                    <p class="cfg-reglas__nota">Si no, la caja no acepta el cobro: sería una compra de dólares.</p>
+                </div>
+            </li>
+        </ul>
+        @if (vuelto.Historial.Count > 0)
+        {
+            <details class="dolar-detalle">
+                <summary>Cambios anteriores (@vuelto.Historial.Count)</summary>
+                <ul class="cfg-reglas">
+                    @foreach (var e in vuelto.Historial)
+                    {
+                        <li><div class="cfg-reglas__texto"><p>@e.Detalle</p><p class="cfg-reglas__nota">@DolarHoyUi.FechaHora(e.FechaUtc) · @e.Usuario</p></div></li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+}
+
+@if (puedeConfigurar)
+{
+    <dialog id="dolar-automatica" class="erp-dialogo erp-legible" aria-labelledby="dolar-automatica-titulo" @(errorConfiguracion ? "data-dialogo-al-cargar" : null)>
+        <form asp-action="GuardarConfiguracion" method="post" data-prevent-double-submit data-moneda-config>
+            <h2 id="dolar-automatica-titulo" class="erp-dialogo__titulo">Actualización automática</h2>
+            <div class="erp-dialogo__cuerpo">
+                @if (errorConfiguracion)
+                {
+                    <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+                }
+                <input type="hidden" name="Config.RowVersion" value="@(Model.Config.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
+                <label class="cfg-interruptor">
+                    <input type="checkbox" role="switch" asp-for="Config.ActualizacionAutomatica" />
+                    Actualizar el dólar automáticamente
+                </label>
+                <div class="erp-campos">
+                    <div class="erp-campo">
+                        <label asp-for="Config.FrecuenciaMinutos"></label>
+                        <select asp-for="Config.FrecuenciaMinutos" class="select-erp">
+                            @foreach (var minutos in new[] { 60, 120, 180, 360, 720, 1440 }.Append(Model.Config.FrecuenciaMinutos).Distinct().OrderBy(m => m))
+                            {
+                                <option value="@minutos">@Oracion(DolarHoyUi.Frecuencia(minutos))</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Config.FrecuenciaMinutos" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Config.FuenteAutomatica"></label>
+                        <select asp-for="Config.FuenteAutomatica" class="select-erp" aria-describedby="config-fuente-ayuda">
+                            <option value="@FuenteCotizacionDolar.DolarApi">DolarApi (principal)</option>
+                            <option value="@FuenteCotizacionDolar.Bluelytics">Bluelytics (alternativa)</option>
+                        </select>
+                        <p class="erp-campo__ayuda" id="config-fuente-ayuda">El sistema nunca la cambia por su cuenta.</p>
+                        <span asp-validation-for="Config.FuenteAutomatica" class="erp-campo__error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Config.HorasVigenciaDato"></label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="Config.HorasVigenciaDato" type="number" inputmode="numeric" min="1" max="720" step="1" required class="input-erp" aria-describedby="config-horas-ayuda config-horas-error" />
+                            <span aria-hidden="true">horas</span>
+                        </div>
+                        <p class="erp-campo__ayuda" id="config-horas-ayuda">96 horas son 4 días: alcanza para un fin de semana largo.</p>
+                        <span asp-validation-for="Config.HorasVigenciaDato" class="erp-campo__error" id="config-horas-error"></span>
+                    </div>
+                    <div class="erp-campo">
+                        <label asp-for="Config.VariacionMaximaPorcentaje"></label>
+                        <div class="cfg-afijo cfg-afijo--suf">
+                            <input asp-for="Config.VariacionMaximaPorcentaje" type="number" inputmode="decimal" min="1" max="100" step="0.01" required class="input-erp" aria-describedby="config-variacion-error"
+                                   value="@Model.Config.VariacionMaximaPorcentaje.ToString("0.##", CultureInfo.InvariantCulture)" />
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <span asp-validation-for="Config.VariacionMaximaPorcentaje" class="erp-campo__error" id="config-variacion-error"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="erp-dialogo__pie">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                <button type="submit" class="btn-erp-primary">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    @if (Model.VueltoDolares is { } actual)
+    {
+        var tope = Model.VueltoRechazado is { } escrito ? escrito.Tope : actual.VueltoMaximoUsd;
+        <dialog id="dolar-vuelto" class="erp-dialogo erp-legible" aria-labelledby="dolar-vuelto-titulo" @(errorVuelto ? "data-dialogo-al-cargar" : null)>
+            <form asp-action="GuardarVueltoDolares" method="post" data-prevent-double-submit data-moneda-vuelto>
+                <h2 id="dolar-vuelto-titulo" class="erp-dialogo__titulo">Tope del vuelto</h2>
+                <div class="erp-dialogo__cuerpo">
+                    @if (errorVuelto)
+                    {
+                        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+                    }
+                    <div class="erp-campo">
+                        <label for="vuelto-maximo-usd">El vuelto tiene que ser menor a</label>
+                        <div class="cfg-afijo cfg-afijo--usd">
+                            <span aria-hidden="true">US$</span>
+                            <input id="vuelto-maximo-usd" data-rule="monto" name="vueltoMaximoUsd" type="number" min="1" max="100" step="0.01" required inputmode="decimal"
+                                   class="input-erp" aria-describedby="vuelto-ayuda vuelto-error" value="@tope?.ToString("0.##", CultureInfo.InvariantCulture)" />
+                        </div>
+                        <p class="erp-campo__ayuda" id="vuelto-ayuda">Hasta US$ 100, el billete más grande. El valor definitivo está pendiente de aprobación comercial.</p>
+                        @Html.ValidationMessage("vueltoMaximoUsd", new { @class = "erp-campo__error", id = "vuelto-error" })
+                    </div>
+                    <div class="erp-campo">
+                        <label for="vuelto-motivo">Motivo del cambio</label>
+                        <textarea id="vuelto-motivo" name="motivo" rows="2" required minlength="5" maxlength="300" class="input-erp">@Model.VueltoRechazado?.Motivo</textarea>
+                    </div>
+                </div>
+                <div class="erp-dialogo__pie">
+                    <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                    <button type="submit" class="btn-erp-primary">Guardar</button>
+                </div>
+            </form>
+        </dialog>
+    }
+}

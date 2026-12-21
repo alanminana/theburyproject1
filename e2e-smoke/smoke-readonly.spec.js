@@ -71,7 +71,7 @@ const MODULOS = {
         { name: 'mora-clientes', url: '/Mora/ClientesMora', title: /Mora/ },
         { name: 'mora-alertas', url: '/Mora/Alertas', title: /Mora|Alertas/ },
         { name: 'mora-logs', url: '/Mora/Logs', title: /Mora|Logs/ },
-        { name: 'mora-configuracion-expandida', url: '/Mora/ConfiguracionExpandida', title: /mora/i, landmark: p => p.getByRole('heading', { name: 'Configuración de mora' }) },
+        { name: 'mora-configuracion-expandida', url: '/Mora/ConfiguracionExpandida', title: /Configuración/, landmark: p => p.getByRole('heading', { name: 'Mora', exact: true, level: 1 }) },
     ],
 };
 

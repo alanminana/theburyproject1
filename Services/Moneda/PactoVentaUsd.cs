@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 
@@ -63,7 +64,7 @@ namespace TheBuryProject.Services.Moneda
         /// </summary>
         public static string? MotivoMedioNoPermitido(TipoPago tipoPago) => MediosPermitidos.Contains(tipoPago) || tipoPago == TipoPago.CreditoPersonal
             ? null
-            : $"Una venta en dólares se cobra completa al confirmarla o se financia con crédito personal: el medio «{tipoPago}» no está admitido (reglas de cuenta corriente, cheques y notas de crédito en dólares sin definir).";
+            : $"Una venta en dólares no se puede cobrar con {tipoPago.GetDisplayName().ToLowerInvariant()}. Elegí otra forma de pago o pasala a pesos.";
 
         /// <summary>
         /// D49-P1: anticipo de una venta pactada en USD convertido UNA vez a la cotización del pacto. <paramref name="Pesos"/> es lo que ingresa en la

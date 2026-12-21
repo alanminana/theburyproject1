@@ -1,33 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Data;
-using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Moneda;
-using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.ViewComponents
 {
-    /// <summary>Estado de la dolarización en Configuración → Moneda y cotizaciones.</summary>
-    public class DolarizacionViewComponent : ViewComponent
-    {
-        private const int CantidadConversiones = 10;
-
-        private readonly IConversionMonetariaService _conversiones;
-        private readonly ICapacidadAuditoriaService _capacidad;
-
-        public DolarizacionViewComponent(IConversionMonetariaService conversiones, ICapacidadAuditoriaService capacidad)
-        {
-            _capacidad = capacidad;
-            _conversiones = conversiones;
-        }
-
-        public async Task<IViewComponentResult> InvokeAsync(EstadoDolar estado) =>
-            View(new DolarizacionViewModel(
-                estado.Configuracion,
-                estado.Efectiva,
-                await _conversiones.ObtenerHistorialAsync(CantidadConversiones, HttpContext.RequestAborted),
-                await _capacidad.ComprobarAsync(HttpContext.RequestAborted)));
-    }
-
     /// <summary>Datos de la nota que acompaña a una valuación en pesos. <c>Compra</c> es null en modo pesos.</summary>
     public sealed record NotaCotizacionAplicada(decimal? Compra, string? Aclaracion, bool EnlazarEdicion = false);
 

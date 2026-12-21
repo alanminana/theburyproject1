@@ -31,6 +31,47 @@ TheBury.formatUsd = (function () {
 })();
 
 /**
+ * Total de una operación (.erp-total) en su moneda. En dólares, el importe en US$ va grande y los pesos pasan abajo, como lo que se factura;
+ * en pesos (`usd` vacío) queda como siempre. Los dos importes los calcula el servidor: acá solo se decide cuál manda.
+ * Marcado: [data-total-usd] y [data-total-pesos], este con [data-total-factura] adentro.
+ */
+TheBury.mostrarTotalUsd = function (total, usd) {
+    const dolares = total?.querySelector('[data-total-usd]');
+    const pesos = total?.querySelector('[data-total-pesos]');
+    if (!dolares || !pesos) return;
+    const enUsd = usd != null;
+    dolares.textContent = enUsd ? TheBury.formatUsd(usd) : '';
+    dolares.hidden = !enUsd;
+    pesos.classList.toggle('erp-total__importe', !enUsd);
+    pesos.classList.toggle('erp-total__otra', enUsd);
+    pesos.querySelector('[data-total-factura]').hidden = !enUsd;
+};
+
+/**
+ * Cuenta en renglones «concepto … importe» (.erp-cuenta). `nota` va debajo del concepto, en letra de apoyo; `resultado` destaca el renglón.
+ */
+TheBury.cuentaEnRenglones = function (renglones) {
+    const lista = document.createElement('dl');
+    lista.className = 'erp-datos erp-datos--renglones erp-cuenta';
+    renglones.forEach(({ concepto, importe, nota, resultado }) => {
+        const fila = document.createElement('div');
+        if (resultado) fila.className = 'erp-cuenta__resultado';
+        const dt = document.createElement('dt');
+        dt.textContent = concepto;
+        if (nota) {
+            const apoyo = document.createElement('small');
+            apoyo.textContent = nota;
+            dt.append(' ', apoyo);
+        }
+        const dd = document.createElement('dd');
+        dd.textContent = importe;
+        fila.append(dt, dd);
+        lista.append(fila);
+    });
+    return lista;
+};
+
+/**
  * Escape de HTML para armar markup con datos: sirve en texto y dentro de atributos entre comillas.
  */
 TheBury.escapeHtml = function (value) {

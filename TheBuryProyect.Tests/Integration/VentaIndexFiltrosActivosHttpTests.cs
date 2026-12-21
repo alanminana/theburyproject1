@@ -120,7 +120,24 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
         Assert.DoesNotContain("parcial", html);
     }
 
-    private static int Filas(string html) => Regex.Matches(html, "class=\"ventas-numero\"").Count;
+    /// <summary>
+    /// erp-tabla-columnas.js mira si la marca está: si saliera en todas, una columna oculta por el usuario reaparecería al recargar.
+    /// </summary>
+    [Fact]
+    public async Task PanelDeColumnas_MarcaComoFijasSoloLasQueNoSePuedenOcultar()
+    {
+        await SeedAsync();
+        var html = await GetIndexAsync("/Venta/Index");
+
+        var items = Regex.Matches(html, "<li class=\"erp-columnas__item\" data-col=\"([^\"]+)\"[^>]*>");
+        Assert.True(items.Count > 4);
+        Assert.Equal(["numero", "cliente", "estado", "total"],
+            items.Where(m => m.Value.Contains("data-protegida")).Select(m => m.Groups[1].Value));
+        // Este listado no reemplaza resultados al ordenar: sus encabezados son enlaces comunes.
+        Assert.DoesNotContain("data-resultados-link", html);
+    }
+
+    private static int Filas(string html) => Regex.Matches(html, "class=\"erp-listado__numero\"").Count;
 
     private async Task<string> GetIndexAsync(string url)
     {

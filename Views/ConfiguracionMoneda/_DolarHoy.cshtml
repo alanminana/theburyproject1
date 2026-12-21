@@ -1,0 +1,195 @@
+@model ConfiguracionMonedaViewModel
+@using TheBuryProject.Services.Moneda
+@* El valor que usa el sistema y las dos acciones de todos los días. Un solo estado y un solo aviso: DolarHoyUi. *@
+@{
+    var estado = Model.Estado;
+    var ui = DolarHoyUi.Resolver(estado);
+    var enUso = estado.Efectiva.Cotizacion;
+    var esManual = estado.Efectiva.EsManual;
+    var manualVigente = esManual && estado.Efectiva.Estado == EstadoCotizacionDolar.Vigente;
+    var configuracion = estado.Configuracion;
+    var puedeActualizar = User.TienePermiso("moneda", "updaterate");
+    var preciosConOtro = configuracion.Modo == ModoMonetario.Dolarizado && enUso is not null && enUso.Compra != configuracion.CompraAplicada;
+    var retenida = puedeActualizar ? estado.RechazoConfirmable : null;
+    // Una sola acción principal: con un valor por revisar es «Revisar»; con uno cargado a mano, consultar la fuente no lo cambia.
+    var principal = retenida is null && !manualVigente;
+}
+
+<div class="dolar-hoy">
+    <section class="erp-seccion dolar-vigente" aria-labelledby="vigente-titulo" data-dolar-situacion="@ui.Situacion" data-ayuda-ancla="moneda-vigente">
+        <div class="dolar-cabeza">
+            <h2 id="vigente-titulo" class="erp-seccion__titulo">El sistema usa este dólar</h2>
+            <span class="badge-erp @ui.ClaseInsignia">@ui.Insignia</span>
+        </div>
+
+        @if (enUso is null)
+        {
+            <p class="dolar-vigente__valor">—</p>
+        }
+        else
+        {
+            <p class="dolar-vigente__valor">@DolarHoyUi.Pesos(enUso.Compra)</p>
+            <p class="dolar-vigente__que">Dólar oficial, precio de compra</p>
+            @if (manualVigente)
+            {
+                <p>
+                    Cargado a mano por @enUso.CreatedBy. Se usa
+                    @(enUso.ManualHastaUtc is { } hasta ? $"hasta el {DolarHoyUi.FechaHora(hasta)}" : "hasta que alguien lo quite"),
+                    aunque la fuente informe otro valor.
+                </p>
+                <p class="dolar-nota">Motivo: @enUso.Motivo</p>
+            }
+            else if (esManual)
+            {
+                <p>Cargado a mano por @enUso.CreatedBy el <time datetime="@enUso.RegistradaUtc.ToString("O")">@DolarHoyUi.FechaHora(enUso.RegistradaUtc)</time>. Ya venció.</p>
+            }
+            else
+            {
+                <p>Dato de @DolarHoyUi.Fuente(enUso.Fuente) del <time datetime="@enUso.FechaDatoUtc.ToString("O")">@DolarHoyUi.FechaHora(enUso.FechaDatoUtc)</time>.</p>
+            }
+        }
+        @if (!manualVigente)
+        {
+            <p class="dolar-nota">@(configuracion.ActualizacionAutomatica
+                ? $"Se actualiza solo, {DolarHoyUi.Frecuencia(configuracion.FrecuenciaMinutos)}."
+                : "No se actualiza solo: la actualización automática está apagada.")</p>
+        }
+
+        @if (puedeActualizar)
+        {
+            <div class="dolar-acciones" data-ayuda-ancla="moneda-manual">
+                <form asp-action="Actualizar" method="post" data-prevent-double-submit>
+                    <button type="submit" class="@(principal ? "btn-erp-primary" : "btn-erp-secondary")">
+                        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+                        Actualizar ahora
+                    </button>
+                </form>
+                <button type="button" class="btn-erp-secondary" data-dialogo-abrir="dolar-manual">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    Cargar a mano
+                </button>
+                @if (manualVigente)
+                {
+                    <form asp-action="FinalizarManual" method="post" data-prevent-double-submit
+                          data-confirm="¿Dejar de usar el valor cargado a mano? Vuelve a usarse el último valor automático." data-confirm-tone="primary">
+                        <input type="hidden" name="id" value="@enUso!.Id" />
+                        <button type="submit" class="btn-erp-ghost">Quitar el valor a mano</button>
+                    </form>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="dolar-nota">Solo lectura: tu rol no permite actualizar ni cargar cotizaciones.</p>
+        }
+
+        @if (preciosConOtro)
+        {
+            <p class="dolar-vigente__precios">
+                Los precios todavía usan @DolarHoyUi.Pesos(configuracion.CompraAplicada).
+                <a class="erp-enlace" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabPrecios">Ver precios en dólares</a>
+            </p>
+        }
+    </section>
+
+    @if (ui.Aviso is not null)
+    {
+        <div class="alert-erp alert-erp-warning dolar-aviso" role="status" data-dolar-aviso data-ayuda-ancla="moneda-retenida">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            <p>@ui.Aviso</p>
+            @if (retenida is not null)
+            {
+                <button type="button" class="btn-erp-primary" data-dialogo-abrir="dolar-revisar">Revisar</button>
+            }
+        </div>
+    }
+
+    <section class="erp-seccion" aria-labelledby="otras-titulo">
+        <h2 id="otras-titulo" class="erp-seccion__titulo">Cotizaciones consultadas</h2>
+        <table class="erp-tabla dolar-otras">
+            <thead>
+                <tr><th scope="col">Dólar</th><th scope="col" class="erp-tabla__num">Compra</th><th scope="col" class="erp-tabla__num">Venta</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var (nombre, cotizacion) in new[] { ("Oficial", estado.Oficial), ("Blue", estado.Blue) })
+                {
+                    <tr>
+                        <th scope="row">
+                            <span class="dolar-otras__nombre">@nombre</span>
+                            <span class="dolar-nota">@if (cotizacion is null) { <text>Sin datos</text> } else { <time datetime="@cotizacion.FechaDatoUtc.ToString("O")">@DolarHoyUi.FechaHora(cotizacion.FechaDatoUtc)</time> }</span>
+                        </th>
+                        <td class="erp-tabla__num">@DolarHoyUi.Pesos(cotizacion?.Compra)</td>
+                        <td class="erp-tabla__num">@DolarHoyUi.Pesos(cotizacion?.Venta)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="dolar-nota">El blue es solo informativo: no se usa en ningún cálculo.</p>
+    </section>
+
+</div>
+
+<section class="erp-seccion" aria-labelledby="ultimos-titulo">
+    <div class="dolar-cabeza">
+        <h2 id="ultimos-titulo" class="erp-seccion__titulo">Últimos cambios del oficial</h2>
+        <a class="erp-enlace" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHistorial">Ver todo el historial</a>
+    </div>
+    @if (Model.Historial is not { Cotizaciones.Count: > 0 } historial)
+    {
+        <p>Todavía no hay cotizaciones registradas.</p>
+    }
+    else
+    {
+        @* En pantallas angostas el origen baja al renglón de la fecha: cinco filas cortas en lugar de cinco tarjetas. *@
+        <table class="erp-tabla dolar-ultimos">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col" class="erp-tabla__num">Compra</th>
+                    <th scope="col" class="erp-tabla__num">Venta</th>
+                    <th scope="col" class="dolar-ultimos__origen">Origen</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var fila in historial.Cotizaciones)
+                {
+                    var origen = fila.Origen == OrigenCotizacionDolar.Manual ? $"A mano, por {fila.CreatedBy}" : DolarHoyUi.Fuente(fila.Fuente);
+                    <tr>
+                        <td><time datetime="@fila.FechaDatoUtc.ToString("O")">@DolarHoyUi.FechaHora(fila.FechaDatoUtc)</time><span class="dolar-nota dolar-ultimos__nota">@origen</span></td>
+                        <td class="erp-tabla__num">@DolarHoyUi.Pesos(fila.Compra)</td>
+                        <td class="erp-tabla__num">@DolarHoyUi.Pesos(fila.Venta)</td>
+                        <td class="dolar-ultimos__origen">@origen</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@if (puedeActualizar)
+{
+    <partial name="_CargaManual" />
+}
+
+@if (retenida is not null)
+{
+    <dialog id="dolar-revisar" class="erp-dialogo erp-legible" aria-labelledby="dolar-revisar-titulo">
+        <h2 id="dolar-revisar-titulo" class="erp-dialogo__titulo">¿Es correcto este valor?</h2>
+        <div class="erp-dialogo__cuerpo">
+            <dl class="erp-datos erp-datos--renglones">
+                <div><dt>Llegó de @DolarHoyUi.Fuente(retenida.Fuente)</dt><dd>@DolarHoyUi.Pesos(retenida.CompraRecibida)</dd></div>
+                <div><dt>Último valor automático</dt><dd>@DolarHoyUi.Pesos(estado.Oficial?.Compra)</dd></div>
+                <div><dt>Precio de venta que llegó</dt><dd>@DolarHoyUi.Pesos(retenida.VentaRecibida)</dd></div>
+            </dl>
+            <p>Es una diferencia de @DolarHoyUi.Porcentaje(retenida.VariacionPorcentaje). Comparalo con otra fuente, como un banco o un diario, antes de aceptarlo.</p>
+        </div>
+        <div class="erp-dialogo__pie">
+            <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cerrar sin aceptar</button>
+            <form asp-action="ConfirmarRechazada" method="post" data-prevent-double-submit
+                  data-confirm="¿Aceptar @DolarHoyUi.Pesos(retenida.CompraRecibida) como dólar oficial?" data-confirm-tone="primary">
+                <input type="hidden" name="id" value="@retenida.Id" />
+                <button type="submit" class="btn-erp-primary">Aceptar este valor</button>
+            </form>
+        </div>
+    </dialog>
+}

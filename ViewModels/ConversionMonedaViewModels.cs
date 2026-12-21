@@ -62,12 +62,6 @@ namespace TheBuryProject.ViewModels
         public int TotalPaginas => Math.Max(1, (int)Math.Ceiling(Total / (double)TamanoPagina));
     }
 
-    public sealed record DolarizacionViewModel(
-        ConfiguracionMoneda Configuracion,
-        CotizacionEfectiva Consultada,
-        IReadOnlyList<ConversionMonetaria> Conversiones,
-        TheBuryProject.Services.Moneda.CapacidadAuditoria? Capacidad = null);
-
     public sealed class PreciosDolaresViewModel
     {
         public required ReferenciaMonetaria Referencia { get; init; }

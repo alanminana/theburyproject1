@@ -31,8 +31,7 @@
 .servicios__importe > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .servicios__importe .erp-campo__error, .servicios__ref { display: block; margin-top: .25rem; }
 .servicios__importe .erp-campo__error:empty { display: none; }
-/* Aviso de importe ambiguo que agrega input-rules.js: al tamaño y contraste de los demás mensajes. */
-.servicios__importe [id^="monto-aviso-"] { margin-top: .25rem; font-size: var(--erp-fs-apoyo); font-weight: 600; color: var(--pal-danger-300); }
+.servicios__importe [id^="monto-aviso-"] { margin-top: .25rem; }
 .servicios__ref { font-size: var(--erp-fs-apoyo); font-variant-numeric: tabular-nums; color: var(--erp-fg-2); }
 .servicios__activo { width: 11rem; }
 .servicios__activo .cfg-interruptor { white-space: nowrap; }

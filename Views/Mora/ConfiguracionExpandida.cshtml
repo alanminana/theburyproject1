@@ -1,58 +1,27 @@
 @model TheBuryProject.ViewModels.Mora.ConfiguracionMoraExpandidaViewModel
+@* Mora: solo los ocho datos que cambian algo. El servicio aplica únicamente lo que publica este formulario, así que los demás campos de
+   la configuración conservan su valor guardado: no publicarlos ni siquiera ocultos.
+   La revisión se puede ejecutar también a mano desde Mora: por eso «qué hace» no depende de que la diaria esté encendida. *@
 @{
-    ViewData["Title"] = "Configuración de mora";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Mora";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Mora;
     var returnUrl = ViewData["ReturnUrl"] as string;
+    var rechazo = !ViewData.ModelState.IsValid;
+    var errorGeneral = ViewData.ModelState.TryGetValue(string.Empty, out var general) && general.Errors.Count > 0;
+    var verRecargo = User.TienePermiso("configuracion", "view") && User.TienePermiso("configuracion", "viewpunitorio");
 }
+
 @section Styles {
-    <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-creditos.css" asp-append-version="true" />
 }
 
-<div class="space-y-8">
-    <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "mora" } }' />
-    <section class="card-erp-panel-padded">
-        <header class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
-            <div class="max-w-3xl space-y-4">
-                <div class="space-y-3">
-                    <span class="badge-erp badge-erp-primary">
-                        <span class="material-symbols-outlined text-sm">tune</span>
-                        Cobranzas
-                    </span>
-                    <div class="space-y-2">
-                        <h1 class="text-3xl font-black tracking-tight text-white sm:text-4xl">Configuración de mora</h1>
-                        <p class="max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
-                            Ajusta la automatización del proceso de mora, los días de gracia y el impacto sobre el puntaje del cliente.
-                        </p>
-                    </div>
-                </div>
-            </div>
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-            <div class="flex w-full flex-col gap-3 sm:flex-row xl:w-auto xl:justify-end">
-                <a asp-controller="Mora" asp-action="Index" class="btn-erp-ghost w-full sm:w-auto sm:py-2.5 no-underline">
-                    <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-                    Volver
-                </a>
-            </div>
-        </header>
-    </section>
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
-            <span class="material-symbols-outlined">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
-
-    @if (TempData["Error"] != null)
-    {
-        <div class="flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert">
-            <span class="material-symbols-outlined">error</span>
-            @TempData["Error"]
-        </div>
-    }
-
-    <form asp-action="GuardarConfiguracionExpandida" asp-controller="Mora" method="post" class="space-y-8">
-        @Html.AntiForgeryToken()
+    <form asp-action="GuardarConfiguracionExpandida" asp-controller="Mora" method="post" class="cfg-formulario cfg-angosto"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazo ? "si" : "no")">
         <input type="hidden" asp-for="Id" />
         <input type="hidden" asp-for="RowVersion" />
         @if (!string.IsNullOrEmpty(returnUrl))
@@ -60,188 +29,102 @@
             <input type="hidden" name="returnUrl" value="@returnUrl" />
         }
 
-        <div asp-validation-summary="All" class="mora-resumen-errores rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400" role="alert"></div>
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+        @if (errorGeneral)
+        {
+            <p><a asp-action="ConfiguracionExpandida" asp-route-returnUrl="@returnUrl" class="btn-erp-secondary" data-cfg-salir>Descartar lo escrito y ver lo guardado</a></p>
+        }
 
-        <!-- ============ Automatización ============ -->
-        <section class="card-erp-panel-padded">
-            <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                <span class="material-symbols-outlined text-primary">schedule</span>
-                <h2 class="text-xl font-bold text-white">Automatización</h2>
-            </div>
-
-            <div class="space-y-4">
-                <label class="flex items-start gap-3">
-                    <input asp-for="ProcesoAutomaticoActivo" type="checkbox"
-                           class="mt-0.5 size-5 shrink-0 rounded border-2 border-slate-700 bg-slate-800 text-primary focus:ring-primary" />
-                    <span class="flex flex-col">
-                        <span class="text-sm font-semibold text-slate-200">Proceso automático de mora activo</span>
-                        <span class="text-xs text-slate-500">Habilita la ejecución programada del cálculo y las alertas de mora.</span>
-                    </span>
-                </label>
-
-                <label class="flex items-start gap-3">
-                    <input asp-for="ActualizarMoraAutomaticamente" type="checkbox"
-                           class="mt-0.5 size-5 shrink-0 rounded border-2 border-slate-700 bg-slate-800 text-primary focus:ring-primary" />
-                    <span class="flex flex-col">
-                        <span class="text-sm font-semibold text-slate-200">Actualizar la mora diariamente</span>
-                        <span class="text-xs text-slate-500">Recalcula el monto de mora acumulada cada día del proceso.</span>
-                    </span>
-                </label>
-
-                <label class="flex items-start gap-3">
-                    <input asp-for="CambiarEstadoCuotaAuto" type="checkbox"
-                           class="mt-0.5 size-5 shrink-0 rounded border-2 border-slate-700 bg-slate-800 text-primary focus:ring-primary" />
-                    <span class="flex flex-col">
-                        <span class="text-sm font-semibold text-slate-200">Cambiar el estado de la cuota automáticamente</span>
-                        <span class="text-xs text-slate-500">Marca la cuota como vencida cuando corresponde. No afecta el puntaje del cliente.</span>
-                    </span>
-                </label>
-
-                <div class="flex max-w-xs flex-col gap-1.5">
-                    <label asp-for="HoraEjecucionDiaria" class="text-sm font-semibold text-slate-300"></label>
-                    <input asp-for="HoraEjecucionDiaria" type="time"
-                           class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                    <span asp-validation-for="HoraEjecucionDiaria" class="text-xs text-red-500"></span>
+        <section class="erp-seccion" aria-labelledby="mora-plazos">
+            <h2 class="erp-seccion__titulo" id="mora-plazos">Plazos</h2>
+            <div class="credito-cuerpo">
+                <div class="erp-campo">
+                    <div class="cfg-frase">
+                        <label asp-for="DiasAntesAlertaPreventiva">Avisar que una cuota está por vencer</label>
+                        <input asp-for="DiasAntesAlertaPreventiva" type="number" inputmode="numeric" step="1" min="1" max="30" class="input-erp" placeholder="5"
+                               aria-describedby="DiasAntesAlertaPreventiva-ayuda DiasAntesAlertaPreventiva-error"
+                               data-cfg-validar data-msg-minimo="El mínimo es 1 día." data-msg-maximo="El máximo es 30 días." />
+                        <span>días antes</span>
+                    </div>
+                    <span asp-validation-for="DiasAntesAlertaPreventiva" class="erp-campo__error" id="DiasAntesAlertaPreventiva-error"></span>
+                    <p class="erp-campo__ayuda" id="DiasAntesAlertaPreventiva-ayuda">Si lo dejás vacío, son 5 días.</p>
+                </div>
+                <div class="erp-campo">
+                    <div class="cfg-frase">
+                        <label asp-for="DiasGracia">Contar una cuota en mora después de</label>
+                        <input asp-for="DiasGracia" type="number" inputmode="numeric" step="1" min="0" max="90" class="input-erp" placeholder="0"
+                               aria-describedby="DiasGracia-ayuda DiasGracia-error"
+                               data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="El máximo es 90 días." />
+                        <span>días de vencida</span>
+                    </div>
+                    <span asp-validation-for="DiasGracia" class="erp-campo__error" id="DiasGracia-error"></span>
+                    <p class="erp-campo__ayuda" id="DiasGracia-ayuda">
+                        Con 0, entra en mora al día siguiente del vencimiento.
+                        @if (verRecargo)
+                        {
+                            <text>No cambia el <a asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" asp-fragment="s7" class="erp-enlace">recargo por atraso</a>, que tiene sus propios días.</text>
+                        }
+                    </p>
+                </div>
+                <div class="erp-campo">
+                    <div class="cfg-frase">
+                        <label asp-for="DiasGraciaIncumplimientoAcuerdo">Dar por incumplido un acuerdo de pago después de</label>
+                        <input asp-for="DiasGraciaIncumplimientoAcuerdo" type="number" inputmode="numeric" step="1" min="0" max="60" class="input-erp" required
+                               aria-describedby="DiasGraciaIncumplimientoAcuerdo-ayuda DiasGraciaIncumplimientoAcuerdo-error"
+                               data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="El máximo es 60 días." />
+                        <span>días sin pagar</span>
+                    </div>
+                    <span asp-validation-for="DiasGraciaIncumplimientoAcuerdo" class="erp-campo__error" id="DiasGraciaIncumplimientoAcuerdo-error"></span>
+                    <p class="erp-campo__ayuda" id="DiasGraciaIncumplimientoAcuerdo-ayuda">Los acuerdos que ya están activos conservan los días con los que empezaron.</p>
                 </div>
             </div>
         </section>
 
-        <!-- ============ Días y vencimiento ============ -->
-        <section class="card-erp-panel-padded">
-            <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                <span class="material-symbols-outlined text-primary">event</span>
-                <h2 class="text-xl font-bold text-white">Días y vencimiento</h2>
-            </div>
-
-            <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                <div class="flex flex-col gap-1.5">
-                    <label asp-for="DiasGracia" class="text-sm font-semibold text-slate-300"></label>
-                    <input asp-for="DiasGracia" type="number" min="0" max="90"
-                           class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                    <span asp-validation-for="DiasGracia" class="text-xs text-red-500"></span>
-                    <p class="text-xs text-slate-500">Días después del vencimiento antes de aplicar mora. 0 aplica desde el primer día.</p>
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <label asp-for="TasaMoraBase" class="text-sm font-semibold text-slate-300"></label>
-                    <div class="relative">
-                        <input asp-for="TasaMoraBase" type="number" step="any" min="0" max="100"
-                               class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 pr-10 text-white focus:border-primary focus:ring-0" />
-                        <span class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-bold text-slate-400">%</span>
-                    </div>
-                    <span asp-validation-for="TasaMoraBase" class="text-xs text-red-500"></span>
-                    <p class="text-xs text-slate-500">Sin efecto. El interés por mora de contratos y pagarés y el punitorio se definen en Configuración → Punitorios; las alertas no estiman importes. Se conserva por compatibilidad.</p>
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <label asp-for="DiasGraciaIncumplimientoAcuerdo" class="text-sm font-semibold text-slate-300"></label>
-                    <input asp-for="DiasGraciaIncumplimientoAcuerdo" type="number" min="0" max="60"
-                           class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                    <span asp-validation-for="DiasGraciaIncumplimientoAcuerdo" class="text-xs text-red-500"></span>
-                    <p class="text-xs text-slate-500">Días corridos después del vencimiento de un pago del acuerdo antes de marcarlo incumplido. Cada acuerdo conserva el valor con el que se activó. Es independiente de los días de gracia de la mora.</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- ============ Alertas ============ -->
-        <section class="card-erp-panel-padded">
-            <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                <span class="material-symbols-outlined text-primary">notifications_active</span>
-                <h2 class="text-xl font-bold text-white">Alertas</h2>
-            </div>
-
-            <div class="space-y-4">
-                <label class="flex items-start gap-3">
-                    <input asp-for="AlertasPreventivasActivas" type="checkbox"
-                           class="mt-0.5 size-5 shrink-0 rounded border-2 border-slate-700 bg-slate-800 text-primary focus:ring-primary" />
-                    <span class="flex flex-col">
-                        <span class="text-sm font-semibold text-slate-200">Alertas preventivas activas</span>
-                        <span class="text-xs text-slate-500">Genera alertas antes del vencimiento de las cuotas.</span>
-                    </span>
-                </label>
-
-                <div class="flex max-w-xs flex-col gap-1.5">
-                    <label asp-for="DiasAntesAlertaPreventiva" class="text-sm font-semibold text-slate-300"></label>
-                    <input asp-for="DiasAntesAlertaPreventiva" type="number" min="1" max="30"
-                           class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                    <span asp-validation-for="DiasAntesAlertaPreventiva" class="text-xs text-red-500"></span>
-                </div>
-            </div>
-        </section>
-
-        <!-- ============ Score por mora ============ -->
-        <section class="card-erp-panel-padded">
-            <div class="mb-6 flex items-center gap-2 border-b border-slate-800 pb-3">
-                <span class="material-symbols-outlined text-primary">trending_down</span>
-                <h2 class="text-xl font-bold text-white">Puntaje por mora</h2>
-            </div>
-
-            <div class="space-y-6">
-                <label class="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-                    <input asp-for="ImpactarScorePorMora" type="checkbox"
-                           class="mt-0.5 size-5 shrink-0 rounded border-2 border-slate-700 bg-slate-800 text-primary focus:ring-primary" />
-                    <span class="flex flex-col gap-1">
-                        <span class="text-sm font-semibold text-slate-100">Impactar puntaje por mora después de días de gracia</span>
-                        <span class="text-xs leading-relaxed text-slate-400">
-                            Si está activo, el proceso automático puede recalcular el PuntajeCliente cuando el cliente supere los días de gracia por mora. Los cambios se auditan en el historial de puntaje.
-                        </span>
-                    </span>
-                </label>
-
-                <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                    <div class="flex flex-col gap-1.5">
-                        <label asp-for="PuntosRestarPorCuotaVencida" class="text-sm font-semibold text-slate-300"></label>
-                        <input asp-for="PuntosRestarPorCuotaVencida" type="number" min="0" max="1000"
-                               class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                        <span asp-validation-for="PuntosRestarPorCuotaVencida" class="text-xs text-red-500"></span>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                        <label asp-for="PuntosRestarPorDiaMora" class="text-sm font-semibold text-slate-300"></label>
-                        <input asp-for="PuntosRestarPorDiaMora" type="number" step="any" min="0" max="1000"
-                               class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                        <span asp-validation-for="PuntosRestarPorDiaMora" class="text-xs text-red-500"></span>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                        <label asp-for="PuntosMaximosARestar" class="text-sm font-semibold text-slate-300"></label>
-                        <input asp-for="PuntosMaximosARestar" type="number" min="0" max="1000"
-                               class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 text-white focus:border-primary focus:ring-0" />
-                        <span asp-validation-for="PuntosMaximosARestar" class="text-xs text-red-500"></span>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                        <label asp-for="PorcentajeRecuperacionScore" class="text-sm font-semibold text-slate-300"></label>
-                        <div class="relative">
-                            <input asp-for="PorcentajeRecuperacionScore" type="number" step="any" min="0" max="100"
-                                   class="h-12 w-full rounded-lg border-2 border-slate-700 bg-slate-800 px-4 pr-10 text-white focus:border-primary focus:ring-0" />
-                            <span class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-bold text-slate-400">%</span>
+        <section class="erp-seccion" aria-labelledby="mora-revision">
+            <h2 class="erp-seccion__titulo" id="mora-revision">Revisión de cuotas</h2>
+            <div class="credito-cuerpo">
+                <div class="mora-opcion">
+                    <label class="cfg-interruptor">
+                        <input asp-for="ProcesoAutomaticoActivo" type="checkbox" role="switch" aria-describedby="ProcesoAutomaticoActivo-ayuda" />
+                        Revisar automáticamente todos los días
+                    </label>
+                    <p class="erp-campo__ayuda" id="ProcesoAutomaticoActivo-ayuda">Arma los avisos de cuotas vencidas y por vencer. Si está apagado, se revisa cuando alguien toca «Ejecutar proceso ahora» en Mora.</p>
+                    <div class="mora-dependiente" data-cfg-depende="ProcesoAutomaticoActivo">
+                        <div class="erp-campo">
+                            <div class="cfg-frase">
+                                <label asp-for="HoraEjecucionDiaria">A las</label>
+                                <input asp-for="HoraEjecucionDiaria" type="time" class="input-erp mora-hora" aria-describedby="HoraEjecucionDiaria-error" data-cfg-validar />
+                            </div>
+                            <span asp-validation-for="HoraEjecucionDiaria" class="erp-campo__error" id="HoraEjecucionDiaria-error"></span>
                         </div>
-                        <span asp-validation-for="PorcentajeRecuperacionScore" class="text-xs text-red-500"></span>
                     </div>
                 </div>
 
-                <label class="flex items-start gap-3">
-                    <input asp-for="RecuperarScoreAlPagar" type="checkbox"
-                           class="mt-0.5 size-5 shrink-0 rounded border-2 border-slate-700 bg-slate-800 text-primary focus:ring-primary" />
-                    <span class="flex flex-col">
-                        <span class="text-sm font-semibold text-slate-200">Recuperar puntaje al pagar</span>
-                        <span class="text-xs text-slate-500">Devuelve parte del puntaje perdido cuando el cliente regulariza la deuda.</span>
-                    </span>
-                </label>
+                <div class="mora-opcion">
+                    <label class="cfg-interruptor">
+                        <input asp-for="ActualizarMoraAutomaticamente" type="checkbox" role="switch" />
+                        Además de avisar, actualizar cuotas y puntajes
+                    </label>
+                    <div class="mora-dependiente" data-cfg-depende="ActualizarMoraAutomaticamente">
+                        <label class="erp-opcion">
+                            <input asp-for="CambiarEstadoCuotaAuto" type="checkbox" />
+                            Marcar como vencidas las cuotas que pasaron su fecha
+                        </label>
+                        <label class="erp-opcion">
+                            <input asp-for="ImpactarScorePorMora" type="checkbox" aria-describedby="ImpactarScorePorMora-ayuda" />
+                            Recalcular el puntaje de los clientes en mora
+                        </label>
+                        <p class="erp-campo__ayuda" id="ImpactarScorePorMora-ayuda">El cambio queda en el historial de puntaje del cliente.</p>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <a asp-controller="Mora" asp-action="Index" class="btn-erp-ghost w-full sm:w-auto sm:py-2.5 no-underline">Cancelar</a>
-            <button type="submit" class="btn-erp-primary w-full sm:w-auto sm:py-2.5">
-                <span class="material-symbols-outlined text-[20px]">save</span>
-                Guardar configuración
-            </button>
-        </div>
+        <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar cambios"' />
     </form>
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+    <script src="~/js/credito-personal-config.js" asp-append-version="true"></script>
 }

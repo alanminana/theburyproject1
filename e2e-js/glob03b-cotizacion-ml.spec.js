@@ -58,43 +58,6 @@ const cancelar = async (page) => {
     await expect(dialogo(page)).toBeHidden();
 };
 
-const COTIZACION = `
-<section id="cotizacion-cancelar-panel" data-cancelar-url="/api/cotizacion/7/cancelar">
-  <form id="cotizacion-cancelar-form" novalidate>
-    <textarea id="cotizacion-cancelar-motivo" required></textarea>
-    <p id="cotizacion-cancelar-error" class="hidden"></p>
-    <button id="cotizacion-cancelar-btn" type="submit">Cancelar cotización</button>
-  </form>
-</section>`;
-
-test('cotización: sin motivo no abre el diálogo; cancelar no envía; aceptar envía el motivo una vez', async ({ page }) => {
-    const { envios, errores, nativos } = await montar(page, COTIZACION, ['cotizacion-cancelar.js'],
-        { status: 400, contentType: 'application/json', body: '{"error":"no se puede"}' });
-
-    await page.locator('#cotizacion-cancelar-motivo').fill('   ');
-    await page.locator('#cotizacion-cancelar-btn').click();
-    await expect(page.locator('#cotizacion-cancelar-error')).toHaveText('Ingresá el motivo de la cancelación.');
-    await expect(dialogo(page)).toBeHidden();
-
-    await page.locator('#cotizacion-cancelar-motivo').fill('  cliente desistió  ');
-    await page.locator('#cotizacion-cancelar-btn').click();
-    await expect(mensaje(page)).toHaveText('¿Cancelar esta cotización? Ya no podrá convertirse en venta.');
-    await expect(aceptar(page)).toHaveText('Sí, cancelar cotización');
-    await expect(aceptar(page)).toHaveClass(/bg-red-600/);
-    await cancelar(page);
-    await asentar(page);
-    expect(envios).toEqual([]);
-
-    await page.locator('#cotizacion-cancelar-btn').click();
-    await aceptar(page).click();
-    await expect(page.locator('#cotizacion-cancelar-error')).toHaveText('no se puede');
-    await asentar(page);
-    expect(envios).toEqual([{ ruta: '/api/cotizacion/7/cancelar', datos: '{"motivo":"cliente desistió"}' }]);
-    await expect(page.locator('#cotizacion-cancelar-btn')).toBeEnabled();
-    expect(nativos).toEqual([]);
-    expect(errores).toEqual([]);
-});
-
 const borrador = ({ validado = true, permitir = true, deshabilitado = false } = {}) => `
 <div id="ml-publish-flow" data-permitir="${permitir ? 1 : 0}" data-cuenta="1" data-validado="${validado ? 1 : 0}">
   <p data-ml-status></p>
@@ -224,9 +187,9 @@ const CONTRATO = [
     [ML + 'Pregunta.cshtml', 'asp-action="PreguntaResponder"', 'danger', true],
     [ML + 'Borrador.cshtml', 'asp-action="BorradorPublicar"', 'primary', true],
     [ML + 'Borrador.cshtml', 'asp-action="BorradorDescartar"', 'danger', true],
-    ['Views/ConfiguracionMoneda/Index_tw.cshtml', 'asp-action="ConfirmarRechazada"', 'primary', false],
-    ['Views/ConfiguracionMoneda/Index_tw.cshtml', 'asp-action="FinalizarManual"', 'primary', false],
-    ['Views/Mantenimiento/ScoringGlobal_tw.cshtml', 'recalcular y persistir', 'primary', false],
+    ['Views/ConfiguracionMoneda/_DolarHoy.cshtml', 'asp-action="ConfirmarRechazada"', 'primary', true],
+    ['Views/ConfiguracionMoneda/_DolarHoy.cshtml', 'asp-action="FinalizarManual"', 'primary', true],
+    ['Views/Mantenimiento/ScoringGlobal_tw.cshtml', 'puntajes nuevos de los clientes activos', 'primary', false],
     ['Views/PlantillaContratoCredito/Index.cshtml', '¿Desactivar esta plantilla?', 'primary', false],
     ['Views/Mora/Alertas.cshtml', 'asp-action="Resolver"', 'primary', false],
     ['Views/Mora/FichaCliente.cshtml', 'asp-action="MarcarPromesaCumplida"', 'primary', false],

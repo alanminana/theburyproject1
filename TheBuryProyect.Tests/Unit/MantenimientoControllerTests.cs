@@ -120,10 +120,33 @@ public class MantenimientoControllerTests
         });
 
         Assert.Equal(tono, tonoReal);
-        Assert.Contains($"{examinados} examinados", mensaje);
-        Assert.Contains($"{fallidos} fallidos", mensaje);
-        if (tono != "success")
-            Assert.DoesNotContain("completado", mensaje);
+        Assert.Contains($"{examinados} cliente", mensaje);
+        Assert.Contains($"{recalculados} cambi", mensaje);
+        Assert.Contains($"{sinCambios} qued", mensaje);
+        Assert.Equal(fallidos > 0, mensaje.Contains($"{fallidos} no se pud"));
+        // Solo un resultado sin fallos dice que quedó al día.
+        Assert.Equal(tono == "success", mensaje.StartsWith("Listo"));
+    }
+
+    // Mirar no guarda: el resultado lo dice siempre, y nunca se lee como si los puntajes ya hubieran cambiado.
+    [Theory]
+    [InlineData(2, 1, 1, 0, "success", "Así quedaría. 2 clientes revisados: 1 cambiaría de puntaje, 1 quedaría igual. Todavía no se guardó nada.")]
+    [InlineData(2, 0, 2, 0, "success", "No hay puntajes para cambiar. 2 clientes revisados: 0 cambiarían de puntaje, 2 quedarían igual. Todavía no se guardó nada.")]
+    [InlineData(4, 2, 1, 1, "warning", "Faltaron clientes. 4 clientes revisados: 2 cambiarían de puntaje, 1 quedaría igual, 1 no se pudo calcular. Todavía no se guardó nada.")]
+    public void DescribirResultado_VistaPrevia_AclaraQueNoSeGuardoNada(
+        int examinados, int recalculados, int sinCambios, int fallidos, string tono, string esperado)
+    {
+        var (tonoReal, mensaje) = MantenimientoController.DescribirResultado(new RecalculoGlobalScoringResultado
+        {
+            Preview = true,
+            Examinados = examinados,
+            Recalculados = recalculados,
+            SinCambios = sinCambios,
+            Fallidos = fallidos
+        });
+
+        Assert.Equal(tono, tonoReal);
+        Assert.Equal(esperado, mensaje);
     }
 
     private sealed class RecordingScoringService : IClienteScoringService

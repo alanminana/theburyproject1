@@ -339,8 +339,8 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         using (var sin = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId))
         {
             var html = await (await sin.GetAsync($"/Cotizacion/Detalles/{cotizacionId}")).Content.ReadAsStringAsync();
-            Assert.DoesNotContain(">Descuento</p>", html);
-            Assert.Contains("md:grid-cols-3", html);
+            Assert.DoesNotContain("<span>Descuento</span>", html);
+            Assert.DoesNotContain("de descuento</span>", html);
 
             var imprimir = await (await sin.GetAsync($"/Cotizacion/Imprimir/{cotizacionId}")).Content.ReadAsStringAsync();
             Assert.DoesNotContain("Descuento total", imprimir);
@@ -350,7 +350,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         using (var con = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaConDescuentoUserId))
         {
             var html = await (await con.GetAsync($"/Cotizacion/Detalles/{cotizacionId}")).Content.ReadAsStringAsync();
-            Assert.Contains(">Descuento</p>", html);
+            Assert.Contains("<span>Descuento</span>", html);
 
             var imprimir = await (await con.GetAsync($"/Cotizacion/Imprimir/{cotizacionId}")).Content.ReadAsStringAsync();
             Assert.Contains("Descuento total", imprimir);

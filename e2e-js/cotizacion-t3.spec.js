@@ -2,7 +2,7 @@
 /**
  * Cotización · Detalles — contratos de interacción del diálogo de conversión y de la cancelación.
  *
- * Sin app ni base: markup real de Detalles_tw.cshtml (el <dialog> y el formulario de cancelación) más el JS real, en una
+ * Sin app ni base: markup real de Detalles_tw.cshtml (los dos <dialog>) más el JS real, en una
  * página sintética con CSP estricta; las respuestas y los envíos se controlan con page.route.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js cotizacion-t3
@@ -18,12 +18,20 @@ const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').r
 
 const VISTA = leer('Views/Cotizacion/Detalles_tw.cshtml');
 const DIALOGO = /<dialog id="cotizacion-conversion-modal"[\s\S]*?<\/dialog>/.exec(VISTA)?.[0] ?? '';
-const CANCELACION = /<details>[\s\S]*?<\/details>/.exec(VISTA)?.[0].replace('@Html.AntiForgeryToken()', '') ?? '';
-const PARTIAL = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
+const CANCELACION = (/<dialog id="cotizacion-cancelar-panel"[\s\S]*?<\/dialog>/.exec(VISTA)?.[0] ?? '')
+    .replace('@Html.AntiForgeryToken()', '').replace(/data-cancelar-url="@Url[^>]*>/, 'data-cancelar-url="/api/cancelar">');
 
 const PREVIEW = {
-    convertible: true, errores: [], advertencias: [], clienteFaltante: false, totalCotizado: 1500.5,
-    detalles: [{ nombreProducto: 'Producto A', cantidad: 1, precioCambio: true, productoActivo: true, precioCotizado: 1500.5, precioActual: 1600, diferenciaUnitaria: 99.5, diferenciaTotal: 99.5 }],
+    convertible: true, errores: [], advertencias: [], clienteFaltante: false, totalCotizado: 1500.5, totalACobrar: 1500.5,
+    detalles: [{ nombreProducto: 'Producto A', cantidad: 1, precioCambio: false, productoActivo: true, precioCotizado: 1500.5, precioActual: 1500.5, diferenciaUnitaria: 0, diferenciaTotal: 0 }],
+};
+/** Dos productos y cambió el precio de uno: el servidor lo advierte y exige confirmarlo. */
+const PRECIO_CAMBIADO = {
+    ...PREVIEW, totalCotizado: 5000, totalACobrar: 5500, advertencias: ['Uno o más precios cambiaron.'],
+    detalles: [
+        { nombreProducto: 'Producto A', cantidad: 2, precioCambio: true, precioCotizado: 1500, precioActual: 1600, diferenciaUnitaria: 100, diferenciaTotal: 200 },
+        { nombreProducto: 'Producto B', cantidad: 1, precioCambio: false, precioCotizado: 2000, precioActual: 2000, diferenciaUnitaria: 0, diferenciaTotal: 0 },
+    ],
 };
 
 /** Puerta para retener una respuesta hasta que el test la libere. */
@@ -42,11 +50,12 @@ async function montar(page, opciones = {}) {
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/cotizacion-pantallas.css"></head><body>
 <section data-cotizacion-conversion data-preview-url="/api/preview" data-convertir-url="/api/convertir" data-clientes-url="/api/clientes">
-  <button id="cotizacion-btn-convertir" type="button">Convertir a Venta</button>
+  <button id="cotizacion-btn-convertir" type="button">Pasar a venta</button>
 </section>
-<section id="cotizacion-cancelar-panel" data-cancelar-url="/api/cancelar">${CANCELACION}</section>
-${DIALOGO}${PARTIAL}
-<script src="/js/csp-actions.js"></script><script src="/js/shared-ui.js"></script>
+<button type="button" popovertarget="cotizacion-mas">Más acciones</button>
+<div id="cotizacion-mas" popover="auto"><button type="button" data-dialogo-abrir="cotizacion-cancelar-panel">Cancelar cotización</button></div>
+${CANCELACION}${DIALOGO}
+<script src="/js/shared-ui.js"></script>
 <script src="/js/cotizacion-conversion.js"></script><script src="/js/cotizacion-cancelar.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
@@ -62,7 +71,7 @@ ${DIALOGO}${PARTIAL}
         if (url.pathname === '/api/clientes') return route.fulfill({ json: [{ id: 7, display: 'Gómez, María' }] });
         envios.push(url.pathname);
         const responder = opciones[url.pathname];
-        if (responder) return route.fulfill(await responder(envios.filter((x) => x === url.pathname).length));
+        if (responder) return route.fulfill(await responder(envios.filter((x) => x === url.pathname).length, route.request().postDataJSON()));
         return route.fulfill({ json: PREVIEW });
     });
     await page.goto(`${ORIGIN}/`);
@@ -77,6 +86,7 @@ const contenido = (page) => page.locator('#cotizacion-conversion-contenido');
 test('el markup real se extrae completo de la vista', () => {
     expect(DIALOGO).toContain('cotizacion-btn-confirmar-conversion');
     expect(CANCELACION).toContain('cotizacion-cancelar-form');
+    expect(DIALOGO + CANCELACION).not.toContain('@');
 });
 
 test('diálogo modal: foco dentro, Esc cierra y devuelve el foco al disparador', async ({ page }) => {
@@ -86,6 +96,11 @@ test('diálogo modal: foco dentro, Esc cierra y devuelve el foco al disparador',
     await page.keyboard.press('Enter');
     await expect(contenido(page)).toBeVisible();
     expect(await dialogo(page).evaluate((d) => d.matches(':modal') && d.contains(document.activeElement))).toBe(true);
+    // Nada cambió: no se pide elegir precios ni confirmar nada.
+    await expect(page.locator('#cotizacion-sin-cambios')).toBeVisible();
+    await expect(page.locator('#cotizacion-precio-politica')).toBeHidden();
+    await expect(page.locator('#cotizacion-check-advertencias')).toBeHidden();
+    await expect(confirmar(page)).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(dialogo(page)).toBeHidden();
     await expect(abrir(page)).toBeFocused();
@@ -99,7 +114,6 @@ test('conversión lenta: un solo POST y no se puede cerrar ni reenviar mientras 
     });
     await abrir(page).click();
     await confirmar(page).dblclick();
-    await expect(page.locator('#cotizacion-modal-cerrar')).toBeDisabled();
     await expect(page.locator('#cotizacion-modal-cancelar')).toBeDisabled();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
@@ -118,7 +132,7 @@ test('cerrar durante el cálculo: la respuesta vieja no rellena el diálogo reab
     const { contar } = await montar(page, {
         '/api/preview': async (n) => {
             await (n === 1 ? primera : segunda).esperar;
-            return { json: { ...PREVIEW, totalCotizado: n === 1 ? 111 : 222 } };
+            return { json: { ...PREVIEW, totalACobrar: n === 1 ? 111 : 222 } };
         },
     });
     await abrir(page).click();
@@ -130,6 +144,61 @@ test('cerrar durante el cálculo: la respuesta vieja no rellena el diálogo reab
     segunda.abrir();
     await expect(page.locator('#cotizacion-total-cotizado')).toContainText('222');
     expect(contar('/api/preview')).toBe(2);
+});
+
+test('precio cambiado: muestra solo lo que cambió, pide revisarlo y envía la decisión', async ({ page }) => {
+    const pedidos = [];
+    await montar(page, {
+        '/api/preview': async () => ({ json: PRECIO_CAMBIADO }),
+        '/api/convertir': async (_, cuerpo) => { pedidos.push(cuerpo); return { status: 400, json: { errores: ['Sin stock'] } }; },
+    });
+    await abrir(page).click();
+    await expect(page.locator('#cotizacion-total-cotizado')).toHaveText(/5\.500,00/); // el total a cobrar, con el envío
+    const filas = page.locator('#cotizacion-detalles-preview-panel tbody tr');
+    await expect(filas).toHaveCount(1);
+    await expect(filas).toContainText('Producto A');
+    await expect(filas).toContainText('200,00');
+    await expect(page.locator('#cotizacion-precio-cotizado')).toBeChecked();
+    await expect(confirmar(page)).toBeDisabled();
+    await expect(page.locator('#cotizacion-conversion-falta')).toHaveText('Falta marcar que lo revisaste.');
+    await page.locator('#cotizacion-precio-actual').check();
+    await page.locator('#cotizacion-check-advertencias').check();
+    await confirmar(page).click();
+    await expect(page.locator('#cotizacion-conversion-errores')).toBeFocused();
+    expect(pedidos).toEqual([{ usarPrecioCotizado: false, referenciaVista: '', confirmarAdvertencias: true, clienteIdOverride: null, observacionesAdicionales: null, cotizacionPactoMostradaId: null }]);
+});
+
+test('cotización en dólares: el total manda en dólares y el dólar nuevo se reconfirma', async ({ page }) => {
+    const pedidos = [];
+    await montar(page, {
+        '/api/preview': async () => ({
+            json: {
+                ...PRECIO_CAMBIADO, monedaComercial: 1, totalPactadoUsd: 3.8, cotizacionPresupuesto: 1450, referenciaMonetaria: 'ref-9',
+                detalles: [{ ...PRECIO_CAMBIADO.detalles[0], precioCotizadoUsd: 1.03, precioActualUsd: 1.1, diferenciaUnitariaUsd: 0.07, diferenciaTotalUsd: 0.14, requiereUnidadFisica: true }],
+            },
+        }),
+        '/api/convertir': async (_, cuerpo) => { pedidos.push(cuerpo); return { status: 400, json: { errores: ['El dólar cambió: ahora son $ 5.700,00.'], cotizacionDolarCambio: true, cotizacionVigenteId: 12 } }; },
+    });
+    await abrir(page).click();
+    await expect(page.locator('#cotizacion-total-cotizado')).toHaveText(/^US\$\s3,80$/);
+    await expect(page.locator('#cotizacion-total-cotizado-pesos')).toContainText('1.450,00');
+    await expect(page.locator('#cotizacion-detalles-preview-panel')).toContainText(/US\$\s1,10/);
+    await expect(page.locator('#cotizacion-detalles-preview-panel')).toContainText('elegir la unidad de: Producto A');
+    await page.locator('#cotizacion-check-advertencias').check();
+    await confirmar(page).click();
+    await expect(page.locator('#cotizacion-conversion-errores')).toContainText('volvé a tocar «Pasar a venta»');
+    await confirmar(page).click();
+    await expect.poll(() => pedidos.length).toBe(2);
+    expect(pedidos.map((p) => p.cotizacionPactoMostradaId)).toEqual([null, 12]);
+    expect(pedidos[0].referenciaVista).toBe('ref-9');
+});
+
+test('no convertible: se explica el motivo y no se pide ninguna decisión', async ({ page }) => {
+    await montar(page, { '/api/preview': async () => ({ json: { ...PRECIO_CAMBIADO, convertible: false, errores: ['El producto «Mesa» ya no está activo.'] } }) });
+    await abrir(page).click();
+    await expect(page.locator('#cotizacion-conversion-errores')).toContainText('ya no está activo');
+    await expect(contenido(page)).toBeHidden();
+    await expect(confirmar(page)).toBeDisabled();
 });
 
 test('cliente faltante: opciones por teclado y Esc cierra solo la lista', async ({ page }) => {
@@ -150,10 +219,10 @@ test('cliente faltante: opciones por teclado y Esc cierra solo la lista', async 
     await expect(confirmar(page)).toBeEnabled();
 });
 
-test('falla del preview: se informa y queda la salida por Cancelar, sin poder confirmar', async ({ page }) => {
+test('falla del preview: se informa y queda la salida por Volver, sin poder confirmar', async ({ page }) => {
     await montar(page, { '/api/preview': async () => ({ status: 500, json: {} }) });
     await abrir(page).click();
-    await expect(page.locator('#cotizacion-conversion-error-general')).toContainText('No se pudo obtener el preview');
+    await expect(page.locator('#cotizacion-conversion-error-general')).toContainText('No pudimos revisar los precios y los productos');
     await expect(confirmar(page)).toBeDisabled();
     await page.locator('#cotizacion-modal-cancelar').click();
     await expect(dialogo(page)).toBeHidden();
@@ -161,24 +230,31 @@ test('falla del preview: se informa y queda la salida por Cancelar, sin poder co
 
 test('cancelar cotización: motivo vacío marcado; con respuesta demorada un solo POST', async ({ page }) => {
     const respuesta = puerta();
-    const { contar } = await montar(page, {
-        '/api/cancelar': async () => { await respuesta.esperar; return { status: 400, json: { error: 'no se puede' } }; },
+    const motivos = [];
+    const { contar, errores } = await montar(page, {
+        '/api/cancelar': async (_, cuerpo) => { motivos.push(cuerpo); await respuesta.esperar; return { status: 400, json: { error: 'no se puede' } }; },
     });
-    await page.locator('#cotizacion-cancelar-panel summary').click();
+    await page.getByRole('button', { name: 'Más acciones' }).click();
+    await page.locator('[data-dialogo-abrir]').click();
     const motivo = page.locator('#cotizacion-cancelar-motivo');
     const boton = page.locator('#cotizacion-cancelar-btn');
+    await expect(motivo).toBeFocused();
     await boton.click();
     await expect(motivo).toHaveAttribute('aria-invalid', 'true');
-    await motivo.fill('desistió');
-    await boton.click();
-    await page.locator('#confirmModalAction').click();
+    await expect(page.locator('#cotizacion-cancelar-error')).toHaveText('Escribí por qué se cancela.');
+    await motivo.fill('  desistió  ');
+    await boton.dblclick();
     await expect(boton).toBeDisabled();
-    await motivo.press('Enter');
-    await expect(page.locator('#confirmModal')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#cotizacion-cancelar-panel')).toBeVisible();
     respuesta.abrir();
     await expect(page.locator('#cotizacion-cancelar-error')).toHaveText('no se puede');
     await expect(boton).toBeEnabled();
     expect(contar('/api/cancelar')).toBe(1);
+    expect(motivos).toEqual([{ motivo: 'desistió' }]);
+    expect(errores).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Más acciones' })).toBeFocused(); // el botón que lo abrió quedó en el menú cerrado
 });
 
 // Cotizador: diálogo «Venta con crédito personal» (marcado real de _CotizadorForm) con cotizacion-simulador-ui.js.

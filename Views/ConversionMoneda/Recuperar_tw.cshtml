@@ -139,7 +139,7 @@
         <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="confirmar-titulo">
             <h2 id="confirmar-titulo" class="text-base font-semibold text-slate-100">Confirmar</h2>
             <form asp-action="Recuperar" asp-route-id="@original.Id" method="post" class="mt-3 space-y-3"
-                  aria-labelledby="confirmar-titulo" data-moneda-envio-unico>
+                  aria-labelledby="confirmar-titulo" data-prevent-double-submit>
                 <input type="hidden" name="Huella" value="@Model.Confirmacion.Huella" />
                 <input type="hidden" name="ClaveOperacion" value="@Model.Confirmacion.ClaveOperacion" />
                 <div class="moneda-campo">
@@ -155,7 +155,3 @@
         </section>
     }
 </div>
-
-@section Scripts {
-    <script src="~/js/moneda-cotizaciones.js" asp-append-version="true"></script>
-}

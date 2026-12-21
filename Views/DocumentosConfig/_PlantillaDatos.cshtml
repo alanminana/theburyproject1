@@ -1,0 +1,43 @@
+@using TheBuryProject.Models.Entities
+@using TheBuryProject.Services.Interfaces
+@model PlantillaDocumentoInput
+@{
+    var esNueva = Model.Id == 0;
+    var guardada = ViewBag.Guardada as PlantillaDocumento;
+}
+<section class="erp-seccion" aria-label="Datos de la plantilla">
+    <div class="erp-campos">
+        <div class="erp-campo">
+            <label asp-for="Nombre">Nombre</label>
+            <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
+            <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
+        </div>
+        @if (esNueva)
+        {
+            <div class="erp-campo">
+                <label asp-for="TipoDocumentoId">Tipo de documento</label>
+                <select asp-for="TipoDocumentoId" class="select-erp" required data-cfg-validar aria-describedby="TipoDocumentoId-error">
+                    <option value="">Elegí un tipo</option>
+                    @foreach (var t in (List<TipoDocumento>)ViewBag.Tipos)
+                    {
+                        <option value="@t.Id">@t.Nombre</option>
+                    }
+                </select>
+                <span asp-validation-for="TipoDocumentoId" id="TipoDocumentoId-error" class="erp-campo__error"></span>
+            </div>
+        }
+        <div class="doc-activa">
+            <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Activa" /> Activa</label>
+            <div aria-live="polite">
+                @if (guardada is { Activa: true })
+                {
+                    <p class="doc-aviso" data-doc-al-desactivar="Activa" hidden>@DocumentosConfigUi.AlDesactivar(guardada.Nombre, (List<ReglaDocumento>)ViewBag.Reglas)</p>
+                }
+            </div>
+        </div>
+    </div>
+    @if (!esNueva)
+    {
+        <input type="hidden" asp-for="TipoDocumentoId" />
+    }
+</section>

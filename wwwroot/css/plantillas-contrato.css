@@ -434,12 +434,3 @@ main:has(.pl-module) { scroll-padding-block: 5rem; }
   border: 1px solid var(--pl-line); background: var(--pl-card-2);
   font-size: var(--erp-fs-min, 0.75rem); color: var(--pl-text);
 }
-
-/* ---------- Generar contrato: panel lateral sobre <dialog> ---------- */
-.ct-dialog {
-  position: fixed; inset: 0; z-index: 80; margin: 0; padding: 0; border: 0;
-  width: 100%; height: 100%; max-width: none; max-height: none; overflow: hidden; color: inherit;
-}
-.ct-dialog:modal { overscroll-behavior: contain; }
-.ct-scroll:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: -2px; }
-.ct-dialog::backdrop { background: transparent; overflow: hidden; overscroll-behavior: contain; }

@@ -1,162 +1,159 @@
 @using TheBuryProject.Models.Entities
-@using TheBuryProject.Helpers
-@model TheBuryProject.ViewModels.NotasCreditoClienteViewModel
-@using static TheBuryProject.Helpers.NotaCreditoUi
+@model NotasCreditoClienteViewModel
 @{
-    ViewData["Title"] = $"Notas de crédito — {Model.ClienteNombre}";
+    ViewData["Title"] = "Notas de crédito";
 
-    var indexUrl = Url.Action("Index", "Devolucion");
-
-    // El vencimiento no cambia el estado guardado de la nota: una vencida deja de poder usarse (y de sumar al crédito
-    // disponible) aunque siga como Vigente o Parcial. Se muestra como vencida y va al historial.
+    // Las vencidas siguen guardadas como vigentes, pero no se pueden usar ni suman al saldo: van con las anteriores.
     var ahoraUtc = Reloj.AhoraUtc;
-    bool Vencida(NotaCredito nc) =>
-        nc.Estado is EstadoNotaCredito.Vigente or EstadoNotaCredito.UtilizadaParcialmente && nc.FechaVencimiento < ahoraUtc;
-    var conSaldo = Model.NotasVigentes.Where(nc => !Vencida(nc)).ToList();
-    var historial = Model.NotasUtilizadas.Concat(Model.NotasVigentes.Where(Vencida))
+    var conSaldo = Model.NotasVigentes.Where(nc => !NotaCreditoUi.Vencida(nc, ahoraUtc)).ToList();
+    var anteriores = Model.NotasUtilizadas.Concat(Model.NotasVigentes.Where(nc => NotaCreditoUi.Vencida(nc, ahoraUtc)))
         .OrderByDescending(nc => nc.FechaEmision).ToList();
+    string Dia(DateTime? fecha) => fecha?.AHoraComercial().ToString("dd/MM/yyyy") ?? "—";
 }
 
-<div class="space-y-3">
+@{
+    async Task Nota(NotaCredito nc)
+    {
+        <strong class="whitespace-nowrap">@nc.NumeroNotaCredito</strong>
+        <span class="venta-detalle__dato">Emitida el @Dia(nc.FechaEmision) por la <a class="erp-enlace whitespace-nowrap" asp-action="Detalles" asp-route-id="@nc.DevolucionId">devolución @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")</a></span>
+        @if (!string.IsNullOrEmpty(nc.FiscalExternaNumero))
+        {
+            <span class="venta-detalle__dato">Comprobante fiscal @nc.FiscalExternaTipo @nc.FiscalExternaPuntoVenta-@nc.FiscalExternaNumero</span>
+        }
+    }
 
-    @* Barra superior: breadcrumb + título *@
-    <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-3 shadow-sm sm:px-5">
-        <div class="flex flex-wrap items-center gap-3 lg:flex-nowrap lg:justify-between">
-            <nav aria-label="Ruta de navegación" class="flex min-w-0 items-center gap-2.5">
-                <a href="@indexUrl" class="inline-flex items-center gap-1 text-slate-400 no-underline hover:text-white transition-colors">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">assignment_return</span>
-                    <span class="text-xs font-bold">Devoluciones</span>
-                </a>
-                <span class="text-slate-700" aria-hidden="true">/</span>
-                <div class="min-w-0">
-                    <h1 class="text-base font-black leading-tight text-white lg:text-lg">Notas de crédito</h1>
-                    <p class="text-xs font-medium text-slate-400">@Model.ClienteNombre</p>
+    void Estado(NotaCredito nc)
+    {
+        var estado = NotaCreditoUi.Estado(nc, ahoraUtc);
+        <span class="badge-erp @NotaCreditoUi.EstadoNCClass(estado)">@NotaCreditoUi.Texto(estado)</span>
+    }
+}
+
+@* Mismas piezas que el detalle de una venta (venta-detalle.css). *@
+<div class="erp-legible venta-detalle">
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <p>@exito</p>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <p>@error</p>
+        </div>
+    }
+
+    <header class="erp-seccion venta-detalle__cabecera">
+        <a asp-action="Index" class="venta-detalle__volver">
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Devoluciones</span>
+        </a>
+        <div>
+            <h1 class="erp-encabezado__titulo">Notas de crédito · @Model.ClienteNombre</h1>
+            <p class="venta-detalle__nota">@Model.ClienteDocumento</p>
+        </div>
+        <div class="erp-encabezado">
+            <div class="devolucion-detalle__resumen">
+                <p class="erp-total">
+                    <span class="erp-total__etiqueta">Saldo disponible</span>
+                    <strong class="erp-total__importe">@Model.CreditoTotalDisponible.ToString("C2")</strong>
+                </p>
+                @if (conSaldo.Count > 0)
+                {
+                    <p>
+                        Se usa al vender: elegí «Nota de crédito» como forma de pago. La nota tiene que alcanzar para toda la venta@(conSaldo.Count > 1 ? " y se usa una por venta" : "").
+                    </p>
+                }
+            </div>
+            @if (conSaldo.Count > 0 && User.TienePermiso("ventas", "create"))
+            {
+                <div class="erp-encabezado__acciones">
+                    <a asp-controller="Venta" asp-action="Create" class="btn-erp-primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span> Nueva venta
+                    </a>
                 </div>
-            </nav>
-            <div class="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5">
-                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Crédito disponible</span>
-                <span class="text-sm font-black tabular-nums text-emerald-300">@Model.CreditoTotalDisponible.ToString("C2")</span>
-            </div>
+            }
         </div>
-    </section>
+    </header>
 
-    @* Alertas *@
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert-erp alert-erp-success" role="status">@TempData["Success"]</div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="alert-erp alert-erp-error" role="alert">@TempData["Error"]</div>
-    }
-
-    @* Notas con saldo disponible *@
-    <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
-        <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-            <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Con saldo disponible</h2>
-        </div>
-
-        @if (!conSaldo.Any())
+    <section class="erp-seccion" aria-labelledby="notas-saldo-titulo">
+        <h2 id="notas-saldo-titulo" class="erp-seccion__titulo">Con saldo</h2>
+        @if (conSaldo.Count == 0)
         {
-            <p class="px-4 py-6 text-center text-xs text-slate-400 sm:px-5">El cliente no tiene notas de crédito con saldo disponible.</p>
+            <p>Este cliente no tiene notas de crédito con saldo.</p>
         }
         else
         {
-            <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Notas de crédito con saldo disponible" tabindex="0">
-                <table data-erp-cards class="w-full text-left">
-                    <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
+            <table data-erp-cards class="erp-tabla venta-detalle__productos devolucion-notas">
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">Nota de crédito</th>
+                        <th scope="col" data-card="half">Vence</th>
+                        <th scope="col" data-card="half">Estado</th>
+                        <th scope="col" data-card="half" class="erp-tabla__num">Importe</th>
+                        <th scope="col" data-card="half" class="erp-tabla__num">Saldo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var nc in conSaldo)
+                    {
                         <tr>
-                            <th scope="col" class="px-2.5 py-2.5" data-card="title">Número y devolución</th>
-                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Emisión y vencimiento</th>
-                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Monto</th>
-                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Disponible</th>
-                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado</th>
+                            <td>@{ await Nota(nc); }</td>
+                            <td>@(nc.FechaVencimiento is null ? "No vence" : Dia(nc.FechaVencimiento))</td>
+                            <td>@{ Estado(nc); }</td>
+                            <td class="erp-tabla__num">@nc.MontoTotal.ToString("C2")</td>
+                            <td class="erp-tabla__num"><strong>@nc.MontoDisponible.ToString("C2")</strong></td>
                         </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800">
-                        @foreach (var nc in conSaldo)
-                        {
-                            <tr class="transition-colors hover:bg-slate-900/40">
-                                <td class="px-2.5 py-3 text-sm font-black tabular-nums whitespace-nowrap text-white">
-                                    <span class="block">@nc.NumeroNotaCredito</span>
-                                    <a href="@Url.Action("Detalles", "Devolucion", new { id = nc.DevolucionId })"
-                                       class="text-xs font-bold text-primary no-underline hover:underline">
-                                        @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
-                                    </a>
-                                </td>
-                                <td class="px-2.5 py-3 text-xs text-slate-300 whitespace-nowrap">
-                                    <span class="block">@nc.FechaEmision.AHoraComercial().ToString("dd/MM/yyyy")</span>
-                                    <span class="block text-slate-400">Vence @(nc.FechaVencimiento?.AHoraComercial().ToString("dd/MM/yyyy") ?? "—")</span>
-                                </td>
-                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-200">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="px-2.5 py-3 text-right text-sm font-black tabular-nums whitespace-nowrap text-emerald-300">@nc.MontoDisponible.ToString("C2")</td>
-                                <td class="px-2.5 py-3">
-                                    <span class="badge-erp text-center @EstadoNCClass(nc.Estado)">
-                                        @nc.Estado.GetDisplayName()
-                                    </span>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                    }
+                </tbody>
+            </table>
         }
     </section>
 
-    @* Historial: agotadas, vencidas o canceladas *@
-    <section class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
-        <div class="border-b border-slate-800 px-4 py-3 sm:px-5">
-            <h2 class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Historial (sin saldo, vencidas o canceladas)</h2>
-        </div>
-
-        @if (!historial.Any())
-        {
-            <p class="px-4 py-6 text-center text-xs text-slate-400 sm:px-5">Sin notas de crédito históricas.</p>
-        }
-        else
-        {
-            <div class="overflow-x-auto overscroll-x-contain" role="region" aria-label="Historial de notas de crédito" tabindex="0">
-                <table data-erp-cards class="w-full text-left">
-                    <thead class="text-[11px] uppercase tracking-wide bg-slate-900/60 text-slate-400">
+    @if (anteriores.Count > 0)
+    {
+        <details class="erp-seccion">
+            <summary>
+                Anteriores
+                <span class="erp-seccion__resumen">@anteriores.Count @(anteriores.Count == 1 ? "nota usada, vencida o cancelada" : "notas usadas, vencidas o canceladas")</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <table data-erp-cards class="erp-tabla venta-detalle__productos devolucion-notas">
+                    <thead>
                         <tr>
-                            <th scope="col" class="px-2.5 py-2.5" data-card="title">Número y devolución</th>
-                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Emisión</th>
-                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Monto</th>
-                            <th scope="col" class="px-2.5 py-2.5 text-right" data-card="half">Utilizado</th>
-                            <th scope="col" class="px-2.5 py-2.5" data-card="half">Estado</th>
+                            <th scope="col" data-card="title">Nota de crédito</th>
+                            <th scope="col" data-card="half">Estado</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Importe</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Usado</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800">
-                        @foreach (var nc in historial)
+                    <tbody>
+                        @foreach (var nc in anteriores)
                         {
-                            <tr class="transition-colors hover:bg-slate-900/40">
-                                <td class="px-2.5 py-3 text-sm font-bold tabular-nums whitespace-nowrap text-slate-300">
-                                    <span class="block">@nc.NumeroNotaCredito</span>
-                                    <a href="@Url.Action("Detalles", "Devolucion", new { id = nc.DevolucionId })"
-                                       class="text-xs font-bold text-primary no-underline hover:underline">
-                                        @(nc.Devolucion?.NumeroDevolucion ?? $"#{nc.DevolucionId}")
-                                    </a>
-                                </td>
-                                <td class="px-2.5 py-3 text-xs text-slate-400 whitespace-nowrap">
-                                    <span class="block">@nc.FechaEmision.AHoraComercial().ToString("dd/MM/yyyy")</span>
-                                    @if (Vencida(nc))
+                            <tr>
+                                <td>@{ await Nota(nc); }</td>
+                                <td>
+                                    @{ Estado(nc); }
+                                    @if (NotaCreditoUi.Vencida(nc, ahoraUtc) && nc.FechaVencimiento != null)
                                     {
-                                        <span class="block">Venció @nc.FechaVencimiento!.Value.AHoraComercial().ToString("dd/MM/yyyy")</span>
+                                        <span class="venta-detalle__dato">Venció el @Dia(nc.FechaVencimiento)</span>
                                     }
                                 </td>
-                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoTotal.ToString("C2")</td>
-                                <td class="px-2.5 py-3 text-right text-sm tabular-nums whitespace-nowrap text-slate-400">@nc.MontoUtilizado.ToString("C2")</td>
-                                <td class="px-2.5 py-3">
-                                    <span class="badge-erp text-center @EstadoNCClass(Vencida(nc) ? EstadoNotaCredito.Vencida : nc.Estado)">
-                                        @(Vencida(nc) ? EstadoNotaCredito.Vencida.GetDisplayName() : nc.Estado.GetDisplayName())
-                                    </span>
-                                </td>
+                                <td class="erp-tabla__num">@nc.MontoTotal.ToString("C2")</td>
+                                <td class="erp-tabla__num">@nc.MontoUtilizado.ToString("C2")</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        }
-    </section>
-
+        </details>
+    }
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/devolucion-module.css" asp-append-version="true" />
+}

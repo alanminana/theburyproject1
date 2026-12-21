@@ -11,7 +11,7 @@
         },
         {
           "vista": "Views/Venta/_VentaWizardForm.cshtml",
-          "hash": "877b01bddfdd95d5"
+          "hash": "2c92290909aa0cd5"
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
@@ -30,7 +30,7 @@
         },
         {
           "vista": "Views/Venta/_VentaWizardForm.cshtml",
-          "hash": "877b01bddfdd95d5"
+          "hash": "2c92290909aa0cd5"
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
@@ -44,12 +44,12 @@
       "viewport": "1366x768",
       "origen": [
         {
-          "vista": "Views/ConfiguracionMoneda/Index_tw.cshtml",
-          "hash": "22f023a677f51857"
+          "vista": "Views/ConfiguracionMoneda/_DolarHoy.cshtml",
+          "hash": "dfa49bd5e360aa70"
         },
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
-          "hash": "499b99cda47abcc2"
+          "hash": "b58931c7ca16a539"
         }
       ]
     },
@@ -59,12 +59,12 @@
       "viewport": "390x844",
       "origen": [
         {
-          "vista": "Views/ConfiguracionMoneda/Index_tw.cshtml",
-          "hash": "22f023a677f51857"
+          "vista": "Views/ConfiguracionMoneda/_DolarHoy.cshtml",
+          "hash": "dfa49bd5e360aa70"
         },
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
-          "hash": "499b99cda47abcc2"
+          "hash": "b58931c7ca16a539"
         }
       ]
     }

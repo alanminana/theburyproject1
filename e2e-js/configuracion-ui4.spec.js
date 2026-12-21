@@ -161,8 +161,8 @@ test('rentabilidad: la escala sigue los valores y un rango invertido oculta la l
 
 test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloquea las dos acciones', async ({ page }) => {
     const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
-    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
-    const previa = page.getByRole('button', { name: /Vista previa/ });
+    const ejecutar = page.locator('.cfg-paso--escribe').getByRole('button', { name: 'Aplicar' });
+    const previa = page.getByRole('button', { name: 'Ver qué cambiaría' });
     const modal = page.locator('#confirmModal');
 
     await ejecutar.click();
@@ -174,7 +174,7 @@ test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloq
     expect(posts).toHaveLength(0);
 
     await ejecutar.click();
-    await modal.getByRole('button', { name: 'Ejecutar' }).click();
+    await modal.getByRole('button', { name: 'Aplicar' }).click();
     await expect(ejecutar).toBeDisabled();
     await expect(previa).toBeDisabled();
     await expect(page.locator('[data-cfg-ocupado]')).toContainText('No cierres la página');
@@ -186,11 +186,11 @@ test('recálculo: cancelar no envía ni bloquea; confirmar envía una vez y bloq
 
 test('recálculo: un corte de red libera las dos acciones sin reenviar', async ({ page }) => {
     const { posts, errores } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
-    const ejecutar = page.getByRole('button', { name: /Ejecutar recálculo global/ });
-    const previa = page.getByRole('button', { name: /Vista previa/ });
+    const ejecutar = page.locator('.cfg-paso--escribe').getByRole('button', { name: 'Aplicar' });
+    const previa = page.getByRole('button', { name: 'Ver qué cambiaría' });
 
     await ejecutar.click();
-    await page.locator('#confirmModal').getByRole('button', { name: 'Ejecutar' }).click();
+    await page.locator('#confirmModal').getByRole('button', { name: 'Aplicar' }).click();
     await expect(previa).toBeDisabled();
 
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));

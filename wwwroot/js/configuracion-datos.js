@@ -30,7 +30,19 @@
         if (!salida) return;
         var prefijo = campo.value.trim().toUpperCase() || campo.dataset.defecto;
         salida.textContent = prefijo + salida.dataset.sufijo;
+        var original = document.querySelector('[data-cfg-original="' + campo.id + '"]');
+        if (original) original.hidden = prefijo === campo.dataset.defecto;
     }
+
+    $$('[data-cfg-original]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var campo = document.getElementById(boton.dataset.cfgOriginal);
+            campo.value = campo.dataset.defecto;
+            campo.focus();
+            campo.dispatchEvent(new Event('input', { bubbles: true }));
+            campo.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
 
     function refrescar() {
         resumirCliente();

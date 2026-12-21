@@ -107,9 +107,9 @@ public class BacklogResidualTests
     }
 
     [Theory]
-    [InlineData("<details data-devolucion-rma-desplegable open=\"@dev.RequiereRMA\">", "asp-action=\"CrearRMA\"")]
-    [InlineData("<details data-devolucion-ncf-desplegable>", "asp-action=\"VincularNcFiscal\"")]
-    public void Devolucion_FormularioOpcional_QuedaDentroDeUnDesplegable(string apertura, string formulario)
+    [InlineData("<dialog id=\"devolucion-reclamar\"", "asp-action=\"CrearRMA\"")]
+    [InlineData("<dialog id=\"devolucion-fiscal\"", "asp-action=\"VincularNcFiscal\"")]
+    public void Devolucion_FormularioOpcional_SeAbreAPedidoEnUnDialogo(string apertura, string formulario)
     {
         var raiz = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(raiz.FullName, "TheBuryProyect.csproj"))) raiz = raiz.Parent!;
@@ -117,7 +117,7 @@ public class BacklogResidualTests
 
         var inicio = vista.IndexOf(apertura, StringComparison.Ordinal);
         Assert.True(inicio >= 0);
-        var desplegable = vista[inicio..vista.IndexOf("</details>", inicio, StringComparison.Ordinal)];
-        Assert.Contains(formulario, desplegable);
+        var dialogo = vista[inicio..vista.IndexOf("</dialog>", inicio, StringComparison.Ordinal)];
+        Assert.Contains(formulario, dialogo);
     }
 }

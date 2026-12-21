@@ -109,8 +109,9 @@ public class ListadosDolaresUiContractTests
         var controlador = Leer("Controllers", "ConfiguracionPagoController.cs");
 
         Assert.Contains("<partial name=\"_CreditosDolares\"", vista);
-        Assert.Contains("data-target=\"s8\"", vista);
-        Assert.Contains("'s8'", vista);
+        var seccion = Leer("Views", "ConfiguracionPago", "_CreditoDolares.cshtml");
+        Assert.Contains("id=\"s8\"", seccion);
+        Assert.Contains("data-creditos-dolares", seccion);
         Assert.Contains("for=\"usd-motivo-global\"", parcial);
         Assert.Contains("for=\"usd-motivo-plan-@plan.Id\"", parcial);
         Assert.Contains("for=\"usd-motivo-cond-@plan.Id\"", parcial);

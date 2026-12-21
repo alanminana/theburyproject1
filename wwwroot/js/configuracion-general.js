@@ -71,6 +71,7 @@
         if (v.rangeUnderflow) return campo.dataset.msgMinimo;
         if (v.rangeOverflow) return campo.dataset.msgMaximo;
         if (v.badInput) return 'Ingresá un número.';
+        if (v.valueMissing) return 'Completá este dato.';
         return campo.validationMessage;
     }
 
@@ -91,18 +92,25 @@
         });
     }
 
-    // Si el campo pierde el foco porque se está pulsando Guardar, el mensaje no se escribe todavía: al aparecer
-    // correría el botón y el clic se perdería. El envío lo marca igual (evento "invalid").
-    var pulsandoEnvio = false;
-    document.addEventListener('pointerdown', function (e) {
-        pulsandoEnvio = !!e.target.closest('button[type="submit"]');
-    }, true);
-    document.addEventListener('pointerup', function () {
-        window.setTimeout(function () { pulsandoEnvio = false; }, 0);
-    }, true);
+    // Mientras se está pulsando algo, el mensaje no se escribe todavía: al aparecer correría lo de abajo y el clic se perdería.
+    // Se escribe al soltar; el envío lo marca igual (evento "invalid").
+    var pulsando = false;
+    var pendientes = [];
+    document.addEventListener('pointerdown', function () { pulsando = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(function (tipo) {
+        document.addEventListener(tipo, function () {
+            window.setTimeout(function () {
+                pulsando = false;
+                pendientes.splice(0).forEach(marcar);
+            }, 0);
+        }, true);
+    });
 
     $$('[data-cfg-validar]').forEach(function (campo) {
-        campo.addEventListener('change', function () { if (!pulsandoEnvio) marcar(campo); });
+        campo.addEventListener('change', function () {
+            if (pulsando) pendientes.push(campo);
+            else marcar(campo);
+        });
         campo.addEventListener('input', function () {
             if (campo.hasAttribute('aria-invalid') && campo.validity.valid) marcar(campo);
         });
@@ -114,6 +122,9 @@
             if (primero === campo) campo.focus();
         });
     });
+
+    // Lo que rechazó el servidor se anuncia como inválido, igual que lo que rechaza el navegador.
+    $$('.input-validation-error').forEach(function (campo) { campo.setAttribute('aria-invalid', 'true'); });
 
     // ── Un error dentro de una sección plegada la abre ──
     function abrirSecciones(campo) {

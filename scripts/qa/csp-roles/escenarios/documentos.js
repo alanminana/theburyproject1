@@ -11,6 +11,8 @@ module.exports = [
         const hay = (await btn.count()) > 0;
         E.check(`${ruta}: hay al menos un boton de vista previa (datos sembrados con --configurar-documentos)`, hay);
         if (!hay) continue;
+        const menu = page.locator('button[popovertarget]:has(+ .erp-menu [data-doc-preview-url])').first(); // en las listas está dentro de «Más»
+        if (await menu.count()) await E.click(page, menu);
         const [resp] = await Promise.all([page.waitForResponse((r) => /VistaPreviaPdf/.test(r.url()), { timeout: 20000 }), E.click(page, btn)]);
         E.check(`${ruta}: la vista previa responde 200 application/pdf`, resp.status() === 200 && /pdf/.test(resp.headers()['content-type'] || ''), `${resp.status()} ${resp.headers()['content-type']}`);
         await page.waitForFunction(() => { const f = document.querySelector('#doc-preview-modal iframe'); return f && !f.hidden && /^blob:/.test(f.getAttribute('src') || ''); }, null, { timeout: 8000 }).catch(() => {});

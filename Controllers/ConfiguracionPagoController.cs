@@ -620,7 +620,7 @@ namespace TheBuryProject.Controllers
                 if (sf.RatioVerdeMax >= sf.RatioAmarilloMax)
                     ModelState.AddModelError(
                         "SemaforoFinanciero.RatioAmarilloMax",
-                        "El ratio máximo amarillo debe ser mayor al ratio máximo verde.");
+                        "El porcentaje del amarillo tiene que ser mayor que el del verde.");
             }
 
             config.Perfiles = (config.Perfiles ?? new List<PerfilCreditoViewModel>())
@@ -682,7 +682,7 @@ namespace TheBuryProject.Controllers
                 var cuotasEnviadas = config.CuotasCreditoPersonal.Select(c => c.CantidadCuotas).ToList();
                 var duplicadasCuotas = cuotasEnviadas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
                 if (duplicadasCuotas.Any())
-                    ModelState.AddModelError(nameof(config.CuotasCreditoPersonal), $"Cantidades de cuotas duplicadas: {string.Join(", ", duplicadasCuotas)}.");
+                    ModelState.AddModelError(nameof(config.CuotasCreditoPersonal), $"Hay más de un plan con la misma cantidad de cuotas: {string.Join(", ", duplicadasCuotas)}.");
 
                 var fueraDeRangoCuotas = cuotasEnviadas.Where(c => c < 1 || c > 120).ToList();
                 if (fueraDeRangoCuotas.Any())
@@ -931,8 +931,8 @@ namespace TheBuryProject.Controllers
                     await _configuracionPunitorioService.CrearNuevaVersionAsync(comando);
 
                     TempData["Success"] = form.Moneda == ModalidadCredito.Dolares
-                        ? "Nueva versión de punitorios para créditos en dólares creada correctamente."
-                        : "Nueva versión de punitorios creada correctamente.";
+                        ? "Se guardó el nuevo recargo por atraso de los créditos en dólares."
+                        : "Se guardó el nuevo recargo por atraso.";
 
                     var safeReturnUrl = Url.GetSafeReturnUrl(returnUrl);
                     var destino = string.IsNullOrWhiteSpace(safeReturnUrl)
@@ -1280,13 +1280,23 @@ namespace TheBuryProject.Controllers
                 ModelState.AddModelError(nameof(config.LimitesPorPuntaje), $"Puntajes duplicados: {string.Join(", ", duplicados)}.");
 
             if (puntajes.Count != puntajesEsperados.Length || puntajesEsperados.Except(puntajes).Any())
-                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "La configuracion debe contener exactamente los puntajes del 0 al 5.");
+                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Tienen que estar los puntajes del 0 al 5, una vez cada uno.");
 
             if (config.LimitesPorPuntaje.Any(i => i.LimiteMonto < 0))
-                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los limites no pueden ser negativos.");
+                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los límites no pueden ser negativos.");
 
             if (config.LimitesPorPuntaje.Any(i => i.LimiteMonto != decimal.Truncate(i.LimiteMonto)))
-                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los limites por puntaje deben cargarse como numeros enteros.");
+                ModelState.AddModelError(nameof(config.LimitesPorPuntaje), "Los límites por puntaje van en números enteros.");
+
+            // Misma regla que aplica el servicio al guardar los límites. Los planes se guardan antes: sin este control, la pantalla
+            // decía «No se guardaron los cambios» con los planes ya guardados.
+            var activos = config.LimitesPorPuntaje.Where(i => i.Activo).OrderBy(i => i.Puntaje).ToList();
+            for (var k = 1; k < activos.Count; k++)
+            {
+                if (activos[k].LimiteMonto < activos[k - 1].LimiteMonto)
+                    ModelState.AddModelError(nameof(config.LimitesPorPuntaje),
+                        $"El límite del puntaje {activos[k].Puntaje} no puede ser menor que el del puntaje {activos[k - 1].Puntaje}.");
+            }
         }
 
         #endregion

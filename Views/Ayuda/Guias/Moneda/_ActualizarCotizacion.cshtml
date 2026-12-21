@@ -5,9 +5,9 @@
 <p class="lp-lead">El ERP usa una sola cotización de referencia: el <strong>dólar oficial comprador</strong>. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.</p>
 
 <div class="lp-tarjetas">
-    <article><h4>Qué hace el ERP solo</h4><p>Con la actualización automática activada, consulta la fuente elegida con la frecuencia configurada. Un salto mayor a la variación máxima queda retenido hasta que alguien lo confirme.</p></article>
+    <article><h4>Qué hace el ERP solo</h4><p>Con la actualización automática activada, consulta la fuente elegida con la frecuencia configurada. Si el valor cambia de golpe más de lo permitido, no lo usa hasta que alguien lo revise.</p></article>
     <article><h4>Qué hacés vos</h4><p>«Actualizar ahora» cuando necesitás un dato nuevo o, si la fuente no responde, cargar la cotización a mano con un motivo.</p></article>
-    <article><h4>Qué no cambia</h4><p>Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.</p></article>
+    <article><h4>Qué no cambia</h4><p>Los precios solo cambian al confirmarlo en «Precios en dólares», o si ahí elegiste que cambien solos.</p></article>
 </div>
 
 <div class="lp-scroll">
@@ -15,9 +15,9 @@
         <caption class="sr-only">Cotizaciones que muestra el ERP</caption>
         <thead><tr><th scope="col">Cotización</th><th scope="col">Qué es</th></tr></thead>
         <tbody>
-            <tr><th scope="row"><strong>Efectiva del ERP</strong></th><td>El dólar oficial comprador que usa el sistema: la carga manual vigente o, si no hay, la última automática.</td></tr>
+            <tr><th scope="row"><strong>La que usa el sistema</strong></th><td>El precio de compra del dólar oficial, en grande en «Dólar de hoy»: el valor cargado a mano o, si no hay, el último automático.</td></tr>
             <tr><th scope="row"><strong>Blue</strong></th><td>Solo informativa: no entra en ningún cálculo.</td></tr>
-            <tr><th scope="row"><strong>Aplicada a los precios</strong></th><td>Con la dolarización activa, la que se usó para calcular los precios en pesos. Hasta que se aplica otra, los precios no cambian.</td></tr>
+            <tr><th scope="row"><strong>La que usan los precios</strong></th><td>Si los precios siguen al dólar, la que se usó para calcularlos en pesos. Está en «Precios en dólares».</td></tr>
         </tbody>
     </table>
 </div>
@@ -27,15 +27,15 @@
 
 <h3>Cargar la cotización a mano</h3>
 <ol class="lp-pasos">
-    <li>Desplegá «Cargar una cotización manual», escribí el valor comprador (y, si querés, el vendedor) y el <strong>motivo</strong>.</li>
-    <li>Si el valor se aleja de la cotización actual más que la variación máxima, el ERP te pide confirmarlo antes de registrarlo.</li>
-    <li>Elegí hasta cuándo tiene prioridad: hasta una fecha y hora, o hasta que alguien la quite.</li>
-    <li>Mientras tenga prioridad, las consultas automáticas se siguen registrando pero <strong>no cambian</strong> la cotización del ERP.</li>
-    <li>«Quitar carga manual» vuelve a la última cotización automática.</li>
+    <li>En «Dólar de hoy», tocá «Cargar a mano». Escribí el precio de compra (el de venta es opcional) y el <strong>motivo</strong>.</li>
+    <li>Elegí hasta cuándo se usa: hasta una fecha y hora, o hasta que alguien lo quite.</li>
+    <li>Si el valor es muy distinto del actual, el ERP te pide confirmarlo antes de usarlo.</li>
+    <li>Mientras rija, las consultas a la fuente se siguen registrando pero <strong>no cambian</strong> el valor que usa el sistema.</li>
+    <li>«Quitar el valor a mano» vuelve al último valor automático.</li>
 </ol>
 
-<h3>¿Por qué quedó retenida una cotización?</h3>
-<p>Si un valor nuevo se aleja de la cotización actual más que la <strong>variación máxima</strong> configurada, el ERP no lo aplica: queda retenido hasta que alguien lo verifique en otra fuente y lo acepte. Probalo:</p>
+<h3>¿Por qué dice «Hay un valor por revisar»?</h3>
+<p>Llegó un valor que se aleja del último más de lo permitido en <strong>Ajustes</strong>. El ERP no lo usa hasta que alguien toque «Revisar», lo compare con otra fuente y lo acepte. Hay 24 horas para hacerlo. Probá cuándo pasa:</p>
 
 <div class="lp-sim" data-ayuda-sim="@Url.Action("SimularVariacion", "Ayuda")">
     <div class="lp-sim__datos">
@@ -60,7 +60,7 @@
             <tbody>
                 <tr><th scope="row">Variación</th><td data-ayuda-sim-out="variacion">—</td></tr>
                 <tr><th scope="row">Máxima</th><td data-ayuda-sim-out="maxima">—</td></tr>
-                <tr class="lp-tabla__total"><th scope="row">Resultado</th><td data-ayuda-sim-out="retenida" data-si="Queda retenida" data-no="Se aplica">—</td></tr>
+                <tr class="lp-tabla__total"><th scope="row">Resultado</th><td data-ayuda-sim-out="retenida" data-si="Queda por revisar" data-no="Se usa">—</td></tr>
             </tbody>
         </table>
     </div>

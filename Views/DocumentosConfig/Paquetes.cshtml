@@ -1,63 +1,65 @@
 @model List<TheBuryProject.Models.Entities.PaqueteDocumental>
 @{
-    ViewData["Title"] = "Paquetes de documentos";
-    ViewData["DocTab"] = "paquetes";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Paquetes de documentos";
+    ViewData["CfgSubtitulo"] = "Documentos que se generan e imprimen juntos.";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
+    ViewData["DocSeccion"] = "Paquetes";
+    ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
+    ViewData["DocNuevo"] = ("PaqueteEdit", "Nuevo paquete");
     // El PDF del paquete exige documentos.managetemplates (PaqueteVistaPreviaPdf): sin ese permiso no se ofrece la vista previa.
-    var puedeVerPdfPaquete = User.TienePermiso("documentos", "managetemplates");
+    var puedeVerPdf = User.TienePermiso("documentos", "managetemplates");
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/documentos-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-datos.css" asp-append-version="true" />
 }
 
-<div class="doc-module">
-    <header class="doc-head">
-        <div class="doc-head-text">
-            <partial name="_DocEyebrow" />
-            <h1 class="doc-title">@ViewData["Title"]</h1>
-            <p class="doc-sub">Un paquete agrupa documentos que se usan juntos (por ejemplo contrato + pagaré). Siguen siendo documentos independientes: cada uno tiene su número, estado y firma, y pueden imprimirse en conjunto.</p>
-        </div>
-        <a asp-action="PaqueteEdit" class="doc-btn doc-btn-primary">
-            <span class="material-symbols-outlined" aria-hidden="true">add</span><span>Nuevo paquete</span>
-        </a>
-        <partial name="_Tabs" />
-    </header>
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+    <partial name="_Secciones" />
 
-    <partial name="_Flash" />
-
-    <section class="doc-card">
+    <section class="erp-seccion" aria-label="Paquetes">
         @if (Model.Count == 0)
         {
-            <p class="doc-muted">Todavía no hay paquetes.</p>
+            <div class="erp-vacio">
+                <p class="erp-vacio__titulo">Todavía no hay paquetes</p>
+                <p>Sirven, por ejemplo, para imprimir el contrato y el pagaré en un solo paso.</p>
+            </div>
         }
         else
         {
-            <div class="doc-table-wrap">
-                <table class="doc-table" data-erp-cards>
-                    <thead><tr><th data-card="title">Paquete</th><th>Documentos (en orden)</th><th data-card="half">Estado</th><th data-card="actions"><span class="sr-only">Acciones</span></th></tr></thead>
-                    <tbody>
-                    @foreach (var p in Model)
-                    {
-                        <tr>
-                            <td><strong>@p.Nombre</strong><div class="doc-muted doc-mono">@p.Codigo</div></td>
-                            <td>@string.Join(" → ", p.Items.OrderBy(i => i.Orden).Select(i => i.PlantillaDocumento.Nombre))</td>
-                            <td>@if (p.Activo) { <span class="doc-chip doc-chip-ok">Activo</span> } else { <span class="doc-chip doc-chip-off">Inactivo</span> }</td>
-                            <td>
-                                <div class="doc-actions">
-                                    @if (p.Items.Count > 0 && puedeVerPdfPaquete)
-                                    {
-                                        <button type="button" class="doc-btn" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = p.Id })" data-doc-preview-title="Paquete: @p.Nombre">
-                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Vista previa
-                                        </button>
-                                    }
-                                    <a asp-action="PaqueteEdit" asp-route-id="@p.Id" class="doc-btn">Editar</a>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
+            <ul class="cfg-reglas">
+                @foreach (var p in Model)
+                {
+                    <li>
+                        <div class="cfg-reglas__texto">
+                            <p>
+                                <strong>@p.Nombre</strong>
+                                @if (!p.Activo) { <span class="badge-erp badge-erp-neutral">Inactivo</span> }
+                            </p>
+                            <p class="cfg-reglas__nota">@(p.Items.Count == 0 ? "Sin documentos" : string.Join(", ", p.Items.OrderBy(i => i.Orden).Select((i, n) => $"{n + 1}. {i.PlantillaDocumento.Nombre}")))</p>
+                        </div>
+                        <div class="doc-acciones">
+                            @if (p.Items.Count > 0 && puedeVerPdf)
+                            {
+                                <button type="button" class="btn-erp-ghost btn-erp-sm" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = p.Id })" data-doc-preview-title="@p.Nombre" aria-label="Vista previa de @p.Nombre">Vista previa</button>
+                            }
+                            <a class="btn-erp-secondary btn-erp-sm" asp-action="PaqueteEdit" asp-route-id="@p.Id" aria-label="Editar @p.Nombre">Editar</a>
+                        </div>
+                    </li>
+                }
+            </ul>
         }
     </section>
 </div>
+
+@if (Model.Count > 0 && puedeVerPdf)
+{
+    <partial name="_VistaPrevia" />
+}
+
+@section Scripts {
+    <script src="~/js/documentos-preview.js" asp-append-version="true"></script>
+}

@@ -7,22 +7,29 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Moneda;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Controllers;
 
 /// <summary>
-/// Controlador para gestión de devoluciones, garantías y RMAs
+/// Controlador para gestión de devoluciones, garantías y reclamos al proveedor (RMA)
 /// </summary>
 [Authorize]
 [PermisoRequerido(Modulo = "devoluciones", Accion = "view")]
 public class DevolucionController : Controller
 {
+    private const string PantallaDesactualizada = "La devolución cambió o la página quedó desactualizada. Revisá los datos y volvé a intentar.";
+    private const int PorPagina = 20;
+
     private readonly IDevolucionService _devolucionService;
     private readonly IClienteService _clienteService;
     private readonly IVentaService _ventaService;
     private readonly IProveedorService _proveedorService;
+    private readonly ICajaService _cajaService;
+    private readonly IRelojComercial _reloj;
     private readonly ICurrentUserService _currentUser;
     private readonly ILogger<DevolucionController> _logger;
     private readonly INotaCreditoFiscalExternaService? _ncFiscalExterna;
@@ -32,6 +39,8 @@ public class DevolucionController : Controller
         IClienteService clienteService,
         IVentaService ventaService,
         IProveedorService proveedorService,
+        ICajaService cajaService,
+        IRelojComercial reloj,
         ICurrentUserService currentUser,
         ILogger<DevolucionController> logger,
         INotaCreditoFiscalExternaService? ncFiscalExterna = null)
@@ -41,6 +50,8 @@ public class DevolucionController : Controller
         _clienteService = clienteService;
         _ventaService = ventaService;
         _proveedorService = proveedorService;
+        _cajaService = cajaService;
+        _reloj = reloj;
         _currentUser = currentUser;
         _logger = logger;
     }
@@ -48,7 +59,8 @@ public class DevolucionController : Controller
     #region Devoluciones
 
     /// <summary>
-    /// Lista de todas las devoluciones
+    /// Portada: devoluciones y garantías (<paramref name="tab"/>), con filtros rápidos, búsqueda y orden. Con <paramref name="parcial"/>
+    /// devuelve solo los resultados (búsqueda mientras se escribe); con <paramref name="exportCsv"/>, lo mismo que se ve, en CSV.
     /// </summary>
     public async Task<IActionResult> Index(
         string? tab = null,
@@ -58,96 +70,100 @@ public class DevolucionController : Controller
         string? garantiaEstado = null,
         string? garantiaVentana = null,
         int page = 1,
-        bool exportCsv = false)
+        bool exportCsv = false,
+        string? vista = null,
+        string? orderBy = null,
+        string? orderDirection = null,
+        bool parcial = false)
     {
-        var todasDevoluciones = await _devolucionService.ObtenerTodasDevolucionesAsync();
-        var todasGarantias = await _devolucionService.ObtenerTodasGarantiasAsync();
-        var proximasVencer = await _devolucionService.ObtenerGarantiasProximasVencerAsync(30);
-        var motivosFrecuentes = await _devolucionService.ObtenerEstadisticasMotivoDevolucionAsync(DateTime.UtcNow.AddMonths(-1), DateTime.UtcNow);
-        var activeTab = string.Equals(tab, "garantias", StringComparison.OrdinalIgnoreCase)
-            ? "garantias"
-            : "devoluciones";
-        var searchTerm = search?.Trim() ?? string.Empty;
+        var buscar = search?.Trim() ?? string.Empty;
+        var orden = orderBy?.Trim().ToLowerInvariant();
+        var descendente = string.Equals(orderDirection, "desc", StringComparison.OrdinalIgnoreCase);
+        var puedeIniciar = User.TienePermiso("devoluciones", "create") && User.TienePermiso("ventas", "view");
 
-        var devolucionesFiltradas = _devolucionService.FiltrarDevoluciones(todasDevoluciones, searchTerm, estado, resolucion);
-        var garantiasFiltradas = _devolucionService.FiltrarGarantias(todasGarantias, searchTerm, garantiaEstado, garantiaVentana);
-
-        if (exportCsv)
+        DevolucionIndexViewModel modelo;
+        if (string.Equals(tab, "garantias", StringComparison.OrdinalIgnoreCase))
         {
-            return activeTab == "garantias"
-                ? File(_devolucionService.GenerarCsvGarantias(garantiasFiltradas), "text/csv", $"garantias-{DateTime.UtcNow:yyyyMMddHHmmss}.csv")
-                : File(_devolucionService.GenerarCsvDevoluciones(devolucionesFiltradas), "text/csv", $"devoluciones-{DateTime.UtcNow:yyyyMMddHHmmss}.csv");
+            var hoy = _reloj.InicioDiaComercial;
+            var vistaElegida = Opcion<VistaGarantias>(garantiaVentana) ?? VistaGarantias.Todas;
+            var estadoElegido = Opcion<EstadoGarantia>(garantiaEstado);
+            var encontradas = _devolucionService.FiltrarGarantias(await _devolucionService.ObtenerTodasGarantiasAsync(), buscar, null, null)
+                .Where(g => ListadoDevoluciones.Pertenece(g, estadoElegido, hoy))
+                .ToList();
+            var garantias = ListadoDevoluciones.Ordenar(
+                encontradas.Where(g => ListadoDevoluciones.Pertenece(g, vistaElegida, hoy)), orden, descendente, hoy);
+
+            if (exportCsv)
+                return File(_devolucionService.GenerarCsvGarantias(garantias), "text/csv", $"garantias-{DateTime.UtcNow:yyyyMMddHHmmss}.csv");
+
+            modelo = new DevolucionIndexViewModel
+            {
+                EnGarantias = true,
+                Buscar = buscar,
+                OrdenadoPor = orden,
+                Descendente = descendente,
+                VistaGarantias = vistaElegida,
+                EstadoGarantia = estadoElegido,
+                ConteosGarantias = Enum.GetValues<VistaGarantias>()
+                    .ToDictionary(v => v, v => encontradas.Count(g => ListadoDevoluciones.Pertenece(g, v, hoy))),
+                Garantias = Paginar(garantias, page),
+                Hoy = hoy,
+                PuedeIniciar = puedeIniciar
+            };
+        }
+        else
+        {
+            var vistaElegida = Opcion<VistaDevoluciones>(vista) ?? VistaDevoluciones.Todas;
+            var encontradas = _devolucionService.FiltrarDevoluciones(
+                await _devolucionService.ObtenerTodasDevolucionesAsync(), buscar, estado, resolucion);
+            var devoluciones = ListadoDevoluciones.Ordenar(
+                encontradas.Where(d => ListadoDevoluciones.Pertenece(d, vistaElegida)), orden, descendente);
+
+            if (exportCsv)
+                return File(_devolucionService.GenerarCsvDevoluciones(devoluciones), "text/csv", $"devoluciones-{DateTime.UtcNow:yyyyMMddHHmmss}.csv");
+
+            var pagina = Paginar(devoluciones, page);
+            var enDolares = new Dictionary<int, ReembolsoEnDolares>();
+            foreach (var devolucion in pagina.Items.Where(d => DevolucionEstadoUi.Paso(d) == PasoDevolucion.Reembolsar))
+            {
+                if (await _devolucionService.ObtenerReembolsoEnDolaresAsync(devolucion) is { } reembolso)
+                    enDolares[devolucion.Id] = reembolso;
+            }
+
+            modelo = new DevolucionIndexViewModel
+            {
+                Buscar = buscar,
+                OrdenadoPor = orden,
+                Descendente = descendente,
+                Vista = vistaElegida,
+                Estado = Opcion<EstadoDevolucion>(estado),
+                Resolucion = Opcion<TipoResolucionDevolucion>(resolucion),
+                Conteos = Enum.GetValues<VistaDevoluciones>()
+                    .ToDictionary(v => v, v => encontradas.Count(d => ListadoDevoluciones.Pertenece(d, v))),
+                Devoluciones = pagina,
+                ReembolsosEnDolares = enDolares,
+                PuedeIniciar = puedeIniciar
+            };
         }
 
-        const int pageSize = 10;
-        var totalFiltered = activeTab == "garantias" ? garantiasFiltradas.Count : devolucionesFiltradas.Count;
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalFiltered / (double)pageSize));
-        var currentPage = Math.Min(Math.Max(page, 1), totalPages);
-        var firstItemIndex = totalFiltered == 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
-        var lastItemIndex = totalFiltered == 0 ? 0 : Math.Min(currentPage * pageSize, totalFiltered);
+        return parcial ? PartialView("_DevolucionesResultados", modelo) : View(modelo);
+    }
 
-        var viewModel = new DevolucionIndexViewModel
+    /// <summary>Valor de un filtro que llega por la dirección; lo que no existe se ignora.</summary>
+    private static T? Opcion<T>(string? valor) where T : struct, Enum =>
+        Enum.TryParse<T>(valor?.Trim(), ignoreCase: true, out var opcion) && Enum.IsDefined(opcion) ? opcion : null;
+
+    private static PaginatedResult<T> Paginar<T>(IReadOnlyCollection<T> items, int pagina)
+    {
+        var paginas = Math.Max(1, (int)Math.Ceiling(items.Count / (double)PorPagina));
+        var actual = Math.Clamp(pagina, 1, paginas);
+        return new PaginatedResult<T>
         {
-            ActiveTab = activeTab,
-            Search = searchTerm,
-            EstadoFilter = estado?.Trim() ?? string.Empty,
-            ResolucionFilter = resolucion?.Trim() ?? string.Empty,
-            GarantiaEstadoFilter = garantiaEstado?.Trim() ?? string.Empty,
-            GarantiaVentanaFilter = garantiaVentana?.Trim() ?? string.Empty,
-            CurrentPage = currentPage,
-            PageSize = pageSize,
-            TotalFiltered = totalFiltered,
-            TotalPages = totalPages,
-            FirstItemIndex = firstItemIndex,
-            LastItemIndex = lastItemIndex,
-            TodasDevoluciones = todasDevoluciones,
-            Pendientes = todasDevoluciones.Where(d => d.Estado == EstadoDevolucion.Pendiente).ToList(),
-            EnRevision = todasDevoluciones.Where(d => d.Estado == EstadoDevolucion.EnRevision).ToList(),
-            Aprobadas = todasDevoluciones.Where(d => d.Estado == EstadoDevolucion.Aprobada).ToList(),
-            Completadas = todasDevoluciones.Where(d => d.Estado == EstadoDevolucion.Completada).ToList(),
-            Rechazadas = todasDevoluciones.Where(d => d.Estado == EstadoDevolucion.Rechazada).ToList(),
-            DevolucionesPagina = devolucionesFiltradas
-                .Skip((currentPage - 1) * pageSize)
-                .Take(pageSize)
-                .ToList(),
-            TotalPendientes = todasDevoluciones.Count(d => d.Estado == EstadoDevolucion.Pendiente),
-            TotalAprobadas = todasDevoluciones.Count(d => d.Estado == EstadoDevolucion.Aprobada),
-            TotalRechazadas = todasDevoluciones.Count(d => d.Estado == EstadoDevolucion.Rechazada),
-            TotalCompletadas = todasDevoluciones.Count(d => d.Estado == EstadoDevolucion.Completada),
-            MontoTotalMes = todasDevoluciones
-                .Where(d => TheBuryProject.Services.VentasNetas.FechaDeEfecto(d) >= DateTime.UtcNow.AddMonths(-1) && d.Estado == EstadoDevolucion.Completada)
-                .Sum(d => d.TotalDevolucion),
-            TodasGarantias = todasGarantias,
-            Vigentes = todasGarantias.Where(g => g.Estado == EstadoGarantia.Vigente && g.FechaVencimiento >= DateTime.UtcNow).ToList(),
-            ProximasVencer = proximasVencer,
-            Vencidas = todasGarantias.Where(g => g.FechaVencimiento < DateTime.UtcNow || g.Estado == EstadoGarantia.Vencida).ToList(),
-            EnUso = todasGarantias.Where(g => g.Estado == EstadoGarantia.EnUso).ToList(),
-            GarantiasPagina = garantiasFiltradas
-                .Skip((currentPage - 1) * pageSize)
-                .Take(pageSize)
-                .ToList(),
-            TotalGarantiasVigentes = todasGarantias.Count(g => g.Estado == EstadoGarantia.Vigente && g.FechaVencimiento >= DateTime.UtcNow),
-            TotalGarantiasProximasVencer = proximasVencer.Count,
-            TotalGarantiasVencidas = todasGarantias.Count(g => g.FechaVencimiento < DateTime.UtcNow || g.Estado == EstadoGarantia.Vencida),
-            TotalGarantiasEnUso = todasGarantias.Count(g => g.Estado == EstadoGarantia.EnUso),
-            RmasPendientes = await _devolucionService.ObtenerCantidadRMAsPendientesAsync(),
-            ReembolsosPendientesCaja = todasDevoluciones.Count(d =>
-                d.Estado == EstadoDevolucion.Aprobada &&
-                d.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero &&
-                d.RegistrarEgresoCaja),
-            MontoReembolsosPendientesCaja = todasDevoluciones
-                .Where(d =>
-                    d.Estado == EstadoDevolucion.Aprobada &&
-                    d.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero &&
-                    d.RegistrarEgresoCaja)
-                .Sum(d => d.TotalDevolucion),
-            MotivosFrecuentes = motivosFrecuentes
-                .OrderByDescending(kvp => kvp.Value)
-                .Take(4)
-                .ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
+            Items = items.Skip((actual - 1) * PorPagina).Take(PorPagina).ToList(),
+            TotalRecords = items.Count,
+            PageNumber = actual,
+            PageSize = PorPagina
         };
-
-        return View(viewModel);
     }
 
     /// <summary>
@@ -157,7 +173,7 @@ public class DevolucionController : Controller
     [HttpGet]
     public IActionResult Create(int? ventaId)
     {
-        TempData["Info"] = "La creación de devoluciones se inicia desde una venta mientras esta superficie se estabiliza.";
+        TempData["Info"] = "Una devolución se empieza desde la venta: buscala en Ventas y elegí «Devolver productos».";
         return RedirectToAction(nameof(Index));
     }
 
@@ -192,8 +208,23 @@ public class DevolucionController : Controller
             })
             .ToList();
 
-        var puedeDevolver = await _devolucionService.PuedeDevolverVentaAsync(ventaId)
-                            && itemsDisponibles.Any(i => i.Preview.CantidadDisponible > 0);
+        var admiteDevolucion = await _devolucionService.PuedeDevolverVentaAsync(ventaId);
+        var quedanUnidades = itemsDisponibles.Any(i => i.Preview.CantidadDisponible > 0);
+        var puedeDevolver = admiteDevolucion && quedanUnidades;
+        // Por qué no se puede, dicho antes de cargar nada. El registro lo vuelve a validar el servicio.
+        var motivoBloqueo = !venta.PuedeCrearDevolucion ? "Solo se devuelven productos de ventas confirmadas, facturadas o entregadas."
+            : !admiteDevolucion ? $"Pasaron {diasDesdeVenta} días desde la venta: ya no está en plazo para devolver."
+            : !quedanUnidades ? "Todo lo que se vendió ya está en otra devolución."
+            : CreditoVigente(venta) ? "La venta tiene un crédito personal vigente. Para devolver, primero hay que cancelar o saldar ese crédito."
+            : null;
+
+        // Lo pagado en dólares billete se reembolsa en dólares: acá solo se avisa; el importe lo calcula el servicio al completar.
+        var cobradaEnDolares = permiteImpactoCaja && await _devolucionService.ObtenerReembolsoEnDolaresAsync(new Devolucion
+        {
+            VentaId = ventaId,
+            TipoResolucion = TipoResolucionDevolucion.ReembolsoDinero,
+            TotalDevolucion = itemsDisponibles.Sum(i => i.Preview.Remanente)
+        }) is not null;
 
         return Json(new
         {
@@ -211,10 +242,12 @@ public class DevolucionController : Controller
                 tipoPagoDisplay = venta.TipoPago.GetDisplayName(),
                 diasDesdeVenta,
                 puedeDevolver,
+                motivoBloqueo,
                 permiteImpactoCaja,
+                cobradaEnDolares,
                 mensajeCaja = permiteImpactoCaja
-                    ? "Si elegís reembolso, podés registrar el egreso en caja al completar la devolución."
-                    : "Esta venta no genera impacto automático en caja. Si hay reintegro, deberá resolverse por fuera de caja.",
+                    ? "Al completar la devolución, el dinero sale de la caja."
+                    : "Esta venta no se cobró por caja: no se puede reembolsar en efectivo.",
                 items = itemsDisponibles.Select(item => new
                 {
                     productoId = item.Detalle.ProductoId,
@@ -263,7 +296,7 @@ public class DevolucionController : Controller
 
             if (!await _devolucionService.PuedeDevolverVentaAsync(model.VentaId))
             {
-                return BadRequest(new { success = false, message = "La venta ya no está dentro de la ventana habilitada para devoluciones." });
+                return BadRequest(new { success = false, message = "Esta venta ya no está en plazo para devolver." });
             }
 
             var itemsSeleccionados = model.Items
@@ -282,7 +315,7 @@ public class DevolucionController : Controller
                     return BadRequest(new
                     {
                         success = false,
-                        message = $"La cantidad a devolver de {item.ProductoNombre} supera lo vendido."
+                        message = $"La cantidad a devolver de {item.ProductoNombre} es mayor que la que se puede devolver."
                     });
                 }
             }
@@ -328,8 +361,10 @@ public class DevolucionController : Controller
             return Json(new
             {
                 success = true,
+                id = creada.Id,
+                url = Url.Action(nameof(Detalles), new { id = creada.Id }),
                 numeroDevolucion = creada.NumeroDevolucion,
-                message = $"Devolución {creada.NumeroDevolucion} creada. Quedó pendiente de aprobación."
+                message = $"Devolución {creada.NumeroDevolucion} creada. Falta aprobarla."
             });
         }
         catch (Exception ex)
@@ -354,27 +389,58 @@ public class DevolucionController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var viewModel = new DevolucionDetallesViewModel
+        var abierta = DevolucionEstadoUi.Paso(devolucion) != PasoDevolucion.Ninguno;
+        var usuario = _currentUser.GetUsername();
+        var cajaAbierta = !abierta || await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(usuario) is not null;
+
+        return View(new DevolucionDetallesViewModel
         {
             Devolucion = devolucion,
             Detalles = devolucion.Detalles.ToList(),
             NotaCredito = devolucion.NotaCredito,
             RMA = devolucion.RMA,
-            ReembolsoEnDolares = await _devolucionService.ObtenerReembolsoEnDolaresAsync(devolucion)
-        };
+            ReembolsoEnDolares = await _devolucionService.ObtenerReembolsoEnDolaresAsync(devolucion),
+            VentaCobradaPorCaja = devolucion.Venta is null || _devolucionService.PermiteImpactoCaja(devolucion.Venta.TipoPago),
+            CreditoVigente = abierta && CreditoVigente(await _ventaService.GetByIdAsync(devolucion.VentaId)),
+            CajaAbierta = cajaAbierta,
+            TurnoAnteriorAbierto = !cajaAbierta
+                && (await _cajaService.ObtenerAperturasAbiertasAsync()).Any(a => a.UsuarioApertura == usuario),
+            NotaInterna = NotaInterna(devolucion),
+            // El reclamo solo se puede crear sobre una devolución aprobada que todavía no lo tiene.
+            Proveedores = devolucion.Estado == EstadoDevolucion.Aprobada && devolucion.RMA == null && User.TienePermiso("rmas", "create")
+                ? (await _proveedorService.GetAllAsync())
+                    .Where(p => p.Activo && !p.IsDeleted)
+                    .OrderBy(p => p.RazonSocial)
+                    .Select(p => new SelectListItem(p.RazonSocial, p.Id.ToString()))
+                    .ToList()
+                : null
+        });
+    }
 
-        // RMA: el formulario de solicitud solo se ofrece sobre una devolución aprobada sin RMA, a quien puede crearlo.
-        if (devolucion.Estado == EstadoDevolucion.Aprobada && devolucion.RMA == null && User.TienePermiso("rmas", "create"))
+    /// <summary>Mismo criterio que valida el servicio al registrar, aprobar y completar: acá solo se usa para avisar antes.</summary>
+    private static bool CreditoVigente(VentaViewModel? venta) =>
+        venta?.CreditoEstado is not (null or EstadoCredito.Finalizado or EstadoCredito.Rechazado or EstadoCredito.Cancelado);
+
+    /// <summary>
+    /// Las observaciones internas sin el texto que el sistema escribe al registrar (repite la resolución y la forma de pago, que ya
+    /// están en pantalla). En una rechazada o cancelada son el motivo y se muestran como tal.
+    /// </summary>
+    private string? NotaInterna(Devolucion devolucion)
+    {
+        var texto = devolucion.ObservacionesInternas?.Trim();
+        if (string.IsNullOrEmpty(texto) || devolucion.Estado is EstadoDevolucion.Rechazada or EstadoDevolucion.Cancelada)
+            return null;
+
+        foreach (var conEgreso in new[] { true, false })
         {
-            var proveedores = await _proveedorService.GetAllAsync();
-            ViewBag.ProveedoresRma = proveedores
-                .Where(p => p.Activo && !p.IsDeleted)
-                .OrderBy(p => p.RazonSocial)
-                .Select(p => new SelectListItem(p.RazonSocial, p.Id.ToString()))
-                .ToList();
+            var automatico = _devolucionService.ConstruirObservacionesInternas(
+                devolucion.TipoResolucion, conEgreso, devolucion.Venta?.TipoPago ?? TipoPago.Efectivo);
+            if (texto.StartsWith(automatico, StringComparison.Ordinal))
+                texto = texto[automatico.Length..].Trim(' ', '|', '\n', '\r');
         }
-
-        return View(viewModel);
+        // La etiqueta entre corchetes con que el sistema marca cada constancia no le dice nada a quien lee.
+        texto = System.Text.RegularExpressions.Regex.Replace(texto, @"\[[^\]]+\]\s*", string.Empty);
+        return texto.Length > 0 ? texto : null;
     }
 
     /// <summary>
@@ -389,7 +455,7 @@ public class DevolucionController : Controller
         {
             if (rowVersion is null || rowVersion.Length == 0)
             {
-                TempData["Error"] = "Falta información de concurrencia (RowVersion). Recargá la página e intentá nuevamente.";
+                TempData["Error"] = PantallaDesactualizada;
                 return RedirectToAction(nameof(Detalles), new { id });
             }
 
@@ -404,16 +470,14 @@ public class DevolucionController : Controller
 
             TempData["Success"] = devolucion.TipoResolucion switch
             {
-                TipoResolucionDevolucion.NotaCredito => "Devolución aprobada. Se generó la nota de crédito correspondiente.",
-                TipoResolucionDevolucion.ReembolsoDinero => "Devolución aprobada. Quedó lista para completar el reembolso.",
-                TipoResolucionDevolucion.CambioMismoProducto => "Devolución aprobada. Quedó lista para gestionar la reposición del mismo producto.",
-                TipoResolucionDevolucion.CambioOtroProducto => "Devolución aprobada. Quedó lista para gestionar el cambio por otro producto.",
-                _ => "Devolución aprobada exitosamente."
+                TipoResolucionDevolucion.NotaCredito => "Devolución aprobada. Ya está la nota de crédito a favor del cliente.",
+                TipoResolucionDevolucion.ReembolsoDinero => "Devolución aprobada. Falta completarla para que caja devuelva el dinero.",
+                _ => "Devolución aprobada. Falta completarla cuando se haga el cambio."
             };
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error al aprobar devolución: {ex.Message}";
+            TempData["Error"] = MensajeDeError(ex, "aprobar la devolución", id);
         }
 
         return RedirectToAction(nameof(Detalles), new { id });
@@ -430,7 +494,7 @@ public class DevolucionController : Controller
     {
         if (string.IsNullOrWhiteSpace(motivo))
         {
-            TempData["Error"] = "Debe proporcionar un motivo para rechazar la devolución";
+            TempData["Error"] = "Escribí por qué se rechaza.";
             return RedirectToAction(nameof(Detalles), new { id });
         }
 
@@ -442,18 +506,18 @@ public class DevolucionController : Controller
 
         if (rowVersion is null || rowVersion.Length == 0)
         {
-            TempData["Error"] = "Falta información de concurrencia (RowVersion). Recargá la página e intentá nuevamente.";
+            TempData["Error"] = PantallaDesactualizada;
             return RedirectToAction(nameof(Detalles), new { id });
         }
 
         try
         {
             await _devolucionService.RechazarDevolucionAsync(id, motivo, rowVersion);
-            TempData["Success"] = "Devolución rechazada";
+            TempData["Success"] = "Devolución rechazada.";
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error al rechazar devolución: {ex.Message}";
+            TempData["Error"] = MensajeDeError(ex, "rechazar la devolución", id);
         }
 
         return RedirectToAction(nameof(Detalles), new { id });
@@ -472,24 +536,24 @@ public class DevolucionController : Controller
     {
         if (string.IsNullOrWhiteSpace(motivo))
         {
-            TempData["Error"] = "Debe proporcionar un motivo para cancelar la devolución";
+            TempData["Error"] = "Escribí por qué se cancela.";
             return RedirectToAction(nameof(Detalles), new { id });
         }
 
         if (rowVersion is null || rowVersion.Length == 0)
         {
-            TempData["Error"] = "Falta información de concurrencia (RowVersion). Recargá la página e intentá nuevamente.";
+            TempData["Error"] = PantallaDesactualizada;
             return RedirectToAction(nameof(Detalles), new { id });
         }
 
         try
         {
             await _devolucionService.CancelarDevolucionAsync(id, motivo, rowVersion);
-            TempData["Success"] = "Devolución cancelada";
+            TempData["Success"] = "Devolución cancelada.";
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error al cancelar devolución: {ex.Message}";
+            TempData["Error"] = MensajeDeError(ex, "cancelar la devolución", id);
         }
 
         return RedirectToAction(nameof(Detalles), new { id });
@@ -507,7 +571,7 @@ public class DevolucionController : Controller
         {
             if (rowVersion is null || rowVersion.Length == 0)
             {
-                TempData["Error"] = "Falta información de concurrencia (RowVersion). Recargá la página e intentá nuevamente.";
+                TempData["Error"] = PantallaDesactualizada;
                 return RedirectToAction(nameof(Detalles), new { id });
             }
 
@@ -516,7 +580,7 @@ public class DevolucionController : Controller
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error al completar devolución: {ex.Message}";
+            TempData["Error"] = MensajeDeError(ex, "completar la devolución", id);
         }
 
         return RedirectToAction(nameof(Detalles), new { id });
@@ -539,16 +603,16 @@ public class DevolucionController : Controller
     #region RMAs
 
     /// <summary>
-    /// Estadísticas de RMAs y devoluciones
+    /// Los reclamos al proveedor no tienen listado propio: están en cada devolución.
     /// </summary>
     public IActionResult RMAs(DateTime? desde, DateTime? hasta)
     {
-        TempData["Info"] = "La vista de RMA todavía no está disponible en esta superficie.";
+        TempData["Info"] = "Los reclamos al proveedor se crean y se ven dentro de cada devolución.";
         return RedirectToAction(nameof(Index));
     }
 
     /// <summary>
-    /// Crear RMA para una devolución
+    /// Crear el reclamo al proveedor (RMA) de una devolución
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -558,7 +622,7 @@ public class DevolucionController : Controller
     {
         if (string.IsNullOrWhiteSpace(motivoSolicitud) || motivoSolicitud.Trim().Length > 1000)
         {
-            TempData["Error"] = "El motivo de la solicitud es obligatorio y no puede superar los 1000 caracteres.";
+            TempData["Error"] = "Escribí por qué se reclama, en 1000 caracteres como máximo.";
             return RedirectToAction(nameof(Detalles), new { id = devolucionId });
         }
 
@@ -566,7 +630,7 @@ public class DevolucionController : Controller
         {
             if (devolucionRowVersion is null || devolucionRowVersion.Length == 0)
             {
-                TempData["Error"] = "Falta información de concurrencia (RowVersion). Recargá la devolución e intentá nuevamente.";
+                TempData["Error"] = PantallaDesactualizada;
                 return RedirectToAction(nameof(Detalles), new { id = devolucionId });
             }
 
@@ -578,11 +642,11 @@ public class DevolucionController : Controller
             };
 
             await _devolucionService.CrearRMAAsync(rma, devolucionRowVersion);
-            TempData["Success"] = $"RMA {rma.NumeroRMA} creado exitosamente";
+            TempData["Success"] = $"Reclamo al proveedor {rma.NumeroRMA} creado.";
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error al crear RMA: {ex.Message}";
+            TempData["Error"] = MensajeDeError(ex, "crear el reclamo al proveedor", devolucionId);
         }
 
         return RedirectToAction(nameof(Detalles), new { id = devolucionId });
@@ -619,7 +683,8 @@ public class DevolucionController : Controller
         var viewModel = new NotasCreditoClienteViewModel
         {
             ClienteId = clienteId,
-            ClienteNombre = cliente.ToDisplayName(),
+            ClienteNombre = DevolucionEstadoUi.Cliente(cliente),
+            ClienteDocumento = DevolucionEstadoUi.Documento(cliente),
             NotasVigentes = notasConSaldo,
             NotasUtilizadas = todasNotas.Except(notasConSaldo).ToList(),
             CreditoTotalDisponible = creditoDisponible
@@ -640,20 +705,20 @@ public class DevolucionController : Controller
     {
         if (_ncFiscalExterna == null)
         {
-            TempData["Error"] = "El vínculo con la nota de crédito fiscal no está disponible.";
+            TempData["Error"] = "No se puede vincular el comprobante fiscal en esta instalación.";
             return RedirectToAction(nameof(Detalles), new { id });
         }
 
         var devolucion = await _devolucionService.ObtenerDevolucionAsync(id);
         if (devolucion?.NotaCredito == null)
         {
-            TempData["Error"] = "La devolución no tiene una nota de crédito interna para vincular.";
+            TempData["Error"] = "Esta devolución no tiene nota de crédito para vincular.";
             return RedirectToAction(nameof(Detalles), new { id });
         }
 
         var resultado = await _ncFiscalExterna.RegistrarAsync(devolucion.NotaCredito.Id, request);
         if (resultado.Exitoso)
-            TempData["Success"] = "Nota de crédito fiscal externa vinculada.";
+            TempData["Success"] = "Comprobante fiscal vinculado.";
         else
             TempData["Error"] = string.Join(" ", resultado.Errores);
 
@@ -669,7 +734,7 @@ public class DevolucionController : Controller
     /// </summary>
     public IActionResult Estadisticas(DateTime? desde, DateTime? hasta)
     {
-        TempData["Info"] = "La vista de estadísticas de devoluciones todavía no está disponible en esta superficie.";
+        TempData["Info"] = "Todavía no hay estadísticas de devoluciones.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -706,6 +771,16 @@ public class DevolucionController : Controller
     [NonAction]
     public static string ParaQuien(object devolucionId, System.Security.Claims.ClaimsPrincipal usuario) =>
         $"{devolucionId}|{usuario.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value}";
+
+    /// <summary>Lo que explica una regla se muestra tal cual; una falla técnica se registra y se dice en simple.</summary>
+    private string MensajeDeError(Exception ex, string accion, int devolucionId)
+    {
+        if (ex is InvalidOperationException or KeyNotFoundException or ArgumentException)
+            return ex.Message;
+
+        _logger.LogError(ex, "No se pudo {Accion} {DevolucionId}", accion, devolucionId);
+        return $"No se pudo {accion}. Volvé a intentar; si sigue pasando, avisá a quien administra el sistema.";
+    }
 
     private string ObtenerPrimerErrorModelState()
     {

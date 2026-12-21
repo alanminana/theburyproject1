@@ -11,6 +11,7 @@ using TheBuryProject.Services.Moneda;
 using TheBuryProject.Services.Validators;
 using TheBuryProject.Tests.Helpers;
 using TheBuryProject.ViewModels;
+using TheBuryProject.ViewModels.Requests;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -92,6 +93,30 @@ public sealed partial class OtorgamientoDolaresTests
     {
         _ctx.ChangeTracker.Clear();
         return await _ctx.MovimientosCaja.AsNoTracking().CountAsync() + await _ctx.MovimientosCajaDolares.AsNoTracking().CountAsync();
+    }
+
+    /// <summary>
+    /// La pantalla muestra cada renglón en las dos monedas y el descuento general aparte: el renglón en dólares sale del mismo subtotal
+    /// que el de pesos, sin ese descuento, para no restarlo dos veces a la vista.
+    /// </summary>
+    [Fact]
+    public async Task VistaPrevia_ConDescuentoGeneral_ElRenglonEnDolaresYElDePesosSonElMismoSubtotal()
+    {
+        await SembrarAsync();
+        await SembrarRegistrosCotizacionAsync();
+
+        var vista = await VentasPacto().CalcularTotalesPreviewConServiciosAsync(new CalcularTotalesVentaRequest
+        {
+            TipoPago = TipoPago.CreditoPersonal, MonedaComercial = CodigoMoneda.USD, DescuentoGeneral = 300m,
+            Detalles = [new() { ProductoId = _producto.Id, Cantidad = 3, PrecioUnitario = 1_000m }]
+        });
+
+        var q = vista.Moneda!.Cotizacion!.Value;
+        var renglon = Assert.Single(vista.Moneda.Lineas);
+        Assert.Equal(3_000m, vista.Detalles.Single().Subtotal);
+        Assert.Equal((3_000m, (decimal?)PactoVentaUsd.TotalUsd(3_000m, q)), (renglon.SubtotalPesos, renglon.SubtotalUsd));
+        Assert.Equal(PactoVentaUsd.TotalUsd(300m, q), vista.Moneda.DescuentoUsd);
+        Assert.Equal((2_700m, (decimal?)PactoVentaUsd.TotalUsd(2_700m, q)), (vista.Moneda.TotalPesos, vista.Moneda.TotalUsd));
     }
 
     [Fact]

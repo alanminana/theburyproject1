@@ -25,6 +25,12 @@
 
     // Lo ya recibido en dólares se muestra siempre; recibir más exige la caja en dólares disponible.
     var recepcionesDolares = await CajaDolares.ObtenerRecepcionesAsync(Model.Id, null);
+    var vueltoPesos = recepcionesDolares.Sum(r => r.VueltoPesos ?? 0m);
+    // Los billetes no llegan al total: el resto se cobró en pesos (o es el anticipo de un crédito).
+    var dolaresCubrenTodo = enDolares && Model.TotalPactadoUsd is { } pactado
+        ? recepcionesDolares.Sum(r => r.MontoUsd) >= pactado
+        : recepcionesDolares.Sum(r => (r.EquivalentePesos ?? 0m) - (r.VueltoPesos ?? 0m)) >= Model.TotalACobrar;
+    var anticipoEnDolares = recepcionesDolares.Any(r => r.Concepto == TheBuryProject.Models.Enums.ConceptoMovimientoCaja.AnticipoCredito);
     // Fase 4.8, lote 3: dólares billete por una venta en efectivo ya cobrada. Una venta pactada en dólares los recibe solo al
     // confirmarse (CajaDolaresService.MotivoVentaPactadaUsd).
     var puedeRecibirDolares = CajaDolares.MotivoNoDisponible() is null && User.TienePermiso("caja", "movements")
@@ -325,14 +331,19 @@
         </div>
         <div class="erp-encabezado venta-detalle__cobro">
             <div>
+                @* Manda la moneda de la venta: en dólares, los pesos de la factura van abajo. *@
                 <p class="erp-total">
                     <span class="erp-total__etiqueta">@(cancelada || pactoFijado ? "Total de la venta" : "Total a cobrar")</span>
-                    <strong id="venta-total-a-cobrar" class="erp-total__importe">@Model.TotalACobrar.ToString("C2")</strong>
+                    @if (enDolares && Model.TotalPactadoUsd is { } totalUsd)
+                    {
+                        <strong class="erp-total__importe">US$&nbsp;@totalUsd.ToString("N2")</strong>
+                        <span class="erp-total__otra" data-moneda-fija>@(cancelada ? "En pesos" : tieneFactura ? "Facturada en pesos" : "Se factura en pesos"): <span id="venta-total-a-cobrar">@Model.TotalACobrar.ToString("C2")</span></span>
+                    }
+                    else
+                    {
+                        <strong id="venta-total-a-cobrar" class="erp-total__importe">@Model.TotalACobrar.ToString("C2")</strong>
+                    }
                 </p>
-                @if (enDolares && Model.TotalPactadoUsd is { } totalUsd)
-                {
-                    <p class="venta-detalle__dolares" data-moneda-fija>US$ @totalUsd.ToString("N2")@(pactoFijado ? " pactados" : " (provisorio)")</p>
-                }
                 @if (tieneEnvioACobrar && Model.TipoPago is TipoPago.CreditoPersonal or TipoPago.CuentaCorriente)
                 {
                     <p id="venta-envio-no-financiado" class="venta-detalle__nota">El envío no se financia: se cobra aparte del crédito.</p>
@@ -405,6 +416,10 @@
         <section class="erp-seccion" aria-labelledby="venta-productos-titulo">
             <h2 id="venta-productos-titulo" class="erp-seccion__titulo">Productos</h2>
             @* Importes de la operación, siempre en pesos: la preferencia de moneda no los convierte (fase 4.9). *@
+            @if (enDolares)
+            {
+                <p class="venta-detalle__nota">En pesos, como @(tieneFactura ? "salieron" : "salen") en la factura.</p>
+            }
             <table data-erp-cards data-moneda-fija class="erp-tabla venta-detalle__productos">
                 <thead>
                     <tr>
@@ -572,6 +587,26 @@
                     <dt>Forma de pago</dt>
                     <dd>@NombrePago(Model.TipoPago)@if (planPago != null) { <span class="venta-detalle__dato">@planPago</span> }</dd>
                 </div>
+                @if (enDolares)
+                {
+                    <div data-moneda-fija>
+                        <dt>Moneda de la venta</dt>
+                        <dd>
+                            Dólares
+                            @if (Model.CotizacionPactada is { } dolarVenta)
+                            {
+                                <span class="venta-detalle__dato">Dólar a $&nbsp;@dolarVenta.ToString("N2")</span>
+                            }
+                        </dd>
+                    </div>
+                }
+                @if (recepcionesDolares.Count > 0)
+                {
+                    <div data-moneda-fija>
+                        <dt>Moneda de cobro</dt>
+                        <dd>@(anticipoEnDolares ? "Anticipo en dólares" : dolaresCubrenTodo ? "Dólares billete" : "Pesos y dólares")<span class="venta-detalle__dato">Recibidos US$&nbsp;@recepcionesDolares.Sum(r => r.MontoUsd).ToString("N2")@(vueltoPesos > 0m ? $" · Vuelto en pesos: {vueltoPesos:C2}" : "")</span></dd>
+                    </div>
+                }
                 <div>
                     <dt>Vendedor</dt>
                     <dd>
@@ -758,7 +793,7 @@
                             <dt>Monto financiado</dt>
                             @if (plan.EsEnDolares)
                             {
-                                <dd>US$ @plan.MontoAFinanciarUsd?.ToString("N2")<span class="venta-detalle__dato">Equivale a @plan.MontoAFinanciar.ToString("C2") al dólar de origen (@plan.TipoCambioOrigen?.ToString("N4"))</span></dd>
+                                <dd>US$&nbsp;@plan.MontoAFinanciarUsd?.ToString("N2")<span class="venta-detalle__dato">Equivale a @plan.MontoAFinanciar.ToString("C2") con el dólar a $&nbsp;@plan.TipoCambioOrigen?.ToString("#,##0.00##")</span></dd>
                             }
                             else
                             {
@@ -773,7 +808,7 @@
                             <dt>Cuotas</dt>
                             @if (plan.EsEnDolares && plan.MontoCuotaUsd is { } cuotaUsd)
                             {
-                                <dd>@plan.CantidadCuotas de US$ @cuotaUsd.ToString("N2")</dd>
+                                <dd>@plan.CantidadCuotas de US$&nbsp;@cuotaUsd.ToString("N2")</dd>
                             }
                             else if (plan.MontoCuotaDisponible)
                             {
@@ -902,7 +937,7 @@
         <details class="erp-seccion" open="@(enDolares && !pactoFijado && !cancelada)">
             <summary>
                 Dólares
-                <span class="erp-seccion__resumen" data-moneda-fija>@(recepcionesDolares.Count > 0 ? $"Recibidos US$ {recepcionesDolares.Sum(r => r.MontoUsd):N2}" : "Venta pactada en dólares")</span>
+                <span class="erp-seccion__resumen" data-moneda-fija>@(recepcionesDolares.Count > 0 ? $"Recibidos US$ {recepcionesDolares.Sum(r => r.MontoUsd):N2}" : "Venta en dólares")</span>
             </summary>
             <div class="erp-seccion__cuerpo venta-detalle__plegable" data-moneda-fija>
                 @* Fase 4.9: moneda COMERCIAL. Lo pactado en dólares queda fijo (cotización, fuente y fecha); la factura y su IVA son en pesos. *@
@@ -911,22 +946,22 @@
                     <div data-venta-pacto-usd>
                         @if (Model.TotalPactadoUsd is not null && Model.CotizacionPactada is { } cotizacionPactada)
                         {
-                            <h3 class="venta-detalle__subtitulo">Venta pactada en dólares</h3>
+                            <h3 class="venta-detalle__subtitulo">Moneda de la venta: dólares</h3>
                             <dl class="erp-datos">
                                 <div>
-                                    <dt>Cotización</dt>
+                                    <dt>Dólar a</dt>
                                     <dd>$ @cotizacionPactada.ToString("N2")<span class="venta-detalle__dato">@Model.CotizacionPactadaFuente@(Model.CotizacionPactadaFechaUtc is { } fechaPacto ? $", {fechaPacto.AHoraComercial():dd/MM/yyyy HH:mm}" : "")</span></dd>
                                 </div>
-                                <div><dt>@(pactoFijado ? "Total pactado" : "Total en dólares (provisorio)")</dt><dd>US$ @Model.TotalPactadoUsd.Value.ToString("N2")</dd></div>
-                                <div><dt>Equivale en pesos</dt><dd>$ @Model.TotalACobrar.ToString("N2")</dd></div>
+                                <div><dt>Total de la venta</dt><dd>US$ @Model.TotalPactadoUsd.Value.ToString("N2")</dd></div>
+                                <div><dt>@(tieneFactura ? "Facturada en pesos" : "En pesos, para la factura")</dt><dd>$ @Model.TotalACobrar.ToString("N2")</dd></div>
                             </dl>
                             <p>@(pactoFijado
-                                ? "El importe en dólares quedó fijo con esta cotización. La factura y el IVA se emiten en pesos."
-                                : "Se calculó con la cotización del momento en que se guardó. Queda fijo al confirmar y facturar; si la cotización cambia antes, se recalcula y se pide revisar.")</p>
+                                ? "El total en dólares quedó fijo con esta cotización. La factura y el IVA son en pesos."
+                                : "El total en dólares queda fijo al cobrar. Si el dólar cambia antes, se vuelve a calcular y te pide revisarlo.")</p>
                         }
                         else
                         {
-                            <p>Venta en dólares sin confirmar: el total en dólares se fija al confirmar y facturar, con la cotización de ese momento.</p>
+                            <p>El total en dólares se calcula al cobrar, con el dólar de ese momento.</p>
                         }
                     </div>
                 }
@@ -934,14 +969,14 @@
                 @if (recepcionesDolares.Count > 0)
                 {
                     <div data-venta-dolares-recibidos>
-                        <h3 class="venta-detalle__subtitulo">Dólares billete recibidos</h3>
+                        <h3 class="venta-detalle__subtitulo">@(dolaresCubrenTodo || anticipoEnDolares ? "Moneda de cobro: dólares billete" : "Moneda de cobro: pesos y dólares")</h3>
                         <ul class="venta-detalle__totales venta-detalle__totales--ancho">
                             @foreach (var recepcion in recepcionesDolares)
                             {
                                 <li>
                                     <span>
                                         @recepcion.FechaMovimiento.AHoraComercial().ToString("dd/MM/yyyy HH:mm") · @recepcion.Usuario
-                                        <span class="venta-detalle__dato">A $ @recepcion.TipoCambio?.ToString("N2") = $ @recepcion.EquivalentePesos?.ToString("N2")@(string.IsNullOrEmpty(recepcion.Observaciones) ? "" : " · " + recepcion.Observaciones)</span>
+                                        <span class="venta-detalle__dato">Dólar a $&nbsp;@recepcion.TipoCambio?.ToString("N2"): $&nbsp;@recepcion.EquivalentePesos?.ToString("N2") en pesos@(recepcion.VueltoPesos is > 0m ? $" · Vuelto en pesos: {recepcion.VueltoPesos:C2}" : "")</span>
                                     </span>
                                     <span>US$ @recepcion.MontoUsd.ToString("N2")</span>
                                 </li>
@@ -949,10 +984,10 @@
                         </ul>
                         @* Fase 4.9 (D49-P1): los billetes de un crédito son su anticipo; el resto se financia. *@
                         <p>@(recepcionesDolares.All(r => r.Concepto == TheBuryProject.Models.Enums.ConceptoMovimientoCaja.AnticipoCredito)
-                            ? "El cliente pagó el anticipo del crédito en dólares billete, a la cotización del pacto; el resto se financia."
+                            ? "El cliente pagó el anticipo del crédito con dólares billete. El resto se financia."
                             : enDolares
-                                ? "El cliente pagó la venta en dólares billete; el vuelto, si hubo, se entregó en pesos."
-                                : "La venta se cobró en pesos; el cliente entregó estos dólares y la caja los cambió a la cotización indicada.")</p>
+                                ? dolaresCubrenTodo ? "El cliente pagó con dólares billete." : "El cliente pagó una parte con dólares billete y el resto en pesos."
+                                : "La venta es en pesos: el cliente entregó estos dólares y la caja los cambió con ese dólar.")</p>
                     </div>
                 }
             </div>

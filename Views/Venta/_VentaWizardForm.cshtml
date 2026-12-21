@@ -918,6 +918,7 @@
                     <details class="erp-seccion">
                         <summary>Detalle del total <span class="erp-seccion__resumen" data-rev-desglose-resumen></span></summary>
                         <div class="erp-seccion__cuerpo">
+                            <h4 class="erp-cuenta__titulo" data-moneda-factura-titulo hidden>En pesos, como sale en la factura</h4>
                             <dl class="erp-datos erp-datos--renglones">
                                 <div data-rev-desglose class="hidden"><dt>Productos</dt><dd data-rev-total-productos>$0,00</dd></div>
                                 <div data-rev-armados-row class="hidden"><dt>Armados <ul data-rev-armados-lista></ul></dt><dd data-rev-armados>$0,00</dd></div>
@@ -929,8 +930,8 @@
                                 <div data-rev-impuestos><dt>Subtotal sin IVA</dt><dd data-rev-subtotal>$0,00</dd></div>
                                 <div><dt>IVA incluido</dt><dd data-rev-iva>$0,00</dd></div>
                             </dl>
-                            @* Moneda de la venta (total pactado en US$ y su equivalente, o el equivalente informativo): venta-moneda-comercial.js. *@
-                            <div data-moneda-resumen data-moneda-fija class="venta-moneda-resumen" aria-live="polite" hidden></div>
+                            @* La misma cuenta en dólares (el total de la venta o su equivalente informativo): venta-moneda-comercial.js. *@
+                            <div class="venta-revision__dolares" data-moneda-resumen data-moneda-completa aria-live="polite" hidden></div>
                         </div>
                     </details>
 
@@ -957,8 +958,9 @@
 
             <p class="erp-total venta-resumen__total">
                 <span class="erp-total__etiqueta" data-mobile-total-label>Total a cobrar</span>
-                <span class="erp-total__importe" id="venta-resumen-total" data-mobile-total>$0,00</span>
-                <span class="venta-resumen__usd" data-moneda-total-usd data-moneda-fija hidden></span>
+                @* Manda la moneda de la venta; en dólares, los pesos pasan abajo (venta-moneda-comercial.js). *@
+                <span class="erp-total__importe" data-total-usd hidden></span>
+                <span class="erp-total__importe" data-total-pesos><span data-total-factura hidden>Se factura en pesos: </span><span id="venta-resumen-total" data-mobile-total>$0,00</span></span>
             </p>
 
             @* Avisos: arriba de los botones y visibles en cualquier paso. *@
