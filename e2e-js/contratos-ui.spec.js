@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Contratos de crédito: interacciones de Plantillas de contrato y del panel "Generar contrato".
+ * Contratos de crédito: interacciones de Plantillas de contrato y de la página «Contrato del crédito».
  * Sin app ni base: carga el JS real sobre una página mínima con los mismos ids y data-*; el servidor se
  * simula con page.route. No reemplaza el QA visual de las vistas.
  */
@@ -67,20 +67,6 @@ test.describe('Estilos de contratos (marcado y CSS reales)', () => {
         expect(paraTodos).not.toMatch(/Creá |Activá |Aplicá /);
         expect(paraTodos.match(/quien tenga permiso para modificar la configuración/g)).toHaveLength(3);
     });
-
-    test('la zona que se desplaza en «Generar contrato» se alcanza y se ve con el teclado', async ({ page }) => {
-        const abre = tramo('Views/ContratoVentaCredito/Preparar.cshtml', '<div class="ct-scroll', '\n');
-        await page.setContent(`<style>${CSS()}.ct-scroll{height:200px;overflow-y:auto}</style>
-            <dialog class="ct-dialog"><p id="contrato-dialog-titulos">Generar contrato</p><button type="button">Cerrar</button>${abre}<p style="height:900px">texto</p></div></dialog>`);
-        await page.evaluate(() => document.querySelector('dialog').showModal());
-        const zona = page.getByRole('region', { name: 'Generar contrato' });
-        await expect(zona).toHaveAttribute('tabindex', '0'); // Chromium y Firefox enfocan solos una zona con scroll; Safari no.
-        await page.keyboard.press('Tab');
-        await expect(zona).toBeFocused();
-        await expect(zona).toHaveCSS('outline-style', 'solid');
-        await page.keyboard.press('End');
-        await expect.poll(() => zona.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-    });
 });
 
 test.describe('Configuración de contrato: guardado rechazado por el servidor', () => {
@@ -145,45 +131,49 @@ test.describe('Plantillas de contrato', () => {
     });
 });
 
-test.describe('Generar contrato', () => {
-    const PANEL = `<button id="fondo">fondo</button>
-      <dialog open data-contrato-panel aria-label="Generar contrato">
-        <a href="${ORIGEN}/venta" data-contrato-cerrar>Cerrar panel</a>
-        <div id="contrato-feedback" class="hidden" role="alert" tabindex="-1"></div>
+test.describe('Contrato del crédito (Preparar)', () => {
+    const PANEL = `<main data-contrato-panel>
+        <div id="contrato-feedback" role="alert" tabindex="-1" hidden></div>
         <p role="status" data-contrato-anuncio></p>
-        <a href="#" class="hidden" data-contrato-ver-link>Ver contrato</a>
-        <form method="post" action="${ORIGEN}/generar" data-contrato-generar-form>
-          <button type="submit" data-contrato-generar-btn>Generar</button></form>
-      </dialog>`;
+        <span data-contrato-solo="pendiente">Falta generarlos</span><span data-contrato-solo="generado" hidden>Generados</span>
+        <section data-contrato-solo="pendiente"><form method="post" action="${ORIGEN}/generar" data-contrato-generar-form>
+          <button type="submit" data-contrato-generar-btn>Generar contrato</button></form></section>
+        <section data-contrato-solo="generado" hidden>
+          <form class="hidden" data-contrato-confirmar-form><button type="submit">Confirmar venta</button></form>
+          <a href="#" data-contrato-ver-link>Ver / imprimir contrato</a></section>
+      </main>`;
 
-    test('se abre modal y Escape hace lo mismo que la X', async ({ page }) => {
-        await montar(page, PANEL, 'contrato-venta-credito-preparar.js');
-        expect(await page.locator('dialog').evaluate((d) => d.matches(':modal'))).toBe(true);
-        await page.keyboard.press('Escape');
-        await expect(page).toHaveURL(`${ORIGEN}/venta`);
+    test('es una página, no un diálogo, y usa los atributos que espera el script', () => {
+        const vista = leer('Views/ContratoVentaCredito/Preparar.cshtml');
+        expect(vista).not.toContain('<dialog');
+        for (const atributo of ['data-contrato-generar-form', 'data-contrato-generar-btn', 'data-contrato-confirmar-form', 'data-contrato-ver-link',
+            'data-contrato-anuncio', 'data-contrato-solo="pendiente"', 'data-contrato-solo="generado"', 'id="contrato-feedback"']) expect(vista).toContain(atributo);
     });
 
-    test('mientras genera, Escape no abandona la pantalla; al terminar enfoca "Ver contrato"', async ({ page }) => {
+    test('genera una sola vez; al terminar queda listo para confirmar y enfoca "Ver contrato"', async ({ page }) => {
         await montar(page, PANEL, 'contrato-venta-credito-preparar.js');
         let responder;
+        let envios = 0;
         const espera = new Promise((r) => { responder = r; });
         await page.route(`${ORIGEN}/generar`, async (r) => {
+            envios++;
             await espera;
-            await r.fulfill({ contentType: 'application/json', body: '{"success":true}' });
+            await r.fulfill({ contentType: 'application/json', body: '{"success":true,"verUrl":"/ver"}' });
         });
-        await page.evaluate(() => {
-            window.open = () => null;
-            document.querySelector('[data-contrato-ver-link]').classList.remove('hidden');
-        });
-        await page.click('[data-contrato-generar-btn]');
-        await page.keyboard.press('Escape');
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(200);
-        await expect(page).toHaveURL(`${ORIGEN}/pantalla`);
-        await expect(page.locator('dialog')).toBeVisible();
+        await page.evaluate(() => { window.open = (url) => { /** @type {any} */ (window).abierto = url; return null; }; });
+        const boton = page.locator('[data-contrato-generar-btn]');
+        await boton.dblclick();
+        await expect(boton).toBeDisabled();
+        await expect(boton).toHaveText('Generando el contrato…');
         responder();
         await expect(page.locator('[data-contrato-ver-link]')).toBeFocused();
+        await expect(page.locator('[data-contrato-ver-link]')).toHaveAttribute('href', '/ver');
         await expect(page.locator('[data-contrato-anuncio]')).toHaveText('Contrato generado');
+        await expect(page.getByRole('button', { name: 'Confirmar venta' })).toBeVisible();
+        await expect(page.getByText('Falta generarlos')).toBeHidden();
+        await expect(page.getByText('Generados')).toBeVisible();
+        expect(await page.evaluate(() => /** @type {any} */ (window).abierto)).toBe('/ver');
+        expect(envios).toBe(1);
     });
 
     test('un 403 sin cuerpo se informa como falta de permiso, no como problema de conexión', async ({ page }) => {

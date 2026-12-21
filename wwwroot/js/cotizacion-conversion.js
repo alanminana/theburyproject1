@@ -1,18 +1,16 @@
+/*
+ * Detalle de la cotización: diálogo «Pasar la cotización a venta» (Views/Cotizacion/Detalles_tw.cshtml).
+ * Pide la vista previa al servidor, muestra qué cambió y qué hay que decidir, y convierte. Los importes y las reglas son del
+ * servidor: acá solo se muestran.
+ */
 (function () {
     'use strict';
 
     const root = document.querySelector('[data-cotizacion-conversion]');
     if (!root) return;
 
-    const formatCurrency = (window.TheBury && window.TheBury.formatCurrency)
-        ? window.TheBury.formatCurrency
-        : function (v) {
-            return new Intl.NumberFormat('es-AR', {
-                style: 'currency',
-                currency: 'ARS',
-                minimumFractionDigits: 2
-            }).format(v || 0);
-        };
+    const { formatCurrency, formatUsd, show, hide } = window.TheBury;
+    const porId = function (id) { return document.getElementById(id); };
 
     const urls = {
         preview: root.dataset.previewUrl,
@@ -21,66 +19,66 @@
         ventaEdit: root.dataset.ventaEditUrl || '/Venta/Edit/'
     };
 
-    const modal = document.getElementById('cotizacion-conversion-modal');
-    const loading = document.getElementById('cotizacion-conversion-loading');
-    const contenido = document.getElementById('cotizacion-conversion-contenido');
-    const footer = document.getElementById('cotizacion-conversion-footer');
-    const erroresPanel = document.getElementById('cotizacion-conversion-errores');
-    const erroresLista = document.getElementById('cotizacion-conversion-errores-lista');
-    const advertenciasPanel = document.getElementById('cotizacion-conversion-advertencias');
-    const advertenciasLista = document.getElementById('cotizacion-conversion-advertencias-lista');
-    const resumen = document.getElementById('cotizacion-conversion-resumen');
-    const totalEl = document.getElementById('cotizacion-total-cotizado');
-    const clienteOverridePanel = document.getElementById('cotizacion-cliente-override-panel');
-    const clienteBuscarInput = document.getElementById('cotizacion-override-cliente-buscar');
-    const clienteDropdown = document.getElementById('cotizacion-override-clientes-dropdown');
-    const clienteIdInput = document.getElementById('cotizacion-override-cliente-id');
-    const clienteNombreEl = document.getElementById('cotizacion-override-cliente-nombre');
-    const detallesPreviewPanel = document.getElementById('cotizacion-detalles-preview-panel');
-    const precioCotizadoRadio = document.getElementById('cotizacion-precio-cotizado');
-    const precioActualRadio = document.getElementById('cotizacion-precio-actual');
-    const confirmarAdvertenciasPanel = document.getElementById('cotizacion-confirmar-advertencias-panel');
-    const checkAdvertencias = document.getElementById('cotizacion-check-advertencias');
-    const btnConfirmar = document.getElementById('cotizacion-btn-confirmar-conversion');
-    const errorGeneralPanel = document.getElementById('cotizacion-conversion-error-general');
-    const errorGeneralTexto = document.getElementById('cotizacion-conversion-error-general-texto');
+    const modal = porId('cotizacion-conversion-modal');
+    const loading = porId('cotizacion-conversion-loading');
+    const contenido = porId('cotizacion-conversion-contenido');
+    const erroresPanel = porId('cotizacion-conversion-errores');
+    const erroresTitulo = porId('cotizacion-conversion-errores-titulo');
+    const erroresLista = porId('cotizacion-conversion-errores-lista');
+    const errorGeneralPanel = porId('cotizacion-conversion-error-general');
+    const errorGeneralTexto = porId('cotizacion-conversion-error-general-texto');
+    const totalEl = porId('cotizacion-total-cotizado');
+    const totalPesosEl = porId('cotizacion-total-cotizado-pesos');
+    const sinCambios = porId('cotizacion-sin-cambios');
+    const advertenciasPanel = porId('cotizacion-conversion-advertencias');
+    const advertenciasLista = porId('cotizacion-conversion-advertencias-lista');
+    const detallesPreviewPanel = porId('cotizacion-detalles-preview-panel');
+    const clienteOverridePanel = porId('cotizacion-cliente-override-panel');
+    const clienteBuscarInput = porId('cotizacion-override-cliente-buscar');
+    const clienteDropdown = porId('cotizacion-override-clientes-dropdown');
+    const clienteIdInput = porId('cotizacion-override-cliente-id');
+    const clienteNombreEl = porId('cotizacion-override-cliente-nombre');
+    const politicaPrecios = porId('cotizacion-precio-politica');
+    const precioCotizadoRadio = porId('cotizacion-precio-cotizado');
+    const confirmarAdvertenciasPanel = porId('cotizacion-confirmar-advertencias-panel');
+    const checkAdvertencias = porId('cotizacion-check-advertencias');
+    const falta = porId('cotizacion-conversion-falta');
+    const btnAbrir = porId('cotizacion-btn-convertir');
+    const btnCancelar = porId('cotizacion-modal-cancelar');
+    const btnConfirmar = porId('cotizacion-btn-confirmar-conversion');
+    const TEXTO_CONFIRMAR = btnConfirmar.textContent;
 
     let previewData = null;
-    let clienteSearchTimer = null;
-    let clienteSearchController = null;
     let previewSecuencia = 0;
     let convirtiendo = false;
-
-    const btnAbrir = document.getElementById('cotizacion-btn-convertir');
-    const btnCerrar = document.getElementById('cotizacion-modal-cerrar');
-    const btnCancelar = document.getElementById('cotizacion-modal-cancelar');
-
-    const show = (window.TheBury && window.TheBury.show)
-        ? window.TheBury.show
-        : function (el) { el?.classList.remove('hidden'); };
-    const hide = (window.TheBury && window.TheBury.hide)
-        ? window.TheBury.hide
-        : function (el) { el?.classList.add('hidden'); };
+    // Cotización del dólar con la que se mostraron los precios actuales (vacía en modo pesos).
+    let referenciaVista = '';
+    // Fase 4.9: la cotización del dólar que el servidor pidió reconfirmar.
+    let cotizacionPactoReconfirmada = null;
+    let clienteSearchTimer = null;
+    let clienteSearchController = null;
 
     function clearChildren(el) {
         while (el.firstChild) el.removeChild(el.firstChild);
     }
 
-    function resetBotonConfirmar() {
-        clearChildren(btnConfirmar);
-        const icon = document.createElement('span');
-        icon.className = 'material-symbols-outlined text-lg';
-        icon.textContent = 'check';
-        btnConfirmar.appendChild(icon);
-        btnConfirmar.appendChild(document.createTextNode(' Confirmar conversión'));
-        btnConfirmar.disabled = true;
+    function crear(etiqueta, clase, texto) {
+        const el = document.createElement(etiqueta);
+        if (clase) el.className = clase;
+        if (texto != null) el.textContent = texto;
+        return el;
     }
 
-    // <dialog> nativo: el navegador atrapa el foco, deja inerte el resto y cierra con Esc.
-    function abrirModal() {
-        if (!modal.open) modal.showModal();
+    function appendItems(lista, items) {
+        clearChildren(lista);
+        items.forEach(function (texto) {
+            const li = document.createElement('li');
+            li.textContent = texto;
+            lista.appendChild(li);
+        });
     }
 
+    // ------------------------------------------------------------------ Diálogo
     function cerrarModal() {
         // Con una conversión en vuelo no se cierra: reabrir permitiría enviarla dos veces.
         if (convirtiendo || !modal.open) return;
@@ -95,61 +93,48 @@
 
     function bloquearCierre(valor) {
         convirtiendo = valor;
-        btnCerrar.disabled = valor;
         btnCancelar.disabled = valor;
         modal.toggleAttribute('aria-busy', valor);
     }
 
     function resetModal() {
         previewData = null;
-        hide(loading);
-        hide(contenido);
-        hide(footer);
-        hide(erroresPanel);
-        hide(advertenciasPanel);
-        hide(resumen);
-        hide(clienteOverridePanel);
-        hide(confirmarAdvertenciasPanel);
-        hide(errorGeneralPanel);
-        if (detallesPreviewPanel) { clearChildren(detallesPreviewPanel); hide(detallesPreviewPanel); }
-        clearChildren(erroresLista);
-        clearChildren(advertenciasLista);
+        [loading, contenido, erroresPanel, errorGeneralPanel, totalPesosEl, sinCambios, advertenciasPanel, detallesPreviewPanel,
+            clienteOverridePanel, clienteDropdown, clienteNombreEl, politicaPrecios, confirmarAdvertenciasPanel].forEach(hide);
+        [erroresLista, advertenciasLista, detallesPreviewPanel].forEach(clearChildren);
         clienteIdInput.value = '';
         clienteBuscarInput.value = '';
-        hide(clienteNombreEl);
         checkAdvertencias.checked = false;
         precioCotizadoRadio.checked = true;
-        resetBotonConfirmar();
+        btnConfirmar.textContent = TEXTO_CONFIRMAR;
+        actualizarBotonConfirmar();
     }
 
     function actualizarBotonConfirmar() {
-        if (!previewData || !previewData.convertible) {
+        const pendientes = [];
+        if (previewData && previewData.convertible) {
+            if (previewData.clienteFaltante && clienteIdInput.value === '') pendientes.push('elegir el cliente');
+            if (previewData.advertencias.length > 0 && !checkAdvertencias.checked) pendientes.push('marcar que lo revisaste');
+            btnConfirmar.disabled = pendientes.length > 0;
+        } else {
             btnConfirmar.disabled = true;
-            return;
         }
-        const clienteOk = !previewData.clienteFaltante || clienteIdInput.value !== '';
-        const advertenciasOk = previewData.advertencias.length === 0 || checkAdvertencias.checked;
-        btnConfirmar.disabled = !(clienteOk && advertenciasOk);
+        falta.textContent = pendientes.length > 0 ? 'Falta ' + pendientes.join(' y ') + '.' : '';
     }
 
+    // ------------------------------------------------------------------ Vista previa
     async function cargarPreview() {
         if (modal.open) return;
         const secuencia = ++previewSecuencia;
-        abrirModal();
+        modal.showModal(); // <dialog> nativo: atrapa el foco, deja inerte el resto y cierra con Esc.
         show(loading);
-        hide(contenido);
-        hide(footer);
-        hide(errorGeneralPanel);
 
         try {
             const resp = await fetch(urls.preview, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' }
             });
-
-            if (!resp.ok) {
-                throw new Error('HTTP ' + resp.status);
-            }
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
 
             const data = await resp.json();
             if (secuencia !== previewSecuencia) return; // el diálogo se cerró mientras se calculaba
@@ -158,188 +143,114 @@
         } catch (_) {
             if (secuencia !== previewSecuencia) return;
             hide(loading);
-            show(footer);
             show(errorGeneralPanel);
-            errorGeneralTexto.textContent = 'No se pudo obtener el preview de conversión. Intente nuevamente.';
+            errorGeneralTexto.textContent = 'No pudimos revisar los precios y los productos. Cerrá esta ventana y volvé a intentarlo.';
         }
     }
 
-    // Fase 4.9: en un presupuesto en dólares los importes de la tabla son US$ (el contrato); los pesos dependen de la cotización.
-    const formatoUsd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    function formatUsd(valor) { return 'US$ ' + formatoUsd.format(Number(valor) || 0); }
-
-    function renderTablaDetalles(detalles, enUsd) {
-        if (!detallesPreviewPanel || !detalles || detalles.length === 0) return;
-        const importe = enUsd ? formatUsd : formatCurrency;
-        const campo = function (d, nombre) { return enUsd ? d[nombre + 'Usd'] : d[nombre]; };
-
-        clearChildren(detallesPreviewPanel);
-
-        const titulo = document.createElement('p');
-        titulo.className = 'text-xs font-bold uppercase tracking-wider text-slate-500';
-        titulo.textContent = 'Detalle de productos';
-        detallesPreviewPanel.appendChild(titulo);
-
-        const hayCambios = detalles.some(function (d) { return d.precioCambio; });
-
-        if (!hayCambios) {
-            const msg = document.createElement('p');
-            msg.className = 'text-sm text-slate-400';
-            msg.textContent = enUsd ? 'Los precios en dólares no cambiaron.' : 'No se detectaron cambios de precio.';
-            detallesPreviewPanel.appendChild(msg);
-            show(detallesPreviewPanel);
-            return;
-        }
-
-        const wrapper = document.createElement('div');
-        wrapper.className = 'overflow-x-auto';
-
-        const table = document.createElement('table');
-        table.className = 'w-full text-sm border-collapse';
-
-        const thead = document.createElement('thead');
-        const headerRow = document.createElement('tr');
-        (enUsd
-            ? ['Producto', 'Cant.', 'Precio cotizado (US$)', 'Precio actual (US$)', 'Diferencia', 'Total dif.', 'Estado']
-            : ['Producto', 'Cant.', 'Precio cotizado', 'Precio actual', 'Diferencia', 'Total dif.', 'Estado']).forEach(function (col) {
-            const th = document.createElement('th');
-            th.className = 'pb-2 pr-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap';
-            th.textContent = col;
-            headerRow.appendChild(th);
-        });
-        thead.appendChild(headerRow);
-        table.appendChild(thead);
-
-        const tbody = document.createElement('tbody');
-        detalles.forEach(function (d) {
-            const tr = document.createElement('tr');
-            tr.className = 'border-t border-slate-700/50';
-
-            const tdNombre = document.createElement('td');
-            tdNombre.className = 'py-2 pr-3 font-medium ' + (d.precioCambio ? 'text-amber-200' : 'text-slate-300');
-            tdNombre.textContent = d.nombreProducto;
-            tr.appendChild(tdNombre);
-
-            const tdCant = document.createElement('td');
-            tdCant.className = 'py-2 pr-3 tabular-nums text-slate-300';
-            tdCant.textContent = d.cantidad;
-            tr.appendChild(tdCant);
-
-            const tdCotiz = document.createElement('td');
-            tdCotiz.className = 'py-2 pr-3 tabular-nums text-slate-300';
-            tdCotiz.textContent = enUsd ? (d.precioCotizadoUsd != null ? formatUsd(d.precioCotizadoUsd) : 'No disponible') : formatCurrency(d.precioCotizado);
-            tr.appendChild(tdCotiz);
-
-            const tdActual = document.createElement('td');
-            tdActual.className = 'py-2 pr-3 tabular-nums text-slate-300';
-            tdActual.textContent = campo(d, 'precioActual') != null ? importe(campo(d, 'precioActual')) : 'No disponible';
-            tr.appendChild(tdActual);
-
-            const tdDifUnit = document.createElement('td');
-            tdDifUnit.className = 'py-2 pr-3 tabular-nums';
-            const difUnit = campo(d, 'diferenciaUnitaria');
-            if (difUnit != null) {
-                tdDifUnit.textContent = importe(difUnit);
-                tdDifUnit.classList.add(difUnit > 0 ? 'text-red-400' : difUnit < 0 ? 'text-emerald-400' : 'text-slate-400');
-            } else {
-                tdDifUnit.textContent = '—';
-                tdDifUnit.classList.add('text-slate-500');
-            }
-            tr.appendChild(tdDifUnit);
-
-            const tdDifTotal = document.createElement('td');
-            tdDifTotal.className = 'py-2 pr-3 tabular-nums';
-            const difTotal = campo(d, 'diferenciaTotal');
-            if (difTotal != null) {
-                tdDifTotal.textContent = importe(difTotal);
-                tdDifTotal.classList.add(difTotal > 0 ? 'text-red-400' : difTotal < 0 ? 'text-emerald-400' : 'text-slate-400');
-            } else {
-                tdDifTotal.textContent = '—';
-                tdDifTotal.classList.add('text-slate-500');
-            }
-            tr.appendChild(tdDifTotal);
-
-            const estados = [];
-            if (!d.productoActivo) estados.push('Inactivo');
-            if (d.precioCambio) estados.push('Precio cambió');
-            if (d.requiereUnidadFisica) estados.push('Req. unidad');
-            const tdEstado = document.createElement('td');
-            tdEstado.className = 'py-2 text-xs ' + (estados.length > 0 ? 'text-amber-400' : 'text-slate-500');
-            tdEstado.textContent = estados.length > 0 ? estados.join(', ') : '—';
-            tr.appendChild(tdEstado);
-
-            // Etiqueta por celda para la vista apilada en diálogos angostos.
-            Array.from(tr.cells).forEach(function (td, i) { td.dataset.label = headerRow.cells[i].textContent; });
-
-            tbody.appendChild(tr);
-        });
-        table.appendChild(tbody);
-        wrapper.appendChild(table);
-        detallesPreviewPanel.appendChild(wrapper);
-        show(detallesPreviewPanel);
+    function mostrarErrores(titulo, errores) {
+        erroresTitulo.textContent = titulo;
+        appendItems(erroresLista, errores);
+        show(erroresPanel);
     }
-
-    function appendItems(lista, items) {
-        clearChildren(lista);
-        items.forEach(function (texto) {
-            const li = document.createElement('li');
-            li.textContent = texto;
-            lista.appendChild(li);
-        });
-    }
-
-    // Cotización del dólar con la que se mostraron los precios actuales (vacía en modo pesos).
-    let referenciaVista = '';
 
     function renderPreview(data) {
         referenciaVista = data.referenciaMonetaria || '';
         hide(loading);
-        show(contenido);
-        show(footer);
 
-        if (data.errores && data.errores.length > 0) {
-            appendItems(erroresLista, data.errores);
-            show(erroresPanel);
+        // Sin nada que decidir: solo el motivo.
+        if (!data.convertible) {
+            mostrarErrores('No se puede pasar a venta', data.errores);
+            actualizarBotonConfirmar();
+            return;
         }
 
-        if (data.advertencias && data.advertencias.length > 0) {
+        const enUsd = data.monedaComercial === 1 && data.totalPactadoUsd != null;
+        const pesos = formatCurrency(data.totalACobrar != null ? data.totalACobrar : data.totalCotizado);
+        totalEl.textContent = enUsd ? formatUsd(data.totalPactadoUsd) : pesos;
+        if (enUsd) {
+            totalPesosEl.textContent = 'En pesos: ' + pesos + ', con el dólar a ' + formatCurrency(data.cotizacionPresupuesto);
+            show(totalPesosEl);
+        }
+
+        const cambiaron = data.detalles.filter(function (d) { return d.precioCambio; });
+        if (data.advertencias.length > 0) {
             appendItems(advertenciasLista, data.advertencias);
             show(advertenciasPanel);
             show(confirmarAdvertenciasPanel);
+            renderDetalles(data.detalles, cambiaron, data.monedaComercial === 1);
+        } else {
+            show(sinCambios);
         }
+        // Si ningún precio cambió, los dos precios son el mismo: no hay nada que elegir.
+        if (cambiaron.length > 0) show(politicaPrecios);
+        if (data.clienteFaltante) show(clienteOverridePanel);
 
-        show(resumen);
-        const enUsd = data.monedaComercial === 1;
-        totalEl.textContent = enUsd && data.totalPactadoUsd != null
-            ? formatUsd(data.totalPactadoUsd) + ' (' + formatCurrency(data.totalCotizado) + ' a $ ' + formatoUsd.format(Number(data.cotizacionPresupuesto) || 0) + ')'
-            : formatCurrency(data.totalCotizado);
-        renderTablaDetalles(data.detalles, enUsd);
-
-        if (data.clienteFaltante) {
-            show(clienteOverridePanel);
-        }
-
+        show(contenido);
         actualizarBotonConfirmar();
     }
 
-    let cotizacionPactoReconfirmada = null;
+    // Fase 4.9: en un presupuesto en dólares los importes son US$ (el contrato); los pesos dependen de la cotización.
+    function renderDetalles(detalles, cambiaron, enUsd) {
+        clearChildren(detallesPreviewPanel);
+        const campo = function (d, nombre) { return enUsd ? d[nombre + 'Usd'] : d[nombre]; };
+        const importe = function (valor) { return valor == null ? 'No disponible' : enUsd ? formatUsd(valor) : formatCurrency(valor); };
+        const diferencia = function (valor) {
+            return valor == null ? '—' : (valor > 0 ? '+ ' : valor < 0 ? '− ' : '') + importe(Math.abs(valor));
+        };
 
+        if (cambiaron.length > 0) {
+            const table = crear('table', 'erp-tabla cotizacion-conversion__precios');
+            const encabezado = table.createTHead().insertRow();
+            ['Producto', 'Cotizado', 'Hoy', 'Diferencia'].forEach(function (titulo, i) {
+                const th = crear('th', i > 0 ? 'erp-tabla__num' : '', titulo);
+                th.scope = 'col';
+                encabezado.appendChild(th);
+            });
+            const tbody = table.createTBody();
+            cambiaron.forEach(function (d) {
+                const tr = tbody.insertRow();
+                const nombre = crear('th', '', d.nombreProducto);
+                nombre.scope = 'row';
+                if (d.cantidad !== 1) nombre.appendChild(crear('span', 'cotizacion-detalle__dato', d.cantidad + ' unidades'));
+                tr.appendChild(nombre);
+                [importe(campo(d, 'precioCotizado')), importe(campo(d, 'precioActual')), diferencia(campo(d, 'diferenciaTotal'))].forEach(function (texto) {
+                    tr.appendChild(crear('td', 'erp-tabla__num', texto));
+                });
+                if (d.cantidad !== 1) {
+                    tr.lastChild.appendChild(crear('span', 'cotizacion-detalle__dato', diferencia(campo(d, 'diferenciaUnitaria')) + ' cada una'));
+                }
+            });
+            detallesPreviewPanel.appendChild(table);
+            if (cambiaron.length < detalles.length) {
+                detallesPreviewPanel.appendChild(crear('p', 'cotizacion-detalle__dato', 'Los demás productos tienen el mismo precio.'));
+            }
+        } else if (enUsd) {
+            detallesPreviewPanel.appendChild(crear('p', '', 'Los precios en dólares no cambiaron.'));
+        }
+
+        const sinUnidad = detalles.filter(function (d) { return d.requiereUnidadFisica; }).map(function (d) { return d.nombreProducto; });
+        if (sinUnidad.length > 0) {
+            detallesPreviewPanel.appendChild(crear('p', '', 'En la venta hay que elegir la unidad de: ' + sinUnidad.join(', ') + '.'));
+        }
+        if (detallesPreviewPanel.firstChild) show(detallesPreviewPanel);
+    }
+
+    // ------------------------------------------------------------------ Conversión
     async function confirmarConversion() {
         if (btnConfirmar.disabled || convirtiendo) return;
 
         bloquearCierre(true);
         btnConfirmar.disabled = true;
-        clearChildren(btnConfirmar);
-        btnConfirmar.textContent = 'Convirtiendo...';
+        btnConfirmar.textContent = 'Creando la venta…';
         hide(errorGeneralPanel);
         hide(erroresPanel);
 
-        const clienteOverride = clienteIdInput.value ? parseInt(clienteIdInput.value, 10) : null;
         const request = {
             usarPrecioCotizado: precioCotizadoRadio.checked,
             referenciaVista: referenciaVista,
             confirmarAdvertencias: checkAdvertencias.checked,
-            clienteIdOverride: clienteOverride,
+            clienteIdOverride: clienteIdInput.value ? parseInt(clienteIdInput.value, 10) : null,
             observacionesAdicionales: null,
             // Fase 4.9: presupuesto en USD cuya cotización cambió: solo se envía después de que el servidor mostró la vigente.
             cotizacionPactoMostradaId: cotizacionPactoReconfirmada
@@ -352,7 +263,6 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(request)
             });
-
             const data = await resp.json();
 
             if (resp.ok && data.exitoso) {
@@ -363,81 +273,84 @@
 
             const errores = data.errores && data.errores.length > 0
                 ? data.errores
-                : [data.error || 'Error desconocido al convertir.'];
-            // Fase 4.9: la cotización del dólar cambió. El próximo «Confirmar» convierte con la vigente (reconfirmación explícita).
-            if (data.cotizacionDolarCambio && data.cotizacionVigenteId) {
+                : [data.error || 'No se pudo crear la venta. Volvé a intentarlo.'];
+            // Fase 4.9: la cotización del dólar cambió. El próximo «Pasar a venta» convierte con la vigente (reconfirmación explícita).
+            const reconfirmar = Boolean(data.cotizacionDolarCambio && data.cotizacionVigenteId);
+            if (reconfirmar) {
                 cotizacionPactoReconfirmada = data.cotizacionVigenteId;
-                errores.push('Para convertir con la cotización vigente, volvé a presionar «Confirmar conversión».');
+                errores.push('Si estás de acuerdo con el nuevo importe en pesos, volvé a tocar «Pasar a venta».');
             }
-
-            appendItems(erroresLista, errores);
-            show(erroresPanel);
+            mostrarErrores(reconfirmar ? 'Cambió el dólar: hace falta que confirmes' : 'No se puede pasar a venta', errores);
             erroresPanel.focus();
         } catch (_) {
             show(errorGeneralPanel);
-            errorGeneralTexto.textContent = 'Error al conectar con el servidor. Intente nuevamente.';
+            errorGeneralTexto.textContent = 'No pudimos comunicarnos con el servidor. Fijate la conexión y volvé a intentarlo.';
         } finally {
             if (!redirigiendo) {
                 bloquearCierre(false);
-                resetBotonConfirmar();
+                btnConfirmar.textContent = TEXTO_CONFIRMAR;
                 actualizarBotonConfirmar();
             }
         }
     }
 
-    // Busqueda de clientes para ClienteIdOverride
+    // ------------------------------------------------------------------ Cliente de la venta (cotización sin cliente registrado)
     clienteBuscarInput.addEventListener('input', function () {
         clearTimeout(clienteSearchTimer);
+        // Al escribir de nuevo, el que se había elegido deja de valer.
+        clienteIdInput.value = '';
+        hide(clienteNombreEl);
+        actualizarBotonConfirmar();
         const term = this.value.trim();
         if (term.length < 2) {
             hide(clienteDropdown);
             return;
         }
-        clienteSearchTimer = setTimeout(function () {
-            buscarClientes(term);
-        }, 280);
+        clienteSearchTimer = setTimeout(function () { buscarClientes(term); }, 280);
     });
 
     async function buscarClientes(term) {
         if (clienteSearchController) clienteSearchController.abort();
         clienteSearchController = new AbortController();
-
         try {
             const resp = await fetch(
                 urls.clientes + '?term=' + encodeURIComponent(term) + '&take=10',
                 { signal: clienteSearchController.signal }
             );
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const items = await resp.json();
-            renderClientesDropdown(items);
+            if (items && items.length > 0) renderClientes(items);
+            else avisarClientes('No encontramos clientes con «' + term + '».');
         } catch (err) {
-            if (err.name !== 'AbortError') hide(clienteDropdown);
+            if (err.name !== 'AbortError') avisarClientes('No se pudo buscar. Probá de nuevo.');
         }
     }
 
-    function renderClientesDropdown(items) {
+    function avisarClientes(texto) {
+        appendItems(clienteDropdown, [texto]);
+        show(clienteDropdown);
+    }
+
+    function nombreCliente(c) {
+        return c.display || (c.nombre + ' ' + (c.apellido || '')).trim();
+    }
+
+    function renderClientes(items) {
         clearChildren(clienteDropdown);
-        if (!items || items.length === 0) {
-            hide(clienteDropdown);
-            return;
-        }
         items.forEach(function (c) {
-            const li = document.createElement('li');
-            const opcion = document.createElement('button');
+            const opcion = crear('button', '', nombreCliente(c));
             opcion.type = 'button';
-            opcion.className = 'w-full px-3 py-2 text-left text-sm text-white hover:bg-slate-700';
-            opcion.textContent = c.display || (c.nombre + ' ' + (c.apellido || '')).trim();
             opcion.addEventListener('click', function () { seleccionarCliente(c); });
-            li.appendChild(opcion);
-            clienteDropdown.appendChild(li);
+            clienteDropdown.appendChild(document.createElement('li')).appendChild(opcion);
         });
         show(clienteDropdown);
     }
 
     function seleccionarCliente(c) {
-        const nombre = c.display || (c.nombre + ' ' + (c.apellido || '')).trim();
+        const nombre = nombreCliente(c);
         clienteIdInput.value = c.id;
         clienteBuscarInput.value = nombre;
-        clienteNombreEl.textContent = 'Cliente seleccionado: ' + nombre;
+        clienteNombreEl.textContent = 'Cliente elegido: ' + nombre;
         show(clienteNombreEl);
         hide(clienteDropdown);
         clienteBuscarInput.focus();
@@ -445,20 +358,16 @@
     }
 
     document.addEventListener('click', function (e) {
-        if (!clienteBuscarInput.contains(e.target) && !clienteDropdown.contains(e.target)) {
-            hide(clienteDropdown);
-        }
+        if (!clienteBuscarInput.contains(e.target) && !clienteDropdown.contains(e.target)) hide(clienteDropdown);
     });
 
+    // ------------------------------------------------------------------ Eventos
     btnAbrir.addEventListener('click', cargarPreview);
-    btnCerrar.addEventListener('click', cerrarModal);
     btnCancelar.addEventListener('click', cerrarModal);
-    modal.addEventListener('close', alCerrar);
-    modal.addEventListener('cancel', function (e) { if (convirtiendo) e.preventDefault(); });
     btnConfirmar.addEventListener('click', confirmarConversion);
     checkAdvertencias.addEventListener('change', actualizarBotonConfirmar);
-    precioCotizadoRadio.addEventListener('change', actualizarBotonConfirmar);
-    precioActualRadio.addEventListener('change', actualizarBotonConfirmar);
+    modal.addEventListener('close', alCerrar);
+    modal.addEventListener('cancel', function (e) { if (convirtiendo) e.preventDefault(); });
 
     // Esc: primero cierra la lista de clientes; durante la conversión no cierra nada (Chromium ignora
     // preventDefault en «cancel» ante un segundo Esc, por eso también se frena la tecla).

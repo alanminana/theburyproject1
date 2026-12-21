@@ -1,3 +1,6 @@
+/*
+ * Detalle de la cotización: diálogo «Cancelar la cotización» (H-20). El motivo es obligatorio y el diálogo ya es la confirmación.
+ */
 (function () {
     'use strict';
     var panel = document.getElementById('cotizacion-cancelar-panel');
@@ -9,24 +12,16 @@
 
     var enviando = false;
 
-    motivo.addEventListener('input', function () { motivo.removeAttribute('aria-invalid'); });
-
     function mostrarError(texto) {
         error.textContent = texto;
         error.classList.remove('hidden');
+        motivo.focus();
     }
 
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        if (enviando) return;
+    function limpiarError() {
         error.classList.add('hidden');
         motivo.removeAttribute('aria-invalid');
-        var texto = (motivo.value || '').trim();
-        if (!texto) { motivo.setAttribute('aria-invalid', 'true'); mostrarError('Ingresá el motivo de la cancelación.'); motivo.focus(); return; }
-        window.TheBury.confirmAction('¿Cancelar esta cotización? Ya no podrá convertirse en venta.', function () {
-            cancelar(texto);
-        }, { title: 'Cancelar cotización', confirmLabel: 'Sí, cancelar cotización' });
-    });
+    }
 
     function ocupado(valor) {
         enviando = valor;
@@ -34,8 +29,22 @@
         form.setAttribute('aria-busy', String(valor));
     }
 
-    async function cancelar(texto) {
+    motivo.addEventListener('input', limpiarError);
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
         if (enviando) return;
+        limpiarError();
+        var texto = motivo.value.trim();
+        if (!texto) {
+            motivo.setAttribute('aria-invalid', 'true');
+            mostrarError('Escribí por qué se cancela.');
+            return;
+        }
+        cancelar(texto);
+    });
+
+    async function cancelar(texto) {
         ocupado(true);
         try {
             var token = form.querySelector('input[name="__RequestVerificationToken"]');
@@ -49,11 +58,17 @@
             var data = null;
             try { data = await resp.json(); } catch (_) { }
             var errores = data && (data.errores || (data.error ? [data.error] : null));
-            mostrarError(errores && errores.length ? errores.join(' ') : 'No se pudo cancelar la cotización.');
-            ocupado(false);
+            mostrarError(errores && errores.length ? errores.join(' ') : 'No se pudo cancelar la cotización. Volvé a intentarlo.');
         } catch (_) {
-            mostrarError('No se pudo cancelar la cotización.');
-            ocupado(false);
+            mostrarError('No pudimos comunicarnos con el servidor. Fijate la conexión y volvé a intentarlo.');
         }
+        ocupado(false);
     }
+
+    // El botón que lo abrió está dentro de un menú que ya se cerró: el foco vuelve al botón del menú.
+    panel.addEventListener('close', function () {
+        document.querySelector('[popovertarget="cotizacion-mas"]')?.focus();
+    });
+    // Con el envío en curso no se cierra: no se sabría si quedó cancelada.
+    panel.addEventListener('cancel', function (e) { if (enviando) e.preventDefault(); });
 })();

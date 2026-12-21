@@ -47,8 +47,28 @@ public sealed class CotizacionOpcionPagoSeleccionadaRequest
     public int? CantidadCuotas { get; init; }
 }
 
+/// <summary>Filtros rápidos del listado. «Vigentes» incluye las que están por vencer.</summary>
+public enum VistaCotizaciones
+{
+    Todas,
+    Vigentes,
+    PorVencer,
+    Vencidas,
+    PasadasAVenta,
+    Canceladas
+}
+
+/// <summary>Cuántas cotizaciones hay en cada filtro rápido, con los demás filtros aplicados.</summary>
+public sealed record ConteosCotizaciones(int Todas, int Vigentes, int PorVencer, int Vencidas, int PasadasAVenta, int Canceladas);
+
 public sealed class CotizacionFiltros
 {
+    public VistaCotizaciones Vista { get; init; }
+    /// <summary>Clave de <see cref="Helpers.ColumnasCotizaciones"/>; null u otra cosa = lo más nuevo primero.</summary>
+    public string? Orden { get; init; }
+    public bool Descendente { get; init; }
+    /// <summary>Pide además <see cref="CotizacionListadoResultado.Conteos"/> (una consulta más).</summary>
+    public bool ConConteos { get; init; }
     public int? ClienteId { get; init; }
     public EstadoCotizacion? Estado { get; init; }
     public DateTime? FechaDesde { get; init; }
@@ -166,13 +186,19 @@ public sealed class CotizacionListadoItem
     public string Cliente { get; init; } = "Cliente mostrador";
     public decimal TotalBase { get; init; }
     public decimal? TotalSeleccionado { get; init; }
+    /// <summary>Total de la opción elegida (o el total base) más el envío que se cobra aparte: el mismo del detalle.</summary>
+    public decimal TotalACobrar { get; init; }
+    public DateTime? FechaVencimiento { get; init; }
     public CotizacionMedioPagoTipo? MedioPagoSeleccionado { get; init; }
+    public string? PlanSeleccionado { get; init; }
     public CodigoMoneda MonedaComercial { get; init; }
     public decimal? TotalPactadoUsd { get; init; }
 }
 
 public sealed class CotizacionListadoResultado
 {
+    /// <summary>Solo si se pidieron con <see cref="CotizacionFiltros.ConConteos"/>.</summary>
+    public ConteosCotizaciones? Conteos { get; init; }
     public IReadOnlyList<CotizacionListadoItem> Items { get; init; } = Array.Empty<CotizacionListadoItem>();
     public int Total { get; init; }
     public int Page { get; init; }

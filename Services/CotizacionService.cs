@@ -354,13 +354,17 @@ public sealed class CotizacionService : ICotizacionService
                 (c.Cliente != null && (c.Cliente.Nombre.Contains(term) || c.Cliente.Apellido.Contains(term))));
         }
 
+        // Filtros rápidos y orden: ListadoCotizaciones. Los contadores salen antes de elegir uno, con lo demás ya filtrado.
+        var ahoraUtc = DateTime.UtcNow;
+        var conteos = filtros.ConConteos ? await ContarPorVistaAsync(query, ahoraUtc, cancellationToken) : null;
+        if (filtros.Vista != VistaCotizaciones.Todas)
+            query = query.Where(ListadoCotizaciones.EnVista(filtros.Vista, ahoraUtc));
+
         var total = await query.CountAsync(cancellationToken);
         var page = Math.Max(filtros.Page, 1);
         var pageSize = Math.Clamp(filtros.PageSize, 1, 100);
 
-        var items = await query
-            .OrderByDescending(c => c.Fecha)
-            .ThenByDescending(c => c.Id)
+        var items = await ListadoCotizaciones.Ordenar(query, filtros)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(c => new CotizacionListadoItem
@@ -374,7 +378,10 @@ public sealed class CotizacionService : ICotizacionService
                     : (c.NombreClienteLibre ?? "Cliente mostrador"),
                 TotalBase = c.TotalBase,
                 TotalSeleccionado = c.TotalSeleccionado,
+                TotalACobrar = c.TotalACobrar,
+                FechaVencimiento = c.FechaVencimiento,
                 MedioPagoSeleccionado = c.MedioPagoSeleccionado,
+                PlanSeleccionado = c.PlanSeleccionado,
                 MonedaComercial = c.MonedaComercial,
                 TotalPactadoUsd = c.TotalPactadoUsd
             })
@@ -382,11 +389,34 @@ public sealed class CotizacionService : ICotizacionService
 
         return new CotizacionListadoResultado
         {
+            Conteos = conteos,
             Items = items,
             Total = total,
             Page = page,
             PageSize = pageSize
         };
+    }
+
+    private static async Task<ConteosCotizaciones> ContarPorVistaAsync(
+        IQueryable<Cotizacion> cotizaciones, DateTime ahoraUtc, CancellationToken cancellationToken)
+    {
+        var vigentes = ListadoCotizaciones.EnVista(VistaCotizaciones.Vigentes, ahoraUtc);
+        var porVencer = ListadoCotizaciones.EnVista(VistaCotizaciones.PorVencer, ahoraUtc);
+        var vencidas = ListadoCotizaciones.EnVista(VistaCotizaciones.Vencidas, ahoraUtc);
+        var pasadas = ListadoCotizaciones.EnVista(VistaCotizaciones.PasadasAVenta, ahoraUtc);
+        var canceladas = ListadoCotizaciones.EnVista(VistaCotizaciones.Canceladas, ahoraUtc);
+
+        return await cotizaciones
+            .GroupBy(_ => 1)
+            .Select(g => new ConteosCotizaciones(
+                g.Count(),
+                g.AsQueryable().Count(vigentes),
+                g.AsQueryable().Count(porVencer),
+                g.AsQueryable().Count(vencidas),
+                g.AsQueryable().Count(pasadas),
+                g.AsQueryable().Count(canceladas)))
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? new ConteosCotizaciones(0, 0, 0, 0, 0, 0);
     }
 
     public async Task<CotizacionCancelacionResultado> CancelarAsync(

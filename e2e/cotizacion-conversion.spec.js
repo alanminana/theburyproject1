@@ -30,13 +30,12 @@
  *   #cotizacion-resultados-tbody tr    — fila de opción de pago (tabla rtable)
  *   #cotizacion-guardar                — botón guardar (directo, sin modal; encadena
  *                                         a Pasar a venta si hay cliente de sistema)
- *   #cotizacion-btn-convertir          — botón "Convertir a Venta" en Detalles
+ *   #cotizacion-btn-convertir          — botón «Pasar a venta» en Detalles
  *   #cotizacion-conversion-modal       — modal de conversión
  *   #cotizacion-conversion-loading     — panel de carga del preview
  *   #cotizacion-conversion-contenido   — contenido del modal tras preview
  *   #cotizacion-btn-confirmar-conversion — botón confirmar conversión
- *   .quote-state-badge--convertida     — badge de estado "Convertida"
- *   .quote-state-badge--emitida        — badge de estado "Emitida"
+ *   [data-cotizacion-estado]           — estado de la cotización en Detalles (EstadoCotizacion)
  *
  * Comportamiento de descuentos confirmado (COTIZ-QA-2):
  *   - DescuentoImporteSnapshot → VentaDetalle.Descuento (propagado)
@@ -137,9 +136,9 @@ test.describe('Cotización conversión — COTIZ-QA-3', () => {
 
         expect(detallesUrl).toMatch(/\/Cotizacion\/Detalles\/\d+/);
 
-        // 2. El badge debe ser "Emitida" antes de convertir
+        // 2. Tiene que seguir Emitida antes de convertir
         // F1.2: una segunda corrida sobre la misma base encuentra la cotización ya convertida; debe fallar con un mensaje claro.
-        expect(await page.locator('.quote-state-badge--emitida').isVisible({ timeout: 5_000 }).catch(() => false),
+        expect(await page.locator('[data-cotizacion-estado="Emitida"]').isVisible({ timeout: 5_000 }).catch(() => false),
             'La cotización sembrada ya no está Emitida (¿fixture ya consumido por otra corrida? Estas cotizaciones se convierten una sola vez: usar base nueva por corrida).').toBeTruthy();
 
         // 3. Abrir modal y esperar preview
@@ -164,9 +163,9 @@ test.describe('Cotización conversión — COTIZ-QA-3', () => {
         });
     });
 
-    // ─── T10: Estado "Convertida" en Detalles ────────────────────────────────
+    // ─── T10: Estado «Pasada a venta» en Detalles ────────────────────────────────
 
-    test('T10: Estado "Convertida" visible en Detalles tras conversión', async ({ page }) => {
+    test('T10: Estado «Pasada a venta» visible en Detalles tras la conversión', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
 
         // 1. Crear cotización
@@ -186,19 +185,12 @@ test.describe('Cotización conversión — COTIZ-QA-3', () => {
         // 3. Volver a Detalles de la cotización
         await page.goto(detallesUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
 
-        // 4. Badge debe ser "Convertida"
-        await expect(page.locator('.quote-state-badge--convertida')).toBeVisible({ timeout: 5_000 });
+        // 4. El estado lo dice en palabras
+        await expect(page.locator('[data-cotizacion-estado="ConvertidaAVenta"]')).toHaveText('Pasada a venta', { timeout: 5_000 });
 
-        // 5. Panel emerald "ya fue convertida" debe estar visible
-        await expect(
-            page.locator('text=Esta cotización ya fue convertida a venta')
-        ).toBeVisible({ timeout: 5_000 });
-
-        // 6. El botón "Convertir a Venta" NO debe estar presente (ya convertida)
-        await expect(page.locator('#cotizacion-btn-convertir')).not.toBeVisible();
-
-        // 7. Debe haber un link a la venta creada
-        await expect(page.locator('a[href*="/Venta/Edit/"]').first()).toBeVisible({ timeout: 3_000 });
+        // 5. «Pasar a venta» ya no está; en su lugar, el acceso a la venta creada
+        await expect(page.locator('#cotizacion-btn-convertir')).toHaveCount(0);
+        await expect(page.getByRole('link', { name: /Ver la venta/ })).toHaveAttribute('href', /\/Venta\/Edit\/\d+/);
 
         await page.screenshot({
             path: path.join(EVIDENCE_DIR, 'T10-cotizacion-estado-convertida.png'),
@@ -236,7 +228,7 @@ test.describe('Cotización conversión — COTIZ-QA-3', () => {
 
     // ─── T12: Panel conversión ausente si ya fue convertida ──────────────────
 
-    test('T12: Panel "Convertir a Venta" ausente si cotización ya convertida', async ({ page }) => {
+    test('T12: «Pasar a venta» ausente si la cotización ya se convirtió', async ({ page }) => {
         await page.setViewportSize(VIEWPORT_DESKTOP);
 
         // 1. Crear y convertir cotización
@@ -255,7 +247,7 @@ test.describe('Cotización conversión — COTIZ-QA-3', () => {
         // 2. Volver a Detalles
         await page.goto(detallesUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
 
-        // 3. El panel de conversión (amber) NO debe estar presente en el DOM
+        // 3. El panel de conversión NO debe estar presente en el DOM
         await expect(page.locator('#cotizacion-conversion-panel')).not.toBeAttached();
 
         // 4. El botón de convertir NO debe estar presente
