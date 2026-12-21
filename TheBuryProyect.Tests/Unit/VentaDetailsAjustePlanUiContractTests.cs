@@ -61,8 +61,8 @@ public class VentaDetailsAjustePlanUiContractTests
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "Details_tw.cshtml"));
 
         // El bloque solo se renderiza si HasValue — ventas sin plan (null) no lo muestran
-        Assert.Contains("ajustePlanMonto.HasValue", view);
-        Assert.DoesNotContain("ajustePlanMonto.Value > 0 ? \"Recargo", view); // lógica en Razor, no en JS
+        Assert.Contains("@if (ajustePlanMonto.HasValue)", view);
+        Assert.DoesNotContain("ajustePlan", File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "details-venta.js"))); // lógica en Razor, no en JS
     }
 
     [Fact]
@@ -93,7 +93,6 @@ public class VentaDetailsAjustePlanUiContractTests
 
     [Theory]
     [InlineData("Venta", "Details_tw.cshtml", "sin el recargo ni el descuento del medio de pago")]
-    [InlineData("Venta", "Facturar_tw.cshtml", "sin el recargo ni el descuento del medio de pago")]
     [InlineData("Shared", "_FacturaCamposEmision.cshtml", "sin el recargo ni el descuento del medio de pago")]
     public void ResumenPorAlicuota_AclaraQueNoIncluyeElAjusteDelMedioDePago(string carpeta, string vista, string aclaracion)
     {
@@ -103,6 +102,11 @@ public class VentaDetailsAjustePlanUiContractTests
 
         Assert.Contains(aclaracion, view);
         Assert.DoesNotContain("s&oacute;lo de productos", view);
+
+        // «Facturar» no tiene un resumen propio: muestra los campos del parcial, con su aclaración.
+        var facturar = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "Facturar_tw.cshtml"));
+        Assert.Contains("<partial name=\"_FacturaCamposEmision\"", facturar);
+        Assert.DoesNotContain("ResumenAlicuotas", facturar);
     }
 
     [Fact]
@@ -643,7 +647,9 @@ public class VentaDetailsAjustePlanUiContractTests
         // Verificar también la conexión al parcial: leerlo aislado ocultaría una
         // regresión si Details dejara de renderizarlo o de pasarle el modelo.
         Assert.Contains("<partial name=\"_VentaAutorizacionPanel\" model=\"Model\" />", details);
-        Assert.Contains("@if (Model.RequiereAutorizacion)", details);
+        // Sin resolver va arriba, con la decisión; ya autorizada, abajo como una sección más. Los dos casos cubren todo lo que la requiere.
+        Assert.Contains("@if (Model.RequiereAutorizacion && Model.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada)", details);
+        Assert.Contains("@if (Model.RequiereAutorizacion && Model.EstadoAutorizacion == EstadoAutorizacionVenta.Autorizada)", details);
         return File.ReadAllText(Path.Combine(root, "Views", "Venta", "_VentaAutorizacionPanel.cshtml"));
     }
 

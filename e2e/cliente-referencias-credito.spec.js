@@ -9,8 +9,8 @@
  *   2. cliente creado por el formulario -> agregar referencia -> verificarla -> el resumen pasa de «0 de 1» a «1 de 1»
  *      (y rechaza el teléfono del propio cliente);
  *   3. el Cotizador (aptitud) y el wizard de Venta muestran el motivo «Referencias verificadas insuficientes» con enlace;
- *   4. venta a crédito personal sin referencia verificada: queda pendiente; el creador no puede autorizarla por la pantalla de
- *      autorización (aunque tenga el permiso); un segundo usuario (Gerente) la autoriza con motivo; una venta posterior del
+ *   4. venta a crédito personal sin referencia verificada: queda pendiente; el creador no puede autorizarla desde el diálogo
+ *      «Autorizar» del detalle (aunque tenga el permiso); un segundo usuario (Gerente) la autoriza con motivo; una venta posterior del
  *      mismo cliente vuelve a pedir la autorización (la excepción no es global);
  *   5. con una referencia verificada la venta no pide autorización;
  *   6. con mora bloqueante, la excepción solicitada NO levanta el bloqueo.
@@ -139,6 +139,17 @@ async function contextoAutorizador(browser, baseURL) {
     }
     await page.waitForURL((u) => !/Identity\/Account\/Login/.test(u.toString()), { timeout: 20_000 });
     return { context, page };
+}
+
+/** El único estado que muestra el detalle de la venta. */
+const estadoVenta = (page) => page.locator('[data-venta-estado-badge]');
+
+/** Envía el diálogo «Autorizar» y espera la página que responde (el servidor vuelve al mismo detalle). */
+async function enviarAutorizacion(page) {
+    await Promise.all([
+        page.waitForResponse((r) => /\/Venta\/Details\/\d+/.test(r.url()) && r.request().isNavigationRequest() && r.status() === 200, { timeout: 15_000 }),
+        page.locator('#modal-autorizar-venta').getByRole('button', { name: 'Autorizar', exact: true }).click(),
+    ]);
 }
 
 /** Las referencias viven en la solapa «Datos» de la ficha del cliente. */
@@ -303,41 +314,43 @@ test.describe('@config-referencias D-02 — referencias verificadas para otorgar
         // Detalle: pendiente, con la razón de referencias.
         await page.goto(`/Venta/Details/${ventaId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Referencias verificadas insuficientes').first()).toBeVisible();
-        await expect(page.locator('#main-content')).toContainText(/Pendiente/i);
+        await expect(estadoVenta(page)).toHaveText('Falta autorizar');
 
-        // El creador (con ventas.authorize) entra a la pantalla de autorización y NO puede autorizarse.
-        await page.goto(`/Venta/Autorizar/${ventaId}`, { waitUntil: 'domcontentloaded' });
+        // El creador (con ventas.authorize) abre el diálogo de autorización y NO puede autorizarse.
+        await page.locator('[data-dialogo-abrir="modal-autorizar-venta"]').click();
         const nota = page.locator('[data-venta-autorizar-referencias]');
         await expect(nota).toBeVisible();
         await expect(nota).toContainText('segundo usuario');
         // Cada razón se confirma de forma expresa: la de referencias tiene su propia casilla, rotulada aparte.
-        const casilla = page.locator('#autorizar-razon-7');
-        await expect(page.locator('label[for="autorizar-razon-7"]')).toContainText('Excepción por referencias insuficientes: solo exime las referencias.');
+        const casilla = page.locator('#autorizar-venta-razon-7');
+        await expect(page.locator('label[for="autorizar-venta-razon-7"]')).toContainText('Excepción por referencias insuficientes: solo exime las referencias.');
         await casilla.check();
-        await page.locator('#motivo').fill('Me autorizo yo mismo');
-        await page.getByRole('button', { name: /Confirmar autorización/ }).click();
-        await page.waitForURL(new RegExp(`/Venta/Details/${ventaId}`), { timeout: 15_000 });
-        await expect(page.getByText(/segundo usuario/i).first()).toBeVisible();
-        await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
+        await page.locator('#motivo-autorizar-venta').fill('Me autorizo yo mismo');
+        await enviarAutorizacion(page);
+        await expect(page.getByRole('alert').filter({ hasText: /segundo usuario/i })).toBeVisible();
+        await expect(estadoVenta(page)).toHaveText('Falta autorizar');
 
         // Un segundo usuario con ventas.authorize la autoriza, con motivo.
         const autorizador = await contextoAutorizador(browser, baseURL);
         try {
             const p2 = autorizador.page;
+            // La dirección de la pantalla anterior sigue sirviendo: abre el diálogo dentro del detalle.
             await p2.goto(`/Venta/Autorizar/${ventaId}`, { waitUntil: 'domcontentloaded' });
+            await expect(p2).toHaveURL(new RegExp(`/Venta/Details/${ventaId}\\?accion=autorizar$`));
             await expect(p2.locator('[data-venta-autorizar-referencias]')).toBeVisible();
             // Sin marcar la casilla de referencias la excepción no se da por implícita: no autoriza nada.
-            await p2.locator('#motivo').fill('Sin marcar nada');
-            await p2.getByRole('button', { name: /Confirmar autorización/ }).click();
-            await p2.waitForURL(new RegExp(`/Venta/Details/${ventaId}`), { timeout: 15_000 });
-            await expect(p2.getByText('Pendiente', { exact: true }).first()).toBeVisible();
+            await p2.locator('#motivo-autorizar-venta').fill('Sin marcar nada');
+            await enviarAutorizacion(p2);
+            await expect(estadoVenta(p2)).toHaveText('Falta autorizar');
             await p2.goto(`/Venta/Autorizar/${ventaId}`, { waitUntil: 'domcontentloaded' });
-            await p2.locator('#autorizar-razon-7').check();
-            await p2.locator('#motivo').fill('E2E: cliente conocido, referencias en trámite');
-            await p2.getByRole('button', { name: /Confirmar autorización/ }).click();
-            await p2.waitForURL(new RegExp(`/Venta/Details/${ventaId}`), { timeout: 15_000 });
-            await expect(p2.getByText('Autorizada', { exact: true }).first()).toBeVisible();
-            await expect(p2.getByText(AUT_USER, { exact: false }).first()).toBeVisible();
+            await p2.locator('#autorizar-venta-razon-7').check();
+            await p2.locator('#motivo-autorizar-venta').fill('E2E: cliente conocido, referencias en trámite');
+            await enviarAutorizacion(p2);
+            await expect(estadoVenta(p2)).not.toHaveText('Falta autorizar');
+            const autorizacion = p2.locator('#venta-details-page details').filter({ has: p2.locator('summary', { hasText: 'Autorización' }) });
+            await autorizacion.locator('summary').click();
+            await expect(autorizacion).toContainText('Autorizada');
+            await expect(autorizacion.getByText(new RegExp(`La autorizó ${AUT_USER}`, 'i'))).toBeVisible();
         } finally {
             await autorizador.context.close();
         }
@@ -345,7 +358,7 @@ test.describe('@config-referencias D-02 — referencias verificadas para otorgar
         // La excepción vale solo para esa venta: una segunda venta del mismo cliente vuelve a quedar pendiente.
         const segunda = await ventaIdDeRespuesta(await crearVentaCredito(page, token, cliente.id, producto));
         await page.goto(`/Venta/Details/${segunda}`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
+        await expect(estadoVenta(page)).toHaveText('Falta autorizar');
 
         // POST directo de un segundo intento de autorizar la primera (ya autorizada): no cambia nada.
         const reintento = await page.request.post(`/Venta/Autorizar/${ventaId}`, {
@@ -379,7 +392,7 @@ test.describe('@config-referencias D-02 — referencias verificadas para otorgar
         const ventaId = await ventaIdDeRespuesta(await crearVentaCredito(page, token, cliente.id, producto));
         await page.goto(`/Venta/Details/${ventaId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Referencias verificadas insuficientes')).toHaveCount(0);
-        await expect(page.getByRole('heading', { name: 'Autorización', exact: true })).toHaveCount(0); // sin panel de autorización
+        await expect(page.locator('#venta-details-page summary', { hasText: 'Autorización' })).toHaveCount(0); // sin sección de autorización
 
         // Cleanup del dato de prueba para no alterar a los demás specs.
         await bajaDeTodasLasReferencias(page, cliente.id);

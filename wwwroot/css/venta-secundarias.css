@@ -1,6 +1,5 @@
 /* venta-secundarias.css
-   Pantallas secundarias de Venta: Autorizar, Rechazar, Cancelar, Eliminar, Facturar y Confirmación.
-   Se carga solo desde esas vistas, después de _VentaModuleStyles. Usa los tokens --vm-* de venta-module.css
+   Eliminar una venta (Delete_tw), la única pantalla que la carga, después de _VentaModuleStyles. Usa los tokens --vm-* de venta-module.css
    y la paleta --pal-*; no redefine botones ni campos globales. */
 
 .vs-page {
@@ -60,7 +59,6 @@
 }
 
 .vs-eyebrow--danger { color: var(--pal-danger-300); }
-.vs-eyebrow--success { color: var(--pal-success-300); }
 
 .vs-title-row {
     display: flex;
@@ -103,12 +101,6 @@
     color: var(--pal-neutral-300);
 }
 
-.vs-status--warning {
-    border-color: color-mix(in srgb, var(--pal-warning-500) 35%, transparent);
-    background: color-mix(in srgb, var(--pal-warning-500) 12%, transparent);
-    color: var(--pal-warning-300);
-}
-
 /* Avisos */
 .vs-notice {
     display: flex;
@@ -127,22 +119,10 @@
 .vs-notice ul { margin: 0.25rem 0 0; padding-left: 1.125rem; list-style: disc; }
 .vs-notice__title { font-weight: 700; }
 
-.vs-notice--warning {
-    border-color: color-mix(in srgb, var(--pal-warning-500) 35%, transparent);
-    background: color-mix(in srgb, var(--pal-warning-500) 9%, transparent);
-    color: var(--pal-warning-200);
-}
-
 .vs-notice--danger {
     border-color: color-mix(in srgb, var(--pal-danger-500) 40%, transparent);
     background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
     color: var(--pal-danger-200);
-}
-
-.vs-notice--success {
-    border-color: color-mix(in srgb, var(--pal-success-500) 30%, transparent);
-    background: color-mix(in srgb, var(--pal-success-500) 8%, transparent);
-    color: var(--pal-success-200);
 }
 
 .vs-notice a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
@@ -241,8 +221,6 @@
 }
 
 .vs-hero__value--danger { color: var(--pal-danger-300); }
-.vs-hero__value--success { color: var(--pal-success-300); }
-
 /* Datos en pares etiqueta/valor */
 .vs-facts {
     display: grid;
@@ -274,9 +252,6 @@
 .vs-mono { font-family: var(--font-mono, ui-monospace, monospace); }
 .vs-facts dd.vs-preline { white-space: pre-line; font-weight: 400; }
 
-/* El componente de moneda de cobro queda vacío con la dolarización apagada: que no deje un hueco. */
-.vs-card__body > [data-confirmacion-moneda-cobro]:not(:has(*)) { display: none; }
-
 /* Lista de productos */
 .vs-lines {
     margin: 0;
@@ -298,7 +273,6 @@
 
 .vs-lines li + li { border-top: 1px solid var(--vm-border); }
 .vs-lines__name { min-width: 0; flex: 1 1 12rem; font-weight: 600; color: var(--pal-neutral-100); overflow-wrap: anywhere; }
-.vs-lines__qty { font-weight: 400; color: var(--pal-neutral-350); }
 .vs-lines__amount { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--pal-neutral-200); }
 
 .vs-section-label {
@@ -310,67 +284,9 @@
     color: var(--pal-neutral-400);
 }
 
-/* Totales en lista */
-.vs-totals {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.375rem 0;
-    margin: 0;
-    font-size: 0.875rem;
-}
-
-.vs-totals dt { padding-right: 1rem; color: var(--pal-neutral-350); }
-.vs-totals dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pal-neutral-100); }
-
-.vs-totals__total {
-    border-top: 1px solid var(--vm-border-strong);
-    padding-top: 0.5rem;
-    margin-top: 0.125rem !important;
-    font-weight: 700;
-}
-
-dt.vs-totals__total { color: var(--pal-white); }
-dd.vs-totals__total { font-size: 1.375rem; font-weight: 800; color: var(--pal-white); }
-.vs-totals dd span { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--pal-accent-300); }
-
 /* Formulario del panel */
 .vs-form { display: flex; flex-direction: column; gap: 0.875rem; }
 .vs-form fieldset { min-width: 0; }
-
-.vs-label {
-    display: block;
-    margin-bottom: 0.375rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--pal-neutral-300);
-}
-
-.vs-required { color: var(--pal-danger-300); }
-.vs-help { display: block; margin-top: 0.25rem; font-size: 0.75rem; color: var(--pal-neutral-400); }
-
-.vs-page textarea.venta-input { min-height: 6.5rem; resize: vertical; }
-.vs-page textarea.venta-input:user-invalid { border-color: var(--pal-danger-400); }
-
-.vs-check {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.625rem;
-    min-height: 2.75rem;
-    border: 1px solid color-mix(in srgb, var(--pal-warning-500) 35%, transparent);
-    border-radius: 0.625rem;
-    background: color-mix(in srgb, var(--pal-warning-500) 9%, transparent);
-    padding: 0.75rem;
-    font-size: 0.875rem;
-    line-height: 1.45;
-    color: var(--pal-warning-200);
-    cursor: pointer;
-}
-
-.vs-check input { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.125rem; }
-.vs-check:has(input:checked) { border-color: var(--pal-warning-400); }
-.vs-check span { min-width: 0; overflow-wrap: anywhere; }
 
 .vs-actions { display: flex; flex-direction: column; gap: 0.625rem; }
 .vs-actions > * { justify-content: center; min-height: 2.75rem; width: 100%; text-align: center; text-decoration: none; }
@@ -380,45 +296,6 @@ dd.vs-totals__total { font-size: 1.375rem; font-weight: 800; color: var(--pal-wh
 .vs-effects li { display: flex; align-items: flex-start; gap: 0.5rem; }
 .vs-effects .material-symbols-outlined { flex: none; font-size: 1.125rem; color: var(--pal-neutral-400); }
 
-/* Facturar: campos y tabla de alícuotas */
-.vs-fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 1rem;
-}
-
-.vs-fields .field-validation-error,
-.vs-fields [data-valmsg-for] { display: block; margin-top: 0.25rem; font-size: 0.8125rem; color: var(--pal-danger-300); }
-
-.vs-page .input-validation-error { border-color: var(--pal-danger-400); }
-
-.vs-table-wrap { overflow-x: auto; }
-
-.vs-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.vs-table th, .vs-table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--vm-border); text-align: right; }
-.vs-table tbody tr:last-child td, .vs-table tbody tr:last-child th { border-bottom: 0; }
-.vs-table th:first-child, .vs-table td:first-child { text-align: left; padding-left: 0; }
-.vs-table th:last-child, .vs-table td:last-child { padding-right: 0; }
-
-.vs-table thead th {
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--pal-neutral-400);
-}
-
-.vs-table tbody td { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--pal-neutral-200); }
-.vs-table tbody th { font-weight: 700; color: var(--pal-white); }
-.vs-table tbody th small { display: block; font-weight: 400; color: var(--pal-neutral-400); }
-
 @media (max-width: 30rem) {
     .vs-card__body, .vs-card__head, .vs-hero { padding-inline: 1rem; }
-    .vs-table th, .vs-table td { padding-inline: 0.375rem; font-size: 0.8125rem; }
-    .vs-table thead th { letter-spacing: 0; white-space: normal; }
-}
-
-/* WebKit pinta claro el control nativo (.venta-input no declara esquema): texto ilegible. */
-.vs-page :is(select, input).venta-input {
-    color-scheme: dark;
 }
